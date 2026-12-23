@@ -1,0 +1,23 @@
+# mcp-coder settings. Kept out of pyproject.toml so that upstream files stay unchanged.
+
+[tool.mcp-coder]
+# Off until the project declares a formatter: formatting would rewrite all of server.py.
+format_code = false
+
+[tool.mcp-coder.toolkit]
+toolkit = "mcp-tools-py"
+
+# No automatic checks yet: there are no tests, and mypy/ruff only look in src/ and tests/.
+[tool.mcp-coder.toolkit.bindings]
+implement_task = []
+implement_final = []
+rebase = []
+rebase_automated = []
+
+[tool.mcp-coder.setup]
+# Replaces the default install, which fails on the build backend named in pyproject.toml.
+steps = [
+  { name = "venv", argv = ["uv", "venv", "--allow-existing", "--python", "3.11", ".venv"] },
+  # mcp<2: server.py imports mcp.server.fastmcp, which mcp 2.x removed.
+  { name = "deps", argv = ["uv", "pip", "install", "--python", ".venv", "-r", "requirements.txt", "mcp<2"], inputs = ["requirements.txt"] },
+]
