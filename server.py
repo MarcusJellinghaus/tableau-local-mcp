@@ -50,6 +50,7 @@ Tools (Data Query via Hyper API):
 """
 
 import copy
+import hashlib
 import itertools
 import json
 import os
@@ -495,8 +496,15 @@ class AddDatasourceFilterInput(BaseModel):
 # In-memory cache of parsed workbooks for multi-step editing workflows
 _workbook_cache: dict[str, etree._ElementTree] = {}
 
+# Disk state of each cached workbook when it was parsed: (st_mtime_ns of the
+# original .twb/.twbx path, sha256 of the parsed tree). Same keys as _workbook_cache.
+_workbook_disk_state: dict[str, tuple[int, bytes]] = {}
+
 # Cache for extracted .hyper file paths from .twbx files
 _hyper_extract_cache: dict[str, str] = {}
+
+# st_mtime_ns of each .twbx when its extract in _hyper_extract_cache was taken
+_hyper_extract_mtime_cache: dict[str, int] = {}
 
 # Writable temp directory for Hyper engine logs
 _hyper_log_dir: Optional[str] = None
@@ -520,6 +528,7 @@ def _resolve_hyper_path(filepath: str) -> str:
     """
     Resolve a .hyper or .twbx path to the actual .hyper file path.
     For .twbx files, extracts the .hyper file to a temp directory (cached).
+    The extract is taken again when the .twbx changed on disk.
     """
     filepath = os.path.expanduser(filepath)
     if not os.path.exists(filepath):
@@ -529,9 +538,12 @@ def _resolve_hyper_path(filepath: str) -> str:
         return filepath
 
     # .twbx — extract the .hyper file
+    mtime = _mtime_ns(filepath)
+    if mtime is None:
+        raise FileNotFoundError(f"File not found: {filepath}")
     if filepath in _hyper_extract_cache:
         cached = _hyper_extract_cache[filepath]
-        if os.path.exists(cached):
+        if os.path.exists(cached) and _hyper_extract_mtime_cache[filepath] == mtime:
             return cached
 
     with zipfile.ZipFile(filepath, "r") as z:
@@ -546,6 +558,7 @@ def _resolve_hyper_path(filepath: str) -> str:
         z.extract(hyper_names[0], tmpdir)
         hyper_path = os.path.join(tmpdir, hyper_names[0])
         _hyper_extract_cache[filepath] = hyper_path
+        _hyper_extract_mtime_cache[filepath] = mtime
         return hyper_path
 
 
@@ -571,16 +584,48 @@ def _resolve_twb_path(filepath: str) -> tuple[str, Optional[str]]:
     return filepath, None
 
 
+def _mtime_ns(path: str) -> Optional[int]:
+    """Return the file's st_mtime_ns, or None if it does not exist."""
+    try:
+        return os.stat(path).st_mtime_ns
+    except FileNotFoundError:
+        return None
+
+
+def _tree_hash(tree: etree._ElementTree) -> bytes:
+    """Hash the tree, the same way at parse time and when checking for unsaved edits."""
+    return hashlib.sha256(etree.tostring(tree)).digest()
+
+
+def _forget_workbook(filepath: str) -> None:
+    """Drop a workbook from the cache, together with its disk state."""
+    _workbook_cache.pop(filepath, None)
+    _workbook_disk_state.pop(filepath, None)
+
+
 def _parse_workbook(filepath: str) -> etree._ElementTree:
-    """Parse a TWB file, using cache if available."""
+    """Parse a TWB file, using cache if available.
+
+    The cached tree is reused while the file's mtime is unchanged, or when it holds
+    unsaved edits; otherwise the file is parsed again so external changes are seen.
+    """
     filepath = os.path.expanduser(filepath)
+    mtime = _mtime_ns(filepath)
     if filepath in _workbook_cache:
-        return _workbook_cache[filepath]
+        cached = _workbook_cache[filepath]
+        stored_mtime, stored_hash = _workbook_disk_state[filepath]
+        if mtime == stored_mtime or _tree_hash(cached) != stored_hash:
+            return cached
+        if mtime is None:
+            _forget_workbook(filepath)
+    if mtime is None:
+        raise FileNotFoundError(f"File not found: {filepath}")
 
     twb_path, _ = _resolve_twb_path(filepath)
     parser = etree.XMLParser(remove_blank_text=False, strip_cdata=False)
     tree = etree.parse(twb_path, parser)
     _workbook_cache[filepath] = tree
+    _workbook_disk_state[filepath] = (mtime, _tree_hash(tree))
     return tree
 
 
@@ -1163,6 +1208,14 @@ async def tableau_save_workbook(params: SaveWorkbookInput) -> str:
                 "Use a read or modify tool first, then call save."
             )
 
+        if _mtime_ns(filepath) != _workbook_disk_state[filepath][0]:
+            _forget_workbook(filepath)
+            return (
+                f"Error: '{filepath}' changed on disk since it was read, or was removed. "
+                "Nothing was written and the in-memory edits were discarded. "
+                "Read the workbook again and redo the changes."
+            )
+
         output = os.path.expanduser(params.output_path) if params.output_path else filepath
 
         # Create backup
@@ -1216,8 +1269,7 @@ async def tableau_save_workbook(params: SaveWorkbookInput) -> str:
             tree.write(output, xml_declaration=True, encoding="utf-8", pretty_print=True)
 
         # Clear cache for this file
-        if filepath in _workbook_cache:
-            del _workbook_cache[filepath]
+        _forget_workbook(filepath)
 
         result = f"Workbook saved to `{output}`."
         if backup_path:

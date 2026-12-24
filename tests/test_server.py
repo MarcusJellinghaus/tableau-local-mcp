@@ -4,6 +4,7 @@ The tools are async; each test drives them with asyncio.run, so no pytest plugin
 """
 
 import asyncio
+import os
 import zipfile
 from pathlib import Path
 
@@ -15,6 +16,28 @@ import server
 EXPECTED_TOOL_COUNT = 80
 DELETE_SQL = 'DELETE FROM "public"."t" WHERE "Credit Limit" > 10'
 COUNT_SQL = 'SELECT COUNT(*) FROM "public"."t"'
+PROFIT_COLUMN = (
+    b"<column caption='Profit' datatype='real' name='[Profit]' role='measure'"
+    b" type='quantitative' />"
+)
+
+
+def _external_write(path: Path, data: bytes) -> None:
+    """Replace the file as another program would, with an mtime clearly later than before."""
+    old = path.stat()
+    path.write_bytes(data)
+    os.utime(path, ns=(old.st_atime_ns, old.st_mtime_ns + 1_000_000_000))
+
+
+def _with_profit(xml: bytes) -> bytes:
+    return xml.replace(b"</datasource>", PROFIT_COLUMN + b"</datasource>")
+
+
+def _list_fields(path: Path) -> str:
+    result: str = asyncio.run(
+        server.tableau_list_fields(server.DatasourceSelector(filepath=str(path)))
+    )
+    return result
 
 
 def _formulas(xml: bytes) -> list[str | None]:
@@ -71,6 +94,58 @@ def test_missing_file_is_reported_as_text(tmp_path: Path) -> None:
         )
     )
     assert "Error" in result
+
+
+def test_read_sees_external_change(twb_path: Path) -> None:
+    assert "Profit" not in _list_fields(twb_path)
+    _external_write(twb_path, _with_profit(twb_path.read_bytes()))
+    assert "Profit" in _list_fields(twb_path)
+
+
+def test_external_change_with_unsaved_edits(twb_path: Path) -> None:
+    _add_double(twb_path)
+    changed = _with_profit(twb_path.read_bytes())
+    _external_write(twb_path, changed)
+    result = _list_fields(twb_path)
+    assert "Double" in result
+    assert "Profit" not in result
+
+    assert _save(twb_path).startswith("Error")
+    assert twb_path.read_bytes() == changed
+    assert list(twb_path.parent.glob("*.bak")) == []
+
+    result = _list_fields(twb_path)
+    assert "Profit" in result
+    assert "Double" not in result
+
+
+def test_save_after_read_only_refuses_on_external_change(twb_path: Path) -> None:
+    _list_fields(twb_path)
+    changed = _with_profit(twb_path.read_bytes())
+    _external_write(twb_path, changed)
+    assert _save(twb_path).startswith("Error")
+    assert twb_path.read_bytes() == changed
+    assert list(twb_path.parent.glob("*.bak")) == []
+
+
+def test_read_after_file_removed_reports_not_found(twb_path: Path) -> None:
+    _list_fields(twb_path)
+    twb_path.unlink()
+    result = _list_fields(twb_path)
+    assert result.startswith("Error")
+    assert "File not found" in result
+    assert str(twb_path) not in server._workbook_cache
+
+
+def test_file_removed_with_unsaved_edits(twb_path: Path) -> None:
+    _list_fields(twb_path)
+    _add_double(twb_path)
+    twb_path.unlink()
+    assert "Double" in _list_fields(twb_path)
+
+    assert _save(twb_path).startswith("Error")
+    assert not twb_path.exists()
+    assert list(twb_path.parent.glob("*.bak")) == []
 
 
 def test_change_reaches_disk_only_on_save(twb_path: Path) -> None:
@@ -131,6 +206,30 @@ def test_query_hyper_does_not_change_the_twbx_extract(
         archive.write(credit_limit_hyper, "Data/Extracts/credit.hyper")
     _query(twbx, DELETE_SQL)
     assert "| 50 |" in _query(twbx, COUNT_SQL)
+
+
+def test_query_hyper_sees_changed_twbx_extract(
+    credit_limit_hyper: Path, tmp_path: Path
+) -> None:
+    twbx = tmp_path / "credit.twbx"
+    with zipfile.ZipFile(twbx, "w") as archive:
+        archive.write(credit_limit_hyper, "Data/Extracts/credit.hyper")
+    assert "| 50 |" in _query(twbx, COUNT_SQL)
+
+    small = tmp_path / "small.hyper"
+    values = ", ".join(f"({n})" for n in range(1, 11))
+    with (
+        server._get_hyper_process() as hyper,
+        Connection(hyper.endpoint, str(small), CreateMode.CREATE) as connection,
+    ):
+        connection.execute_command('CREATE TABLE "public"."t" ("Credit Limit" INTEGER)')
+        connection.execute_command(f'INSERT INTO "public"."t" VALUES {values}')
+    new_twbx = tmp_path / "new.twbx"
+    with zipfile.ZipFile(new_twbx, "w") as archive:
+        archive.write(small, "Data/Extracts/credit.hyper")
+    _external_write(twbx, new_twbx.read_bytes())
+
+    assert "| 10 |" in _query(twbx, COUNT_SQL)
 
 
 def test_query_hyper_limit_applies_when_sql_mentions_limit(credit_limit_hyper: Path) -> None:
