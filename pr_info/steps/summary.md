@@ -32,7 +32,7 @@ Decisions from the issue:
 
 ## Files created
 
-None committed. Each step writes a temporary scratch probe under `.scratch/` (gitignored)
+None committed. The step writes a temporary scratch probe under `.scratch/` (gitignored)
 and deletes it when the step is done.
 
 ## Constraints (fork only)
@@ -45,14 +45,15 @@ and deletes it when the step is done.
 
 ## Steps
 
-1. `step_1.md` — pin `mcp>=1.0.0,<2` in `requirements.txt` and `pyproject.toml`;
-   probe: `pip install -r requirements.txt` in a fresh venv, then `import server` lists 80 tools.
-2. `step_2.md` — fix the build backend and add `py-modules = ["server"]`;
-   probe: `pip install .` from a copy in a fresh venv, import from outside the copy lists 80 tools.
+1. `step_1.md` — pin `mcp>=1.0.0,<2` in `requirements.txt` and `pyproject.toml`, fix the
+   build backend and add `py-modules = ["server"]`; one probe, two tests, each in a fresh venv:
+   - `pip install -r requirements.txt`, then `import server` in the copy lists 80 tools.
+   - `pip install .` from a copy with a dummy root folder, import from outside the copy
+     lists 80 tools.
 
-## Shared probe design (used by both steps)
+## Probe design
 
-One helper, one test per step:
+One helper, two tests:
 
 ```python
 def install_and_count(tmp_path, pip_args, import_cwd) -> int:
