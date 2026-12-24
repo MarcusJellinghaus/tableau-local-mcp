@@ -27,9 +27,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 See [step_1.md](./steps/step_1.md)
 
-- [ ] Implementation (scratch probe + `requirements.txt` / `pyproject.toml` edits)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (scratch probe + `requirements.txt` / `pyproject.toml` edits)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ## Pull Request
 
