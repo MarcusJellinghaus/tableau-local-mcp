@@ -26,8 +26,8 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 ### Step 1: Reads see external changes — [step_1.md](./steps/step_1.md)
 
 - [x] Implementation (tests + production code)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 2: Save refuses when the workbook changed on disk — [step_2.md](./steps/step_2.md)
 
