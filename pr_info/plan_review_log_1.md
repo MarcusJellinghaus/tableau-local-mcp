@@ -19,3 +19,22 @@ tasks
 applied
 applied
 applied
+
+## Round 2 — 2026-12-24
+
+**Findings**:
+
+Review done; one high finding: the step 2 test passes before the fix, so it is not test-first and won't catch the bug.
+
+pr_info/steps/step_2.md:25 — high — The TESTS item doesn't match the step. `"**Rows returned:** 5" in result` also matches the current output `"**Rows returned:** 50"`, so the test passes before the fix and the claim at step_2.md:28 ("This fails on the current code") is false. Pin the exact line instead, e.g. `assert "**Rows returned:** 5" in result.splitlines()`, so the test fails while 50 rows come back.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_2.md (around line 25), replace the substring check `"**Rows returned:** 5" in result` with an exact-line check such as `assert "**Rows returned:** 5" in result.splitlines()`. The substring check also matches the current output `"**Rows returned:** 50"`, so the test passes before the fix. With the exact-line check the test fails while 50 rows come back, and the claim at step_2.md:28 ('This fails on the current code') becomes true.
+
+**Changes**:
+
+applied
+applied
