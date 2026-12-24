@@ -1,0 +1,79 @@
+"""Guard test: every MCP tool's input schema and annotations match a fixed snapshot.
+
+`description` and `title` keys are stripped from input schemas; tool descriptions and
+output schemas are not part of the snapshot. Regenerate `tool_snapshot.json` with
+`UPDATE_TOOL_SNAPSHOT=1`, review the diff, then rerun without the variable.
+"""
+
+import asyncio
+import copy
+import json
+import os
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+import server
+
+SNAPSHOT = Path(__file__).with_name("tool_snapshot.json")
+
+_ANNOTATION_KEYS = {"description", "title"}
+
+
+def _strip(node: Any) -> Any:
+    """Drop 'description' and 'title' keys recursively; keys under 'properties' are parameter names and stay."""
+    if isinstance(node, dict):
+        stripped: dict[str, Any] = {}
+        for key, value in node.items():
+            if key == "properties" and isinstance(value, dict):
+                # Keys here are parameter names, which may be "title".
+                stripped[key] = {name: _strip(schema) for name, schema in value.items()}
+            elif key not in _ANNOTATION_KEYS:
+                stripped[key] = _strip(value)
+        return stripped
+    if isinstance(node, list):
+        return [_strip(item) for item in node]
+    return node
+
+
+def _current() -> dict[str, Any]:
+    """{tool name: {"inputSchema": stripped schema, "annotations": dict or None}} from server.mcp.list_tools()."""
+    tools = asyncio.run(server.mcp.list_tools())
+    return {
+        tool.name: {
+            "inputSchema": _strip(tool.inputSchema),
+            "annotations": tool.annotations.model_dump(exclude_none=True) if tool.annotations else None,
+        }
+        for tool in tools
+    }
+
+
+def test_tools_match_snapshot() -> None:
+    current = _current()
+    if os.environ.get("UPDATE_TOOL_SNAPSHOT") == "1":
+        SNAPSHOT.write_text(json.dumps(current, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
+        pytest.fail("Wrote tests/tool_snapshot.json: review the diff, then rerun without UPDATE_TOOL_SNAPSHOT.")
+    assert current == json.loads(SNAPSHOT.read_text(encoding="utf-8"))
+
+
+def test_strip_keeps_parameter_named_title() -> None:
+    schema = {
+        "title": "Model",
+        "description": "d",
+        "properties": {"title": {"title": "Title", "description": "t", "type": "string"}},
+        "$defs": {"Zone": {"title": "Zone", "properties": {}}},
+    }
+    assert _strip(schema) == {
+        "properties": {"title": {"type": "string"}},
+        "$defs": {"Zone": {"properties": {}}},
+    }
+
+
+def test_schema_change_breaks_snapshot() -> None:
+    """A changed constraint in the raw schema survives _strip and no longer matches the snapshot."""
+    tools = {tool.name: tool for tool in asyncio.run(server.mcp.list_tools())}
+    raw = copy.deepcopy(tools["tableau_save_workbook"].inputSchema)
+    raw["$defs"]["SaveWorkbookInput"]["properties"]["filepath"]["minLength"] = 2
+    expected = _strip(json.loads(SNAPSHOT.read_text(encoding="utf-8"))["tableau_save_workbook"]["inputSchema"])
+    assert _strip(raw) != expected
