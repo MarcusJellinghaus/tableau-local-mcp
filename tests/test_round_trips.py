@@ -164,6 +164,8 @@ def test_create_worksheet_measure_filter_round_trip(rich_twb_path: Path) -> None
     assert text is not None
     assert text.get("column", "").endswith("[Multiple Values]")
     assert "**Mark type:** Square" in reply
+    assert "replaced label 'Region'" in reply
+    assert "replaced mark type 'Bar'" in reply
     cols = ws.find("table/cols")
     assert cols is not None
     assert "[:Measure Names]" in (cols.text or "")

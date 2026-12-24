@@ -4889,8 +4889,14 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
         
         # Determine if we need to auto-configure Measure Names/Values
         measure_filter_refs = [resolved[mf]["qualified_ref"] for mf in params.measure_filter]
+        # Read before the overrides below: assigning a field adds it to model_fields_set
+        notes: list[str] = []
+        label_passed = "label" in params.model_fields_set
+        mark_type_passed = "mark_type" in params.model_fields_set
         if measure_filter_refs:
             # Force Mark Type to Square for a grid
+            if mark_type_passed and params.mark_type.lower() not in ("automatic", "square"):
+                notes.append(f"measure_filter replaced mark type '{params.mark_type}' with Square")
             params.mark_type = "Square"
             # Add Measure Names to cols if not already in cols or rows
             if "[:Measure Names]" not in params.cols and "[:Measure Names]" not in params.rows:
@@ -4916,6 +4922,8 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
                     "column_elem": etree.Element("column", {"name": "[Multiple Values]", "role": "measure", "type": "quantitative"})
                 }
             # Force Text encoding to [Multiple Values]
+            if label_passed:
+                notes.append(f"measure_filter replaced label '{params.label}' with [Multiple Values]")
             params.label = "[Multiple Values]"
 
             # Measure Names filter: <view> holds only <datasources> and
@@ -5080,7 +5088,9 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
             f"**Mark type:** {params.mark_type}\n"
             f"**Shelves:** {'; '.join(shelf_info) if shelf_info else 'empty'}\n"
             f"**Encodings:** {'; '.join(enc_info) if enc_info else 'none'}\n"
-            f"**Fields resolved:** {len(resolved)}\n\n"
+            f"**Fields resolved:** {len(resolved)}\n"
+            + "".join(f"**Note:** {n}\n" for n in notes)
+            + "\n"
             f"**Important:** Call `tableau_save_workbook` to persist this change."
         )
 
