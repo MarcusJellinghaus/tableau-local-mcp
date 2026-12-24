@@ -22,3 +22,19 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-24
+
+**Findings**:
+
+pr_info/steps/summary.md:68 — high — Step 0 (file the `tableau_create_worksheet` bug issue) has no step file and no TESTS item. The task tracker is filled from `pr_info/steps/*`, so the implementation run never sees step 0, and nothing defines how the issue number reaches step 1. As a result, step 1 always ends in `pr_info/.blocked.txt` (step_1.md:94), unless someone steps in by hand. Fix: file the issue during planning, put its number straight into the xfail `reason` in step_1.md:88, and remove step 0 from the summary.
+
+**Decisions**:
+
+escalate
+
+**Changes**:
+
+escalate
+
+**Escalate reason**: The fix needs the `tableau_create_worksheet` bug issue (`params.measure_filter` missing from `CreateWorksheetInput`) filed on GitHub, and a file-change task can't do that. Please file it in MarcusJellinghaus/tableau-local-mcp and share the number. The next round then puts the number into the xfail `reason` in step_1.md, drops step 0 from summary.md, and removes the `.blocked.txt` path from step 1.
