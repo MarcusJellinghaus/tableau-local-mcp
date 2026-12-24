@@ -137,6 +137,17 @@ def test_read_after_file_removed_reports_not_found(twb_path: Path) -> None:
     assert str(twb_path) not in server._workbook_cache
 
 
+def test_file_removed_with_unsaved_edits(twb_path: Path) -> None:
+    _list_fields(twb_path)
+    _add_double(twb_path)
+    twb_path.unlink()
+    assert "Double" in _list_fields(twb_path)
+
+    assert _save(twb_path).startswith("Error")
+    assert not twb_path.exists()
+    assert list(twb_path.parent.glob("*.bak")) == []
+
+
 def test_change_reaches_disk_only_on_save(twb_path: Path) -> None:
     original = twb_path.read_bytes()
 
