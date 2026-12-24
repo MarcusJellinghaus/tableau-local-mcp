@@ -131,3 +131,8 @@ def test_query_hyper_does_not_change_the_twbx_extract(
         archive.write(credit_limit_hyper, "Data/Extracts/credit.hyper")
     _query(twbx, DELETE_SQL)
     assert "| 50 |" in _query(twbx, COUNT_SQL)
+
+
+def test_query_hyper_limit_applies_when_sql_mentions_limit(credit_limit_hyper: Path) -> None:
+    result = _query(credit_limit_hyper, 'SELECT "Credit Limit" FROM "public"."t"', limit=5)
+    assert "**Rows returned:** 5" in result.splitlines()

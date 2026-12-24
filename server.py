@@ -50,6 +50,7 @@ Tools (Data Query via Hyper API):
 """
 
 import copy
+import itertools
 import json
 import os
 import re
@@ -2322,8 +2323,9 @@ async def tableau_query_hyper(params: HyperQueryInput) -> str:
     Use double-quoted identifiers for table and column names. The default
     table in Tableau extracts is usually "Extract"."Extract".
 
-    Safety: A LIMIT clause is automatically appended if not present in the query,
-    using the 'limit' parameter (default 100) to prevent returning millions of rows.
+    Safety: The query runs on a temporary copy of the extract, so the file is never
+    changed. At most 'limit' rows (default 100) are returned, even if the query has
+    its own larger LIMIT.
 
     Examples:
         - SELECT "Category", SUM("Sales") as total FROM "Extract"."Extract" GROUP BY "Category"
@@ -2339,18 +2341,14 @@ async def tableau_query_hyper(params: HyperQueryInput) -> str:
     try:
         hyper_path = _resolve_hyper_path(params.filepath)
 
-        # Add LIMIT if not present in the query (safety measure)
         sql = params.sql.strip().rstrip(";")
-        sql_upper = sql.upper()
-        if "LIMIT" not in sql_upper:
-            sql = f"{sql} LIMIT {params.limit}"
 
         with tempfile.TemporaryDirectory() as tmpdir, _get_hyper_process() as hyper:
             query_path = shutil.copy(hyper_path, tmpdir)
             with Connection(endpoint=hyper.endpoint, database=query_path) as conn:
-                # Execute the query
-                result = conn.execute_list_query(sql)
-                rows = list(result)
+                # Execute the query and read at most `limit` rows
+                with conn.execute_query(sql) as result:
+                    rows = list(itertools.islice(result, params.limit))
 
                 if not rows:
                     return "Query returned 0 rows."
