@@ -4833,7 +4833,9 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
         ds_caption = ds_elem.get("caption", ds_name)
 
         # Collect all fields that need resolution
-        all_field_names = list(params.rows) + list(params.cols) + list(params.detail)
+        all_field_names = (
+            list(params.rows) + list(params.cols) + list(params.detail) + list(params.measure_filter)
+        )
         if params.color:
             all_field_names.append(params.color)
         if params.size:
@@ -4886,45 +4888,61 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
         deps.set("datasource", ds_name)
         
         # Determine if we need to auto-configure Measure Names/Values
-        measure_filter_refs = []
-        if params.measure_filter:
-            # We must resolve all these fields to measure their refs
-            for mf in params.measure_filter:
-                if mf not in resolved:
-                    res = _resolve_field_full(mf, ds_elem, ds_name)
-                    if res:
-                        resolved[mf] = res
-                
-                if mf in resolved:
-                    measure_filter_refs.append(resolved[mf]["qualified_ref"])
-                    
-            if measure_filter_refs:
-                # Force Mark Type to Square for a grid
-                params.mark_type = "square"
-                # Add Measure Names to cols if not already in cols or rows
-                if "[:Measure Names]" not in params.cols and "[:Measure Names]" not in params.rows:
-                    params.cols.append("[:Measure Names]")
-                # Add explicit dependency if missing
-                if "[:Measure Names]" not in resolved:
-                    resolved["[:Measure Names]"] = {
-                        "qualified_ref": f"[{ds_name}].[:Measure Names]",
-                        "internal_name": "[:Measure Names]",
-                        "qualified_name": "[:Measure Names]",
-                        "derivation": "None",
-                        "ci_type": "nominal",
-                        "column_elem": etree.Element("column", {"name": "[:Measure Names]", "role": "dimension", "type": "nominal"})
-                    }
-                if "[Multiple Values]" not in resolved:
-                    resolved["[Multiple Values]"] = {
-                        "qualified_ref": f"[{ds_name}].[Multiple Values]",
-                        "internal_name": "[Multiple Values]",
-                        "qualified_name": "[Multiple Values]",
-                        "derivation": "None",
-                        "ci_type": "quantitative",
-                        "column_elem": etree.Element("column", {"name": "[Multiple Values]", "role": "measure", "type": "quantitative"})
-                    }
-                # Force Text encoding to [Multiple Values]
-                params.label = "[Multiple Values]"
+        measure_filter_refs = [resolved[mf]["qualified_ref"] for mf in params.measure_filter]
+        # Read before the overrides below: assigning a field adds it to model_fields_set
+        notes: list[str] = []
+        label_passed = "label" in params.model_fields_set
+        mark_type_passed = "mark_type" in params.model_fields_set
+        if measure_filter_refs:
+            # Force Mark Type to Square for a grid
+            if mark_type_passed and params.mark_type.lower() not in ("automatic", "square"):
+                notes.append(f"measure_filter replaced mark type '{params.mark_type}' with Square")
+            params.mark_type = "Square"
+            # Add Measure Names to cols if not already in cols or rows
+            if "[:Measure Names]" not in params.cols and "[:Measure Names]" not in params.rows:
+                params.cols.append("[:Measure Names]")
+            # Add explicit dependency if missing; internal names are bracket-free
+            # like those of _resolve_field_full, since column-instance adds the brackets
+            if "[:Measure Names]" not in resolved:
+                resolved["[:Measure Names]"] = {
+                    "qualified_ref": f"[{ds_name}].[:Measure Names]",
+                    "internal_name": ":Measure Names",
+                    "qualified_name": "[:Measure Names]",
+                    "derivation": "None",
+                    "ci_type": "nominal",
+                    "column_elem": etree.Element("column", {"name": "[:Measure Names]", "role": "dimension", "type": "nominal"})
+                }
+            if "[Multiple Values]" not in resolved:
+                resolved["[Multiple Values]"] = {
+                    "qualified_ref": f"[{ds_name}].[Multiple Values]",
+                    "internal_name": "Multiple Values",
+                    "qualified_name": "[Multiple Values]",
+                    "derivation": "None",
+                    "ci_type": "quantitative",
+                    "column_elem": etree.Element("column", {"name": "[Multiple Values]", "role": "measure", "type": "quantitative"})
+                }
+            # Force Text encoding to [Multiple Values]
+            if label_passed:
+                notes.append(f"measure_filter replaced label '{params.label}' with [Multiple Values]")
+            params.label = "[Multiple Values]"
+
+            # Measure Names filter: <view> holds only <datasources> and
+            # <datasource-dependencies> here and <aggregation> is appended later,
+            # so the filter lands before <aggregation> as Tableau orders them.
+            NS_USER = "http://www.tableausoftware.com/xml/user"
+            mn = resolved["[:Measure Names]"]
+            filter_elem = etree.SubElement(view, "filter")
+            filter_elem.set("class", "categorical")
+            filter_elem.set("column", mn["qualified_ref"])
+            gf = etree.SubElement(filter_elem, "groupfilter")
+            gf.set("function", "union")
+            gf.set(etree.QName(NS_USER, "op"), "manual")
+            for ref in measure_filter_refs:
+                sub_gf = etree.SubElement(gf, "groupfilter")
+                sub_gf.set("function", "member")
+                sub_gf.set("level", mn["qualified_name"])
+                # lxml escapes the quotes on write; pre-escaped &quot; would be doubled
+                sub_gf.set("member", f'"{ref}"')
 
         # Add column definitions and column-instances for all resolved fields
         added_columns = set()
@@ -4996,25 +5014,6 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
         rows_el.text = _build_shelf(params.rows) if params.rows else None
         cols_el = etree.SubElement(table, "cols")
         cols_el.text = _build_shelf(params.cols) if params.cols else None
-        
-        # Add the explicit Filter block for Measure Names if requested
-        if measure_filter_refs:
-            # We need to use the specialized namespace for Tableau operations
-            NS_USER = "http://www.tableausoftware.com/xml/user"
-            filter_elem = etree.SubElement(table, "filter")
-            filter_elem.set("class", "categorical")
-            filter_elem.set("column", resolved["[:Measure Names]"]["qualified_ref"])
-            
-            gf = etree.SubElement(filter_elem, "groupfilter")
-            gf.set("function", "union")
-            gf.set(etree.QName(NS_USER, "op"), "manual")
-            for ref in measure_filter_refs:
-                sub_gf = etree.SubElement(gf, "groupfilter")
-                sub_gf.set("function", "member")
-                sub_gf.set("level", resolved["[:Measure Names]"]["qualified_ref"])
-                # Extract the pure string name explicitly, e.g. [sum:Bonus:qk] -> turn it into a string literal
-                # e.g &quot;[federated.0p2e2a012q2x2g139ok1g04y6e80].[sum:Bonus:qk]&quot;
-                sub_gf.set("member", f"&quot;{ref}&quot;")
 
         # <simple-id>
         sid = etree.SubElement(ws, "simple-id")
@@ -5089,7 +5088,9 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
             f"**Mark type:** {params.mark_type}\n"
             f"**Shelves:** {'; '.join(shelf_info) if shelf_info else 'empty'}\n"
             f"**Encodings:** {'; '.join(enc_info) if enc_info else 'none'}\n"
-            f"**Fields resolved:** {len(resolved)}\n\n"
+            f"**Fields resolved:** {len(resolved)}\n"
+            + "".join(f"**Note:** {n}\n" for n in notes)
+            + "\n"
             f"**Important:** Call `tableau_save_workbook` to persist this change."
         )
 
