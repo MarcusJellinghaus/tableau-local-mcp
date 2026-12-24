@@ -13,6 +13,8 @@ from tableauhyperapi import Connection, CreateMode
 import server
 
 EXPECTED_TOOL_COUNT = 80
+DELETE_SQL = 'DELETE FROM "public"."t" WHERE "Credit Limit" > 10'
+COUNT_SQL = 'SELECT COUNT(*) FROM "public"."t"'
 
 
 def _formulas(xml: bytes) -> list[str | None]:
@@ -34,6 +36,15 @@ def _add_double(path: Path) -> str:
 def _save(path: Path) -> str:
     result: str = asyncio.run(
         server.tableau_save_workbook(server.SaveWorkbookInput(filepath=str(path)))
+    )
+    return result
+
+
+def _query(path: Path, sql: str, limit: int = 100) -> str:
+    result: str = asyncio.run(
+        server.tableau_query_hyper(
+            server.HyperQueryInput(filepath=str(path), sql=sql, limit=limit)
+        )
     )
     return result
 
@@ -99,3 +110,29 @@ def test_query_hyper(tmp_path: Path) -> None:
         )
     )
     assert "42" in result
+
+
+def test_query_hyper_does_not_change_the_hyper_file(credit_limit_hyper: Path) -> None:
+    original = credit_limit_hyper.read_bytes()
+    assert _query(credit_limit_hyper, DELETE_SQL) == "Query returned 0 rows."
+    assert credit_limit_hyper.read_bytes() == original
+    with (
+        server._get_hyper_process() as hyper,
+        Connection(hyper.endpoint, str(credit_limit_hyper)) as connection,
+    ):
+        assert connection.execute_scalar_query(COUNT_SQL) == 50
+
+
+def test_query_hyper_does_not_change_the_twbx_extract(
+    credit_limit_hyper: Path, tmp_path: Path
+) -> None:
+    twbx = tmp_path / "credit.twbx"
+    with zipfile.ZipFile(twbx, "w") as archive:
+        archive.write(credit_limit_hyper, "Data/Extracts/credit.hyper")
+    _query(twbx, DELETE_SQL)
+    assert "| 50 |" in _query(twbx, COUNT_SQL)
+
+
+def test_query_hyper_limit_applies_when_sql_mentions_limit(credit_limit_hyper: Path) -> None:
+    result = _query(credit_limit_hyper, 'SELECT "Credit Limit" FROM "public"."t"', limit=5)
+    assert "**Rows returned:** 5" in result.splitlines()

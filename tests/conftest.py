@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from tableauhyperapi import Connection, CreateMode
 
 import server
 
@@ -44,4 +45,18 @@ def twbx_path(tmp_path: Path) -> Path:
     with zipfile.ZipFile(path, "w") as archive:
         archive.writestr("sales.twb", MINIMAL_TWB)
         archive.writestr("Image/logo.txt", "keep me")
+    return path
+
+
+@pytest.fixture
+def credit_limit_hyper(tmp_path: Path) -> Path:
+    """A .hyper with table "public"."t" whose column "Credit Limit" holds 1 to 50."""
+    path = tmp_path / "credit.hyper"
+    values = ", ".join(f"({n})" for n in range(1, 51))
+    with (
+        server._get_hyper_process() as hyper,
+        Connection(hyper.endpoint, str(path), CreateMode.CREATE) as connection,
+    ):
+        connection.execute_command('CREATE TABLE "public"."t" ("Credit Limit" INTEGER)')
+        connection.execute_command(f'INSERT INTO "public"."t" VALUES {values}')
     return path
