@@ -12,7 +12,7 @@ from lxml import etree
 from mcp.shared.memory import create_connected_server_and_client_session
 from mcp.types import CallToolResult, ListToolsResult, TextContent
 
-import server
+from tableau_local_mcp import server
 
 EXPECTED_TOOL_COUNT = 80
 
