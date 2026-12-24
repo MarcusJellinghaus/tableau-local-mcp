@@ -68,6 +68,8 @@ change.
 - Afterwards search the three files for `server.py`, `3.10`, `requirements.txt`, `Evgenzh2007` and
   `python server.py`: every remaining `server.py` hit must be part of
   `src/tableau_local_mcp/server.py` or the tree entry under `src/tableau_local_mcp/`.
+  The `Evgenzh2007` search is expected to match `.claude/CLAUDE.md:3` (the fork mention "It is a
+  fork of `Evgenzh2007/tableau-local-mcp`"): that hit stays; do not edit or delete it.
 
 ## ALGORITHM
 

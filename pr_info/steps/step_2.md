@@ -113,7 +113,9 @@ for command in (venv script "tableau-local-mcp", [venv python, "-m", "tableau_lo
   `from mcp.client.stdio import stdio_client`.
 - Parametrize the test over the two commands; build the venv once (module-scoped fixture with
   `tmp_path_factory`).
-- Run with `run_pytest_check(extra_args=["-p", "no:cacheprovider", ".scratch/test_probe_7_start.py"])`.
+- Run with `run_pytest_check(extra_args=["-p", "no:cacheprovider", ".scratch/test_probe_7_start.py"], timeout_seconds=900)`.
+  Building the fresh venv and downloading the dependencies (including the large `tableauhyperapi`
+  wheel) can take longer than the default 300 s timeout.
 - If the install in the fresh venv cannot run (for example no network for the build
   dependencies), write one line to `pr_info/.blocked.txt` and stop.
 - Delete the probe file with `delete_this_file` once it passes. Never commit it.
