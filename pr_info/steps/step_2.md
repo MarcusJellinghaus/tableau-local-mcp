@@ -22,7 +22,7 @@ Read `pr_info/steps/summary.md` first. Step 1 is done: `tableau_query_hyper` run
 ```python
 def test_query_hyper_limit_applies_when_sql_mentions_limit(credit_limit_hyper: Path) -> None:
     result = _query(credit_limit_hyper, 'SELECT "Credit Limit" FROM "public"."t"', limit=5)
-    assert "**Rows returned:** 5" in result
+    assert "**Rows returned:** 5" in result.splitlines()
 ```
 
 This fails on the current code: it returns 50 rows.
