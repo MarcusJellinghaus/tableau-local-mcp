@@ -19,3 +19,20 @@ tasks
 applied
 applied
 applied
+
+## Round 2 — 2026-12-24
+
+**Findings**:
+
+pr_info/steps/step_1.md:92 — low — The plan says `raises=AssertionError` limits the expected failure to the XPath assertion, but `_save` also raises `AssertionError` (on the `.bak` check). So in the `worksheet` case, a failure in the save/backup check also counts as the expected xfail. To actually limit it to the XPath check, either reword the sentence ("limits it to assertion failures") or, when the tool reply starts with "Error", skip `_save` for the xfail case.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_1.md around line 92, reword the sentence about `raises=AssertionError`: say it limits the expected failure to assertion failures (including the `.bak` check in `_save`), not only to the XPath assertion. Leave the test design unchanged.
+
+**Changes**:
+
+applied
+applied
