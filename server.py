@@ -4891,15 +4891,16 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
         measure_filter_refs = [resolved[mf]["qualified_ref"] for mf in params.measure_filter]
         if measure_filter_refs:
             # Force Mark Type to Square for a grid
-            params.mark_type = "square"
+            params.mark_type = "Square"
             # Add Measure Names to cols if not already in cols or rows
             if "[:Measure Names]" not in params.cols and "[:Measure Names]" not in params.rows:
                 params.cols.append("[:Measure Names]")
-            # Add explicit dependency if missing
+            # Add explicit dependency if missing; internal names are bracket-free
+            # like those of _resolve_field_full, since column-instance adds the brackets
             if "[:Measure Names]" not in resolved:
                 resolved["[:Measure Names]"] = {
                     "qualified_ref": f"[{ds_name}].[:Measure Names]",
-                    "internal_name": "[:Measure Names]",
+                    "internal_name": ":Measure Names",
                     "qualified_name": "[:Measure Names]",
                     "derivation": "None",
                     "ci_type": "nominal",
@@ -4908,7 +4909,7 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
             if "[Multiple Values]" not in resolved:
                 resolved["[Multiple Values]"] = {
                     "qualified_ref": f"[{ds_name}].[Multiple Values]",
-                    "internal_name": "[Multiple Values]",
+                    "internal_name": "Multiple Values",
                     "qualified_name": "[Multiple Values]",
                     "derivation": "None",
                     "ci_type": "quantitative",
@@ -4916,6 +4917,24 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
                 }
             # Force Text encoding to [Multiple Values]
             params.label = "[Multiple Values]"
+
+            # Measure Names filter: <view> holds only <datasources> and
+            # <datasource-dependencies> here and <aggregation> is appended later,
+            # so the filter lands before <aggregation> as Tableau orders them.
+            NS_USER = "http://www.tableausoftware.com/xml/user"
+            mn = resolved["[:Measure Names]"]
+            filter_elem = etree.SubElement(view, "filter")
+            filter_elem.set("class", "categorical")
+            filter_elem.set("column", mn["qualified_ref"])
+            gf = etree.SubElement(filter_elem, "groupfilter")
+            gf.set("function", "union")
+            gf.set(etree.QName(NS_USER, "op"), "manual")
+            for ref in measure_filter_refs:
+                sub_gf = etree.SubElement(gf, "groupfilter")
+                sub_gf.set("function", "member")
+                sub_gf.set("level", mn["qualified_name"])
+                # lxml escapes the quotes on write; pre-escaped &quot; would be doubled
+                sub_gf.set("member", f'"{ref}"')
 
         # Add column definitions and column-instances for all resolved fields
         added_columns = set()
@@ -4987,25 +5006,6 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
         rows_el.text = _build_shelf(params.rows) if params.rows else None
         cols_el = etree.SubElement(table, "cols")
         cols_el.text = _build_shelf(params.cols) if params.cols else None
-        
-        # Add the explicit Filter block for Measure Names if requested
-        if measure_filter_refs:
-            # We need to use the specialized namespace for Tableau operations
-            NS_USER = "http://www.tableausoftware.com/xml/user"
-            filter_elem = etree.SubElement(table, "filter")
-            filter_elem.set("class", "categorical")
-            filter_elem.set("column", resolved["[:Measure Names]"]["qualified_ref"])
-            
-            gf = etree.SubElement(filter_elem, "groupfilter")
-            gf.set("function", "union")
-            gf.set(etree.QName(NS_USER, "op"), "manual")
-            for ref in measure_filter_refs:
-                sub_gf = etree.SubElement(gf, "groupfilter")
-                sub_gf.set("function", "member")
-                sub_gf.set("level", resolved["[:Measure Names]"]["qualified_ref"])
-                # Extract the pure string name explicitly, e.g. [sum:Bonus:qk] -> turn it into a string literal
-                # e.g &quot;[federated.0p2e2a012q2x2g139ok1g04y6e80].[sum:Bonus:qk]&quot;
-                sub_gf.set("member", f"&quot;{ref}&quot;")
 
         # <simple-id>
         sid = etree.SubElement(ws, "simple-id")
