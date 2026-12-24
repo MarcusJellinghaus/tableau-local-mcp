@@ -79,7 +79,20 @@ def test_twbx_round_trip_keeps_hyper_extract(rich_twbx_path: Path, session_credi
 | `format` | `tableau_format_field` | `FormatFieldInput` | `field_name="Amount", format_string="$#,##0"` | `FORMAT_XPATH` |
 | `color` | `tableau_set_color_palette` | `SetColorPaletteInput` | `worksheet_name="Sheet 1", mark_color="#4e79a7"` | `.//worksheet[@name='Sheet 1']/style/style-rule[@element='mark']/format[@attr='mark-color'][@value='#4e79a7']` |
 
-xfail reason for `worksheet`: `"tableau_create_worksheet reads params.measure_filter, which CreateWorksheetInput lacks"`.
+Marker for `worksheet`:
+
+```python
+pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="#<N>: tableau_create_worksheet reads params.measure_filter, which CreateWorksheetInput lacks",
+)
+```
+
+`raises=AssertionError` limits the expected failure to the XPath assertion; any other exception
+(wrong kwarg, `ValidationError`, fixture error) still fails the test. `#<N>` is the bug issue
+filed in step 0 (see summary). If no issue number was handed over, write one line to
+`pr_info/.blocked.txt` and stop.
 
 ## ALGORITHM
 

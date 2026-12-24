@@ -5,8 +5,7 @@
 Read `pr_info/steps/summary.md`, then implement this step (`pr_info/steps/step_2.md`).
 Create `tests/test_tool_snapshot.py`, then generate `tests/tool_snapshot.json` with the
 regenerate run described below — never write or edit the JSON by hand. Do not change
-`server.py` (except the temporary, reverted change in the verification below). One commit for
-this step, containing the test file and the generated JSON.
+`server.py`. One commit for this step, containing the test file and the generated JSON.
 
 ## WHERE
 
@@ -28,6 +27,8 @@ def _current() -> dict[str, Any]:
 def test_tools_match_snapshot() -> None: ...
 
 def test_strip_keeps_parameter_named_title() -> None: ...
+
+def test_schema_change_breaks_snapshot() -> None: ...
 ```
 
 `_strip` is a copy of mcp-workspace's `_strip` in `tests/toolset/test_tool_schema_snapshot.py`
@@ -35,7 +36,7 @@ def test_strip_keeps_parameter_named_title() -> None: ...
 
 ## HOW
 
-- Imports: `asyncio`, `json`, `os`, `Path`, `Any`, `pytest`, `import server`.
+- Imports: `asyncio`, `copy`, `json`, `os`, `Path`, `Any`, `pytest`, `import server`.
 - Annotations: `tool.annotations.model_dump(exclude_none=True) if tool.annotations else None`
   (the annotation `title` is kept — `_strip` is applied to `inputSchema` only).
 - Descriptions and `outputSchema` are not part of the snapshot.
@@ -65,6 +66,15 @@ assert _strip(schema) == {
 }
 ```
 
+`test_schema_change_breaks_snapshot` (the guard: a changed input schema must not match):
+
+```python
+changed = copy.deepcopy(_current())
+schema = changed["tableau_save_workbook"]["inputSchema"]
+schema["$defs"]["SaveWorkbookInput"]["properties"]["filepath"]["minLength"] = 2
+assert changed != json.loads(SNAPSHOT.read_text(encoding="utf-8"))
+```
+
 ## DATA
 
 `tests/tool_snapshot.json`: one JSON object with 80 keys (tool names, sorted by `sort_keys`):
@@ -81,14 +91,15 @@ assert _strip(schema) == {
 
 ## TESTS
 
-- Write: `tests/test_tool_snapshot.py` (2 tests).
+- Write: `tests/test_tool_snapshot.py` (3 tests).
 - Slow / integration tests: none.
 - TDD sequence:
-  1. Run `tests/test_tool_snapshot.py`: `test_tools_match_snapshot` fails (no JSON yet), the `_strip` test passes.
-  2. Run it with environment variable `UPDATE_TOOL_SNAPSHOT=1`: it writes the JSON and fails with the message.
-  3. Run it again without the variable: both tests pass. The JSON has 80 keys; 39 have non-null `annotations`.
-- Verify the guard: temporarily change one input constraint in `server.py` (e.g. `min_length=1` →
-  `min_length=2` on `SaveWorkbookInput.filepath`), run the snapshot test — it must fail — then
-  revert, and confirm `git diff server.py` is empty. If the test does not fail, write one line to
-  `pr_info/.blocked.txt` and stop.
+  1. Run `tests/test_tool_snapshot.py`: `test_tools_match_snapshot` and
+     `test_schema_change_breaks_snapshot` fail (no JSON yet), the `_strip` test passes.
+  2. Run it with environment variable `UPDATE_TOOL_SNAPSHOT=1`: `test_tools_match_snapshot`
+     writes the JSON and fails with the message.
+  3. Run it again without the variable: all three tests pass. The JSON has 80 keys; 39 have
+     non-null `annotations`.
+- If `test_schema_change_breaks_snapshot` fails after step 3 (the changed key path does not
+  exist, or the change goes unnoticed), write one line to `pr_info/.blocked.txt` and stop.
 - The full suite passes.
