@@ -15,7 +15,7 @@
 ## WHAT
 
 - No new functions.
-- A local `notes: list[str] = []` in `tableau_create_worksheet`, created before the measure_filter block.
+- Locals in `tableau_create_worksheet`, created before the measure_filter block: `notes: list[str] = []`, `label_passed: bool` and `mark_type_passed: bool`.
 
 ## HOW
 
@@ -25,18 +25,20 @@ Plain local list; no imports.
 
 ```
 notes = []
+label_passed = "label" in params.model_fields_set
+mark_type_passed = "mark_type" in params.model_fields_set
 if measure_filter_refs:
-    if params.mark_type.lower() not in ("automatic", "square"):
+    if mark_type_passed and params.mark_type.lower() not in ("automatic", "square"):
         notes.append(f"measure_filter replaced mark type '{params.mark_type}' with Square")
     params.mark_type = "Square"
     ...
-    if params.label:
+    if label_passed:
         notes.append(f"measure_filter replaced label '{params.label}' with [Multiple Values]")
     params.label = "[Multiple Values]"
 reply adds "".join(f"**Note:** {n}\n" for n in notes) after the "**Fields resolved:**" line
 ```
 
-Each note is recorded right before its value is overwritten. No flags are read from `model_fields_set`: the defaults (`None`, `"Automatic"`) can't trigger a note.
+Each note is recorded right before its value is overwritten. Both flags are read from `params.model_fields_set` before the block, because assigning a field (`params.mark_type = "Square"`) adds it to `model_fields_set`.
 
 ## DATA
 

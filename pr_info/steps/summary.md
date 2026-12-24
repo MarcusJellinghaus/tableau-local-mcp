@@ -26,10 +26,9 @@ All code changes are inside `tableau_create_worksheet` in `server.py`. Nothing i
 - **Bracket-free synthetic internal names:** `:Measure Names` and `Multiple Values`, like real fields from `_resolve_field_full`. The `qualified_name`, `qualified_ref` and `<column name=…>` values stay bracketed.
 - **Mark type is `"Square"`**, capitalised like the other mark writers.
 - **Override notes in the reply.** The block appends to a local `notes` list just before it overwrites a caller value. The reply adds one line per note.
-  - Label note: fires when `params.label` is set.
-  - Mark-type note: fires when `params.mark_type.lower()` is neither `automatic` nor `square`.
-
-  This differs from the issue's wording on one point. The issue says to detect a passed value with `params.model_fields_set`. The value checks give the same result, because the defaults are `None` and `"Automatic"`, so a value the caller didn't pass can never trigger a note. They also don't print a note for an explicit `label=None`.
+  - Before the block changes `params`, record `label_passed = "label" in params.model_fields_set` and `mark_type_passed = "mark_type" in params.model_fields_set`. They must be read first: assigning a field (`params.mark_type = "Square"`) adds it to `model_fields_set`.
+  - Label note: fires when `label_passed`.
+  - Mark-type note: fires when `mark_type_passed` and `params.mark_type.lower()` is neither `automatic` nor `square`. Passing those loses nothing.
 - **No schema or docstring change.** The `CreateWorksheetInput` field descriptions and the tool docstring stay unchanged, so `tests/tool_snapshot.json` stays unchanged. The model keeps no `validate_assignment`: the tool changes `params` in place.
 
 ## Out of scope
