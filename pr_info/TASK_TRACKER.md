@@ -23,6 +23,15 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ## Tasks
 
-<!-- Tasks populated from pr_info/steps/ by prepare_task_tracker -->
+### Step 1: Pin mcp below 2.x, fix the build backend and declare the server module
+
+See [step_1.md](./steps/step_1.md)
+
+- [ ] Implementation (scratch probe + `requirements.txt` / `pyproject.toml` edits)
+- [ ] Quality checks — fix all issues
+- [ ] Commit message prepared
 
 ## Pull Request
+
+- [ ] PR review
+- [ ] PR summary prepared
