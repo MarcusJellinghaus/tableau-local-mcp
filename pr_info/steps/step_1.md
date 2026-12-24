@@ -85,14 +85,12 @@ Marker for `worksheet`:
 pytest.mark.xfail(
     strict=True,
     raises=AssertionError,
-    reason="#<N>: tableau_create_worksheet reads params.measure_filter, which CreateWorksheetInput lacks",
+    reason="#37: tableau_create_worksheet reads params.measure_filter, which CreateWorksheetInput lacks",
 )
 ```
 
 `raises=AssertionError` limits the expected failure to the XPath assertion; any other exception
-(wrong kwarg, `ValidationError`, fixture error) still fails the test. `#<N>` is the bug issue
-filed in step 0 (see summary). If no issue number was handed over, write one line to
-`pr_info/.blocked.txt` and stop.
+(wrong kwarg, `ValidationError`, fixture error) still fails the test. `#37` is the bug issue.
 
 ## ALGORITHM
 

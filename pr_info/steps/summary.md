@@ -32,9 +32,8 @@ Design decisions (KISS):
   `Error creating worksheet: AttributeError ...`. The issue forbids fixes, so its case is marked
   `xfail(strict=True)`; once the bug is fixed the case passes, strict xfail turns that into a
   failure, and the marker must be removed. The fix will also add `measure_filter` to the schema,
-  so the snapshot is regenerated in that fix commit. The bug gets its own issue, filed in
-  step 0 (below) before step 1's xfail lands; the xfail `reason` names that issue, so the
-  xfail is not the only record of the bug.
+  so the snapshot is regenerated in that fix commit. The bug is tracked in #37; the xfail
+  `reason` names #37, so the xfail is not the only record of the bug.
 - **Snapshot is a dict keyed by tool name**: `{name: {"inputSchema": ..., "annotations": ...}}`,
   written with `json.dumps(indent=2, sort_keys=True)`, so `sort_keys` gives the order by name.
   The test compares parsed JSON, not text, so CRLF checkouts on Windows don't matter.
@@ -65,13 +64,6 @@ job already runs `python -m pytest -rs tests`). No `tests/fixtures/` folder.
 
 ## Steps
 
-0. File the bug issue — owner: the supervisor of the implementation run, before step 1 starts.
-   With `github_issue_create` in `MarcusJellinghaus/tableau-local-mcp`, label `bug`: title
-   "tableau_create_worksheet fails: CreateWorksheetInput has no measure_filter", body naming
-   `params.measure_filter` read in `tableau_create_worksheet` and the
-   `Error creating worksheet: AttributeError ...` reply, and that the fix must regenerate
-   `tests/tool_snapshot.json` and remove the strict xfail in `tests/test_round_trips.py`.
-   Hand the issue number to step 1. No commit.
 1. Fixtures + round-trip tests — [step_1.md](./step_1.md)
 2. Tool schema snapshot — [step_2.md](./step_2.md)
 3. MCP client tests — [step_3.md](./step_3.md)
