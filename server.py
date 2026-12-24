@@ -1200,6 +1200,14 @@ async def tableau_save_workbook(params: SaveWorkbookInput) -> str:
                 "Use a read or modify tool first, then call save."
             )
 
+        if _mtime_ns(filepath) != _workbook_disk_state[filepath][0]:
+            _forget_workbook(filepath)
+            return (
+                f"Error: '{filepath}' changed on disk since it was read, or was removed. "
+                "Nothing was written and the in-memory edits were discarded. "
+                "Read the workbook again and redo the changes."
+            )
+
         output = os.path.expanduser(params.output_path) if params.output_path else filepath
 
         # Create backup
@@ -1253,8 +1261,7 @@ async def tableau_save_workbook(params: SaveWorkbookInput) -> str:
             tree.write(output, xml_declaration=True, encoding="utf-8", pretty_print=True)
 
         # Clear cache for this file
-        if filepath in _workbook_cache:
-            del _workbook_cache[filepath]
+        _forget_workbook(filepath)
 
         result = f"Workbook saved to `{output}`."
         if backup_path:

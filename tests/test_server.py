@@ -104,10 +104,28 @@ def test_read_sees_external_change(twb_path: Path) -> None:
 
 def test_external_change_with_unsaved_edits(twb_path: Path) -> None:
     _add_double(twb_path)
-    _external_write(twb_path, _with_profit(twb_path.read_bytes()))
+    changed = _with_profit(twb_path.read_bytes())
+    _external_write(twb_path, changed)
     result = _list_fields(twb_path)
     assert "Double" in result
     assert "Profit" not in result
+
+    assert _save(twb_path).startswith("Error")
+    assert twb_path.read_bytes() == changed
+    assert list(twb_path.parent.glob("*.bak")) == []
+
+    result = _list_fields(twb_path)
+    assert "Profit" in result
+    assert "Double" not in result
+
+
+def test_save_after_read_only_refuses_on_external_change(twb_path: Path) -> None:
+    _list_fields(twb_path)
+    changed = _with_profit(twb_path.read_bytes())
+    _external_write(twb_path, changed)
+    assert _save(twb_path).startswith("Error")
+    assert twb_path.read_bytes() == changed
+    assert list(twb_path.parent.glob("*.bak")) == []
 
 
 def test_read_after_file_removed_reports_not_found(twb_path: Path) -> None:
