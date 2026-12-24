@@ -9179,5 +9179,11 @@ async def tableau_remove_annotation(params: RemoveAnnotationInput) -> str:
 # Main
 # =============================================================================
 
-if __name__ == "__main__":
+
+def main() -> None:
+    """Run the MCP server over stdio."""
     mcp.run(transport="stdio")
+
+
+if __name__ == "__main__":
+    main()
