@@ -4,6 +4,7 @@ The tools are async; each test drives them with asyncio.run, so no pytest plugin
 """
 
 import asyncio
+import os
 import zipfile
 from pathlib import Path
 
@@ -15,6 +16,28 @@ import server
 EXPECTED_TOOL_COUNT = 80
 DELETE_SQL = 'DELETE FROM "public"."t" WHERE "Credit Limit" > 10'
 COUNT_SQL = 'SELECT COUNT(*) FROM "public"."t"'
+PROFIT_COLUMN = (
+    b"<column caption='Profit' datatype='real' name='[Profit]' role='measure'"
+    b" type='quantitative' />"
+)
+
+
+def _external_write(path: Path, data: bytes) -> None:
+    """Replace the file as another program would, with an mtime clearly later than before."""
+    old = path.stat()
+    path.write_bytes(data)
+    os.utime(path, ns=(old.st_atime_ns, old.st_mtime_ns + 1_000_000_000))
+
+
+def _with_profit(xml: bytes) -> bytes:
+    return xml.replace(b"</datasource>", PROFIT_COLUMN + b"</datasource>")
+
+
+def _list_fields(path: Path) -> str:
+    result: str = asyncio.run(
+        server.tableau_list_fields(server.DatasourceSelector(filepath=str(path)))
+    )
+    return result
 
 
 def _formulas(xml: bytes) -> list[str | None]:
@@ -71,6 +94,29 @@ def test_missing_file_is_reported_as_text(tmp_path: Path) -> None:
         )
     )
     assert "Error" in result
+
+
+def test_read_sees_external_change(twb_path: Path) -> None:
+    assert "Profit" not in _list_fields(twb_path)
+    _external_write(twb_path, _with_profit(twb_path.read_bytes()))
+    assert "Profit" in _list_fields(twb_path)
+
+
+def test_external_change_with_unsaved_edits(twb_path: Path) -> None:
+    _add_double(twb_path)
+    _external_write(twb_path, _with_profit(twb_path.read_bytes()))
+    result = _list_fields(twb_path)
+    assert "Double" in result
+    assert "Profit" not in result
+
+
+def test_read_after_file_removed_reports_not_found(twb_path: Path) -> None:
+    _list_fields(twb_path)
+    twb_path.unlink()
+    result = _list_fields(twb_path)
+    assert result.startswith("Error")
+    assert "File not found" in result
+    assert str(twb_path) not in server._workbook_cache
 
 
 def test_change_reaches_disk_only_on_save(twb_path: Path) -> None:

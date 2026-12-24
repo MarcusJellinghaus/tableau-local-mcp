@@ -24,10 +24,12 @@ MINIMAL_TWB = """<?xml version='1.0' encoding='utf-8'?>
 
 @pytest.fixture(autouse=True)
 def clear_workbook_cache() -> Iterator[None]:
-    """The server keeps parsed workbooks in a module-level cache."""
+    """The server keeps parsed workbooks and their disk state in module-level caches."""
     server._workbook_cache.clear()
+    server._workbook_disk_state.clear()
     yield
     server._workbook_cache.clear()
+    server._workbook_disk_state.clear()
 
 
 @pytest.fixture
