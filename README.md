@@ -171,18 +171,22 @@ source venv/bin/activate  # macOS/Linux
 # or: venv\Scripts\activate  # Windows
 ```
 
-### 3. Install dependencies
+### 3. Install the server
 
 ```bash
-pip install -r requirements.txt
+pip install .
 ```
+
+After updating the checkout, run `pip install .` again: the command runs an installed copy.
 
 ### 4. Verify installation
 
 ```bash
-python server.py
+tableau-local-mcp
 # Should start the MCP server via stdio (will wait for input from an MCP client)
 ```
+
+To run from the checkout instead, use `pip install -r requirements.txt`, then `python server.py`.
 
 ---
 
@@ -199,17 +203,20 @@ Add the server to your Claude Desktop configuration file:
 {
   "mcpServers": {
     "tableau_local": {
-      "command": "python",
-      "args": ["/absolute/path/to/tableau-local-mcp/server.py"],
+      "command": "tableau-local-mcp",
       "env": {}
     }
   }
 }
 ```
 
-> **Tip**: If using a virtual environment, point `command` to the venv's Python:
+> **Tip**: Claude Desktop doesn't see an activated virtual environment, so point `command` to the full, absolute path of the command. On macOS/Linux:
 > ```json
-> "command": "/absolute/path/to/tableau-local-mcp/venv/bin/python"
+> "command": "/absolute/path/to/tableau-local-mcp/venv/bin/tableau-local-mcp"
+> ```
+> On Windows (backslashes doubled because it is JSON):
+> ```json
+> "command": "C:\\path\\to\\tableau-local-mcp\\venv\\Scripts\\tableau-local-mcp.exe"
 > ```
 
 After saving, **restart Claude Desktop** to pick up the new server.
