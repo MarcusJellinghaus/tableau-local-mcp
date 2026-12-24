@@ -12,7 +12,7 @@ Read `pr_info/steps/summary.md` first. Step 1 is done: `tableau_query_hyper` run
 
 ## WHERE
 
-- `tests/test_server.py`: one new test, one assertion added to the step 1 `.hyper` test
+- `tests/test_server.py`: one new test
 - `server.py`: the import block (around line 52) and `tableau_query_hyper` (around line 2316)
 
 ## WHAT
@@ -26,14 +26,6 @@ def test_query_hyper_limit_applies_when_sql_mentions_limit(credit_limit_hyper: P
 ```
 
 This fails on the current code: it returns 50 rows.
-
-In `test_query_hyper_does_not_change_the_hyper_file`, pin the message for a write statement:
-
-```python
-    assert _query(credit_limit_hyper, DELETE_SQL) == "Query returned 0 rows."
-```
-
-(This replaces the bare `_query(credit_limit_hyper, DELETE_SQL)` call.)
 
 ### Implementation (`server.py`)
 
@@ -97,12 +89,9 @@ format rows as Markdown (unchanged)
 `rows` is a `list` of row lists, as before. The tool's return value (Markdown text or `Error ...`
 text) is unchanged.
 
-If the `DELETE` now returns `Error ...` text instead of "Query returned 0 rows.", write one line to
-`pr_info/.blocked.txt` and stop.
-
 ## TESTS
 
-- Write: `tests/test_server.py` (the new test and the added assertion above).
+- Write: `tests/test_server.py` (the new test above).
 - Slow / integration tests: none (the project defines no markers; the Hyper tests run in the normal
   suite).
 - Run the whole `tests/` folder; all step 1 tests and the existing `test_query_hyper` must still pass.

@@ -52,7 +52,7 @@ def _query(path: Path, sql: str, limit: int = 100) -> str:
 
 def test_query_hyper_does_not_change_the_hyper_file(credit_limit_hyper: Path) -> None:
     original = credit_limit_hyper.read_bytes()
-    _query(credit_limit_hyper, DELETE_SQL)
+    assert _query(credit_limit_hyper, DELETE_SQL) == "Query returned 0 rows."
     assert credit_limit_hyper.read_bytes() == original
     with (
         server._get_hyper_process() as hyper,
@@ -70,6 +70,11 @@ def test_query_hyper_does_not_change_the_twbx_extract(credit_limit_hyper: Path, 
 
 Both fail on the current code: `DELETE_SQL` contains "Limit", so no LIMIT is appended and the `DELETE`
 runs on the original file or the cached extract.
+
+The `.hyper` test also pins the message for a write statement, so it fails if the tool returns
+`Error ...` (for example before the copy is made or while the temp folder is deleted). If the `DELETE`
+returns `Error ...` instead of "Query returned 0 rows." after the implementation, write one line to
+`pr_info/.blocked.txt` and stop.
 
 ### Implementation
 
