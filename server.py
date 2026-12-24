@@ -3995,6 +3995,10 @@ class CreateWorksheetInput(BaseModel):
         default_factory=list,
         description="Field names for Detail / Level of Detail encoding",
     )
+    measure_filter: List[str] = Field(
+        default_factory=list,
+        description="Measure field names to show as a Measure Names / Measure Values text grid. Adds Measure Names to Columns, a Measure Names filter, Text = Measure Values, and forces mark type Square.",
+    )
     title: str = Field(None, description="Worksheet title text")
     hidden: bool = Field(True, description="Whether the window is hidden (used in dashboards). Default True.")
 
