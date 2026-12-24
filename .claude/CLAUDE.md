@@ -2,7 +2,7 @@
 
 `tableau-local-mcp` is an MCP server that reads, modifies and queries local Tableau workbooks (`.twb`, `.twbx`, `.hyper`). It is a fork of `Evgenzh2007/tableau-local-mcp`. Issues, branches and PRs belong in `MarcusJellinghaus/tableau-local-mcp`, never in the upstream repository.
 
-`server.py` has over 9,000 lines. Never read it whole: use `list_symbols`, `search_files` and line ranges.
+`src/tableau_local_mcp/server.py` has over 9,000 lines. Never read it whole: use `list_symbols`, `search_files` and line ranges.
 
 Never commit workbooks or extracts: they may hold customer data and credentials.
 
@@ -80,7 +80,7 @@ Sibling repos are readable in full via the reference tools and `git` with `refer
 
 ## Code quality checks
 
-There is no test suite, formatter or CI yet, and mypy and ruff report many existing findings in `server.py`. Don't fix or reformat code you weren't asked to change.
+Tests run with `run_pytest_check`; there is no formatter or linter yet. mypy and ruff report many existing findings in `src/tableau_local_mcp/server.py`. Don't fix or reformat code you weren't asked to change.
 
 After a code change, check the behaviour you changed with a [scratch probe](#scratch-probes).
 
