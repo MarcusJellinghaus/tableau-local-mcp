@@ -2025,6 +2025,12 @@
               "default": "Automatic",
               "type": "string"
             },
+            "measure_filter": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
             "rows": {
               "items": {
                 "type": "string"

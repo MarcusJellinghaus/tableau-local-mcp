@@ -41,14 +41,6 @@ CASES = [
         {"worksheet_name": "By Region", "rows": ["Region"], "cols": ["Amount"]},
         ".//worksheet[@name='By Region']",
         id="worksheet",
-        marks=pytest.mark.xfail(
-            strict=True,
-            raises=AssertionError,
-            reason=(
-                "#37: tableau_create_worksheet reads params.measure_filter,"
-                " which CreateWorksheetInput lacks"
-            ),
-        ),
     ),
     pytest.param(
         server.tableau_create_dashboard,
