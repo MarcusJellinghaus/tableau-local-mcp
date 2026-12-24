@@ -21,7 +21,6 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.11"
-      - name: Install the server and pytest
-        run: python -m pip install . pytest
-      # `python -m pytest` puts the checkout on sys.path, so the tests import ./server.py.
+      - name: Install the server with dev extras
+        run: python -m pip install ".[dev]"
       - run: python -m pytest -rs tests
