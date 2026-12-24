@@ -503,6 +503,9 @@ _workbook_disk_state: dict[str, tuple[int, bytes]] = {}
 # Cache for extracted .hyper file paths from .twbx files
 _hyper_extract_cache: dict[str, str] = {}
 
+# st_mtime_ns of each .twbx when its extract in _hyper_extract_cache was taken
+_hyper_extract_mtime_cache: dict[str, int] = {}
+
 # Writable temp directory for Hyper engine logs
 _hyper_log_dir: Optional[str] = None
 
@@ -525,6 +528,7 @@ def _resolve_hyper_path(filepath: str) -> str:
     """
     Resolve a .hyper or .twbx path to the actual .hyper file path.
     For .twbx files, extracts the .hyper file to a temp directory (cached).
+    The extract is taken again when the .twbx changed on disk.
     """
     filepath = os.path.expanduser(filepath)
     if not os.path.exists(filepath):
@@ -534,9 +538,12 @@ def _resolve_hyper_path(filepath: str) -> str:
         return filepath
 
     # .twbx — extract the .hyper file
+    mtime = _mtime_ns(filepath)
+    if mtime is None:
+        raise FileNotFoundError(f"File not found: {filepath}")
     if filepath in _hyper_extract_cache:
         cached = _hyper_extract_cache[filepath]
-        if os.path.exists(cached):
+        if os.path.exists(cached) and _hyper_extract_mtime_cache[filepath] == mtime:
             return cached
 
     with zipfile.ZipFile(filepath, "r") as z:
@@ -551,6 +558,7 @@ def _resolve_hyper_path(filepath: str) -> str:
         z.extract(hyper_names[0], tmpdir)
         hyper_path = os.path.join(tmpdir, hyper_names[0])
         _hyper_extract_cache[filepath] = hyper_path
+        _hyper_extract_mtime_cache[filepath] = mtime
         return hyper_path
 
 
