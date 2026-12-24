@@ -89,8 +89,9 @@ pytest.mark.xfail(
 )
 ```
 
-`raises=AssertionError` limits the expected failure to the XPath assertion; any other exception
-(wrong kwarg, `ValidationError`, fixture error) still fails the test. `#37` is the bug issue.
+`raises=AssertionError` limits the expected failure to assertion failures (the XPath assertion,
+and the `.bak` check in `_save`); any other exception (wrong kwarg, `ValidationError`, fixture
+error) still fails the test. `#37` is the bug issue.
 
 ## ALGORITHM
 
