@@ -2345,8 +2345,9 @@ async def tableau_query_hyper(params: HyperQueryInput) -> str:
         if "LIMIT" not in sql_upper:
             sql = f"{sql} LIMIT {params.limit}"
 
-        with _get_hyper_process() as hyper:
-            with Connection(endpoint=hyper.endpoint, database=hyper_path) as conn:
+        with tempfile.TemporaryDirectory() as tmpdir, _get_hyper_process() as hyper:
+            query_path = shutil.copy(hyper_path, tmpdir)
+            with Connection(endpoint=hyper.endpoint, database=query_path) as conn:
                 # Execute the query
                 result = conn.execute_list_query(sql)
                 rows = list(result)
