@@ -102,3 +102,14 @@ def test_twbx_round_trip_keeps_hyper_extract(
         )
     )
     assert "| 50 |" in result
+
+
+def test_create_worksheet_unknown_measure_filter(rich_twb_path: Path) -> None:
+    result = asyncio.run(
+        server.tableau_create_worksheet(
+            server.CreateWorksheetInput(
+                filepath=str(rich_twb_path), worksheet_name="Grid", measure_filter=["Nope"]
+            )
+        )
+    )
+    assert result.startswith("Error: Could not resolve fields:")

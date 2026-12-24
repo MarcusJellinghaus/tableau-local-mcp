@@ -4833,7 +4833,9 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
         ds_caption = ds_elem.get("caption", ds_name)
 
         # Collect all fields that need resolution
-        all_field_names = list(params.rows) + list(params.cols) + list(params.detail)
+        all_field_names = (
+            list(params.rows) + list(params.cols) + list(params.detail) + list(params.measure_filter)
+        )
         if params.color:
             all_field_names.append(params.color)
         if params.size:
@@ -4886,45 +4888,34 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
         deps.set("datasource", ds_name)
         
         # Determine if we need to auto-configure Measure Names/Values
-        measure_filter_refs = []
-        if params.measure_filter:
-            # We must resolve all these fields to measure their refs
-            for mf in params.measure_filter:
-                if mf not in resolved:
-                    res = _resolve_field_full(mf, ds_elem, ds_name)
-                    if res:
-                        resolved[mf] = res
-                
-                if mf in resolved:
-                    measure_filter_refs.append(resolved[mf]["qualified_ref"])
-                    
-            if measure_filter_refs:
-                # Force Mark Type to Square for a grid
-                params.mark_type = "square"
-                # Add Measure Names to cols if not already in cols or rows
-                if "[:Measure Names]" not in params.cols and "[:Measure Names]" not in params.rows:
-                    params.cols.append("[:Measure Names]")
-                # Add explicit dependency if missing
-                if "[:Measure Names]" not in resolved:
-                    resolved["[:Measure Names]"] = {
-                        "qualified_ref": f"[{ds_name}].[:Measure Names]",
-                        "internal_name": "[:Measure Names]",
-                        "qualified_name": "[:Measure Names]",
-                        "derivation": "None",
-                        "ci_type": "nominal",
-                        "column_elem": etree.Element("column", {"name": "[:Measure Names]", "role": "dimension", "type": "nominal"})
-                    }
-                if "[Multiple Values]" not in resolved:
-                    resolved["[Multiple Values]"] = {
-                        "qualified_ref": f"[{ds_name}].[Multiple Values]",
-                        "internal_name": "[Multiple Values]",
-                        "qualified_name": "[Multiple Values]",
-                        "derivation": "None",
-                        "ci_type": "quantitative",
-                        "column_elem": etree.Element("column", {"name": "[Multiple Values]", "role": "measure", "type": "quantitative"})
-                    }
-                # Force Text encoding to [Multiple Values]
-                params.label = "[Multiple Values]"
+        measure_filter_refs = [resolved[mf]["qualified_ref"] for mf in params.measure_filter]
+        if measure_filter_refs:
+            # Force Mark Type to Square for a grid
+            params.mark_type = "square"
+            # Add Measure Names to cols if not already in cols or rows
+            if "[:Measure Names]" not in params.cols and "[:Measure Names]" not in params.rows:
+                params.cols.append("[:Measure Names]")
+            # Add explicit dependency if missing
+            if "[:Measure Names]" not in resolved:
+                resolved["[:Measure Names]"] = {
+                    "qualified_ref": f"[{ds_name}].[:Measure Names]",
+                    "internal_name": "[:Measure Names]",
+                    "qualified_name": "[:Measure Names]",
+                    "derivation": "None",
+                    "ci_type": "nominal",
+                    "column_elem": etree.Element("column", {"name": "[:Measure Names]", "role": "dimension", "type": "nominal"})
+                }
+            if "[Multiple Values]" not in resolved:
+                resolved["[Multiple Values]"] = {
+                    "qualified_ref": f"[{ds_name}].[Multiple Values]",
+                    "internal_name": "[Multiple Values]",
+                    "qualified_name": "[Multiple Values]",
+                    "derivation": "None",
+                    "ci_type": "quantitative",
+                    "column_elem": etree.Element("column", {"name": "[Multiple Values]", "role": "measure", "type": "quantitative"})
+                }
+            # Force Text encoding to [Multiple Values]
+            params.label = "[Multiple Values]"
 
         # Add column definitions and column-instances for all resolved fields
         added_columns = set()
