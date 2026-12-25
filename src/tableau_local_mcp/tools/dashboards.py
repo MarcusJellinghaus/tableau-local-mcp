@@ -1,10 +1,6 @@
-# mypy: ignore-errors
-# ruff: noqa: D101, D103, F541, UP006, UP035, UP045
-# pylint: disable=f-string-without-interpolation
 """MCP tools that create, modify, rename, remove and list dashboards."""
 
 import os
-from typing import List, Optional
 
 from lxml import etree
 from pydantic import BaseModel, Field
@@ -15,6 +11,8 @@ from tableau_local_mcp.workbook_io import _parse_workbook
 
 
 class DashboardZoneInput(BaseModel):
+    """Placement of one worksheet on the new dashboard."""
+
     worksheet_name: str = Field(..., description="Name of existing worksheet to place")
     x: int = Field(default=0, description="X position (0-100000 range, Tableau units)")
     y: int = Field(default=0, description="Y position (0-100000 range)")
@@ -23,6 +21,8 @@ class DashboardZoneInput(BaseModel):
 
 
 class CreateDashboardInput(BaseModel):
+    """Input for creating a dashboard."""
+
     filepath: str = Field(
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
@@ -31,7 +31,7 @@ class CreateDashboardInput(BaseModel):
     )
     width: int = Field(default=1200, description="Dashboard width in pixels")
     height: int = Field(default=900, description="Dashboard height in pixels")
-    worksheets: List[DashboardZoneInput] = Field(
+    worksheets: list[DashboardZoneInput] = Field(
         default=[],
         description="List of worksheets to place on dashboard with positions",
     )
@@ -39,7 +39,7 @@ class CreateDashboardInput(BaseModel):
         default="vertical",
         description="Auto-layout mode: 'vertical' (stack top-to-bottom), 'horizontal' (side-by-side), 'custom' (use x/y/w/h from each zone)",
     )
-    title: Optional[str] = Field(default=None, description="Dashboard title text")
+    title: str | None = Field(default=None, description="Dashboard title text")
     show_title: bool = Field(default=True, description="Show the dashboard title")
 
 
@@ -52,6 +52,11 @@ class CreateDashboardInput(BaseModel):
     ),
 )
 async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
+    """Create a dashboard with worksheet zones.
+
+    Returns:
+        Markdown confirmation, or an error message.
+    """
     try:
         tree = _parse_workbook(params.filepath)
         root = tree.getroot()
@@ -66,7 +71,7 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
         existing_ws = {ws.get("name") for ws in root.findall(".//worksheet")}
         for wz in params.worksheets:
             if wz.worksheet_name not in existing_ws:
-                return f"Error: Worksheet '{wz.worksheet_name}' not found. Available: {', '.join(existing_ws)}"
+                return f"Error: Worksheet '{wz.worksheet_name}' not found. Available: {', '.join(existing_ws)}"  # type: ignore[arg-type]  # a fallback name would change behaviour
 
         # Find dashboards container
         dashboards_container = root.find(".//dashboards")
@@ -253,27 +258,29 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
 
 
 class ModifyDashboardInput(BaseModel):
+    """Input for changing a dashboard's size, title or zones."""
+
     filepath: str = Field(
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
     dashboard_name: str = Field(..., description="Name of the dashboard")
-    new_width: Optional[int] = Field(
+    new_width: int | None = Field(
         default=None, description="New dashboard width in pixels"
     )
-    new_height: Optional[int] = Field(
+    new_height: int | None = Field(
         default=None, description="New dashboard height in pixels"
     )
-    add_worksheet: Optional[str] = Field(
+    add_worksheet: str | None = Field(
         default=None, description="Worksheet name to add to the dashboard"
     )
     add_ws_x: int = Field(default=0, description="X position for added worksheet")
     add_ws_y: int = Field(default=0, description="Y position for added worksheet")
     add_ws_w: int = Field(default=100000, description="Width for added worksheet")
     add_ws_h: int = Field(default=50000, description="Height for added worksheet")
-    remove_zone_id: Optional[str] = Field(
+    remove_zone_id: str | None = Field(
         default=None, description="Zone ID to remove from dashboard"
     )
-    title: Optional[str] = Field(default=None, description="Set dashboard title text")
+    title: str | None = Field(default=None, description="Set dashboard title text")
 
 
 @mcp.tool(
@@ -284,6 +291,11 @@ class ModifyDashboardInput(BaseModel):
     ),
 )
 async def tableau_modify_dashboard(params: ModifyDashboardInput) -> str:
+    """Resize a dashboard, add or remove a zone, or set its title.
+
+    Returns:
+        Markdown list of the changes, or an error message.
+    """
     try:
         tree = _parse_workbook(params.filepath)
         root = tree.getroot()
@@ -350,7 +362,9 @@ async def tableau_modify_dashboard(params: ModifyDashboardInput) -> str:
             removed = False
             for zone in db.findall(".//zone"):
                 if zone.get("id") == params.remove_zone_id:
-                    zone.getparent().remove(zone)
+                    parent = zone.getparent()
+                    if parent is not None:
+                        parent.remove(zone)
                     removed = True
                     changes.append(f"Removed zone {params.remove_zone_id}")
                     break
@@ -380,13 +394,15 @@ async def tableau_modify_dashboard(params: ModifyDashboardInput) -> str:
             f"✅ Modified dashboard **{params.dashboard_name}**\n\n"
             + "\n".join(f"- {c}" for c in changes)
             + "\n\n"
-            f"**Important:** Call `tableau_save_workbook` to persist this change."
+            "**Important:** Call `tableau_save_workbook` to persist this change."
         )
     except Exception as e:
         return f"Error: {type(e).__name__}: {e}"
 
 
 class RenameDashboardInput(BaseModel):
+    """Input for renaming a dashboard."""
+
     filepath: str = Field(
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
@@ -399,6 +415,11 @@ class RenameDashboardInput(BaseModel):
     description="Rename a dashboard and update all references (windows, actions).",
 )
 async def tableau_rename_dashboard(params: RenameDashboardInput) -> str:
+    """Rename a dashboard and the windows and actions that refer to it.
+
+    Returns:
+        Markdown confirmation with the reference count, or an error message.
+    """
     try:
         tree = _parse_workbook(params.filepath)
         root = tree.getroot()
@@ -444,6 +465,8 @@ async def tableau_rename_dashboard(params: RenameDashboardInput) -> str:
 
 
 class RemoveDashboardInput(BaseModel):
+    """Input for removing a dashboard."""
+
     filepath: str = Field(
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
@@ -455,6 +478,11 @@ class RemoveDashboardInput(BaseModel):
     description="Remove a dashboard from the workbook, including its window entry and device layouts.",
 )
 async def tableau_remove_dashboard(params: RemoveDashboardInput) -> str:
+    """Remove a dashboard and its window entry.
+
+    Returns:
+        Markdown confirmation, or an error message.
+    """
     try:
         tree = _parse_workbook(params.filepath)
         root = tree.getroot()
@@ -492,6 +520,8 @@ async def tableau_remove_dashboard(params: RemoveDashboardInput) -> str:
 
 
 class ListDashboardsInput(BaseModel):
+    """Input for listing a workbook's dashboards."""
+
     filepath: str = Field(
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
@@ -502,6 +532,11 @@ class ListDashboardsInput(BaseModel):
     description="List all dashboards in a workbook with size and zone info.",
 )
 async def tableau_list_dashboards(params: ListDashboardsInput) -> str:
+    """List the workbook's dashboards with size and zone counts.
+
+    Returns:
+        Markdown list of dashboards, or a message that there are none.
+    """
     try:
         tree = _parse_workbook(params.filepath)
         root = tree.getroot()

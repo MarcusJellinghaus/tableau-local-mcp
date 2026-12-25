@@ -1,12 +1,10 @@
-# mypy: ignore-errors
-# ruff: noqa: ANN001, ANN202, D101, D103, DOC201, F541, UP045
-# pylint: disable=f-string-without-interpolation
 """MCP tools that place, size and arrange zones on dashboards."""
 
 import os
-from typing import Optional
+from typing import Any
 
 from lxml import etree
+from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
@@ -16,6 +14,8 @@ from tableau_local_mcp.xml_helpers import _find_column_in_ds, _find_ws_datasourc
 
 
 class AddDashboardObjectInput(BaseModel):
+    """Input for adding a non-worksheet object to a dashboard."""
+
     filepath: str = Field(
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
@@ -23,20 +23,20 @@ class AddDashboardObjectInput(BaseModel):
     object_type: str = Field(
         ..., description="Object type: 'text', 'blank', 'image', 'web', 'title'"
     )
-    text_content: Optional[str] = Field(
+    text_content: str | None = Field(
         default=None,
         description="For 'text'/'title': the text content (supports <b>, <i> tags)",
     )
-    url: Optional[str] = Field(default=None, description="For 'web'/'image': the URL")
+    url: str | None = Field(default=None, description="For 'web'/'image': the URL")
     x: int = Field(default=0, description="X position (Tableau units, 0-100000)")
     y: int = Field(default=0, description="Y position")
     w: int = Field(default=100000, description="Width")
     h: int = Field(default=10000, description="Height")
-    background_color: Optional[str] = Field(
+    background_color: str | None = Field(
         default=None, description="Background color (hex)"
     )
-    font_size: Optional[str] = Field(default=None, description="Font size for text")
-    font_color: Optional[str] = Field(
+    font_size: str | None = Field(default=None, description="Font size for text")
+    font_color: str | None = Field(
         default=None, description="Font color (hex) for text"
     )
 
@@ -49,6 +49,11 @@ class AddDashboardObjectInput(BaseModel):
     ),
 )
 async def tableau_add_dashboard_object(params: AddDashboardObjectInput) -> str:
+    """Add a text, title, blank, image or web zone to a dashboard.
+
+    Returns:
+        Markdown confirmation with the new zone ID, or an error message.
+    """
     try:
         tree = _parse_workbook(params.filepath)
         root = tree.getroot()
@@ -139,6 +144,8 @@ async def tableau_add_dashboard_object(params: AddDashboardObjectInput) -> str:
 
 
 class AddDashboardFilterInput(BaseModel):
+    """Input for adding a quick filter card to a dashboard."""
+
     filepath: str = Field(
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
@@ -159,6 +166,11 @@ class AddDashboardFilterInput(BaseModel):
     description="Add a quick filter card to a dashboard, exposing a worksheet filter as an interactive control.",
 )
 async def tableau_add_dashboard_filter(params: AddDashboardFilterInput) -> str:
+    """Add a quick filter zone for a worksheet field to a dashboard.
+
+    Returns:
+        Markdown confirmation with the new zone ID, or an error message.
+    """
     try:
         tree = _parse_workbook(params.filepath)
         root = tree.getroot()
@@ -171,21 +183,15 @@ async def tableau_add_dashboard_filter(params: AddDashboardFilterInput) -> str:
         if db is None:
             return f"Error: Dashboard '{params.dashboard_name}' not found."
 
-        # Verify worksheet exists
-        ws_found = False
-        for w in root.findall(".//worksheet"):
-            if w.get("name") == params.worksheet_name:
-                ws_found = True
-                break
-        if not ws_found:
-            return f"Error: Worksheet '{params.worksheet_name}' not found."
-
-        # Resolve field reference
         ws = None
         for w in root.findall(".//worksheet"):
             if w.get("name") == params.worksheet_name:
                 ws = w
                 break
+        if ws is None:
+            return f"Error: Worksheet '{params.worksheet_name}' not found."
+
+        # Resolve field reference
         ds, ds_name = _find_ws_datasource(root, ws)
         col = _find_column_in_ds(ds, params.field_name)
         if col is None:
@@ -227,6 +233,8 @@ async def tableau_add_dashboard_filter(params: AddDashboardFilterInput) -> str:
 
 
 class AddDashboardContainerInput(BaseModel):
+    """Input for adding a layout container to a dashboard."""
+
     filepath: str = Field(
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
@@ -245,6 +253,11 @@ class AddDashboardContainerInput(BaseModel):
     description="Add a horizontal or vertical layout container to a dashboard for organizing worksheet zones.",
 )
 async def tableau_add_dashboard_container(params: AddDashboardContainerInput) -> str:
+    """Add a horizontal or vertical layout container zone to a dashboard.
+
+    Returns:
+        Markdown confirmation with the new zone ID, or an error message.
+    """
     try:
         tree = _parse_workbook(params.filepath)
         root = tree.getroot()
@@ -297,21 +310,23 @@ async def tableau_add_dashboard_container(params: AddDashboardContainerInput) ->
 
 
 class SetDashboardLayoutInput(BaseModel):
+    """Input for moving or resizing a dashboard zone."""
+
     filepath: str = Field(
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
     dashboard_name: str = Field(..., description="Name of the dashboard")
-    zone_id: Optional[str] = Field(
+    zone_id: str | None = Field(
         default=None,
         description="Zone ID to reposition/resize. Get from tableau_analyze_visuals.",
     )
-    zone_name: Optional[str] = Field(
+    zone_name: str | None = Field(
         default=None, description="Or: worksheet/object name to find the zone"
     )
-    x: Optional[int] = Field(default=None, description="New X position")
-    y: Optional[int] = Field(default=None, description="New Y position")
-    w: Optional[int] = Field(default=None, description="New width")
-    h: Optional[int] = Field(default=None, description="New height")
+    x: int | None = Field(default=None, description="New X position")
+    y: int | None = Field(default=None, description="New Y position")
+    w: int | None = Field(default=None, description="New width")
+    h: int | None = Field(default=None, description="New height")
 
 
 @mcp.tool(
@@ -319,6 +334,11 @@ class SetDashboardLayoutInput(BaseModel):
     description="Reposition or resize a zone in a dashboard. Specify zone by ID or worksheet name.",
 )
 async def tableau_set_dashboard_layout(params: SetDashboardLayoutInput) -> str:
+    """Move or resize a dashboard zone found by ID or name.
+
+    Returns:
+        Markdown list of the changes, a no-change notice, or an error message.
+    """
     try:
         tree = _parse_workbook(params.filepath)
         root = tree.getroot()
@@ -372,32 +392,26 @@ async def tableau_set_dashboard_layout(params: SetDashboardLayoutInput) -> str:
             f"✅ Updated layout for zone **{zone_label}** in **{params.dashboard_name}**\n\n"
             + "\n".join(f"- {c}" for c in changes)
             + "\n\n"
-            f"**Important:** Call `tableau_save_workbook` to persist."
+            "**Important:** Call `tableau_save_workbook` to persist."
         )
     except Exception as e:
         return f"Error: {type(e).__name__}: {e}"
 
 
 class SetDashboardDeviceInput(BaseModel):
+    """Input for setting a dashboard's size mode."""
+
     filepath: str = Field(
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
     dashboard_name: str = Field(..., description="Name of the dashboard")
     size_type: str = Field(default="fixed", description="'fixed', 'automatic', 'range'")
-    width: Optional[int] = Field(
-        default=None, description="Width in pixels (for fixed)"
-    )
-    height: Optional[int] = Field(
-        default=None, description="Height in pixels (for fixed)"
-    )
-    min_width: Optional[int] = Field(default=None, description="Min width (for range)")
-    max_width: Optional[int] = Field(default=None, description="Max width (for range)")
-    min_height: Optional[int] = Field(
-        default=None, description="Min height (for range)"
-    )
-    max_height: Optional[int] = Field(
-        default=None, description="Max height (for range)"
-    )
+    width: int | None = Field(default=None, description="Width in pixels (for fixed)")
+    height: int | None = Field(default=None, description="Height in pixels (for fixed)")
+    min_width: int | None = Field(default=None, description="Min width (for range)")
+    max_width: int | None = Field(default=None, description="Max width (for range)")
+    min_height: int | None = Field(default=None, description="Min height (for range)")
+    max_height: int | None = Field(default=None, description="Max height (for range)")
 
 
 @mcp.tool(
@@ -405,6 +419,11 @@ class SetDashboardDeviceInput(BaseModel):
     description="Set the dashboard size mode: fixed (specific pixels), automatic (fits window), or range (min/max bounds).",
 )
 async def tableau_set_dashboard_size(params: SetDashboardDeviceInput) -> str:
+    """Set a dashboard's size mode to fixed, automatic or range.
+
+    Returns:
+        Markdown confirmation with the new size, or an error message.
+    """
     try:
         tree = _parse_workbook(params.filepath)
         root = tree.getroot()
@@ -470,7 +489,7 @@ class BuildLayoutTreeInput(BaseModel):
     dashboard_name: str = Field(
         ..., description="Name of the dashboard to rebuild", min_length=1
     )
-    layout_tree: dict = Field(
+    layout_tree: dict[Any, Any] = Field(
         ...,
         description=(
             "A dictionary representing the root container. "
@@ -481,16 +500,18 @@ class BuildLayoutTreeInput(BaseModel):
 
 @mcp.tool(
     name="tableau_build_layout_tree",
-    annotations={
-        "title": "Build Hierarchical Layout Tree",
-        "readOnlyHint": False,
-    },
+    annotations=ToolAnnotations(
+        title="Build Hierarchical Layout Tree", readOnlyHint=False
+    ),
 )
 async def tableau_build_layout_tree(params: BuildLayoutTreeInput) -> str:
     """Rebuild a dashboard's layout using a hierarchical tree structure.
 
     Replaces the entire <zones> structure of an existing dashboard with
     a nested tree of 'vert' and 'horz' containers, worksheets, and filters.
+
+    Returns:
+        Markdown confirmation, or a one-line error message.
     """
     try:
         tree = _parse_workbook(params.filepath)
@@ -507,7 +528,9 @@ async def tableau_build_layout_tree(params: BuildLayoutTreeInput) -> str:
         zones = etree.SubElement(dash, "zones")
         next_id = [1000]  # Start high to avoid conflicts
 
-        def _build_zone(node, parent, next_id_ref):
+        def _build_zone(
+            node: dict[str, Any], parent: etree._Element, next_id_ref: list[int]
+        ) -> None:
             zone_type = node.get("type", "vert")
             z = etree.SubElement(parent, "zone")
             z.set("id", str(next_id_ref[0]))
