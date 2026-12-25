@@ -11,7 +11,7 @@ from pathlib import Path
 from lxml import etree
 from tableauhyperapi import Connection, CreateMode
 
-from tableau_local_mcp import app, hyper_engine, server, state
+from tableau_local_mcp import app, hyper_engine, models_common, server, state
 
 EXPECTED_TOOL_COUNT = 80
 DELETE_SQL = 'DELETE FROM "public"."t" WHERE "Credit Limit" > 10'
@@ -35,7 +35,7 @@ def _with_profit(xml: bytes) -> bytes:
 
 def _list_fields(path: Path) -> str:
     result: str = asyncio.run(
-        server.tableau_list_fields(server.DatasourceSelector(filepath=str(path)))
+        server.tableau_list_fields(models_common.DatasourceSelector(filepath=str(path)))
     )
     return result
 
@@ -81,7 +81,9 @@ def test_all_tools_are_registered_with_prefix_and_description() -> None:
 
 def test_list_fields(twb_path: Path) -> None:
     result = asyncio.run(
-        server.tableau_list_fields(server.DatasourceSelector(filepath=str(twb_path)))
+        server.tableau_list_fields(
+            models_common.DatasourceSelector(filepath=str(twb_path))
+        )
     )
     assert "Amount" in result
     assert "Region" in result
@@ -90,7 +92,7 @@ def test_list_fields(twb_path: Path) -> None:
 def test_missing_file_is_reported_as_text(tmp_path: Path) -> None:
     result = asyncio.run(
         server.tableau_list_fields(
-            server.DatasourceSelector(filepath=str(tmp_path / "missing.twb"))
+            models_common.DatasourceSelector(filepath=str(tmp_path / "missing.twb"))
         )
     )
     assert "Error" in result

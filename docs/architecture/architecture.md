@@ -3,8 +3,20 @@
 `/implementation_review` checks changes against this file.
 
 An MCP server (stdio) that lets an AI assistant read, modify and query Tableau workbooks on the local
-disk. Everything is in `src/tableau_local_mcp/server.py`: the `FastMCP` instance, pydantic input models, caches, helpers and
-80 tools.
+disk.
+
+`src/tableau_local_mcp/server.py` holds the 80 tools, their pydantic input models, the remaining
+helpers and `main()`. The shared core sits in flat modules beside it:
+
+- `app.py`: the `FastMCP` instance the tools register on
+- `state.py`: the caches, cleared in place, never rebound
+- `workbook_io.py`: locate, parse and cache workbooks
+- `hyper_engine.py`: the Hyper process and `.hyper` extract paths
+- `xml_helpers.py`: shared XML lookups and `_insert_in_ds_order`
+- `models_common.py`: input models shared by several tools
+
+Imports run one way: `server` → core modules, `hyper_engine` → `workbook_io` → `state`.
+No core module imports `server`.
 
 ## Data flow
 
