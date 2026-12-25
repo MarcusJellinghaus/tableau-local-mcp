@@ -55,7 +55,8 @@ async def tableau_read_workbook_structure(params: ReadWorkbookInput) -> str:
         ]
 
         # --- Datasources ---
-        datasources = root.findall(".//datasource")
+        # Top level only: worksheets repeat each datasource they use as a reference.
+        datasources = root.findall("./datasources/datasource")
         lines.append(f"## Datasources ({len(datasources)})\n")
         for ds in datasources:
             caption = ds.get("caption", ds.get("name", "unnamed"))
@@ -75,10 +76,13 @@ async def tableau_read_workbook_structure(params: ReadWorkbookInput) -> str:
             if conn_filename:
                 lines.append(f"  - File: `{conn_filename}`")
 
-            # Count calculated fields
-            calcs = ds.findall(".//column[@calculation]")
-            if calcs:
-                lines.append(f"  - Calculated fields: {len(calcs)}")
+            # Parameters also hold a <calculation>; they are listed below instead.
+            if ds_name != "Parameters":
+                calcs = [
+                    c for c in ds.findall("column") if c.find("calculation") is not None
+                ]
+                if calcs:
+                    lines.append(f"  - Calculated fields: {len(calcs)}")
 
         # --- Worksheets ---
         worksheets = root.findall(".//worksheet")
