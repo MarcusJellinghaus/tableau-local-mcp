@@ -1,20 +1,25 @@
-# mypy: ignore-errors
-# ruff: noqa: ANN001, ANN202, D205, D209, D212, DOC201, DOC501, S105, UP045
 """Shared helpers for finding and inserting elements in workbook XML."""
 
 import re
-from typing import Optional
+from typing import Any
 
 from lxml import etree
 
 
 def _find_datasource(
-    tree: etree._ElementTree, datasource_name: Optional[str]
+    tree: etree._ElementTree, datasource_name: str | None
 ) -> tuple[etree._Element, str]:
-    """
-    Find a datasource element by name. If name is None and there's exactly
-    one non-Parameters datasource, return it automatically.
-    Returns (datasource_element, datasource_caption_or_name).
+    """Find a datasource element by name.
+
+    If name is None and there's exactly one non-Parameters datasource, it is
+    returned automatically.
+
+    Returns:
+        (datasource_element, datasource_caption_or_name).
+
+    Raises:
+        ValueError: If the workbook has no datasources, the name is missing or
+            ambiguous, or no datasource matches it.
     """
     root = tree.getroot()
     all_ds = root.findall(".//datasource")
@@ -72,7 +77,11 @@ def _find_datasource(
 
 
 def _sanitize_field_name(name: str) -> str:
-    """Convert a display name to a Tableau internal column name like [Calculation_XXX]."""
+    """Convert a display name to a Tableau internal column name.
+
+    Returns:
+        The internal column name, like [Calculation_XXX].
+    """
     safe = re.sub(r"[^a-zA-Z0-9_]", "_", name)
     return f"[Calculation_{safe}]"
 
@@ -117,7 +126,8 @@ def _insert_in_ds_order(ds: etree._Element, tag: str) -> etree._Element:
     finds the right insertion point by checking what elements already exist
     and placing the new element after the last element of the same or earlier type.
 
-    Returns the newly created element (already inserted into ds).
+    Returns:
+        The newly created element (already inserted into ds).
     """
     # Find the index of this tag in the order
     try:
@@ -163,10 +173,14 @@ _PREFIX_TO_DERIVATION = {
 }
 
 
-def _resolve_field_full(simple_name: str, ds_elem, ds_name: str):
+def _resolve_field_full(
+    simple_name: str, ds_elem: etree._Element, ds_name: str
+) -> dict[str, Any] | None:
     """Resolve a field name to qualified ref plus column/column-instance metadata.
 
-    Returns dict with keys: qualified_ref, column_elem, column_instance_elem, or None.
+    Returns:
+        Dict with keys qualified_ref, qualified_name, column_elem, internal_name,
+        prefix, suffix, derivation and ci_type, or None when no column matches.
     """
     clean = simple_name.strip("<>[] \t")
     if not clean:
@@ -187,15 +201,15 @@ def _resolve_field_full(simple_name: str, ds_elem, ds_name: str):
     clean = clean.replace(" (Custom SQL Query)", "")
 
     # Search: caption first, then internal name
-    for match_pass in ("caption", "internal"):
+    for match_by in ("caption", "internal"):
         for col in ds_elem.findall(".//column"):
             caption = col.get("caption", "").replace(" (Custom SQL Query)", "")
             name = col.get("name", "")
             internal = name.strip("[]").replace(" (Custom SQL Query)", "")
 
-            if match_pass == "caption" and caption.lower() != clean.lower():
+            if match_by == "caption" and caption.lower() != clean.lower():
                 continue
-            if match_pass == "internal" and internal.lower() != clean.lower():
+            if match_by == "internal" and internal.lower() != clean.lower():
                 continue
 
             role = col.get("role", "dimension")
@@ -237,7 +251,9 @@ def _resolve_field_full(simple_name: str, ds_elem, ds_name: str):
     return None
 
 
-def _find_ws_datasource(root, ws, datasource_name=None):
+def _find_ws_datasource(
+    root: etree._Element, ws: etree._Element, datasource_name: str | None = None
+) -> tuple[etree._Element, str]:
     """Find the primary datasource used by a worksheet.
 
     Strategy:
@@ -246,7 +262,12 @@ def _find_ws_datasource(root, ws, datasource_name=None):
     3. Look at rows/cols field references for datasource name
     4. Fall back to first non-Parameters datasource in workbook
 
-    Returns (datasource_element, ds_internal_name) or raises ValueError.
+    Returns:
+        (datasource_element, ds_internal_name).
+
+    Raises:
+        ValueError: If the workbook has no datasources, or datasource_name
+            matches none of them.
     """
     # All top-level datasources (with columns defined)
     top_ds = {}
@@ -304,9 +325,12 @@ def _find_ws_datasource(root, ws, datasource_name=None):
     return top_ds[best_name], best_name
 
 
-def _find_column_in_ds(ds, field_name):
+def _find_column_in_ds(ds: etree._Element, field_name: str) -> etree._Element | None:
     """Find a column element in a datasource by caption or name.
-    Returns column element or None."""
+
+    Returns:
+        The column element, or None when no column matches.
+    """
     for col in ds.findall("column"):
         cap = col.get("caption", "")
         name = col.get("name", "").strip("[]")

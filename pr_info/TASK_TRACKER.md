@@ -43,9 +43,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 4: Clean `xml_helpers.py`, update CLAUDE.md, final verification — [step_4.md](./steps/step_4.md)
 
-- [ ] Implementation (`xml_helpers.py` clean-up, CLAUDE.md sentence, final verification, scratch probe files deleted)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (`xml_helpers.py` clean-up, CLAUDE.md sentence, final verification, scratch probe files deleted)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ## Pull Request
 
