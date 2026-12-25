@@ -31,9 +31,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 2: Clean-up of `field_properties.py` — [step_2.md](./steps/step_2.md)
 
-- [ ] Implementation: clean up `field_properties.py`, probe shows no behaviour diff
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation: clean up `field_properties.py`, probe shows no behaviour diff
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 3: Clean-up of `field_organization.py` — [step_3.md](./steps/step_3.md)
 

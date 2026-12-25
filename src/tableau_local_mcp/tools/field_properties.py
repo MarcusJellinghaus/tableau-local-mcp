@@ -1,9 +1,6 @@
-# mypy: ignore-errors
-# ruff: noqa: D101, D103, UP045
 """MCP tools that hide fields and set their description, aggregation, role and geographic role."""
 
 import os
-from typing import Optional
 
 from lxml import etree
 from pydantic import BaseModel, Field
@@ -15,12 +12,14 @@ from tableau_local_mcp.xml_helpers import _find_column_in_ds
 
 
 class HideFieldInput(BaseModel):
+    """Input for hiding or unhiding a field."""
+
     filepath: str = Field(
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
     field_name: str = Field(..., description="Field name to hide/unhide")
     hidden: bool = Field(default=True, description="True to hide, False to unhide")
-    datasource_name: Optional[str] = Field(
+    datasource_name: str | None = Field(
         default=None, description="Datasource name (auto if only one)"
     )
 
@@ -30,6 +29,11 @@ class HideFieldInput(BaseModel):
     description="Hide or unhide a field in the data pane. Hidden fields don't appear in the field list but remain usable.",
 )
 async def tableau_hide_field(params: HideFieldInput) -> str:
+    """Hide or unhide a field in the data pane.
+
+    Returns:
+        Markdown confirmation, or a one-line error message.
+    """
     try:
         tree = _parse_workbook(params.filepath)
         root = tree.getroot()
@@ -72,12 +76,14 @@ async def tableau_hide_field(params: HideFieldInput) -> str:
 
 
 class SetFieldDescriptionInput(BaseModel):
+    """Input for setting a field's description."""
+
     filepath: str = Field(
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
     field_name: str = Field(..., description="Field name to add description to")
     description: str = Field(..., description="Description text for the field")
-    datasource_name: Optional[str] = Field(
+    datasource_name: str | None = Field(
         default=None, description="Datasource (auto if only one)"
     )
 
@@ -87,6 +93,11 @@ class SetFieldDescriptionInput(BaseModel):
     description="Set or update the description/comment on a field. Descriptions appear as tooltips in the data pane.",
 )
 async def tableau_set_field_description(params: SetFieldDescriptionInput) -> str:
+    """Set a field's description.
+
+    Returns:
+        Markdown confirmation, or a one-line error message.
+    """
     try:
         tree = _parse_workbook(params.filepath)
         root = tree.getroot()
@@ -134,6 +145,8 @@ async def tableau_set_field_description(params: SetFieldDescriptionInput) -> str
 
 
 class SetDefaultAggregationInput(BaseModel):
+    """Input for setting a field's default aggregation."""
+
     filepath: str = Field(
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
@@ -142,7 +155,7 @@ class SetDefaultAggregationInput(BaseModel):
         ...,
         description="Default aggregation: 'sum', 'avg', 'min', 'max', 'count', 'countd', 'median', 'attr', 'none'",
     )
-    datasource_name: Optional[str] = Field(
+    datasource_name: str | None = Field(
         default=None, description="Datasource (auto if only one)"
     )
 
@@ -152,6 +165,11 @@ class SetDefaultAggregationInput(BaseModel):
     description="Set the default aggregation for a measure field (sum, avg, min, max, count, countd, median, attr, none).",
 )
 async def tableau_set_default_aggregation(params: SetDefaultAggregationInput) -> str:
+    """Set a field's default aggregation.
+
+    Returns:
+        Markdown confirmation, or a one-line error message.
+    """
     try:
         tree = _parse_workbook(params.filepath)
         root = tree.getroot()
@@ -204,12 +222,14 @@ async def tableau_set_default_aggregation(params: SetDefaultAggregationInput) ->
 
 
 class ConvertFieldRoleInput(BaseModel):
+    """Input for converting a field to a dimension or measure."""
+
     filepath: str = Field(
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
     field_name: str = Field(..., description="Field name to convert")
     new_role: str = Field(..., description="New role: 'dimension' or 'measure'")
-    datasource_name: Optional[str] = Field(
+    datasource_name: str | None = Field(
         default=None, description="Datasource (auto if only one)"
     )
 
@@ -219,6 +239,11 @@ class ConvertFieldRoleInput(BaseModel):
     description="Convert a field between dimension and measure roles. Equivalent to dragging a field between Dimensions and Measures in Tableau.",
 )
 async def tableau_convert_field_role(params: ConvertFieldRoleInput) -> str:
+    """Convert a field to a dimension or measure.
+
+    Returns:
+        Markdown confirmation, or a one-line error message.
+    """
     try:
         tree = _parse_workbook(params.filepath)
         root = tree.getroot()
@@ -266,6 +291,8 @@ async def tableau_convert_field_role(params: ConvertFieldRoleInput) -> str:
 
 
 class SetGeoRoleInput(BaseModel):
+    """Input for setting or removing a field's geographic role."""
+
     filepath: str = Field(
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
@@ -274,7 +301,7 @@ class SetGeoRoleInput(BaseModel):
         ...,
         description="Geographic role: 'Country', 'State', 'City', 'ZipCode', 'County', 'CBSA', 'AreaCode', 'Latitude', 'Longitude', 'none'",
     )
-    datasource_name: Optional[str] = Field(
+    datasource_name: str | None = Field(
         default=None, description="Datasource (auto if only one)"
     )
 
@@ -287,6 +314,11 @@ class SetGeoRoleInput(BaseModel):
     ),
 )
 async def tableau_set_geo_role(params: SetGeoRoleInput) -> str:
+    """Set or remove a field's geographic role.
+
+    Returns:
+        Markdown confirmation, or a one-line error message.
+    """
     try:
         tree = _parse_workbook(params.filepath)
         root = tree.getroot()
