@@ -214,4 +214,6 @@ def test_line_goes_into_the_pane_of_its_axis(workbook: Path) -> None:
     etree.SubElement(second, "encodings")
     _add(workbook)
     [line] = _lines(workbook)
-    assert line.getparent() is second
+    pane = line.getparent()
+    assert pane is not None
+    assert pane.get("id") == "1"

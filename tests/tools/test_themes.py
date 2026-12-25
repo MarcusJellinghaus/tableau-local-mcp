@@ -41,10 +41,15 @@ def _dashboard(path: Path, name: str, title: str | None = None) -> etree._Elemen
     )
     reply = asyncio.run(tableau_create_dashboard(params))
     assert not reply.startswith("Error")
+    return _find_dashboard(path, name)
+
+
+def _find_dashboard(path: Path, name: str) -> etree._Element:
+    """Look the dashboard up in the cached tree; each edit caches a new tree."""
     for dash in _root(path).findall(".//dashboard"):
         if dash.get("name") == name:
             return dash
-    raise AssertionError(f"dashboard {name} not created")
+    raise AssertionError(f"dashboard {name} not found")
 
 
 def _root(path: Path) -> etree._Element:
@@ -117,23 +122,23 @@ def test_dashboard_name_without_colour_is_ignored(workbook: Path) -> None:
 
 
 def test_dashboard_colour_alone_purges_sheet_backgrounds(workbook: Path) -> None:
-    dash = _dashboard(workbook, "Dash")
+    _dashboard(workbook, "Dash")
     _apply(workbook, background_color="#111111")
     reply = _apply(
         workbook, dashboard_name="Dash", dashboard_background_color="#222222"
     )
     assert "Dashboard BG → #222222" in reply
     assert _sheet_backgrounds(workbook) == []
-    assert _dashboard_colour(dash) == "#222222"
+    assert _dashboard_colour(_find_dashboard(workbook, "Dash")) == "#222222"
 
 
 def test_dashboard_name_with_quote(workbook: Path) -> None:
-    dash = _dashboard(workbook, "Bob's")
+    _dashboard(workbook, "Bob's")
     reply = _apply(
         workbook, dashboard_name="Bob's", dashboard_background_color="#222222"
     )
     assert "Error" not in reply
-    assert _dashboard_colour(dash) == "#222222"
+    assert _dashboard_colour(_find_dashboard(workbook, "Bob's")) == "#222222"
 
 
 def test_new_dashboard_style_goes_after_layout_options(workbook: Path) -> None:
@@ -142,6 +147,7 @@ def test_new_dashboard_style_goes_after_layout_options(workbook: Path) -> None:
     assert style is not None
     dash.remove(style)
     _apply(workbook, dashboard_name="Dash", dashboard_background_color="#222222")
+    dash = _find_dashboard(workbook, "Dash")
     layout = dash.find("layout-options")
     assert layout is not None
     new_style = layout.getnext()
@@ -156,9 +162,11 @@ def test_new_dashboard_style_goes_after_repository_location(workbook: Path) -> N
         child = dash.find(tag)
         if child is not None:
             dash.remove(child)
-    location = etree.Element("repository-location", id="Dash", path="/x")
-    dash.insert(0, location)
+    dash.insert(0, etree.Element("repository-location", id="Dash", path="/x"))
     _apply(workbook, dashboard_name="Dash", dashboard_background_color="#222222")
+    dash = _find_dashboard(workbook, "Dash")
+    location = dash.find("repository-location")
+    assert location is not None
     new_style = location.getnext()
     assert new_style is not None
     assert new_style.tag == "style"
