@@ -1,11 +1,9 @@
-# mypy: ignore-errors
-# ruff: noqa: D102, UP045
 """MCP tools that list, add and remove calculated fields in a datasource."""
 
 import os
-from typing import Optional
 
 from lxml import etree
+from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
@@ -17,13 +15,13 @@ from tableau_local_mcp.xml_helpers import _find_datasource, _sanitize_field_name
 
 @mcp.tool(
     name="tableau_list_calculated_fields",
-    annotations={
-        "title": "List Calculated Fields with Formulas",
-        "readOnlyHint": True,
-        "destructiveHint": False,
-        "idempotentHint": True,
-        "openWorldHint": False,
-    },
+    annotations=ToolAnnotations(
+        title="List Calculated Fields with Formulas",
+        readOnlyHint=True,
+        destructiveHint=False,
+        idempotentHint=True,
+        openWorldHint=False,
+    ),
 )
 async def tableau_list_calculated_fields(params: DatasourceSelector) -> str:
     """List all calculated fields and their formulas in a datasource.
@@ -75,7 +73,7 @@ class AddCalculatedFieldInput(BaseModel):
     filepath: str = Field(
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
-    datasource_name: Optional[str] = Field(
+    datasource_name: str | None = Field(
         default=None,
         description="Datasource name. If omitted and only one datasource exists, it is used automatically.",
     )
@@ -98,6 +96,14 @@ class AddCalculatedFieldInput(BaseModel):
     @field_validator("filepath")
     @classmethod
     def validate_filepath(cls, v: str) -> str:
+        """Check that the path names a .twb or .twbx file.
+
+        Returns:
+            The unchanged path.
+
+        Raises:
+            ValueError: If the path has another extension.
+        """
         if not v.endswith((".twb", ".twbx")):
             raise ValueError("File must be a .twb or .twbx file")
         return v
@@ -105,6 +111,14 @@ class AddCalculatedFieldInput(BaseModel):
     @field_validator("datatype")
     @classmethod
     def validate_datatype(cls, v: str) -> str:
+        """Check that the datatype is one Tableau supports for calculated fields.
+
+        Returns:
+            The unchanged datatype.
+
+        Raises:
+            ValueError: If the datatype is not allowed.
+        """
         allowed = {"string", "integer", "real", "boolean", "date", "datetime"}
         if v not in allowed:
             raise ValueError(f"datatype must be one of: {', '.join(sorted(allowed))}")
@@ -113,13 +127,13 @@ class AddCalculatedFieldInput(BaseModel):
 
 @mcp.tool(
     name="tableau_add_calculated_field",
-    annotations={
-        "title": "Add a Calculated Field",
-        "readOnlyHint": False,
-        "destructiveHint": False,
-        "idempotentHint": False,
-        "openWorldHint": False,
-    },
+    annotations=ToolAnnotations(
+        title="Add a Calculated Field",
+        readOnlyHint=False,
+        destructiveHint=False,
+        idempotentHint=False,
+        openWorldHint=False,
+    ),
 )
 async def tableau_add_calculated_field(params: AddCalculatedFieldInput) -> str:
     """Add a new calculated field to a datasource in a Tableau workbook.
@@ -193,7 +207,7 @@ class RemoveCalculatedFieldInput(BaseModel):
     filepath: str = Field(
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
-    datasource_name: Optional[str] = Field(
+    datasource_name: str | None = Field(
         default=None, description="Datasource name (auto-selected if only one)"
     )
     field_name: str = Field(
@@ -203,6 +217,14 @@ class RemoveCalculatedFieldInput(BaseModel):
     @field_validator("filepath")
     @classmethod
     def validate_filepath(cls, v: str) -> str:
+        """Check that the path names a .twb or .twbx file.
+
+        Returns:
+            The unchanged path.
+
+        Raises:
+            ValueError: If the path has another extension.
+        """
         if not v.endswith((".twb", ".twbx")):
             raise ValueError("File must be a .twb or .twbx file")
         return v
@@ -210,13 +232,13 @@ class RemoveCalculatedFieldInput(BaseModel):
 
 @mcp.tool(
     name="tableau_remove_calculated_field",
-    annotations={
-        "title": "Remove a Calculated Field",
-        "readOnlyHint": False,
-        "destructiveHint": True,
-        "idempotentHint": True,
-        "openWorldHint": False,
-    },
+    annotations=ToolAnnotations(
+        title="Remove a Calculated Field",
+        readOnlyHint=False,
+        destructiveHint=True,
+        idempotentHint=True,
+        openWorldHint=False,
+    ),
 )
 async def tableau_remove_calculated_field(params: RemoveCalculatedFieldInput) -> str:
     """Remove a calculated field from a datasource.
