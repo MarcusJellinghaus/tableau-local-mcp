@@ -8,13 +8,13 @@ from typing import Any
 import pytest
 from lxml import etree
 
-from tableau_local_mcp import server
 from tableau_local_mcp.tools import (
     dashboards,
     encodings,
     formatting,
     parameters,
     sets,
+    workbook,
     worksheets_create,
 )
 from tableau_local_mcp.tools import hyper as hyper_tools
@@ -28,7 +28,7 @@ FORMAT_XPATH = (
 def _save(path: Path, original: bytes) -> None:
     """Save once; assert exactly one .bak next to path, holding `original`."""
     asyncio.run(
-        server.tableau_save_workbook(server.SaveWorkbookInput(filepath=str(path)))
+        workbook.tableau_save_workbook(workbook.SaveWorkbookInput(filepath=str(path)))
     )
     assert [backup.read_bytes() for backup in path.parent.glob("*.bak")] == [original]
 

@@ -11,8 +11,8 @@ from pathlib import Path
 from lxml import etree
 from tableauhyperapi import Connection, CreateMode
 
-from tableau_local_mcp import app, hyper_engine, models_common, server, state
-from tableau_local_mcp.tools import calc_fields
+from tableau_local_mcp import app, hyper_engine, models_common, server, state  # noqa: F401
+from tableau_local_mcp.tools import calc_fields, workbook
 from tableau_local_mcp.tools import hyper as hyper_tools
 
 EXPECTED_TOOL_COUNT = 80
@@ -37,7 +37,9 @@ def _with_profit(xml: bytes) -> bytes:
 
 def _list_fields(path: Path) -> str:
     result: str = asyncio.run(
-        server.tableau_list_fields(models_common.DatasourceSelector(filepath=str(path)))
+        workbook.tableau_list_fields(
+            models_common.DatasourceSelector(filepath=str(path))
+        )
     )
     return result
 
@@ -60,7 +62,7 @@ def _add_double(path: Path) -> str:
 
 def _save(path: Path) -> str:
     result: str = asyncio.run(
-        server.tableau_save_workbook(server.SaveWorkbookInput(filepath=str(path)))
+        workbook.tableau_save_workbook(workbook.SaveWorkbookInput(filepath=str(path)))
     )
     return result
 
@@ -83,7 +85,7 @@ def test_all_tools_are_registered_with_prefix_and_description() -> None:
 
 def test_list_fields(twb_path: Path) -> None:
     result = asyncio.run(
-        server.tableau_list_fields(
+        workbook.tableau_list_fields(
             models_common.DatasourceSelector(filepath=str(twb_path))
         )
     )
@@ -93,7 +95,7 @@ def test_list_fields(twb_path: Path) -> None:
 
 def test_missing_file_is_reported_as_text(tmp_path: Path) -> None:
     result = asyncio.run(
-        server.tableau_list_fields(
+        workbook.tableau_list_fields(
             models_common.DatasourceSelector(filepath=str(tmp_path / "missing.twb"))
         )
     )
