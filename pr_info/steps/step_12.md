@@ -47,7 +47,10 @@ if no vp in vps.findall("viewpoint") has name == sheet: SubElement(vps, "viewpoi
 `tests/tools/test_dashboards.py`:
 
 - a second worksheet (created with `tableau_create_worksheet`) added via `modify_dashboard(add_worksheet=…)`
-  → the window has a viewpoint for it, `schema_errors == []`;
-- adding Sheet 1, which is already on the dashboard, adds no second viewpoint.
+  → the window has a viewpoint for it, `schema_errors == []`.
+- Once-only behaviour (no second viewpoint for a sheet that already has one) is not tested through
+  `modify_dashboard(add_worksheet="Sheet 1")`, which would place Sheet 1 twice on the dashboard. It is
+  tested in step 14: a layout tree that places Sheet 1 again on "D", whose window already has its viewpoint.
+  The layout tree only calls `_add_viewpoint` from step 14 on, so before then the test would pass without testing anything.
 
 Slow / integration tests: none.

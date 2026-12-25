@@ -90,6 +90,9 @@ relies on it).
 - errors, each leaving the workbook unchanged: filter without `field`, filter without `worksheet`,
   unknown worksheet, unknown node type, filter on a field the worksheet doesn't filter;
 - a worksheet node for a second worksheet adds its viewpoint;
+- a layout tree that places Sheet 1 again on "D" (from `dashboard_workbook`, whose window already has the
+  Sheet 1 viewpoint) → exactly one `viewpoint[@name='Sheet 1']` in the window afterwards (once-only
+  behaviour of `_add_viewpoint`, step 12);
 - zone ids are unique.
 
 Existing tests that exercise this step: `tests/test_failed_calls.py` (`layout_tree`),

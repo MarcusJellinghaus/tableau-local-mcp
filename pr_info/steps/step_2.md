@@ -9,7 +9,8 @@
 
 - Dashboards without `<size>` or `<zones>` get them after `<simple-id>` (in `modify_dashboard`,
   `add_dashboard_object`, `add_dashboard_filter`, `add_dashboard_container`, `set_dashboard_size`).
-- Zones are searched with `.//zones` / `.//zone`, which can reach `devicelayouts`. They must come from `dashboard/zones` only.
+- Zones are searched with `.//zones` / `.//zone`, which can reach `devicelayouts`. They must come from `dashboard/zones` only
+  (also the zone counts of `tableau_list_dashboards`).
 
 ## WHERE
 
@@ -39,6 +40,8 @@ def _add_zone(
 - `<size>` creation in `modify_dashboard` and `set_dashboard_size` → `_dashboard_size(db)`.
 - `set_dashboard_layout` and `modify_dashboard` (remove zone) search `db.find("zones").iter("zone")`
   only (return "not found" when there is no `zones`).
+- `tableau_list_dashboards` counts its worksheet and total zones from `db.find("zones").iter("zone")`
+  (0 when there is no `zones`) instead of `db.findall(".//zone")`, so devicelayout zones are not counted.
 - `.importlinter` layers: `workbook_io` → `workbook_io | dashboard_xml`.
 - `architecture.md`:
   - list `dashboard_xml.py: dashboard lookups and zone, size, title and filter helpers` among the core modules;
@@ -78,6 +81,9 @@ _add_zone:
   - `modify_dashboard` add_worksheet after removing `<zones>` from "D" → `schema_errors == []`;
   - `modify_dashboard` new_width + new_height after removing `<size>` from "D" → `schema_errors == []` and
     `<size>` comes before `<datasources>`;
-  - `modify_dashboard` with `remove_zone_id` of a zone that exists only in a `devicelayout` does not remove it.
+  - `modify_dashboard` with `remove_zone_id` of a zone that exists only in a `devicelayout` does not remove it;
+  - `tableau_list_dashboards` after adding a worksheet zone (`name="Sheet 1"`, no `type-v2`) only to a
+    `devicelayout` of "D" → the reply's worksheet and total zone counts equal those from before the zone
+    was added.
 - Existing tests that exercise this step: `tests/test_failed_calls.py`, `tests/test_name_lookups.py`.
 - Slow / integration tests: none.
