@@ -45,3 +45,26 @@ tasks
 
 applied
 applied
+
+## Round 3 — 2026-12-25
+
+**Findings**:
+
+pr_info/steps/step_1.md:31 — high — Step 1 assumes mcp-coder's `deps` setup step reinstalls `.[dev]` partway through implementation, so pylint, mypy and pytest-xdist are in `.venv` from step 3 on. But mcp-coder's setup docs (`docs/configuration/setup.md:14-23`) say setup runs once, at the start of a workflow run, right after `git pull`, and not between tasks. Whether implement runs all steps in one workflow run was not confirmed in its docs. If it does, the tools are still missing at steps 3 and 4: their preconditions hit `.blocked.txt` and the run stalls. `.claude/knowledge_base/python.md` says to "apply requirement changes during planning so implementation starts in the updated Python environment". Fix: commit the dev-extra change to `pyproject.toml` on the branch during planning, not as implementation step 1. Then remove step 1 and renumber.
+pr_info/steps/summary.md:45 — high — Deviation 1 ("Dev extra first (step 1)") rests on the same wrong premise that the `deps` step reinstalls `.[dev]` between implementation steps. Fix: drop the deviation and the step-1 row in the steps and files tables. Say instead that the dev extra was applied during planning.
+pr_info/steps/step_3.md:12 — high — The precondition names "step 1, via mcp-coder's `deps` setup step" as where pylint gets installed. Under the current plan that does not happen inside the same implement run, so step 3 always blocks. The same applies to step 4's precondition for mypy and pytest-xdist. Fix: point both preconditions at the dev extra applied during planning.
+
+**Decisions**:
+
+tasks
+
+- Move the dev-extra change to `pyproject.toml` (pylint, mypy, pytest-xdist and the other dev tools) out of implementation step 1 and apply it on the branch now, as a planning change. This follows `.claude/knowledge_base/python.md`: apply requirement changes during planning so implementation starts in the updated Python environment. Then delete pr_info/steps/step_1.md, renumber the remaining step files and every cross-reference between steps (e.g. step_5's reference to step 6's `format_code` and check-only format run), and keep the content of each step unchanged.
+- In pr_info/steps/summary.md (around line 45), drop deviation 1 ("Dev extra first (step 1)") and remove the step-1 rows from the steps and files tables. State that the dev extra was applied to `pyproject.toml` during planning, so the tools are installed before implementation starts. Renumber the remaining rows to match the new step files.
+- In the step that was step_3.md (pylint precondition, around line 12) and the step that was step_4.md (mypy and pytest-xdist precondition), replace the reference to "step 1, via mcp-coder's `deps` setup step" with the dev extra that was applied to `pyproject.toml` during planning.
+
+**Changes**:
+
+applied
+applied
+applied
+applied
