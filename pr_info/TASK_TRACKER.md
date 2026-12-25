@@ -55,9 +55,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 6: Clean-up of `filters_datasource.py` — [step_6.md](./steps/step_6.md)
 
-- [ ] Implementation: clean up `filters_datasource.py`, probe shows no behaviour diff
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation: clean up `filters_datasource.py`, probe shows no behaviour diff
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 7: Clean-up of `sorts.py` — [step_7.md](./steps/step_7.md)
 
