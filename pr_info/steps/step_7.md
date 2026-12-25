@@ -67,6 +67,6 @@ The return values stay unchanged.
 
 - Test files written or changed: none in `tests/`. Scratch probe: `.scratch/test_probe_36.py` (run with `env_vars={"PYTHONHASHSEED": "0"}`); it covers all three sort types and sheet `Two`.
 - Slow or integration tests: none.
-- Checks: the project's checks, with pylint run explicitly (issue requirement). Then the probe: no `behaviour` diff, and the `tools` diff within `ALLOWED`. Then the formatter, then commit this file only.
+- Checks: the project's checks, with pylint run explicitly (issue requirement). Then the probe: no `behaviour` diff, and the `tools` diff within `ALLOWED`. Then `run_pytest_check` on the full suite, then `tests/test_tool_snapshot.py` on its own: both green. Then the formatter, then commit this file only.
 
 Commit message: `refactor(tools): type and lint clean-up of sorts.py`

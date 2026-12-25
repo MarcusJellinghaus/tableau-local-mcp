@@ -8,7 +8,7 @@
 
 ## Precondition
 
-- None of the seven modules listed in the summary has been changed yet: `git diff origin/main -- src/` is empty.
+- None of the seven modules listed in the summary has been changed yet: `git diff origin/main...HEAD -- src/tableau_local_mcp/tools/workbook.py src/tableau_local_mcp/tools/field_properties.py src/tableau_local_mcp/tools/field_organization.py src/tableau_local_mcp/tools/groups_bins.py src/tableau_local_mcp/tools/filters_worksheet.py src/tableau_local_mcp/tools/filters_datasource.py src/tableau_local_mcp/tools/sorts.py` is empty.
   If it isn't, write one line to `pr_info/.blocked.txt` and stop.
 
 ## Part A — probe (scratch only, not committed)
@@ -131,7 +131,7 @@ assert every diff path is in ALLOWED (13 entries, see below)
 
 - Test files written or changed: none in `tests/` (the test count stays unchanged). Scratch probe: `.scratch/test_probe_36.py`.
 - Slow or integration tests: none.
-- Checks: the project's checks, with pylint run explicitly and mypy with `lxml-stubs` (issue requirements). Then the probe: no `behaviour` diff, and the `tools` diff empty or within `ALLOWED`. Then the formatter, then commit `workbook.py` only.
+- Checks: the project's checks, with pylint run explicitly and mypy with `lxml-stubs` (issue requirements). Then the probe: no `behaviour` diff, and the `tools` diff empty or within `ALLOWED`. Then `run_pytest_check` on the full suite, then `tests/test_tool_snapshot.py` on its own: both green. Then the formatter, then commit `workbook.py` only.
 - If `lxml-stubs` is not installed, write one line to `pr_info/.blocked.txt` and stop.
 
 Commit message: `refactor(tools): type and lint clean-up of workbook.py`
