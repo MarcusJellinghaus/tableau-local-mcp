@@ -4,6 +4,7 @@ import zipfile
 from collections.abc import Callable, Iterator
 from functools import cache
 from pathlib import Path
+from typing import Any
 
 import pytest
 from lxml import etree
@@ -64,7 +65,8 @@ def schema_errors() -> Callable[[Path], list[str]]:
         root = etree.fromstring(etree.tostring(state._workbook_cache[str(path)]))
         schema = _load_schema(root.get("version", ""))
         schema.validate(root)
-        return [f"line {error.line}: {error.message}" for error in schema.error_log]
+        error_log: Any = schema.error_log  # lxml-stubs doesn't know it is iterable
+        return [f"line {error.line}: {error.message}" for error in error_log]
 
     return _errors
 

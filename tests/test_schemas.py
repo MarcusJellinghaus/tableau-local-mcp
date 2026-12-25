@@ -37,16 +37,15 @@ def workbook_with_sheet(request: pytest.FixtureRequest, tmp_path: Path) -> Path:
     """A workbook of each schema version, with a worksheet from tableau_create_worksheet."""
     path = tmp_path / "sales.twb"
     path.write_text(TWB.format(version=request.param), encoding="utf-8")
-    reply = asyncio.run(
-        tableau_create_worksheet(
-            CreateWorksheetInput(
-                filepath=str(path),
-                worksheet_name="Sheet 1",
-                rows=["Amount"],
-                cols=["Region"],
-            )
-        )
+    params = CreateWorksheetInput.model_validate(
+        {
+            "filepath": str(path),
+            "worksheet_name": "Sheet 1",
+            "rows": ["Amount"],
+            "cols": ["Region"],
+        }
     )
+    reply = asyncio.run(tableau_create_worksheet(params))
     assert "Created worksheet" in reply
     return path
 
@@ -61,5 +60,7 @@ def test_misplaced_element_is_reported(
     workbook_with_sheet: Path, schema_errors: SchemaErrors
 ) -> None:
     root = state._workbook_cache[str(workbook_with_sheet)].getroot()
-    root.append(root.find("datasources"))
+    datasources = root.find("datasources")
+    assert datasources is not None
+    root.append(datasources)
     assert any("'datasources'" in error for error in schema_errors(workbook_with_sheet))
