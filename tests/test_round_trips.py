@@ -9,8 +9,8 @@ import pytest
 from lxml import etree
 
 from tableau_local_mcp import server
+from tableau_local_mcp.tools import encodings, parameters, sets, worksheets_create
 from tableau_local_mcp.tools import hyper as hyper_tools
-from tableau_local_mcp.tools import parameters, sets, worksheets_create
 
 COUNT_SQL = 'SELECT COUNT(*) FROM "public"."t"'
 FORMAT_XPATH = (
@@ -63,8 +63,8 @@ CASES = [
         id="format",
     ),
     pytest.param(
-        server.tableau_set_color_palette,
-        server.SetColorPaletteInput,
+        encodings.tableau_set_color_palette,
+        encodings.SetColorPaletteInput,
         {"worksheet_name": "Sheet 1", "mark_color": "#4e79a7"},
         ".//worksheet[@name='Sheet 1']/style/style-rule[@element='mark']"
         "/format[@attr='mark-color'][@value='#4e79a7']",
