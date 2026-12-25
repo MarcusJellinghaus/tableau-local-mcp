@@ -22,3 +22,20 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-25
+
+**Findings**:
+
+pr_info/steps/summary.md:64 — medium — The summary lists `pr_info/TASK_TRACKER.md` as "Not touched", and every step's Commit section allows only the module. But implementation step 0 fills in the tracker, and each step is expected to tick its checkbox. An implementer who follows the plan literally will leave the tracker unticked, which can make the workflow re-run finished steps, or leave tracker edits uncommitted. Fix: drop `TASK_TRACKER.md` from the "Not touched" list, and allow the tracker update in each step's commit or let the workflow handle it.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/summary.md (around line 64), remove pr_info/TASK_TRACKER.md from the "Not touched" list. In each pr_info/steps/step_*.md Commit section, add pr_info/TASK_TRACKER.md next to the module, so the step's ticked checkbox is committed with that step.
+
+**Changes**:
+
+applied
+applied
