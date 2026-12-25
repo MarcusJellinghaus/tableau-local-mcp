@@ -36,6 +36,11 @@ dev = [
     "pylint",
     "lxml-stubs",
     "pytest-xdist",
+    "pytest-cov",
+    "diff-cover",
+    "import-linter",
+    "vulture",
+    "deptry",
 ]
 
 [project.urls]
