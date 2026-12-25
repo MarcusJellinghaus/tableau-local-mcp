@@ -22,7 +22,8 @@ def _find_datasource(
             ambiguous, or no datasource matches it.
     """
     root = tree.getroot()
-    all_ds = root.findall(".//datasource")
+    # Only top-level datasources: worksheets hold references with the same names
+    all_ds = root.findall("./datasources/datasource")
     # Filter out the internal "Parameters" datasource
     real_ds = [
         ds
@@ -200,9 +201,12 @@ def _resolve_field_full(
     # Strip " (Custom SQL Query)" for robust matching
     clean = clean.replace(" (Custom SQL Query)", "")
 
+    # Direct columns first: the connection holds raw columns without role or type
+    columns = ds_elem.findall("column") + ds_elem.findall(".//column")
+
     # Search: caption first, then internal name
     for match_by in ("caption", "internal"):
-        for col in ds_elem.findall(".//column"):
+        for col in columns:
             caption = col.get("caption", "").replace(" (Custom SQL Query)", "")
             name = col.get("name", "")
             internal = name.strip("[]").replace(" (Custom SQL Query)", "")
@@ -320,9 +324,10 @@ def _find_ws_datasource(
 
     Strategy:
     1. If datasource_name provided, find it directly
-    2. Look at worksheet's datasource-dependencies (skip Parameters)
-    3. Look at rows/cols field references for datasource name
-    4. Fall back to first non-Parameters datasource in workbook
+    2. Otherwise take the datasources the worksheet uses: those in its
+       datasource-dependencies or named as ``[name]`` on rows/cols
+    3. Of those (or of all, when none is used), the one with the most columns
+       wins; on a tie, the first in workbook order
 
     Returns:
         (datasource_element, ds_internal_name).
@@ -331,79 +336,121 @@ def _find_ws_datasource(
         ValueError: If the workbook has no datasources, or datasource_name
             matches none of them.
     """
-    # All top-level datasources (with columns defined)
-    top_ds = {}
-    for ds in root.findall("./datasources/datasource"):
-        name = ds.get("name", "")
-        if name != "Parameters":
-            top_ds[name] = ds
+    # All top-level datasources, in workbook order
+    top = [
+        ds
+        for ds in root.findall("./datasources/datasource")
+        if ds.get("name", "") != "Parameters"
+    ]
 
-    if not top_ds:
+    if not top:
         raise ValueError("No datasources found in this workbook.")
 
     # If specific datasource requested
     if datasource_name:
-        for name, ds in top_ds.items():
-            cap = ds.get("caption", "")
-            if datasource_name in (cap, name):
-                return ds, name
-        avail = [f"{ds.get('caption', '')} ({n})" for n, ds in top_ds.items()]
+        for ds in top:
+            if datasource_name in (ds.get("caption", ""), ds.get("name", "")):
+                return ds, ds.get("name", "")
+        avail = [f"{ds.get('caption', '')} ({ds.get('name', '')})" for ds in top]
         raise ValueError(
             f"Datasource '{datasource_name}' not found. Available: {', '.join(avail)}"
         )
 
-    # Auto-detect from worksheet datasource-dependencies
-    ws_ds_names = set()
-    for dep in ws.findall(".//datasource-dependencies"):
-        dep_ds = dep.get("datasource", "")
-        if dep_ds and dep_ds != "Parameters" and dep_ds in top_ds:
-            ws_ds_names.add(dep_ds)
-
-    # Also check rows/cols text for datasource references
+    # Auto-detect from datasource-dependencies and the rows/cols shelves
+    deps = {d.get("datasource") for d in ws.findall(".//datasource-dependencies")}
+    shelves = ""
     table = ws.find(".//table")
     if table is not None:
         for elem_name in ("rows", "cols"):
             elem = table.find(elem_name)
             if elem is not None and elem.text:
-                for ds_name in top_ds:
-                    if ds_name in elem.text:
-                        ws_ds_names.add(ds_name)
+                shelves += elem.text
+    used = [
+        ds for ds in top if ds.get("name") in deps or f"[{ds.get('name')}]" in shelves
+    ]
 
-    if len(ws_ds_names) == 1:
-        name = ws_ds_names.pop()
-        return top_ds[name], name
-    elif len(ws_ds_names) > 1:
-        # Return the first one that has the most columns (primary datasource)
-        best = max(ws_ds_names, key=lambda n: len(top_ds[n].findall("column")))
-        return top_ds[best], best
-
-    # Fallback: if only one datasource in workbook
-    if len(top_ds) == 1:
-        name = list(top_ds.keys())[0]
-        return top_ds[name], name
-
-    # Multiple datasources, can't determine — pick the one with most columns
-    best_name = max(top_ds.keys(), key=lambda n: len(top_ds[n].findall("column")))
-    return top_ds[best_name], best_name
+    # Most columns wins; max() keeps the first in workbook order on a tie
+    best = max(used or top, key=lambda ds: len(ds.findall("column")))
+    return best, best.get("name", "")
 
 
-def _find_column_in_ds(ds: etree._Element, field_name: str) -> etree._Element | None:
+def _find_column_in_ds(
+    ds: etree._Element, field_name: str, *, ignore_case: bool = False
+) -> etree._Element | None:
     """Find a column element in a datasource by caption or name.
+
+    Direct columns are searched before nested ones; only columns with a role
+    count, which skips the raw columns of the connection.
 
     Returns:
         The column element, or None when no column matches.
     """
-    for col in ds.findall("column"):
+    wanted = field_name.lower() if ignore_case else field_name
+    for col in ds.findall("column") + ds.findall(".//column"):
+        if not col.get("role", ""):
+            continue
         cap = col.get("caption", "")
         name = col.get("name", "").strip("[]")
-        role = col.get("role", "")
-        if role and (cap == field_name or name == field_name):
-            return col
-    # Also search nested (less common)
-    for col in ds.findall(".//column"):
-        cap = col.get("caption", "")
-        name = col.get("name", "").strip("[]")
-        role = col.get("role", "")
-        if role and (cap == field_name or name == field_name):
+        if ignore_case:
+            cap, name = cap.lower(), name.lower()
+        if wanted in (cap, name):
             return col
     return None
+
+
+def _ref_matches_field(ds: etree._Element, column_ref: str, field_name: str) -> bool:
+    """Tell whether a column reference of a filter or sort names a field.
+
+    ``field_name`` is a caption or internal name, matched case-insensitively
+    against the name inside the ``prefix:name:suffix`` part of ``column_ref``,
+    whatever the derivation. A full ``prefix:name:suffix`` input matches only
+    that exact form. The datasource part of ``column_ref`` is never matched.
+
+    Returns:
+        True when ``column_ref`` refers to the field.
+    """
+    last = column_ref.rsplit("].[", 1)[-1].strip("[]").lower()
+    wanted = field_name.strip("[] ")
+    if wanted.count(":") >= 2:
+        return last == wanted.lower()
+    col = _find_column_in_ds(ds, wanted, ignore_case=True)
+    name = (col.get("name", "").strip("[]") if col is not None else wanted).lower()
+    parts = last.split(":")
+    return last == name or (len(parts) >= 3 and ":".join(parts[1:-1]) == name)
+
+
+# Tags of all sort elements in a worksheet's <view>
+_SORT_TAGS: tuple[str, ...] = (
+    "computed-sort",
+    "manual-sort",
+    "natural-sort",
+    "alphabetic-sort",
+    "sort",
+)
+
+# Tags that come before a new filter or sort in a worksheet's <view>
+_VIEW_PRECEDING: tuple[str, ...] = (
+    "datasources",
+    "mapsources",
+    "datasource-dependencies",
+    "filter",
+    *_SORT_TAGS,
+)
+
+
+def _insert_after_last(
+    parent: etree._Element, elem: etree._Element, preceding: tuple[str, ...]
+) -> etree._Element:
+    """Insert ``elem`` after the last child of ``parent`` whose tag is in ``preceding``.
+
+    With no such child, ``elem`` becomes the first child.
+
+    Returns:
+        The inserted element.
+    """
+    pos = 0
+    for i, child in enumerate(parent):
+        if child.tag in preceding:
+            pos = i + 1
+    parent.insert(pos, elem)
+    return elem

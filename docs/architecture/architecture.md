@@ -16,7 +16,8 @@ tool modules. The shared core sits in flat modules beside `server.py`:
 - `state.py`: the caches, cleared in place, never rebound
 - `workbook_io.py`: locate, parse and cache workbooks
 - `hyper_engine.py`: the Hyper process and `.hyper` extract paths
-- `xml_helpers.py`: shared XML lookups and `_insert_in_ds_order`
+- `xml_helpers.py`: shared XML lookups, the field matcher `_ref_matches_field`, `_insert_in_ds_order`
+  and `_insert_after_last`
 - `models_common.py`: input models shared by several tools
 
 `schemas/` holds Tableau's published XSD files for the `.twb` format; only the tests use them so far
@@ -44,4 +45,5 @@ import-linter enforces these rules (`.importlinter`).
 - Tools return text. Errors are returned as `Error ...` text, not raised.
 - Only `tableau_save_workbook` writes a user's workbook.
 - Children of a datasource follow Tableau's element order: insert through `_insert_in_ds_order`.
+- Filters and sorts in a worksheet's `<view>` go in through `_insert_after_last(view, elem, _VIEW_PRECEDING)`.
 - Nothing is printed to stdout: it carries the MCP protocol.

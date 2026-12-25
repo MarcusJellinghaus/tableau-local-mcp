@@ -1,0 +1,181 @@
+"""Tests for the shared XML lookups and insertion helpers."""
+
+from lxml import etree
+
+from tableau_local_mcp.xml_helpers import (
+    _VIEW_PRECEDING,
+    _find_column_in_ds,
+    _find_datasource,
+    _find_ws_datasource,
+    _insert_after_last,
+    _ref_matches_field,
+    _resolve_field_full,
+)
+
+
+def _tree(xml: str) -> etree._ElementTree:
+    return etree.ElementTree(etree.fromstring(xml))
+
+
+def _workbook(datasources: str, worksheet: str) -> etree._Element:
+    return etree.fromstring(
+        f"<workbook><datasources>{datasources}</datasources>"
+        f"<worksheets>{worksheet}</worksheets></workbook>"
+    )
+
+
+_ALPHA_WB = """
+<workbook>
+  <datasources>
+    <datasource name='Alpha'><column name='[A]' role='dimension'/></datasource>
+  </datasources>
+  <worksheets>
+    <worksheet name='Sheet 1'>
+      <table><view><datasources><datasource name='Alpha'/></datasources></view></table>
+    </worksheet>
+  </worksheets>
+</workbook>
+"""
+
+
+def test_find_datasource_ignores_worksheet_references() -> None:
+    tree = _tree(_ALPHA_WB)
+    top = tree.getroot().find("./datasources/datasource")
+    ds, name = _find_datasource(tree, None)
+    assert ds is top
+    assert name == "Alpha"
+    ds, _ = _find_datasource(tree, "Alpha")
+    assert ds is top
+
+
+_DS_ONE = "<datasource name='one'><column name='[X]' role='dimension'/></datasource>"
+_DS_TWO = "<datasource name='two'><column name='[Y]' role='dimension'/></datasource>"
+_WS_BOTH = """
+<worksheet name='S'><table><view>
+  <datasource-dependencies datasource='one'/>
+  <datasource-dependencies datasource='two'/>
+</view></table></worksheet>
+"""
+
+
+def test_find_ws_datasource_tie_keeps_workbook_order() -> None:
+    root = _workbook(_DS_ONE + _DS_TWO, _WS_BOTH)
+    ws = root.find(".//worksheet")
+    assert ws is not None
+    assert _find_ws_datasource(root, ws)[1] == "one"
+
+    root = _workbook(_DS_TWO + _DS_ONE, _WS_BOTH)
+    ws = root.find(".//worksheet")
+    assert ws is not None
+    assert _find_ws_datasource(root, ws)[1] == "two"
+
+
+def test_find_ws_datasource_matches_bracketed_shelf_name() -> None:
+    root = _workbook(
+        "<datasource name='federated.a'>"
+        "<column name='[P]' role='dimension'/><column name='[Q]' role='dimension'/>"
+        "</datasource>"
+        "<datasource name='federated.ab'><column name='[X]' role='dimension'/>"
+        "</datasource>",
+        "<worksheet name='S'><table><view/>"
+        "<rows>[federated.ab].[none:X:nk]</rows><cols/></table></worksheet>",
+    )
+    ws = root.find(".//worksheet")
+    assert ws is not None
+    assert _find_ws_datasource(root, ws)[1] == "federated.ab"
+
+
+def test_resolve_field_full_prefers_direct_column() -> None:
+    ds = etree.fromstring(
+        "<datasource name='d'>"
+        "<connection><relation><columns><column name='Sales'/></columns></relation>"
+        "</connection>"
+        "<column name='[Sales]' role='measure' type='quantitative'/>"
+        "</datasource>"
+    )
+    info = _resolve_field_full("Sales", ds, "d")
+    assert info is not None
+    assert info["prefix"] == "sum"
+
+
+def test_find_column_in_ds_ignore_case() -> None:
+    ds = etree.fromstring(
+        "<datasource name='d'><column name='[Region]' role='dimension'/></datasource>"
+    )
+    col = _find_column_in_ds(ds, "region", ignore_case=True)
+    assert col is not None
+    assert col.get("name") == "[Region]"
+    assert _find_column_in_ds(ds, "region") is None
+
+
+_MATCH_DS = etree.fromstring(
+    "<datasource name='federated.a'>"
+    "<column name='[Sales]' role='measure' type='quantitative'/>"
+    "<column name='[Sales Target]' role='measure' type='quantitative'/>"
+    "<column name='[Region]' role='dimension' type='nominal'/>"
+    "<column name='[Order Date]' role='dimension' type='ordinal'/>"
+    "<column caption='Profit Ratio' name='[Calculation_1]' role='measure'"
+    " type='quantitative'><calculation class='tableau' formula='1'/></column>"
+    "</datasource>"
+)
+
+
+def test_ref_matches_field_does_not_match_prefix_of_other_name() -> None:
+    assert not _ref_matches_field(
+        _MATCH_DS, "[federated.a].[sum:Sales Target:qk]", "Sales"
+    )
+    assert _ref_matches_field(_MATCH_DS, "[federated.a].[sum:Sales:qk]", "Sales")
+
+
+def test_ref_matches_field_ignores_datasource_name() -> None:
+    assert not _ref_matches_field(
+        _MATCH_DS, "[federated.a].[none:Region:nk]", "federated"
+    )
+
+
+def test_ref_matches_field_resolves_caption() -> None:
+    assert _ref_matches_field(
+        _MATCH_DS, "[federated.a].[usr:Calculation_1:qk]", "Profit Ratio"
+    )
+
+
+def test_ref_matches_field_plain_name_matches_any_derivation() -> None:
+    assert _ref_matches_field(
+        _MATCH_DS, "[federated.a].[yr:Order Date:ok]", "Order Date"
+    )
+    assert _ref_matches_field(
+        _MATCH_DS, "[federated.a].[none:Order Date:qk]", "Order Date"
+    )
+
+
+def test_ref_matches_field_full_form_matches_only_itself() -> None:
+    assert _ref_matches_field(
+        _MATCH_DS, "[federated.a].[yr:Order Date:ok]", "yr:Order Date:ok"
+    )
+    assert not _ref_matches_field(
+        _MATCH_DS, "[federated.a].[mn:Order Date:ok]", "yr:Order Date:ok"
+    )
+
+
+def test_ref_matches_field_unknown_name() -> None:
+    assert _ref_matches_field(_MATCH_DS, "[ds].[none:Foo:nk]", "Foo")
+
+
+def test_ref_matches_field_datasource_filter_form() -> None:
+    assert _ref_matches_field(_MATCH_DS, "[Region]", "Region")
+
+
+def test_insert_after_last_goes_after_preceding_tags() -> None:
+    view = etree.fromstring(
+        "<view><datasources/><datasource-dependencies/><filter/><aggregation/></view>"
+    )
+    new = etree.Element("filter")
+    assert _insert_after_last(view, new, _VIEW_PRECEDING) is new
+    assert view.index(new) == 3
+    assert [c.tag for c in view] == [
+        "datasources",
+        "datasource-dependencies",
+        "filter",
+        "filter",
+        "aggregation",
+    ]
