@@ -1,12 +1,9 @@
-# mypy: ignore-errors
-# ruff: noqa: D101, D102, D103, F841, UP045
-# pylint: disable=unused-variable
 """MCP tools that list, rename, remove, title and size worksheets."""
 
 import os
-from typing import Optional
 
 from lxml import etree
+from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
@@ -15,6 +12,8 @@ from tableau_local_mcp.workbook_io import _parse_workbook
 
 
 class ListWorksheetsInput(BaseModel):
+    """Input for listing a workbook's worksheets."""
+
     filepath: str = Field(
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
@@ -25,6 +24,11 @@ class ListWorksheetsInput(BaseModel):
     description="List all worksheets in a workbook with basic info (name, mark type, datasource).",
 )
 async def tableau_list_worksheets(params: ListWorksheetsInput) -> str:
+    """List the worksheets with their mark type and datasource.
+
+    Returns:
+        Markdown result, or an error message.
+    """
     try:
         tree = _parse_workbook(params.filepath)
         root = tree.getroot()
@@ -68,6 +72,14 @@ class RenameWorksheetInput(BaseModel):
     @field_validator("filepath")
     @classmethod
     def validate_filepath(cls, v: str) -> str:
+        """Check that the path names a .twb or .twbx file.
+
+        Returns:
+            The unchanged path.
+
+        Raises:
+            ValueError: If the path has another extension.
+        """
         if not v.endswith((".twb", ".twbx")):
             raise ValueError("File must be a .twb or .twbx file")
         return v
@@ -75,13 +87,13 @@ class RenameWorksheetInput(BaseModel):
 
 @mcp.tool(
     name="tableau_rename_worksheet",
-    annotations={
-        "title": "Rename a Worksheet",
-        "readOnlyHint": False,
-        "destructiveHint": False,
-        "idempotentHint": True,
-        "openWorldHint": False,
-    },
+    annotations=ToolAnnotations(
+        title="Rename a Worksheet",
+        readOnlyHint=False,
+        destructiveHint=False,
+        idempotentHint=True,
+        openWorldHint=False,
+    ),
 )
 async def tableau_rename_worksheet(params: RenameWorksheetInput) -> str:
     """Rename a worksheet and update all references throughout the workbook.
@@ -171,6 +183,8 @@ async def tableau_rename_worksheet(params: RenameWorksheetInput) -> str:
 
 
 class RemoveWorksheetInput(BaseModel):
+    """Input for removing a worksheet."""
+
     filepath: str = Field(
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
@@ -184,10 +198,14 @@ class RemoveWorksheetInput(BaseModel):
     description="Remove a worksheet and clean up all references (dashboard zones, actions, windows).",
 )
 async def tableau_remove_worksheet(params: RemoveWorksheetInput) -> str:
+    """Remove a worksheet and the references to it.
+
+    Returns:
+        Markdown result, or an error message.
+    """
     try:
         tree = _parse_workbook(params.filepath)
         root = tree.getroot()
-        nsmap = {"user": "http://www.tableausoftware.com/xml/user"}
 
         # Find the worksheet
         ws_elem = None
@@ -198,7 +216,7 @@ async def tableau_remove_worksheet(params: RemoveWorksheetInput) -> str:
 
         if ws_elem is None:
             avail = [ws.get("name") for ws in root.findall(".//worksheet")]
-            return f"Error: Worksheet '{params.worksheet_name}' not found.\nAvailable: {', '.join(avail)}"
+            return f"Error: Worksheet '{params.worksheet_name}' not found.\nAvailable: {', '.join(avail)}"  # type: ignore[arg-type]  # a fallback name would change behaviour
 
         removed_refs = []
 
@@ -211,7 +229,9 @@ async def tableau_remove_worksheet(params: RemoveWorksheetInput) -> str:
         # 2. Remove window entry
         for win in root.findall(".//window"):
             if win.get("name") == params.worksheet_name:
-                win.getparent().remove(win)
+                parent = win.getparent()
+                if parent is not None:
+                    parent.remove(win)
                 removed_refs.append("window entry")
                 break
 
@@ -230,7 +250,9 @@ async def tableau_remove_worksheet(params: RemoveWorksheetInput) -> str:
         vp_count = 0
         for vp in root.findall(".//viewpoint"):
             if vp.get("name") == params.worksheet_name:
-                vp.getparent().remove(vp)
+                parent = vp.getparent()
+                if parent is not None:
+                    parent.remove(vp)
                 vp_count += 1
         if vp_count:
             removed_refs.append(f"{vp_count} viewpoint(s)")
@@ -252,7 +274,9 @@ async def tableau_remove_worksheet(params: RemoveWorksheetInput) -> str:
                     break
 
             if remove_action:
-                action.getparent().remove(action)
+                parent = action.getparent()
+                if parent is not None:
+                    parent.remove(action)
                 action_count += 1
         if action_count:
             removed_refs.append(f"{action_count} action(s)")
@@ -269,6 +293,8 @@ async def tableau_remove_worksheet(params: RemoveWorksheetInput) -> str:
 
 
 class SetWorksheetTitleInput(BaseModel):
+    """Input for setting or hiding a worksheet title."""
+
     filepath: str = Field(
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
@@ -277,14 +303,14 @@ class SetWorksheetTitleInput(BaseModel):
         ...,
         description="Title text. Use <field> placeholders for dynamic fields (e.g., '<Sheet Name>').",
     )
-    font_name: Optional[str] = Field(
+    font_name: str | None = Field(
         default=None, description="Font name (e.g., 'Tableau Semibold')"
     )
-    font_size: Optional[str] = Field(default=None, description="Font size (e.g., '15')")
-    font_color: Optional[str] = Field(
+    font_size: str | None = Field(default=None, description="Font size (e.g., '15')")
+    font_color: str | None = Field(
         default=None, description="Font color hex (e.g., '#333333')"
     )
-    hide_title: Optional[bool] = Field(
+    hide_title: bool | None = Field(
         default=None, description="Set True to hide the title entirely"
     )
 
@@ -294,6 +320,11 @@ class SetWorksheetTitleInput(BaseModel):
     description="Set or hide a worksheet title with formatted text, font, size, and color.",
 )
 async def tableau_set_worksheet_title(params: SetWorksheetTitleInput) -> str:
+    """Set or hide a worksheet title.
+
+    Returns:
+        Markdown result, or an error message.
+    """
     try:
         tree = _parse_workbook(params.filepath)
         root = tree.getroot()
@@ -374,6 +405,8 @@ async def tableau_set_worksheet_title(params: SetWorksheetTitleInput) -> str:
 
 
 class SetWorksheetSizeInput(BaseModel):
+    """Input for setting a worksheet's size mode."""
+
     filepath: str = Field(
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
@@ -382,12 +415,8 @@ class SetWorksheetSizeInput(BaseModel):
         default="standard",
         description="Size mode: 'standard', 'fit-width', 'fit-height', 'entire-view', 'fixed'",
     )
-    width: Optional[int] = Field(
-        default=None, description="Width in pixels (for fixed)"
-    )
-    height: Optional[int] = Field(
-        default=None, description="Height in pixels (for fixed)"
-    )
+    width: int | None = Field(default=None, description="Width in pixels (for fixed)")
+    height: int | None = Field(default=None, description="Height in pixels (for fixed)")
 
 
 @mcp.tool(
@@ -395,6 +424,11 @@ class SetWorksheetSizeInput(BaseModel):
     description="Set the worksheet size/fit mode: standard, fit-width, fit-height, entire-view, or fixed dimensions.",
 )
 async def tableau_set_worksheet_size(params: SetWorksheetSizeInput) -> str:
+    """Set a worksheet's size mode.
+
+    Returns:
+        Markdown result, or an error message.
+    """
     try:
         tree = _parse_workbook(params.filepath)
         root = tree.getroot()

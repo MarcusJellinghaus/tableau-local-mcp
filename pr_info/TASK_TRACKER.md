@@ -43,9 +43,9 @@ See [step_2.md](./steps/step_2.md)
 
 See [step_3.md](./steps/step_3.md)
 
-- [ ] Implementation (probe rerun + `worksheets_manage.py` clean-up)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (probe rerun + `worksheets_manage.py` clean-up)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 4: Clean up `worksheets_combo.py`; final text-diff check
 
