@@ -51,15 +51,15 @@ No return value or data structure changes.
 - Probe result: cases identical to the baseline. `issue33_text_diffs.txt` lists exactly
   the eleven texts in `summary.md` ("Client-visible text changes"): nine
   `inputSchema.$defs.<Model>.description` entries (old: absent) and the
-  `description` of `tableau_create_worksheet` and `tableau_create_combo_chart`. If the
-  list differs, write one line to `pr_info/.blocked.txt` and stop.
+  `description` of `tableau_create_worksheet` and `tableau_create_combo_chart`. Each new
+  text must match the issue exactly, wording and whitespace included. If the list or
+  any text differs, write one line to `pr_info/.blocked.txt` and stop.
 - Test count unchanged; all tests green.
 
 ## Finish
 
-- Copy the old → new list from `.scratch/issue33_text_diffs.txt` into the
-  "Client-visible text changes" section of `pr_info/steps/summary.md` for the PR body
-  (replace the table only if the exact strings differ in wording or whitespace).
+- Don't edit `pr_info/steps/summary.md`: its "Client-visible text changes" section is
+  the old → new list for the PR body.
 - Delete `.scratch/test_probe_issue33.py`, `.scratch/issue33_baseline.json` and
   `.scratch/issue33_text_diffs.txt` with `delete_this_file`.
 

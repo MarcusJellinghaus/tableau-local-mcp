@@ -93,8 +93,10 @@ assert every diff path ends with "description"
 
 ### Precondition checks
 
-- Run the probe twice on the unchanged code (delete the baseline in between). If the
-  second run fails, write one line to `pr_info/.blocked.txt` and stop.
+- Run the probe twice on the unchanged code: the first run writes the baseline; the
+  second run compares against that baseline (don't delete it) and must pass, which
+  confirms the `uuid.uuid4` and `PYTHONHASHSEED` fixing. If the second run fails, write
+  one line to `pr_info/.blocked.txt` and stop.
 
 ## Part B — clean up `worksheets_create.py`
 

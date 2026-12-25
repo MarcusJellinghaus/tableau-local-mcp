@@ -20,9 +20,11 @@ documentation fixes:
   `typing` imports go away.
 - Tool decorators pass `annotations=ToolAnnotations(...)` (from `mcp.types`) instead of
   a dict, with the same values.
-- Nested helpers get type hints and a `Returns:` section:
-  - `_build_shelf(field_names: list[str]) -> str` (in `tableau_create_worksheet`),
-    with `refs: list[str]` inside it.
+- `_build_shelf(field_names: list[str]) -> str` (nested in `tableau_create_worksheet`)
+  gets type hints and `refs: list[str]` inside it; no docstring, so no `Returns:`
+  section.
+- The other two nested helpers get type hints and a `Returns:` section in their existing
+  docstrings:
   - `_resolve_field_ref(field_name: str) -> str | None` (in `tableau_modify_worksheet`,
     stays nested).
   - `resolve_field_ref(field_str: str) -> str` (in `tableau_reorder_shelves`).
