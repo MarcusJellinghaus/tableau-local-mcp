@@ -48,7 +48,8 @@ version or the complete new one, and a save can only write the file that was rea
   - on Windows an explicit per-file ACL is replaced by the folder's inherited one;
   - a private `.twbx` on POSIX stays private.
 
-  These are documented in the README.
+  The README documents only the two Windows ones (step 2): a workbook open elsewhere, and file
+  permissions.
 
 ## Files
 

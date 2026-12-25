@@ -146,6 +146,8 @@ _forget_workbook(filepath); return backup
   - `backup` (both): `shutil.copy2` writes `b"partial"` to the destination, then raises `OSError`.
 
   For `fsync` and `backup`, `tempfile.tempdir` points to an existing empty `tmp_path / "temp"`.
+  Setup order, as in the current tests: call `_add_field` first, then set `tempfile.tempdir`;
+  otherwise the `.twbx` extraction folder from `tempfile.mkdtemp` lands in `temp`.
   Assert:
   - the reply starts with `Error`;
   - the original bytes are unchanged;
