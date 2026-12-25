@@ -1,0 +1,196 @@
+"""Every tool opens and writes only files inside the project folder, one cache entry per file."""
+
+import asyncio
+import importlib
+import inspect
+import json
+import os
+import pkgutil
+import sys
+import zipfile
+from collections.abc import Callable, Coroutine
+from pathlib import Path
+from typing import Any, get_type_hints
+
+import pytest
+from conftest import MINIMAL_TWB
+from pydantic import BaseModel
+
+import tableau_local_mcp.tools
+from tableau_local_mcp import app, server, state  # noqa: F401
+from tableau_local_mcp.models_common import DatasourceSelector
+from tableau_local_mcp.tools import calc_fields, hyper, workbook
+from tableau_local_mcp.workbook_io import _check_path
+
+Tool = Callable[[Any], Coroutine[Any, Any, str]]
+
+# Real inputs for tools that answer before touching the path.
+EXTRA_ARGS: dict[str, dict[str, Any]] = {
+    "tableau_set_axis": {"worksheet_name": "Sheet 1", "title": "T"},
+}
+
+
+@pytest.fixture
+def outside_twb(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """A workbook outside the project folder."""
+    path = tmp_path_factory.mktemp("outside") / "outside.twb"
+    path.write_text(MINIMAL_TWB, encoding="utf-8")
+    return path
+
+
+def _link(link: Path, target: Path) -> Path:
+    """Create a symlink, or skip the test where links can't be created."""
+    try:
+        os.symlink(target, link)
+    except (OSError, NotImplementedError) as e:
+        pytest.skip(f"cannot create a symlink here: {e}")
+    return link
+
+
+def _assert_refused(reply: str) -> None:
+    assert reply.startswith("Error"), reply
+    assert str(state.context.project_dir) in reply, reply
+
+
+def _list_fields(path: str) -> str:
+    reply: str = asyncio.run(
+        workbook.tableau_list_fields(DatasourceSelector(filepath=path))
+    )
+    return reply
+
+
+def _save(path: str, output_path: str | None = None) -> str:
+    reply: str = asyncio.run(
+        workbook.tableau_save_workbook(
+            workbook.SaveWorkbookInput(filepath=path, output_path=output_path)
+        )
+    )
+    return reply
+
+
+def _query(path: str) -> str:
+    reply: str = asyncio.run(
+        hyper.tableau_query_hyper(hyper.HyperQueryInput(filepath=path, sql="SELECT 1"))
+    )
+    return reply
+
+
+TOOLS = [
+    pytest.param(_list_fields, "twb", id="list_fields"),
+    pytest.param(_save, "twb", id="save_workbook"),
+    pytest.param(_query, "hyper", id="query_hyper"),
+]
+
+
+@pytest.mark.parametrize(("call", "kind"), TOOLS)
+@pytest.mark.parametrize("which", ["absolute", "dotdot", "link"])
+def test_refusals(
+    request: pytest.FixtureRequest,
+    tmp_path: Path,
+    call: Callable[[str], str],
+    kind: str,
+    which: str,
+) -> None:
+    """An outside path, a `..` path and a link leading outside are refused, naming the folder."""
+    outside: Path = (
+        request.getfixturevalue("outside_twb")
+        if kind == "twb"
+        else request.getfixturevalue("session_credit_hyper")
+    )
+    ext = ".twb" if kind == "twb" else ".hyper"
+    if which == "absolute":
+        path = str(outside)
+    elif which == "dotdot":
+        path = "sub/../sales.twb" if kind == "twb" else "sub/../credit.hyper"
+    else:
+        path = str(_link(tmp_path / f"link{ext}", outside))
+
+    _assert_refused(call(path))
+
+
+def test_save_to_outside_output_is_refused_before_backup(
+    twb_path: Path, outside_twb: Path
+) -> None:
+    """An existing outside target is neither backed up nor overwritten."""
+    assert not _list_fields(str(twb_path)).startswith("Error")
+    before = outside_twb.read_bytes()
+
+    _assert_refused(_save(str(twb_path), str(outside_twb)))
+
+    assert outside_twb.read_bytes() == before
+    assert not list(outside_twb.parent.glob("*.bak"))
+
+
+def test_one_cache_entry_per_file(twb_path: Path) -> None:
+    for spelling in ("sales.twb", "./sales.twb", str(twb_path)):
+        assert not _list_fields(spelling).startswith("Error")
+
+    assert len(state.context.workbooks) == 1
+    assert _check_path(str(twb_path)) in state.context.workbooks
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="letter case matters on Windows")
+def test_windows_letter_case(tmp_path: Path) -> None:
+    """A .twbx stored as `.TWBX` is read, changed and saved under a lowercase spelling."""
+    with zipfile.ZipFile(tmp_path / "Sales.TWBX", "w") as archive:
+        archive.writestr("sales.twb", MINIMAL_TWB)
+    path = str(tmp_path / "Sales.twbx")
+
+    assert "Amount" in _list_fields(path)
+    reply = asyncio.run(
+        calc_fields.tableau_add_calculated_field(
+            calc_fields.AddCalculatedFieldInput(
+                filepath=path, field_name="Double", formula="[Amount] * 2"
+            )
+        )
+    )
+    assert not reply.startswith("Error"), reply
+
+    reply = _save(path)
+    assert not reply.startswith("Error"), reply
+
+
+def test_no_project_folder(twb_path: Path) -> None:
+    state.context.project_dir = None
+
+    reply = _list_fields(str(twb_path))
+
+    assert reply.startswith("Error"), reply
+    assert "--project-dir" in reply
+
+
+def _filepath_tools() -> list[tuple[str, str, Tool, type[BaseModel]]]:
+    """(module name, tool name, tool, params model) of every tool whose input has `filepath`."""
+    found = []
+    for info in pkgutil.iter_modules(tableau_local_mcp.tools.__path__):
+        module = importlib.import_module(f"tableau_local_mcp.tools.{info.name}")
+        for name, fn in inspect.getmembers(module, inspect.iscoroutinefunction):
+            if not name.startswith("tableau_") or fn.__module__ != module.__name__:
+                continue
+            model = get_type_hints(fn).get("params")
+            if (
+                isinstance(model, type)
+                and issubclass(model, BaseModel)
+                and "filepath" in model.model_fields
+            ):
+                found.append((info.name, name, fn, model))
+    return found
+
+
+def test_all_tools_with_a_filepath_refuse_outside_paths(
+    outside_twb: Path, session_credit_hyper: Path
+) -> None:
+    tools = _filepath_tools()
+    registered = asyncio.run(app.mcp.list_tools())
+    assert len(tools) == sum(
+        '"filepath"' in json.dumps(tool.inputSchema) for tool in registered
+    )
+
+    for module_name, name, fn, model in tools:
+        outside = session_credit_hyper if module_name == "hyper" else outside_twb
+        params = model.model_construct(
+            filepath=str(outside), **EXTRA_ARGS.get(name, {})
+        )
+        reply = asyncio.run(fn(params))
+        assert reply.startswith("Error"), f"{name}: {reply}"
+        assert str(state.context.project_dir) in reply, f"{name}: {reply}"

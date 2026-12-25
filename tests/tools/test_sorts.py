@@ -8,6 +8,7 @@ from lxml import etree
 
 from tableau_local_mcp import state
 from tableau_local_mcp.tools import sorts
+from tableau_local_mcp.workbook_io import _check_path
 from tableau_local_mcp.xml_helpers import _SORT_TAGS
 
 _DS = "federated.region_data"
@@ -43,7 +44,11 @@ def _twb(view_children: str) -> str:
 
 
 def _view(path: Path) -> etree._Element:
-    view = state.context.workbooks[str(path)].getroot().find(".//worksheet//view")
+    view = (
+        state.context.workbooks[_check_path(str(path))]
+        .getroot()
+        .find(".//worksheet//view")
+    )
     assert view is not None
     return view
 

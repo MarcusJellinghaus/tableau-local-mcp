@@ -7,7 +7,7 @@ import zipfile
 from tableauhyperapi import HyperProcess, Telemetry
 
 from tableau_local_mcp.state import context
-from tableau_local_mcp.workbook_io import _file_stamp
+from tableau_local_mcp.workbook_io import _check_path, _file_stamp
 
 # Writable temp directory for Hyper engine logs
 _hyper_log_dir: str | None = None
@@ -41,14 +41,15 @@ def _resolve_hyper_path(filepath: str) -> str:
 
     Raises:
         FileNotFoundError: If the file does not exist.
-        ValueError: If the .twbx contains no .hyper extract.
+        ValueError: If the path is refused (see `_check_path`), or the .twbx contains
+            no .hyper extract.
     """
-    filepath = os.path.expanduser(filepath)
+    filepath = _check_path(filepath)
     stamp = _file_stamp(filepath)
     if stamp is None:
         raise FileNotFoundError(f"File not found: {filepath}")
 
-    if filepath.endswith(".hyper"):
+    if filepath.lower().endswith(".hyper"):
         return filepath
 
     # .twbx — extract the .hyper file

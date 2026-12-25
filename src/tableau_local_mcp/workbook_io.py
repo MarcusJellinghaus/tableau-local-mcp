@@ -7,8 +7,35 @@ import tempfile
 import zipfile
 
 from lxml import etree
+from mcp_coder_utils.fs import normalize_path
 
 from tableau_local_mcp.state import FileStamp, context
+
+
+def _check_path(filepath: str) -> str:
+    """Resolve a path from the caller to its one cache key, inside the project folder.
+
+    Relative paths count from the project folder.
+
+    Returns:
+        The str of the resolved path.
+
+    Raises:
+        ValueError: If no project folder is set, or the path is refused (outside, `..`,
+            a link leading outside); the message names the project folder.
+    """
+    project_dir = context.project_dir
+    if project_dir is None:
+        raise ValueError(
+            "No project folder is set: start the server with --project-dir <folder>."
+        )
+    try:
+        return str(normalize_path(os.path.expanduser(filepath), project_dir))
+    except (ValueError, OSError) as e:
+        raise ValueError(
+            f"Path '{filepath}' refused: files must lie inside the project folder "
+            f"'{project_dir}' (relative paths count from it, no '..'). {e}"
+        ) from e
 
 
 def _twb_entry_name(archive: zipfile.ZipFile) -> str:
@@ -24,22 +51,15 @@ def _twb_entry_name(archive: zipfile.ZipFile) -> str:
 
 
 def _resolve_twb_path(filepath: str) -> tuple[str, str | None]:
-    """Resolve a .twb or .twbx path to the actual XML file path.
+    """Resolve an existing .twb or .twbx path, already checked by `_check_path`, to the XML file path.
 
-    For .twbx files, extracts the .twb XML to a temp directory; a .twbx without a .twb
-    entry raises ValueError (from `_twb_entry_name`).
+    For .twbx files (extension in any letter case), extracts the .twb XML to a temp
+    directory; a .twbx without a .twb entry raises ValueError (from `_twb_entry_name`).
 
     Returns:
         (twb_path, twbx_original_path_or_none).
-
-    Raises:
-        FileNotFoundError: If the path does not exist.
     """
-    filepath = os.path.expanduser(filepath)
-    if not os.path.exists(filepath):
-        raise FileNotFoundError(f"File not found: {filepath}")
-
-    if filepath.endswith(".twbx"):
+    if filepath.lower().endswith(".twbx"):
         # Extract the .twb from inside the .twbx zip
         tmpdir = tempfile.mkdtemp(prefix="tableau_mcp_")
         with zipfile.ZipFile(filepath, "r") as z:
@@ -86,7 +106,7 @@ def _parse_workbook(filepath: str) -> etree._ElementTree:
     Raises:
         FileNotFoundError: If the file does not exist.
     """
-    filepath = os.path.expanduser(filepath)
+    filepath = _check_path(filepath)
     stamp = _file_stamp(filepath)
     if filepath in context.workbooks:
         cached = context.workbooks[filepath]
@@ -108,7 +128,7 @@ def _parse_workbook(filepath: str) -> etree._ElementTree:
 
 def _store_workbook(filepath: str, tree: etree._ElementTree) -> None:
     """Store a modifying tool's edited copy as the cached workbook, under the cache key of `filepath`."""
-    context.workbooks[os.path.expanduser(filepath)] = tree
+    context.workbooks[_check_path(filepath)] = tree
 
 
 def _parse_workbook_for_edit(filepath: str) -> etree._ElementTree:

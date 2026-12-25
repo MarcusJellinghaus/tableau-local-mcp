@@ -7,6 +7,7 @@ from lxml import etree
 
 from tableau_local_mcp import state
 from tableau_local_mcp.tools import field_organization as fo
+from tableau_local_mcp.workbook_io import _check_path
 
 _SALES_TWB = """<?xml version='1.0' encoding='utf-8'?>
 <workbook version='18.1'>
@@ -64,7 +65,11 @@ def _sales(body: str = _COLUMNS) -> str:
 
 
 def _ds(path: Path) -> etree._Element:
-    ds = state.context.workbooks[str(path)].getroot().find("./datasources/datasource")
+    ds = (
+        state.context.workbooks[_check_path(str(path))]
+        .getroot()
+        .find("./datasources/datasource")
+    )
     assert ds is not None
     return ds
 
@@ -82,7 +87,7 @@ def test_alias_unknown_field_is_an_error(
     )
 
     assert reply.startswith("Error: Field 'Nope' not found"), reply
-    cached = state.context.workbooks.get(str(path))
+    cached = state.context.workbooks.get(_check_path(str(path)))
     if cached is not None:
         assert len(_ds(path).findall("column")) == 2
 
@@ -176,7 +181,7 @@ def test_folder_unknown_field_is_an_error_and_creates_nothing(
 
     assert reply.startswith("Error: Field(s) not found"), reply
     assert "Nope, Gone" in reply
-    cached = state.context.workbooks.get(str(path))
+    cached = state.context.workbooks.get(_check_path(str(path)))
     if cached is not None:
         assert _ds(path).find("folders-common") is None
 
@@ -212,7 +217,7 @@ def test_table_calc_lands_in_top_level_datasource(
     )
 
     assert not reply.startswith("Error"), reply
-    root = state.context.workbooks[str(path)].getroot()
+    root = state.context.workbooks[_check_path(str(path))].getroot()
     assert root.findall("./datasources/datasource/column[@caption='Running']")
     assert root.findall(".//worksheet//column") == []
 
@@ -299,6 +304,6 @@ def test_table_calc_unknown_addressing_field_is_an_error(
 
     assert reply.startswith("Error: Field(s) not found"), reply
     assert "Nope" in reply
-    cached = state.context.workbooks.get(str(path))
+    cached = state.context.workbooks.get(_check_path(str(path)))
     if cached is not None:
         assert _ds(path).find("column[@caption='Running']") is None

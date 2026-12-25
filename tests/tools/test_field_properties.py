@@ -9,6 +9,7 @@ from lxml import etree
 
 from tableau_local_mcp import state
 from tableau_local_mcp.tools import field_properties as fp
+from tableau_local_mcp.workbook_io import _check_path
 
 _TWO_DS_TWB = """<?xml version='1.0' encoding='utf-8'?>
 <workbook version='18.1'>
@@ -91,7 +92,7 @@ def test_several_datasources_without_name_is_an_error(
     assert reply.startswith("Error")
     assert "First" in reply
     assert "Second" in reply
-    cached = state.context.workbooks.get(str(path))
+    cached = state.context.workbooks.get(_check_path(str(path)))
     if cached is not None:
         assert etree.tostring(cached) == etree.tostring(etree.parse(str(path)))
 
@@ -108,7 +109,7 @@ def test_hide_field_sets_hidden_on_top_level_column(
     )
 
     assert not reply.startswith("Error"), reply
-    root = state.context.workbooks[str(path)].getroot()
+    root = state.context.workbooks[_check_path(str(path))].getroot()
     top = root.find("./datasources/datasource/column")
     assert top is not None
     assert top.get("hidden") == "true"

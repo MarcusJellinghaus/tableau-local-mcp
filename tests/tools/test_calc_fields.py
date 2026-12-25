@@ -5,6 +5,7 @@ from pathlib import Path
 
 from tableau_local_mcp import state
 from tableau_local_mcp.tools import calc_fields as cf
+from tableau_local_mcp.workbook_io import _check_path
 
 _SALES_TWB = """<?xml version='1.0' encoding='utf-8'?>
 <workbook version='18.1'>
@@ -32,7 +33,11 @@ def test_calculated_field_goes_after_last_column_before_layout(
     )
 
     assert not reply.startswith("Error"), reply
-    ds = state.context.workbooks[str(path)].getroot().find("./datasources/datasource")
+    ds = (
+        state.context.workbooks[_check_path(str(path))]
+        .getroot()
+        .find("./datasources/datasource")
+    )
     assert ds is not None
     assert [(child.tag, child.get("caption")) for child in ds] == [
         ("column", "Amount"),

@@ -16,6 +16,7 @@ from tableauhyperapi import Connection, CreateMode
 from tableau_local_mcp import app, hyper_engine, models_common, server, state  # noqa: F401
 from tableau_local_mcp.tools import calc_fields, workbook
 from tableau_local_mcp.tools import hyper as hyper_tools
+from tableau_local_mcp.workbook_io import _check_path
 
 EXPECTED_TOOL_COUNT = 80
 DELETE_SQL = 'DELETE FROM "public"."t" WHERE "Credit Limit" > 10'
@@ -169,7 +170,7 @@ def test_read_after_file_removed_reports_not_found(twb_path: Path) -> None:
     result = _list_fields(twb_path)
     assert result.startswith("Error")
     assert "File not found" in result
-    assert str(twb_path) not in state.context.workbooks
+    assert _check_path(str(twb_path)) not in state.context.workbooks
 
 
 def test_file_removed_with_unsaved_edits(twb_path: Path) -> None:

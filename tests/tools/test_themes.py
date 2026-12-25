@@ -14,6 +14,7 @@ from tableau_local_mcp.tools.dashboards import (
     tableau_create_dashboard,
 )
 from tableau_local_mcp.tools.themes import ApplyThemeInput, tableau_apply_theme
+from tableau_local_mcp.workbook_io import _check_path
 
 
 @pytest.fixture
@@ -53,7 +54,7 @@ def _find_dashboard(path: Path, name: str) -> etree._Element:
 
 
 def _root(path: Path) -> etree._Element:
-    return state.context.workbooks[str(path)].getroot()
+    return state.context.workbooks[_check_path(str(path))].getroot()
 
 
 def _dump(path: Path) -> bytes:

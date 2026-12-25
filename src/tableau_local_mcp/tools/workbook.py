@@ -14,6 +14,7 @@ from tableau_local_mcp.app import mcp
 from tableau_local_mcp.models_common import DatasourceSelector, ReadWorkbookInput
 from tableau_local_mcp.state import context
 from tableau_local_mcp.workbook_io import (
+    _check_path,
     _file_stamp,
     _forget_workbook,
     _parse_workbook,
@@ -340,12 +341,10 @@ async def tableau_save_workbook(params: SaveWorkbookInput) -> str:
         str: Confirmation with backup path and save location.
     """
     try:
-        filepath = os.path.expanduser(params.filepath)
-        output = (
-            os.path.expanduser(params.output_path) if params.output_path else filepath
-        )
-        # The validator limits filepath to lowercase .twb / .twbx.
-        ext = os.path.splitext(filepath)[1]
+        filepath = _check_path(params.filepath)
+        output = _check_path(params.output_path) if params.output_path else filepath
+        # The resolved name is as on disk, so its extension may be in any letter case.
+        ext = os.path.splitext(filepath)[1].lower()
         if os.path.splitext(output)[1].lower() != ext:
             return f"Error: output_path must end in '{ext}', like the workbook. Nothing was written."
 
@@ -364,7 +363,7 @@ async def tableau_save_workbook(params: SaveWorkbookInput) -> str:
                 "Read the workbook again and redo the changes."
             )
 
-        if filepath.endswith(".twbx"):
+        if filepath.lower().endswith(".twbx"):
             tmp_twb = tempfile.mktemp(suffix=".twb")  # noqa: S306  # a private temp file would change the archive entry's permissions
             tmp_twbx = tempfile.mktemp(suffix=".twbx")  # noqa: S306  # a private temp file would change the saved workbook's permissions
             try:

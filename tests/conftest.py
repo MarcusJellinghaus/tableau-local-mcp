@@ -18,6 +18,7 @@ from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
     tableau_create_worksheet,
 )
+from tableau_local_mcp.workbook_io import _check_path
 
 MINIMAL_TWB = """<?xml version='1.0' encoding='utf-8'?>
 <workbook version='18.1'>
@@ -87,7 +88,9 @@ def schema_errors() -> Callable[[Path], list[str]]:
 
     def _errors(path: Path) -> list[str]:
         # Parse again: line numbers then refer to the XML as it would be saved.
-        root = etree.fromstring(etree.tostring(state.context.workbooks[str(path)]))
+        root = etree.fromstring(
+            etree.tostring(state.context.workbooks[_check_path(str(path))])
+        )
         schema = _load_schema(root.get("version", ""))
         schema.validate(root)
         error_log: Any = schema.error_log  # lxml-stubs doesn't know it is iterable

@@ -11,6 +11,7 @@ from tableau_local_mcp.tools.worksheets_modify import (
     ReorderShelvesInput,
     tableau_reorder_shelves,
 )
+from tableau_local_mcp.workbook_io import _check_path
 
 REGION = "[federated.sales].[none:Region:nk]"
 AMOUNT = "[federated.sales].[sum:Amount:qk]"
@@ -31,7 +32,7 @@ def _reorder(path: Path, **shelves: list[str]) -> str:
 
 
 def _shelf_text(path: Path, shelf: str) -> str | None:
-    root = state.context.workbooks[str(path)].getroot()
+    root = state.context.workbooks[_check_path(str(path))].getroot()
     elem = root.find(f".//worksheet[@name='Sheet 1']/table/{shelf}")
     assert elem is not None
     return elem.text
