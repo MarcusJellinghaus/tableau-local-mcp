@@ -43,7 +43,7 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 4: Move groups and bins to `tools/groups_bins.py` — [step_4.md](./steps/step_4.md)
 
-- [ ] Implementation (tests + production code)
+- [x] Implementation (tests + production code)
 - [ ] Quality checks — fix all issues
 - [ ] Commit message prepared
 
