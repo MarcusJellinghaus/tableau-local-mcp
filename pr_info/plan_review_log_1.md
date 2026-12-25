@@ -22,3 +22,24 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-25
+
+**Findings**:
+
+`pr_info/steps/step_1.md:12` — medium — The precondition `git diff origin/main -- src/` must be empty compares the working tree with the current `origin/main`. Clean-ups #31–#35 run in parallel. If one merges before implementation starts, the diff is no longer empty, because this branch doesn't have those changes. Step 1 then blocks even though none of the seven modules was touched. Fix: limit the check to the seven module paths and compare with the merge base (`git diff origin/main...HEAD -- <seven modules>`), or just check that each module still has its header lines.
+
+`pr_info/steps/step_1.md:116` — medium — The TESTS item for step 1 never runs the existing pytest suite or `tests/test_tool_snapshot.py`. The only existing tests that call these tools cover `tableau_list_fields` and `tableau_save_workbook`, both in `workbook.py`. Under this plan, those tests and the snapshot test first run in step 8, so a regression from step 1 would go unnoticed through six more commits. Fix: add "run `run_pytest_check` (full suite, plus `tests/test_tool_snapshot.py` on its own)" to the TESTS item of step 1, and of steps 2–7 the same way.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_1.md (around line 12), replace the precondition `git diff origin/main -- src/` must be empty with a check limited to the seven module paths against the merge base: `git diff origin/main...HEAD -- <the seven module paths>` must be empty. That way, clean-ups #31–#35 merging to main in parallel cannot block step 1.
+- In pr_info/steps/step_1.md (around line 116), add to the TESTS item: run `run_pytest_check` on the full suite, then run `tests/test_tool_snapshot.py` on its own. Add the same instruction to the TESTS item of each of steps 2–7 (pr_info/steps/step_2.md through step_7.md).
+
+**Changes**:
+
+applied
+applied
+applied
