@@ -148,3 +148,18 @@ def test_new_dashboard_style_goes_after_layout_options(workbook: Path) -> None:
     assert new_style is not None
     assert new_style.tag == "style"
     assert _dashboard_colour(dash) == "#222222"
+
+
+def test_new_dashboard_style_goes_after_repository_location(workbook: Path) -> None:
+    dash = _dashboard(workbook, "Dash")
+    for tag in ("style", "layout-options"):
+        child = dash.find(tag)
+        if child is not None:
+            dash.remove(child)
+    location = etree.Element("repository-location", id="Dash", path="/x")
+    dash.insert(0, location)
+    _apply(workbook, dashboard_name="Dash", dashboard_background_color="#222222")
+    new_style = location.getnext()
+    assert new_style is not None
+    assert new_style.tag == "style"
+    assert _dashboard_colour(dash) == "#222222"

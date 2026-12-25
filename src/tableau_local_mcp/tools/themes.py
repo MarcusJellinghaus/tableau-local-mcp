@@ -285,9 +285,17 @@ async def tableau_apply_theme(params: ApplyThemeInput) -> str:
         if params.dashboard_background_color and dash is not None:
             ds = dash.find("style")
             if ds is None:
-                # <style> follows <layout-options> in the schema
-                layout = dash.find("layout-options")
-                idx = list(dash).index(layout) + 1 if layout is not None else 0
+                # <style> follows <layout-options> or, in its place,
+                # <repository-location> in the schema
+                before = next(
+                    (
+                        child
+                        for child in dash
+                        if child.tag in ("layout-options", "repository-location")
+                    ),
+                    None,
+                )
+                idx = dash.index(before) + 1 if before is not None else 0
                 ds = etree.Element("style")
                 dash.insert(idx, ds)
             dr = ds.find("style-rule[@element='dashboard']")
