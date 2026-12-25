@@ -36,3 +36,17 @@ tasks
 
 applied
 applied
+
+## Round 3 — 2026-12-25
+
+**Findings**:
+
+`src/tableau_local_mcp/tools/worksheets_modify.py:316` — medium — `_shelf_ref` now rejects a valid qualified ref to `[ds].[:Measure Names]`. The ref splits into `["", "Measure Names"]`, so the name it looks up is `""` and it returns "Field not found". Before this branch the ref was written as is, and it is a valid shelf entry in Tableau, so this is a regression. Fix: let `[ds].[:Measure Names]` (and `[:Measure Values]`) through when the datasource exists.
+
+**Decisions**:
+
+dismiss
+
+**Changes**:
+
+dismiss
