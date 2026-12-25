@@ -19,3 +19,20 @@ tasks
 applied
 applied
 applied
+
+## Round 2 — 2026-12-25
+
+**Findings**:
+
+`src/tableau_local_mcp/tools/themes.py:290` — low — When a dashboard has no `<style>` and no `<layout-options>`, the new `<style>` goes in at position 0. The schema allows `<repository-location>` in place of `<layout-options>`. In that case the style lands before it, which the schema rejects. Fix: insert after `layout-options` or `repository-location`, whichever is present.
+
+**Decisions**:
+
+tasks
+
+- In src/tableau_local_mcp/tools/themes.py around line 290, when the dashboard has no <style>, insert the new <style> right after <layout-options> or <repository-location>, whichever is present, and at position 0 only when neither is present. That keeps the result schema-valid for dashboards that carry <repository-location>. Add a test that applies a theme to a dashboard with <repository-location> and no <style> or <layout-options>, and asserts that <style> follows <repository-location>.
+
+**Changes**:
+
+applied
+applied
