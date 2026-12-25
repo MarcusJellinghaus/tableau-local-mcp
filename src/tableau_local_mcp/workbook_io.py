@@ -1,22 +1,26 @@
-# ruff: noqa: D205, D212, DOC201, DOC501, UP045
 """Locate, parse and cache Tableau workbooks (.twb/.twbx)."""
 
 import hashlib
 import os
 import tempfile
 import zipfile
-from typing import Optional
 
 from lxml import etree
 
 from tableau_local_mcp.state import _workbook_cache, _workbook_disk_state
 
 
-def _resolve_twb_path(filepath: str) -> tuple[str, Optional[str]]:
-    """
-    Resolve a .twb or .twbx path to the actual XML file path.
+def _resolve_twb_path(filepath: str) -> tuple[str, str | None]:
+    """Resolve a .twb or .twbx path to the actual XML file path.
+
     For .twbx files, extracts the .twb XML to a temp directory.
-    Returns (twb_path, twbx_original_path_or_none).
+
+    Returns:
+        (twb_path, twbx_original_path_or_none).
+
+    Raises:
+        FileNotFoundError: If the path does not exist.
+        ValueError: If a .twbx file contains no .twb file.
     """
     filepath = os.path.expanduser(filepath)
     if not os.path.exists(filepath):
@@ -34,7 +38,7 @@ def _resolve_twb_path(filepath: str) -> tuple[str, Optional[str]]:
     return filepath, None
 
 
-def _mtime_ns(path: str) -> Optional[int]:
+def _mtime_ns(path: str) -> int | None:
     """Return the file's st_mtime_ns, or None if it does not exist."""
     try:
         return os.stat(path).st_mtime_ns
@@ -43,7 +47,11 @@ def _mtime_ns(path: str) -> Optional[int]:
 
 
 def _tree_hash(tree: etree._ElementTree) -> bytes:
-    """Hash the tree, the same way at parse time and when checking for unsaved edits."""
+    """Hash the tree, the same way at parse time and when checking for unsaved edits.
+
+    Returns:
+        The SHA-256 digest of the serialized tree.
+    """
     return hashlib.sha256(etree.tostring(tree)).digest()
 
 
@@ -58,6 +66,12 @@ def _parse_workbook(filepath: str) -> etree._ElementTree:
 
     The cached tree is reused while the file's mtime is unchanged, or when it holds
     unsaved edits; otherwise the file is parsed again so external changes are seen.
+
+    Returns:
+        The parsed workbook tree, possibly from the cache.
+
+    Raises:
+        FileNotFoundError: If the file does not exist.
     """
     filepath = os.path.expanduser(filepath)
     mtime = _mtime_ns(filepath)
