@@ -85,7 +85,7 @@ def test_no_settings_changes_nothing(workbook: Path) -> None:
 def test_header_font_alone_is_a_setting(workbook: Path) -> None:
     reply = _apply(workbook, header_font_family="Inter")
     assert "No theme properties" not in reply
-    assert "Header Font → Inter" in reply
+    assert reply.count("Header Font → Inter") == 1
 
 
 @pytest.mark.parametrize(

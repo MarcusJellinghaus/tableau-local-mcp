@@ -315,8 +315,6 @@ async def tableau_apply_theme(params: ApplyThemeInput) -> str:
             changes.append(f"Header Font → {params.header_font_family}")
         if params.font_family:
             changes.append(f"Font → {params.font_family}")
-        if params.header_font_family:
-            changes.append(f"Header Font → {params.header_font_family}")
         if params.hide_gridlines:
             changes.append("Gridlines → hidden")
         if params.border_color:
