@@ -272,7 +272,8 @@ class SetDashboardLayoutInput(BaseModel):
         description="Zone ID to reposition/resize. Get from tableau_analyze_visuals.",
     )
     zone_name: str | None = Field(
-        default=None, description="Or: worksheet/object name to find the zone"
+        default=None,
+        description="Or (not both): worksheet/object name to find the zone",
     )
     x: int | None = Field(default=None, description="New X position")
     y: int | None = Field(default=None, description="New Y position")
@@ -298,20 +299,22 @@ async def tableau_set_dashboard_layout(params: SetDashboardLayoutInput) -> str:
         if db is None:
             return f"Error: Dashboard '{params.dashboard_name}' not found."
 
+        if (params.zone_id is None) == (params.zone_name is None):
+            return "Error: Give either zone_id or zone_name."
+        key, identifier = (
+            ("id", params.zone_id)
+            if params.zone_id is not None
+            else ("name", params.zone_name)
+        )
+
         # Only the dashboard's own zones, not those of its devicelayouts
         zones = db.find("zones")
         dashboard_zones = list(zones.iter("zone")) if zones is not None else []
-        target_zone = None
-        for zone in dashboard_zones:
-            if params.zone_id and zone.get("id") == params.zone_id:
-                target_zone = zone
-                break
-            if params.zone_name and zone.get("name") == params.zone_name:
-                target_zone = zone
-                break
+        target_zone = next(
+            (z for z in dashboard_zones if z.get(key) == identifier), None
+        )
 
         if target_zone is None:
-            identifier = params.zone_id or params.zone_name
             avail = [(z.get("id", "?"), z.get("name", "")) for z in dashboard_zones]
             avail_str = ", ".join(f"id={a[0]} name={a[1]}" for a in avail[:15])
             return f"Error: Zone '{identifier}' not found.\nAvailable: {avail_str}"
@@ -333,10 +336,9 @@ async def tableau_set_dashboard_layout(params: SetDashboardLayoutInput) -> str:
         if not changes:
             return "No layout changes specified."
 
-        zone_label = params.zone_id or params.zone_name
-        _store_workbook(params.filepath, tree)
+        _workbook_cache[os.path.expanduser(params.filepath)] = tree
         return (
-            f"✅ Updated layout for zone **{zone_label}** in **{params.dashboard_name}**\n\n"
+            f"✅ Updated layout for zone **{identifier}** in **{params.dashboard_name}**\n\n"
             + "\n".join(f"- {c}" for c in changes)
             + "\n\n"
             "**Important:** Call `tableau_save_workbook` to persist."

@@ -185,6 +185,22 @@ def test_modify_remove_zone_ignores_devicelayout_zones(
     assert ids == ["99"]
 
 
+def test_modify_remove_missing_zone_is_an_error(
+    dashboard_workbook: Path, run_tool: Callable[..., str]
+) -> None:
+    before = etree.tostring(_root(dashboard_workbook))
+    reply = run_tool(
+        tableau_modify_dashboard,
+        ModifyDashboardInput,
+        filepath=str(dashboard_workbook),
+        dashboard_name="D",
+        new_width=640,
+        remove_zone_id="999",
+    )
+    assert reply == "Error: Zone '999' not found in dashboard 'D'."
+    assert etree.tostring(_root(dashboard_workbook)) == before
+
+
 def _create_with_layout(path: Path, layout: str, run_tool: Callable[..., str]) -> str:
     return run_tool(
         tableau_create_dashboard,

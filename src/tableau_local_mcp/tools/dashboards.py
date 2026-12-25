@@ -365,7 +365,10 @@ async def tableau_modify_dashboard(params: ModifyDashboardInput) -> str:
                     changes.append(f"Removed zone {params.remove_zone_id}")
                     break
             if not removed:
-                changes.append(f"⚠️ Zone ID '{params.remove_zone_id}' not found")
+                return (
+                    f"Error: Zone '{params.remove_zone_id}' not found "
+                    f"in dashboard '{params.dashboard_name}'."
+                )
 
         # Title
         if params.title is not None:

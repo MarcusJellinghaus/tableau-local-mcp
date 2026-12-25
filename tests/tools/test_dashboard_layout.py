@@ -133,3 +133,26 @@ def test_set_layout_ignores_devicelayout_zones(
     assert reply.startswith("Error"), reply
     assert "not found" in reply
     assert etree.tostring(state._workbook_cache[str(dashboard_workbook)]) == before
+
+
+@pytest.mark.parametrize(
+    "selector",
+    [{"zone_id": "2", "zone_name": "Sheet 1"}, {}],
+    ids=["id_and_name", "neither"],
+)
+def test_set_layout_needs_exactly_one_selector(
+    dashboard_workbook: Path,
+    run_tool: Callable[..., str],
+    selector: dict[str, str],
+) -> None:
+    before = etree.tostring(state._workbook_cache[str(dashboard_workbook)])
+    reply = run_tool(
+        tableau_set_dashboard_layout,
+        SetDashboardLayoutInput,
+        filepath=str(dashboard_workbook),
+        dashboard_name="D",
+        x=500,
+        **selector,
+    )
+    assert reply == "Error: Give either zone_id or zone_name."
+    assert etree.tostring(state._workbook_cache[str(dashboard_workbook)]) == before
