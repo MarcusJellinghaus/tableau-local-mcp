@@ -23,6 +23,39 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ## Tasks
 
-<!-- Tasks populated from pr_info/steps/ by prepare_task_tracker -->
+### Step 1: Probe + baseline; clean up `worksheets_create.py`
+
+See [step_1.md](./steps/step_1.md)
+
+- [ ] Implementation (scratch probe + baseline on unchanged code, then `worksheets_create.py` clean-up)
+- [ ] Quality checks — fix all issues
+- [ ] Commit message prepared
+
+### Step 2: Clean up `worksheets_modify.py`
+
+See [step_2.md](./steps/step_2.md)
+
+- [ ] Implementation (probe rerun + `worksheets_modify.py` clean-up)
+- [ ] Quality checks — fix all issues
+- [ ] Commit message prepared
+
+### Step 3: Clean up `worksheets_manage.py`
+
+See [step_3.md](./steps/step_3.md)
+
+- [ ] Implementation (probe rerun + `worksheets_manage.py` clean-up)
+- [ ] Quality checks — fix all issues
+- [ ] Commit message prepared
+
+### Step 4: Clean up `worksheets_combo.py`; final text-diff check
+
+See [step_4.md](./steps/step_4.md)
+
+- [ ] Implementation (probe rerun + `worksheets_combo.py` clean-up, confirm the eleven client-visible texts, delete scratch files)
+- [ ] Quality checks — fix all issues
+- [ ] Commit message prepared
 
 ## Pull Request
+
+- [ ] PR review: review the full branch diff against `main`
+- [ ] PR summary prepared (include the old → new client-visible text list from `summary.md`)
