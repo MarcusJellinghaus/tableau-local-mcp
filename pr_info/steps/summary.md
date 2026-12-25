@@ -61,8 +61,8 @@ Created, never committed (`.scratch/` is gitignored), deleted at the end of step
 - `.scratch/issue33_baseline.json` — probe baseline from the unchanged code
 - `.scratch/issue33_text_diffs.txt` — changed `list_tools()` texts, old → new
 
-Not touched: `tests/`, `pyproject.toml`, `.claude/CLAUDE.md`, other tool modules,
-`pr_info/TASK_TRACKER.md`.
+Not touched: `tests/`, `pyproject.toml`, `.claude/CLAUDE.md`, other tool modules.
+Each step's commit also carries its ticked checkbox in `pr_info/TASK_TRACKER.md`.
 
 ## Verification approach (KISS)
 

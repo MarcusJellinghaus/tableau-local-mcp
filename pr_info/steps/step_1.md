@@ -7,7 +7,7 @@
 > Then remove the checker header lines from
 > `src/tableau_local_mcp/tools/worksheets_create.py`, fix every finding as described
 > below, run the formatter and the project's checks, rerun the probe and the full test
-> suite, and make exactly one commit containing only that module.
+> suite, and make exactly one commit containing only that module and `pr_info/TASK_TRACKER.md`.
 > Behaviour must not change.
 
 ## Part A — scratch probe (test first, not committed)
@@ -178,5 +178,6 @@ No return value or data structure changes.
 
 ## Commit
 
-Only `src/tableau_local_mcp/tools/worksheets_create.py`, e.g.
+Only `src/tableau_local_mcp/tools/worksheets_create.py` and `pr_info/TASK_TRACKER.md`
+(this step's ticked checkbox), e.g.
 `refactor(tools): type and lint clean-up of worksheets_create`.
