@@ -37,9 +37,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 3: Move the theme tool to `tools/themes.py` — [step_3.md](./steps/step_3.md)
 
-- [ ] Implementation (move with `move_symbol`, hand edits)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (move with `move_symbol`, hand edits)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 4: Move reference line, annotation and totals tools to `tools/annotations.py` — [step_4.md](./steps/step_4.md)
 
