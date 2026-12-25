@@ -56,7 +56,7 @@ helpers and `main()`. The shared core sits in flat modules beside it:
 - `models_common.py`: input models shared by several tools
 
 Imports run one way: `server` → core modules, `hyper_engine` → `workbook_io` → `state`.
-Nothing imports `server`.
+No core module imports `server`.
 ```
 
 The rest of the doc stays unchanged. README is not touched.

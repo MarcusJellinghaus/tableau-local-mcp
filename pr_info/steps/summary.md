@@ -69,7 +69,8 @@ Unchanged: `tests/test_round_trips.py`, `README.md`, `pyproject.toml`, `.large-f
 
 - new module → write its `# ruff: noqa:` line from them
 - `server.py` → remove any header code no longer listed
-- the `F401` rows for `server.py` must be exactly `json` and `SqlType` (already unused today, they stay). Remove any other import this step made unused.
+
+**F401 gate (`server.py`).** Run `run_ruff_check(select=["F401"], extra_args=["--ignore-noqa"], target_directories=["src"])` and base the check on this run, not on the broad report above (its `max_issues` can cut rows). The `F401` rows for `server.py` must be exactly `json` and `SqlType` (already unused today, they stay). Remove any other import this step made unused.
 
 Measure mypy and pylint the same way: run them on `src` and use only the codes reported for the new module. Also run the normal ruff check with `extra_args=["--extend-select", "RUF100"]`; it must be clean.
 
@@ -80,6 +81,7 @@ Measure mypy and pylint the same way: run them on `src` and use only the codes r
 - 31 tests collected, all green
 - a fresh import of `tableau_local_mcp.server` lists 80 tools (`test_list_tools`, the tool count test in `test_server.py`)
 - tool snapshot unchanged: `tests/tool_snapshot.json` not modified, `UPDATE_TOOL_SNAPSHOT` not set
+- `run_ruff_check`, `run_mypy_check` and `run_pylint_check` pass over both `src` and `tests` (default targets). This is separate from the header measurement: it catches strict mypy rejecting `server.<name>` in tests for names `server.py` only imports
 - `check_file_size(max_lines=600)` passes for the new modules
 - compact diff (`git diff` via MCP): moved lines byte-identical; only allowed edits otherwise
 - formatter run before the commit; one commit per step
