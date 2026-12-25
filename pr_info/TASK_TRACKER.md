@@ -96,9 +96,9 @@ See [step_10.md](./steps/step_10.md)
 ### Step 11: `analysis_visuals.py` — report all sort forms
 See [step_11.md](./steps/step_11.md)
 
-- [ ] Implementation (tests + production code)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (tests + production code)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 12: `field_dependencies.py` — find fields used in all sort forms
 See [step_12.md](./steps/step_12.md)
