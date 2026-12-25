@@ -20,7 +20,10 @@ from tableau_local_mcp.tools.dashboards import (
     tableau_remove_dashboard,
     tableau_rename_dashboard,
 )
-from tableau_local_mcp.workbook_io import _check_path
+from tableau_local_mcp.tools.worksheets_create import (
+    CreateWorksheetInput,
+    tableau_create_worksheet,
+)
 
 
 def _create(path: Path, name: str) -> None:
@@ -382,4 +385,36 @@ def test_modify_title_removes_stray_title(
     assert db.find("title") is None
     assert _title_texts(db) == ["New"]
     assert db[0].tag == "layout-options"
+    assert schema_errors(dashboard_workbook) == []
+
+
+def test_modify_add_worksheet_adds_viewpoint(
+    dashboard_workbook: Path,
+    run_tool: Callable[..., str],
+    schema_errors: Callable[[Path], list[str]],
+) -> None:
+    created = run_tool(
+        tableau_create_worksheet,
+        CreateWorksheetInput,
+        filepath=str(dashboard_workbook),
+        worksheet_name="Sheet 2",
+        rows=["Amount"],
+        cols=["Region"],
+    )
+    assert "Created worksheet" in created, created
+    reply = run_tool(
+        tableau_modify_dashboard,
+        ModifyDashboardInput,
+        filepath=str(dashboard_workbook),
+        dashboard_name="D",
+        add_worksheet="Sheet 2",
+    )
+    assert reply.startswith("✅"), reply
+    names = [
+        vp.get("name")
+        for vp in _root(dashboard_workbook).iterfind(
+            "./windows/window[@class='dashboard'][@name='D']/viewpoints/viewpoint"
+        )
+    ]
+    assert names == ["Sheet 1", "Sheet 2"]
     assert schema_errors(dashboard_workbook) == []

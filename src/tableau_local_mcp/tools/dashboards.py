@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.dashboard_xml import (
+    _add_viewpoint,
     _add_zone,
     _dashboard_size,
     _dashboard_zones,
@@ -224,11 +225,9 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
             win.set("name", params.dashboard_name)
 
             # Add viewpoints (always required by DTD sequence)
-            viewpoints = etree.SubElement(win, "viewpoints")
-            if params.worksheets:
-                for wz in params.worksheets:
-                    vp = etree.SubElement(viewpoints, "viewpoint")
-                    vp.set("name", wz.worksheet_name)
+            etree.SubElement(win, "viewpoints")
+            for wz in params.worksheets:
+                _add_viewpoint(root, params.dashboard_name, wz.worksheet_name)
 
             # DTD requires: (viewpoints, active, device-preview, simple-id)
             active = etree.SubElement(win, "active")
@@ -335,6 +334,7 @@ async def tableau_modify_dashboard(params: ModifyDashboardInput) -> str:
                 params.add_ws_h,
                 {"name": params.add_worksheet},
             )
+            _add_viewpoint(root, params.dashboard_name, params.add_worksheet)
             new_id = zone.get("id")
             changes.append(f"Added worksheet '{params.add_worksheet}' (zone {new_id})")
 

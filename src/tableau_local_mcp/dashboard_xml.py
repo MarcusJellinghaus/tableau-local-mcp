@@ -201,3 +201,28 @@ def _set_dashboard_title(
     title = etree.Element("title")
     lo.insert(0, title)
     _add_formatted_text(title, text, font_size, font_color)
+
+
+def _add_viewpoint(root: etree._Element, dashboard_name: str, sheet: str) -> None:
+    """Add ``<viewpoint name=sheet>`` to the dashboard's window, once.
+
+    A dashboard without a window gets nothing; ``<viewpoints>`` is created as the
+    window's first child when missing, as the schema orders it.
+    """
+    win = next(
+        (
+            w
+            for w in root.findall("./windows/window")
+            if w.get("class") == "dashboard" and w.get("name") == dashboard_name
+        ),
+        None,
+    )
+    if win is None:
+        return
+    vps = win.find("viewpoints")
+    if vps is None:
+        vps = etree.Element("viewpoints")
+        win.insert(0, vps)
+    if any(vp.get("name") == sheet for vp in vps.findall("viewpoint")):
+        return
+    etree.SubElement(vps, "viewpoint", name=sheet)
