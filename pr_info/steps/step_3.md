@@ -29,8 +29,9 @@
 ## WHAT
 
 1. Delete the two header lines (lines 1–2). This module has no pylint header.
-2. Run ruff fix with `select=["UP006", "UP035", "UP045", "F541"]`. This handles
-   `List` / `Optional` (UP006 ×2, UP045 ×3) and removes the `typing` import.
+2. Run ruff fix with `select=["UP006", "UP035", "UP045", "F541", "F401"]`. This handles
+   `List` / `Optional` (UP006 ×2, UP045 ×3) and removes the then unused `typing` import
+   (`F401`).
    `git status` must show only `actions.py` changed.
 3. `AddActionInput.field_mappings: dict | None` → `dict[Any, Any] | None`.
    Not `dict[str, Any]`: `str_strip_whitespace=True` would strip keys that are written

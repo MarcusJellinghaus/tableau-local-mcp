@@ -37,8 +37,9 @@
 ## WHAT
 
 1. Delete the three header lines (lines 1–3).
-2. Run ruff fix with `select=["UP006", "UP035", "UP045", "F541"]`. This handles
-   `List` → `list`, `Optional[X]` → `X | None`, removes the `typing` import, and drops
+2. Run ruff fix with `select=["UP006", "UP035", "UP045", "F541", "F401"]`. This handles
+   `List` → `list`, `Optional[X]` → `X | None`, removes the then unused `typing` import
+   (`F401`), and drops
    the `f` in `f"**Important:** …"` in `tableau_modify_dashboard`. `git status` must
    show only `dashboards.py` changed.
 3. Docstrings for the six models (D101), worded exactly as in the summary table:

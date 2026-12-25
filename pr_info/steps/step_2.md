@@ -28,8 +28,9 @@
 ## WHAT
 
 1. Delete the three header lines (lines 1–3).
-2. Run ruff fix with `select=["UP006", "UP035", "UP045", "F541"]`. This handles
-   `Optional[X]` → `X | None` (×17), removes `from typing import Optional`, and drops
+2. Run ruff fix with `select=["UP006", "UP035", "UP045", "F541", "F401"]`. This handles
+   `Optional[X]` → `X | None` (×17), removes the then unused `from typing import Optional`
+   (`F401`; `UP035` doesn't cover `Optional`), and drops
    the `f` on placeholder-less `**Important:**` strings. `git status` must show only
    `dashboard_layout.py` changed.
 3. Docstrings for the five models (D101), worded exactly as in the summary table:

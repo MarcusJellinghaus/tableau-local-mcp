@@ -55,8 +55,10 @@ other tool modules (they keep their headers), `pr_info/TASK_TRACKER.md`.
 ## Approach (KISS)
 
 - **Mechanical edits by ruff.** After deleting a module's headers, run ruff fix with
-  `select=["UP006", "UP035", "UP045", "F541"]`. Other modules either keep their headers,
-  which suppress these codes, or are already clean, so only the target module changes.
+  `select=["UP006", "UP035", "UP045", "F541", "F401"]`. `F401` removes the `typing`
+  imports that the `UP` fixes leave unused; the other rules don't. Other modules either
+  keep their headers, which suppress these codes, or are already clean, so only the
+  target module changes.
   Confirm with `git status`. Everything that needs judgment is edited by hand.
 - **One probe with no modes.** If the baseline file is missing, the probe writes it.
   Otherwise it compares against it:
@@ -95,7 +97,11 @@ other tool modules (they keep their headers), `pr_info/TASK_TRACKER.md`.
 - Scenarios cover every branch of all 14 tools: success paths, every listed error
   return, and the edge cases above. In particular:
   - create with an unknown worksheet while a nameless worksheet exists (this raises
-    today; the recorded output is the caught error);
+    today; the recorded output is the caught error). Before recording, the probe
+    replaces the index in `sequence item <N>:` with `sequence item <I>:`
+    (`re.sub(r"sequence item \d+:", "sequence item <I>:", out)`): `N` follows set order,
+    and on Python 3.11 `hash(None)` depends on the object's address, so it can differ
+    between processes;
   - create with an unknown `layout`;
   - modify removing a nested zone id;
   - add filter on the worksheet with two equally large datasources;
