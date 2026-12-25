@@ -12,6 +12,8 @@ from lxml import etree
 from tableauhyperapi import Connection, CreateMode
 
 from tableau_local_mcp import app, hyper_engine, models_common, server, state
+from tableau_local_mcp.tools import calc_fields
+from tableau_local_mcp.tools import hyper as hyper_tools
 
 EXPECTED_TOOL_COUNT = 80
 DELETE_SQL = 'DELETE FROM "public"."t" WHERE "Credit Limit" > 10'
@@ -47,8 +49,8 @@ def _formulas(xml: bytes) -> list[str | None]:
 
 def _add_double(path: Path) -> str:
     result: str = asyncio.run(
-        server.tableau_add_calculated_field(
-            server.AddCalculatedFieldInput(
+        calc_fields.tableau_add_calculated_field(
+            calc_fields.AddCalculatedFieldInput(
                 filepath=str(path), field_name="Double", formula="[Amount] * 2"
             )
         )
@@ -65,8 +67,8 @@ def _save(path: Path) -> str:
 
 def _query(path: Path, sql: str, limit: int = 100) -> str:
     result: str = asyncio.run(
-        server.tableau_query_hyper(
-            server.HyperQueryInput(filepath=str(path), sql=sql, limit=limit)
+        hyper_tools.tableau_query_hyper(
+            hyper_tools.HyperQueryInput(filepath=str(path), sql=sql, limit=limit)
         )
     )
     return result
@@ -180,8 +182,8 @@ def test_query_hyper(tmp_path: Path) -> None:
         connection.execute_command('INSERT INTO "public"."t" VALUES (41), (1)')
 
     result = asyncio.run(
-        server.tableau_query_hyper(
-            server.HyperQueryInput(
+        hyper_tools.tableau_query_hyper(
+            hyper_tools.HyperQueryInput(
                 filepath=str(path), sql='SELECT SUM("n") FROM "public"."t"'
             )
         )

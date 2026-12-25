@@ -9,6 +9,8 @@ import pytest
 from lxml import etree
 
 from tableau_local_mcp import server
+from tableau_local_mcp.tools import hyper as hyper_tools
+from tableau_local_mcp.tools import parameters, sets
 
 COUNT_SQL = 'SELECT COUNT(*) FROM "public"."t"'
 FORMAT_XPATH = (
@@ -26,15 +28,15 @@ def _save(path: Path, original: bytes) -> None:
 
 CASES = [
     pytest.param(
-        server.tableau_add_parameter,
-        server.AddParameterInput,
+        parameters.tableau_add_parameter,
+        parameters.AddParameterInput,
         {"param_name": "Threshold", "datatype": "integer", "current_value": "5"},
         ".//datasource[@name='Parameters']/column[@caption='Threshold']",
         id="parameter",
     ),
     pytest.param(
-        server.tableau_add_set,
-        server.AddSetInput,
+        sets.tableau_add_set,
+        sets.AddSetInput,
         {"set_name": "West Only", "field_name": "Region", "members": ["West"]},
         ".//datasource[@name='federated.sales']/group[@caption='West Only']",
         id="set",
@@ -103,8 +105,8 @@ def test_twbx_round_trip_keeps_hyper_extract(
     assert root.find(FORMAT_XPATH) is not None
 
     result = asyncio.run(
-        server.tableau_query_hyper(
-            server.HyperQueryInput(filepath=str(rich_twbx_path), sql=COUNT_SQL)
+        hyper_tools.tableau_query_hyper(
+            hyper_tools.HyperQueryInput(filepath=str(rich_twbx_path), sql=COUNT_SQL)
         )
     )
     assert "| 50 |" in result
