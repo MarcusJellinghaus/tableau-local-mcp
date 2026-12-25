@@ -14,7 +14,7 @@ from typing import Any
 
 import pytest
 
-from tableau_local_mcp import server
+from tableau_local_mcp import app, server  # noqa: F401
 
 SNAPSHOT = Path(__file__).with_name("tool_snapshot.json")
 
@@ -38,8 +38,8 @@ def _strip(node: Any) -> Any:
 
 
 def _current() -> dict[str, Any]:
-    """{tool name: {"inputSchema": stripped schema, "annotations": dict or None}} from server.mcp.list_tools()."""
-    tools = asyncio.run(server.mcp.list_tools())
+    """{tool name: {"inputSchema": stripped schema, "annotations": dict or None}} from app.mcp.list_tools()."""
+    tools = asyncio.run(app.mcp.list_tools())
     return {
         tool.name: {
             "inputSchema": _strip(tool.inputSchema),
@@ -82,7 +82,7 @@ def test_strip_keeps_parameter_named_title() -> None:
 
 def test_schema_change_breaks_snapshot() -> None:
     """A changed constraint in the raw schema survives _strip and no longer matches the snapshot."""
-    tools = {tool.name: tool for tool in asyncio.run(server.mcp.list_tools())}
+    tools = {tool.name: tool for tool in asyncio.run(app.mcp.list_tools())}
     raw = copy.deepcopy(tools["tableau_save_workbook"].inputSchema)
     raw["$defs"]["SaveWorkbookInput"]["properties"]["filepath"]["minLength"] = 2
     expected = _strip(

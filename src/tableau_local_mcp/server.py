@@ -68,15 +68,10 @@ from datetime import datetime
 from typing import List, Optional
 
 from lxml import etree
-from mcp.server.fastmcp import FastMCP
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from tableauhyperapi import Connection, HyperProcess, SqlType, TableName, Telemetry
 
-# =============================================================================
-# Server Setup
-# =============================================================================
-
-mcp = FastMCP("tableau_local_mcp")
+from tableau_local_mcp.app import mcp
 
 # =============================================================================
 # Input Models (Pydantic v2)

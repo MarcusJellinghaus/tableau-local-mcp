@@ -11,7 +11,7 @@ from pathlib import Path
 from lxml import etree
 from tableauhyperapi import Connection, CreateMode
 
-from tableau_local_mcp import server
+from tableau_local_mcp import app, server
 
 EXPECTED_TOOL_COUNT = 80
 DELETE_SQL = 'DELETE FROM "public"."t" WHERE "Credit Limit" > 10'
@@ -73,7 +73,7 @@ def _query(path: Path, sql: str, limit: int = 100) -> str:
 
 
 def test_all_tools_are_registered_with_prefix_and_description() -> None:
-    tools = asyncio.run(server.mcp.list_tools())
+    tools = asyncio.run(app.mcp.list_tools())
     assert len(tools) == EXPECTED_TOOL_COUNT
     assert all(tool.name.startswith("tableau_") for tool in tools)
     assert all(tool.description for tool in tools)
