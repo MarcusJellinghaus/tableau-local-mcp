@@ -78,15 +78,19 @@ assert count >= 63
 
 ### `test_failed_call_leaves_cache_unchanged`
 
-Parametrised over `CASES`. Each case is a `pytest.param(setup, tool, model, args, id=...)`:
+Parametrised over `CASES`. Each case is a `pytest.param(setup, tool, model, args, expected, id=...)`:
 `setup` is a list of `(tool, model, args)` successful calls, run first, that create what the failing
-call could damage. For each case:
+call could damage; `expected` is the exact no-change reply, or `None` for an `"Error"` reply. For each case:
 
 1. Write `RICH_TWB` (from `conftest`) to `tmp_path`, or use `rich_twb_path`.
-2. Run the setup calls with `asyncio.run`. Assert each reply does not start with `"Error"`. The
-   workbook is now in `state._workbook_cache`.
-3. `before = etree.tostring(state._workbook_cache[path])`.
-4. Run the failing call. Assert the reply starts with `"Error"` or reports that nothing changed.
+2. Run the setup calls with `asyncio.run`. Assert each reply does not start with `"Error"`.
+3. Call `_parse_workbook(path)` to load the workbook into `state._workbook_cache` (every case; most
+   have no setup calls), then `before = etree.tostring(state._workbook_cache[path])`.
+4. Run the failing call. Assert the reply equals the case's `expected` text for the three no-change
+   cases, and starts with `"Error"` for all others:
+   - `theme_no_settings`: `"No theme properties were provided."`
+   - `axis_no_changes`: `"No axis changes specified."`
+   - `format_no_changes`: `"No format changes specified."`
 5. Assert `etree.tostring(state._workbook_cache[path]) == before`.
 
 Every call on this workbook passes `datasource_name="Sales"` where the model has that field, because
