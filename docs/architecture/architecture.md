@@ -29,8 +29,9 @@ Tool modules don't import `server` or each other. No core module imports `server
 
 - A tool call parses the workbook into an `lxml` tree and caches it in `_workbook_cache`.
 - Modifying tools change the tree in memory only.
-- `tableau_save_workbook` writes it to disk, after a `.bak` backup by default. For a `.twbx` (a ZIP) it
-  rebuilds the archive and copies all other entries unchanged.
+- `tableau_save_workbook` writes it to disk, after a `.bak` backup by default; the output keeps the
+  workbook's extension. For a `.twbx` (a ZIP) it rebuilds the archive from the source workbook, replaces
+  the `.twb` entry it read and copies all other entries unchanged.
 - Hyper tools run SQL on `.hyper` extracts through the Tableau Hyper API, a local process.
 
 ## Rules
