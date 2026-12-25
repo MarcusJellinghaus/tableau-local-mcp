@@ -75,8 +75,8 @@ assert baseline.txt exists (fail otherwise); write current.txt; assert text == b
   16. `tableau_create_dashboard` (setup): "Overview", worksheets [{"worksheet_name": "By Region"}],
       `title="Overview"`
   17. `tableau_analyze_visuals` (all sheets and dashboards). Runs the encodings, filters
-      and `**Sorts:**` branches, `_analyze_dashboard` and `_analyze_actions`; "Sheet 1"
-      (automatic) plus "By Region" (Bar) give the `PYTHONHASHSEED` check more than one mark type.
+      and `**Sorts:**` branches, `_analyze_dashboard` and `_analyze_actions`.
+      `PYTHONHASHSEED=0` pins any hash-dependent ordering of `mark_type`.
   18. `tableau_list_hyper_tables` on `work/credit.hyper`
   19. `tableau_describe_hyper_table`: schema "public", table "t"
   20. `tableau_query_hyper`: `SELECT "Credit Limit" FROM "public"."t" ORDER BY 1 LIMIT 5`
