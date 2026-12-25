@@ -31,9 +31,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 2: Clean up `formatting.py` — [step_2.md](./steps/step_2.md)
 
-- [ ] Implementation (`formatting.py` clean-up, probe passes)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (`formatting.py` clean-up, probe passes)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 3: Clean up `themes.py` — [step_3.md](./steps/step_3.md)
 
