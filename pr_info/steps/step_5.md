@@ -11,7 +11,7 @@ are clean. Produce exactly one commit.
 - `src/tableau_local_mcp/xml_helpers.py`: new `_action_info`
 - `src/tableau_local_mcp/tools/actions.py`: `tableau_list_actions`
 - `src/tableau_local_mcp/tools/analysis_visuals.py`: `_analyze_actions`, `_format_visual_analysis`
-- `tests/test_actions.py` (new)
+- `tests/tools/test_actions.py` (new)
 
 ## WHAT
 
@@ -48,7 +48,7 @@ return action_type, url
 
 ## TESTS
 
-`tests/test_actions.py`, with `sheet_workbook`, a dashboard from `tableau_create_dashboard` placing
+`tests/tools/test_actions.py`, with `sheet_workbook`, a dashboard from `tableau_create_dashboard` placing
 "Sheet 1", and actions from `tableau_add_action`:
 
 - filter action → list shows `**Type:** Filter` and `**Activation:** On Select`; no `tsc:` in output

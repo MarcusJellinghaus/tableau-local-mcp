@@ -13,15 +13,18 @@ are clean. Produce exactly one commit.
 - `src/tableau_local_mcp/tools/worksheets_modify.py`: `tableau_reorder_shelves`, `ReorderShelvesInput.cols` description
 - `tests/conftest.py`: `sheet_workbook` fixture
 - `tests/test_schemas.py`: use `sheet_workbook`
-- `tests/test_worksheets_modify.py` (new)
+- `tests/tools/test_worksheets_modify.py` (new)
 
 ## WHAT
 
 ```python
 # xml_helpers.py
 def _build_shelf(refs: list[str]) -> str:
-    """Join qualified refs as Tableau nests them on a shelf: a, or (a / b / …)."""
+    """Join qualified refs as Tableau nests them on a shelf: a, or (a / b / …); "" for no refs."""
 ```
+
+`_build_shelf([])` must return `""`, never `"()"`, so that `_build_shelf(refs) or None` (ALGORITHM)
+clears the shelf instead of writing `()`.
 
 ```python
 # conftest.py
@@ -66,12 +69,13 @@ for each given shelf: find/create <rows>/<cols>; elem.text = _build_shelf(refs) 
 
 ## TESTS
 
-`tests/test_worksheets_modify.py` (use `sheet_workbook`, read the cached tree from `state._workbook_cache`):
+`tests/tools/test_worksheets_modify.py` (use `sheet_workbook`, read the cached tree from `state._workbook_cache`):
 
 - plain name `Region` on rows → `<rows>` text is `[federated.sales].[none:Region:nk]`
 - unknown field → reply `Error: Field 'X' not found in datasource.`, rows and cols text unchanged
   (also when the unknown field is on `cols` and `rows` is valid)
 - two fields on one shelf → `([federated.sales].[none:Region:nk] / [federated.sales].[sum:Amount:qk])`
+- `rows=[]` → success, `<rows>` text is `None` (no `()` written), `<cols>` unchanged
 
 Compare text only; the schema can't see this bug. `tests/test_schemas.py` keeps passing.
 Slow/integration tests: none.

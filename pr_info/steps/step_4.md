@@ -9,7 +9,7 @@ are clean. Produce exactly one commit.
 ## WHERE
 
 - `src/tableau_local_mcp/tools/themes.py`: `tableau_apply_theme`
-- `tests/test_themes.py` (new)
+- `tests/tools/test_themes.py` (new)
 
 ## WHAT
 
@@ -38,7 +38,7 @@ Success reply unchanged in shape. Errors start with `Error:` and leave the tree 
 
 ## TESTS
 
-`tests/test_themes.py`, with `sheet_workbook(["Amount"], ["Region"])`; dashboards built with
+`tests/tools/test_themes.py`, with `sheet_workbook(["Amount"], ["Region"])`; dashboards built with
 `tableau_create_dashboard` (placing "Sheet 1"):
 
 - apply `background_color`, then apply with no settings → "No theme properties were provided." and
@@ -46,6 +46,8 @@ Success reply unchanged in shape. Errors start with `Error:` and leave the tree 
 - only `header_font_family` → reply lists the header font, not "No theme properties"
 - parametrized errors with tree unchanged: unknown `dashboard_name` (with and without colour),
   `dashboard_background_color` without `dashboard_name`, one unknown name among `worksheet_names`
+- valid `dashboard_name` without `dashboard_background_color` and no other setting → no `Error:`
+  in the reply, tree unchanged (`etree.tostring` of the cached root equal before and after)
 - only `dashboard_background_color` + `dashboard_name` → worksheet `background-color` formats from an
   earlier call are removed, dashboard rule has the colour
 - dashboard named `Bob's` → colour applied, no error

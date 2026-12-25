@@ -10,7 +10,7 @@ are clean. Produce exactly one commit.
 
 - `src/tableau_local_mcp/tools/annotations.py`: `tableau_add_reference_line`,
   `tableau_remove_reference_line`, `AddReferenceLineInput.custom_value` description
-- `tests/test_annotations.py` (new)
+- `tests/tools/test_annotations.py` (new)
 
 Uses `_table_style_rule` and `_resolve_field_full` from `xml_helpers` (step 2 added the former).
 
@@ -63,7 +63,7 @@ If a line built as above with default label/scope fails `schema_errors`, write o
 
 ## TESTS
 
-`tests/test_annotations.py`, with `sheet_workbook(["Amount"], ["Region"])` and `schema_errors`:
+`tests/tools/test_annotations.py`, with `sheet_workbook(["Amount"], ["Region"])` and `schema_errors`:
 
 - average line → `schema_errors == []`, line is a child of the pane right after `<encodings>`,
   required attributes present with the values above, nothing under `<view>`

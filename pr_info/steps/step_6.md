@@ -9,7 +9,7 @@ are clean. Produce exactly one commit.
 ## WHERE
 
 - `src/tableau_local_mcp/tools/dashboards.py`: `tableau_rename_dashboard`
-- `tests/test_dashboards.py` (new)
+- `tests/tools/test_dashboards.py` (new)
 
 ## WHAT
 
@@ -34,7 +34,7 @@ Success reply unchanged. Error: `Error: A dashboard named '…' already exists.`
 
 ## TESTS
 
-`tests/test_dashboards.py`, with `sheet_workbook` and two dashboards from `tableau_create_dashboard`:
+`tests/tools/test_dashboards.py`, with `sheet_workbook` and two dashboards from `tableau_create_dashboard`:
 
 - rename `A` to `b` while `B` exists → the error above, both names unchanged
 - rename `A` to `A` → success

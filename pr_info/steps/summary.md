@@ -67,12 +67,15 @@ Modified:
 
 Created:
 
-- `tests/test_worksheets_modify.py`
-- `tests/test_formatting.py`
-- `tests/test_annotations.py`
-- `tests/test_themes.py`
-- `tests/test_actions.py`
-- `tests/test_dashboards.py`
+- `tests/tools/test_worksheets_modify.py`
+- `tests/tools/test_formatting.py`
+- `tests/tools/test_annotations.py`
+- `tests/tools/test_themes.py`
+- `tests/tools/test_actions.py`
+- `tests/tools/test_dashboards.py`
+
+Tests for `src/tableau_local_mcp/tools/<topic>.py` live in `tests/tools/test_<topic>.py`; the shared
+fixtures in `tests/conftest.py` apply there too.
 
 ## Steps
 

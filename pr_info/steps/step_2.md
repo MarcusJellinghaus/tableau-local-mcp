@@ -11,7 +11,7 @@ are clean. Produce exactly one commit.
 - `src/tableau_local_mcp/xml_helpers.py`: new `_table_style_rule`
 - `src/tableau_local_mcp/tools/formatting.py`: `tableau_set_axis`, `SetAxisInput.field_name` description,
   module-level `_set_format` (replaces the nested `set_format`)
-- `tests/test_formatting.py` (new)
+- `tests/tools/test_formatting.py` (new)
 
 ## WHAT
 
@@ -72,7 +72,7 @@ and stop.
 
 ## TESTS
 
-`tests/test_formatting.py`, with `sheet_workbook` (Amount on rows, Region on cols unless stated) and
+`tests/tools/test_formatting.py`, with `sheet_workbook` (Amount on rows, Region on cols unless stated) and
 `schema_errors`; "unchanged" = `etree.tostring` of the cached root equal before and after:
 
 - min+max on a plain column → `schema_errors == []`, encoding attributes exactly as in DATA, reply
