@@ -1,0 +1,24 @@
+# review-plan review log 1
+
+## Round 1 — 2026-12-25
+
+**Findings**:
+
+pr_info/steps/summary.md:78 — medium — The per-step done criteria leave out a passing `run_mypy_check`, `run_pylint_check` and plain `run_ruff_check` over `src` and `tests`, which the issue's Test section requires. Line 74 runs mypy and pylint on `src` only, and only to measure header codes. That misses the case the test prefix changes exist for: strict mypy on `tests/` rejects `server.<name>` for names `server.py` only imports. Add "ruff, mypy (src + tests) and pylint clean" as an explicit done criterion.
+pr_info/steps/summary.md:68 — low — The header measurement uses one broad `--ignore-noqa` run with `max_issues=30`, and the `F401` gate for `server.py` (line 72) depends on reading its rows from that report, which may be shortened. Use the issue's exact command as well: `run_ruff_check(select=["F401"], extra_args=["--ignore-noqa"], target_directories=["src"])`.
+pr_info/steps/step_6.md:59 — low — The proposed architecture text says "Nothing imports `server`", but `__main__.py` and the tests import it. Say "No core module imports `server`".
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/summary.md (done criteria near line 78), add an explicit per-step done criterion: run_ruff_check, run_mypy_check and run_pylint_check all pass over both `src` and `tests`. This is in addition to the header-code measurement at line 74. It must catch strict mypy rejecting `server.<name>` in tests for names that `server.py` only imports.
+- In pr_info/steps/summary.md (around lines 68-72), add the issue's exact F401 gate command for server.py: `run_ruff_check(select=["F401"], extra_args=["--ignore-noqa"], target_directories=["src"])`. Base the F401 check on that run, not on rows read from the broad `--ignore-noqa` report with max_issues=30, which can be cut short.
+- In pr_info/steps/step_6.md near line 59, change the architecture text "Nothing imports `server`" to "No core module imports `server`", since `__main__.py` and the tests do import it.
+
+**Changes**:
+
+applied
+applied
+applied
+applied
