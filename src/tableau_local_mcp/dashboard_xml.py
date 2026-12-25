@@ -176,3 +176,28 @@ def _add_formatted_text(
             run.set("fontcolor", font_color)
         run.text = part
     return ft
+
+
+def _set_dashboard_title(
+    db: etree._Element,
+    text: str,
+    font_size: str | None = None,
+    font_color: str | None = None,
+) -> None:
+    """Write the title to ``layout-options/title``, the dashboard's first child.
+
+    The schema has no ``<title>`` directly under ``<dashboard>``; a stray one is
+    removed so the dashboard keeps a single title. ``_add_formatted_text`` checks
+    the font size and colour.
+    """
+    for stray in db.findall("title"):
+        db.remove(stray)
+    lo = db.find("layout-options")
+    if lo is None:
+        lo = _insert_in_order(db, "layout-options", _DASHBOARD_ORDER)
+    old = lo.find("title")
+    if old is not None:
+        lo.remove(old)
+    title = etree.Element("title")
+    lo.insert(0, title)
+    _add_formatted_text(title, text, font_size, font_color)

@@ -9,6 +9,7 @@ from tableau_local_mcp.dashboard_xml import (
     _dashboard_size,
     _dashboard_zones,
     _find_dashboard,
+    _set_dashboard_title,
     _set_fixed_size,
 )
 from tableau_local_mcp.state import _workbook_cache
@@ -94,12 +95,7 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
 
         # Layout options (title)
         if params.title and params.show_title:
-            lo = etree.SubElement(dash, "layout-options")
-            title_elem = etree.SubElement(lo, "title")
-            ft = etree.SubElement(title_elem, "formatted-text")
-            run = etree.SubElement(ft, "run")
-            run.set("fontalignment", "0")
-            run.text = params.title
+            _set_dashboard_title(dash, params.title)
 
         # Style
         etree.SubElement(dash, "style")
@@ -363,17 +359,7 @@ async def tableau_modify_dashboard(params: ModifyDashboardInput) -> str:
 
         # Title
         if params.title is not None:
-            title_elem = db.find("title")
-            if title_elem is None:
-                title_elem = etree.SubElement(db, "title")
-            # Clear existing
-            for child in list(title_elem):
-                title_elem.remove(child)
-            ft = etree.SubElement(title_elem, "formatted-text")
-            run = etree.SubElement(ft, "run")
-            run.set("fontname", "Tableau Semibold")
-            run.set("fontsize", "18")
-            run.text = params.title
+            _set_dashboard_title(db, params.title)
             changes.append(f"Title → '{params.title}'")
 
         if not changes:

@@ -312,3 +312,74 @@ def test_list_dashboards_ignores_devicelayout_zones(
         {"id": "99", "name": "Sheet 1", "x": "0", "y": "0", "w": "10", "h": "10"},
     )
     assert _list() == before
+
+
+def _create_titled(path: Path, title: str, run_tool: Callable[..., str]) -> str:
+    return run_tool(
+        tableau_create_dashboard,
+        CreateDashboardInput,
+        filepath=str(path),
+        dashboard_name="D",
+        worksheets=[{"worksheet_name": "Sheet 1"}],
+        title=title,
+    )
+
+
+def _modify_title(path: Path, title: str, run_tool: Callable[..., str]) -> str:
+    return run_tool(
+        tableau_modify_dashboard,
+        ModifyDashboardInput,
+        filepath=str(path),
+        dashboard_name="D",
+        title=title,
+    )
+
+
+def _title_texts(db: etree._Element) -> list[str]:
+    return ["".join(str(s) for s in t.itertext()) for t in db.iter("title")]
+
+
+def test_create_title_is_first_child_of_dashboard(
+    sheet_workbook: Callable[..., Path],
+    run_tool: Callable[..., str],
+    schema_errors: Callable[[Path], list[str]],
+) -> None:
+    path = sheet_workbook(["Amount"], ["Region"])
+    reply = _create_titled(path, "T", run_tool)
+    assert reply.startswith("✅"), reply
+    db = _dashboard(path)
+    assert db[0].tag == "layout-options"
+    assert _title_texts(db) == ["T"]
+    assert schema_errors(path) == []
+
+
+def test_modify_title_replaces_layout_options_title(
+    sheet_workbook: Callable[..., Path],
+    run_tool: Callable[..., str],
+    schema_errors: Callable[[Path], list[str]],
+) -> None:
+    path = sheet_workbook(["Amount"], ["Region"])
+    assert _create_titled(path, "Old", run_tool).startswith("✅")
+    reply = _modify_title(path, "New", run_tool)
+    assert reply.startswith("✅"), reply
+    db = _dashboard(path)
+    assert _title_texts(db) == ["New"]
+    assert db.find("layout-options/title") is not None
+    assert db.find("title") is None
+    assert schema_errors(path) == []
+
+
+def test_modify_title_removes_stray_title(
+    dashboard_workbook: Path,
+    run_tool: Callable[..., str],
+    schema_errors: Callable[[Path], list[str]],
+) -> None:
+    stray = etree.SubElement(_dashboard(dashboard_workbook), "title")
+    stray.text = "Stray"
+    reply = _modify_title(dashboard_workbook, "New", run_tool)
+    assert reply.startswith("✅"), reply
+    db = _dashboard(dashboard_workbook)
+    assert db.find("title") is None
+    assert _title_texts(db) == ["New"]
+    assert db[0].tag == "layout-options"
+    assert schema_errors(dashboard_workbook) == []
