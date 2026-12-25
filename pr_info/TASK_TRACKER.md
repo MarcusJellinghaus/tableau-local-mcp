@@ -31,9 +31,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 2: Clean up `dashboard_layout.py` — [step_2.md](./steps/step_2.md)
 
-- [ ] Implementation: extend probe `CLEANED` set, then clean up `dashboard_layout.py` until the probe passes
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation: extend probe `CLEANED` set, then clean up `dashboard_layout.py` until the probe passes
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 3: Clean up `actions.py`; remove the probe — [step_3.md](./steps/step_3.md)
 
