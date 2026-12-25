@@ -1,0 +1,259 @@
+"""Tests for the tools that add and remove worksheet sorts."""
+
+from collections.abc import Callable
+from pathlib import Path
+
+import pytest
+from lxml import etree
+
+from tableau_local_mcp import state
+from tableau_local_mcp.tools import sorts
+from tableau_local_mcp.xml_helpers import _SORT_TAGS
+
+_DS = "federated.region_data"
+
+_COLUMNS = """
+      <column caption='Sales' datatype='real' name='[Sales]' role='measure' type='quantitative' />
+      <column caption='Sales Target' datatype='real' name='[Sales Target]' role='measure' type='quantitative' />
+      <column caption='Region' datatype='string' name='[Region]' role='dimension' type='nominal' />
+      <column caption='Category' datatype='string' name='[Category]' role='dimension' type='nominal' />
+"""
+
+
+def _twb(view_children: str) -> str:
+    return f"""<?xml version='1.0' encoding='utf-8'?>
+<workbook version='18.1'>
+  <datasources>
+    <datasource caption='Orders' name='{_DS}'>{_COLUMNS}    </datasource>
+  </datasources>
+  <worksheets>
+    <worksheet name='Sheet 1'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Orders' name='{_DS}' />
+          </datasources>
+{view_children}
+        </view>
+      </table>
+    </worksheet>
+  </worksheets>
+</workbook>
+"""
+
+
+def _view(path: Path) -> etree._Element:
+    view = state._workbook_cache[str(path)].getroot().find(".//worksheet//view")
+    assert view is not None
+    return view
+
+
+def _sort_elems(path: Path) -> list[etree._Element]:
+    return [child for child in _view(path) if child.tag in _SORT_TAGS]
+
+
+def _add(run_tool: Callable[..., str], path: Path, **fields: object) -> str:
+    args: dict[str, object] = {
+        "filepath": str(path),
+        "worksheet_name": "Sheet 1",
+        "field_name": "Region",
+    }
+    args.update(fields)
+    return run_tool(sorts.tableau_add_sort, sorts.AddSortInput, **args)
+
+
+def _remove(run_tool: Callable[..., str], path: Path, field: str | None) -> str:
+    return run_tool(
+        sorts.tableau_remove_sort,
+        sorts.RemoveSortInput,
+        filepath=str(path),
+        worksheet_name="Sheet 1",
+        field_name=field,
+    )
+
+
+# --- tableau_add_sort -------------------------------------------------------
+
+
+def test_add_natural_sort(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    path = write_twb(_twb(""))
+    reply = _add(run_tool, path, direction="ASC")
+
+    assert not reply.startswith("Error"), reply
+    (elem,) = _sort_elems(path)
+    assert elem.tag == "natural-sort"
+    assert elem.get("column") == f"[{_DS}].[none:Region:nk]"
+    assert elem.get("direction") == "ASC"
+
+
+@pytest.mark.parametrize(
+    ("aggregation", "prefix"),
+    [("sum", "sum"), ("avg", "avg"), ("min", "min"), ("max", "max"), ("count", "cnt")],
+)
+def test_add_field_sort(
+    write_twb: Callable[[str], Path],
+    run_tool: Callable[..., str],
+    aggregation: str,
+    prefix: str,
+) -> None:
+    path = write_twb(_twb(""))
+    reply = _add(
+        run_tool,
+        path,
+        sort_type="field",
+        sort_by_field="Sales",
+        sort_aggregation=aggregation,
+    )
+
+    assert not reply.startswith("Error"), reply
+    (elem,) = _sort_elems(path)
+    assert elem.tag == "computed-sort"
+    assert elem.get("column") == f"[{_DS}].[none:Region:nk]"
+    assert elem.get("direction") == "DESC"
+    assert elem.get("using") == f"[{_DS}].[{prefix}:Sales:qk]"
+    assert len(elem.attrib) == 3
+
+
+def test_add_field_sort_unknown_aggregation_is_an_error(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    path = write_twb(_twb(""))
+    reply = _add(
+        run_tool,
+        path,
+        sort_type="field",
+        sort_by_field="Sales",
+        sort_aggregation="median",
+    )
+
+    assert reply.startswith("Error"), reply
+    assert _sort_elems(path) == []
+
+
+def test_add_manual_sort(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    path = write_twb(_twb(""))
+    reply = _add(run_tool, path, sort_type="manual", manual_order=["b", "a", "c"])
+
+    assert not reply.startswith("Error"), reply
+    (elem,) = _sort_elems(path)
+    assert elem.tag == "manual-sort"
+    assert elem.get("column") == f"[{_DS}].[none:Region:nk]"
+    (dictionary,) = list(elem)
+    assert dictionary.tag == "dictionary"
+    assert [(b.tag, b.text) for b in dictionary] == [
+        ("bucket", '"b"'),
+        ("bucket", '"a"'),
+        ("bucket", '"c"'),
+    ]
+
+
+def test_add_computed_sort_replaces_natural_sort(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    path = write_twb(
+        _twb(
+            f"          <natural-sort column='[{_DS}].[none:Region:nk]' direction='ASC' />\n"
+            f"          <natural-sort column='[{_DS}].[none:Category:nk]' direction='ASC' />"
+        )
+    )
+    reply = _add(run_tool, path, sort_type="field", sort_by_field="Sales")
+
+    assert not reply.startswith("Error"), reply
+    assert [(e.tag, e.get("column")) for e in _sort_elems(path)] == [
+        ("natural-sort", f"[{_DS}].[none:Category:nk]"),
+        ("computed-sort", f"[{_DS}].[none:Region:nk]"),
+    ]
+
+
+def test_add_sort_goes_before_aggregation(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    path = write_twb(_twb("          <aggregation value='true' />"))
+    reply = _add(run_tool, path)
+
+    assert not reply.startswith("Error"), reply
+    assert [child.tag for child in _view(path)] == [
+        "datasources",
+        "natural-sort",
+        "aggregation",
+    ]
+
+
+# --- tableau_remove_sort ----------------------------------------------------
+
+
+_MIXED_SORTS = f"""
+          <manual-sort column='[{_DS}].[none:Region:nk]' direction='ASC'>
+            <dictionary><bucket>"East"</bucket></dictionary>
+          </manual-sort>
+          <natural-sort column='[{_DS}].[none:Category:nk]' direction='ASC' />
+          <shelf-sorts>
+            <shelf-sort-v2 dimension-to-sort='[{_DS}].[none:Region:nk]' direction='DESC' is-on-innermost-dimension='true' measure-to-sort-by='[{_DS}].[sum:Sales:qk]' shelf='rows' />
+          </shelf-sorts>
+"""
+
+
+def test_remove_manual_and_shelf_sort_by_field(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    path = write_twb(_twb(_MIXED_SORTS))
+    reply = _remove(run_tool, path, "Region")
+
+    assert reply.startswith("✅ Removed 2 sort(s)"), reply
+    view = _view(path)
+    assert [(e.tag, e.get("column")) for e in _sort_elems(path)] == [
+        ("natural-sort", f"[{_DS}].[none:Category:nk]")
+    ]
+    assert view.find("shelf-sorts") is None
+
+
+def test_remove_natural_sort_by_field(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    path = write_twb(_twb(_MIXED_SORTS))
+    reply = _remove(run_tool, path, "Category")
+
+    assert reply.startswith("✅ Removed 1 sort(s)"), reply
+    assert [e.tag for e in _sort_elems(path)] == ["manual-sort"]
+    assert len(_view(path).findall("shelf-sorts/shelf-sort-v2")) == 1
+
+
+def test_remove_does_not_touch_similar_names(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    path = write_twb(
+        _twb(
+            f"          <computed-sort column='[{_DS}].[none:Region:nk]' direction='DESC' using='[{_DS}].[sum:Sales:qk]' />\n"
+            f"          <sort class='natural' column='[{_DS}].[sum:Sales Target:qk]' direction='ASC' />"
+        )
+    )
+    reply = _remove(run_tool, path, "Sales")
+
+    assert reply == "No matching sorts found."
+    assert len(_sort_elems(path)) == 2
+
+
+def test_remove_all_keeps_sort_inside_table_calc(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    path = write_twb(
+        _twb(
+            f"""          <datasource-dependencies datasource='{_DS}'>
+            <column-instance column='[Sales]' derivation='User' name='[usr:Calc:qk]' pivot='key' type='quantitative'>
+              <table-calc ordering-type='Field'>
+                <sort column='[{_DS}].[none:Region:nk]' direction='ASC' />
+              </table-calc>
+            </column-instance>
+          </datasource-dependencies>
+          <natural-sort column='[{_DS}].[none:Category:nk]' direction='ASC' />"""
+        )
+    )
+    reply = _remove(run_tool, path, None)
+
+    assert reply.startswith("✅ Removed 1 sort(s)"), reply
+    assert _sort_elems(path) == []
+    assert len(_view(path).findall("datasource-dependencies//table-calc/sort")) == 1

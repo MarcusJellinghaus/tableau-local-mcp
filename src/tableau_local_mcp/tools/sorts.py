@@ -8,7 +8,17 @@ from pydantic import BaseModel, Field
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.state import _workbook_cache
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit
-from tableau_local_mcp.xml_helpers import _find_column_in_ds, _find_ws_datasource
+from tableau_local_mcp.xml_helpers import (
+    _SORT_TAGS,
+    _VIEW_PRECEDING,
+    _find_column_in_ds,
+    _find_ws_datasource,
+    _insert_after_last,
+    _ref_matches_field,
+)
+
+# Aggregation of a sort-by field → derivation prefix of its column reference
+_AGG_PREFIX = {"sum": "sum", "avg": "avg", "min": "min", "max": "max", "count": "cnt"}
 
 
 class AddSortInput(BaseModel):
@@ -51,6 +61,8 @@ class AddSortInput(BaseModel):
 )
 async def tableau_add_sort(params: AddSortInput) -> str:
     """Add a sort to a worksheet.
+
+    The new sort replaces every sort of the view on the same column.
 
     Returns:
         Markdown confirmation, or a one-line error message.
@@ -100,21 +112,13 @@ async def tableau_add_sort(params: AddSortInput) -> str:
         if view is None:
             return "Error: Worksheet has no view element."
 
-        # Remove existing sort on this field
-        for existing_sort in view.findall("manual-sort"):
-            if existing_sort.get("column") == qualified:
-                view.remove(existing_sort)
-        for existing_sort in view.findall("sort"):
-            if existing_sort.get("column") == qualified:
-                view.remove(existing_sort)
-
         direction = params.direction.upper()
         if direction not in ("ASC", "DESC"):
             return "Error: direction must be 'ASC' or 'DESC'"
 
+        # Built detached: the view changes only once every check has passed
         if params.sort_type == "natural":
-            sort_elem = etree.SubElement(view, "sort")
-            sort_elem.set("class", "natural")
+            sort_elem = etree.Element("natural-sort")
             sort_elem.set("column", qualified)
             sort_elem.set("direction", direction)
             desc = f"natural {direction}"
@@ -123,6 +127,13 @@ async def tableau_add_sort(params: AddSortInput) -> str:
             if not params.sort_by_field:
                 return "Error: 'sort_by_field' required for field-based sort."
 
+            prefix = _AGG_PREFIX.get(params.sort_aggregation.lower())
+            if prefix is None:
+                return (
+                    f"Error: Unknown sort_aggregation '{params.sort_aggregation}'. "
+                    f"Use {', '.join(repr(a) for a in _AGG_PREFIX)}."
+                )
+
             # Resolve sort-by field
             sort_col = _find_column_in_ds(ds, params.sort_by_field)
 
@@ -130,32 +141,33 @@ async def tableau_add_sort(params: AddSortInput) -> str:
                 return f"Error: Sort-by field '{params.sort_by_field}' not found in datasource."
 
             sort_col_name = sort_col.get("name", "").strip("[]")
-            sort_qualified = f"[{ds_name}].[{sort_col_name}]"
 
-            sort_elem = etree.SubElement(view, "sort")
-            sort_elem.set("class", "computed")
+            sort_elem = etree.Element("computed-sort")
             sort_elem.set("column", qualified)
             sort_elem.set("direction", direction)
-            sort_elem.set("using", sort_qualified)
-            sort_elem.set(
-                "{http://www.tableausoftware.com/xml/user}sort-by-field-aggregation",
-                params.sort_aggregation,
-            )
+            sort_elem.set("using", f"[{ds_name}].[{prefix}:{sort_col_name}:qk]")
             desc = f"by {params.sort_by_field} ({params.sort_aggregation}) {direction}"
 
         elif params.sort_type == "manual":
             if not params.manual_order:
                 return "Error: 'manual_order' required for manual sort."
 
-            sort_elem = etree.SubElement(view, "manual-sort")
+            sort_elem = etree.Element("manual-sort")
             sort_elem.set("column", qualified)
             sort_elem.set("direction", direction)
+            dictionary = etree.SubElement(sort_elem, "dictionary")
             for val in params.manual_order:
-                member = etree.SubElement(sort_elem, "dictionary")
-                member.set("member", val)
+                bucket = etree.SubElement(dictionary, "bucket")
+                bucket.text = f'"{val}"'
             desc = f"manual order ({len(params.manual_order)} values) {direction}"
         else:
             return f"Error: Unknown sort_type '{params.sort_type}'. Use 'natural', 'field', or 'manual'."
+
+        # Replace any existing sort on this column, whatever its form
+        for existing in list(view):
+            if existing.tag in _SORT_TAGS and existing.get("column") == qualified:
+                view.remove(existing)
+        _insert_after_last(view, sort_elem, _VIEW_PRECEDING)
 
         _workbook_cache[os.path.expanduser(params.filepath)] = tree
 
@@ -189,6 +201,10 @@ class RemoveSortInput(BaseModel):
 async def tableau_remove_sort(params: RemoveSortInput) -> str:
     """Remove sorts from a worksheet.
 
+    Only the view's own sorts count: direct sort children of ``<view>`` and
+    the ``shelf-sort-v2`` entries of its ``<shelf-sorts>``. Sorts nested in a
+    table calculation are left alone.
+
     Returns:
         Markdown confirmation, or a one-line message when nothing matched or on error.
     """
@@ -204,20 +220,31 @@ async def tableau_remove_sort(params: RemoveSortInput) -> str:
         if ws is None:
             return f"Error: Worksheet '{params.worksheet_name}' not found."
 
+        view = ws.find("table/view")
+        if view is None:
+            return "No matching sorts found."
+
+        ds, _ = _find_ws_datasource(root, ws)
+
+        candidates = [(e, "column") for e in view if e.tag in _SORT_TAGS]
+        candidates += [
+            (e, "dimension-to-sort") for e in view.findall("shelf-sorts/shelf-sort-v2")
+        ]
+
         removed = 0
-        for sort_el in ws.findall(".//sort"):
-            if params.field_name:
-                col = sort_el.get("column", "")
-                if params.field_name in col or params.field_name.lower() in col.lower():
-                    parent = sort_el.getparent()
-                    if parent is not None:
-                        parent.remove(sort_el)
-                    removed += 1
-            else:
-                parent = sort_el.getparent()
-                if parent is not None:
-                    parent.remove(sort_el)
-                removed += 1
+        for elem, attr in candidates:
+            if params.field_name and not _ref_matches_field(
+                ds, elem.get(attr, ""), params.field_name
+            ):
+                continue
+            parent = elem.getparent()
+            if parent is not None:
+                parent.remove(elem)
+            removed += 1
+
+        for shelf_sorts in view.findall("shelf-sorts"):
+            if len(shelf_sorts) == 0:
+                view.remove(shelf_sorts)
 
         if removed == 0:
             return "No matching sorts found."

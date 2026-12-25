@@ -11,6 +11,7 @@ from tableau_local_mcp.tools import calc_fields as cf
 from tableau_local_mcp.tools import field_organization as fo
 from tableau_local_mcp.tools import filters_datasource as fd
 from tableau_local_mcp.tools import filters_worksheet as fw
+from tableau_local_mcp.tools import sorts
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
     tableau_create_worksheet,
@@ -189,6 +190,33 @@ def test_relative_date_filter_is_valid(
         period_type="months",
         range_type=range_type,
         range_n=range_n,
+    )
+    assert not reply.startswith("Error"), reply
+    assert schema_errors(workbook_with_sheet) == []
+
+
+@pytest.mark.parametrize(
+    "sort",
+    [
+        {"sort_type": "natural"},
+        {"sort_type": "field", "sort_by_field": "Amount"},
+        {"sort_type": "manual", "manual_order": ["West", "East"]},
+    ],
+    ids=["natural", "field", "manual"],
+)
+def test_sort_is_valid(
+    workbook_with_sheet: Path,
+    schema_errors: SchemaErrors,
+    run_tool: Callable[..., str],
+    sort: dict[str, object],
+) -> None:
+    reply = run_tool(
+        sorts.tableau_add_sort,
+        sorts.AddSortInput,
+        filepath=str(workbook_with_sheet),
+        worksheet_name="Sheet 1",
+        field_name="Region",
+        **sort,
     )
     assert not reply.startswith("Error"), reply
     assert schema_errors(workbook_with_sheet) == []
