@@ -234,3 +234,39 @@ def test_set_layout_needs_exactly_one_selector(
     )
     assert reply == "Error: Give either zone_id or zone_name."
     assert etree.tostring(state._workbook_cache[str(dashboard_workbook)]) == before
+
+
+def test_range_size_without_bounds_is_an_error(
+    dashboard_workbook: Path, run_tool: Callable[..., str]
+) -> None:
+    before = etree.tostring(state._workbook_cache[str(dashboard_workbook)])
+    reply = _set_size(dashboard_workbook, run_tool, size_type="range")
+    assert reply == (
+        "Error: range needs at least one of min_width, max_width, min_height,"
+        " max_height."
+    )
+    assert etree.tostring(state._workbook_cache[str(dashboard_workbook)]) == before
+
+
+def test_range_size_min_above_max_is_an_error(
+    dashboard_workbook: Path, run_tool: Callable[..., str]
+) -> None:
+    before = etree.tostring(state._workbook_cache[str(dashboard_workbook)])
+    reply = _set_size(
+        dashboard_workbook, run_tool, size_type="range", min_width=1200, max_width=800
+    )
+    assert reply == "Error: minwidth must not exceed maxwidth."
+    assert etree.tostring(state._workbook_cache[str(dashboard_workbook)]) == before
+
+
+def test_range_size_writes_only_given_bounds(
+    dashboard_workbook: Path,
+    run_tool: Callable[..., str],
+    schema_errors: Callable[[Path], list[str]],
+) -> None:
+    reply = _set_size(dashboard_workbook, run_tool, size_type="range", min_width=800)
+    assert reply.startswith("✅"), reply
+    assert "**Range minwidth 800**" in reply
+    assert "?" not in reply
+    assert _size(dashboard_workbook) == {"sizing-mode": "range", "minwidth": "800"}
+    assert schema_errors(dashboard_workbook) == []

@@ -396,16 +396,29 @@ async def tableau_set_dashboard_size(params: SetDashboardDeviceInput) -> str:
             size.set("sizing-mode", "automatic")
             desc = "Automatic"
         elif st == "range":
-            if params.min_width:
-                size.set("minwidth", str(params.min_width))
-            if params.max_width:
-                size.set("maxwidth", str(params.max_width))
-            if params.min_height:
-                size.set("minheight", str(params.min_height))
-            if params.max_height:
-                size.set("maxheight", str(params.max_height))
+            bounds = {
+                "minwidth": params.min_width,
+                "maxwidth": params.max_width,
+                "minheight": params.min_height,
+                "maxheight": params.max_height,
+            }
+            given = {k: v for k, v in bounds.items() if v is not None}
+            if not given:
+                return (
+                    "Error: range needs at least one of min_width, max_width,"
+                    " min_height, max_height."
+                )
+            for lo, hi in (("minwidth", "maxwidth"), ("minheight", "maxheight")):
+                if lo in given and hi in given and given[lo] > given[hi]:
+                    return f"Error: {lo} must not exceed {hi}."
+            # Bounds not given are dropped so no old fixed or range value lingers.
+            for key in bounds:
+                if key in size.attrib:
+                    del size.attrib[key]
+            for key, value in given.items():
+                size.set(key, str(value))
             size.set("sizing-mode", "range")
-            desc = f"Range {params.min_width or '?'}–{params.max_width or '?'} × {params.min_height or '?'}–{params.max_height or '?'}"
+            desc = "Range " + ", ".join(f"{k} {v}" for k, v in given.items())
         else:
             return "Error: size_type must be 'fixed', 'automatic', or 'range'."
 
