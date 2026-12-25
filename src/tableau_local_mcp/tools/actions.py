@@ -1,12 +1,11 @@
-# mypy: ignore-errors
-# ruff: noqa: D102, UP006, UP035, UP045
 """MCP tools for workbook actions."""
 
 import os
 import uuid
-from typing import List, Optional
+from typing import Any
 
 from lxml import etree
+from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
@@ -31,12 +30,12 @@ class AddActionInput(BaseModel):
         ...,
         description="Type of action: 'filter', 'highlight', or 'url'",
     )
-    source_worksheets: List[str] = Field(
+    source_worksheets: list[str] = Field(
         ...,
         description="List of source worksheet names that trigger the action",
         min_length=1,
     )
-    target_worksheets: Optional[List[str]] = Field(
+    target_worksheets: list[str] | None = Field(
         default=None,
         description="List of target worksheet names affected by the action (required for filter/highlight)",
     )
@@ -44,11 +43,11 @@ class AddActionInput(BaseModel):
         default="on-select",
         description="When the action triggers: 'on-select', 'on-hover', or 'on-menu'",
     )
-    url: Optional[str] = Field(
+    url: str | None = Field(
         default=None,
         description="URL template for URL actions (e.g., 'https://example.com/<Category>')",
     )
-    field_mappings: Optional[dict] = Field(
+    field_mappings: dict[Any, Any] | None = Field(
         default=None,
         description="Field mappings for filter actions: {'source_field': 'target_field'}. Omit for 'All Fields'.",
     )
@@ -56,6 +55,14 @@ class AddActionInput(BaseModel):
     @field_validator("filepath")
     @classmethod
     def validate_filepath(cls, v: str) -> str:
+        """Check that the path names a .twb or .twbx file.
+
+        Returns:
+            The unchanged path.
+
+        Raises:
+            ValueError: If the path has another extension.
+        """
         if not v.endswith((".twb", ".twbx")):
             raise ValueError("File must be a .twb or .twbx file")
         return v
@@ -63,6 +70,14 @@ class AddActionInput(BaseModel):
     @field_validator("action_type")
     @classmethod
     def validate_action_type(cls, v: str) -> str:
+        """Check that the action type is one of the allowed values.
+
+        Returns:
+            The unchanged action type.
+
+        Raises:
+            ValueError: If it is not.
+        """
         allowed = {"filter", "highlight", "url"}
         if v not in allowed:
             raise ValueError(
@@ -73,6 +88,14 @@ class AddActionInput(BaseModel):
     @field_validator("activation")
     @classmethod
     def validate_activation(cls, v: str) -> str:
+        """Check that the activation mode is one of the allowed values.
+
+        Returns:
+            The unchanged activation mode.
+
+        Raises:
+            ValueError: If it is not.
+        """
         allowed = {"on-select", "on-hover", "on-menu"}
         if v not in allowed:
             raise ValueError(f"activation must be one of: {', '.join(sorted(allowed))}")
@@ -81,13 +104,13 @@ class AddActionInput(BaseModel):
 
 @mcp.tool(
     name="tableau_add_action",
-    annotations={
-        "title": "Add a Dashboard Action",
-        "readOnlyHint": False,
-        "destructiveHint": False,
-        "idempotentHint": False,
-        "openWorldHint": False,
-    },
+    annotations=ToolAnnotations(
+        title="Add a Dashboard Action",
+        readOnlyHint=False,
+        destructiveHint=False,
+        idempotentHint=False,
+        openWorldHint=False,
+    ),
 )
 async def tableau_add_action(params: AddActionInput) -> str:
     """Add a filter, highlight, or URL action to a dashboard.
@@ -119,7 +142,7 @@ async def tableau_add_action(params: AddActionInput) -> str:
 
         # Validate dashboard exists
         target_db = None
-        db_name_actual = None
+        db_name_actual = ""
         for db in root.findall(".//dashboard"):
             if db.get("name", "").lower() == params.dashboard_name.lower():
                 target_db = db
@@ -332,6 +355,14 @@ class RemoveActionInput(BaseModel):
     @field_validator("filepath")
     @classmethod
     def validate_filepath(cls, v: str) -> str:
+        """Check that the path names a .twb or .twbx file.
+
+        Returns:
+            The unchanged path.
+
+        Raises:
+            ValueError: If the path has another extension.
+        """
         if not v.endswith((".twb", ".twbx")):
             raise ValueError("File must be a .twb or .twbx file")
         return v
@@ -339,13 +370,13 @@ class RemoveActionInput(BaseModel):
 
 @mcp.tool(
     name="tableau_remove_action",
-    annotations={
-        "title": "Remove a Dashboard Action",
-        "readOnlyHint": False,
-        "destructiveHint": True,
-        "idempotentHint": True,
-        "openWorldHint": False,
-    },
+    annotations=ToolAnnotations(
+        title="Remove a Dashboard Action",
+        readOnlyHint=False,
+        destructiveHint=True,
+        idempotentHint=True,
+        openWorldHint=False,
+    ),
 )
 async def tableau_remove_action(params: RemoveActionInput) -> str:
     """Remove an action from the workbook by name.
@@ -397,6 +428,14 @@ class ListActionsInput(BaseModel):
     @field_validator("filepath")
     @classmethod
     def validate_filepath(cls, v: str) -> str:
+        """Check that the path names a .twb or .twbx file.
+
+        Returns:
+            The unchanged path.
+
+        Raises:
+            ValueError: If the path has another extension.
+        """
         if not v.endswith((".twb", ".twbx")):
             raise ValueError("File must be a .twb or .twbx file")
         return v
@@ -404,13 +443,13 @@ class ListActionsInput(BaseModel):
 
 @mcp.tool(
     name="tableau_list_actions",
-    annotations={
-        "title": "List All Dashboard Actions",
-        "readOnlyHint": True,
-        "destructiveHint": False,
-        "idempotentHint": True,
-        "openWorldHint": False,
-    },
+    annotations=ToolAnnotations(
+        title="List All Dashboard Actions",
+        readOnlyHint=True,
+        destructiveHint=False,
+        idempotentHint=True,
+        openWorldHint=False,
+    ),
 )
 async def tableau_list_actions(params: ListActionsInput) -> str:
     """List all actions in a Tableau workbook with full details.
