@@ -44,7 +44,7 @@ Signatures stay as they are, e.g. `async def tableau_format_field(params: Format
   - `FormatFieldInput` and `tableau_format_field` sit under Tier 2 banners that stay. Don't remove those.
 - `tests/test_round_trips.py`:
   - The `format` case and `test_twbx_round_trip_keeps_hyper_extract` use `formatting.tableau_format_field` and `formatting.FormatFieldInput`.
-  - Import with `from tableau_local_mcp.tools import encodings, formatting`, merged into the existing tools import line, with no alias.
+  - Import with `from tableau_local_mcp.tools import encodings, formatting`, merged into the existing tools import line, with no alias. Undo any other import form `move_symbol` writes.
 
 ## ALGORITHM
 

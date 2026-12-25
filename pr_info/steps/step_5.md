@@ -46,7 +46,7 @@ The nested `_resolve_field_ref` inside `tools/worksheets_modify.py` stays untouc
 ## ALGORITHM
 
 ```
-dry-run move_symbol -> verify bodies unchanged -> git status clean-up
+dry-run move_symbol -> verify bodies unchanged -> git status: tooltips.py modified? stop and report (don't delete or revert)
 move_symbol for real
 restore full registration block; drop E741; drop empty banner
 extend tooltips.py "# ruff: noqa" line

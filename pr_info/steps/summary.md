@@ -59,7 +59,7 @@ from tableau_local_mcp.tools import (  # noqa: F401
 
 ## Move procedure (the same for every step)
 
-1. `move_symbol(source_file="src/tableau_local_mcp/server.py", symbol_names=[...], dest_file=..., dry_run=True)`, with symbols in the step's order (each model directly before its tool). Check that the moved class and function bodies are unchanged. Run `git status`: a dry run can leave the destination file behind, so delete it if it does.
+1. `move_symbol(source_file="src/tableau_local_mcp/server.py", symbol_names=[...], dest_file=..., dry_run=True)`, with symbols in the step's order (each model directly before its tool). Check that the moved class and function bodies are unchanged. Run `git status`: a dry run can leave the destination file behind. Delete it only if it is a new file that did not exist before the step (steps 1–4). In step 5 the destination is the existing tracked `tools/tooltips.py`: if the dry run modified it, stop and report; don't delete or revert it.
 2. Run the move for real. Move a piece by hand only if the dry run showed `move_symbol` changing code inside it.
 3. Hand edits:
    - Restore the full registration block in `server.py`: `move_symbol` deletes it on every move. Add the step's topic in alphabetical order.
