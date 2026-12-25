@@ -64,8 +64,10 @@ Write these first, in `tests/test_server.py`, calling `server.main(argv)` withou
 - `main([])` → `SystemExit`; `capsys` stdout is empty; stderr names `--project-dir`.
 - `main(["--project-dir", str(tmp_path / "missing")])` → `SystemExit`; stdout empty; stderr
   says it must be an existing folder.
-- A valid folder: `monkeypatch.setattr(server.mcp, "run", ...)` records the call. Run
-  `main(["--project-dir", str(tmp_path)])` → `state.context.project_dir == tmp_path.resolve()`
-  and `run` was called once with `transport="stdio"`.
+- A valid folder: `monkeypatch.setattr(server.mcp, "run", ...)` records the call. Create
+  `tmp_path / "proj"`, `monkeypatch.chdir(tmp_path)` and set `state.context.project_dir = None`
+  (the autouse fixture has set it to `tmp_path`). Run `main(["--project-dir", "./proj"])` →
+  `state.context.project_dir == (tmp_path / "proj").resolve()` and `run` was called once with
+  `transport="stdio"`. The test shows that `main()` stores the folder and resolves it.
 
 Slow or integration tests: none.

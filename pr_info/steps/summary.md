@@ -42,7 +42,7 @@ before the check, and turning its exceptions into a `ValueError` that names the 
 folder. The tools' existing `except Exception` blocks already turn that into `Error ...` text,
 so no tool needs its own error handling.
 
-**Where the check runs.** Only three code paths open or write a caller's file, so the check
+**Where the check runs.** Only four code paths open or write a caller's file, so the check
 runs in these places alone:
 
 - `_parse_workbook`, which all workbook tools go through;
