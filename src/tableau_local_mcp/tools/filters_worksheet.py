@@ -1,12 +1,9 @@
-# mypy: ignore-errors
-# ruff: noqa: D101, D103, DOC201, F541, UP006, UP035, UP045
-# pylint: disable=f-string-without-interpolation
 """MCP tools that add and remove worksheet filters, including relative date filters."""
 
 import os
-from typing import List, Optional
 
 from lxml import etree
+from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
@@ -47,19 +44,19 @@ class AddWorksheetFilterInput(BaseModel):
             "For quantitative: 'range' (min+max), 'min' (min only), 'max' (max only)"
         ),
     )
-    values: Optional[List[str]] = Field(
+    values: list[str] | None = Field(
         default=None,
         description="Values to include/exclude for categorical filters (e.g., ['East', 'West'])",
     )
-    min_value: Optional[str] = Field(
+    min_value: str | None = Field(
         default=None,
         description="Minimum value for quantitative filters (e.g., '1000', '#2022-01-01#' for dates)",
     )
-    max_value: Optional[str] = Field(
+    max_value: str | None = Field(
         default=None,
         description="Maximum value for quantitative filters (e.g., '50000', '#2025-12-31#' for dates)",
     )
-    datasource_name: Optional[str] = Field(
+    datasource_name: str | None = Field(
         default=None,
         description="Datasource name. If omitted and only one datasource exists, it is used automatically.",
     )
@@ -67,10 +64,9 @@ class AddWorksheetFilterInput(BaseModel):
 
 @mcp.tool(
     name="tableau_add_worksheet_filter",
-    annotations={
-        "title": "Add a Filter to a Worksheet",
-        "readOnlyHint": False,
-    },
+    annotations=ToolAnnotations(
+        title="Add a Filter to a Worksheet", readOnlyHint=False
+    ),
 )
 async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
     """Add a categorical or quantitative filter to a worksheet.
@@ -83,6 +79,9 @@ async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
     - Quantitative min/max: filter by single bound
 
     Call tableau_save_workbook afterwards to persist.
+
+    Returns:
+        Markdown summary of the filter, or a one-line error message.
     """
     try:
         tree = _parse_workbook(params.filepath)
@@ -174,7 +173,7 @@ async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
                 gf.set(
                     "{http://www.tableausoftware.com/xml/user}ui-marker", "enumerate"
                 )
-                desc = f"all values (quick filter)"
+                desc = "all values (quick filter)"
 
             elif mode == "include":
                 if not params.values:
@@ -315,11 +314,13 @@ async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
 
 
 class RemoveWorksheetFilterInput(BaseModel):
+    """Input for removing filters from a worksheet."""
+
     filepath: str = Field(
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
     worksheet_name: str = Field(..., description="Name of the worksheet")
-    field_name: Optional[str] = Field(
+    field_name: str | None = Field(
         default=None,
         description="Field name of filter to remove. If None, removes all filters.",
     )
@@ -330,6 +331,11 @@ class RemoveWorksheetFilterInput(BaseModel):
     description="Remove a filter from a worksheet. Specify field_name to remove specific filter, or omit to remove all.",
 )
 async def tableau_remove_worksheet_filter(params: RemoveWorksheetFilterInput) -> str:
+    """Remove filters from a worksheet.
+
+    Returns:
+        Markdown confirmation, or a one-line message when nothing matched or on error.
+    """
     try:
         tree = _parse_workbook(params.filepath)
         root = tree.getroot()
@@ -347,14 +353,18 @@ async def tableau_remove_worksheet_filter(params: RemoveWorksheetFilterInput) ->
             if params.field_name:
                 col = filt.get("column", "")
                 if params.field_name in col or params.field_name.lower() in col.lower():
-                    filt.getparent().remove(filt)
+                    parent = filt.getparent()
+                    if parent is not None:
+                        parent.remove(filt)
                     removed += 1
             else:
-                filt.getparent().remove(filt)
+                parent = filt.getparent()
+                if parent is not None:
+                    parent.remove(filt)
                 removed += 1
 
         if removed == 0:
-            return f"No matching filters found."
+            return "No matching filters found."
 
         _workbook_cache[os.path.expanduser(params.filepath)] = tree
         return (
@@ -366,6 +376,8 @@ async def tableau_remove_worksheet_filter(params: RemoveWorksheetFilterInput) ->
 
 
 class AddRelativeDateFilterInput(BaseModel):
+    """Input for adding a relative date filter to a worksheet."""
+
     filepath: str = Field(
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
@@ -378,12 +390,12 @@ class AddRelativeDateFilterInput(BaseModel):
         ...,
         description="Range: 'last' (last N), 'next' (next N), 'current', 'todate' (year/quarter/month to date), 'lastn', 'nextn'",
     )
-    range_n: Optional[int] = Field(
+    range_n: int | None = Field(
         default=None,
         description="Number of periods for 'lastn'/'nextn' (e.g., 3 for last 3 months)",
     )
     include_null: bool = Field(default=False, description="Include null dates")
-    datasource_name: Optional[str] = Field(
+    datasource_name: str | None = Field(
         default=None, description="Datasource (auto if only one)"
     )
 
@@ -396,6 +408,11 @@ class AddRelativeDateFilterInput(BaseModel):
     ),
 )
 async def tableau_add_relative_date_filter(params: AddRelativeDateFilterInput) -> str:
+    """Add a relative date filter to a worksheet.
+
+    Returns:
+        Markdown confirmation, or a one-line error message.
+    """
     try:
         tree = _parse_workbook(params.filepath)
         root = tree.getroot()
@@ -409,8 +426,6 @@ async def tableau_add_relative_date_filter(params: AddRelativeDateFilterInput) -
             return f"Error: Worksheet '{params.worksheet_name}' not found."
 
         ds, ds_name = _find_ws_datasource(root, ws)
-        if ds is None:
-            return "Error: Cannot determine datasource."
 
         col = _find_column_in_ds(ds, params.field_name)
         if col is None:
