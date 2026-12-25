@@ -26,7 +26,8 @@ Changes to the shared helpers (step 1):
 
 Design decisions (KISS):
 
-- **One matcher, resolved once per call** against the datasource the tool already has
+- **One matcher**: `_ref_matches_field` resolves the field name for each candidate filter or sort,
+  against the datasource the tool already has
   (`_find_datasource` for datasource filters, `_find_ws_datasource` for worksheet filters and sorts).
   On a sheet with two datasources, a caption of the secondary one is not resolved; its internal name
   still matches.

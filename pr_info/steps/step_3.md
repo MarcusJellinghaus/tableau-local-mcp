@@ -85,6 +85,7 @@ Replies as today, minus the role line in `tableau_organize_folders`; new `Error:
 `tests/test_schemas.py`:
 - Use the shared `run_tool` fixture from `tests/conftest.py` (no local helper).
 - On `workbook_with_sheet`: `tableau_add_alias` (Region) and `tableau_add_table_calculation`
-  (with `addressing="Region"`) → `schema_errors(path) == []`.
+  with `addressing="Region"` (single `ordering-field`) and with `addressing="Region,Amount"`
+  (`<table-calc>` with `<order field=…/>` children) → `schema_errors(path) == []`.
 
 Slow / integration tests: none.
