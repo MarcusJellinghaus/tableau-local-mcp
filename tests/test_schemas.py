@@ -9,6 +9,7 @@ import pytest
 from tableau_local_mcp import state
 from tableau_local_mcp.tools import calc_fields as cf
 from tableau_local_mcp.tools import field_organization as fo
+from tableau_local_mcp.tools import filters_datasource as fd
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
     tableau_create_worksheet,
@@ -114,6 +115,29 @@ def test_calculated_field_is_valid(
         filepath=str(workbook_with_sheet),
         field_name="Double",
         formula="[Amount] * 2",
+    )
+    assert not reply.startswith("Error"), reply
+    assert schema_errors(workbook_with_sheet) == []
+
+
+@pytest.mark.parametrize(
+    "criteria",
+    [{"include_values": ["East"]}, {"min_value": "1", "max_value": "9"}],
+    ids=["categorical", "range"],
+)
+def test_datasource_filter_is_valid(
+    workbook_with_sheet: Path,
+    schema_errors: SchemaErrors,
+    run_tool: Callable[..., str],
+    criteria: dict[str, object],
+) -> None:
+    field = "Region" if "include_values" in criteria else "Amount"
+    reply = run_tool(
+        fd.tableau_add_datasource_filter,
+        fd.AddDatasourceFilterInput,
+        filepath=str(workbook_with_sheet),
+        field_name=field,
+        **criteria,
     )
     assert not reply.startswith("Error"), reply
     assert schema_errors(workbook_with_sheet) == []

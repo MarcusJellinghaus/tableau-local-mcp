@@ -68,9 +68,9 @@ See [step_6.md](./steps/step_6.md)
 ### Step 7: `filters_datasource.py` — add and remove datasource filters correctly
 See [step_7.md](./steps/step_7.md)
 
-- [ ] Implementation (tests + production code)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (tests + production code)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 8: `filters_worksheet.py` — matcher, replace rule, relative date filters, position
 See [step_8.md](./steps/step_8.md)
