@@ -39,3 +39,17 @@ tasks
 
 applied
 applied
+
+## Round 3 — 2026-12-25
+
+**Findings**:
+
+pr_info/steps/summary.md:74 — medium — The plan says how to trim stale codes from `server.py`'s ruff header (the `--ignore-noqa` run), but not from its pylint header (`f-string-without-interpolation`, `unused-variable`). The issue requires removing stale codes in the step where code leaves. Add a per-step `run_pylint_check(extra_args=["--enable=useless-suppression"])` on `src`, and drop any code it reports as useless in `server.py`. My own reading of the moved blocks found neither message in them, so this is unlikely to trigger.
+
+**Decisions**:
+
+dismiss
+
+**Changes**:
+
+dismiss
