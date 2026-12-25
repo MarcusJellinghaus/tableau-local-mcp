@@ -109,11 +109,13 @@ def _write_credit_hyper(path: Path) -> None:
 
 
 @pytest.fixture(autouse=True)
-def clear_workbook_cache() -> Iterator[None]:
-    """The server keeps parsed workbooks, Hyper extracts and their disk state in one shared context."""
+def fresh_context(tmp_path: Path) -> Iterator[None]:
+    """Empty the shared context's caches and make tmp_path the project folder."""
     state.context.clear()
+    state.context.project_dir = tmp_path.resolve()
     yield
     state.context.clear()
+    state.context.project_dir = None
 
 
 @pytest.fixture

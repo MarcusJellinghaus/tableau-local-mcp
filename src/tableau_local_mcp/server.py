@@ -1,5 +1,9 @@
 """MCP server entry point: registers all tools and runs over stdio."""
 
+import argparse
+from pathlib import Path
+
+from tableau_local_mcp import state
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.tools import (  # noqa: F401
     actions,
@@ -36,8 +40,23 @@ from tableau_local_mcp.tools import (  # noqa: F401
 # =============================================================================
 
 
-def main() -> None:
-    """Run the MCP server over stdio."""
+def main(argv: list[str] | None = None) -> None:
+    """Parse the command line, set the project folder and run the MCP server over stdio."""
+    # argparse reports errors on stderr: stdout carries the MCP protocol.
+    parser = argparse.ArgumentParser(
+        prog="tableau-local-mcp",
+        description="MCP server for local Tableau workbooks (.twb, .twbx, .hyper).",
+    )
+    parser.add_argument(
+        "--project-dir",
+        required=True,
+        help="The project folder: the server reads and writes files only inside it.",
+    )
+    args = parser.parse_args(argv)
+    project_dir = Path(args.project_dir).expanduser().resolve()
+    if not project_dir.is_dir():
+        parser.error(f"--project-dir must be an existing folder: {args.project_dir}")
+    state.context.project_dir = project_dir
     mcp.run(transport="stdio")
 
 

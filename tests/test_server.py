@@ -7,7 +7,9 @@ import asyncio
 import os
 import zipfile
 from pathlib import Path
+from typing import Any
 
+import pytest
 from lxml import etree
 from tableauhyperapi import Connection, CreateMode
 
@@ -289,3 +291,36 @@ def test_query_hyper_limit_applies_when_sql_mentions_limit(
         credit_limit_hyper, 'SELECT "Credit Limit" FROM "public"."t"', limit=5
     )
     assert "**Rows returned:** 5" in result.splitlines()
+
+
+def test_main_without_project_dir_exits(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit):
+        server.main([])
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "--project-dir" in captured.err
+
+
+def test_main_with_missing_project_dir_exits(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit):
+        server.main(["--project-dir", str(tmp_path / "missing")])
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "must be an existing folder" in captured.err
+
+
+def test_main_stores_resolved_project_dir_and_runs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[dict[str, Any]] = []
+    monkeypatch.setattr(app.mcp, "run", lambda **kwargs: calls.append(kwargs))
+    (tmp_path / "proj").mkdir()
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(state.context, "project_dir", None)
+
+    server.main(["--project-dir", "./proj"])
+
+    assert state.context.project_dir == (tmp_path / "proj").resolve()
+    assert calls == [{"transport": "stdio"}]

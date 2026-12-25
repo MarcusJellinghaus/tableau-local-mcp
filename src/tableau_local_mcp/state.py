@@ -1,6 +1,7 @@
-"""The server context: the caches shared by the tools; one instance, cleared in place, never rebound."""
+"""The server context: the project folder and the caches shared by the tools; one instance, never rebound."""
 
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from lxml import etree
 
@@ -9,8 +10,11 @@ FileStamp = tuple[int, int]  # (st_mtime_ns, st_size)
 
 @dataclass
 class ServerContext:
-    """The caches; one instance, `context`."""
+    """The project folder and the caches; one instance, `context`."""
 
+    project_dir: Path | None = (
+        None  # the folder every file must lie in; set once by main()
+    )
     # Parsed workbooks, by cache key
     workbooks: dict[str, etree._ElementTree] = field(default_factory=dict)
     # Stamp of the .twb/.twbx when it was parsed, and sha256 of the parsed tree; same keys as workbooks
@@ -19,7 +23,7 @@ class ServerContext:
     hyper_extracts: dict[str, tuple[str, FileStamp]] = field(default_factory=dict)
 
     def clear(self) -> None:
-        """Empty all caches in place."""
+        """Empty all caches in place; project_dir is kept."""
         self.workbooks.clear()
         self.disk_state.clear()
         self.hyper_extracts.clear()
