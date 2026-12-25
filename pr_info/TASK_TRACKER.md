@@ -43,9 +43,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 4: Clean up `annotations.py` — [step_4.md](./steps/step_4.md)
 
-- [ ] Implementation (`annotations.py` clean-up, probe passes)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (`annotations.py` clean-up, probe passes)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 5: Clean up `tooltips.py`, final verification — [step_5.md](./steps/step_5.md)
 
