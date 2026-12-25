@@ -43,7 +43,7 @@ async def tableau_list_dashboards(params: ListDashboardsInput) -> str: ...
     """MCP tools that create, modify, rename, remove and list dashboards."""
     ```
   - `server.py`: paste back the full registration block, which this move deletes, and add `dashboards` in alphabetical order, after `custom_sql`.
-  - `server.py`: remove these banners:
+  - `server.py`: remove these banners, each as the whole three-line `# ===` / `# Tool #NN: ...` / `# ===` block:
     - `# Tool #39: Create Dashboard`
     - `# Tool #48: Modify Dashboard (resize, add/remove worksheet zones)`
     - `# Tool #51: Remove Dashboard`

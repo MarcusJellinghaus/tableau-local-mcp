@@ -44,12 +44,13 @@ async def tableau_build_layout_tree(params: BuildLayoutTreeInput) -> str: ...
   - `server.py`: this move leaves only `from tableau_local_mcp.tools import dashboards`. Replace that line with the full block plus `dashboard_layout`, matching the final block in issue #28 (20 names, `dashboard_layout` before `dashboards`).
   - `server.py` header: remove `ANN001` and `ANN202` from the first `# ruff: noqa` line. No other code changes.
   - `server.py`: remove these banners:
-    - `# --- Tool: Build Layout Tree ---`
-    - `# Tool #47: Add Dashboard Object (text, image, blank, web, filter)`
-    - `# Tool #63: Set Dashboard Layout (position/size zones)`
-    - `# Tool #64: Add Quick Filter to Dashboard`
-    - `# Tool #72: Add Layout Container to Dashboard`
-    - `# Tool #73: Set Dashboard Device Layout`
+    - `# --- Tool: Build Layout Tree ---` (one line)
+    - each of the following as the whole three-line `# ===` / `# Tool #NN: ...` / `# ===` block:
+      - `# Tool #47: Add Dashboard Object (text, image, blank, web, filter)`
+      - `# Tool #63: Set Dashboard Layout (position/size zones)`
+      - `# Tool #64: Add Quick Filter to Dashboard`
+      - `# Tool #72: Add Layout Container to Dashboard`
+      - `# Tool #73: Set Dashboard Device Layout`
   - `# --- Tier 4: Phase 2 God Mode Write Tools ---` stays, directly above `# --- Tool #35: Add Worksheet Filter ---`.
 
 ## ALGORITHM
