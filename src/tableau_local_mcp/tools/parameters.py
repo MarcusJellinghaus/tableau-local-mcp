@@ -1,6 +1,5 @@
 """MCP tools that list, add, remove and modify workbook parameters."""
 
-import os
 import re
 
 from lxml import etree
@@ -9,8 +8,11 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.models_common import ReadWorkbookInput
-from tableau_local_mcp.state import _workbook_cache
-from tableau_local_mcp.workbook_io import _parse_workbook, _parse_workbook_for_edit
+from tableau_local_mcp.workbook_io import (
+    _parse_workbook,
+    _parse_workbook_for_edit,
+    _store_workbook,
+)
 
 
 @mcp.tool(
@@ -300,7 +302,7 @@ async def tableau_add_parameter(params: AddParameterInput) -> str:
         result += (
             "\n**Important:** Call `tableau_save_workbook` to persist this change."
         )
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
         return result
 
     except Exception as e:
@@ -364,7 +366,7 @@ async def tableau_remove_parameter(params: RemoveParameterInput) -> str:
             caption = col.get("caption", col.get("name", ""))
             if caption.lower() == params.param_name.lower():
                 params_ds.remove(col)
-                _workbook_cache[os.path.expanduser(params.filepath)] = tree
+                _store_workbook(params.filepath, tree)
                 return (
                     f"Successfully removed parameter '{caption}'.\n\n"
                     f"**Important:** Call `tableau_save_workbook` to persist this change."
@@ -505,7 +507,7 @@ async def tableau_modify_parameter(params: ModifyParameterInput) -> str:
         if not changes:
             return "No changes specified. Provide at least one of: new_value, new_min, new_max, new_step, new_allowed_values."
 
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
         return (
             f"Modified parameter '{params.param_name}':\n\n"
             + "\n".join(f"- {c}" for c in changes)

@@ -18,6 +18,7 @@ from tableau_local_mcp.workbook_io import (
     _mtime_ns,
     _parse_workbook,
     _parse_workbook_for_edit,
+    _store_workbook,
     _twb_entry_name,
 )
 from tableau_local_mcp.xml_helpers import _find_datasource
@@ -259,7 +260,7 @@ async def tableau_modify_connection(params: ModifyConnectionInput) -> str:
         if not changes:
             return "No changes specified. Provide at least one of: server, port, dbname, username, filename."
 
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
 
         return (
             f"Modified connection for datasource '{ds_caption}':\n\n"
@@ -444,7 +445,7 @@ async def tableau_set_datasource_caption(params: SetDatasourceCaptionInput) -> s
             if params.datasource_name in (ds_caption, ds_name):
                 old = ds_caption or ds_name
                 ds.set("caption", params.new_caption)
-                _workbook_cache[os.path.expanduser(params.filepath)] = tree
+                _store_workbook(params.filepath, tree)
                 return (
                     f"✅ Renamed datasource **{old}** → **{params.new_caption}**\n\n"
                     f"**Important:** Call `tableau_save_workbook` to persist."

@@ -104,10 +104,15 @@ def _parse_workbook(filepath: str) -> etree._ElementTree:
     return tree
 
 
+def _store_workbook(filepath: str, tree: etree._ElementTree) -> None:
+    """Store a modifying tool's edited copy as the cached workbook, under the cache key of `filepath`."""
+    _workbook_cache[os.path.expanduser(filepath)] = tree
+
+
 def _parse_workbook_for_edit(filepath: str) -> etree._ElementTree:
     """Return a deep copy of the cached workbook, for a tool that changes it.
 
-    The caller stores the copy with `_workbook_cache[path] = tree` only on success, so a call
+    The caller stores the copy with `_store_workbook(path, tree)` only on success, so a call
     that fails or changes nothing leaves the cached workbook as it was.
 
     Returns:

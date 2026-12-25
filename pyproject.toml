@@ -155,6 +155,7 @@ ignore_names = ["model_config", "cls"]
 [tool.deptry]
 known_first_party = ["tableau_local_mcp"]
 optional_dependencies_dev_groups = ["dev"]
+per_rule_ignores = { DEP002 = ["mcp-coder-utils"] }
 
 [tool.mcp-tools-py]
 # Formatter for run_format_code and mcp-coder workflows: ruff (import sorting + ruff format)

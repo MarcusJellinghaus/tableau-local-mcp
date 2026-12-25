@@ -8,8 +8,11 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
-from tableau_local_mcp.state import _workbook_cache
-from tableau_local_mcp.workbook_io import _parse_workbook, _parse_workbook_for_edit
+from tableau_local_mcp.workbook_io import (
+    _parse_workbook,
+    _parse_workbook_for_edit,
+    _store_workbook,
+)
 
 
 class SetTooltipInput(BaseModel):
@@ -273,7 +276,7 @@ async def tableau_set_tooltip(params: SetTooltipInput) -> str:
         total_lines = len(params.tooltip_lines)
 
         # Cache the modified tree
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
         return (
             f"✅ {action} tooltip on worksheet **{params.worksheet_name}**.\n\n"
             f"**{total_lines} lines** with **{total_segments} text segments** total.\n\n"

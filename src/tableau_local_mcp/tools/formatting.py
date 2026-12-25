@@ -1,14 +1,11 @@
 """MCP tools that format fields, axes and worksheets."""
 
-import os
-
 from lxml import etree
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
-from tableau_local_mcp.state import _workbook_cache
-from tableau_local_mcp.workbook_io import _parse_workbook_for_edit
+from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.xml_helpers import (
     _find_column_in_ds,
     _find_datasource,
@@ -95,7 +92,7 @@ async def tableau_format_field(params: FormatFieldInput) -> str:
         fmt_elem.set("attr", "format-string")
         fmt_elem.set("value", params.format_string)
 
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
         return (
             f"Successfully formatted field in datasource '{ds_caption}':\n\n"
             f"- **Field:** {params.field_name}\n"
@@ -342,7 +339,7 @@ async def tableau_set_axis(params: SetAxisInput) -> str:
             if params.fixed_range_max is not None:
                 changes.append(f"Range max → {float(params.fixed_range_max)}")
 
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
         return (
             f"✅ Updated axis on **{params.worksheet_name}**\n\n"
             + "\n".join(f"- {c}" for c in changes)
@@ -492,7 +489,7 @@ async def tableau_set_worksheet_format(params: SetWorksheetFormatInput) -> str:
         if not changes:
             return "No format changes specified."
 
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
         return (
             f"✅ Formatted worksheet **{params.worksheet_name}**\n\n"
             + "\n".join(f"- {c}" for c in changes)

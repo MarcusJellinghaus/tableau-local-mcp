@@ -1,15 +1,16 @@
 """MCP tools that list, add and remove calculated fields in a datasource."""
 
-import os
-
 from lxml import etree
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.models_common import DatasourceSelector
-from tableau_local_mcp.state import _workbook_cache
-from tableau_local_mcp.workbook_io import _parse_workbook, _parse_workbook_for_edit
+from tableau_local_mcp.workbook_io import (
+    _parse_workbook,
+    _parse_workbook_for_edit,
+    _store_workbook,
+)
 from tableau_local_mcp.xml_helpers import (
     _find_datasource,
     _insert_in_ds_order,
@@ -189,7 +190,7 @@ async def tableau_add_calculated_field(params: AddCalculatedFieldInput) -> str:
         calc_elem.set("formula", params.formula)
 
         # Update cache
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
 
         return (
             f"Successfully added calculated field to datasource '{ds_caption}':\n\n"
@@ -267,7 +268,7 @@ async def tableau_remove_calculated_field(params: RemoveCalculatedFieldInput) ->
                 if col.find("calculation") is None and col.get("calculation") is None:
                     return f"Error: '{params.field_name}' is not a calculated field and cannot be removed."
                 ds.remove(col)
-                _workbook_cache[os.path.expanduser(params.filepath)] = tree
+                _store_workbook(params.filepath, tree)
                 return (
                     f"Removed calculated field '{params.field_name}' from '{ds_caption}'.\n\n"
                     f"**Important:** Call `tableau_save_workbook` to persist this change."

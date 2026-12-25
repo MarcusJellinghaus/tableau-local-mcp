@@ -1,14 +1,11 @@
 """MCP tools that add and remove worksheet filters, including relative date filters."""
 
-import os
-
 from lxml import etree
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
-from tableau_local_mcp.state import _workbook_cache
-from tableau_local_mcp.workbook_io import _parse_workbook_for_edit
+from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.xml_helpers import (
     _VIEW_PRECEDING,
     _find_column_in_ds,
@@ -336,7 +333,7 @@ async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
         _insert_after_last(view, filt, _VIEW_PRECEDING)
 
         # Cache modified tree
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
 
         return (
             f"✅ Added **{filter_type}** filter to worksheet **{params.worksheet_name}**\n\n"
@@ -404,7 +401,7 @@ async def tableau_remove_worksheet_filter(params: RemoveWorksheetFilterInput) ->
         if removed == 0:
             return "No matching filters found."
 
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
         return (
             f"✅ Removed {removed} filter(s) from **{params.worksheet_name}**\n\n"
             f"**Important:** Call `tableau_save_workbook` to persist this change."
@@ -527,7 +524,7 @@ async def tableau_add_relative_date_filter(params: AddRelativeDateFilterInput) -
         _remove_same_field_filters(view, qualified)
         _insert_after_last(view, filt, _VIEW_PRECEDING)
 
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
         return (
             f"✅ Added relative date filter on **{params.field_name}**: **{desc}**\n\n"
             f"**Worksheet:** {params.worksheet_name}\n\n"

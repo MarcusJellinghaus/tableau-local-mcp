@@ -1,14 +1,12 @@
 """MCP tools that change a worksheet's shelves and mark type."""
 
-import os
 import re
 
 from lxml import etree
 from pydantic import BaseModel, Field
 
 from tableau_local_mcp.app import mcp
-from tableau_local_mcp.state import _workbook_cache
-from tableau_local_mcp.workbook_io import _parse_workbook_for_edit
+from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.xml_helpers import (
     _build_shelf,
     _find_ws_datasource,
@@ -266,7 +264,7 @@ async def tableau_modify_worksheet(params: ModifyWorksheetInput) -> str:
         if not changes:
             return "No changes specified. Provide mark_type, title, add_rows, add_cols, clear_rows, or clear_cols."
 
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
 
         return (
             f"✅ Modified worksheet **{params.worksheet_name}**\n\n"
@@ -381,7 +379,7 @@ async def tableau_reorder_shelves(params: ReorderShelvesInput) -> str:
             shelf_el.text = _build_shelf(refs) or None
             changes.append(f"{label} → {' / '.join(fields)}")
 
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
         return (
             f"✅ Reordered shelves on **{params.worksheet_name}**\n\n"
             + "\n".join(f"- {c}" for c in changes)
@@ -441,7 +439,7 @@ async def tableau_swap_rows_cols(params: SwapRowsColsInput) -> str:
         rows_el.text = cols_text
         cols_el.text = rows_text
 
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
         return (
             f"✅ Swapped Rows ↔ Columns on **{params.worksheet_name}**\n\n"
             f"**Important:** Call `tableau_save_workbook` to persist."
@@ -528,7 +526,7 @@ async def tableau_set_mark_type(params: SetMarkTypeInput) -> str:
             mark_el = etree.SubElement(pane, "mark")
             mark_el.set("class", mt)
 
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
         return (
             f"✅ Set mark type on **{params.worksheet_name}** → **{mt}**\n\n"
             f"**Important:** Call `tableau_save_workbook` to persist."

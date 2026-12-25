@@ -9,8 +9,11 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
-from tableau_local_mcp.state import _workbook_cache
-from tableau_local_mcp.workbook_io import _parse_workbook, _parse_workbook_for_edit
+from tableau_local_mcp.workbook_io import (
+    _parse_workbook,
+    _parse_workbook_for_edit,
+    _store_workbook,
+)
 from tableau_local_mcp.xml_helpers import _action_info
 
 
@@ -334,7 +337,7 @@ async def tableau_add_action(params: AddActionInput) -> str:
         result += (
             "\n**Important:** Call `tableau_save_workbook` to persist this change."
         )
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
         return result
 
     except Exception as e:
@@ -402,7 +405,7 @@ async def tableau_remove_action(params: RemoveActionInput) -> str:
                 caption = action.get("caption", action.get("name", ""))
                 if caption.lower() == params.action_name.lower():
                     actions_elem.remove(action)
-                    _workbook_cache[os.path.expanduser(params.filepath)] = tree
+                    _store_workbook(params.filepath, tree)
                     return (
                         f"Successfully removed action '{caption}'.\n\n"
                         f"**Important:** Call `tableau_save_workbook` to persist this change."

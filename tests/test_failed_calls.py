@@ -390,7 +390,7 @@ def test_modifying_tools_do_not_use_the_cached_tree() -> None:
         module = importlib.import_module(f"tableau_local_mcp.tools.{info.name}")
         for name, fn in inspect.getmembers(module, inspect.iscoroutinefunction):
             src = inspect.getsource(fn)
-            if "_workbook_cache[" not in src:
+            if "_store_workbook(" not in src:
                 continue
             count += 1
             assert "_parse_workbook(" not in src, f"{info.name}.{name} edits the cache"

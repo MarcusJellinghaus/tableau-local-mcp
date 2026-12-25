@@ -1,6 +1,5 @@
 """MCP tools that add value aliases, field folders and table calculations."""
 
-import os
 from typing import Any
 
 from lxml import etree
@@ -8,8 +7,7 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
-from tableau_local_mcp.state import _workbook_cache
-from tableau_local_mcp.workbook_io import _parse_workbook_for_edit
+from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.xml_helpers import (
     _find_column_in_ds,
     _find_datasource,
@@ -101,7 +99,7 @@ async def tableau_add_alias(params: AddAliasInput) -> str:
         _insert_after_last(target_col, aliases_elem, _ALIASES_PRECEDING)
 
         summary = ", ".join(f"'{k}' → '{v}'" for k, v in params.aliases.items())
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
         return (
             f"Successfully added aliases to field in datasource '{ds_caption}':\n\n"
             f"- **Field:** {params.field_name}\n"
@@ -230,7 +228,7 @@ async def tableau_organize_folders(params: OrganizeFoldersInput) -> str:
             item.set("name", col.get("name", ""))
             item.set("type", "field")
 
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
         return (
             f"Successfully organized folder in datasource '{ds_caption}':\n\n"
             f"- **Folder:** {params.folder_name}\n"
@@ -336,7 +334,7 @@ async def tableau_add_table_calculation(params: AddTableCalculationInput) -> str
                 for ref in addr_refs:
                     etree.SubElement(table_calc, "order").set("field", ref)
 
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
         return (
             f"✅ Created table calculation **{params.field_name}**\n\n"
             f"**Formula:** `{params.formula}`\n"

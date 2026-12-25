@@ -1,15 +1,16 @@
 """MCP tools that add, list and remove datasource sets."""
 
-import os
-
 from lxml import etree
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.models_common import DatasourceSelector
-from tableau_local_mcp.state import _workbook_cache
-from tableau_local_mcp.workbook_io import _parse_workbook, _parse_workbook_for_edit
+from tableau_local_mcp.workbook_io import (
+    _parse_workbook,
+    _parse_workbook_for_edit,
+    _store_workbook,
+)
 from tableau_local_mcp.xml_helpers import _find_datasource, _insert_in_ds_order
 
 
@@ -146,7 +147,7 @@ async def tableau_add_set(params: AddSetInput) -> str:
         else:
             return "Error: Provide either 'members' (for manual set) or 'top_n' + 'top_by_field' (for Top N set)."
 
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
         return (
             f"Successfully added set to datasource '{ds_caption}':\n\n"
             f"- **Name:** {params.set_name}\n"
@@ -300,7 +301,7 @@ async def tableau_remove_set(params: RemoveSetInput) -> str:
             caption = grp.get("caption", grp.get("name", ""))
             if caption.lower() == params.set_name.lower():
                 ds.remove(grp)
-                _workbook_cache[os.path.expanduser(params.filepath)] = tree
+                _store_workbook(params.filepath, tree)
                 return (
                     f"Successfully removed set '{caption}' from '{ds_caption}'.\n\n"
                     f"**Important:** Call `tableau_save_workbook` to persist."

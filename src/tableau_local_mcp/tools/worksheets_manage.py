@@ -1,14 +1,15 @@
 """MCP tools that list, rename, remove, title and size worksheets."""
 
-import os
-
 from lxml import etree
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
-from tableau_local_mcp.state import _workbook_cache
-from tableau_local_mcp.workbook_io import _parse_workbook, _parse_workbook_for_edit
+from tableau_local_mcp.workbook_io import (
+    _parse_workbook,
+    _parse_workbook_for_edit,
+    _store_workbook,
+)
 
 
 class ListWorksheetsInput(BaseModel):
@@ -169,7 +170,7 @@ async def tableau_rename_worksheet(params: RenameWorksheetInput) -> str:
                     viewpoint.set("name", new_name)
                     ref_count += 1
 
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
 
         return (
             f"Successfully renamed worksheet '{old_name}' → '{new_name}'.\n\n"
@@ -281,7 +282,7 @@ async def tableau_remove_worksheet(params: RemoveWorksheetInput) -> str:
         if action_count:
             removed_refs.append(f"{action_count} action(s)")
 
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
 
         return (
             f"✅ Removed worksheet **{params.worksheet_name}**\n\n"
@@ -362,7 +363,7 @@ async def tableau_set_worksheet_title(params: SetWorksheetTitleInput) -> str:
             fmt = etree.SubElement(rule, "format")
             fmt.set("attr", "display")
             fmt.set("value", "false")
-            _workbook_cache[os.path.expanduser(params.filepath)] = tree
+            _store_workbook(params.filepath, tree)
             return (
                 f"✅ Hidden title on **{params.worksheet_name}**\n\n"
                 f"**Important:** Call `tableau_save_workbook` to persist."
@@ -395,7 +396,7 @@ async def tableau_set_worksheet_title(params: SetWorksheetTitleInput) -> str:
                         if fmt.get("attr") == "display" and fmt.get("value") == "false":
                             rule.remove(fmt)
 
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
         return (
             f'✅ Set title on **{params.worksheet_name}**: "{params.title_text}"\n\n'
             f"**Important:** Call `tableau_save_workbook` to persist."
@@ -467,7 +468,7 @@ async def tableau_set_worksheet_size(params: SetWorksheetSizeInput) -> str:
             if params.height:
                 view.set("height", str(params.height))
 
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
         return (
             f"✅ Set size mode on **{params.worksheet_name}** → **{params.fit}**\n\n"
             f"**Important:** Call `tableau_save_workbook` to persist."

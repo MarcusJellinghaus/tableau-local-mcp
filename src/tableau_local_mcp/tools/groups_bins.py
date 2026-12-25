@@ -1,6 +1,5 @@
 """MCP tools that add custom groups and numeric bins to a datasource."""
 
-import os
 from typing import Any
 
 from lxml import etree
@@ -8,8 +7,7 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
-from tableau_local_mcp.state import _workbook_cache
-from tableau_local_mcp.workbook_io import _parse_workbook_for_edit
+from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.xml_helpers import _find_datasource, _insert_in_ds_order
 
 
@@ -136,7 +134,7 @@ async def tableau_add_group(params: AddGroupInput) -> str:
         summary = ", ".join(
             f"{label} ({len(members)})" for label, members in params.groups.items()
         )
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
         return (
             f"Successfully added group to datasource '{ds_caption}':\n\n"
             f"- **Name:** {params.group_name}\n"
@@ -246,7 +244,7 @@ async def tableau_add_bin(params: AddBinInput) -> str:
             else str(params.bin_size),
         )
 
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
         return (
             f"Successfully added bin to datasource '{ds_caption}':\n\n"
             f"- **Name:** {display_name}\n"
