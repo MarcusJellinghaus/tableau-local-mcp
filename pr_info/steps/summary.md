@@ -29,8 +29,9 @@ All changes are inside `tableau_save_workbook` (`src/tableau_local_mcp/tools/wor
 2. **ZIP-or-XML is chosen from the source alone:** `filepath.endswith(".twbx")`. After the
    extension check this also covers `OUT.TWBX` without any `.lower()` in the branch.
 3. **The archive is rebuilt from `filepath` only**, never from the backup or the old output.
-   Entries keep their order; the first `.twb` entry (the one `_resolve_twb_path` reads, same
-   expression inlined) is replaced under its own name with `ZipFile.write` from the temp file;
+   Entries keep their order; the first `.twb` entry, named by the new shared helper
+   `_twb_entry_name` in `workbook_io.py` (also used by `_resolve_twb_path`, so the save replaces the
+   entry that was read), is replaced under its own name with `ZipFile.write` from the temp file;
    every other entry, other `.twb` entries included, is copied as is.
 4. **New order for `.twbx`:** write temp `.twb` → build temp `.twbx` → backup → `shutil.move`. A
    failed build happens before the backup; a failed move keeps the `.bak` (it may be the only good
@@ -47,8 +48,9 @@ All changes are inside `tableau_save_workbook` (`src/tableau_local_mcp/tools/wor
    `tests/tool_snapshot.json` strips descriptions and stays unchanged.
 
 Dropped: the fallback entry name for an archive without a `.twb`. Such an archive can't be in the
-cache (reading it raises, and the mtime check catches a later swap); if it ever were, the build
-fails with `IndexError`, which becomes `Error saving workbook: ...` with nothing written.
+cache (reading it raises, and the mtime check catches a later swap); if it ever were,
+`_twb_entry_name` raises `ValueError` during the build, which becomes `Error saving workbook: ...`
+with nothing written.
 
 Unchanged: saving over the source, saving to a new path, backup off, the refusal when the source
 changed or is missing (#19). Left to #12: atomic save (`os.replace`, temp next to the target),
@@ -59,10 +61,11 @@ removing `output_path`.
 | File | Change |
 |------|--------|
 | `src/tableau_local_mcp/tools/workbook.py` | modify `SaveWorkbookInput.output_path` description, `tableau_save_workbook`; add `_make_backup` |
+| `src/tableau_local_mcp/workbook_io.py` | add `_twb_entry_name(archive) -> str`; `_resolve_twb_path` uses it |
 | `tests/test_save_workbook.py` | new: tests for all four bugs |
 | `docs/architecture/architecture.md` | modify the data-flow line about `tableau_save_workbook` |
 
-Not changed: `workbook_io.py`, `tests/tool_snapshot.json`, `tests/conftest.py`.
+Not changed: `tests/tool_snapshot.json`, `tests/conftest.py`.
 
 ## Steps
 

@@ -11,7 +11,8 @@ One commit with tests, implementation and doc.
 
 - `src/tableau_local_mcp/tools/workbook.py`: new `_make_backup`, `.twbx` and `.twb` branches of
   `tableau_save_workbook`
-- `tests/test_save_workbook.py`: four more tests
+- `src/tableau_local_mcp/workbook_io.py`: new `_twb_entry_name`, used by `_resolve_twb_path`
+- `tests/test_save_workbook.py`: five more tests
 - `docs/architecture/architecture.md`: the `tableau_save_workbook` bullet under "Data flow"
 
 ## WHAT
@@ -23,6 +24,22 @@ def _make_backup(output: str, enabled: bool) -> str | None:
 
 Same timestamp format and path as today: `f"{output}.{datetime.now():%Y%m%d_%H%M%S}.bak"`, `shutil.copy2`.
 
+In `workbook_io.py`:
+
+```python
+def _twb_entry_name(archive: zipfile.ZipFile) -> str:
+    """Return the name of the archive's first .twb entry: the one read and the one a save replaces.
+
+    Raises:
+        ValueError: If the archive contains no .twb entry.
+    """
+```
+
+Body: the first name in `archive.namelist()` ending in `.twb`, else
+`ValueError(f"No .twb file found inside {archive.filename}")` — the message `_resolve_twb_path`
+raises today. `_resolve_twb_path` calls it instead of its own list comprehension; the save imports
+it (`from tableau_local_mcp.workbook_io import ..., _twb_entry_name`).
+
 `tableau_save_workbook` after the cache and mtime checks:
 
 ```python
@@ -32,7 +49,7 @@ if filepath.endswith(".twbx"):
     try:
         tree.write(tmp_twb, xml_declaration=True, encoding="utf-8", pretty_print=True)
         with zipfile.ZipFile(filepath, "r") as zin, zipfile.ZipFile(tmp_twbx, "w", zipfile.ZIP_DEFLATED) as zout:
-            twb_name = [n for n in zin.namelist() if n.endswith(".twb")][0]  # the entry _resolve_twb_path reads
+            twb_name = _twb_entry_name(zin)
             for item in zin.infolist():
                 if item.filename == twb_name:
                     zout.write(tmp_twb, twb_name)
@@ -96,12 +113,18 @@ Add to `tests/test_save_workbook.py` (each fails before this step):
   `temp = tmp_path / "temp"` created. Save to `tmp_path / "missing" / "out.twbx"`. Assert the result
   starts with `Error`, `list(temp.iterdir()) == []`, and
   `sorted(p.name for p in tmp_path.iterdir()) == ["sales.twbx", "temp"]`.
+- `test_failed_twbx_build_makes_no_backup` — write `b"old"` to `tmp_path / "out.twbx"`, edit
+  `twbx_path` first (its extraction uses the real temp folder), then
+  `monkeypatch.setattr(tempfile, "tempdir", str(tmp_path / "no_such_dir"))` without creating it, so
+  writing the temp `.twb` fails. Save to `out.twbx` with backup on. Assert the result starts with
+  `Error`, no `*.bak` in `tmp_path`, and `out.twbx` still holds `b"old"`. Fails before the fix: the
+  old code backs up the existing output before building.
 - `test_twbx_save_without_backup_keeps_users_tmp_save_file` — write `b"mine"` to
   `tmp_path / "sales.twbx.tmp_save"`, edit `twbx_path`, save with `backup=False`; assert the save
   succeeded and the file still holds `b"mine"`.
 
-Confirm with a scratch probe that `tempfile.mktemp` honours a monkeypatched `tempfile.tempdir`
-before relying on it; if it doesn't, write one line to `pr_info/.blocked.txt` and stop.
+Confirm with a scratch probe that `tempfile.mktemp` honours a monkeypatched `tempfile.tempdir`,
+and returns a path (no error) when that folder doesn't exist, before relying on it; if it doesn't, write one line to `pr_info/.blocked.txt` and stop.
 
 Existing tests that exercise this step: `tests/test_server.py`, `tests/test_round_trips.py`,
 `tests/test_mcp_client.py`. Slow or integration tests: none (no markers are registered).

@@ -57,6 +57,11 @@ Tests:
   fixture via `request.getfixturevalue`. Edit, save to `tmp_path / output`. Assert the result equals
   the exact error text, the output doesn't exist, no `*.bak` in `tmp_path`, and
   `str(source) in state._workbook_cache`.
+- `test_save_refuses_other_extension_keeps_existing_output` — write `b"old"` to
+  `tmp_path / "out.twbx"`, edit `twb_path`, save there with backup on (the default). Assert the
+  result equals the exact error text (`'.twb'`), `out.twbx` still holds `b"old"`, and no `*.bak` in
+  `tmp_path`. Fails before the fix: the old code backs up the existing output first, then
+  overwrites it with plain XML.
 - `test_twbx_saved_to_upper_case_extension_is_a_zip` — edit `twbx_path`, save to
   `tmp_path / "OUT.TWBX"`; assert the result starts with `Workbook saved` and
   `zipfile.is_zipfile(output)`.
