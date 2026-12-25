@@ -19,3 +19,20 @@ tasks
 applied
 applied
 applied
+
+## Round 2 — 2026-12-25
+
+**Findings**:
+
+`pr_info/steps/summary.md:96` — medium — Both probe workbook variants contain the nameless worksheet. The "No windows" variant is "the main variant without `<windows>`", so it has the nameless worksheet too. As a result, the regular `return f"Error: Worksheet '…' not found. Available: …"` branch of `tableau_create_dashboard` can never run: with `None` in `existing_ws`, every unknown-worksheet call raises instead. This is the one line that gets the inline `# type: ignore`. It also contradicts "Scenarios cover every branch … every listed error return" (`summary.md:97`). Fix: remove the nameless worksheet from one variant, or add a third variant without it, and add a create-with-unknown-worksheet scenario on that variant. Mirror the change in the step 1 probe spec.
+
+**Decisions**:
+
+tasks
+
+- Make the regular unknown-worksheet error branch of tableau_create_dashboard reachable in the probe. In pr_info/steps/summary.md:96, remove the nameless worksheet from the "No windows" variant, or add a third workbook variant without it. Then add a scenario that calls create-dashboard with an unknown worksheet name on that variant and records the `Error: Worksheet '…' not found. Available: …` return. Mirror both changes in the step 1 probe spec, so that the claim at summary.md:97 that scenarios cover every listed error return holds.
+
+**Changes**:
+
+applied
+applied
