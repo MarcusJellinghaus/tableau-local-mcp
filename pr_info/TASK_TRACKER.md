@@ -49,9 +49,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 5: Move the set-tooltip tool into `tools/tooltips.py` — [step_5.md](./steps/step_5.md)
 
-- [ ] Implementation (move with `move_symbol`, hand edits)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (move with `move_symbol`, hand edits)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ## Pull Request
 

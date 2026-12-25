@@ -1,15 +1,278 @@
 # mypy: ignore-errors
-# ruff: noqa: D102, DOC201, UP045
+# ruff: noqa: ANN001, D102, DOC201, E741, UP006, UP035, UP045
 """MCP tools for worksheet tooltips."""
 
 import os
-from typing import Optional
+from typing import List, Optional
 
 from lxml import etree
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
+from tableau_local_mcp.state import _workbook_cache
 from tableau_local_mcp.workbook_io import _parse_workbook
+
+
+class SetTooltipInput(BaseModel):
+    """Input for setting a worksheet tooltip."""
+
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    filepath: str = Field(
+        ..., description="Absolute path to a .twb or .twbx file", min_length=1
+    )
+    worksheet_name: str = Field(
+        ..., description="Name of the worksheet to set tooltip for", min_length=1
+    )
+    tooltip_lines: List[dict] = Field(
+        ...,
+        description=(
+            "List of tooltip line objects. Each line is a dict with 'segments' (list of text segments). "
+            "Each segment is a dict with 'text' (string) and optional formatting: "
+            "'bold' (bool), 'fontcolor' ('#hex'), 'fontname' (string), 'fontsize' (string). "
+            "Use field references like '<[datasource].[field]>' or simple '<FieldName>' which will be auto-resolved. "
+            "Example: [{'segments': [{'text': 'Sales: ', 'bold': true, 'fontcolor': '#787878'}, {'text': '<[Sales]>', 'fontname': 'Tableau Bold'}]}]"
+        ),
+    )
+
+    @field_validator("filepath")
+    @classmethod
+    def validate_filepath(cls, v: str) -> str:
+        if not v.endswith((".twb", ".twbx")):
+            raise ValueError("File must be a .twb or .twbx file")
+        return v
+
+
+def _resolve_field_ref(simple_name: str, root) -> str:
+    """Resolve a simple field name like '<FieldName>' to fully-qualified Tableau reference.
+
+    Searches datasource columns for matching captions or internal names.
+    Returns the fully-qualified form with proper qualifiers like:
+      '<[datasource].[none:FIELD:nk]>'  for dimensions (nominal)
+      '<[datasource].[none:FIELD:ok]>'  for dimensions (ordinal)
+      '<[datasource].[sum:FIELD:qk]>'   for measures
+      '<[datasource].[usr:FIELD:qk]>'   for calculated measures
+
+    Qualifier key:
+      none = no aggregation (dimension)
+      sum  = SUM aggregation (native measure)
+      usr  = user calculation (calculated field)
+      nk   = nominal key, ok = ordinal key, qk = quantitative key
+    """
+    # Already fully qualified with qualifier?
+    if simple_name.startswith("<[") and "].[" in simple_name:
+        return simple_name
+
+    # Strip < > for matching
+    clean = simple_name.strip("<>").strip()
+    if not clean:
+        return simple_name
+
+    # Search all datasources for a matching field
+    # Priority: caption match first, then internal name match
+    for ds in root.findall(".//datasource"):
+        ds_name = ds.get("name", "")
+        if ds_name == "Parameters":
+            continue
+        # Pass 1: exact caption match (display name)
+        for col in ds.findall(".//column"):
+            caption = col.get("caption", "")
+            if caption.lower() == clean.lower():
+                name = col.get("name", "")
+                internal = name.strip("[]")
+                role = col.get("role", "dimension")
+                col_type = col.get("type", "nominal")
+                has_calc = col.find(".//calculation") is not None
+                if role == "measure":
+                    prefix = "usr" if has_calc else "sum"
+                    suffix = "qk"
+                else:
+                    prefix = "none"
+                    suffix = "ok" if col_type == "ordinal" else "nk"
+                return f"<[{ds_name}].[{prefix}:{internal}:{suffix}]>"
+        # Pass 2: internal name match (fallback)
+        for col in ds.findall(".//column"):
+            name = col.get("name", "")
+            internal = name.strip("[]")
+            if internal.lower() == clean.lower():
+                role = col.get("role", "dimension")
+                col_type = col.get("type", "nominal")
+                has_calc = col.find(".//calculation") is not None
+                if role == "measure":
+                    prefix = "usr" if has_calc else "sum"
+                    suffix = "qk"
+                else:
+                    prefix = "none"
+                    suffix = "ok" if col_type == "ordinal" else "nk"
+                return f"<[{ds_name}].[{prefix}:{internal}:{suffix}]>"
+
+    # No match found — return as-is
+    return simple_name
+
+
+def _build_tooltip_xml(tooltip_lines: List[dict], root) -> etree._Element:
+    """Build a <customized-tooltip> element from structured tooltip_lines.
+
+    Each line in tooltip_lines contains 'segments' — a list of dicts with:
+        text: str — The display text or field reference
+        bold: bool — Whether text is bold (maps to <run bold="true">)
+        fontcolor: str — Hex color like '#787878'
+        fontname: str — Font name like 'Tableau Bold'
+        fontsize: str — Font size like '9'
+    """
+    nsmap = {"user": "http://www.tableausoftware.com/xml/user"}
+    ct = etree.Element("customized-tooltip", nsmap=nsmap)
+    ft = etree.SubElement(ct, "formatted-text")
+
+    for line_idx, line in enumerate(tooltip_lines):
+        segments = line.get("segments", [])
+        for seg in segments:
+            run = etree.SubElement(ft, "run")
+            text = seg.get("text", "")
+
+            # Resolve simple field references like <FieldName>
+            # Check if text contains field references in < > brackets
+            import re as _re
+
+            parts = _re.split(r"(<[^>]+>)", text)
+            resolved_parts = []
+            for part in parts:
+                if part.startswith("<") and part.endswith(">"):
+                    resolved_parts.append(_resolve_field_ref(part, root))
+                else:
+                    resolved_parts.append(part)
+            run.text = "".join(resolved_parts)
+
+            # Set formatting attributes
+            if seg.get("bold"):
+                run.set("bold", "true")
+            if seg.get("fontcolor"):
+                run.set("fontcolor", seg["fontcolor"])
+            if seg.get("fontname"):
+                run.set("fontname", seg["fontname"])
+            if seg.get("fontsize"):
+                run.set("fontsize", str(seg["fontsize"]))
+
+        # Add line break between lines (not after last line)
+        if line_idx < len(tooltip_lines) - 1:
+            br_run = etree.SubElement(ft, "run")
+            br_run.text = "\n"
+
+    return ct
+
+
+@mcp.tool(
+    name="tableau_set_tooltip",
+    annotations={
+        "title": "Set Worksheet Tooltip",
+        "readOnlyHint": False,
+        "destructiveHint": False,
+        "idempotentHint": False,
+        "openWorldHint": False,
+    },
+)
+async def tableau_set_tooltip(params: SetTooltipInput) -> str:
+    """Set or replace a customized tooltip on a worksheet.
+
+    Tableau tooltips use <run> elements with formatting attributes (bold, fontcolor,
+    fontname, fontsize) — NOT HTML tags like <b> or <i>. This tool generates the
+    correct XML structure.
+
+    Field references can be simple ('<FieldName>') which will be auto-resolved
+    to fully-qualified form, or already fully-qualified ('<[datasource].[field]>').
+
+    Call tableau_save_workbook afterwards to persist.
+
+    Example tooltip_lines:
+    [
+        {"segments": [
+            {"text": "Region: ", "bold": true, "fontcolor": "#787878", "fontsize": "9"},
+            {"text": "<Region>", "fontname": "Tableau Bold", "fontsize": "9"}
+        ]},
+        {"segments": [
+            {"text": "Sales: ", "fontcolor": "#787878", "fontsize": "9"},
+            {"text": "<Sales>", "bold": true, "fontsize": "9"}
+        ]}
+    ]
+
+    Args:
+        params: Contains filepath, worksheet_name, and tooltip_lines.
+
+    Returns:
+        str: Confirmation message with tooltip details.
+    """
+    try:
+        tree = _parse_workbook(params.filepath)
+        root = tree.getroot()
+
+        # Find the worksheet
+        ws = None
+        for w in root.findall(".//worksheet"):
+            if w.get("name", "") == params.worksheet_name:
+                ws = w
+                break
+
+        if ws is None:
+            available = [w.get("name", "?") for w in root.findall(".//worksheet")]
+            return (
+                f"Worksheet '{params.worksheet_name}' not found.\n\n"
+                f"Available worksheets: {', '.join(available)}"
+            )
+
+        # Build the new tooltip element
+        new_tooltip = _build_tooltip_xml(params.tooltip_lines, root)
+
+        # Find existing customized-tooltip and replace, or insert new one
+        existing = ws.find(".//customized-tooltip")
+        if existing is not None:
+            parent = existing.getparent()
+            idx = list(parent).index(existing)
+            parent.remove(existing)
+            parent.insert(idx, new_tooltip)
+            action = "Replaced existing"
+        else:
+            # Insert into the first <pane> element under <table>
+            table = ws.find(".//table")
+            if table is not None:
+                pane = table.find(".//pane")
+                if pane is not None:
+                    pane.append(new_tooltip)
+                    action = "Added new"
+                else:
+                    # Add directly to table view
+                    view = table.find("view")
+                    if view is not None:
+                        view.append(new_tooltip)
+                        action = "Added new (to view)"
+                    else:
+                        table.append(new_tooltip)
+                        action = "Added new (to table)"
+            else:
+                return (
+                    f"Error: Worksheet '{params.worksheet_name}' has no table element."
+                )
+
+        # Cache the modified tree
+        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+
+        # Count segments for summary
+        total_segments = sum(
+            len(line.get("segments", [])) for line in params.tooltip_lines
+        )
+        total_lines = len(params.tooltip_lines)
+
+        return (
+            f"✅ {action} tooltip on worksheet **{params.worksheet_name}**.\n\n"
+            f"**{total_lines} lines** with **{total_segments} text segments** total.\n\n"
+            f"**Formatting features used:** "
+            f"{'bold, ' if any(s.get('bold') for l in params.tooltip_lines for s in l.get('segments', [])) else ''}"
+            f"{'fontcolor, ' if any(s.get('fontcolor') for l in params.tooltip_lines for s in l.get('segments', [])) else ''}"
+            f"{'fontname, ' if any(s.get('fontname') for l in params.tooltip_lines for s in l.get('segments', [])) else ''}"
+            f"{'fontsize' if any(s.get('fontsize') for l in params.tooltip_lines for s in l.get('segments', [])) else ''}"
+            f"\n\n**Important:** Call `tableau_save_workbook` to persist this change."
+        )
+
+    except Exception as e:
+        return f"Error setting tooltip: {type(e).__name__}: {e}"
 
 
 class ListTooltipsInput(BaseModel):
