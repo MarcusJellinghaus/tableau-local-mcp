@@ -1,13 +1,10 @@
 """MCP tools that add and remove worksheet sorts."""
 
-import os
-
 from lxml import etree
 from pydantic import BaseModel, Field
 
 from tableau_local_mcp.app import mcp
-from tableau_local_mcp.state import _workbook_cache
-from tableau_local_mcp.workbook_io import _parse_workbook_for_edit
+from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.xml_helpers import (
     _SORT_TAGS,
     _VIEW_PRECEDING,
@@ -169,7 +166,7 @@ async def tableau_add_sort(params: AddSortInput) -> str:
                 view.remove(existing)
         _insert_after_last(view, sort_elem, _VIEW_PRECEDING)
 
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
 
         return (
             f"✅ Added sort to worksheet **{params.worksheet_name}**\n\n"
@@ -249,7 +246,7 @@ async def tableau_remove_sort(params: RemoveSortInput) -> str:
         if removed == 0:
             return "No matching sorts found."
 
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
         return (
             f"✅ Removed {removed} sort(s) from **{params.worksheet_name}**\n\n"
             f"**Important:** Call `tableau_save_workbook` to persist."

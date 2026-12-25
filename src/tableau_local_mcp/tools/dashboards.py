@@ -1,13 +1,14 @@
 """MCP tools that create, modify, rename, remove and list dashboards."""
 
-import os
-
 from lxml import etree
 from pydantic import BaseModel, Field
 
 from tableau_local_mcp.app import mcp
-from tableau_local_mcp.state import _workbook_cache
-from tableau_local_mcp.workbook_io import _parse_workbook, _parse_workbook_for_edit
+from tableau_local_mcp.workbook_io import (
+    _parse_workbook,
+    _parse_workbook_for_edit,
+    _store_workbook,
+)
 
 
 class DashboardZoneInput(BaseModel):
@@ -245,7 +246,7 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
             simple_id.set("uuid", "{" + str(uuid.uuid4()).upper() + "}")
 
         ws_list = ", ".join(wz.worksheet_name for wz in params.worksheets) or "none"
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
         return (
             f"✅ Created dashboard **{params.dashboard_name}**\n\n"
             f"**Size:** {params.width} × {params.height}\n"
@@ -390,7 +391,7 @@ async def tableau_modify_dashboard(params: ModifyDashboardInput) -> str:
         if not changes:
             return "No changes specified."
 
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
         return (
             f"✅ Modified dashboard **{params.dashboard_name}**\n\n"
             + "\n".join(f"- {c}" for c in changes)
@@ -462,7 +463,7 @@ async def tableau_rename_dashboard(params: RenameDashboardInput) -> str:
                         p.set("value", params.new_name)
                         updated += 1
 
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
         return (
             f"✅ Renamed dashboard **{params.old_name}** → **{params.new_name}**\n\n"
             f"**Updated {updated} references.**\n\n"
@@ -518,7 +519,7 @@ async def tableau_remove_dashboard(params: RemoveDashboardInput) -> str:
                     windows.remove(win)
                     break
 
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
         return (
             f"✅ Removed dashboard **{params.dashboard_name}**\n\n"
             f"**Important:** Call `tableau_save_workbook` to persist this change."

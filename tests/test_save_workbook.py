@@ -12,6 +12,7 @@ from lxml import etree
 
 from tableau_local_mcp import state
 from tableau_local_mcp.tools import calc_fields, workbook
+from tableau_local_mcp.workbook_io import _check_path
 
 
 def _add_double(path: Path) -> str:
@@ -72,7 +73,7 @@ def test_save_refuses_other_extension(
     assert _save(source, output) == _extension_error(ext)
     assert not output.exists()
     assert not list(tmp_path.glob("*.bak"))
-    assert str(source) in state._workbook_cache
+    assert _check_path(str(source)) in state.context.workbooks
 
 
 def test_save_refuses_other_extension_keeps_existing_output(

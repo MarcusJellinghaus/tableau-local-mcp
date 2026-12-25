@@ -14,6 +14,7 @@ from tableau_local_mcp.tools.dashboards import (
     tableau_create_dashboard,
     tableau_rename_dashboard,
 )
+from tableau_local_mcp.workbook_io import _check_path
 
 
 @pytest.fixture
@@ -42,7 +43,7 @@ def _rename(path: Path, old_name: str, new_name: str) -> str:
 
 
 def _root(path: Path) -> etree._Element:
-    return state._workbook_cache[str(path)].getroot()
+    return state.context.workbooks[_check_path(str(path))].getroot()
 
 
 def _names(path: Path) -> list[str | None]:

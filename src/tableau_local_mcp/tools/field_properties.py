@@ -1,13 +1,10 @@
 """MCP tools that hide fields and set their description, aggregation, role and geographic role."""
 
-import os
-
 from lxml import etree
 from pydantic import BaseModel, Field
 
 from tableau_local_mcp.app import mcp
-from tableau_local_mcp.state import _workbook_cache
-from tableau_local_mcp.workbook_io import _parse_workbook_for_edit
+from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.xml_helpers import _find_column_in_ds, _find_datasource
 
 
@@ -49,7 +46,7 @@ async def tableau_hide_field(params: HideFieldInput) -> str:
                 del col.attrib["hidden"]
 
         action = "Hidden" if params.hidden else "Unhidden"
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
         return (
             f"✅ {action} field **{params.field_name}**\n\n"
             f"**Important:** Call `tableau_save_workbook` to persist."
@@ -101,7 +98,7 @@ async def tableau_set_field_description(params: SetFieldDescriptionInput) -> str
         run = etree.SubElement(ft, "run")
         run.text = params.description
 
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
         return (
             f'✅ Set description on **{params.field_name}**: "{params.description}"\n\n'
             f"**Important:** Call `tableau_save_workbook` to persist."
@@ -161,7 +158,7 @@ async def tableau_set_default_aggregation(params: SetDefaultAggregationInput) ->
 
         col.set("aggregation", agg_val)
 
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
         return (
             f"✅ Set default aggregation on **{params.field_name}** → **{agg_val}**\n\n"
             f"**Important:** Call `tableau_save_workbook` to persist."
@@ -213,7 +210,7 @@ async def tableau_convert_field_role(params: ConvertFieldRoleInput) -> str:
         else:
             col.set("type", "nominal")
 
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
         return (
             f"✅ Converted **{params.field_name}**: {old_role} → **{new_role}**\n\n"
             f"**Important:** Call `tableau_save_workbook` to persist."
@@ -275,7 +272,7 @@ async def tableau_set_geo_role(params: SetGeoRoleInput) -> str:
         if role_key == "none":
             if "semantic-role" in col.attrib:
                 del col.attrib["semantic-role"]
-            _workbook_cache[os.path.expanduser(params.filepath)] = tree
+            _store_workbook(params.filepath, tree)
             return (
                 f"✅ Removed geographic role from **{params.field_name}**\n\n"
                 f"**Important:** Call `tableau_save_workbook` to persist."
@@ -287,7 +284,7 @@ async def tableau_set_geo_role(params: SetGeoRoleInput) -> str:
 
         col.set("semantic-role", sem_role)
 
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
         return (
             f"✅ Set geographic role on **{params.field_name}** → **{params.geo_role}**\n\n"
             f"**Important:** Call `tableau_save_workbook` to persist."

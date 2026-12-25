@@ -7,13 +7,16 @@ import asyncio
 import os
 import zipfile
 from pathlib import Path
+from typing import Any
 
+import pytest
 from lxml import etree
 from tableauhyperapi import Connection, CreateMode
 
 from tableau_local_mcp import app, hyper_engine, models_common, server, state  # noqa: F401
 from tableau_local_mcp.tools import calc_fields, workbook
 from tableau_local_mcp.tools import hyper as hyper_tools
+from tableau_local_mcp.workbook_io import _check_path
 
 EXPECTED_TOOL_COUNT = 80
 DELETE_SQL = 'DELETE FROM "public"."t" WHERE "Credit Limit" > 10'
@@ -29,6 +32,25 @@ def _external_write(path: Path, data: bytes) -> None:
     old = path.stat()
     path.write_bytes(data)
     os.utime(path, ns=(old.st_atime_ns, old.st_mtime_ns + 1_000_000_000))
+
+
+def _write_keeping_mtime(path: Path, data: bytes) -> None:
+    """Replace the file, then set its mtime back: only the size tells the change."""
+    old = path.stat()
+    path.write_bytes(data)
+    os.utime(path, ns=(old.st_atime_ns, old.st_mtime_ns))
+
+
+def _write_ten_row_hyper(path: Path) -> None:
+    """Write a .hyper with table "public"."t" whose column "Credit Limit" holds 1 to 10."""
+    with (
+        hyper_engine._get_hyper_process() as hyper,
+        Connection(hyper.endpoint, str(path), CreateMode.CREATE) as connection,
+    ):
+        connection.execute_command('CREATE TABLE "public"."t" ("Credit Limit" INTEGER)')
+        connection.execute_command(
+            'INSERT INTO "public"."t" SELECT generate_series(1, 10)'
+        )
 
 
 def _with_profit(xml: bytes) -> bytes:
@@ -108,6 +130,14 @@ def test_read_sees_external_change(twb_path: Path) -> None:
     assert "Profit" in _list_fields(twb_path)
 
 
+def test_read_sees_size_change_with_same_mtime(twb_path: Path) -> None:
+    old_mtime_ns = twb_path.stat().st_mtime_ns
+    assert "Profit" not in _list_fields(twb_path)
+    _write_keeping_mtime(twb_path, _with_profit(twb_path.read_bytes()))
+    assert twb_path.stat().st_mtime_ns == old_mtime_ns
+    assert "Profit" in _list_fields(twb_path)
+
+
 def test_external_change_with_unsaved_edits(twb_path: Path) -> None:
     _add_double(twb_path)
     changed = _with_profit(twb_path.read_bytes())
@@ -140,7 +170,7 @@ def test_read_after_file_removed_reports_not_found(twb_path: Path) -> None:
     result = _list_fields(twb_path)
     assert result.startswith("Error")
     assert "File not found" in result
-    assert str(twb_path) not in state._workbook_cache
+    assert _check_path(str(twb_path)) not in state.context.workbooks
 
 
 def test_file_removed_with_unsaved_edits(twb_path: Path) -> None:
@@ -223,18 +253,34 @@ def test_query_hyper_sees_changed_twbx_extract(
     assert "| 50 |" in _query(twbx, COUNT_SQL)
 
     small = tmp_path / "small.hyper"
-    with (
-        hyper_engine._get_hyper_process() as hyper,
-        Connection(hyper.endpoint, str(small), CreateMode.CREATE) as connection,
-    ):
-        connection.execute_command('CREATE TABLE "public"."t" ("Credit Limit" INTEGER)')
-        connection.execute_command(
-            'INSERT INTO "public"."t" SELECT generate_series(1, 10)'
-        )
+    _write_ten_row_hyper(small)
     new_twbx = tmp_path / "new.twbx"
     with zipfile.ZipFile(new_twbx, "w") as archive:
         archive.write(small, "Data/Extracts/credit.hyper")
     _external_write(twbx, new_twbx.read_bytes())
+
+    assert "| 10 |" in _query(twbx, COUNT_SQL)
+
+
+def test_query_hyper_sees_size_change_with_same_mtime(
+    credit_limit_hyper: Path, tmp_path: Path
+) -> None:
+    twbx = tmp_path / "credit.twbx"
+    with zipfile.ZipFile(twbx, "w") as archive:
+        archive.write(credit_limit_hyper, "Data/Extracts/credit.hyper")
+    assert "| 50 |" in _query(twbx, COUNT_SQL)
+    old = twbx.stat()
+
+    small = tmp_path / "small.hyper"
+    _write_ten_row_hyper(small)
+    new_twbx = tmp_path / "new.twbx"
+    with zipfile.ZipFile(new_twbx, "w") as archive:
+        archive.write(small, "Data/Extracts/credit.hyper")
+        # Hyper allocates in blocks: fewer rows need not change the size, this entry does.
+        archive.writestr("pad.txt", "x" * 1000)
+    _write_keeping_mtime(twbx, new_twbx.read_bytes())
+    assert new_twbx.stat().st_size != old.st_size
+    assert twbx.stat().st_mtime_ns == old.st_mtime_ns
 
     assert "| 10 |" in _query(twbx, COUNT_SQL)
 
@@ -246,3 +292,36 @@ def test_query_hyper_limit_applies_when_sql_mentions_limit(
         credit_limit_hyper, 'SELECT "Credit Limit" FROM "public"."t"', limit=5
     )
     assert "**Rows returned:** 5" in result.splitlines()
+
+
+def test_main_without_project_dir_exits(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit):
+        server.main([])
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "--project-dir" in captured.err
+
+
+def test_main_with_missing_project_dir_exits(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit):
+        server.main(["--project-dir", str(tmp_path / "missing")])
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "must be an existing folder" in captured.err
+
+
+def test_main_stores_resolved_project_dir_and_runs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[dict[str, Any]] = []
+    monkeypatch.setattr(app.mcp, "run", lambda **kwargs: calls.append(kwargs))
+    (tmp_path / "proj").mkdir()
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(state.context, "project_dir", None)
+
+    server.main(["--project-dir", "./proj"])
+
+    assert state.context.project_dir == (tmp_path / "proj").resolve()
+    assert calls == [{"transport": "stdio"}]

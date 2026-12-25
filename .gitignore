@@ -10,6 +10,9 @@ build/
 eggs/
 *.whl
 
+# Lock files (regenerate with: uv sync)
+uv.lock
+
 # Virtual environments
 venv/
 .venv/

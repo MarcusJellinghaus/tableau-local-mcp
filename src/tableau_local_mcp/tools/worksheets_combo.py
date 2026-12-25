@@ -1,14 +1,11 @@
 """MCP tool that creates a dual-axis combo chart worksheet."""
 
-import os
-
 from lxml import etree
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
-from tableau_local_mcp.state import _workbook_cache
-from tableau_local_mcp.workbook_io import _parse_workbook_for_edit
+from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.xml_helpers import _find_datasource, _resolve_field_full
 
 
@@ -171,7 +168,7 @@ async def tableau_create_combo_chart(params: CreateComboChartInput) -> str:
         win_viewpoints = etree.SubElement(win, "viewpoints")
         etree.SubElement(win_viewpoints, "viewpoint", {"name": m1["qualified_name"]})
 
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
         return (
             f"Successfully created combo chart '{params.worksheet_name}'.\n\n"
             f"- **Primary Measure:** {params.measure_1} ({params.measure_1_mark})\n"

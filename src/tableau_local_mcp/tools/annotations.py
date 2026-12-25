@@ -1,14 +1,11 @@
 """MCP tools that add and remove reference lines and annotations and add totals."""
 
-import os
-
 from lxml import etree
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
-from tableau_local_mcp.state import _workbook_cache
-from tableau_local_mcp.workbook_io import _parse_workbook_for_edit
+from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.xml_helpers import (
     _find_ws_datasource,
     _resolve_field_full,
@@ -178,7 +175,7 @@ async def tableau_add_reference_line(params: AddReferenceLineInput) -> str:
             for attr, colour in formats:
                 etree.SubElement(rule, "format", attr=attr, id=ref_id, value=colour)
 
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
 
         return (
             f"✅ Added reference line to **{params.worksheet_name}**\n\n"
@@ -249,7 +246,7 @@ async def tableau_remove_reference_line(params: RemoveReferenceLineInput) -> str
                 if rule is not None:
                     rule.remove(fmt)
 
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
         return (
             f"✅ Removed {removed} reference line(s) from **{params.worksheet_name}**\n\n"
             f"**Important:** Call `tableau_save_workbook` to persist this change."
@@ -325,7 +322,7 @@ async def tableau_add_annotation(params: AddAnnotationInput) -> str:
         if params.y is not None:
             anno.set("y", str(params.y))
 
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
         return (
             f'✅ Added **{params.annotation_type}** annotation on **{params.worksheet_name}**: "{params.text}"\n\n'
             f"**Important:** Call `tableau_save_workbook` to persist."
@@ -384,7 +381,7 @@ async def tableau_remove_annotation(params: RemoveAnnotationInput) -> str:
         if removed == 0:
             return "No matching annotations found."
 
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
         return (
             f"✅ Removed {removed} annotation(s) from **{params.worksheet_name}**\n\n"
             f"**Important:** Call `tableau_save_workbook` to persist."
@@ -481,7 +478,7 @@ async def tableau_add_totals(params: AddTotalsInput) -> str:
         if params.col_totals:
             etree.SubElement(subtotals, "grand-total", col="true")
 
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
         return (
             f"Successfully added Grand Totals to '{params.worksheet_name}'.\n\n"
             f"- **Rows:** {params.row_totals}\n"

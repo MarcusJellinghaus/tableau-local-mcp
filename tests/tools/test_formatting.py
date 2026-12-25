@@ -15,6 +15,7 @@ from tableau_local_mcp.tools.formatting import (
     tableau_format_field,
     tableau_set_axis,
 )
+from tableau_local_mcp.workbook_io import _check_path
 
 AMOUNT = "[federated.sales].[sum:Amount:qk]"
 
@@ -34,7 +35,7 @@ def _set_axis(path: Path, **kwargs: Any) -> str:
 
 
 def _root(path: Path) -> etree._Element:
-    return state._workbook_cache[str(path)].getroot()
+    return state.context.workbooks[_check_path(str(path))].getroot()
 
 
 def _dump(path: Path) -> bytes:
@@ -237,7 +238,7 @@ def test_unknown_field_is_an_error_and_adds_no_column(
     )
 
     assert reply.startswith("Error: Field 'Missing' not found"), reply
-    cached = state._workbook_cache.get(str(path))
+    cached = state.context.workbooks.get(_check_path(str(path)))
     if cached is not None:
         ds = cached.getroot().find("./datasources/datasource")
         assert ds is not None
@@ -257,7 +258,7 @@ def test_format_lands_on_top_level_column_not_connection_column(
     )
 
     assert not reply.startswith("Error"), reply
-    root = state._workbook_cache[str(path)].getroot()
+    root = state.context.workbooks[_check_path(str(path))].getroot()
     top = root.find("./datasources/datasource/column")
     assert top is not None
     formats = top.findall("format")

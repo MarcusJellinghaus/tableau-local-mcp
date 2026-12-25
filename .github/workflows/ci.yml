@@ -136,10 +136,10 @@ jobs:
       fail-fast: false
       matrix:
         check:
-          - {name: "ruff-format", cmd: "ruff version && ruff format --check src tests"}
-          - {name: "ruff", cmd: "ruff version && ruff check src tests"}
-          - {name: "mypy", cmd: "mypy --version && mypy --strict src tests"}
-          - {name: "pylint", cmd: "pylint --version && pylint --jobs 0 ./src ./tests"}
+          - {name: "ruff-format", cmd: "ruff version && ruff format --check src tests tools"}
+          - {name: "ruff", cmd: "ruff version && ruff check src tests tools"}
+          - {name: "mypy", cmd: "mypy --version && mypy --strict src tests tools"}
+          - {name: "pylint", cmd: "pylint --version && pylint --jobs 0 ./src ./tests ./tools"}
           - {name: "import-linter", cmd: "uv pip show import-linter | grep Version && lint-imports"}
           - {name: "vulture", cmd: "vulture --version && vulture src tests vulture_whitelist.py --min-confidence 60"}
           - name: "file-size"
@@ -160,8 +160,18 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.11"
+      # matrix.check.install is a full command (file-size); without it, .[dev] plus the
+      # GitHub specs from pyproject.toml, in one call.
       - name: Install dependencies
-        run: ${{ matrix.check.install || 'uv pip install --system ".[dev]"' }}
+        env:
+          INSTALL: ${{ matrix.check.install }}
+        run: |
+          if [ -n "$INSTALL" ]; then
+            bash -c "$INSTALL"
+          else
+            mapfile -t SPECS < <(python tools/read_github_deps.py --specs)
+            uv pip install --system "${SPECS[@]}" ".[dev]"
+          fi
       - name: Run ${{ matrix.check.name }}
         run: ${{ matrix.check.cmd }}
 
@@ -184,8 +194,18 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.11"
+      # matrix.check.install is a full command (file-size); without it, .[dev] plus the
+      # GitHub specs from pyproject.toml, in one call.
       - name: Install dependencies
-        run: ${{ matrix.check.install || 'uv pip install --system ".[dev]"' }}
+        env:
+          INSTALL: ${{ matrix.check.install }}
+        run: |
+          if [ -n "$INSTALL" ]; then
+            bash -c "$INSTALL"
+          else
+            mapfile -t SPECS < <(python tools/read_github_deps.py --specs)
+            uv pip install --system "${SPECS[@]}" ".[dev]"
+          fi
       - name: Run ${{ matrix.check.name }}
         run: ${{ matrix.check.cmd }}
 
@@ -205,7 +225,9 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install the server with dev extras
-        run: uv pip install --system ".[dev]"
+        run: |
+          mapfile -t SPECS < <(python tools/read_github_deps.py --specs)
+          uv pip install --system "${SPECS[@]}" ".[dev]"
       - name: Run unit-tests
         run: python -m pytest -rs tests --cov=src/tableau_local_mcp --cov-report=xml --junitxml=unit-tests.xml
       - name: Coverage summary

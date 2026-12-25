@@ -1,13 +1,10 @@
 """MCP tools that add and remove worksheet encodings and set color palettes and legends."""
 
-import os
-
 from lxml import etree
 from pydantic import BaseModel, Field
 
 from tableau_local_mcp.app import mcp
-from tableau_local_mcp.state import _workbook_cache
-from tableau_local_mcp.workbook_io import _parse_workbook_for_edit
+from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.xml_helpers import _find_column_in_ds, _find_ws_datasource
 
 
@@ -170,7 +167,7 @@ async def tableau_add_encoding(params: AddEncodingInput) -> str:
                 ci.set("pivot", "key")
                 ci.set("type", "quantitative" if role == "measure" else "nominal")
 
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
 
         return (
             f"✅ Added **{enc_type}** encoding to worksheet **{params.worksheet_name}**\n\n"
@@ -229,7 +226,7 @@ async def tableau_remove_encoding(params: RemoveEncodingInput) -> str:
         if not removed:
             return f"No '{params.encoding_type}' encoding found on worksheet '{params.worksheet_name}'."
 
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
         return (
             f"✅ Removed **{params.encoding_type}** encoding from **{params.worksheet_name}**\n\n"
             f"**Important:** Call `tableau_save_workbook` to persist this change."
@@ -385,7 +382,7 @@ async def tableau_set_color_palette(params: SetColorPaletteInput) -> str:
         if not changes:
             return "No changes specified. Provide mark_color, palette_name, or custom_colors."
 
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
 
         return (
             f"✅ Updated colors on worksheet **{params.worksheet_name}**\n\n"
@@ -461,7 +458,7 @@ async def tableau_set_legend(params: SetLegendInput) -> str:
         display_fmt.set("value", "true" if params.visible else "false")
 
         action = "Shown" if params.visible else "Hidden"
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
         return (
             f"✅ {action} **{params.legend_type}** legend on **{params.worksheet_name}**\n\n"
             f"**Important:** Call `tableau_save_workbook` to persist."

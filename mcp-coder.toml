@@ -5,9 +5,3 @@ format_code = true
 
 [tool.mcp-coder.toolkit]
 toolkit = "mcp-tools-py"
-
-[tool.mcp-coder.setup]
-steps = [
-  { name = "venv", argv = ["uv", "venv", "--allow-existing", "--python", "3.11", ".venv"] },
-  { name = "deps", argv = ["uv", "pip", "install", "--python", ".venv", "-e", ".[dev]"], inputs = ["pyproject.toml"] },
-]

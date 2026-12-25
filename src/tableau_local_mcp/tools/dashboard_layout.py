@@ -1,6 +1,5 @@
 """MCP tools that place, size and arrange zones on dashboards."""
 
-import os
 from typing import Any
 
 from lxml import etree
@@ -8,8 +7,7 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
-from tableau_local_mcp.state import _workbook_cache
-from tableau_local_mcp.workbook_io import _parse_workbook_for_edit
+from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.xml_helpers import _find_column_in_ds, _find_ws_datasource
 
 
@@ -132,7 +130,7 @@ async def tableau_add_dashboard_object(params: AddDashboardObjectInput) -> str:
         if params.background_color:
             zone.set("background-color", params.background_color)
 
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
         return (
             f"✅ Added **{obj_type}** object to dashboard **{params.dashboard_name}**\n\n"
             f"**Zone ID:** {new_id}\n"
@@ -221,7 +219,7 @@ async def tableau_add_dashboard_filter(params: AddDashboardFilterInput) -> str:
         zone.set("y", str(params.y))
         zone.set("param", qualified)
 
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
         return (
             f"✅ Added quick filter **{params.field_name}** to dashboard **{params.dashboard_name}**\n\n"
             f"**Source:** {params.worksheet_name}\n"
@@ -299,7 +297,7 @@ async def tableau_add_dashboard_container(params: AddDashboardContainerInput) ->
         else:
             zone.set("layoutDirection", "vertical")
 
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
         return (
             f"✅ Added **{ct}** container to **{params.dashboard_name}**\n\n"
             f"**Zone ID:** {new_id} (use to add child zones)\n\n"
@@ -387,7 +385,7 @@ async def tableau_set_dashboard_layout(params: SetDashboardLayoutInput) -> str:
             return "No layout changes specified."
 
         zone_label = params.zone_id or params.zone_name
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
         return (
             f"✅ Updated layout for zone **{zone_label}** in **{params.dashboard_name}**\n\n"
             + "\n".join(f"- {c}" for c in changes)
@@ -470,7 +468,7 @@ async def tableau_set_dashboard_size(params: SetDashboardDeviceInput) -> str:
         else:
             return "Error: size_type must be 'fixed', 'automatic', or 'range'."
 
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
         return (
             f"✅ Set dashboard size on **{params.dashboard_name}** → **{desc}**\n\n"
             f"**Important:** Call `tableau_save_workbook` to persist."
@@ -576,7 +574,7 @@ async def tableau_build_layout_tree(params: BuildLayoutTreeInput) -> str:
         # Tree root should normally be a layout-flow
         _build_zone(params.layout_tree, zones, next_id)
 
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
         return (
             f"Successfully built layout tree for dashboard '{params.dashboard_name}'.\n\n"
             f"**Important:** Call `tableau_save_workbook` to persist."

@@ -11,6 +11,7 @@ from tableau_local_mcp.tools import field_organization as fo
 from tableau_local_mcp.tools import filters_datasource as fd
 from tableau_local_mcp.tools import filters_worksheet as fw
 from tableau_local_mcp.tools import sorts
+from tableau_local_mcp.workbook_io import _check_path
 
 SchemaErrors = Callable[[Path], list[str]]
 
@@ -32,7 +33,7 @@ def test_created_worksheet_is_valid(
 def test_misplaced_element_is_reported(
     workbook_with_sheet: Path, schema_errors: SchemaErrors
 ) -> None:
-    root = state._workbook_cache[str(workbook_with_sheet)].getroot()
+    root = state.context.workbooks[_check_path(str(workbook_with_sheet))].getroot()
     datasources = root.find("datasources")
     assert datasources is not None
     root.append(datasources)

@@ -12,12 +12,14 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.models_common import DatasourceSelector, ReadWorkbookInput
-from tableau_local_mcp.state import _workbook_cache, _workbook_disk_state
+from tableau_local_mcp.state import context
 from tableau_local_mcp.workbook_io import (
+    _check_path,
+    _file_stamp,
     _forget_workbook,
-    _mtime_ns,
     _parse_workbook,
     _parse_workbook_for_edit,
+    _store_workbook,
     _twb_entry_name,
 )
 from tableau_local_mcp.xml_helpers import _find_datasource
@@ -259,7 +261,7 @@ async def tableau_modify_connection(params: ModifyConnectionInput) -> str:
         if not changes:
             return "No changes specified. Provide at least one of: server, port, dbname, username, filename."
 
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
 
         return (
             f"Modified connection for datasource '{ds_caption}':\n\n"
@@ -339,23 +341,21 @@ async def tableau_save_workbook(params: SaveWorkbookInput) -> str:
         str: Confirmation with backup path and save location.
     """
     try:
-        filepath = os.path.expanduser(params.filepath)
-        output = (
-            os.path.expanduser(params.output_path) if params.output_path else filepath
-        )
-        # The validator limits filepath to lowercase .twb / .twbx.
-        ext = os.path.splitext(filepath)[1]
+        filepath = _check_path(params.filepath)
+        output = _check_path(params.output_path) if params.output_path else filepath
+        # The resolved name is as on disk, so its extension may be in any letter case.
+        ext = os.path.splitext(filepath)[1].lower()
         if os.path.splitext(output)[1].lower() != ext:
             return f"Error: output_path must end in '{ext}', like the workbook. Nothing was written."
 
-        tree = _workbook_cache.get(filepath)
+        tree = context.workbooks.get(filepath)
         if tree is None:
             return (
                 "Error: No modifications found in memory for this workbook. "
                 "Use a read or modify tool first, then call save."
             )
 
-        if _mtime_ns(filepath) != _workbook_disk_state[filepath][0]:
+        if _file_stamp(filepath) != context.disk_state[filepath][0]:
             _forget_workbook(filepath)
             return (
                 f"Error: '{filepath}' changed on disk since it was read, or was removed. "
@@ -363,7 +363,7 @@ async def tableau_save_workbook(params: SaveWorkbookInput) -> str:
                 "Read the workbook again and redo the changes."
             )
 
-        if filepath.endswith(".twbx"):
+        if filepath.lower().endswith(".twbx"):
             tmp_twb = tempfile.mktemp(suffix=".twb")  # noqa: S306  # a private temp file would change the archive entry's permissions
             tmp_twbx = tempfile.mktemp(suffix=".twbx")  # noqa: S306  # a private temp file would change the saved workbook's permissions
             try:
@@ -444,7 +444,7 @@ async def tableau_set_datasource_caption(params: SetDatasourceCaptionInput) -> s
             if params.datasource_name in (ds_caption, ds_name):
                 old = ds_caption or ds_name
                 ds.set("caption", params.new_caption)
-                _workbook_cache[os.path.expanduser(params.filepath)] = tree
+                _store_workbook(params.filepath, tree)
                 return (
                     f"✅ Renamed datasource **{old}** → **{params.new_caption}**\n\n"
                     f"**Important:** Call `tableau_save_workbook` to persist."
