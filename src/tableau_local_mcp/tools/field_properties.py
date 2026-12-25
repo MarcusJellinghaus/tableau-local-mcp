@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.state import _workbook_cache
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit
-from tableau_local_mcp.xml_helpers import _find_column_in_ds
+from tableau_local_mcp.xml_helpers import _find_column_in_ds, _find_datasource
 
 
 class HideFieldInput(BaseModel):
@@ -36,24 +36,7 @@ async def tableau_hide_field(params: HideFieldInput) -> str:
     """
     try:
         tree = _parse_workbook_for_edit(params.filepath)
-        root = tree.getroot()
-
-        target_ds = None
-        for ds in root.findall(".//datasource"):
-            ds_name = ds.get("name", "")
-            ds_caption = ds.get("caption", "")
-            if ds_name == "Parameters":
-                continue
-            if params.datasource_name and params.datasource_name not in (
-                ds_caption,
-                ds_name,
-            ):
-                continue
-            target_ds = ds
-            break
-
-        if target_ds is None:
-            return "Error: Datasource not found."
+        target_ds, _ = _find_datasource(tree, params.datasource_name)
 
         col = _find_column_in_ds(target_ds, params.field_name)
         if col is None:
@@ -100,24 +83,7 @@ async def tableau_set_field_description(params: SetFieldDescriptionInput) -> str
     """
     try:
         tree = _parse_workbook_for_edit(params.filepath)
-        root = tree.getroot()
-
-        target_ds = None
-        for ds in root.findall(".//datasource"):
-            ds_name = ds.get("name", "")
-            ds_caption = ds.get("caption", "")
-            if ds_name == "Parameters":
-                continue
-            if params.datasource_name and params.datasource_name not in (
-                ds_caption,
-                ds_name,
-            ):
-                continue
-            target_ds = ds
-            break
-
-        if target_ds is None:
-            return "Error: Datasource not found."
+        target_ds, _ = _find_datasource(tree, params.datasource_name)
 
         col = _find_column_in_ds(target_ds, params.field_name)
         if col is None:
@@ -172,24 +138,7 @@ async def tableau_set_default_aggregation(params: SetDefaultAggregationInput) ->
     """
     try:
         tree = _parse_workbook_for_edit(params.filepath)
-        root = tree.getroot()
-
-        target_ds = None
-        for ds in root.findall(".//datasource"):
-            ds_name = ds.get("name", "")
-            ds_caption = ds.get("caption", "")
-            if ds_name == "Parameters":
-                continue
-            if params.datasource_name and params.datasource_name not in (
-                ds_caption,
-                ds_name,
-            ):
-                continue
-            target_ds = ds
-            break
-
-        if target_ds is None:
-            return "Error: Datasource not found."
+        target_ds, _ = _find_datasource(tree, params.datasource_name)
 
         col = _find_column_in_ds(target_ds, params.field_name)
         if col is None:
@@ -246,24 +195,7 @@ async def tableau_convert_field_role(params: ConvertFieldRoleInput) -> str:
     """
     try:
         tree = _parse_workbook_for_edit(params.filepath)
-        root = tree.getroot()
-
-        target_ds = None
-        for ds in root.findall(".//datasource"):
-            ds_name = ds.get("name", "")
-            ds_caption = ds.get("caption", "")
-            if ds_name == "Parameters":
-                continue
-            if params.datasource_name and params.datasource_name not in (
-                ds_caption,
-                ds_name,
-            ):
-                continue
-            target_ds = ds
-            break
-
-        if target_ds is None:
-            return "Error: Datasource not found."
+        target_ds, _ = _find_datasource(tree, params.datasource_name)
 
         col = _find_column_in_ds(target_ds, params.field_name)
         if col is None:
@@ -321,24 +253,7 @@ async def tableau_set_geo_role(params: SetGeoRoleInput) -> str:
     """
     try:
         tree = _parse_workbook_for_edit(params.filepath)
-        root = tree.getroot()
-
-        target_ds = None
-        for ds in root.findall(".//datasource"):
-            ds_name = ds.get("name", "")
-            ds_caption = ds.get("caption", "")
-            if ds_name == "Parameters":
-                continue
-            if params.datasource_name and params.datasource_name not in (
-                ds_caption,
-                ds_name,
-            ):
-                continue
-            target_ds = ds
-            break
-
-        if target_ds is None:
-            return "Error: Datasource not found."
+        target_ds, _ = _find_datasource(tree, params.datasource_name)
 
         col = _find_column_in_ds(target_ds, params.field_name)
         if col is None:

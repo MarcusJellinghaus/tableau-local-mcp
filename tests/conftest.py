@@ -2,13 +2,14 @@
 
 import asyncio
 import zipfile
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Coroutine, Iterator
 from functools import cache
 from pathlib import Path
 from typing import Any
 
 import pytest
 from lxml import etree
+from pydantic import BaseModel
 from tableauhyperapi import Connection, CreateMode
 
 import tableau_local_mcp
@@ -148,6 +149,32 @@ def sheet_workbook(tmp_path: Path) -> Callable[..., Path]:
         return path
 
     return _make
+
+
+@pytest.fixture
+def write_twb(tmp_path: Path) -> Callable[[str], Path]:
+    """Write a workbook XML string to tmp_path / "wb.twb" and return the path."""
+
+    def _write(xml: str) -> Path:
+        path = tmp_path / "wb.twb"
+        path.write_text(xml, encoding="utf-8")
+        return path
+
+    return _write
+
+
+@pytest.fixture
+def run_tool() -> Callable[..., str]:
+    """Run an async tool: run_tool(tool, model, **fields) -> the tool's reply."""
+
+    def _run(
+        tool: Callable[[Any], Coroutine[Any, Any, str]],
+        model: type[BaseModel],
+        **fields: Any,
+    ) -> str:
+        return asyncio.run(tool(model.model_validate(fields)))
+
+    return _run
 
 
 @pytest.fixture
