@@ -66,14 +66,18 @@ _add_zone:
 
 - `tests/tools/conftest.py`: fixture `dashboard_workbook(sheet_workbook)` → path of a 26.3 workbook with
   Sheet 1 on dashboard "D" (made by `tableau_create_dashboard`).
-- `tests/tools/test_dashboard_layout.py` (new), parametrised over the zone-writing tools:
-  - zone tools (`add_dashboard_object` blank, `add_dashboard_container`, `modify_dashboard` add_worksheet):
-    after removing `<zones>` from "D" (`<zones>` is required, so the tool must recreate it) →
-    `schema_errors == []`;
-  - size tools (`set_dashboard_size` automatic, `modify_dashboard` new_width + new_height): after removing
-    `<size>` from "D" → `schema_errors == []` and `<size>` comes before `<datasources>`;
-  - a new zone's id is unique across nested zones.
-- `tests/tools/test_dashboards.py`: `modify_dashboard` with `remove_zone_id` of a zone that exists only in a
-  `devicelayout` does not remove it.
+- `tests/tools/test_dashboard_layout.py` (new), parametrised over the zone-writing tools of `dashboard_layout.py`:
+  - zone tools (`add_dashboard_object` blank, `add_dashboard_container`): after removing `<zones>` from "D"
+    (`<zones>` is required, so the tool must recreate it) → `schema_errors == []`;
+  - size tool (`set_dashboard_size` automatic): after removing `<size>` from "D" → `schema_errors == []` and
+    `<size>` comes before `<datasources>`;
+  - a new zone's id is unique across nested zones;
+  - `set_dashboard_layout` with the `zone_id` of a zone that exists only in a `devicelayout` → `Error …` (zone
+    not found), and the cached workbook is byte-identical to before.
+- `tests/tools/test_dashboards.py` (for `modify_dashboard`, which lives in `dashboards.py`):
+  - `modify_dashboard` add_worksheet after removing `<zones>` from "D" → `schema_errors == []`;
+  - `modify_dashboard` new_width + new_height after removing `<size>` from "D" → `schema_errors == []` and
+    `<size>` comes before `<datasources>`;
+  - `modify_dashboard` with `remove_zone_id` of a zone that exists only in a `devicelayout` does not remove it.
 - Existing tests that exercise this step: `tests/test_failed_calls.py`, `tests/test_name_lookups.py`.
 - Slow / integration tests: none.

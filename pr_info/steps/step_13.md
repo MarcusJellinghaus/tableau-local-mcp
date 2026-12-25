@@ -60,6 +60,11 @@ XPath with the name in it.)
 - worksheet filter on Region (via `tableau_add_worksheet_filter`) → dashboard filter zone `name="Sheet 1"`,
   `type-v2="filter"`, `param` equal to the worksheet filter's `column`; `schema_errors == []`;
 - quantitative worksheet filter on Amount → `param` ends with `[sum:Amount:qk]`;
+- parametrised with the two cases above: the test adds the column to the datasource, sets a worksheet filter
+  on it (`tableau_add_worksheet_filter`) and asserts that `param` equals the filter's `column`; each fails
+  before the fix (the old code writes `none:…:nk`):
+  - an ordinal dimension (`type='ordinal'`) → `param` ends with `:ok]`;
+  - a calculated measure (`role='measure'` with a `<calculation>`) → `param` contains `[usr:` and ends with `:qk]`;
 - no worksheet filter on the field → `Error …` naming `tableau_add_worksheet_filter`, workbook unchanged.
 
 Slow / integration tests: none.

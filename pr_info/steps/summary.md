@@ -88,8 +88,8 @@ Create:
 
 - `src/tableau_local_mcp/dashboard_xml.py`
 - `tests/tools/conftest.py`
-- `tests/tools/test_dashboard_layout.py`
-- `tests/tools/test_dashboard_tree.py`
+- `tests/tools/test_dashboard_layout.py` (tests for `dashboard_layout.py`, including the layout tree)
+- `tests/tools/test_analysis_visuals.py`
 
 Modify:
 
@@ -99,10 +99,11 @@ Modify:
 - `src/tableau_local_mcp/tools/analysis_visuals.py`
 - `.importlinter`
 - `docs/architecture/architecture.md`
-- `tests/tools/test_dashboards.py`
+- `tests/tools/test_dashboards.py` (tests for `dashboards.py`, including the `modify_dashboard` cases)
 
 Only if `dashboard_layout.py` ends up above 600 lines (step 14): create
-`src/tableau_local_mcp/tools/dashboard_tree.py` and change `server.py`, `tests/test_failed_calls.py` and
+`src/tableau_local_mcp/tools/dashboard_tree.py` and `tests/tools/test_dashboard_tree.py` (the tree tests move
+there from `tests/tools/test_dashboard_layout.py`), and change `server.py`, `tests/test_failed_calls.py` and
 `tests/test_name_lookups.py`.
 
 ## Steps

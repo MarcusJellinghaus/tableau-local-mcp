@@ -12,7 +12,7 @@
 ## WHERE
 
 - `src/tableau_local_mcp/tools/analysis_visuals.py` (`_analyze_dashboard`)
-- `tests/tools/test_dashboard_layout.py`
+- Create `tests/tools/test_analysis_visuals.py` (mirrors `tools/analysis_visuals.py`)
 
 ## WHAT / HOW
 
@@ -32,7 +32,7 @@ The zone line shows `url: \`<url>\``, as today for the old form.
 
 ## TESTS
 
-`tests/tools/test_dashboard_layout.py`: add an `image` and a `web` object with different URLs
+`tests/tools/test_analysis_visuals.py` (uses `dashboard_workbook`): add an `image` and a `web` object with different URLs
 (`add_dashboard_object`), run `tableau_analyze_visuals` → the reply contains both URLs as
 ``url: `…` ``, and neither appears as a worksheet.
 

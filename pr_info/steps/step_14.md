@@ -18,7 +18,7 @@
 ## WHERE
 
 - `src/tableau_local_mcp/tools/dashboard_layout.py` (`BuildLayoutTreeInput`, `tableau_build_layout_tree`)
-- Create `tests/tools/test_dashboard_tree.py`
+- `tests/tools/test_dashboard_layout.py`
 
 ## WHAT
 
@@ -52,8 +52,9 @@ Module-level function, replacing the nested one.
   'Sales'}, {'type': 'filter', 'worksheet': 'Sales', 'field': 'Region'}]}".
 - If `dashboard_layout.py` is above 600 lines after this step: move `BuildLayoutTreeInput`,
   `_build_zone` and `tableau_build_layout_tree` into a new `src/tableau_local_mcp/tools/dashboard_tree.py`.
-  Then add it to the imports in `server.py`, and point `tests/test_failed_calls.py` and
-  `tests/test_name_lookups.py` at it.
+  Then add it to the imports in `server.py`, point `tests/test_failed_calls.py` and
+  `tests/test_name_lookups.py` at it, and move the tree tests below from
+  `tests/tools/test_dashboard_layout.py` into a new `tests/tools/test_dashboard_tree.py` together with the code.
 
 ## ALGORITHM
 
@@ -77,7 +78,8 @@ relies on it).
 
 ## TESTS
 
-`tests/tools/test_dashboard_tree.py` (uses `dashboard_workbook`):
+`tests/tools/test_dashboard_layout.py` (uses `dashboard_workbook`; in `tests/tools/test_dashboard_tree.py` only if
+`tools/dashboard_tree.py` is extracted, see HOW):
 
 - the documented example (with a worksheet filter on Region added first) → `schema_errors == []`;
   `<zones>` before `<devicelayouts>`; every zone has x/y/w/h;
