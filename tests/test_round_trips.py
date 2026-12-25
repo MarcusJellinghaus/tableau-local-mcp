@@ -9,7 +9,13 @@ import pytest
 from lxml import etree
 
 from tableau_local_mcp import server
-from tableau_local_mcp.tools import encodings, parameters, sets, worksheets_create
+from tableau_local_mcp.tools import (
+    encodings,
+    formatting,
+    parameters,
+    sets,
+    worksheets_create,
+)
 from tableau_local_mcp.tools import hyper as hyper_tools
 
 COUNT_SQL = 'SELECT COUNT(*) FROM "public"."t"'
@@ -56,8 +62,8 @@ CASES = [
         id="dashboard",
     ),
     pytest.param(
-        server.tableau_format_field,
-        server.FormatFieldInput,
+        formatting.tableau_format_field,
+        formatting.FormatFieldInput,
         {"field_name": "Amount", "format_string": "$#,##0"},
         FORMAT_XPATH,
         id="format",
@@ -89,8 +95,8 @@ def test_twbx_round_trip_keeps_hyper_extract(
     original = rich_twbx_path.read_bytes()
     hyper = session_credit_hyper.read_bytes()
     asyncio.run(
-        server.tableau_format_field(
-            server.FormatFieldInput(
+        formatting.tableau_format_field(
+            formatting.FormatFieldInput(
                 filepath=str(rich_twbx_path),
                 field_name="Amount",
                 format_string="$#,##0",
