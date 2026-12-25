@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.state import _workbook_cache
-from tableau_local_mcp.workbook_io import _parse_workbook
+from tableau_local_mcp.workbook_io import _parse_workbook_for_edit
 from tableau_local_mcp.xml_helpers import (
     _find_column_in_ds,
     _find_ws_datasource,
@@ -84,7 +84,7 @@ async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
         Markdown summary of the filter, or a one-line error message.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
         nsmap = {"user": "http://www.tableausoftware.com/xml/user"}
 
@@ -337,7 +337,7 @@ async def tableau_remove_worksheet_filter(params: RemoveWorksheetFilterInput) ->
         Markdown confirmation, or a one-line message when nothing matched or on error.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
         ws = None
@@ -414,7 +414,7 @@ async def tableau_add_relative_date_filter(params: AddRelativeDateFilterInput) -
         Markdown confirmation, or a one-line error message.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
         ws = None
@@ -479,10 +479,10 @@ async def tableau_add_relative_date_filter(params: AddRelativeDateFilterInput) -
         elif params.range_type.lower() == "todate":
             filt.set("range-type", "todate")
 
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
         desc = f"{params.range_type}"
         if params.range_n:
             desc = f"last {params.range_n} {params.period_type}"
+        _workbook_cache[os.path.expanduser(params.filepath)] = tree
         return (
             f"✅ Added relative date filter on **{params.field_name}**: **{desc}**\n\n"
             f"**Worksheet:** {params.worksheet_name}\n\n"

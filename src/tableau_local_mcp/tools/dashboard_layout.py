@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.state import _workbook_cache
-from tableau_local_mcp.workbook_io import _parse_workbook
+from tableau_local_mcp.workbook_io import _parse_workbook_for_edit
 from tableau_local_mcp.xml_helpers import _find_column_in_ds, _find_ws_datasource
 
 
@@ -55,7 +55,7 @@ async def tableau_add_dashboard_object(params: AddDashboardObjectInput) -> str:
         Markdown confirmation with the new zone ID, or an error message.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
         # Find dashboard
@@ -172,7 +172,7 @@ async def tableau_add_dashboard_filter(params: AddDashboardFilterInput) -> str:
         Markdown confirmation with the new zone ID, or an error message.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
         db = None
@@ -259,7 +259,7 @@ async def tableau_add_dashboard_container(params: AddDashboardContainerInput) ->
         Markdown confirmation with the new zone ID, or an error message.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
         db = None
@@ -340,7 +340,7 @@ async def tableau_set_dashboard_layout(params: SetDashboardLayoutInput) -> str:
         Markdown list of the changes, a no-change notice, or an error message.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
         db = None
@@ -386,8 +386,8 @@ async def tableau_set_dashboard_layout(params: SetDashboardLayoutInput) -> str:
         if not changes:
             return "No layout changes specified."
 
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
         zone_label = params.zone_id or params.zone_name
+        _workbook_cache[os.path.expanduser(params.filepath)] = tree
         return (
             f"✅ Updated layout for zone **{zone_label}** in **{params.dashboard_name}**\n\n"
             + "\n".join(f"- {c}" for c in changes)
@@ -425,7 +425,7 @@ async def tableau_set_dashboard_size(params: SetDashboardDeviceInput) -> str:
         Markdown confirmation with the new size, or an error message.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
         db = None
@@ -514,7 +514,7 @@ async def tableau_build_layout_tree(params: BuildLayoutTreeInput) -> str:
         Markdown confirmation, or a one-line error message.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
         dash = root.find(f".//dashboard[@name='{params.dashboard_name}']")

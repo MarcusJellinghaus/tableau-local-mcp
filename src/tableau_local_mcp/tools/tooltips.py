@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.state import _workbook_cache
-from tableau_local_mcp.workbook_io import _parse_workbook
+from tableau_local_mcp.workbook_io import _parse_workbook, _parse_workbook_for_edit
 
 
 class SetTooltipInput(BaseModel):
@@ -215,7 +215,7 @@ async def tableau_set_tooltip(params: SetTooltipInput) -> str:
         str: Confirmation message with tooltip details.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
         # Find the worksheet
@@ -266,15 +266,14 @@ async def tableau_set_tooltip(params: SetTooltipInput) -> str:
                     f"Error: Worksheet '{params.worksheet_name}' has no table element."
                 )
 
-        # Cache the modified tree
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
-
         # Count segments for summary
         total_segments = sum(
             len(line.get("segments", [])) for line in params.tooltip_lines
         )
         total_lines = len(params.tooltip_lines)
 
+        # Cache the modified tree
+        _workbook_cache[os.path.expanduser(params.filepath)] = tree
         return (
             f"✅ {action} tooltip on worksheet **{params.worksheet_name}**.\n\n"
             f"**{total_lines} lines** with **{total_segments} text segments** total.\n\n"

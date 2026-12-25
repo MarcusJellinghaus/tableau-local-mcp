@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.state import _workbook_cache
-from tableau_local_mcp.workbook_io import _parse_workbook
+from tableau_local_mcp.workbook_io import _parse_workbook, _parse_workbook_for_edit
 
 
 class AddActionInput(BaseModel):
@@ -137,7 +137,7 @@ async def tableau_add_action(params: AddActionInput) -> str:
         str: Confirmation with action details.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
         # Validate dashboard exists
@@ -316,8 +316,6 @@ async def tableau_add_action(params: AddActionInput) -> str:
         else:
             return f"Error: Unknown action_type '{params.action_type}'. Use 'filter', 'highlight', or 'url'."
 
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
-
         result = (
             f"Successfully added {params.action_type} action:\n\n"
             f"- **Name:** {params.action_name}\n"
@@ -335,6 +333,7 @@ async def tableau_add_action(params: AddActionInput) -> str:
         result += (
             "\n**Important:** Call `tableau_save_workbook` to persist this change."
         )
+        _workbook_cache[os.path.expanduser(params.filepath)] = tree
         return result
 
     except Exception as e:
@@ -391,7 +390,7 @@ async def tableau_remove_action(params: RemoveActionInput) -> str:
         str: Confirmation or error if action not found.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
         for actions_parent in [root] + list(root.findall(".//dashboard")):

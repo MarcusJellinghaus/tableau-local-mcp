@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.state import _workbook_cache
-from tableau_local_mcp.workbook_io import _parse_workbook
+from tableau_local_mcp.workbook_io import _parse_workbook_for_edit
 from tableau_local_mcp.xml_helpers import _find_datasource, _resolve_field_full
 
 
@@ -62,7 +62,7 @@ async def tableau_create_combo_chart(params: CreateComboChartInput) -> str:
         Markdown summary of the new worksheet, or a one-line error message.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
         ds, ds_caption = _find_datasource(tree, params.datasource_name)

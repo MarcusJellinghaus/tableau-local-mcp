@@ -1,5 +1,6 @@
 """Locate, parse and cache Tableau workbooks (.twb/.twbx)."""
 
+import copy
 import hashlib
 import os
 import tempfile
@@ -101,3 +102,15 @@ def _parse_workbook(filepath: str) -> etree._ElementTree:
     _workbook_cache[filepath] = tree
     _workbook_disk_state[filepath] = (mtime, _tree_hash(tree))
     return tree
+
+
+def _parse_workbook_for_edit(filepath: str) -> etree._ElementTree:
+    """Return a deep copy of the cached workbook, for a tool that changes it.
+
+    The caller stores the copy with `_workbook_cache[path] = tree` only on success, so a call
+    that fails or changes nothing leaves the cached workbook as it was.
+
+    Returns:
+        An independent copy of the parsed workbook tree.
+    """
+    return copy.deepcopy(_parse_workbook(filepath))

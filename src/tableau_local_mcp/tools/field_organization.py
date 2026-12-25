@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.state import _workbook_cache
-from tableau_local_mcp.workbook_io import _parse_workbook
+from tableau_local_mcp.workbook_io import _parse_workbook_for_edit
 from tableau_local_mcp.xml_helpers import _find_datasource, _insert_in_ds_order
 
 
@@ -70,7 +70,7 @@ async def tableau_add_alias(params: AddAliasInput) -> str:
         str: Confirmation with alias details.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         ds, ds_caption = _find_datasource(tree, params.datasource_name)
 
         target_col = None
@@ -97,9 +97,8 @@ async def tableau_add_alias(params: AddAliasInput) -> str:
             alias_elem.set("key", f'"{original}"')
             alias_elem.set("value", alias)
 
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
-
         summary = ", ".join(f"'{k}' → '{v}'" for k, v in params.aliases.items())
+        _workbook_cache[os.path.expanduser(params.filepath)] = tree
         return (
             f"Successfully added aliases to field in datasource '{ds_caption}':\n\n"
             f"- **Field:** {params.field_name}\n"
@@ -183,7 +182,7 @@ async def tableau_organize_folders(params: OrganizeFoldersInput) -> str:
         str: Confirmation with folder details.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         ds, ds_caption = _find_datasource(tree, params.datasource_name)
 
         # Folders must live inside <folders-common>, not directly in datasource
@@ -262,7 +261,7 @@ async def tableau_add_table_calculation(params: AddTableCalculationInput) -> str
         Markdown confirmation, or a one-line error message.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
         # Find datasource

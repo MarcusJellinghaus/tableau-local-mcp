@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.models_common import DatasourceSelector
 from tableau_local_mcp.state import _workbook_cache
-from tableau_local_mcp.workbook_io import _parse_workbook
+from tableau_local_mcp.workbook_io import _parse_workbook, _parse_workbook_for_edit
 from tableau_local_mcp.xml_helpers import _find_datasource, _sanitize_field_name
 
 
@@ -150,7 +150,7 @@ async def tableau_add_calculated_field(params: AddCalculatedFieldInput) -> str:
         str: Confirmation message with the field details, or error description.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         ds, ds_caption = _find_datasource(tree, params.datasource_name)
 
         # Check for duplicate names
@@ -254,7 +254,7 @@ async def tableau_remove_calculated_field(params: RemoveCalculatedFieldInput) ->
         str: Confirmation or error message.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         ds, ds_caption = _find_datasource(tree, params.datasource_name)
 
         for col in ds.findall(".//column"):

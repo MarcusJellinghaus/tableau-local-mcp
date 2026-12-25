@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.state import _workbook_cache
-from tableau_local_mcp.workbook_io import _parse_workbook
+from tableau_local_mcp.workbook_io import _parse_workbook, _parse_workbook_for_edit
 
 
 class DashboardZoneInput(BaseModel):
@@ -58,7 +58,7 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
         Markdown confirmation, or an error message.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
         nsmap = {"user": "http://www.tableausoftware.com/xml/user"}
 
@@ -242,9 +242,9 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
 
             simple_id = etree.SubElement(win, "simple-id")
             simple_id.set("uuid", "{" + str(uuid.uuid4()).upper() + "}")
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
 
         ws_list = ", ".join(wz.worksheet_name for wz in params.worksheets) or "none"
+        _workbook_cache[os.path.expanduser(params.filepath)] = tree
         return (
             f"✅ Created dashboard **{params.dashboard_name}**\n\n"
             f"**Size:** {params.width} × {params.height}\n"
@@ -297,7 +297,7 @@ async def tableau_modify_dashboard(params: ModifyDashboardInput) -> str:
         Markdown list of the changes, or an error message.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
         db = None
@@ -421,7 +421,7 @@ async def tableau_rename_dashboard(params: RenameDashboardInput) -> str:
         Markdown confirmation with the reference count, or an error message.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
         updated = 0
@@ -484,7 +484,7 @@ async def tableau_remove_dashboard(params: RemoveDashboardInput) -> str:
         Markdown confirmation, or an error message.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
         # Remove dashboard element

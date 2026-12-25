@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.state import _workbook_cache
-from tableau_local_mcp.workbook_io import _parse_workbook
+from tableau_local_mcp.workbook_io import _parse_workbook_for_edit
 from tableau_local_mcp.xml_helpers import _find_datasource, _insert_in_ds_order
 
 
@@ -77,7 +77,7 @@ async def tableau_add_group(params: AddGroupInput) -> str:
         str: Confirmation with group details.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         ds, ds_caption = _find_datasource(tree, params.datasource_name)
 
         for grp in ds.findall("group"):
@@ -133,11 +133,10 @@ async def tableau_add_group(params: AddGroupInput) -> str:
                 gf_member.set("level", f"[{params.field_name}]")
                 gf_member.set("member", f'"{member_val}"')
 
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
-
         summary = ", ".join(
             f"{label} ({len(members)})" for label, members in params.groups.items()
         )
+        _workbook_cache[os.path.expanduser(params.filepath)] = tree
         return (
             f"Successfully added group to datasource '{ds_caption}':\n\n"
             f"- **Name:** {params.group_name}\n"
@@ -210,7 +209,7 @@ async def tableau_add_bin(params: AddBinInput) -> str:
         str: Confirmation with bin details.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         ds, ds_caption = _find_datasource(tree, params.datasource_name)
 
         display_name = params.bin_name or f"{params.field_name} (bin)"

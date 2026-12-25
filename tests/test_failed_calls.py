@@ -1,10 +1,41 @@
 """Tool calls that fail leave the cached workbook unchanged, and changes that succeed are stored."""
 
 import asyncio
+import importlib
+import inspect
+import pkgutil
+from collections.abc import Callable, Coroutine
 from pathlib import Path
+from typing import Any
 
+import pytest
+from lxml import etree
+from pydantic import BaseModel
+
+import tableau_local_mcp.tools
 from tableau_local_mcp import state
-from tableau_local_mcp.tools import themes
+from tableau_local_mcp.tools import (
+    actions,
+    calc_fields,
+    dashboard_layout,
+    dashboards,
+    encodings,
+    field_organization,
+    filters_worksheet,
+    formatting,
+    groups_bins,
+    sets,
+    sorts,
+    themes,
+    worksheets_combo,
+    worksheets_create,
+    worksheets_manage,
+    worksheets_modify,
+)
+from tableau_local_mcp.workbook_io import _parse_workbook
+
+Tool = Callable[[Any], Coroutine[Any, Any, str]]
+Call = tuple[Tool, type[BaseModel], dict[str, Any]]
 
 
 def test_apply_theme_header_font_only_is_a_change(rich_twb_path: Path) -> None:
@@ -29,3 +60,311 @@ def test_apply_theme_header_font_only_is_a_change(rich_twb_path: Path) -> None:
         )
         is not None
     )
+
+
+class _DashboardRef(BaseModel):
+    """A dashboard in a workbook."""
+
+    filepath: str
+    dashboard_name: str
+
+
+async def _drop_dashboard_size(params: _DashboardRef) -> str:
+    """Remove the dashboard's <size>, so a size call has to create one.
+
+    Returns:
+        A reply that does not start with "Error".
+    """
+    root = state._workbook_cache[params.filepath].getroot()
+    dashboard = root.find(f".//dashboard[@name='{params.dashboard_name}']")
+    assert dashboard is not None
+    size = dashboard.find("size")
+    assert size is not None
+    dashboard.remove(size)
+    return "Removed size."
+
+
+DASHBOARD: Call = (
+    dashboards.tableau_create_dashboard,
+    dashboards.CreateDashboardInput,
+    {"dashboard_name": "D", "worksheets": [{"worksheet_name": "Sheet 1"}]},
+)
+REGION_FILTER: Call = (
+    filters_worksheet.tableau_add_worksheet_filter,
+    filters_worksheet.AddWorksheetFilterInput,
+    {
+        "worksheet_name": "Sheet 1",
+        "field_name": "Region",
+        "values": ["East"],
+        "datasource_name": "Sales",
+    },
+)
+REGION_SORT: Call = (
+    sorts.tableau_add_sort,
+    sorts.AddSortInput,
+    {
+        "worksheet_name": "Sheet 1",
+        "field_name": "Region",
+        "direction": "ASC",
+        "datasource_name": "Sales",
+    },
+)
+
+CASES = [
+    pytest.param(
+        [],
+        worksheets_combo.tableau_create_combo_chart,
+        worksheets_combo.CreateComboChartInput,
+        {
+            "worksheet_name": "Combo",
+            "datasource_name": "Sales",
+            "dimensions": ["Nope"],
+            "measure_1": "Amount",
+            "measure_2": "Amount",
+        },
+        None,
+        id="combo_chart",
+    ),
+    pytest.param(
+        [DASHBOARD],
+        dashboard_layout.tableau_add_dashboard_object,
+        dashboard_layout.AddDashboardObjectInput,
+        {"dashboard_name": "D", "object_type": "bogus"},
+        None,
+        id="dashboard_object",
+    ),
+    pytest.param(
+        [DASHBOARD],
+        actions.tableau_add_action,
+        actions.AddActionInput,
+        {
+            "dashboard_name": "D",
+            "action_name": "Go",
+            "action_type": "url",
+            "source_worksheets": ["Sheet 1"],
+        },
+        None,
+        id="action_url",
+    ),
+    pytest.param(
+        [DASHBOARD],
+        dashboard_layout.tableau_build_layout_tree,
+        dashboard_layout.BuildLayoutTreeInput,
+        {"dashboard_name": "D", "layout_tree": {"type": "vert", "children": ["x"]}},
+        None,
+        id="layout_tree",
+    ),
+    pytest.param(
+        [REGION_FILTER],
+        filters_worksheet.tableau_add_worksheet_filter,
+        filters_worksheet.AddWorksheetFilterInput,
+        {**REGION_FILTER[2], "mode": "bogus"},
+        None,
+        id="filter_mode",
+    ),
+    pytest.param(
+        [REGION_FILTER],
+        filters_worksheet.tableau_add_worksheet_filter,
+        filters_worksheet.AddWorksheetFilterInput,
+        {**REGION_FILTER[2], "filter_type": "bogus"},
+        None,
+        id="filter_type",
+    ),
+    pytest.param(
+        # The filter creates the worksheet's <view>, which a sort needs.
+        [REGION_FILTER, REGION_SORT],
+        sorts.tableau_add_sort,
+        sorts.AddSortInput,
+        {**REGION_SORT[2], "direction": "sideways"},
+        None,
+        id="sort",
+    ),
+    pytest.param(
+        [],
+        field_organization.tableau_add_alias,
+        field_organization.AddAliasInput,
+        {"datasource_name": "Sales", "field_name": "Region", "aliases": {"East": 1}},
+        None,
+        id="alias",
+    ),
+    pytest.param(
+        [],
+        groups_bins.tableau_add_group,
+        groups_bins.AddGroupInput,
+        {
+            "datasource_name": "Sales",
+            "group_name": "G",
+            "field_name": "Region",
+            "groups": {"North": 1},
+        },
+        None,
+        id="group",
+    ),
+    pytest.param(
+        [
+            (
+                worksheets_create.tableau_create_worksheet,
+                worksheets_create.CreateWorksheetInput,
+                {
+                    "worksheet_name": "WS",
+                    "datasource_name": "Sales",
+                    "rows": ["Region"],
+                    "cols": ["Amount"],
+                },
+            )
+        ],
+        worksheets_modify.tableau_modify_worksheet,
+        worksheets_modify.ModifyWorksheetInput,
+        {
+            "worksheet_name": "WS",
+            "datasource_name": "Sales",
+            "mark_type": "Bar",
+            "title": "New title",
+            "clear_rows": True,
+            "add_rows": ["Nope"],
+        },
+        None,
+        id="modify_worksheet",
+    ),
+    pytest.param(
+        [DASHBOARD],
+        dashboards.tableau_modify_dashboard,
+        dashboards.ModifyDashboardInput,
+        {"dashboard_name": "D", "new_width": 640, "add_worksheet": "Nope"},
+        None,
+        id="modify_dashboard",
+    ),
+    pytest.param(
+        [],
+        sets.tableau_add_set,
+        sets.AddSetInput,
+        {"datasource_name": "Sales", "set_name": "S", "field_name": "Region"},
+        None,
+        id="set_empty",
+    ),
+    pytest.param(
+        [],
+        encodings.tableau_add_encoding,
+        encodings.AddEncodingInput,
+        {
+            "worksheet_name": "Sheet 1",
+            "encoding_type": "bogus",
+            "field_name": "Region",
+            "datasource_name": "Sales",
+        },
+        None,
+        id="encoding",
+    ),
+    pytest.param(
+        [DASHBOARD, (_drop_dashboard_size, _DashboardRef, {"dashboard_name": "D"})],
+        dashboard_layout.tableau_set_dashboard_size,
+        dashboard_layout.SetDashboardDeviceInput,
+        {"dashboard_name": "D", "size_type": "bogus"},
+        None,
+        id="dashboard_size",
+    ),
+    pytest.param(
+        [],
+        worksheets_manage.tableau_set_worksheet_size,
+        worksheets_manage.SetWorksheetSizeInput,
+        {"worksheet_name": "Sheet 1", "fit": "bogus"},
+        None,
+        id="worksheet_size",
+    ),
+    pytest.param(
+        [],
+        groups_bins.tableau_add_bin,
+        groups_bins.AddBinInput,
+        {"datasource_name": "Sales", "field_name": "Amount", "bin_size": float("inf")},
+        None,
+        id="bin",
+    ),
+    pytest.param(
+        [
+            (
+                themes.tableau_apply_theme,
+                themes.ApplyThemeInput,
+                {"theme_name": "T", "background_color": "#000000"},
+            )
+        ],
+        themes.tableau_apply_theme,
+        themes.ApplyThemeInput,
+        {"theme_name": "T"},
+        "No theme properties were provided.",
+        id="theme_no_settings",
+    ),
+    pytest.param(
+        [],
+        formatting.tableau_set_axis,
+        formatting.SetAxisInput,
+        {"worksheet_name": "Sheet 1"},
+        "No axis changes specified.",
+        id="axis_no_changes",
+    ),
+    pytest.param(
+        [],
+        formatting.tableau_set_worksheet_format,
+        formatting.SetWorksheetFormatInput,
+        {"worksheet_name": "Sheet 1"},
+        "No format changes specified.",
+        id="format_no_changes",
+    ),
+    pytest.param(
+        [],
+        calc_fields.tableau_add_calculated_field,
+        calc_fields.AddCalculatedFieldInput,
+        {
+            "datasource_name": "Sales",
+            "field_name": "Word",
+            # A regex "\b" escaped only once in JSON arrives as a backspace.
+            "formula": "REGEXP_MATCH([Region], '\b')",
+            "datatype": "boolean",
+        },
+        None,
+        id="control_char",
+    ),
+]
+
+
+def _run(tool: Tool, model: type[BaseModel], args: dict[str, Any], path: str) -> str:
+    return asyncio.run(tool(model(filepath=path, **args)))
+
+
+@pytest.mark.parametrize(("setup", "tool", "model", "args", "expected"), CASES)
+def test_failed_call_leaves_cache_unchanged(
+    rich_twb_path: Path,
+    setup: list[Call],
+    tool: Tool,
+    model: type[BaseModel],
+    args: dict[str, Any],
+    expected: str | None,
+) -> None:
+    """An error or "no changes" reply leaves the cached workbook byte for byte as it was."""
+    path = str(rich_twb_path)
+    for setup_tool, setup_model, setup_args in setup:
+        reply = _run(setup_tool, setup_model, setup_args, path)
+        assert not reply.startswith("Error"), reply
+    _parse_workbook(path)
+    before = etree.tostring(state._workbook_cache[path])
+
+    reply = _run(tool, model, args, path)
+
+    if expected is None:
+        assert reply.startswith("Error"), reply
+    else:
+        assert reply == expected
+    assert etree.tostring(state._workbook_cache[path]) == before
+
+
+def test_modifying_tools_do_not_use_the_cached_tree() -> None:
+    """Every tool that stores into the cache loads a copy, so a failure can't touch the cache."""
+    count = 0
+    for info in pkgutil.iter_modules(tableau_local_mcp.tools.__path__):
+        module = importlib.import_module(f"tableau_local_mcp.tools.{info.name}")
+        for name, fn in inspect.getmembers(module, inspect.iscoroutinefunction):
+            src = inspect.getsource(fn)
+            if "_workbook_cache[" not in src:
+                continue
+            count += 1
+            assert "_parse_workbook(" not in src, f"{info.name}.{name} edits the cache"
+    assert count >= 63

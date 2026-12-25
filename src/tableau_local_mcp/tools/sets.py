@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.models_common import DatasourceSelector
 from tableau_local_mcp.state import _workbook_cache
-from tableau_local_mcp.workbook_io import _parse_workbook
+from tableau_local_mcp.workbook_io import _parse_workbook, _parse_workbook_for_edit
 from tableau_local_mcp.xml_helpers import _find_datasource, _insert_in_ds_order
 
 
@@ -88,7 +88,7 @@ async def tableau_add_set(params: AddSetInput) -> str:
         str: Confirmation with set details.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         ds, ds_caption = _find_datasource(tree, params.datasource_name)
 
         for grp in ds.findall("group"):
@@ -293,7 +293,7 @@ async def tableau_remove_set(params: RemoveSetInput) -> str:
         str: Confirmation or error message.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         ds, ds_caption = _find_datasource(tree, params.datasource_name)
 
         for grp in ds.findall("group"):

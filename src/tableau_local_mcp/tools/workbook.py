@@ -17,6 +17,7 @@ from tableau_local_mcp.workbook_io import (
     _forget_workbook,
     _mtime_ns,
     _parse_workbook,
+    _parse_workbook_for_edit,
     _twb_entry_name,
 )
 from tableau_local_mcp.xml_helpers import _find_datasource
@@ -231,7 +232,7 @@ async def tableau_modify_connection(params: ModifyConnectionInput) -> str:
         str: Summary of changes made, or error message.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         ds, ds_caption = _find_datasource(tree, params.datasource_name)
         conn = ds.find(".//connection")
 
@@ -428,7 +429,7 @@ async def tableau_set_datasource_caption(params: SetDatasourceCaptionInput) -> s
         Markdown confirmation, or a one-line error message.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
         for ds in root.findall(".//datasource"):
