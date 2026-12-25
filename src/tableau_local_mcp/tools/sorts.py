@@ -1,10 +1,6 @@
-# mypy: ignore-errors
-# ruff: noqa: D101, D103, F541, F841, UP006, UP035, UP045
-# pylint: disable=f-string-without-interpolation,unused-variable
 """MCP tools that add and remove worksheet sorts."""
 
 import os
-from typing import List, Optional
 
 from lxml import etree
 from pydantic import BaseModel, Field
@@ -16,6 +12,8 @@ from tableau_local_mcp.xml_helpers import _find_column_in_ds, _find_ws_datasourc
 
 
 class AddSortInput(BaseModel):
+    """Input for adding a sort to a worksheet."""
+
     filepath: str = Field(
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
@@ -30,7 +28,7 @@ class AddSortInput(BaseModel):
         default="natural",
         description="Sort type: 'natural' (alphabetic/numeric), 'field' (sort by another measure), 'manual' (custom order)",
     )
-    sort_by_field: Optional[str] = Field(
+    sort_by_field: str | None = Field(
         default=None,
         description="For 'field' sort: the measure to sort by (e.g., 'Sales')",
     )
@@ -38,10 +36,10 @@ class AddSortInput(BaseModel):
         default="sum",
         description="Aggregation for sort-by-field: 'sum', 'avg', 'min', 'max', 'count'",
     )
-    manual_order: Optional[List[str]] = Field(
+    manual_order: list[str] | None = Field(
         default=None, description="For 'manual' sort: ordered list of values"
     )
-    datasource_name: Optional[str] = Field(
+    datasource_name: str | None = Field(
         default=None,
         description="Datasource name (auto-detects from worksheet if omitted)",
     )
@@ -52,10 +50,14 @@ class AddSortInput(BaseModel):
     description="Add sorting to a worksheet field. Supports natural (alphabetic), field-based (by measure), and manual ordering.",
 )
 async def tableau_add_sort(params: AddSortInput) -> str:
+    """Add a sort to a worksheet.
+
+    Returns:
+        Markdown confirmation, or a one-line error message.
+    """
     try:
         tree = _parse_workbook(params.filepath)
         root = tree.getroot()
-        nsmap = {"user": "http://www.tableausoftware.com/xml/user"}
 
         # Find worksheet
         ws = None
@@ -96,7 +98,7 @@ async def tableau_add_sort(params: AddSortInput) -> str:
 
         view = table.find("view")
         if view is None:
-            return f"Error: Worksheet has no view element."
+            return "Error: Worksheet has no view element."
 
         # Remove existing sort on this field
         for existing_sort in view.findall("manual-sort"):
@@ -168,11 +170,13 @@ async def tableau_add_sort(params: AddSortInput) -> str:
 
 
 class RemoveSortInput(BaseModel):
+    """Input for removing sorts from a worksheet."""
+
     filepath: str = Field(
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
     worksheet_name: str = Field(..., description="Name of the worksheet")
-    field_name: Optional[str] = Field(
+    field_name: str | None = Field(
         default=None,
         description="Field name to remove sort from. If None, removes all sorts.",
     )
@@ -183,6 +187,11 @@ class RemoveSortInput(BaseModel):
     description="Remove a sort from a worksheet. Specify field_name for a specific sort, or omit to remove all sorts.",
 )
 async def tableau_remove_sort(params: RemoveSortInput) -> str:
+    """Remove sorts from a worksheet.
+
+    Returns:
+        Markdown confirmation, or a one-line message when nothing matched or on error.
+    """
     try:
         tree = _parse_workbook(params.filepath)
         root = tree.getroot()
@@ -200,10 +209,14 @@ async def tableau_remove_sort(params: RemoveSortInput) -> str:
             if params.field_name:
                 col = sort_el.get("column", "")
                 if params.field_name in col or params.field_name.lower() in col.lower():
-                    sort_el.getparent().remove(sort_el)
+                    parent = sort_el.getparent()
+                    if parent is not None:
+                        parent.remove(sort_el)
                     removed += 1
             else:
-                sort_el.getparent().remove(sort_el)
+                parent = sort_el.getparent()
+                if parent is not None:
+                    parent.remove(sort_el)
                 removed += 1
 
         if removed == 0:

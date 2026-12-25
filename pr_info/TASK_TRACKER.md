@@ -61,9 +61,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 7: Clean-up of `sorts.py` — [step_7.md](./steps/step_7.md)
 
-- [ ] Implementation: clean up `sorts.py`, probe shows no behaviour diff
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation: clean up `sorts.py`, probe shows no behaviour diff
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 8: `.claude/CLAUDE.md` rule and final verification — [step_8.md](./steps/step_8.md)
 
