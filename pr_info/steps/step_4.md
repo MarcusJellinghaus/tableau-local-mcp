@@ -46,4 +46,7 @@ Step summary: markdown table `| File | Reasons |`.
 ## TESTS
 
 - No test files. The job runs on PRs only; the user checks it on the PR run.
+- After the commit, push the branch and verify with `check_branch_status` that the existing
+  push-run CI jobs still pass, so a YAML or indentation error in the workflow is caught in this
+  step, not in step 5.
 - Slow or integration tests: none.
