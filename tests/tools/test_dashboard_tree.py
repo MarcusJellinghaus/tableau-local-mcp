@@ -1,0 +1,247 @@
+"""Layout tree: schema-valid zones with positions, worksheet and filter zones, viewpoints."""
+
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import pytest
+from lxml import etree
+
+from tableau_local_mcp import state
+from tableau_local_mcp.tools.dashboard_tree import (
+    BuildLayoutTreeInput,
+    tableau_build_layout_tree,
+)
+from tableau_local_mcp.tools.dashboards import (
+    ListDashboardsInput,
+    tableau_list_dashboards,
+)
+from tableau_local_mcp.tools.filters_worksheet import (
+    AddWorksheetFilterInput,
+    tableau_add_worksheet_filter,
+)
+from tableau_local_mcp.tools.worksheets_create import (
+    CreateWorksheetInput,
+    tableau_create_worksheet,
+)
+
+DOC_EXAMPLE: dict[str, Any] = {
+    "type": "vert",
+    "children": [
+        {"type": "worksheet", "name": "Sheet 1"},
+        {"type": "filter", "worksheet": "Sheet 1", "field": "Region"},
+    ],
+}
+
+
+def _root(path: Path) -> etree._Element:
+    return state._workbook_cache[str(path)].getroot()
+
+
+def _dashboard(path: Path) -> etree._Element:
+    db = _root(path).find("./dashboards/dashboard")
+    assert db is not None
+    return db
+
+
+def _zones(path: Path) -> list[etree._Element]:
+    zones = _dashboard(path).find("zones")
+    assert zones is not None
+    return list(zones.iter("zone"))
+
+
+def _build(path: Path, run_tool: Callable[..., str], layout: dict[str, Any]) -> str:
+    return run_tool(
+        tableau_build_layout_tree,
+        BuildLayoutTreeInput,
+        filepath=str(path),
+        dashboard_name="D",
+        layout_tree=layout,
+    )
+
+
+def _add_region_filter(path: Path, run_tool: Callable[..., str]) -> str:
+    """Add a categorical worksheet filter on Region to Sheet 1 and return its column."""
+    reply = run_tool(
+        tableau_add_worksheet_filter,
+        AddWorksheetFilterInput,
+        filepath=str(path),
+        worksheet_name="Sheet 1",
+        field_name="Region",
+        filter_type="categorical",
+        mode="all",
+    )
+    assert reply.startswith("✅"), reply
+    filt = _root(path).find("./worksheets/worksheet/table/view/filter")
+    assert filt is not None
+    return str(filt.get("column"))
+
+
+def _viewpoints(path: Path) -> list[str]:
+    win = _root(path).find("./windows/window[@class='dashboard'][@name='D']")
+    assert win is not None
+    return [str(vp.get("name")) for vp in win.findall("viewpoints/viewpoint")]
+
+
+def _box(zone: etree._Element) -> tuple[str | None, ...]:
+    return tuple(zone.get(k) for k in "xywh")
+
+
+def test_documented_example_is_schema_valid(
+    dashboard_workbook: Path,
+    run_tool: Callable[..., str],
+    schema_errors: Callable[[Path], list[str]],
+) -> None:
+    _add_region_filter(dashboard_workbook, run_tool)
+    reply = _build(dashboard_workbook, run_tool, DOC_EXAMPLE)
+    assert reply.startswith("Successfully built layout tree for dashboard 'D'."), reply
+    assert schema_errors(dashboard_workbook) == []
+    tags = [child.tag for child in _dashboard(dashboard_workbook)]
+    assert tags.index("zones") < tags.index("devicelayouts")
+    for zone in _zones(dashboard_workbook):
+        assert None not in _box(zone), etree.tostring(zone)
+
+
+def test_children_split_the_root_evenly(
+    dashboard_workbook: Path, run_tool: Callable[..., str]
+) -> None:
+    layout = {"type": "vert", "children": [{"type": "blank"}, {"type": "blank"}]}
+    reply = _build(dashboard_workbook, run_tool, layout)
+    assert reply.startswith("Successfully"), reply
+    root_zone, first, second = _zones(dashboard_workbook)
+    assert _box(root_zone) == ("0", "0", "100000", "100000")
+    assert _box(first) == ("0", "0", "100000", "50000")
+    assert _box(second) == ("0", "50000", "100000", "50000")
+
+
+def test_given_position_wins(
+    dashboard_workbook: Path, run_tool: Callable[..., str]
+) -> None:
+    layout = {
+        "type": "horz",
+        "children": [{"type": "blank", "h": 20000}, {"type": "blank"}],
+    }
+    reply = _build(dashboard_workbook, run_tool, layout)
+    assert reply.startswith("Successfully"), reply
+    _, first, second = _zones(dashboard_workbook)
+    assert _box(first) == ("0", "0", "50000", "20000")
+    assert _box(second) == ("50000", "0", "50000", "100000")
+
+
+def test_worksheet_zone_is_counted_as_worksheet(
+    dashboard_workbook: Path, run_tool: Callable[..., str]
+) -> None:
+    layout = {"type": "vert", "children": [{"type": "worksheet", "name": "Sheet 1"}]}
+    reply = _build(dashboard_workbook, run_tool, layout)
+    assert reply.startswith("Successfully"), reply
+    zone = _zones(dashboard_workbook)[1]
+    assert zone.get("name") == "Sheet 1"
+    assert zone.get("type-v2") is None
+    listing = run_tool(
+        tableau_list_dashboards, ListDashboardsInput, filepath=str(dashboard_workbook)
+    )
+    assert "1 worksheet zones" in listing, listing
+
+
+def test_filter_zone_param_is_worksheet_filter_column(
+    dashboard_workbook: Path, run_tool: Callable[..., str]
+) -> None:
+    column = _add_region_filter(dashboard_workbook, run_tool)
+    reply = _build(dashboard_workbook, run_tool, DOC_EXAMPLE)
+    assert reply.startswith("Successfully"), reply
+    zone = _zones(dashboard_workbook)[2]
+    assert zone.get("name") == "Sheet 1"
+    assert zone.get("type-v2") == "filter"
+    assert zone.get("param") == column
+    assert column.startswith("[federated.sales].")
+
+
+@pytest.mark.parametrize(
+    ("node", "message"),
+    [
+        ({"type": "filter", "worksheet": "Sheet 1"}, "needs 'worksheet' and 'field'"),
+        ({"type": "filter", "field": "Region"}, "needs 'worksheet' and 'field'"),
+        ({"type": "worksheet", "name": "Nope"}, "Worksheet 'Nope' not found."),
+        ({"type": "chart"}, "Unknown node type 'chart'"),
+        (
+            {"type": "filter", "worksheet": "Sheet 1", "field": "Amount"},
+            "tableau_add_worksheet_filter",
+        ),
+    ],
+    ids=[
+        "filter_without_field",
+        "filter_without_worksheet",
+        "unknown_worksheet",
+        "unknown_type",
+        "filter_without_worksheet_filter",
+    ],
+)
+def test_invalid_node_is_an_error(
+    dashboard_workbook: Path,
+    run_tool: Callable[..., str],
+    node: dict[str, str],
+    message: str,
+) -> None:
+    _add_region_filter(dashboard_workbook, run_tool)
+    before = etree.tostring(state._workbook_cache[str(dashboard_workbook)])
+    reply = _build(dashboard_workbook, run_tool, {"type": "vert", "children": [node]})
+    assert reply.startswith("Error: "), reply
+    assert message in reply
+    assert etree.tostring(state._workbook_cache[str(dashboard_workbook)]) == before
+
+
+def test_second_worksheet_gets_a_viewpoint(
+    dashboard_workbook: Path, run_tool: Callable[..., str]
+) -> None:
+    reply = run_tool(
+        tableau_create_worksheet,
+        CreateWorksheetInput,
+        filepath=str(dashboard_workbook),
+        worksheet_name="Sheet 2",
+        rows=["Amount"],
+        cols=["Region"],
+    )
+    assert "Created worksheet" in reply, reply
+    layout = {
+        "type": "horz",
+        "children": [
+            {"type": "worksheet", "name": "Sheet 1"},
+            {"type": "worksheet", "name": "Sheet 2"},
+        ],
+    }
+    reply = _build(dashboard_workbook, run_tool, layout)
+    assert reply.startswith("Successfully"), reply
+    assert "Sheet 2" in _viewpoints(dashboard_workbook)
+
+
+def test_placing_sheet_again_keeps_one_viewpoint(
+    dashboard_workbook: Path, run_tool: Callable[..., str]
+) -> None:
+    assert _viewpoints(dashboard_workbook).count("Sheet 1") == 1
+    layout = {"type": "vert", "children": [{"type": "worksheet", "name": "Sheet 1"}]}
+    reply = _build(dashboard_workbook, run_tool, layout)
+    assert reply.startswith("Successfully"), reply
+    assert _viewpoints(dashboard_workbook).count("Sheet 1") == 1
+
+
+def test_zone_ids_are_unique(
+    dashboard_workbook: Path, run_tool: Callable[..., str]
+) -> None:
+    layout = {
+        "type": "vert",
+        "children": [
+            {"type": "text", "text": "<b>Sales</b>"},
+            {
+                "type": "horz",
+                "children": [
+                    {"type": "worksheet", "name": "Sheet 1"},
+                    {"type": "blank"},
+                ],
+            },
+        ],
+    }
+    reply = _build(dashboard_workbook, run_tool, layout)
+    assert reply.startswith("Successfully"), reply
+    ids = [z.get("id") for z in _zones(dashboard_workbook)]
+    assert len(ids) == 5
+    assert len(set(ids)) == len(ids)

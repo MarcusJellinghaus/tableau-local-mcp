@@ -1,10 +1,9 @@
 """MCP tools that place, size and arrange zones on dashboards."""
 
-from typing import Any
+import os
 
 from lxml import etree
-from mcp.types import ToolAnnotations
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, Field
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.dashboard_xml import (
@@ -445,110 +444,3 @@ async def tableau_set_dashboard_size(params: SetDashboardDeviceInput) -> str:
         return f"Error: {e}"
     except Exception as e:
         return f"Error: {type(e).__name__}: {e}"
-
-
-class BuildLayoutTreeInput(BaseModel):
-    """Input for building a hierarchical dashboard layout tree."""
-
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
-    dashboard_name: str = Field(
-        ..., description="Name of the dashboard to rebuild", min_length=1
-    )
-    layout_tree: dict[Any, Any] = Field(
-        ...,
-        description=(
-            "A dictionary representing the root container. "
-            "Example: {'type': 'vert', 'children': [{'type': 'worksheet', 'name': 'Sales'}, {'type': 'filter', 'name': 'Region'}]}"
-        ),
-    )
-
-
-@mcp.tool(
-    name="tableau_build_layout_tree",
-    annotations=ToolAnnotations(
-        title="Build Hierarchical Layout Tree", readOnlyHint=False
-    ),
-)
-async def tableau_build_layout_tree(params: BuildLayoutTreeInput) -> str:
-    """Rebuild a dashboard's layout using a hierarchical tree structure.
-
-    Replaces the entire <zones> structure of an existing dashboard with
-    a nested tree of 'vert' and 'horz' containers, worksheets, and filters.
-
-    Returns:
-        Markdown confirmation, or a one-line error message.
-    """
-    try:
-        tree = _parse_workbook_for_edit(params.filepath)
-        root = tree.getroot()
-
-        dash = None
-        for d in root.findall(".//dashboard"):
-            if d.get("name") == params.dashboard_name:
-                dash = d
-                break
-        if dash is None:
-            return f"Error: Dashboard '{params.dashboard_name}' not found."
-
-        old_zones = dash.find("zones")
-        if old_zones is not None:
-            dash.remove(old_zones)
-
-        zones = etree.SubElement(dash, "zones")
-        next_id = [1000]  # Start high to avoid conflicts
-
-        def _build_zone(
-            node: dict[str, Any], parent: etree._Element, next_id_ref: list[int]
-        ) -> None:
-            zone_type = node.get("type", "vert")
-            z = etree.SubElement(parent, "zone")
-            z.set("id", str(next_id_ref[0]))
-            next_id_ref[0] += 1
-
-            # Width/Height optionally
-            if "w" in node:
-                z.set("w", str(node["w"]))
-            if "h" in node:
-                z.set("h", str(node["h"]))
-            if "x" in node:
-                z.set("x", str(node["x"]))
-            if "y" in node:
-                z.set("y", str(node["y"]))
-
-            if zone_type in ("vert", "horz"):
-                z.set("type-v2", "layout-flow")
-                z.set("param", zone_type)
-                for child in node.get("children", []):
-                    _build_zone(child, z, next_id_ref)
-            elif zone_type == "worksheet":
-                z.set("type-v2", "layout-basic")
-                if "name" in node:
-                    z.set("name", node["name"])
-            elif zone_type == "filter":
-                z.set("type-v2", "filter")
-                if "worksheet" in node:
-                    z.set("name", node["worksheet"])
-                if "field" in node:
-                    z.set("param", f"[none:{node['field']}:nk]")
-            elif zone_type == "text":
-                z.set("type-v2", "text")
-                fmt = etree.SubElement(z, "formatted-text")
-                run = etree.SubElement(fmt, "run")
-                run.text = node.get("text", "")
-            else:
-                z.set("type-v2", "empty")
-
-        # Tree root should normally be a layout-flow
-        _build_zone(params.layout_tree, zones, next_id)
-
-        _store_workbook(params.filepath, tree)
-        return (
-            f"Successfully built layout tree for dashboard '{params.dashboard_name}'.\n\n"
-            f"**Important:** Call `tableau_save_workbook` to persist."
-        )
-
-    except Exception as e:
-        return f"Error building layout tree: {type(e).__name__}: {e}"
