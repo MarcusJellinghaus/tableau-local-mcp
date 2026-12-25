@@ -174,6 +174,16 @@ def test_removed_id_is_reused_and_ids_stay_unique(workbook: Path) -> None:
     assert sorted(ids) == ["refline0", "refline1"]
 
 
+def test_z_orders_stay_distinct_after_a_removal(workbook: Path) -> None:
+    _add(workbook)
+    _add(workbook)
+    _remove(workbook, "refline0")
+    _add(workbook)
+    z_orders = [line.get("z-order") for line in _lines(workbook)]
+    assert len(z_orders) == 2
+    assert len(set(z_orders)) == 2
+
+
 def test_remove_also_removes_the_line_formats(workbook: Path) -> None:
     _add(workbook, line_color="#ff0000")
     _remove(workbook, "refline0")

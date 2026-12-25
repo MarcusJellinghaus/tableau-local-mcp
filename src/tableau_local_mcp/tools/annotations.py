@@ -124,6 +124,15 @@ async def tableau_add_reference_line(params: AddReferenceLineInput) -> str:
         while f"refline{n}" in ids:
             n += 1
         ref_id = f"refline{n}"
+        # One above the highest, so a removed line never leaves a z-order to repeat.
+        z_order = 1 + max(
+            (
+                int(z)
+                for line in pane.iter("reference-line")
+                if (z := line.get("z-order", "")).isdigit()
+            ),
+            default=0,
+        )
 
         rl = etree.Element("reference-line")
         rl.set("id", ref_id)
@@ -131,7 +140,7 @@ async def tableau_add_reference_line(params: AddReferenceLineInput) -> str:
         rl.set("value-column", ref)
         rl.set("scope", params.scope)
         rl.set("label-type", params.label_type)
-        rl.set("z-order", str(len(existing) + 1))
+        rl.set("z-order", str(z_order))
         if params.formula == "custom":
             rl.set("formula", "constant")
             rl.set("value", str(params.custom_value))

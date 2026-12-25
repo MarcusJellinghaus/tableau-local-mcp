@@ -1,6 +1,7 @@
 """MCP tools that change a worksheet's shelves and mark type."""
 
 import os
+import re
 
 from lxml import etree
 from pydantic import BaseModel, Field
@@ -293,6 +294,34 @@ class ReorderShelvesInput(BaseModel):
     )
 
 
+_QUALIFIED_REF = re.compile(r"\[([^\]]+)\]\.\[([^\]]+)\]")
+
+
+def _shelf_ref(
+    root: etree._Element, field: str, ds: etree._Element, ds_name: str
+) -> str | None:
+    """Resolve a shelf entry: a qualified [ds].[field] ref is kept if its field exists.
+
+    Anything else, bracketed or not, is resolved in the worksheet's datasource.
+
+    Returns:
+        The qualified ref to write, or None when the field doesn't exist.
+    """
+    match = _QUALIFIED_REF.fullmatch(field)
+    if match is None:
+        info = _resolve_field_full(field, ds, ds_name)
+        return None if info is None else str(info["qualified_ref"])
+    ref_ds, ref_field = match.groups()
+    # prefix:name:suffix, possibly with a table-calc prefix in front
+    parts = ref_field.split(":")
+    name = parts[-2] if len(parts) >= 3 else parts[0]
+    for candidate in root.findall("datasources/datasource"):
+        if candidate.get("name") == ref_ds:
+            found = _resolve_field_full(name, candidate, ref_ds) is not None
+            return field if found else None
+    return None
+
+
 @mcp.tool(
     name="tableau_reorder_shelves",
     description=(
@@ -335,13 +364,10 @@ async def tableau_reorder_shelves(params: ReorderShelvesInput) -> str:
                 continue
             refs = []
             for f in fields:
-                if f.startswith("["):
-                    refs.append(f)
-                    continue
-                info = _resolve_field_full(f, ds, ds_name)
-                if info is None:
+                ref = _shelf_ref(root, f, ds, ds_name)
+                if ref is None:
                     return f"Error: Field '{f}' not found in datasource."
-                refs.append(info["qualified_ref"])
+                refs.append(ref)
             shelves.append((tag, label, fields, refs))
 
         if not shelves:

@@ -64,6 +64,34 @@ def test_unknown_field_is_an_error_and_changes_nothing(
     assert _shelf_text(workbook, "cols") == REGION
 
 
+def test_bracketed_plain_name_resolves(workbook: Path) -> None:
+    reply = _reorder(workbook, rows=["[Region]"])
+    assert "Reordered shelves" in reply
+    assert _shelf_text(workbook, "rows") == REGION
+
+
+def test_qualified_ref_of_existing_field_is_kept(workbook: Path) -> None:
+    _reorder(workbook, rows=[REGION, AMOUNT])
+    assert _shelf_text(workbook, "rows") == f"({REGION} / {AMOUNT})"
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        "[Nope]",
+        "[federated.sales].[none:Nope:nk]",
+        "[federated.other].[none:Region:nk]",
+    ],
+)
+def test_unknown_bracketed_field_is_an_error_and_changes_nothing(
+    workbook: Path, field: str
+) -> None:
+    reply = _reorder(workbook, rows=[field])
+    assert reply == f"Error: Field '{field}' not found in datasource."
+    assert _shelf_text(workbook, "rows") == AMOUNT
+    assert _shelf_text(workbook, "cols") == REGION
+
+
 def test_empty_rows_clear_the_shelf(workbook: Path) -> None:
     reply = _reorder(workbook, rows=[])
     assert "Reordered shelves" in reply
