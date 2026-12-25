@@ -82,9 +82,9 @@ See [step_8.md](./steps/step_8.md)
 ### Step 9: `filters.py` — list relative date filters in their stored form
 See [step_9.md](./steps/step_9.md)
 
-- [ ] Implementation (tests + production code)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (tests + production code)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 10: `sorts.py` — write schema sort forms, remove all sort forms
 See [step_10.md](./steps/step_10.md)
