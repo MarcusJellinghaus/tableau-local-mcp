@@ -44,8 +44,8 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 ### Step 4: Move groups and bins to `tools/groups_bins.py` — [step_4.md](./steps/step_4.md)
 
 - [x] Implementation (tests + production code)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 5: Move the worksheet filter tools to `tools/filters_worksheet.py` — [step_5.md](./steps/step_5.md)
 
