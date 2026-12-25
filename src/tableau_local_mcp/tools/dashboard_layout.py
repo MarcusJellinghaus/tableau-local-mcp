@@ -517,7 +517,11 @@ async def tableau_build_layout_tree(params: BuildLayoutTreeInput) -> str:
         tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
-        dash = root.find(f".//dashboard[@name='{params.dashboard_name}']")
+        dash = None
+        for d in root.findall(".//dashboard"):
+            if d.get("name") == params.dashboard_name:
+                dash = d
+                break
         if dash is None:
             return f"Error: Dashboard '{params.dashboard_name}' not found."
 

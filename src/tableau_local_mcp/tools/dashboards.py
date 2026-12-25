@@ -71,7 +71,8 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
         existing_ws = {ws.get("name") for ws in root.findall(".//worksheet")}
         for wz in params.worksheets:
             if wz.worksheet_name not in existing_ws:
-                return f"Error: Worksheet '{wz.worksheet_name}' not found. Available: {', '.join(existing_ws)}"  # type: ignore[arg-type]  # a fallback name would change behaviour
+                available = [ws.get("name", "?") for ws in root.findall(".//worksheet")]
+                return f"Error: Worksheet '{wz.worksheet_name}' not found. Available: {', '.join(available)}"
 
         # Find dashboards container
         dashboards_container = root.find(".//dashboards")

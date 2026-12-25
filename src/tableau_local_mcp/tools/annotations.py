@@ -406,7 +406,11 @@ async def tableau_add_totals(params: AddTotalsInput) -> str:
         tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
-        ws = root.find(f".//worksheet[@name='{params.worksheet_name}']")
+        ws = None
+        for w in root.findall(".//worksheet"):
+            if w.get("name") == params.worksheet_name:
+                ws = w
+                break
         if ws is None:
             return f"Error: Worksheet '{params.worksheet_name}' not found."
 
