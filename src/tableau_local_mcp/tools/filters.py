@@ -1,11 +1,9 @@
-# mypy: ignore-errors
-# ruff: noqa: D102, DOC201, UP045
 """MCP tool that lists the worksheet and datasource filters of a workbook."""
 
 import os
-from typing import Optional
 
 from lxml import etree
+from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
@@ -19,7 +17,7 @@ class ListFiltersInput(BaseModel):
     filepath: str = Field(
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
-    worksheet_name: Optional[str] = Field(
+    worksheet_name: str | None = Field(
         default=None,
         description="Optional: filter results to a specific worksheet.",
     )
@@ -27,14 +25,26 @@ class ListFiltersInput(BaseModel):
     @field_validator("filepath")
     @classmethod
     def validate_filepath(cls, v: str) -> str:
+        """Check that the path names a .twb or .twbx file.
+
+        Returns:
+            The path unchanged.
+
+        Raises:
+            ValueError: If the path has another extension.
+        """
         if not v.endswith((".twb", ".twbx")):
             raise ValueError("File must be a .twb or .twbx file")
         return v
 
 
-def _parse_filter_element(filt: etree._Element) -> dict:
-    """Parse a <filter> element into a readable dict."""
-    info: dict = {
+def _parse_filter_element(filt: etree._Element) -> dict[str, str]:
+    """Parse a <filter> element into a readable dict.
+
+    Returns:
+        The filter's column, class and Markdown details.
+    """
+    info: dict[str, str] = {
         "column": filt.get("column", "?"),
         "class": filt.get("class", "?"),
     }
@@ -71,8 +81,8 @@ def _parse_filter_element(filt: etree._Element) -> dict:
                         m = sub.get("member")
                         if m:
                             excluded.append(m)
-                elif ig.get("member"):
-                    excluded.append(ig.get("member"))
+                elif member := ig.get("member"):
+                    excluded.append(member)
             if excluded:
                 details_parts.append(
                     f"Exclude ({len(excluded)} values): {', '.join(f'`{m}`' for m in excluded[:10])}"
@@ -103,13 +113,13 @@ def _parse_filter_element(filt: etree._Element) -> dict:
 
 @mcp.tool(
     name="tableau_list_filters",
-    annotations={
-        "title": "List All Filters",
-        "readOnlyHint": True,
-        "destructiveHint": False,
-        "idempotentHint": True,
-        "openWorldHint": False,
-    },
+    annotations=ToolAnnotations(
+        title="List All Filters",
+        readOnlyHint=True,
+        destructiveHint=False,
+        idempotentHint=True,
+        openWorldHint=False,
+    ),
 )
 async def tableau_list_filters(params: ListFiltersInput) -> str:
     """List all filters across worksheets and datasources in a workbook.

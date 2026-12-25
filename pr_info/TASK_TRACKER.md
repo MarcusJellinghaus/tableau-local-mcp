@@ -39,9 +39,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 3: Clean up `filters.py`, then remove the probe — [step_3.md](./steps/step_3.md)
 
-- [ ] Implementation (probe confirms baseline, type/lint clean-up of `filters.py`, delete probe and baseline files)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (probe confirms baseline, type/lint clean-up of `filters.py`, delete probe and baseline files)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ## Pull Request
 
