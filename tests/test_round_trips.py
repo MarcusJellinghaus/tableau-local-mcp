@@ -10,6 +10,7 @@ from lxml import etree
 
 from tableau_local_mcp import server
 from tableau_local_mcp.tools import hyper as hyper_tools
+from tableau_local_mcp.tools import parameters
 
 COUNT_SQL = 'SELECT COUNT(*) FROM "public"."t"'
 FORMAT_XPATH = (
@@ -27,8 +28,8 @@ def _save(path: Path, original: bytes) -> None:
 
 CASES = [
     pytest.param(
-        server.tableau_add_parameter,
-        server.AddParameterInput,
+        parameters.tableau_add_parameter,
+        parameters.AddParameterInput,
         {"param_name": "Threshold", "datatype": "integer", "current_value": "5"},
         ".//datasource[@name='Parameters']/column[@caption='Threshold']",
         id="parameter",
