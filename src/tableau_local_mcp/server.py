@@ -1,6 +1,6 @@
 # mypy: ignore-errors
-# ruff: noqa: ANN001, ANN202, B007, B023, D101, D102, D103, D205, D209, D212, D415
-# ruff: noqa: DOC201, DOC501, E741, F401, F541, F841, PLW0603, S105, S306, S608
+# ruff: noqa: ANN001, ANN202, B007, B023, D101, D102, D103, D205, D212, D415
+# ruff: noqa: DOC201, E741, F401, F541, F841, S306, S608
 # ruff: noqa: SIM102, SIM110, SIM117, UP006, UP035, UP045
 # pylint: disable=f-string-without-interpolation,unused-variable
 """
@@ -55,7 +55,6 @@ Tools (Data Query via Hyper API):
 """
 
 import copy
-import hashlib
 import itertools
 import json
 import os
@@ -68,59 +67,26 @@ from datetime import datetime
 from typing import List, Optional
 
 from lxml import etree
-from mcp.server.fastmcp import FastMCP
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-from tableauhyperapi import Connection, HyperProcess, SqlType, TableName, Telemetry
+from tableauhyperapi import Connection, SqlType, TableName
 
-# =============================================================================
-# Server Setup
-# =============================================================================
-
-mcp = FastMCP("tableau_local_mcp")
+from tableau_local_mcp.app import mcp
+from tableau_local_mcp.hyper_engine import _get_hyper_process, _resolve_hyper_path
+from tableau_local_mcp.models_common import DatasourceSelector, ReadWorkbookInput
+from tableau_local_mcp.state import _workbook_cache, _workbook_disk_state
+from tableau_local_mcp.workbook_io import _forget_workbook, _mtime_ns, _parse_workbook
+from tableau_local_mcp.xml_helpers import (
+    _find_column_in_ds,
+    _find_datasource,
+    _find_ws_datasource,
+    _insert_in_ds_order,
+    _resolve_field_full,
+    _sanitize_field_name,
+)
 
 # =============================================================================
 # Input Models (Pydantic v2)
 # =============================================================================
-
-
-class ReadWorkbookInput(BaseModel):
-    """Input for reading workbook structure."""
-
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-    filepath: str = Field(
-        ...,
-        description="Absolute path to a .twb or .twbx file (e.g., '/Users/you/Documents/My Tableau Repository/Workbooks/Superstore.twb')",
-        min_length=1,
-    )
-
-    @field_validator("filepath")
-    @classmethod
-    def validate_filepath(cls, v: str) -> str:
-        if not v.endswith((".twb", ".twbx")):
-            raise ValueError("File must be a .twb or .twbx file")
-        return v
-
-
-class DatasourceSelector(BaseModel):
-    """Input that requires selecting a datasource within a workbook."""
-
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-    filepath: str = Field(
-        ...,
-        description="Absolute path to a .twb or .twbx file",
-        min_length=1,
-    )
-    datasource_name: Optional[str] = Field(
-        default=None,
-        description="Name of the datasource to target. If omitted and there is only one datasource, it will be used automatically. Otherwise lists available datasources.",
-    )
-
-    @field_validator("filepath")
-    @classmethod
-    def validate_filepath(cls, v: str) -> str:
-        if not v.endswith((".twb", ".twbx")):
-            raise ValueError("File must be a .twb or .twbx file")
-        return v
 
 
 class AddCalculatedFieldInput(BaseModel):
@@ -679,278 +645,6 @@ class AddDatasourceFilterInput(BaseModel):
         if not v.endswith((".twb", ".twbx")):
             raise ValueError("File must be a .twb or .twbx file")
         return v
-
-
-# In-memory cache of parsed workbooks for multi-step editing workflows
-_workbook_cache: dict[str, etree._ElementTree] = {}
-
-# Disk state of each cached workbook when it was parsed: (st_mtime_ns of the
-# original .twb/.twbx path, sha256 of the parsed tree). Same keys as _workbook_cache.
-_workbook_disk_state: dict[str, tuple[int, bytes]] = {}
-
-# Cache for extracted .hyper file paths from .twbx files
-_hyper_extract_cache: dict[str, str] = {}
-
-# st_mtime_ns of each .twbx when its extract in _hyper_extract_cache was taken
-_hyper_extract_mtime_cache: dict[str, int] = {}
-
-# Writable temp directory for Hyper engine logs
-_hyper_log_dir: Optional[str] = None
-
-
-def _get_hyper_process() -> HyperProcess:
-    """
-    Create a HyperProcess with a writable log directory.
-    The Hyper engine needs to write log files, so we point it to a temp dir.
-    """
-    global _hyper_log_dir
-    if _hyper_log_dir is None or not os.path.exists(_hyper_log_dir):
-        _hyper_log_dir = tempfile.mkdtemp(prefix="hyper_logs_")
-    return HyperProcess(
-        telemetry=Telemetry.DO_NOT_SEND_USAGE_DATA_TO_TABLEAU,
-        parameters={"log_dir": _hyper_log_dir},
-    )
-
-
-def _resolve_hyper_path(filepath: str) -> str:
-    """
-    Resolve a .hyper or .twbx path to the actual .hyper file path.
-    For .twbx files, extracts the .hyper file to a temp directory (cached).
-    The extract is taken again when the .twbx changed on disk.
-    """
-    filepath = os.path.expanduser(filepath)
-    if not os.path.exists(filepath):
-        raise FileNotFoundError(f"File not found: {filepath}")
-
-    if filepath.endswith(".hyper"):
-        return filepath
-
-    # .twbx — extract the .hyper file
-    mtime = _mtime_ns(filepath)
-    if mtime is None:
-        raise FileNotFoundError(f"File not found: {filepath}")
-    if filepath in _hyper_extract_cache:
-        cached = _hyper_extract_cache[filepath]
-        if os.path.exists(cached) and _hyper_extract_mtime_cache[filepath] == mtime:
-            return cached
-
-    with zipfile.ZipFile(filepath, "r") as z:
-        hyper_names = [n for n in z.namelist() if n.endswith(".hyper")]
-        if not hyper_names:
-            raise ValueError(
-                f"No .hyper extract found inside '{os.path.basename(filepath)}'. "
-                f"This workbook may use a live connection instead of an extract. "
-                f"Contents: {', '.join(z.namelist()[:10])}"
-            )
-        tmpdir = tempfile.mkdtemp(prefix="tableau_hyper_")
-        z.extract(hyper_names[0], tmpdir)
-        hyper_path = os.path.join(tmpdir, hyper_names[0])
-        _hyper_extract_cache[filepath] = hyper_path
-        _hyper_extract_mtime_cache[filepath] = mtime
-        return hyper_path
-
-
-def _resolve_twb_path(filepath: str) -> tuple[str, Optional[str]]:
-    """
-    Resolve a .twb or .twbx path to the actual XML file path.
-    For .twbx files, extracts the .twb XML to a temp directory.
-    Returns (twb_path, twbx_original_path_or_none).
-    """
-    filepath = os.path.expanduser(filepath)
-    if not os.path.exists(filepath):
-        raise FileNotFoundError(f"File not found: {filepath}")
-
-    if filepath.endswith(".twbx"):
-        # Extract the .twb from inside the .twbx zip
-        tmpdir = tempfile.mkdtemp(prefix="tableau_mcp_")
-        with zipfile.ZipFile(filepath, "r") as z:
-            twb_names = [n for n in z.namelist() if n.endswith(".twb")]
-            if not twb_names:
-                raise ValueError(f"No .twb file found inside {filepath}")
-            z.extract(twb_names[0], tmpdir)
-            return os.path.join(tmpdir, twb_names[0]), filepath
-    return filepath, None
-
-
-def _mtime_ns(path: str) -> Optional[int]:
-    """Return the file's st_mtime_ns, or None if it does not exist."""
-    try:
-        return os.stat(path).st_mtime_ns
-    except FileNotFoundError:
-        return None
-
-
-def _tree_hash(tree: etree._ElementTree) -> bytes:
-    """Hash the tree, the same way at parse time and when checking for unsaved edits."""
-    return hashlib.sha256(etree.tostring(tree)).digest()
-
-
-def _forget_workbook(filepath: str) -> None:
-    """Drop a workbook from the cache, together with its disk state."""
-    _workbook_cache.pop(filepath, None)
-    _workbook_disk_state.pop(filepath, None)
-
-
-def _parse_workbook(filepath: str) -> etree._ElementTree:
-    """Parse a TWB file, using cache if available.
-
-    The cached tree is reused while the file's mtime is unchanged, or when it holds
-    unsaved edits; otherwise the file is parsed again so external changes are seen.
-    """
-    filepath = os.path.expanduser(filepath)
-    mtime = _mtime_ns(filepath)
-    if filepath in _workbook_cache:
-        cached = _workbook_cache[filepath]
-        stored_mtime, stored_hash = _workbook_disk_state[filepath]
-        if mtime == stored_mtime or _tree_hash(cached) != stored_hash:
-            return cached
-        if mtime is None:
-            _forget_workbook(filepath)
-    if mtime is None:
-        raise FileNotFoundError(f"File not found: {filepath}")
-
-    twb_path, _ = _resolve_twb_path(filepath)
-    parser = etree.XMLParser(remove_blank_text=False, strip_cdata=False)
-    tree = etree.parse(twb_path, parser)
-    _workbook_cache[filepath] = tree
-    _workbook_disk_state[filepath] = (mtime, _tree_hash(tree))
-    return tree
-
-
-def _find_datasource(
-    tree: etree._ElementTree, datasource_name: Optional[str]
-) -> tuple[etree._Element, str]:
-    """
-    Find a datasource element by name. If name is None and there's exactly
-    one non-Parameters datasource, return it automatically.
-    Returns (datasource_element, datasource_caption_or_name).
-    """
-    root = tree.getroot()
-    all_ds = root.findall(".//datasource")
-    # Filter out the internal "Parameters" datasource
-    real_ds = [
-        ds
-        for ds in all_ds
-        if ds.get("name", "") != "Parameters"
-        and ds.get("caption", ds.get("name", "")) != "Parameters"
-    ]
-
-    if not real_ds:
-        raise ValueError("No datasources found in this workbook.")
-
-    if datasource_name is None:
-        if len(real_ds) == 1:
-            ds = real_ds[0]
-            return ds, ds.get("caption", ds.get("name", "unknown"))
-        names = [ds.get("caption", ds.get("name", "?")) for ds in real_ds]
-        raise ValueError(
-            f"Multiple datasources found. Please specify datasource_name. "
-            f"Available: {', '.join(names)}"
-        )
-
-    # 1. Exact match on internal name first
-    for ds in real_ds:
-        if ds.get("name", "").lower() == datasource_name.lower():
-            return ds, ds.get("caption", "") or ds.get("name", "")
-
-    # 2. Match on caption
-    caption_matches = []
-    for ds in real_ds:
-        if ds.get("caption", "").lower() == datasource_name.lower():
-            caption_matches.append(ds)
-
-    if len(caption_matches) == 1:
-        return caption_matches[0], caption_matches[0].get(
-            "caption", ""
-        ) or caption_matches[0].get("name", "")
-    elif len(caption_matches) > 1:
-        names = [
-            f"'{ds.get('caption', '')}' (internal: {ds.get('name', '')})"
-            for ds in caption_matches
-        ]
-        raise ValueError(
-            f"Multiple datasources found with caption '{datasource_name}'. "
-            f"Please disambiguate by using the internal name instead. "
-            f"Matches: {', '.join(names)}"
-        )
-
-    names = [ds.get("caption", ds.get("name", "?")) for ds in real_ds]
-    raise ValueError(
-        f"Datasource '{datasource_name}' not found. Available: {', '.join(names)}"
-    )
-
-
-def _sanitize_field_name(name: str) -> str:
-    """Convert a display name to a Tableau internal column name like [Calculation_XXX]."""
-    safe = re.sub(r"[^a-zA-Z0-9_]", "_", name)
-    return f"[Calculation_{safe}]"
-
-
-# Tableau DTD element order for a datasource
-_DS_ELEMENT_ORDER = [
-    "repository-location",
-    "connection",
-    "utility-dimensions",
-    "dimension",
-    "overridable-settings",
-    "aliases",
-    "column",
-    "column-instance",
-    "group",
-    "mapped-images",
-    "drill-paths",
-    "unlinked-server-hierarchies",
-    "folders-common",
-    "folders-parameters",
-    "actions",
-    "calculated-members",
-    "extract",
-    "layout",
-    "style",
-    "semantic-values",
-    "date-options",
-    "default-date-format",
-    "default-sorts",
-    "field-sort-info",
-    "datasource-dependencies",
-    "explainability",
-    "filter",
-    "object-graph",
-]
-
-
-def _insert_in_ds_order(ds: etree._Element, tag: str) -> etree._Element:
-    """Create and insert a child element into a datasource at the correct DTD position.
-
-    Tableau's XML schema requires elements in a strict order. This function
-    finds the right insertion point by checking what elements already exist
-    and placing the new element after the last element of the same or earlier type.
-
-    Returns the newly created element (already inserted into ds).
-    """
-    # Find the index of this tag in the order
-    try:
-        tag_idx = _DS_ELEMENT_ORDER.index(tag)
-    except ValueError:
-        # Unknown tag — append at end
-        elem = etree.SubElement(ds, tag)
-        return elem
-
-    # Find the correct insertion position:
-    # After the last child whose tag is at the same or earlier position in the order
-    insert_pos = 0
-    for i, child in enumerate(ds):
-        child_tag = child.tag
-        try:
-            child_idx = _DS_ELEMENT_ORDER.index(child_tag)
-        except ValueError:
-            continue
-        if child_idx <= tag_idx:
-            insert_pos = i + 1
-
-    elem = etree.Element(tag)
-    ds.insert(insert_pos, elem)
-    return elem
 
 
 # =============================================================================
@@ -5159,101 +4853,6 @@ async def tableau_set_tooltip(params: SetTooltipInput) -> str:
         return f"Error setting tooltip: {type(e).__name__}: {e}"
 
 
-# --- Helpers for worksheet creation ---
-
-# Mapping from qualifier prefix to column-instance derivation attribute
-_PREFIX_TO_DERIVATION = {
-    "none": "None",
-    "sum": "Sum",
-    "usr": "User",
-    "avg": "Avg",
-    "cnt": "Count",
-    "ctd": "CountD",
-    "min": "Min",
-    "max": "Max",
-    "mn": "Month",
-    "tmn": "Month-Trunc",
-    "yr": "Year",
-    "tyr": "Year-Trunc",
-    "qr": "Quarter",
-    "twk": "Week-Trunc",
-}
-
-
-def _resolve_field_full(simple_name: str, ds_elem, ds_name: str):
-    """Resolve a field name to qualified ref plus column/column-instance metadata.
-
-    Returns dict with keys: qualified_ref, column_elem, column_instance_elem, or None.
-    """
-    clean = simple_name.strip("<>[] \t")
-    if not clean:
-        return None
-
-    explicit_prefix = None
-    explicit_suffix = None
-
-    # Try parsing explicit formatting like prefix:name:suffix
-    # e.g., qr:Order Date:ok
-    parts = clean.split(":")
-    if len(parts) == 3:
-        explicit_prefix = parts[0]
-        clean = parts[1]
-        explicit_suffix = parts[2]
-
-    # Strip " (Custom SQL Query)" for robust matching
-    clean = clean.replace(" (Custom SQL Query)", "")
-
-    # Search: caption first, then internal name
-    for match_pass in ("caption", "internal"):
-        for col in ds_elem.findall(".//column"):
-            caption = col.get("caption", "").replace(" (Custom SQL Query)", "")
-            name = col.get("name", "")
-            internal = name.strip("[]").replace(" (Custom SQL Query)", "")
-
-            if match_pass == "caption" and caption.lower() != clean.lower():
-                continue
-            if match_pass == "internal" and internal.lower() != clean.lower():
-                continue
-
-            role = col.get("role", "dimension")
-            col_type = col.get("type", "nominal")
-            has_calc = col.find(".//calculation") is not None
-
-            # Determine qualifier
-            prefix = explicit_prefix
-            suffix = explicit_suffix
-
-            if not prefix or not suffix:
-                if role == "measure":
-                    prefix = prefix or ("usr" if has_calc else "sum")
-                    suffix = suffix or "qk"
-                else:
-                    prefix = prefix or "none"
-                    suffix = suffix or ("ok" if col_type == "ordinal" else "nk")
-
-            qualified_name = f"[{prefix}:{name.strip('[]')}:{suffix}]"
-            full_ref = f"[{ds_name}].{qualified_name}"
-            derivation = _PREFIX_TO_DERIVATION.get(prefix, "None")
-            ci_type = (
-                "quantitative"
-                if suffix == "qk"
-                else ("ordinal" if suffix == "ok" else "nominal")
-            )
-
-            return {
-                "qualified_ref": full_ref,
-                "qualified_name": qualified_name,
-                "column_elem": col,
-                "internal_name": internal,
-                "prefix": prefix,
-                "suffix": suffix,
-                "derivation": derivation,
-                "ci_type": ci_type,
-            }
-
-    return None
-
-
 # --- Tool: Add Totals ---
 
 _TABLE_ELEMENT_ORDER = ["view", "panes", "rows", "cols", "subtotals", "format"]
@@ -6126,92 +5725,6 @@ class AddSortInput(BaseModel):
         default=None,
         description="Datasource name (auto-detects from worksheet if omitted)",
     )
-
-
-def _find_ws_datasource(root, ws, datasource_name=None):
-    """Find the primary datasource used by a worksheet.
-
-    Strategy:
-    1. If datasource_name provided, find it directly
-    2. Look at worksheet's datasource-dependencies (skip Parameters)
-    3. Look at rows/cols field references for datasource name
-    4. Fall back to first non-Parameters datasource in workbook
-
-    Returns (datasource_element, ds_internal_name) or raises ValueError.
-    """
-    # All top-level datasources (with columns defined)
-    top_ds = {}
-    for ds in root.findall("./datasources/datasource"):
-        name = ds.get("name", "")
-        if name != "Parameters":
-            top_ds[name] = ds
-
-    if not top_ds:
-        raise ValueError("No datasources found in this workbook.")
-
-    # If specific datasource requested
-    if datasource_name:
-        for name, ds in top_ds.items():
-            cap = ds.get("caption", "")
-            if datasource_name in (cap, name):
-                return ds, name
-        avail = [f"{ds.get('caption', '')} ({n})" for n, ds in top_ds.items()]
-        raise ValueError(
-            f"Datasource '{datasource_name}' not found. Available: {', '.join(avail)}"
-        )
-
-    # Auto-detect from worksheet datasource-dependencies
-    ws_ds_names = set()
-    for dep in ws.findall(".//datasource-dependencies"):
-        dep_ds = dep.get("datasource", "")
-        if dep_ds and dep_ds != "Parameters" and dep_ds in top_ds:
-            ws_ds_names.add(dep_ds)
-
-    # Also check rows/cols text for datasource references
-    table = ws.find(".//table")
-    if table is not None:
-        for elem_name in ("rows", "cols"):
-            elem = table.find(elem_name)
-            if elem is not None and elem.text:
-                for ds_name in top_ds:
-                    if ds_name in elem.text:
-                        ws_ds_names.add(ds_name)
-
-    if len(ws_ds_names) == 1:
-        name = ws_ds_names.pop()
-        return top_ds[name], name
-    elif len(ws_ds_names) > 1:
-        # Return the first one that has the most columns (primary datasource)
-        best = max(ws_ds_names, key=lambda n: len(top_ds[n].findall("column")))
-        return top_ds[best], best
-
-    # Fallback: if only one datasource in workbook
-    if len(top_ds) == 1:
-        name = list(top_ds.keys())[0]
-        return top_ds[name], name
-
-    # Multiple datasources, can't determine — pick the one with most columns
-    best_name = max(top_ds.keys(), key=lambda n: len(top_ds[n].findall("column")))
-    return top_ds[best_name], best_name
-
-
-def _find_column_in_ds(ds, field_name):
-    """Find a column element in a datasource by caption or name.
-    Returns column element or None."""
-    for col in ds.findall("column"):
-        cap = col.get("caption", "")
-        name = col.get("name", "").strip("[]")
-        role = col.get("role", "")
-        if role and (cap == field_name or name == field_name):
-            return col
-    # Also search nested (less common)
-    for col in ds.findall(".//column"):
-        cap = col.get("caption", "")
-        name = col.get("name", "").strip("[]")
-        role = col.get("role", "")
-        if role and (cap == field_name or name == field_name):
-            return col
-    return None
 
 
 @mcp.tool(

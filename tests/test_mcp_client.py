@@ -12,7 +12,7 @@ from lxml import etree
 from mcp.shared.memory import create_connected_server_and_client_session
 from mcp.types import CallToolResult, ListToolsResult, TextContent
 
-from tableau_local_mcp import server
+from tableau_local_mcp import app, server  # noqa: F401
 
 EXPECTED_TOOL_COUNT = 80
 
@@ -21,7 +21,7 @@ def _call(name: str, args: dict[str, Any]) -> CallToolResult:
     """Call one tool through an in-memory client session; the tool's model goes under "params"."""
 
     async def run() -> CallToolResult:
-        async with create_connected_server_and_client_session(server.mcp) as session:
+        async with create_connected_server_and_client_session(app.mcp) as session:
             return await session.call_tool(name, {"params": args})
 
     return asyncio.run(run())
@@ -36,7 +36,7 @@ def _text(result: CallToolResult) -> str:
 
 def test_list_tools() -> None:
     async def run() -> ListToolsResult:
-        async with create_connected_server_and_client_session(server.mcp) as session:
+        async with create_connected_server_and_client_session(app.mcp) as session:
             return await session.list_tools()
 
     result = asyncio.run(run())

@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from tableauhyperapi import Connection, CreateMode
 
-from tableau_local_mcp import server
+from tableau_local_mcp import hyper_engine, state
 
 MINIMAL_TWB = """<?xml version='1.0' encoding='utf-8'?>
 <workbook version='18.1'>
@@ -31,7 +31,7 @@ RICH_TWB = MINIMAL_TWB.replace(
 def _write_credit_hyper(path: Path) -> None:
     """Write a .hyper with table "public"."t" whose column "Credit Limit" holds 1 to 50."""
     with (
-        server._get_hyper_process() as hyper,
+        hyper_engine._get_hyper_process() as hyper,
         Connection(hyper.endpoint, str(path), CreateMode.CREATE) as connection,
     ):
         connection.execute_command('CREATE TABLE "public"."t" ("Credit Limit" INTEGER)')
@@ -43,15 +43,15 @@ def _write_credit_hyper(path: Path) -> None:
 @pytest.fixture(autouse=True)
 def clear_workbook_cache() -> Iterator[None]:
     """The server keeps parsed workbooks, Hyper extracts and their disk state in module-level caches."""
-    server._workbook_cache.clear()
-    server._workbook_disk_state.clear()
-    server._hyper_extract_cache.clear()
-    server._hyper_extract_mtime_cache.clear()
+    state._workbook_cache.clear()
+    state._workbook_disk_state.clear()
+    state._hyper_extract_cache.clear()
+    state._hyper_extract_mtime_cache.clear()
     yield
-    server._workbook_cache.clear()
-    server._workbook_disk_state.clear()
-    server._hyper_extract_cache.clear()
-    server._hyper_extract_mtime_cache.clear()
+    state._workbook_cache.clear()
+    state._workbook_disk_state.clear()
+    state._hyper_extract_cache.clear()
+    state._hyper_extract_mtime_cache.clear()
 
 
 @pytest.fixture

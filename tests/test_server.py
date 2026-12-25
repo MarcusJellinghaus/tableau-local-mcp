@@ -11,7 +11,7 @@ from pathlib import Path
 from lxml import etree
 from tableauhyperapi import Connection, CreateMode
 
-from tableau_local_mcp import server
+from tableau_local_mcp import app, hyper_engine, models_common, server, state
 
 EXPECTED_TOOL_COUNT = 80
 DELETE_SQL = 'DELETE FROM "public"."t" WHERE "Credit Limit" > 10'
@@ -35,7 +35,7 @@ def _with_profit(xml: bytes) -> bytes:
 
 def _list_fields(path: Path) -> str:
     result: str = asyncio.run(
-        server.tableau_list_fields(server.DatasourceSelector(filepath=str(path)))
+        server.tableau_list_fields(models_common.DatasourceSelector(filepath=str(path)))
     )
     return result
 
@@ -73,7 +73,7 @@ def _query(path: Path, sql: str, limit: int = 100) -> str:
 
 
 def test_all_tools_are_registered_with_prefix_and_description() -> None:
-    tools = asyncio.run(server.mcp.list_tools())
+    tools = asyncio.run(app.mcp.list_tools())
     assert len(tools) == EXPECTED_TOOL_COUNT
     assert all(tool.name.startswith("tableau_") for tool in tools)
     assert all(tool.description for tool in tools)
@@ -81,7 +81,9 @@ def test_all_tools_are_registered_with_prefix_and_description() -> None:
 
 def test_list_fields(twb_path: Path) -> None:
     result = asyncio.run(
-        server.tableau_list_fields(server.DatasourceSelector(filepath=str(twb_path)))
+        server.tableau_list_fields(
+            models_common.DatasourceSelector(filepath=str(twb_path))
+        )
     )
     assert "Amount" in result
     assert "Region" in result
@@ -90,7 +92,7 @@ def test_list_fields(twb_path: Path) -> None:
 def test_missing_file_is_reported_as_text(tmp_path: Path) -> None:
     result = asyncio.run(
         server.tableau_list_fields(
-            server.DatasourceSelector(filepath=str(tmp_path / "missing.twb"))
+            models_common.DatasourceSelector(filepath=str(tmp_path / "missing.twb"))
         )
     )
     assert "Error" in result
@@ -134,7 +136,7 @@ def test_read_after_file_removed_reports_not_found(twb_path: Path) -> None:
     result = _list_fields(twb_path)
     assert result.startswith("Error")
     assert "File not found" in result
-    assert str(twb_path) not in server._workbook_cache
+    assert str(twb_path) not in state._workbook_cache
 
 
 def test_file_removed_with_unsaved_edits(twb_path: Path) -> None:
@@ -171,7 +173,7 @@ def test_twbx_save_keeps_other_archive_entries(twbx_path: Path) -> None:
 def test_query_hyper(tmp_path: Path) -> None:
     path = tmp_path / "data.hyper"
     with (
-        server._get_hyper_process() as hyper,
+        hyper_engine._get_hyper_process() as hyper,
         Connection(hyper.endpoint, str(path), CreateMode.CREATE) as connection,
     ):
         connection.execute_command('CREATE TABLE "public"."t" ("n" INTEGER)')
@@ -192,7 +194,7 @@ def test_query_hyper_does_not_change_the_hyper_file(credit_limit_hyper: Path) ->
     assert _query(credit_limit_hyper, DELETE_SQL) == "Query returned 0 rows."
     assert credit_limit_hyper.read_bytes() == original
     with (
-        server._get_hyper_process() as hyper,
+        hyper_engine._get_hyper_process() as hyper,
         Connection(hyper.endpoint, str(credit_limit_hyper)) as connection,
     ):
         assert connection.execute_scalar_query(COUNT_SQL) == 50
@@ -218,7 +220,7 @@ def test_query_hyper_sees_changed_twbx_extract(
 
     small = tmp_path / "small.hyper"
     with (
-        server._get_hyper_process() as hyper,
+        hyper_engine._get_hyper_process() as hyper,
         Connection(hyper.endpoint, str(small), CreateMode.CREATE) as connection,
     ):
         connection.execute_command('CREATE TABLE "public"."t" ("Credit Limit" INTEGER)')
