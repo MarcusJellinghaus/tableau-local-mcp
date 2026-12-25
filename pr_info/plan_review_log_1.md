@@ -19,3 +19,20 @@ tasks
 applied
 applied
 applied
+
+## Round 2 — 2026-12-25
+
+**Findings**:
+
+pr_info/steps/step_1.md:79 — low — The plan says "Sheet 1" (automatic) plus "By Region" (Bar) give the `PYTHONHASHSEED` check more than one mark type. That is wrong: `mark_type` is built from a separate set for each worksheet, so two sheets with one mark type each never test set ordering. Setting `PYTHONHASHSEED=0` is still correct; only this justification should be reworded or dropped.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_1.md (around line 79), remove the claim that "Sheet 1" (automatic) plus "By Region" (Bar) give the `PYTHONHASHSEED` check more than one mark type. Each worksheet builds `mark_type` from its own set, so two sheets with one mark type each never test set ordering. Keep `PYTHONHASHSEED=0` and either drop its justification or reword it to say only that it pins hash-dependent ordering.
+
+**Changes**:
+
+applied
+applied
