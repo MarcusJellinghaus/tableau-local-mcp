@@ -10,7 +10,15 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.state import _workbook_cache
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit
-from tableau_local_mcp.xml_helpers import _find_datasource, _insert_in_ds_order
+from tableau_local_mcp.xml_helpers import (
+    _find_column_in_ds,
+    _find_datasource,
+    _insert_after_last,
+    _insert_in_ds_order,
+)
+
+# Children of a <column> that come before its <aliases>
+_ALIASES_PRECEDING = ("server-captions", "calculation", "utility-members")
 
 
 class AddAliasInput(BaseModel):
@@ -73,29 +81,24 @@ async def tableau_add_alias(params: AddAliasInput) -> str:
         tree = _parse_workbook_for_edit(params.filepath)
         ds, ds_caption = _find_datasource(tree, params.datasource_name)
 
-        target_col = None
-        for col in ds.findall(".//column"):
-            caption = col.get("caption", "")
-            name = col.get("name", "").strip("[]")
-            if params.field_name.lower() in (caption.lower(), name.lower()):
-                target_col = col
-                break
-
+        target_col = _find_column_in_ds(ds, params.field_name, ignore_case=True)
         if target_col is None:
-            target_col = etree.SubElement(ds, "column")
-            target_col.set("name", f"[{params.field_name}]")
-            target_col.set("caption", params.field_name)
+            return (
+                f"Error: Field '{params.field_name}' not found in datasource "
+                f"'{ds_caption}'."
+            )
 
         old_aliases = target_col.find("aliases")
         if old_aliases is not None:
             target_col.remove(old_aliases)
 
-        aliases_elem = etree.SubElement(target_col, "aliases")
-        aliases_elem.set("enabled", "yes")
+        # The schema allows no 'enabled' attribute on a column's <aliases>
+        aliases_elem = etree.Element("aliases")
         for original, alias in params.aliases.items():
             alias_elem = etree.SubElement(aliases_elem, "alias")
             alias_elem.set("key", f'"{original}"')
             alias_elem.set("value", alias)
+        _insert_after_last(target_col, aliases_elem, _ALIASES_PRECEDING)
 
         summary = ", ".join(f"'{k}' → '{v}'" for k, v in params.aliases.items())
         _workbook_cache[os.path.expanduser(params.filepath)] = tree
@@ -123,7 +126,10 @@ class OrganizeFoldersInput(BaseModel):
     folder_name: str = Field(
         ..., description="Name of the folder to create or update", min_length=1
     )
-    role: str = Field(default="dimensions", description="'dimensions' or 'measures'")
+    role: str = Field(
+        default="dimensions",
+        description="No effect: folders hold dimensions and measures.",
+    )
     field_names: list[str] = Field(
         ..., description="List of field names to include in this folder"
     )
@@ -185,6 +191,20 @@ async def tableau_organize_folders(params: OrganizeFoldersInput) -> str:
         tree = _parse_workbook_for_edit(params.filepath)
         ds, ds_caption = _find_datasource(tree, params.datasource_name)
 
+        # Resolve every field before anything is created
+        cols = [
+            _find_column_in_ds(ds, field, ignore_case=True)
+            for field in params.field_names
+        ]
+        missing = [
+            f for f, c in zip(params.field_names, cols, strict=True) if c is None
+        ]
+        if missing:
+            return (
+                f"Error: Field(s) not found in datasource '{ds_caption}': "
+                f"{', '.join(missing)}"
+            )
+
         # Folders must live inside <folders-common>, not directly in datasource
         folders_common = ds.find("folders-common")
         if folders_common is None:
@@ -204,16 +224,16 @@ async def tableau_organize_folders(params: OrganizeFoldersInput) -> str:
             for item in target_folder.findall("folder-item"):
                 target_folder.remove(item)
 
-        for field in params.field_names:
+        for col in (c for c in cols if c is not None):
             item = etree.SubElement(target_folder, "folder-item")
-            item.set("name", f"[{field}]")
+            # The column's internal name, already bracketed
+            item.set("name", col.get("name", ""))
             item.set("type", "field")
 
         _workbook_cache[os.path.expanduser(params.filepath)] = tree
         return (
             f"Successfully organized folder in datasource '{ds_caption}':\n\n"
             f"- **Folder:** {params.folder_name}\n"
-            f"- **Role:** {params.role}\n"
             f"- **Fields ({len(params.field_names)}):** {', '.join(params.field_names)}\n\n"
             f"**Important:** Call `tableau_save_workbook` to persist."
         )
@@ -262,37 +282,40 @@ async def tableau_add_table_calculation(params: AddTableCalculationInput) -> str
     """
     try:
         tree = _parse_workbook_for_edit(params.filepath)
-        root = tree.getroot()
-
-        # Find datasource
-        target_ds = None
-        for ds in root.findall(".//datasource"):
-            ds_name = ds.get("name", "")
-            ds_caption = ds.get("caption", "")
-            if ds_name == "Parameters":
-                continue
-            if params.datasource_name and params.datasource_name not in (
-                ds_caption,
-                ds_name,
-            ):
-                continue
-            target_ds = ds
-            if not params.datasource_name:
-                break
-
-        if target_ds is None:
-            return "Error: Datasource not found."
+        target_ds, ds_caption = _find_datasource(tree, params.datasource_name)
 
         # Check for duplicate
-        for col in target_ds.findall("column"):
-            if col.get("caption") == params.field_name:
+        for existing in target_ds.findall("column"):
+            if existing.get("caption") == params.field_name:
                 return f"Error: Field '{params.field_name}' already exists."
+
+        # Resolve the addressing fields before the column is inserted
+        addr_fields = (
+            [f.strip() for f in params.addressing.split(",") if f.strip()]
+            if params.addressing
+            else []
+        )
+        addr_cols = [
+            _find_column_in_ds(target_ds, f, ignore_case=True) for f in addr_fields
+        ]
+        missing = [f for f, c in zip(addr_fields, addr_cols, strict=True) if c is None]
+        if missing:
+            return (
+                f"Error: Field(s) not found in datasource '{ds_caption}': "
+                f"{', '.join(missing)}"
+            )
+        ds_name = target_ds.get("name", "")
+        addr_refs = [
+            f"[{ds_name}].[{c.get('name', '').strip('[]')}]"
+            for c in addr_cols
+            if c is not None
+        ]
 
         # Create the table calculation column
         safe_name = "Calculation_TC_" + params.field_name.replace(" ", "_").replace(
             "/", "_"
         )
-        col = etree.SubElement(target_ds, "column")
+        col = _insert_in_ds_order(target_ds, "column")
         col.set("caption", params.field_name)
         col.set("datatype", "real")
         col.set("name", f"[{safe_name}]")
@@ -303,12 +326,15 @@ async def tableau_add_table_calculation(params: AddTableCalculationInput) -> str
         calc.set("class", "tableau")
         calc.set("formula", params.formula)
 
-        # Table calc addressing
-        if params.addressing:
-            fields = [f.strip() for f in params.addressing.split(",")]
-            for field in fields:
-                addr = etree.SubElement(calc, "table-calc-field")
-                addr.set("field", field)
+        # Table calc addressing: one field as ordering-field, several as <order>
+        if addr_refs:
+            table_calc = etree.SubElement(calc, "table-calc")
+            table_calc.set("ordering-type", "Field")
+            if len(addr_refs) == 1:
+                table_calc.set("ordering-field", addr_refs[0])
+            else:
+                for ref in addr_refs:
+                    etree.SubElement(table_calc, "order").set("field", ref)
 
         _workbook_cache[os.path.expanduser(params.filepath)] = tree
         return (
