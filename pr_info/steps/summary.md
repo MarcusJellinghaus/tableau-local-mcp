@@ -43,8 +43,8 @@ Each step is one commit and follows this routine. The step file supplies the sym
 4. **Format:** `run_format_code`. It also sorts the imports `move_symbol` wrote.
 5. **Checks (all required by the issue):**
    - `run_ruff_check(select=["F401"], extra_args=["--ignore-noqa"], target_directories=["src"])`: only the registration names in `server.py` may be reported.
-   - `run_pytest_check(extra_args=["tests/test_tool_snapshot.py"])` on its own. It must pass, with the snapshot unchanged.
-   - Full test run: all green, test count unchanged, and a fresh import of `tableau_local_mcp.server` lists 80 tools.
+   - `run_pytest_check(extra_args=["tests/test_tool_snapshot.py"])` on its own. It must pass, with the snapshot unchanged. This run is the proof that a fresh import of `tableau_local_mcp.server` lists 80 tools: it compares the exact tool-name set against the snapshot. A full run can't prove it, because test files import tool modules directly.
+   - Full test run: all green, test count unchanged.
    - `check_file_size(max_lines=600)`: passes for the new module.
    - Plus the project's usual checks. The header lines must list exactly the codes that fire, no more and no fewer.
    - Compact `git diff`: only moved code, imports, header lines, the docstring, the registration block, banner removals and the step's listed test edits.
