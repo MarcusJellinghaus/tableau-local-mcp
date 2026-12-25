@@ -1,12 +1,9 @@
-# mypy: ignore-errors
-# ruff: noqa: ANN001, ANN202, D101, D102, D103, F541, UP045
-# pylint: disable=f-string-without-interpolation
 """MCP tools that format fields, axes and worksheets."""
 
 import os
-from typing import Optional
 
 from lxml import etree
+from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
@@ -26,7 +23,7 @@ class FormatFieldInput(BaseModel):
     filepath: str = Field(
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
-    datasource_name: Optional[str] = Field(
+    datasource_name: str | None = Field(
         default=None, description="Datasource name (auto-selected if only one)"
     )
     field_name: str = Field(
@@ -41,6 +38,14 @@ class FormatFieldInput(BaseModel):
     @field_validator("filepath")
     @classmethod
     def validate_filepath(cls, v: str) -> str:
+        """Check that the path names a .twb or .twbx file.
+
+        Returns:
+            The unchanged path.
+
+        Raises:
+            ValueError: If the path has another extension.
+        """
         if not v.endswith((".twb", ".twbx")):
             raise ValueError("File must be a .twb or .twbx file")
         return v
@@ -48,13 +53,13 @@ class FormatFieldInput(BaseModel):
 
 @mcp.tool(
     name="tableau_format_field",
-    annotations={
-        "title": "Format a Field",
-        "readOnlyHint": False,
-        "destructiveHint": False,
-        "idempotentHint": True,
-        "openWorldHint": False,
-    },
+    annotations=ToolAnnotations(
+        title="Format a Field",
+        readOnlyHint=False,
+        destructiveHint=False,
+        idempotentHint=True,
+        openWorldHint=False,
+    ),
 )
 async def tableau_format_field(params: FormatFieldInput) -> str:
     """Set the number or date format on a field in a datasource.
@@ -107,27 +112,29 @@ async def tableau_format_field(params: FormatFieldInput) -> str:
 
 
 class SetAxisInput(BaseModel):
+    """Input for changing a worksheet's axes."""
+
     filepath: str = Field(
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
     worksheet_name: str = Field(..., description="Name of the worksheet")
-    field_name: Optional[str] = Field(
+    field_name: str | None = Field(
         default=None,
         description="Field whose axis to configure (e.g., 'Sales'). If None, configures all axes.",
     )
-    title: Optional[str] = Field(
+    title: str | None = Field(
         default=None, description="Axis title (empty string '' to hide)"
     )
-    subtitle: Optional[str] = Field(default=None, description="Axis subtitle")
-    fixed_range_min: Optional[float] = Field(
+    subtitle: str | None = Field(default=None, description="Axis subtitle")
+    fixed_range_min: float | None = Field(
         default=None, description="Fixed axis minimum value"
     )
-    fixed_range_max: Optional[float] = Field(
+    fixed_range_max: float | None = Field(
         default=None, description="Fixed axis maximum value"
     )
-    hide_axis: Optional[bool] = Field(default=None, description="Hide the entire axis")
-    hide_gridlines: Optional[bool] = Field(default=None, description="Hide gridlines")
-    tick_color: Optional[str] = Field(default=None, description="Tick mark color (hex)")
+    hide_axis: bool | None = Field(default=None, description="Hide the entire axis")
+    hide_gridlines: bool | None = Field(default=None, description="Hide gridlines")
+    tick_color: str | None = Field(default=None, description="Tick mark color (hex)")
 
 
 @mcp.tool(
@@ -135,6 +142,11 @@ class SetAxisInput(BaseModel):
     description="Configure axis properties: title, subtitle, range, visibility, gridlines, and tick marks.",
 )
 async def tableau_set_axis(params: SetAxisInput) -> str:
+    """Change a worksheet's axes.
+
+    Returns:
+        Markdown list of the changes, or a one-line message when nothing changed or on error.
+    """
     try:
         tree = _parse_workbook(params.filepath)
         root = tree.getroot()
@@ -164,7 +176,7 @@ async def tableau_set_axis(params: SetAxisInput) -> str:
             axis_rule = etree.SubElement(style, "style-rule")
             axis_rule.set("element", "axis")
 
-        def set_format(rule, attr, value):
+        def set_format(rule: etree._Element, attr: str, value: str) -> None:
             """Set or update a format attribute in a style-rule."""
             for fmt in rule.findall("format"):
                 if fmt.get("attr") == attr:
@@ -242,47 +254,47 @@ async def tableau_set_axis(params: SetAxisInput) -> str:
             f"✅ Updated axis on **{params.worksheet_name}**\n\n"
             + "\n".join(f"- {c}" for c in changes)
             + "\n\n"
-            f"**Important:** Call `tableau_save_workbook` to persist this change."
+            "**Important:** Call `tableau_save_workbook` to persist this change."
         )
     except Exception as e:
         return f"Error: {type(e).__name__}: {e}"
 
 
 class SetWorksheetFormatInput(BaseModel):
+    """Input for formatting a worksheet."""
+
     filepath: str = Field(
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
     worksheet_name: str = Field(..., description="Name of the worksheet")
-    background_color: Optional[str] = Field(
+    background_color: str | None = Field(
         default=None, description="Worksheet background color (hex, e.g., '#f5f5f5')"
     )
-    font_name: Optional[str] = Field(
+    font_name: str | None = Field(
         default=None,
         description="Font name for all text (e.g., 'Tableau Book', 'Arial')",
     )
-    font_size: Optional[str] = Field(
+    font_size: str | None = Field(
         default=None, description="Font size (e.g., '10', '12')"
     )
-    font_color: Optional[str] = Field(default=None, description="Font color (hex)")
-    header_font_size: Optional[str] = Field(
-        default=None, description="Header font size"
-    )
-    header_font_color: Optional[str] = Field(
+    font_color: str | None = Field(default=None, description="Font color (hex)")
+    header_font_size: str | None = Field(default=None, description="Header font size")
+    header_font_color: str | None = Field(
         default=None, description="Header font color (hex)"
     )
-    mark_transparency: Optional[int] = Field(
+    mark_transparency: int | None = Field(
         default=None, description="Mark transparency 0-255 (255=opaque)"
     )
-    mark_border_color: Optional[str] = Field(
+    mark_border_color: str | None = Field(
         default=None, description="Mark border/stroke color (hex)"
     )
-    row_band_color: Optional[str] = Field(
+    row_band_color: str | None = Field(
         default=None, description="Alternating row band color (hex)"
     )
-    border_color: Optional[str] = Field(
+    border_color: str | None = Field(
         default=None, description="Cell border color (hex)"
     )
-    border_style: Optional[str] = Field(
+    border_style: str | None = Field(
         default=None, description="Border style: 'none', 'thin', 'medium'"
     )
 
@@ -295,6 +307,11 @@ class SetWorksheetFormatInput(BaseModel):
     ),
 )
 async def tableau_set_worksheet_format(params: SetWorksheetFormatInput) -> str:
+    """Format a worksheet.
+
+    Returns:
+        Markdown list of the changes, or a one-line message when nothing changed or on error.
+    """
     try:
         tree = _parse_workbook(params.filepath)
         root = tree.getroot()
@@ -311,7 +328,7 @@ async def tableau_set_worksheet_format(params: SetWorksheetFormatInput) -> str:
         if style is None:
             style = etree.SubElement(ws, "style")
 
-        def get_or_create_rule(element_name):
+        def get_or_create_rule(element_name: str) -> etree._Element:
             for rule in style.findall("style-rule"):
                 if rule.get("element") == element_name:
                     return rule
@@ -319,7 +336,7 @@ async def tableau_set_worksheet_format(params: SetWorksheetFormatInput) -> str:
             rule.set("element", element_name)
             return rule
 
-        def set_fmt(rule, attr, value):
+        def set_fmt(rule: etree._Element, attr: str, value: str) -> None:
             for fmt in rule.findall("format"):
                 if fmt.get("attr") == attr:
                     fmt.set("value", str(value))
@@ -387,7 +404,7 @@ async def tableau_set_worksheet_format(params: SetWorksheetFormatInput) -> str:
             f"✅ Formatted worksheet **{params.worksheet_name}**\n\n"
             + "\n".join(f"- {c}" for c in changes)
             + "\n\n"
-            f"**Important:** Call `tableau_save_workbook` to persist this change."
+            "**Important:** Call `tableau_save_workbook` to persist this change."
         )
     except Exception as e:
         return f"Error: {type(e).__name__}: {e}"

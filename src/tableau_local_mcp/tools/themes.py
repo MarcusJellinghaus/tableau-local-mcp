@@ -1,11 +1,9 @@
-# mypy: ignore-errors
-# ruff: noqa: B023, DOC201, UP006, UP035, UP045
 """MCP tool that applies a formatting theme to a workbook."""
 
 import os
-from typing import List, Optional
 
 from lxml import etree
+from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
@@ -30,45 +28,45 @@ class ApplyThemeInput(BaseModel):
     theme_name: str = Field(
         ..., description="Human-readable label for the theme (e.g. 'FinTech Dark')"
     )
-    worksheet_names: Optional[List[str]] = Field(
+    worksheet_names: list[str] | None = Field(
         default=None,
         description="Worksheets to style. If None, applies to ALL worksheets.",
     )
-    dashboard_name: Optional[str] = Field(
+    dashboard_name: str | None = Field(
         default=None,
         description="Dashboard whose background should be set. If None, skipped.",
     )
 
     # -- Colours --
-    background_color: Optional[str] = Field(
+    background_color: str | None = Field(
         default=None,
         description="Worksheet/pane/cell background (#hex, e.g. '#0B0D17'). Use #AARRGGBB for transparency.",
     )
-    text_color: Optional[str] = Field(
+    text_color: str | None = Field(
         default=None,
         description="Default text colour for data cells/labels (#hex, e.g. '#CCCCCC').",
     )
-    header_font_color: Optional[str] = Field(
+    header_font_color: str | None = Field(
         default=None,
         description="Header text colour (#hex, e.g. '#FFFFFF').",
     )
-    dashboard_background_color: Optional[str] = Field(
+    dashboard_background_color: str | None = Field(
         default=None,
         description="Dashboard outer background (#hex, e.g. '#15151A').",
     )
 
     # -- Fonts --
-    font_family: Optional[str] = Field(
+    font_family: str | None = Field(
         default=None,
         description="Global font family (e.g. 'Tableau Bold', 'Inter').",
     )
-    header_font_family: Optional[str] = Field(
+    header_font_family: str | None = Field(
         default=None,
         description="Header-specific font family override.",
     )
 
     # -- Borders & gridlines --
-    border_color: Optional[str] = Field(
+    border_color: str | None = Field(
         default=None,
         description="Border/gridline colour, or '#00000000' to hide (#hex).",
     )
@@ -78,17 +76,17 @@ class ApplyThemeInput(BaseModel):
     )
 
     # -- Row banding --
-    row_band_color: Optional[str] = Field(
+    row_band_color: str | None = Field(
         default=None,
         description="Alternating row band colour for crosstabs (#hex, e.g. '#151828').",
     )
 
     # -- Mark colours --
-    mark_color: Optional[str] = Field(
+    mark_color: str | None = Field(
         default=None,
         description="Default mark colour (#hex, e.g. '#00D2D3').",
     )
-    mark_palette: Optional[str] = Field(
+    mark_palette: str | None = Field(
         default=None,
         description="Categorical colour palette name to assign to colour encodings.",
     )
@@ -96,10 +94,7 @@ class ApplyThemeInput(BaseModel):
 
 @mcp.tool(
     name="tableau_apply_theme",
-    annotations={
-        "title": "Apply Corporate Theme",
-        "readOnlyHint": False,
-    },
+    annotations=ToolAnnotations(title="Apply Corporate Theme", readOnlyHint=False),
 )
 async def tableau_apply_theme(params: ApplyThemeInput) -> str:
     """Apply a comprehensive visual theme across worksheets and dashboards.
@@ -113,6 +108,9 @@ async def tableau_apply_theme(params: ApplyThemeInput) -> str:
 
     Only uses attribute values that Tableau's DTD accepts (no 'none', no
     'view-size', no 'font-color' – only 'color' for text).
+
+    Returns:
+        Markdown summary of the applied theme, or a one-line error message.
     """
     try:
         tree = _parse_workbook(params.filepath)
@@ -181,7 +179,9 @@ async def tableau_apply_theme(params: ApplyThemeInput) -> str:
                 style = etree.Element("style")
                 table.insert(idx, style)
 
-            def _get_rule(element: str) -> etree._Element:
+            def _get_rule(
+                element: str, style: etree._Element = style
+            ) -> etree._Element:
                 r = style.find(f"style-rule[@element='{element}']")
                 if r is None:
                     r = etree.SubElement(style, "style-rule", element=element)

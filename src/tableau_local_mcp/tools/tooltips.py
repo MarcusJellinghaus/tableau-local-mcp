@@ -1,11 +1,10 @@
-# mypy: ignore-errors
-# ruff: noqa: ANN001, D102, DOC201, E741, UP006, UP035, UP045
 """MCP tools for worksheet tooltips."""
 
 import os
-from typing import List, Optional
+from typing import Any
 
 from lxml import etree
+from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
@@ -23,7 +22,7 @@ class SetTooltipInput(BaseModel):
     worksheet_name: str = Field(
         ..., description="Name of the worksheet to set tooltip for", min_length=1
     )
-    tooltip_lines: List[dict] = Field(
+    tooltip_lines: list[dict[Any, Any]] = Field(
         ...,
         description=(
             "List of tooltip line objects. Each line is a dict with 'segments' (list of text segments). "
@@ -37,26 +36,36 @@ class SetTooltipInput(BaseModel):
     @field_validator("filepath")
     @classmethod
     def validate_filepath(cls, v: str) -> str:
+        """Check that the path names a .twb or .twbx file.
+
+        Returns:
+            The unchanged path.
+
+        Raises:
+            ValueError: If the path has another extension.
+        """
         if not v.endswith((".twb", ".twbx")):
             raise ValueError("File must be a .twb or .twbx file")
         return v
 
 
-def _resolve_field_ref(simple_name: str, root) -> str:
+def _resolve_field_ref(simple_name: str, root: etree._Element) -> str:
     """Resolve a simple field name like '<FieldName>' to fully-qualified Tableau reference.
 
     Searches datasource columns for matching captions or internal names.
-    Returns the fully-qualified form with proper qualifiers like:
-      '<[datasource].[none:FIELD:nk]>'  for dimensions (nominal)
-      '<[datasource].[none:FIELD:ok]>'  for dimensions (ordinal)
-      '<[datasource].[sum:FIELD:qk]>'   for measures
-      '<[datasource].[usr:FIELD:qk]>'   for calculated measures
 
     Qualifier key:
       none = no aggregation (dimension)
       sum  = SUM aggregation (native measure)
       usr  = user calculation (calculated field)
       nk   = nominal key, ok = ordinal key, qk = quantitative key
+
+    Returns:
+        The fully-qualified form with proper qualifiers like:
+          '<[datasource].[none:FIELD:nk]>'  for dimensions (nominal)
+          '<[datasource].[none:FIELD:ok]>'  for dimensions (ordinal)
+          '<[datasource].[sum:FIELD:qk]>'   for measures
+          '<[datasource].[usr:FIELD:qk]>'   for calculated measures
     """
     # Already fully qualified with qualifier?
     if simple_name.startswith("<[") and "].[" in simple_name:
@@ -109,7 +118,9 @@ def _resolve_field_ref(simple_name: str, root) -> str:
     return simple_name
 
 
-def _build_tooltip_xml(tooltip_lines: List[dict], root) -> etree._Element:
+def _build_tooltip_xml(
+    tooltip_lines: list[dict[Any, Any]], root: etree._Element
+) -> etree._Element:
     """Build a <customized-tooltip> element from structured tooltip_lines.
 
     Each line in tooltip_lines contains 'segments' — a list of dicts with:
@@ -118,6 +129,9 @@ def _build_tooltip_xml(tooltip_lines: List[dict], root) -> etree._Element:
         fontcolor: str — Hex color like '#787878'
         fontname: str — Font name like 'Tableau Bold'
         fontsize: str — Font size like '9'
+
+    Returns:
+        The new `<customized-tooltip>` element, not yet attached to a worksheet.
     """
     nsmap = {"user": "http://www.tableausoftware.com/xml/user"}
     ct = etree.Element("customized-tooltip", nsmap=nsmap)
@@ -162,13 +176,13 @@ def _build_tooltip_xml(tooltip_lines: List[dict], root) -> etree._Element:
 
 @mcp.tool(
     name="tableau_set_tooltip",
-    annotations={
-        "title": "Set Worksheet Tooltip",
-        "readOnlyHint": False,
-        "destructiveHint": False,
-        "idempotentHint": False,
-        "openWorldHint": False,
-    },
+    annotations=ToolAnnotations(
+        title="Set Worksheet Tooltip",
+        readOnlyHint=False,
+        destructiveHint=False,
+        idempotentHint=False,
+        openWorldHint=False,
+    ),
 )
 async def tableau_set_tooltip(params: SetTooltipInput) -> str:
     """Set or replace a customized tooltip on a worksheet.
@@ -225,9 +239,10 @@ async def tableau_set_tooltip(params: SetTooltipInput) -> str:
         existing = ws.find(".//customized-tooltip")
         if existing is not None:
             parent = existing.getparent()
-            idx = list(parent).index(existing)
-            parent.remove(existing)
-            parent.insert(idx, new_tooltip)
+            if parent is not None:
+                idx = list(parent).index(existing)
+                parent.remove(existing)
+                parent.insert(idx, new_tooltip)
             action = "Replaced existing"
         else:
             # Insert into the first <pane> element under <table>
@@ -264,10 +279,10 @@ async def tableau_set_tooltip(params: SetTooltipInput) -> str:
             f"✅ {action} tooltip on worksheet **{params.worksheet_name}**.\n\n"
             f"**{total_lines} lines** with **{total_segments} text segments** total.\n\n"
             f"**Formatting features used:** "
-            f"{'bold, ' if any(s.get('bold') for l in params.tooltip_lines for s in l.get('segments', [])) else ''}"
-            f"{'fontcolor, ' if any(s.get('fontcolor') for l in params.tooltip_lines for s in l.get('segments', [])) else ''}"
-            f"{'fontname, ' if any(s.get('fontname') for l in params.tooltip_lines for s in l.get('segments', [])) else ''}"
-            f"{'fontsize' if any(s.get('fontsize') for l in params.tooltip_lines for s in l.get('segments', [])) else ''}"
+            f"{'bold, ' if any(s.get('bold') for line in params.tooltip_lines for s in line.get('segments', [])) else ''}"
+            f"{'fontcolor, ' if any(s.get('fontcolor') for line in params.tooltip_lines for s in line.get('segments', [])) else ''}"
+            f"{'fontname, ' if any(s.get('fontname') for line in params.tooltip_lines for s in line.get('segments', [])) else ''}"
+            f"{'fontsize' if any(s.get('fontsize') for line in params.tooltip_lines for s in line.get('segments', [])) else ''}"
             f"\n\n**Important:** Call `tableau_save_workbook` to persist this change."
         )
 
@@ -282,7 +297,7 @@ class ListTooltipsInput(BaseModel):
     filepath: str = Field(
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
-    worksheet_name: Optional[str] = Field(
+    worksheet_name: str | None = Field(
         default=None,
         description="Optional: show tooltip for a specific worksheet only.",
     )
@@ -290,13 +305,25 @@ class ListTooltipsInput(BaseModel):
     @field_validator("filepath")
     @classmethod
     def validate_filepath(cls, v: str) -> str:
+        """Check that the path names a .twb or .twbx file.
+
+        Returns:
+            The unchanged path.
+
+        Raises:
+            ValueError: If the path has another extension.
+        """
         if not v.endswith((".twb", ".twbx")):
             raise ValueError("File must be a .twb or .twbx file")
         return v
 
 
 def _extract_tooltip_text(elem: etree._Element) -> str:
-    """Recursively extract text from a formatted-text or run element."""
+    """Recursively extract text from a formatted-text or run element.
+
+    Returns:
+        The text of `elem` and all its descendants, tails included.
+    """
     parts = []
     if elem.text:
         parts.append(elem.text)
@@ -309,13 +336,13 @@ def _extract_tooltip_text(elem: etree._Element) -> str:
 
 @mcp.tool(
     name="tableau_list_tooltips",
-    annotations={
-        "title": "List All Worksheet Tooltips",
-        "readOnlyHint": True,
-        "destructiveHint": False,
-        "idempotentHint": True,
-        "openWorldHint": False,
-    },
+    annotations=ToolAnnotations(
+        title="List All Worksheet Tooltips",
+        readOnlyHint=True,
+        destructiveHint=False,
+        idempotentHint=True,
+        openWorldHint=False,
+    ),
 )
 async def tableau_list_tooltips(params: ListTooltipsInput) -> str:
     """Extract and display tooltip configurations for all worksheets.

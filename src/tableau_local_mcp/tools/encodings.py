@@ -1,10 +1,6 @@
-# mypy: ignore-errors
-# ruff: noqa: B007, D101, D103, F541, UP006, UP035, UP045
-# pylint: disable=f-string-without-interpolation,unused-variable
 """MCP tools that add and remove worksheet encodings and set color palettes and legends."""
 
 import os
-from typing import List, Optional
 
 from lxml import etree
 from pydantic import BaseModel, Field
@@ -16,6 +12,8 @@ from tableau_local_mcp.xml_helpers import _find_column_in_ds, _find_ws_datasourc
 
 
 class AddEncodingInput(BaseModel):
+    """Input for placing a field on an encoding shelf of a worksheet."""
+
     filepath: str = Field(
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
@@ -28,11 +26,11 @@ class AddEncodingInput(BaseModel):
         ...,
         description="Field to place on the encoding shelf (e.g., 'Profit', 'Category')",
     )
-    aggregation: Optional[str] = Field(
+    aggregation: str | None = Field(
         default=None,
         description="Aggregation: 'sum', 'avg', 'min', 'max', 'count', 'countd', 'median', 'none'. Auto-detected if omitted.",
     )
-    datasource_name: Optional[str] = Field(
+    datasource_name: str | None = Field(
         default=None, description="Datasource name (auto-detects from worksheet)"
     )
 
@@ -45,6 +43,11 @@ class AddEncodingInput(BaseModel):
     ),
 )
 async def tableau_add_encoding(params: AddEncodingInput) -> str:
+    """Place a field on an encoding shelf of a worksheet.
+
+    Returns:
+        Markdown confirmation, or a one-line error message.
+    """
     try:
         tree = _parse_workbook(params.filepath)
         root = tree.getroot()
@@ -180,6 +183,8 @@ async def tableau_add_encoding(params: AddEncodingInput) -> str:
 
 
 class RemoveEncodingInput(BaseModel):
+    """Input for clearing an encoding shelf of a worksheet."""
+
     filepath: str = Field(
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
@@ -195,6 +200,11 @@ class RemoveEncodingInput(BaseModel):
     description="Remove a field from a worksheet encoding shelf (Color, Size, Label, Detail, Tooltip, Shape).",
 )
 async def tableau_remove_encoding(params: RemoveEncodingInput) -> str:
+    """Clear an encoding shelf of a worksheet.
+
+    Returns:
+        Markdown confirmation, or a one-line message when nothing was found or on error.
+    """
     try:
         tree = _parse_workbook(params.filepath)
         root = tree.getroot()
@@ -229,11 +239,13 @@ async def tableau_remove_encoding(params: RemoveEncodingInput) -> str:
 
 
 class SetColorPaletteInput(BaseModel):
+    """Input for setting a worksheet's mark color or color palette."""
+
     filepath: str = Field(
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
     worksheet_name: str = Field(..., description="Name of the worksheet")
-    palette_name: Optional[str] = Field(
+    palette_name: str | None = Field(
         default=None,
         description="Built-in palette name (e.g., 'tableau10_0', 'blue_10_0', 'orange_10_0', 'green_10_0', 'seattle-grays-5_0', 'superfishel-stone-10_0')",
     )
@@ -241,11 +253,11 @@ class SetColorPaletteInput(BaseModel):
         default="ordered-sequential",
         description="Palette type: 'ordered-sequential', 'ordered-diverging'",
     )
-    custom_colors: Optional[List[str]] = Field(
+    custom_colors: list[str] | None = Field(
         default=None,
         description="List of hex colors (e.g., ['#1f77b4', '#ff7f0e']). First color also sets default mark color.",
     )
-    mark_color: Optional[str] = Field(
+    mark_color: str | None = Field(
         default=None,
         description="Set the default mark color (hex, e.g., '#4e79a7'). Works even without a color encoding field.",
     )
@@ -260,6 +272,11 @@ class SetColorPaletteInput(BaseModel):
     ),
 )
 async def tableau_set_color_palette(params: SetColorPaletteInput) -> str:
+    """Set a worksheet's mark color or color palette.
+
+    Returns:
+        Markdown list of the changes, or a one-line message when nothing changed or on error.
+    """
     try:
         tree = _parse_workbook(params.filepath)
         root = tree.getroot()
@@ -345,7 +362,7 @@ async def tableau_set_color_palette(params: SetColorPaletteInput) -> str:
                             # Remove existing map entries
                             for mp in enc.findall("map"):
                                 enc.remove(mp)
-                            for i, color in enumerate(params.custom_colors):
+                            for color in params.custom_colors:
                                 mp = etree.SubElement(enc, "map")
                                 mp.set("to", color)
                             changes.append(
@@ -374,13 +391,15 @@ async def tableau_set_color_palette(params: SetColorPaletteInput) -> str:
             f"✅ Updated colors on worksheet **{params.worksheet_name}**\n\n"
             + "\n".join(f"- {c}" for c in changes)
             + "\n\n"
-            f"**Important:** Call `tableau_save_workbook` to persist this change."
+            "**Important:** Call `tableau_save_workbook` to persist this change."
         )
     except Exception as e:
         return f"Error: {type(e).__name__}: {e}"
 
 
 class SetLegendInput(BaseModel):
+    """Input for showing or hiding a worksheet legend."""
+
     filepath: str = Field(
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
@@ -396,6 +415,11 @@ class SetLegendInput(BaseModel):
     description="Show or hide a legend (color, size, shape) on a worksheet.",
 )
 async def tableau_set_legend(params: SetLegendInput) -> str:
+    """Show or hide a worksheet legend.
+
+    Returns:
+        Markdown confirmation, or a one-line error message.
+    """
     try:
         tree = _parse_workbook(params.filepath)
         root = tree.getroot()

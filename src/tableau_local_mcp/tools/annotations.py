@@ -1,12 +1,9 @@
-# mypy: ignore-errors
-# ruff: noqa: D101, D103, DOC201, F541, F841, UP045
-# pylint: disable=f-string-without-interpolation,unused-variable
 """MCP tools that add and remove reference lines and annotations and add totals."""
 
 import os
-from typing import Optional
 
 from lxml import etree
+from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
@@ -16,6 +13,8 @@ from tableau_local_mcp.xml_helpers import _find_column_in_ds, _find_ws_datasourc
 
 
 class AddReferenceLineInput(BaseModel):
+    """Input for adding a reference line to a worksheet."""
+
     filepath: str = Field(
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
@@ -27,31 +26,31 @@ class AddReferenceLineInput(BaseModel):
         default="average",
         description="Formula: 'average', 'median', 'min', 'max', 'sum', 'total', 'custom'",
     )
-    custom_value: Optional[float] = Field(
+    custom_value: float | None = Field(
         default=None, description="For 'custom': the fixed value for the line"
     )
     label_type: str = Field(
         default="automatic",
         description="Label: 'automatic', 'custom', 'value', 'computation', 'none'",
     )
-    label_text: Optional[str] = Field(
+    label_text: str | None = Field(
         default=None, description="Custom label text (use <Value> for computed value)"
     )
     scope: str = Field(
         default="per-table", description="Scope: 'per-table', 'per-pane', 'per-cell'"
     )
-    line_color: Optional[str] = Field(
+    line_color: str | None = Field(
         default=None, description="Line color hex (e.g., '#ff0000')"
     )
-    fill_above: Optional[str] = Field(
+    fill_above: str | None = Field(
         default=None,
         description="Fill color above line (hex). Use '#00000000' for transparent.",
     )
-    fill_below: Optional[str] = Field(
+    fill_below: str | None = Field(
         default=None,
         description="Fill color below line (hex). Use '#00000000' for transparent.",
     )
-    datasource_name: Optional[str] = Field(
+    datasource_name: str | None = Field(
         default=None, description="Datasource name (auto-detects)"
     )
 
@@ -64,6 +63,11 @@ class AddReferenceLineInput(BaseModel):
     ),
 )
 async def tableau_add_reference_line(params: AddReferenceLineInput) -> str:
+    """Add a reference line to a worksheet.
+
+    Returns:
+        Markdown confirmation, or a one-line error message.
+    """
     try:
         tree = _parse_workbook(params.filepath)
         root = tree.getroot()
@@ -88,7 +92,6 @@ async def tableau_add_reference_line(params: AddReferenceLineInput) -> str:
             return f"Error: Field '{params.axis_field}' not found."
 
         col_name = field_col.get("name", "").strip("[]")
-        role = field_col.get("role", "measure")
         axis_qualified = f"[{ds_name}].[sum:{col_name}:qk]"
 
         # Count existing reference lines for unique ID
@@ -152,11 +155,13 @@ async def tableau_add_reference_line(params: AddReferenceLineInput) -> str:
 
 
 class RemoveReferenceLineInput(BaseModel):
+    """Input for removing reference lines from a worksheet."""
+
     filepath: str = Field(
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
     worksheet_name: str = Field(..., description="Name of the worksheet")
-    refline_id: Optional[str] = Field(
+    refline_id: str | None = Field(
         default=None,
         description="Reference line ID to remove (e.g., 'refline0'). If None, removes all.",
     )
@@ -167,6 +172,11 @@ class RemoveReferenceLineInput(BaseModel):
     description="Remove a reference line from a worksheet by ID, or remove all reference lines.",
 )
 async def tableau_remove_reference_line(params: RemoveReferenceLineInput) -> str:
+    """Remove reference lines from a worksheet.
+
+    Returns:
+        Markdown confirmation, or a one-line message when nothing was found or on error.
+    """
     try:
         tree = _parse_workbook(params.filepath)
         root = tree.getroot()
@@ -182,11 +192,13 @@ async def tableau_remove_reference_line(params: RemoveReferenceLineInput) -> str
         removed = 0
         for rl in ws.findall(".//reference-line"):
             if params.refline_id is None or rl.get("id") == params.refline_id:
-                rl.getparent().remove(rl)
+                parent = rl.getparent()
+                if parent is not None:
+                    parent.remove(rl)
                 removed += 1
 
         if removed == 0:
-            return f"No reference lines found to remove."
+            return "No reference lines found to remove."
 
         _workbook_cache[os.path.expanduser(params.filepath)] = tree
         return (
@@ -198,6 +210,8 @@ async def tableau_remove_reference_line(params: RemoveReferenceLineInput) -> str
 
 
 class AddAnnotationInput(BaseModel):
+    """Input for adding an annotation to a worksheet."""
+
     filepath: str = Field(
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
@@ -206,14 +220,10 @@ class AddAnnotationInput(BaseModel):
     annotation_type: str = Field(
         default="area", description="Type: 'point', 'mark', 'area'"
     )
-    x: Optional[float] = Field(
-        default=None, description="X position (0.0-1.0 normalized)"
-    )
-    y: Optional[float] = Field(
-        default=None, description="Y position (0.0-1.0 normalized)"
-    )
-    font_size: Optional[str] = Field(default=None, description="Font size (e.g., '10')")
-    font_color: Optional[str] = Field(default=None, description="Font color hex")
+    x: float | None = Field(default=None, description="X position (0.0-1.0 normalized)")
+    y: float | None = Field(default=None, description="Y position (0.0-1.0 normalized)")
+    font_size: str | None = Field(default=None, description="Font size (e.g., '10')")
+    font_color: str | None = Field(default=None, description="Font color hex")
 
 
 @mcp.tool(
@@ -221,6 +231,11 @@ class AddAnnotationInput(BaseModel):
     description="Add a text annotation (point, mark, or area) to a worksheet.",
 )
 async def tableau_add_annotation(params: AddAnnotationInput) -> str:
+    """Add an annotation to a worksheet.
+
+    Returns:
+        Markdown confirmation, or a one-line error message.
+    """
     try:
         tree = _parse_workbook(params.filepath)
         root = tree.getroot()
@@ -271,11 +286,13 @@ async def tableau_add_annotation(params: AddAnnotationInput) -> str:
 
 
 class RemoveAnnotationInput(BaseModel):
+    """Input for removing annotations from a worksheet."""
+
     filepath: str = Field(
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
     worksheet_name: str = Field(..., description="Name of the worksheet")
-    text_match: Optional[str] = Field(
+    text_match: str | None = Field(
         default=None, description="Text to match for removal. None removes all."
     )
 
@@ -285,6 +302,11 @@ class RemoveAnnotationInput(BaseModel):
     description="Remove annotations from a worksheet. Specify text_match to remove a specific one, or omit to remove all.",
 )
 async def tableau_remove_annotation(params: RemoveAnnotationInput) -> str:
+    """Remove annotations from a worksheet.
+
+    Returns:
+        Markdown confirmation, or a one-line message when nothing matched or on error.
+    """
     try:
         tree = _parse_workbook(params.filepath)
         root = tree.getroot()
@@ -365,10 +387,10 @@ def _insert_in_table_order(table: etree._Element, tag: str) -> etree._Element:
 
 @mcp.tool(
     name="tableau_add_totals",
-    annotations={
-        "title": "Add Grand Totals",
-        "readOnlyHint": False,
-    },
+    annotations=ToolAnnotations(
+        title="Add Grand Totals",
+        readOnlyHint=False,
+    ),
 )
 async def tableau_add_totals(params: AddTotalsInput) -> str:
     """Safely inject Grand Totals into a worksheet's layout schema.
@@ -376,6 +398,9 @@ async def tableau_add_totals(params: AddTotalsInput) -> str:
     This command parses the DTD order required by Tableau for the
     <table> block and injects <subtotals> and <grand-total> elements
     to ensure the XML does not become corrupt.
+
+    Returns:
+        Markdown summary of the row and column totals, or a one-line error message.
     """
     try:
         tree = _parse_workbook(params.filepath)
