@@ -118,8 +118,11 @@ Calls, in this order, all on `probe.twb`:
 17. `tableau_set_tooltip`: `Sheet 1`, adding a new tooltip
 18. `tableau_list_tooltips`
 
-Before keeping the baseline, check that calls 1, 2, 4, 7 and 10 do not start with `Error`. If one
-does, adjust `PROBE_TWB` and record the baseline again; the code under `src/` stays unchanged.
+Before keeping the baseline, assert that no call output starts with `Error` (this also covers the
+`Error applying theme` and `Error setting tooltip` prefixes), and that call 11 does not return
+`No reference lines found`. This makes sure calls 9, 11–14, 16 and 17 reach the success paths that
+steps 3–5 rely on. If a check fails, adjust `PROBE_TWB` and record the baseline again; the code
+under `src/` stays unchanged.
 
 **Run:** see "Probe run command" in the summary. The first run skips ("baseline written"),
 the second passes.

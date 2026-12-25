@@ -64,7 +64,8 @@ set REQUIRE_ALL_TEXTS = True in .scratch/test_probe_issue34.py
 run probe -> passes: calls equal baseline, every difference is an ALLOWED_DUMP_DIFF entry
              with exactly the expected text, and all twelve entries are present
 probe fails -> fix the code, rerun
-copy the old -> new lines of .scratch/issue34_dump_diff.txt into the PR description
+check the summary's "Client-visible text changes" table (pr_info/steps/summary.md) against
+  .scratch/issue34_dump_diff.txt; the PR description later takes the old -> new list from that table
 full test suite green, test count unchanged; file-size check passes
 delete .scratch/test_probe_issue34.py, .scratch/issue34_baseline.json, .scratch/issue34_dump_diff.txt
 ```
