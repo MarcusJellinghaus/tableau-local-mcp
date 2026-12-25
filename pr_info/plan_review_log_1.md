@@ -22,3 +22,20 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-25
+
+**Findings**:
+
+`pr_info/steps/summary.md:68` — medium — The `--ignore-noqa` run that sets each new module's ruff header is dominated by `server.py`, which has hundreds of hits per rule (D103, ANN001 and others). The report caps the rows shown per rule, so a code that also fires in the new module can be hidden, and its header comes out too short. The step's ruff done criterion would then fail and force a fix-and-retry cycle. Instead, run the normal `run_ruff_check` (without `--ignore-noqa`) before writing the new module's header. `server.py` and `tests` are clean under their existing suppressions, so every rule it reports belongs to the new module. Keep the `--ignore-noqa` run only for trimming `server.py`'s header.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/summary.md around line 68, change how each new module's ruff header is set. Before writing it, run the normal `run_ruff_check` (without `--ignore-noqa`) over `src` and `tests`, and take the header codes from that output. `server.py` and `tests` are already clean under their existing suppressions, so every code it reports belongs to the new module. Keep the broad `--ignore-noqa` run only for trimming `server.py`'s own header.
+
+**Changes**:
+
+applied
+applied
