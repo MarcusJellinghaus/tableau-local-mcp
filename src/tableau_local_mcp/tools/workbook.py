@@ -269,7 +269,7 @@ class SaveWorkbookInput(BaseModel):
     )
     output_path: str | None = Field(
         default=None,
-        description="Optional output path. If omitted, overwrites the original (after creating a backup).",
+        description="Optional output path. If omitted, overwrites the original (after creating a backup). Must have the same extension as filepath.",
     )
     create_backup: bool = Field(
         default=True, description="Whether to create a .bak backup before overwriting"
@@ -316,6 +316,14 @@ async def tableau_save_workbook(params: SaveWorkbookInput) -> str:
     """
     try:
         filepath = os.path.expanduser(params.filepath)
+        output = (
+            os.path.expanduser(params.output_path) if params.output_path else filepath
+        )
+        # The validator limits filepath to lowercase .twb / .twbx.
+        ext = os.path.splitext(filepath)[1]
+        if os.path.splitext(output)[1].lower() != ext:
+            return f"Error: output_path must end in '{ext}', like the workbook. Nothing was written."
+
         tree = _workbook_cache.get(filepath)
         if tree is None:
             return (
@@ -331,10 +339,6 @@ async def tableau_save_workbook(params: SaveWorkbookInput) -> str:
                 "Read the workbook again and redo the changes."
             )
 
-        output = (
-            os.path.expanduser(params.output_path) if params.output_path else filepath
-        )
-
         # Create backup
         backup_path = None
         if params.create_backup and os.path.exists(output):
@@ -342,7 +346,7 @@ async def tableau_save_workbook(params: SaveWorkbookInput) -> str:
             backup_path = f"{output}.{ts}.bak"
             shutil.copy2(output, backup_path)
 
-        if filepath.endswith(".twbx") and output.endswith(".twbx"):
+        if filepath.endswith(".twbx"):
             # TWBX is a ZIP archive — we need to replace the .twb inside it
             # Use the backup (or original) as the source ZIP
             source_zip = backup_path if backup_path else filepath
