@@ -10,7 +10,7 @@ from lxml import etree
 
 from tableau_local_mcp import server
 from tableau_local_mcp.tools import hyper as hyper_tools
-from tableau_local_mcp.tools import parameters
+from tableau_local_mcp.tools import parameters, sets
 
 COUNT_SQL = 'SELECT COUNT(*) FROM "public"."t"'
 FORMAT_XPATH = (
@@ -35,8 +35,8 @@ CASES = [
         id="parameter",
     ),
     pytest.param(
-        server.tableau_add_set,
-        server.AddSetInput,
+        sets.tableau_add_set,
+        sets.AddSetInput,
         {"set_name": "West Only", "field_name": "Region", "members": ["West"]},
         ".//datasource[@name='federated.sales']/group[@caption='West Only']",
         id="set",
