@@ -11,7 +11,7 @@ from pathlib import Path
 from lxml import etree
 from tableauhyperapi import Connection, CreateMode
 
-from tableau_local_mcp import app, server, state
+from tableau_local_mcp import app, hyper_engine, server, state
 
 EXPECTED_TOOL_COUNT = 80
 DELETE_SQL = 'DELETE FROM "public"."t" WHERE "Credit Limit" > 10'
@@ -171,7 +171,7 @@ def test_twbx_save_keeps_other_archive_entries(twbx_path: Path) -> None:
 def test_query_hyper(tmp_path: Path) -> None:
     path = tmp_path / "data.hyper"
     with (
-        server._get_hyper_process() as hyper,
+        hyper_engine._get_hyper_process() as hyper,
         Connection(hyper.endpoint, str(path), CreateMode.CREATE) as connection,
     ):
         connection.execute_command('CREATE TABLE "public"."t" ("n" INTEGER)')
@@ -192,7 +192,7 @@ def test_query_hyper_does_not_change_the_hyper_file(credit_limit_hyper: Path) ->
     assert _query(credit_limit_hyper, DELETE_SQL) == "Query returned 0 rows."
     assert credit_limit_hyper.read_bytes() == original
     with (
-        server._get_hyper_process() as hyper,
+        hyper_engine._get_hyper_process() as hyper,
         Connection(hyper.endpoint, str(credit_limit_hyper)) as connection,
     ):
         assert connection.execute_scalar_query(COUNT_SQL) == 50
@@ -218,7 +218,7 @@ def test_query_hyper_sees_changed_twbx_extract(
 
     small = tmp_path / "small.hyper"
     with (
-        server._get_hyper_process() as hyper,
+        hyper_engine._get_hyper_process() as hyper,
         Connection(hyper.endpoint, str(small), CreateMode.CREATE) as connection,
     ):
         connection.execute_command('CREATE TABLE "public"."t" ("Credit Limit" INTEGER)')

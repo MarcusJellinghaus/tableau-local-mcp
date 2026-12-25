@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from tableauhyperapi import Connection, CreateMode
 
-from tableau_local_mcp import server, state
+from tableau_local_mcp import hyper_engine, state
 
 MINIMAL_TWB = """<?xml version='1.0' encoding='utf-8'?>
 <workbook version='18.1'>
@@ -31,7 +31,7 @@ RICH_TWB = MINIMAL_TWB.replace(
 def _write_credit_hyper(path: Path) -> None:
     """Write a .hyper with table "public"."t" whose column "Credit Limit" holds 1 to 50."""
     with (
-        server._get_hyper_process() as hyper,
+        hyper_engine._get_hyper_process() as hyper,
         Connection(hyper.endpoint, str(path), CreateMode.CREATE) as connection,
     ):
         connection.execute_command('CREATE TABLE "public"."t" ("Credit Limit" INTEGER)')
