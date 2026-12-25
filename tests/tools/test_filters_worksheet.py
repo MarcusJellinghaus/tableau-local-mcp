@@ -199,6 +199,21 @@ def test_remove_by_name_removes_quick_table_calc_filter(
     assert _columns(path) == [f"[{_DS}].[pcto:sum:Sales Target:qk]"]
 
 
+def test_remove_measure_names_filter(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    path = write_twb(
+        _twb(
+            "          <filter class='categorical' column='[:Measure Names]' />\n"
+            + _filter("none:Region:nk")
+        )
+    )
+    reply = _remove(run_tool, path, "Measure Names")
+
+    assert not reply.startswith("Error"), reply
+    assert _columns(path) == [f"[{_DS}].[none:Region:nk]"]
+
+
 # --- tableau_add_relative_date_filter ---------------------------------------
 
 

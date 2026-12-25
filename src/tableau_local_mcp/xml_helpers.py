@@ -406,13 +406,14 @@ def _ref_matches_field(ds: etree._Element, column_ref: str, field_name: str) -> 
     derivation and however many prefixes it has (``pcto:sum:name:qk``). A full
     ``prefix:name:suffix`` input matches only that exact form. The datasource
     part is never matched, neither in ``column_ref`` nor in a fully qualified
-    ``field_name`` such as one copied from the workbook.
+    ``field_name`` such as one copied from the workbook. A leading ``:``, as in
+    Tableau's ``[:Measure Names]``, is not part of the name.
 
     Returns:
         True when ``column_ref`` refers to the field.
     """
-    last = column_ref.rsplit("].[", 1)[-1].strip("[]").lower()
-    wanted = field_name.rsplit("].[", 1)[-1].strip("[] ")
+    last = column_ref.rsplit("].[", 1)[-1].strip("[]").lstrip(":").lower()
+    wanted = field_name.rsplit("].[", 1)[-1].strip("[] ").lstrip(":")
     if wanted.count(":") >= 2:
         return last == wanted.lower()
     col = _find_column_in_ds(ds, wanted, ignore_case=True)

@@ -171,6 +171,12 @@ def test_ref_matches_field_several_prefixes() -> None:
     )
 
 
+def test_ref_matches_field_measure_names_form() -> None:
+    assert _ref_matches_field(_MATCH_DS, "[:Measure Names]", "Measure Names")
+    assert _ref_matches_field(_MATCH_DS, "[:Measure Names]", "[:Measure Names]")
+    assert not _ref_matches_field(_MATCH_DS, "[:Measure Names]", "Measure")
+
+
 def test_ref_matches_field_unknown_name() -> None:
     assert _ref_matches_field(_MATCH_DS, "[ds].[none:Foo:nk]", "Foo")
 
