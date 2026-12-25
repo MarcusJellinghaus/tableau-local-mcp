@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from tableau_local_mcp import state
+from tableau_local_mcp.tools import calc_fields as cf
 from tableau_local_mcp.tools import field_organization as fo
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
@@ -97,6 +98,22 @@ def test_table_calculation_is_valid(
         field_name="Running",
         formula="RUNNING_SUM(SUM([Amount]))",
         addressing=addressing,
+    )
+    assert not reply.startswith("Error"), reply
+    assert schema_errors(workbook_with_sheet) == []
+
+
+def test_calculated_field_is_valid(
+    workbook_with_sheet: Path,
+    schema_errors: SchemaErrors,
+    run_tool: Callable[..., str],
+) -> None:
+    reply = run_tool(
+        cf.tableau_add_calculated_field,
+        cf.AddCalculatedFieldInput,
+        filepath=str(workbook_with_sheet),
+        field_name="Double",
+        formula="[Amount] * 2",
     )
     assert not reply.startswith("Error"), reply
     assert schema_errors(workbook_with_sheet) == []
