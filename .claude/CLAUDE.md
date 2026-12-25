@@ -80,7 +80,7 @@ Sibling repos are readable in full via the reference tools and `git` with `refer
 
 ## Code quality checks
 
-Tests run with `run_pytest_check`; there is no formatter or linter yet. mypy and ruff report many existing findings in `src/tableau_local_mcp/server.py`. Don't fix or reformat code you weren't asked to change.
+Tests run with `run_pytest_check`. ruff (lint and format), mypy (strict) and pylint are configured in `pyproject.toml`; new code passes them without exceptions. The legacy module `src/tableau_local_mcp/server.py` carries its exceptions as header lines; don't fix its findings unless asked.
 
 After a code change, check the behaviour you changed with a [scratch probe](#scratch-probes).
 
@@ -113,7 +113,7 @@ git add / rebase / push --force-with-lease
 
 **Compact diff:** use `mcp__mcp-workspace__git` for code review. Has compact diff built-in with exclude pattern support.
 
-**Before every commit:** don't run a formatter; commit with `mcp__mcp-workspace__git_commit`.
+**Before every commit:** run `mcp__mcp-tools-py__run_format_code`, then commit with `mcp__mcp-workspace__git_commit`.
 
 **Bash discipline:** no `cd` prefix, no `git -C` — commands already run in the project directory. Don't chain approved with unapproved commands. Run them separately.
 

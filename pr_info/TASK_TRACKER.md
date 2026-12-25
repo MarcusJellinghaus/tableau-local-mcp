@@ -49,9 +49,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 5: Turn on mcp-coder's default checks and formatting — [step_5.md](./steps/step_5.md)
 
-- [ ] Implementation: delete the bindings table and set `format_code = true` in `mcp-coder.toml`; update the stale tooling lines in `.claude/CLAUDE.md` (tests + production code)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation: delete the bindings table and set `format_code = true` in `mcp-coder.toml`; update the stale tooling lines in `.claude/CLAUDE.md` (tests + production code)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ## Pull Request
 

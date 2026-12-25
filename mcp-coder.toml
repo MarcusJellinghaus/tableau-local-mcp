@@ -1,18 +1,10 @@
 # mcp-coder settings.
 
 [tool.mcp-coder]
-# Off until the project declares a formatter: formatting would rewrite all of server.py.
-format_code = false
+format_code = true
 
 [tool.mcp-coder.toolkit]
 toolkit = "mcp-tools-py"
-
-# No automatic checks yet: there are no tests, and mypy/ruff only look in src/ and tests/.
-[tool.mcp-coder.toolkit.bindings]
-implement_task = []
-implement_final = []
-rebase = []
-rebase_automated = []
 
 [tool.mcp-coder.setup]
 steps = [
