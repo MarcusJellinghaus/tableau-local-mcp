@@ -16,3 +16,20 @@ tasks
 
 applied
 applied
+
+## Round 2 — 2026-12-25
+
+**Findings**:
+
+`pr_info/steps/summary.md:68` — medium — The test-count check says to "record" the passed-test count before step 1 but not where. Steps 2–7 likely run in separate sessions and cannot see that number, so they cannot check "count unchanged". Fix: each step runs the full suite before its move and compares the passed count after it. Alternatively, write the baseline into a plan file in step 1.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/summary.md (around line 68), reword the test-count check so each step can verify it without a number from an earlier session: each step runs the full suite before its move, records the passed count, and confirms the passed count is the same after the move.
+
+**Changes**:
+
+applied
+applied
