@@ -27,9 +27,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 See [step_1.md](./steps/step_1.md)
 
-- [ ] Implementation (scratch probe + baseline on unchanged code, then `worksheets_create.py` clean-up)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (scratch probe + baseline on unchanged code, then `worksheets_create.py` clean-up)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 2: Clean up `worksheets_modify.py`
 
