@@ -23,6 +23,31 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ## Tasks
 
-<!-- Tasks populated from pr_info/steps/ by prepare_task_tracker -->
+### Step 1: Baseline probe, then clean `models_common.py` — [step_1.md](./steps/step_1.md)
+
+- [ ] Implementation (scratch probe and baselines first, then `models_common.py` clean-up)
+- [ ] Quality checks — fix all issues
+- [ ] Commit message prepared
+
+### Step 2: Clean `workbook_io.py` — [step_2.md](./steps/step_2.md)
+
+- [ ] Implementation (probe run + `workbook_io.py` clean-up)
+- [ ] Quality checks — fix all issues
+- [ ] Commit message prepared
+
+### Step 3: Clean `hyper_engine.py` — [step_3.md](./steps/step_3.md)
+
+- [ ] Implementation (probe run + `hyper_engine.py` clean-up)
+- [ ] Quality checks — fix all issues
+- [ ] Commit message prepared
+
+### Step 4: Clean `xml_helpers.py`, update CLAUDE.md, final verification — [step_4.md](./steps/step_4.md)
+
+- [ ] Implementation (`xml_helpers.py` clean-up, CLAUDE.md sentence, final verification, scratch probe files deleted)
+- [ ] Quality checks — fix all issues
+- [ ] Commit message prepared
 
 ## Pull Request
+
+- [ ] PR review: review the full branch diff against the base branch
+- [ ] PR summary prepared (states that no client-visible text changed, naming the `list_tools()` probe that matched its step-1 baseline as the proof)
