@@ -49,9 +49,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 5: Clean up `tooltips.py`, final verification — [step_5.md](./steps/step_5.md)
 
-- [ ] Implementation (`tooltips.py` clean-up, probe passes with `REQUIRE_ALL_TEXTS = True`, probe files deleted)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (`tooltips.py` clean-up, probe passes with `REQUIRE_ALL_TEXTS = True`, probe files deleted)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ## Pull Request
 
