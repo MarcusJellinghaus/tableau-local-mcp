@@ -1,0 +1,477 @@
+# mypy: ignore-errors
+# ruff: noqa: D101, D103, DOC201, F541, UP006, UP035, UP045
+# pylint: disable=f-string-without-interpolation
+"""MCP tools that add and remove worksheet filters, including relative date filters."""
+
+import os
+from typing import List, Optional
+
+from lxml import etree
+from pydantic import BaseModel, ConfigDict, Field
+
+from tableau_local_mcp.app import mcp
+from tableau_local_mcp.state import _workbook_cache
+from tableau_local_mcp.workbook_io import _parse_workbook
+from tableau_local_mcp.xml_helpers import (
+    _find_column_in_ds,
+    _find_ws_datasource,
+    _resolve_field_full,
+)
+
+
+class AddWorksheetFilterInput(BaseModel):
+    """Input for adding a filter to a worksheet."""
+
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    filepath: str = Field(
+        ..., min_length=1, description="Absolute path to a .twb or .twbx file"
+    )
+    worksheet_name: str = Field(
+        ..., min_length=1, description="Name of the worksheet to add the filter to"
+    )
+    field_name: str = Field(
+        ...,
+        min_length=1,
+        description="Field to filter on (e.g., 'Region', 'Order Date', 'Sales')",
+    )
+    filter_type: str = Field(
+        default="categorical",
+        description="'categorical' for dimension filters, 'quantitative' for numeric/date range filters",
+    )
+    mode: str = Field(
+        default="include",
+        description=(
+            "For categorical: 'include' (keep only listed values), "
+            "'exclude' (remove listed values), 'all' (show all - quick filter). "
+            "For quantitative: 'range' (min+max), 'min' (min only), 'max' (max only)"
+        ),
+    )
+    values: Optional[List[str]] = Field(
+        default=None,
+        description="Values to include/exclude for categorical filters (e.g., ['East', 'West'])",
+    )
+    min_value: Optional[str] = Field(
+        default=None,
+        description="Minimum value for quantitative filters (e.g., '1000', '#2022-01-01#' for dates)",
+    )
+    max_value: Optional[str] = Field(
+        default=None,
+        description="Maximum value for quantitative filters (e.g., '50000', '#2025-12-31#' for dates)",
+    )
+    datasource_name: Optional[str] = Field(
+        default=None,
+        description="Datasource name. If omitted and only one datasource exists, it is used automatically.",
+    )
+
+
+@mcp.tool(
+    name="tableau_add_worksheet_filter",
+    annotations={
+        "title": "Add a Filter to a Worksheet",
+        "readOnlyHint": False,
+    },
+)
+async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
+    """Add a categorical or quantitative filter to a worksheet.
+
+    Supports:
+    - Categorical include: keep only specified values
+    - Categorical exclude: remove specified values
+    - Categorical all: show all values (useful for quick filter display)
+    - Quantitative range: filter by min/max numeric or date range
+    - Quantitative min/max: filter by single bound
+
+    Call tableau_save_workbook afterwards to persist.
+    """
+    try:
+        tree = _parse_workbook(params.filepath)
+        root = tree.getroot()
+        nsmap = {"user": "http://www.tableausoftware.com/xml/user"}
+
+        # Find the worksheet
+        ws = None
+        for w in root.findall(".//worksheet"):
+            if w.get("name") == params.worksheet_name:
+                ws = w
+                break
+        if ws is None:
+            available = [w.get("name", "") for w in root.findall(".//worksheet")]
+            return f"Error: Worksheet '{params.worksheet_name}' not found. Available: {', '.join(available)}"
+
+        # Find the <view> element inside <table>
+        table = ws.find(".//table")
+        if table is None:
+            return f"Error: Worksheet '{params.worksheet_name}' has no <table> element."
+        view = table.find("view")
+        if view is None:
+            view = etree.SubElement(table, "view")
+
+        # Resolve datasource
+        datasources = [
+            ds
+            for ds in root.findall("./datasources/datasource")
+            if ds.get("name", "") != "Parameters"
+        ]
+        if not datasources:
+            return "Error: No datasources found in workbook."
+
+        ds_elem = None
+        if params.datasource_name:
+            for ds in datasources:
+                if (
+                    ds.get("name") == params.datasource_name
+                    or ds.get("caption") == params.datasource_name
+                ):
+                    ds_elem = ds
+                    break
+            if ds_elem is None:
+                names = [
+                    f"{ds.get('caption', '')} ({ds.get('name', '')})"
+                    for ds in datasources
+                ]
+                return f"Datasource not found. Available: {', '.join(names)}"
+        elif len(datasources) == 1:
+            ds_elem = datasources[0]
+        else:
+            names = [
+                f"{ds.get('caption', '')} ({ds.get('name', '')})" for ds in datasources
+            ]
+            return f"Multiple datasources. Please specify datasource_name. Available: {', '.join(names)}"
+
+        ds_name = ds_elem.get("name", "")
+
+        # Resolve the field
+        info = _resolve_field_full(params.field_name, ds_elem, ds_name)
+        if info is None:
+            return (
+                f"Error: Could not resolve field '{params.field_name}' in datasource."
+            )
+
+        qualified_ref = info["qualified_ref"]
+        qualified_name = info["qualified_name"]
+
+        # Check if filter already exists for this field — remove it first
+        for existing in view.findall("filter"):
+            if existing.get("column") == qualified_ref:
+                view.remove(existing)
+
+        # Build the filter element
+        filter_type = params.filter_type.lower()
+        mode = params.mode.lower()
+
+        if filter_type == "categorical":
+            filt = etree.SubElement(view, "filter", nsmap=nsmap)
+            filt.set("class", "categorical")
+            filt.set("column", qualified_ref)
+
+            if mode == "all":
+                # Show all values — quick filter
+                gf = etree.SubElement(filt, "groupfilter")
+                gf.set("function", "level-members")
+                gf.set("level", qualified_name)
+                gf.set("{http://www.tableausoftware.com/xml/user}ui-enumeration", "all")
+                gf.set(
+                    "{http://www.tableausoftware.com/xml/user}ui-marker", "enumerate"
+                )
+                desc = f"all values (quick filter)"
+
+            elif mode == "include":
+                if not params.values:
+                    return "Error: 'values' required for categorical include filter."
+
+                if len(params.values) == 1:
+                    # Single value — use member function
+                    gf = etree.SubElement(filt, "groupfilter")
+                    gf.set("function", "member")
+                    gf.set("level", qualified_name)
+                    gf.set("member", params.values[0])
+                    gf.set(
+                        "{http://www.tableausoftware.com/xml/user}ui-domain", "relevant"
+                    )
+                    gf.set(
+                        "{http://www.tableausoftware.com/xml/user}ui-enumeration",
+                        "inclusive",
+                    )
+                    gf.set(
+                        "{http://www.tableausoftware.com/xml/user}ui-marker",
+                        "enumerate",
+                    )
+                else:
+                    # Multiple values — use union
+                    gf = etree.SubElement(filt, "groupfilter")
+                    gf.set("function", "union")
+                    gf.set(
+                        "{http://www.tableausoftware.com/xml/user}ui-domain", "database"
+                    )
+                    gf.set(
+                        "{http://www.tableausoftware.com/xml/user}ui-enumeration",
+                        "inclusive",
+                    )
+                    gf.set(
+                        "{http://www.tableausoftware.com/xml/user}ui-marker",
+                        "enumerate",
+                    )
+                    for val in params.values:
+                        member = etree.SubElement(gf, "groupfilter")
+                        member.set("function", "member")
+                        member.set("level", qualified_name)
+                        member.set("member", val)
+                desc = f"include {len(params.values)} values: {', '.join(params.values[:5])}"
+                if len(params.values) > 5:
+                    desc += f"... (+{len(params.values) - 5} more)"
+
+            elif mode == "exclude":
+                if not params.values:
+                    return "Error: 'values' required for categorical exclude filter."
+
+                gf = etree.SubElement(filt, "groupfilter")
+                gf.set("function", "except")
+                gf.set("{http://www.tableausoftware.com/xml/user}ui-domain", "database")
+                gf.set(
+                    "{http://www.tableausoftware.com/xml/user}ui-enumeration",
+                    "inclusive",
+                )
+                gf.set(
+                    "{http://www.tableausoftware.com/xml/user}ui-marker", "enumerate"
+                )
+
+                # All members
+                all_members = etree.SubElement(gf, "groupfilter")
+                all_members.set("function", "level-members")
+                all_members.set("level", qualified_name)
+
+                # Members to exclude
+                if len(params.values) == 1:
+                    exc = etree.SubElement(gf, "groupfilter")
+                    exc.set("function", "member")
+                    exc.set("level", qualified_name)
+                    exc.set("member", params.values[0])
+                else:
+                    exc_union = etree.SubElement(gf, "groupfilter")
+                    exc_union.set("function", "union")
+                    for val in params.values:
+                        member = etree.SubElement(exc_union, "groupfilter")
+                        member.set("function", "member")
+                        member.set("level", qualified_name)
+                        member.set("member", val)
+
+                desc = f"exclude {len(params.values)} values: {', '.join(params.values[:5])}"
+                if len(params.values) > 5:
+                    desc += f"... (+{len(params.values) - 5} more)"
+            else:
+                return f"Error: Unknown mode '{mode}' for categorical filter. Use 'include', 'exclude', or 'all'."
+
+        elif filter_type == "quantitative":
+            filt = etree.SubElement(view, "filter", nsmap=nsmap)
+            filt.set("class", "quantitative")
+            filt.set("column", qualified_ref)
+            filt.set("included-values", "in-range")
+
+            if mode == "range":
+                if not params.min_value or not params.max_value:
+                    return "Error: Both 'min_value' and 'max_value' required for quantitative range filter."
+                mn = etree.SubElement(filt, "min")
+                mn.text = params.min_value
+                mx = etree.SubElement(filt, "max")
+                mx.text = params.max_value
+                desc = f"range {params.min_value} to {params.max_value}"
+
+            elif mode == "min":
+                if not params.min_value:
+                    return "Error: 'min_value' required for quantitative min filter."
+                filt.set("included-values", "in-range")
+                mn = etree.SubElement(filt, "min")
+                mn.text = params.min_value
+                desc = f"min {params.min_value}"
+
+            elif mode == "max":
+                if not params.max_value:
+                    return "Error: 'max_value' required for quantitative max filter."
+                filt.set("included-values", "in-range")
+                mx = etree.SubElement(filt, "max")
+                mx.text = params.max_value
+                desc = f"max {params.max_value}"
+
+            else:
+                return f"Error: Unknown mode '{mode}' for quantitative filter. Use 'range', 'min', or 'max'."
+
+        else:
+            return f"Error: Unknown filter_type '{filter_type}'. Use 'categorical' or 'quantitative'."
+
+        # Cache modified tree
+        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+
+        return (
+            f"✅ Added **{filter_type}** filter to worksheet **{params.worksheet_name}**\n\n"
+            f"**Field:** {params.field_name}\n"
+            f"**Column:** `{qualified_ref}`\n"
+            f"**Filter:** {desc}\n\n"
+            f"**Important:** Call `tableau_save_workbook` to persist this change."
+        )
+
+    except Exception as e:
+        return f"Error adding filter: {type(e).__name__}: {e}"
+
+
+class RemoveWorksheetFilterInput(BaseModel):
+    filepath: str = Field(
+        ..., description="Absolute path to a .twb or .twbx file", min_length=1
+    )
+    worksheet_name: str = Field(..., description="Name of the worksheet")
+    field_name: Optional[str] = Field(
+        default=None,
+        description="Field name of filter to remove. If None, removes all filters.",
+    )
+
+
+@mcp.tool(
+    name="tableau_remove_worksheet_filter",
+    description="Remove a filter from a worksheet. Specify field_name to remove specific filter, or omit to remove all.",
+)
+async def tableau_remove_worksheet_filter(params: RemoveWorksheetFilterInput) -> str:
+    try:
+        tree = _parse_workbook(params.filepath)
+        root = tree.getroot()
+
+        ws = None
+        for w in root.findall(".//worksheet"):
+            if w.get("name") == params.worksheet_name:
+                ws = w
+                break
+        if ws is None:
+            return f"Error: Worksheet '{params.worksheet_name}' not found."
+
+        removed = 0
+        for filt in ws.findall(".//filter"):
+            if params.field_name:
+                col = filt.get("column", "")
+                if params.field_name in col or params.field_name.lower() in col.lower():
+                    filt.getparent().remove(filt)
+                    removed += 1
+            else:
+                filt.getparent().remove(filt)
+                removed += 1
+
+        if removed == 0:
+            return f"No matching filters found."
+
+        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        return (
+            f"✅ Removed {removed} filter(s) from **{params.worksheet_name}**\n\n"
+            f"**Important:** Call `tableau_save_workbook` to persist this change."
+        )
+    except Exception as e:
+        return f"Error: {type(e).__name__}: {e}"
+
+
+class AddRelativeDateFilterInput(BaseModel):
+    filepath: str = Field(
+        ..., description="Absolute path to a .twb or .twbx file", min_length=1
+    )
+    worksheet_name: str = Field(..., description="Name of the worksheet")
+    field_name: str = Field(..., description="Date field name (e.g., 'Order Date')")
+    period_type: str = Field(
+        ..., description="Period: 'years', 'quarters', 'months', 'weeks', 'days'"
+    )
+    range_type: str = Field(
+        ...,
+        description="Range: 'last' (last N), 'next' (next N), 'current', 'todate' (year/quarter/month to date), 'lastn', 'nextn'",
+    )
+    range_n: Optional[int] = Field(
+        default=None,
+        description="Number of periods for 'lastn'/'nextn' (e.g., 3 for last 3 months)",
+    )
+    include_null: bool = Field(default=False, description="Include null dates")
+    datasource_name: Optional[str] = Field(
+        default=None, description="Datasource (auto if only one)"
+    )
+
+
+@mcp.tool(
+    name="tableau_add_relative_date_filter",
+    description=(
+        "Add a relative date filter (Last N months, YTD, current quarter, etc.). "
+        "Supports: last/next/current/todate/lastn/nextn with years/quarters/months/weeks/days."
+    ),
+)
+async def tableau_add_relative_date_filter(params: AddRelativeDateFilterInput) -> str:
+    try:
+        tree = _parse_workbook(params.filepath)
+        root = tree.getroot()
+
+        ws = None
+        for w in root.findall(".//worksheet"):
+            if w.get("name") == params.worksheet_name:
+                ws = w
+                break
+        if ws is None:
+            return f"Error: Worksheet '{params.worksheet_name}' not found."
+
+        ds, ds_name = _find_ws_datasource(root, ws)
+        if ds is None:
+            return "Error: Cannot determine datasource."
+
+        col = _find_column_in_ds(ds, params.field_name)
+        if col is None:
+            return f"Error: Field '{params.field_name}' not found."
+
+        col_name = col.get("name", "").strip("[]")
+        qualified = f"[{ds_name}].[none:{col_name}:nk]"
+
+        period_map = {
+            "years": "years",
+            "quarters": "quarters",
+            "months": "months",
+            "weeks": "weeks",
+            "days": "days",
+        }
+        period = period_map.get(params.period_type.lower())
+        if not period:
+            return f"Error: Invalid period. Use: {', '.join(period_map.keys())}"
+
+        table = ws.find(".//table")
+        if table is None:
+            return "Error: No table element."
+
+        view = table.find("view")
+        if view is None:
+            view = etree.SubElement(table, "view")
+
+        # Create filter element
+        filt = etree.SubElement(view, "filter")
+        filt.set("class", "relative-date")
+        filt.set("column", qualified)
+        filt.set("first-period", params.range_type.lower())
+        filt.set("include-future", "true")
+        filt.set("include-null", str(params.include_null).lower())
+        filt.set("last-period", params.range_type.lower())
+        filt.set("period-type", period)
+
+        if params.range_n and params.range_type.lower() in (
+            "lastn",
+            "nextn",
+            "last",
+            "next",
+        ):
+            filt.set("range-n", str(params.range_n))
+            filt.set(
+                "range-type",
+                "lastn" if "last" in params.range_type.lower() else "nextn",
+            )
+        elif params.range_type.lower() == "current":
+            filt.set("range-type", "current")
+        elif params.range_type.lower() == "todate":
+            filt.set("range-type", "todate")
+
+        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        desc = f"{params.range_type}"
+        if params.range_n:
+            desc = f"last {params.range_n} {params.period_type}"
+        return (
+            f"✅ Added relative date filter on **{params.field_name}**: **{desc}**\n\n"
+            f"**Worksheet:** {params.worksheet_name}\n\n"
+            f"**Important:** Call `tableau_save_workbook` to persist."
+        )
+    except Exception as e:
+        return f"Error: {type(e).__name__}: {e}"
