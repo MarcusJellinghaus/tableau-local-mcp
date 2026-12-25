@@ -1,0 +1,150 @@
+"""tableau_apply_theme: checks every name first, changes nothing without settings."""
+
+import asyncio
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import pytest
+from lxml import etree
+
+from tableau_local_mcp import state
+from tableau_local_mcp.tools.dashboards import (
+    CreateDashboardInput,
+    tableau_create_dashboard,
+)
+from tableau_local_mcp.tools.themes import ApplyThemeInput, tableau_apply_theme
+
+
+@pytest.fixture
+def workbook(sheet_workbook: Callable[..., Path]) -> Path:
+    """Sheet 1 with Amount on Rows and Region on Columns."""
+    return sheet_workbook(["Amount"], ["Region"])
+
+
+def _apply(path: Path, **kwargs: Any) -> str:
+    params = ApplyThemeInput.model_validate(
+        {"filepath": str(path), "theme_name": "Test", **kwargs}
+    )
+    reply: str = asyncio.run(tableau_apply_theme(params))
+    return reply
+
+
+def _dashboard(path: Path, name: str, title: str | None = None) -> etree._Element:
+    params = CreateDashboardInput.model_validate(
+        {
+            "filepath": str(path),
+            "dashboard_name": name,
+            "worksheets": [{"worksheet_name": "Sheet 1"}],
+            "title": title,
+        }
+    )
+    reply = asyncio.run(tableau_create_dashboard(params))
+    assert not reply.startswith("Error")
+    for dash in _root(path).findall(".//dashboard"):
+        if dash.get("name") == name:
+            return dash
+    raise AssertionError(f"dashboard {name} not created")
+
+
+def _root(path: Path) -> etree._Element:
+    return state._workbook_cache[str(path)].getroot()
+
+
+def _dump(path: Path) -> bytes:
+    return etree.tostring(_root(path))
+
+
+def _sheet_backgrounds(path: Path) -> list[etree._Element]:
+    ws = _root(path).find(".//worksheet[@name='Sheet 1']")
+    assert ws is not None
+    return ws.findall("table/style/style-rule/format[@attr='background-color']")
+
+
+def _dashboard_colour(dash: etree._Element) -> str | None:
+    fmt = dash.find(
+        "style/style-rule[@element='dashboard']/format[@attr='background-color']"
+    )
+    return None if fmt is None else fmt.get("value")
+
+
+def test_no_settings_changes_nothing(workbook: Path) -> None:
+    _apply(workbook, background_color="#111111")
+    assert _sheet_backgrounds(workbook)
+    before = _dump(workbook)
+    assert _apply(workbook) == "No theme properties were provided."
+    assert _sheet_backgrounds(workbook)
+    assert _dump(workbook) == before
+
+
+def test_header_font_alone_is_a_setting(workbook: Path) -> None:
+    reply = _apply(workbook, header_font_family="Inter")
+    assert "No theme properties" not in reply
+    assert "Header Font → Inter" in reply
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        pytest.param({"dashboard_name": "Nope"}, id="unknown-dashboard"),
+        pytest.param(
+            {"dashboard_name": "Nope", "dashboard_background_color": "#222222"},
+            id="unknown-dashboard-with-colour",
+        ),
+        pytest.param(
+            {"dashboard_background_color": "#222222"}, id="colour-without-dashboard"
+        ),
+        pytest.param(
+            {"worksheet_names": ["Sheet 1", "Nope"]}, id="one-unknown-worksheet"
+        ),
+    ],
+)
+def test_errors_change_nothing(workbook: Path, kwargs: dict[str, Any]) -> None:
+    _dashboard(workbook, "Dash")
+    _apply(workbook, background_color="#111111")
+    before = _dump(workbook)
+    reply = _apply(workbook, background_color="#333333", **kwargs)
+    assert reply.startswith("Error: ")
+    assert _dump(workbook) == before
+
+
+def test_dashboard_name_without_colour_is_ignored(workbook: Path) -> None:
+    _dashboard(workbook, "Dash")
+    before = _dump(workbook)
+    reply = _apply(workbook, dashboard_name="Dash")
+    assert "Error:" not in reply
+    assert _dump(workbook) == before
+
+
+def test_dashboard_colour_alone_purges_sheet_backgrounds(workbook: Path) -> None:
+    dash = _dashboard(workbook, "Dash")
+    _apply(workbook, background_color="#111111")
+    reply = _apply(
+        workbook, dashboard_name="Dash", dashboard_background_color="#222222"
+    )
+    assert "Dashboard BG → #222222" in reply
+    assert _sheet_backgrounds(workbook) == []
+    assert _dashboard_colour(dash) == "#222222"
+
+
+def test_dashboard_name_with_quote(workbook: Path) -> None:
+    dash = _dashboard(workbook, "Bob's")
+    reply = _apply(
+        workbook, dashboard_name="Bob's", dashboard_background_color="#222222"
+    )
+    assert "Error" not in reply
+    assert _dashboard_colour(dash) == "#222222"
+
+
+def test_new_dashboard_style_goes_after_layout_options(workbook: Path) -> None:
+    dash = _dashboard(workbook, "Dash", title="Hello")
+    style = dash.find("style")
+    assert style is not None
+    dash.remove(style)
+    _apply(workbook, dashboard_name="Dash", dashboard_background_color="#222222")
+    layout = dash.find("layout-options")
+    assert layout is not None
+    new_style = layout.getnext()
+    assert new_style is not None
+    assert new_style.tag == "style"
+    assert _dashboard_colour(dash) == "#222222"
