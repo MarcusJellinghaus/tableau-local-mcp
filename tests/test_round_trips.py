@@ -10,6 +10,7 @@ from lxml import etree
 
 from tableau_local_mcp import server
 from tableau_local_mcp.tools import (
+    dashboards,
     encodings,
     formatting,
     parameters,
@@ -55,8 +56,8 @@ CASES = [
         id="worksheet",
     ),
     pytest.param(
-        server.tableau_create_dashboard,
-        server.CreateDashboardInput,
+        dashboards.tableau_create_dashboard,
+        dashboards.CreateDashboardInput,
         {"dashboard_name": "Overview", "worksheets": [{"worksheet_name": "Sheet 1"}]},
         ".//dashboard[@name='Overview']//zone[@name='Sheet 1']",
         id="dashboard",
