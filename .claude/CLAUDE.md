@@ -80,7 +80,7 @@ Sibling repos are readable in full via the reference tools and `git` with `refer
 
 ## Code quality checks
 
-Tests run with `run_pytest_check`. ruff (lint and format), mypy (strict) and pylint are configured in `pyproject.toml`; new code passes them without exceptions. The modules under `tools/` carry their exceptions as header lines; don't fix their findings unless asked.
+Tests run with `run_pytest_check`. ruff (lint and format), mypy (strict) and pylint are configured in `pyproject.toml`; new code passes them without exceptions.
 
 After a code change, check the behaviour you changed with a [scratch probe](#scratch-probes).
 
