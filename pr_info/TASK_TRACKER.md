@@ -51,9 +51,9 @@ See [step_3.md](./steps/step_3.md)
 
 See [step_4.md](./steps/step_4.md)
 
-- [ ] Implementation: `analysis_visuals.py` header removed and findings fixed
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation: `analysis_visuals.py` header removed and findings fixed
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 5: Clean up `hyper.py`; final verification
 
