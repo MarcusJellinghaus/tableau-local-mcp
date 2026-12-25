@@ -1,10 +1,10 @@
 [project]
 name = "tableau-local-mcp"
-version = "1.0.0"
+dynamic = ["version"]
 description = "MCP server for reading, modifying, and querying Tableau workbook files locally"
 readme = "README.md"
 license = {text = "MIT"}
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 authors = [
     {name = "Evgeny Ovchar"}
 ]
@@ -14,7 +14,6 @@ classifiers = [
     "Intended Audience :: Developers",
     "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
@@ -28,17 +27,26 @@ dependencies = [
     "tableauhyperapi>=0.0.19000",
 ]
 
+[project.optional-dependencies]
+dev = ["pytest", "pytest-json-report"]
+
 [project.urls]
-Homepage = "https://github.com/evgenyovchar/tableau-local-mcp"
-Repository = "https://github.com/evgenyovchar/tableau-local-mcp"
-Issues = "https://github.com/evgenyovchar/tableau-local-mcp/issues"
+Homepage = "https://github.com/MarcusJellinghaus/tableau-local-mcp"
+Repository = "https://github.com/MarcusJellinghaus/tableau-local-mcp"
+Issues = "https://github.com/MarcusJellinghaus/tableau-local-mcp/issues"
 
 [project.scripts]
-tableau-local-mcp = "server:main"
+tableau-local-mcp = "tableau_local_mcp.__main__:main"
 
 [build-system]
-requires = ["setuptools>=68.0", "wheel"]
+requires = ["setuptools>=68.0", "setuptools-scm>=8", "wheel"]
 build-backend = "setuptools.build_meta"
 
-[tool.setuptools]
-py-modules = ["server"]
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools_scm]
+fallback_version = "0.0.0"
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]

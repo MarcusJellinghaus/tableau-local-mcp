@@ -11,7 +11,7 @@ from pathlib import Path
 from lxml import etree
 from tableauhyperapi import Connection, CreateMode
 
-import server
+from tableau_local_mcp import server
 
 EXPECTED_TOOL_COUNT = 80
 DELETE_SQL = 'DELETE FROM "public"."t" WHERE "Credit Limit" > 10'

@@ -2,7 +2,7 @@
 
 A [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server that enables AI assistants like Claude to programmatically read, modify, and query Tableau workbook files (`.twb` and `.twbx`) on your local filesystem.
 
-![Python](https://img.shields.io/badge/Python-3.10+-blue?logo=python&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.11+-blue?logo=python&logoColor=white)
 ![MCP](https://img.shields.io/badge/MCP-1.0+-green)
 ![License](https://img.shields.io/badge/License-MIT-yellow)
 ![Tools](https://img.shields.io/badge/Tools-80-purple)
@@ -148,7 +148,7 @@ This MCP Server provides an extensive set of 80 tools categorized by their funct
 
 ## Prerequisites
 
-- **Python 3.10+**
+- **Python 3.11+**
 - **Tableau Hyper API** — requires a compatible OS (macOS, Windows, or Linux x86_64)
 - **Claude Desktop** (or any MCP-compatible client)
 
@@ -159,7 +159,7 @@ This MCP Server provides an extensive set of 80 tools categorized by their funct
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/Evgenzh2007/tableau-local-mcp.git
+git clone https://github.com/MarcusJellinghaus/tableau-local-mcp.git
 cd tableau-local-mcp
 ```
 
@@ -179,6 +179,8 @@ pip install .
 
 After updating the checkout, run `pip install .` again: the command runs an installed copy.
 
+For development (tests), install with `pip install ".[dev]"`.
+
 ### 4. Verify installation
 
 ```bash
@@ -186,7 +188,9 @@ tableau-local-mcp
 # Should start the MCP server via stdio (will wait for input from an MCP client)
 ```
 
-To run from the checkout instead, use `pip install -r requirements.txt`, then `python server.py`.
+`python -m tableau_local_mcp` starts the same server.
+
+To run from the checkout instead, use `pip install -e .`, then `python -m tableau_local_mcp`.
 
 ---
 
@@ -250,14 +254,14 @@ Once configured, you can interact with Tableau workbooks through natural languag
 ## How It Works
 
 ```
-Claude Desktop ←→ MCP Protocol (stdio) ←→ server.py
-                                              │
-                                    ┌─────────┼─────────┐
-                                    │         │         │
-                                  lxml    Hyper API   Python
-                                    │         │       stdlib
-                              .twb/.twbx   .hyper    zipfile
-                              XML editing  SQL query  archive
+Claude Desktop ←→ MCP Protocol (stdio) ←→ src/tableau_local_mcp/server.py
+                                                         │
+                                               ┌─────────┼─────────┐
+                                               │         │         │
+                                             lxml    Hyper API   Python
+                                               │         │       stdlib
+                                         .twb/.twbx   .hyper    zipfile
+                                         XML editing  SQL query  archive
 ```
 
 - **XML Modification**: Uses `lxml` to parse and modify Tableau's XML structure inside `.twb` files. Handles the specific XML schema requirements for each element type.
@@ -280,8 +284,13 @@ Claude Desktop ←→ MCP Protocol (stdio) ←→ server.py
 
 ```
 tableau-local-mcp/
-├── server.py           # MCP server with all 80 tools
-├── requirements.txt    # Python dependencies
+├── src/tableau_local_mcp/
+│   ├── __init__.py     # Package marker
+│   ├── __main__.py     # Entry point: python -m tableau_local_mcp
+│   └── server.py       # MCP server with all 80 tools
+├── tests/              # pytest suite
+├── docs/               # Architecture notes
+├── pyproject.toml      # Package metadata and dependencies
 ├── README.md           # This file
 ├── LICENSE             # MIT License
 └── .gitignore          # Python/OS gitignore
@@ -291,7 +300,7 @@ tableau-local-mcp/
 
 ## Tech Stack
 
-- **Python 3.10+** — server runtime
+- **Python 3.11+** — server runtime
 - **[MCP SDK](https://github.com/modelcontextprotocol/python-sdk)** (`mcp`) — Model Context Protocol framework
 - **[lxml](https://lxml.de/)** — fast XML parsing and manipulation
 - **[Tableau Hyper API](https://help.tableau.com/current/api/hyper_api/en-us/index.html)** — SQL queries on `.hyper` extract files

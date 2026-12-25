@@ -1,4 +1,4 @@
-# mcp-coder settings. Kept out of pyproject.toml so that upstream files stay unchanged.
+# mcp-coder settings.
 
 [tool.mcp-coder]
 # Off until the project declares a formatter: formatting would rewrite all of server.py.
@@ -15,10 +15,7 @@ rebase = []
 rebase_automated = []
 
 [tool.mcp-coder.setup]
-# Replaces the default install, which fails on the build backend named in pyproject.toml.
 steps = [
   { name = "venv", argv = ["uv", "venv", "--allow-existing", "--python", "3.11", ".venv"] },
-  # mcp<2: server.py imports mcp.server.fastmcp, which mcp 2.x removed.
-  # pytest, pytest-json-report: needed by run_pytest_check, also for scratch probes.
-  { name = "deps", argv = ["uv", "pip", "install", "--python", ".venv", "-r", "requirements.txt", "mcp<2", "pytest", "pytest-json-report"], inputs = ["requirements.txt"] },
+  { name = "deps", argv = ["uv", "pip", "install", "--python", ".venv", "-e", ".[dev]"], inputs = ["pyproject.toml"] },
 ]

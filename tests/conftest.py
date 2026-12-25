@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from tableauhyperapi import Connection, CreateMode
 
-import server
+from tableau_local_mcp import server
 
 MINIMAL_TWB = """<?xml version='1.0' encoding='utf-8'?>
 <workbook version='18.1'>

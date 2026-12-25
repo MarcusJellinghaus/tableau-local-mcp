@@ -14,7 +14,7 @@ from typing import Any
 
 import pytest
 
-import server
+from tableau_local_mcp import server
 
 SNAPSHOT = Path(__file__).with_name("tool_snapshot.json")
 

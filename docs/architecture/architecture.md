@@ -3,7 +3,7 @@
 `/implementation_review` checks changes against this file.
 
 An MCP server (stdio) that lets an AI assistant read, modify and query Tableau workbooks on the local
-disk. Everything is in `server.py`: the `FastMCP` instance, pydantic input models, caches, helpers and
+disk. Everything is in `src/tableau_local_mcp/server.py`: the `FastMCP` instance, pydantic input models, caches, helpers and
 80 tools.
 
 ## Data flow

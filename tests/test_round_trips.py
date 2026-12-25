@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 from lxml import etree
 
-import server
+from tableau_local_mcp import server
 
 COUNT_SQL = 'SELECT COUNT(*) FROM "public"."t"'
 FORMAT_XPATH = ".//column[@name='[Amount]']/format[@attr='format-string'][@value='$#,##0']"
