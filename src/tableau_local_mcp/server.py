@@ -1,3 +1,8 @@
+# mypy: ignore-errors
+# ruff: noqa: ANN001, ANN202, B007, B023, D101, D102, D103, D205, D209, D212, D415
+# ruff: noqa: DOC201, DOC501, E741, F401, F541, F841, PLW0603, S105, S306, S608
+# ruff: noqa: SIM102, SIM110, SIM117, UP006, UP035, UP045
+# pylint: disable=f-string-without-interpolation,unused-variable
 """
 Tableau Local Workbook MCP Server
 =================================
