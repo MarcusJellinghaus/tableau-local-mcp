@@ -28,3 +28,20 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-25
+
+**Findings**:
+
+pr_info/steps/step_5.md:44 — medium — Step 5 edits test code (annotations, inline `# type: ignore[...]` / `# noqa` / `# pylint: disable` comments) but never runs the formatter before its commit. During step 5, `.claude/CLAUDE.md` still says "Before every commit: don't run a formatter", and `format_code` stays false until step 6. Unformatted output then fails the new `ruff-format` CI job on that commit, and it also fails step 6's check-only format run (`pr_info/steps/step_6.md:74`), which gives no fix path. Fix: add `run_format_code(target_directories=["tests"])` to step 5's ALGORITHM before the re-run of the checks, and say it overrides the CLAUDE.md line that step 6 replaces.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_5.md (around line 44), add `run_format_code(target_directories=["tests"])` to the ALGORITHM after the test-code edits and before the checks are re-run. Add a note that this overrides the `.claude/CLAUDE.md` line "Before every commit: don't run a formatter", which step 6 replaces. Without it, step 5's commit fails the new `ruff-format` CI job and step 6's check-only format run.
+
+**Changes**:
+
+applied
+applied
