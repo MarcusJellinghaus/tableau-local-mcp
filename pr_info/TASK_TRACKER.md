@@ -43,9 +43,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 4: Move combo chart tool to `worksheets_combo` — [step_4.md](./steps/step_4.md)
 
-- [ ] Implementation: move the 2 symbols to `tools/worksheets_combo.py`, add header lines and docstring, restore the registration block with `worksheets_combo` (must match `summary.md`), remove banner (keep the Tier 4 banner)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation: move the 2 symbols to `tools/worksheets_combo.py`, add header lines and docstring, restore the registration block with `worksheets_combo` (must match `summary.md`), remove banner (keep the Tier 4 banner)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ## Pull Request
 
