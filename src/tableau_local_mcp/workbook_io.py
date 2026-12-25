@@ -63,9 +63,9 @@ def _resolve_twb_path(filepath: str) -> tuple[str, str | None]:
         # Extract the .twb from inside the .twbx zip
         tmpdir = tempfile.mkdtemp(prefix="tableau_mcp_")
         with zipfile.ZipFile(filepath, "r") as z:
-            twb_name = _twb_entry_name(z)
-            z.extract(twb_name, tmpdir)
-            return os.path.join(tmpdir, twb_name), filepath
+            # extract() cleans "..", drive letters and a leading "/" from the entry name,
+            # so its returned path stays inside tmpdir; a raw join of the name would not.
+            return z.extract(_twb_entry_name(z), tmpdir), filepath
     return filepath, None
 
 
@@ -119,7 +119,12 @@ def _parse_workbook(filepath: str) -> etree._ElementTree:
         raise FileNotFoundError(f"File not found: {filepath}")
 
     twb_path, _ = _resolve_twb_path(filepath)
-    parser = etree.XMLParser(remove_blank_text=False, strip_cdata=False)
+    parser = etree.XMLParser(
+        remove_blank_text=False,
+        strip_cdata=False,
+        resolve_entities=False,
+        no_network=True,
+    )
     tree = etree.parse(twb_path, parser)
     context.workbooks[filepath] = tree
     context.disk_state[filepath] = (stamp, _tree_hash(tree))

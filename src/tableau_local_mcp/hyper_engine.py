@@ -66,7 +66,8 @@ def _resolve_hyper_path(filepath: str) -> str:
                 f"Contents: {', '.join(z.namelist()[:10])}"
             )
         tmpdir = tempfile.mkdtemp(prefix="tableau_hyper_")
-        z.extract(hyper_names[0], tmpdir)
-        hyper_path = os.path.join(tmpdir, hyper_names[0])
+        # extract() cleans "..", drive letters and a leading "/" from the entry name,
+        # so its returned path stays inside tmpdir; a raw join of the name would not.
+        hyper_path = z.extract(hyper_names[0], tmpdir)
         context.hyper_extracts[filepath] = (hyper_path, stamp)
         return hyper_path

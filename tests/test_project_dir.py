@@ -7,6 +7,7 @@ import json
 import os
 import pkgutil
 import sys
+import tempfile
 import zipfile
 from collections.abc import Callable, Coroutine
 from pathlib import Path
@@ -18,9 +19,14 @@ from pydantic import BaseModel
 
 import tableau_local_mcp.tools
 from tableau_local_mcp import app, server, state  # noqa: F401
+from tableau_local_mcp.hyper_engine import _resolve_hyper_path
 from tableau_local_mcp.models_common import DatasourceSelector
 from tableau_local_mcp.tools import calc_fields, hyper, workbook
-from tableau_local_mcp.workbook_io import _check_path
+from tableau_local_mcp.workbook_io import (
+    _check_path,
+    _parse_workbook,
+    _resolve_twb_path,
+)
 
 Tool = Callable[[Any], Coroutine[Any, Any, str]]
 
@@ -194,3 +200,74 @@ def test_all_tools_with_a_filepath_refuse_outside_paths(
         reply = asyncio.run(fn(params))
         assert reply.startswith("Error"), f"{name}: {reply}"
         assert str(state.context.project_dir) in reply, f"{name}: {reply}"
+
+
+def _crafted_archive(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    ext: str,
+    which: str,
+    content: bytes,
+) -> tuple[Path, Path]:
+    """A .twbx whose only `ext` entry has a crafted name, and a decoy where a raw join would land.
+
+    Returns:
+        (archive, extract folder that the patched `tempfile.mkdtemp` hands out).
+    """
+    extract = tmp_path / "a" / "b" / "extract"
+    extract.mkdir(parents=True)
+    monkeypatch.setattr(tempfile, "mkdtemp", lambda *args, **kwargs: str(extract))
+    decoy = tmp_path / "a" / f"decoy{ext}"
+    decoy.write_bytes(b"decoy")
+    entry = f"../../decoy{ext}" if which == "dotdot" else decoy.as_posix()
+    archive = tmp_path / "crafted.twbx"
+    with zipfile.ZipFile(archive, "w") as z:
+        z.writestr(entry, content)
+    return archive, extract
+
+
+@pytest.mark.parametrize("which", ["dotdot", "absolute"])
+def test_resolve_twb_path_keeps_crafted_entry_inside(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, which: str
+) -> None:
+    archive, extract = _crafted_archive(
+        tmp_path, monkeypatch, ".twb", which, MINIMAL_TWB.encode("utf-8")
+    )
+
+    twb_path, original = _resolve_twb_path(str(archive))
+
+    assert original == str(archive)
+    assert Path(twb_path).resolve().is_relative_to(extract.resolve())
+    assert Path(twb_path).read_text(encoding="utf-8") == MINIMAL_TWB
+
+
+@pytest.mark.parametrize("which", ["dotdot", "absolute"])
+def test_resolve_hyper_path_keeps_crafted_entry_inside(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    session_credit_hyper: Path,
+    which: str,
+) -> None:
+    content = session_credit_hyper.read_bytes()
+    archive, extract = _crafted_archive(tmp_path, monkeypatch, ".hyper", which, content)
+
+    hyper_path = _resolve_hyper_path(str(archive))
+
+    assert Path(hyper_path).resolve().is_relative_to(extract.resolve())
+    assert Path(hyper_path).read_bytes() == content
+
+
+def test_parser_does_not_expand_entities(tmp_path: Path) -> None:
+    """Internal entities stay unexpanded: lxml would resolve them by default."""
+    declaration, rest = MINIMAL_TWB.split("\n", 1)
+    rest = rest.replace(
+        "<workbook version='18.1'>",
+        "<workbook version='18.1'>\n  <note>&secret;</note>",
+    )
+    text = f'{declaration}\n<!DOCTYPE workbook [<!ENTITY secret "EXPANDED">]>\n{rest}'
+    path = tmp_path / "entities.twb"
+    path.write_text(text, encoding="utf-8")
+
+    tree = _parse_workbook(str(path))
+
+    assert "EXPANDED" not in "".join(str(t) for t in tree.getroot().itertext())
