@@ -232,6 +232,10 @@ def test_query_hyper_sees_changed_twbx_extract(
     assert "| 10 |" in _query(twbx, COUNT_SQL)
 
 
-def test_query_hyper_limit_applies_when_sql_mentions_limit(credit_limit_hyper: Path) -> None:
-    result = _query(credit_limit_hyper, 'SELECT "Credit Limit" FROM "public"."t"', limit=5)
+def test_query_hyper_limit_applies_when_sql_mentions_limit(
+    credit_limit_hyper: Path,
+) -> None:
+    result = _query(
+        credit_limit_hyper, 'SELECT "Credit Limit" FROM "public"."t"', limit=5
+    )
     assert "**Rows returned:** 5" in result.splitlines()

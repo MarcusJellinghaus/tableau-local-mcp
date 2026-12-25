@@ -11,12 +11,16 @@ from lxml import etree
 from tableau_local_mcp import server
 
 COUNT_SQL = 'SELECT COUNT(*) FROM "public"."t"'
-FORMAT_XPATH = ".//column[@name='[Amount]']/format[@attr='format-string'][@value='$#,##0']"
+FORMAT_XPATH = (
+    ".//column[@name='[Amount]']/format[@attr='format-string'][@value='$#,##0']"
+)
 
 
 def _save(path: Path, original: bytes) -> None:
     """Save once; assert exactly one .bak next to path, holding `original`."""
-    asyncio.run(server.tableau_save_workbook(server.SaveWorkbookInput(filepath=str(path))))
+    asyncio.run(
+        server.tableau_save_workbook(server.SaveWorkbookInput(filepath=str(path)))
+    )
     assert [backup.read_bytes() for backup in path.parent.glob("*.bak")] == [original]
 
 
@@ -85,7 +89,9 @@ def test_twbx_round_trip_keeps_hyper_extract(
     asyncio.run(
         server.tableau_format_field(
             server.FormatFieldInput(
-                filepath=str(rich_twbx_path), field_name="Amount", format_string="$#,##0"
+                filepath=str(rich_twbx_path),
+                field_name="Amount",
+                format_string="$#,##0",
             )
         )
     )
@@ -108,7 +114,9 @@ def test_create_worksheet_unknown_measure_filter(rich_twb_path: Path) -> None:
     result = asyncio.run(
         server.tableau_create_worksheet(
             server.CreateWorksheetInput(
-                filepath=str(rich_twb_path), worksheet_name="Grid", measure_filter=["Nope"]
+                filepath=str(rich_twb_path),
+                worksheet_name="Grid",
+                measure_filter=["Nope"],
             )
         )
     )
@@ -145,7 +153,9 @@ def test_create_worksheet_measure_filter_round_trip(rich_twb_path: Path) -> None
     assert aggregation is not None
     assert children.index(filter_elem) < children.index(aggregation)
 
-    member = filter_elem.find("groupfilter[@function='union']/groupfilter[@function='member']")
+    member = filter_elem.find(
+        "groupfilter[@function='union']/groupfilter[@function='member']"
+    )
     assert member is not None
     assert member.get("member") == '"[federated.sales].[sum:Amount:qk]"'
     assert member.get("level") == "[:Measure Names]"

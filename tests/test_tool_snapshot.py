@@ -43,7 +43,9 @@ def _current() -> dict[str, Any]:
     return {
         tool.name: {
             "inputSchema": _strip(tool.inputSchema),
-            "annotations": tool.annotations.model_dump(exclude_none=True) if tool.annotations else None,
+            "annotations": tool.annotations.model_dump(exclude_none=True)
+            if tool.annotations
+            else None,
         }
         for tool in tools
     }
@@ -52,8 +54,14 @@ def _current() -> dict[str, Any]:
 def test_tools_match_snapshot() -> None:
     current = _current()
     if os.environ.get("UPDATE_TOOL_SNAPSHOT") == "1":
-        SNAPSHOT.write_text(json.dumps(current, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
-        pytest.fail("Wrote tests/tool_snapshot.json: review the diff, then rerun without UPDATE_TOOL_SNAPSHOT.")
+        SNAPSHOT.write_text(
+            json.dumps(current, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+            newline="\n",
+        )
+        pytest.fail(
+            "Wrote tests/tool_snapshot.json: review the diff, then rerun without UPDATE_TOOL_SNAPSHOT."
+        )
     assert current == json.loads(SNAPSHOT.read_text(encoding="utf-8"))
 
 
@@ -61,7 +69,9 @@ def test_strip_keeps_parameter_named_title() -> None:
     schema = {
         "title": "Model",
         "description": "d",
-        "properties": {"title": {"title": "Title", "description": "t", "type": "string"}},
+        "properties": {
+            "title": {"title": "Title", "description": "t", "type": "string"}
+        },
         "$defs": {"Zone": {"title": "Zone", "properties": {}}},
     }
     assert _strip(schema) == {
@@ -75,5 +85,9 @@ def test_schema_change_breaks_snapshot() -> None:
     tools = {tool.name: tool for tool in asyncio.run(server.mcp.list_tools())}
     raw = copy.deepcopy(tools["tableau_save_workbook"].inputSchema)
     raw["$defs"]["SaveWorkbookInput"]["properties"]["filepath"]["minLength"] = 2
-    expected = _strip(json.loads(SNAPSHOT.read_text(encoding="utf-8"))["tableau_save_workbook"]["inputSchema"])
+    expected = _strip(
+        json.loads(SNAPSHOT.read_text(encoding="utf-8"))["tableau_save_workbook"][
+            "inputSchema"
+        ]
+    )
     assert _strip(raw) != expected
