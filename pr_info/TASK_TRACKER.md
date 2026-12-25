@@ -51,9 +51,9 @@ See [step_3.md](./steps/step_3.md)
 
 See [step_4.md](./steps/step_4.md)
 
-- [ ] Implementation (probe rerun + `worksheets_combo.py` clean-up, confirm the eleven client-visible texts, delete scratch files)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (probe rerun + `worksheets_combo.py` clean-up, confirm the eleven client-visible texts, delete scratch files)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ## Pull Request
 

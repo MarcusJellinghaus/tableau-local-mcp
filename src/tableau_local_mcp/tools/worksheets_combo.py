@@ -1,11 +1,9 @@
-# mypy: ignore-errors
-# ruff: noqa: DOC201, UP006, UP035, UP045
 """MCP tool that creates a dual-axis combo chart worksheet."""
 
 import os
-from typing import List, Optional
 
 from lxml import etree
+from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
@@ -24,8 +22,8 @@ class CreateComboChartInput(BaseModel):
     worksheet_name: str = Field(
         ..., description="Name of the new combo chart worksheet", min_length=1
     )
-    datasource_name: Optional[str] = Field(default=None)
-    dimensions: List[str] = Field(
+    datasource_name: str | None = Field(default=None)
+    dimensions: list[str] = Field(
         ...,
         description="List of dimension fields for the columns shelf (e.g., ['Order Date'])",
     )
@@ -33,14 +31,14 @@ class CreateComboChartInput(BaseModel):
     measure_1_mark: str = Field(
         default="Bar", description="Mark type for first measure (e.g., 'Bar', 'Line')"
     )
-    measure_1_color: Optional[str] = Field(
+    measure_1_color: str | None = Field(
         default=None, description="Hex color for first measure"
     )
     measure_2: str = Field(..., description="Second measure field (e.g., 'Profit')")
     measure_2_mark: str = Field(
         default="Line", description="Mark type for second measure"
     )
-    measure_2_color: Optional[str] = Field(
+    measure_2_color: str | None = Field(
         default=None, description="Hex color for second measure"
     )
     synchronize_axes: bool = Field(
@@ -50,16 +48,18 @@ class CreateComboChartInput(BaseModel):
 
 @mcp.tool(
     name="tableau_create_combo_chart",
-    annotations={
-        "title": "Create Combo Chart (Dual Axis)",
-        "readOnlyHint": False,
-    },
+    annotations=ToolAnnotations(
+        title="Create Combo Chart (Dual Axis)", readOnlyHint=False
+    ),
 )
 async def tableau_create_combo_chart(params: CreateComboChartInput) -> str:
     """Create a new dual-axis combo chart worksheet.
 
     This constructs a worksheet with two measures on the rows shelf,
     configured as a dual axis, with independent mark types and colors.
+
+    Returns:
+        Markdown summary of the new worksheet, or a one-line error message.
     """
     try:
         tree = _parse_workbook(params.filepath)
