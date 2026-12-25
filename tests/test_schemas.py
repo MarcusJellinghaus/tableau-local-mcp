@@ -10,6 +10,7 @@ from tableau_local_mcp import state
 from tableau_local_mcp.tools import calc_fields as cf
 from tableau_local_mcp.tools import field_organization as fo
 from tableau_local_mcp.tools import filters_datasource as fd
+from tableau_local_mcp.tools import filters_worksheet as fw
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
     tableau_create_worksheet,
@@ -27,6 +28,7 @@ TWB = """<?xml version='1.0' encoding='utf-8'?>
     <datasource caption='Sales' inline='true' name='federated.sales' version='{version}'>
       <column caption='Amount' datatype='real' name='[Amount]' role='measure' type='quantitative' />
       <column caption='Region' datatype='string' name='[Region]' role='dimension' type='nominal' />
+      <column caption='Order Date' datatype='date' name='[Order Date]' role='dimension' type='ordinal' />
     </datasource>
   </datasources>
   <worksheets />
@@ -138,6 +140,55 @@ def test_datasource_filter_is_valid(
         filepath=str(workbook_with_sheet),
         field_name=field,
         **criteria,
+    )
+    assert not reply.startswith("Error"), reply
+    assert schema_errors(workbook_with_sheet) == []
+
+
+def test_worksheet_filter_is_valid(
+    workbook_with_sheet: Path,
+    schema_errors: SchemaErrors,
+    run_tool: Callable[..., str],
+) -> None:
+    reply = run_tool(
+        fw.tableau_add_worksheet_filter,
+        fw.AddWorksheetFilterInput,
+        filepath=str(workbook_with_sheet),
+        worksheet_name="Sheet 1",
+        field_name="Region",
+        values=["East"],
+    )
+    assert not reply.startswith("Error"), reply
+    assert schema_errors(workbook_with_sheet) == []
+
+
+@pytest.mark.parametrize(
+    ("range_type", "range_n"),
+    [
+        ("last", 3),
+        ("lastn", 3),
+        ("next", 3),
+        ("nextn", 3),
+        ("current", None),
+        ("todate", None),
+    ],
+)
+def test_relative_date_filter_is_valid(
+    workbook_with_sheet: Path,
+    schema_errors: SchemaErrors,
+    run_tool: Callable[..., str],
+    range_type: str,
+    range_n: int | None,
+) -> None:
+    reply = run_tool(
+        fw.tableau_add_relative_date_filter,
+        fw.AddRelativeDateFilterInput,
+        filepath=str(workbook_with_sheet),
+        worksheet_name="Sheet 1",
+        field_name="Order Date",
+        period_type="months",
+        range_type=range_type,
+        range_n=range_n,
     )
     assert not reply.startswith("Error"), reply
     assert schema_errors(workbook_with_sheet) == []
