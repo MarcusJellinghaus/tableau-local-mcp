@@ -62,6 +62,9 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
     Returns:
         Markdown confirmation, or an error message.
     """
+    layout = params.layout.lower()
+    if layout not in ("vertical", "horizontal", "custom"):
+        return "Error: layout must be 'vertical', 'horizontal' or 'custom'."
     try:
         tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
@@ -137,11 +140,11 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
                 zone_id_counter += 1
         else:
             # Create flow container based on layout
-            if params.layout in ("vertical", "horizontal"):
+            if layout in ("vertical", "horizontal"):
                 flow_zone = etree.SubElement(root_zone, "zone")
                 flow_zone.set("h", "100000")
                 flow_zone.set("id", str(zone_id_counter))
-                flow_dir = "vert" if params.layout == "vertical" else "horz"
+                flow_dir = "vert" if layout == "vertical" else "horz"
                 flow_zone.set("param", flow_dir)
                 flow_zone.set("type-v2", "layout-flow")
                 flow_zone.set("w", "100000")
@@ -165,7 +168,7 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
                 for i, wz in enumerate(params.worksheets):
                     ws_zone = etree.SubElement(flow_zone, "zone")
 
-                    if params.layout == "vertical":
+                    if layout == "vertical":
                         zone_h = (94000 if params.show_title else 100000) // n
                         ws_zone.set("h", str(zone_h))
                         ws_zone.set("w", "100000")
@@ -184,7 +187,7 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
                     ws_zone.set("name", wz.worksheet_name)
                     zone_id_counter += 1
 
-            elif params.layout == "custom":
+            elif layout == "custom":
                 # Title zone
                 if params.show_title:
                     title_zone = etree.SubElement(root_zone, "zone")
@@ -253,7 +256,7 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
         return (
             f"✅ Created dashboard **{params.dashboard_name}**\n\n"
             f"**Size:** {params.width} × {params.height}\n"
-            f"**Layout:** {params.layout}\n"
+            f"**Layout:** {layout}\n"
             f"**Worksheets:** {ws_list}\n"
             f"**Zones created:** {zone_id_counter - 2}\n\n"
             f"**Important:** Call `tableau_save_workbook` to persist this change."

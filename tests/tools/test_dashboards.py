@@ -185,6 +185,39 @@ def test_modify_remove_zone_ignores_devicelayout_zones(
     assert ids == ["99"]
 
 
+def _create_with_layout(path: Path, layout: str, run_tool: Callable[..., str]) -> str:
+    return run_tool(
+        tableau_create_dashboard,
+        CreateDashboardInput,
+        filepath=str(path),
+        dashboard_name="D",
+        worksheets=[{"worksheet_name": "Sheet 1"}],
+        layout=layout,
+    )
+
+
+def test_create_layout_is_case_insensitive(
+    sheet_workbook: Callable[..., Path],
+    run_tool: Callable[..., str],
+    schema_errors: Callable[[Path], list[str]],
+) -> None:
+    path = sheet_workbook(["Amount"], ["Region"])
+    reply = _create_with_layout(path, "Vertical", run_tool)
+    assert reply.startswith("✅"), reply
+    assert "**Layout:** vertical" in reply
+    assert _dashboard(path).find(".//zones//zone[@name='Sheet 1']") is not None
+    assert schema_errors(path) == []
+
+
+def test_create_unknown_layout_is_an_error(
+    sheet_workbook: Callable[..., Path], run_tool: Callable[..., str]
+) -> None:
+    path = sheet_workbook(["Amount"], ["Region"])
+    reply = _create_with_layout(path, "diagonal", run_tool)
+    assert reply == "Error: layout must be 'vertical', 'horizontal' or 'custom'."
+    assert _root(path).find(".//dashboard") is None
+
+
 def test_list_dashboards_ignores_devicelayout_zones(
     dashboard_workbook: Path, run_tool: Callable[..., str]
 ) -> None:
