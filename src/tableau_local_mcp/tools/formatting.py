@@ -79,18 +79,12 @@ async def tableau_format_field(params: FormatFieldInput) -> str:
         tree = _parse_workbook_for_edit(params.filepath)
         ds, ds_caption = _find_datasource(tree, params.datasource_name)
 
-        target_col = None
-        for col in ds.findall(".//column"):
-            caption = col.get("caption", "")
-            name = col.get("name", "").strip("[]")
-            if params.field_name.lower() in (caption.lower(), name.lower()):
-                target_col = col
-                break
-
+        target_col = _find_column_in_ds(ds, params.field_name, ignore_case=True)
         if target_col is None:
-            target_col = etree.SubElement(ds, "column")
-            target_col.set("name", f"[{params.field_name}]")
-            target_col.set("caption", params.field_name)
+            return (
+                f"Error: Field '{params.field_name}' not found in datasource "
+                f"'{ds_caption}'."
+            )
 
         for fmt in target_col.findall("format"):
             if fmt.get("attr") == "format-string":
