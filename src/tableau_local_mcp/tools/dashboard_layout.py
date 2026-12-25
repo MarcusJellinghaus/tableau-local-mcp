@@ -12,6 +12,7 @@ from tableau_local_mcp.dashboard_xml import (
     _dashboard_size,
     _dashboard_zones,
     _find_dashboard,
+    _set_fixed_size,
 )
 from tableau_local_mcp.state import _workbook_cache
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit
@@ -385,12 +386,7 @@ async def tableau_set_dashboard_size(params: SetDashboardDeviceInput) -> str:
 
         st = params.size_type.lower()
         if st == "fixed":
-            w = params.width or 1000
-            h = params.height or 800
-            size.set("maxheight", str(h))
-            size.set("maxwidth", str(w))
-            size.set("minheight", str(h))
-            size.set("minwidth", str(w))
+            w, h = _set_fixed_size(size, params.width, params.height)
             desc = f"Fixed {w}×{h}"
         elif st == "automatic":
             # Remove fixed constraints
@@ -418,6 +414,8 @@ async def tableau_set_dashboard_size(params: SetDashboardDeviceInput) -> str:
             f"✅ Set dashboard size on **{params.dashboard_name}** → **{desc}**\n\n"
             f"**Important:** Call `tableau_save_workbook` to persist."
         )
+    except ValueError as e:
+        return f"Error: {e}"
     except Exception as e:
         return f"Error: {type(e).__name__}: {e}"
 

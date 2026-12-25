@@ -9,6 +9,7 @@ from tableau_local_mcp.dashboard_xml import (
     _dashboard_size,
     _dashboard_zones,
     _find_dashboard,
+    _set_fixed_size,
 )
 from tableau_local_mcp.state import _workbook_cache
 from tableau_local_mcp.workbook_io import _parse_workbook, _parse_workbook_for_edit
@@ -104,11 +105,7 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
         etree.SubElement(dash, "style")
 
         # Size
-        size = etree.SubElement(dash, "size")
-        size.set("maxheight", str(params.height))
-        size.set("maxwidth", str(params.width))
-        size.set("minheight", str(params.height))
-        size.set("minwidth", str(params.width))
+        _set_fixed_size(etree.SubElement(dash, "size"), params.width, params.height)
 
         # Empty datasources and datasource dependencies required by the DTD
         etree.SubElement(dash, "datasources")
@@ -314,18 +311,12 @@ async def tableau_modify_dashboard(params: ModifyDashboardInput) -> str:
 
         changes = []
 
-        # Resize
-        if params.new_width is not None:
-            size = _dashboard_size(db)
-            size.set("maxwidth", str(params.new_width))
-            size.set("minwidth", str(params.new_width))
-            changes.append(f"Width → {params.new_width}px")
-
-        if params.new_height is not None:
-            size = _dashboard_size(db)
-            size.set("maxheight", str(params.new_height))
-            size.set("minheight", str(params.new_height))
-            changes.append(f"Height → {params.new_height}px")
+        # Resize: a new size is always fixed
+        if params.new_width is not None or params.new_height is not None:
+            width, height = _set_fixed_size(
+                _dashboard_size(db), params.new_width, params.new_height
+            )
+            changes.append(f"Size → fixed {width}×{height}px")
 
         # Add worksheet
         if params.add_worksheet:
@@ -395,6 +386,8 @@ async def tableau_modify_dashboard(params: ModifyDashboardInput) -> str:
             + "\n\n"
             "**Important:** Call `tableau_save_workbook` to persist this change."
         )
+    except ValueError as e:
+        return f"Error: {e}"
     except Exception as e:
         return f"Error: {type(e).__name__}: {e}"
 

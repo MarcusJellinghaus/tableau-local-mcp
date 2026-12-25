@@ -69,3 +69,42 @@ def _add_zone(
     for key, value in attrs.items():
         zone.set(key, value)
     return zone
+
+
+def _fixed_dimension(size: etree._Element, dim: str) -> int | None:
+    """Read the current fixed value of ``dim`` ("width" or "height").
+
+    Returns:
+        The value when the size is fixed in that dimension (min equals max), else None.
+    """
+    if size.get("sizing-mode") in ("automatic", "range"):
+        return None
+    lo, hi = size.get("min" + dim), size.get("max" + dim)
+    if hi is None or lo != hi or not hi.isdigit():
+        return None
+    return int(hi)
+
+
+def _set_fixed_size(
+    size: etree._Element, width: int | None, height: int | None
+) -> tuple[int, int]:
+    """Make the size fixed; a missing dimension keeps its current fixed value.
+
+    Returns:
+        The ``(width, height)`` written.
+
+    Raises:
+        ValueError: If a dimension is missing and the dashboard has no fixed value for it.
+    """
+    w = width if width is not None else _fixed_dimension(size, "width")
+    h = height if height is not None else _fixed_dimension(size, "height")
+    if w is None or h is None:
+        raise ValueError(
+            "The dashboard has no fixed size to keep; give both width and height."
+        )
+    size.set("minwidth", str(w))
+    size.set("maxwidth", str(w))
+    size.set("minheight", str(h))
+    size.set("maxheight", str(h))
+    size.set("sizing-mode", "fixed")
+    return w, h

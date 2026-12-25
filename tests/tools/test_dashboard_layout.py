@@ -135,6 +135,84 @@ def test_set_layout_ignores_devicelayout_zones(
     assert etree.tostring(state._workbook_cache[str(dashboard_workbook)]) == before
 
 
+def _set_size_attrs(path: Path, attrs: dict[str, str]) -> None:
+    size = _dashboard(path).find("size")
+    assert size is not None
+    size.attrib.clear()
+    for key, value in attrs.items():
+        size.set(key, value)
+
+
+def _size(path: Path) -> dict[str, str]:
+    size = _dashboard(path).find("size")
+    assert size is not None
+    return {str(key): str(value) for key, value in size.attrib.items()}
+
+
+def _set_size(path: Path, run_tool: Callable[..., str], **fields: Any) -> str:
+    return run_tool(
+        tableau_set_dashboard_size,
+        SetDashboardDeviceInput,
+        filepath=str(path),
+        dashboard_name="D",
+        **fields,
+    )
+
+
+@pytest.mark.parametrize(
+    "start",
+    [
+        {"sizing-mode": "automatic"},
+        {"sizing-mode": "range", "minwidth": "800", "maxwidth": "1600"},
+    ],
+    ids=["automatic", "range"],
+)
+def test_fixed_size_replaces_automatic_and_range(
+    dashboard_workbook: Path,
+    run_tool: Callable[..., str],
+    schema_errors: Callable[[Path], list[str]],
+    start: dict[str, str],
+) -> None:
+    _set_size_attrs(dashboard_workbook, start)
+    reply = _set_size(
+        dashboard_workbook, run_tool, size_type="fixed", width=1000, height=700
+    )
+    assert reply.startswith("✅"), reply
+    assert "Fixed 1000×700" in reply
+    assert _size(dashboard_workbook) == {
+        "sizing-mode": "fixed",
+        "minwidth": "1000",
+        "maxwidth": "1000",
+        "minheight": "700",
+        "maxheight": "700",
+    }
+    assert schema_errors(dashboard_workbook) == []
+
+
+def test_fixed_size_with_only_width_keeps_fixed_height(
+    dashboard_workbook: Path, run_tool: Callable[..., str]
+) -> None:
+    reply = _set_size(dashboard_workbook, run_tool, size_type="fixed", width=800)
+    assert reply.startswith("✅"), reply
+    assert "Fixed 800×900" in reply
+    size = _size(dashboard_workbook)
+    assert size["minheight"] == size["maxheight"] == "900"
+    assert size["minwidth"] == size["maxwidth"] == "800"
+    assert size["sizing-mode"] == "fixed"
+
+
+def test_fixed_size_with_only_width_on_automatic_is_an_error(
+    dashboard_workbook: Path, run_tool: Callable[..., str]
+) -> None:
+    _set_size_attrs(dashboard_workbook, {"sizing-mode": "automatic"})
+    before = etree.tostring(state._workbook_cache[str(dashboard_workbook)])
+    reply = _set_size(dashboard_workbook, run_tool, size_type="fixed", width=800)
+    assert reply == (
+        "Error: The dashboard has no fixed size to keep; give both width and height."
+    )
+    assert etree.tostring(state._workbook_cache[str(dashboard_workbook)]) == before
+
+
 @pytest.mark.parametrize(
     "selector",
     [{"zone_id": "2", "zone_name": "Sheet 1"}, {}],

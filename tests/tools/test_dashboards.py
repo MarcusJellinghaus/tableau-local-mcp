@@ -201,6 +201,68 @@ def test_modify_remove_missing_zone_is_an_error(
     assert etree.tostring(_root(dashboard_workbook)) == before
 
 
+def _make_automatic(path: Path) -> None:
+    size = _dashboard(path).find("size")
+    assert size is not None
+    size.attrib.clear()
+    size.set("sizing-mode", "automatic")
+
+
+def _modify_size(path: Path, run_tool: Callable[..., str], **fields: int) -> str:
+    return run_tool(
+        tableau_modify_dashboard,
+        ModifyDashboardInput,
+        filepath=str(path),
+        dashboard_name="D",
+        **fields,
+    )
+
+
+def test_modify_size_makes_automatic_dashboard_fixed(
+    dashboard_workbook: Path,
+    run_tool: Callable[..., str],
+    schema_errors: Callable[[Path], list[str]],
+) -> None:
+    _make_automatic(dashboard_workbook)
+    reply = _modify_size(dashboard_workbook, run_tool, new_width=800, new_height=600)
+    assert reply.startswith("✅"), reply
+    assert "Size → fixed 800×600px" in reply
+    size = _dashboard(dashboard_workbook).find("size")
+    assert size is not None
+    assert {str(k): str(v) for k, v in size.attrib.items()} == {
+        "sizing-mode": "fixed",
+        "minwidth": "800",
+        "maxwidth": "800",
+        "minheight": "600",
+        "maxheight": "600",
+    }
+    assert schema_errors(dashboard_workbook) == []
+
+
+def test_modify_only_width_on_automatic_dashboard_is_an_error(
+    dashboard_workbook: Path, run_tool: Callable[..., str]
+) -> None:
+    _make_automatic(dashboard_workbook)
+    before = etree.tostring(_root(dashboard_workbook))
+    reply = _modify_size(dashboard_workbook, run_tool, new_width=800)
+    assert reply == (
+        "Error: The dashboard has no fixed size to keep; give both width and height."
+    )
+    assert etree.tostring(_root(dashboard_workbook)) == before
+
+
+def test_modify_only_width_keeps_fixed_height(
+    dashboard_workbook: Path, run_tool: Callable[..., str]
+) -> None:
+    reply = _modify_size(dashboard_workbook, run_tool, new_width=800)
+    assert reply.startswith("✅"), reply
+    assert "Size → fixed 800×900px" in reply
+    size = _dashboard(dashboard_workbook).find("size")
+    assert size is not None
+    assert size.get("minheight") == size.get("maxheight") == "900"
+    assert size.get("sizing-mode") == "fixed"
+
+
 def _create_with_layout(path: Path, layout: str, run_tool: Callable[..., str]) -> str:
     return run_tool(
         tableau_create_dashboard,
