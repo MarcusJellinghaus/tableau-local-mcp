@@ -251,6 +251,19 @@ def _resolve_field_full(
     return None
 
 
+def _build_shelf(refs: list[str]) -> str:
+    """Join qualified refs as Tableau nests them on a shelf: a, or (a / b / …); "" for no refs.
+
+    Returns:
+        The shelf text; "" for no refs, so callers can clear the shelf with ``or None``.
+    """
+    if not refs:
+        return ""
+    if len(refs) == 1:
+        return refs[0]
+    return "(" + " / ".join(refs) + ")"
+
+
 def _find_ws_datasource(
     root: etree._Element, ws: etree._Element, datasource_name: str | None = None
 ) -> tuple[etree._Element, str]:

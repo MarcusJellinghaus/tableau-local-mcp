@@ -1,0 +1,71 @@
+"""tableau_reorder_shelves: every field resolves, or nothing changes."""
+
+import asyncio
+from collections.abc import Callable
+from pathlib import Path
+
+import pytest
+
+from tableau_local_mcp import state
+from tableau_local_mcp.tools.worksheets_modify import (
+    ReorderShelvesInput,
+    tableau_reorder_shelves,
+)
+
+REGION = "[federated.sales].[none:Region:nk]"
+AMOUNT = "[federated.sales].[sum:Amount:qk]"
+
+
+@pytest.fixture
+def workbook(sheet_workbook: Callable[..., Path]) -> Path:
+    """Sheet 1 with Amount on Rows and Region on Columns."""
+    return sheet_workbook(["Amount"], ["Region"])
+
+
+def _reorder(path: Path, **shelves: list[str]) -> str:
+    params = ReorderShelvesInput.model_validate(
+        {"filepath": str(path), "worksheet_name": "Sheet 1", **shelves}
+    )
+    reply: str = asyncio.run(tableau_reorder_shelves(params))
+    return reply
+
+
+def _shelf_text(path: Path, shelf: str) -> str | None:
+    root = state._workbook_cache[str(path)].getroot()
+    elem = root.find(f".//worksheet[@name='Sheet 1']/table/{shelf}")
+    assert elem is not None
+    return elem.text
+
+
+def test_plain_name_resolves_to_qualified_ref(workbook: Path) -> None:
+    reply = _reorder(workbook, rows=["Region"])
+    assert "Reordered shelves" in reply
+    assert _shelf_text(workbook, "rows") == REGION
+
+
+def test_two_fields_on_one_shelf_are_nested(workbook: Path) -> None:
+    _reorder(workbook, rows=["Region", "Amount"])
+    assert _shelf_text(workbook, "rows") == f"({REGION} / {AMOUNT})"
+
+
+@pytest.mark.parametrize(
+    "shelves",
+    [
+        {"rows": ["X"]},
+        {"rows": ["Region"], "cols": ["X"]},
+    ],
+)
+def test_unknown_field_is_an_error_and_changes_nothing(
+    workbook: Path, shelves: dict[str, list[str]]
+) -> None:
+    reply = _reorder(workbook, **shelves)
+    assert reply == "Error: Field 'X' not found in datasource."
+    assert _shelf_text(workbook, "rows") == AMOUNT
+    assert _shelf_text(workbook, "cols") == REGION
+
+
+def test_empty_rows_clear_the_shelf(workbook: Path) -> None:
+    reply = _reorder(workbook, rows=[])
+    assert "Reordered shelves" in reply
+    assert _shelf_text(workbook, "rows") is None
+    assert _shelf_text(workbook, "cols") == REGION
