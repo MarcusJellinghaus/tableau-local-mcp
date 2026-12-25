@@ -215,8 +215,8 @@ async def tableau_remove_worksheet(params: RemoveWorksheetInput) -> str:
                 break
 
         if ws_elem is None:
-            avail = [ws.get("name") for ws in root.findall(".//worksheet")]
-            return f"Error: Worksheet '{params.worksheet_name}' not found.\nAvailable: {', '.join(avail)}"  # type: ignore[arg-type]  # a fallback name would change behaviour
+            avail = [ws.get("name", "?") for ws in root.findall(".//worksheet")]
+            return f"Error: Worksheet '{params.worksheet_name}' not found.\nAvailable: {', '.join(avail)}"
 
         removed_refs = []
 

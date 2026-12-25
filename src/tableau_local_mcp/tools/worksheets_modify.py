@@ -68,8 +68,8 @@ async def tableau_modify_worksheet(params: ModifyWorksheetInput) -> str:
                 ws = w
                 break
         if ws is None:
-            avail = [w.get("name") for w in root.findall(".//worksheet")]
-            return f"Error: Worksheet '{params.worksheet_name}' not found.\nAvailable: {', '.join(avail)}"  # type: ignore[arg-type]  # a fallback name would change behaviour
+            avail = [w.get("name", "?") for w in root.findall(".//worksheet")]
+            return f"Error: Worksheet '{params.worksheet_name}' not found.\nAvailable: {', '.join(avail)}"
 
         table = ws.find(".//table")
         if table is None:

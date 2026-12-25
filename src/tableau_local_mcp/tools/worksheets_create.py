@@ -478,8 +478,8 @@ async def tableau_duplicate_worksheet(params: DuplicateWorksheetInput) -> str:
                 break
 
         if source_ws is None:
-            avail = [ws.get("name") for ws in root.findall(".//worksheet")]
-            return f"Error: Worksheet '{params.source_worksheet}' not found.\nAvailable: {', '.join(avail)}"  # type: ignore[arg-type]  # a fallback name would change behaviour
+            avail = [ws.get("name", "?") for ws in root.findall(".//worksheet")]
+            return f"Error: Worksheet '{params.source_worksheet}' not found.\nAvailable: {', '.join(avail)}"
 
         # Deep copy the worksheet
         import copy
