@@ -37,9 +37,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 3: Tool config, CI, file-size allowlist, `.gitignore` — [step_3.md](./steps/step_3.md)
 
-- [ ] Implementation: tool config in `pyproject.toml`, CI jobs in `ci.yml`, `.large-files-allowlist`, cache folders in `.gitignore`, scratch probe (tests + production code)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation: tool config in `pyproject.toml`, CI jobs in `ci.yml`, `.large-files-allowlist`, cache folders in `.gitignore`, scratch probe (tests + production code)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 4: Fix the strict findings in the tests — [step_4.md](./steps/step_4.md)
 

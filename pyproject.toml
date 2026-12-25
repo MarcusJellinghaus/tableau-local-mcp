@@ -57,4 +57,85 @@ where = ["src"]
 fallback_version = "0.0.0"
 
 [tool.pytest.ini_options]
+testpaths = ["tests"]
 pythonpath = ["src"]
+addopts = "-n auto --strict-markers"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 88
+
+[tool.ruff.lint]
+# preview is needed for the DOC rules (pydoclint)
+preview = true
+explicit-preview-rules = true   # preview rules fire only when selected by exact code
+select = [
+    "D",
+    "ANN",
+    # DOC rules are preview-only; with explicit-preview-rules they must be listed by exact code.
+    "DOC201", "DOC202", "DOC402", "DOC403", "DOC501", "DOC502",
+    "C4", "B",
+    "SIM",
+    "SIM905",  # preview-only, see above
+    "E",
+    "F",
+    "S",
+    "PLE",
+    "PLW",
+    "UP",
+    "I",
+]
+ignore = [
+    "D107",  # missing docstring in __init__ (redundant with the class docstring)
+    "ANN401",  # Any is correct at library boundaries; mypy strict covers the rest
+    "E501",  # line length is owned by the formatter
+]
+
+[tool.ruff.lint.per-file-ignores]
+# tests: assert is the pytest idiom (S101); S105/S106/S108 fire on fake
+# credentials and "/tmp/..." literals used as test data, never opened.
+"tests/**/*.py" = ["D", "DOC", "SIM117", "S101", "S105", "S106", "S108"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.mypy]
+strict = true
+warn_unreachable = true
+warn_unused_configs = true
+mypy_path = "src"
+
+[[tool.mypy.overrides]]
+# mcp ships no type information: covers mcp.server.fastmcp, mcp.shared.memory, mcp.types.
+module = ["mcp", "mcp.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# tableauhyperapi ships no py.typed marker.
+module = ["tableauhyperapi", "tableauhyperapi.*"]
+ignore_missing_imports = true
+
+[tool.pylint.main]
+extension-pkg-allow-list = ["lxml"]
+
+[tool.pylint.messages_control]
+disable = [
+    "C",       # conventions — not enabled in this project
+    "R",       # refactor suggestions — not enabled in this project
+    "W1203",   # logging-fstring-interpolation — project uses f-strings for readability
+    "W0621",   # redefined-outer-name — standard pytest fixture pattern
+    "W0511",   # fixme/TODO — informational only, not a quality gate
+    "W0212",   # protected-access — legitimate in tests and controlled src usage
+    "W0613",   # unused-argument — pytest fixtures injected by name
+    "W0611",   # unused-import — owned by ruff F401 (pylint flags the X-as-X re-export convention)
+    "W0603",   # global-statement — owned by ruff PLW0603
+    "W0404",   # reimported — reimports across test functions
+    "W0718",   # broad-exception-caught — intentional catch-all in CLI/workflow error handling
+    "W0706",   # try-except-raise — explicit re-raise for clarity in error chains
+    "W4903",   # deprecated-argument — tracked for future cleanup
+]
+enable = ["R0401"]
+
+[tool.mcp-tools-py]
+# Formatter for run_format_code and mcp-coder workflows: ruff (import sorting + ruff format)
+formatter = "ruff"
