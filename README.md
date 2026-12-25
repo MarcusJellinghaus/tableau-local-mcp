@@ -59,7 +59,7 @@ This MCP Server provides an extensive set of 80 tools categorized by their funct
 - `tableau_add_parameter`: Add a new parameter to a Tableau workbook.
 - `tableau_modify_parameter`: Modify an existing parameter's value, range, or allowed values.
 - `tableau_remove_parameter`: Remove a parameter from a Tableau workbook.
-- `tableau_add_table_calculation`: Add a table calculation to a worksheet.
+- `tableau_add_table_calculation`: Add a table calculation field to a datasource.
 
 ### Sets, Groups, and Bins
 - `tableau_list_sets`: List all sets defined in a datasource.

@@ -9,7 +9,12 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.state import _workbook_cache
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit
-from tableau_local_mcp.xml_helpers import _find_datasource, _insert_in_ds_order
+from tableau_local_mcp.xml_helpers import (
+    _find_column_in_ds,
+    _find_datasource,
+    _insert_in_ds_order,
+    _ref_matches_field,
+)
 
 
 class AddDatasourceFilterInput(BaseModel):
@@ -81,12 +86,41 @@ async def tableau_add_datasource_filter(params: AddDatasourceFilterInput) -> str
         tree = _parse_workbook_for_edit(params.filepath)
         ds, ds_caption = _find_datasource(tree, params.datasource_name)
 
-        field_ref = f"[{params.field_name}]"
+        # Validate everything before the tree changes
+        if not (
+            params.include_values
+            or params.exclude_values
+            or params.min_value
+            or params.max_value
+        ):
+            return (
+                "Error: Provide include_values, exclude_values, or min_value/max_value."
+            )
+        col = _find_column_in_ds(ds, params.field_name, ignore_case=True)
+        if col is None:
+            return (
+                f"Error: Field '{params.field_name}' not found in datasource "
+                f"'{ds_caption}'."
+            )
+        field_ref = col.get("name", "")
 
-        if params.include_values:
-            filter_elem = _insert_in_ds_order(ds, "filter")
+        # A field has at most one datasource filter: the new one replaces the old
+        for old in ds.findall("filter"):
+            if old.get("column") == field_ref:
+                ds.remove(old)
+
+        filter_elem = _insert_in_ds_order(ds, "filter")
+        values = params.include_values or params.exclude_values
+
+        if values:
             filter_elem.set("class", "categorical")
             filter_elem.set("column", field_ref)
+            if params.include_values:
+                enumeration = "inclusive"
+                detail = f"Include: {', '.join(values)}"
+            else:
+                enumeration = "exclusive"
+                detail = f"Exclude: {', '.join(values)}"
 
             groupfilter = etree.SubElement(filter_elem, "groupfilter")
             groupfilter.set("function", "union")
@@ -94,63 +128,31 @@ async def tableau_add_datasource_filter(params: AddDatasourceFilterInput) -> str
                 "{http://www.tableausoftware.com/xml/user}ui-domain", "relevant"
             )
             groupfilter.set(
-                "{http://www.tableausoftware.com/xml/user}ui-enumeration", "inclusive"
+                "{http://www.tableausoftware.com/xml/user}ui-enumeration", enumeration
             )
             groupfilter.set(
                 "{http://www.tableausoftware.com/xml/user}ui-marker", "enumerate"
             )
 
-            for val in params.include_values:
+            for val in values:
                 gf = etree.SubElement(groupfilter, "groupfilter")
                 gf.set("function", "member")
                 gf.set("level", field_ref)
                 gf.set("member", f'"{val}"')
 
-            detail = f"Include: {', '.join(params.include_values)}"
-
-        elif params.exclude_values:
-            filter_elem = _insert_in_ds_order(ds, "filter")
-            filter_elem.set("class", "categorical")
-            filter_elem.set("column", field_ref)
-
-            groupfilter = etree.SubElement(filter_elem, "groupfilter")
-            groupfilter.set("function", "union")
-            groupfilter.set(
-                "{http://www.tableausoftware.com/xml/user}ui-domain", "relevant"
-            )
-            groupfilter.set(
-                "{http://www.tableausoftware.com/xml/user}ui-enumeration", "exclusive"
-            )
-            groupfilter.set(
-                "{http://www.tableausoftware.com/xml/user}ui-marker", "enumerate"
-            )
-
-            for val in params.exclude_values:
-                gf = etree.SubElement(groupfilter, "groupfilter")
-                gf.set("function", "member")
-                gf.set("level", field_ref)
-                gf.set("member", f'"{val}"')
-
-            detail = f"Exclude: {', '.join(params.exclude_values)}"
-
-        elif params.min_value or params.max_value:
-            filter_elem = _insert_in_ds_order(ds, "filter")
+        else:
             filter_elem.set("class", "quantitative")
             filter_elem.set("column", field_ref)
             filter_elem.set("included-values", "in-range")
 
+            # The schema allows the bounds only as child elements
             if params.min_value:
-                filter_elem.set("min", params.min_value)
+                etree.SubElement(filter_elem, "min").text = params.min_value
             if params.max_value:
-                filter_elem.set("max", params.max_value)
+                etree.SubElement(filter_elem, "max").text = params.max_value
 
             detail = (
                 f"Range: {params.min_value or '...'} to {params.max_value or '...'}"
-            )
-
-        else:
-            return (
-                "Error: Provide include_values, exclude_values, or min_value/max_value."
             )
 
         _workbook_cache[os.path.expanduser(params.filepath)] = tree
@@ -192,28 +194,15 @@ async def tableau_remove_datasource_filter(params: RemoveDatasourceFilterInput) 
     """
     try:
         tree = _parse_workbook_for_edit(params.filepath)
-        root = tree.getroot()
+        ds, _ = _find_datasource(tree, params.datasource_name)
 
         removed = 0
-        for ds in root.findall(".//datasource"):
-            ds_caption = ds.get("caption", "")
-            ds_name_attr = ds.get("name", "")
-            if ds_name_attr == "Parameters":
-                continue
-            if params.datasource_name and params.datasource_name not in (
-                ds_caption,
-                ds_name_attr,
+        for filt in ds.findall("filter"):
+            if params.field_name is None or _ref_matches_field(
+                ds, filt.get("column", ""), params.field_name
             ):
-                continue
-            for filt in ds.findall("filter"):
-                if params.field_name:
-                    col = filt.get("column", "")
-                    if params.field_name in col:
-                        ds.remove(filt)
-                        removed += 1
-                else:
-                    ds.remove(filt)
-                    removed += 1
+                ds.remove(filt)
+                removed += 1
 
         if removed == 0:
             return "No matching datasource filters found."

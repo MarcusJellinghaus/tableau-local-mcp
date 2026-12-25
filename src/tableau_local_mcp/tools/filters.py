@@ -98,10 +98,11 @@ def _parse_filter_element(filt: etree._Element) -> dict[str, str]:
         details_parts.append(f"Range: {min_val} to {max_val}")
 
     if filt.get("class") == "relative-date":
-        period = filt.get("period-type", "?")
-        anchor = filt.get("anchor-type", "?")
-        count = filt.get("count", "?")
-        details_parts.append(f"Relative date: last {count} {period} (anchor: {anchor})")
+        details_parts.append(
+            f"Relative date: {filt.get('period-type-v2', '?')}, periods "
+            f"{filt.get('first-period', '?')} to {filt.get('last-period', '?')}, "
+            f"include future: {filt.get('include-future', '?')}"
+        )
 
     include_null = filt.get("include-null", "")
     if include_null:

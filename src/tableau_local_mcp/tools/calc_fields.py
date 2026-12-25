@@ -10,7 +10,11 @@ from tableau_local_mcp.app import mcp
 from tableau_local_mcp.models_common import DatasourceSelector
 from tableau_local_mcp.state import _workbook_cache
 from tableau_local_mcp.workbook_io import _parse_workbook, _parse_workbook_for_edit
-from tableau_local_mcp.xml_helpers import _find_datasource, _sanitize_field_name
+from tableau_local_mcp.xml_helpers import (
+    _find_datasource,
+    _insert_in_ds_order,
+    _sanitize_field_name,
+)
 
 
 @mcp.tool(
@@ -167,7 +171,7 @@ async def tableau_add_calculated_field(params: AddCalculatedFieldInput) -> str:
         internal_name = _sanitize_field_name(params.field_name)
 
         # Create the <column> element
-        col_elem = etree.SubElement(ds, "column")
+        col_elem = _insert_in_ds_order(ds, "column")
         col_elem.set("caption", params.field_name)
         col_elem.set("datatype", params.datatype)
         col_elem.set("name", internal_name)

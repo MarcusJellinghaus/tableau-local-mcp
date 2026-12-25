@@ -10,10 +10,49 @@ from tableau_local_mcp.app import mcp
 from tableau_local_mcp.state import _workbook_cache
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit
 from tableau_local_mcp.xml_helpers import (
+    _VIEW_PRECEDING,
     _find_column_in_ds,
     _find_ws_datasource,
+    _insert_after_last,
+    _ref_matches_field,
     _resolve_field_full,
 )
+
+# Accepted range types -> the stored kind
+_RANGE_TYPES = {
+    "last": "last",
+    "lastn": "last",
+    "next": "next",
+    "nextn": "next",
+    "current": "current",
+    "todate": "todate",
+}
+
+# Accepted period types -> the period-type-v2 value
+_PERIODS = {
+    "years": "year",
+    "quarters": "quarter",
+    "months": "month",
+    "weeks": "week",
+    "days": "day",
+}
+
+
+def _remove_same_field_filters(view: etree._Element, column_ref: str) -> None:
+    """Remove filters on the same datasource and prefix:name as column_ref, any suffix.
+
+    A new filter replaces an old one on the same field and derivation, so a
+    ``none:`` filter goes whatever its suffix, while date-part filters on the
+    same field (``yr:``, ``mn:`` ...) stay.
+    """
+
+    def key(ref: str) -> str:
+        return ref.rsplit(":", 1)[0] if ref.count(":") >= 2 else ref
+
+    wanted = key(column_ref)
+    for filt in view.findall("filter"):
+        if key(filt.get("column", "")) == wanted:
+            view.remove(filt)
 
 
 class AddWorksheetFilterInput(BaseModel):
@@ -150,17 +189,12 @@ async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
         qualified_ref = info["qualified_ref"]
         qualified_name = info["qualified_name"]
 
-        # Check if filter already exists for this field — remove it first
-        for existing in view.findall("filter"):
-            if existing.get("column") == qualified_ref:
-                view.remove(existing)
-
-        # Build the filter element
+        # Build the filter detached; it goes into the view once all checks passed
         filter_type = params.filter_type.lower()
         mode = params.mode.lower()
 
         if filter_type == "categorical":
-            filt = etree.SubElement(view, "filter", nsmap=nsmap)
+            filt = etree.Element("filter", nsmap=nsmap)
             filt.set("class", "categorical")
             filt.set("column", qualified_ref)
 
@@ -262,7 +296,7 @@ async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
                 return f"Error: Unknown mode '{mode}' for categorical filter. Use 'include', 'exclude', or 'all'."
 
         elif filter_type == "quantitative":
-            filt = etree.SubElement(view, "filter", nsmap=nsmap)
+            filt = etree.Element("filter", nsmap=nsmap)
             filt.set("class", "quantitative")
             filt.set("column", qualified_ref)
             filt.set("included-values", "in-range")
@@ -297,6 +331,9 @@ async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
 
         else:
             return f"Error: Unknown filter_type '{filter_type}'. Use 'categorical' or 'quantitative'."
+
+        _remove_same_field_filters(view, qualified_ref)
+        _insert_after_last(view, filt, _VIEW_PRECEDING)
 
         # Cache modified tree
         _workbook_cache[os.path.expanduser(params.filepath)] = tree
@@ -348,11 +385,12 @@ async def tableau_remove_worksheet_filter(params: RemoveWorksheetFilterInput) ->
         if ws is None:
             return f"Error: Worksheet '{params.worksheet_name}' not found."
 
+        ds, _ = _find_ws_datasource(root, ws)
+
         removed = 0
         for filt in ws.findall(".//filter"):
             if params.field_name:
-                col = filt.get("column", "")
-                if params.field_name in col or params.field_name.lower() in col.lower():
+                if _ref_matches_field(ds, filt.get("column", ""), params.field_name):
                     parent = filt.getparent()
                     if parent is not None:
                         parent.remove(filt)
@@ -388,15 +426,16 @@ class AddRelativeDateFilterInput(BaseModel):
     )
     range_type: str = Field(
         ...,
-        description="Range: 'last' (last N), 'next' (next N), 'current', 'todate' (year/quarter/month to date), 'lastn', 'nextn'",
+        description="'last'/'lastn' or 'next'/'nextn' (need range_n), 'current', 'todate'",
     )
     range_n: int | None = Field(
         default=None,
-        description="Number of periods for 'lastn'/'nextn' (e.g., 3 for last 3 months)",
+        description="Number of periods (1 or more) for last/lastn/next/nextn; not allowed for current/todate",
     )
     include_null: bool = Field(default=False, description="Include null dates")
     datasource_name: str | None = Field(
-        default=None, description="Datasource (auto if only one)"
+        default=None,
+        description="Datasource name (detected from the worksheet if omitted)",
     )
 
 
@@ -425,25 +464,48 @@ async def tableau_add_relative_date_filter(params: AddRelativeDateFilterInput) -
         if ws is None:
             return f"Error: Worksheet '{params.worksheet_name}' not found."
 
-        ds, ds_name = _find_ws_datasource(root, ws)
+        ds, ds_name = _find_ws_datasource(root, ws, params.datasource_name)
+
+        p = params.period_type.lower()
+        rt = _RANGE_TYPES.get(params.range_type.lower())
+        if rt is None:
+            return (
+                f"Error: Invalid range_type '{params.range_type}'. "
+                f"Use: {', '.join(_RANGE_TYPES)}"
+            )
+        period = _PERIODS.get(p)
+        if period is None:
+            return f"Error: Invalid period. Use: {', '.join(_PERIODS)}"
+        n = params.range_n
+        if rt in ("last", "next") and (n is None or n < 1):
+            return (
+                f"Error: range_type '{params.range_type}' needs range_n of 1 or more."
+            )
+        if rt in ("current", "todate") and n is not None:
+            return (
+                f"Error: range_n is not allowed with range_type '{params.range_type}'."
+            )
 
         col = _find_column_in_ds(ds, params.field_name)
         if col is None:
             return f"Error: Field '{params.field_name}' not found."
+        if col.get("datatype") not in ("date", "datetime"):
+            return (
+                f"Error: Field '{params.field_name}' is not a date or datetime field."
+            )
 
         col_name = col.get("name", "").strip("[]")
-        qualified = f"[{ds_name}].[none:{col_name}:nk]"
+        qualified = f"[{ds_name}].[none:{col_name}:qk]"
 
-        period_map = {
-            "years": "years",
-            "quarters": "quarters",
-            "months": "months",
-            "weeks": "weeks",
-            "days": "days",
-        }
-        period = period_map.get(params.period_type.lower())
-        if not period:
-            return f"Error: Invalid period. Use: {', '.join(period_map.keys())}"
+        # Offsets relative to the current period (0)
+        if rt == "last" and n is not None:
+            first, last, desc = -(n - 1), 0, f"last {n} {p}"
+        elif rt == "next" and n is not None:
+            first, last, desc = 1, n, f"next {n} {p}"
+        elif rt == "current":
+            first, last, desc = 0, 0, f"current {period}"
+        else:
+            first, last, desc = 0, 0, f"{period} to date"
 
         table = ws.find(".//table")
         if table is None:
@@ -453,35 +515,18 @@ async def tableau_add_relative_date_filter(params: AddRelativeDateFilterInput) -
         if view is None:
             view = etree.SubElement(table, "view")
 
-        # Create filter element
-        filt = etree.SubElement(view, "filter")
+        filt = etree.Element("filter")
         filt.set("class", "relative-date")
         filt.set("column", qualified)
-        filt.set("first-period", params.range_type.lower())
-        filt.set("include-future", "true")
+        filt.set("first-period", str(first))
+        filt.set("last-period", str(last))
+        filt.set("include-future", "false" if rt == "todate" else "true")
         filt.set("include-null", str(params.include_null).lower())
-        filt.set("last-period", params.range_type.lower())
-        filt.set("period-type", period)
+        filt.set("period-type-v2", period)
 
-        if params.range_n and params.range_type.lower() in (
-            "lastn",
-            "nextn",
-            "last",
-            "next",
-        ):
-            filt.set("range-n", str(params.range_n))
-            filt.set(
-                "range-type",
-                "lastn" if "last" in params.range_type.lower() else "nextn",
-            )
-        elif params.range_type.lower() == "current":
-            filt.set("range-type", "current")
-        elif params.range_type.lower() == "todate":
-            filt.set("range-type", "todate")
+        _remove_same_field_filters(view, qualified)
+        _insert_after_last(view, filt, _VIEW_PRECEDING)
 
-        desc = f"{params.range_type}"
-        if params.range_n:
-            desc = f"last {params.range_n} {params.period_type}"
         _workbook_cache[os.path.expanduser(params.filepath)] = tree
         return (
             f"✅ Added relative date filter on **{params.field_name}**: **{desc}**\n\n"

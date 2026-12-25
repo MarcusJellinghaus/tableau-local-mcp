@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.workbook_io import _parse_workbook
+from tableau_local_mcp.xml_helpers import _SORT_TAGS
 
 
 class FieldDependenciesInput(BaseModel):
@@ -148,7 +149,7 @@ async def tableau_get_field_dependencies(params: FieldDependenciesInput) -> str:
                 if _text_contains_field(col_attr):
                     usages.append("Filter")
 
-            for sort in table.findall(".//sort"):
+            for sort in table.iter(*_SORT_TAGS):
                 if _text_contains_field(sort.get("column", "")) or _text_contains_field(
                     sort.get("using", "")
                 ):

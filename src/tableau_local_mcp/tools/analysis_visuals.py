@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.workbook_io import _parse_workbook
-from tableau_local_mcp.xml_helpers import _action_info
+from tableau_local_mcp.xml_helpers import _SORT_TAGS, _action_info
 
 
 def _analyze_worksheet(ws: etree._Element) -> dict[str, Any]:
@@ -178,7 +178,7 @@ def _analyze_worksheet(ws: etree._Element) -> dict[str, Any]:
 
     # --- Sorts ---
     sorts = []
-    for sort in table.findall(".//sort"):
+    for sort in table.iter(*_SORT_TAGS):
         sorts.append(
             {
                 "column": sort.get("column", "?"),

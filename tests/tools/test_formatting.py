@@ -1,4 +1,4 @@
-"""tableau_set_axis: valid ranges and formats in <table><style>, or an error and no change."""
+"""Axis ranges and formats in <table><style>, and field formats on the right column; errors change nothing."""
 
 import asyncio
 from collections.abc import Callable
@@ -9,7 +9,12 @@ import pytest
 from lxml import etree
 
 from tableau_local_mcp import state
-from tableau_local_mcp.tools.formatting import SetAxisInput, tableau_set_axis
+from tableau_local_mcp.tools.formatting import (
+    FormatFieldInput,
+    SetAxisInput,
+    tableau_format_field,
+    tableau_set_axis,
+)
 
 AMOUNT = "[federated.sales].[sum:Amount:qk]"
 
@@ -197,3 +202,66 @@ def test_no_settings_change_nothing(workbook: Path) -> None:
     before = _dump(workbook)
     assert _set_axis(workbook) == "No axis changes specified."
     assert _dump(workbook) == before
+
+
+_TWB = """<?xml version='1.0' encoding='utf-8'?>
+<workbook version='18.1'>
+  <datasources>
+    <datasource caption='Sales' name='federated.sales'>
+      <connection class='federated'>
+        <relation name='Orders' table='[Orders]' type='table'>
+          <columns>
+            <column datatype='real' name='Amount' ordinal='0' />
+          </columns>
+        </relation>
+        <column datatype='real' name='Amount' />
+      </connection>
+      <column caption='Amount' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+    </datasource>
+  </datasources>
+  <worksheets />
+</workbook>
+"""
+
+
+def test_unknown_field_is_an_error_and_adds_no_column(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    path = write_twb(_TWB)
+    reply = run_tool(
+        tableau_format_field,
+        FormatFieldInput,
+        filepath=str(path),
+        field_name="Missing",
+        format_string="#,##0",
+    )
+
+    assert reply.startswith("Error: Field 'Missing' not found"), reply
+    cached = state._workbook_cache.get(str(path))
+    if cached is not None:
+        ds = cached.getroot().find("./datasources/datasource")
+        assert ds is not None
+        assert len(ds.findall("column")) == 1
+
+
+def test_format_lands_on_top_level_column_not_connection_column(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    path = write_twb(_TWB)
+    reply = run_tool(
+        tableau_format_field,
+        FormatFieldInput,
+        filepath=str(path),
+        field_name="amount",
+        format_string="$#,##0",
+    )
+
+    assert not reply.startswith("Error"), reply
+    root = state._workbook_cache[str(path)].getroot()
+    top = root.find("./datasources/datasource/column")
+    assert top is not None
+    formats = top.findall("format")
+    assert [(f.get("attr"), f.get("value")) for f in formats] == [
+        ("format-string", "$#,##0")
+    ]
+    assert root.findall("./datasources/datasource/connection//format") == []
