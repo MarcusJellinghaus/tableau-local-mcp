@@ -1,11 +1,10 @@
-# mypy: ignore-errors
-# ruff: noqa: D102, UP045
 """MCP tools that add custom groups and numeric bins to a datasource."""
 
 import os
-from typing import Optional
+from typing import Any
 
 from lxml import etree
+from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
@@ -21,7 +20,7 @@ class AddGroupInput(BaseModel):
     filepath: str = Field(
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
-    datasource_name: Optional[str] = Field(
+    datasource_name: str | None = Field(
         default=None, description="Datasource name (auto-selected if only one)"
     )
     group_name: str = Field(
@@ -33,7 +32,7 @@ class AddGroupInput(BaseModel):
     field_name: str = Field(
         ..., description="The dimension field to group (e.g., 'State/Province')"
     )
-    groups: dict = Field(
+    groups: dict[Any, Any] = Field(
         ...,
         description="Mapping of group label to list of members. Example: {'Northeast': ['New York', 'Massachusetts'], 'West Coast': ['California', 'Oregon']}",
     )
@@ -41,6 +40,14 @@ class AddGroupInput(BaseModel):
     @field_validator("filepath")
     @classmethod
     def validate_filepath(cls, v: str) -> str:
+        """Check that the path names a .twb or .twbx file.
+
+        Returns:
+            The unchanged path.
+
+        Raises:
+            ValueError: If the path has another extension.
+        """
         if not v.endswith((".twb", ".twbx")):
             raise ValueError("File must be a .twb or .twbx file")
         return v
@@ -48,13 +55,13 @@ class AddGroupInput(BaseModel):
 
 @mcp.tool(
     name="tableau_add_group",
-    annotations={
-        "title": "Add a Custom Group",
-        "readOnlyHint": False,
-        "destructiveHint": False,
-        "idempotentHint": False,
-        "openWorldHint": False,
-    },
+    annotations=ToolAnnotations(
+        title="Add a Custom Group",
+        readOnlyHint=False,
+        destructiveHint=False,
+        idempotentHint=False,
+        openWorldHint=False,
+    ),
 )
 async def tableau_add_group(params: AddGroupInput) -> str:
     """Add a custom group to a datasource (combines dimension values into named groups).
@@ -150,7 +157,7 @@ class AddBinInput(BaseModel):
     filepath: str = Field(
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
-    datasource_name: Optional[str] = Field(
+    datasource_name: str | None = Field(
         default=None, description="Datasource name (auto-selected if only one)"
     )
     field_name: str = Field(
@@ -159,13 +166,21 @@ class AddBinInput(BaseModel):
     bin_size: float = Field(
         ..., description="Size of each bin (e.g., 1000 for $0-$1K, $1K-$2K, etc.)", gt=0
     )
-    bin_name: Optional[str] = Field(
+    bin_name: str | None = Field(
         default=None, description="Custom display name (defaults to 'FieldName (bin)')"
     )
 
     @field_validator("filepath")
     @classmethod
     def validate_filepath(cls, v: str) -> str:
+        """Check that the path names a .twb or .twbx file.
+
+        Returns:
+            The unchanged path.
+
+        Raises:
+            ValueError: If the path has another extension.
+        """
         if not v.endswith((".twb", ".twbx")):
             raise ValueError("File must be a .twb or .twbx file")
         return v
@@ -173,13 +188,13 @@ class AddBinInput(BaseModel):
 
 @mcp.tool(
     name="tableau_add_bin",
-    annotations={
-        "title": "Add a Bin Field",
-        "readOnlyHint": False,
-        "destructiveHint": False,
-        "idempotentHint": False,
-        "openWorldHint": False,
-    },
+    annotations=ToolAnnotations(
+        title="Add a Bin Field",
+        readOnlyHint=False,
+        destructiveHint=False,
+        idempotentHint=False,
+        openWorldHint=False,
+    ),
 )
 async def tableau_add_bin(params: AddBinInput) -> str:
     """Add a bin field to a datasource (groups numeric values into ranges).

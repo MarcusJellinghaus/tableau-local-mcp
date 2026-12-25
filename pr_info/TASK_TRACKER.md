@@ -43,9 +43,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 4: Clean-up of `groups_bins.py` — [step_4.md](./steps/step_4.md)
 
-- [ ] Implementation: clean up `groups_bins.py`, probe shows no behaviour diff
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation: clean up `groups_bins.py`, probe shows no behaviour diff
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 5: Clean-up of `filters_worksheet.py` — [step_5.md](./steps/step_5.md)
 
