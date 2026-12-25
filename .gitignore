@@ -58,5 +58,11 @@ Desktop.ini
 /.mcp-coder/*
 /logs/
 
+# Tool caches
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage*
+
 # Scratch files for LLM sessions: MCP-writable via .mcp-file-access, never committed
 .scratch/

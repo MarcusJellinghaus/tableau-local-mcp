@@ -29,7 +29,9 @@ def _call(name: str, args: dict[str, Any]) -> CallToolResult:
 
 def _text(result: CallToolResult) -> str:
     """Join the TextContent blocks of a result."""
-    return "\n".join(block.text for block in result.content if isinstance(block, TextContent))
+    return "\n".join(
+        block.text for block in result.content if isinstance(block, TextContent)
+    )
 
 
 def test_list_tools() -> None:
@@ -56,7 +58,9 @@ def test_write_and_save_through_client(twb_path: Path) -> None:
     saved = _call("tableau_save_workbook", {"filepath": str(twb_path)})
     assert not saved.isError
     root = etree.parse(str(twb_path)).getroot()
-    assert [calc.get("formula") for calc in root.iter("calculation")] == ["[Amount] * 2"]
+    assert [calc.get("formula") for calc in root.iter("calculation")] == [
+        "[Amount] * 2"
+    ]
 
 
 def test_validation_error_reaches_client(tmp_path: Path) -> None:

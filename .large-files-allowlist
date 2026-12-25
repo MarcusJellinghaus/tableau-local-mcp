@@ -1,0 +1,7 @@
+# Files allowed to exceed the 600-line limit of the file-size check.
+
+# Legacy module, until it is split into modules.
+src/tableau_local_mcp/server.py
+
+# Tool snapshot: generated test data.
+tests/tool_snapshot.json

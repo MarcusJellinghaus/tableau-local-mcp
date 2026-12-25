@@ -217,13 +217,14 @@ def test_query_hyper_sees_changed_twbx_extract(
     assert "| 50 |" in _query(twbx, COUNT_SQL)
 
     small = tmp_path / "small.hyper"
-    values = ", ".join(f"({n})" for n in range(1, 11))
     with (
         server._get_hyper_process() as hyper,
         Connection(hyper.endpoint, str(small), CreateMode.CREATE) as connection,
     ):
         connection.execute_command('CREATE TABLE "public"."t" ("Credit Limit" INTEGER)')
-        connection.execute_command(f'INSERT INTO "public"."t" VALUES {values}')
+        connection.execute_command(
+            'INSERT INTO "public"."t" SELECT generate_series(1, 10)'
+        )
     new_twbx = tmp_path / "new.twbx"
     with zipfile.ZipFile(new_twbx, "w") as archive:
         archive.write(small, "Data/Extracts/credit.hyper")
@@ -232,6 +233,10 @@ def test_query_hyper_sees_changed_twbx_extract(
     assert "| 10 |" in _query(twbx, COUNT_SQL)
 
 
-def test_query_hyper_limit_applies_when_sql_mentions_limit(credit_limit_hyper: Path) -> None:
-    result = _query(credit_limit_hyper, 'SELECT "Credit Limit" FROM "public"."t"', limit=5)
+def test_query_hyper_limit_applies_when_sql_mentions_limit(
+    credit_limit_hyper: Path,
+) -> None:
+    result = _query(
+        credit_limit_hyper, 'SELECT "Credit Limit" FROM "public"."t"', limit=5
+    )
     assert "**Rows returned:** 5" in result.splitlines()
