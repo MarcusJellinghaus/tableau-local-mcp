@@ -3,13 +3,14 @@
 ## LLM prompt
 
 > Read `pr_info/steps/summary.md` and this file (`pr_info/steps/step_10.md`). Implement step 10 only:
-> write the tests in `tests/test_sort_tools.py` (new) and `tests/test_schemas.py` first, see them fail,
+> write the tests in `tests/tools/test_sorts.py` (new) and `tests/test_schemas.py` first, see them fail,
 > then change `src/tableau_local_mcp/tools/sorts.py`. All checks must pass; finish with one commit.
 
 ## WHERE
 
 - `src/tableau_local_mcp/tools/sorts.py`
-- `tests/test_sort_tools.py` (new; local `_write` and `_run` helpers, see summary), `tests/test_schemas.py`
+- `tests/tools/test_sorts.py` (new; uses the `write_twb` and `run_tool` fixtures),
+  `tests/test_schemas.py` (uses `run_tool`)
 
 ## WHAT
 
@@ -60,7 +61,7 @@ Replies unchanged.
 
 ## TESTS
 
-`tests/test_sort_tools.py`:
+`tests/tools/test_sorts.py`:
 - `tableau_add_sort` natural / field / manual → `natural-sort`, `computed-sort` with `using` incl. the
   aggregation prefix (`count` → `cnt`), `manual-sort` with `<dictionary><bucket>"b"</bucket>…`; no
   `<sort>` element.

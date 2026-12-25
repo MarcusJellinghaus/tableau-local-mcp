@@ -3,13 +3,14 @@
 ## LLM prompt
 
 > Read `pr_info/steps/summary.md` and this file (`pr_info/steps/step_8.md`). Implement step 8 only:
-> write the tests in `tests/test_filter_tools.py` and `tests/test_schemas.py` first, see them fail, then
+> write the tests in `tests/tools/test_filters_worksheet.py` (new) and `tests/test_schemas.py` first, see them fail, then
 > change `src/tableau_local_mcp/tools/filters_worksheet.py`. All checks must pass; finish with one commit.
 
 ## WHERE
 
 - `src/tableau_local_mcp/tools/filters_worksheet.py`
-- `tests/test_filter_tools.py`, `tests/test_schemas.py`
+- `tests/tools/test_filters_worksheet.py` (new; uses the `write_twb` and `run_tool` fixtures),
+  `tests/test_schemas.py` (uses `run_tool`)
 
 ## WHAT
 
@@ -74,7 +75,7 @@ Reply: `✅ Added relative date filter on **Order Date**: **last 3 months**` (ot
 
 ## TESTS
 
-`tests/test_filter_tools.py`:
+`tests/tools/test_filters_worksheet.py`:
 - Remove worksheet filter `Sales` with filters on `sum:Sales:qk` and `sum:Sales Target:qk` → only the first
   removed; `Region` doesn't remove a filter just because the datasource name contains it; caption of a
   calculated field removes its filter; `Order Date` removes `yr:` and `mn:` filters; `yr:Order Date:ok`

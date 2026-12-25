@@ -3,13 +3,13 @@
 ## LLM prompt
 
 > Read `pr_info/steps/summary.md` and this file (`pr_info/steps/step_11.md`). Implement step 11 only:
-> write the tests in `tests/test_sort_tools.py` first, see them fail, then change
+> write the tests in `tests/tools/test_analysis_visuals.py` (new) first, see them fail, then change
 > `src/tableau_local_mcp/tools/analysis_visuals.py`. All checks must pass; finish with one commit.
 
 ## WHERE
 
 - `src/tableau_local_mcp/tools/analysis_visuals.py` (`_analyze_worksheet`, "Sorts" block)
-- `tests/test_sort_tools.py`
+- `tests/tools/test_analysis_visuals.py` (new; uses the `write_twb` and `run_tool` fixtures)
 
 ## WHAT
 
@@ -32,7 +32,7 @@ None (one-line change).
 
 ## TESTS
 
-`tests/test_sort_tools.py`:
+`tests/tools/test_analysis_visuals.py`:
 - Worksheet with a `computed-sort` and a `natural-sort` in its view → `tableau_analyze_visuals`
   (`AnalyzeVisualsInput(filepath=…, worksheet_name=…)`) reply lists both columns under "Sorts" and the
   `using` field of the computed sort (fails today: no sorts listed).

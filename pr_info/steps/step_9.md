@@ -3,13 +3,13 @@
 ## LLM prompt
 
 > Read `pr_info/steps/summary.md` and this file (`pr_info/steps/step_9.md`). Implement step 9 only:
-> write the tests in `tests/test_filter_tools.py` first, see them fail, then change
+> write the tests in `tests/tools/test_filters.py` (new) first, see them fail, then change
 > `src/tableau_local_mcp/tools/filters.py`. All checks must pass; finish with one commit.
 
 ## WHERE
 
 - `src/tableau_local_mcp/tools/filters.py`
-- `tests/test_filter_tools.py`
+- `tests/tools/test_filters.py` (new; uses the `write_twb` and `run_tool` fixtures)
 
 ## WHAT
 
@@ -37,7 +37,7 @@ Detail line, e.g. `Relative date: month, periods -2 to 0, include future: true`.
 
 ## TESTS
 
-`tests/test_filter_tools.py`:
+`tests/tools/test_filters.py`:
 - Worksheet with the relative-date filter from the summary's example → `tableau_list_filters` reply
   contains `Relative date: month, periods -2 to 0, include future: true` (today "last ? ? (anchor: ?)").
 

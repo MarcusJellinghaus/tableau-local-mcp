@@ -3,7 +3,7 @@
 ## LLM prompt
 
 > Read `pr_info/steps/summary.md` and this file (`pr_info/steps/step_3.md`). Implement step 3 only:
-> write the tests in `tests/test_field_tools.py` and `tests/test_schemas.py` first, see them fail, then
+> write the tests in `tests/tools/test_field_organization.py` (new) and `tests/test_schemas.py` first, see them fail, then
 > change `src/tableau_local_mcp/tools/field_organization.py` and `README.md`. All checks must pass;
 > finish with one commit.
 
@@ -11,7 +11,8 @@
 
 - `src/tableau_local_mcp/tools/field_organization.py`
 - `README.md` (line "`tableau_add_table_calculation`: Add a table calculation to a worksheet.")
-- `tests/test_field_tools.py`, `tests/test_schemas.py`
+- `tests/tools/test_field_organization.py` (new; uses the `write_twb` and `run_tool` fixtures),
+  `tests/test_schemas.py`
 
 ## WHAT
 
@@ -66,7 +67,7 @@ Replies as today, minus the role line in `tableau_organize_folders`; new `Error:
 
 ## TESTS
 
-`tests/test_field_tools.py`:
+`tests/tools/test_field_organization.py`:
 - `tableau_add_alias`, unknown field → `Error: Field 'X' not found …`, datasource gets no new column.
 - `tableau_add_alias` on a datasource whose `<connection>` holds a raw `<column name='Region'/>` →
   aliases land on the top-level `[Region]` column (fails today: raw column).
@@ -82,7 +83,7 @@ Replies as today, minus the role line in `tableau_organize_folders`; new `Error:
   `addressing="Region,Amount"` → two `<order>` children; no `<table-calc-field>`.
 
 `tests/test_schemas.py`:
-- Add a local `_run(tool, model, **fields) -> str` helper.
+- Use the shared `run_tool` fixture from `tests/conftest.py` (no local helper).
 - On `workbook_with_sheet`: `tableau_add_alias` (Region) and `tableau_add_table_calculation`
   (with `addressing="Region"`) → `schema_errors(path) == []`.
 

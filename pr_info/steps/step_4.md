@@ -3,13 +3,14 @@
 ## LLM prompt
 
 > Read `pr_info/steps/summary.md` and this file (`pr_info/steps/step_4.md`). Implement step 4 only:
-> write the tests in `tests/test_field_tools.py` and `tests/test_schemas.py` first, see them fail, then
+> write the tests in `tests/tools/test_calc_fields.py` (new) and `tests/test_schemas.py` first, see them fail, then
 > change `src/tableau_local_mcp/tools/calc_fields.py`. All checks must pass; finish with one commit.
 
 ## WHERE
 
 - `src/tableau_local_mcp/tools/calc_fields.py`
-- `tests/test_field_tools.py`, `tests/test_schemas.py`
+- `tests/tools/test_calc_fields.py` (new; uses the `write_twb` and `run_tool` fixtures),
+  `tests/test_schemas.py` (uses `run_tool`)
 
 ## WHAT
 
@@ -31,7 +32,7 @@ Reply unchanged.
 
 ## TESTS
 
-`tests/test_field_tools.py`:
+`tests/tools/test_calc_fields.py`:
 - Datasource with `<column …/>` then `<layout …/>`: after `tableau_add_calculated_field`, the new column
   comes directly after the last existing column, before `<layout>` (fails today: appended after `<layout>`).
 

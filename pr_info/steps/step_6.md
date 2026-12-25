@@ -3,13 +3,13 @@
 ## LLM prompt
 
 > Read `pr_info/steps/summary.md` and this file (`pr_info/steps/step_6.md`). Implement step 6 only:
-> write the tests in `tests/test_field_tools.py` first, see them fail, then change
+> write the tests in `tests/tools/test_workbook.py` (new) first, see them fail, then change
 > `src/tableau_local_mcp/tools/workbook.py`. All checks must pass; finish with one commit.
 
 ## WHERE
 
 - `src/tableau_local_mcp/tools/workbook.py`
-- `tests/test_field_tools.py`
+- `tests/tools/test_workbook.py` (new; uses the `write_twb` and `run_tool` fixtures)
 
 ## WHAT
 
@@ -38,7 +38,7 @@ appear.
 
 ## TESTS
 
-`tests/test_field_tools.py`:
+`tests/tools/test_workbook.py`:
 - Workbook with one datasource (two calculated fields), a `Parameters` datasource with one parameter
   column holding a `<calculation>`, and a worksheet referencing the datasource:
   - reply contains `## Datasources (2)` (today 3: the worksheet reference counts);

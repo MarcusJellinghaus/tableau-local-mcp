@@ -3,13 +3,13 @@
 ## LLM prompt
 
 > Read `pr_info/steps/summary.md` and this file (`pr_info/steps/step_5.md`). Implement step 5 only:
-> write the tests in `tests/test_field_tools.py` first, see them fail, then change
+> write the tests in `tests/tools/test_formatting.py` (new) first, see them fail, then change
 > `src/tableau_local_mcp/tools/formatting.py`. All checks must pass; finish with one commit.
 
 ## WHERE
 
 - `src/tableau_local_mcp/tools/formatting.py`
-- `tests/test_field_tools.py`
+- `tests/tools/test_formatting.py` (new; uses the `write_twb` and `run_tool` fixtures)
 
 ## WHAT
 
@@ -36,7 +36,7 @@ Reply unchanged on success; new error text for an unknown field.
 
 ## TESTS
 
-`tests/test_field_tools.py`:
+`tests/tools/test_formatting.py`:
 - Unknown field → `Error: Field 'X' not found …`; the datasource has no new column (fails today).
 - Datasource whose `<connection>` holds a raw `<column name='Amount'/>` → the `<format>` lands on the
   top-level `[Amount]` column.

@@ -3,14 +3,15 @@
 ## LLM prompt
 
 > Read `pr_info/steps/summary.md` and this file (`pr_info/steps/step_7.md`). Implement step 7 only:
-> write the tests in `tests/test_filter_tools.py` (new) and `tests/test_schemas.py` first, see them fail,
+> write the tests in `tests/tools/test_filters_datasource.py` (new) and `tests/test_schemas.py` first, see them fail,
 > then change `src/tableau_local_mcp/tools/filters_datasource.py`. All checks must pass; finish with one
 > commit.
 
 ## WHERE
 
 - `src/tableau_local_mcp/tools/filters_datasource.py`
-- `tests/test_filter_tools.py` (new; local `_write` and `_run` helpers, see summary), `tests/test_schemas.py`
+- `tests/tools/test_filters_datasource.py` (new; uses the `write_twb` and `run_tool` fixtures),
+  `tests/test_schemas.py` (uses `run_tool`)
 
 ## WHAT
 
@@ -52,7 +53,7 @@ Replies unchanged on success; new error texts. Range filter XML:
 
 ## TESTS
 
-`tests/test_filter_tools.py`:
+`tests/tools/test_filters_datasource.py`:
 - Add, caption `Amount` of `[Amount_1]` → `column="[Amount_1]"`; unknown field → error, no filter added.
 - Add twice on the same field → exactly one filter on that field.
 - Add range → `<min>`/`<max>` children, no `min`/`max` attributes.

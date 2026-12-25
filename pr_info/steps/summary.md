@@ -71,19 +71,34 @@ getting the tree (`_parse_workbook` or #46's copy function) — this issue chang
 | `src/tableau_local_mcp/tools/analysis_visuals.py` | 11 |
 | `src/tableau_local_mcp/tools/field_dependencies.py` | 12 |
 | `tests/test_schemas.py` (schema checks of written XML) | 3, 4, 7, 8, 10 |
+| `tests/conftest.py` (fixtures `write_twb`, `run_tool`) | 2 |
 
 ## Files to create
 
-| File | Content |
-|---|---|
-| `tests/test_xml_helpers.py` | helper tests (step 1) |
-| `tests/test_field_tools.py` | field_properties, field_organization, calc_fields, formatting, workbook (steps 2–6) |
-| `tests/test_filter_tools.py` | filters_datasource, filters_worksheet, filters (steps 7–9) |
-| `tests/test_sort_tools.py` | sorts, analysis_visuals, field_dependencies (steps 10–12) |
+One test file per module, at the matching path (`src/tableau_local_mcp/tools/<m>.py` →
+`tests/tools/test_<m>.py`):
 
-Each test file builds its workbooks inline (workbooks are gitignored) and keeps two small local helpers:
-`_write(tmp_path, xml) -> Path` and `_run(tool, model, **fields) -> str`
-(`asyncio.run(tool(model.model_validate(fields)))`).
+| File | Step |
+|---|---|
+| `tests/test_xml_helpers.py` | 1 |
+| `tests/tools/test_field_properties.py` | 2 |
+| `tests/tools/test_field_organization.py` | 3 |
+| `tests/tools/test_calc_fields.py` | 4 |
+| `tests/tools/test_formatting.py` | 5 |
+| `tests/tools/test_workbook.py` | 6 |
+| `tests/tools/test_filters_datasource.py` | 7 |
+| `tests/tools/test_filters_worksheet.py` | 8 |
+| `tests/tools/test_filters.py` | 9 |
+| `tests/tools/test_sorts.py` | 10 |
+| `tests/tools/test_analysis_visuals.py` | 11 |
+| `tests/tools/test_field_dependencies.py` | 12 |
+
+Test files build their workbooks inline (workbooks are gitignored). Two shared fixtures in
+`tests/conftest.py` (added in step 2, the first step that needs them) serve every test file and
+`tests/test_schemas.py`; no test file redefines them:
+
+- `write_twb` → callable `(xml: str) -> Path`: writes `xml` to `tmp_path / "wb.twb"` and returns the path.
+- `run_tool` → callable `(tool, model, **fields) -> str`: `asyncio.run(tool(model.model_validate(fields)))`.
 
 ## Test rules (from the issue)
 

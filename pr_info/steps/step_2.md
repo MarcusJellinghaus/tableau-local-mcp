@@ -3,13 +3,15 @@
 ## LLM prompt
 
 > Read `pr_info/steps/summary.md` and this file (`pr_info/steps/step_2.md`). Implement step 2 only:
-> write the tests in `tests/test_field_tools.py` first, see them fail, then change
+> add the `write_twb` and `run_tool` fixtures to `tests/conftest.py`, write the tests in
+> `tests/tools/test_field_properties.py` first, see them fail, then change
 > `src/tableau_local_mcp/tools/field_properties.py`. All checks must pass; finish with one commit.
 
 ## WHERE
 
 - `src/tableau_local_mcp/tools/field_properties.py`
-- `tests/test_field_tools.py` (new)
+- `tests/conftest.py` (fixtures `write_twb`, `run_tool`)
+- `tests/tools/test_field_properties.py` (new)
 
 ## WHAT
 
@@ -41,7 +43,20 @@ Replies unchanged on success; several datasources and no name → `Error: ValueE
 
 ## TESTS
 
-`tests/test_field_tools.py` (new; local `_write` and `_run` helpers, see summary):
+`tests/conftest.py` — shared fixtures used by every later test file and `tests/test_schemas.py`
+(see summary):
+
+```python
+@pytest.fixture
+def write_twb(tmp_path: Path) -> Callable[[str], Path]:
+    """Write a workbook XML string to tmp_path / "wb.twb" and return the path."""
+
+@pytest.fixture
+def run_tool() -> Callable[..., str]:
+    """Run an async tool: run_tool(tool, model, **fields) -> asyncio.run(tool(model.model_validate(fields)))."""
+```
+
+`tests/tools/test_field_properties.py` (new; uses `write_twb` and `run_tool`):
 
 - Parametrised over the five tools (with valid other inputs, e.g. `hidden=True`, `description="d"`,
   `aggregation="avg"`, `new_role="dimension"`, `geo_role="country"`): workbook with two datasources
