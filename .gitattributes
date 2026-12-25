@@ -93,3 +93,6 @@
 *.so binary
 *.dll binary
 *.exe binary
+
+# Third-party files: keep the bytes as published
+src/tableau_local_mcp/schemas/tableau/* -text

@@ -19,6 +19,9 @@ tool modules. The shared core sits in flat modules beside `server.py`:
 - `xml_helpers.py`: shared XML lookups and `_insert_in_ds_order`
 - `models_common.py`: input models shared by several tools
 
+`schemas/` holds Tableau's published XSD files for the `.twb` format; only the tests use them so far
+(source, license and limits: `schemas/README.md`).
+
 Imports run one way: `server` → `tools` → core modules, `hyper_engine` → `workbook_io` → `state`.
 Tool modules don't import `server` or each other. No core module imports `server` or `tools`.
 
