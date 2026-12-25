@@ -4,8 +4,9 @@
 
 > Read `pr_info/steps/summary.md` and this file (`pr_info/steps/step_3.md`).
 > Clean `src/tableau_local_mcp/hyper_engine.py` as described below. Behaviour stays
-> unchanged; `_hyper_log_dir` stays a module global. Produce exactly one commit,
-> containing only `hyper_engine.py`.
+> unchanged; `_hyper_log_dir` stays a module global. Produce exactly one commit;
+> among source files it holds only `hyper_engine.py`. The `pr_info/TASK_TRACKER.md`
+> checkbox update is exempt and goes into the same commit.
 
 ## Precondition
 
@@ -59,4 +60,5 @@ instance"), repeat the run before treating it as a regression.
 
 - The module's checks are green without the header line.
 - Probe, `tests/test_tool_snapshot.py` and the Hyper tests pass.
-- Formatter run, then one commit with `hyper_engine.py` only.
+- Formatter run, then one commit with `hyper_engine.py` as its only source file (plus
+  the `pr_info/TASK_TRACKER.md` checkbox update).

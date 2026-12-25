@@ -5,8 +5,9 @@
 > Read `pr_info/steps/summary.md` and this file (`pr_info/steps/step_4.md`).
 > Clean `src/tableau_local_mcp/xml_helpers.py` and update the one sentence in
 > `.claude/CLAUDE.md` as described below. Behaviour stays unchanged. Then run the final
-> verification and delete the scratch probe files. Produce exactly one commit,
-> containing only `xml_helpers.py` and `.claude/CLAUDE.md`.
+> verification and delete the scratch probe files. Produce exactly one commit;
+> among source files it holds only `xml_helpers.py` and `.claude/CLAUDE.md`. The
+> `pr_info/TASK_TRACKER.md` checkbox update is exempt and goes into the same commit.
 
 ## Precondition
 
@@ -92,7 +93,8 @@ Slow / integration tests exercising this step: none beyond the full suite.
 ## Done when
 
 - All checks above pass and the probe files are deleted.
-- Formatter run, then one commit with `xml_helpers.py` and `.claude/CLAUDE.md`.
+- Formatter run, then one commit with `xml_helpers.py` and `.claude/CLAUDE.md` as its
+  only source files (plus the `pr_info/TASK_TRACKER.md` checkbox update).
 - The PR description states that no client-visible text changed (epic #9: list changed
   client-visible text old → new), and names the `list_tools()` probe, which matched its
   step-1 baseline, as the proof.

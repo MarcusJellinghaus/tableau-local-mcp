@@ -4,7 +4,8 @@
 
 > Read `pr_info/steps/summary.md` and this file (`pr_info/steps/step_2.md`).
 > Clean `src/tableau_local_mcp/workbook_io.py` as described below. Behaviour stays
-> unchanged. Produce exactly one commit, containing only `workbook_io.py`.
+> unchanged. Produce exactly one commit; among source files it holds only `workbook_io.py`.
+> The `pr_info/TASK_TRACKER.md` checkbox update is exempt and goes into the same commit.
 
 ## Precondition
 
@@ -56,4 +57,5 @@ Slow / integration tests exercising this step: none beyond the full suite.
 
 - The module's checks are green without the header line.
 - Probe, `tests/test_tool_snapshot.py` and the full test suite pass.
-- Formatter run, then one commit with `workbook_io.py` only.
+- Formatter run, then one commit with `workbook_io.py` as its only source file (plus
+  the `pr_info/TASK_TRACKER.md` checkbox update).

@@ -6,7 +6,8 @@
 > First create the scratch probe and its baselines exactly as described under TESTS,
 > before touching any source file. Then clean `src/tableau_local_mcp/models_common.py`
 > as described below. Behaviour and client-visible text stay unchanged. Produce exactly
-> one commit, containing only `models_common.py`.
+> one commit; among source files it holds only `models_common.py`. The
+> `pr_info/TASK_TRACKER.md` checkbox update is exempt and goes into the same commit.
 
 ## Precondition
 
@@ -72,7 +73,10 @@ _check("helpers", out)
 - `federated.b` caption `Targets`: one measure column;
 
 and `<worksheets>` with `Dep` (`<datasource-dependencies datasource='federated.b'/>`),
-`Rows` (`<table><rows>[federated.a].[none:Region:nk]</rows><cols/></table>`), `Empty`.
+`Rows` (`<table><rows>[federated.a].[none:Region:nk]</rows><cols/></table>`),
+`Both` (two `<datasource-dependencies>`, one for `federated.a` and one for `federated.b`,
+so `_find_ws_datasource` takes the `len(ws_ds_names) > 1` branch and picks by column
+count), `Empty`.
 
 `FIELDS`: `Region`, `Order Date`, `Profit`, `Ratio`, `Calc_1`, `Cust`, `NoRole`, `Nested`,
 `qr:Order Date:ok`, `[Profit]`, `""`, `missing`.
@@ -129,4 +133,5 @@ Unchanged.
 
 - The module's checks are green without the header line.
 - Probe and `tests/test_tool_snapshot.py` pass.
-- Formatter run, then one commit with `models_common.py` only.
+- Formatter run, then one commit with `models_common.py` as its only source file (plus
+  the `pr_info/TASK_TRACKER.md` checkbox update).
