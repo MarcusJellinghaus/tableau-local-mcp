@@ -45,12 +45,15 @@ Unchanged return values.
 ## TESTS
 
 No committed test changes. Run the probe (`-p no:cacheprovider .scratch/test_probe_30.py`)
-and `tests/test_tool_snapshot.py`; both pass unchanged.
+and `tests/test_tool_snapshot.py`; both pass unchanged. Then run the full test suite: the
+tools parse workbooks through `_parse_workbook` / `_resolve_twb_path`, so a green run
+shows the module and its changed imports (no `Optional`) still work. Repeat a run that
+fails with "Failed to start a new Hyper instance" before treating it as a regression.
 
-Slow / integration tests exercising this step: none.
+Slow / integration tests exercising this step: none beyond the full suite.
 
 ## Done when
 
 - The module's checks are green without the header line.
-- Probe and `tests/test_tool_snapshot.py` pass.
+- Probe, `tests/test_tool_snapshot.py` and the full test suite pass.
 - Formatter run, then one commit with `workbook_io.py` only.

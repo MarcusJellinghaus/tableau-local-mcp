@@ -93,3 +93,6 @@ Slow / integration tests exercising this step: none beyond the full suite.
 
 - All checks above pass and the probe files are deleted.
 - Formatter run, then one commit with `xml_helpers.py` and `.claude/CLAUDE.md`.
+- The PR description states that no client-visible text changed (epic #9: list changed
+  client-visible text old → new), and names the `list_tools()` probe, which matched its
+  step-1 baseline, as the proof.
