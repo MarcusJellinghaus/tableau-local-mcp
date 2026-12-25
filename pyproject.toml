@@ -25,6 +25,8 @@ dependencies = [
     "lxml>=5.0.0",
     "pydantic>=2.0.0",
     "tableauhyperapi>=0.0.19000",
+    # No minimum: installed from GitHub HEAD ([tool.mcp-coder.install-from-github]).
+    "mcp-coder-utils",
 ]
 
 [project.optional-dependencies]
@@ -157,3 +159,11 @@ optional_dependencies_dev_groups = ["dev"]
 [tool.mcp-tools-py]
 # Formatter for run_format_code and mcp-coder workflows: ruff (import sorting + ruff format)
 formatter = "ruff"
+script-directories = ["tools"]
+
+# Read by mcp-coder's setup and by tools/read_github_deps.py (CI). PyPI copies of the
+# sibling packages lag behind GitHub HEAD.
+[tool.mcp-coder.install-from-github]
+packages = [
+    "mcp-coder-utils @ git+https://github.com/MarcusJellinghaus/mcp-coder-utils.git",
+]
