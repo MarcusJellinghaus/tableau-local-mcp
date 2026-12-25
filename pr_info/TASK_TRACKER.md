@@ -25,9 +25,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 1: Probe baseline + clean up `dashboards.py` — [step_1.md](./steps/step_1.md)
 
-- [ ] Implementation: write scratch probe and capture baseline, then clean up `dashboards.py` until the probe passes
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation: write scratch probe and capture baseline, then clean up `dashboards.py` until the probe passes
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 2: Clean up `dashboard_layout.py` — [step_2.md](./steps/step_2.md)
 
