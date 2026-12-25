@@ -25,4 +25,25 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 <!-- Tasks populated from pr_info/steps/ by prepare_task_tracker -->
 
+### Step 1: Clean up `custom_sql.py` — [step_1.md](./steps/step_1.md)
+
+- [ ] Implementation (verification probe + baseline, then type/lint clean-up of `custom_sql.py`)
+- [ ] Quality checks — fix all issues
+- [ ] Commit message prepared
+
+### Step 2: Clean up `field_dependencies.py` — [step_2.md](./steps/step_2.md)
+
+- [ ] Implementation (probe confirms baseline, then type/lint clean-up of `field_dependencies.py`)
+- [ ] Quality checks — fix all issues
+- [ ] Commit message prepared
+
+### Step 3: Clean up `filters.py`, then remove the probe — [step_3.md](./steps/step_3.md)
+
+- [ ] Implementation (probe confirms baseline, type/lint clean-up of `filters.py`, delete probe and baseline files)
+- [ ] Quality checks — fix all issues
+- [ ] Commit message prepared
+
 ## Pull Request
+
+- [ ] PR review: review the full branch diff against the base branch
+- [ ] PR summary prepared
