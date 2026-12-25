@@ -19,3 +19,23 @@ tasks
 applied
 applied
 applied
+
+## Round 2 — 2026-12-25
+
+**Findings**:
+
+pr_info/steps/step_3.md:87 — medium — The schema test only covers `addressing="Region"`, which writes a single `ordering-field`. The multi-field form (`<table-calc>` with `<order field=…/>` children, from summary.md and step_3.md:49) is described as schema-valid but no test checks it. Add `addressing="Region,Amount"` to the `schema_errors` check.
+pr_info/steps/summary.md:29 — low — The summary says the field name is "resolved once per call", but step_1.md:66 resolves it inside `_ref_matches_field`, so it runs again for every candidate filter or sort. Either change the summary to match, or resolve once in the tool and pass the internal name to the matcher.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_3.md (around line 87), add a schema_errors check for the multi-field form `addressing="Region,Amount"`, which writes `<table-calc>` with `<order field=…/>` children, next to the existing single-field `addressing="Region"` case.
+- In pr_info/steps/summary.md (around line 29), change the statement that the field name is "resolved once per call" to match step_1.md:66, where `_ref_matches_field` resolves the name for each candidate filter or sort.
+
+**Changes**:
+
+applied
+applied
+applied
