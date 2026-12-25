@@ -24,6 +24,7 @@ tool modules. The shared core sits in flat modules beside `server.py`:
 
 Imports run one way: `server` → `tools` → core modules, `hyper_engine` → `workbook_io` → `state`.
 Tool modules don't import `server` or each other. No core module imports `server` or `tools`.
+import-linter enforces these rules (`.importlinter`).
 
 ## Data flow
 

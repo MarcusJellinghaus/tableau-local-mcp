@@ -36,6 +36,11 @@ dev = [
     "pylint",
     "lxml-stubs",
     "pytest-xdist",
+    "pytest-cov",
+    "diff-cover",
+    "import-linter",
+    "vulture",
+    "deptry",
 ]
 
 [project.urls]
@@ -138,6 +143,16 @@ disable = [
     "W4903",   # deprecated-argument — tracked for future cleanup
 ]
 enable = ["R0401"]
+
+[tool.vulture]
+# Ignore by rule, so new tools and validators need no whitelist entry.
+ignore_decorators = ["@mcp.tool", "@field_validator", "@pytest.fixture"]
+ignore_names = ["model_config", "cls"]
+
+# Run as `deptry src`: deptry's default excludes skip tests/ anyway.
+[tool.deptry]
+known_first_party = ["tableau_local_mcp"]
+optional_dependencies_dev_groups = ["dev"]
 
 [tool.mcp-tools-py]
 # Formatter for run_format_code and mcp-coder workflows: ruff (import sorting + ruff format)
