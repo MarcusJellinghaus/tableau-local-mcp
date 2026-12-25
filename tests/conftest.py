@@ -30,13 +30,14 @@ RICH_TWB = MINIMAL_TWB.replace(
 
 def _write_credit_hyper(path: Path) -> None:
     """Write a .hyper with table "public"."t" whose column "Credit Limit" holds 1 to 50."""
-    values = ", ".join(f"({n})" for n in range(1, 51))
     with (
         server._get_hyper_process() as hyper,
         Connection(hyper.endpoint, str(path), CreateMode.CREATE) as connection,
     ):
         connection.execute_command('CREATE TABLE "public"."t" ("Credit Limit" INTEGER)')
-        connection.execute_command(f'INSERT INTO "public"."t" VALUES {values}')  # noqa: S608  # fixed test data
+        connection.execute_command(
+            'INSERT INTO "public"."t" SELECT generate_series(1, 50)'
+        )
 
 
 @pytest.fixture(autouse=True)

@@ -217,13 +217,14 @@ def test_query_hyper_sees_changed_twbx_extract(
     assert "| 50 |" in _query(twbx, COUNT_SQL)
 
     small = tmp_path / "small.hyper"
-    values = ", ".join(f"({n})" for n in range(1, 11))
     with (
         server._get_hyper_process() as hyper,
         Connection(hyper.endpoint, str(small), CreateMode.CREATE) as connection,
     ):
         connection.execute_command('CREATE TABLE "public"."t" ("Credit Limit" INTEGER)')
-        connection.execute_command(f'INSERT INTO "public"."t" VALUES {values}')  # noqa: S608  # fixed test data
+        connection.execute_command(
+            'INSERT INTO "public"."t" SELECT generate_series(1, 10)'
+        )
     new_twbx = tmp_path / "new.twbx"
     with zipfile.ZipFile(new_twbx, "w") as archive:
         archive.write(small, "Data/Extracts/credit.hyper")
