@@ -14,12 +14,12 @@ from tableau_local_mcp.dashboard_xml import (
     _dashboard_size,
     _dashboard_zones,
     _find_dashboard,
+    _quick_filter_param,
     _set_dashboard_title,
     _set_fixed_size,
 )
 from tableau_local_mcp.state import _workbook_cache
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit
-from tableau_local_mcp.xml_helpers import _find_column_in_ds, _find_ws_datasource
 
 
 class AddDashboardObjectInput(BaseModel):
@@ -184,13 +184,7 @@ async def tableau_add_dashboard_filter(params: AddDashboardFilterInput) -> str:
         if ws is None:
             return f"Error: Worksheet '{params.worksheet_name}' not found."
 
-        # Resolve field reference
-        ds, ds_name = _find_ws_datasource(root, ws)
-        col = _find_column_in_ds(ds, params.field_name)
-        if col is None:
-            return f"Error: Field '{params.field_name}' not found."
-        col_name = col.get("name", "").strip("[]")
-        qualified = f"[{ds_name}].[none:{col_name}:nk]"
+        param = _quick_filter_param(root, ws, params.field_name)
 
         zones = _dashboard_zones(db)
         zone = _add_zone(
@@ -200,7 +194,7 @@ async def tableau_add_dashboard_filter(params: AddDashboardFilterInput) -> str:
             params.y,
             params.w,
             params.h,
-            {"name": params.worksheet_name, "type-v2": "filter", "param": qualified},
+            {"name": params.worksheet_name, "type-v2": "filter", "param": param},
         )
         new_id = zone.get("id")
 
@@ -211,6 +205,8 @@ async def tableau_add_dashboard_filter(params: AddDashboardFilterInput) -> str:
             f"**Zone ID:** {new_id}\n\n"
             f"**Important:** Call `tableau_save_workbook` to persist."
         )
+    except ValueError as e:
+        return f"Error: {e}"
     except Exception as e:
         return f"Error: {type(e).__name__}: {e}"
 

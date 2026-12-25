@@ -226,3 +226,53 @@ def _add_viewpoint(root: etree._Element, dashboard_name: str, sheet: str) -> Non
     if any(vp.get("name") == sheet for vp in vps.findall("viewpoint")):
         return
     etree.SubElement(vps, "viewpoint", name=sheet)
+
+
+_FILTER_COLUMN = re.compile(r"\[(.+)\]\.\[[^:\]]+:(.+):[^:\]]+\]")
+
+
+def _column_caption(root: etree._Element, ds_name: str, internal: str) -> str | None:
+    """Read the caption of column ``[internal]`` in datasource ``ds_name``.
+
+    Returns:
+        The caption, or None when the datasource or column is missing or has none.
+    """
+    for ds in root.findall("./datasources/datasource"):
+        if ds.get("name") != ds_name:
+            continue
+        for col in ds.iter("column"):
+            if col.get("name") == f"[{internal}]" and col.get("caption") is not None:
+                return col.get("caption")
+    return None
+
+
+def _quick_filter_param(
+    root: etree._Element, ws: etree._Element, field_name: str
+) -> str:
+    """Return the column of the worksheet's filter on field_name (internal name or caption).
+
+    A quick filter must reference exactly the column the worksheet filters on, so
+    its derivation (``none``, ``sum``, ``usr`` ...) and type (``nk``, ``ok``,
+    ``qk``) are taken from that filter rather than guessed.
+
+    Returns:
+        The filter's ``column``, such as ``[federated.sales].[none:Region:nk]``.
+
+    Raises:
+        ValueError: If the worksheet doesn't filter on the field.
+    """
+    for filt in ws.findall("table/view/filter"):
+        column = filt.get("column", "")
+        match = _FILTER_COLUMN.fullmatch(column)
+        if not match:
+            continue
+        ds_name, internal = match.groups()
+        if (
+            internal == field_name
+            or _column_caption(root, ds_name, internal) == field_name
+        ):
+            return column
+    raise ValueError(
+        f"Worksheet '{ws.get('name', '')}' has no filter on '{field_name}'."
+        " Add one with tableau_add_worksheet_filter first."
+    )
