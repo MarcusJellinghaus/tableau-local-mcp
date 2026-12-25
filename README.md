@@ -174,23 +174,25 @@ source venv/bin/activate  # macOS/Linux
 ### 3. Install the server
 
 ```bash
-pip install .
+pip install . "mcp-coder-utils @ git+https://github.com/MarcusJellinghaus/mcp-coder-utils.git"
 ```
 
-After updating the checkout, run `pip install .` again: the command runs an installed copy.
+Name `mcp-coder-utils` with its GitHub URL in the same command: without it, pip takes the older copy from PyPI.
 
-For development (tests), install with `pip install ".[dev]"`.
+After updating the checkout, run `pip install . "mcp-coder-utils @ git+https://github.com/MarcusJellinghaus/mcp-coder-utils.git"` again: the command runs an installed copy.
+
+For development (tests), install with `pip install ".[dev]" "mcp-coder-utils @ git+https://github.com/MarcusJellinghaus/mcp-coder-utils.git"`.
 
 ### 4. Verify installation
 
 ```bash
-tableau-local-mcp
+tableau-local-mcp --project-dir <folder>
 # Should start the MCP server via stdio (will wait for input from an MCP client)
 ```
 
-`python -m tableau_local_mcp` starts the same server.
+`python -m tableau_local_mcp --project-dir <folder>` starts the same server.
 
-To run from the checkout instead, use `pip install -e .`, then `python -m tableau_local_mcp`.
+To run from the checkout instead, use `pip install -e . "mcp-coder-utils @ git+https://github.com/MarcusJellinghaus/mcp-coder-utils.git"`, then `python -m tableau_local_mcp --project-dir <folder>`.
 
 ---
 
@@ -208,11 +210,14 @@ Add the server to your Claude Desktop configuration file:
   "mcpServers": {
     "tableau_local": {
       "command": "tableau-local-mcp",
+      "args": ["--project-dir", "<folder with your workbooks>"],
       "env": {}
     }
   }
 }
 ```
+
+The server opens and writes files only inside the `--project-dir` folder. `--project-dir` is required: an existing client configuration without it stops working until you add it.
 
 > **Tip**: Claude Desktop doesn't see an activated virtual environment, so point `command` to the full, absolute path of the command. On macOS/Linux:
 > ```json
@@ -276,7 +281,8 @@ Claude Desktop ←→ MCP Protocol (stdio) ←→ src/tableau_local_mcp/
 
 - **Save workflow**: All modification tools operate in memory. Call `tableau_save_workbook` to persist changes to disk.
 - **Datasource auto-selection**: If a workbook has only one datasource, it's automatically selected. Otherwise, the tool prompts you to specify which one.
-- **Absolute paths required**: All tools expect absolute file paths to workbook files.
+- **Paths inside the project folder**: Workbook and extract paths must lie inside the `--project-dir` folder. Relative paths count from it; `..` and links leading outside it are refused.
+- **Close the workbook in Tableau first**: Before Claude edits a workbook, close it in Tableau. Tableau doesn't see the saved changes, and its own save would overwrite them.
 - **Backup by default**: `tableau_save_workbook` creates a `.bak` backup before overwriting. Disable with `create_backup: false`.
 
 ---
@@ -290,13 +296,14 @@ tableau-local-mcp/
 │   ├── __main__.py        # Entry point: python -m tableau_local_mcp
 │   ├── server.py          # Entry point: registers the tools, runs over stdio
 │   ├── app.py             # FastMCP instance the tools register on
-│   ├── state.py           # Workbook and Hyper extract caches
+│   ├── state.py           # Server context: project folder and caches
 │   ├── workbook_io.py     # Locate, parse and cache workbooks
 │   ├── hyper_engine.py    # Hyper process and .hyper extract paths
 │   ├── xml_helpers.py     # Shared XML lookups
 │   ├── models_common.py   # Input models shared by several tools
 │   └── tools/             # 80 tools, one module per topic
 ├── tests/              # pytest suite
+├── tools/              # read_github_deps.py: GitHub install specs for CI
 ├── docs/               # Architecture notes
 ├── pyproject.toml      # Package metadata and dependencies
 ├── README.md           # This file

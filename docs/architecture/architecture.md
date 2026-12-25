@@ -13,8 +13,9 @@ A tool registers on the `FastMCP` instance when its module is imported; `server.
 tool modules. The shared core sits in flat modules beside `server.py`:
 
 - `app.py`: the `FastMCP` instance the tools register on
-- `state.py`: the caches, cleared in place, never rebound
-- `workbook_io.py`: locate, parse and cache workbooks
+- `state.py`: the server context (`context`): project folder and caches, cleared in place, never
+  rebound
+- `workbook_io.py`: check paths against the project folder; locate, parse and cache workbooks
 - `hyper_engine.py`: the Hyper process and `.hyper` extract paths
 - `xml_helpers.py`: shared XML lookups, the field matcher `_ref_matches_field`, `_insert_in_ds_order`
   and `_insert_after_last`
@@ -29,10 +30,16 @@ import-linter enforces these rules (`.importlinter`).
 
 ## Data flow
 
-- A tool call parses the workbook into an `lxml` tree and caches it in `_workbook_cache`.
-- Modifying tools change a deep copy of the cached tree and store it in `_workbook_cache` only on
-  success, so a call that fails or changes nothing leaves the cached workbook as it was. Nothing is
-  written to disk.
+- Every file path from a caller passes `_check_path`, which uses `mcp-coder-utils`. It returns the
+  one resolved path that is the key in all caches, whatever spelling the caller used. A refused path
+  returns `Error ...` text naming the project folder.
+- A tool call parses the workbook into an `lxml` tree and caches it in `context.workbooks`.
+- Modifying tools change a deep copy of the cached tree and store it through `_store_workbook` only
+  on success, so a call that fails or changes nothing leaves the cached workbook as it was. Nothing
+  is written to disk.
+- The changed-on-disk check compares the file's mtime and size (`_file_stamp`).
+- Archive entries are extracted only through the path `ZipFile.extract` returns, never by joining the
+  raw entry name.
 - `tableau_save_workbook` writes it to disk, after a `.bak` backup by default; the output keeps the
   workbook's extension. For a `.twbx` (a ZIP) it rebuilds the archive from the source workbook, replaces
   the `.twb` entry it read and copies all other entries unchanged.
@@ -43,6 +50,8 @@ import-linter enforces these rules (`.importlinter`).
 - Every tool is `async`, takes one pydantic model, is named `tableau_<verb>_<object>` and sets the MCP
   annotations truthfully.
 - Tools return text. Errors are returned as `Error ...` text, not raised.
+- The server reads and writes only inside `--project-dir`; temp folders are the exception.
+- Paths that are only written into workbook XML (e.g. a connection's `filename`) are not checked.
 - Only `tableau_save_workbook` writes a user's workbook.
 - Children of a datasource follow Tableau's element order: insert through `_insert_in_ds_order`.
 - Filters and sorts in a worksheet's `<view>` go in through `_insert_after_last(view, elem, _VIEW_PRECEDING)`.
