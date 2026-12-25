@@ -57,7 +57,7 @@ order and adds one commit at each end:
 | 3 | Header lines in `server.py` (mypy, ruff, pylint exceptions as measured) |
 | 4 | Tool config in `pyproject.toml`, CI, `.large-files-allowlist`, `.gitignore` |
 | 5 | Fix the strict findings in `tests/*.py` |
-| 6 | `mcp-coder.toml`: default bindings, `format_code = true` |
+| 6 | `mcp-coder.toml`: default bindings, `format_code = true`; `.claude/CLAUDE.md` tooling lines |
 
 ## Files created or modified
 
@@ -74,6 +74,7 @@ order and adds one commit at each end:
 | `.gitignore` | cache folders | 4 |
 | `tests/*.py` | strict fixes | 5 |
 | `mcp-coder.toml` | delete bindings, `format_code = true` | 6 |
+| `.claude/CLAUDE.md` | replace "no formatter or linter yet", "Don't fix or reformat code", "Before every commit: don't run a formatter" with the new tooling (formatter before each commit) | 6 |
 
 No new packages or modules. `tests/tool_snapshot.json` and `.gitattributes` stay unchanged.
 

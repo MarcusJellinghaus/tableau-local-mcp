@@ -4,7 +4,9 @@
 
 Read `pr_info/steps/summary.md`, then implement `pr_info/steps/step_5.md`: fix every ruff, mypy
 (strict) and pylint finding in `tests/*.py`. No header lines and no per-file exceptions for test
-files, and no changes to `src/` or `pyproject.toml`. Test behaviour stays the same. One commit.
+files, and no changes to `src/` or `pyproject.toml`. Step 4 owns the `tableauhyperapi` mypy
+override: don't add inline `# type: ignore[import-untyped]` comments for that import. Test
+behaviour stays the same. One commit.
 
 ## WHERE
 
@@ -18,7 +20,7 @@ Known before this step: ruff S608 at `tests/conftest.py` (`INSERT ... VALUES {va
 the fix is an inline `# noqa: S608` with the reason, e.g.:
 
 ```python
-connection.execute_command(f'INSERT INTO "public"."t" VALUES {values}')  # noqa: S608 - fixed test data
+connection.execute_command(f'INSERT INTO "public"."t" VALUES {values}')  # noqa: S608  # fixed test data
 ```
 
 Expected from strict mypy: `no-untyped-call` and `no-any-return` where tests call into the legacy

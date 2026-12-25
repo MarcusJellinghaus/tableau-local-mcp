@@ -95,8 +95,11 @@ formatter = "ruff"
 
 - Copy `[tool.pylint.messages_control]` from the mcp-tools-py `pyproject.toml`
   (`read_reference_file`, reference `mcp-tools-py`).
-- Add this override only if mypy reports `tableauhyperapi` as missing type information (its
-  package ships no `py.typed`):
+- Add this override only if mypy on `src` + `tests` (as CI runs it) reports `tableauhyperapi` as
+  missing type information. Its package ships no `py.typed`. A run on `src` alone can't show it:
+  `server.py`'s `# mypy: ignore-errors` header hides the error there. The imports that report it
+  are in `tests/conftest.py` and `tests/test_server.py`. This step owns the override; step 5
+  doesn't add one.
   ```toml
   [[tool.mypy.overrides]]
   module = ["tableauhyperapi", "tableauhyperapi.*"]
@@ -182,7 +185,8 @@ they are (job id, name, `python -m pip install ".[dev]"`). Add two jobs:
 
 ```
 write the config, allowlist, .gitignore lines and CI jobs above
-run mypy on src: if tableauhyperapi is reported as untyped -> add its override, re-run
+run mypy on src + tests: if tableauhyperapi is reported as missing type information -> add its override, re-run
+  (test findings of other kinds are left for step 5)
 ruff, mypy, pylint on src -> no findings (header lines cover server.py)
 file-size check with max_lines=600 -> passes with the allowlist
 scratch probe (below) -> ruff and mypy each report the planted error; delete the probe
