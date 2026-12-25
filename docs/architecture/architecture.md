@@ -5,10 +5,9 @@
 An MCP server (stdio) that lets an AI assistant read, modify and query Tableau workbooks on the local
 disk.
 
-The server has 80 tools. `src/tableau_local_mcp/tools/<topic>.py` holds the tools moved out so
-far, one module per topic, each with its input models and the helpers only it uses.
-`src/tableau_local_mcp/server.py` holds the remaining tools, their pydantic input models and
-helpers, and `main()`.
+The server has 80 tools. All of them live in `src/tableau_local_mcp/tools/<topic>.py`, one module
+per topic, each with its input models and the helpers only it uses.
+`src/tableau_local_mcp/server.py` holds only the registration import and `main()`.
 
 A tool registers on the `FastMCP` instance when its module is imported; `server.py` imports all
 tool modules. The shared core sits in flat modules beside `server.py`:
