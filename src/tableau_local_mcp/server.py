@@ -72,6 +72,12 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from tableauhyperapi import Connection, HyperProcess, SqlType, TableName, Telemetry
 
 from tableau_local_mcp.app import mcp
+from tableau_local_mcp.state import (
+    _hyper_extract_cache,
+    _hyper_extract_mtime_cache,
+    _workbook_cache,
+    _workbook_disk_state,
+)
 
 # =============================================================================
 # Input Models (Pydantic v2)
@@ -675,19 +681,6 @@ class AddDatasourceFilterInput(BaseModel):
             raise ValueError("File must be a .twb or .twbx file")
         return v
 
-
-# In-memory cache of parsed workbooks for multi-step editing workflows
-_workbook_cache: dict[str, etree._ElementTree] = {}
-
-# Disk state of each cached workbook when it was parsed: (st_mtime_ns of the
-# original .twb/.twbx path, sha256 of the parsed tree). Same keys as _workbook_cache.
-_workbook_disk_state: dict[str, tuple[int, bytes]] = {}
-
-# Cache for extracted .hyper file paths from .twbx files
-_hyper_extract_cache: dict[str, str] = {}
-
-# st_mtime_ns of each .twbx when its extract in _hyper_extract_cache was taken
-_hyper_extract_mtime_cache: dict[str, int] = {}
 
 # Writable temp directory for Hyper engine logs
 _hyper_log_dir: Optional[str] = None

@@ -11,7 +11,7 @@ from pathlib import Path
 from lxml import etree
 from tableauhyperapi import Connection, CreateMode
 
-from tableau_local_mcp import app, server
+from tableau_local_mcp import app, server, state
 
 EXPECTED_TOOL_COUNT = 80
 DELETE_SQL = 'DELETE FROM "public"."t" WHERE "Credit Limit" > 10'
@@ -134,7 +134,7 @@ def test_read_after_file_removed_reports_not_found(twb_path: Path) -> None:
     result = _list_fields(twb_path)
     assert result.startswith("Error")
     assert "File not found" in result
-    assert str(twb_path) not in server._workbook_cache
+    assert str(twb_path) not in state._workbook_cache
 
 
 def test_file_removed_with_unsaved_edits(twb_path: Path) -> None:
