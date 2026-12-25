@@ -1,14 +1,11 @@
-# mypy: ignore-errors
-# ruff: noqa: ANN001, ANN202, B007, D101, D102, D103, DOC201, F541, UP006, UP035
-# pylint: disable=f-string-without-interpolation
 """MCP tools that create and duplicate worksheets."""
 
 import copy
 import os
 import uuid
-from typing import List
 
 from lxml import etree
+from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
@@ -27,18 +24,18 @@ class CreateWorksheetInput(BaseModel):
     worksheet_name: str = Field(
         ..., description="Name for the new worksheet", min_length=1
     )
-    datasource_name: str = Field(
+    datasource_name: str = Field(  # type: ignore[assignment]  # str | None would change the input schema
         None,
         description="Datasource name. If omitted and only one datasource exists, it is used automatically.",
     )
-    rows: List[str] = Field(
+    rows: list[str] = Field(
         default_factory=list,
         description=(
             "Fields for the Rows shelf. Use display names ('Sales', 'Category') or "
             "qualified refs ('[sum:Sales:qk]'). Nesting: ['Region', 'Category'] puts Region / Category."
         ),
     )
-    cols: List[str] = Field(
+    cols: list[str] = Field(
         default_factory=list,
         description=("Fields for the Columns shelf. Same format as rows."),
     )
@@ -46,20 +43,20 @@ class CreateWorksheetInput(BaseModel):
         "Automatic",
         description="Mark type: Automatic, Bar, Line, Area, Circle, Square, Shape, Pie, Gantt Bar, Text, Map",
     )
-    color: str = Field(
+    color: str = Field(  # type: ignore[assignment]  # str | None would change the input schema
         None, description="Field name for Color encoding (e.g., 'Profit Ratio')"
     )
-    size: str = Field(None, description="Field name for Size encoding (e.g., 'Sales')")
-    label: str = Field(None, description="Field name for Label/Text encoding")
-    detail: List[str] = Field(
+    size: str = Field(None, description="Field name for Size encoding (e.g., 'Sales')")  # type: ignore[assignment]  # str | None would change the input schema
+    label: str = Field(None, description="Field name for Label/Text encoding")  # type: ignore[assignment]  # str | None would change the input schema
+    detail: list[str] = Field(
         default_factory=list,
         description="Field names for Detail / Level of Detail encoding",
     )
-    measure_filter: List[str] = Field(
+    measure_filter: list[str] = Field(
         default_factory=list,
         description="Measure field names to show as a Measure Names / Measure Values text grid. Adds Measure Names to Columns, a Measure Names filter, Text = Measure Values, and forces mark type Square.",
     )
-    title: str = Field(None, description="Worksheet title text")
+    title: str = Field(None, description="Worksheet title text")  # type: ignore[assignment]  # str | None would change the input schema
     hidden: bool = Field(
         True,
         description="Whether the window is hidden (used in dashboards). Default True.",
@@ -68,6 +65,14 @@ class CreateWorksheetInput(BaseModel):
     @field_validator("filepath")
     @classmethod
     def validate_filepath(cls, v: str) -> str:
+        """Check that the path names a .twb or .twbx file.
+
+        Returns:
+            The unchanged path.
+
+        Raises:
+            ValueError: If the path has another extension.
+        """
         if not v.endswith((".twb", ".twbx")):
             raise ValueError("File must be a .twb or .twbx file")
         return v
@@ -75,10 +80,7 @@ class CreateWorksheetInput(BaseModel):
 
 @mcp.tool(
     name="tableau_create_worksheet",
-    annotations={
-        "title": "Create a New Worksheet",
-        "readOnlyHint": False,
-    },
+    annotations=ToolAnnotations(title="Create a New Worksheet", readOnlyHint=False),
 )
 async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
     """Create a new worksheet in a Tableau workbook.
@@ -89,6 +91,9 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
     Tableau references.
 
     Call tableau_save_workbook afterwards to persist.
+
+    Returns:
+        Markdown summary of the new worksheet, or a one-line error message.
     """
     try:
         tree = _parse_workbook(params.filepath)
@@ -278,7 +283,7 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
         # Add column definitions and column-instances for all resolved fields
         added_columns = set()
         added_instances = set()
-        for fname, info in resolved.items():
+        for info in resolved.values():
             internal = info["internal_name"]
             if internal not in added_columns:
                 # Deep copy the column element from the datasource
@@ -332,10 +337,12 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
                 enc.set("column", resolved[d]["qualified_ref"])
 
         # <rows> and <cols>
-        def _build_shelf(field_names):
+        def _build_shelf(field_names: list[str]) -> str:
             if not field_names:
                 return ""
-            refs = [resolved[f]["qualified_ref"] for f in field_names if f in resolved]
+            refs: list[str] = [
+                resolved[f]["qualified_ref"] for f in field_names if f in resolved
+            ]
             if len(refs) == 1:
                 return refs[0]
             # Nesting with /
@@ -422,7 +429,7 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
             f"**Fields resolved:** {len(resolved)}\n"
             + "".join(f"**Note:** {n}\n" for n in notes)
             + "\n"
-            f"**Important:** Call `tableau_save_workbook` to persist this change."
+            "**Important:** Call `tableau_save_workbook` to persist this change."
         )
 
     except Exception as e:
@@ -430,6 +437,8 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
 
 
 class DuplicateWorksheetInput(BaseModel):
+    """Input for duplicating a worksheet."""
+
     filepath: str = Field(
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
@@ -448,6 +457,11 @@ class DuplicateWorksheetInput(BaseModel):
     description="Clone an existing worksheet to create a copy. Useful for creating variations of a chart with different filters or encodings.",
 )
 async def tableau_duplicate_worksheet(params: DuplicateWorksheetInput) -> str:
+    """Clone a worksheet and its window under a new name.
+
+    Returns:
+        Markdown result, or an error message.
+    """
     try:
         tree = _parse_workbook(params.filepath)
         root = tree.getroot()
@@ -466,7 +480,7 @@ async def tableau_duplicate_worksheet(params: DuplicateWorksheetInput) -> str:
 
         if source_ws is None:
             avail = [ws.get("name") for ws in root.findall(".//worksheet")]
-            return f"Error: Worksheet '{params.source_worksheet}' not found.\nAvailable: {', '.join(avail)}"
+            return f"Error: Worksheet '{params.source_worksheet}' not found.\nAvailable: {', '.join(avail)}"  # type: ignore[arg-type]  # a fallback name would change behaviour
 
         # Deep copy the worksheet
         import copy
@@ -476,8 +490,9 @@ async def tableau_duplicate_worksheet(params: DuplicateWorksheetInput) -> str:
 
         # Insert after source worksheet
         parent = source_ws.getparent()
-        idx = list(parent).index(source_ws)
-        parent.insert(idx + 1, new_ws)
+        if parent is not None:
+            idx = list(parent).index(source_ws)
+            parent.insert(idx + 1, new_ws)
 
         # Create window entry for the new worksheet
         windows = root.find(".//windows")
