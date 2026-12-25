@@ -19,6 +19,10 @@ from tableau_local_mcp.tools.dashboard_layout import (
     tableau_set_dashboard_layout,
     tableau_set_dashboard_size,
 )
+from tableau_local_mcp.tools.dashboards import (
+    CreateDashboardInput,
+    tableau_create_dashboard,
+)
 
 ZONE_TOOLS: list[tuple[Any, type[BaseModel], dict[str, Any]]] = [
     (tableau_add_dashboard_object, AddDashboardObjectInput, {"object_type": "blank"}),
@@ -340,3 +344,175 @@ def test_text_font_size_and_color_are_written(
         ("12", "#FF0000")
     ]
     assert schema_errors(dashboard_workbook) == []
+
+
+@pytest.fixture
+def untitled_dashboard(
+    sheet_workbook: Callable[..., Path], run_tool: Callable[..., str]
+) -> Path:
+    """A 26.3 workbook with Sheet 1 on dashboard "D", created without a title zone."""
+    path = sheet_workbook(["Amount"], ["Region"])
+    reply = run_tool(
+        tableau_create_dashboard,
+        CreateDashboardInput,
+        filepath=str(path),
+        dashboard_name="D",
+        worksheets=[{"worksheet_name": "Sheet 1"}],
+        show_title=False,
+    )
+    assert not reply.startswith("Error"), reply
+    return path
+
+
+def _add_object(path: Path, run_tool: Callable[..., str], **fields: Any) -> str:
+    return run_tool(
+        tableau_add_dashboard_object,
+        AddDashboardObjectInput,
+        filepath=str(path),
+        dashboard_name="D",
+        **fields,
+    )
+
+
+def _zone_by_id(path: Path, zone_id: str) -> etree._Element:
+    return next(z for z in _zones(path).iter("zone") if z.get("id") == zone_id)
+
+
+def _new_zone_id(reply: str) -> str:
+    return reply.split("**Zone ID:** ")[1].split("\n")[0]
+
+
+OBJECT_CASES: list[tuple[str, dict[str, str], dict[str, str]]] = [
+    ("text", {"text_content": "Hi"}, {"type-v2": "text", "is-centered": "false"}),
+    ("title", {"text_content": "Hi"}, {"type-v2": "title"}),
+    ("blank", {}, {"type-v2": "empty"}),
+    (
+        "image",
+        {"url": "https://example.com/a.png"},
+        {
+            "type-v2": "bitmap",
+            "param": "https://example.com/a.png",
+            "image-file-url": "https://example.com/a.png",
+        },
+    ),
+    (
+        "web",
+        {"url": "https://example.com"},
+        {"type-v2": "web", "url": "https://example.com"},
+    ),
+]
+OBJECT_IDS = [case[0] for case in OBJECT_CASES]
+
+
+@pytest.mark.parametrize(
+    ("object_type", "fields", "expected"), OBJECT_CASES, ids=OBJECT_IDS
+)
+def test_object_zone_has_declared_attributes(
+    untitled_dashboard: Path,
+    run_tool: Callable[..., str],
+    schema_errors: Callable[[Path], list[str]],
+    object_type: str,
+    fields: dict[str, str],
+    expected: dict[str, str],
+) -> None:
+    reply = _add_object(untitled_dashboard, run_tool, object_type=object_type, **fields)
+    assert reply.startswith("✅"), reply
+    zone = _zone_by_id(untitled_dashboard, _new_zone_id(reply))
+    for key, value in expected.items():
+        assert zone.get(key) == value, key
+    for attr in ("type", "image", "background-color"):
+        assert zone.get(attr) is None, attr
+    assert schema_errors(untitled_dashboard) == []
+
+
+@pytest.mark.parametrize(
+    ("object_type", "fields", "expected"), OBJECT_CASES, ids=OBJECT_IDS
+)
+def test_object_background_is_last_zone_style(
+    untitled_dashboard: Path,
+    run_tool: Callable[..., str],
+    schema_errors: Callable[[Path], list[str]],
+    object_type: str,
+    fields: dict[str, str],
+    expected: dict[str, str],
+) -> None:
+    del expected
+    reply = _add_object(
+        untitled_dashboard,
+        run_tool,
+        object_type=object_type,
+        background_color="#112233",
+        **fields,
+    )
+    assert reply.startswith("✅"), reply
+    zone = _zone_by_id(untitled_dashboard, _new_zone_id(reply))
+    last = zone[-1]
+    assert last.tag == "zone-style"
+    formats = last.findall("format[@attr='background-color'][@value='#112233']")
+    assert len(formats) == 1
+    assert schema_errors(untitled_dashboard) == []
+
+
+@pytest.mark.parametrize(
+    ("object_type", "fields", "expected"), OBJECT_CASES, ids=OBJECT_IDS
+)
+def test_object_named_background_color_is_an_error(
+    untitled_dashboard: Path,
+    run_tool: Callable[..., str],
+    object_type: str,
+    fields: dict[str, str],
+    expected: dict[str, str],
+) -> None:
+    del expected
+    before = etree.tostring(state._workbook_cache[str(untitled_dashboard)])
+    reply = _add_object(
+        untitled_dashboard,
+        run_tool,
+        object_type=object_type,
+        background_color="blue",
+        **fields,
+    )
+    assert reply.startswith("Error"), reply
+    assert etree.tostring(state._workbook_cache[str(untitled_dashboard)]) == before
+
+
+@pytest.mark.parametrize("object_type", ["image", "web"])
+def test_object_without_url_is_an_error(
+    dashboard_workbook: Path, run_tool: Callable[..., str], object_type: str
+) -> None:
+    before = etree.tostring(state._workbook_cache[str(dashboard_workbook)])
+    reply = _add_object(dashboard_workbook, run_tool, object_type=object_type)
+    assert reply == f"Error: object_type '{object_type}' needs url."
+    assert etree.tostring(state._workbook_cache[str(dashboard_workbook)]) == before
+
+
+def test_title_object_writes_layout_options_title(
+    untitled_dashboard: Path,
+    run_tool: Callable[..., str],
+    schema_errors: Callable[[Path], list[str]],
+) -> None:
+    reply = _add_object(
+        untitled_dashboard, run_tool, object_type="title", text_content="Sales"
+    )
+    assert reply.startswith("✅"), reply
+    db = _dashboard(untitled_dashboard)
+    assert db[0].tag == "layout-options"
+    runs = db.findall("layout-options/title/formatted-text/run")
+    assert [r.text for r in runs] == ["Sales"]
+    zone_types = [z.get("type-v2") for z in _zones(untitled_dashboard).iter("zone")]
+    assert zone_types.count("title") == 1
+    assert schema_errors(untitled_dashboard) == []
+
+
+def test_title_object_on_titled_dashboard_is_an_error(
+    dashboard_workbook: Path, run_tool: Callable[..., str]
+) -> None:
+    before = etree.tostring(state._workbook_cache[str(dashboard_workbook)])
+    reply = _add_object(
+        dashboard_workbook, run_tool, object_type="title", text_content="Sales"
+    )
+    assert reply == (
+        "Error: Dashboard 'D' already has a title; change its text with"
+        " tableau_modify_dashboard."
+    )
+    assert etree.tostring(state._workbook_cache[str(dashboard_workbook)]) == before

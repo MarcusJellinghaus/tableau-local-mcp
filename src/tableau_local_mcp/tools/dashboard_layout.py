@@ -10,9 +10,11 @@ from tableau_local_mcp.app import mcp
 from tableau_local_mcp.dashboard_xml import (
     _add_formatted_text,
     _add_zone,
+    _check_color,
     _dashboard_size,
     _dashboard_zones,
     _find_dashboard,
+    _set_dashboard_title,
     _set_fixed_size,
 )
 from tableau_local_mcp.state import _workbook_cache
@@ -71,46 +73,59 @@ async def tableau_add_dashboard_object(params: AddDashboardObjectInput) -> str:
 
         zones = _dashboard_zones(db)
         obj_type = params.object_type.lower()
-        zone = _add_zone(zones, zones, params.x, params.y, params.w, params.h, {})
+        url = params.url or ""
+        attrs_by_type = {
+            "text": {"type-v2": "text", "is-centered": "false"},
+            "title": {"type-v2": "title"},
+            "blank": {"type-v2": "empty"},
+            "image": {"type-v2": "bitmap", "param": url, "image-file-url": url},
+            "web": {"type-v2": "web", "url": url},
+        }
+        if obj_type not in attrs_by_type:
+            return f"Error: Unknown object type '{obj_type}'. Use: text, title, blank, image, web"
+        if obj_type in ("image", "web") and not params.url:
+            return f"Error: object_type '{obj_type}' needs url."
+        if obj_type == "title" and any(
+            z.get("type-v2") == "title" for z in zones.iter("zone")
+        ):
+            return (
+                f"Error: Dashboard '{params.dashboard_name}' already has a title;"
+                " change its text with tableau_modify_dashboard."
+            )
+        if params.background_color is not None:
+            _check_color(params.background_color)
+
+        zone = _add_zone(
+            zones,
+            zones,
+            params.x,
+            params.y,
+            params.w,
+            params.h,
+            attrs_by_type[obj_type],
+        )
         new_id = zone.get("id")
 
-        if obj_type == "text":
-            zone.set("type", "text")
-            zone.set("is-centered", "false")
-            if params.text_content:
-                _add_formatted_text(
-                    zone, params.text_content, params.font_size, params.font_color
-                )
-
+        if obj_type == "text" and params.text_content:
+            _add_formatted_text(
+                zone, params.text_content, params.font_size, params.font_color
+            )
         elif obj_type == "title":
-            zone.set("type", "title")
-            if params.text_content:
-                ft = etree.SubElement(zone, "formatted-text")
-                run = etree.SubElement(ft, "run")
-                run.set("fontname", "Tableau Semibold")
-                run.set("fontsize", params.font_size or "18")
-                if params.font_color:
-                    run.set("fontcolor", params.font_color)
-                run.text = params.text_content
+            _set_dashboard_title(
+                db,
+                params.text_content or params.dashboard_name,
+                params.font_size,
+                params.font_color,
+            )
 
-        elif obj_type == "blank":
-            zone.set("type", "empty")
-
-        elif obj_type == "image":
-            zone.set("type", "bitmap")
-            if params.url:
-                zone.set("image", params.url)
-
-        elif obj_type == "web":
-            zone.set("type", "web")
-            if params.url:
-                zone.set("url", params.url)
-
-        else:
-            return f"Error: Unknown object type '{obj_type}'. Use: text, title, blank, image, web"
-
-        if params.background_color:
-            zone.set("background-color", params.background_color)
+        if params.background_color is not None:
+            style = etree.SubElement(zone, "zone-style")
+            etree.SubElement(
+                style,
+                "format",
+                attr="background-color",
+                value=params.background_color,
+            )
 
         _store_workbook(params.filepath, tree)
         return (
