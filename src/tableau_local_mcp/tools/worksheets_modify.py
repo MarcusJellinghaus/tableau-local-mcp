@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.state import _workbook_cache
-from tableau_local_mcp.workbook_io import _parse_workbook
+from tableau_local_mcp.workbook_io import _parse_workbook_for_edit
 from tableau_local_mcp.xml_helpers import _find_column_in_ds, _find_ws_datasource
 
 
@@ -58,7 +58,7 @@ async def tableau_modify_worksheet(params: ModifyWorksheetInput) -> str:
         Markdown result, or an error message.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
         # Find worksheet
@@ -303,7 +303,7 @@ async def tableau_reorder_shelves(params: ReorderShelvesInput) -> str:
         Markdown result, or an error message.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
         ws = None
@@ -392,7 +392,7 @@ async def tableau_swap_rows_cols(params: SwapRowsColsInput) -> str:
         Markdown result, or an error message.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
         ws = None
@@ -454,7 +454,7 @@ async def tableau_set_mark_type(params: SetMarkTypeInput) -> str:
         Markdown result, or an error message.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
         ws = None

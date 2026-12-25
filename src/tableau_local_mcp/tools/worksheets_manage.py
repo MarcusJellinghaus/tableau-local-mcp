@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.state import _workbook_cache
-from tableau_local_mcp.workbook_io import _parse_workbook
+from tableau_local_mcp.workbook_io import _parse_workbook, _parse_workbook_for_edit
 
 
 class ListWorksheetsInput(BaseModel):
@@ -111,7 +111,7 @@ async def tableau_rename_worksheet(params: RenameWorksheetInput) -> str:
         str: Confirmation with count of updated references.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
         old_name = params.old_name
         new_name = params.new_name
@@ -204,7 +204,7 @@ async def tableau_remove_worksheet(params: RemoveWorksheetInput) -> str:
         Markdown result, or an error message.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
         # Find the worksheet
@@ -326,7 +326,7 @@ async def tableau_set_worksheet_title(params: SetWorksheetTitleInput) -> str:
         Markdown result, or an error message.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
         ws = None
@@ -430,7 +430,7 @@ async def tableau_set_worksheet_size(params: SetWorksheetSizeInput) -> str:
         Markdown result, or an error message.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
         ws = None

@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.state import _workbook_cache
-from tableau_local_mcp.workbook_io import _parse_workbook
+from tableau_local_mcp.workbook_io import _parse_workbook_for_edit
 
 
 class ApplyThemeInput(BaseModel):
@@ -113,7 +113,7 @@ async def tableau_apply_theme(params: ApplyThemeInput) -> str:
         Markdown summary of the applied theme, or a one-line error message.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
         changes: list[str] = []
 
@@ -277,6 +277,8 @@ async def tableau_apply_theme(params: ApplyThemeInput) -> str:
             changes.append(f"Text → {params.text_color}")
         if params.header_font_color:
             changes.append(f"Header Text → {params.header_font_color}")
+        if params.header_font_family:
+            changes.append(f"Header Font → {params.header_font_family}")
         if params.font_family:
             changes.append(f"Font → {params.font_family}")
         if params.hide_gridlines:

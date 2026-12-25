@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.state import _workbook_cache
-from tableau_local_mcp.workbook_io import _parse_workbook
+from tableau_local_mcp.workbook_io import _parse_workbook_for_edit
 from tableau_local_mcp.xml_helpers import _find_datasource, _insert_in_ds_order
 
 
@@ -78,7 +78,7 @@ async def tableau_add_datasource_filter(params: AddDatasourceFilterInput) -> str
         str: Confirmation with filter details.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         ds, ds_caption = _find_datasource(tree, params.datasource_name)
 
         field_ref = f"[{params.field_name}]"
@@ -191,7 +191,7 @@ async def tableau_remove_datasource_filter(params: RemoveDatasourceFilterInput) 
         Markdown confirmation, or a one-line message when nothing matched or on error.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
         removed = 0

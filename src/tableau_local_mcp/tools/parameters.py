@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.models_common import ReadWorkbookInput
 from tableau_local_mcp.state import _workbook_cache
-from tableau_local_mcp.workbook_io import _parse_workbook
+from tableau_local_mcp.workbook_io import _parse_workbook, _parse_workbook_for_edit
 
 
 @mcp.tool(
@@ -226,7 +226,7 @@ async def tableau_add_parameter(params: AddParameterInput) -> str:
         str: Confirmation message with parameter details.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
         # Find or create the Parameters datasource
@@ -282,8 +282,6 @@ async def tableau_add_parameter(params: AddParameterInput) -> str:
                 member = etree.SubElement(members_elem, "member")
                 member.set("value", _format_param_value(val, params.datatype))
 
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
-
         result = (
             f"Successfully added parameter:\n\n"
             f"- **Name:** {params.param_name}\n"
@@ -302,6 +300,7 @@ async def tableau_add_parameter(params: AddParameterInput) -> str:
         result += (
             "\n**Important:** Call `tableau_save_workbook` to persist this change."
         )
+        _workbook_cache[os.path.expanduser(params.filepath)] = tree
         return result
 
     except Exception as e:
@@ -355,7 +354,7 @@ async def tableau_remove_parameter(params: RemoveParameterInput) -> str:
         str: Confirmation or error message.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
         params_ds = root.find(".//datasource[@name='Parameters']")
         if params_ds is None:
@@ -444,7 +443,7 @@ async def tableau_modify_parameter(params: ModifyParameterInput) -> str:
         str: Summary of changes made.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
         params_ds = root.find(".//datasource[@name='Parameters']")
         if params_ds is None:

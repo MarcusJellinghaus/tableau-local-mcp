@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.state import _workbook_cache
-from tableau_local_mcp.workbook_io import _parse_workbook
+from tableau_local_mcp.workbook_io import _parse_workbook_for_edit
 from tableau_local_mcp.xml_helpers import _find_column_in_ds, _find_ws_datasource
 
 
@@ -56,7 +56,7 @@ async def tableau_add_sort(params: AddSortInput) -> str:
         Markdown confirmation, or a one-line error message.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
         # Find worksheet
@@ -193,7 +193,7 @@ async def tableau_remove_sort(params: RemoveSortInput) -> str:
         Markdown confirmation, or a one-line message when nothing matched or on error.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
         ws = None

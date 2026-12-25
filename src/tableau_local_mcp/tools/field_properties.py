@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.state import _workbook_cache
-from tableau_local_mcp.workbook_io import _parse_workbook
+from tableau_local_mcp.workbook_io import _parse_workbook_for_edit
 from tableau_local_mcp.xml_helpers import _find_column_in_ds
 
 
@@ -35,7 +35,7 @@ async def tableau_hide_field(params: HideFieldInput) -> str:
         Markdown confirmation, or a one-line error message.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
         target_ds = None
@@ -65,8 +65,8 @@ async def tableau_hide_field(params: HideFieldInput) -> str:
             if "hidden" in col.attrib:
                 del col.attrib["hidden"]
 
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
         action = "Hidden" if params.hidden else "Unhidden"
+        _workbook_cache[os.path.expanduser(params.filepath)] = tree
         return (
             f"✅ {action} field **{params.field_name}**\n\n"
             f"**Important:** Call `tableau_save_workbook` to persist."
@@ -99,7 +99,7 @@ async def tableau_set_field_description(params: SetFieldDescriptionInput) -> str
         Markdown confirmation, or a one-line error message.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
         target_ds = None
@@ -171,7 +171,7 @@ async def tableau_set_default_aggregation(params: SetDefaultAggregationInput) ->
         Markdown confirmation, or a one-line error message.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
         target_ds = None
@@ -245,7 +245,7 @@ async def tableau_convert_field_role(params: ConvertFieldRoleInput) -> str:
         Markdown confirmation, or a one-line error message.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
         target_ds = None
@@ -320,7 +320,7 @@ async def tableau_set_geo_role(params: SetGeoRoleInput) -> str:
         Markdown confirmation, or a one-line error message.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
         target_ds = None

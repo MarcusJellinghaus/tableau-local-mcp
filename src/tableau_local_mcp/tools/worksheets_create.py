@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.state import _workbook_cache
-from tableau_local_mcp.workbook_io import _parse_workbook
+from tableau_local_mcp.workbook_io import _parse_workbook_for_edit
 from tableau_local_mcp.xml_helpers import _resolve_field_full
 
 
@@ -96,7 +96,7 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
         Markdown summary of the new worksheet, or a one-line error message.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
         # Check worksheet name doesn't already exist
@@ -401,9 +401,6 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
             windows_parent = etree.SubElement(root, "windows")
         windows_parent.append(win)
 
-        # Cache modified tree
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
-
         # Build summary
         shelf_info = []
         if params.rows:
@@ -420,6 +417,8 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
         if params.detail:
             enc_info.append(f"Detail={', '.join(params.detail)}")
 
+        # Cache modified tree
+        _workbook_cache[os.path.expanduser(params.filepath)] = tree
         return (
             f"✅ Created worksheet **{params.worksheet_name}**\n\n"
             f"**Datasource:** {ds_caption}\n"
@@ -463,7 +462,7 @@ async def tableau_duplicate_worksheet(params: DuplicateWorksheetInput) -> str:
         Markdown result, or an error message.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
         # Check new name doesn't exist

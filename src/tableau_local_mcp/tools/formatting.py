@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.state import _workbook_cache
-from tableau_local_mcp.workbook_io import _parse_workbook
+from tableau_local_mcp.workbook_io import _parse_workbook_for_edit
 from tableau_local_mcp.xml_helpers import (
     _find_column_in_ds,
     _find_datasource,
@@ -75,7 +75,7 @@ async def tableau_format_field(params: FormatFieldInput) -> str:
         str: Confirmation with format details.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         ds, ds_caption = _find_datasource(tree, params.datasource_name)
 
         target_col = None
@@ -148,7 +148,7 @@ async def tableau_set_axis(params: SetAxisInput) -> str:
         Markdown list of the changes, or a one-line message when nothing changed or on error.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
         ws = None
@@ -313,7 +313,7 @@ async def tableau_set_worksheet_format(params: SetWorksheetFormatInput) -> str:
         Markdown list of the changes, or a one-line message when nothing changed or on error.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
         ws = None

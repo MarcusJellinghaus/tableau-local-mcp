@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.state import _workbook_cache
-from tableau_local_mcp.workbook_io import _parse_workbook
+from tableau_local_mcp.workbook_io import _parse_workbook_for_edit
 from tableau_local_mcp.xml_helpers import _find_column_in_ds, _find_ws_datasource
 
 
@@ -69,7 +69,7 @@ async def tableau_add_reference_line(params: AddReferenceLineInput) -> str:
         Markdown confirmation, or a one-line error message.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
         ws = None
@@ -178,7 +178,7 @@ async def tableau_remove_reference_line(params: RemoveReferenceLineInput) -> str
         Markdown confirmation, or a one-line message when nothing was found or on error.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
         ws = None
@@ -237,7 +237,7 @@ async def tableau_add_annotation(params: AddAnnotationInput) -> str:
         Markdown confirmation, or a one-line error message.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
         ws = None
@@ -308,7 +308,7 @@ async def tableau_remove_annotation(params: RemoveAnnotationInput) -> str:
         Markdown confirmation, or a one-line message when nothing matched or on error.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
         ws = None
@@ -403,7 +403,7 @@ async def tableau_add_totals(params: AddTotalsInput) -> str:
         Markdown summary of the row and column totals, or a one-line error message.
     """
     try:
-        tree = _parse_workbook(params.filepath)
+        tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
         ws = root.find(f".//worksheet[@name='{params.worksheet_name}']")
