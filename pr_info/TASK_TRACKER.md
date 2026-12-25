@@ -25,9 +25,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 1: Probe baseline, then clean up `encodings.py` — [step_1.md](./steps/step_1.md)
 
-- [ ] Implementation (scratch probe + baseline from unchanged code, then `encodings.py` clean-up)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (scratch probe + baseline from unchanged code, then `encodings.py` clean-up)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 2: Clean up `formatting.py` — [step_2.md](./steps/step_2.md)
 
