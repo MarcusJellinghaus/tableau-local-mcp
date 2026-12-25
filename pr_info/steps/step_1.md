@@ -65,7 +65,7 @@ assert every diff path is in ALLOWED (13 entries, see below)
   - `NoTable`, which has no `<table>`;
   - `NoView`, which has a `<table>` but no `<view>`.
 - **B**: one datasource.
-- **C**: no datasources.
+- **C**: no datasources, and one worksheet `Lonely` (`<table><view>`, no `datasource-dependencies`).
 
 `.twbx` inputs zip a fixture `.twb` together with `Data/extract.hyper` (fixed bytes and a fixed `date_time`). One existing `.twbx` output holds different extra content.
 
@@ -78,10 +78,10 @@ assert every diff path is in ALLOWED (13 entries, see below)
 - Worksheet filters:
   - `tableau_add_worksheet_filter`: categorical include with 1, 2 and 7 values; exclude with 1 and 7 values; `all`; quantitative range, min and max; unknown worksheet, `NoTable`, `NoView`; datasource count 0, 1 and 2 (with and without `datasource_name`);
   - `tableau_remove_worksheet_filter`: by field, all, none matching;
-  - `tableau_add_relative_date_filter`: lastn, current, todate; sheet `Two`; `NoTable`; `NoView`.
+  - `tableau_add_relative_date_filter`: lastn, current, todate; sheet `Two`; `NoTable`; `NoView`; C's `Lonely` (no datasources: `_find_ws_datasource` raises `ValueError`).
 - Datasource filters: `tableau_add_datasource_filter` (include, exclude, range, none given); `tableau_remove_datasource_filter` (by field, all, none matching).
 - Sorts:
-  - `tableau_add_sort`: natural, field, manual; sheet `Two`; `NoTable`; `NoView`; bad direction;
+  - `tableau_add_sort`: natural, field, manual; sheet `Two`; `NoTable`; `NoView`; bad direction; C's `Lonely` (no datasources);
   - `tableau_remove_sort`: by field, all, none matching.
 - Save: `tableau_save_workbook` for `.twb` and `.twbx`, each with and without backup, overwrite, new output path and existing output path; nothing cached. First populate the cache with `tableau_set_datasource_caption`.
 
