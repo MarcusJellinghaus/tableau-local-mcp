@@ -27,6 +27,8 @@ replies need that.
 - `src/tableau_local_mcp/tools/workbook.py`: `tableau_save_workbook`
 - `tests/test_project_dir.py`: new
 - `tests/conftest.py` and the tests that index `state.context.workbooks` with `str(path)`
+- `pyproject.toml`: remove the `per_rule_ignores` DEP002 entry for `mcp-coder-utils` that
+  step 1 added; `workbook_io.py` now imports it, and `run_deptry_check` stays clean.
 
 ## WHAT
 
@@ -101,12 +103,16 @@ Every refusal asserts that the reply starts with `Error` and contains
 `str(state.context.project_dir)`.
 
 1. **Refusals**, parametrized over three paths × three tools:
-   - paths: the absolute outside path; a `..` path (`"sub/../sales.twb"`, which stays inside
-     and is still refused); a link `tmp_path / "link.twb"` (or `link.hyper`) to the outside
-     file. Create it with `os.symlink`; `pytest.skip` on `OSError`/`NotImplementedError`.
+   - paths: the absolute outside path; a `..` path that stays inside and is still refused
+     (`"sub/../sales.twb"` for the workbook tools, `"sub/../credit.hyper"` for
+     `tableau_query_hyper`, so each passes its tool's extension validator); a link
+     `tmp_path / "link.twb"` (`link.hyper` for `tableau_query_hyper`) to the outside file.
+     Create it with `os.symlink`; `pytest.skip` on `OSError`/`NotImplementedError`.
    - tools: `tableau_list_fields`, `tableau_save_workbook` (`filepath`) and `tableau_query_hyper`.
-   - Also the save with a valid `filepath` and an outside `output_path`: refused, the target
-     is not created, and no `.bak` exists.
+   - Also the save with a valid, cached `filepath` (read it first) and `output_path` = the
+     existing outside workbook: refused; the outside file's bytes are unchanged, and no
+     `*.bak` exists in its folder. The target exists, so a backup would be made if the check
+     came after it.
 2. **One cache entry**: `tableau_list_fields` with `"sales.twb"`, `"./sales.twb"` and
    `str(twb_path)` → `len(state.context.workbooks) == 1`.
 3. **Windows letter case** (`skipif(sys.platform != "win32")`): a `.twbx` written as

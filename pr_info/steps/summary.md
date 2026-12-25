@@ -105,3 +105,5 @@ Modified:
   use the check.
 - The link test can't run on the user's Windows machine; it skips where links can't be
   created, and Linux CI covers it.
+- `deptry src` stays green after every step: step 1 adds a DEP002 ignore for
+  `mcp-coder-utils` (declared in the plan commit, unused until step 4); step 4 removes it.

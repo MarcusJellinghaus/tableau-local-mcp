@@ -85,7 +85,12 @@ Write these first, in `tests/test_server.py`:
   `_with_profit(...)` bytes; `os.utime` back to the old `st_mtime_ns`; list again → "Profit" is shown.
 - `test_query_hyper_sees_size_change_with_same_mtime(credit_limit_hyper, tmp_path)`: like
   `test_query_hyper_sees_changed_twbx_extract`, but the replaced `.twbx` gets its old mtime back.
-  Its size differs (10 rows instead of 50); assert the count first.
+  - The archives are stored uncompressed and Hyper allocates in blocks, so 10 rows instead of
+    50 need not change the size. Force it: `new.twbx` also gets an extra entry
+    (`archive.writestr("pad.txt", "x" * 1000)`).
+  - Before the second query, assert `new_twbx.stat().st_size != <old .twbx size>` and that
+    `twbx.stat().st_mtime_ns` equals the old value.
+  - Then the query shows `| 10 |`.
 
 Change the existing tests to `state.context` (no behaviour change).
 

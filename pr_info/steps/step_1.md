@@ -16,6 +16,9 @@ Pure refactor: behaviour is unchanged. Later steps change only the helper, not t
 - `src/tableau_local_mcp/tools/*.py`: every module that contains
   `_workbook_cache[os.path.expanduser(params.filepath)] = tree`
 - `tests/test_failed_calls.py`: `test_modifying_tools_do_not_use_the_cached_tree`
+- `pyproject.toml`: `[tool.deptry]` gets `per_rule_ignores = { DEP002 = ["mcp-coder-utils"] }`.
+  The dependency is declared in the plan commit (the issue requires it there, so setup
+  installs it), but `src/` imports it only from step 4; step 4 removes the ignore.
 
 ## WHAT
 
@@ -55,5 +58,7 @@ Rewrite `test_modifying_tools_do_not_use_the_cached_tree` (don't delete it):
 - the functions counted are those whose source contains `_store_workbook(`, instead of `_workbook_cache[`;
 - the assertion stays: such a function doesn't contain `_parse_workbook(`;
 - `count >= 63` stays.
+
+`run_deptry_check` reports no issue (DEP002 for `mcp-coder-utils` is ignored).
 
 Slow or integration tests: none. The existing suite covers the unchanged behaviour.
