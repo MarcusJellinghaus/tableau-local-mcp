@@ -28,7 +28,15 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "pytest-json-report"]
+dev = [
+    "pytest",
+    "pytest-json-report",
+    "ruff",
+    "mypy",
+    "pylint",
+    "lxml-stubs",
+    "pytest-xdist",
+]
 
 [project.urls]
 Homepage = "https://github.com/MarcusJellinghaus/tableau-local-mcp"

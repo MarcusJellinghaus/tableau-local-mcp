@@ -36,45 +36,47 @@ today. Behaviour stays the same: the tool snapshot test stays green.
 - **pytest** runs in parallel (`-n auto`, pytest-xdist) with `--strict-markers`. No pytest-asyncio,
   no `integration` marker or job.
 
-## Commit order: two deviations from the issue
+## Dev extra: applied during planning
+
+The dev extra in `pyproject.toml` (ruff, mypy, pylint, lxml-stubs, pytest-xdist added to pytest and
+pytest-json-report) was applied during planning, as `.claude/knowledge_base/python.md` asks for
+requirement changes. mcp-coder runs its setup (`deps` reinstalls `.[dev]`) at the start of a workflow
+run, so the tools are installed in `.venv` before implementation starts. No step changes the dev extra.
+
+## Commit order: one deviation from the issue
 
 The issue's order is format → header lines → config and CI → test fixes. This plan keeps that
-order and adds one commit at each end:
+order and adds one commit at the end:
 
-1. **Dev extra first (step 1).** Measuring the header lines needs pylint, and the test fixes need
-   mypy and pytest-xdist, all installed in `.venv`. mcp-coder's `deps` setup step reinstalls `.[dev]`
-   when `pyproject.toml` changes. So the five new dev tools have to land before the steps that use them.
-2. **`mcp-coder.toml` last (step 6).** Deleting the empty bindings turns on mcp-coder's automatic
-   checks, and `format_code = true` turns on formatting before each commit. Both are turned on only
-   once the checks pass, so no earlier step is formatted or checked automatically too early.
+- **`mcp-coder.toml` last (step 5).** Deleting the empty bindings turns on mcp-coder's automatic
+  checks, and `format_code = true` turns on formatting before each commit. Both are turned on only
+  once the checks pass, so no earlier step is formatted or checked automatically too early.
 
 ## Steps
 
 | Step | Commit |
 |------|--------|
-| 1 | Add ruff, mypy, pylint, lxml-stubs, pytest-xdist to the dev extra |
-| 2 | One-time format (`ruff format` + import sorting) of `src/` and `tests/` |
-| 3 | Header lines in `server.py` (mypy, ruff, pylint exceptions as measured) |
-| 4 | Tool config in `pyproject.toml`, CI, `.large-files-allowlist`, `.gitignore` |
-| 5 | Fix the strict findings in `tests/*.py` |
-| 6 | `mcp-coder.toml`: default bindings, `format_code = true`; `.claude/CLAUDE.md` tooling lines |
+| 1 | One-time format (`ruff format` + import sorting) of `src/` and `tests/` |
+| 2 | Header lines in `server.py` (mypy, ruff, pylint exceptions as measured) |
+| 3 | Tool config in `pyproject.toml`, CI, `.large-files-allowlist`, `.gitignore` |
+| 4 | Fix the strict findings in `tests/*.py` |
+| 5 | `mcp-coder.toml`: default bindings, `format_code = true`; `.claude/CLAUDE.md` tooling lines |
 
 ## Files created or modified
 
 | File | Change | Step |
 |------|--------|------|
-| `pyproject.toml` | dev extra | 1 |
-| `src/tableau_local_mcp/server.py` | formatted | 2 |
-| `src/tableau_local_mcp/__init__.py`, `__main__.py` | formatted (if anything changes) | 2 |
-| `tests/*.py` | formatted | 2 |
-| `src/tableau_local_mcp/server.py` | three header lines | 3 |
-| `pyproject.toml` | `[tool.ruff*]`, `[tool.mypy]` + overrides, `[tool.pylint.*]`, pytest options, `[tool.mcp-tools-py]` | 4 |
-| `.github/workflows/ci.yml` | check matrix, `check-forbidden-folders` | 4 |
-| `.large-files-allowlist` | **new** | 4 |
-| `.gitignore` | cache folders | 4 |
-| `tests/*.py` | strict fixes | 5 |
-| `mcp-coder.toml` | delete bindings, `format_code = true` | 6 |
-| `.claude/CLAUDE.md` | replace "no formatter or linter yet", "Don't fix or reformat code", "Before every commit: don't run a formatter" with the new tooling (formatter before each commit) | 6 |
+| `src/tableau_local_mcp/server.py` | formatted | 1 |
+| `src/tableau_local_mcp/__init__.py`, `__main__.py` | formatted (if anything changes) | 1 |
+| `tests/*.py` | formatted | 1 |
+| `src/tableau_local_mcp/server.py` | three header lines | 2 |
+| `pyproject.toml` | `[tool.ruff*]`, `[tool.mypy]` + overrides, `[tool.pylint.*]`, pytest options, `[tool.mcp-tools-py]` | 3 |
+| `.github/workflows/ci.yml` | check matrix, `check-forbidden-folders` | 3 |
+| `.large-files-allowlist` | **new** | 3 |
+| `.gitignore` | cache folders | 3 |
+| `tests/*.py` | strict fixes | 4 |
+| `mcp-coder.toml` | delete bindings, `format_code = true` | 5 |
+| `.claude/CLAUDE.md` | replace "no formatter or linter yet", "Don't fix or reformat code", "Before every commit: don't run a formatter" with the new tooling (formatter before each commit) | 5 |
 
 No new packages or modules. `tests/tool_snapshot.json` and `.gitattributes` stay unchanged.
 
@@ -82,6 +84,6 @@ No new packages or modules. `tests/tool_snapshot.json` and `.gitattributes` stay
 
 - The tool snapshot test from #6 passes unchanged after every step.
 - A scratch module under `.scratch/` with a deliberate lint error and type error makes ruff and
-  mypy report them (step 4); the module is deleted afterwards.
-- All checks run clean locally through the MCP tools (step 6).
+  mypy report them (step 3); the module is deleted afterwards.
+- All checks run clean locally through the MCP tools (step 5).
 - CI runs green on the branch (after the push, outside the steps).

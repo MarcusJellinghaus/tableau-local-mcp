@@ -1,40 +1,43 @@
-# Step 1: Add the check tools to the dev extra
+# Step 1: One-time format of all Python files
 
 ## LLM prompt
 
-Read `pr_info/steps/summary.md`, then implement `pr_info/steps/step_1.md`: add the five check tools
-to the dev extra in `pyproject.toml`. Change nothing else. One commit.
+Read `pr_info/steps/summary.md`, then implement `pr_info/steps/step_1.md`: run `ruff format` plus
+import sorting once over `src/` and `tests/`. No other autofixes and no manual edits. One commit
+that contains formatting only.
 
 ## WHERE
 
-- `pyproject.toml`: `[project.optional-dependencies]`.
+All Python files: `src/tableau_local_mcp/server.py`, `src/tableau_local_mcp/__init__.py`,
+`src/tableau_local_mcp/__main__.py`, `tests/*.py`. There are no other Python files in the project.
 
 ## WHAT
 
-```toml
-[project.optional-dependencies]
-dev = [
-    "pytest",
-    "pytest-json-report",
-    "ruff",
-    "mypy",
-    "pylint",
-    "lxml-stubs",
-    "pytest-xdist",
-]
+```python
+mcp__mcp-tools-py__run_format_code(
+    steps=["ruff_imports", "ruff_format"],
+    target_directories=["src", "tests"],
+)
 ```
 
-No version pins, as the issue specifies. No `[tool.*]` table yet: that comes in step 4.
+The steps are passed explicitly because `pyproject.toml` doesn't declare a formatter until step 3.
+ruff's defaults (line length 88, target from `requires-python = ">=3.11"`) match the config that
+step 3 adds.
 
 ## HOW
 
-mcp-coder's `deps` setup step (`mcp-coder.toml`, `inputs = ["pyproject.toml"]`) reinstalls `.[dev]`
-into `.venv` when `pyproject.toml` changes. That makes pylint, mypy and pytest-xdist available to the
-MCP tools from step 3 on. That is why this commit comes first (see the summary).
+- Import sorting is ruff's `I` rule only; don't run `run_ruff_fix` or any other fixer.
+- Don't edit any file by hand in this step, not even a line the formatter left long.
 
 ## ALGORITHM
 
-None (dependency list only).
+```
+run the formatter with the two steps above
+review the git diff: only whitespace, quotes, wrapping and import order change
+if the diff has anything else -> revert that file, write one line to pr_info/.blocked.txt and stop
+run the test suite
+commit the formatted files
+```
 
 ## DATA
 
@@ -43,5 +46,7 @@ None.
 ## TESTS
 
 - Test files: none to write or change.
-- Run the existing suite; it passes unchanged (the new packages are not used yet).
+- `tests/test_tool_snapshot.py` must pass with `tests/tool_snapshot.json` unchanged. The snapshot
+  leaves out descriptions, which formatting may touch.
+- The full existing suite passes.
 - Slow or integration tests: none.
