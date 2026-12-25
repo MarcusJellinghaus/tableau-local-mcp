@@ -25,10 +25,12 @@ the unchanged code.
 
 ```python
 PROBE_TWB: str                      # workbook XML, see DATA
+ALLOWED_DUMP_DIFF: dict[str, str]   # flattened path -> expected new text, the twelve entries below
+REQUIRE_ALL_TEXTS: bool = False     # set to True in step 5
 def _calls() -> list[tuple[str, Callable[..., Awaitable[str]], BaseModel]]  # label, tool, params
 def _run_calls(tmp_path: Path) -> list[dict[str, str]]   # [{"label", "output", "xml"}, ...]
 def _dump_tools() -> dict[str, Any]  # {tool name: Tool.model_dump(mode="json")}
-def _flatten(obj: Any, prefix: str = "") -> Iterator[tuple[str, Any]]
+def _flatten(obj: Any, prefix: str = "") -> Iterator[tuple[str, Any]]  # paths joined with "/"
 def test_probe(tmp_path: Path) -> None
 ```
 
@@ -47,9 +49,44 @@ write PROBE_TWB to tmp_path / "probe.twb"; clear state._workbook_cache
 current = {"calls": _run_calls(tmp_path), "tools": _dump_tools()}
 if baseline missing: write current as JSON; pytest.skip("baseline written")
 base = load baseline
-write lines "path: old -> new" for every differing flattened tools entry to issue34_dump_diff.txt
+old = dict(_flatten(base["tools"])); new = dict(_flatten(current["tools"]))
+differing = {p for p in old.keys() | new.keys() if old.get(p, MISSING) != new.get(p, MISSING)}
+write lines "path: old -> new" for every path in differing to issue34_dump_diff.txt (for the PR)
 assert current["calls"] == base["calls"]
+for p in differing: assert p in ALLOWED_DUMP_DIFF and _matches(p, old.get(p), new.get(p))
+if REQUIRE_ALL_TEXTS: assert differing == ALLOWED_DUMP_DIFF.keys()
 ```
+
+The comparison covers the union of baseline and current keys: a key present on only one side
+counts as differing (`MISSING` is a sentinel). This is what catches the ten model `description`
+keys, which don't exist in the baseline.
+
+`_matches`:
+
+- Model entries: the key is new (`old` is `MISSING`) and `new == ALLOWED_DUMP_DIFF[p]` exactly.
+- The two tool entries: `inspect.cleandoc(new) == inspect.cleandoc(old) + "\n\nReturns:\n    " + ALLOWED_DUMP_DIFF[p]`.
+  FastMCP uses the raw `__doc__`, so `cleandoc` removes the indentation on both sides.
+
+**`ALLOWED_DUMP_DIFF`** (texts from the summary's "Client-visible text changes"):
+
+| Path | Expected new text |
+|---|---|
+| `tableau_add_encoding/inputSchema/$defs/AddEncodingInput/description` | Input for placing a field on an encoding shelf of a worksheet. |
+| `tableau_remove_encoding/inputSchema/$defs/RemoveEncodingInput/description` | Input for clearing an encoding shelf of a worksheet. |
+| `tableau_set_color_palette/inputSchema/$defs/SetColorPaletteInput/description` | Input for setting a worksheet's mark color or color palette. |
+| `tableau_set_legend/inputSchema/$defs/SetLegendInput/description` | Input for showing or hiding a worksheet legend. |
+| `tableau_set_axis/inputSchema/$defs/SetAxisInput/description` | Input for changing a worksheet's axes. |
+| `tableau_set_worksheet_format/inputSchema/$defs/SetWorksheetFormatInput/description` | Input for formatting a worksheet. |
+| `tableau_add_reference_line/inputSchema/$defs/AddReferenceLineInput/description` | Input for adding a reference line to a worksheet. |
+| `tableau_remove_reference_line/inputSchema/$defs/RemoveReferenceLineInput/description` | Input for removing reference lines from a worksheet. |
+| `tableau_add_annotation/inputSchema/$defs/AddAnnotationInput/description` | Input for adding an annotation to a worksheet. |
+| `tableau_remove_annotation/inputSchema/$defs/RemoveAnnotationInput/description` | Input for removing annotations from a worksheet. |
+| `tableau_add_totals/description` | Markdown summary of the row and column totals, or a one-line error message. |
+| `tableau_apply_theme/description` | Markdown summary of the applied theme, or a one-line error message. |
+
+When the baseline is written, check that each model path's parent (`.../$defs/<Model>`) exists in
+the flattened baseline and that each tool path exists. If pydantic puts the model schema
+somewhere else, use the path found in the baseline.
 
 **DATA:**
 
@@ -113,6 +150,6 @@ the second passes.
 ## TESTS
 
 - No test files change, and the test count stays unchanged.
-- Run the probe (Part A): the calls equal the baseline, and the dump diff shows only the four model docstrings above.
+- Run the probe (Part A): it passes. The calls equal the baseline, and every dump difference is an `ALLOWED_DUMP_DIFF` entry with exactly the expected text (here the four model docstrings above).
 - Run `tests/test_tool_snapshot.py` on its own.
 - Slow or integration tests for this step: none.

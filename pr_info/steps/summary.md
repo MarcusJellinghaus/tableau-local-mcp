@@ -63,9 +63,11 @@ count must stay unchanged. So the behaviour check is one scratch probe, not new 
    returned text and the cached XML. It also records a full `list_tools()` dump: name,
    description, input schema, annotations and output schema. The first run writes
    `.scratch/issue34_baseline.json`.
-2. Each step reruns the probe. Calls (outputs and XML) must equal the baseline. Dump
-   differences are written to `.scratch/issue34_dump_diff.txt`.
-3. Step 5 checks that the dump diff contains exactly the twelve texts below.
+2. Each step reruns the probe. It asserts that the calls (outputs and XML) equal the baseline,
+   and that every dump difference (over the union of baseline and current keys) is one of the
+   twelve allowed entries below with exactly the expected text. Differences are also written
+   to `.scratch/issue34_dump_diff.txt` for the PR.
+3. In step 5 the probe also asserts that all twelve entries are present (`REQUIRE_ALL_TEXTS = True`).
 
 Always run the probe with `env_vars={"PYTHONHASHSEED": "0"}`, because `_find_ws_datasource` picks from a set.
 The probe workbook has a single datasource, so the choice is deterministic anyway.

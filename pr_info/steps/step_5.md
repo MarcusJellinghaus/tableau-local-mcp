@@ -4,8 +4,8 @@
 
 > Read `pr_info/steps/summary.md` and this file (`pr_info/steps/step_5.md`). Remove the header
 > lines of `src/tableau_local_mcp/tools/tooltips.py` and fix all findings as listed below,
-> keeping behaviour unchanged. Rerun the scratch probe from step 1; it must pass. Then check that the dump diff
-> contains exactly the twelve texts of the summary. Run the checks the project rules require,
+> keeping behaviour unchanged. Set `REQUIRE_ALL_TEXTS = True` in the scratch probe from step 1 and
+> rerun it; it must pass, which asserts that the dump differs in exactly the twelve texts of the summary. Run the checks the project rules require,
 > including pylint explicitly and mypy with `lxml-stubs`, and the full test suite. Run the
 > formatter and `tests/test_tool_snapshot.py`, then make exactly one commit containing only
 > `tooltips.py`. Delete the probe files afterwards.
@@ -60,10 +60,11 @@ write one line to `pr_info/.blocked.txt` and stop.
 ## ALGORITHM (final verification)
 
 ```
-run probe -> calls equal baseline
-read .scratch/issue34_dump_diff.txt
-expect exactly: description of the 10 models in the summary + description of tableau_add_totals and tableau_apply_theme
-any other difference -> fix the code, rerun
+set REQUIRE_ALL_TEXTS = True in .scratch/test_probe_issue34.py
+run probe -> passes: calls equal baseline, every difference is an ALLOWED_DUMP_DIFF entry
+             with exactly the expected text, and all twelve entries are present
+probe fails -> fix the code, rerun
+copy the old -> new lines of .scratch/issue34_dump_diff.txt into the PR description
 full test suite green, test count unchanged; file-size check passes
 delete .scratch/test_probe_issue34.py, .scratch/issue34_baseline.json, .scratch/issue34_dump_diff.txt
 ```
@@ -76,7 +77,7 @@ Return values unchanged. The input schema of `tableau_set_tooltip` is unchanged
 ## TESTS
 
 - No test files change, and the test count stays unchanged.
-- Run the probe: the calls equal the baseline (calls 15–18 cover both the replace and the add path).
-  The dump diff contains exactly the twelve texts.
+- Run the probe with `REQUIRE_ALL_TEXTS = True`: it passes. The calls equal the baseline (calls 15–18 cover both
+  the replace and the add path), and the dump-diff assertion confirms exactly the twelve texts, all present.
 - Run `tests/test_tool_snapshot.py` on its own, then the full test suite.
 - Slow or integration tests for this step: none.

@@ -57,6 +57,6 @@ Return values unchanged.
 
 - No test files change, and the test count stays unchanged.
 - The existing `tableau_format_field` round-trip test stays green.
-- Run the probe: the calls equal the baseline. The dump diff shows only the model docstrings of steps 1–2.
+- Run the probe: it passes. The calls equal the baseline, and the dump-diff assertion passes (each difference is an `ALLOWED_DUMP_DIFF` entry with exactly the expected text; here the model docstrings of steps 1–2).
 - Run `tests/test_tool_snapshot.py` on its own.
 - Slow or integration tests for this step: none.

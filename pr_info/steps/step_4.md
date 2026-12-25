@@ -66,6 +66,6 @@ Return values unchanged.
 ## TESTS
 
 - No test files change, and the test count stays unchanged.
-- Run the probe: the calls equal the baseline (calls 10–14). The dump diff shows only the texts of steps 1–4.
+- Run the probe: it passes. The calls equal the baseline (calls 10–14), and the dump-diff assertion passes (here the texts of steps 1–4).
 - Run `tests/test_tool_snapshot.py` on its own.
 - Slow or integration tests for this step: none.
