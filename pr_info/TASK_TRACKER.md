@@ -37,9 +37,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 3: Clean up `themes.py` — [step_3.md](./steps/step_3.md)
 
-- [ ] Implementation (`themes.py` clean-up, probe passes)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (`themes.py` clean-up, probe passes)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 4: Clean up `annotations.py` — [step_4.md](./steps/step_4.md)
 
