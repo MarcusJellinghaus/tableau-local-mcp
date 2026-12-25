@@ -17,7 +17,7 @@ This MCP server gives AI assistants direct access to Tableau workbook internals.
 - **Create** worksheets, dashboards, calculated fields, parameters, sets, groups, bins, aliases, and folders.
 - **Modify** connections, parameter values, field formatting, worksheet encodings, dashboard layouts, and filters.
 - **Query** embedded Hyper extract data using SQL.
-- **Save** with automatic backup creation.
+- **Save** atomically, with automatic backup creation.
 
 All 80 tools work on both `.twb` (plain XML) and `.twbx` (packaged ZIP) formats.
 
@@ -273,17 +273,19 @@ Claude Desktop ←→ MCP Protocol (stdio) ←→ src/tableau_local_mcp/
 - **XML Modification**: Uses `lxml` to parse and modify Tableau's XML structure inside `.twb` files. Handles the specific XML schema requirements for each element type.
 - **TWBX Support**: Automatically extracts `.twb` from `.twbx` ZIP archives for editing, and properly re-zips when saving.
 - **Hyper Queries**: Uses the official Tableau Hyper API to run SQL queries against embedded `.hyper` extract files.
-- **Backup Safety**: Creates timestamped `.bak` files before overwriting any workbook.
+- **Backup Safety**: A save writes a complete temp file next to the workbook and replaces the workbook with it, so the file is either the old or the new version. A timestamped `.bak` is made first, and an existing backup is never overwritten.
 
 ---
 
 ## Important Notes
 
-- **Save workflow**: All modification tools operate in memory. Call `tableau_save_workbook` to persist changes to disk.
+- **Save workflow**: All modification tools operate in memory. Call `tableau_save_workbook` to persist changes to disk. If a save fails, the file on disk is unchanged and the edits stay in memory, so the save can be repeated. The one exception: if the workbook changed on disk since it was read, the save is refused and the edits are discarded.
 - **Datasource auto-selection**: If a workbook has only one datasource, it's automatically selected. Otherwise, the tool prompts you to specify which one.
 - **Paths inside the project folder**: Workbook and extract paths must lie inside the `--project-dir` folder. Relative paths count from it; `..` and links leading outside it are refused.
 - **Close the workbook in Tableau first**: Before Claude edits a workbook, close it in Tableau. Tableau doesn't see the saved changes, and its own save would overwrite them.
-- **Backup by default**: `tableau_save_workbook` creates a `.bak` backup before overwriting. Disable with `create_backup: false`.
+- **Backup by default**: `tableau_save_workbook` creates a `.bak` backup before the workbook is replaced. If the replace fails, that backup is deleted again. Disable with `create_backup: false`.
+- **Windows: workbook open elsewhere**: A save can fail while another program has the workbook open, depending on how that program opens the file. The edits stay in memory: close the program and save again.
+- **Windows: file permissions**: Permissions set on a single workbook are reset on save to the ones inherited from its folder.
 
 ---
 
