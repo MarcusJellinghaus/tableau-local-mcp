@@ -67,9 +67,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 8: `.claude/CLAUDE.md` rule and final verification — [step_8.md](./steps/step_8.md)
 
-- [ ] Implementation: drop the sentence from `.claude/CLAUDE.md`, run the final verification, delete the scratch probe files
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation: drop the sentence from `.claude/CLAUDE.md`, run the final verification, delete the scratch probe files
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ## Pull Request
 
