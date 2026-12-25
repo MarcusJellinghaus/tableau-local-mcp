@@ -31,9 +31,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 2: Move worksheet shelf and mark tools to `worksheets_modify` — [step_2.md](./steps/step_2.md)
 
-- [ ] Implementation: move the 8 symbols to `tools/worksheets_modify.py`, add header lines and docstring, delete the stray `_resolve_field_ref` import from `server`, restore the registration block with `worksheets_modify`, remove banners
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation: move the 8 symbols to `tools/worksheets_modify.py`, add header lines and docstring, delete the stray `_resolve_field_ref` import from `server`, restore the registration block with `worksheets_modify`, remove banners
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 3: Move worksheet management tools to `worksheets_manage` — [step_3.md](./steps/step_3.md)
 
