@@ -1,0 +1,25 @@
+# Enforces the import rules in docs/architecture/architecture.md. Run with: lint-imports
+
+[importlinter]
+root_package = tableau_local_mcp
+
+# exhaustive: a new top-level module fails the check until it is assigned a layer.
+[importlinter:contract:layers]
+name = Layers
+type = layers
+containers =
+    tableau_local_mcp
+layers =
+    __main__
+    server
+    tools
+    hyper_engine
+    workbook_io
+    app | state | xml_helpers | models_common
+exhaustive = True
+
+[importlinter:contract:tools-independent]
+name = Tool modules don't import each other
+type = independence
+modules =
+    tableau_local_mcp.tools.*
