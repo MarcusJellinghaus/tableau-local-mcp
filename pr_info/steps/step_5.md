@@ -40,9 +40,14 @@ Don't fix anything in `src/`: the legacy findings stay under the header lines.
 ```
 ruff, mypy, pylint on tests -> list of findings
 fix each one, using the order of preference above
+run_format_code(target_directories=["tests"])
 re-run the three checks on tests -> no findings
 run the test suite -> same tests pass as before
 ```
+
+The formatter run overrides the `.claude/CLAUDE.md` line "Before every commit: don't run a
+formatter", which step 6 replaces. Without it, this commit fails the new `ruff-format` CI job and
+step 6's check-only format run.
 
 ## DATA
 
