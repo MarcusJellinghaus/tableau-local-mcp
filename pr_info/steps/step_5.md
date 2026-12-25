@@ -83,6 +83,7 @@ Check names in GitHub: `import-linter`, `vulture`, `deptry` (from `name: ${{ mat
 
 ## TESTS
 
-- No test files. The push run after this commit runs all `push-checks` entries; the user checks
+- No test files. After the commit, push the branch and verify with `check_branch_status` that
+  all CI jobs pass on the push run, including existing ones such as `file-size`. The user checks
   `deptry` on the PR run.
 - Slow or integration tests: none.

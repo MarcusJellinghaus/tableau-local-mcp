@@ -51,4 +51,6 @@ None (configuration only).
 ## TESTS
 
 - No new test files.
+- `run_deptry_check` on `src` reports no issues. If deptry is missing from `.venv`, add the
+  commit-message note from the Preconditions instead.
 - Existing tests pass; slow or integration tests: none.

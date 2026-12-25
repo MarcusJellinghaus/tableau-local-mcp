@@ -83,6 +83,8 @@ upload unit-tests.xml, also when pytest failed
 
 ## TESTS
 
-- No test files. Existing tests pass locally; the push run after this commit shows the coverage
-  summary. The user checks the diff-coverage summary on the PR run.
+- No test files. Existing tests pass locally.
+- After the commit, push the branch and verify with `check_branch_status` that all CI jobs pass
+  on the push run (the issue's test item "All jobs pass on the push run") and that `unit-tests`
+  shows the coverage summary. The user checks the diff-coverage summary on the PR run.
 - Slow or integration tests: none.
