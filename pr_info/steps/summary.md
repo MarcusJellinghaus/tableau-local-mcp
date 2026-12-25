@@ -83,6 +83,8 @@ run_pytest_check(
 - The module's header lines are gone; mypy (with `lxml-stubs` installed), ruff and pylint
   report nothing for the module. Run pylint explicitly.
 - The probe passes (baseline identical).
+- Full test suite green (test count unchanged) and `tests/test_tool_snapshot.py` passes
+  on its own. This applies to every step, not only step 5.
 - All five modules stay under 600 lines (`analysis_visuals.py` ends at about 560:
   keep its docstrings short).
 - Formatter run, then one commit containing only that module.

@@ -34,7 +34,7 @@ def _run(tool, model, **kwargs) -> str: ...  # asyncio.run(tool(model(**kwargs))
 
 - `import tableau_local_mcp.server` (registers all 80 tools); `from tableau_local_mcp.app import mcp`.
 - Tool modules: `calc_fields`, `sets`, `parameters`, `analysis_visuals`, `hyper`,
-  plus `worksheets_create` (setup only) from `tableau_local_mcp.tools`.
+  plus `worksheets_create`, `sorts` and `dashboards` (setup only) from `tableau_local_mcp.tools`.
 - Fixtures: `sys.path.insert(0, <repo>/tests)`, then
   `from conftest import RICH_TWB, _write_credit_hyper`.
 - Work folder `Path(__file__).parent / "probe_31" / "work"`: `shutil.rmtree` and
@@ -69,12 +69,18 @@ assert baseline.txt exists (fail otherwise); write current.txt; assert text == b
   11. `tableau_add_calculated_field`: "Double", `[Amount] * 2`
   12. `tableau_list_calculated_fields`
   13. `tableau_remove_calculated_field`: "Double"
-  14. `tableau_create_worksheet` (setup): "By Region", rows ["Region"], cols ["Amount"]
-  15. `tableau_analyze_visuals` (all sheets)
-  16. `tableau_list_hyper_tables` on `work/credit.hyper`
-  17. `tableau_describe_hyper_table`: schema "public", table "t"
-  18. `tableau_query_hyper`: `SELECT "Credit Limit" FROM "public"."t" ORDER BY 1 LIMIT 5`
-  19. `tableau_query_hyper`: invalid SQL hitting the "SQL Syntax Error" hint (e.g. `SELEC 1`)
+  14. `tableau_create_worksheet` (setup): "By Region", rows ["Region"], cols ["Amount"],
+      `mark_type="Bar"`, `color="Region"`
+  15. `tableau_add_sort` (setup): worksheet "By Region", field "Region", direction "DESC"
+  16. `tableau_create_dashboard` (setup): "Overview", worksheets [{"worksheet_name": "By Region"}],
+      `title="Overview"`
+  17. `tableau_analyze_visuals` (all sheets and dashboards). Runs the encodings, filters
+      and `**Sorts:**` branches, `_analyze_dashboard` and `_analyze_actions`; "Sheet 1"
+      (automatic) plus "By Region" (Bar) give the `PYTHONHASHSEED` check more than one mark type.
+  18. `tableau_list_hyper_tables` on `work/credit.hyper`
+  19. `tableau_describe_hyper_table`: schema "public", table "t"
+  20. `tableau_query_hyper`: `SELECT "Credit Limit" FROM "public"."t" ORDER BY 1 LIMIT 5`
+  21. `tableau_query_hyper`: invalid SQL hitting the "SQL Syntax Error" hint (e.g. `SELEC 1`)
 
 ### Baseline procedure
 
@@ -82,7 +88,8 @@ assert baseline.txt exists (fail otherwise); write current.txt; assert text == b
    `.scratch/probe_31/test_count.txt`.
 2. Run the probe with `env_vars={"PYTHONHASHSEED": "0", "PROBE_31_BASELINE": "1"}`.
 3. Check `baseline.txt`: all 14 tool names appear with real output (not a `model`
-   validation error), and call 19 contains `SQL Syntax Error`. If not, fix the probe
+   validation error), call 17 shows the `**Sorts:**` and dashboard sections, and call 21
+   contains `SQL Syntax Error`. If not, fix the probe
    arguments and repeat step 2.
 4. Run the probe once without `PROBE_31_BASELINE`: it must pass (proves it is stable).
 
