@@ -2,3 +2,8 @@
 
 # Tool snapshot: generated test data.
 tests/tool_snapshot.json
+
+# Tableau's published workbook schemas: third-party, unchanged.
+src/tableau_local_mcp/schemas/tableau/twb_2026.1.0.xsd
+src/tableau_local_mcp/schemas/tableau/twb_2026.2.0.xsd
+src/tableau_local_mcp/schemas/tableau/twb_2026.3.0.xsd

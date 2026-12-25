@@ -1,12 +1,16 @@
 """Shared fixtures: minimal workbooks, built per test because *.twb(x) is gitignored."""
 
 import zipfile
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from functools import cache
 from pathlib import Path
+from typing import Any
 
 import pytest
+from lxml import etree
 from tableauhyperapi import Connection, CreateMode
 
+import tableau_local_mcp
 from tableau_local_mcp import hyper_engine, state
 
 MINIMAL_TWB = """<?xml version='1.0' encoding='utf-8'?>
@@ -26,6 +30,45 @@ RICH_TWB = MINIMAL_TWB.replace(
     "<worksheets />",
     "<worksheets>\n    <worksheet name='Sheet 1'>\n      <table />\n    </worksheet>\n  </worksheets>",
 )
+
+
+SCHEMAS_DIR = Path(tableau_local_mcp.__file__).parent / "schemas"
+
+# Workbook version -> Tableau's XSD
+SCHEMA_FILES = {
+    "26.1": "twb_2026.1.0.xsd",
+    "26.2": "twb_2026.2.0.xsd",
+    "26.3": "twb_2026.3.0.xsd",
+}
+
+
+@cache
+def _load_schema(version: str) -> etree.XMLSchema:
+    """Load Tableau's XSD, pointing its two imports without a location to our stand-ins."""
+    xsd = etree.parse(str(SCHEMAS_DIR / "tableau" / SCHEMA_FILES[version]))
+    stand_ins = {
+        "http://www.tableausoftware.com/xml/user": "user.xsd",
+        "http://www.w3.org/XML/1998/namespace": "xml.xsd",
+    }
+    for element in xsd.getroot().findall("{http://www.w3.org/2001/XMLSchema}import"):
+        stand_in = SCHEMAS_DIR / stand_ins[element.get("namespace", "")]
+        element.set("schemaLocation", stand_in.as_uri())
+    return etree.XMLSchema(xsd)
+
+
+@pytest.fixture
+def schema_errors() -> Callable[[Path], list[str]]:
+    """Validate the cached (unsaved) workbook against the XSD of its version."""
+
+    def _errors(path: Path) -> list[str]:
+        # Parse again: line numbers then refer to the XML as it would be saved.
+        root = etree.fromstring(etree.tostring(state._workbook_cache[str(path)]))
+        schema = _load_schema(root.get("version", ""))
+        schema.validate(root)
+        error_log: Any = schema.error_log  # lxml-stubs doesn't know it is iterable
+        return [f"line {error.line}: {error.message}" for error in error_log]
+
+    return _errors
 
 
 def _write_credit_hyper(path: Path) -> None:

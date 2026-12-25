@@ -332,6 +332,8 @@ Contributions are welcome! Please:
 
 This project is licensed under the MIT License — see the [LICENSE](LICENSE) file for details.
 
+Exception: the Tableau workbook schemas in `src/tableau_local_mcp/schemas/tableau/` are © Salesforce, Inc., under the Apache License 2.0 — see [their source and license](src/tableau_local_mcp/schemas/README.md).
+
 ---
 
 ## Acknowledgments
