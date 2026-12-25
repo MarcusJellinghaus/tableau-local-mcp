@@ -25,9 +25,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 1: Move worksheet create and duplicate tools to `worksheets_create` — [step_1.md](./steps/step_1.md)
 
-- [ ] Implementation: move the 4 symbols to `tools/worksheets_create.py`, add header lines and docstring, restore the registration block with `worksheets_create`, remove banners, confirm `import copy` is dropped, update `tests/test_round_trips.py` imports
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation: move the 4 symbols to `tools/worksheets_create.py`, add header lines and docstring, restore the registration block with `worksheets_create`, remove banners, confirm `import copy` is dropped, update `tests/test_round_trips.py` imports
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 2: Move worksheet shelf and mark tools to `worksheets_modify` — [step_2.md](./steps/step_2.md)
 
