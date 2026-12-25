@@ -1,7 +1,4 @@
-# ruff: noqa: D102, UP045
 """Pydantic input models shared by several tools."""
-
-from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -19,6 +16,14 @@ class ReadWorkbookInput(BaseModel):
     @field_validator("filepath")
     @classmethod
     def validate_filepath(cls, v: str) -> str:
+        """Check that the path names a workbook file.
+
+        Returns:
+            The path, unchanged.
+
+        Raises:
+            ValueError: If the path does not end in .twb or .twbx.
+        """
         if not v.endswith((".twb", ".twbx")):
             raise ValueError("File must be a .twb or .twbx file")
         return v
@@ -33,7 +38,7 @@ class DatasourceSelector(BaseModel):
         description="Absolute path to a .twb or .twbx file",
         min_length=1,
     )
-    datasource_name: Optional[str] = Field(
+    datasource_name: str | None = Field(
         default=None,
         description="Name of the datasource to target. If omitted and there is only one datasource, it will be used automatically. Otherwise lists available datasources.",
     )
@@ -41,6 +46,14 @@ class DatasourceSelector(BaseModel):
     @field_validator("filepath")
     @classmethod
     def validate_filepath(cls, v: str) -> str:
+        """Check that the path names a workbook file.
+
+        Returns:
+            The path, unchanged.
+
+        Raises:
+            ValueError: If the path does not end in .twb or .twbx.
+        """
         if not v.endswith((".twb", ".twbx")):
             raise ValueError("File must be a .twb or .twbx file")
         return v
