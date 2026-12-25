@@ -93,7 +93,8 @@ other tool modules (they keep their headers), `pr_info/TASK_TRACKER.md`.
     - `<windows>` with a dashboard window;
     - `<actions>` with an action that has `source`, `target`, `link`, `command` and
       `clearing`.
-  - **No windows:** the main variant without `<windows>`, and with no `<dashboards>` element.
+  - **No windows:** the main variant without `<windows>`, with no `<dashboards>` element,
+    and without the nameless worksheet (every worksheet has a `name`).
 - Scenarios cover every branch of all 14 tools: success paths, every listed error
   return, and the edge cases above. In particular:
   - create with an unknown worksheet while a nameless worksheet exists (this raises
@@ -102,6 +103,8 @@ other tool modules (they keep their headers), `pr_info/TASK_TRACKER.md`.
     (`re.sub(r"sequence item \d+:", "sequence item <I>:", out)`): `N` follows set order,
     and on Python 3.11 `hash(None)` depends on the object's address, so it can differ
     between processes;
+  - create with an unknown worksheet on the "No windows" variant (no nameless worksheet):
+    records the regular `Error: Worksheet '…' not found. Available: …` return;
   - create with an unknown `layout`;
   - modify removing a nested zone id;
   - add filter on the worksheet with two equally large datasources;

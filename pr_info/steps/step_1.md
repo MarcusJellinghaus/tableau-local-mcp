@@ -21,6 +21,10 @@
 
 - **WHERE:** `.scratch/test_probe_35.py` (gitignored, not committed), as specified in
   the summary under "Probe specification". `CLEANED: set[str] = set()` for the baseline run.
+  - The "No windows" variant has no nameless worksheet. On it, a create-dashboard call
+    with an unknown worksheet name records the regular
+    `Error: Worksheet '…' not found. Available: …` return. On the main variant, the same
+    call records the caught error raised by the nameless worksheet.
 - **Run:**
   `run_pytest_check(extra_args=["-p", "no:cacheprovider", ".scratch/test_probe_35.py"], env_vars={"PYTHONHASHSEED": "0"})`.
   - The first run writes `.scratch/probe_35_baseline.json`.
