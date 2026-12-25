@@ -62,9 +62,9 @@
 
   The `dashboard-question-mark` row checks that `?` appears only in the message and is never
   accepted as a worksheet name. The `dashboard` row checks that the list is in workbook order.
-- Before the fix, every row fails: the tools return `Error...: TypeError: sequence item 2: ...`.
-  Exception: the `dashboard-question-mark` row only fails on the message, because the check itself
-  already rejects `?`.
+- Before the fix, every row fails: the tools return `Error...: TypeError: sequence item ...: ...`.
+  This includes the `dashboard-question-mark` row: `"?"` is not in the `{…, None}` set, so it
+  reaches the same `', '.join` and fails with the same `TypeError`.
 
 Slow / integration tests exercising this step: none.
 
