@@ -7,6 +7,8 @@ from typing import Any
 import pytest
 
 from tableau_local_mcp.tools import (
+    annotations,
+    dashboard_layout,
     dashboards,
     worksheets_create,
     worksheets_manage,
@@ -86,3 +88,49 @@ def test_not_found_lists_nameless_worksheet(
     result = asyncio.run(tool(model(filepath=str(workbook_path), **args)))
     assert result.startswith(f"Error: Worksheet '{missing}' not found.")
     assert "Available: Sheet 1, O'Brien, ?" in result
+
+
+@pytest.mark.parametrize(
+    "tool, model, args, expected",
+    [
+        pytest.param(
+            annotations.tableau_add_totals,
+            annotations.AddTotalsInput,
+            {"worksheet_name": "O'Brien", "row_totals": True},
+            "Successfully added Grand Totals to 'O'Brien'.",
+            id="totals",
+        ),
+        pytest.param(
+            annotations.tableau_add_totals,
+            annotations.AddTotalsInput,
+            {"worksheet_name": "Nobody's"},
+            "Error: Worksheet 'Nobody's' not found.",
+            id="totals-unknown",
+        ),
+        pytest.param(
+            dashboard_layout.tableau_build_layout_tree,
+            dashboard_layout.BuildLayoutTreeInput,
+            {
+                "dashboard_name": "Bob's View",
+                "layout_tree": {
+                    "type": "vert",
+                    "children": [{"type": "worksheet", "name": "Sheet 1"}],
+                },
+            },
+            "Successfully built layout tree for dashboard 'Bob's View'.",
+            id="layout",
+        ),
+        pytest.param(
+            dashboard_layout.tableau_build_layout_tree,
+            dashboard_layout.BuildLayoutTreeInput,
+            {"dashboard_name": "Nobody's", "layout_tree": {"type": "vert"}},
+            "Error: Dashboard 'Nobody's' not found.",
+            id="layout-unknown",
+        ),
+    ],
+)
+def test_name_with_apostrophe(
+    workbook_path: Path, tool: Any, model: Any, args: dict[str, Any], expected: str
+) -> None:
+    result = asyncio.run(tool(model(filepath=str(workbook_path), **args)))
+    assert result.startswith(expected)
