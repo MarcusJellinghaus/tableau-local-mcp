@@ -23,6 +23,25 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ## Tasks
 
-<!-- Tasks populated from pr_info/steps/ by prepare_task_tracker -->
+### Step 1: Probe baseline + clean up `dashboards.py` — [step_1.md](./steps/step_1.md)
+
+- [ ] Implementation: write scratch probe and capture baseline, then clean up `dashboards.py` until the probe passes
+- [ ] Quality checks — fix all issues
+- [ ] Commit message prepared
+
+### Step 2: Clean up `dashboard_layout.py` — [step_2.md](./steps/step_2.md)
+
+- [ ] Implementation: extend probe `CLEANED` set, then clean up `dashboard_layout.py` until the probe passes
+- [ ] Quality checks — fix all issues
+- [ ] Commit message prepared
+
+### Step 3: Clean up `actions.py`; remove the probe — [step_3.md](./steps/step_3.md)
+
+- [ ] Implementation: extend probe `CLEANED` set, clean up `actions.py` until the probe passes, then delete probe and baseline
+- [ ] Quality checks — fix all issues
+- [ ] Commit message prepared
 
 ## Pull Request
+
+- [ ] PR review: review the full branch diff against the summary and step files
+- [ ] PR summary prepared, including the twelve client-visible texts old → new
