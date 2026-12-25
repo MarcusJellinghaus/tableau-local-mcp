@@ -34,7 +34,9 @@ AnalyzeVisualsInput, tableau_analyze_visuals
   - restore the registration block with `analysis_visuals` and `hyper`.
   - remove the empty banner `# Visual Analysis Tool` (with its `# ===` lines).
   - remove only the imports the move made unused (none are expected).
-  - trim header codes that no longer fire in `server.py`.
+  - trim header codes that no longer fire in `server.py`: re-run ruff, mypy and pylint
+    on it with the candidate codes removed (the `# pylint: disable=` line included);
+    remove only the codes that no longer fire.
 - The module is ~540 lines with little headroom. If `check_file_size(max_lines=600)`
   fails for it, write one line to `pr_info/.blocked.txt` and stop.
 

@@ -72,7 +72,8 @@ No data structures change. Tools return the same text.
 
 ## TESTS
 
-- Write first: switch the test references to the new module.
+- After the real `move_symbol` (ALGORITHM line "fix test imports"), in the same commit:
+  switch the test references to the new module, fixing what `move_symbol` wrote.
   - `tests/test_server.py`: `server.tableau_query_hyper` / `server.HyperQueryInput`
     → `hyper_tools.tableau_query_hyper` / `hyper_tools.HyperQueryInput` (in `_query`
     and the test near line 183).

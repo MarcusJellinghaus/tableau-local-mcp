@@ -46,7 +46,9 @@ RemoveSetInput, tableau_remove_set
   - remove the empty banners `# Tier 1: Sets (Create / List / Remove)` (with its
     `# ===` lines) and `# --- Tier 1: Parameters & Sets ---`.
   - remove only the imports the move made unused (none are expected).
-  - trim header codes that no longer fire in `server.py`.
+  - trim header codes that no longer fire in `server.py`: re-run ruff, mypy and pylint
+    on it with the candidate codes removed (the `# pylint: disable=` line included);
+    remove only the codes that no longer fire.
 
 ## ALGORITHM
 
@@ -65,7 +67,8 @@ No data structures change.
 
 ## TESTS
 
-- Write first: in `tests/test_round_trips.py` (`CASES`, id `set`) switch
+- After the real `move_symbol` (ALGORITHM line "fix test imports"), in the same commit,
+  fixing what `move_symbol` wrote: in `tests/test_round_trips.py` (`CASES`, id `set`) switch
   `server.tableau_add_set` / `server.AddSetInput` to `sets.tableau_add_set` /
   `sets.AddSetInput`. Import `sets` from `tableau_local_mcp.tools` without an alias,
   together with `parameters`, on a line separate from the aliased

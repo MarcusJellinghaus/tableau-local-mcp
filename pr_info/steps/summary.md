@@ -50,10 +50,16 @@ and the private helpers only it uses. Code moves unchanged; 80 tools, same behav
    - module docstring and header lines on the new module
    - remove the section banners the move left empty
    - remove the imports in `server.py` the move made unused
-   - trim stale codes from `server.py`'s header
+   - trim stale codes from `server.py`'s header: re-run ruff, mypy and pylint on
+     `server.py` with the candidate codes removed, including those on the
+     `# pylint: disable=f-string-without-interpolation,unused-variable` line. Remove
+     only the codes that no longer fire.
    - fix the test imports that `move_symbol` wrote, where needed
-4. Header lines for a new module: start with none, run the project checks on it,
-   add exactly the codes reported, in this order and only where codes fire:
+4. Header lines for a new module: start with none, then run mypy, ruff and pylint on
+   it. Run pylint the way CI does (`pylint ./src ./tests`). The knowledge base says
+   pylint is not a local gate, but every new module still gets the
+   `# pylint: disable=` codes that pylint reports. Add exactly the codes reported, in
+   this order and only where codes fire:
    ```
    # mypy: ignore-errors
    # ruff: noqa: <codes>
@@ -104,5 +110,6 @@ Not touched: README, `.claude/CLAUDE.md` (split 7, #29), `pyproject.toml`,
 - `tableau_add_table_calculation` is not moved here.
 - `_sanitize_field_name` stays in `xml_helpers`, although only `calc_fields` uses it.
 - `# Input Models (Pydantic v2)` and `# Tools` banners stay in `server.py`.
-- Test-first for a pure move: each step points the tests at the new module. The
+- Tests for a pure move: in each step, after the real `move_symbol`, point the tests
+  at the new module in the same commit (fixing what `move_symbol` wrote). The
   existing tests and the tool snapshot are the regression guard. No new tests.

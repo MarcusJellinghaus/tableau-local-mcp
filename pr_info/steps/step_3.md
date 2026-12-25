@@ -39,7 +39,9 @@ RemoveCalculatedFieldInput, tableau_remove_calculated_field
 - `server.py`:
   - restore the registration block with `analysis_visuals`, `calc_fields`, `hyper`.
   - remove the now-unused `_sanitize_field_name` from the `xml_helpers` import.
-  - trim header codes that no longer fire in `server.py`.
+  - trim header codes that no longer fire in `server.py`: re-run ruff, mypy and pylint
+    on it with the candidate codes removed (the `# pylint: disable=` line included);
+    remove only the codes that no longer fire.
 
 ## ALGORITHM
 
@@ -58,7 +60,8 @@ No data structures change.
 
 ## TESTS
 
-- Write first: in `tests/test_server.py` (`_add_double`) switch
+- After the real `move_symbol` (ALGORITHM line "fix test imports"), in the same commit,
+  fixing what `move_symbol` wrote: in `tests/test_server.py` (`_add_double`) switch
   `server.tableau_add_calculated_field` / `server.AddCalculatedFieldInput` to
   `calc_fields.tableau_add_calculated_field` / `calc_fields.AddCalculatedFieldInput`.
   Add `from tableau_local_mcp.tools import calc_fields` on its own line, separate from the

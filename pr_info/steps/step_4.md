@@ -43,7 +43,9 @@ ModifyParameterInput, tableau_modify_parameter
   - remove the empty banner `# Tier 1: Parameters (Create / Remove / Modify)` (with its
     `# ===` lines). Keep `# --- Tier 1: Parameters & Sets ---`: the set models still sit
     under it until step 5.
-  - header: drop `SIM102`, and any other code that no longer fires.
+  - header: drop `SIM102`, and any other code that no longer fires: re-run ruff, mypy
+    and pylint on `server.py` with the candidate codes removed (the
+    `# pylint: disable=` line included); remove only the codes that no longer fire.
 
 ## ALGORITHM
 
@@ -62,7 +64,8 @@ No data structures change.
 
 ## TESTS
 
-- Write first: in `tests/test_round_trips.py` (`CASES`, id `parameter`) switch
+- After the real `move_symbol` (ALGORITHM line "fix test imports"), in the same commit,
+  fixing what `move_symbol` wrote: in `tests/test_round_trips.py` (`CASES`, id `parameter`) switch
   `server.tableau_add_parameter` / `server.AddParameterInput` to
   `parameters.tableau_add_parameter` / `parameters.AddParameterInput`. Import
   `parameters` from `tableau_local_mcp.tools` without an alias, on a line separate from
