@@ -12,6 +12,7 @@ from lxml import etree
 from tableauhyperapi import Connection, CreateMode
 
 from tableau_local_mcp import app, hyper_engine, models_common, server, state
+from tableau_local_mcp.tools import calc_fields
 from tableau_local_mcp.tools import hyper as hyper_tools
 
 EXPECTED_TOOL_COUNT = 80
@@ -48,8 +49,8 @@ def _formulas(xml: bytes) -> list[str | None]:
 
 def _add_double(path: Path) -> str:
     result: str = asyncio.run(
-        server.tableau_add_calculated_field(
-            server.AddCalculatedFieldInput(
+        calc_fields.tableau_add_calculated_field(
+            calc_fields.AddCalculatedFieldInput(
                 filepath=str(path), field_name="Double", formula="[Amount] * 2"
             )
         )
