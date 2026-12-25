@@ -25,3 +25,23 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-25
+
+**Findings**:
+
+pr_info/steps/summary.md:21 — low — The summary says "All changes are inside `tableau_save_workbook`", but the plan also adds the module-level `_make_backup` (summary.md:44), adds `_twb_entry_name` to `workbook_io.py` and changes `_resolve_twb_path` to use it (summary.md:63-64, step_2.md:12). Reword the sentence so it matches the Files table.
+pr_info/steps/step_2.md:94 — low — The issue says that if the move fails, the `.bak` must stay. No test covers this: `test_failed_twbx_save_leaves_no_files` makes the move fail, but no output exists there, so no backup is ever made. Add one case: an existing output, backup on, and `shutil.move` monkeypatched in `workbook` to raise `OSError`. Assert that the result starts with `Error`, that the `*.bak` holds the old bytes, and that the temp folder is empty.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_2.md, add a test for a failed move when an output already exists: create the existing output, turn backup on, and monkeypatch `shutil.move` in the `workbook` module to raise `OSError`. Assert the result starts with `Error`, the `*.bak` file holds the old output bytes, and the temp folder is empty.
+- In pr_info/steps/summary.md:21, reword 'All changes are inside `tableau_save_workbook`' to match the Files table: the plan also adds the module-level `_make_backup` and adds `_twb_entry_name` to `workbook_io.py`, which `_resolve_twb_path` then uses.
+
+**Changes**:
+
+applied
+applied
+applied
