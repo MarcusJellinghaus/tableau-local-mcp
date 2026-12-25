@@ -10,7 +10,7 @@ from lxml import etree
 
 from tableau_local_mcp import server
 from tableau_local_mcp.tools import hyper as hyper_tools
-from tableau_local_mcp.tools import parameters, sets
+from tableau_local_mcp.tools import parameters, sets, worksheets_create
 
 COUNT_SQL = 'SELECT COUNT(*) FROM "public"."t"'
 FORMAT_XPATH = (
@@ -42,8 +42,8 @@ CASES = [
         id="set",
     ),
     pytest.param(
-        server.tableau_create_worksheet,
-        server.CreateWorksheetInput,
+        worksheets_create.tableau_create_worksheet,
+        worksheets_create.CreateWorksheetInput,
         {"worksheet_name": "By Region", "rows": ["Region"], "cols": ["Amount"]},
         ".//worksheet[@name='By Region']",
         id="worksheet",
@@ -114,8 +114,8 @@ def test_twbx_round_trip_keeps_hyper_extract(
 
 def test_create_worksheet_unknown_measure_filter(rich_twb_path: Path) -> None:
     result = asyncio.run(
-        server.tableau_create_worksheet(
-            server.CreateWorksheetInput.model_validate(
+        worksheets_create.tableau_create_worksheet(
+            worksheets_create.CreateWorksheetInput.model_validate(
                 {
                     "filepath": str(rich_twb_path),
                     "worksheet_name": "Grid",
@@ -130,8 +130,8 @@ def test_create_worksheet_unknown_measure_filter(rich_twb_path: Path) -> None:
 def test_create_worksheet_measure_filter_round_trip(rich_twb_path: Path) -> None:
     original = rich_twb_path.read_bytes()
     reply = asyncio.run(
-        server.tableau_create_worksheet(
-            server.CreateWorksheetInput.model_validate(
+        worksheets_create.tableau_create_worksheet(
+            worksheets_create.CreateWorksheetInput.model_validate(
                 {
                     "filepath": str(rich_twb_path),
                     "worksheet_name": "Grid",
