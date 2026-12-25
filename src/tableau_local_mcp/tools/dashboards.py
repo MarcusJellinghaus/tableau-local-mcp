@@ -4,11 +4,9 @@ from lxml import etree
 from pydantic import BaseModel, Field
 
 from tableau_local_mcp.app import mcp
-from tableau_local_mcp.workbook_io import (
-    _parse_workbook,
-    _parse_workbook_for_edit,
-    _store_workbook,
-)
+from tableau_local_mcp.state import _workbook_cache
+from tableau_local_mcp.workbook_io import _parse_workbook, _parse_workbook_for_edit
+from tableau_local_mcp.xml_helpers import _WORKBOOK_ORDER, _insert_in_order
 
 
 class DashboardZoneInput(BaseModel):
@@ -75,10 +73,9 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
                 available = [ws.get("name", "?") for ws in root.findall(".//worksheet")]
                 return f"Error: Worksheet '{wz.worksheet_name}' not found. Available: {', '.join(available)}"
 
-        # Find dashboards container
-        dashboards_container = root.find(".//dashboards")
+        dashboards_container = root.find("dashboards")
         if dashboards_container is None:
-            dashboards_container = etree.SubElement(root, "dashboards")
+            dashboards_container = _insert_in_order(root, "dashboards", _WORKBOOK_ORDER)
 
         # Create dashboard element
         dash = etree.SubElement(dashboards_container, "dashboard", nsmap=nsmap)
@@ -510,6 +507,9 @@ async def tableau_remove_dashboard(params: RemoveDashboardInput) -> str:
 
         if not removed:
             return f"Error: Dashboard '{params.dashboard_name}' not found."
+        # The schema requires at least one dashboard in <dashboards>
+        if len(dashboards) == 0:
+            root.remove(dashboards)
 
         # Remove window entry
         windows = root.find("windows")
