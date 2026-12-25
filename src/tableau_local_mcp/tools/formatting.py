@@ -10,6 +10,7 @@ from tableau_local_mcp.app import mcp
 from tableau_local_mcp.state import _workbook_cache
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit
 from tableau_local_mcp.xml_helpers import (
+    _find_column_in_ds,
     _find_datasource,
     _find_ws_datasource,
     _resolve_field_full,

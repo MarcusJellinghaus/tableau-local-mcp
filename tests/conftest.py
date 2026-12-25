@@ -42,6 +42,7 @@ SCHEMA_TWB = """<?xml version='1.0' encoding='utf-8'?>
     <datasource caption='Sales' inline='true' name='federated.sales' version='{version}'>
       <column caption='Amount' datatype='real' name='[Amount]' role='measure' type='quantitative' />
       <column caption='Region' datatype='string' name='[Region]' role='dimension' type='nominal' />
+      <column caption='Order Date' datatype='date' name='[Order Date]' role='dimension' type='ordinal' />
     </datasource>
   </datasources>
   <worksheets />
