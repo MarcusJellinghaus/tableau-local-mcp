@@ -37,9 +37,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 3: Move worksheet management tools to `worksheets_manage` — [step_3.md](./steps/step_3.md)
 
-- [ ] Implementation: move the 10 symbols to `tools/worksheets_manage.py`, add header lines and docstring, restore the registration block with `worksheets_manage`, remove banners (keep `# Tier 2: Safe Write Tools`)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation: move the 10 symbols to `tools/worksheets_manage.py`, add header lines and docstring, restore the registration block with `worksheets_manage`, remove banners (keep `# Tier 2: Safe Write Tools`)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 4: Move combo chart tool to `worksheets_combo` — [step_4.md](./steps/step_4.md)
 
