@@ -10,17 +10,29 @@ from lxml import etree
 from tableau_local_mcp.state import _workbook_cache, _workbook_disk_state
 
 
+def _twb_entry_name(archive: zipfile.ZipFile) -> str:
+    """Return the name of the archive's first .twb entry: the one read and the one a save replaces.
+
+    Raises:
+        ValueError: If the archive contains no .twb entry.
+    """
+    for name in archive.namelist():
+        if name.endswith(".twb"):
+            return name
+    raise ValueError(f"No .twb file found inside {archive.filename}")
+
+
 def _resolve_twb_path(filepath: str) -> tuple[str, str | None]:
     """Resolve a .twb or .twbx path to the actual XML file path.
 
-    For .twbx files, extracts the .twb XML to a temp directory.
+    For .twbx files, extracts the .twb XML to a temp directory; a .twbx without a .twb
+    entry raises ValueError (from `_twb_entry_name`).
 
     Returns:
         (twb_path, twbx_original_path_or_none).
 
     Raises:
         FileNotFoundError: If the path does not exist.
-        ValueError: If a .twbx file contains no .twb file.
     """
     filepath = os.path.expanduser(filepath)
     if not os.path.exists(filepath):
@@ -30,11 +42,9 @@ def _resolve_twb_path(filepath: str) -> tuple[str, str | None]:
         # Extract the .twb from inside the .twbx zip
         tmpdir = tempfile.mkdtemp(prefix="tableau_mcp_")
         with zipfile.ZipFile(filepath, "r") as z:
-            twb_names = [n for n in z.namelist() if n.endswith(".twb")]
-            if not twb_names:
-                raise ValueError(f"No .twb file found inside {filepath}")
-            z.extract(twb_names[0], tmpdir)
-            return os.path.join(tmpdir, twb_names[0]), filepath
+            twb_name = _twb_entry_name(z)
+            z.extract(twb_name, tmpdir)
+            return os.path.join(tmpdir, twb_name), filepath
     return filepath, None
 
 

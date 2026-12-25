@@ -1,5 +1,6 @@
 """MCP tools that read workbook structure and fields, and change, rename and save workbooks."""
 
+import contextlib
 import os
 import shutil
 import tempfile
@@ -12,7 +13,12 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.models_common import DatasourceSelector, ReadWorkbookInput
 from tableau_local_mcp.state import _workbook_cache, _workbook_disk_state
-from tableau_local_mcp.workbook_io import _forget_workbook, _mtime_ns, _parse_workbook
+from tableau_local_mcp.workbook_io import (
+    _forget_workbook,
+    _mtime_ns,
+    _parse_workbook,
+    _twb_entry_name,
+)
 from tableau_local_mcp.xml_helpers import _find_datasource
 
 
@@ -291,6 +297,19 @@ class SaveWorkbookInput(BaseModel):
         return v
 
 
+def _make_backup(output: str, enabled: bool) -> str | None:
+    """Copy `output` to a timestamped `.bak` next to it; None when disabled or `output` doesn't exist.
+
+    Returns:
+        The backup path, or None if no backup was made.
+    """
+    if not enabled or not os.path.exists(output):
+        return None
+    backup_path = f"{output}.{datetime.now():%Y%m%d_%H%M%S}.bak"
+    shutil.copy2(output, backup_path)
+    return backup_path
+
+
 @mcp.tool(
     name="tableau_save_workbook",
     annotations=ToolAnnotations(
@@ -339,58 +358,39 @@ async def tableau_save_workbook(params: SaveWorkbookInput) -> str:
                 "Read the workbook again and redo the changes."
             )
 
-        # Create backup
-        backup_path = None
-        if params.create_backup and os.path.exists(output):
-            ts = datetime.now().strftime("%Y%m%d_%H%M%S")
-            backup_path = f"{output}.{ts}.bak"
-            shutil.copy2(output, backup_path)
-
         if filepath.endswith(".twbx"):
-            # TWBX is a ZIP archive — we need to replace the .twb inside it
-            # Use the backup (or original) as the source ZIP
-            source_zip = backup_path if backup_path else filepath
-            # If no backup was created but we're overwriting, we need a temp copy
-            if source_zip == filepath:
-                tmp_copy = filepath + ".tmp_save"
-                shutil.copy2(filepath, tmp_copy)
-                source_zip = tmp_copy
-            else:
-                tmp_copy = None
-
-            # Write modified XML to a temp .twb file
             tmp_twb = tempfile.mktemp(suffix=".twb")  # noqa: S306  # a private temp file would change the archive entry's permissions
-            tree.write(
-                tmp_twb, xml_declaration=True, encoding="utf-8", pretty_print=True
-            )
-
-            # Rebuild the TWBX: copy all non-.twb entries from original, then add new .twb
             tmp_twbx = tempfile.mktemp(suffix=".twbx")  # noqa: S306  # a private temp file would change the saved workbook's permissions
-            with (
-                zipfile.ZipFile(source_zip, "r") as zin,
-                zipfile.ZipFile(tmp_twbx, "w", zipfile.ZIP_DEFLATED) as zout,
-            ):
-                twb_name = None
-                for item in zin.infolist():
-                    if item.filename.endswith(".twb"):
-                        twb_name = item.filename
-                    else:
-                        # Copy non-TWB entries (hyper, images, etc.) as-is
-                        zout.writestr(item, zin.read(item.filename))
-                # Add the modified TWB
-                if twb_name is None:
-                    twb_name = os.path.splitext(os.path.basename(filepath))[0] + ".twb"
-                zout.write(tmp_twb, twb_name)
-
-            # Move the new TWBX to the output path
-            shutil.move(tmp_twbx, output)
-
-            # Cleanup
-            os.remove(tmp_twb)
-            if tmp_copy and os.path.exists(tmp_copy):
-                os.remove(tmp_copy)
+            try:
+                tree.write(
+                    tmp_twb, xml_declaration=True, encoding="utf-8", pretty_print=True
+                )
+                # Entries come from filepath, never from the output: the output may
+                # be another workbook. Order is kept; only the .twb that was read is
+                # replaced, under its own name.
+                with (
+                    zipfile.ZipFile(filepath, "r") as zin,
+                    zipfile.ZipFile(tmp_twbx, "w", zipfile.ZIP_DEFLATED) as zout,
+                ):
+                    twb_name = _twb_entry_name(zin)
+                    for item in zin.infolist():
+                        if item.filename == twb_name:
+                            zout.write(tmp_twb, twb_name)
+                        else:
+                            zout.writestr(item, zin.read(item.filename))
+                # The backup follows the build, so a failed build touches nothing.
+                # If the move fails, the .bak is kept: it may be the only good copy.
+                backup_path = _make_backup(output, params.create_backup)
+                shutil.move(tmp_twbx, output)
+            finally:
+                # Suppressed, so that the original error reaches the except below.
+                for tmp in (tmp_twb, tmp_twbx):
+                    with contextlib.suppress(OSError):
+                        os.remove(tmp)
         else:
-            # Plain .twb — write XML directly
+            backup_path = _make_backup(output, params.create_backup)
+            # Written in place, not via a temp file + move: that could change the
+            # file's permissions.
             tree.write(
                 output, xml_declaration=True, encoding="utf-8", pretty_print=True
             )
