@@ -37,9 +37,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 3: Clean-up of `field_organization.py` — [step_3.md](./steps/step_3.md)
 
-- [ ] Implementation: clean up `field_organization.py`, probe shows no behaviour diff
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation: clean up `field_organization.py`, probe shows no behaviour diff
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 4: Clean-up of `groups_bins.py` — [step_4.md](./steps/step_4.md)
 

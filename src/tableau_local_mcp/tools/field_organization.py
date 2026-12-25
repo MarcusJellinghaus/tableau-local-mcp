@@ -1,12 +1,10 @@
-# mypy: ignore-errors
-# ruff: noqa: D101, D102, D103, F541, UP006, UP035, UP045
-# pylint: disable=f-string-without-interpolation
 """MCP tools that add value aliases, field folders and table calculations."""
 
 import os
-from typing import List, Optional
+from typing import Any
 
 from lxml import etree
+from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
@@ -22,13 +20,13 @@ class AddAliasInput(BaseModel):
     filepath: str = Field(
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
-    datasource_name: Optional[str] = Field(
+    datasource_name: str | None = Field(
         default=None, description="Datasource name (auto-selected if only one)"
     )
     field_name: str = Field(
         ..., description="The dimension field to add aliases to (e.g., 'Ship Mode')"
     )
-    aliases: dict = Field(
+    aliases: dict[Any, Any] = Field(
         ...,
         description="Mapping of original value to alias. Example: {'Standard Class': 'Standard', 'First Class': 'Express'}",
     )
@@ -36,6 +34,14 @@ class AddAliasInput(BaseModel):
     @field_validator("filepath")
     @classmethod
     def validate_filepath(cls, v: str) -> str:
+        """Check that the path names a .twb or .twbx file.
+
+        Returns:
+            The unchanged path.
+
+        Raises:
+            ValueError: If the path has another extension.
+        """
         if not v.endswith((".twb", ".twbx")):
             raise ValueError("File must be a .twb or .twbx file")
         return v
@@ -43,13 +49,13 @@ class AddAliasInput(BaseModel):
 
 @mcp.tool(
     name="tableau_add_alias",
-    annotations={
-        "title": "Add Aliases to a Field",
-        "readOnlyHint": False,
-        "destructiveHint": False,
-        "idempotentHint": True,
-        "openWorldHint": False,
-    },
+    annotations=ToolAnnotations(
+        title="Add Aliases to a Field",
+        readOnlyHint=False,
+        destructiveHint=False,
+        idempotentHint=True,
+        openWorldHint=False,
+    ),
 )
 async def tableau_add_alias(params: AddAliasInput) -> str:
     """Add aliases (renamed display values) to a dimension field.
@@ -112,20 +118,28 @@ class OrganizeFoldersInput(BaseModel):
     filepath: str = Field(
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
-    datasource_name: Optional[str] = Field(
+    datasource_name: str | None = Field(
         default=None, description="Datasource name (auto-selected if only one)"
     )
     folder_name: str = Field(
         ..., description="Name of the folder to create or update", min_length=1
     )
     role: str = Field(default="dimensions", description="'dimensions' or 'measures'")
-    field_names: List[str] = Field(
+    field_names: list[str] = Field(
         ..., description="List of field names to include in this folder"
     )
 
     @field_validator("filepath")
     @classmethod
     def validate_filepath(cls, v: str) -> str:
+        """Check that the path names a .twb or .twbx file.
+
+        Returns:
+            The unchanged path.
+
+        Raises:
+            ValueError: If the path has another extension.
+        """
         if not v.endswith((".twb", ".twbx")):
             raise ValueError("File must be a .twb or .twbx file")
         return v
@@ -133,6 +147,14 @@ class OrganizeFoldersInput(BaseModel):
     @field_validator("role")
     @classmethod
     def validate_role(cls, v: str) -> str:
+        """Check that the role is 'dimensions' or 'measures'.
+
+        Returns:
+            The unchanged role.
+
+        Raises:
+            ValueError: If the role is anything else.
+        """
         if v not in ("dimensions", "measures"):
             raise ValueError("role must be 'dimensions' or 'measures'")
         return v
@@ -140,13 +162,13 @@ class OrganizeFoldersInput(BaseModel):
 
 @mcp.tool(
     name="tableau_organize_folders",
-    annotations={
-        "title": "Organize Fields into Folders",
-        "readOnlyHint": False,
-        "destructiveHint": False,
-        "idempotentHint": True,
-        "openWorldHint": False,
-    },
+    annotations=ToolAnnotations(
+        title="Organize Fields into Folders",
+        readOnlyHint=False,
+        destructiveHint=False,
+        idempotentHint=True,
+        openWorldHint=False,
+    ),
 )
 async def tableau_organize_folders(params: OrganizeFoldersInput) -> str:
     """Create or update a folder in a datasource to organize fields.
@@ -202,6 +224,8 @@ async def tableau_organize_folders(params: OrganizeFoldersInput) -> str:
 
 
 class AddTableCalculationInput(BaseModel):
+    """Input for adding a table calculation field to a datasource."""
+
     filepath: str = Field(
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
@@ -213,10 +237,10 @@ class AddTableCalculationInput(BaseModel):
         ...,
         description="Tableau formula: e.g., 'RUNNING_SUM(SUM([Sales]))', 'WINDOW_AVG(SUM([Profit]))', 'TOTAL(SUM([Sales]))'",
     )
-    datasource_name: Optional[str] = Field(
+    datasource_name: str | None = Field(
         default=None, description="Datasource (auto if only one)"
     )
-    addressing: Optional[str] = Field(
+    addressing: str | None = Field(
         default=None,
         description="Table calc addressing: comma-separated field names for 'compute using' (e.g., 'Category,Region')",
     )
@@ -232,6 +256,11 @@ class AddTableCalculationInput(BaseModel):
     ),
 )
 async def tableau_add_table_calculation(params: AddTableCalculationInput) -> str:
+    """Add a table calculation field to a datasource.
+
+    Returns:
+        Markdown confirmation, or a one-line error message.
+    """
     try:
         tree = _parse_workbook(params.filepath)
         root = tree.getroot()
@@ -287,7 +316,7 @@ async def tableau_add_table_calculation(params: AddTableCalculationInput) -> str
             f"✅ Created table calculation **{params.field_name}**\n\n"
             f"**Formula:** `{params.formula}`\n"
             + (f"**Addressing:** {params.addressing}\n" if params.addressing else "")
-            + f"\n**Important:** Call `tableau_save_workbook` to persist."
+            + "\n**Important:** Call `tableau_save_workbook` to persist."
         )
     except Exception as e:
         return f"Error: {type(e).__name__}: {e}"
