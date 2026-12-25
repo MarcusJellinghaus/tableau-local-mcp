@@ -32,7 +32,7 @@ from tableau_local_mcp.tools import (
     worksheets_manage,
     worksheets_modify,
 )
-from tableau_local_mcp.workbook_io import _parse_workbook
+from tableau_local_mcp.workbook_io import _parse_workbook, _parse_workbook_for_edit
 
 Tool = Callable[[Any], Coroutine[Any, Any, str]]
 Call = tuple[Tool, type[BaseModel], dict[str, Any]]
@@ -60,6 +60,33 @@ def test_apply_theme_header_font_only_is_a_change(rich_twb_path: Path) -> None:
         )
         is not None
     )
+
+
+def test_edit_copy_keeps_root_siblings(rich_twb_path: Path) -> None:
+    """The copy a modifying tool edits serialises and saves byte for byte like the original.
+
+    Tableau writes a build comment before <workbook>; a copy that dropped siblings of the
+    root would lose it on save and change the unsaved-edits hash.
+    """
+    text = rich_twb_path.read_text(encoding="utf-8")
+    rich_twb_path.write_text(
+        text.replace("<workbook", "<!-- build 20261.26.0101.0000 -->\n<workbook", 1),
+        encoding="utf-8",
+    )
+    path = str(rich_twb_path)
+    original = _parse_workbook(path)
+
+    edit_copy = _parse_workbook_for_edit(path)
+
+    assert edit_copy is not original
+    assert b"<!-- build 20261.26.0101.0000 -->" in etree.tostring(original)
+    assert etree.tostring(edit_copy) == etree.tostring(original)
+    saved: list[bytes] = []
+    for name, tree in (("original.twb", original), ("copy.twb", edit_copy)):
+        out = rich_twb_path.parent / name
+        tree.write(str(out), xml_declaration=True, encoding="utf-8", pretty_print=True)
+        saved.append(out.read_bytes())
+    assert saved[0] == saved[1]
 
 
 class _DashboardRef(BaseModel):
