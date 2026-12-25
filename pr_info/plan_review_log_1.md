@@ -28,3 +28,23 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-25
+
+**Findings**:
+
+pr_info/steps/step_3.md:67 — high — The valid-folder start-up test can't fail. It passes `str(tmp_path)` and asserts `state.context.project_dir == tmp_path.resolve()`, but the autouse fixture from this same step already sets that value, so the test passes even if `main()` never stores the folder. It also doesn't show that the folder is resolved. Fix: pass a separate unresolved folder (e.g. `tmp_path / "proj"`, created and given as a relative or `./` spelling, or set `project_dir = None` first) and assert it equals that folder's `.resolve()`.
+pr_info/steps/summary.md:45 — low — The text says "Only three code paths open or write a caller's file", but the list under it has four entries (`_parse_workbook`, `_store_workbook`, `_resolve_hyper_path`, `tableau_save_workbook`).
+
+**Decisions**:
+
+tasks
+
+- pr_info/steps/step_3.md:67 — make the valid-folder start-up test able to fail. Before calling `main()`, set `state.context.project_dir = None`, then pass a separate folder that is not yet resolved: create `tmp_path / "proj"` and give it with a relative or `./` spelling. Assert that `state.context.project_dir` equals `(tmp_path / "proj").resolve()`. The test then shows both that `main()` stores the folder and that it resolves it.
+- pr_info/steps/summary.md:45 — make the count match the list: say four code paths open or write a caller's file (`_parse_workbook`, `_store_workbook`, `_resolve_hyper_path`, `tableau_save_workbook`), not three.
+
+**Changes**:
+
+applied
+applied
+applied
