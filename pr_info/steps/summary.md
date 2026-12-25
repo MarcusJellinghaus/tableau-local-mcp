@@ -65,10 +65,10 @@ Unchanged: `tests/test_round_trips.py`, `README.md`, `pyproject.toml`, `.large-f
 <moved blocks>
 ```
 
-**Header measurement (ruff).** Run `run_ruff_check(target_directories=["src"], extra_args=["--ignore-noqa"], max_issues=30)`. The rules listed for a file are exactly its header codes:
+**Header measurement (ruff).**
 
-- new module → write its `# ruff: noqa:` line from them
-- `server.py` → remove any header code no longer listed
+- New module: before writing its header, run the normal `run_ruff_check(target_directories=["src", "tests"], max_issues=30)` (no `--ignore-noqa`). `server.py` and `tests` are clean under their existing suppressions, so every code reported belongs to the new module. Write its `# ruff: noqa:` line from exactly those codes.
+- `server.py`: run `run_ruff_check(target_directories=["src"], extra_args=["--ignore-noqa"], max_issues=30)` and remove any header code no longer listed for `server.py`. Use this run only for trimming `server.py`'s header.
 
 **F401 gate (`server.py`).** Run `run_ruff_check(select=["F401"], extra_args=["--ignore-noqa"], target_directories=["src"])` and base the check on this run, not on the broad report above (its `max_issues` can cut rows). The `F401` rows for `server.py` must be exactly `json` and `SqlType` (already unused today, they stay). Remove any other import this step made unused.
 
