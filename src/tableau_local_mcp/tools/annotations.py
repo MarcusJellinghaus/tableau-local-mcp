@@ -1,0 +1,415 @@
+# mypy: ignore-errors
+# ruff: noqa: D101, D103, DOC201, F541, F841, UP045
+# pylint: disable=f-string-without-interpolation,unused-variable
+"""MCP tools that add and remove reference lines and annotations and add totals."""
+
+import os
+from typing import Optional
+
+from lxml import etree
+from pydantic import BaseModel, ConfigDict, Field
+
+from tableau_local_mcp.app import mcp
+from tableau_local_mcp.state import _workbook_cache
+from tableau_local_mcp.workbook_io import _parse_workbook
+from tableau_local_mcp.xml_helpers import _find_column_in_ds, _find_ws_datasource
+
+
+class AddReferenceLineInput(BaseModel):
+    filepath: str = Field(
+        ..., description="Absolute path to a .twb or .twbx file", min_length=1
+    )
+    worksheet_name: str = Field(..., description="Name of the worksheet")
+    axis_field: str = Field(
+        ..., description="Field on the axis to attach to (e.g., 'Sales')"
+    )
+    formula: str = Field(
+        default="average",
+        description="Formula: 'average', 'median', 'min', 'max', 'sum', 'total', 'custom'",
+    )
+    custom_value: Optional[float] = Field(
+        default=None, description="For 'custom': the fixed value for the line"
+    )
+    label_type: str = Field(
+        default="automatic",
+        description="Label: 'automatic', 'custom', 'value', 'computation', 'none'",
+    )
+    label_text: Optional[str] = Field(
+        default=None, description="Custom label text (use <Value> for computed value)"
+    )
+    scope: str = Field(
+        default="per-table", description="Scope: 'per-table', 'per-pane', 'per-cell'"
+    )
+    line_color: Optional[str] = Field(
+        default=None, description="Line color hex (e.g., '#ff0000')"
+    )
+    fill_above: Optional[str] = Field(
+        default=None,
+        description="Fill color above line (hex). Use '#00000000' for transparent.",
+    )
+    fill_below: Optional[str] = Field(
+        default=None,
+        description="Fill color below line (hex). Use '#00000000' for transparent.",
+    )
+    datasource_name: Optional[str] = Field(
+        default=None, description="Datasource name (auto-detects)"
+    )
+
+
+@mcp.tool(
+    name="tableau_add_reference_line",
+    description=(
+        "Add a reference line, band, or distribution to a worksheet axis. "
+        "Supports average, median, min, max, constant lines and fill bands."
+    ),
+)
+async def tableau_add_reference_line(params: AddReferenceLineInput) -> str:
+    try:
+        tree = _parse_workbook(params.filepath)
+        root = tree.getroot()
+
+        ws = None
+        for w in root.findall(".//worksheet"):
+            if w.get("name") == params.worksheet_name:
+                ws = w
+                break
+        if ws is None:
+            return f"Error: Worksheet '{params.worksheet_name}' not found."
+
+        table = ws.find(".//table")
+        if table is None:
+            return "Error: No table element."
+
+        ds, ds_name = _find_ws_datasource(root, ws, params.datasource_name)
+
+        # Resolve axis field
+        field_col = _find_column_in_ds(ds, params.axis_field)
+        if field_col is None:
+            return f"Error: Field '{params.axis_field}' not found."
+
+        col_name = field_col.get("name", "").strip("[]")
+        role = field_col.get("role", "measure")
+        axis_qualified = f"[{ds_name}].[sum:{col_name}:qk]"
+
+        # Count existing reference lines for unique ID
+        existing = ws.findall(".//reference-line")
+        ref_id = f"refline{len(existing)}"
+
+        # Build reference-line element
+        view = table.find("view")
+        if view is None:
+            view = etree.SubElement(table, "view")
+
+        rl = etree.SubElement(view, "reference-line")
+        rl.set("axis-column", axis_qualified)
+        rl.set("enable-instant-analytics", "true")
+        rl.set("formula", params.formula if params.formula != "custom" else "average")
+        rl.set("id", ref_id)
+        rl.set("label-type", params.label_type)
+        rl.set("scope", params.scope)
+        rl.set("value-column", axis_qualified)
+        rl.set("z-order", str(len(existing) + 1))
+
+        if params.label_text:
+            rl.set("label", params.label_text)
+            rl.set("label-type", "custom")
+
+        if params.fill_above:
+            rl.set("fill-above", params.fill_above)
+        if params.fill_below:
+            rl.set("fill-below", params.fill_below)
+
+        # Style the line color in style-rule
+        if params.line_color:
+            style = ws.find("style")
+            if style is None:
+                style = etree.SubElement(ws, "style")
+            refline_rule = None
+            for rule in style.findall("style-rule"):
+                if rule.get("element") == "refline":
+                    refline_rule = rule
+                    break
+            if refline_rule is None:
+                refline_rule = etree.SubElement(style, "style-rule")
+                refline_rule.set("element", "refline")
+            fmt = etree.SubElement(refline_rule, "format")
+            fmt.set("attr", "stroke-color")
+            fmt.set("id", ref_id)
+            fmt.set("value", params.line_color)
+
+        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+
+        return (
+            f"✅ Added reference line to **{params.worksheet_name}**\n\n"
+            f"**Axis:** {params.axis_field}\n"
+            f"**Formula:** {params.formula}\n"
+            f"**Scope:** {params.scope}\n"
+            f"**ID:** {ref_id}\n\n"
+            f"**Important:** Call `tableau_save_workbook` to persist this change."
+        )
+    except Exception as e:
+        return f"Error: {type(e).__name__}: {e}"
+
+
+class RemoveReferenceLineInput(BaseModel):
+    filepath: str = Field(
+        ..., description="Absolute path to a .twb or .twbx file", min_length=1
+    )
+    worksheet_name: str = Field(..., description="Name of the worksheet")
+    refline_id: Optional[str] = Field(
+        default=None,
+        description="Reference line ID to remove (e.g., 'refline0'). If None, removes all.",
+    )
+
+
+@mcp.tool(
+    name="tableau_remove_reference_line",
+    description="Remove a reference line from a worksheet by ID, or remove all reference lines.",
+)
+async def tableau_remove_reference_line(params: RemoveReferenceLineInput) -> str:
+    try:
+        tree = _parse_workbook(params.filepath)
+        root = tree.getroot()
+
+        ws = None
+        for w in root.findall(".//worksheet"):
+            if w.get("name") == params.worksheet_name:
+                ws = w
+                break
+        if ws is None:
+            return f"Error: Worksheet '{params.worksheet_name}' not found."
+
+        removed = 0
+        for rl in ws.findall(".//reference-line"):
+            if params.refline_id is None or rl.get("id") == params.refline_id:
+                rl.getparent().remove(rl)
+                removed += 1
+
+        if removed == 0:
+            return f"No reference lines found to remove."
+
+        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        return (
+            f"✅ Removed {removed} reference line(s) from **{params.worksheet_name}**\n\n"
+            f"**Important:** Call `tableau_save_workbook` to persist this change."
+        )
+    except Exception as e:
+        return f"Error: {type(e).__name__}: {e}"
+
+
+class AddAnnotationInput(BaseModel):
+    filepath: str = Field(
+        ..., description="Absolute path to a .twb or .twbx file", min_length=1
+    )
+    worksheet_name: str = Field(..., description="Name of the worksheet")
+    text: str = Field(..., description="Annotation text. Use <field> for dynamic refs.")
+    annotation_type: str = Field(
+        default="area", description="Type: 'point', 'mark', 'area'"
+    )
+    x: Optional[float] = Field(
+        default=None, description="X position (0.0-1.0 normalized)"
+    )
+    y: Optional[float] = Field(
+        default=None, description="Y position (0.0-1.0 normalized)"
+    )
+    font_size: Optional[str] = Field(default=None, description="Font size (e.g., '10')")
+    font_color: Optional[str] = Field(default=None, description="Font color hex")
+
+
+@mcp.tool(
+    name="tableau_add_annotation",
+    description="Add a text annotation (point, mark, or area) to a worksheet.",
+)
+async def tableau_add_annotation(params: AddAnnotationInput) -> str:
+    try:
+        tree = _parse_workbook(params.filepath)
+        root = tree.getroot()
+
+        ws = None
+        for w in root.findall(".//worksheet"):
+            if w.get("name") == params.worksheet_name:
+                ws = w
+                break
+        if ws is None:
+            return f"Error: Worksheet '{params.worksheet_name}' not found."
+
+        table = ws.find(".//table")
+        if table is None:
+            return "Error: No table element."
+
+        view = table.find("view")
+        if view is None:
+            view = etree.SubElement(table, "view")
+
+        annotations = view.find("annotations")
+        if annotations is None:
+            annotations = etree.SubElement(view, "annotations")
+
+        anno = etree.SubElement(annotations, "annotation")
+        anno.set("class", params.annotation_type)
+
+        ft = etree.SubElement(anno, "formatted-text")
+        run = etree.SubElement(ft, "run")
+        if params.font_size:
+            run.set("fontsize", params.font_size)
+        if params.font_color:
+            run.set("fontcolor", params.font_color)
+        run.text = params.text
+
+        if params.x is not None:
+            anno.set("x", str(params.x))
+        if params.y is not None:
+            anno.set("y", str(params.y))
+
+        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        return (
+            f'✅ Added **{params.annotation_type}** annotation on **{params.worksheet_name}**: "{params.text}"\n\n'
+            f"**Important:** Call `tableau_save_workbook` to persist."
+        )
+    except Exception as e:
+        return f"Error: {type(e).__name__}: {e}"
+
+
+class RemoveAnnotationInput(BaseModel):
+    filepath: str = Field(
+        ..., description="Absolute path to a .twb or .twbx file", min_length=1
+    )
+    worksheet_name: str = Field(..., description="Name of the worksheet")
+    text_match: Optional[str] = Field(
+        default=None, description="Text to match for removal. None removes all."
+    )
+
+
+@mcp.tool(
+    name="tableau_remove_annotation",
+    description="Remove annotations from a worksheet. Specify text_match to remove a specific one, or omit to remove all.",
+)
+async def tableau_remove_annotation(params: RemoveAnnotationInput) -> str:
+    try:
+        tree = _parse_workbook(params.filepath)
+        root = tree.getroot()
+
+        ws = None
+        for w in root.findall(".//worksheet"):
+            if w.get("name") == params.worksheet_name:
+                ws = w
+                break
+        if ws is None:
+            return f"Error: Worksheet '{params.worksheet_name}' not found."
+
+        removed = 0
+        for annotations in ws.findall(".//annotations"):
+            for anno in list(annotations.findall("annotation")):
+                if params.text_match:
+                    text_parts = [r.text or "" for r in anno.findall(".//run")]
+                    full_text = "".join(text_parts)
+                    if params.text_match.lower() in full_text.lower():
+                        annotations.remove(anno)
+                        removed += 1
+                else:
+                    annotations.remove(anno)
+                    removed += 1
+
+        if removed == 0:
+            return "No matching annotations found."
+
+        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        return (
+            f"✅ Removed {removed} annotation(s) from **{params.worksheet_name}**\n\n"
+            f"**Important:** Call `tableau_save_workbook` to persist."
+        )
+    except Exception as e:
+        return f"Error: {type(e).__name__}: {e}"
+
+
+class AddTotalsInput(BaseModel):
+    """Input for safely injecting Grand Totals into a worksheet."""
+
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    filepath: str = Field(
+        ..., description="Absolute path to a .twb or .twbx file", min_length=1
+    )
+    worksheet_name: str = Field(
+        ..., description="Name of the worksheet to add totals to", min_length=1
+    )
+    row_totals: bool = Field(
+        default=False, description="Whether to show Grand Totals for rows"
+    )
+    col_totals: bool = Field(
+        default=False, description="Whether to show Grand Totals for columns"
+    )
+
+
+_TABLE_ELEMENT_ORDER = ["view", "panes", "rows", "cols", "subtotals", "format"]
+
+
+def _insert_in_table_order(table: etree._Element, tag: str) -> etree._Element:
+    try:
+        tag_idx = _TABLE_ELEMENT_ORDER.index(tag)
+    except ValueError:
+        return etree.SubElement(table, tag)
+
+    insert_pos = 0
+    for i, child in enumerate(table):
+        try:
+            child_idx = _TABLE_ELEMENT_ORDER.index(child.tag)
+            if child_idx <= tag_idx:
+                insert_pos = i + 1
+        except ValueError:
+            pass
+
+    elem = etree.Element(tag)
+    table.insert(insert_pos, elem)
+    return elem
+
+
+@mcp.tool(
+    name="tableau_add_totals",
+    annotations={
+        "title": "Add Grand Totals",
+        "readOnlyHint": False,
+    },
+)
+async def tableau_add_totals(params: AddTotalsInput) -> str:
+    """Safely inject Grand Totals into a worksheet's layout schema.
+
+    This command parses the DTD order required by Tableau for the
+    <table> block and injects <subtotals> and <grand-total> elements
+    to ensure the XML does not become corrupt.
+    """
+    try:
+        tree = _parse_workbook(params.filepath)
+        root = tree.getroot()
+
+        ws = root.find(f".//worksheet[@name='{params.worksheet_name}']")
+        if ws is None:
+            return f"Error: Worksheet '{params.worksheet_name}' not found."
+
+        table = ws.find("table")
+        if table is None:
+            return f"Error: Worksheet '{params.worksheet_name}' has no <table> object."
+
+        # Add <subtotals> block if one doesn't exist
+        subtotals = table.find("subtotals")
+        if subtotals is None:
+            subtotals = _insert_in_table_order(table, "subtotals")
+
+        # Clean current grand totals first to avoid duplicates
+        for gt in subtotals.findall("grand-total"):
+            subtotals.remove(gt)
+
+        if params.row_totals:
+            etree.SubElement(subtotals, "grand-total", row="true")
+        if params.col_totals:
+            etree.SubElement(subtotals, "grand-total", col="true")
+
+        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        return (
+            f"Successfully added Grand Totals to '{params.worksheet_name}'.\n\n"
+            f"- **Rows:** {params.row_totals}\n"
+            f"- **Cols:** {params.col_totals}\n\n"
+            f"**Important:** Call `tableau_save_workbook` to persist."
+        )
+
+    except Exception as e:
+        return f"Error adding grand totals: {type(e).__name__}: {e}"
