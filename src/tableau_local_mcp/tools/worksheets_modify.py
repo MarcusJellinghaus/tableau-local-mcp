@@ -1,10 +1,6 @@
-# mypy: ignore-errors
-# ruff: noqa: ANN001, ANN202, D101, D103, DOC201, F541, F841, UP006, UP035, UP045
-# pylint: disable=f-string-without-interpolation,unused-variable
 """MCP tools that change a worksheet's shelves and mark type."""
 
 import os
-from typing import List, Optional
 
 from lxml import etree
 from pydantic import BaseModel, Field
@@ -16,21 +12,23 @@ from tableau_local_mcp.xml_helpers import _find_column_in_ds, _find_ws_datasourc
 
 
 class ModifyWorksheetInput(BaseModel):
+    """Input for changing a worksheet's mark type, title or shelves."""
+
     filepath: str = Field(
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
     worksheet_name: str = Field(..., description="Name of the worksheet to modify")
-    mark_type: Optional[str] = Field(
+    mark_type: str | None = Field(
         default=None,
         description="New mark type: Automatic, Bar, Line, Area, Circle, Square, Shape, Pie, Gantt Bar, Text, Map",
     )
-    title: Optional[str] = Field(
+    title: str | None = Field(
         default=None, description="New worksheet title text (use '' to clear title)"
     )
-    add_rows: Optional[List[str]] = Field(
+    add_rows: list[str] | None = Field(
         default=None, description="Field names to ADD to Rows shelf"
     )
-    add_cols: Optional[List[str]] = Field(
+    add_cols: list[str] | None = Field(
         default=None, description="Field names to ADD to Columns shelf"
     )
     clear_rows: bool = Field(
@@ -41,7 +39,7 @@ class ModifyWorksheetInput(BaseModel):
         default=False,
         description="Clear all fields from Columns shelf before adding new ones",
     )
-    datasource_name: Optional[str] = Field(
+    datasource_name: str | None = Field(
         default=None, description="Datasource name (auto if only one)"
     )
 
@@ -54,10 +52,14 @@ class ModifyWorksheetInput(BaseModel):
     ),
 )
 async def tableau_modify_worksheet(params: ModifyWorksheetInput) -> str:
+    """Change a worksheet's mark type, title or shelves.
+
+    Returns:
+        Markdown result, or an error message.
+    """
     try:
         tree = _parse_workbook(params.filepath)
         root = tree.getroot()
-        nsmap = {"user": "http://www.tableausoftware.com/xml/user"}
 
         # Find worksheet
         ws = None
@@ -67,7 +69,7 @@ async def tableau_modify_worksheet(params: ModifyWorksheetInput) -> str:
                 break
         if ws is None:
             avail = [w.get("name") for w in root.findall(".//worksheet")]
-            return f"Error: Worksheet '{params.worksheet_name}' not found.\nAvailable: {', '.join(avail)}"
+            return f"Error: Worksheet '{params.worksheet_name}' not found.\nAvailable: {', '.join(avail)}"  # type: ignore[arg-type]  # a fallback name would change behaviour
 
         table = ws.find(".//table")
         if table is None:
@@ -180,8 +182,12 @@ async def tableau_modify_worksheet(params: ModifyWorksheetInput) -> str:
                     "is_calc": is_calc,
                 }
 
-            def _resolve_field_ref(field_name):
-                """Resolve field name to qualified shelf reference."""
+            def _resolve_field_ref(field_name: str) -> str | None:
+                """Resolve field name to qualified shelf reference.
+
+                Returns:
+                    The qualified reference, or None if the field is unknown.
+                """
                 info = field_map.get(field_name)
                 if not info:
                     return None
@@ -200,11 +206,6 @@ async def tableau_modify_worksheet(params: ModifyWorksheetInput) -> str:
                     return f"[{ds_name}].[none:{col_name}:nk]"
 
             # Modify Rows
-            rows = (
-                view.find("datasources/../../..//rows")
-                if view.find("rows") is None
-                else view.find("rows")
-            )
             # Rows is actually at table level as direct child or rows text
             rows_elem = table.find("rows")
             cols_elem = table.find("cols")
@@ -265,22 +266,24 @@ async def tableau_modify_worksheet(params: ModifyWorksheetInput) -> str:
         return (
             f"✅ Modified worksheet **{params.worksheet_name}**\n\n"
             f"**Changes:**\n" + "\n".join(f"- {c}" for c in changes) + "\n\n"
-            f"**Important:** Call `tableau_save_workbook` to persist this change."
+            "**Important:** Call `tableau_save_workbook` to persist this change."
         )
     except Exception as e:
         return f"Error: {type(e).__name__}: {e}"
 
 
 class ReorderShelvesInput(BaseModel):
+    """Input for replacing the contents of a worksheet's Rows and Columns shelves."""
+
     filepath: str = Field(
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
     worksheet_name: str = Field(..., description="Name of the worksheet")
-    rows: Optional[List[str]] = Field(
+    rows: list[str] | None = Field(
         default=None,
         description="New ordered list of fields for Rows shelf (e.g., ['Category', 'Sub-Category'])",
     )
-    cols: Optional[List[str]] = Field(
+    cols: list[str] | None = Field(
         default=None,
         description="New ordered list of fields for Columns shelf (e.g., ['YEAR(Order Date)', 'SUM(Sales)'])",
     )
@@ -294,6 +297,11 @@ class ReorderShelvesInput(BaseModel):
     ),
 )
 async def tableau_reorder_shelves(params: ReorderShelvesInput) -> str:
+    """Replace the fields on a worksheet's Rows and Columns shelves.
+
+    Returns:
+        Markdown result, or an error message.
+    """
     try:
         tree = _parse_workbook(params.filepath)
         root = tree.getroot()
@@ -313,8 +321,12 @@ async def tableau_reorder_shelves(params: ReorderShelvesInput) -> str:
         ds, ds_name = _find_ws_datasource(root, ws)
         changes = []
 
-        def resolve_field_ref(field_str):
-            """Resolve a human-friendly field name to Tableau qualified ref."""
+        def resolve_field_ref(field_str: str) -> str:
+            """Resolve a human-friendly field name to Tableau qualified ref.
+
+            Returns:
+                The qualified reference, or the input unchanged if no column matches.
+            """
             # If already qualified, use as-is
             if field_str.startswith("["):
                 return field_str
@@ -354,13 +366,15 @@ async def tableau_reorder_shelves(params: ReorderShelvesInput) -> str:
             f"✅ Reordered shelves on **{params.worksheet_name}**\n\n"
             + "\n".join(f"- {c}" for c in changes)
             + "\n\n"
-            f"**Important:** Call `tableau_save_workbook` to persist."
+            "**Important:** Call `tableau_save_workbook` to persist."
         )
     except Exception as e:
         return f"Error: {type(e).__name__}: {e}"
 
 
 class SwapRowsColsInput(BaseModel):
+    """Input for swapping a worksheet's Rows and Columns shelves."""
+
     filepath: str = Field(
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
@@ -372,6 +386,11 @@ class SwapRowsColsInput(BaseModel):
     description="Swap the Rows and Columns shelves on a worksheet (transpose the view).",
 )
 async def tableau_swap_rows_cols(params: SwapRowsColsInput) -> str:
+    """Swap a worksheet's Rows and Columns shelves.
+
+    Returns:
+        Markdown result, or an error message.
+    """
     try:
         tree = _parse_workbook(params.filepath)
         root = tree.getroot()
@@ -412,6 +431,8 @@ async def tableau_swap_rows_cols(params: SwapRowsColsInput) -> str:
 
 
 class SetMarkTypeInput(BaseModel):
+    """Input for setting a worksheet's mark type."""
+
     filepath: str = Field(
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
@@ -427,6 +448,11 @@ class SetMarkTypeInput(BaseModel):
     description="Change the mark type of a worksheet (Bar, Line, Area, Circle, Square, Shape, Pie, Gantt Bar, Text, Map, Polygon, Density, Automatic).",
 )
 async def tableau_set_mark_type(params: SetMarkTypeInput) -> str:
+    """Set the mark type of every pane in a worksheet.
+
+    Returns:
+        Markdown result, or an error message.
+    """
     try:
         tree = _parse_workbook(params.filepath)
         root = tree.getroot()

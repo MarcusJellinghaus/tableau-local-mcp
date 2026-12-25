@@ -35,9 +35,9 @@ See [step_1.md](./steps/step_1.md)
 
 See [step_2.md](./steps/step_2.md)
 
-- [ ] Implementation (probe rerun + `worksheets_modify.py` clean-up)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (probe rerun + `worksheets_modify.py` clean-up)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 3: Clean up `worksheets_manage.py`
 
