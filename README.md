@@ -254,7 +254,8 @@ Once configured, you can interact with Tableau workbooks through natural languag
 ## How It Works
 
 ```
-Claude Desktop ←→ MCP Protocol (stdio) ←→ src/tableau_local_mcp/server.py
+Claude Desktop ←→ MCP Protocol (stdio) ←→ src/tableau_local_mcp/
+                                          (server.py entry point, tools/ modules)
                                                          │
                                                ┌─────────┼─────────┐
                                                │         │         │
@@ -285,9 +286,16 @@ Claude Desktop ←→ MCP Protocol (stdio) ←→ src/tableau_local_mcp/server.p
 ```
 tableau-local-mcp/
 ├── src/tableau_local_mcp/
-│   ├── __init__.py     # Package marker
-│   ├── __main__.py     # Entry point: python -m tableau_local_mcp
-│   └── server.py       # MCP server with all 80 tools
+│   ├── __init__.py        # Package marker
+│   ├── __main__.py        # Entry point: python -m tableau_local_mcp
+│   ├── server.py          # Entry point: registers the tools, runs over stdio
+│   ├── app.py             # FastMCP instance the tools register on
+│   ├── state.py           # Workbook and Hyper extract caches
+│   ├── workbook_io.py     # Locate, parse and cache workbooks
+│   ├── hyper_engine.py    # Hyper process and .hyper extract paths
+│   ├── xml_helpers.py     # Shared XML lookups
+│   ├── models_common.py   # Input models shared by several tools
+│   └── tools/             # 80 tools, one module per topic
 ├── tests/              # pytest suite
 ├── docs/               # Architecture notes
 ├── pyproject.toml      # Package metadata and dependencies

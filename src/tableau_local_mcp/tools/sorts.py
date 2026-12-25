@@ -1,0 +1,218 @@
+# mypy: ignore-errors
+# ruff: noqa: D101, D103, F541, F841, UP006, UP035, UP045
+# pylint: disable=f-string-without-interpolation,unused-variable
+"""MCP tools that add and remove worksheet sorts."""
+
+import os
+from typing import List, Optional
+
+from lxml import etree
+from pydantic import BaseModel, Field
+
+from tableau_local_mcp.app import mcp
+from tableau_local_mcp.state import _workbook_cache
+from tableau_local_mcp.workbook_io import _parse_workbook
+from tableau_local_mcp.xml_helpers import _find_column_in_ds, _find_ws_datasource
+
+
+class AddSortInput(BaseModel):
+    filepath: str = Field(
+        ..., description="Absolute path to a .twb or .twbx file", min_length=1
+    )
+    worksheet_name: str = Field(..., description="Name of the worksheet")
+    field_name: str = Field(
+        ..., description="Field to sort on (e.g., 'Sales', 'Category')"
+    )
+    direction: str = Field(
+        default="DESC", description="Sort direction: 'ASC' or 'DESC'"
+    )
+    sort_type: str = Field(
+        default="natural",
+        description="Sort type: 'natural' (alphabetic/numeric), 'field' (sort by another measure), 'manual' (custom order)",
+    )
+    sort_by_field: Optional[str] = Field(
+        default=None,
+        description="For 'field' sort: the measure to sort by (e.g., 'Sales')",
+    )
+    sort_aggregation: str = Field(
+        default="sum",
+        description="Aggregation for sort-by-field: 'sum', 'avg', 'min', 'max', 'count'",
+    )
+    manual_order: Optional[List[str]] = Field(
+        default=None, description="For 'manual' sort: ordered list of values"
+    )
+    datasource_name: Optional[str] = Field(
+        default=None,
+        description="Datasource name (auto-detects from worksheet if omitted)",
+    )
+
+
+@mcp.tool(
+    name="tableau_add_sort",
+    description="Add sorting to a worksheet field. Supports natural (alphabetic), field-based (by measure), and manual ordering.",
+)
+async def tableau_add_sort(params: AddSortInput) -> str:
+    try:
+        tree = _parse_workbook(params.filepath)
+        root = tree.getroot()
+        nsmap = {"user": "http://www.tableausoftware.com/xml/user"}
+
+        # Find worksheet
+        ws = None
+        for w in root.findall(".//worksheet"):
+            if w.get("name") == params.worksheet_name:
+                ws = w
+                break
+        if ws is None:
+            return f"Error: Worksheet '{params.worksheet_name}' not found."
+
+        # Find datasource
+        ds, ds_name = _find_ws_datasource(root, ws, params.datasource_name)
+
+        # Resolve field to qualified name
+        field_col = _find_column_in_ds(ds, params.field_name)
+
+        if field_col is None:
+            avail = [
+                col.get("caption", "") or col.get("name", "").strip("[]")
+                for col in ds.findall("column")
+                if col.get("role")
+            ]
+            return f"Error: Field '{params.field_name}' not found in datasource '{ds.get('caption', ds_name)}'.\nAvailable: {', '.join(avail[:20])}"
+
+        col_name = field_col.get("name", "").strip("[]")
+        role = field_col.get("role", "dimension")
+
+        # Build qualified column reference for the field being sorted
+        if role == "dimension":
+            qualified = f"[{ds_name}].[none:{col_name}:nk]"
+        else:
+            qualified = f"[{ds_name}].[sum:{col_name}:qk]"
+
+        # Find the table/view inside worksheet
+        table = ws.find(".//table")
+        if table is None:
+            return f"Error: Worksheet '{params.worksheet_name}' has no table element."
+
+        view = table.find("view")
+        if view is None:
+            return f"Error: Worksheet has no view element."
+
+        # Remove existing sort on this field
+        for existing_sort in view.findall("manual-sort"):
+            if existing_sort.get("column") == qualified:
+                view.remove(existing_sort)
+        for existing_sort in view.findall("sort"):
+            if existing_sort.get("column") == qualified:
+                view.remove(existing_sort)
+
+        direction = params.direction.upper()
+        if direction not in ("ASC", "DESC"):
+            return "Error: direction must be 'ASC' or 'DESC'"
+
+        if params.sort_type == "natural":
+            sort_elem = etree.SubElement(view, "sort")
+            sort_elem.set("class", "natural")
+            sort_elem.set("column", qualified)
+            sort_elem.set("direction", direction)
+            desc = f"natural {direction}"
+
+        elif params.sort_type == "field":
+            if not params.sort_by_field:
+                return "Error: 'sort_by_field' required for field-based sort."
+
+            # Resolve sort-by field
+            sort_col = _find_column_in_ds(ds, params.sort_by_field)
+
+            if sort_col is None:
+                return f"Error: Sort-by field '{params.sort_by_field}' not found in datasource."
+
+            sort_col_name = sort_col.get("name", "").strip("[]")
+            sort_qualified = f"[{ds_name}].[{sort_col_name}]"
+
+            sort_elem = etree.SubElement(view, "sort")
+            sort_elem.set("class", "computed")
+            sort_elem.set("column", qualified)
+            sort_elem.set("direction", direction)
+            sort_elem.set("using", sort_qualified)
+            sort_elem.set(
+                "{http://www.tableausoftware.com/xml/user}sort-by-field-aggregation",
+                params.sort_aggregation,
+            )
+            desc = f"by {params.sort_by_field} ({params.sort_aggregation}) {direction}"
+
+        elif params.sort_type == "manual":
+            if not params.manual_order:
+                return "Error: 'manual_order' required for manual sort."
+
+            sort_elem = etree.SubElement(view, "manual-sort")
+            sort_elem.set("column", qualified)
+            sort_elem.set("direction", direction)
+            for val in params.manual_order:
+                member = etree.SubElement(sort_elem, "dictionary")
+                member.set("member", val)
+            desc = f"manual order ({len(params.manual_order)} values) {direction}"
+        else:
+            return f"Error: Unknown sort_type '{params.sort_type}'. Use 'natural', 'field', or 'manual'."
+
+        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+
+        return (
+            f"✅ Added sort to worksheet **{params.worksheet_name}**\n\n"
+            f"**Field:** {params.field_name}\n"
+            f"**Sort:** {desc}\n\n"
+            f"**Important:** Call `tableau_save_workbook` to persist this change."
+        )
+    except Exception as e:
+        return f"Error: {type(e).__name__}: {e}"
+
+
+class RemoveSortInput(BaseModel):
+    filepath: str = Field(
+        ..., description="Absolute path to a .twb or .twbx file", min_length=1
+    )
+    worksheet_name: str = Field(..., description="Name of the worksheet")
+    field_name: Optional[str] = Field(
+        default=None,
+        description="Field name to remove sort from. If None, removes all sorts.",
+    )
+
+
+@mcp.tool(
+    name="tableau_remove_sort",
+    description="Remove a sort from a worksheet. Specify field_name for a specific sort, or omit to remove all sorts.",
+)
+async def tableau_remove_sort(params: RemoveSortInput) -> str:
+    try:
+        tree = _parse_workbook(params.filepath)
+        root = tree.getroot()
+
+        ws = None
+        for w in root.findall(".//worksheet"):
+            if w.get("name") == params.worksheet_name:
+                ws = w
+                break
+        if ws is None:
+            return f"Error: Worksheet '{params.worksheet_name}' not found."
+
+        removed = 0
+        for sort_el in ws.findall(".//sort"):
+            if params.field_name:
+                col = sort_el.get("column", "")
+                if params.field_name in col or params.field_name.lower() in col.lower():
+                    sort_el.getparent().remove(sort_el)
+                    removed += 1
+            else:
+                sort_el.getparent().remove(sort_el)
+                removed += 1
+
+        if removed == 0:
+            return "No matching sorts found."
+
+        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        return (
+            f"✅ Removed {removed} sort(s) from **{params.worksheet_name}**\n\n"
+            f"**Important:** Call `tableau_save_workbook` to persist."
+        )
+    except Exception as e:
+        return f"Error: {type(e).__name__}: {e}"
