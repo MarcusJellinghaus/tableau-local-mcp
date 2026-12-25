@@ -33,3 +33,19 @@ tasks
 
 applied
 applied
+
+## Round 3 — 2026-12-25
+
+**Findings**:
+
+Review done; no critical or high findings.
+
+NO FINDINGS
+
+**Decisions**:
+
+dismiss
+
+**Changes**:
+
+dismiss
