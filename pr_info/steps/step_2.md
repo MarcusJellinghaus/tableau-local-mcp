@@ -66,6 +66,7 @@ Unchanged: the tool returns a Markdown report, or `"Error tracing dependencies: 
 - `run_ruff_check(select=["F401"], extra_args=["--ignore-noqa"], target_directories=["src"])`:
   in `server.py` only the registration names may remain.
 - `run_pytest_check(extra_args=["tests/test_tool_snapshot.py"])` on its own.
+- `check_file_size(max_lines=600)` passes; the new module is under 600 lines.
 - The project's other checks per its rules; all tests green, test count unchanged. If ruff
   reports `SIM110` in `server.py`, the code still fires there: put `SIM110` back in the
   header.
