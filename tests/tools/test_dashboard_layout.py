@@ -270,3 +270,73 @@ def test_range_size_writes_only_given_bounds(
     assert "?" not in reply
     assert _size(dashboard_workbook) == {"sizing-mode": "range", "minwidth": "800"}
     assert schema_errors(dashboard_workbook) == []
+
+
+def _add_text(path: Path, run_tool: Callable[..., str], **fields: Any) -> str:
+    return run_tool(
+        tableau_add_dashboard_object,
+        AddDashboardObjectInput,
+        filepath=str(path),
+        dashboard_name="D",
+        object_type="text",
+        **fields,
+    )
+
+
+def _last_runs(path: Path) -> list[etree._Element]:
+    zone = list(_zones(path).iter("zone"))[-1]
+    return zone.findall("formatted-text/run")
+
+
+def test_text_bold_and_italic_tags_become_runs(
+    dashboard_workbook: Path,
+    run_tool: Callable[..., str],
+    schema_errors: Callable[[Path], list[str]],
+) -> None:
+    reply = _add_text(
+        dashboard_workbook, run_tool, text_content="Total <b>Sales</b> <i>2026</i>"
+    )
+    assert reply.startswith("✅"), reply
+    runs = _last_runs(dashboard_workbook)
+    assert [(r.text, r.get("bold"), r.get("italic")) for r in runs] == [
+        ("Total ", None, None),
+        ("Sales", "true", None),
+        (" ", None, None),
+        ("2026", None, "true"),
+    ]
+    assert all("<" not in (r.text or "") for r in runs)
+    assert schema_errors(dashboard_workbook) == []
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [{"font_size": "12pt"}, {"font_color": "red"}],
+    ids=["font_size_with_unit", "named_color"],
+)
+def test_text_invalid_font_is_an_error(
+    dashboard_workbook: Path, run_tool: Callable[..., str], fields: dict[str, str]
+) -> None:
+    before = etree.tostring(state._workbook_cache[str(dashboard_workbook)])
+    reply = _add_text(dashboard_workbook, run_tool, text_content="Hi", **fields)
+    assert reply.startswith("Error"), reply
+    assert etree.tostring(state._workbook_cache[str(dashboard_workbook)]) == before
+
+
+def test_text_font_size_and_color_are_written(
+    dashboard_workbook: Path,
+    run_tool: Callable[..., str],
+    schema_errors: Callable[[Path], list[str]],
+) -> None:
+    reply = _add_text(
+        dashboard_workbook,
+        run_tool,
+        text_content="Hi",
+        font_size="12",
+        font_color="#FF0000",
+    )
+    assert reply.startswith("✅"), reply
+    runs = _last_runs(dashboard_workbook)
+    assert [(r.get("fontsize"), r.get("fontcolor")) for r in runs] == [
+        ("12", "#FF0000")
+    ]
+    assert schema_errors(dashboard_workbook) == []

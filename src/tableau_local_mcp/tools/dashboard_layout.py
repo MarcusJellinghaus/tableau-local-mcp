@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.dashboard_xml import (
+    _add_formatted_text,
     _add_zone,
     _dashboard_size,
     _dashboard_zones,
@@ -41,10 +42,10 @@ class AddDashboardObjectInput(BaseModel):
     background_color: str | None = Field(
         default=None, description="Background color (hex)"
     )
-    font_size: str | None = Field(default=None, description="Font size for text")
-    font_color: str | None = Field(
-        default=None, description="Font color (hex) for text"
+    font_size: str | None = Field(
+        default=None, description="Font size in points, a whole number such as '12'"
     )
+    font_color: str | None = Field(default=None, description="Font color as #RRGGBB")
 
 
 @mcp.tool(
@@ -77,13 +78,9 @@ async def tableau_add_dashboard_object(params: AddDashboardObjectInput) -> str:
             zone.set("type", "text")
             zone.set("is-centered", "false")
             if params.text_content:
-                ft = etree.SubElement(zone, "formatted-text")
-                run = etree.SubElement(ft, "run")
-                if params.font_size:
-                    run.set("fontsize", params.font_size)
-                if params.font_color:
-                    run.set("fontcolor", params.font_color)
-                run.text = params.text_content
+                _add_formatted_text(
+                    zone, params.text_content, params.font_size, params.font_color
+                )
 
         elif obj_type == "title":
             zone.set("type", "title")
@@ -122,6 +119,8 @@ async def tableau_add_dashboard_object(params: AddDashboardObjectInput) -> str:
             f"**Position:** ({params.x}, {params.y}) {params.w}×{params.h}\n\n"
             f"**Important:** Call `tableau_save_workbook` to persist this change."
         )
+    except ValueError as e:
+        return f"Error: {e}"
     except Exception as e:
         return f"Error: {type(e).__name__}: {e}"
 

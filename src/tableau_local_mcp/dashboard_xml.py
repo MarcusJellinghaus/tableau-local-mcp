@@ -1,5 +1,7 @@
 """Dashboard lookups and zone and size helpers shared by the dashboard tools."""
 
+import re
+
 from lxml import etree
 
 from tableau_local_mcp.xml_helpers import _DASHBOARD_ORDER, _insert_in_order
@@ -108,3 +110,69 @@ def _set_fixed_size(
     size.set("maxheight", str(h))
     size.set("sizing-mode", "fixed")
     return w, h
+
+
+_COLOR = re.compile(r"#[0-9A-Fa-f]{6}")
+_STYLE_TAG = re.compile(r"(</?[bi]>)")
+
+
+def _check_color(value: str) -> str:
+    """Check that ``value`` is a ``#RRGGBB`` colour.
+
+    Returns:
+        ``value`` unchanged.
+
+    Raises:
+        ValueError: If ``value`` is not ``#RRGGBB``.
+    """
+    if not _COLOR.fullmatch(value):
+        raise ValueError(f"Color '{value}' must be #RRGGBB, such as '#FF0000'.")
+    return value
+
+
+def _add_formatted_text(
+    parent: etree._Element,
+    text: str,
+    font_size: str | None = None,
+    font_color: str | None = None,
+) -> etree._Element:
+    """Append ``<formatted-text>`` with one ``<run>`` per ``<b>``/``<i>`` segment.
+
+    ``<b>`` and ``<i>`` tags become ``bold="true"`` / ``italic="true"`` on the runs
+    they enclose; they never appear in the run text.
+
+    Returns:
+        The new ``<formatted-text>`` element.
+
+    Raises:
+        ValueError: If font_size is not a whole number above 0 or font_color is not
+            #RRGGBB.
+    """
+    if font_size is not None and not (font_size.isdigit() and int(font_size) > 0):
+        raise ValueError(
+            f"Font size '{font_size}' must be a whole number of points, such as '12'."
+        )
+    if font_color is not None:
+        _check_color(font_color)
+    ft = etree.SubElement(parent, "formatted-text")
+    bold = italic = False
+    for part in _STYLE_TAG.split(text):
+        if part in ("<b>", "</b>"):
+            bold = part == "<b>"
+            continue
+        if part in ("<i>", "</i>"):
+            italic = part == "<i>"
+            continue
+        if not part:
+            continue
+        run = etree.SubElement(ft, "run")
+        if bold:
+            run.set("bold", "true")
+        if italic:
+            run.set("italic", "true")
+        if font_size is not None:
+            run.set("fontsize", font_size)
+        if font_color is not None:
+            run.set("fontcolor", font_color)
+        run.text = part
+    return ft
