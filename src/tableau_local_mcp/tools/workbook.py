@@ -1,26 +1,18 @@
 """MCP tools that read workbook structure and fields, and change, rename and save workbooks."""
 
-import contextlib
 import os
-import shutil
-import tempfile
-import zipfile
-from datetime import datetime
 
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.models_common import DatasourceSelector, ReadWorkbookInput
-from tableau_local_mcp.state import context
 from tableau_local_mcp.workbook_io import (
     _check_path,
-    _file_stamp,
-    _forget_workbook,
     _parse_workbook,
     _parse_workbook_for_edit,
+    _save_workbook_to_disk,
     _store_workbook,
-    _twb_entry_name,
 )
 from tableau_local_mcp.xml_helpers import _find_datasource
 
@@ -280,10 +272,6 @@ class SaveWorkbookInput(BaseModel):
     filepath: str = Field(
         ..., description="Absolute path to the .twb file to save", min_length=1
     )
-    output_path: str | None = Field(
-        default=None,
-        description="Optional output path. If omitted, overwrites the original (after creating a backup). Must have the same extension as filepath.",
-    )
     create_backup: bool = Field(
         default=True, description="Whether to create a .bak backup before overwriting"
     )
@@ -304,19 +292,6 @@ class SaveWorkbookInput(BaseModel):
         return v
 
 
-def _make_backup(output: str, enabled: bool) -> str | None:
-    """Copy `output` to a timestamped `.bak` next to it; None when disabled or `output` doesn't exist.
-
-    Returns:
-        The backup path, or None if no backup was made.
-    """
-    if not enabled or not os.path.exists(output):
-        return None
-    backup_path = f"{output}.{datetime.now():%Y%m%d_%H%M%S}.bak"
-    shutil.copy2(output, backup_path)
-    return backup_path
-
-
 @mcp.tool(
     name="tableau_save_workbook",
     annotations=ToolAnnotations(
@@ -328,88 +303,30 @@ def _make_backup(output: str, enabled: bool) -> str | None:
     ),
 )
 async def tableau_save_workbook(params: SaveWorkbookInput) -> str:
-    """Save a modified workbook back to disk.
+    """Save a modified workbook back to disk, atomically.
 
-    By default creates a timestamped .bak backup of the original file before
-    overwriting. You can also specify an alternative output_path to save a copy.
+    The complete new file is written to a temp file next to the workbook, which then
+    replaces it, so the workbook is always either the old or the new version. By default
+    a timestamped .bak backup of the original is made first. A failed save leaves the
+    file unchanged and keeps the edits in memory, so the save can be repeated.
 
     Args:
-        params (SaveWorkbookInput): Contains filepath, optional output_path,
-            and create_backup flag.
+        params (SaveWorkbookInput): Contains filepath and create_backup flag.
 
     Returns:
         str: Confirmation with backup path and save location.
     """
     try:
         filepath = _check_path(params.filepath)
-        output = _check_path(params.output_path) if params.output_path else filepath
-        # The resolved name is as on disk, so its extension may be in any letter case.
-        ext = os.path.splitext(filepath)[1].lower()
-        if os.path.splitext(output)[1].lower() != ext:
-            return f"Error: output_path must end in '{ext}', like the workbook. Nothing was written."
-
-        tree = context.workbooks.get(filepath)
-        if tree is None:
-            return (
-                "Error: No modifications found in memory for this workbook. "
-                "Use a read or modify tool first, then call save."
-            )
-
-        if _file_stamp(filepath) != context.disk_state[filepath][0]:
-            _forget_workbook(filepath)
-            return (
-                f"Error: '{filepath}' changed on disk since it was read, or was removed. "
-                "Nothing was written and the in-memory edits were discarded. "
-                "Read the workbook again and redo the changes."
-            )
-
-        if filepath.lower().endswith(".twbx"):
-            tmp_twb = tempfile.mktemp(suffix=".twb")  # noqa: S306  # a private temp file would change the archive entry's permissions
-            tmp_twbx = tempfile.mktemp(suffix=".twbx")  # noqa: S306  # a private temp file would change the saved workbook's permissions
-            try:
-                tree.write(
-                    tmp_twb, xml_declaration=True, encoding="utf-8", pretty_print=True
-                )
-                # Entries come from filepath, never from the output: the output may
-                # be another workbook. Order is kept; only the .twb that was read is
-                # replaced, under its own name.
-                with (
-                    zipfile.ZipFile(filepath, "r") as zin,
-                    zipfile.ZipFile(tmp_twbx, "w", zipfile.ZIP_DEFLATED) as zout,
-                ):
-                    twb_name = _twb_entry_name(zin)
-                    for item in zin.infolist():
-                        if item.filename == twb_name:
-                            zout.write(tmp_twb, twb_name)
-                        else:
-                            zout.writestr(item, zin.read(item.filename))
-                # The backup follows the build, so a failed build touches nothing.
-                # If the move fails, the .bak is kept: it may be the only good copy.
-                backup_path = _make_backup(output, params.create_backup)
-                shutil.move(tmp_twbx, output)
-            finally:
-                # Suppressed, so that the original error reaches the except below.
-                for tmp in (tmp_twb, tmp_twbx):
-                    with contextlib.suppress(OSError):
-                        os.remove(tmp)
-        else:
-            backup_path = _make_backup(output, params.create_backup)
-            # Written in place, not via a temp file + move: that could change the
-            # file's permissions.
-            tree.write(
-                output, xml_declaration=True, encoding="utf-8", pretty_print=True
-            )
-
-        # Clear cache for this file
-        _forget_workbook(filepath)
-
-        result = f"Workbook saved to `{output}`."
-        if backup_path:
-            result += f"\nBackup created at `{backup_path}`."
-        return result
-
+        backup_path = _save_workbook_to_disk(filepath, params.create_backup)
+    except ValueError as e:
+        return f"Error: {e}"
     except Exception as e:
         return f"Error saving workbook: {type(e).__name__}: {e}"
+    result = f"Workbook saved to `{filepath}`."
+    if backup_path:
+        result += f"\nBackup created at `{backup_path}`."
+    return result
 
 
 class SetDatasourceCaptionInput(BaseModel):
