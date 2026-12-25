@@ -237,6 +237,33 @@ def test_remove_does_not_touch_similar_names(
     assert len(_sort_elems(path)) == 2
 
 
+def test_remove_by_fully_qualified_reference(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    path = write_twb(_twb(_MIXED_SORTS))
+    reply = _remove(run_tool, path, f"[{_DS}].[none:Category:nk]")
+
+    assert reply.startswith("✅ Removed 1 sort(s)"), reply
+    assert [e.tag for e in _sort_elems(path)] == ["manual-sort"]
+
+
+def test_remove_by_name_removes_quick_table_calc_sort(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    path = write_twb(
+        _twb(
+            f"          <natural-sort column='[{_DS}].[pcto:sum:Sales:qk]' direction='ASC' />\n"
+            f"          <natural-sort column='[{_DS}].[pcto:sum:Sales Target:qk]' direction='ASC' />"
+        )
+    )
+    reply = _remove(run_tool, path, "Sales")
+
+    assert reply.startswith("✅ Removed 1 sort(s)"), reply
+    assert [e.get("column") for e in _sort_elems(path)] == [
+        f"[{_DS}].[pcto:sum:Sales Target:qk]"
+    ]
+
+
 def test_remove_all_keeps_sort_inside_table_calc(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:

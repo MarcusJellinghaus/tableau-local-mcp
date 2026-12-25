@@ -157,6 +157,20 @@ def test_ref_matches_field_full_form_matches_only_itself() -> None:
     )
 
 
+def test_ref_matches_field_fully_qualified_input() -> None:
+    ref = "[federated.a].[yr:Order Date:ok]"
+    assert _ref_matches_field(_MATCH_DS, ref, ref)
+    assert not _ref_matches_field(_MATCH_DS, "[federated.a].[mn:Order Date:ok]", ref)
+    assert _ref_matches_field(_MATCH_DS, ref, "[federated.a].[Order Date]")
+
+
+def test_ref_matches_field_several_prefixes() -> None:
+    assert _ref_matches_field(_MATCH_DS, "[federated.a].[pcto:sum:Sales:qk]", "Sales")
+    assert not _ref_matches_field(
+        _MATCH_DS, "[federated.a].[pcto:sum:Sales Target:qk]", "Sales"
+    )
+
+
 def test_ref_matches_field_unknown_name() -> None:
     assert _ref_matches_field(_MATCH_DS, "[ds].[none:Foo:nk]", "Foo")
 

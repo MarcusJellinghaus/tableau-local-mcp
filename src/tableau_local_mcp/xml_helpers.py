@@ -402,21 +402,23 @@ def _ref_matches_field(ds: etree._Element, column_ref: str, field_name: str) -> 
     """Tell whether a column reference of a filter or sort names a field.
 
     ``field_name`` is a caption or internal name, matched case-insensitively
-    against the name inside the ``prefix:name:suffix`` part of ``column_ref``,
-    whatever the derivation. A full ``prefix:name:suffix`` input matches only
-    that exact form. The datasource part of ``column_ref`` is never matched.
+    against the name before the type suffix of ``column_ref``, whatever the
+    derivation and however many prefixes it has (``pcto:sum:name:qk``). A full
+    ``prefix:name:suffix`` input matches only that exact form. The datasource
+    part is never matched, neither in ``column_ref`` nor in a fully qualified
+    ``field_name`` such as one copied from the workbook.
 
     Returns:
         True when ``column_ref`` refers to the field.
     """
     last = column_ref.rsplit("].[", 1)[-1].strip("[]").lower()
-    wanted = field_name.strip("[] ")
+    wanted = field_name.rsplit("].[", 1)[-1].strip("[] ")
     if wanted.count(":") >= 2:
         return last == wanted.lower()
     col = _find_column_in_ds(ds, wanted, ignore_case=True)
     name = (col.get("name", "").strip("[]") if col is not None else wanted).lower()
     parts = last.split(":")
-    return last == name or (len(parts) >= 3 and ":".join(parts[1:-1]) == name)
+    return last == name or (len(parts) >= 3 and last.endswith(f":{name}:{parts[-1]}"))
 
 
 # Tags of all sort elements in a worksheet's <view>

@@ -175,6 +175,30 @@ def test_remove_by_full_form_removes_only_that_one(
     assert _columns(path) == [f"[{_DS}].[mn:Order Date:ok]"]
 
 
+def test_remove_by_fully_qualified_reference(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    path = write_twb(
+        _twb(_filter("yr:Order Date:ok") + "\n" + _filter("mn:Order Date:ok"))
+    )
+    reply = _remove(run_tool, path, f"[{_DS}].[yr:Order Date:ok]")
+
+    assert not reply.startswith("Error"), reply
+    assert _columns(path) == [f"[{_DS}].[mn:Order Date:ok]"]
+
+
+def test_remove_by_name_removes_quick_table_calc_filter(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    path = write_twb(
+        _twb(_filter("pcto:sum:Sales:qk") + "\n" + _filter("pcto:sum:Sales Target:qk"))
+    )
+    reply = _remove(run_tool, path, "Sales")
+
+    assert not reply.startswith("Error"), reply
+    assert _columns(path) == [f"[{_DS}].[pcto:sum:Sales Target:qk]"]
+
+
 # --- tableau_add_relative_date_filter ---------------------------------------
 
 
