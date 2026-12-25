@@ -32,7 +32,7 @@ def test_calculated_field_goes_after_last_column_before_layout(
     )
 
     assert not reply.startswith("Error"), reply
-    ds = state._workbook_cache[str(path)].getroot().find("./datasources/datasource")
+    ds = state.context.workbooks[str(path)].getroot().find("./datasources/datasource")
     assert ds is not None
     assert [(child.tag, child.get("caption")) for child in ds] == [
         ("column", "Amount"),

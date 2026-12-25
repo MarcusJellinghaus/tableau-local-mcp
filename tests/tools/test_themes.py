@@ -53,7 +53,7 @@ def _find_dashboard(path: Path, name: str) -> etree._Element:
 
 
 def _root(path: Path) -> etree._Element:
-    return state._workbook_cache[str(path)].getroot()
+    return state.context.workbooks[str(path)].getroot()
 
 
 def _dump(path: Path) -> bytes:

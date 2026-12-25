@@ -6,8 +6,8 @@ import zipfile
 
 from tableauhyperapi import HyperProcess, Telemetry
 
-from tableau_local_mcp.state import _hyper_extract_cache, _hyper_extract_mtime_cache
-from tableau_local_mcp.workbook_io import _mtime_ns
+from tableau_local_mcp.state import context
+from tableau_local_mcp.workbook_io import _file_stamp
 
 # Writable temp directory for Hyper engine logs
 _hyper_log_dir: str | None = None
@@ -44,20 +44,17 @@ def _resolve_hyper_path(filepath: str) -> str:
         ValueError: If the .twbx contains no .hyper extract.
     """
     filepath = os.path.expanduser(filepath)
-    if not os.path.exists(filepath):
+    stamp = _file_stamp(filepath)
+    if stamp is None:
         raise FileNotFoundError(f"File not found: {filepath}")
 
     if filepath.endswith(".hyper"):
         return filepath
 
     # .twbx — extract the .hyper file
-    mtime = _mtime_ns(filepath)
-    if mtime is None:
-        raise FileNotFoundError(f"File not found: {filepath}")
-    if filepath in _hyper_extract_cache:
-        cached = _hyper_extract_cache[filepath]
-        if os.path.exists(cached) and _hyper_extract_mtime_cache[filepath] == mtime:
-            return cached
+    cached = context.hyper_extracts.get(filepath)
+    if cached is not None and cached[1] == stamp and os.path.exists(cached[0]):
+        return cached[0]
 
     with zipfile.ZipFile(filepath, "r") as z:
         hyper_names = [n for n in z.namelist() if n.endswith(".hyper")]
@@ -70,6 +67,5 @@ def _resolve_hyper_path(filepath: str) -> str:
         tmpdir = tempfile.mkdtemp(prefix="tableau_hyper_")
         z.extract(hyper_names[0], tmpdir)
         hyper_path = os.path.join(tmpdir, hyper_names[0])
-        _hyper_extract_cache[filepath] = hyper_path
-        _hyper_extract_mtime_cache[filepath] = mtime
+        context.hyper_extracts[filepath] = (hyper_path, stamp)
         return hyper_path

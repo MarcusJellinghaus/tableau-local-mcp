@@ -52,7 +52,7 @@ def test_apply_theme_header_font_only_is_a_change(rich_twb_path: Path) -> None:
 
     assert result.startswith("Successfully applied theme")
     assert "Georgia" in result
-    tree = state._workbook_cache[str(rich_twb_path)]
+    tree = state.context.workbooks[str(rich_twb_path)]
     assert (
         tree.find(
             ".//worksheet[@name='Sheet 1']//style-rule[@element='header']"
@@ -102,7 +102,7 @@ async def _drop_dashboard_size(params: _DashboardRef) -> str:
     Returns:
         A reply that does not start with "Error".
     """
-    root = state._workbook_cache[params.filepath].getroot()
+    root = state.context.workbooks[params.filepath].getroot()
     dashboard = root.find(f".//dashboard[@name='{params.dashboard_name}']")
     assert dashboard is not None
     size = dashboard.find("size")
@@ -372,7 +372,7 @@ def test_failed_call_leaves_cache_unchanged(
         reply = _run(setup_tool, setup_model, setup_args, path)
         assert not reply.startswith("Error"), reply
     _parse_workbook(path)
-    before = etree.tostring(state._workbook_cache[path])
+    before = etree.tostring(state.context.workbooks[path])
 
     reply = _run(tool, model, args, path)
 
@@ -380,7 +380,7 @@ def test_failed_call_leaves_cache_unchanged(
         assert reply.startswith("Error"), reply
     else:
         assert reply == expected
-    assert etree.tostring(state._workbook_cache[path]) == before
+    assert etree.tostring(state.context.workbooks[path]) == before
 
 
 def test_modifying_tools_do_not_use_the_cached_tree() -> None:

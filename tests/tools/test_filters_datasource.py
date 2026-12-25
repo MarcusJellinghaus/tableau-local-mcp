@@ -57,7 +57,7 @@ _FILTERED_TWB = """<?xml version='1.0' encoding='utf-8'?>
 
 def _ds(path: Path, index: int = 0) -> etree._Element:
     return (
-        state._workbook_cache[str(path)]
+        state.context.workbooks[str(path)]
         .getroot()
         .findall("./datasources/datasource")[index]
     )
@@ -93,7 +93,7 @@ def test_add_unknown_field_is_an_error_and_adds_no_filter(
     )
 
     assert reply.startswith("Error: Field 'Missing' not found in datasource"), reply
-    cached = state._workbook_cache.get(str(path))
+    cached = state.context.workbooks.get(str(path))
     if cached is not None:
         assert cached.getroot().findall(".//filter") == []
 
@@ -152,7 +152,7 @@ def test_remove_without_datasource_name_is_ambiguous_and_keeps_filters(
     assert reply.startswith("Error"), reply
     assert "Sales" in reply
     assert "Targets" in reply
-    cached = state._workbook_cache.get(str(path))
+    cached = state.context.workbooks.get(str(path))
     if cached is not None:
         assert len(cached.getroot().findall("./datasources/datasource/filter")) == 2
 

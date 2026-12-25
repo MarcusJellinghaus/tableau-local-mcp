@@ -43,7 +43,7 @@ def _twb(view_children: str) -> str:
 
 
 def _view(path: Path) -> etree._Element:
-    view = state._workbook_cache[str(path)].getroot().find(".//worksheet//view")
+    view = state.context.workbooks[str(path)].getroot().find(".//worksheet//view")
     assert view is not None
     return view
 

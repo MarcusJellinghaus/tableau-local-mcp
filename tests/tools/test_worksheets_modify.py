@@ -31,7 +31,7 @@ def _reorder(path: Path, **shelves: list[str]) -> str:
 
 
 def _shelf_text(path: Path, shelf: str) -> str | None:
-    root = state._workbook_cache[str(path)].getroot()
+    root = state.context.workbooks[str(path)].getroot()
     elem = root.find(f".//worksheet[@name='Sheet 1']/table/{shelf}")
     assert elem is not None
     return elem.text

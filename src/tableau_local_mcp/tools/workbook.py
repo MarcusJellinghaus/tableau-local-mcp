@@ -12,10 +12,10 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.models_common import DatasourceSelector, ReadWorkbookInput
-from tableau_local_mcp.state import _workbook_cache, _workbook_disk_state
+from tableau_local_mcp.state import context
 from tableau_local_mcp.workbook_io import (
+    _file_stamp,
     _forget_workbook,
-    _mtime_ns,
     _parse_workbook,
     _parse_workbook_for_edit,
     _store_workbook,
@@ -349,14 +349,14 @@ async def tableau_save_workbook(params: SaveWorkbookInput) -> str:
         if os.path.splitext(output)[1].lower() != ext:
             return f"Error: output_path must end in '{ext}', like the workbook. Nothing was written."
 
-        tree = _workbook_cache.get(filepath)
+        tree = context.workbooks.get(filepath)
         if tree is None:
             return (
                 "Error: No modifications found in memory for this workbook. "
                 "Use a read or modify tool first, then call save."
             )
 
-        if _mtime_ns(filepath) != _workbook_disk_state[filepath][0]:
+        if _file_stamp(filepath) != context.disk_state[filepath][0]:
             _forget_workbook(filepath)
             return (
                 f"Error: '{filepath}' changed on disk since it was read, or was removed. "

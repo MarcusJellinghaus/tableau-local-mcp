@@ -32,7 +32,7 @@ def test_created_worksheet_is_valid(
 def test_misplaced_element_is_reported(
     workbook_with_sheet: Path, schema_errors: SchemaErrors
 ) -> None:
-    root = state._workbook_cache[str(workbook_with_sheet)].getroot()
+    root = state.context.workbooks[str(workbook_with_sheet)].getroot()
     datasources = root.find("datasources")
     assert datasources is not None
     root.append(datasources)

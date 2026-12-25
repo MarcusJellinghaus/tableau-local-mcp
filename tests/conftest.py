@@ -87,7 +87,7 @@ def schema_errors() -> Callable[[Path], list[str]]:
 
     def _errors(path: Path) -> list[str]:
         # Parse again: line numbers then refer to the XML as it would be saved.
-        root = etree.fromstring(etree.tostring(state._workbook_cache[str(path)]))
+        root = etree.fromstring(etree.tostring(state.context.workbooks[str(path)]))
         schema = _load_schema(root.get("version", ""))
         schema.validate(root)
         error_log: Any = schema.error_log  # lxml-stubs doesn't know it is iterable
@@ -110,16 +110,10 @@ def _write_credit_hyper(path: Path) -> None:
 
 @pytest.fixture(autouse=True)
 def clear_workbook_cache() -> Iterator[None]:
-    """The server keeps parsed workbooks, Hyper extracts and their disk state in module-level caches."""
-    state._workbook_cache.clear()
-    state._workbook_disk_state.clear()
-    state._hyper_extract_cache.clear()
-    state._hyper_extract_mtime_cache.clear()
+    """The server keeps parsed workbooks, Hyper extracts and their disk state in one shared context."""
+    state.context.clear()
     yield
-    state._workbook_cache.clear()
-    state._workbook_disk_state.clear()
-    state._hyper_extract_cache.clear()
-    state._hyper_extract_mtime_cache.clear()
+    state.context.clear()
 
 
 @pytest.fixture

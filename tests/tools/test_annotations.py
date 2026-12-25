@@ -48,7 +48,9 @@ def _remove(path: Path, refline_id: str | None = None) -> str:
 
 def _ws(path: Path) -> etree._Element:
     ws = (
-        state._workbook_cache[str(path)].getroot().find(".//worksheet[@name='Sheet 1']")
+        state.context.workbooks[str(path)]
+        .getroot()
+        .find(".//worksheet[@name='Sheet 1']")
     )
     assert ws is not None
     return ws
@@ -61,7 +63,7 @@ def _table(path: Path) -> etree._Element:
 
 
 def _dump(path: Path) -> bytes:
-    return etree.tostring(state._workbook_cache[str(path)].getroot())
+    return etree.tostring(state.context.workbooks[str(path)].getroot())
 
 
 def _lines(path: Path) -> list[etree._Element]:

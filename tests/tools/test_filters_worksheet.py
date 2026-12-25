@@ -74,7 +74,7 @@ _TWO_DS_TWB = """<?xml version='1.0' encoding='utf-8'?>
 
 
 def _view(path: Path) -> etree._Element:
-    view = state._workbook_cache[str(path)].getroot().find(".//worksheet//view")
+    view = state.context.workbooks[str(path)].getroot().find(".//worksheet//view")
     assert view is not None
     return view
 
@@ -130,7 +130,7 @@ def test_remove_does_not_match_the_datasource_name(
     reply = _remove(run_tool, path, "Region")
 
     assert reply == "No matching filters found."
-    assert state._workbook_cache[str(path)].getroot().findall(".//view/filter")
+    assert state.context.workbooks[str(path)].getroot().findall(".//view/filter")
 
 
 def test_remove_by_caption_of_calculated_field(

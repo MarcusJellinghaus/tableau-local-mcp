@@ -72,7 +72,7 @@ def test_save_refuses_other_extension(
     assert _save(source, output) == _extension_error(ext)
     assert not output.exists()
     assert not list(tmp_path.glob("*.bak"))
-    assert str(source) in state._workbook_cache
+    assert str(source) in state.context.workbooks
 
 
 def test_save_refuses_other_extension_keeps_existing_output(

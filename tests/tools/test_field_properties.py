@@ -91,7 +91,7 @@ def test_several_datasources_without_name_is_an_error(
     assert reply.startswith("Error")
     assert "First" in reply
     assert "Second" in reply
-    cached = state._workbook_cache.get(str(path))
+    cached = state.context.workbooks.get(str(path))
     if cached is not None:
         assert etree.tostring(cached) == etree.tostring(etree.parse(str(path)))
 
@@ -108,7 +108,7 @@ def test_hide_field_sets_hidden_on_top_level_column(
     )
 
     assert not reply.startswith("Error"), reply
-    root = state._workbook_cache[str(path)].getroot()
+    root = state.context.workbooks[str(path)].getroot()
     top = root.find("./datasources/datasource/column")
     assert top is not None
     assert top.get("hidden") == "true"

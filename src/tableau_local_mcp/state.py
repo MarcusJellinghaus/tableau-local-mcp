@@ -1,16 +1,28 @@
-"""Module-level caches shared by the tools; cleared in place, never rebound."""
+"""The server context: the caches shared by the tools; one instance, cleared in place, never rebound."""
+
+from dataclasses import dataclass, field
 
 from lxml import etree
 
-# In-memory cache of parsed workbooks for multi-step editing workflows
-_workbook_cache: dict[str, etree._ElementTree] = {}
+FileStamp = tuple[int, int]  # (st_mtime_ns, st_size)
 
-# Disk state of each cached workbook when it was parsed: (st_mtime_ns of the
-# original .twb/.twbx path, sha256 of the parsed tree). Same keys as _workbook_cache.
-_workbook_disk_state: dict[str, tuple[int, bytes]] = {}
 
-# Cache for extracted .hyper file paths from .twbx files
-_hyper_extract_cache: dict[str, str] = {}
+@dataclass
+class ServerContext:
+    """The caches; one instance, `context`."""
 
-# st_mtime_ns of each .twbx when its extract in _hyper_extract_cache was taken
-_hyper_extract_mtime_cache: dict[str, int] = {}
+    # Parsed workbooks, by cache key
+    workbooks: dict[str, etree._ElementTree] = field(default_factory=dict)
+    # Stamp of the .twb/.twbx when it was parsed, and sha256 of the parsed tree; same keys as workbooks
+    disk_state: dict[str, tuple[FileStamp, bytes]] = field(default_factory=dict)
+    # .twbx -> (path of its extracted .hyper, stamp of the .twbx when extracted)
+    hyper_extracts: dict[str, tuple[str, FileStamp]] = field(default_factory=dict)
+
+    def clear(self) -> None:
+        """Empty all caches in place."""
+        self.workbooks.clear()
+        self.disk_state.clear()
+        self.hyper_extracts.clear()
+
+
+context = ServerContext()

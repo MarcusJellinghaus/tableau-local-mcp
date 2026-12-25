@@ -42,7 +42,7 @@ def _rename(path: Path, old_name: str, new_name: str) -> str:
 
 
 def _root(path: Path) -> etree._Element:
-    return state._workbook_cache[str(path)].getroot()
+    return state.context.workbooks[str(path)].getroot()
 
 
 def _names(path: Path) -> list[str | None]:
