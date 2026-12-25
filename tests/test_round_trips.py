@@ -9,6 +9,7 @@ import pytest
 from lxml import etree
 
 from tableau_local_mcp import server
+from tableau_local_mcp.tools import hyper as hyper_tools
 
 COUNT_SQL = 'SELECT COUNT(*) FROM "public"."t"'
 FORMAT_XPATH = (
@@ -103,8 +104,8 @@ def test_twbx_round_trip_keeps_hyper_extract(
     assert root.find(FORMAT_XPATH) is not None
 
     result = asyncio.run(
-        server.tableau_query_hyper(
-            server.HyperQueryInput(filepath=str(rich_twbx_path), sql=COUNT_SQL)
+        hyper_tools.tableau_query_hyper(
+            hyper_tools.HyperQueryInput(filepath=str(rich_twbx_path), sql=COUNT_SQL)
         )
     )
     assert "| 50 |" in result
