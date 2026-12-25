@@ -1,14 +1,11 @@
-# mypy: ignore-errors
-# ruff: noqa: D102, D205, D212, DOC201, F541, S608, SIM117, UP045
-# pylint: disable=f-string-without-interpolation
 """MCP tools that list, describe and query Hyper extracts."""
 
 import itertools
 import os
 import shutil
 import tempfile
-from typing import Optional
 
+from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from tableauhyperapi import Connection, TableName
 
@@ -32,6 +29,14 @@ class HyperFileInput(BaseModel):
     @field_validator("filepath")
     @classmethod
     def validate_filepath(cls, v: str) -> str:
+        """Check that the path names a .hyper or .twbx file.
+
+        Returns:
+            The unchanged path.
+
+        Raises:
+            ValueError: If the path has another extension.
+        """
         if not v.endswith((".hyper", ".twbx")):
             raise ValueError("File must be a .hyper or .twbx file")
         return v
@@ -39,13 +44,13 @@ class HyperFileInput(BaseModel):
 
 @mcp.tool(
     name="tableau_list_hyper_tables",
-    annotations={
-        "title": "List Tables in a Hyper Extract",
-        "readOnlyHint": True,
-        "destructiveHint": False,
-        "idempotentHint": True,
-        "openWorldHint": False,
-    },
+    annotations=ToolAnnotations(
+        title="List Tables in a Hyper Extract",
+        readOnlyHint=True,
+        destructiveHint=False,
+        idempotentHint=True,
+        openWorldHint=False,
+    ),
 )
 async def tableau_list_hyper_tables(params: HyperFileInput) -> str:
     """List all tables and schemas in a .hyper extract file.
@@ -66,41 +71,43 @@ async def tableau_list_hyper_tables(params: HyperFileInput) -> str:
     try:
         hyper_path = _resolve_hyper_path(params.filepath)
 
-        with _get_hyper_process() as hyper:
-            with Connection(endpoint=hyper.endpoint, database=hyper_path) as conn:
-                catalog = conn.catalog
+        with (
+            _get_hyper_process() as hyper,
+            Connection(endpoint=hyper.endpoint, database=hyper_path) as conn,
+        ):
+            catalog = conn.catalog
 
-                # Get all schemas
-                schemas = catalog.get_schema_names()
-                lines = [f"# Tables in '{os.path.basename(params.filepath)}'\n"]
+            # Get all schemas
+            schemas = catalog.get_schema_names()
+            lines = [f"# Tables in '{os.path.basename(params.filepath)}'\n"]
 
-                total_tables = 0
-                for schema in schemas:
-                    tables = catalog.get_table_names(schema)
-                    if tables:
-                        lines.append(f"## Schema: `{schema}`\n")
-                        for table in tables:
-                            table_def = catalog.get_table_definition(table)
-                            col_count = len(table_def.columns)
-                            # Get row count
-                            row_count_result = conn.execute_scalar_query(
-                                f"SELECT COUNT(*) FROM {table}"
-                            )
-                            lines.append(
-                                f"- **{table.name}** — {col_count} columns, "
-                                f"{row_count_result:,} rows"
-                            )
-                            total_tables += 1
+            total_tables = 0
+            for schema in schemas:
+                tables = catalog.get_table_names(schema)
+                if tables:
+                    lines.append(f"## Schema: `{schema}`\n")
+                    for table in tables:
+                        table_def = catalog.get_table_definition(table)
+                        col_count = len(table_def.columns)
+                        # Get row count
+                        row_count_result = conn.execute_scalar_query(
+                            f"SELECT COUNT(*) FROM {table}"  # noqa: S608  # TableName escapes the name
+                        )
+                        lines.append(
+                            f"- **{table.name}** — {col_count} columns, "
+                            f"{row_count_result:,} rows"
+                        )
+                        total_tables += 1
 
-                if total_tables == 0:
-                    return "No tables found in this Hyper file."
+            if total_tables == 0:
+                return "No tables found in this Hyper file."
 
-                lines.append(f"\n**Total:** {total_tables} table(s)")
-                lines.append(
-                    "\n_Use `tableau_describe_hyper_table` to see columns, "
-                    "or `tableau_query_hyper` to run SQL queries._"
-                )
-                return "\n".join(lines)
+            lines.append(f"\n**Total:** {total_tables} table(s)")
+            lines.append(
+                "\n_Use `tableau_describe_hyper_table` to see columns, "
+                "or `tableau_query_hyper` to run SQL queries._"
+            )
+            return "\n".join(lines)
 
     except Exception as e:
         return f"Error listing Hyper tables: {type(e).__name__}: {e}"
@@ -113,11 +120,11 @@ class HyperTableInput(BaseModel):
     filepath: str = Field(
         ..., description="Path to a .hyper or .twbx file", min_length=1
     )
-    table_name: Optional[str] = Field(
+    table_name: str | None = Field(
         default=None,
         description="Table name to describe. If omitted and only one table exists, it is used automatically.",
     )
-    schema_name: Optional[str] = Field(
+    schema_name: str | None = Field(
         default="Extract",
         description="Schema name (default: 'Extract', which is Tableau's default schema for extracts).",
     )
@@ -125,6 +132,14 @@ class HyperTableInput(BaseModel):
     @field_validator("filepath")
     @classmethod
     def validate_filepath(cls, v: str) -> str:
+        """Check that the path names a .hyper or .twbx file.
+
+        Returns:
+            The unchanged path.
+
+        Raises:
+            ValueError: If the path has another extension.
+        """
         if not v.endswith((".hyper", ".twbx")):
             raise ValueError("File must be a .hyper or .twbx file")
         return v
@@ -132,13 +147,13 @@ class HyperTableInput(BaseModel):
 
 @mcp.tool(
     name="tableau_describe_hyper_table",
-    annotations={
-        "title": "Describe a Hyper Table (Columns and Types)",
-        "readOnlyHint": True,
-        "destructiveHint": False,
-        "idempotentHint": True,
-        "openWorldHint": False,
-    },
+    annotations=ToolAnnotations(
+        title="Describe a Hyper Table (Columns and Types)",
+        readOnlyHint=True,
+        destructiveHint=False,
+        idempotentHint=True,
+        openWorldHint=False,
+    ),
 )
 async def tableau_describe_hyper_table(params: HyperTableInput) -> str:
     """Show column names, data types, and nullability for a table in a Hyper extract.
@@ -155,73 +170,75 @@ async def tableau_describe_hyper_table(params: HyperTableInput) -> str:
     try:
         hyper_path = _resolve_hyper_path(params.filepath)
 
-        with _get_hyper_process() as hyper:
-            with Connection(endpoint=hyper.endpoint, database=hyper_path) as conn:
-                schema = params.schema_name or "Extract"
+        with (
+            _get_hyper_process() as hyper,
+            Connection(endpoint=hyper.endpoint, database=hyper_path) as conn,
+        ):
+            schema = params.schema_name or "Extract"
 
-                # Find the table
-                all_tables = conn.catalog.get_table_names(schema)
-                if not all_tables:
-                    return f"No tables found in schema '{schema}'."
+            # Find the table
+            all_tables = conn.catalog.get_table_names(schema)
+            if not all_tables:
+                return f"No tables found in schema '{schema}'."
 
-                if params.table_name is None:
-                    if len(all_tables) == 1:
-                        target_table = all_tables[0]
-                    else:
-                        names = [str(t) for t in all_tables]
-                        return (
-                            f"Multiple tables found in schema '{schema}'. "
-                            f"Please specify table_name. Available: {', '.join(names)}"
-                        )
+            if params.table_name is None:
+                if len(all_tables) == 1:
+                    target_table = all_tables[0]
                 else:
-                    target_table = TableName(schema, params.table_name)
-                    # Verify it exists
-                    if not conn.catalog.has_table(target_table):
-                        names = [str(t) for t in all_tables]
-                        return (
-                            f"Table '{params.table_name}' not found in schema '{schema}'. "
-                            f"Available: {', '.join(names)}"
-                        )
-
-                table_def = conn.catalog.get_table_definition(target_table)
-                row_count = conn.execute_scalar_query(
-                    f"SELECT COUNT(*) FROM {target_table}"
-                )
-
-                lines = [
-                    f"# Table: `{target_table}`\n",
-                    f"**Rows:** {row_count:,}\n",
-                    "| # | Column | Type | Nullable |",
-                    "|---|--------|------|----------|",
-                ]
-
-                for i, col in enumerate(table_def.columns, 1):
-                    nullable = (
-                        "Yes" if col.nullability == col.nullability.NULLABLE else "No"
+                    names = [str(t) for t in all_tables]
+                    return (
+                        f"Multiple tables found in schema '{schema}'. "
+                        f"Please specify table_name. Available: {', '.join(names)}"
                     )
-                    lines.append(f"| {i} | {col.name} | {col.type} | {nullable} |")
+            else:
+                target_table = TableName(schema, params.table_name)
+                # Verify it exists
+                if not conn.catalog.has_table(target_table):
+                    names = [str(t) for t in all_tables]
+                    return (
+                        f"Table '{params.table_name}' not found in schema '{schema}'. "
+                        f"Available: {', '.join(names)}"
+                    )
 
-                # Sample values (first 3 rows)
-                lines.append(f"\n## Sample Data (first 3 rows)\n")
-                col_names = [col.name.unescaped for col in table_def.columns]
-                sample_query = f"SELECT * FROM {target_table} LIMIT 3"
-                rows = list(conn.execute_list_query(sample_query))
+            table_def = conn.catalog.get_table_definition(target_table)
+            row_count = conn.execute_scalar_query(
+                f"SELECT COUNT(*) FROM {target_table}"  # noqa: S608  # TableName escapes the name
+            )
 
-                if rows:
-                    # Header
-                    lines.append("| " + " | ".join(col_names) + " |")
-                    lines.append("|" + "|".join(["---"] * len(col_names)) + "|")
-                    for row in rows:
-                        vals = [str(v) if v is not None else "NULL" for v in row]
-                        # Truncate long values
-                        vals = [v[:40] + "..." if len(v) > 40 else v for v in vals]
-                        lines.append("| " + " | ".join(vals) + " |")
+            lines = [
+                f"# Table: `{target_table}`\n",
+                f"**Rows:** {row_count:,}\n",
+                "| # | Column | Type | Nullable |",
+                "|---|--------|------|----------|",
+            ]
 
-                lines.append(
-                    f"\n_Run SQL queries with `tableau_query_hyper`. "
-                    f"Use `FROM {target_table}` in your queries._"
+            for i, col in enumerate(table_def.columns, 1):
+                nullable = (
+                    "Yes" if col.nullability == col.nullability.NULLABLE else "No"
                 )
-                return "\n".join(lines)
+                lines.append(f"| {i} | {col.name} | {col.type} | {nullable} |")
+
+            # Sample values (first 3 rows)
+            lines.append("\n## Sample Data (first 3 rows)\n")
+            col_names = [col.name.unescaped for col in table_def.columns]
+            sample_query = f"SELECT * FROM {target_table} LIMIT 3"  # noqa: S608  # TableName escapes the name
+            rows = list(conn.execute_list_query(sample_query))
+
+            if rows:
+                # Header
+                lines.append("| " + " | ".join(col_names) + " |")
+                lines.append("|" + "|".join(["---"] * len(col_names)) + "|")
+                for row in rows:
+                    vals = [str(v) if v is not None else "NULL" for v in row]
+                    # Truncate long values
+                    vals = [v[:40] + "..." if len(v) > 40 else v for v in vals]
+                    lines.append("| " + " | ".join(vals) + " |")
+
+            lines.append(
+                f"\n_Run SQL queries with `tableau_query_hyper`. "
+                f"Use `FROM {target_table}` in your queries._"
+            )
+            return "\n".join(lines)
 
     except Exception as e:
         return f"Error describing table: {type(e).__name__}: {e}"
@@ -253,6 +270,14 @@ class HyperQueryInput(BaseModel):
     @field_validator("filepath")
     @classmethod
     def validate_filepath(cls, v: str) -> str:
+        """Check that the path names a .hyper or .twbx file.
+
+        Returns:
+            The unchanged path.
+
+        Raises:
+            ValueError: If the path has another extension.
+        """
         if not v.endswith((".hyper", ".twbx")):
             raise ValueError("File must be a .hyper or .twbx file")
         return v
@@ -260,13 +285,13 @@ class HyperQueryInput(BaseModel):
 
 @mcp.tool(
     name="tableau_query_hyper",
-    annotations={
-        "title": "Query Hyper Extract Data with SQL",
-        "readOnlyHint": True,
-        "destructiveHint": False,
-        "idempotentHint": True,
-        "openWorldHint": False,
-    },
+    annotations=ToolAnnotations(
+        title="Query Hyper Extract Data with SQL",
+        readOnlyHint=True,
+        destructiveHint=False,
+        idempotentHint=True,
+        openWorldHint=False,
+    ),
 )
 async def tableau_query_hyper(params: HyperQueryInput) -> str:
     """Run a SQL query against a Tableau Hyper extract file and return results.
@@ -313,7 +338,7 @@ async def tableau_query_hyper(params: HyperQueryInput) -> str:
                 col_names = _extract_column_names_from_sql(params.sql, len(rows[0]))
 
                 # Format as Markdown table
-                lines = [f"# Query Results\n"]
+                lines = ["# Query Results\n"]
                 lines.append(f"**Rows returned:** {len(rows)}")
                 if len(rows) == params.limit:
                     lines.append(
@@ -355,18 +380,21 @@ async def tableau_query_hyper(params: HyperQueryInput) -> str:
                 f"Table and column names are case-sensitive and must be double-quoted."
             )
         if "syntax error" in error_msg.lower():
-            return (
-                f"SQL Syntax Error: {error_msg}\n\n"
-                f"**Hint:** Use double-quoted identifiers for names: "
-                f'`SELECT "Column" FROM "Schema"."Table"`'
+            syntax_hint = (
+                "**Hint:** Use double-quoted identifiers for names: "
+                '`SELECT "Column" FROM "Schema"."Table"`'
             )
+            return f"SQL Syntax Error: {error_msg}\n\n" + syntax_hint
         return f"Error executing query: {type(e).__name__}: {e}"
 
 
 def _extract_column_names_from_sql(sql: str, num_cols: int) -> list[str]:
-    """
-    Best-effort extraction of column names/aliases from a SELECT statement.
+    """Best-effort extraction of column names/aliases from a SELECT statement.
+
     Falls back to generic Col_1, Col_2, etc.
+
+    Returns:
+        One name per result column.
     """
     try:
         # Find the SELECT ... FROM portion

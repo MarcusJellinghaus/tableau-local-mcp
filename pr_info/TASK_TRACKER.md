@@ -59,9 +59,9 @@ See [step_4.md](./steps/step_4.md)
 
 See [step_5.md](./steps/step_5.md)
 
-- [ ] Implementation: `hyper.py` header removed and findings fixed; scratch probe files deleted after the commit
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation: `hyper.py` header removed and findings fixed; scratch probe files deleted after the commit
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ## Pull Request
 
