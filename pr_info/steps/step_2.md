@@ -12,7 +12,7 @@ One commit with tests, implementation and doc.
 - `src/tableau_local_mcp/tools/workbook.py`: new `_make_backup`, `.twbx` and `.twb` branches of
   `tableau_save_workbook`
 - `src/tableau_local_mcp/workbook_io.py`: new `_twb_entry_name`, used by `_resolve_twb_path`
-- `tests/test_save_workbook.py`: five more tests
+- `tests/test_save_workbook.py`: six more tests
 - `docs/architecture/architecture.md`: the `tableau_save_workbook` bullet under "Data flow"
 
 ## WHAT
@@ -122,6 +122,13 @@ Add to `tests/test_save_workbook.py` (each fails before this step):
 - `test_twbx_save_without_backup_keeps_users_tmp_save_file` — write `b"mine"` to
   `tmp_path / "sales.twbx.tmp_save"`, edit `twbx_path`, save with `backup=False`; assert the save
   succeeded and the file still holds `b"mine"`.
+- `test_failed_twbx_move_keeps_backup`: write `b"old"` to `tmp_path / "out.twbx"`, edit
+  `twbx_path` first, then `monkeypatch.setattr(tempfile, "tempdir", str(temp))` with
+  `temp = tmp_path / "temp"` created, and `monkeypatch.setattr(workbook.shutil, "move", _raise)`,
+  where `_raise` raises `OSError`. Save to `out.twbx` with backup on. Assert the result starts with
+  `Error`, the only `*.bak` in `tmp_path` holds `b"old"`, and `list(temp.iterdir()) == []`. This
+  fails before the fix because the old code leaves the temp `.twb` and `.twbx` behind when the move
+  fails.
 
 Confirm with a scratch probe that `tempfile.mktemp` honours a monkeypatched `tempfile.tempdir`,
 and returns a path (no error) when that folder doesn't exist, before relying on it; if it doesn't, write one line to `pr_info/.blocked.txt` and stop.

@@ -18,7 +18,9 @@ save leaves no temp files behind.
 
 ## Design changes
 
-All changes are inside `tableau_save_workbook` (`src/tableau_local_mcp/tools/workbook.py`).
+The changes are in `tableau_save_workbook` and a new module-level helper `_make_backup`, both in
+`src/tableau_local_mcp/tools/workbook.py`, and in a new helper `_twb_entry_name` in
+`src/tableau_local_mcp/workbook_io.py`, which `_resolve_twb_path` then uses.
 
 1. **Extension check first.** Before the cache lookup, before the backup, before any write:
    `os.path.splitext(output)[1].lower()` must equal `os.path.splitext(filepath)[1]` (the
