@@ -37,9 +37,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 3: Clean `hyper_engine.py` — [step_3.md](./steps/step_3.md)
 
-- [ ] Implementation (probe run + `hyper_engine.py` clean-up)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (probe run + `hyper_engine.py` clean-up)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 4: Clean `xml_helpers.py`, update CLAUDE.md, final verification — [step_4.md](./steps/step_4.md)
 
