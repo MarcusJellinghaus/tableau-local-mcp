@@ -9,7 +9,15 @@ from pydantic import BaseModel, ConfigDict, Field
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.state import _workbook_cache
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit
-from tableau_local_mcp.xml_helpers import _find_column_in_ds, _find_ws_datasource
+from tableau_local_mcp.xml_helpers import (
+    _find_ws_datasource,
+    _resolve_field_full,
+    _table_style_rule,
+)
+
+_FORMULAS = {"average", "median", "min", "max", "sum", "total", "custom"}
+# Children of <pane> that the schema places after <reference-line>.
+_AFTER_REFERENCE_LINES = ("customized-tooltip", "customized-label", "style")
 
 
 class AddReferenceLineInput(BaseModel):
@@ -27,7 +35,11 @@ class AddReferenceLineInput(BaseModel):
         description="Formula: 'average', 'median', 'min', 'max', 'sum', 'total', 'custom'",
     )
     custom_value: float | None = Field(
-        default=None, description="For 'custom': the fixed value for the line"
+        default=None,
+        description=(
+            "Required for 'custom': the fixed value for the line (0 is valid). "
+            "Ignored for other formulas."
+        ),
     )
     label_type: str = Field(
         default="automatic",
@@ -80,65 +92,82 @@ async def tableau_add_reference_line(params: AddReferenceLineInput) -> str:
         if ws is None:
             return f"Error: Worksheet '{params.worksheet_name}' not found."
 
+        if params.formula not in _FORMULAS:
+            return (
+                f"Error: Unknown formula '{params.formula}'. "
+                f"Use one of: {', '.join(sorted(_FORMULAS))}."
+            )
+        if params.formula == "custom" and params.custom_value is None:
+            return "Error: Formula 'custom' needs custom_value."
+
         table = ws.find(".//table")
         if table is None:
             return "Error: No table element."
 
         ds, ds_name = _find_ws_datasource(root, ws, params.datasource_name)
-
-        # Resolve axis field
-        field_col = _find_column_in_ds(ds, params.axis_field)
-        if field_col is None:
+        info = _resolve_field_full(params.axis_field, ds, ds_name)
+        if info is None:
             return f"Error: Field '{params.axis_field}' not found."
+        ref = info["qualified_ref"]
 
-        col_name = field_col.get("name", "").strip("[]")
-        axis_qualified = f"[{ds_name}].[sum:{col_name}:qk]"
+        panes = table.findall(".//pane")
+        if not panes:
+            return f"Error: Worksheet '{params.worksheet_name}' has no pane."
+        pane = next(
+            (p for p in panes if ref in (p.get("x-axis-name"), p.get("y-axis-name"))),
+            panes[0],
+        )
 
-        # Count existing reference lines for unique ID
-        existing = ws.findall(".//reference-line")
-        ref_id = f"refline{len(existing)}"
+        existing = list(ws.iter("reference-line"))
+        ids = {line.get("id") for line in existing}
+        n = 0
+        while f"refline{n}" in ids:
+            n += 1
+        ref_id = f"refline{n}"
 
-        # Build reference-line element
-        view = table.find("view")
-        if view is None:
-            view = etree.SubElement(table, "view")
-
-        rl = etree.SubElement(view, "reference-line")
-        rl.set("axis-column", axis_qualified)
-        rl.set("enable-instant-analytics", "true")
-        rl.set("formula", params.formula if params.formula != "custom" else "average")
+        rl = etree.Element("reference-line")
         rl.set("id", ref_id)
-        rl.set("label-type", params.label_type)
+        rl.set("axis-column", ref)
+        rl.set("value-column", ref)
         rl.set("scope", params.scope)
-        rl.set("value-column", axis_qualified)
+        rl.set("label-type", params.label_type)
         rl.set("z-order", str(len(existing) + 1))
+        if params.formula == "custom":
+            rl.set("formula", "constant")
+            rl.set("value", str(params.custom_value))
+        else:
+            rl.set("formula", params.formula)
+        rl.set("enable-instant-analytics", "true")
 
         if params.label_text:
             rl.set("label", params.label_text)
             rl.set("label-type", "custom")
 
-        if params.fill_above:
-            rl.set("fill-above", params.fill_above)
-        if params.fill_below:
-            rl.set("fill-below", params.fill_below)
+        formats = [
+            (attr, colour)
+            for attr, colour in (
+                ("stroke-color", params.line_color),
+                ("fill-above", params.fill_above),
+                ("fill-below", params.fill_below),
+            )
+            if colour
+        ]
+        for attr, _ in formats:
+            if attr != "stroke-color":
+                rl.set(attr, "true")
 
-        # Style the line color in style-rule
-        if params.line_color:
-            style = ws.find("style")
-            if style is None:
-                style = etree.SubElement(ws, "style")
-            refline_rule = None
-            for rule in style.findall("style-rule"):
-                if rule.get("element") == "refline":
-                    refline_rule = rule
-                    break
-            if refline_rule is None:
-                refline_rule = etree.SubElement(style, "style-rule")
-                refline_rule.set("element", "refline")
-            fmt = etree.SubElement(refline_rule, "format")
-            fmt.set("attr", "stroke-color")
-            fmt.set("id", ref_id)
-            fmt.set("value", params.line_color)
+        after = next(
+            (child for child in pane if child.tag in _AFTER_REFERENCE_LINES), None
+        )
+        if after is not None:
+            after.addprevious(rl)
+        else:
+            pane.append(rl)
+
+        if formats:
+            rule = _table_style_rule(table, "refline")
+            for attr, colour in formats:
+                etree.SubElement(rule, "format", attr=attr, id=ref_id, value=colour)
 
         _workbook_cache[os.path.expanduser(params.filepath)] = tree
 
@@ -189,16 +218,27 @@ async def tableau_remove_reference_line(params: RemoveReferenceLineInput) -> str
         if ws is None:
             return f"Error: Worksheet '{params.worksheet_name}' not found."
 
+        removed_ids: set[str] = set()
         removed = 0
         for rl in ws.findall(".//reference-line"):
             if params.refline_id is None or rl.get("id") == params.refline_id:
                 parent = rl.getparent()
                 if parent is not None:
                     parent.remove(rl)
+                rl_id = rl.get("id")
+                if rl_id is not None:
+                    removed_ids.add(rl_id)
                 removed += 1
 
         if removed == 0:
             return "No reference lines found to remove."
+
+        # Line formats sit in <table><style>, or in <worksheet><style> from older versions.
+        for fmt in ws.findall(".//style-rule[@element='refline']/format"):
+            if fmt.get("id") in removed_ids:
+                rule = fmt.getparent()
+                if rule is not None:
+                    rule.remove(fmt)
 
         _workbook_cache[os.path.expanduser(params.filepath)] = tree
         return (

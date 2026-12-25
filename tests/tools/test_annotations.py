@@ -1,0 +1,207 @@
+"""Reference lines: in the pane, schema-valid, with unique ids, or an error and no change."""
+
+import asyncio
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import pytest
+from lxml import etree
+
+from tableau_local_mcp import state
+from tableau_local_mcp.tools.annotations import (
+    AddReferenceLineInput,
+    RemoveReferenceLineInput,
+    tableau_add_reference_line,
+    tableau_remove_reference_line,
+)
+
+AMOUNT = "[federated.sales].[sum:Amount:qk]"
+
+
+@pytest.fixture
+def workbook(sheet_workbook: Callable[..., Path]) -> Path:
+    """Sheet 1 with Amount on Rows and Region on Columns."""
+    return sheet_workbook(["Amount"], ["Region"])
+
+
+def _add(path: Path, **kwargs: Any) -> str:
+    params = AddReferenceLineInput.model_validate(
+        {
+            "filepath": str(path),
+            "worksheet_name": "Sheet 1",
+            "axis_field": "Amount",
+            **kwargs,
+        }
+    )
+    reply: str = asyncio.run(tableau_add_reference_line(params))
+    return reply
+
+
+def _remove(path: Path, refline_id: str | None = None) -> str:
+    params = RemoveReferenceLineInput.model_validate(
+        {"filepath": str(path), "worksheet_name": "Sheet 1", "refline_id": refline_id}
+    )
+    reply: str = asyncio.run(tableau_remove_reference_line(params))
+    return reply
+
+
+def _ws(path: Path) -> etree._Element:
+    ws = (
+        state._workbook_cache[str(path)].getroot().find(".//worksheet[@name='Sheet 1']")
+    )
+    assert ws is not None
+    return ws
+
+
+def _table(path: Path) -> etree._Element:
+    table = _ws(path).find("table")
+    assert table is not None
+    return table
+
+
+def _dump(path: Path) -> bytes:
+    return etree.tostring(state._workbook_cache[str(path)].getroot())
+
+
+def _lines(path: Path) -> list[etree._Element]:
+    return list(_ws(path).iter("reference-line"))
+
+
+def _refline_formats(path: Path) -> list[etree._Element]:
+    return _table(path).findall("style/style-rule[@element='refline']/format")
+
+
+def test_average_line_goes_into_the_pane_after_encodings(
+    workbook: Path, schema_errors: Callable[[Path], list[str]]
+) -> None:
+    reply = _add(workbook)
+    assert schema_errors(workbook) == []
+    [line] = _lines(workbook)
+    pane = line.getparent()
+    assert pane is not None
+    assert pane.tag == "pane"
+    previous = line.getprevious()
+    assert previous is not None
+    assert previous.tag == "encodings"
+    assert dict(line.items()) == {
+        "id": "refline0",
+        "axis-column": AMOUNT,
+        "value-column": AMOUNT,
+        "scope": "per-table",
+        "label-type": "automatic",
+        "z-order": "1",
+        "formula": "average",
+        "enable-instant-analytics": "true",
+    }
+    view = _table(workbook).find("view")
+    assert view is not None
+    assert view.find("reference-line") is None
+    assert "**Formula:** average" in reply
+
+
+def test_custom_zero_is_a_constant_line(
+    workbook: Path, schema_errors: Callable[[Path], list[str]]
+) -> None:
+    _add(workbook, formula="custom", custom_value=0)
+    [line] = _lines(workbook)
+    assert line.get("formula") == "constant"
+    assert line.get("value") == "0.0"
+    assert schema_errors(workbook) == []
+
+
+def test_custom_value_is_ignored_for_other_formulas(workbook: Path) -> None:
+    _add(workbook, formula="median", custom_value=3)
+    [line] = _lines(workbook)
+    assert line.get("formula") == "median"
+    assert line.get("value") is None
+
+
+def test_colours_go_into_the_table_style(
+    workbook: Path, schema_errors: Callable[[Path], list[str]]
+) -> None:
+    _add(workbook, line_color="#ff0000", fill_above="#00ff00", fill_below="#0000ff")
+    [line] = _lines(workbook)
+    assert line.get("fill-above") == "true"
+    assert line.get("fill-below") == "true"
+    formats = {
+        f.get("attr"): (f.get("id"), f.get("value")) for f in _refline_formats(workbook)
+    }
+    assert formats == {
+        "stroke-color": ("refline0", "#ff0000"),
+        "fill-above": ("refline0", "#00ff00"),
+        "fill-below": ("refline0", "#0000ff"),
+    }
+    assert _ws(workbook).find("style") is None
+    assert schema_errors(workbook) == []
+
+
+def _remove_panes(path: Path) -> None:
+    for pane in _table(path).findall(".//pane"):
+        parent = pane.getparent()
+        assert parent is not None
+        parent.remove(pane)
+
+
+@pytest.mark.parametrize(
+    ("prepare", "kwargs"),
+    [
+        pytest.param(None, {"formula": "mode"}, id="unknown-formula"),
+        pytest.param(None, {"formula": "custom"}, id="custom-without-value"),
+        pytest.param(None, {"axis_field": "X"}, id="unknown-field"),
+        pytest.param(_remove_panes, {}, id="no-pane"),
+    ],
+)
+def test_errors_change_nothing(
+    workbook: Path,
+    prepare: Callable[[Path], None] | None,
+    kwargs: dict[str, Any],
+) -> None:
+    if prepare is not None:
+        prepare(workbook)
+    before = _dump(workbook)
+    reply = _add(workbook, line_color="#ff0000", **kwargs)
+    assert reply.startswith("Error: ")
+    assert _dump(workbook) == before
+
+
+def test_removed_id_is_reused_and_ids_stay_unique(workbook: Path) -> None:
+    _add(workbook)
+    _add(workbook)
+    assert "Removed 1" in _remove(workbook, "refline0")
+    _add(workbook)
+    ids = [line.get("id", "") for line in _lines(workbook)]
+    assert sorted(ids) == ["refline0", "refline1"]
+
+
+def test_remove_also_removes_the_line_formats(workbook: Path) -> None:
+    _add(workbook, line_color="#ff0000")
+    _remove(workbook, "refline0")
+    assert _refline_formats(workbook) == []
+    _add(workbook, line_color="#00ff00")
+    formats = [
+        (f.get("id"), f.get("value"))
+        for f in _refline_formats(workbook)
+        if f.get("attr") == "stroke-color"
+    ]
+    assert formats == [("refline0", "#00ff00")]
+
+
+def test_remove_cleans_formats_left_in_the_worksheet_style(workbook: Path) -> None:
+    _add(workbook)
+    style = etree.SubElement(_ws(workbook), "style")
+    rule = etree.SubElement(style, "style-rule", element="refline")
+    etree.SubElement(rule, "format", attr="stroke-color", id="refline0", value="#f00")
+    _remove(workbook, "refline0")
+    assert _ws(workbook).findall(".//style-rule[@element='refline']/format") == []
+
+
+def test_line_goes_into_the_pane_of_its_axis(workbook: Path) -> None:
+    panes = _table(workbook).find("panes")
+    assert panes is not None
+    second = etree.SubElement(panes, "pane", id="1")
+    second.set("y-axis-name", AMOUNT)
+    etree.SubElement(second, "encodings")
+    _add(workbook)
+    [line] = _lines(workbook)
+    assert line.getparent() is second
