@@ -113,7 +113,10 @@ convention = "google"
 strict = true
 warn_unreachable = true
 warn_unused_configs = true
-mypy_path = "src"
+# Tests have no __init__.py: name their modules relative to tests/, so that
+# tests/conftest.py and tests/tools/conftest.py are different modules.
+mypy_path = ["src", "tests"]
+explicit_package_bases = true
 
 [[tool.mypy.overrides]]
 # mcp ships no type information: covers mcp.server.fastmcp, mcp.shared.memory, mcp.types.

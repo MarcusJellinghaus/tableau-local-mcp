@@ -1,0 +1,135 @@
+"""Dashboard layout tools: zones and size of the dashboard itself, in schema order."""
+
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import pytest
+from lxml import etree
+from pydantic import BaseModel
+
+from tableau_local_mcp import state
+from tableau_local_mcp.tools.dashboard_layout import (
+    AddDashboardContainerInput,
+    AddDashboardObjectInput,
+    SetDashboardDeviceInput,
+    SetDashboardLayoutInput,
+    tableau_add_dashboard_container,
+    tableau_add_dashboard_object,
+    tableau_set_dashboard_layout,
+    tableau_set_dashboard_size,
+)
+
+ZONE_TOOLS: list[tuple[Any, type[BaseModel], dict[str, Any]]] = [
+    (tableau_add_dashboard_object, AddDashboardObjectInput, {"object_type": "blank"}),
+    (
+        tableau_add_dashboard_container,
+        AddDashboardContainerInput,
+        {"container_type": "vertical"},
+    ),
+]
+ZONE_TOOL_IDS = ["object_blank", "container"]
+
+
+def _dashboard(path: Path) -> etree._Element:
+    db = state._workbook_cache[str(path)].getroot().find("./dashboards/dashboard")
+    assert db is not None
+    return db
+
+
+def _zones(path: Path) -> etree._Element:
+    zones = _dashboard(path).find("zones")
+    assert zones is not None
+    return zones
+
+
+def _remove_child(path: Path, tag: str) -> None:
+    db = _dashboard(path)
+    child = db.find(tag)
+    assert child is not None
+    db.remove(child)
+
+
+def _add_devicelayout_zone(path: Path, attrs: dict[str, str]) -> None:
+    layout = _dashboard(path).find("devicelayouts/devicelayout")
+    assert layout is not None
+    zones = etree.SubElement(layout, "zones")
+    etree.SubElement(zones, "zone", attrs)
+
+
+@pytest.mark.parametrize(("tool", "model", "fields"), ZONE_TOOLS, ids=ZONE_TOOL_IDS)
+def test_zone_tools_recreate_zones_in_schema_order(
+    dashboard_workbook: Path,
+    run_tool: Callable[..., str],
+    schema_errors: Callable[[Path], list[str]],
+    tool: Any,
+    model: type[BaseModel],
+    fields: dict[str, Any],
+) -> None:
+    _remove_child(dashboard_workbook, "zones")
+    reply = run_tool(
+        tool, model, filepath=str(dashboard_workbook), dashboard_name="D", **fields
+    )
+    assert reply.startswith("✅"), reply
+    assert schema_errors(dashboard_workbook) == []
+
+
+@pytest.mark.parametrize(("tool", "model", "fields"), ZONE_TOOLS, ids=ZONE_TOOL_IDS)
+def test_new_zone_id_is_unique_across_nested_zones(
+    dashboard_workbook: Path,
+    run_tool: Callable[..., str],
+    tool: Any,
+    model: type[BaseModel],
+    fields: dict[str, Any],
+) -> None:
+    deepest = list(_zones(dashboard_workbook).iter("zone"))[-1]
+    etree.SubElement(deepest, "zone", {"id": "50"})
+    before = {z.get("id") for z in _zones(dashboard_workbook).iter("zone")}
+
+    reply = run_tool(
+        tool, model, filepath=str(dashboard_workbook), dashboard_name="D", **fields
+    )
+    assert reply.startswith("✅"), reply
+
+    after = [z.get("id") for z in _zones(dashboard_workbook).iter("zone")]
+    assert len(after) == len(set(after))
+    assert set(after) - before == {"51"}
+
+
+def test_size_tool_recreates_size_in_schema_order(
+    dashboard_workbook: Path,
+    run_tool: Callable[..., str],
+    schema_errors: Callable[[Path], list[str]],
+) -> None:
+    _remove_child(dashboard_workbook, "size")
+    reply = run_tool(
+        tableau_set_dashboard_size,
+        SetDashboardDeviceInput,
+        filepath=str(dashboard_workbook),
+        dashboard_name="D",
+        size_type="automatic",
+    )
+    assert reply.startswith("✅"), reply
+    assert schema_errors(dashboard_workbook) == []
+    tags = [child.tag for child in _dashboard(dashboard_workbook)]
+    assert tags.index("size") < tags.index("datasources")
+
+
+def test_set_layout_ignores_devicelayout_zones(
+    dashboard_workbook: Path, run_tool: Callable[..., str]
+) -> None:
+    _add_devicelayout_zone(
+        dashboard_workbook, {"id": "99", "x": "0", "y": "0", "w": "10", "h": "10"}
+    )
+    before = etree.tostring(state._workbook_cache[str(dashboard_workbook)])
+    reply = run_tool(
+        tableau_set_dashboard_layout,
+        SetDashboardLayoutInput,
+        filepath=str(dashboard_workbook),
+        dashboard_name="D",
+        zone_id="99",
+        x=500,
+    )
+    assert reply.startswith("Error"), reply
+    assert "not found" in reply
+    assert etree.tostring(state._workbook_cache[str(dashboard_workbook)]) == before

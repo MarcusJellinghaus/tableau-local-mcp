@@ -19,12 +19,14 @@ tool modules. The shared core sits in flat modules beside `server.py`:
 - `hyper_engine.py`: the Hyper process and `.hyper` extract paths
 - `xml_helpers.py`: shared XML lookups, the field matcher `_ref_matches_field`, `_insert_in_ds_order`
   and `_insert_after_last`
+- `dashboard_xml.py`: dashboard lookups and zone, size, title and filter helpers
 - `models_common.py`: input models shared by several tools
 
 `schemas/` holds Tableau's published XSD files for the `.twb` format; only the tests use them so far
 (source, license and limits: `schemas/README.md`).
 
-Imports run one way: `server` → `tools` → core modules, `hyper_engine` → `workbook_io` → `state`.
+Imports run one way: `server` → `tools` → core modules, `hyper_engine` → `workbook_io` → `state`,
+`dashboard_xml` → `xml_helpers`.
 Tool modules don't import `server` or each other. No core module imports `server` or `tools`.
 import-linter enforces these rules (`.importlinter`).
 
@@ -58,6 +60,7 @@ import-linter enforces these rules (`.importlinter`).
 - The server reads and writes only inside `--project-dir`; temp folders are the exception.
 - Paths that are only written into workbook XML (e.g. a connection's `filename`) are not checked.
 - Only `tableau_save_workbook` writes a user's workbook.
-- Children of a datasource follow Tableau's element order: insert through `_insert_in_ds_order`.
+- Children of a datasource, workbook or dashboard follow Tableau's element order: insert through
+  `_insert_in_order`.
 - Filters and sorts in a worksheet's `<view>` go in through `_insert_after_last(view, elem, _VIEW_PRECEDING)`.
 - Nothing is printed to stdout: it carries the MCP protocol.

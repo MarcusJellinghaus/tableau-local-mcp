@@ -10,9 +10,13 @@ from lxml import etree
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
+    ListDashboardsInput,
+    ModifyDashboardInput,
     RemoveDashboardInput,
     RenameDashboardInput,
     tableau_create_dashboard,
+    tableau_list_dashboards,
+    tableau_modify_dashboard,
     tableau_remove_dashboard,
     tableau_rename_dashboard,
 )
@@ -102,3 +106,98 @@ def test_removing_one_of_two_dashboards_keeps_dashboards_element(
     assert _remove(workbook, "A").startswith("✅")
     assert _root(workbook).find("dashboards") is not None
     assert _names(workbook) == ["B"]
+
+
+def _dashboard(path: Path) -> etree._Element:
+    db = _root(path).find("./dashboards/dashboard")
+    assert db is not None
+    return db
+
+
+def _remove_child(path: Path, tag: str) -> None:
+    db = _dashboard(path)
+    child = db.find(tag)
+    assert child is not None
+    db.remove(child)
+
+
+def _add_devicelayout_zone(path: Path, attrs: dict[str, str]) -> None:
+    layout = _dashboard(path).find("devicelayouts/devicelayout")
+    assert layout is not None
+    zones = etree.SubElement(layout, "zones")
+    etree.SubElement(zones, "zone", attrs)
+
+
+def test_modify_add_worksheet_recreates_zones_in_schema_order(
+    dashboard_workbook: Path,
+    run_tool: Callable[..., str],
+    schema_errors: Callable[[Path], list[str]],
+) -> None:
+    _remove_child(dashboard_workbook, "zones")
+    reply = run_tool(
+        tableau_modify_dashboard,
+        ModifyDashboardInput,
+        filepath=str(dashboard_workbook),
+        dashboard_name="D",
+        add_worksheet="Sheet 1",
+    )
+    assert reply.startswith("✅"), reply
+    assert schema_errors(dashboard_workbook) == []
+
+
+def test_modify_size_recreates_size_in_schema_order(
+    dashboard_workbook: Path,
+    run_tool: Callable[..., str],
+    schema_errors: Callable[[Path], list[str]],
+) -> None:
+    _remove_child(dashboard_workbook, "size")
+    reply = run_tool(
+        tableau_modify_dashboard,
+        ModifyDashboardInput,
+        filepath=str(dashboard_workbook),
+        dashboard_name="D",
+        new_width=800,
+        new_height=600,
+    )
+    assert reply.startswith("✅"), reply
+    assert schema_errors(dashboard_workbook) == []
+    tags = [child.tag for child in _dashboard(dashboard_workbook)]
+    assert tags.index("size") < tags.index("datasources")
+
+
+def test_modify_remove_zone_ignores_devicelayout_zones(
+    dashboard_workbook: Path, run_tool: Callable[..., str]
+) -> None:
+    _add_devicelayout_zone(
+        dashboard_workbook, {"id": "99", "x": "0", "y": "0", "w": "10", "h": "10"}
+    )
+    run_tool(
+        tableau_modify_dashboard,
+        ModifyDashboardInput,
+        filepath=str(dashboard_workbook),
+        dashboard_name="D",
+        remove_zone_id="99",
+    )
+    ids = [
+        z.get("id")
+        for z in _dashboard(dashboard_workbook).iterfind("devicelayouts//zone")
+    ]
+    assert ids == ["99"]
+
+
+def test_list_dashboards_ignores_devicelayout_zones(
+    dashboard_workbook: Path, run_tool: Callable[..., str]
+) -> None:
+    def _list() -> str:
+        return run_tool(
+            tableau_list_dashboards,
+            ListDashboardsInput,
+            filepath=str(dashboard_workbook),
+        )
+
+    before = _list()
+    _add_devicelayout_zone(
+        dashboard_workbook,
+        {"id": "99", "name": "Sheet 1", "x": "0", "y": "0", "w": "10", "h": "10"},
+    )
+    assert _list() == before

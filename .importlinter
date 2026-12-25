@@ -14,7 +14,7 @@ layers =
     server
     tools
     hyper_engine
-    workbook_io
+    workbook_io | dashboard_xml
     app | state | xml_helpers | models_common
 exhaustive = True
 

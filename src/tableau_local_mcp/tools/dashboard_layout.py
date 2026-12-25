@@ -7,7 +7,14 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
-from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
+from tableau_local_mcp.dashboard_xml import (
+    _add_zone,
+    _dashboard_size,
+    _dashboard_zones,
+    _find_dashboard,
+)
+from tableau_local_mcp.state import _workbook_cache
+from tableau_local_mcp.workbook_io import _parse_workbook_for_edit
 from tableau_local_mcp.xml_helpers import _find_column_in_ds, _find_ws_datasource
 
 
@@ -56,37 +63,14 @@ async def tableau_add_dashboard_object(params: AddDashboardObjectInput) -> str:
         tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
-        # Find dashboard
-        db = None
-        for d in root.findall(".//dashboard"):
-            if d.get("name") == params.dashboard_name:
-                db = d
-                break
+        db = _find_dashboard(root, params.dashboard_name)
         if db is None:
             return f"Error: Dashboard '{params.dashboard_name}' not found."
 
-        # Find the zones container
-        zones = db.find(".//zones")
-        if zones is None:
-            zones = etree.SubElement(db, "zones")
-
-        # Generate new zone ID
-        existing_ids = [
-            int(z.get("id", "0"))
-            for z in zones.findall(".//zone")
-            if z.get("id", "").isdigit()
-        ]
-        new_id = str(max(existing_ids) + 1) if existing_ids else "100"
-
+        zones = _dashboard_zones(db)
         obj_type = params.object_type.lower()
-
-        # Create zone element
-        zone = etree.SubElement(zones, "zone")
-        zone.set("id", new_id)
-        zone.set("x", str(params.x))
-        zone.set("y", str(params.y))
-        zone.set("w", str(params.w))
-        zone.set("h", str(params.h))
+        zone = _add_zone(zones, zones, params.x, params.y, params.w, params.h, {})
+        new_id = zone.get("id")
 
         if obj_type == "text":
             zone.set("type", "text")
@@ -173,11 +157,7 @@ async def tableau_add_dashboard_filter(params: AddDashboardFilterInput) -> str:
         tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
-        db = None
-        for d in root.findall(".//dashboard"):
-            if d.get("name") == params.dashboard_name:
-                db = d
-                break
+        db = _find_dashboard(root, params.dashboard_name)
         if db is None:
             return f"Error: Dashboard '{params.dashboard_name}' not found."
 
@@ -197,27 +177,17 @@ async def tableau_add_dashboard_filter(params: AddDashboardFilterInput) -> str:
         col_name = col.get("name", "").strip("[]")
         qualified = f"[{ds_name}].[none:{col_name}:nk]"
 
-        # Add filter zone to dashboard
-        zones = db.find(".//zones")
-        if zones is None:
-            zones = etree.SubElement(db, "zones")
-
-        existing_ids = [
-            int(z.get("id", "0"))
-            for z in zones.findall(".//zone")
-            if z.get("id", "").isdigit()
-        ]
-        new_id = str(max(existing_ids) + 1) if existing_ids else "100"
-
-        zone = etree.SubElement(zones, "zone")
-        zone.set("h", str(params.h))
-        zone.set("id", new_id)
-        zone.set("name", params.worksheet_name)
-        zone.set("type-v2", "filter")
-        zone.set("w", str(params.w))
-        zone.set("x", str(params.x))
-        zone.set("y", str(params.y))
-        zone.set("param", qualified)
+        zones = _dashboard_zones(db)
+        zone = _add_zone(
+            zones,
+            zones,
+            params.x,
+            params.y,
+            params.w,
+            params.h,
+            {"name": params.worksheet_name, "type-v2": "filter", "param": qualified},
+        )
+        new_id = zone.get("id")
 
         _store_workbook(params.filepath, tree)
         return (
@@ -260,11 +230,7 @@ async def tableau_add_dashboard_container(params: AddDashboardContainerInput) ->
         tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
-        db = None
-        for d in root.findall(".//dashboard"):
-            if d.get("name") == params.dashboard_name:
-                db = d
-                break
+        db = _find_dashboard(root, params.dashboard_name)
         if db is None:
             return f"Error: Dashboard '{params.dashboard_name}' not found."
 
@@ -272,30 +238,17 @@ async def tableau_add_dashboard_container(params: AddDashboardContainerInput) ->
         if ct not in ("horizontal", "vertical"):
             return "Error: container_type must be 'horizontal' or 'vertical'."
 
-        zones = db.find(".//zones")
-        if zones is None:
-            zones = etree.SubElement(db, "zones")
-
-        existing_ids = [
-            int(z.get("id", "0"))
-            for z in zones.findall(".//zone")
-            if z.get("id", "").isdigit()
-        ]
-        new_id = str(max(existing_ids) + 1) if existing_ids else "100"
-
-        zone = etree.SubElement(zones, "zone")
-        zone.set("h", str(params.h))
-        zone.set("id", new_id)
-        zone.set("is-fixed", "false")
-        zone.set("type-v2", "layout-flow")
-        zone.set("w", str(params.w))
-        zone.set("x", str(params.x))
-        zone.set("y", str(params.y))
-
-        if ct == "horizontal":
-            zone.set("layoutDirection", "horizontal")
-        else:
-            zone.set("layoutDirection", "vertical")
+        zones = _dashboard_zones(db)
+        zone = _add_zone(
+            zones,
+            zones,
+            params.x,
+            params.y,
+            params.w,
+            params.h,
+            {"is-fixed": "false", "type-v2": "layout-flow", "layoutDirection": ct},
+        )
+        new_id = zone.get("id")
 
         _store_workbook(params.filepath, tree)
         return (
@@ -341,17 +294,15 @@ async def tableau_set_dashboard_layout(params: SetDashboardLayoutInput) -> str:
         tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
-        db = None
-        for d in root.findall(".//dashboard"):
-            if d.get("name") == params.dashboard_name:
-                db = d
-                break
+        db = _find_dashboard(root, params.dashboard_name)
         if db is None:
             return f"Error: Dashboard '{params.dashboard_name}' not found."
 
-        # Find the target zone
+        # Only the dashboard's own zones, not those of its devicelayouts
+        zones = db.find("zones")
+        dashboard_zones = list(zones.iter("zone")) if zones is not None else []
         target_zone = None
-        for zone in db.findall(".//zone"):
+        for zone in dashboard_zones:
             if params.zone_id and zone.get("id") == params.zone_id:
                 target_zone = zone
                 break
@@ -361,9 +312,7 @@ async def tableau_set_dashboard_layout(params: SetDashboardLayoutInput) -> str:
 
         if target_zone is None:
             identifier = params.zone_id or params.zone_name
-            avail = [
-                (z.get("id", "?"), z.get("name", "")) for z in db.findall(".//zone")
-            ]
+            avail = [(z.get("id", "?"), z.get("name", "")) for z in dashboard_zones]
             avail_str = ", ".join(f"id={a[0]} name={a[1]}" for a in avail[:15])
             return f"Error: Zone '{identifier}' not found.\nAvailable: {avail_str}"
 
@@ -426,17 +375,11 @@ async def tableau_set_dashboard_size(params: SetDashboardDeviceInput) -> str:
         tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
-        db = None
-        for d in root.findall(".//dashboard"):
-            if d.get("name") == params.dashboard_name:
-                db = d
-                break
+        db = _find_dashboard(root, params.dashboard_name)
         if db is None:
             return f"Error: Dashboard '{params.dashboard_name}' not found."
 
-        size = db.find("size")
-        if size is None:
-            size = etree.SubElement(db, "size")
+        size = _dashboard_size(db)
 
         st = params.size_type.lower()
         if st == "fixed":

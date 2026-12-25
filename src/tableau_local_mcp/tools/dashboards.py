@@ -4,6 +4,12 @@ from lxml import etree
 from pydantic import BaseModel, Field
 
 from tableau_local_mcp.app import mcp
+from tableau_local_mcp.dashboard_xml import (
+    _add_zone,
+    _dashboard_size,
+    _dashboard_zones,
+    _find_dashboard,
+)
 from tableau_local_mcp.state import _workbook_cache
 from tableau_local_mcp.workbook_io import _parse_workbook, _parse_workbook_for_edit
 from tableau_local_mcp.xml_helpers import _WORKBOOK_ORDER, _insert_in_order
@@ -299,28 +305,21 @@ async def tableau_modify_dashboard(params: ModifyDashboardInput) -> str:
         tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
-        db = None
-        for d in root.findall(".//dashboard"):
-            if d.get("name") == params.dashboard_name:
-                db = d
-                break
+        db = _find_dashboard(root, params.dashboard_name)
         if db is None:
             return f"Error: Dashboard '{params.dashboard_name}' not found."
 
         changes = []
 
         # Resize
-        size = db.find("size")
         if params.new_width is not None:
-            if size is None:
-                size = etree.SubElement(db, "size")
+            size = _dashboard_size(db)
             size.set("maxwidth", str(params.new_width))
             size.set("minwidth", str(params.new_width))
             changes.append(f"Width → {params.new_width}px")
 
         if params.new_height is not None:
-            if size is None:
-                size = etree.SubElement(db, "size")
+            size = _dashboard_size(db)
             size.set("maxheight", str(params.new_height))
             size.set("minheight", str(params.new_height))
             changes.append(f"Height → {params.new_height}px")
@@ -336,30 +335,25 @@ async def tableau_modify_dashboard(params: ModifyDashboardInput) -> str:
             if not ws_found:
                 return f"Error: Worksheet '{params.add_worksheet}' not found."
 
-            zones = db.find(".//zones")
-            if zones is None:
-                zones = etree.SubElement(db, "zones")
-
-            existing_ids = [
-                int(z.get("id", "0"))
-                for z in zones.findall(".//zone")
-                if z.get("id", "").isdigit()
-            ]
-            new_id = str(max(existing_ids) + 1) if existing_ids else "100"
-
-            zone = etree.SubElement(zones, "zone")
-            zone.set("h", str(params.add_ws_h))
-            zone.set("id", new_id)
-            zone.set("name", params.add_worksheet)
-            zone.set("w", str(params.add_ws_w))
-            zone.set("x", str(params.add_ws_x))
-            zone.set("y", str(params.add_ws_y))
+            zones = _dashboard_zones(db)
+            zone = _add_zone(
+                zones,
+                zones,
+                params.add_ws_x,
+                params.add_ws_y,
+                params.add_ws_w,
+                params.add_ws_h,
+                {"name": params.add_worksheet},
+            )
+            new_id = zone.get("id")
             changes.append(f"Added worksheet '{params.add_worksheet}' (zone {new_id})")
 
-        # Remove zone
+        # Remove zone: only the dashboard's own zones, not those of its devicelayouts
         if params.remove_zone_id:
             removed = False
-            for zone in db.findall(".//zone"):
+            own_zones = db.find("zones")
+            candidates = list(own_zones.iter("zone")) if own_zones is not None else []
+            for zone in candidates:
                 if zone.get("id") == params.remove_zone_id:
                     parent = zone.getparent()
                     if parent is not None:
@@ -560,7 +554,8 @@ async def tableau_list_dashboards(params: ListDashboardsInput) -> str:
             size = db.find("size")
             w = size.get("maxwidth", "?") if size is not None else "?"
             h = size.get("maxheight", "?") if size is not None else "?"
-            zones = db.findall(".//zone")
+            own_zones = db.find("zones")
+            zones = list(own_zones.iter("zone")) if own_zones is not None else []
             ws_zones = [z for z in zones if z.get("name") and not z.get("type-v2")]
             lines.append(
                 f"- **{name}** ({w}×{h}, {len(ws_zones)} worksheet zones, {len(zones)} total zones)"
