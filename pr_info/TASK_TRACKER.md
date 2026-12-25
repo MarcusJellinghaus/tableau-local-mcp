@@ -27,9 +27,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 1: Clean up `custom_sql.py` — [step_1.md](./steps/step_1.md)
 
-- [ ] Implementation (verification probe + baseline, then type/lint clean-up of `custom_sql.py`)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (verification probe + baseline, then type/lint clean-up of `custom_sql.py`)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 2: Clean up `field_dependencies.py` — [step_2.md](./steps/step_2.md)
 
