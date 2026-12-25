@@ -10,9 +10,10 @@ from tableau_local_mcp.app import mcp
 from tableau_local_mcp.state import _workbook_cache
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit
 from tableau_local_mcp.xml_helpers import (
-    _find_column_in_ds,
     _find_datasource,
     _find_ws_datasource,
+    _resolve_field_full,
+    _table_style_rule,
 )
 
 
@@ -120,7 +121,11 @@ class SetAxisInput(BaseModel):
     worksheet_name: str = Field(..., description="Name of the worksheet")
     field_name: str | None = Field(
         default=None,
-        description="Field whose axis to configure (e.g., 'Sales'). If None, configures all axes.",
+        description=(
+            "Field whose axis to configure (e.g., 'Sales'); must be a measure on Rows or "
+            "Columns. Required for fixed_range_min / fixed_range_max. "
+            "If None, formats apply to all axes."
+        ),
     )
     title: str | None = Field(
         default=None, description="Axis title (empty string '' to hide)"
@@ -137,6 +142,79 @@ class SetAxisInput(BaseModel):
     tick_color: str | None = Field(default=None, description="Tick mark color (hex)")
 
 
+def _set_format(
+    rule: etree._Element,
+    attr: str,
+    value: str,
+    field: str | None = None,
+    scope: str | None = None,
+) -> None:
+    """Upsert <format>, matching attr, field and scope; with a field also set class="0"."""
+    for fmt in rule.findall("format"):
+        if (fmt.get("attr"), fmt.get("field"), fmt.get("scope")) == (
+            attr,
+            field,
+            scope,
+        ):
+            fmt.set("value", value)
+            return
+    fmt = etree.SubElement(rule, "format", attr=attr)
+    if field is not None:
+        fmt.set("class", "0")
+        fmt.set("field", field)
+    if scope is not None:
+        fmt.set("scope", scope)
+    fmt.set("value", value)
+
+
+def _shelf_scope(table: etree._Element, field_ref: str) -> str | None:
+    """Return "rows" or "cols" for the shelf that holds field_ref (Rows first), else None.
+
+    Returns:
+        The scope of the field's axis, or None when the field is on neither shelf.
+    """
+    for shelf in ("rows", "cols"):
+        elem = table.find(shelf)
+        if elem is not None and elem.text and field_ref in elem.text:
+            return shelf
+    return None
+
+
+def _find_space_encoding(
+    table: etree._Element, field_ref: str, scope: str
+) -> etree._Element | None:
+    """Find the axis range (<encoding attr="space">) of a field in <table><style>; never creates.
+
+    Returns:
+        The encoding element, or None when the field has no range yet.
+    """
+    style = table.find("style")
+    if style is None:
+        return None
+    for rule in style.findall("style-rule"):
+        if rule.get("element") != "axis":
+            continue
+        for enc in rule.findall("encoding"):
+            if (enc.get("attr"), enc.get("field"), enc.get("scope")) == (
+                "space",
+                field_ref,
+                scope,
+            ):
+                return enc
+    return None
+
+
+def _merge_end(new: float | None, old: str | None) -> float | None:
+    """One end of an axis range: the new value if given, else the one already written.
+
+    Returns:
+        The value to write, or None when that end stays open.
+    """
+    if new is not None:
+        return float(new)
+    return float(old) if old is not None else None
+
+
 @mcp.tool(
     name="tableau_set_axis",
     description="Configure axis properties: title, subtitle, range, visibility, gridlines, and tick marks.",
@@ -148,6 +226,39 @@ async def tableau_set_axis(params: SetAxisInput) -> str:
         Markdown list of the changes, or a one-line message when nothing changed or on error.
     """
     try:
+        formats: list[tuple[str, str]] = []
+        changes: list[str] = []
+        if params.title is not None:
+            formats.append(("title", params.title))
+            changes.append(
+                f"Title → '{params.title}'" if params.title else "Title hidden"
+            )
+        if params.subtitle is not None:
+            formats.append(("subtitle", params.subtitle))
+            formats.append(("auto-subtitle", "false"))
+            changes.append(f"Subtitle → '{params.subtitle}'")
+        if params.hide_axis is not None:
+            formats.append(("display", "false" if params.hide_axis else "true"))
+            changes.append(f"Axis {'hidden' if params.hide_axis else 'shown'}")
+        if params.hide_gridlines is not None:
+            formats.append(
+                ("line-visibility", "off" if params.hide_gridlines else "on")
+            )
+            changes.append(
+                f"Gridlines {'hidden' if params.hide_gridlines else 'shown'}"
+            )
+        if params.tick_color:
+            formats.append(("tick-color", params.tick_color))
+            changes.append(f"Tick color → {params.tick_color}")
+
+        has_range = (
+            params.fixed_range_min is not None or params.fixed_range_max is not None
+        )
+        if not formats and not has_range:
+            return "No axis changes specified."
+
+        # Check everything before touching the tree, so an invalid request
+        # fails the call without writing any format or range.
         tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
@@ -158,96 +269,83 @@ async def tableau_set_axis(params: SetAxisInput) -> str:
                 break
         if ws is None:
             return f"Error: Worksheet '{params.worksheet_name}' not found."
+        table = ws.find(".//table")
+        if table is None:
+            return f"Error: Worksheet '{params.worksheet_name}' has no table."
 
-        changes = []
+        if has_range and not params.field_name:
+            return "Error: fixed_range_min / fixed_range_max require field_name."
 
-        # Find or create style
-        style = ws.find("style")
-        if style is None:
-            style = etree.SubElement(ws, "style")
+        field_ref: str | None = None
+        field_type = ""
+        scope: str | None = None
+        if params.field_name:
+            ds, ds_name = _find_ws_datasource(root, ws)
+            info = _resolve_field_full(params.field_name, ds, ds_name)
+            if info is None:
+                return f"Error: Field '{params.field_name}' not found in datasource."
+            if info["column_elem"].get("role") != "measure":
+                return (
+                    f"Error: Field '{params.field_name}' is not a measure, "
+                    "so it has no axis."
+                )
+            field_ref = info["qualified_ref"]
+            field_type = info["ci_type"]
+            scope = _shelf_scope(table, info["qualified_ref"])
+            if scope is None:
+                return (
+                    f"Error: Field '{params.field_name}' is on neither Rows nor "
+                    f"Columns of '{params.worksheet_name}'."
+                )
 
-        # Find or create axis style-rule
-        axis_rule = None
-        for rule in style.findall("style-rule"):
-            if rule.get("element") == "axis":
-                axis_rule = rule
-                break
-        if axis_rule is None:
-            axis_rule = etree.SubElement(style, "style-rule")
-            axis_rule.set("element", "axis")
-
-        def set_format(rule: etree._Element, attr: str, value: str) -> None:
-            """Set or update a format attribute in a style-rule."""
-            for fmt in rule.findall("format"):
-                if fmt.get("attr") == attr:
-                    fmt.set("value", str(value))
-                    return
-            fmt = etree.SubElement(rule, "format")
-            fmt.set("attr", attr)
-            fmt.set("value", str(value))
-
-        if params.title is not None:
-            set_format(axis_rule, "title", params.title)
-            changes.append(
-                f"Title → '{params.title}'" if params.title else "Title hidden"
+        encoding = None
+        range_min = range_max = None
+        if has_range and field_ref is not None and scope is not None:
+            encoding = _find_space_encoding(table, field_ref, scope)
+            range_min = _merge_end(
+                params.fixed_range_min,
+                encoding.get("min") if encoding is not None else None,
             )
-
-        if params.subtitle is not None:
-            set_format(axis_rule, "subtitle", params.subtitle)
-            set_format(axis_rule, "auto-subtitle", "false")
-            changes.append(f"Subtitle → '{params.subtitle}'")
-
-        if params.hide_axis is not None:
-            set_format(axis_rule, "display", "false" if params.hide_axis else "true")
-            changes.append(f"Axis {'hidden' if params.hide_axis else 'shown'}")
-
-        if params.hide_gridlines is not None:
-            set_format(
-                axis_rule, "line-visibility", "off" if params.hide_gridlines else "on"
+            range_max = _merge_end(
+                params.fixed_range_max,
+                encoding.get("max") if encoding is not None else None,
             )
-            changes.append(
-                f"Gridlines {'hidden' if params.hide_gridlines else 'shown'}"
-            )
+            if (
+                range_min is not None
+                and range_max is not None
+                and range_min >= range_max
+            ):
+                return (
+                    f"Error: Range min ({range_min}) must be below "
+                    f"range max ({range_max})."
+                )
 
-        if params.tick_color:
-            set_format(axis_rule, "tick-color", params.tick_color)
-            changes.append(f"Tick color → {params.tick_color}")
+        rule = _table_style_rule(table, "axis")
+        for attr, value in formats:
+            _set_format(rule, attr, value, field_ref, scope)
 
-        # Handle fixed axis range
-        if params.fixed_range_min is not None or params.fixed_range_max is not None:
-            table = ws.find(".//table")
-            if table is not None:
-                view = table.find("view")
-                if view is None:
-                    view = etree.SubElement(table, "view")
-
-                # Find the field to set range on
-                if params.field_name:
-                    ds, ds_name = _find_ws_datasource(root, ws)
-                    field_col = _find_column_in_ds(ds, params.field_name)
-                    if field_col:
-                        col_name = field_col.get("name", "").strip("[]")
-                        range_col = f"[{ds_name}].[sum:{col_name}:qk]"
-
-                        # Find or create range element
-                        range_elem = None
-                        for r in view.findall("range"):
-                            if r.get("column") == range_col:
-                                range_elem = r
-                                break
-                        if range_elem is None:
-                            range_elem = etree.SubElement(view, "range")
-                            range_elem.set("column", range_col)
-
-                        if params.fixed_range_min is not None:
-                            range_elem.set("min", str(params.fixed_range_min))
-                            changes.append(f"Range min → {params.fixed_range_min}")
-                        if params.fixed_range_max is not None:
-                            range_elem.set("max", str(params.fixed_range_max))
-                            changes.append(f"Range max → {params.fixed_range_max}")
-
-        if not changes:
-            return "No axis changes specified."
+        if has_range and field_ref is not None and scope is not None:
+            if encoding is None:
+                encoding = etree.SubElement(rule, "encoding", attr="space")
+                encoding.set("class", "0")
+                encoding.set("field", field_ref)
+                encoding.set("field-type", field_type)
+                encoding.set("scope", scope)
+                encoding.set("type", "space")
+            if range_min is not None:
+                encoding.set("min", str(range_min))
+            if range_max is not None:
+                encoding.set("max", str(range_max))
+            if range_min is not None and range_max is not None:
+                encoding.set("range-type", "fixed")
+            else:
+                encoding.set(
+                    "range-type", "fixedmin" if range_min is not None else "fixedmax"
+                )
+            if params.fixed_range_min is not None:
+                changes.append(f"Range min → {float(params.fixed_range_min)}")
+            if params.fixed_range_max is not None:
+                changes.append(f"Range max → {float(params.fixed_range_max)}")
 
         _workbook_cache[os.path.expanduser(params.filepath)] = tree
         return (

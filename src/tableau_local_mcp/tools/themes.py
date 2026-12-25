@@ -136,19 +136,44 @@ async def tableau_apply_theme(params: ApplyThemeInput) -> str:
             else:
                 fmt.set("value", value)
 
-        # ── Select target worksheets ─────────────────────────────────
+        # ── Validate everything before the tree is touched ──────────
         all_ws = root.findall(".//worksheet")
         if params.worksheet_names:
+            known = {ws.get("name") for ws in all_ws}
+            unknown = [n for n in params.worksheet_names if n not in known]
+            if unknown:
+                return f"Error: Worksheet(s) not found: {', '.join(unknown)}"
             target_ws = [
                 ws for ws in all_ws if ws.get("name") in params.worksheet_names
             ]
-            if not target_ws:
-                return (
-                    f"Error: none of the requested worksheets "
-                    f"({params.worksheet_names}) were found."
-                )
         else:
             target_ws = all_ws
+
+        dash: etree._Element | None = None
+        if params.dashboard_name:
+            for d in root.findall(".//dashboard"):
+                if d.get("name") == params.dashboard_name:
+                    dash = d
+                    break
+            if dash is None:
+                return f"Error: Dashboard '{params.dashboard_name}' not found."
+        if params.dashboard_background_color and dash is None:
+            return "Error: dashboard_background_color needs dashboard_name."
+
+        settings = (
+            params.background_color,
+            params.text_color,
+            params.header_font_color,
+            params.dashboard_background_color,
+            params.font_family,
+            params.header_font_family,
+            params.border_color,
+            params.row_band_color,
+            params.mark_color,
+            params.mark_palette,
+        )
+        if not any(settings) and not params.hide_gridlines:
+            return "No theme properties were provided."
 
         ws_names_str = ", ".join(ws.get("name", "?") for ws in target_ws)
 
@@ -257,18 +282,27 @@ async def tableau_apply_theme(params: ApplyThemeInput) -> str:
             changes.append(f"Mark Palette → {params.mark_palette}")
 
         # ── Dashboard background ─────────────────────────────────────
-        if params.dashboard_background_color and params.dashboard_name:
-            dash = root.find(f".//dashboard[@name='{params.dashboard_name}']")
-            if dash is not None:
-                ds = dash.find("style")
-                if ds is None:
-                    ds = etree.Element("style")
-                    dash.insert(0, ds)
-                dr = ds.find("style-rule[@element='dashboard']")
-                if dr is None:
-                    dr = etree.SubElement(ds, "style-rule", element="dashboard")
-                _set_fmt(dr, "background-color", params.dashboard_background_color)
-                changes.append(f"Dashboard BG → {params.dashboard_background_color}")
+        if params.dashboard_background_color and dash is not None:
+            ds = dash.find("style")
+            if ds is None:
+                # <style> follows <layout-options> or, in its place,
+                # <repository-location> in the schema
+                before = next(
+                    (
+                        child
+                        for child in dash
+                        if child.tag in ("layout-options", "repository-location")
+                    ),
+                    None,
+                )
+                idx = dash.index(before) + 1 if before is not None else 0
+                ds = etree.Element("style")
+                dash.insert(idx, ds)
+            dr = ds.find("style-rule[@element='dashboard']")
+            if dr is None:
+                dr = etree.SubElement(ds, "style-rule", element="dashboard")
+            _set_fmt(dr, "background-color", params.dashboard_background_color)
+            changes.append(f"Dashboard BG → {params.dashboard_background_color}")
 
         # ── Build change report ──────────────────────────────────────
         if params.background_color:
@@ -289,9 +323,6 @@ async def tableau_apply_theme(params: ApplyThemeInput) -> str:
             changes.append(f"Row Band → {params.row_band_color}")
         if params.mark_color:
             changes.append(f"Mark Colour → {params.mark_color}")
-
-        if not changes:
-            return "No theme properties were provided."
 
         _workbook_cache[os.path.expanduser(params.filepath)] = tree
         return (

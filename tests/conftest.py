@@ -1,5 +1,6 @@
 """Shared fixtures: minimal workbooks, built per test because *.twb(x) is gitignored."""
 
+import asyncio
 import zipfile
 from collections.abc import Callable, Iterator
 from functools import cache
@@ -12,6 +13,10 @@ from tableauhyperapi import Connection, CreateMode
 
 import tableau_local_mcp
 from tableau_local_mcp import hyper_engine, state
+from tableau_local_mcp.tools.worksheets_create import (
+    CreateWorksheetInput,
+    tableau_create_worksheet,
+)
 
 MINIMAL_TWB = """<?xml version='1.0' encoding='utf-8'?>
 <workbook version='18.1'>
@@ -22,6 +27,24 @@ MINIMAL_TWB = """<?xml version='1.0' encoding='utf-8'?>
     </datasource>
   </datasources>
   <worksheets />
+</workbook>
+"""
+
+
+# A 26.x workbook the schema accepts once a worksheet (and its window) is created.
+SCHEMA_TWB = """<?xml version='1.0' encoding='utf-8'?>
+<workbook original-version='{version}' source-build='0.0.0 (0000.0.0.0)' source-platform='win' version='{version}' xmlns:user='http://www.tableausoftware.com/xml/user'>
+  <document-format-change-manifest>
+    <ManifestByVersion />
+  </document-format-change-manifest>
+  <datasources>
+    <datasource caption='Sales' inline='true' name='federated.sales' version='{version}'>
+      <column caption='Amount' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+      <column caption='Region' datatype='string' name='[Region]' role='dimension' type='nominal' />
+    </datasource>
+  </datasources>
+  <worksheets />
+  <windows />
 </workbook>
 """
 
@@ -103,6 +126,28 @@ def twb_path(tmp_path: Path) -> Path:
     path = tmp_path / "sales.twb"
     path.write_text(MINIMAL_TWB, encoding="utf-8")
     return path
+
+
+@pytest.fixture
+def sheet_workbook(tmp_path: Path) -> Callable[..., Path]:
+    """Factory: write a 26.x workbook and add worksheet "Sheet 1" with the given rows and cols."""
+
+    def _make(rows: list[str], cols: list[str], version: str = "26.3") -> Path:
+        path = tmp_path / "sales.twb"
+        path.write_text(SCHEMA_TWB.format(version=version), encoding="utf-8")
+        params = CreateWorksheetInput.model_validate(
+            {
+                "filepath": str(path),
+                "worksheet_name": "Sheet 1",
+                "rows": rows,
+                "cols": cols,
+            }
+        )
+        reply = asyncio.run(tableau_create_worksheet(params))
+        assert "Created worksheet" in reply
+        return path
+
+    return _make
 
 
 @pytest.fixture

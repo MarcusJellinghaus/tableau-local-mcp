@@ -425,17 +425,24 @@ async def tableau_rename_dashboard(params: RenameDashboardInput) -> str:
         tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
-        updated = 0
-
-        # Rename dashboard element
-        for db in root.findall(".//dashboard"):
-            if db.get("name") == params.old_name:
-                db.set("name", params.new_name)
-                updated += 1
-                break
-
-        if updated == 0:
+        dashboards = root.findall(".//dashboard")
+        target = next(
+            (db for db in dashboards if db.get("name") == params.old_name), None
+        )
+        if target is None:
             return f"Error: Dashboard '{params.old_name}' not found."
+
+        # Tableau treats names case-insensitively; the target itself is skipped
+        # so renaming to its own name or a case variant of it stays allowed.
+        for db in dashboards:
+            if (
+                db is not target
+                and db.get("name", "").lower() == params.new_name.lower()
+            ):
+                return f"Error: A dashboard named '{params.new_name}' already exists."
+
+        target.set("name", params.new_name)
+        updated = 1
 
         # Update window reference
         for win in root.findall(".//window"):

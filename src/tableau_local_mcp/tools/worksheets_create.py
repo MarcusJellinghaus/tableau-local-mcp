@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.state import _workbook_cache
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit
-from tableau_local_mcp.xml_helpers import _resolve_field_full
+from tableau_local_mcp.xml_helpers import _build_shelf, _resolve_field_full
 
 
 class CreateWorksheetInput(BaseModel):
@@ -337,21 +337,22 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
                 enc.set("column", resolved[d]["qualified_ref"])
 
         # <rows> and <cols>
-        def _build_shelf(field_names: list[str]) -> str:
-            if not field_names:
-                return ""
-            refs: list[str] = [
-                resolved[f]["qualified_ref"] for f in field_names if f in resolved
-            ]
-            if len(refs) == 1:
-                return refs[0]
-            # Nesting with /
-            return "(" + " / ".join(refs) + ")"
-
         rows_el = etree.SubElement(table, "rows")
-        rows_el.text = _build_shelf(params.rows) if params.rows else None
+        rows_el.text = (
+            _build_shelf(
+                [resolved[f]["qualified_ref"] for f in params.rows if f in resolved]
+            )
+            if params.rows
+            else None
+        )
         cols_el = etree.SubElement(table, "cols")
-        cols_el.text = _build_shelf(params.cols) if params.cols else None
+        cols_el.text = (
+            _build_shelf(
+                [resolved[f]["qualified_ref"] for f in params.cols if f in resolved]
+            )
+            if params.cols
+            else None
+        )
 
         # <simple-id>
         sid = etree.SubElement(ws, "simple-id")

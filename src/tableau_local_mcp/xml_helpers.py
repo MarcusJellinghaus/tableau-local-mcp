@@ -251,6 +251,68 @@ def _resolve_field_full(
     return None
 
 
+def _build_shelf(refs: list[str]) -> str:
+    """Join qualified refs as Tableau nests them on a shelf: a, or (a / b / …); "" for no refs.
+
+    Returns:
+        The shelf text; "" for no refs, so callers can clear the shelf with ``or None``.
+    """
+    if not refs:
+        return ""
+    if len(refs) == 1:
+        return refs[0]
+    return "(" + " / ".join(refs) + ")"
+
+
+def _table_style_rule(table: etree._Element, element: str) -> etree._Element:
+    """Find or create <style> in <table> (right after <view>) and its <style-rule element=…>.
+
+    The schema allows <style> in a worksheet's <table> only after <view>, not in <worksheet>.
+
+    Returns:
+        The <style-rule> element with the given ``element`` attribute.
+    """
+    style = table.find("style")
+    if style is None:
+        style = etree.Element("style")
+        view = table.find("view")
+        table.insert(table.index(view) + 1 if view is not None else 0, style)
+    for rule in style.findall("style-rule"):
+        if rule.get("element") == element:
+            return rule
+    return etree.SubElement(style, "style-rule", element=element)
+
+
+_COMMAND_TYPES = {
+    "tsc:tsl-filter": "filter",
+    "tsc:brush": "highlight",
+    "tsc:tsl-navigate": "url",
+}
+
+
+def _action_info(action: etree._Element) -> tuple[str, str]:
+    """Return (type, url) of an action: type from its command, else type-v2/type; url from the url param.
+
+    Tableau names the action type only in the command (``tsc:tsl-filter`` etc.),
+    so the command name must not be shown as type or URL.
+
+    Returns:
+        The action type ("" if unknown) and the URL ("" if the action has none).
+    """
+    command = action.find("command")
+    name = command.get("command", "") if command is not None else ""
+    action_type = _COMMAND_TYPES.get(name) or action.get(
+        "type-v2", action.get("type", "")
+    )
+    url = ""
+    if command is not None:
+        for param in command.findall("param"):
+            if param.get("name") == "url":
+                url = param.get("value", "")
+                break
+    return action_type, url
+
+
 def _find_ws_datasource(
     root: etree._Element, ws: etree._Element, datasource_name: str | None = None
 ) -> tuple[etree._Element, str]:

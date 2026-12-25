@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.workbook_io import _parse_workbook
+from tableau_local_mcp.xml_helpers import _action_info
 
 
 def _analyze_worksheet(ws: etree._Element) -> dict[str, Any]:
@@ -276,9 +277,10 @@ def _analyze_actions(root: etree._Element) -> list[dict[str, Any]]:
     actions = []
     # Actions can be under <actions> at workbook level or dashboard level
     for action in root.findall(".//action"):
+        action_type, url = _action_info(action)
         a_info: dict[str, Any] = {
             "name": action.get("caption", action.get("name", "unnamed")),
-            "type": action.get("type-v2", ""),
+            "type": action_type,
         }
         # Source worksheets
         sources = [
@@ -294,10 +296,8 @@ def _analyze_actions(root: etree._Element) -> list[dict[str, Any]]:
         ]
         if targets:
             a_info["targets"] = targets
-        # Command (for URL actions)
-        command = action.find("command")
-        if command is not None:
-            a_info["command"] = command.get("command", "")
+        if url:
+            a_info["url"] = url
         actions.append(a_info)
     return actions
 
@@ -449,8 +449,8 @@ def _format_visual_analysis(analysis: dict[str, Any]) -> str:
                 lines.append(f"  - Sources: {', '.join(a['sources'])}")
             if a.get("targets"):
                 lines.append(f"  - Targets: {', '.join(a['targets'])}")
-            if a.get("command"):
-                lines.append(f"  - URL: `{a['command']}`")
+            if a.get("url"):
+                lines.append(f"  - URL: `{a['url']}`")
 
     return "\n".join(lines)
 

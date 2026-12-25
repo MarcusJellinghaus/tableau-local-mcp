@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.state import _workbook_cache
 from tableau_local_mcp.workbook_io import _parse_workbook, _parse_workbook_for_edit
+from tableau_local_mcp.xml_helpers import _action_info
 
 
 class AddActionInput(BaseModel):
@@ -475,7 +476,7 @@ async def tableau_list_actions(params: ListActionsInput) -> str:
 
         for i, action in enumerate(all_actions, 1):
             name = action.get("caption", action.get("name", f"Action {i}"))
-            action_type = action.get("type-v2", action.get("type", "unknown"))
+            action_type, url = _action_info(action)
 
             type_map = {
                 "filter": "Filter",
@@ -484,12 +485,15 @@ async def tableau_list_actions(params: ListActionsInput) -> str:
                 "viz": "Go to Sheet",
                 "parameter": "Change Parameter",
             }
-            readable_type = type_map.get(action_type.lower(), action_type)
+            readable_type = type_map.get(action_type.lower(), action_type) or "unknown"
 
             lines.append(f"## {i}. {name}")
             lines.append(f"**Type:** {readable_type}")
 
-            activation = action.get("activation", "")
+            act = action.find("activation")
+            activation = (
+                act.get("type", "") if act is not None else action.get("activation", "")
+            )
             act_map = {
                 "on-select": "On Select",
                 "on-hover": "On Hover",
@@ -532,11 +536,8 @@ async def tableau_list_actions(params: ListActionsInput) -> str:
                     dst_field = fm.get("dstfield", fm.get("target", "?"))
                     lines.append(f"  - `{src_field}` → `{dst_field}`")
 
-            command = action.find("command")
-            if command is not None:
-                url = command.get("command", "")
-                if url:
-                    lines.append(f"**URL:** `{url}`")
+            if url:
+                lines.append(f"**URL:** `{url}`")
 
             clearing = action.get("clearing", "")
             if clearing:

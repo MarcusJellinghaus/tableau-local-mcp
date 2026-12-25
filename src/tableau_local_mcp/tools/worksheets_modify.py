@@ -1,6 +1,7 @@
 """MCP tools that change a worksheet's shelves and mark type."""
 
 import os
+import re
 
 from lxml import etree
 from pydantic import BaseModel, Field
@@ -8,7 +9,11 @@ from pydantic import BaseModel, Field
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.state import _workbook_cache
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit
-from tableau_local_mcp.xml_helpers import _find_column_in_ds, _find_ws_datasource
+from tableau_local_mcp.xml_helpers import (
+    _build_shelf,
+    _find_ws_datasource,
+    _resolve_field_full,
+)
 
 
 class ModifyWorksheetInput(BaseModel):
@@ -285,8 +290,36 @@ class ReorderShelvesInput(BaseModel):
     )
     cols: list[str] | None = Field(
         default=None,
-        description="New ordered list of fields for Columns shelf (e.g., ['YEAR(Order Date)', 'SUM(Sales)'])",
+        description="New ordered list of fields for Columns shelf (e.g., ['yr:Order Date:ok', 'Sales'])",
     )
+
+
+_QUALIFIED_REF = re.compile(r"\[([^\]]+)\]\.\[([^\]]+)\]")
+
+
+def _shelf_ref(
+    root: etree._Element, field: str, ds: etree._Element, ds_name: str
+) -> str | None:
+    """Resolve a shelf entry: a qualified [ds].[field] ref is kept if its field exists.
+
+    Anything else, bracketed or not, is resolved in the worksheet's datasource.
+
+    Returns:
+        The qualified ref to write, or None when the field doesn't exist.
+    """
+    match = _QUALIFIED_REF.fullmatch(field)
+    if match is None:
+        info = _resolve_field_full(field, ds, ds_name)
+        return None if info is None else str(info["qualified_ref"])
+    ref_ds, ref_field = match.groups()
+    # prefix:name:suffix, possibly with a table-calc prefix in front
+    parts = ref_field.split(":")
+    name = parts[-2] if len(parts) >= 3 else parts[0]
+    for candidate in root.findall("datasources/datasource"):
+        if candidate.get("name") == ref_ds:
+            found = _resolve_field_full(name, candidate, ref_ds) is not None
+            return field if found else None
+    return None
 
 
 @mcp.tool(
@@ -319,47 +352,34 @@ async def tableau_reorder_shelves(params: ReorderShelvesInput) -> str:
             return "Error: No table element."
 
         ds, ds_name = _find_ws_datasource(root, ws)
-        changes = []
 
-        def resolve_field_ref(field_str: str) -> str:
-            """Resolve a human-friendly field name to Tableau qualified ref.
+        # Resolve every field before touching the tree, so an unknown field
+        # fails the call without changing either shelf.
+        shelves: list[tuple[str, str, list[str], list[str]]] = []
+        for tag, label, fields in (
+            ("rows", "Rows", params.rows),
+            ("cols", "Cols", params.cols),
+        ):
+            if fields is None:
+                continue
+            refs = []
+            for f in fields:
+                ref = _shelf_ref(root, f, ds, ds_name)
+                if ref is None:
+                    return f"Error: Field '{f}' not found in datasource."
+                refs.append(ref)
+            shelves.append((tag, label, fields, refs))
 
-            Returns:
-                The qualified reference, or the input unchanged if no column matches.
-            """
-            # If already qualified, use as-is
-            if field_str.startswith("["):
-                return field_str
-            # Try to find column
-            col = _find_column_in_ds(ds, field_str)
-            if col:
-                col_name = col.get("name", "").strip("[]")
-                role = col.get("role", "dimension")
-                if role == "measure":
-                    return f"[{ds_name}].[sum:{col_name}:qk]"
-                else:
-                    return f"[{ds_name}].[none:{col_name}:nk]"
-            # Return as-is, wrapped
-            return field_str
-
-        if params.rows is not None:
-            rows_el = table.find("rows")
-            if rows_el is None:
-                rows_el = etree.SubElement(table, "rows")
-            refs = [resolve_field_ref(f) for f in params.rows]
-            rows_el.text = " ".join(refs) if refs else None
-            changes.append(f"Rows → {' / '.join(params.rows)}")
-
-        if params.cols is not None:
-            cols_el = table.find("cols")
-            if cols_el is None:
-                cols_el = etree.SubElement(table, "cols")
-            refs = [resolve_field_ref(f) for f in params.cols]
-            cols_el.text = " ".join(refs) if refs else None
-            changes.append(f"Cols → {' / '.join(params.cols)}")
-
-        if not changes:
+        if not shelves:
             return "No changes specified. Provide rows or cols."
+
+        changes = []
+        for tag, label, fields, refs in shelves:
+            shelf_el = table.find(tag)
+            if shelf_el is None:
+                shelf_el = etree.SubElement(table, tag)
+            shelf_el.text = _build_shelf(refs) or None
+            changes.append(f"{label} → {' / '.join(fields)}")
 
         _workbook_cache[os.path.expanduser(params.filepath)] = tree
         return (
