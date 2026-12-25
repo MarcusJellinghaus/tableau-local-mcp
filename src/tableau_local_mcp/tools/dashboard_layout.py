@@ -261,14 +261,18 @@ async def tableau_add_dashboard_container(params: AddDashboardContainerInput) ->
             params.y,
             params.w,
             params.h,
-            {"is-fixed": "false", "type-v2": "layout-flow", "layoutDirection": ct},
+            {
+                "is-fixed": "false",
+                "type-v2": "layout-flow",
+                "param": "horz" if ct == "horizontal" else "vert",
+            },
         )
         new_id = zone.get("id")
 
         _store_workbook(params.filepath, tree)
         return (
             f"✅ Added **{ct}** container to **{params.dashboard_name}**\n\n"
-            f"**Zone ID:** {new_id} (use to add child zones)\n\n"
+            f"**Zone ID:** {new_id}\n\n"
             f"**Important:** Call `tableau_save_workbook` to persist."
         )
     except Exception as e:

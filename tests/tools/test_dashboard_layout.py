@@ -516,3 +516,29 @@ def test_title_object_on_titled_dashboard_is_an_error(
         " tableau_modify_dashboard."
     )
     assert etree.tostring(state._workbook_cache[str(dashboard_workbook)]) == before
+
+
+@pytest.mark.parametrize(
+    ("container_type", "param"), [("horizontal", "horz"), ("vertical", "vert")]
+)
+def test_container_writes_flow_direction_param(
+    dashboard_workbook: Path,
+    run_tool: Callable[..., str],
+    schema_errors: Callable[[Path], list[str]],
+    container_type: str,
+    param: str,
+) -> None:
+    reply = run_tool(
+        tableau_add_dashboard_container,
+        AddDashboardContainerInput,
+        filepath=str(dashboard_workbook),
+        dashboard_name="D",
+        container_type=container_type,
+    )
+    assert reply.startswith("✅"), reply
+    assert "child zones" not in reply
+    zone = _zone_by_id(dashboard_workbook, _new_zone_id(reply))
+    assert zone.get("type-v2") == "layout-flow"
+    assert zone.get("param") == param
+    assert zone.get("layoutDirection") is None
+    assert schema_errors(dashboard_workbook) == []
