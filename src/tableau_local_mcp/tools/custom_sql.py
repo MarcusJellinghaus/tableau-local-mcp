@@ -1,9 +1,8 @@
-# mypy: ignore-errors
-# ruff: noqa: D102
 """MCP tool that lists the Custom SQL and Initial SQL queries of a workbook."""
 
 import os
 
+from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
@@ -21,6 +20,14 @@ class CustomSqlInput(BaseModel):
     @field_validator("filepath")
     @classmethod
     def validate_filepath(cls, v: str) -> str:
+        """Check that the path names a .twb or .twbx file.
+
+        Returns:
+            The path unchanged.
+
+        Raises:
+            ValueError: If the path has another extension.
+        """
         if not v.endswith((".twb", ".twbx")):
             raise ValueError("File must be a .twb or .twbx file")
         return v
@@ -28,13 +35,13 @@ class CustomSqlInput(BaseModel):
 
 @mcp.tool(
     name="tableau_list_custom_sql",
-    annotations={
-        "title": "List Custom SQL Queries",
-        "readOnlyHint": True,
-        "destructiveHint": False,
-        "idempotentHint": True,
-        "openWorldHint": False,
-    },
+    annotations=ToolAnnotations(
+        title="List Custom SQL Queries",
+        readOnlyHint=True,
+        destructiveHint=False,
+        idempotentHint=True,
+        openWorldHint=False,
+    ),
 )
 async def tableau_list_custom_sql(params: CustomSqlInput) -> str:
     """Extract and display all Custom SQL queries from datasource connections.

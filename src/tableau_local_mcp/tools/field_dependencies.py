@@ -1,9 +1,8 @@
-# mypy: ignore-errors
-# ruff: noqa: D102, SIM110
 """MCP tool that traces where a field is used across a workbook."""
 
 import os
 
+from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
@@ -26,6 +25,14 @@ class FieldDependenciesInput(BaseModel):
     @field_validator("filepath")
     @classmethod
     def validate_filepath(cls, v: str) -> str:
+        """Check that the path names a .twb or .twbx file.
+
+        Returns:
+            The path unchanged.
+
+        Raises:
+            ValueError: If the path has another extension.
+        """
         if not v.endswith((".twb", ".twbx")):
             raise ValueError("File must be a .twb or .twbx file")
         return v
@@ -33,13 +40,13 @@ class FieldDependenciesInput(BaseModel):
 
 @mcp.tool(
     name="tableau_get_field_dependencies",
-    annotations={
-        "title": "Trace Field Dependencies",
-        "readOnlyHint": True,
-        "destructiveHint": False,
-        "idempotentHint": True,
-        "openWorldHint": False,
-    },
+    annotations=ToolAnnotations(
+        title="Trace Field Dependencies",
+        readOnlyHint=True,
+        destructiveHint=False,
+        idempotentHint=True,
+        openWorldHint=False,
+    ),
 )
 async def tableau_get_field_dependencies(params: FieldDependenciesInput) -> str:
     """Analyze where a specific field is used across the entire workbook.
@@ -94,10 +101,7 @@ async def tableau_get_field_dependencies(params: FieldDependenciesInput) -> str:
             if not text:
                 return False
             text_lower = text.lower()
-            for v in field_variants:
-                if v.lower() in text_lower:
-                    return True
-            return False
+            return any(v.lower() in text_lower for v in field_variants)
 
         # --- Worksheets ---
         ws_refs = []
@@ -135,7 +139,7 @@ async def tableau_get_field_dependencies(params: FieldDependenciesInput) -> str:
                         break
                     for child in enc.iter():
                         for attr_val in child.attrib.values():
-                            if _text_contains_field(attr_val):
+                            if _text_contains_field(str(attr_val)):
                                 usages.append(f"{enc_name.capitalize()} encoding")
                                 break
 
@@ -194,7 +198,7 @@ async def tableau_get_field_dependencies(params: FieldDependenciesInput) -> str:
             for group in ds.findall(".//group"):
                 for gf in group.iter():
                     for attr_val in gf.attrib.values():
-                        if _text_contains_field(attr_val):
+                        if _text_contains_field(str(attr_val)):
                             set_refs.append(
                                 (
                                     ds_caption,
@@ -214,7 +218,7 @@ async def tableau_get_field_dependencies(params: FieldDependenciesInput) -> str:
         for action in root.findall(".//action"):
             for elem in action.iter():
                 for attr_val in elem.attrib.values():
-                    if _text_contains_field(attr_val):
+                    if _text_contains_field(str(attr_val)):
                         action_refs.append(
                             action.get("caption", action.get("name", "?"))
                         )
