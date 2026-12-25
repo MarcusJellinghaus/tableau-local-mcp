@@ -1,12 +1,10 @@
-# mypy: ignore-errors
-# ruff: noqa: D102, DOC201, SIM102, UP006, UP035, UP045
 """MCP tools that list, add, remove and modify workbook parameters."""
 
 import os
 import re
-from typing import List, Optional
 
 from lxml import etree
+from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
@@ -17,13 +15,13 @@ from tableau_local_mcp.workbook_io import _parse_workbook
 
 @mcp.tool(
     name="tableau_list_parameters",
-    annotations={
-        "title": "List Workbook Parameters",
-        "readOnlyHint": True,
-        "destructiveHint": False,
-        "idempotentHint": True,
-        "openWorldHint": False,
-    },
+    annotations=ToolAnnotations(
+        title="List Workbook Parameters",
+        readOnlyHint=True,
+        destructiveHint=False,
+        idempotentHint=True,
+        openWorldHint=False,
+    ),
 )
 async def tableau_list_parameters(params: ReadWorkbookInput) -> str:
     """List all parameters defined in a Tableau workbook with their values and types.
@@ -86,7 +84,11 @@ async def tableau_list_parameters(params: ReadWorkbookInput) -> str:
 
 
 def _next_parameter_name(params_ds: etree._Element) -> str:
-    """Find the next available [Parameter N] internal name."""
+    """Find the next available [Parameter N] internal name.
+
+    Returns:
+        The internal name, e.g. "[Parameter 3]".
+    """
     existing = set()
     for col in params_ds.findall("column"):
         name = col.get("name", "")
@@ -100,10 +102,13 @@ def _next_parameter_name(params_ds: etree._Element) -> str:
 
 
 def _format_param_value(value: str, datatype: str) -> str:
-    """Format a parameter value for Tableau XML (strings get quotes)."""
-    if datatype == "string":
-        if not value.startswith('"'):
-            value = f'"{value}"'
+    """Format a parameter value for Tableau XML (strings get quotes).
+
+    Returns:
+        The value, double-quoted for string parameters.
+    """
+    if datatype == "string" and not value.startswith('"'):
+        value = f'"{value}"'
     return value
 
 
@@ -131,17 +136,17 @@ class AddParameterInput(BaseModel):
         default="range",
         description="'range' for min/max slider, 'list' for dropdown, 'all' for any value",
     )
-    min_value: Optional[str] = Field(
+    min_value: str | None = Field(
         default=None, description="Minimum value (for range domain)"
     )
-    max_value: Optional[str] = Field(
+    max_value: str | None = Field(
         default=None, description="Maximum value (for range domain)"
     )
-    step_size: Optional[str] = Field(
+    step_size: str | None = Field(
         default=None,
         description="Step/granularity (for range domain, e.g., '0.05', '1')",
     )
-    allowed_values: Optional[List[str]] = Field(
+    allowed_values: list[str] | None = Field(
         default=None,
         description="List of allowed values (for list domain, e.g., ['East', 'West', 'Central'])",
     )
@@ -149,6 +154,14 @@ class AddParameterInput(BaseModel):
     @field_validator("filepath")
     @classmethod
     def validate_filepath(cls, v: str) -> str:
+        """Check that the path names a .twb or .twbx file.
+
+        Returns:
+            The unchanged path.
+
+        Raises:
+            ValueError: If the path has another extension.
+        """
         if not v.endswith((".twb", ".twbx")):
             raise ValueError("File must be a .twb or .twbx file")
         return v
@@ -156,6 +169,14 @@ class AddParameterInput(BaseModel):
     @field_validator("datatype")
     @classmethod
     def validate_datatype(cls, v: str) -> str:
+        """Check that the datatype is one Tableau parameters support.
+
+        Returns:
+            The unchanged datatype.
+
+        Raises:
+            ValueError: If the datatype is not supported.
+        """
         allowed = {"string", "integer", "real", "date"}
         if v not in allowed:
             raise ValueError(f"datatype must be one of: {', '.join(sorted(allowed))}")
@@ -164,6 +185,14 @@ class AddParameterInput(BaseModel):
     @field_validator("domain_type")
     @classmethod
     def validate_domain_type(cls, v: str) -> str:
+        """Check that the domain type is range, list or all.
+
+        Returns:
+            The unchanged domain type.
+
+        Raises:
+            ValueError: If the domain type is not supported.
+        """
         allowed = {"range", "list", "all"}
         if v not in allowed:
             raise ValueError(
@@ -174,13 +203,13 @@ class AddParameterInput(BaseModel):
 
 @mcp.tool(
     name="tableau_add_parameter",
-    annotations={
-        "title": "Add a Parameter",
-        "readOnlyHint": False,
-        "destructiveHint": False,
-        "idempotentHint": False,
-        "openWorldHint": False,
-    },
+    annotations=ToolAnnotations(
+        title="Add a Parameter",
+        readOnlyHint=False,
+        destructiveHint=False,
+        idempotentHint=False,
+        openWorldHint=False,
+    ),
 )
 async def tableau_add_parameter(params: AddParameterInput) -> str:
     """Add a new parameter to a Tableau workbook.
@@ -293,6 +322,14 @@ class RemoveParameterInput(BaseModel):
     @field_validator("filepath")
     @classmethod
     def validate_filepath(cls, v: str) -> str:
+        """Check that the path names a .twb or .twbx file.
+
+        Returns:
+            The unchanged path.
+
+        Raises:
+            ValueError: If the path has another extension.
+        """
         if not v.endswith((".twb", ".twbx")):
             raise ValueError("File must be a .twb or .twbx file")
         return v
@@ -300,13 +337,13 @@ class RemoveParameterInput(BaseModel):
 
 @mcp.tool(
     name="tableau_remove_parameter",
-    annotations={
-        "title": "Remove a Parameter",
-        "readOnlyHint": False,
-        "destructiveHint": True,
-        "idempotentHint": True,
-        "openWorldHint": False,
-    },
+    annotations=ToolAnnotations(
+        title="Remove a Parameter",
+        readOnlyHint=False,
+        destructiveHint=True,
+        idempotentHint=True,
+        openWorldHint=False,
+    ),
 )
 async def tableau_remove_parameter(params: RemoveParameterInput) -> str:
     """Remove a parameter from a Tableau workbook.
@@ -354,25 +391,31 @@ class ModifyParameterInput(BaseModel):
     param_name: str = Field(
         ..., description="Name of the parameter to modify", min_length=1
     )
-    new_value: Optional[str] = Field(
-        default=None, description="New current/default value"
-    )
-    new_min: Optional[str] = Field(
+    new_value: str | None = Field(default=None, description="New current/default value")
+    new_min: str | None = Field(
         default=None, description="New minimum value (range parameters)"
     )
-    new_max: Optional[str] = Field(
+    new_max: str | None = Field(
         default=None, description="New maximum value (range parameters)"
     )
-    new_step: Optional[str] = Field(
+    new_step: str | None = Field(
         default=None, description="New step size (range parameters)"
     )
-    new_allowed_values: Optional[List[str]] = Field(
+    new_allowed_values: list[str] | None = Field(
         default=None, description="New list of allowed values (list parameters)"
     )
 
     @field_validator("filepath")
     @classmethod
     def validate_filepath(cls, v: str) -> str:
+        """Check that the path names a .twb or .twbx file.
+
+        Returns:
+            The unchanged path.
+
+        Raises:
+            ValueError: If the path has another extension.
+        """
         if not v.endswith((".twb", ".twbx")):
             raise ValueError("File must be a .twb or .twbx file")
         return v
@@ -380,13 +423,13 @@ class ModifyParameterInput(BaseModel):
 
 @mcp.tool(
     name="tableau_modify_parameter",
-    annotations={
-        "title": "Modify a Parameter",
-        "readOnlyHint": False,
-        "destructiveHint": False,
-        "idempotentHint": True,
-        "openWorldHint": False,
-    },
+    annotations=ToolAnnotations(
+        title="Modify a Parameter",
+        readOnlyHint=False,
+        destructiveHint=False,
+        idempotentHint=True,
+        openWorldHint=False,
+    ),
 )
 async def tableau_modify_parameter(params: ModifyParameterInput) -> str:
     """Modify an existing parameter's value, range, or allowed values.

@@ -1,12 +1,9 @@
-# mypy: ignore-errors
-# ruff: noqa: D102, F541, UP006, UP035, UP045
-# pylint: disable=f-string-without-interpolation
 """MCP tools that add, list and remove datasource sets."""
 
 import os
-from typing import List, Optional
 
 from lxml import etree
+from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
@@ -23,7 +20,7 @@ class AddSetInput(BaseModel):
     filepath: str = Field(
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
-    datasource_name: Optional[str] = Field(
+    datasource_name: str | None = Field(
         default=None, description="Datasource name (auto-selected if only one)"
     )
     set_name: str = Field(
@@ -36,17 +33,17 @@ class AddSetInput(BaseModel):
         ...,
         description="The dimension field to base the set on (e.g., 'State/Province', 'Customer Name')",
     )
-    members: Optional[List[str]] = Field(
+    members: list[str] | None = Field(
         default=None,
         description="Explicit list of members for a manual set (e.g., ['California', 'New York'])",
     )
-    top_n: Optional[int] = Field(
+    top_n: int | None = Field(
         default=None, description="Number of top/bottom records (for Top N sets)", ge=1
     )
     top_direction: str = Field(
         default="top", description="'top' or 'bottom' (for Top N sets)"
     )
-    top_by_field: Optional[str] = Field(
+    top_by_field: str | None = Field(
         default=None,
         description="Measure field to rank by (for Top N sets, e.g., 'Sales')",
     )
@@ -54,6 +51,14 @@ class AddSetInput(BaseModel):
     @field_validator("filepath")
     @classmethod
     def validate_filepath(cls, v: str) -> str:
+        """Check that the path names a .twb or .twbx file.
+
+        Returns:
+            The unchanged path.
+
+        Raises:
+            ValueError: If the path has another extension.
+        """
         if not v.endswith((".twb", ".twbx")):
             raise ValueError("File must be a .twb or .twbx file")
         return v
@@ -61,13 +66,13 @@ class AddSetInput(BaseModel):
 
 @mcp.tool(
     name="tableau_add_set",
-    annotations={
-        "title": "Add a Set",
-        "readOnlyHint": False,
-        "destructiveHint": False,
-        "idempotentHint": False,
-        "openWorldHint": False,
-    },
+    annotations=ToolAnnotations(
+        title="Add a Set",
+        readOnlyHint=False,
+        destructiveHint=False,
+        idempotentHint=False,
+        openWorldHint=False,
+    ),
 )
 async def tableau_add_set(params: AddSetInput) -> str:
     """Add a set to a datasource in a Tableau workbook.
@@ -157,13 +162,13 @@ async def tableau_add_set(params: AddSetInput) -> str:
 
 @mcp.tool(
     name="tableau_list_sets",
-    annotations={
-        "title": "List Sets in a Datasource",
-        "readOnlyHint": True,
-        "destructiveHint": False,
-        "idempotentHint": True,
-        "openWorldHint": False,
-    },
+    annotations=ToolAnnotations(
+        title="List Sets in a Datasource",
+        readOnlyHint=True,
+        destructiveHint=False,
+        idempotentHint=True,
+        openWorldHint=False,
+    ),
 )
 async def tableau_list_sets(params: DatasourceSelector) -> str:
     """List all sets defined in a datasource.
@@ -202,7 +207,7 @@ async def tableau_list_sets(params: DatasourceSelector) -> str:
                     member_vals = [
                         m.get("member", "?").replace('"', "") for m in members
                     ]
-                    lines.append(f"- **Type:** Manual set")
+                    lines.append("- **Type:** Manual set")
                     lines.append(
                         f"- **Members ({len(member_vals)}):** {', '.join(member_vals[:10])}"
                     )
@@ -227,7 +232,7 @@ async def tableau_list_sets(params: DatasourceSelector) -> str:
                     size = (
                         size_gf.get("expression", "?") if size_gf is not None else "?"
                     )
-                    lines.append(f"- **Type:** Bin")
+                    lines.append("- **Type:** Bin")
                     lines.append(f"- **Field:** {field}")
                     lines.append(f"- **Bin Size:** {size}")
                 else:
@@ -247,7 +252,7 @@ class RemoveSetInput(BaseModel):
     filepath: str = Field(
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
-    datasource_name: Optional[str] = Field(
+    datasource_name: str | None = Field(
         default=None, description="Datasource name (auto-selected if only one)"
     )
     set_name: str = Field(..., description="Name of the set to remove", min_length=1)
@@ -255,6 +260,14 @@ class RemoveSetInput(BaseModel):
     @field_validator("filepath")
     @classmethod
     def validate_filepath(cls, v: str) -> str:
+        """Check that the path names a .twb or .twbx file.
+
+        Returns:
+            The unchanged path.
+
+        Raises:
+            ValueError: If the path has another extension.
+        """
         if not v.endswith((".twb", ".twbx")):
             raise ValueError("File must be a .twb or .twbx file")
         return v
@@ -262,13 +275,13 @@ class RemoveSetInput(BaseModel):
 
 @mcp.tool(
     name="tableau_remove_set",
-    annotations={
-        "title": "Remove a Set",
-        "readOnlyHint": False,
-        "destructiveHint": True,
-        "idempotentHint": True,
-        "openWorldHint": False,
-    },
+    annotations=ToolAnnotations(
+        title="Remove a Set",
+        readOnlyHint=False,
+        destructiveHint=True,
+        idempotentHint=True,
+        openWorldHint=False,
+    ),
 )
 async def tableau_remove_set(params: RemoveSetInput) -> str:
     """Remove a set from a datasource.

@@ -1,21 +1,23 @@
-# mypy: ignore-errors
-# ruff: noqa: D102, DOC201, F541, UP045
-# pylint: disable=f-string-without-interpolation
 """MCP tool that analyses the visual configuration of worksheets and dashboards."""
 
 import os
-from typing import Optional
+from typing import Any
 
 from lxml import etree
+from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.workbook_io import _parse_workbook
 
 
-def _analyze_worksheet(ws: etree._Element) -> dict:
-    """Extract visual configuration from a single worksheet element."""
-    info: dict = {"name": ws.get("name", "unnamed")}
+def _analyze_worksheet(ws: etree._Element) -> dict[str, Any]:
+    """Extract visual configuration from a single worksheet element.
+
+    Returns:
+        The worksheet's visual configuration.
+    """
+    info: dict[str, Any] = {"name": ws.get("name", "unnamed")}
 
     # --- Titles and Subtitles ---
     title_runs = ws.findall(".//layout-options/title/formatted-text/run")
@@ -77,7 +79,7 @@ def _analyze_worksheet(ws: etree._Element) -> dict:
         info["dual_axis"] = True
 
     # --- Encodings (color, size, shape, label, detail, tooltip, path) ---
-    encodings: dict = {}
+    encodings: dict[str, Any] = {}
     for enc_name in (
         "color",
         "size",
@@ -141,7 +143,7 @@ def _analyze_worksheet(ws: etree._Element) -> dict:
         if "[:Measure Names]" in col:
             measure_names_used = True
 
-        f_info: dict = {
+        f_info: dict[str, Any] = {
             "column": col,
             "class": filt.get("class", "?"),
         }
@@ -214,9 +216,13 @@ def _analyze_worksheet(ws: etree._Element) -> dict:
     return info
 
 
-def _analyze_dashboard(db: etree._Element) -> dict:
-    """Extract layout configuration from a single dashboard element."""
-    info: dict = {"name": db.get("name", "unnamed")}
+def _analyze_dashboard(db: etree._Element) -> dict[str, Any]:
+    """Extract layout configuration from a single dashboard element.
+
+    Returns:
+        The dashboard's size and zones.
+    """
+    info: dict[str, Any] = {"name": db.get("name", "unnamed")}
 
     # Size
     size = db.find("size")
@@ -228,7 +234,7 @@ def _analyze_dashboard(db: etree._Element) -> dict:
     # Zones (worksheet placements and other elements)
     zones = []
     for zone in db.findall(".//zone"):
-        z_info: dict = {"type": zone.get("type-v2", zone.get("type", "?"))}
+        z_info: dict[str, Any] = {"type": zone.get("type-v2", zone.get("type", "?"))}
 
         # --- Extracts Content ---
         if z_info["type"] in ["text", "title"]:
@@ -261,12 +267,16 @@ def _analyze_dashboard(db: etree._Element) -> dict:
     return info
 
 
-def _analyze_actions(root: etree._Element) -> list:
-    """Extract actions (filter, highlight, URL, etc.) from the workbook."""
+def _analyze_actions(root: etree._Element) -> list[dict[str, Any]]:
+    """Extract actions (filter, highlight, URL, etc.) from the workbook.
+
+    Returns:
+        One dict per action.
+    """
     actions = []
     # Actions can be under <actions> at workbook level or dashboard level
     for action in root.findall(".//action"):
-        a_info: dict = {
+        a_info: dict[str, Any] = {
             "name": action.get("caption", action.get("name", "unnamed")),
             "type": action.get("type-v2", ""),
         }
@@ -292,8 +302,12 @@ def _analyze_actions(root: etree._Element) -> list:
     return actions
 
 
-def _format_visual_analysis(analysis: dict) -> str:
-    """Format the visual analysis dict into readable Markdown."""
+def _format_visual_analysis(analysis: dict[str, Any]) -> str:
+    """Format the visual analysis dict into readable Markdown.
+
+    Returns:
+        The Markdown report.
+    """
     lines = [f"# Visual Analysis: `{os.path.basename(analysis.get('filepath', ''))}`\n"]
 
     # Worksheets
@@ -373,7 +387,7 @@ def _format_visual_analysis(analysis: dict) -> str:
 
         sorts = ws.get("sorts", [])
         if sorts:
-            lines.append(f"\n**Sorts:**")
+            lines.append("\n**Sorts:**")
             for s in sorts:
                 desc = f"- `{s['column']}` {s['direction']}"
                 if s.get("using"):
@@ -450,11 +464,11 @@ class AnalyzeVisualsInput(BaseModel):
         description="Absolute path to a .twb or .twbx file",
         min_length=1,
     )
-    worksheet_name: Optional[str] = Field(
+    worksheet_name: str | None = Field(
         default=None,
         description="Specific worksheet name to analyze. If omitted, analyzes all worksheets.",
     )
-    dashboard_name: Optional[str] = Field(
+    dashboard_name: str | None = Field(
         default=None,
         description="Specific dashboard name to analyze. If omitted, analyzes all dashboards.",
     )
@@ -462,6 +476,14 @@ class AnalyzeVisualsInput(BaseModel):
     @field_validator("filepath")
     @classmethod
     def validate_filepath(cls, v: str) -> str:
+        """Check that the path names a .twb or .twbx file.
+
+        Returns:
+            The unchanged path.
+
+        Raises:
+            ValueError: If the path has another extension.
+        """
         if not v.endswith((".twb", ".twbx")):
             raise ValueError("File must be a .twb or .twbx file")
         return v
@@ -469,13 +491,13 @@ class AnalyzeVisualsInput(BaseModel):
 
 @mcp.tool(
     name="tableau_analyze_visuals",
-    annotations={
-        "title": "Analyze Worksheet & Dashboard Visual Configuration",
-        "readOnlyHint": True,
-        "destructiveHint": False,
-        "idempotentHint": True,
-        "openWorldHint": False,
-    },
+    annotations=ToolAnnotations(
+        title="Analyze Worksheet & Dashboard Visual Configuration",
+        readOnlyHint=True,
+        destructiveHint=False,
+        idempotentHint=True,
+        openWorldHint=False,
+    ),
 )
 async def tableau_analyze_visuals(params: AnalyzeVisualsInput) -> str:
     """Analyze the visual configuration of worksheets and dashboards in a Tableau workbook.
@@ -499,7 +521,7 @@ async def tableau_analyze_visuals(params: AnalyzeVisualsInput) -> str:
         tree = _parse_workbook(params.filepath)
         root = tree.getroot()
 
-        analysis: dict = {"filepath": params.filepath}
+        analysis: dict[str, Any] = {"filepath": params.filepath}
 
         # --- Worksheets ---
         all_ws = root.findall(".//worksheet")
