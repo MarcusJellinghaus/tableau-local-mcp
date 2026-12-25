@@ -39,3 +39,17 @@ tasks
 applied
 applied
 applied
+
+## Round 3 — 2026-12-25
+
+**Findings**:
+
+pr_info/steps/step_1.md:91 — medium — The named call `_find_datasource(tree, "Alpha")` already passes today if `Alpha` is the internal `name`: the exact-name match finds the top-level datasource first. It fails today only when `Alpha` is the datasource's `caption`, because the worksheet reference repeats the caption and the caption match then finds two. Issue #48 asks for this case ("also when the caption is passed"). State that `Alpha` is the caption, so the named call is also a test that fails before the fix.
+
+**Decisions**:
+
+dismiss
+
+**Changes**:
+
+dismiss
