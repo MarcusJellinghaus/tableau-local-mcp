@@ -113,7 +113,8 @@ def test_twbx_round_trip_keeps_hyper_extract(
 def test_create_worksheet_unknown_measure_filter(rich_twb_path: Path) -> None:
     result = asyncio.run(
         server.tableau_create_worksheet(
-            server.CreateWorksheetInput(
+            # Field(None, ...) passes the default positionally, which mypy does not read as optional.
+            server.CreateWorksheetInput(  # type: ignore[call-arg]
                 filepath=str(rich_twb_path),
                 worksheet_name="Grid",
                 measure_filter=["Nope"],
@@ -127,7 +128,8 @@ def test_create_worksheet_measure_filter_round_trip(rich_twb_path: Path) -> None
     original = rich_twb_path.read_bytes()
     reply = asyncio.run(
         server.tableau_create_worksheet(
-            server.CreateWorksheetInput(
+            # Field(None, ...) passes the default positionally, which mypy does not read as optional.
+            server.CreateWorksheetInput(  # type: ignore[call-arg]
                 filepath=str(rich_twb_path),
                 worksheet_name="Grid",
                 measure_filter=["Amount"],

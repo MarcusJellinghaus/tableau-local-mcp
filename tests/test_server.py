@@ -223,7 +223,7 @@ def test_query_hyper_sees_changed_twbx_extract(
         Connection(hyper.endpoint, str(small), CreateMode.CREATE) as connection,
     ):
         connection.execute_command('CREATE TABLE "public"."t" ("Credit Limit" INTEGER)')
-        connection.execute_command(f'INSERT INTO "public"."t" VALUES {values}')
+        connection.execute_command(f'INSERT INTO "public"."t" VALUES {values}')  # noqa: S608  # fixed test data
     new_twbx = tmp_path / "new.twbx"
     with zipfile.ZipFile(new_twbx, "w") as archive:
         archive.write(small, "Data/Extracts/credit.hyper")

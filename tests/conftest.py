@@ -36,7 +36,7 @@ def _write_credit_hyper(path: Path) -> None:
         Connection(hyper.endpoint, str(path), CreateMode.CREATE) as connection,
     ):
         connection.execute_command('CREATE TABLE "public"."t" ("Credit Limit" INTEGER)')
-        connection.execute_command(f'INSERT INTO "public"."t" VALUES {values}')
+        connection.execute_command(f'INSERT INTO "public"."t" VALUES {values}')  # noqa: S608  # fixed test data
 
 
 @pytest.fixture(autouse=True)

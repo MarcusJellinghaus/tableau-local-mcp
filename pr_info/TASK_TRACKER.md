@@ -43,9 +43,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 4: Fix the strict findings in the tests — [step_4.md](./steps/step_4.md)
 
-- [ ] Implementation: fix every strict finding in `tests/*.py`, behaviour unchanged (tests + production code)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation: fix every strict finding in `tests/*.py`, behaviour unchanged (tests + production code)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 5: Turn on mcp-coder's default checks and formatting — [step_5.md](./steps/step_5.md)
 
