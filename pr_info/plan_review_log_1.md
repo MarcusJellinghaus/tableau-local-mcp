@@ -1,0 +1,30 @@
+# review-plan review log 1
+
+## Round 1 — 2026-12-25
+
+**Findings**:
+
+pr_info/steps/step_4.md:185 — medium — The `tableauhyperapi` mypy override is decided by running mypy on `src` only. The only `src` import of `tableauhyperapi` is in `server.py`, and its `# mypy: ignore-errors` header hides the missing-type-info error there, so this run can never trigger the override. The package ships no `py.typed`, and `tests/conftest.py:8` and `tests/test_server.py:12` import it. Fix: decide the override with mypy on `src` + `tests`, as CI runs it.
+
+pr_info/steps/step_5.md:7 — medium — "No changes to `pyproject.toml`" clashes with the step 4 gap above. When strict mypy reports `tableauhyperapi` as missing type information in the tests, step 5 can only add inline `# type: ignore[import-untyped]` comments. The issue wants a config override for that. Fix: move the override decision fully into step 4, or let step 5 add that one override.
+
+pr_info/steps/summary.md:62 — medium — The files table leaves out `.claude/CLAUDE.md`, which this PR makes wrong. It says "there is no formatter or linter yet", "Don't fix or reformat code" and "Before every commit: don't run a formatter". That contradicts `format_code = true` (step 6) and epic #9's "Run the formatter before each commit". Fix: update those lines, as #7 did for the same file.
+
+pr_info/steps/step_5.md:21 — low — The example `# noqa: S608 - fixed test data` puts the reason after the code without a second `#`. `.claude/knowledge_base/python.md` uses `# noqa: <CODE>  # <reason>`. Use `# noqa: S608  # fixed test data`.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_4.md (around line 185), make the `tableauhyperapi` mypy override decision depend on running mypy on `src` + `tests`, as CI does, not on `src` only. Note that `server.py`'s `# mypy: ignore-errors` header hides the error in `src`, that `tableauhyperapi` ships no `py.typed`, and that `tests/conftest.py` and `tests/test_server.py` import it. Add the `[[tool.mypy.overrides]]` entry for `tableauhyperapi` in step 4 if that run reports missing type information.
+- In pr_info/steps/step_5.md (around line 7), keep "No changes to `pyproject.toml`" consistent with step 4: state that step 4 owns the `tableauhyperapi` override, so step 5 must not add inline `# type: ignore[import-untyped]` comments for that import.
+- Add `.claude/CLAUDE.md` to the files table in pr_info/steps/summary.md (around line 62), and add a plan step that updates its lines "there is no formatter or linter yet", "Don't fix or reformat code" and "Before every commit: don't run a formatter". They must match the new tooling (`format_code = true` from step 6) and epic #9's "Run the formatter before each commit", as #7 did for the same file.
+- In pr_info/steps/step_5.md (around line 21), change the example `# noqa: S608 - fixed test data` to `# noqa: S608  # fixed test data`, the `# noqa: <CODE>  # <reason>` form used in .claude/knowledge_base/python.md.
+
+**Changes**:
+
+applied
+applied
+applied
+applied
+applied
