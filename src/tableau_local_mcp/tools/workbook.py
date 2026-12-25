@@ -1,6 +1,3 @@
-# mypy: ignore-errors
-# ruff: noqa: D101, D102, D103, F841, S306, UP045
-# pylint: disable=unused-variable
 """MCP tools that read workbook structure and fields, and change, rename and save workbooks."""
 
 import os
@@ -8,8 +5,8 @@ import shutil
 import tempfile
 import zipfile
 from datetime import datetime
-from typing import Optional
 
+from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
@@ -21,13 +18,13 @@ from tableau_local_mcp.xml_helpers import _find_datasource
 
 @mcp.tool(
     name="tableau_read_workbook_structure",
-    annotations={
-        "title": "Read Tableau Workbook Structure",
-        "readOnlyHint": True,
-        "destructiveHint": False,
-        "idempotentHint": True,
-        "openWorldHint": False,
-    },
+    annotations=ToolAnnotations(
+        title="Read Tableau Workbook Structure",
+        readOnlyHint=True,
+        destructiveHint=False,
+        idempotentHint=True,
+        openWorldHint=False,
+    ),
 )
 async def tableau_read_workbook_structure(params: ReadWorkbookInput) -> str:
     """Parse and display the full structure of a Tableau Workbook (.twb or .twbx) file.
@@ -56,7 +53,6 @@ async def tableau_read_workbook_structure(params: ReadWorkbookInput) -> str:
         for ds in datasources:
             caption = ds.get("caption", ds.get("name", "unnamed"))
             ds_name = ds.get("name", "")
-            inline = ds.get("inline", "")
             conn = ds.find(".//connection")
             conn_class = conn.get("class", "unknown") if conn is not None else "N/A"
             conn_server = conn.get("server", "") if conn is not None else ""
@@ -109,13 +105,13 @@ async def tableau_read_workbook_structure(params: ReadWorkbookInput) -> str:
 
 @mcp.tool(
     name="tableau_list_fields",
-    annotations={
-        "title": "List Fields in a Datasource",
-        "readOnlyHint": True,
-        "destructiveHint": False,
-        "idempotentHint": True,
-        "openWorldHint": False,
-    },
+    annotations=ToolAnnotations(
+        title="List Fields in a Datasource",
+        readOnlyHint=True,
+        destructiveHint=False,
+        idempotentHint=True,
+        openWorldHint=False,
+    ),
 )
 async def tableau_list_fields(params: DatasourceSelector) -> str:
     """List all fields (columns) in a specific datasource of a Tableau workbook.
@@ -177,14 +173,14 @@ class ModifyConnectionInput(BaseModel):
     filepath: str = Field(
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
-    datasource_name: Optional[str] = Field(
+    datasource_name: str | None = Field(
         default=None, description="Datasource name (auto-selected if only one)"
     )
-    server: Optional[str] = Field(default=None, description="New server hostname/IP")
-    port: Optional[str] = Field(default=None, description="New port number")
-    dbname: Optional[str] = Field(default=None, description="New database name")
-    username: Optional[str] = Field(default=None, description="New username")
-    filename: Optional[str] = Field(
+    server: str | None = Field(default=None, description="New server hostname/IP")
+    port: str | None = Field(default=None, description="New port number")
+    dbname: str | None = Field(default=None, description="New database name")
+    username: str | None = Field(default=None, description="New username")
+    filename: str | None = Field(
         default=None,
         description="New file path (for file-based connections like Excel, CSV)",
     )
@@ -192,6 +188,14 @@ class ModifyConnectionInput(BaseModel):
     @field_validator("filepath")
     @classmethod
     def validate_filepath(cls, v: str) -> str:
+        """Check that the path names a .twb or .twbx file.
+
+        Returns:
+            The unchanged path.
+
+        Raises:
+            ValueError: If the path has another extension.
+        """
         if not v.endswith((".twb", ".twbx")):
             raise ValueError("File must be a .twb or .twbx file")
         return v
@@ -199,13 +203,13 @@ class ModifyConnectionInput(BaseModel):
 
 @mcp.tool(
     name="tableau_modify_connection",
-    annotations={
-        "title": "Modify Datasource Connection",
-        "readOnlyHint": False,
-        "destructiveHint": False,
-        "idempotentHint": True,
-        "openWorldHint": False,
-    },
+    annotations=ToolAnnotations(
+        title="Modify Datasource Connection",
+        readOnlyHint=False,
+        destructiveHint=False,
+        idempotentHint=True,
+        openWorldHint=False,
+    ),
 )
 async def tableau_modify_connection(params: ModifyConnectionInput) -> str:
     """Modify the connection details (server, database, file path, etc.) of a datasource.
@@ -263,7 +267,7 @@ class SaveWorkbookInput(BaseModel):
     filepath: str = Field(
         ..., description="Absolute path to the .twb file to save", min_length=1
     )
-    output_path: Optional[str] = Field(
+    output_path: str | None = Field(
         default=None,
         description="Optional output path. If omitted, overwrites the original (after creating a backup).",
     )
@@ -274,6 +278,14 @@ class SaveWorkbookInput(BaseModel):
     @field_validator("filepath")
     @classmethod
     def validate_filepath(cls, v: str) -> str:
+        """Check that the path names a .twb or .twbx file.
+
+        Returns:
+            The unchanged path.
+
+        Raises:
+            ValueError: If the path has another extension.
+        """
         if not v.endswith((".twb", ".twbx")):
             raise ValueError("File must be a .twb or .twbx file")
         return v
@@ -281,13 +293,13 @@ class SaveWorkbookInput(BaseModel):
 
 @mcp.tool(
     name="tableau_save_workbook",
-    annotations={
-        "title": "Save Modified Workbook",
-        "readOnlyHint": False,
-        "destructiveHint": False,
-        "idempotentHint": True,
-        "openWorldHint": False,
-    },
+    annotations=ToolAnnotations(
+        title="Save Modified Workbook",
+        readOnlyHint=False,
+        destructiveHint=False,
+        idempotentHint=True,
+        openWorldHint=False,
+    ),
 )
 async def tableau_save_workbook(params: SaveWorkbookInput) -> str:
     """Save a modified workbook back to disk.
@@ -343,13 +355,13 @@ async def tableau_save_workbook(params: SaveWorkbookInput) -> str:
                 tmp_copy = None
 
             # Write modified XML to a temp .twb file
-            tmp_twb = tempfile.mktemp(suffix=".twb")
+            tmp_twb = tempfile.mktemp(suffix=".twb")  # noqa: S306  # a private temp file would change the archive entry's permissions
             tree.write(
                 tmp_twb, xml_declaration=True, encoding="utf-8", pretty_print=True
             )
 
             # Rebuild the TWBX: copy all non-.twb entries from original, then add new .twb
-            tmp_twbx = tempfile.mktemp(suffix=".twbx")
+            tmp_twbx = tempfile.mktemp(suffix=".twbx")  # noqa: S306  # a private temp file would change the saved workbook's permissions
             with (
                 zipfile.ZipFile(source_zip, "r") as zin,
                 zipfile.ZipFile(tmp_twbx, "w", zipfile.ZIP_DEFLATED) as zout,
@@ -392,6 +404,8 @@ async def tableau_save_workbook(params: SaveWorkbookInput) -> str:
 
 
 class SetDatasourceCaptionInput(BaseModel):
+    """Input for changing a datasource's display name."""
+
     filepath: str = Field(
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
@@ -404,6 +418,11 @@ class SetDatasourceCaptionInput(BaseModel):
     description="Set or update the display name (caption) of a datasource.",
 )
 async def tableau_set_datasource_caption(params: SetDatasourceCaptionInput) -> str:
+    """Rename a datasource's display name.
+
+    Returns:
+        Markdown confirmation, or a one-line error message.
+    """
     try:
         tree = _parse_workbook(params.filepath)
         root = tree.getroot()

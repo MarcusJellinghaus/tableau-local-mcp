@@ -25,9 +25,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 1: Before/after probe and clean-up of `workbook.py` — [step_1.md](./steps/step_1.md)
 
-- [ ] Implementation: write the scratch probe and record the baseline, then clean up `workbook.py`
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation: write the scratch probe and record the baseline, then clean up `workbook.py`
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 2: Clean-up of `field_properties.py` — [step_2.md](./steps/step_2.md)
 
