@@ -43,9 +43,9 @@ See [step_2.md](./steps/step_2.md)
 
 See [step_3.md](./steps/step_3.md)
 
-- [ ] Implementation: `parameters.py` header removed and findings fixed
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation: `parameters.py` header removed and findings fixed
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 4: Clean up `analysis_visuals.py`
 
