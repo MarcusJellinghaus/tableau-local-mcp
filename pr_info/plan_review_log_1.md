@@ -28,3 +28,23 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-25
+
+**Findings**:
+
+`pr_info/steps/step_2.md:40` — medium — The issue says zones are searched under `dashboard/zones`, never in `devicelayouts`. Step 2 only applies that to `set_dashboard_layout` and `modify_dashboard` (remove zone). `tableau_list_dashboards` is in scope (`dashboards.py`) and still counts `db.findall(".//zone")`, which takes in devicelayout zones. Any workbook with a phone layout then gets its worksheet and total zone counts doubled. Count from `dashboard/zones` there too, and add a test with a zone that exists only in a devicelayout.
+`pr_info/steps/step_12.md:51` — low — The duplicate-viewpoint test adds Sheet 1 a second time with `modify_dashboard(add_worksheet="Sheet 1")`, so the test relies on a dashboard that holds the same sheet twice. That is Tableau knowledge, not checked against the schema: Tableau places a worksheet only once per dashboard. Test "once only" some other way instead, e.g. a layout tree (step 14) that places Sheet 1 again on "D", whose window already has its viewpoint.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_2.md, include `tableau_list_dashboards` (`dashboards.py`) in the zone-search fix. It should count worksheet and total zones under `dashboard/zones` only, instead of `db.findall(".//zone")`, so that devicelayout zones are not counted. Add a test with a zone that exists only in a devicelayout, and assert that the counts leave it out.
+- In pr_info/steps/step_12.md, rewrite the duplicate-viewpoint test so it does not add Sheet 1 twice through `modify_dashboard(add_worksheet="Sheet 1")`. Test the once-only behaviour with a step-14 layout tree that places Sheet 1 again on dashboard "D", whose window already has its viewpoint. Assert that only one viewpoint exists afterwards.
+
+**Changes**:
+
+applied
+applied
+applied
