@@ -65,6 +65,9 @@ Unchanged: `pyproject.toml`, CI workflow, `tests/tool_snapshot.json`, `__main__.
      findings only in `server.py` and only for registration names. A finding in `tools/` is a stray
      import: delete that import line (never suppress it).
    - `run_pytest_check(extra_args=["tests/test_tool_snapshot.py"])` on its own, then the full run.
+   - Test count: before step 1, record the passed-test count of the full run. After each step, the
+     full run's passed count must be identical. This matters most in step 1, which changes
+     `tests/test_server.py` and `tests/test_round_trips.py`.
    - File-size check with `max_lines=600`.
    - Plus the project's standard checks. All pass before the commit.
 6. Review with the compact diff (`mcp__mcp-workspace__git` `diff`): moved lines unchanged.
