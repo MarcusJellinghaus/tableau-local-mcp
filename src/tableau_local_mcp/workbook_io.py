@@ -1,10 +1,14 @@
 """Locate, parse and cache Tableau workbooks (.twb/.twbx)."""
 
+import contextlib
 import copy
 import hashlib
 import os
+import shutil
 import tempfile
 import zipfile
+from datetime import datetime
+from typing import BinaryIO
 
 from lxml import etree
 from mcp_coder_utils.fs import normalize_path
@@ -146,3 +150,132 @@ def _parse_workbook_for_edit(filepath: str) -> etree._ElementTree:
         An independent copy of the parsed workbook tree.
     """
     return copy.deepcopy(_parse_workbook(filepath))
+
+
+def _check_unchanged(filepath: str) -> None:
+    """Refuse when the file's stamp differs from the one stored at parse time; forgets the cached edits first.
+
+    Raises:
+        ValueError: If the file changed on disk or was removed since it was read.
+    """
+    if _file_stamp(filepath) != context.disk_state[filepath][0]:
+        _forget_workbook(filepath)
+        raise ValueError(
+            f"'{filepath}' changed on disk since it was read, or was removed. "
+            "Nothing was written and the in-memory edits were discarded. "
+            "Read the workbook again and redo the changes."
+        )
+
+
+def _write_twbx(filepath: str, tree: etree._ElementTree, out: BinaryIO) -> None:
+    """Write the .twbx archive into `out`: all entries from `filepath` in order, only the .twb that was read replaced."""
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmpdir:
+        # Added with ZipFile.write from a real file, so the entry gets that file's permissions.
+        tmp_twb = os.path.join(tmpdir, "workbook.twb")
+        tree.write(tmp_twb, xml_declaration=True, encoding="utf-8", pretty_print=True)
+        with (
+            zipfile.ZipFile(filepath, "r") as zin,
+            zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zout,
+        ):
+            twb_name = _twb_entry_name(zin)
+            for item in zin.infolist():
+                if item.filename == twb_name:
+                    zout.write(tmp_twb, twb_name)
+                else:
+                    zout.writestr(item, zin.read(item.filename))
+
+
+def _make_backup(filepath: str) -> str:
+    """Copy `filepath` to a `.bak` next to it that never overwrites an existing file; a partial copy is deleted.
+
+    Returns:
+        The backup path.
+
+    Raises:
+        OSError: If the copy fails; re-raised after the partial copy is deleted.
+    """
+    stamp = f"{datetime.now():%Y%m%d_%H%M%S}"
+    backup = f"{filepath}.{stamp}.bak"
+    n = 1
+    while os.path.exists(backup):
+        backup = f"{filepath}.{stamp}_{n}.bak"
+        n += 1
+    try:
+        shutil.copy2(filepath, backup)
+    except OSError:
+        with contextlib.suppress(OSError):
+            os.remove(backup)
+        raise
+    return backup
+
+
+def _save_workbook_to_disk(filepath: str, create_backup: bool) -> str | None:
+    """Write the cached workbook for `filepath` (a key from `_check_path`) atomically to that file.
+
+    The complete new file is built next to the workbook and then replaces it, so the
+    workbook is either the old or the new version. Only a failed disk check drops the
+    cached edits; any other failure keeps them, so the save can be repeated.
+
+    Returns:
+        The backup path, or None when `create_backup` is False.
+
+    Raises:
+        ValueError: No edits in memory, changed on disk, read-only target, or the replace failed;
+            the message is the user-facing text.
+    """
+    tree = context.workbooks.get(filepath)
+    if tree is None:
+        raise ValueError(
+            "No modifications found in memory for this workbook. "
+            "Use a read or modify tool first, then call save."
+        )
+    _check_unchanged(filepath)
+    # Checked before the temp file exists: Windows can't delete a read-only temp file
+    # (copymode makes it read-only), and on POSIX os.replace would replace a read-only file.
+    if not os.access(filepath, os.W_OK):
+        raise ValueError(
+            f"'{filepath}' is read-only. Nothing was written and the edits are still "
+            "in memory; make the file writable and save again."
+        )
+
+    # In the workbook's folder: os.replace doesn't work across drives or file systems.
+    fd, tmp = tempfile.mkstemp(
+        dir=os.path.dirname(filepath),
+        prefix=f"~{os.path.basename(filepath)}.",
+        suffix=".tmp",
+    )
+    backup: str | None = None
+    try:
+        # Binary mode: fsync on Windows needs a file opened for writing in "wb".
+        # The with block closes the file before the replace and before the clean-up,
+        # since Windows refuses both on an open file (WinError 32).
+        with os.fdopen(fd, "wb") as f:
+            if filepath.lower().endswith(".twbx"):
+                _write_twbx(filepath, tree, f)
+            else:
+                tree.write(f, xml_declaration=True, encoding="utf-8", pretty_print=True)
+            f.flush()
+            os.fsync(f.fileno())
+        shutil.copymode(filepath, tmp)
+        _check_unchanged(filepath)
+        if create_backup:
+            backup = _make_backup(filepath)
+        try:
+            os.replace(tmp, filepath)
+        except OSError as e:
+            if backup is not None:
+                with contextlib.suppress(OSError):
+                    os.remove(backup)
+            raise ValueError(
+                f"Could not replace '{filepath}': it may be open in another program or "
+                "read-only. The workbook is unchanged and the edits are still in memory; "
+                "close the other program and save again."
+            ) from e
+    finally:
+        # Suppressed, so that the original error reaches the caller; after a
+        # successful replace the temp file is already gone.
+        with contextlib.suppress(OSError):
+            os.remove(tmp)
+
+    _forget_workbook(filepath)
+    return backup

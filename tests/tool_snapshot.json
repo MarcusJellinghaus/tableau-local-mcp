@@ -3947,17 +3947,6 @@
             "filepath": {
               "minLength": 1,
               "type": "string"
-            },
-            "output_path": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
             }
           },
           "required": [

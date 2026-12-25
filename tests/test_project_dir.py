@@ -15,6 +15,7 @@ from typing import Any, get_type_hints
 
 import pytest
 from conftest import MINIMAL_TWB
+from lxml import etree
 from pydantic import BaseModel
 
 import tableau_local_mcp.tools
@@ -65,11 +66,9 @@ def _list_fields(path: str) -> str:
     return reply
 
 
-def _save(path: str, output_path: str | None = None) -> str:
+def _save(path: str) -> str:
     reply: str = asyncio.run(
-        workbook.tableau_save_workbook(
-            workbook.SaveWorkbookInput(filepath=path, output_path=output_path)
-        )
+        workbook.tableau_save_workbook(workbook.SaveWorkbookInput(filepath=path))
     )
     return reply
 
@@ -114,19 +113,6 @@ def test_refusals(
     _assert_refused(call(path))
 
 
-def test_save_to_outside_output_is_refused_before_backup(
-    twb_path: Path, outside_twb: Path
-) -> None:
-    """An existing outside target is neither backed up nor overwritten."""
-    assert not _list_fields(str(twb_path)).startswith("Error")
-    before = outside_twb.read_bytes()
-
-    _assert_refused(_save(str(twb_path), str(outside_twb)))
-
-    assert outside_twb.read_bytes() == before
-    assert not list(outside_twb.parent.glob("*.bak"))
-
-
 def test_one_cache_entry_per_file(twb_path: Path) -> None:
     for spelling in ("sales.twb", "./sales.twb", str(twb_path)):
         assert not _list_fields(spelling).startswith("Error")
@@ -154,6 +140,10 @@ def test_windows_letter_case(tmp_path: Path) -> None:
 
     reply = _save(path)
     assert not reply.startswith("Error"), reply
+    assert zipfile.is_zipfile(tmp_path / "Sales.TWBX")
+    with zipfile.ZipFile(tmp_path / "Sales.TWBX") as archive:
+        root = etree.fromstring(archive.read("sales.twb"))
+    assert [c.get("formula") for c in root.iter("calculation")] == ["[Amount] * 2"]
 
 
 def test_no_project_folder(twb_path: Path) -> None:

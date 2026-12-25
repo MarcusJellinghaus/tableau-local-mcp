@@ -40,9 +40,14 @@ import-linter enforces these rules (`.importlinter`).
 - The changed-on-disk check compares the file's mtime and size (`_file_stamp`).
 - Archive entries are extracted only through the path `ZipFile.extract` returns, never by joining the
   raw entry name.
-- `tableau_save_workbook` writes it to disk, after a `.bak` backup by default; the output keeps the
-  workbook's extension. For a `.twbx` (a ZIP) it rebuilds the archive from the source workbook, replaces
-  the `.twb` entry it read and copies all other entries unchanged.
+- `tableau_save_workbook` writes through `_save_workbook_to_disk` (`workbook_io.py`), atomically. It
+  checks that the file is unchanged on disk and writable, then builds the complete file as a temp
+  file in the workbook's folder (`fsync`, original file mode). It checks the disk again, makes the
+  optional `.bak` (never overwriting one), then calls `os.replace`, and only then drops the cache
+  entry.
+- Only a failed disk check discards the edits; every other failure keeps them.
+- For a `.twbx` (a ZIP) it rebuilds the archive from the source workbook, replaces the `.twb` entry
+  it read and copies all other entries unchanged.
 - Hyper tools run SQL on `.hyper` extracts through the Tableau Hyper API, a local process.
 
 ## Rules
