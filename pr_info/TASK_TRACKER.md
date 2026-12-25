@@ -33,9 +33,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 2: Clean up `field_dependencies.py` — [step_2.md](./steps/step_2.md)
 
-- [ ] Implementation (probe confirms baseline, then type/lint clean-up of `field_dependencies.py`)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (probe confirms baseline, then type/lint clean-up of `field_dependencies.py`)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 3: Clean up `filters.py`, then remove the probe — [step_3.md](./steps/step_3.md)
 
