@@ -1,0 +1,26 @@
+# review-plan review log 1
+
+## Round 1 — 2026-12-25
+
+**Findings**:
+
+pr_info/steps/step_3.md:51 — high — The TESTS item names no deptry check, only "existing tests pass". The step's ALGORITHM requires "run deptry on src -> no issues", and steps 1 and 2 list their tool check under TESTS. Add: `run_deptry_check` reports no issues, or, if deptry is missing from `.venv`, the commit-message note from the Preconditions.
+
+pr_info/steps/step_5.md:86 — medium — The TESTS item relies on "the push run after this commit", but no step says who reads that run or how. The issue requires "All jobs pass on the push run" and does not hand that check to the user. The switch to uv install could break existing entries such as `file-size`. State that the implementer pushes and checks the run with `check_branch_status`, or move that check to step 6.
+
+pr_info/steps/step_6.md:86 — medium — Same gap: "the push run after this commit shows the coverage summary" is not an automated check the implementer runs. Nothing in the plan confirms that all jobs pass on the push run, which is the issue's first Test item.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_3.md TESTS section (around line 51), add the deptry check: `run_deptry_check` on src reports no issues; if deptry is missing from `.venv`, record the commit-message note described in the Preconditions instead.
+- In pr_info/steps/step_5.md TESTS section (around line 86), replace the reliance on 'the push run after this commit' with an explicit implementer action: push the branch and verify with `check_branch_status` that all CI jobs (including existing ones such as `file-size`) pass on the push run.
+- In pr_info/steps/step_6.md TESTS section (around line 86), add an explicit implementer action: push and verify with `check_branch_status` that all CI jobs pass on the push run and that the coverage summary is shown, satisfying the issue's 'All jobs pass on the push run' test item.
+
+**Changes**:
+
+applied
+applied
+applied
+applied
