@@ -83,7 +83,8 @@ returns `f"Error: {e}"`.
 ## ALGORITHM (`tableau_add_action`)
 
 ```
-reject non-empty unused inputs (url on filter/highlight, field_mappings on highlight); require
+reject non-empty unused inputs (url on filter/highlight, field_mappings on highlight or URL,
+  target_worksheets on URL); require
   target_worksheets for filter/highlight                              -> "Error: …"
 find dashboard case-insensitively among ./dashboards/dashboard        -> "Error: Dashboard … not found"
 map sources/targets case-insensitively to worksheet names, dedupe (dict.fromkeys)
@@ -94,7 +95,8 @@ action = _new_action(...); _add_source(...); _add_command(action, tsc:tsl-filter
 ```
 
 The URL branch keeps today's XML in this step, but gets the same checks first
-(`target_worksheets` non-empty → error; missing `url` → error before the tree changes).
+(`target_worksheets` non-empty → error; `field_mappings` non-empty → error, as for highlight, so
+mappings are never counted in a URL reply; missing `url` → error before the tree changes).
 
 ## DATA
 
@@ -122,6 +124,8 @@ worksheets `Sheet 1`, `Sheet 2`, `Sheet 3` (via `tableau_create_worksheet`) on d
 - source or target worksheet not on the dashboard → `Error`, cached tree unchanged.
 - `url` on filter/highlight, `field_mappings` on highlight, `target_worksheets` on URL → `Error`;
   empty list or mapping is no error.
+- URL action with `field_mappings={"Region": "Region"}` → reply starts with `Error`, cached tree
+  unchanged (fails before the change: today the action is written and the mappings counted).
 - duplicate sources (`["Sheet 1", "sheet 1"]`) → single-sheet form.
 - sheet name with a comma that would go into `exclude` → `Error`.
 - unknown dashboard, unknown worksheet, missing targets, duplicate name: reply starts with `Error`.

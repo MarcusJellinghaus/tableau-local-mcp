@@ -70,7 +70,8 @@ For dashboard `D`, `{"Region": "Order Date"}` on `federated.sales`:
 - unknown source field, unknown target field → `Error`, cached tree unchanged.
 - non-string key or value (e.g. `{"Region": 1}`) → `Error`.
 - target sheets on different datasources → `Error` (add a second datasource and a worksheet on it
-  to the fixture workbook in the test).
+  to the fixture workbook in the test, and place that worksheet on dashboard `Dash`, so the test
+  reaches the `_side_datasource` check and not the "not on dashboard" error).
 - empty mapping `{}` → no error, `special-fields=all` as without mappings.
 
 Slow or integration tests: none.

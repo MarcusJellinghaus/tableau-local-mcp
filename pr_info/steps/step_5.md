@@ -30,7 +30,8 @@ def _target_params(action: etree._Element) -> list[etree._Element]:
     tsc:tsl-navigate), params/param for nav-, edit-group- and edit-parameter-action."""
 
 def _exclude_items(action: etree._Element) -> list[str]:
-    """Names in the exclude param ([] when there is none)."""
+    """Names in the exclude param ([] when there is none): command/param for <action>,
+    params/param for nav-, edit-group- and edit-parameter-action (same places as _target_params)."""
 
 def _action_sheets(root: etree._Element, action: etree._Element
                    ) -> tuple[list[str] | None, list[str] | None]:
