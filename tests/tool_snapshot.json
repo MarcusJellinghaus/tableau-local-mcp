@@ -1532,6 +1532,9 @@
         "HyperTableInput": {
           "additionalProperties": false,
           "properties": {
+            "extract_name": {
+              "type": "string"
+            },
             "filepath": {
               "minLength": 1,
               "type": "string"
@@ -2416,6 +2419,9 @@
         "HyperQueryInput": {
           "additionalProperties": false,
           "properties": {
+            "extract_name": {
+              "type": "string"
+            },
             "filepath": {
               "minLength": 1,
               "type": "string"

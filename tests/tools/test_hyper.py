@@ -51,6 +51,27 @@ CREDIT_REPLY = (
     "**Total:** 1 table(s)\n\n"
     "_Use `tableau_describe_hyper_table` to see columns._"
 )
+DESCRIBE_REPLY = (
+    '# Table: `"public"."t"`\n\n'
+    "**Rows:** 50\n\n"
+    "| # | Column | Type | Nullable |\n"
+    "|---|--------|------|----------|\n"
+    '| 1 | "Credit Limit" | INT | Yes |\n\n'
+    "## Sample Data (first 3 rows)\n\n"
+    "| Credit Limit |\n"
+    "|---|\n"
+    "| 1 |\n"
+    "| 2 |\n"
+    "| 3 |"
+)
+QUERY_REPLY = (
+    "# Query Results\n\n"
+    "**Rows returned:** 1\n\n"
+    "| n |\n"
+    "|---|\n"
+    "| 50 |\n\n"
+    '**Query:** `SELECT COUNT(*) AS n FROM "public"."t"`'
+)
 
 
 @pytest.fixture
@@ -430,3 +451,143 @@ def test_list_headings_without_workbook_captions(
     assert f"## Extract: '{A}'" in lines, lines
     assert f"## Extract: '{B}'" in lines, lines
     assert "**Total:** 2 table(s)" in lines
+
+
+def _describe(run_tool: Callable[..., str], path: Path, **fields: str) -> str:
+    return run_tool(
+        tableau_describe_hyper_table, HyperTableInput, filepath=str(path), **fields
+    )
+
+
+def _query(run_tool: Callable[..., str], path: Path, sql: str, **fields: str) -> str:
+    return run_tool(
+        tableau_query_hyper, HyperQueryInput, filepath=str(path), sql=sql, **fields
+    )
+
+
+@pytest.fixture
+def two_tables_twbx(
+    tmp_path: Path,
+    make_hyper: Callable[..., Path],
+    make_twbx: Callable[..., Path],
+) -> Path:
+    """two.twbx: extract A holds "Extract"."Orders"(Amount), B holds "Extract"."People"(Age)."""
+    orders = make_hyper("a.hyper", "Orders", "Amount", [1, 2, 3])
+    people = make_hyper("b.hyper", "People", "Age", [40, 50])
+    return make_twbx(
+        tmp_path / "two.twbx",
+        {A: orders.read_bytes(), B: people.read_bytes()},
+        twb=LABELLED_TWB,
+    )
+
+
+@pytest.mark.parametrize(
+    ("entry", "table", "column"),
+    [(A, '"Extract"."Orders"', '"Amount"'), (B, '"Extract"."People"', '"Age"')],
+)
+def test_describe_each_extract_by_name(
+    entry: str,
+    table: str,
+    column: str,
+    two_tables_twbx: Path,
+    run_tool: Callable[..., str],
+) -> None:
+    reply = _describe(run_tool, two_tables_twbx, extract_name=entry)
+    assert reply.startswith(f"# Table: `{table}`"), reply
+    assert f"| 1 | {column} | INT | Yes |" in reply.splitlines(), reply
+
+
+@pytest.mark.parametrize(
+    ("entry", "sql", "expected"),
+    [
+        (A, 'SELECT SUM("Amount") AS s FROM "Extract"."Orders"', "| 6 |"),
+        (B, 'SELECT SUM("Age") AS s FROM "Extract"."People"', "| 90 |"),
+    ],
+)
+def test_query_each_extract_by_name(
+    entry: str,
+    sql: str,
+    expected: str,
+    two_tables_twbx: Path,
+    run_tool: Callable[..., str],
+) -> None:
+    reply = _query(run_tool, two_tables_twbx, sql, extract_name=entry)
+    assert expected in reply.splitlines(), reply
+
+
+def test_several_extracts_without_name_list_them(
+    two_tables_twbx: Path, run_tool: Callable[..., str]
+) -> None:
+    names = f"'{A}' (Orders), '{B}' (People)"
+    describe = _describe(run_tool, two_tables_twbx)
+    query = _query(run_tool, two_tables_twbx, "SELECT 1 AS one")
+
+    assert describe.startswith("Error describing table: ValueError:"), describe
+    assert names in describe, describe
+    assert query.startswith("Error executing query: ValueError:"), query
+    assert names in query, query
+    assert "**Hint:**" not in query, query
+
+
+def test_same_table_in_both_extracts_reads_the_chosen_one(
+    tmp_path: Path,
+    make_hyper: Callable[..., Path],
+    make_twbx: Callable[..., Path],
+    run_tool: Callable[..., str],
+) -> None:
+    """Both hold "Extract"."Extract"; each name reads its own rows."""
+    first = make_hyper("a.hyper", "Extract", "Value", [1, 2, 3])
+    second = make_hyper("b.hyper", "Extract", "Value", [10, 20])
+    path = make_twbx(
+        tmp_path / "two.twbx", {A: first.read_bytes(), B: second.read_bytes()}
+    )
+    sql = 'SELECT SUM("Value") AS s FROM "Extract"."Extract"'
+
+    for entry, rows, total in [(A, "3", "6"), (B, "2", "30")]:
+        describe = _describe(run_tool, path, extract_name=entry)
+        assert f"**Rows:** {rows}" in describe.splitlines(), describe
+        query = _query(run_tool, path, sql, extract_name=entry)
+        assert f"| {total} |" in query.splitlines(), query
+
+
+@pytest.mark.parametrize("fixture", ["two_tables_twbx", "rich_twbx_path"])
+def test_unknown_extract_name_lists_available(
+    fixture: str, request: pytest.FixtureRequest, run_tool: Callable[..., str]
+) -> None:
+    path: Path = request.getfixturevalue(fixture)
+    available = (
+        f"'{A}' (Orders), '{B}' (People)"
+        if fixture == "two_tables_twbx"
+        else "'Data/Extracts/rich.hyper'"
+    )
+    describe = _describe(run_tool, path, extract_name="nope.hyper")
+    query = _query(run_tool, path, "SELECT 1 AS one", extract_name="nope.hyper")
+
+    for reply in (describe, query):
+        assert reply.startswith("Error"), reply
+        assert "'nope.hyper'" in reply, reply
+        assert f"Available: {available}" in reply, reply
+
+
+def test_extract_name_for_hyper_file_is_an_error(
+    credit_limit_hyper: Path, run_tool: Callable[..., str]
+) -> None:
+    describe = _describe(
+        run_tool, credit_limit_hyper, schema_name="public", extract_name=A
+    )
+    query = _query(run_tool, credit_limit_hyper, "SELECT 1 AS one", extract_name=A)
+
+    for reply in (describe, query):
+        assert reply.startswith("Error"), reply
+        assert "extract_name applies only to a .twbx" in reply, reply
+
+
+def test_one_extract_replies_unchanged(
+    rich_twbx_path: Path, run_tool: Callable[..., str]
+) -> None:
+    """Without extract_name, one extract gives the replies from before extract_name existed."""
+    assert _describe(run_tool, rich_twbx_path, schema_name="public") == DESCRIBE_REPLY
+    assert (
+        _query(run_tool, rich_twbx_path, 'SELECT COUNT(*) AS n FROM "public"."t"')
+        == QUERY_REPLY
+    )

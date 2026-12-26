@@ -190,6 +190,13 @@ class HyperTableInput(BaseModel):
         default="Extract",
         description="Schema name (default: 'Extract', which is Tableau's default schema for extracts).",
     )
+    extract_name: str | None = Field(
+        default=None,
+        description=(
+            "Exact name of the .hyper inside a .twbx, as tableau_list_hyper_tables shows it. "
+            "If omitted, the only extract is used."
+        ),
+    )
 
     @field_validator("filepath")
     @classmethod
@@ -223,14 +230,18 @@ async def tableau_describe_hyper_table(params: HyperTableInput) -> str:
     Also returns the total row count and sample values for each column.
     Use this to understand the data structure before writing SQL queries.
 
+    A .twbx with several extracts needs extract_name; without it, the reply is
+    an error that lists the names.
+
     Args:
-        params (HyperTableInput): Contains filepath, optional table_name and schema_name.
+        params (HyperTableInput): Contains filepath, optional table_name,
+            schema_name and extract_name.
 
     Returns:
         str: Markdown table of column details with sample data.
     """
     try:
-        hyper_path = _resolve_hyper_path(params.filepath)
+        hyper_path = _resolve_hyper_path(params.filepath, params.extract_name)
 
         with (
             _get_hyper_process() as hyper,
@@ -331,6 +342,13 @@ class HyperQueryInput(BaseModel):
         ge=1,
         le=10000,
     )
+    extract_name: str | None = Field(
+        default=None,
+        description=(
+            "Exact name of the .hyper inside a .twbx, as tableau_list_hyper_tables shows it. "
+            "If omitted, the only extract is used."
+        ),
+    )
 
     @field_validator("filepath")
     @classmethod
@@ -379,13 +397,17 @@ async def tableau_query_hyper(params: HyperQueryInput) -> str:
     changed. At most 'limit' rows (default 100) are returned, even if the query has
     its own larger LIMIT.
 
+    A .twbx with several extracts needs extract_name; without it, the reply is
+    an error that lists the names.
+
     Examples:
         - SELECT "Category", SUM("Sales") as total FROM "Extract"."Extract" GROUP BY "Category"
         - SELECT "Customer Name", "Sales" FROM "Extract"."Extract" WHERE "Region" = 'West' ORDER BY "Sales" DESC
         - SELECT COUNT(*) FROM "Extract"."Extract" WHERE "Profit" < 0
 
     Args:
-        params (HyperQueryInput): Contains filepath, sql query, and row limit.
+        params (HyperQueryInput): Contains filepath, sql query, row limit and
+            optional extract_name.
 
     Returns:
         str: Query results as a Markdown table, plus row count and query info.
@@ -396,7 +418,7 @@ async def tableau_query_hyper(params: HyperQueryInput) -> str:
         if reason:
             return f"Error: query refused: {reason}"
 
-        hyper_path = _resolve_hyper_path(params.filepath)
+        hyper_path = _resolve_hyper_path(params.filepath, params.extract_name)
 
         # Second layer behind _check_sql: Hyper itself refuses files outside the copy's
         # folder. If Hyper does not start with these settings, the query does not run.
