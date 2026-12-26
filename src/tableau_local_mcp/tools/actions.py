@@ -1,20 +1,27 @@
 """MCP tools for workbook actions."""
 
 import os
-import uuid
 from typing import Any
 
 from lxml import etree
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from tableau_local_mcp.action_xml import (
+    _action_info,
+    _add_command,
+    _add_source,
+    _dashboard_sheets,
+    _join_exclude,
+    _new_action,
+    _workbook_actions,
+)
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.workbook_io import (
     _parse_workbook,
     _parse_workbook_for_edit,
     _store_workbook,
 )
-from tableau_local_mcp.xml_helpers import _action_info
 
 
 class AddActionInput(BaseModel):
@@ -106,6 +113,65 @@ class AddActionInput(BaseModel):
         return v
 
 
+def _check_unused_inputs(params: AddActionInput) -> str | None:
+    """Reject inputs the action type does not use, and require the ones it needs.
+
+    An empty list or mapping counts as not given.
+
+    Returns:
+        An ``Error …`` reply, or None when the inputs fit the action type.
+    """
+    kind = params.action_type
+    if kind == "url":
+        if params.target_worksheets:
+            return "Error: target_worksheets is not used by URL actions; omit it."
+        if params.field_mappings:
+            return "Error: field_mappings is not used by URL actions; omit it."
+        if not params.url:
+            return "Error: 'url' is required for URL actions."
+        return None
+    if params.url:
+        return f"Error: url is not used by {kind} actions; omit it."
+    if kind == "highlight" and params.field_mappings:
+        return "Error: field_mappings is not used by highlight actions; omit it."
+    if not params.target_worksheets:
+        return f"Error: target_worksheets is required for {kind} actions."
+    return None
+
+
+def _resolve_sheets(
+    root: etree._Element,
+    role: str,
+    names: list[str],
+    dashboard: str,
+    dashboard_sheets: list[str],
+) -> list[str] | str:
+    """Map worksheet names case-insensitively to the workbook's, without duplicates.
+
+    ``role`` ("Source" or "Target") names the input in error replies.
+
+    Returns:
+        The worksheet names as the workbook spells them, in input order, or an
+        ``Error …`` reply for a name that is no worksheet or not on the dashboard.
+    """
+    existing = {
+        ws.get("name", "").lower(): ws.get("name", "")
+        for ws in root.findall("./worksheets/worksheet")
+    }
+    actual: list[str] = []
+    for name in names:
+        found = existing.get(name.lower())
+        if found is None:
+            available = ", ".join(existing.values()) or "(none)"
+            return f"Error: {role} worksheet '{name}' not found. Available: {available}"
+        if found not in dashboard_sheets:
+            return (
+                f"Error: {role} worksheet '{found}' is not on dashboard '{dashboard}'."
+            )
+        actual.append(found)
+    return list(dict.fromkeys(actual))
+
+
 @mcp.tool(
     name="tableau_add_action",
     annotations=ToolAnnotations(
@@ -121,16 +187,21 @@ async def tableau_add_action(params: AddActionInput) -> str:
 
     Creates action XML matching Tableau's internal schema:
       <action caption="..." name="[ActionN_GUID]">
-        <activation auto-clear="true" type="on-select|on-hover"/>
-        <source dashboard="..." type="sheet" worksheet="..."/>
-        <link .../> (optional, for filter field mappings)
+        <activation auto-clear="true" type="on-select|on-hover|explicit"/>
+        <source dashboard="..." type="sheet" worksheet="..."/>  (one source sheet)
+        <source dashboard="..." type="sheet">                   (several)
+          <exclude-sheet name="..."/>  (each dashboard sheet not a source)
+        </source>
         <command command="tsc:tsl-filter|tsc:brush">
+          <param name="exclude" value="..."/>  (dashboard sheets not targets)
+          <param name="special-fields" value="all"/>  (or field-captions)
           <param name="target" value="DashboardName"/>
-          <param name="special-fields" value="all"/> (or field-captions/exclude)
         </command>
       </action>
 
-    Call tableau_save_workbook afterwards to persist.
+    Every source and target must be a worksheet on the dashboard. All inputs
+    are checked before the workbook changes. Call tableau_save_workbook
+    afterwards to persist.
 
     Args:
         params: Contains filepath, dashboard_name, action_name, action_type,
@@ -143,182 +214,80 @@ async def tableau_add_action(params: AddActionInput) -> str:
     try:
         tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
+        error = _check_unused_inputs(params)
+        if error:
+            return error
 
-        # Validate dashboard exists
-        target_db = None
-        db_name_actual = ""
-        for db in root.findall(".//dashboard"):
-            if db.get("name", "").lower() == params.dashboard_name.lower():
-                target_db = db
-                db_name_actual = db.get("name", "")
-                break
+        dashboards = root.findall("./dashboards/dashboard")
+        target_db = next(
+            (
+                db
+                for db in dashboards
+                if db.get("name", "").lower() == params.dashboard_name.lower()
+            ),
+            None,
+        )
         if target_db is None:
-            available = [db.get("name", "?") for db in root.findall(".//dashboard")]
-            return f"Dashboard '{params.dashboard_name}' not found. Available: {', '.join(available)}"
+            available = ", ".join(db.get("name", "?") for db in dashboards)
+            return (
+                f"Error: Dashboard '{params.dashboard_name}' not found."
+                f" Available: {available or '(none)'}"
+            )
+        db_name_actual = target_db.get("name", "")
+        dashboard_sheets = _dashboard_sheets(root, target_db)
 
-        # Validate source worksheets exist
-        existing_ws = {
-            ws.get("name", "").lower(): ws.get("name", "")
-            for ws in root.findall(".//worksheet")
-        }
-        source_ws_actual = []
-        for src in params.source_worksheets:
-            if src.lower() not in existing_ws:
-                return f"Source worksheet '{src}' not found. Available: {', '.join(existing_ws.values())}"
-            source_ws_actual.append(existing_ws[src.lower()])
+        source_ws_actual = _resolve_sheets(
+            root, "Source", params.source_worksheets, db_name_actual, dashboard_sheets
+        )
+        if isinstance(source_ws_actual, str):
+            return source_ws_actual
+        target_ws_actual = _resolve_sheets(
+            root,
+            "Target",
+            params.target_worksheets or [],
+            db_name_actual,
+            dashboard_sheets,
+        )
+        if isinstance(target_ws_actual, str):
+            return target_ws_actual
 
-        target_ws_actual = []
-        if params.action_type in ("filter", "highlight"):
-            if not params.target_worksheets:
-                return (
-                    f"target_worksheets is required for {params.action_type} actions."
+        if any(
+            a.get("caption", "").lower() == params.action_name.lower()
+            for a in _workbook_actions(root)
+        ):
+            return f"Error: An action named '{params.action_name}' already exists."
+
+        if params.action_type == "url":
+            action = _new_action(root, params.action_name, params.activation)
+            for src_ws in source_ws_actual:
+                etree.SubElement(
+                    action,
+                    "source",
+                    dashboard=db_name_actual,
+                    type="sheet",
+                    worksheet=src_ws,
                 )
-            for tgt in params.target_worksheets:
-                if tgt.lower() not in existing_ws:
-                    return f"Target worksheet '{tgt}' not found. Available: {', '.join(existing_ws.values())}"
-                target_ws_actual.append(existing_ws[tgt.lower()])
-
-        # Check for duplicate action name
-        for existing_action in root.findall(".//action"):
-            if existing_action.get("caption", "").lower() == params.action_name.lower():
-                return f"Error: An action named '{params.action_name}' already exists."
-
-        # Find or create <actions> element
-        actions_elem = root.find("actions")
-        if actions_elem is None:
-            actions_elem = etree.SubElement(root, "actions")
-
-        # Generate unique action name in Tableau's bracket format: [ActionN_GUID]
-        guid = uuid.uuid4().hex.upper()
-        existing_nums = []
-        for a in root.findall(".//action"):
-            n = a.get("name", "")
-            if n.startswith("[Action"):
-                try:
-                    num = int(n.split("_")[0].replace("[Action", ""))
-                    existing_nums.append(num)
-                except (ValueError, IndexError):
-                    pass
-        next_num = max(existing_nums, default=0) + 1
-        internal_name = f"[Action{next_num}_{guid}]"
-
-        # Build action element with correct schema
-        action = etree.SubElement(actions_elem, "action")
-        action.set("caption", params.action_name)
-        action.set("name", internal_name)
-
-        # Child 1: <activation>
-        activation_elem = etree.SubElement(action, "activation")
-        activation_elem.set("auto-clear", "true")
-        activation_elem.set("type", params.activation)
-
-        # Determine command type and build structure
-        if params.action_type == "filter":
-            # Child 2: <source> — one per source worksheet
-            for src_ws in source_ws_actual:
-                source_elem = etree.SubElement(action, "source")
-                source_elem.set("dashboard", db_name_actual)
-                source_elem.set("type", "sheet")
-                source_elem.set("worksheet", src_ws)
-
-            # Child 3 (optional): <link> for field mappings
-            # (complex filter links are typically generated by Tableau UI)
-
-            # Child 4: <command>
-            command_elem = etree.SubElement(action, "command")
-            command_elem.set("command", "tsc:tsl-filter")
-
-            # Determine exclude list (all worksheets in dashboard minus targets)
-            all_dashboard_ws = set()
-            for zone in target_db.findall(".//zone"):
-                zn = zone.get("name", "")
-                if zn:
-                    all_dashboard_ws.add(zn)
-            exclude_ws = sorted(
-                all_dashboard_ws - set(target_ws_actual) - set(source_ws_actual)
+            command_elem = etree.SubElement(
+                action, "command", command="tsc:tsl-navigate"
             )
-            if exclude_ws:
-                exclude_param = etree.SubElement(command_elem, "param")
-                exclude_param.set("name", "exclude")
-                exclude_param.set("value", ",".join(exclude_ws))
-
-            if params.field_mappings:
-                # Use field-captions param
-                captions = etree.SubElement(command_elem, "param")
-                captions.set("name", "field-captions")
-                captions.set("value", ",".join(params.field_mappings.keys()))
-            else:
-                # Default: all fields
-                special = etree.SubElement(command_elem, "param")
-                special.set("name", "special-fields")
-                special.set("value", "all")
-
-            target_param = etree.SubElement(command_elem, "param")
-            target_param.set("name", "target")
-            target_param.set("value", db_name_actual)
-
-        elif params.action_type == "highlight":
-            # Highlight actions use tsc:brush command
-            # <source> — can specify dashboard-level or worksheet-level
-            if len(source_ws_actual) == 1:
-                source_elem = etree.SubElement(action, "source")
-                source_elem.set("dashboard", db_name_actual)
-                source_elem.set("type", "sheet")
-                source_elem.set("worksheet", source_ws_actual[0])
-            else:
-                # Multiple sources: use dashboard-level source with exclude-sheet
-                source_elem = etree.SubElement(action, "source")
-                source_elem.set("dashboard", db_name_actual)
-                source_elem.set("type", "sheet")
-
-            # <command>
-            command_elem = etree.SubElement(action, "command")
-            command_elem.set("command", "tsc:brush")
-
-            # Determine exclude list (worksheets NOT targeted)
-            all_dashboard_ws = set()
-            for zone in target_db.findall(".//zone"):
-                zn = zone.get("name", "")
-                if zn:
-                    all_dashboard_ws.add(zn)
-            exclude_ws = sorted(
-                all_dashboard_ws - set(target_ws_actual) - set(source_ws_actual)
-            )
-            if exclude_ws:
-                exclude_param = etree.SubElement(command_elem, "param")
-                exclude_param.set("name", "exclude")
-                exclude_param.set("value", ",".join(exclude_ws))
-
-            # Use special-fields=all by default
-            special = etree.SubElement(command_elem, "param")
-            special.set("name", "special-fields")
-            special.set("value", "all")
-
-            target_param = etree.SubElement(command_elem, "param")
-            target_param.set("name", "target")
-            target_param.set("value", db_name_actual)
-
-        elif params.action_type == "url":
-            if not params.url:
-                return "Error: 'url' is required for URL actions."
-
-            for src_ws in source_ws_actual:
-                source_elem = etree.SubElement(action, "source")
-                source_elem.set("dashboard", db_name_actual)
-                source_elem.set("type", "sheet")
-                source_elem.set("worksheet", src_ws)
-
-            command_elem = etree.SubElement(action, "command")
-            command_elem.set("command", "tsc:tsl-navigate")
-            url_param = etree.SubElement(command_elem, "param")
-            url_param.set("name", "url")
-            url_param.set("value", params.url)
-            target_param = etree.SubElement(command_elem, "param")
-            target_param.set("name", "target")
-            target_param.set("value", "new")
-
+            etree.SubElement(command_elem, "param", name="url", value=params.url or "")
+            etree.SubElement(command_elem, "param", name="target", value="new")
         else:
-            return f"Error: Unknown action_type '{params.action_type}'. Use 'filter', 'highlight', or 'url'."
+            exclude = _join_exclude(
+                sorted(set(dashboard_sheets) - set(target_ws_actual))
+            )
+            action = _new_action(root, params.action_name, params.activation)
+            _add_source(action, db_name_actual, dashboard_sheets, source_ws_actual)
+            _add_command(
+                action,
+                "tsc:tsl-filter" if params.action_type == "filter" else "tsc:brush",
+                db_name_actual,
+                exclude,
+                [str(key) for key in params.field_mappings]
+                if params.field_mappings
+                else None,
+            )
+        internal_name = action.get("name", "")
 
         result = (
             f"Successfully added {params.action_type} action:\n\n"
@@ -340,6 +309,8 @@ async def tableau_add_action(params: AddActionInput) -> str:
         _store_workbook(params.filepath, tree)
         return result
 
+    except ValueError as e:
+        return f"Error: {e}"
     except Exception as e:
         return f"Error adding action: {type(e).__name__}: {e}"
 
@@ -414,7 +385,7 @@ async def tableau_remove_action(params: RemoveActionInput) -> str:
         available = []
         for action in root.findall(".//action"):
             available.append(action.get("caption", action.get("name", "?")))
-        return f"Action '{params.action_name}' not found. Available: {', '.join(available) if available else '(none)'}"
+        return f"Error: Action '{params.action_name}' not found. Available: {', '.join(available) if available else '(none)'}"
 
     except Exception as e:
         return f"Error removing action: {type(e).__name__}: {e}"

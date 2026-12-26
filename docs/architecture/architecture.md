@@ -24,13 +24,14 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 - `xml_helpers.py`: shared XML lookups, the field matcher `_ref_matches_field`, `_insert_in_ds_order`
   and `_insert_after_last`
 - `dashboard_xml.py`: dashboard lookups and zone, size, title and filter helpers
+- `action_xml.py`: building workbook actions and reading what they refer to
 - `models_common.py`: input models shared by several tools
 
 `schemas/` holds Tableau's published XSD files for the `.twb` format; only the tests use them so far
 (source, license and limits: `schemas/README.md`).
 
 Imports run one way: `server` → `tools` → core modules, `hyper_engine` → `workbook_io` → `state`,
-`dashboard_xml` → `xml_helpers`.
+`dashboard_xml` → `xml_helpers`, `action_xml` → `xml_helpers`.
 Tool modules don't import `server` or each other. No core module imports `server` or `tools`.
 import-linter enforces these rules (`.importlinter`).
 
