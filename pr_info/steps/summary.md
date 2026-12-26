@@ -20,13 +20,15 @@ only uses of that exact element. `tableau_analyze_visuals` lists the measures be
     where it stands. Places come from **one flat table** (`_PLACES`, tag → place and
     role); an element not in the table gives `other: <tag>`;
   - the **query** `_find_uses(root, ds, elem) -> list[_Use]`: filters the scan for one
-    field, parameter or set (by datasource and stored name, never by caption), adds the
+    field, parameter or set (by datasource and stored name, never by caption; the name
+    comes from the `_Field` whose `elem` is the element, so raw columns and
+    metadata-records work too), adds the
     indirect uses by following the scanned references of formulas, bins, groups and
     sets (visited set, no second walk);
   - Measure Values: `_measure_values(root, ws)` and `_instance_label(...)`, shared with
     `tableau_analyze_visuals`.
   - Split rule: only if the module passes 600 lines, the place table and owner rules move
-    to a module of plain XML rules in the lowest layer (checked in step 8).
+    to a module of plain XML rules in the lowest layer (checked in step 9).
 - **Result type** `_Use(role, kind, name, place, direct, via)`; roles `use`,
   `describes`, `organised in`.
 - **Field / set with the same internal name**: every reference carries an owner flag:
@@ -74,13 +76,14 @@ Modified:
 ## Steps
 
 1. Reference reading helpers, new module, layer and architecture line.
-2. Scan and direct uses (places, owners, skip rules, roles, set/field, captions,
-   custom SQL).
-3. Measure Values in the search.
-4. Indirect uses.
-5. Tool rewrite: input, lookup, errors, reply.
-6. One parametrised test per place: sheet places.
-7. One parametrised test per place: datasource places.
-8. One parametrised test per place: dashboard, story and workbook places (and the
+2. Scan and direct uses (owners, context datasources, places, skip rules, roles).
+3. Special references (set/field owner rule, captions and placeholders, custom SQL,
+   Measure Names members, `slices`, nested worksheets).
+4. Measure Values in the search.
+5. Indirect uses.
+6. Tool rewrite: input, lookup, errors, reply.
+7. One parametrised test per place: sheet places.
+8. One parametrised test per place: datasource places.
+9. One parametrised test per place: dashboard, story and workbook places (and the
    module split, if `field_uses.py` passes 600 lines).
-9. `tableau_analyze_visuals` lists the measures behind `[Multiple Values]`.
+10. `tableau_analyze_visuals` lists the measures behind `[Multiple Values]`.

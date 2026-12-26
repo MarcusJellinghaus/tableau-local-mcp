@@ -1,0 +1,47 @@
+# Step 10: Measures behind Multiple Values in tableau_analyze_visuals
+
+## LLM prompt
+
+Read `pr_info/steps/summary.md` and this file. Implement step 10 only: in
+`src/tableau_local_mcp/tools/analysis_visuals.py`, add the measures behind
+`[Multiple Values]` to its encoding entry. Nothing else in the reply changes. Write the
+tests first, then the code. One commit.
+
+## WHERE
+
+- `src/tableau_local_mcp/tools/analysis_visuals.py`
+- `tests/tools/test_analysis_visuals.py`
+
+## WHAT
+
+- `_analyze_worksheet(ws)` sets `info["measure_values"]: list[str]` from
+  `_measure_values(root, ws)` and `_instance_label`, with `root = ws.getroottree().getroot()`.
+- `_format_visual_analysis`: an encoding entry that ends with `[Multiple Values]` is
+  followed by ` (SUM(Amount), row count)`.
+
+## HOW
+
+Import `_measure_values`, `_instance_label` from `tableau_local_mcp.field_uses`.
+
+## ALGORITHM
+
+```
+labels = [_instance_label(root, ds, inst) for ds, inst in _measure_values(root, ws)]
+if labels: info["measure_values"] = labels
+in the encodings loop: text = f"`{f}`"; if f ends with "[Multiple Values]" and labels:
+    text += f" ({', '.join(labels)})"
+```
+
+## DATA
+
+Encoding line, e.g. ``- **text:** `[federated.x].[Multiple Values]` (SUM(Amount), row count)``.
+
+## TESTS
+
+`tests/tools/test_analysis_visuals.py`:
+
+- The sample (`sample` fixture): "Sheet 1" shows `(SUM(Amount), row count)`.
+- A sheet with a Measure Names filter listing one measure shows only that one.
+- A sheet without Measure Values is unchanged.
+
+Slow or integration tests: none.

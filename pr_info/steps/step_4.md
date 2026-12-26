@@ -1,11 +1,12 @@
-# Step 4: Indirect uses
+# Step 4: Measure Values in the search
 
 ## LLM prompt
 
-Read `pr_info/steps/summary.md` and this file. Implement step 4 only: `_find_uses` in
-`src/tableau_local_mcp/field_uses.py` also returns the indirect uses, found through the
-same scan. Write the tests first, then the code. Update the `field_uses.py` bullet in
-`docs/architecture/architecture.md`. One commit.
+Read `pr_info/steps/summary.md` and this file. Implement step 4 only: add
+`_measure_values` and `_instance_label` to `src/tableau_local_mcp/field_uses.py` and let
+the scan report the measures shown through Measure Values. Write the tests first, then
+the code. Update the `field_uses.py` bullet in `docs/architecture/architecture.md`. One
+commit.
 
 ## WHERE
 
@@ -15,35 +16,50 @@ same scan. Write the tests first, then the code. Update the `field_uses.py` bull
 
 ## WHAT
 
-`_find_uses` keeps its signature; a private helper
-`_indirect(refs: list[_Ref], start: list[_Ref], target: etree._Element) -> list[_Use]`.
+```python
+def _measure_values(root: etree._Element, ws: etree._Element) -> list[tuple[str, str]]: ...
+def _instance_label(root: etree._Element, ds_name: str, instance: str) -> str: ...
+```
+
+## HOW
+
+`_scan` calls `_measure_values` for each direct child of `<worksheets>` and records one
+`_Ref` per measure: resolved with `_resolve_chain`, kind sheet, place
+`Measure Values (<aggregation>)`, the derivation in lower case, `None` as `as is`.
+On a sheet where `_measure_values` returns measures, the members of its Measure Names
+filter are no longer reported as `filter` (step 3); they appear as Measure Values only.
 
 ## ALGORITHM
 
 ```
-queue = [r.field of the direct uses with role "use" and a field]; seen = {target, *queue}
-while queue: field = pop; key = (ds name of field, field name); via = caption of field
-    for r in refs with r.key == key, r.owner != "set" unless field is a group, role "use":
-        if r.field is None: indirect.append(replace(r.use, direct=False, via=via))
-        elif r.field not in seen: seen.add(r.field); queue.append(r.field)
-return direct + indirect without repeats
+_measure_values(root, ws):
+    if no chain in rows, cols or pane encodings ends with "[Multiple Values]": return []
+    members = member groupfilters of the view filters on "[:Measure Names]" (quotes stripped)
+    if members: return [(ds, instance) of each member]
+    candidates = quantitative column-instances in the sheet's datasource-dependencies
+    used = chains in rows, cols, pane encodings, view filters and sorts
+    return the candidates not in used, as (ds name, instance name)
 ```
 
-The scan runs once per `_find_uses` call; the walk only reads its result.
+`_instance_label`: look the instance up in `_instance_columns`; the column's field with
+`datatype='table'` → `row count`; derivation `None` → caption; else
+`DERIVATION(caption)`, e.g. `SUM(Amount)`.
 
 ## DATA
 
-Indirect `_Use` entries have `direct=False` and `via` = caption of the field the place
-uses itself.
+`_measure_values` returns `[(ds name, bracketed instance name), ...]` in file order.
 
 ## TESTS
 
 `tests/test_field_uses.py`:
 
-- Two levels: Amount → Net → Net2; sheet N1 shows Net, N2 shows Net2. Amount's indirect
-  uses: N1 via Net, N2 via Net2.
-- A cycle (A uses B, B uses A) ends.
-- A sheet that uses the field directly and through a formula keeps both entries (the
-  tool drops the indirect one).
+- With a Measure Names filter listing `sum:Amount:qk`: only that measure; Amount gets
+  `Measure Values (sum)` on the sheet; the filter member is not also reported as filter.
+- Without a filter: the quantitative instances no shelf, encoding, filter or sort uses.
+- The sample (a 26.3 copy of `demo.twbx` built in the test from
+  `llm_test_setups.SAMPLE` and `_edit`, as the `sample` fixture of
+  `tests/tools/conftest.py` does; that fixture isn't reachable from `tests/`): `_measure_values` of
+  "Sheet 1" labels as `SUM(Amount)` and `row count`; `_find_uses` for Amount is not empty.
+- A sheet without `[Multiple Values]` gives [].
 
 Slow or integration tests: none.
