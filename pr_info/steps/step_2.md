@@ -10,7 +10,7 @@ whole suite pass. One commit for the step.
 
 - `src/tableau_local_mcp/workbook_io.py`: `_twb_entry_name`
 - `src/tableau_local_mcp/hyper_engine.py`: `_extract_names`
-- Tests: `tests/test_file_types.py`
+- Tests: `tests/test_workbook_io.py`, `tests/test_hyper_engine.py`
 
 ## WHAT
 
@@ -34,11 +34,13 @@ the stored names (e.g. `["Data/X.HYPER"]`).
 
 ## TESTS
 
-- `tests/test_file_types.py`:
-  - a `.twbx` whose only `.twb` entry is `DEMO.TWB` (holding `MINIMAL_TWB` from `conftest`) is
-    read: `tableau_list_fields(DatasourceSelector(filepath=...))` contains `Amount`
-  - a `.twbx` with an entry `Data/X.HYPER` (any bytes): `hyper_engine._extract_names(path)`
-    returns `["Data/X.HYPER"]`
+- `tests/test_workbook_io.py`: a `.twbx` whose only `.twb` entry is `DEMO.TWB` (holding
+  `MINIMAL_TWB` from `conftest`) is read: `tableau_list_fields(DatasourceSelector(filepath=...))`
+  contains `Amount`. The archive itself has a lower-case name, e.g. `demo.twbx`: the
+  case-sensitive `DatasourceSelector` filepath validator is still present in this step, and the
+  test must reach `_twb_entry_name` instead of failing at validation.
+- `tests/test_hyper_engine.py`: a `.twbx` with an entry `Data/X.HYPER` (any bytes):
+  `hyper_engine._extract_names(str(path))` returns `["Data/X.HYPER"]`
 - Exercised by: `tests/test_save_workbook.py`, `tests/test_damaged_files.py`,
   `tests/test_hyper_engine.py`, `tests/tools/test_hyper_extracts.py`. Slow or integration
   groups: none.

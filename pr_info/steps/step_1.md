@@ -12,7 +12,7 @@ whole suite pass. One commit for the step.
 - `src/tableau_local_mcp/hyper_engine.py`
 - `src/tableau_local_mcp/tools/hyper.py`
 - `docs/architecture/architecture.md`
-- Tests: `tests/test_file_types.py` (new), `tests/test_project_dir.py`, `tests/test_hyper_engine.py`
+- Tests: `tests/test_workbook_io.py` (new), `tests/test_project_dir.py`, `tests/test_hyper_engine.py`
 
 ## WHAT
 
@@ -74,11 +74,15 @@ return resolved
   - `missing.TWBX` → the message contains neither `is not a` nor `is a backup`
     (it fails later, e.g. "File not found")
   - an existing `demo.twbx.20261224_190500.bak` → message equals the backup message
-- `tests/test_file_types.py` (new), on `_check_path` directly:
+- `tests/test_workbook_io.py` (new, mirrors `workbook_io.py`), on `_check_path` directly:
   - refused, exact message: `demo` (no extension) and a folder `sub` with the workbook types;
     `demo.twb` with `_HYPER_TYPES` → `is not an extract`
   - accepted (no raise): `UPPER.TWB`, `UPPER.TWBX` with the workbook types; `CREDIT.HYPER`,
     `UPPER.TWBX` with `_HYPER_TYPES`
+  - Windows only (`@pytest.mark.skipif(sys.platform != "win32", ...)`, like
+    `test_windows_letter_case`), showing that the type is read from the resolved path: an
+    existing file `ok.TWB` passed as `ok.TWB.` is accepted; an existing `ok.csv` passed as
+    `ok.CSV.` is refused with the message naming `'ok.CSV.'`, the spelling the caller gave
 - `tests/test_hyper_engine.py`: `test_hyper_file_resolves_to_itself_without_entry` calls
   `_check_path(str(path), _HYPER_TYPES)`.
 - Exercised by: `tests/test_project_dir.py`, `tests/test_hyper_engine.py`,

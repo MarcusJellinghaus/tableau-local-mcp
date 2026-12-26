@@ -14,7 +14,8 @@ whole suite pass. One commit for the step.
   `field_organization.py` (2), `filters.py` (1), `filters_datasource.py` (1), `formatting.py` (1),
   `groups_bins.py` (2), `hyper.py` (3), `parameters.py` (3), `sets.py` (3), `tooltips.py` (2),
   `workbook.py` (2), `worksheets_create.py` (1), `worksheets_manage.py` (1)
-- Tests: `tests/test_project_dir.py`, `tests/test_file_types.py`, `tests/test_mcp_client.py`
+- Tests: `tests/test_project_dir.py`, `tests/tools/test_workbook.py`, `tests/tools/test_hyper.py`,
+  `tests/test_mcp_client.py`
 
 ## WHAT
 
@@ -54,16 +55,16 @@ every workbook tool.
 - `tests/test_project_dir.py`: new `test_no_input_model_validates_filepath`: for every model of
   `_filepath_tools()`, no entry of `model.__pydantic_decorators__.field_validators` lists
   `filepath` in its `info.fields`.
-- `tests/test_file_types.py`, through `model_validate`:
-  - edit and save under the upper-case spelling: copy
+- Through `model_validate`, each in the test module of the tool it calls:
+  - `tests/tools/test_workbook.py`: edit and save under the upper-case spelling: copy
     `tests/sample_workbooks/basic/demo.twbx` to `tmp_path / "UPPER.TWBX"` and keep a copy as
     the original; add a calculated field (`tableau_add_calculated_field`, formula
     `[Amount] * 2`); `tableau_save_workbook` with `filepath="UPPER.TWBX"` replies
     `Workbook saved`; `check_workbook(path, original)` from `tests/workbook_check.py` returns `[]`
-  - a Hyper tool accepts `.HYPER`: copy `session_credit_hyper` to `tmp_path / "CREDIT.HYPER"`;
+  - `tests/tools/test_hyper.py`: a Hyper tool accepts `.HYPER`: copy `session_credit_hyper` to `tmp_path / "CREDIT.HYPER"`;
     `tableau_list_hyper_tables(HyperFileInput.model_validate({"filepath": "CREDIT.HYPER"}))`
     lists table `t`
-  - a model without `str_strip_whitespace` strips the path:
+  - `tests/tools/test_workbook.py`: a model without `str_strip_whitespace` strips the path:
     `SetDatasourceCaptionInput.model_validate({"filepath": " a.twb ", ...}).filepath == "a.twb"`
 - `tests/test_mcp_client.py`: `test_validation_error_reaches_client` sends `{"filepath": ""}`.
 - Must keep passing: `test_rename_strips_the_filepath`, `tests/test_tool_snapshot.py`.
