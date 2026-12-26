@@ -1,0 +1,255 @@
+"""Field references given as tool input: split off the datasource they name and check it.
+
+A field may come as ``Amount``, ``sum:Amount:qk`` or in the long form a reply shows,
+``[federated.a].[sum:Amount:qk]``. These helpers split the datasource off, look the field
+up in one datasource and leave the rule which datasource is allowed to the caller.
+"""
+
+from collections.abc import Callable, Collection, Mapping
+from typing import Any
+
+from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
+
+from tableau_local_mcp.formula_text import (
+    _chain_names,
+    _escape_name,
+    _is_name_chain,
+    _qualifier_readings,
+    _split_chain,
+    _unbracket,
+)
+from tableau_local_mcp.xml_helpers import (
+    _PREFIX_TO_DERIVATION,
+    _ds_label,
+    _ref_datasource,
+    _resolve_field_full,
+)
+
+# The prefixes Tableau writes in front of the base prefix for its table calculation
+# types (Tableau Help, "Quick table calculations" and "Table calculation types"):
+# percent of total, percent difference, difference, running total, moving
+# calculation, rank by its tie mode, percentile. Only reorder accepts them.
+_TABLE_CALC_PREFIXES = frozenset(
+    {
+        "pcto",
+        "pcdf",
+        "diff",
+        "cum",
+        "win",
+        "rank",
+        "rank_dense",
+        "rank_modified",
+        "rank_unique",
+        "pctrank",
+    }
+)
+
+
+def _split_field_input(
+    root: etree._Element, text: str, ds: etree._Element
+) -> tuple[etree._Element | None, str]:
+    """Split the datasource off a field reference given as input.
+
+    The whole text is tried as a field of ``ds`` first, because a field's own name can
+    look like a long form (the object-id column ``[a].[b]``). Otherwise the first name of
+    a chain of two or more names is read as a datasource, by internal name or unique
+    caption; when it matches none, or several by caption, ``_ref_datasource`` raises
+    ToolFailure.
+
+    Returns:
+        (the datasource the text names, the field part), or (None, text) when it names none.
+    """
+    if _resolve_field_full(text, ds, ds.get("name", "")) is not None:
+        return None, text
+    split = _split_chain(text.strip())
+    if split is None:
+        return None, text
+    return _ref_datasource(root, split[0], text), split[1]
+
+
+def _other_ds_message(
+    text: str, named: etree._Element, ds: etree._Element, ds_param: bool
+) -> str:
+    """Describe a field of another datasource than the one the tool works on.
+
+    The advice to set ``datasource_name`` is left out for Parameters: a tool can't work
+    on that datasource.
+
+    Returns:
+        ``[Plan].[Amount] belongs to 'Plan', not 'Sales'.``, plus `` Set datasource_name.``
+        when ``ds_param`` is True.
+    """
+    message = f"{text} belongs to '{_ds_label(named)}', not '{_ds_label(ds)}'."
+    if ds_param and named.get("name") != "Parameters":
+        message += " Set datasource_name."
+    return message
+
+
+def _resolve_any_field(
+    root: etree._Element, text: str, ds: etree._Element
+) -> tuple[etree._Element, dict[str, Any] | None]:
+    """Look up a field in the datasource it names, else in ``ds``; any datasource is allowed.
+
+    An unknown datasource raises ToolFailure, as in ``_split_field_input``.
+
+    Returns:
+        (the datasource searched, the info of ``_resolve_field_full`` or None).
+    """
+    named, part = _split_field_input(root, text, ds)
+    target = ds if named is None else named
+    return target, _resolve_field_full(part, target, target.get("name", ""))
+
+
+def _resolve_sheet_field(
+    root: etree._Element, text: str, ds: etree._Element, *, ds_param: bool
+) -> dict[str, Any] | None:
+    """Look up a field of ``ds``, the one datasource the tool works on.
+
+    ``ds_param`` tells whether the tool has a ``datasource_name`` parameter, which the
+    message for another datasource then suggests.
+
+    Returns:
+        The info of ``_resolve_field_full``; None for an unknown field, so the caller
+        keeps its own not-found message.
+
+    Raises:
+        ToolFailure: If the text names an unknown or another datasource, or the field's
+            prefix has no known derivation.
+    """
+    named, part = _split_field_input(root, text, ds)
+    if named is not None and named is not ds:
+        raise ToolFailure(_other_ds_message(text, named, ds, ds_param))
+    info = _resolve_field_full(part, ds, ds.get("name", ""))
+    if info is not None:
+        _check_prefix(text, info["prefix"])
+    return info
+
+
+def _check_prefix(
+    field: str, prefix: str, allowed: Collection[str] | None = None
+) -> None:
+    """Check that the field's prefix is one of ``allowed``.
+
+    By default these are the prefixes with a known derivation. Without one, the
+    dependency would be a column-instance whose name says e.g. 'Hour' while its
+    derivation says 'None'. A set is listed sorted in the message, so the text doesn't
+    depend on the hash order.
+
+    Raises:
+        ToolFailure: If the prefix is not in ``allowed``; the message says why.
+    """
+    if allowed is None:
+        allowed = _PREFIX_TO_DERIVATION
+    if prefix not in allowed:
+        names = list(allowed) if isinstance(allowed, Mapping) else sorted(allowed)
+        raise ToolFailure(
+            f"Field '{field}' has the unknown prefix '{prefix}'. "
+            f"Use: {', '.join(names)}"
+        )
+
+
+def _stored_parts(
+    root: etree._Element, own: etree._Element, column_ref: str
+) -> tuple[etree._Element, str]:
+    """Split a stored filter or sort reference into its datasource and the rest.
+
+    A reference without a datasource part of the workbook, such as a datasource filter's
+    ``[Amount]``, belongs to ``own``.
+
+    Returns:
+        (the datasource, the rest), e.g. (Plan, ``[sum:Amount:qk]``) for
+        ``[federated.b].[sum:Amount:qk]``; (``own``, ``column_ref``) otherwise.
+    """
+    split = _split_chain(column_ref)
+    if split is not None:
+        wanted = _unbracket(split[0])
+        for ds in root.findall("./datasources/datasource"):
+            if ds.get("name") == wanted:
+                return ds, split[1]
+    return own, column_ref
+
+
+def _name_key(name: str) -> str:
+    """Bring a bracketed name into the form names are compared in.
+
+    A one-name chain loses a leading ``:`` inside its brackets, as Tableau's
+    ``[:Measure Names]``; the case is ignored.
+
+    Returns:
+        The name, bracketed and in lower case.
+    """
+    if _is_name_chain(name) and len(_chain_names(name)) == 1:
+        name = _escape_name(_unbracket(name).lstrip(":"))
+    return name.lower()
+
+
+def _fallback_name(part: str) -> str:
+    """Return the bracketed name of an input that is no field, compared as text.
+
+    Returns:
+        ``Foo`` and ``[Foo]`` as ``[Foo]``; a chain of several names unchanged.
+    """
+    text = part.strip()
+    if _is_name_chain(text):
+        if len(_chain_names(text)) > 1:
+            return text
+        text = _unbracket(text)
+    return _escape_name(text)
+
+
+def _field_matcher(
+    root: etree._Element,
+    own: etree._Element,
+    field_name: str,
+    *,
+    own_only: bool = False,
+) -> Callable[[str], bool]:
+    """Build a test whether a stored filter or sort reference names the input field.
+
+    ``own`` is the sheet's datasource, or the one whose filters are removed. The input
+    is read once, so an unknown datasource raises before anything is removed. A
+    datasource the input names must be the stored one. A plain name is looked up in the
+    datasource of each stored reference and matches any derivation, however many
+    prefixes; ``prefix:name:suffix`` matches only that exact form, and without a
+    datasource only in ``own``. Case is ignored.
+
+    Returns:
+        A function that takes a stored column reference and tells whether it matches.
+
+    Raises:
+        ToolFailure: If the input names an unknown datasource, or, with ``own_only``,
+            another datasource than ``own``.
+    """
+    named, part = _split_field_input(root, field_name, own)
+    if own_only and named is not None and named is not own:
+        raise ToolFailure(_other_ds_message(field_name, named, own, True))
+    qualified = bool(_qualifier_readings(part))
+
+    def matches(column_ref: str) -> bool:
+        stored_ds, rest = _stored_parts(root, own, column_ref)
+        if named is not None and stored_ds is not named:
+            return False
+        info = _resolve_field_full(part, stored_ds, "")
+        explicit = bool(info["explicit"]) if info is not None else qualified
+        if explicit and named is None and stored_ds is not own:
+            return False
+        if info is not None and info["explicit"]:
+            exact = str(info["qualified_name"])
+            if info["number"]:
+                exact = exact[:-1] + str(info["number"]) + "]"
+            return rest.lower() == exact.lower()
+        wanted = _name_key(
+            str(info["column_elem"].get("name", ""))
+            if info is not None
+            else _fallback_name(part)
+        )
+        if _name_key(rest) == wanted:
+            return True
+        chained = _is_name_chain(rest) and len(_chain_names(rest)) > 1
+        return any(
+            _name_key(r.name if chained else _escape_name(r.name)) == wanted
+            for r in _qualifier_readings(rest)
+        )
+
+    return matches

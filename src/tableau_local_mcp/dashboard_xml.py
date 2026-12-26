@@ -6,7 +6,8 @@ from collections.abc import Iterable
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
-from tableau_local_mcp.xml_helpers import _ref_matches_field
+from tableau_local_mcp.field_refs import _field_matcher
+from tableau_local_mcp.xml_helpers import _find_ws_datasource
 from tableau_local_mcp.xml_order import _DASHBOARD_ORDER, _insert_in_order
 
 
@@ -360,21 +361,20 @@ def _quick_filter_param(
     A quick filter must reference exactly the column the worksheet filters on, so
     its derivation (``none``, ``sum``, ``usr`` ...) and type (``nk``, ``ok``,
     ``qk``) are taken from that filter rather than guessed. The field is matched
-    with ``_ref_matches_field`` in the datasource the filter's column names.
+    with ``_field_matcher``, the sheet's datasource being its own.
 
     Returns:
         The filter's ``column``, such as ``[federated.sales].[none:Region:nk]``.
 
     Raises:
-        ToolFailure: If the worksheet doesn't filter on the field.
+        ToolFailure: If the field names an unknown datasource, or the worksheet
+            doesn't filter on the field.
     """
-    datasources = {
-        ds.get("name"): ds for ds in root.findall("./datasources/datasource")
-    }
+    own, _ = _find_ws_datasource(root, ws)
+    matches = _field_matcher(root, own, field_name)
     for filt in ws.findall("table/view/filter"):
         column = filt.get("column", "")
-        ds = datasources.get(column.split("].[", 1)[0].removeprefix("["))
-        if ds is not None and _ref_matches_field(ds, column, field_name):
+        if matches(column):
             return column
     raise ToolFailure(
         f"Worksheet '{ws.get('name', '')}' has no filter on '{field_name}'."

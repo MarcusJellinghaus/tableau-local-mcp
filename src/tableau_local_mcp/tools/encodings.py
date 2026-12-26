@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.dashboard_xml import _check_color
+from tableau_local_mcp.field_refs import _resolve_sheet_field
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import (
@@ -21,8 +22,8 @@ from tableau_local_mcp.worksheet_xml import (
     _worksheet_window,
 )
 from tableau_local_mcp.xml_helpers import (
+    _field_info,
     _find_ws_datasource,
-    _resolve_field_full,
     _table_style_rule,
 )
 from tableau_local_mcp.xml_order import _WORKBOOK_ORDER, _insert_in_order
@@ -132,7 +133,7 @@ async def tableau_add_encoding(params: AddEncodingInput) -> str:
 
     ds, ds_name = _find_ws_datasource(root, ws, params.datasource_name)
 
-    info = _resolve_field_full(params.field_name, ds, ds_name)
+    info = _resolve_sheet_field(root, params.field_name, ds, ds_param=True)
     if info is None:
         avail = [
             col.get("caption", "") or col.get("name", "").strip("[]")
@@ -144,11 +145,7 @@ async def tableau_add_encoding(params: AddEncodingInput) -> str:
             f"Available: {', '.join(avail[:20])}"
         )
     if agg is not None and info["column_elem"].get("role") == "measure":
-        info = _resolve_field_full(
-            f"{_AGG_PREFIX[agg]}:{info['internal_name']}:qk", ds, ds_name
-        )
-        if info is None:
-            raise ToolFailure(f"Field '{params.field_name}' not found.")
+        info = _field_info(info["column_elem"], ds_name, (_AGG_PREFIX[agg],), "qk")
     ref = info["qualified_ref"]
 
     pane = _first_pane(table)

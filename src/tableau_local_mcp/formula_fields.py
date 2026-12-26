@@ -22,7 +22,13 @@ from tableau_local_mcp.formula_text import (
     _split_formula,
     _unbracket,
 )
-from tableau_local_mcp.xml_helpers import _field_candidates, _field_column, _own_columns
+from tableau_local_mcp.xml_helpers import (
+    _ds_label,
+    _field_candidates,
+    _field_column,
+    _own_columns,
+    _ref_datasource,
+)
 
 _PARAMETERS = "Parameters"
 
@@ -133,15 +139,6 @@ def _match(fields: list[_Field], ref: str) -> list[_Field]:
     return []
 
 
-def _ds_label(ds: etree._Element) -> str:
-    """Return the caption of a datasource, or its internal name when it has none.
-
-    Returns:
-        The name a reply shows for the datasource.
-    """
-    return ds.get("caption", "") or ds.get("name", "")
-
-
 def _parameters_ds(root: etree._Element) -> etree._Element | None:
     """Return the workbook's Parameters datasource.
 
@@ -152,34 +149,6 @@ def _parameters_ds(root: etree._Element) -> etree._Element | None:
         if ds.get("name") == _PARAMETERS:
             return ds
     return None
-
-
-def _ref_datasource(root: etree._Element, part: str, ref: str) -> etree._Element:
-    """Find the datasource the first part of a reference chain names.
-
-    Matched by exact internal name, or by a caption that exactly one datasource has.
-
-    Returns:
-        The top-level datasource element.
-
-    Raises:
-        ToolFailure: If no datasource or several by caption match.
-    """
-    wanted = _unbracket(part)
-    all_ds = root.findall("./datasources/datasource")
-    for ds in all_ds:
-        if ds.get("name") == wanted:
-            return ds
-    by_caption = [ds for ds in all_ds if ds.get("caption") == wanted]
-    if len(by_caption) == 1:
-        return by_caption[0]
-    if by_caption:
-        names = ", ".join(_escape_name(ds.get("name", "")) for ds in by_caption)
-        raise ToolFailure(
-            f"{part} in {ref} matches several datasources: {names}. "
-            "Use the internal name."
-        )
-    raise ToolFailure(f"Unknown datasource {part} in {ref}.")
 
 
 def _parameter_hits(

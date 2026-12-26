@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.dashboard_xml import _check_color
+from tableau_local_mcp.field_refs import _resolve_sheet_field
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import (
@@ -21,7 +22,6 @@ from tableau_local_mcp.xml_helpers import (
     _build_shelf,
     _check_sheet_name,
     _find_datasource,
-    _resolve_field_full,
     _table_style_rule,
 )
 from tableau_local_mcp.xml_order import _WORKBOOK_ORDER, _insert_in_order
@@ -103,21 +103,20 @@ async def tableau_create_combo_chart(params: CreateComboChartInput) -> str:
     root = tree.getroot()
 
     ds, _ = _find_datasource(tree, params.datasource_name)
-    ds_name = ds.get("name", "")
 
     name = _check_sheet_name(root, params.worksheet_name)
 
     dims: list[dict[str, Any]] = []
     for dim in params.dimensions:
-        fd = _resolve_field_full(dim, ds, ds_name)
+        fd = _resolve_sheet_field(root, dim, ds, ds_param=True)
         if not fd:
             raise ToolFailure(f"Dimension field '{dim}' could not be resolved.")
         dims.append(fd)
 
-    m1 = _resolve_field_full(params.measure_1, ds, ds_name)
+    m1 = _resolve_sheet_field(root, params.measure_1, ds, ds_param=True)
     if not m1:
         raise ToolFailure(f"Measure '{params.measure_1}' could not be resolved.")
-    m2 = _resolve_field_full(params.measure_2, ds, ds_name)
+    m2 = _resolve_sheet_field(root, params.measure_2, ds, ds_param=True)
     if not m2:
         raise ToolFailure(f"Measure '{params.measure_2}' could not be resolved.")
 

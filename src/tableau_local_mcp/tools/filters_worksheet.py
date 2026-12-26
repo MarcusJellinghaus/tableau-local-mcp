@@ -6,6 +6,7 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
+from tableau_local_mcp.field_refs import _field_matcher, _resolve_sheet_field
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import (
@@ -16,10 +17,9 @@ from tableau_local_mcp.worksheet_xml import (
     _show_filter_box,
 )
 from tableau_local_mcp.xml_helpers import (
+    _field_info,
     _find_column_in_ds,
     _find_ws_datasource,
-    _ref_matches_field,
-    _resolve_field_full,
 )
 from tableau_local_mcp.xml_order import (
     _VIEW_PRECEDING,
@@ -377,10 +377,9 @@ async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
         )
 
     ds_elem = _pick_datasource(root, params.datasource_name)
-    ds_name = ds_elem.get("name", "")
 
     # Resolve the field
-    info = _resolve_field_full(params.field_name, ds_elem, ds_name)
+    info = _resolve_sheet_field(root, params.field_name, ds_elem, ds_param=True)
     if info is None:
         raise ToolFailure(
             f"Could not resolve field '{params.field_name}' in datasource."
@@ -454,11 +453,10 @@ async def tableau_remove_worksheet_filter(params: RemoveWorksheetFilterInput) ->
     ws = _find_worksheet(root, params.worksheet_name)
     ds, _ = _find_ws_datasource(root, ws)
 
+    matches = _field_matcher(root, ds, params.field_name or "")
     removed = 0
     for filt in ws.findall(".//filter"):
-        if params.field_name and not _ref_matches_field(
-            ds, filt.get("column", ""), params.field_name
-        ):
+        if params.field_name and not matches(filt.get("column", "")):
             continue
         parent = filt.getparent()
         if parent is not None:
@@ -551,10 +549,7 @@ async def tableau_add_relative_date_filter(params: AddRelativeDateFilterInput) -
             f"Field '{params.field_name}' is not a date or datetime field."
         )
 
-    col_name = col.get("name", "").strip("[]")
-    info = _resolve_field_full(f"none:{col_name}:qk", ds, ds_name)
-    if info is None:
-        raise ToolFailure(f"Field '{params.field_name}' not found.")
+    info = _field_info(col, ds_name, ("none",), "qk")
     qualified = str(info["qualified_ref"])
 
     # Offsets relative to the current period (0)

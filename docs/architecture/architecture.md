@@ -34,13 +34,34 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   complete column, role and type from the datatype, for a raw connection column),
   `_dimension_type` (the type of a dimension from its datatype), the field lookups
   `_resolve_field_full` and `_find_column_in_ds` (both return such a new, detached column for a
-  raw match and never change the datasource), the field matcher `_ref_matches_field` and the
-  sheet name check `_check_sheet_name`
+  raw match and never change the datasource; `_resolve_field_full` never raises and tries the
+  plain name, caption before internal name, with and without one bracket pair, before the
+  `prefix:name:suffix` readings, internal name before caption), `_field_info` (the reference and
+  column-instance metadata of a column; the object-id column `[a].[b]` gets its qualifier in the
+  last name, default `cnt`), `_ref_datasource` (the datasource the first name of a reference
+  chain names: internal name or unique caption), `_ds_label` (a datasource's caption, else its
+  internal name) and the sheet name check `_check_sheet_name`
 - `formula_text.py`: formula text only, imports nothing from the package: `_split_formula` (one
   regex cuts a formula into code, strings, comments and reference chains; an unclosed bracket,
   quote or comment raises `ToolFailure`), `_chain_names`, `_is_name_chain`, `_escape_name` (a name
-  in brackets, `]` as `]]`) and `_unbracket` (a column name without one outer bracket pair, `]]`
-  as `]`)
+  in brackets, `]` as `]]`), `_unbracket` (a column name without one outer bracket pair, `]]`
+  as `]`), `_split_chain` (`[a].[b].[c]` as `("[a]", "[b].[c]")`, `None` for one name) and
+  `_qualifier_readings` (the readings of `prefix:name:suffix` as `_Qualifier`: one prefix first,
+  then one per leading table-calc prefix moved out of the name; a one-name chain loses its
+  brackets, a longer chain carries the qualifier in its last name, a trailing `:<digits>` is the
+  number)
+- `field_refs.py`: field references given as tool input: `_split_field_input` (the whole text
+  as a field of the sheet's datasource first, else the first name of a chain as a datasource;
+  an unknown one raises), `_resolve_any_field` (lookup in the datasource the input names, for
+  tools that allow every datasource), `_resolve_sheet_field` (only the sheet's own datasource;
+  another one, Parameters included, raises `X belongs to 'Plan', not 'Sales'.`),
+  `_check_prefix` (a prefix without a known derivation raises) and `_field_matcher` (the test
+  whether a stored filter or sort reference names the input, for the removal tools and the
+  dashboard filter: built once, so an unknown datasource raises before anything is removed; a
+  named datasource must be the stored one, `_stored_parts` gives a reference without one, such
+  as a datasource filter's `[Amount]`, to the sheet's datasource; a plain name is looked up in
+  the stored reference's datasource and matches any derivation, `prefix:name:suffix` only that
+  form and, without a datasource, only in the sheet's datasource)
 - `value_keys.py`: write and compare values as Tableau writes them in alias keys and set members
 - `field_columns.py`: `_editable_column`, the column the seven field property tools (hide,
   description, default aggregation, role, geographic role, alias, default format) write on; for a
@@ -66,10 +87,11 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   uses: `tools/sets.py` is at the 600-line file-size limit
 - `formula_fields.py`: the fields a formula may use (`_known_fields`: own columns, raw connection
   columns, `<group>` children and `<local-name>` entries, one per stored internal name), the
-  four-level matcher `_match` (exact caption, exact internal name, then both ignoring case) and
-  `_resolve_formula`, which writes every reference of a formula with its field's stored internal
-  name and raises `ToolFailure` for an unknown or ambiguous one; `_shown_formula` (a stored
-  formula with references by caption where each caption leads back to its field, for
+  four-level matcher `_match` (exact caption, exact internal name, then both ignoring case;
+  a chain's datasource comes from `xml_helpers._ref_datasource`) and `_resolve_formula`, which
+  writes every reference of a formula with its field's stored internal name and raises
+  `ToolFailure` for an unknown or ambiguous one; `_shown_formula` (a stored formula with
+  references by caption where each caption leads back to its field, for
   `tableau_list_calculated_fields`); for new fields `_sanitize_field_name`
   (`[Calculation_<name>]`, every character outside `a-zA-Z0-9_` as `_`),
   `_unique_internal_name` (that name, numbered `_2`, `_3` when a known field has it, ignoring
@@ -95,7 +117,9 @@ Imports run one way: `server` → `tools` → core modules, `hyper_engine` → `
 `xml_helpers`, `action_xml` → `xml_helpers`, `action_describe` → `action_xml`, `worksheet_xml` →
 `xml_helpers`, `set_xml` → `xml_helpers` and `value_keys`, `field_columns` → `xml_helpers`,
 `dashboard_xml`, `dashboard_layout_xml`, `action_xml`, `worksheet_xml` and `field_columns` →
-`xml_order`, `formula_fields` → `xml_helpers` and `formula_text`, `xml_helpers` → `formula_text`.
+`xml_order`, `formula_fields` → `xml_helpers` and `formula_text`, `dashboard_xml` and
+`formula_fields` may import `field_refs`, `field_refs` → `xml_helpers` and `formula_text`,
+`xml_helpers` → `formula_text`.
 Tool modules don't import `server` or each other. No core module imports `server` or `tools`.
 import-linter enforces these rules (`.importlinter`).
 

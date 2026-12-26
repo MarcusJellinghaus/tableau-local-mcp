@@ -99,19 +99,26 @@ def test_qualified_ref_of_existing_field_is_kept(workbook: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    "field",
+    ("field", "message"),
     [
-        "[Nope]",
-        "[federated.sales].[none:Nope:nk]",
-        "[federated.other].[none:Region:nk]",
+        ("[Nope]", "Field '[Nope]' not found in datasource."),
+        (
+            "[federated.sales].[none:Nope:nk]",
+            "Field '[federated.sales].[none:Nope:nk]' not found in datasource.",
+        ),
+        (
+            "[federated.other].[none:Region:nk]",
+            "Unknown datasource [federated.other] in "
+            "[federated.other].[none:Region:nk].",
+        ),
     ],
 )
 def test_unknown_bracketed_field_is_an_error_and_changes_nothing(
-    workbook: Path, field: str
+    workbook: Path, field: str, message: str
 ) -> None:
     with pytest.raises(ToolFailure) as caught:
         _reorder(workbook, rows=[field])
-    assert str(caught.value) == f"Field '{field}' not found in datasource."
+    assert str(caught.value) == message
     assert _shelf_text(workbook, "rows") == AMOUNT
     assert _shelf_text(workbook, "cols") == REGION
 

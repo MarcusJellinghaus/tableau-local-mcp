@@ -5,13 +5,14 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, Field
 
 from tableau_local_mcp.app import mcp
+from tableau_local_mcp.field_refs import _field_matcher
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import _TABLE_ORDER, _add_dependencies
 from tableau_local_mcp.xml_helpers import (
+    _field_info,
     _find_column_in_ds,
     _find_ws_datasource,
-    _ref_matches_field,
     _resolve_field_full,
 )
 from tableau_local_mcp.xml_order import (
@@ -110,10 +111,12 @@ async def tableau_add_sort(params: AddSortInput) -> str:
         )
 
     # The field's ref as the shelves write it (usr: for a calculated measure,
-    # :ok for an ordinal field), so the sort applies to the field on the shelf
-    info = _resolve_field_full(params.field_name, ds, ds_name)
-    if info is None:
-        raise ToolFailure(f"Field '{params.field_name}' not found in datasource.")
+    # :ok for an ordinal field), so the sort applies to the field on the shelf.
+    # Looked up like the shelves, captions first: another field's internal name may
+    # equal this caption.
+    info = _resolve_field_full(params.field_name, ds, ds_name) or _field_info(
+        field_col, ds_name
+    )
     qualified = str(info["qualified_ref"])
     infos = [info]
 
@@ -152,12 +155,7 @@ async def tableau_add_sort(params: AddSortInput) -> str:
                 f"Sort-by field '{params.sort_by_field}' not found in datasource."
             )
 
-        sort_col_name = sort_col.get("name", "").strip("[]")
-        using = _resolve_field_full(f"{prefix}:{sort_col_name}:qk", ds, ds_name)
-        if using is None:
-            raise ToolFailure(
-                f"Sort-by field '{params.sort_by_field}' not found in datasource."
-            )
+        using = _field_info(sort_col, ds_name, (prefix,), "qk")
         infos.append(using)
 
         sort_elem = etree.Element("computed-sort")
@@ -248,11 +246,9 @@ async def tableau_remove_sort(params: RemoveSortInput) -> str:
         (e, "dimension-to-sort") for e in view.findall("shelf-sorts/shelf-sort-v2")
     ]
     if params.field_name:
-        field_name = params.field_name
+        matches = _field_matcher(root, ds, params.field_name)
         candidates = [
-            (elem, attr)
-            for elem, attr in candidates
-            if _ref_matches_field(ds, elem.get(attr, ""), field_name)
+            (elem, attr) for elem, attr in candidates if matches(elem.get(attr, ""))
         ]
     if not candidates:
         raise ToolFailure("No matching sorts found.")
