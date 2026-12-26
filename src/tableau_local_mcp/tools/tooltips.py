@@ -71,11 +71,13 @@ def _resolve_field_ref(
     a Tableau placeholder.
 
     A reference that names its datasource, ``<[Sales].[sum:Amount:qk]>``, is checked
-    against that datasource and written with its internal name. A field without a
-    prefix there resolves as without the datasource. Otherwise the field part stays as
-    given, without a prefix check, so sets and ``<local-name>`` fields pass; it must be
-    a known field of the datasource, unless the datasource lists no physical field (a
-    published one, say). A Parameters reference keeps its field part as written.
+    against that datasource and written with its internal name. A field of that
+    datasource is written as the short form writes it: by its internal name, with the
+    given prefixes, suffix and number, or the field's own ones when none are given. Any
+    other field part stays as given, without a prefix check, so sets and
+    ``<local-name>`` fields pass; it must be a known field of the datasource, unless the
+    datasource lists no physical field (a published one, say). A Parameters reference
+    keeps its field part as written.
 
     Qualifier key:
       none = no aggregation (dimension)
@@ -115,8 +117,9 @@ def _resolve_field_ref(
     is_params = ds_name == "Parameters"
     info = _resolve_field_full(part, named, ds_name)
     # A Parameters field keeps its text: its qualified_ref would add a derivation.
-    if info is not None and not info["explicit"] and not is_params:
-        return f"<{info['qualified_ref']}>"
+    if info is not None and not is_params:
+        ref = str(info["qualified_ref"])
+        return f"<{ref[:-1]}{info['number']}]>"
     if is_params or _has_physical_fields(named):
         chained = _is_name_chain(part) and len(_chain_names(part)) > 1
         candidates = [part] + [

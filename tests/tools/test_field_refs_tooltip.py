@@ -1,8 +1,9 @@
 """tableau_set_tooltip: the sheet's own datasource first, the long form checked.
 
 A plain ``<Amount>`` resolves in the sheet's datasource. A reference that names its
-datasource is checked against it and keeps its field part, without a prefix check, so
-sets, ``<local-name>`` fields and fields of a datasource without physical fields pass.
+datasource is checked against it; a field of that datasource is written as the short
+form writes it, anything else keeps its field part, without a prefix check, so sets,
+``<local-name>`` fields and fields of a datasource without physical fields pass.
 """
 
 from collections.abc import Callable
@@ -114,6 +115,34 @@ def test_tooltip_reference(
 
     assert reply.startswith("✅ Added new"), reply
     assert _runs(path, sheet) == [expected]
+
+
+@pytest.mark.parametrize(
+    "long_form",
+    ["<[federated.b].[usr:Target:qk]>", "<[Plan].[usr:Target:qk]>"],
+    ids=["internal_datasource_name", "datasource_caption"],
+)
+def test_tooltip_long_form_by_caption_writes_the_short_forms_reference(
+    write_twb: Callable[[str], Path], run_tool: RunTool, long_form: str
+) -> None:
+    path = write_twb(_TWB)
+
+    run_tool(
+        tableau_set_tooltip,
+        SetTooltipInput,
+        filepath=str(path),
+        worksheet_name="Sheet 2",
+        tooltip_lines=[
+            {"segments": [{"text": "<usr:Target:qk>"}]},
+            {"segments": [{"text": long_form}]},
+        ],
+    )
+
+    expected = "<[federated.b].[usr:Calculation_7:qk]>"
+    assert [r for r in _runs(path, "Sheet 2") if r.startswith("<")] == [
+        expected,
+        expected,
+    ]
 
 
 @pytest.mark.parametrize(
