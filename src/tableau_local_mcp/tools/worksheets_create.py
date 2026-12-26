@@ -15,6 +15,7 @@ from tableau_local_mcp.worksheet_xml import (
     _add_dependencies,
     _mark_class,
     _new_uuid,
+    _set_mark_labels,
     _worksheet_window,
 )
 from tableau_local_mcp.xml_helpers import (
@@ -296,13 +297,18 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
     if params.size and params.size in resolved:
         enc = etree.SubElement(encodings, "size")
         enc.set("column", resolved[params.size]["qualified_ref"])
-    if params.label and params.label in resolved:
+    label_written = bool(params.label and params.label in resolved)
+    if label_written:
         enc = etree.SubElement(encodings, "text")
         enc.set("column", resolved[params.label]["qualified_ref"])
     for d in params.detail:
         if d in resolved:
             enc = etree.SubElement(encodings, "lod")
             enc.set("column", resolved[d]["qualified_ref"])
+    # A <text> encoding only fills the Label shelf; Tableau draws the labels
+    # only with the pane's mark-label setting, written after <encodings>
+    if label_written:
+        _set_mark_labels(pane, True)
 
     # <rows> and <cols>
     rows_el = etree.SubElement(table, "rows")
