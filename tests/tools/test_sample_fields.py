@@ -13,7 +13,6 @@ from tableau_local_mcp.tools import (
     annotations,
     dashboards,
     encodings,
-    field_organization,
     field_properties,
     filters_worksheet,
     formatting,
@@ -438,14 +437,13 @@ def test_list_fields_lists_each_field_once(
 def test_list_fields_keeps_calculated_field_with_same_shown_name(
     sample: Callable[..., Path], run_tool: Run
 ) -> None:
-    path = sample()
-    run_tool(
-        field_organization.tableau_add_table_calculation,
-        field_organization.AddTableCalculationInput,
-        filepath=str(path),
-        field_name="Amount",
-        formula="RUNNING_SUM(SUM([Amount]))",
+    # Written by hand: the add tools refuse a name that a field already has
+    running = (
+        "<column caption='Amount' datatype='real' name='[Calculation_TC_Amount]' "
+        "role='measure' type='quantitative'>"
+        "<calculation class='tableau' formula='RUNNING_SUM(SUM([Amount]))' /></column>"
     )
+    path = sample(("<extract count", running + "<extract count"))
 
     names = [name for name, _ in _field_rows(run_tool, path)]
 

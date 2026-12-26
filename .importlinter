@@ -15,8 +15,9 @@ layers =
     tools
     hyper_engine
     action_describe
-    workbook_io | dashboard_xml | dashboard_layout_xml | action_xml | worksheet_xml | set_xml | field_columns
+    workbook_io | dashboard_xml | dashboard_layout_xml | action_xml | worksheet_xml | set_xml | field_columns | formula_fields
     app | state | xml_helpers | value_keys | xml_order | models_common | twb_writer | datasource_info | sheet_refs
+    formula_text
 exhaustive = True
 
 [importlinter:contract:tools-independent]

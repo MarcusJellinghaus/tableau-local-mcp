@@ -1,13 +1,12 @@
 """MCP tools that list, add and remove calculated fields in a datasource."""
 
-import re
-
 from lxml import etree
 from mcp.types import ToolAnnotations
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
+from tableau_local_mcp.formula_fields import _prepare_new_field, _shown_formula
 from tableau_local_mcp.models_common import DatasourceSelector, WorkbookPath
 from tableau_local_mcp.workbook_io import (
     _parse_workbook,
@@ -20,16 +19,6 @@ from tableau_local_mcp.xml_helpers import (
     _own_columns,
 )
 from tableau_local_mcp.xml_order import _insert_in_ds_order
-
-
-def _sanitize_field_name(name: str) -> str:
-    """Convert a display name to a Tableau internal column name.
-
-    Returns:
-        The internal column name, like [Calculation_XXX].
-    """
-    safe = re.sub(r"[^a-zA-Z0-9_]", "_", name)
-    return f"[Calculation_{safe}]"
 
 
 def _field_label(col: etree._Element) -> str:
@@ -77,7 +66,8 @@ async def tableau_list_calculated_fields(params: DatasourceSelector) -> str:
             elif calc_attr:
                 formula = calc_attr
             dtype = col.get("datatype", "?")
-            calcs.append((name, dtype, formula.strip()))
+            shown = _shown_formula(tree.getroot(), ds, formula.strip())
+            calcs.append((name, dtype, shown))
 
     if not calcs:
         return f"No calculated fields found in datasource '{ds_caption}'."
@@ -157,32 +147,19 @@ async def tableau_add_calculated_field(params: AddCalculatedFieldInput) -> str:
 
     Returns:
         str: Confirmation message with the field details.
-
-    Raises:
-        ToolFailure: If the formula can't be stored or the name is used; the message
-            says why.
     """
     _check_formula(params.formula)
     tree = _parse_workbook_for_edit(params.filepath)
     ds, ds_caption = _find_datasource(tree, params.datasource_name)
-
-    # Check for duplicate names
-    for col in _own_columns(ds):
-        if _field_label(col).lower() == params.field_name.lower():
-            raise ToolFailure(
-                f"A field named '{params.field_name}' already exists in "
-                f"datasource '{ds_caption}'. Use a different name or remove the "
-                f"existing field first with tableau_remove_calculated_field."
-            )
-
-    # Build the internal name
-    internal_name = _sanitize_field_name(params.field_name)
+    new = _prepare_new_field(
+        tree.getroot(), ds, ds_caption, params.field_name, params.formula
+    )
 
     # Create the <column> element
     col_elem = _insert_in_ds_order(ds, "column")
-    col_elem.set("caption", params.field_name)
+    col_elem.set("caption", new.caption)
     col_elem.set("datatype", params.datatype)
-    col_elem.set("name", internal_name)
+    col_elem.set("name", new.internal_name)
     col_elem.set(
         "role", "measure" if params.datatype in ("integer", "real") else "dimension"
     )
@@ -194,17 +171,19 @@ async def tableau_add_calculated_field(params: AddCalculatedFieldInput) -> str:
     # Create the nested <calculation> element
     calc_elem = etree.SubElement(col_elem, "calculation")
     calc_elem.set("class", "tableau")
-    calc_elem.set("formula", params.formula)
+    calc_elem.set("formula", new.formula)
 
     # Update cache
     _store_workbook(params.filepath, tree)
 
+    warnings = "".join(f"- **Warning:** {text}\n" for text in new.warnings)
     return (
         f"Successfully added calculated field to datasource '{ds_caption}':\n\n"
-        f"- **Name:** {params.field_name}\n"
-        f"- **Internal:** `{internal_name}`\n"
-        f"- **Formula:** `{params.formula}`\n"
-        f"- **Type:** {params.datatype}\n\n"
+        f"- **Name:** {new.caption}\n"
+        f"- **Internal:** `{new.internal_name}`\n"
+        f"- **Formula:** `{new.formula}`\n"
+        f"- **Type:** {params.datatype}\n"
+        f"{warnings}\n"
         f"**Important:** Call `tableau_save_workbook` to persist this change to disk."
     )
 

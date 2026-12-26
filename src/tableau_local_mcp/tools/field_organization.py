@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.field_columns import _editable_column
+from tableau_local_mcp.formula_fields import _prepare_new_field
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.value_keys import _bare_key, _value_key
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
@@ -318,11 +319,9 @@ async def tableau_add_table_calculation(params: AddTableCalculationInput) -> str
     _check_formula(params.formula)
     tree = _parse_workbook_for_edit(params.filepath)
     target_ds, ds_caption = _find_datasource(tree, params.datasource_name)
-
-    # Check for duplicate
-    for existing in target_ds.findall("column"):
-        if existing.get("caption") == params.field_name:
-            raise ToolFailure(f"Field '{params.field_name}' already exists.")
+    new = _prepare_new_field(
+        tree.getroot(), target_ds, ds_caption, params.field_name, params.formula
+    )
 
     # Resolve the addressing fields before the column is inserted
     addr_fields = (
@@ -339,26 +338,20 @@ async def tableau_add_table_calculation(params: AddTableCalculationInput) -> str
             f"Field(s) not found in datasource '{ds_caption}': {', '.join(missing)}"
         )
     ds_name = target_ds.get("name", "")
-    addr_refs = [
-        f"[{ds_name}].[{c.get('name', '').strip('[]')}]"
-        for c in addr_cols
-        if c is not None
-    ]
+    # The stored name is written unchanged: it may hold an escaped ] or two parts
+    addr_refs = [f"[{ds_name}].{c.get('name', '')}" for c in addr_cols if c is not None]
 
     # Create the table calculation column
-    safe_name = "Calculation_TC_" + params.field_name.replace(" ", "_").replace(
-        "/", "_"
-    )
     col = _insert_in_ds_order(target_ds, "column")
-    col.set("caption", params.field_name)
+    col.set("caption", new.caption)
     col.set("datatype", "real")
-    col.set("name", f"[{safe_name}]")
+    col.set("name", new.internal_name)
     col.set("role", "measure")
     col.set("type", "quantitative")
 
     calc = etree.SubElement(col, "calculation")
     calc.set("class", "tableau")
-    calc.set("formula", params.formula)
+    calc.set("formula", new.formula)
 
     # Table calc addressing: one field as ordering-field, several as <order>
     if addr_refs:
@@ -371,9 +364,12 @@ async def tableau_add_table_calculation(params: AddTableCalculationInput) -> str
                 etree.SubElement(table_calc, "order").set("field", ref)
 
     _store_workbook(params.filepath, tree)
+    warnings = "".join(f"**Warning:** {text}\n" for text in new.warnings)
     return (
-        f"✅ Created table calculation **{params.field_name}**\n\n"
-        f"**Formula:** `{params.formula}`\n"
+        f"✅ Created table calculation **{new.caption}**\n\n"
+        f"**Internal:** `{new.internal_name}`\n"
+        f"**Formula:** `{new.formula}`\n"
         + (f"**Addressing:** {params.addressing}\n" if params.addressing else "")
+        + warnings
         + "\n**Important:** Call `tableau_save_workbook` to persist."
     )
