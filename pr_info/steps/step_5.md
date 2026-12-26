@@ -11,6 +11,10 @@
 - Modify: `src/tableau_local_mcp/tools/field_organization.py`
 - New: `tests/tools/test_table_calc_formulas.py`
 - Modify: `tests/tools/test_field_organization_failures.py` (case `table-calc-used-name`)
+- Modify if needed: existing tests affected by the new table-calculation formula resolution
+  and naming: `tests/schema_cases/cases_datasource.py` (exact stored formula XPath),
+  `tests/tools/test_sample_fields.py`, `tests/tools/test_sample_field_lookups.py`,
+  `tests/test_schemas.py`
 
 ## WHAT
 
@@ -54,4 +58,8 @@ reply adds "**Internal:** `<name>`" and one "**Warning:** …" line per warning
   - addressing with a name that holds `]`
   - the saved file passes `check_workbook`
 - `tests/tools/test_field_organization_failures.py`: updated message.
+- Then the full test suite; fix the existing tests affected by the new formula resolution and
+  naming of table calculations: `tests/schema_cases/cases_datasource.py` (exact stored formula
+  XPath), `tests/tools/test_sample_fields.py`, `tests/tools/test_sample_field_lookups.py`,
+  `tests/test_schemas.py`.
 - Slow / integration tests: none.

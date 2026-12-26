@@ -70,8 +70,10 @@ Unknown-field error, in this order of hints:
 - the name contains `[` → add the `]]` hint from step 1
 
 `_has_physical_fields`: some own column without a role, a `<local-name>`, or a direct column
-without calculation whose datatype isn't `table`. When it is False, an unknown reference stays
-as written and `_resolve_formula` returns one warning naming those references.
+without calculation whose datatype isn't `table`. It is checked on the datasource searched for
+the reference: for a reference to another datasource such as `[Published].[X]`, that is the
+named datasource, not the local `ds`. When it is False, an unknown reference stays as written
+and `_resolve_formula` returns one warning naming those references.
 
 ## DATA
 
@@ -101,5 +103,8 @@ as written and `_resolve_formula` returns one warning naming those references.
   - unknown field with similar names; `[Number of Records]` hint; `[Size [cm]] + [Amount]` hint
   - a set stored as `[Top [x]]` is refused
   - a datasource without physical fields: unknown kept, one warning; known still rewritten
+  - a cross-datasource reference `[Published].[X]` whose target datasource lists no physical
+    fields (the local `ds` has some): the formula is written with the reference kept, and one
+    warning is added
   - text in strings and comments unchanged; line breaks kept
 - Slow / integration tests: none.

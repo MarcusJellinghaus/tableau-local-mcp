@@ -30,10 +30,14 @@ def _shown_formula(root: etree._Element, ds: etree._Element, formula: str) -> st
 ```
 for each "ref" piece: find the field whose stored name == ref (own ds), or for a chain the
     datasource by internal name and the field by stored name in it
-shown = _escape_name(field.caption); for another datasource prefix its caption (or name)
-if _match(known fields, shown) == [field] (and the datasource caption resolves back): use shown
+shown = _escape_name(field.caption); for another datasource prefix its escaped caption (or name)
+if _resolve_ref(root, ds, shown) == ref: use shown    # a ToolFailure counts as a failed round trip
 otherwise keep the ref as stored; join the pieces
 ```
+
+The round trip reuses the full resolution path of step 2 (whole chain first, datasource by
+unique caption, parameter rules, ambiguity), so the plan keeps no second, partial copy of the
+matching rules.
 
 ## DATA
 
@@ -49,5 +53,8 @@ otherwise keep the ref as stored; join the pieces
   unchanged; unreadable stored formula unchanged.
 - `tests/tools/test_calc_field_formulas.py`: on the sample, the listed formula of
   "Large order" uses `[Amount incl. VAT]`, and passing it to `tableau_add_calculated_field`
-  gives the same stored formula; a bin formula shows its field's caption.
+  gives the same stored formula; a bin of the calculated field "Amount incl. VAT" (not raw
+  `Amount`, whose caption equals its internal name) lists its formula with
+  `[Amount incl. VAT]`, not `[Calculation_Amount_incl__VAT]`, so the test fails if the
+  internal name is shown.
 - Slow / integration tests: none.
