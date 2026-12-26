@@ -7,7 +7,7 @@ from lxml import etree
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from tableau_local_mcp.action_xml import _action_info
+from tableau_local_mcp.action_xml import _describe_action
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.workbook_io import _parse_workbook
 from tableau_local_mcp.xml_helpers import _SORT_TAGS
@@ -278,27 +278,8 @@ def _analyze_actions(root: etree._Element) -> list[dict[str, Any]]:
     actions = []
     # Actions can be under <actions> at workbook level or dashboard level
     for action in root.findall(".//action"):
-        action_type, url = _action_info(action)
-        a_info: dict[str, Any] = {
-            "name": action.get("caption", action.get("name", "unnamed")),
-            "type": action_type,
-        }
-        # Source worksheets
-        sources = [
-            s.get("worksheet", s.get("dashboard", "?"))
-            for s in action.findall(".//source")
-        ]
-        if sources:
-            a_info["sources"] = sources
-        # Target worksheets
-        targets = [
-            t.get("worksheet", t.get("dashboard", "?"))
-            for t in action.findall(".//target")
-        ]
-        if targets:
-            a_info["targets"] = targets
-        if url:
-            a_info["url"] = url
+        a_info = _describe_action(root, action)
+        a_info["name"] = a_info["name"] or "unnamed"
         actions.append(a_info)
     return actions
 
@@ -445,13 +426,18 @@ def _format_visual_analysis(analysis: dict[str, Any]) -> str:
     if actions:
         lines.append(f"## Actions ({len(actions)})\n")
         for a in actions:
-            lines.append(f"- **{a['name']}** (type: {a.get('type', '?')})")
+            lines.append(f"- **{a['name']}** (type: {a.get('type') or '?'})")
+            if a.get("activation"):
+                lines.append(f"  - Activation: {a['activation']}")
             if a.get("sources"):
                 lines.append(f"  - Sources: {', '.join(a['sources'])}")
             if a.get("targets"):
                 lines.append(f"  - Targets: {', '.join(a['targets'])}")
             if a.get("url"):
                 lines.append(f"  - URL: `{a['url']}`")
+            if a.get("mappings"):
+                pairs = ", ".join(f"`{src}` → `{tgt}`" for src, tgt in a["mappings"])
+                lines.append(f"  - Field mappings: {pairs}")
 
     return "\n".join(lines)
 
@@ -534,7 +520,7 @@ async def tableau_analyze_visuals(params: AnalyzeVisualsInput) -> str:
             ]
             if not all_ws:
                 available = [ws.get("name", "?") for ws in root.findall(".//worksheet")]
-                return f"Worksheet '{params.worksheet_name}' not found. Available: {', '.join(available)}"
+                return f"Error: Worksheet '{params.worksheet_name}' not found. Available: {', '.join(available)}"
 
         analysis["worksheets"] = [_analyze_worksheet(ws) for ws in all_ws]
 
@@ -548,7 +534,7 @@ async def tableau_analyze_visuals(params: AnalyzeVisualsInput) -> str:
             ]
             if not all_db:
                 available = [db.get("name", "?") for db in root.findall(".//dashboard")]
-                return f"Dashboard '{params.dashboard_name}' not found. Available: {', '.join(available)}"
+                return f"Error: Dashboard '{params.dashboard_name}' not found. Available: {', '.join(available)}"
 
         analysis["dashboards"] = [_analyze_dashboard(db) for db in all_db]
 

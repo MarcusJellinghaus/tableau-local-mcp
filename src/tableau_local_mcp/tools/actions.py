@@ -8,11 +8,11 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.action_xml import (
-    _action_info,
     _add_command,
     _add_link,
     _add_source,
     _dashboard_sheets,
+    _describe_action,
     _join_exclude,
     _mapping_expression,
     _new_action,
@@ -503,70 +503,39 @@ async def tableau_list_actions(params: ListActionsInput) -> str:
         if not all_actions:
             return "No actions found in this workbook."
 
+        type_map = {
+            "filter": "Filter",
+            "highlight": "Highlight",
+            "url": "URL",
+            "viz": "Go to Sheet",
+            "parameter": "Change Parameter",
+        }
+        act_map = {
+            "on-select": "On Select",
+            "on-hover": "On Hover",
+            "menu": "On Menu",
+        }
         for i, action in enumerate(all_actions, 1):
-            name = action.get("caption", action.get("name", f"Action {i}"))
-            action_type, url = _action_info(action)
-
-            type_map = {
-                "filter": "Filter",
-                "highlight": "Highlight",
-                "url": "URL",
-                "viz": "Go to Sheet",
-                "parameter": "Change Parameter",
-            }
+            desc = _describe_action(root, action)
+            action_type = desc["type"]
             readable_type = type_map.get(action_type.lower(), action_type) or "unknown"
 
-            lines.append(f"## {i}. {name}")
+            lines.append(f"## {i}. {desc['name'] or f'Action {i}'}")
             lines.append(f"**Type:** {readable_type}")
 
-            act = action.find("activation")
-            activation = (
-                act.get("type", "") if act is not None else action.get("activation", "")
-            )
-            act_map = {
-                "on-select": "On Select",
-                "on-hover": "On Hover",
-                "on-menu": "On Menu",
-            }
+            activation = desc["activation"]
             if activation:
                 lines.append(f"**Activation:** {act_map.get(activation, activation)}")
-
-            sources = action.findall(".//source")
-            if sources:
-                src_list = []
-                for s in sources:
-                    ws = s.get("worksheet", "")
-                    db = s.get("dashboard", "")
-                    if ws:
-                        src_list.append(ws)
-                    elif db:
-                        src_list.append(f"[Dashboard] {db}")
-                if src_list:
-                    lines.append(f"**Source:** {', '.join(src_list)}")
-
-            targets = action.findall(".//target")
-            if targets:
-                tgt_list = []
-                for t in targets:
-                    ws = t.get("worksheet", "")
-                    db = t.get("dashboard", "")
-                    if ws:
-                        tgt_list.append(ws)
-                    elif db:
-                        tgt_list.append(f"[Dashboard] {db}")
-                if tgt_list:
-                    lines.append(f"**Target:** {', '.join(tgt_list)}")
-
-            field_maps = action.findall(".//link")
-            if field_maps:
+            if desc["sources"]:
+                lines.append(f"**Source:** {', '.join(desc['sources'])}")
+            if desc["targets"]:
+                lines.append(f"**Target:** {', '.join(desc['targets'])}")
+            if desc["mappings"]:
                 lines.append("**Field Mappings:**")
-                for fm in field_maps:
-                    src_field = fm.get("srcfield", fm.get("source", "?"))
-                    dst_field = fm.get("dstfield", fm.get("target", "?"))
+                for src_field, dst_field in desc["mappings"]:
                     lines.append(f"  - `{src_field}` → `{dst_field}`")
-
-            if url:
-                lines.append(f"**URL:** `{url}`")
+            if desc["url"]:
+                lines.append(f"**URL:** `{desc['url']}`")
 
             clearing = action.get("clearing", "")
             if clearing:

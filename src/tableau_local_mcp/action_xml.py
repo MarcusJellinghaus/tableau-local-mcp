@@ -2,7 +2,8 @@
 
 import contextlib
 import uuid
-from urllib.parse import quote
+from typing import Any
+from urllib.parse import quote, unquote
 
 from lxml import etree
 
@@ -99,6 +100,166 @@ def _dashboard_sheets(root: etree._Element, db: etree._Element) -> list[str]:
         if zone.get("name") and zone.get("type-v2") is None
     ]
     return list(dict.fromkeys(name for name in names if name in worksheets))
+
+
+def _command_params(action: etree._Element) -> list[etree._Element]:
+    """List the params of an action's command.
+
+    An ``<action>`` holds them in ``command/param``; ``nav-action``,
+    ``edit-group-action`` and ``edit-parameter-action`` in ``params/param``.
+
+    Returns:
+        The param elements in document order.
+    """
+    if action.tag == "action":
+        return list(action.findall("command/param"))
+    return list(action.findall("params/param"))
+
+
+def _target_params(action: etree._Element) -> list[etree._Element]:
+    """List the ``<param name="target">`` of an action.
+
+    The ``target`` param of a ``tsc:tsl-navigate`` command names the browser
+    window, not a sheet, so it is left out.
+
+    Returns:
+        The target params in document order.
+    """
+    command = action.find("command")
+    if (
+        action.tag == "action"
+        and command is not None
+        and command.get("command") == "tsc:tsl-navigate"
+    ):
+        return []
+    return [p for p in _command_params(action) if p.get("name") == "target"]
+
+
+def _exclude_items(action: etree._Element) -> list[str]:
+    """List the names in an action's ``exclude`` param.
+
+    Returns:
+        The comma-separated names, or [] when the action has no ``exclude`` param.
+    """
+    for param in _command_params(action):
+        if param.get("name") == "exclude":
+            return [name for name in param.get("value", "").split(",") if name]
+    return []
+
+
+def _action_sheets(
+    root: etree._Element, action: etree._Element
+) -> tuple[list[str] | None, list[str] | None]:
+    """Find the sheets an action uses as source and as target.
+
+    A dashboard source without ``worksheet`` means all its sheets except those in
+    ``<exclude-sheet>``. A target param naming a dashboard means its sheets except
+    those in the ``exclude`` param, but a ``nav-action`` navigates to the
+    dashboard itself, so there it yields the dashboard's name.
+
+    Returns:
+        (sources, targets) as names that exist in the workbook; None for a side
+        the action does not express in sheets (a source that names no worksheet
+        or dashboard, no target param and no ``<target>``).
+    """
+    worksheets = {ws.get("name", "") for ws in root.findall("./worksheets/worksheet")}
+    dashboards = {
+        db.get("name", ""): db for db in root.findall("./dashboards/dashboard")
+    }
+
+    def dashboard_targets(name: str) -> list[str]:
+        if action.tag == "nav-action":
+            return [name]
+        excluded = set(_exclude_items(action))
+        return [
+            s for s in _dashboard_sheets(root, dashboards[name]) if s not in excluded
+        ]
+
+    sources: list[str] | None = None
+    source = action.find("source")
+    if source is not None and source.get("worksheet") is not None:
+        sheet = source.get("worksheet", "")
+        sources = [sheet] if sheet in worksheets else []
+    elif source is not None and source.get("dashboard") is not None:
+        db = dashboards.get(source.get("dashboard", ""))
+        excluded = {e.get("name") for e in source.findall("exclude-sheet")}
+        sources = (
+            []
+            if db is None
+            else [s for s in _dashboard_sheets(root, db) if s not in excluded]
+        )
+
+    params = _target_params(action)
+    target_elems = action.findall("target")
+    if not params and not target_elems:
+        return sources, None
+    targets: list[str] = []
+    for param in params:
+        value = param.get("value", "")
+        if value in dashboards:
+            targets.extend(dashboard_targets(value))
+        elif value in worksheets:
+            targets.append(value)
+    for elem in target_elems:
+        target_sheet = elem.get("worksheet")
+        board = elem.get("dashboard")
+        if target_sheet is not None:
+            if target_sheet in worksheets:
+                targets.append(target_sheet)
+        elif board is not None and board in dashboards:
+            targets.extend(dashboard_targets(board))
+    return sources, list(dict.fromkeys(targets))
+
+
+def _link_mappings(action: etree._Element) -> list[tuple[str, str]]:
+    """Read the field mappings of a filter's ``tsl:`` link expression.
+
+    Each mapping is ``<target ref %-encoded>~s0=<<source ref>~na>``, joined
+    with ``&`` after the ``?`` (see ``_mapping_expression``).
+
+    Returns:
+        (source ref, target ref) pairs, or [] when the action has no such link.
+    """
+    link = action.find("link")
+    expression = link.get("expression", "") if link is not None else ""
+    if not expression.startswith("tsl:") or "?" not in expression:
+        return []
+    pairs: list[tuple[str, str]] = []
+    for part in expression.split("?", 1)[1].split("&"):
+        target, _, rest = part.partition("~s0=")
+        pairs.append((rest.removeprefix("<").removesuffix("~na>"), unquote(target)))
+    return pairs
+
+
+def _describe_action(root: etree._Element, action: etree._Element) -> dict[str, Any]:
+    """Collect what an action does, for the listing tools to format.
+
+    The menu activation reads as ``menu`` whether written ``explicit`` (the
+    schema's name) or ``on-menu``.
+
+    Returns:
+        ``{"name", "type", "activation", "sources", "targets", "url",
+        "mappings"}``; sources and targets are [] when the action names none.
+    """
+    action_type, url = _action_info(action)
+    activation_elem = action.find("activation")
+    activation = (
+        activation_elem.get("type", "")
+        if activation_elem is not None
+        else action.get("activation", "")
+    )
+    if activation in ("explicit", "on-menu"):
+        activation = "menu"
+    sources, targets = _action_sheets(root, action)
+    return {
+        "name": action.get("caption", action.get("name", "")),
+        "type": action_type,
+        "activation": activation,
+        "sources": sources or [],
+        "targets": targets or [],
+        "url": url,
+        "mappings": _link_mappings(action),
+    }
 
 
 def _join_exclude(names: list[str]) -> str:
