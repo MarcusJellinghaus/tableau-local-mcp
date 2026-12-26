@@ -28,6 +28,8 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   and `_insert_after_last`
 - `dashboard_xml.py`: dashboard lookups and zone, size, title and filter helpers
 - `action_xml.py`: building workbook actions and reading what they refer to
+- `action_describe.py`: what an action does (type, activation, sheets, URL, field mappings), for
+  the listing tools
 - `worksheet_xml.py`: worksheet helpers shared by the worksheet tools: dependencies, window, uuid,
   mark types, table / pane child order, first pane, colour field and its palette encoding
 - `models_common.py`: input models shared by several tools
@@ -37,7 +39,7 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 
 Imports run one way: `server` → `tools` → core modules, `hyper_engine` → `workbook_io` → `state`,
 `workbook_io` → `twb_writer`, `dashboard_xml` → `xml_helpers`, `action_xml` → `xml_helpers`,
-`worksheet_xml` → `xml_helpers`.
+`action_describe` → `action_xml`, `worksheet_xml` → `xml_helpers`.
 Tool modules don't import `server` or each other. No core module imports `server` or `tools`.
 import-linter enforces these rules (`.importlinter`).
 

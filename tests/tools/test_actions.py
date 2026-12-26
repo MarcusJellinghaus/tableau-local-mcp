@@ -10,7 +10,7 @@ import pytest
 from lxml import etree
 
 from tableau_local_mcp import state
-from tableau_local_mcp.action_xml import _action_info
+from tableau_local_mcp.action_describe import _action_info
 from tableau_local_mcp.dashboard_xml import _add_zone
 from tableau_local_mcp.tools.actions import (
     AddActionInput,
