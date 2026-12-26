@@ -109,9 +109,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 15: annotations — [step_15.md](./steps/step_15.md)
 
-- [ ] Implementation (tests + production code)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (tests + production code)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 16: totals — [step_16.md](./steps/step_16.md)
 

@@ -5,10 +5,16 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
-from tableau_local_mcp.dashboard_xml import _check_color
+from tableau_local_mcp.dashboard_xml import (
+    _add_formatted_text,
+    _check_color,
+    _check_font,
+)
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
+from tableau_local_mcp.worksheet_xml import _TABLE_ORDER
 from tableau_local_mcp.xml_helpers import (
     _find_ws_datasource,
+    _insert_in_order,
     _resolve_field_full,
     _table_style_rule,
 )
@@ -292,25 +298,44 @@ class AddAnnotationInput(BaseModel):
     worksheet_name: str = Field(..., description="Name of the worksheet")
     text: str = Field(..., description="Annotation text. Use <field> for dynamic refs.")
     annotation_type: str = Field(
-        default="area", description="Type: 'point', 'mark', 'area'"
+        default="area", description="Type: only 'area' is supported"
     )
-    x: float | None = Field(default=None, description="X position (0.0-1.0 normalized)")
-    y: float | None = Field(default=None, description="Y position (0.0-1.0 normalized)")
+    x: float | None = Field(
+        default=None,
+        description="Text position in the annotation area, 0.0–1.0, default 0.5",
+    )
+    y: float | None = Field(
+        default=None,
+        description="Text position in the annotation area, 0.0–1.0, default 0.5",
+    )
     font_size: str | None = Field(default=None, description="Font size (e.g., '10')")
     font_color: str | None = Field(default=None, description="Font color hex")
 
 
 @mcp.tool(
     name="tableau_add_annotation",
-    description="Add a text annotation (point, mark, or area) to a worksheet.",
+    description="Add a text annotation of type 'area' to a worksheet.",
 )
 async def tableau_add_annotation(params: AddAnnotationInput) -> str:
-    """Add an annotation to a worksheet.
+    """Add an area annotation to a worksheet's table.
+
+    The annotation gets the lowest id no other annotation of the worksheet uses.
+    Point and mark annotations need a target mark, which this tool can't set.
 
     Returns:
         Markdown confirmation, or a one-line error message.
     """
     try:
+        if params.annotation_type != "area":
+            return (
+                f"Error: Annotation type '{params.annotation_type}' needs a target "
+                "mark, which this tool can't set; use 'area'."
+            )
+        try:
+            _check_font(params.font_size, params.font_color)
+        except ValueError as e:
+            return f"Error: {e}"
+
         tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
@@ -326,29 +351,24 @@ async def tableau_add_annotation(params: AddAnnotationInput) -> str:
         if table is None:
             return "Error: No table element."
 
-        view = table.find("view")
-        if view is None:
-            view = etree.SubElement(table, "view")
-
-        annotations = view.find("annotations")
+        annotations = table.find("annotations")
         if annotations is None:
-            annotations = etree.SubElement(view, "annotations")
+            annotations = _insert_in_order(table, "annotations", _TABLE_ORDER)
 
-        anno = etree.SubElement(annotations, "annotation")
-        anno.set("class", params.annotation_type)
-
-        ft = etree.SubElement(anno, "formatted-text")
-        run = etree.SubElement(ft, "run")
-        if params.font_size:
-            run.set("fontsize", params.font_size)
-        if params.font_color:
-            run.set("fontcolor", params.font_color)
-        run.text = params.text
-
-        if params.x is not None:
-            anno.set("x", str(params.x))
-        if params.y is not None:
-            anno.set("y", str(params.y))
+        used = {
+            int(i) for a in ws.iter("annotation") if (i := a.get("id", "")).isdigit()
+        }
+        anno_id = min(set(range(len(used) + 1)) - used)
+        anno = etree.SubElement(
+            annotations, "annotation", {"class": "area", "id": str(anno_id)}
+        )
+        _add_formatted_text(anno, params.text, params.font_size, params.font_color)
+        etree.SubElement(
+            anno,
+            "text",
+            x=str(0.5 if params.x is None else params.x),
+            y=str(0.5 if params.y is None else params.y),
+        )
 
         _store_workbook(params.filepath, tree)
         return (
@@ -405,6 +425,10 @@ async def tableau_remove_annotation(params: RemoveAnnotationInput) -> str:
                 else:
                     annotations.remove(anno)
                     removed += 1
+            # The schema has no empty <annotations>.
+            parent = annotations.getparent()
+            if annotations.find("annotation") is None and parent is not None:
+                parent.remove(annotations)
 
         if removed == 0:
             return "No matching annotations found."
@@ -434,29 +458,6 @@ class AddTotalsInput(BaseModel):
     col_totals: bool = Field(
         default=False, description="Whether to show Grand Totals for columns"
     )
-
-
-_TABLE_ELEMENT_ORDER = ["view", "panes", "rows", "cols", "subtotals", "format"]
-
-
-def _insert_in_table_order(table: etree._Element, tag: str) -> etree._Element:
-    try:
-        tag_idx = _TABLE_ELEMENT_ORDER.index(tag)
-    except ValueError:
-        return etree.SubElement(table, tag)
-
-    insert_pos = 0
-    for i, child in enumerate(table):
-        try:
-            child_idx = _TABLE_ELEMENT_ORDER.index(child.tag)
-            if child_idx <= tag_idx:
-                insert_pos = i + 1
-        except ValueError:
-            pass
-
-    elem = etree.Element(tag)
-    table.insert(insert_pos, elem)
-    return elem
 
 
 @mcp.tool(
@@ -495,7 +496,7 @@ async def tableau_add_totals(params: AddTotalsInput) -> str:
         # Add <subtotals> block if one doesn't exist
         subtotals = table.find("subtotals")
         if subtotals is None:
-            subtotals = _insert_in_table_order(table, "subtotals")
+            subtotals = _insert_in_order(table, "subtotals", _TABLE_ORDER)
 
         # Clean current grand totals first to avoid duplicates
         for gt in subtotals.findall("grand-total"):

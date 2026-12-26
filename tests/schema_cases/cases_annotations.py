@@ -36,6 +36,28 @@ def _empty_panes_of_sheet_2(twb: str) -> str:
     return twb[:start] + "<panes />" + twb[end:]
 
 
+def _subtotals_and_mark_labels_in_sheet_1(twb: str) -> str:
+    """Return the base workbook whose "Sheet 1" table ends in <subtotals><mark-labels>."""
+    cols = "<cols>[federated.sales].[sum:Amount:qk]</cols>"
+    at = twb.index(cols, twb.index("<worksheet name='Sheet 1'>")) + len(cols)
+    return (
+        twb[:at]
+        + "<subtotals><column>[federated.sales].[none:Region:nk]</column></subtotals>"
+        "<mark-labels><mark-label id='0'><tuple-reference><tuple-descriptor>"
+        "<pane-descriptor><x-fields /><y-fields /></pane-descriptor><columns />"
+        "</tuple-descriptor><tuple /></tuple-reference></mark-label></mark-labels>"
+        + twb[at:]
+    )
+
+
+_ADD_ANNOTATION = {
+    "worksheet_name": "Sheet 1",
+    "text": "Peak",
+    "font_size": "10",
+    "font_color": "#333333",
+}
+
+
 def _set_tooltip(
     case_id: str,
     sheet: str,
@@ -115,6 +137,44 @@ CASES = [
                     "axis_field": "Amount",
                     "line_color": "#FF0000",
                 },
+            ),
+        ),
+    ),
+    Case(
+        "add_annotation-area_font",
+        annotations.tableau_add_annotation,
+        annotations.AddAnnotationInput,
+        _ADD_ANNOTATION,
+        xpath=(
+            "//worksheet[@name='Sheet 1']/table/annotations"
+            "/annotation[@class='area'][@id='0'][not(@x)][not(@y)]"
+            "[formatted-text/run[@fontsize='10'][@fontcolor='#333333'][.='Peak']]"
+            "[text[@x='0.5'][@y='0.5']]"
+        ),
+    ),
+    Case(
+        "add_annotation-after_subtotals_and_mark_labels",
+        annotations.tableau_add_annotation,
+        annotations.AddAnnotationInput,
+        {**_ADD_ANNOTATION, "x": 0.2, "y": 0.8},
+        xpath=(
+            "//worksheet[@name='Sheet 1']/table/annotations"
+            "[preceding-sibling::subtotals][preceding-sibling::mark-labels]"
+            "/annotation/text[@x='0.2'][@y='0.8']"
+        ),
+        prepare=_subtotals_and_mark_labels_in_sheet_1,
+    ),
+    Case(
+        "remove_annotation-only",
+        annotations.tableau_remove_annotation,
+        annotations.RemoveAnnotationInput,
+        {"worksheet_name": "Sheet 1"},
+        xpath="not(//worksheet[@name='Sheet 1']//annotations)",
+        setup=(
+            (
+                annotations.tableau_add_annotation,
+                annotations.AddAnnotationInput,
+                _ADD_ANNOTATION,
             ),
         ),
     ),

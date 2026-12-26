@@ -1,4 +1,4 @@
-"""Reference lines: in the pane, schema-valid, with unique ids, or an error and no change."""
+"""Reference lines and annotations: schema-valid, with unique ids, or an error and no change."""
 
 import asyncio
 from collections.abc import Callable
@@ -10,8 +10,10 @@ from lxml import etree
 
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.annotations import (
+    AddAnnotationInput,
     AddReferenceLineInput,
     RemoveReferenceLineInput,
+    tableau_add_annotation,
     tableau_add_reference_line,
     tableau_remove_reference_line,
 )
@@ -262,3 +264,43 @@ def test_line_goes_into_the_pane_of_its_axis(workbook: Path) -> None:
     pane = line.getparent()
     assert pane is not None
     assert pane.get("id") == "1"
+
+
+def _annotate(path: Path, **kwargs: Any) -> str:
+    params = AddAnnotationInput.model_validate(
+        {"filepath": str(path), "worksheet_name": "Sheet 1", "text": "Peak", **kwargs}
+    )
+    reply: str = asyncio.run(tableau_add_annotation(params))
+    return reply
+
+
+def test_annotations_get_distinct_ids(workbook: Path) -> None:
+    _annotate(workbook)
+    _annotate(workbook)
+    ids = [a.get("id") for a in _table(workbook).findall("annotations/annotation")]
+    assert ids == ["0", "1"]
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        pytest.param({"annotation_type": "point"}, id="point"),
+        pytest.param({"annotation_type": "mark"}, id="mark"),
+        pytest.param({"font_color": "red"}, id="named-font-colour"),
+    ],
+)
+def test_annotation_errors_change_nothing(
+    workbook: Path, kwargs: dict[str, Any]
+) -> None:
+    _annotate(workbook)
+    before = _dump(workbook)
+    reply = _annotate(workbook, **kwargs)
+    assert reply.startswith("Error: ")
+    assert _dump(workbook) == before
+
+
+def test_point_annotation_error_names_area(workbook: Path) -> None:
+    assert _annotate(workbook, annotation_type="point") == (
+        "Error: Annotation type 'point' needs a target mark, which this tool can't "
+        "set; use 'area'."
+    )
