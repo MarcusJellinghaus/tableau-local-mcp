@@ -1,4 +1,4 @@
-"""Shared helpers of dashboard_xml: the hex colour check and the size check."""
+"""Shared helpers of dashboard_xml: colour and size checks."""
 
 import pytest
 from mcp_coder_utils.tool_wrapper import ToolFailure

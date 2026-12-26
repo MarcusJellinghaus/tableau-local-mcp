@@ -9,6 +9,7 @@ from tableau_local_mcp.action_xml import (
     _rename_dashboard_refs,
 )
 from tableau_local_mcp.app import mcp
+from tableau_local_mcp.dashboard_layout_xml import _format_zone_block, _read_dashboard
 from tableau_local_mcp.dashboard_xml import (
     _add_viewpoint,
     _add_zone,
@@ -36,7 +37,11 @@ from tableau_local_mcp.workbook_io import (
 )
 from tableau_local_mcp.worksheet_xml import _apply_hidden_titles
 from tableau_local_mcp.xml_helpers import _check_sheet_name
-from tableau_local_mcp.xml_order import _WORKBOOK_ORDER, _insert_in_order
+from tableau_local_mcp.xml_order import (
+    _WORKBOOK_ORDER,
+    _insert_in_order,
+    _zone_kind,
+)
 
 
 class DashboardZoneInput(BaseModel):
@@ -273,13 +278,14 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
     notes = _edge_notes(zones.iter("zone"))
     if params.title and not params.show_title:
         notes = "Title saved, but not shown (show_title=false).\n\n" + notes
+    zone_block = _format_zone_block(_read_dashboard(root, dash))
     _store_workbook(params.filepath, tree)
     return (
         f"✅ Created dashboard **{name}**\n\n"
         f"**Size:** {params.width} × {params.height}\n"
         f"**Layout:** {layout}\n"
         f"**Worksheets:** {ws_list}\n"
-        f"**Zones created:** {zone_id_counter - 2}\n\n"
+        f"{zone_block}\n\n"
         f"{notes}"
         f"**Important:** Call `tableau_save_workbook` to persist this change."
     )
@@ -582,7 +588,7 @@ async def tableau_list_dashboards(params: ListDashboardsInput) -> str:
         h = size.get("maxheight", "?") if size is not None else "?"
         own_zones = db.find("zones")
         zones = list(own_zones.iter("zone")) if own_zones is not None else []
-        ws_zones = [z for z in zones if z.get("name") and not z.get("type-v2")]
+        ws_zones = [z for z in zones if _zone_kind(z) == "worksheet"]
         lines.append(
             f"- **{name}** ({w}×{h}, {len(ws_zones)} worksheet zones, {len(zones)} total zones)"
         )

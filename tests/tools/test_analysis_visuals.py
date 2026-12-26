@@ -100,11 +100,9 @@ def test_image_and_web_zones_show_their_urls(
         dashboard_name="D",
     )
 
-    assert f"url: `{IMAGE_URL}`" in reply
-    assert f"url: `{WEB_URL}`" in reply
-    placements = reply.split("**Worksheet placements")[1].split("**Other elements")[0]
-    assert IMAGE_URL not in placements
-    assert WEB_URL not in placements
+    zone_block = reply.split("## Dashboards", 1)[1]
+    assert f" image {IMAGE_URL} " in zone_block, reply
+    assert f" web {WEB_URL} " in zone_block, reply
 
 
 @pytest.mark.parametrize(

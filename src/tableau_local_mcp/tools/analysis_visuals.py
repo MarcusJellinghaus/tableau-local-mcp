@@ -11,6 +11,11 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from tableau_local_mcp.action_describe import _describe_action
 from tableau_local_mcp.action_xml import _workbook_actions
 from tableau_local_mcp.app import mcp
+from tableau_local_mcp.dashboard_layout_xml import (
+    _format_dashboard_overview,
+    _format_zone_block,
+    _read_dashboard,
+)
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.workbook_io import _parse_workbook
 from tableau_local_mcp.xml_order import _SORT_TAGS
@@ -236,55 +241,16 @@ def _analyze_worksheet(ws: etree._Element) -> dict[str, Any]:
     return info
 
 
-def _analyze_dashboard(db: etree._Element) -> dict[str, Any]:
-    """Extract layout configuration from a single dashboard element.
+def _match(elems: list[etree._Element], name: str) -> list[etree._Element]:
+    """Elements named name: exact matches if any, else stripped case-insensitive ones.
 
     Returns:
-        The dashboard's size and zones.
+        The matching elements in document order; empty when none matches.
     """
-    info: dict[str, Any] = {"name": db.get("name", "unnamed")}
-
-    # Size
-    size = db.find("size")
-    if size is not None:
-        info["width"] = size.get("maxwidth", size.get("width", "?"))
-        info["height"] = size.get("maxheight", size.get("height", "?"))
-        info["sizing_mode"] = size.get("sizing-mode", "automatic")
-
-    # Zones (worksheet placements and other elements)
-    zones = []
-    for zone in db.findall(".//zone"):
-        z_info: dict[str, Any] = {"type": zone.get("type-v2", zone.get("type", "?"))}
-
-        # --- Extracts Content ---
-        if z_info["type"] in ["text", "title"]:
-            text_runs = zone.findall(".//formatted-text/run")
-            if text_runs:
-                content = "".join(run.text for run in text_runs if run.text)
-                if content.strip():
-                    z_info["content"] = content.strip()
-        elif z_info["type"] in ("bitmap", "image", "web"):
-            url = zone.get("url") or zone.get("image-file-url") or zone.get("param", "")
-            if url:
-                z_info["url"] = url
-
-        z_name = zone.get("name")
-        if z_name:
-            z_info["name"] = z_name
-        z_param = zone.get("param")
-        if z_param and z_info["type"] not in ("bitmap", "image", "web"):
-            z_info["worksheet"] = z_param
-        # Position info
-        for attr in ("w", "h", "x", "y"):
-            val = zone.get(attr)
-            if val:
-                z_info[attr] = val
-        if z_info.get("worksheet") or z_info.get("name") or z_info.get("type"):
-            zones.append(z_info)
-    info["zones"] = zones
-
-    # Dashboard actions are at the workbook level, we'll handle them separately
-    return info
+    exact = [e for e in elems if e.get("name") == name]
+    return exact or [
+        e for e in elems if e.get("name", "").strip().lower() == name.lower()
+    ]
 
 
 def _analyze_actions(root: etree._Element) -> list[dict[str, Any]]:
@@ -312,9 +278,9 @@ def _format_visual_analysis(analysis: dict[str, Any]) -> str:
     """
     lines = [f"# Visual Analysis: `{os.path.basename(analysis.get('filepath', ''))}`\n"]
 
-    # Worksheets
     worksheets = analysis.get("worksheets", [])
-    lines.append(f"## Worksheets ({len(worksheets)})\n")
+    if "worksheets" in analysis:
+        lines.append(f"## Worksheets ({len(worksheets)})\n")
     for ws in worksheets:
         lines.append(f"### 📊 {ws['name']}\n")
 
@@ -400,48 +366,18 @@ def _format_visual_analysis(analysis: dict[str, Any]) -> str:
 
         lines.append("")
 
-        # Dashboards
-    dashboards = analysis.get("dashboards", [])
-    if dashboards:
+    # Dashboards: zone blocks or overview lines, already formatted
+    if "dashboards" in analysis:
+        dashboards = analysis["dashboards"]
         lines.append(f"## Dashboards ({len(dashboards)})\n")
-        for db in dashboards:
-            lines.append(f"### 📋 {db['name']}\n")
-            if db.get("width") and db.get("height"):
-                lines.append(
-                    f"**Size:** {db['width']} × {db['height']} (mode: {db.get('sizing_mode', '?')})"
-                )
-
-            zones = db.get("zones", [])
-            if zones:
-                ws_zones = [z for z in zones if z.get("worksheet")]
-                other_zones = [
-                    z for z in zones if not z.get("worksheet") and z.get("type")
-                ]
-
-                if ws_zones:
-                    lines.append(f"\n**Worksheet placements ({len(ws_zones)}):**")
-                    for z in ws_zones:
-                        pos = ""
-                        if z.get("x") and z.get("y"):
-                            pos = f" at ({z['x']},{z['y']})"
-                        size = ""
-                        if z.get("w") and z.get("h"):
-                            size = f" [{z['w']}×{z['h']}]"
-                        lines.append(
-                            f"- **{z['worksheet']}**{pos}{size} (type: {z['type']})"
-                        )
-
-                if other_zones:
-                    lines.append(f"\n**Other elements ({len(other_zones)}):**")
-                    for z in other_zones:
-                        name_str = f"**{z.get('name', 'Unnamed')}**"
-                        details = [f"type: {z.get('type')}"]
-                        if z.get("content"):
-                            details.append(f"text: `{z['content']}`")
-                        if z.get("url"):
-                            details.append(f"url: `{z['url']}`")
-                        lines.append(f"- {name_str} ({', '.join(details)})")
-            lines.append("")
+        # Overview lines go one per line; zone blocks are set apart by a blank line
+        lines.append(("\n" if analysis.get("overview") else "\n\n").join(dashboards))
+        lines.append("")
+        if analysis.get("overview"):
+            lines.append(
+                "Call again with dashboard_name to list a dashboard's zones"
+                " with ids and positions.\n"
+            )
 
     # Actions
     actions = analysis.get("actions", [])
@@ -473,11 +409,17 @@ class AnalyzeVisualsInput(BaseModel):
     filepath: WorkbookPath
     worksheet_name: str | None = Field(
         default=None,
-        description="Specific worksheet name to analyze. If omitted, analyzes all worksheets.",
+        description=(
+            "Show only this worksheet. If omitted, all worksheets,"
+            " unless dashboard_name is given."
+        ),
     )
     dashboard_name: str | None = Field(
         default=None,
-        description="Specific dashboard name to analyze. If omitted, analyzes all dashboards.",
+        description=(
+            "Show this dashboard's or story's zones with ids and positions."
+            " If omitted, one line per dashboard, unless worksheet_name is given."
+        ),
     )
 
     @field_validator("filepath")
@@ -509,12 +451,12 @@ class AnalyzeVisualsInput(BaseModel):
 async def tableau_analyze_visuals(params: AnalyzeVisualsInput) -> str:
     """Analyze the visual configuration of worksheets and dashboards in a Tableau workbook.
 
-    Returns details about each worksheet's shelf contents (rows, columns),
-    mark types, visual encodings (color, size, shape, label, detail, tooltip),
-    filters, sorts, and datasource dependencies. For dashboards, shows layout
-    dimensions, worksheet placements with positions/sizes, and zone types.
-    Also lists the workbook's actions (filter, highlight, URL, go-to-sheet,
-    parameter, set).
+    Without a name: the worksheets (shelves, marks, encodings, filters, sorts,
+    datasources), one line per dashboard and the workbook's actions. With
+    dashboard_name: that dashboard's zones as ``id kind name x,y w×h``; the ids
+    work in tableau_set_dashboard_layout and tableau_modify_dashboard. With
+    worksheet_name: only that worksheet. A name narrows the reply and drops the
+    actions.
 
     This is a read-only analysis tool — it does not modify the workbook.
 
@@ -533,42 +475,34 @@ async def tableau_analyze_visuals(params: AnalyzeVisualsInput) -> str:
     root = tree.getroot()
 
     analysis: dict[str, Any] = {"filepath": params.filepath}
+    ws_name, db_name = params.worksheet_name, params.dashboard_name
 
-    # --- Worksheets ---
-    all_ws = root.findall(".//worksheet")
-    if params.worksheet_name:
-        all_ws = [
-            ws
-            for ws in all_ws
-            if ws.get("name", "").lower() == params.worksheet_name.lower()
-        ]
-        if not all_ws:
-            available = [ws.get("name", "?") for ws in root.findall(".//worksheet")]
-            raise ToolFailure(
-                f"Worksheet '{params.worksheet_name}' not found. "
-                f"Available: {', '.join(available)}"
-            )
+    # Direct children only: a story holds nested <worksheet> and <dashboard>
+    worksheets = root.findall("./worksheets/worksheet")
+    dashboards = root.findall("./dashboards/dashboard")
+    sel_ws = _match(worksheets, ws_name) if ws_name else worksheets
+    if ws_name and not sel_ws:
+        available = ", ".join(ws.get("name", "?") for ws in worksheets)
+        raise ToolFailure(f"Worksheet '{ws_name}' not found. Available: {available}")
+    sel_db = _match(dashboards, db_name) if db_name else dashboards
+    if db_name and not sel_db:
+        available = ", ".join(db.get("name", "?") for db in dashboards)
+        raise ToolFailure(f"Dashboard '{db_name}' not found. Available: {available}")
 
-    analysis["worksheets"] = [_analyze_worksheet(ws) for ws in all_ws]
-
-    # --- Dashboards ---
-    all_db = root.findall(".//dashboard")
-    if params.dashboard_name:
-        all_db = [
-            db
-            for db in all_db
-            if db.get("name", "").lower() == params.dashboard_name.lower()
-        ]
-        if not all_db:
-            available = [db.get("name", "?") for db in root.findall(".//dashboard")]
-            raise ToolFailure(
-                f"Dashboard '{params.dashboard_name}' not found. "
-                f"Available: {', '.join(available)}"
-            )
-
-    analysis["dashboards"] = [_analyze_dashboard(db) for db in all_db]
-
-    # --- Actions ---
-    analysis["actions"] = _analyze_actions(root)
+    if not ws_name and not db_name:
+        analysis["worksheets"] = [_analyze_worksheet(ws) for ws in sel_ws]
+        if sel_db:
+            analysis["dashboards"] = [
+                _format_dashboard_overview(_read_dashboard(root, db)) for db in sel_db
+            ]
+            analysis["overview"] = True
+        analysis["actions"] = _analyze_actions(root)
+    else:
+        if ws_name:
+            analysis["worksheets"] = [_analyze_worksheet(ws) for ws in sel_ws]
+        if db_name:
+            analysis["dashboards"] = [
+                _format_zone_block(_read_dashboard(root, db)) for db in sel_db
+            ]
 
     return _format_visual_analysis(analysis)

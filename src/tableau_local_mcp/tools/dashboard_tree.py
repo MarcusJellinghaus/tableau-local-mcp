@@ -9,6 +9,7 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
+from tableau_local_mcp.dashboard_layout_xml import _format_zone_block, _read_dashboard
 from tableau_local_mcp.dashboard_xml import (
     _add_formatted_text,
     _add_viewpoint,
@@ -231,10 +232,12 @@ async def tableau_build_layout_tree(params: BuildLayoutTreeInput) -> str:
     )
     _apply_hidden_titles(root, zones.iter("zone"))
     notes = _edge_notes(zones.iter("zone"))
+    zone_block = _format_zone_block(_read_dashboard(root, dash))
 
     _store_workbook(params.filepath, tree)
     return (
         f"Successfully built layout tree for dashboard '{params.dashboard_name}'.\n\n"
+        f"{zone_block}\n\n"
         f"{notes}"
         f"**Important:** Call `tableau_save_workbook` to persist."
     )

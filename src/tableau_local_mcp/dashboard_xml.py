@@ -1,4 +1,4 @@
-"""Dashboard lookups and zone and size helpers shared by the dashboard tools."""
+"""Dashboard lookups and the zone, size, title, colour/font and filter helpers."""
 
 import re
 from collections.abc import Iterable

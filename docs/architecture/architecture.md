@@ -48,6 +48,8 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   dashboard zone kinds (`_zone_kind`)
 - `dashboard_xml.py`: dashboard lookups and zone, size, title and filter helpers, and the range
   checks for sizes and zones
+- `dashboard_layout_xml.py`: the zone reader and formatter: a dashboard's zones with ids, kinds,
+  names and positions, as zone lines for the dashboard and analysis tools
 - `action_xml.py`: building workbook actions and reading what they refer to
 - `action_describe.py`: what an action does (type, activation, sheets, URL, field mappings), for
   the listing tools
@@ -68,10 +70,11 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 (source, license and limits: `schemas/README.md`).
 
 Imports run one way: `server` → `tools` → core modules, `hyper_engine` → `workbook_io` → `state`,
-`workbook_io` → `twb_writer`, `dashboard_xml` → `xml_helpers`, `action_xml` → `xml_helpers`,
-`action_describe` → `action_xml`, `worksheet_xml` → `xml_helpers`, `set_xml` → `xml_helpers` and
-`value_keys`, `field_columns` → `xml_helpers`, `dashboard_xml`, `action_xml`, `worksheet_xml` and
-`field_columns` → `xml_order`.
+`workbook_io` → `twb_writer`, `dashboard_xml` → `xml_helpers`, `dashboard_layout_xml` →
+`xml_helpers`, `action_xml` → `xml_helpers`, `action_describe` → `action_xml`, `worksheet_xml` →
+`xml_helpers`, `set_xml` → `xml_helpers` and `value_keys`, `field_columns` → `xml_helpers`,
+`dashboard_xml`, `dashboard_layout_xml`, `action_xml`, `worksheet_xml` and `field_columns` →
+`xml_order`.
 Tool modules don't import `server` or each other. No core module imports `server` or `tools`.
 import-linter enforces these rules (`.importlinter`).
 
