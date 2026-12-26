@@ -49,9 +49,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 5: `tableau_modify_dashboard` checks a new size and an added worksheet — [step_5.md](./steps/step_5.md)
 
-- [ ] Implementation: check given `new_width`/`new_height` and the `add_ws_*` values when `add_worksheet` is given; edge note for the added zone; tests in `tests/tools/test_dashboard_bounds.py`
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation: check given `new_width`/`new_height` and the `add_ws_*` values when `add_worksheet` is given; edge note for the added zone; tests in `tests/tools/test_dashboard_bounds.py`
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 6: `tableau_build_layout_tree` checks given and computed values — [step_6.md](./steps/step_6.md)
 

@@ -324,9 +324,14 @@ async def tableau_modify_dashboard(params: ModifyDashboardInput) -> str:
             return f"Error: Dashboard '{params.dashboard_name}' not found."
 
         changes = []
+        notes = ""
 
         # Resize: a new size is always fixed
         if params.new_width is not None or params.new_height is not None:
+            if params.new_width is not None:
+                _check_dashboard_size("new_width", params.new_width)
+            if params.new_height is not None:
+                _check_dashboard_size("new_height", params.new_height)
             width, height = _set_fixed_size(
                 _dashboard_size(db), params.new_width, params.new_height
             )
@@ -343,6 +348,13 @@ async def tableau_modify_dashboard(params: ModifyDashboardInput) -> str:
             if not ws_found:
                 return f"Error: Worksheet '{params.add_worksheet}' not found."
 
+            _check_zone(
+                params.add_ws_x,
+                params.add_ws_y,
+                params.add_ws_w,
+                params.add_ws_h,
+                prefix="add_ws_",
+            )
             zones = _dashboard_zones(db)
             zone = _add_zone(
                 zones,
@@ -353,6 +365,7 @@ async def tableau_modify_dashboard(params: ModifyDashboardInput) -> str:
                 params.add_ws_h,
                 {"name": params.add_worksheet},
             )
+            notes = _edge_notes([zone])
             _add_viewpoint(root, params.dashboard_name, params.add_worksheet)
             new_id = zone.get("id")
             changes.append(f"Added worksheet '{params.add_worksheet}' (zone {new_id})")
@@ -389,7 +402,8 @@ async def tableau_modify_dashboard(params: ModifyDashboardInput) -> str:
             f"✅ Modified dashboard **{params.dashboard_name}**\n\n"
             + "\n".join(f"- {c}" for c in changes)
             + "\n\n"
-            "**Important:** Call `tableau_save_workbook` to persist this change."
+            + notes
+            + "**Important:** Call `tableau_save_workbook` to persist this change."
         )
     except ValueError as e:
         return f"Error: {e}"
