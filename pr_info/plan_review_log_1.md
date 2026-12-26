@@ -43,3 +43,17 @@ tasks
 
 applied
 applied
+
+## Round 3 — 2026-12-26
+
+**Findings**:
+
+pr_info/steps/step_2.md:73 — medium — The test `test_failed_hyper_start_returns_error` adds `no_such_setting` on every call, including a call with `parameters=None`. A fallback that retries `_get_hyper_process()` without the settings would therefore fail too, so the test passes even when the code has exactly the behaviour the issue forbids ("never runs the query without them"). Add the bad setting only when `parameters` is given, e.g. `lambda parameters=None: real({**parameters, "no_such_setting": "1"}) if parameters else real()`. A fallback then runs the query and the `"| 42 |"` assertion catches it.
+
+**Decisions**:
+
+dismiss
+
+**Changes**:
+
+dismiss
