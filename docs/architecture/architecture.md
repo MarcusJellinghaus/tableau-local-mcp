@@ -39,8 +39,12 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 - `formula_text.py`: formula text only, imports nothing from the package: `_split_formula` (one
   regex cuts a formula into code, strings, comments and reference chains; an unclosed bracket,
   quote or comment raises `ToolFailure`), `_chain_names`, `_is_name_chain`, `_escape_name` (a name
-  in brackets, `]` as `]]`) and `_unbracket` (a column name without one outer bracket pair, `]]`
-  as `]`)
+  in brackets, `]` as `]]`), `_unbracket` (a column name without one outer bracket pair, `]]`
+  as `]`), `_split_chain` (`[a].[b].[c]` as `("[a]", "[b].[c]")`, `None` for one name) and
+  `_qualifier_readings` (the readings of `prefix:name:suffix` as `_Qualifier`: one prefix first,
+  then one per leading table-calc prefix moved out of the name; a one-name chain loses its
+  brackets, a longer chain carries the qualifier in its last name, a trailing `:<digits>` is the
+  number)
 - `value_keys.py`: write and compare values as Tableau writes them in alias keys and set members
 - `field_columns.py`: `_editable_column`, the column the seven field property tools (hide,
   description, default aggregation, role, geographic role, alias, default format) write on; for a

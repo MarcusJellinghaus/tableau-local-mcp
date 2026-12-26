@@ -4,6 +4,7 @@ This module imports nothing from the package, so every other module can use it.
 """
 
 import re
+from dataclasses import dataclass
 
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
@@ -13,6 +14,8 @@ _NAME = r"\[(?:[^\]]|\]\])*+\]"
 _CHAIN = rf"{_NAME}(?:\.{_NAME})*+"
 _CHAIN_RE = re.compile(_CHAIN)
 _NAME_RE = re.compile(_NAME)
+# A trailing ":<digits>" after the suffix, e.g. the ":2" of "sum:Amount:qk:2".
+_NUMBER_RE = re.compile(r"(.*)(:\d+)", re.DOTALL)
 
 # One pass finds strings, comments and references; "bad" catches a quote, bracket or
 # comment start that begins none of them.
@@ -110,3 +113,62 @@ def _unbracket(name: str) -> str:
     if len(name) >= 2 and name[0] == "[" and name[-1] == "]":
         return name[1:-1].replace("]]", "]")
     return name
+
+
+def _split_chain(text: str) -> tuple[str, str] | None:
+    """Split a reference chain after its first name.
+
+    Returns:
+        ``[a].[b].[c]`` as ``("[a]", "[b].[c]")``; None for a single name or text that is
+        not a valid chain.
+    """
+    if not _is_name_chain(text):
+        return None
+    names = _chain_names(text)
+    if len(names) < 2:
+        return None
+    return names[0], ".".join(names[1:])
+
+
+@dataclass(frozen=True)
+class _Qualifier:
+    """One reading of ``prefix:name:suffix``."""
+
+    prefixes: tuple[str, ...]  # outermost first: ("pcto", "sum")
+    name: str  # plain text, or a bracketed chain for a chain input
+    suffix: str  # "qk", "nk", "ok"
+    number: str  # ":2" or ""
+
+
+def _qualifier_readings(text: str) -> list[_Qualifier]:
+    """Read text as ``prefix:name:suffix`` in every way its colons allow.
+
+    A one-name chain loses its brackets first, so ``[sum:Amount:qk]`` reads like
+    ``sum:Amount:qk``; for a longer chain the qualifier sits in the last name. A trailing
+    ``:<digits>`` is cut off as the number. The first reading has one prefix and keeps
+    every inner colon in the name; each further reading moves one more leading part of the
+    name into the prefixes, for table-calc forms such as ``pcto:sum:Amount:qk``.
+
+    Returns:
+        The readings in that order; none for text with fewer than two colons.
+    """
+    names = _chain_names(text) if _is_name_chain(text) else []
+    head, body = (names[:-1], _unbracket(names[-1])) if names else ([], text)
+    number = ""
+    number_match = _NUMBER_RE.fullmatch(body)
+    if number_match:
+        body, number = number_match.group(1), number_match.group(2)
+    first, last = body.find(":"), body.rfind(":")
+    if first == last:
+        return []
+    prefixes: tuple[str, ...] = (body[:first],)
+    name, suffix = body[first + 1 : last], body[last + 1 :]
+    readings: list[_Qualifier] = []
+    while True:
+        if all(prefixes) and name and suffix:
+            full_name = ".".join([*head, _escape_name(name)]) if head else name
+            readings.append(_Qualifier(prefixes, full_name, suffix, number))
+        if ":" not in name:
+            return readings
+        prefix, name = name.split(":", 1)
+        prefixes = (*prefixes, prefix)
