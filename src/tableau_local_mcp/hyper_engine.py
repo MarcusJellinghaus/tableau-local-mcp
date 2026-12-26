@@ -127,13 +127,13 @@ def _resolve_hyper_path(filepath: str, extract_name: str | None = None) -> str:
     """Resolve a .hyper or .twbx path to the actual .hyper file path.
 
     For a .twbx, unpacks only the chosen entry: `extract_name`, or the only extract
-    when there is one (see `_unpack`).
+    when there is one (see `_unpack`). A missing file raises FileNotFoundError
+    (from `_extract_names` and `_stamp_of`).
 
     Returns:
         The path of the .hyper file.
 
     Raises:
-        FileNotFoundError: If the file does not exist.
         ValueError: If the path is refused (see `_check_path`), the .twbx contains
             no .hyper extract, holds several and no `extract_name` is given, holds none
             of that name, or `extract_name` is given for a .hyper file.
@@ -159,10 +159,22 @@ def _resolve_hyper_path(filepath: str, extract_name: str | None = None) -> str:
             f"No extract named '{extract_name}' in '{base}'. Available: "
             + ", ".join(_extract_label(n, labels) for n in names)
         )
+    return _unpack(path, _stamp_of(path), extract_name or names[0])
+
+
+def _stamp_of(path: str) -> FileStamp:
+    """The stamp of a checked path, for `_unpack`.
+
+    Returns:
+        The file's stamp.
+
+    Raises:
+        FileNotFoundError: If the file does not exist.
+    """
     stamp = _file_stamp(path)
     if stamp is None:
         raise FileNotFoundError(f"File not found: {path}")
-    return _unpack(path, stamp, extract_name or names[0])
+    return stamp
 
 
 def _unpack(filepath: str, stamp: FileStamp, entry: str) -> str:

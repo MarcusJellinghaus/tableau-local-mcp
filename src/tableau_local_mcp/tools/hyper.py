@@ -18,8 +18,11 @@ from tableau_local_mcp.hyper_engine import (
     _extract_names,
     _get_hyper_process,
     _resolve_hyper_path,
+    _stamp_of,
+    _unpack,
 )
 from tableau_local_mcp.state import context
+from tableau_local_mcp.workbook_io import _check_path
 
 # Possessive and atomic groups: Hyper's block comments don't nest and its line comments end
 # only at \r or \n, so a backtracking match could skip a statement hidden inside a "comment".
@@ -102,10 +105,13 @@ async def tableau_list_hyper_tables(params: HyperFileInput) -> str:
         names = _extract_names(params.filepath)
         files: list[tuple[str | None, str]]
         if len(names) > 1:
-            labels = _datasource_labels(params.filepath)
+            # One stamp for all entries: a stamp per entry would let a change on disk
+            # mid-listing delete the extracts this call has already unpacked.
+            path = _check_path(params.filepath)
+            stamp = _stamp_of(path)
+            labels = _datasource_labels(path)
             files = [
-                (_extract_label(n, labels), _resolve_hyper_path(params.filepath, n))
-                for n in names
+                (_extract_label(n, labels), _unpack(path, stamp, n)) for n in names
             ]
         else:
             files = [(None, _resolve_hyper_path(params.filepath))]

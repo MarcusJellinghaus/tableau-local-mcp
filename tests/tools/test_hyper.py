@@ -5,6 +5,7 @@ The query reply takes its header names from the query result, not from the SQL t
 Its cells show numbers without thousands separators and booleans as true / false.
 """
 
+import os
 import shutil
 from collections.abc import Callable
 from pathlib import Path
@@ -451,6 +452,27 @@ def test_list_headings_without_workbook_captions(
     assert f"## Extract: '{A}'" in lines, lines
     assert f"## Extract: '{B}'" in lines, lines
     assert "**Total:** 2 table(s)" in lines
+
+
+def test_list_survives_workbook_change_mid_listing(
+    two_tables_twbx: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    run_tool: Callable[..., str],
+) -> None:
+    """A change on disk after the first entry is unpacked keeps that entry's extract."""
+    unpack = hyper_engine._unpack
+
+    def _unpack_then_touch(path: str, stamp: tuple[int, int], entry: str) -> str:
+        unpacked = unpack(path, stamp, entry)
+        stat = two_tables_twbx.stat()
+        os.utime(two_tables_twbx, ns=(stat.st_atime_ns, stat.st_mtime_ns + 10**9))
+        return unpacked
+
+    monkeypatch.setattr(hyper_tools, "_unpack", _unpack_then_touch)
+
+    reply = _list(run_tool, two_tables_twbx)
+
+    assert "**Total:** 2 table(s)" in reply.splitlines(), reply
 
 
 def _describe(run_tool: Callable[..., str], path: Path, **fields: str) -> str:
