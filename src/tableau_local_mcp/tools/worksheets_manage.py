@@ -20,6 +20,7 @@ from tableau_local_mcp.workbook_io import (
     _store_workbook,
 )
 from tableau_local_mcp.worksheet_xml import _hide_title, _show_title, _worksheet_window
+from tableau_local_mcp.xml_helpers import _check_sheet_name
 
 
 class ListWorksheetsInput(BaseModel):
@@ -67,7 +68,7 @@ async def tableau_list_worksheets(params: ListWorksheetsInput) -> str:
 class RenameWorksheetInput(BaseModel):
     """Input for renaming a worksheet."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    model_config = ConfigDict(extra="forbid")
     filepath: WorkbookPath
     old_name: str = Field(
         ..., description="Current name of the worksheet", min_length=1
@@ -121,31 +122,29 @@ async def tableau_rename_worksheet(params: RenameWorksheetInput) -> str:
         tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
         old_name = params.old_name
-        new_name = params.new_name
 
+        # Direct children of <worksheets> only: a story holds nested <worksheet>s
+        worksheets = root.findall("./worksheets/worksheet")
         target_ws = None
-        for ws in root.findall(".//worksheet"):
+        for ws in worksheets:
             if ws.get("name", "") == old_name:
                 target_ws = ws
                 break
         if target_ws is None:
-            for ws in root.findall(".//worksheet"):
+            for ws in worksheets:
                 if ws.get("name", "").lower() == old_name.lower():
                     target_ws = ws
                     old_name = ws.get("name", "")
                     break
         if target_ws is None:
-            available = [ws.get("name", "?") for ws in root.findall(".//worksheet")]
+            available = [ws.get("name", "?") for ws in worksheets]
             return (
                 f"Error: Worksheet '{old_name}' not found."
                 f" Available: {', '.join(available)}"
             )
 
-        for ws in root.findall(".//worksheet"):
-            if ws.get("name", "").lower() == new_name.lower() and ws is not target_ws:
-                return f"Error: A worksheet named '{new_name}' already exists."
-
         try:
+            new_name = _check_sheet_name(root, params.new_name, own=target_ws)
             _check_sheet_rename(root, old_name, new_name)
         except ValueError as e:
             return f"Error: {e}"
@@ -159,14 +158,12 @@ async def tableau_rename_worksheet(params: RenameWorksheetInput) -> str:
             if zone.get("name") == old_name:
                 zone.set("name", new_name)
                 ref_count += 1
-            if zone.get("param") == old_name:
-                zone.set("param", new_name)
-                ref_count += 1
 
         ref_count += _rename_sheet_refs(root, old_name, new_name)
 
         for window in root.findall(".//window"):
-            if window.get("name") == old_name:
+            # A dashboard of the same name has a window of class "dashboard"
+            if window.get("class") == "worksheet" and window.get("name") == old_name:
                 window.set("name", new_name)
                 ref_count += 1
             for viewpoint in window.findall(".//viewpoint"):

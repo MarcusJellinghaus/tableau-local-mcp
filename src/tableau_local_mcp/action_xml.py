@@ -212,14 +212,19 @@ def _check_sheet_rename(root: etree._Element, old: str, new: str) -> None:
 def _rename_sheet_refs(root: etree._Element, old: str, new: str) -> int:
     """Rename worksheet ``old`` to ``new`` in every action of the workbook.
 
-    Covers the places of ``_name_refs`` and the items of the ``exclude`` param.
+    Covers the places of ``_name_refs`` and the items of the ``exclude`` param. A
+    target param can name either kind, so it stays when a dashboard is called ``old``:
+    the dashboard is the sheet it means.
 
     Returns:
         The number of changed references.
     """
+    dashboards = {db.get("name") for db in root.findall("./dashboards/dashboard")}
     count = 0
     for action in _workbook_actions(root):
         for elem, attr in _name_refs(action, "worksheet"):
+            if elem.tag == "param" and old in dashboards:
+                continue
             if elem.get(attr) == old:
                 elem.set(attr, new)
                 count += 1
