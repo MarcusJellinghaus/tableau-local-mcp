@@ -195,4 +195,14 @@ CASES = [
             "/format[@attr='band-color'][@value='#151828'][@scope='rows']"
         ),
     ),
+    Case(
+        "apply_theme-mark_palette",
+        themes.tableau_apply_theme,
+        themes.ApplyThemeInput,
+        {"theme_name": "Palette", "mark_palette": "tableau10_0"},
+        xpath=(
+            f"{_SHEET_1_STYLE}/style-rule[@element='mark']"
+            "/encoding[@palette='tableau10_0']"
+        ),
+    ),
 ]

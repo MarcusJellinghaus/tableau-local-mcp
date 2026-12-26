@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 from lxml import etree
+from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.dashboards import (
@@ -205,3 +206,35 @@ def test_new_dashboard_style_goes_after_repository_location(workbook: Path) -> N
     assert new_style is not None
     assert new_style.tag == "style"
     assert _dashboard_colour(dash) == "#222222"
+
+
+def test_mark_palette_names_sheets_without_color_encoding(
+    write_twb: Callable[[str], Path],
+) -> None:
+    path = write_twb(BASE_TWB)
+    reply = _apply(path, mark_palette="tableau10_0")
+    assert "- Mark Palette → tableau10_0" in reply
+    assert "Sheets without a color encoding: Sheet 2" in reply
+    root = _root(path)
+    assert (
+        root.find(
+            ".//worksheet[@name='Sheet 1']/table/style/style-rule[@element='mark']"
+            "/encoding[@attr='color'][@field='[federated.sales].[none:Region:nk]']"
+            "[@palette='tableau10_0'][@type='palette']"
+        )
+        is not None
+    )
+    assert root.find(".//worksheet[@name='Sheet 2']//encoding") is None
+
+
+def test_mark_palette_alone_without_color_encoding_is_an_error(
+    write_twb: Callable[[str], Path],
+) -> None:
+    path = write_twb(BASE_TWB)
+    _apply(path, background_color="#111111")
+    before = _dump(path)
+    reply = _apply(path, mark_palette="tableau10_0", worksheet_names=["Sheet 2"])
+    assert reply == (
+        "Error: No targeted worksheet has a color encoding for mark_palette."
+    )
+    assert _dump(path) == before
