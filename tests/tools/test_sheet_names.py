@@ -26,7 +26,11 @@ from sheet_name_clash import (
 
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
+    RemoveDashboardInput,
+    RenameDashboardInput,
     tableau_create_dashboard,
+    tableau_remove_dashboard,
+    tableau_rename_dashboard,
 )
 from tableau_local_mcp.tools.worksheets_combo import (
     CreateComboChartInput,
@@ -409,3 +413,175 @@ def test_remove_leaves_a_window_without_class_alone(
 
     assert ("worksheet", "Sheet 1") not in window_list(path)
     assert (None, "Sheet 1") in window_list(path)
+
+
+def _assert_own_windows(path: Path) -> None:
+    """Each worksheet and dashboard has exactly one window of its own class."""
+    root = cached_root(path)
+    sheets = [
+        ("worksheet", w.get("name")) for w in root.findall("./worksheets/worksheet")
+    ]
+    sheets += [
+        ("dashboard", d.get("name")) for d in root.findall("./dashboards/dashboard")
+    ]
+    windows = window_list(path)
+    for sheet in sheets:
+        assert windows.count(sheet) == 1, (sheet, windows)
+
+
+def _rename_dashboard(
+    run_tool: Callable[..., str], path: Path, old_name: str, new_name: str
+) -> str:
+    """Run tableau_rename_dashboard."""
+    return run_tool(
+        tableau_rename_dashboard,
+        RenameDashboardInput,
+        filepath=str(path),
+        old_name=old_name,
+        new_name=new_name,
+    )
+
+
+def _remove_dashboard(run_tool: Callable[..., str], path: Path, name: str) -> str:
+    """Run tableau_remove_dashboard."""
+    return run_tool(
+        tableau_remove_dashboard,
+        RemoveDashboardInput,
+        filepath=str(path),
+        dashboard_name=name,
+    )
+
+
+def test_remove_dashboard_leaves_the_worksheet_window_alone(
+    run_tool: Callable[..., str], clash_workbook: Path
+) -> None:
+    _parse_workbook(str(clash_workbook))
+    worksheet_window = etree.tostring(
+        only_window(clash_workbook, "worksheet", "Sheet 1")
+    )
+
+    reply = _remove_dashboard(run_tool, clash_workbook, "Sheet 1")
+    assert reply.startswith("✅"), reply
+
+    assert (
+        etree.tostring(only_window(clash_workbook, "worksheet", "Sheet 1"))
+        == worksheet_window
+    )
+    assert ("dashboard", "Sheet 1") not in window_list(clash_workbook)
+    assert "Sheet 1" in _worksheet_names(clash_workbook)
+    _assert_own_windows(clash_workbook)
+
+
+def test_rename_dashboard_leaves_the_worksheet_window_alone(
+    run_tool: Callable[..., str], clash_workbook: Path
+) -> None:
+    _parse_workbook(str(clash_workbook))
+    expected = [
+        ("dashboard", "Board") if w == ("dashboard", "Sheet 1") else w
+        for w in window_list(clash_workbook)
+    ]
+
+    reply = _rename_dashboard(run_tool, clash_workbook, "Sheet 1", "Board")
+    assert reply.startswith("✅"), reply
+
+    assert window_list(clash_workbook) == expected
+    assert ("worksheet", "Sheet 1") in window_list(clash_workbook)
+    assert ("dashboard", "Board") in window_list(clash_workbook)
+    assert "Sheet 1" in _worksheet_names(clash_workbook)
+    _assert_own_windows(clash_workbook)
+
+
+# Before the dashboard's window, so a match by name alone would take it
+_UNCLASSED_DASH = (
+    "\n    <window name='Dash'>"
+    "\n      <simple-id uuid='{A0000000-0000-4000-8000-000000000009}' />"
+    "\n    </window>"
+)
+_DASH_WINDOW = "\n    <window class='dashboard' name='Dash'>"
+
+
+def _unclassed_dash_workbook(write_twb: Callable[[str], Path]) -> Path:
+    """PLAIN_TWB with a window without class named "Dash" before the dashboard's."""
+    assert PLAIN_TWB.count(_DASH_WINDOW) == 1
+    return write_twb(PLAIN_TWB.replace(_DASH_WINDOW, _UNCLASSED_DASH + _DASH_WINDOW))
+
+
+def test_rename_dashboard_leaves_a_window_without_class_alone(
+    run_tool: Callable[..., str], write_twb: Callable[[str], Path]
+) -> None:
+    path = _unclassed_dash_workbook(write_twb)
+
+    reply = _rename_dashboard(run_tool, path, "Dash", "Renamed")
+    assert reply.startswith("✅"), reply
+
+    assert (None, "Dash") in window_list(path)
+    assert ("dashboard", "Renamed") in window_list(path)
+    _assert_own_windows(path)
+
+
+def test_remove_dashboard_leaves_a_window_without_class_alone(
+    run_tool: Callable[..., str], write_twb: Callable[[str], Path]
+) -> None:
+    path = _unclassed_dash_workbook(write_twb)
+
+    reply = _remove_dashboard(run_tool, path, "Dash")
+    assert reply.startswith("✅"), reply
+
+    assert (None, "Dash") in window_list(path)
+    assert ("dashboard", "Dash") not in window_list(path)
+    _assert_own_windows(path)
+
+
+# A filter action from dashboard "Dash" whose only reference to "Sheet 1" is its target
+_TARGET_ACTIONS = """
+  <actions>
+    <action caption='Filter 1' name='[Action1]'>
+      <activation auto-clear='true' type='on-select' />
+      <source dashboard='Dash' type='sheet' worksheet='Sheet 2' />
+      <command command='tsc:tsl-filter'>
+        <param name='target' value='Sheet 1' />
+      </command>
+    </action>
+  </actions>
+  <worksheets>"""
+
+
+def _target_action_workbook(write_twb: Callable[[str], Path], order: str) -> Path:
+    """CLASH_TWB in window order ``order`` with the action of _TARGET_ACTIONS."""
+    xml = CLASH_TWB.replace("{sheet_1_windows}", WINDOW_ORDERS[order])
+    return write_twb(xml.replace("\n  <worksheets>", _TARGET_ACTIONS, 1))
+
+
+@pytest.mark.parametrize("order", list(WINDOW_ORDERS))
+def test_rename_dashboard_renames_an_action_target(
+    run_tool: Callable[..., str], write_twb: Callable[[str], Path], order: str
+) -> None:
+    path = _target_action_workbook(write_twb, order)
+
+    reply = _rename_dashboard(run_tool, path, "Sheet 1", "Board")
+    assert reply.startswith("✅"), reply
+
+    action = cached_root(path).find("./actions/action")
+    assert action is not None
+    target = action.find("command/param[@name='target']")
+    assert target is not None
+    assert target.get("value") == "Board"
+    source = action.find("source")
+    assert source is not None
+    assert source.get("dashboard") == "Dash"
+    assert source.get("worksheet") == "Sheet 2"
+    _assert_own_windows(path)
+
+
+@pytest.mark.parametrize("order", list(WINDOW_ORDERS))
+def test_remove_dashboard_removes_an_action_with_its_target(
+    run_tool: Callable[..., str], write_twb: Callable[[str], Path], order: str
+) -> None:
+    path = _target_action_workbook(write_twb, order)
+
+    reply = _remove_dashboard(run_tool, path, "Sheet 1")
+    assert reply.startswith("✅"), reply
+
+    assert cached_root(path).find("./actions/action") is None
+    assert ("worksheet", "Sheet 1") in window_list(path)
+    _assert_own_windows(path)

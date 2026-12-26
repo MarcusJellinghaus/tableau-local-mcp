@@ -449,9 +449,9 @@ async def tableau_rename_dashboard(params: RenameDashboardInput) -> str:
         target.set("name", new_name)
         updated = 1
 
-        # Update window reference
+        # A worksheet may share the name; its window has class "worksheet".
         for win in root.findall(".//window"):
-            if win.get("name") == params.old_name:
+            if win.get("class") == "dashboard" and win.get("name") == params.old_name:
                 win.set("name", new_name)
                 updated += 1
 
@@ -506,11 +506,14 @@ async def tableau_remove_dashboard(params: RemoveDashboardInput) -> str:
         if len(dashboards) == 0:
             root.remove(dashboards)
 
-        # Remove window entry
+        # A worksheet may share the name; its window has class "worksheet".
         windows = root.find("windows")
         if windows is not None:
             for win in windows.findall("window"):
-                if win.get("name") == params.dashboard_name:
+                if (
+                    win.get("class") == "dashboard"
+                    and win.get("name") == params.dashboard_name
+                ):
                     windows.remove(win)
                     break
 
