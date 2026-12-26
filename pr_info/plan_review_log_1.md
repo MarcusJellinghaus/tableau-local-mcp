@@ -101,3 +101,17 @@ tasks
 applied
 applied
 applied
+
+## Round 5 — 2026-12-26
+
+**Findings**:
+
+`pr_info/steps/step_2.md:62` — medium — The transitional `ToolFailure`-or-`Error` outcome is scoped to "the dashboards, dashboard_tree and annotations rows" of `test_name_lookups.py`. But `test_not_found_lists_nameless_worksheet` also has `worksheets_create`/`worksheets_modify`/`worksheets_manage` rows, which convert in step 8. The handling has to cover the whole test function (all rows), or step 8 must list `tests/test_name_lookups.py` in its WHERE/TESTS. The same wording is in `pr_info/steps/summary.md:84` and `pr_info/steps/step_14.md:26`.
+
+**Decisions**:
+
+dismiss
+
+**Changes**:
+
+dismiss
