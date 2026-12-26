@@ -2,6 +2,7 @@
 
 from lxml import etree
 from mcp.types import ToolAnnotations
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
@@ -127,7 +128,7 @@ async def tableau_add_reference_line(params: AddReferenceLineInput) -> str:
             for colour in (params.line_color, params.fill_above, params.fill_below):
                 if colour:
                     _check_color(colour, alpha=True)
-        except ValueError as e:
+        except (ValueError, ToolFailure) as e:
             return f"Error: {e}"
 
         table = ws.find(".//table")
@@ -328,7 +329,7 @@ async def tableau_add_annotation(params: AddAnnotationInput) -> str:
             )
         try:
             _check_font(params.font_size, params.font_color)
-        except ValueError as e:
+        except (ValueError, ToolFailure) as e:
             return f"Error: {e}"
 
         tree = _parse_workbook_for_edit(params.filepath)

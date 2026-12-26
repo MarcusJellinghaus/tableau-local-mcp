@@ -1,6 +1,7 @@
 """MCP tools that add and remove worksheet encodings and set color palettes and legends."""
 
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, Field
 
 from tableau_local_mcp.app import mcp
@@ -321,7 +322,7 @@ async def tableau_set_color_palette(params: SetColorPaletteInput) -> str:
                 _check_color(params.mark_color)
             for color in custom:
                 _check_color(color)
-        except ValueError as e:
+        except (ValueError, ToolFailure) as e:
             return f"Error: {e}"
         if params.palette_name and len(custom) > 1:
             return "Error: Give either palette_name or several custom_colors, not both."

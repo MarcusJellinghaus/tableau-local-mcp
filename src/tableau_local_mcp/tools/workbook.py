@@ -2,6 +2,7 @@
 
 from lxml import etree
 from mcp.types import ToolAnnotations
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
@@ -511,7 +512,7 @@ async def tableau_set_datasource_caption(params: SetDatasourceCaptionInput) -> s
             f"Renamed datasource '{old}' → '{new}', {count - 1} references updated. "
             "Call tableau_save_workbook to persist."
         )
-    except ValueError as e:
+    except (ValueError, ToolFailure) as e:
         return f"Error: {e}"
     except Exception as e:
         return f"Error: {type(e).__name__}: {e}"

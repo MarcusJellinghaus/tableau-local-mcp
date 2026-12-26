@@ -1,6 +1,7 @@
 """MCP tools that create, modify, rename, remove and list dashboards."""
 
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, Field
 
 from tableau_local_mcp.action_xml import (
@@ -98,7 +99,7 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
 
         try:
             name = _check_sheet_name(root, params.dashboard_name)
-        except ValueError as e:
+        except (ValueError, ToolFailure) as e:
             return f"Error: {e}"
 
         # Validate worksheets exist
@@ -281,7 +282,7 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
             f"{notes}"
             f"**Important:** Call `tableau_save_workbook` to persist this change."
         )
-    except ValueError as e:
+    except (ValueError, ToolFailure) as e:
         return f"Error: {e}"
     except Exception as e:
         return f"Error: {type(e).__name__}: {e}"
@@ -427,7 +428,7 @@ async def tableau_modify_dashboard(params: ModifyDashboardInput) -> str:
             + notes
             + "**Important:** Call `tableau_save_workbook` to persist this change."
         )
-    except ValueError as e:
+    except (ValueError, ToolFailure) as e:
         return f"Error: {e}"
     except Exception as e:
         return f"Error: {type(e).__name__}: {e}"
@@ -463,7 +464,7 @@ async def tableau_rename_dashboard(params: RenameDashboardInput) -> str:
         # The target is skipped, so a case variant of its own name stays allowed.
         try:
             new_name = _check_sheet_name(root, params.new_name, own=target)
-        except ValueError as e:
+        except (ValueError, ToolFailure) as e:
             return f"Error: {e}"
 
         head = f"Renamed dashboard '{old}' → '{new_name}'"

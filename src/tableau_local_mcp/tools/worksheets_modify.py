@@ -4,6 +4,7 @@ import re
 from typing import Any
 
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, Field
 
 from tableau_local_mcp.app import mcp
@@ -111,7 +112,7 @@ async def tableau_modify_worksheet(params: ModifyWorksheetInput) -> str:
         if params.mark_type:
             try:
                 mark_class = _mark_class(params.mark_type)
-            except ValueError as e:
+            except (ValueError, ToolFailure) as e:
                 return f"Error: {e}"
 
             _set_mark_class(table, mark_class)
@@ -436,7 +437,7 @@ async def tableau_set_mark_type(params: SetMarkTypeInput) -> str:
 
         try:
             mt = _mark_class(params.mark_type)
-        except ValueError as e:
+        except (ValueError, ToolFailure) as e:
             return f"Error: {e}"
 
         _set_mark_class(table, mt)

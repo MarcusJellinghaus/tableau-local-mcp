@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 from conftest import failure_text
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel
 from schema_cases.schema_case import COPIES_TWB
 
@@ -108,6 +109,20 @@ def test_find_datasource_ignores_worksheet_references() -> None:
     assert name == "Alpha"
     ds, _ = _find_datasource(tree, "Alpha")
     assert ds is top
+
+
+def test_find_datasource_without_a_name_refuses_two_datasources() -> None:
+    tree = _tree(
+        "<workbook><datasources>"
+        "<datasource name='one'/><datasource caption='Two' name='two'/>"
+        "</datasources></workbook>"
+    )
+    with pytest.raises(
+        ToolFailure,
+        match=r"^Multiple datasources found\. Please specify datasource_name\."
+        r" Available: one, Two$",
+    ):
+        _find_datasource(tree, None)
 
 
 _DS_ONE = "<datasource name='one'><column name='[X]' role='dimension'/></datasource>"
@@ -492,7 +507,7 @@ def test_check_sheet_name_returns_stripped_name() -> None:
 @pytest.mark.parametrize("name", ["", "   "])
 def test_check_sheet_name_refuses_blank(name: str) -> None:
     root = etree.fromstring(_SHEETS_WB)
-    with pytest.raises(ValueError, match="^A name can't be blank\\.$"):
+    with pytest.raises(ToolFailure, match="^A name can't be blank\\.$"):
         _check_sheet_name(root, name)
 
 
@@ -508,7 +523,7 @@ def test_check_sheet_name_refuses_existing_name_ignoring_case(
     name: str, message: str
 ) -> None:
     root = etree.fromstring(_SHEETS_WB)
-    with pytest.raises(ValueError) as exc:
+    with pytest.raises(ToolFailure) as exc:
         _check_sheet_name(root, name)
     assert str(exc.value) == message
 

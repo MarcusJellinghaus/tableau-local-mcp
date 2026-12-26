@@ -5,6 +5,7 @@ from typing import Any
 
 from lxml import etree
 from mcp.types import ToolAnnotations
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.action_describe import _describe_action
@@ -199,7 +200,7 @@ def _mapping_pairs(
     try:
         src_ds, src_name = _side_datasource(root, sources)
         tgt_ds, tgt_name = _side_datasource(root, targets)
-    except ValueError as e:
+    except (ValueError, ToolFailure) as e:
         return f"Error: {e}"
     pairs: list[tuple[str, str]] = []
     for source_field, target_field in field_mappings.items():
@@ -363,7 +364,7 @@ async def tableau_add_action(params: AddActionInput) -> str:
         _store_workbook(params.filepath, tree)
         return result
 
-    except ValueError as e:
+    except (ValueError, ToolFailure) as e:
         return f"Error: {e}"
     except Exception as e:
         return f"Error adding action: {type(e).__name__}: {e}"

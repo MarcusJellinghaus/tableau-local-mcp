@@ -2,6 +2,7 @@
 
 from lxml import etree
 from mcp.types import ToolAnnotations
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
@@ -189,7 +190,7 @@ async def tableau_apply_theme(params: ApplyThemeInput) -> str:
             for color in colors:
                 if color:
                     _check_color(color, alpha=True)
-        except ValueError as e:
+        except (ValueError, ToolFailure) as e:
             return f"Error: {e}"
 
         palette_targets: list[tuple[etree._Element, str]] = []

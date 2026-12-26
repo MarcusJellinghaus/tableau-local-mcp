@@ -4,6 +4,7 @@ import re
 
 import pytest
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp.worksheet_xml import (
     _add_dependencies,
@@ -228,7 +229,7 @@ def test_mark_class_maps_input_names_ignoring_case(name: str, expected: str) -> 
 def test_mark_class_unknown_name_raises() -> None:
     """An unknown name raises, listing the input names."""
     with pytest.raises(
-        ValueError, match=r"Invalid mark type 'Blob'\. Use: .*Gantt Bar"
+        ToolFailure, match=r"Invalid mark type 'Blob'\. Use: .*Gantt Bar"
     ):
         _mark_class("Blob")
 

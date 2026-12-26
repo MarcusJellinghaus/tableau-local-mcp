@@ -1,6 +1,7 @@
 """MCP tools that place, size and arrange zones on dashboards."""
 
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, Field
 
 from tableau_local_mcp.app import mcp
@@ -157,7 +158,7 @@ async def tableau_add_dashboard_object(params: AddDashboardObjectInput) -> str:
             f"{notes}"
             f"**Important:** Call `tableau_save_workbook` to persist this change."
         )
-    except ValueError as e:
+    except (ValueError, ToolFailure) as e:
         return f"Error: {e}"
     except Exception as e:
         return f"Error: {type(e).__name__}: {e}"
@@ -229,7 +230,7 @@ async def tableau_add_dashboard_filter(params: AddDashboardFilterInput) -> str:
             f"{notes}"
             f"**Important:** Call `tableau_save_workbook` to persist."
         )
-    except ValueError as e:
+    except (ValueError, ToolFailure) as e:
         return f"Error: {e}"
     except Exception as e:
         return f"Error: {type(e).__name__}: {e}"
@@ -296,7 +297,7 @@ async def tableau_add_dashboard_container(params: AddDashboardContainerInput) ->
             f"{notes}"
             f"**Important:** Call `tableau_save_workbook` to persist."
         )
-    except ValueError as e:
+    except (ValueError, ToolFailure) as e:
         return f"Error: {e}"
     except Exception as e:
         return f"Error: {type(e).__name__}: {e}"
@@ -391,7 +392,7 @@ async def tableau_set_dashboard_layout(params: SetDashboardLayoutInput) -> str:
             + notes
             + "**Important:** Call `tableau_save_workbook` to persist."
         )
-    except ValueError as e:
+    except (ValueError, ToolFailure) as e:
         return f"Error: {e}"
     except Exception as e:
         return f"Error: {type(e).__name__}: {e}"
@@ -492,7 +493,7 @@ async def tableau_set_dashboard_size(params: SetDashboardDeviceInput) -> str:
             f"✅ Set dashboard size on **{params.dashboard_name}** → **{desc}**\n\n"
             f"**Important:** Call `tableau_save_workbook` to persist."
         )
-    except ValueError as e:
+    except (ValueError, ToolFailure) as e:
         return f"Error: {e}"
     except Exception as e:
         return f"Error: {type(e).__name__}: {e}"

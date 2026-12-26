@@ -5,6 +5,7 @@ from typing import Any
 
 from lxml import etree
 from mcp.types import ToolAnnotations
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
@@ -108,7 +109,7 @@ def _build_tooltip_xml(
 
     The fonts of all segments are checked with ``_check_font`` before anything is
     built; a fontsize that is not a whole number or a fontcolor that is not #RRGGBB
-    raises its ValueError.
+    raises its ToolFailure.
 
     Returns:
         The new `<customized-tooltip>` element, not yet attached to a worksheet.
@@ -231,7 +232,7 @@ async def tableau_set_tooltip(params: SetTooltipInput) -> str:
 
         try:
             new_tooltip = _build_tooltip_xml(params.tooltip_lines, root)
-        except ValueError as e:
+        except (ValueError, ToolFailure) as e:
             return f"Error: {e}"
 
         # An existing tooltip is replaced where it stands, in whichever pane; a new one

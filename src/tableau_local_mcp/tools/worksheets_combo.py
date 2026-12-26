@@ -4,6 +4,7 @@ from typing import Any
 
 from lxml import etree
 from mcp.types import ToolAnnotations
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
@@ -103,7 +104,7 @@ async def tableau_create_combo_chart(params: CreateComboChartInput) -> str:
 
         try:
             name = _check_sheet_name(root, params.worksheet_name)
-        except ValueError as e:
+        except (ValueError, ToolFailure) as e:
             return f"Error: {e}"
 
         dims: list[dict[str, Any]] = []
@@ -126,7 +127,7 @@ async def tableau_create_combo_chart(params: CreateComboChartInput) -> str:
             for color in (params.measure_1_color, params.measure_2_color):
                 if color:
                     _check_color(color)
-        except ValueError as e:
+        except (ValueError, ToolFailure) as e:
             return f"Error: {e}"
 
         worksheets = root.find("worksheets")

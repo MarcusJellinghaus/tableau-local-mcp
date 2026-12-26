@@ -6,6 +6,7 @@ from collections.abc import Iterable
 from typing import Any
 
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp.xml_helpers import _table_style_rule
 from tableau_local_mcp.xml_order import (
@@ -201,12 +202,12 @@ def _mark_class(name: str) -> str:
         The mark class, e.g. "GanttBar" for "Gantt Bar".
 
     Raises:
-        ValueError: For a name that is not a mark type.
+        ToolFailure: For a name that is not a mark type.
     """
     mark_class = _MARK_TYPES.get(name.strip().lower())
     if mark_class is None:
         names = ", ".join(n.title() for n in _MARK_TYPES)
-        raise ValueError(f"Invalid mark type '{name}'. Use: {names}")
+        raise ToolFailure(f"Invalid mark type '{name}'. Use: {names}")
     return mark_class
 
 

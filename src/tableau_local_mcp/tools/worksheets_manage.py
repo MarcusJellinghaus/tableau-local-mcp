@@ -2,6 +2,7 @@
 
 from lxml import etree
 from mcp.types import ToolAnnotations
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.action_xml import (
@@ -151,7 +152,7 @@ async def tableau_rename_worksheet(params: RenameWorksheetInput) -> str:
         try:
             new_name = _check_sheet_name(root, params.new_name, own=target_ws)
             _check_sheet_rename(root, old_name, new_name)
-        except ValueError as e:
+        except (ValueError, ToolFailure) as e:
             return f"Error: {e}"
 
         head = f"Renamed worksheet '{old_name}' → '{new_name}'"
@@ -410,7 +411,7 @@ async def tableau_set_worksheet_title(params: SetWorksheetTitleInput) -> str:
                     params.font_color,
                     params.font_name,
                 )
-            except ValueError as e:
+            except (ValueError, ToolFailure) as e:
                 return f"Error: {e}"
         note = ""
         if params.hide_title:
