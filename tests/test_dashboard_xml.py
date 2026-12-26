@@ -1,4 +1,4 @@
-"""Shared helpers of dashboard_xml: colour and size checks, and the zone reader."""
+"""Shared helpers of dashboard_xml: colour and size checks, zone reader and formatter."""
 
 import pytest
 from lxml import etree
@@ -10,6 +10,8 @@ from tableau_local_mcp.dashboard_xml import (
     _check_color,
     _check_dashboard_size,
     _field_caption,
+    _format_dashboard_overview,
+    _format_zone_block,
     _read_dashboard,
     _size_text,
 )
@@ -285,3 +287,111 @@ def test_alpha_message_names_both_forms() -> None:
     assert str(info.value) == (
         "Color 'red' must be #RRGGBB or #AARRGGBB, such as '#FF0000'."
     )
+
+
+def _zone(
+    depth: int,
+    zone_id: str,
+    kind: str,
+    name: str = "",
+    pos: tuple[str, str, str, str] = ("0", "0", "100000", "100000"),
+    hidden: bool = False,
+) -> Zone:
+    """Build a zone at ``pos`` (x, y, w, h)."""
+    x, y, w, h = pos
+    return Zone(depth, zone_id, kind, name, x, y, w, h, hidden)
+
+
+def _dashboard(
+    zones: list[Zone],
+    name: str = "D",
+    is_pixels: bool = False,
+    is_story: bool = False,
+    device_layouts: list[tuple[str, int]] | None = None,
+) -> DashboardLayout:
+    """Build a 1200×900 dashboard holding ``zones``."""
+    return DashboardLayout(
+        name=name,
+        size="1200×900",
+        is_pixels=is_pixels,
+        is_story=is_story,
+        zones=zones,
+        device_layouts=device_layouts or [],
+    )
+
+
+def test_zone_block_of_the_issue_example() -> None:
+    layout = _dashboard(
+        [
+            _zone(0, "2", "container"),
+            _zone(1, "3", "title", "My heading", ("0", "0", "100000", "6000")),
+            _zone(1, "4", "worksheet", "Sheet 1", ("0", "0", "80000", "100000")),
+            _zone(
+                0,
+                "5",
+                "filter",
+                "Region of Sheet 1",
+                ("82000", "8000", "18000", "92000"),
+            ),
+        ]
+    )
+    assert _format_zone_block(layout) == (
+        "D 1200×900, zones id kind name x,y w×h (100000 = full width/height):\n"
+        "2 container 0,0 100000×100000\n"
+        '  3 title "My heading" 0,0 100000×6000\n'
+        "  4 worksheet Sheet 1 0,0 80000×100000\n"
+        "5 filter Region of Sheet 1 82000,8000 18000×92000"
+    )
+
+
+def test_title_without_text_and_text_zone_without_text() -> None:
+    lines = _format_zone_block(
+        _dashboard([_zone(0, "1", "title"), _zone(0, "2", "text")])
+    ).split("\n")
+    assert lines[1:] == [
+        "1 title (dashboard name) 0,0 100000×100000",
+        "2 text 0,0 100000×100000",
+    ]
+
+
+def test_text_zone_with_text_is_quoted() -> None:
+    lines = _format_zone_block(_dashboard([_zone(0, "1", "text", "Hello")]))
+    assert lines.split("\n")[1] == '1 text "Hello" 0,0 100000×100000'
+
+
+def test_hidden_is_at_the_end_of_the_line() -> None:
+    block = _format_zone_block(
+        _dashboard([_zone(0, "7", "worksheet", "Sheet 1", hidden=True)])
+    )
+    assert block.split("\n")[1] == "7 worksheet Sheet 1 0,0 100000×100000 hidden"
+
+
+def test_pixels_header() -> None:
+    block = _format_zone_block(_dashboard([], is_pixels=True))
+    assert block == "D 1200×900, zones id kind name x,y w×h (pixels):"
+
+
+def test_device_layout_note_in_the_header() -> None:
+    block = _format_zone_block(_dashboard([], device_layouts=[("Phone", 4)]))
+    assert block == (
+        "D 1200×900, also has a Phone layout (4 zones, not shown),"
+        " zones id kind name x,y w×h (100000 = full width/height):"
+    )
+
+
+def test_story_marker_in_block_and_overview() -> None:
+    layout = _dashboard([], name="S", is_story=True)
+    assert _format_zone_block(layout).startswith("S (story) 1200×900, zones")
+    assert _format_dashboard_overview(layout) == "S (story) 1200×900, 0 zones, 0 sheets"
+
+
+def test_overview_counts_only_worksheet_zones() -> None:
+    layout = _dashboard(
+        [
+            _zone(0, "1", "container"),
+            _zone(1, "2", "worksheet", "Sheet 1"),
+            _zone(1, "3", "filter", "Region of Sheet 1"),
+        ],
+        name="Overview",
+    )
+    assert _format_dashboard_overview(layout) == "Overview 1200×900, 3 zones, 1 sheets"

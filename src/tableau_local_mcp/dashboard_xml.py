@@ -570,3 +570,69 @@ def _read_dashboard(root: etree._Element, db: etree._Element) -> DashboardLayout
         zones=zones,
         device_layouts=device_layouts,
     )
+
+
+def _dashboard_label(layout: DashboardLayout) -> str:
+    """Name a dashboard for its header, with `` (story)`` after a story's name.
+
+    Returns:
+        The label.
+    """
+    return layout.name + (" (story)" if layout.is_story else "")
+
+
+def _zone_line(zone: Zone) -> str:
+    """Format one zone as ``id kind name x,y w×h``, indented two spaces per depth.
+
+    Title and text zones show their text in double quotes; a title without text
+    shows ``(dashboard name)``, since Tableau then shows the dashboard's name.
+
+    Returns:
+        The line, with ``hidden`` at its end for a hidden zone.
+    """
+    shown = zone.name
+    if zone.kind in ("title", "text") and zone.name:
+        shown = f'"{zone.name}"'
+    elif zone.kind == "title":
+        shown = "(dashboard name)"
+    parts = (
+        zone.zone_id,
+        zone.kind,
+        shown,
+        f"{zone.x},{zone.y}",
+        f"{zone.w}×{zone.h}",
+        "hidden" if zone.hidden else "",
+    )
+    return "  " * zone.depth + " ".join(part for part in parts if part)
+
+
+def _format_zone_block(layout: DashboardLayout) -> str:
+    """Format a header plus one line per zone: id kind name x,y w×h, nested by two spaces.
+
+    Returns:
+        The lines joined with newlines, no trailing newline; the header alone for
+        a dashboard without zones.
+    """
+    unit = "pixels" if layout.is_pixels else "100000 = full width/height"
+    notes = "".join(
+        f", also has a {name} layout ({count} zones, not shown)"
+        for name, count in layout.device_layouts
+    )
+    header = (
+        f"{_dashboard_label(layout)} {layout.size}{notes},"
+        f" zones id kind name x,y w×h ({unit}):"
+    )
+    return "\n".join([header, *(_zone_line(zone) for zone in layout.zones)])
+
+
+def _format_dashboard_overview(layout: DashboardLayout) -> str:
+    """Format one line: name, size, number of zones and of worksheet zones.
+
+    Returns:
+        The line, such as ``Overview 1200×900, 31 zones, 12 sheets``.
+    """
+    sheets = sum(1 for zone in layout.zones if zone.kind == "worksheet")
+    return (
+        f"{_dashboard_label(layout)} {layout.size},"
+        f" {len(layout.zones)} zones, {sheets} sheets"
+    )
