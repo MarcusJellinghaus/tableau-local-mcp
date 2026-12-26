@@ -19,3 +19,20 @@ tasks
 applied
 applied
 applied
+
+## Round 2 — 2026-12-26
+
+**Findings**:
+
+`pr_info/steps/summary.md:53` — medium — All new tests go into one cross-cutting file, `tests/tools/test_field_copies.py`. That file matches no source module, so it breaks the knowledge-base rule "test structure mirrors source structure, one test file per module". The tests cover `workbook.py`, `xml_helpers.py`, `tooltips.py`, `calc_fields.py` and `field_dependencies.py`. Fix: put `COPIES_TWB` in a shared test module (for example next to `BASE_TWB` in `tests/schema_cases/schema_case.py`, or a fixture in `tests/conftest.py`). Then add each step's tests to that module's existing test file: `tests/tools/test_workbook.py`, `tests/test_xml_helpers.py`, `tests/tools/test_tooltips.py`, `tests/tools/test_calc_fields.py` and `tests/tools/test_field_dependencies.py`.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/summary.md (around line 53) and the step files that mention it, drop the single cross-cutting test file `tests/tools/test_field_copies.py`. Move the `COPIES_TWB` sample into a shared test module, either next to `BASE_TWB` in `tests/schema_cases/schema_case.py` or as a fixture in `tests/conftest.py`. Then put each step's tests in the existing test file of the module they cover: `tests/tools/test_workbook.py`, `tests/test_xml_helpers.py`, `tests/tools/test_tooltips.py`, `tests/tools/test_calc_fields.py` and `tests/tools/test_field_dependencies.py`.
+
+**Changes**:
+
+applied
+applied
