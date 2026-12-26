@@ -429,9 +429,8 @@ async def tableau_set_dashboard_size(params: SetDashboardDeviceInput) -> str:
 
         st = params.size_type.lower()
         if st == "fixed":
-            for name, value in (("width", params.width), ("height", params.height)):
-                if value is not None:
-                    _check_dashboard_size(name, value)
+            _check_dashboard_size("width", params.width)
+            _check_dashboard_size("height", params.height)
             w, h = _set_fixed_size(size, params.width, params.height)
             desc = f"Fixed {w}×{h}"
         elif st == "automatic":
@@ -442,14 +441,10 @@ async def tableau_set_dashboard_size(params: SetDashboardDeviceInput) -> str:
             size.set("sizing-mode", "automatic")
             desc = "Automatic"
         elif st == "range":
-            for name, value in (
-                ("min_width", params.min_width),
-                ("max_width", params.max_width),
-                ("min_height", params.min_height),
-                ("max_height", params.max_height),
-            ):
-                if value is not None:
-                    _check_dashboard_size(name, value)
+            _check_dashboard_size("min_width", params.min_width)
+            _check_dashboard_size("max_width", params.max_width)
+            _check_dashboard_size("min_height", params.min_height)
+            _check_dashboard_size("max_height", params.max_height)
             bounds = {
                 "minwidth": params.min_width,
                 "maxwidth": params.max_width,

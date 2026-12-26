@@ -332,10 +332,8 @@ async def tableau_modify_dashboard(params: ModifyDashboardInput) -> str:
 
         # Resize: a new size is always fixed
         if params.new_width is not None or params.new_height is not None:
-            if params.new_width is not None:
-                _check_dashboard_size("new_width", params.new_width)
-            if params.new_height is not None:
-                _check_dashboard_size("new_height", params.new_height)
+            _check_dashboard_size("new_width", params.new_width)
+            _check_dashboard_size("new_height", params.new_height)
             width, height = _set_fixed_size(
                 _dashboard_size(db), params.new_width, params.new_height
             )
