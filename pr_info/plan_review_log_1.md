@@ -52,3 +52,21 @@ applied
 applied
 applied
 applied
+
+## Round 3 — 2026-12-26
+
+**Findings**:
+
+pr_info/steps/step_9.md:41 — high — The long form in the tooltip is written with the field part exactly as given. So `<[federated.a].[Amount]>` stays `[federated.a].[Amount]`, while `<Amount>` becomes `[federated.a].[sum:Amount:qk]`. That breaks the issue rule "`[ds].[Amount]` gives the same result as `Amount`" for a covered tool, and the step 9 TESTS have no `<[ds].[Amount]>` case. Fix: when `_resolve_field_full(part, named, …)` finds a plain field (`explicit` False), write its `qualified_ref`. Keep the part as given only for explicit `prefix:name:suffix` forms and for sets or `<local-name>` fields. Add `<[federated.a].[Amount]>` → `<[federated.a].[sum:Amount:qk]>` to the TESTS.
+pr_info/steps/step_9.md:24 — medium — The step says `own` is `_find_ws_datasource(root, ws)[0]` and is None when the workbook has only Parameters. But `_find_ws_datasource` raises `No datasources found in this workbook.` in that case, so the tooltip would start failing on workbooks where it works today. The step should say to catch that error and set `own = None`.
+
+**Decisions**:
+
+tasks
+
+- pr_info/steps/step_9.md:41 — In the tooltip, when `_resolve_field_full(part, named, …)` finds a plain field (`explicit` False), write its `qualified_ref` so `<[federated.a].[Amount]>` gives the same result as `<Amount>`. Keep the part as given only for explicit `prefix:name:suffix` forms, sets and `<local-name>` fields. Add `<[federated.a].[Amount]>` → `<[federated.a].[sum:Amount:qk]>` to the step 9 TESTS.
+
+**Changes**:
+
+applied
+applied
