@@ -20,6 +20,7 @@ tests first, then the code. One commit.
 
 ```python
 def _chains(text: str, *, formula: bool) -> list[str]: ...
+def _all_fields(ds: etree._Element) -> list[_Field]: ...
 def _field_names(root: etree._Element) -> dict[str, set[str]]: ...
 def _instance_columns(root: etree._Element) -> dict[tuple[str, str], tuple[str, str]]: ...
 def _resolve_chain(
@@ -35,7 +36,7 @@ def _resolve_chain(
 
 Imports: `urllib.parse.unquote`; `_split_formula`, `_CHAIN_RE`, `_chain_names`,
 `_escape_name`, `_is_name_chain`, `_qualifier_readings` from `formula_text`;
-`_stored_parts` from `field_refs`; `_known_fields` from `formula_fields`.
+`_stored_parts` from `field_refs`; `_known_fields`, `_Field` from `formula_fields`.
 
 ## ALGORITHM
 
@@ -43,8 +44,13 @@ Imports: `urllib.parse.unquote`; `_split_formula`, `_CHAIN_RE`, `_chain_names`,
 `_split_formula(t)` and keep the `ref` pieces; on `ToolFailure`, or when not a formula,
 `_CHAIN_RE.findall(t)`. Return the chains deduplicated in order.
 
-`_field_names`: per top-level datasource name: `{f.name for f in _known_fields(ds)}`
-plus the `name` of every direct `<group>` child (a set named like a field).
+`_all_fields`: `_known_fields(ds)` plus a `_Field` (name, caption or unbracketed
+name, element) for every direct `<group>` child whose element isn't in it (a set
+named like a field, which `_known_fields` drops). The one place this list is built:
+`_field_names`, `_field_of` (step 2), `_accepted_owners` (step 3) and `_targets` in
+the tool (step 6) call it.
+
+`_field_names`: per top-level datasource name: `{f.name for f in _all_fields(ds)}`.
 
 `_instance_columns`: `(ds name, instance name) -> (column, derivation)` from every
 `datasource-dependencies/column-instance` (ds = the deps' `datasource`) and every
@@ -82,5 +88,7 @@ return None
   `pcto:sum:Amount:qk`, `sum:Amount:qk:2` and the object-id column.
 - `io:Region:nk` → owner `set`; `none:Region:nk` → `field`; `[Region]` → `both`.
 - A bare chain with `own=None` → None.
+- `_all_fields` of a datasource with a column `[Region]` and a set `[Region]` returns
+  both elements; without a shared name it equals `_known_fields`.
 
 Slow or integration tests: none.

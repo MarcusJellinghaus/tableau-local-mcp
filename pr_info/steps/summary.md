@@ -36,7 +36,8 @@ only uses of that exact element. `tableau_analyze_visuals` lists the measures be
   element is never its use; so a set's `level='[Region]'` is a use of the field, not of
   the set.
 - **Tool `tableau_get_field_dependencies`** becomes a thin layer: name lookup
-  (`_known_fields` + direct `<group>` children, `_match` as given, then bracketed),
+  (`_all_fields` from `field_uses`: `_known_fields` + direct `<group>` children; `_match`
+  as given, then bracketed),
   optional `datasource_name` as a filter over the per-datasource blocks, errors, and the
   grouped reply from the issue. No length limit of its own.
 - **`tableau_analyze_visuals`**: only the measure list after `[Multiple Values]` is new.
@@ -48,7 +49,7 @@ CI runs `mcp-coder check file-size --max-lines 600`, so a step that would push
 `src/tableau_local_mcp/field_uses.py`, `tests/test_field_uses.py` or a places test file
 past 600 lines splits that file in the same commit. Planned splits:
 
-- **`field_uses.py`**: the reading helpers (`_chains`, `_field_names`,
+- **`field_uses.py`**: the reading helpers (`_chains`, `_all_fields`, `_field_names`,
   `_instance_columns`, `_resolve_chain`) and the place table (`_PLACES`, `_ENCODINGS`)
   move with `move_symbol` to a new module `src/tableau_local_mcp/field_reading.py`. It
   imports `formula_fields`, so its layer is a new line `field_reading` directly below
@@ -104,7 +105,7 @@ Modified:
 1. Reference reading helpers, new module, layer and architecture line.
 2. Scan and direct uses (owners, context datasources, places, skip rules, roles).
 3. Special references (set/field owner rule, captions and placeholders, custom SQL,
-   Measure Names members, `slices`, nested worksheets).
+   `slices`, nested worksheets).
 4. Measure Values in the search.
 5. Indirect uses.
 6. Tool rewrite: input, lookup, errors, reply.

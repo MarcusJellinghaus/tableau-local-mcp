@@ -31,7 +31,7 @@ async def tableau_get_field_dependencies(params: FieldDependenciesInput) -> str:
 
 ## HOW
 
-Imports `_find_uses`, `_Use` from `field_uses`; `_known_fields`, `_match`, `_Field` from
+Imports `_find_uses`, `_Use`, `_all_fields` from `field_uses`; `_match`, `_Field` from
 `formula_fields`; `_escape_name`, `_unbracket` from `formula_text`; `_ds_label` from
 `xml_helpers`. The docstring says what is found, that parameters and sets are accepted,
 and the blind spots once: fields in custom SQL, other workbooks on a published
@@ -43,7 +43,7 @@ datasource; parameters in custom SQL are found. Keep the tool list under
 `_targets`:
 ```
 for each top-level ds (Parameters included), kept by datasource_name (internal name or caption, ignoring case):
-    fields = _known_fields(ds) + a _Field for every direct <group> whose element isn't in it
+    fields = _all_fields(ds)          # from field_uses, not built again here
     hits = _match(fields, text) or _match(fields, _escape_name(text))
     several hits, not one column + one group of the same name → ToolFailure listing internal names
 unknown datasource_name → ToolFailure with the available datasources

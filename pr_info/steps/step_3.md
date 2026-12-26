@@ -4,8 +4,8 @@
 
 Read `pr_info/steps/summary.md`, `pr_info/steps/step_2.md` and this file. Implement
 step 3 only in `src/tableau_local_mcp/field_uses.py`: the set/field owner rule, caption
-references and placeholders, custom SQL, Measure Names members, `slices` and nested
-worksheets. Write the tests first, then the code. Update the `field_uses.py` bullet in
+references and placeholders, custom SQL, `slices` and nested worksheets (Measure Names
+members need no rule: see below). Write the tests first, then the code. Update the `field_uses.py` bullet in
 `docs/architecture/architecture.md`. One commit.
 
 ## WHERE
@@ -32,10 +32,10 @@ gets the owner check and the caption references.
 - Custom SQL: inside `<connection>`, the text of `relation[@type='text']` is read; only
   chains whose first name is `[Parameters]` are kept. The rest of `<connection>` stays
   skipped.
-- Member groupfilters of a filter on `[:Measure Names]`: the quotes are stripped and
-  each member is reported as a `filter` use of the sheet. Step 4 changes this: when
-  `_measure_values` returns measures for the sheet, they are reported as Measure Values
-  instead.
+- Member groupfilters of a filter on `[:Measure Names]` need no rule of their own: the
+  generic attribute read (`_CHAIN_RE`, step 2) already finds the chain inside the
+  quoted `member` and reports it as a `filter` use of the sheet. Step 4 skips that read
+  on a sheet where `_measure_values` returns measures, so each member is reported once.
 - `<slices><column>` belongs to the sheet's filter: the place is `filter`, and the
   filter and its slice give one use.
 - `<worksheet>` anywhere but directly under `<worksheets>` (stories hold nested ones) is
@@ -45,8 +45,9 @@ gets the owner check and the caption references.
 
 ```
 _accepted_owners(ds, f):               # shared with the indirect walk (step 5)
-    shared = a direct <group> of ds and a field that is no <group> (column, raw
-             connection column, metadata-record) both have the stored name f.name
+    shared = in _all_fields(ds) (step 1), a <group> and a field that is no <group>
+             (column, raw connection column, metadata-record) both have the stored
+             name f.name
     if not shared: return {"field", "set", "both"}
     return {"set", "both"} if f.elem.tag == "group" else {"field", "both"}
 
@@ -79,9 +80,9 @@ a use.
 - A combined-field `<group>` (no set, no field of the same name) with
   `[none:Combined:nk]` on rows of a sheet: that rows use is reported.
 - Plain `<Region>` placeholder in a URL action; highlight `field-captions`.
+- A percent-encoded placeholder `%3CRegion%3E` in a URL action's link text is found as
+  a use of `Region` (kind action).
 - Custom SQL: `[Parameters].[Parameter 1]` found; `[dbo].[Orders]` no use.
-- A Measure Names filter on a sheet without `[Multiple Values]` reports its member
-  fields as `filter`.
 - `<slices><column>` and the filter give one filter use.
 - A worksheet nested in a story is skipped.
 

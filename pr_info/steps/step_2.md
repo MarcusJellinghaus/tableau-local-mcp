@@ -6,7 +6,7 @@ Read `pr_info/steps/summary.md` and this file. Implement step 2 only in
 `src/tableau_local_mcp/field_uses.py`: the result types, the owners, the context
 datasources, the place table, the skip rules, the roles, the scan and `_find_uses` for
 direct uses. The special references (set/field owner rule, captions and placeholders,
-custom SQL, Measure Names members, `slices`, nested worksheets) come in step 3. Write
+custom SQL, `slices`, nested worksheets) come in step 3. Write
 the tests first, then the code. Update the `field_uses.py` bullet and import line in
 `docs/architecture/architecture.md`. One commit.
 
@@ -54,8 +54,7 @@ Imports added: `_ACTION_TAGS` from `action_xml`, `_sets` from `set_xml`, `_SORT_
 from `xml_order`, `_ds_label` from `xml_helpers`, `_Field` from `formula_fields`. Update
 the import line in the architecture doc.
 
-`_field_of`: the `_Field` of `_known_fields(ds)` plus one per direct `<group>` child
-(as `_field_names` in step 1) whose `elem is elem`. The stored name and the caption
+`_field_of`: the `_Field` of `_all_fields(ds)` (step 1) whose `elem is elem`. The stored name and the caption
 always come from it, never from `elem.get("name")`: a raw connection column takes its
 name from `_field_column`, a metadata-record has no `name` attribute.
 
@@ -91,7 +90,11 @@ hierarchy, organised in), relationship, datasource-relationships → blending, z
 `type-v2` (text → text, filter → filter card, paramctrl → parameter control). Attribute
 overrides: `expression` of a `groupfilter` → Top N only for an order or end groupfilter
 (`function='order'` or inside `function='end'`), condition for a condition filter
-(`function='filter'`); `using` → role use. No entry →
+(`function='filter'`); `using` → role use. A reference inside a datasource's own
+field, with no `_PLACES` tag entered below it, takes its place from the owner kind
+(role use): a calculated field's `formula` → `formula`, a bin's `formula` → `bin`, a
+group's `column` → `group`, a set's groupfilter `level` and `expression` → `set
+definition` (the Top N / condition overrides apply inside `<filter>` only). No entry →
 `other: <tag of the element holding the reference>`, role use.
 
 Skipped: `<connection>` (step 3 reads its custom SQL), every other `<relation>`,
@@ -154,6 +157,12 @@ yet). The owner `_resolve_chain` returns is not stored in this step.
 - Skip rules: a field that appears only in a `<connection>` `<cols><map key='[Amount]'>`,
   in `<windows>` card state (`<card param='[federated.x].[none:Region:nk]'>`), in
   `<thumbnails>` and in `<metadata-records>` has no use.
+- Datasource field places: Amount in a calculated field's formula → (use, formula,
+  <caption>, `formula`); in a bin's formula → (use, bin, <caption>, `bin`); Region in a
+  group's `column` → (use, group, <caption>, `group`); Region in a set's groupfilter
+  `level` → (use, set, <caption>, `set definition`). None of them is `other: …`.
+- A Measure Names filter member (`member='"[federated.x].[sum:Amount:qk]"'`) is a
+  `filter` use of the sheet (generic read; step 4 relabels it on Measure Values sheets).
 - An unknown tag gives `other: <tag>`.
 
 Slow or integration tests: none.

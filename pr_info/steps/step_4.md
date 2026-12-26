@@ -26,8 +26,10 @@ def _instance_label(root: etree._Element, ds_name: str, instance: str) -> str: .
 `_scan` calls `_measure_values` for each direct child of `<worksheets>` and records one
 `_Ref` per measure: resolved with `_resolve_chain`, kind sheet, place
 `Measure Values (<aggregation>)`, the derivation in lower case, `None` as `as is`.
-On a sheet where `_measure_values` returns measures, the members of its Measure Names
-filter are no longer reported as `filter` (step 3); they appear as Measure Values only.
+On a sheet where `_measure_values` returns measures, the generic attribute read
+(`_CHAIN_RE`, step 2) skips the member groupfilters of its Measure Names filter, so a
+member is not also reported as `filter`; it appears once, as Measure Values. On a
+sheet without `[Multiple Values]` the generic read stays and reports it as `filter`.
 
 ## ALGORITHM
 
@@ -53,8 +55,8 @@ _measure_values(root, ws):
 
 `tests/test_field_uses.py`:
 
-- With a Measure Names filter listing `sum:Amount:qk`: only that measure; Amount gets
-  `Measure Values (sum)` on the sheet; the filter member is not also reported as filter.
+- With a Measure Names filter listing `sum:Amount:qk`: only that measure; Amount's
+  uses on that sheet are exactly one `Measure Values (sum)` use and no `filter` use.
 - Without a filter: the quantitative instances no shelf, encoding, filter or sort uses.
 - The sample (a 26.3 copy of `demo.twbx` built in the test from
   `llm_test_setups.SAMPLE` and `_edit`, as the `sample` fixture of
