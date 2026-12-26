@@ -26,6 +26,7 @@ from tableau_local_mcp.workbook_io import (
 )
 from tableau_local_mcp.xml_helpers import (
     _check_formula,
+    _dependency_copies,
     _find_datasource,
     _own_columns,
 )
@@ -322,6 +323,13 @@ async def tableau_modify_calculated_field(params: ModifyCalculatedFieldInput) ->
     calc.set("formula", resolved)
     if new_type is not None:
         col.set("datatype", new_type)
+    # Copies differ on purpose in other settings: only formula and datatype follow
+    for copy in _dependency_copies(root, ds.get("name", ""), col.get("name", "")):
+        copy_calc = copy.find("calculation")
+        if copy_calc is not None:
+            copy_calc.set("formula", resolved)
+        if new_type is not None:
+            copy.set("datatype", new_type)
     _store_workbook(params.filepath, tree)
 
     shown_type = current if new_type in (None, current) else f"{current} → {new_type}"
