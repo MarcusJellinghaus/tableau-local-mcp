@@ -7,6 +7,7 @@ unique internal name and a display name no other field uses.
 
 import difflib
 import re
+from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -66,6 +67,21 @@ def _known_fields(ds: etree._Element) -> list[_Field]:
         record = local.getparent()
         add((local.text or "").strip(), "", record if record is not None else local)
     return list(fields.values())
+
+
+def _is_calculated_field(ds: etree._Element, elem: etree._Element) -> bool:
+    """Tell whether an element is a calculated field of ``ds``.
+
+    A calculated field is a direct ``<column>`` of ``ds`` whose ``<calculation>`` has
+    ``class='tableau'``; bins, groups, sets and raw columns are not.
+
+    Returns:
+        True for a calculated field of ``ds``.
+    """
+    if elem.tag != "column" or elem.getparent() is not ds:
+        return False
+    calc = elem.find("calculation")
+    return calc is not None and calc.get("class") == "tableau"
 
 
 def _has_physical_fields(ds: etree._Element) -> bool:
@@ -358,6 +374,81 @@ def _shown_formula(root: etree._Element, ds: etree._Element, formula: str) -> st
     )
 
 
+# Attributes that hold references: formulas of calculated fields and bins, the column of
+# a group, the level and expression of a set's group filters
+_REF_ATTRS = ("formula", "column", "level", "expression")
+
+
+def _ref_keys(
+    tables: dict[str, dict[str, _Field]], ds_name: str, text: str
+) -> list[tuple[str, str]]:
+    """Return (ds name, stored name) of every reference in text that names a known field.
+
+    A reference is looked up by exact stored name in ``ds_name`` first, then its first
+    chain part as a datasource name, which also covers the field's own datasource prefix.
+
+    Returns:
+        The keys in formula order; [] for a text ``_split_formula`` can't split.
+    """
+    try:
+        pieces = _split_formula(text)
+    except ToolFailure:
+        return []
+    keys: list[tuple[str, str]] = []
+    for kind, ref in pieces:
+        if kind != "ref":
+            continue
+        if ref in tables.get(ds_name, {}):
+            keys.append((ds_name, ref))
+            continue
+        names = _chain_names(ref)
+        if len(names) > 1:
+            other, rest = _unbracket(names[0]), ".".join(names[1:])
+            if rest in tables.get(other, {}):
+                keys.append((other, rest))
+    return keys
+
+
+def _self_reference_chain(
+    root: etree._Element, ds: etree._Element, name: str, formula: str
+) -> list[str] | None:
+    """Return the captions from the field back to itself when ``formula`` leads to it.
+
+    A breadth-first walk over the fields ``formula`` uses, the fields those use, and so
+    on, through calculated fields, bins, groups and sets of every datasource but
+    Parameters (parameter formulas are values). Each field is visited once.
+
+    Returns:
+        The captions, e.g. ``["Net Amount", "Commission", "Net Amount"]``; None when
+        ``formula`` doesn't lead back to the field ``name`` of ``ds``.
+    """
+    tables = {
+        d.get("name", ""): {f.name: f for f in _known_fields(d)}
+        for d in root.findall("./datasources/datasource")
+        if d.get("name") != _PARAMETERS
+    }
+    target = (ds.get("name", ""), name)
+    start = tables[target[0]][name].caption
+    queue = deque([(target[0], [formula], [start])])
+    visited: set[tuple[str, str]] = set()
+    while queue:
+        ds_name, texts, path = queue.popleft()
+        for key in (k for text in texts for k in _ref_keys(tables, ds_name, text)):
+            field = tables[key[0]][key[1]]
+            if key == target:
+                return [*path, field.caption]
+            if key not in visited:
+                visited.add(key)
+                field_texts = [
+                    value
+                    for e in field.elem.iter("calculation", "groupfilter")
+                    for a in _REF_ATTRS
+                    if (value := e.get(a))
+                ]
+                queue.append((key[0], field_texts, [*path, field.caption]))
+    return None
+
+
 def _sanitize_field_name(name: str) -> str:
     """Convert a display name to a Tableau internal column name.
 
@@ -390,7 +481,9 @@ def _check_new_field_name(ds: etree._Element, name: str, ds_caption: str) -> str
     """Return the name without outer spaces; ToolFailure if blank or already used.
 
     A name is used when a known field of ``ds`` has it as caption or as internal name
-    without its brackets, ignoring case.
+    without its brackets, ignoring case. The message names
+    ``tableau_modify_calculated_field`` only when a field using the name is a calculated
+    field, because only those can get a new formula.
 
     Returns:
         The name to store as caption.
@@ -402,14 +495,21 @@ def _check_new_field_name(ds: etree._Element, name: str, ds_caption: str) -> str
     if not clean:
         raise ToolFailure("A field name can't be blank.")
     wanted = clean.lower()
-    if any(
-        wanted in (f.caption.lower(), _unbracket(f.name).lower())
+    used = [
+        f
         for f in _known_fields(ds)
-    ):
+        if wanted in (f.caption.lower(), _unbracket(f.name).lower())
+    ]
+    if used:
+        hint = (
+            "Use a different name or change its formula with "
+            "tableau_modify_calculated_field."
+            if any(_is_calculated_field(ds, f.elem) for f in used)
+            else "Use a different name."
+        )
         raise ToolFailure(
             f"A field named '{clean}' already exists in datasource '{ds_caption}'. "
-            "Use a different name or remove the existing field first with "
-            "tableau_remove_calculated_field."
+            f"{hint}"
         )
     return clean
 

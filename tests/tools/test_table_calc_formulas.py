@@ -192,16 +192,25 @@ def test_table_calculation_and_calculated_field_names_do_not_clash(
     _save_and_check(path)
 
 
-@pytest.mark.parametrize("name", ["Amount", "amount"])
-def test_name_of_a_physical_field_is_refused(
-    sample: Callable[..., Path], run_tool: Run, name: str
+@pytest.mark.parametrize(
+    ("name", "end"),
+    [
+        ("Amount", "Use a different name."),
+        ("amount", "Use a different name."),
+        (
+            "size [CM]",
+            "Use a different name or change its formula with "
+            "tableau_modify_calculated_field.",
+        ),
+    ],
+)
+def test_name_of_a_physical_or_calculated_field_is_refused(
+    sample: Callable[..., Path], run_tool: Run, name: str, end: str
 ) -> None:
-    path = sample()
+    path = sample(("<extract count", _SIZE))
     message = _refused(run_tool, path, name, "RUNNING_SUM(SUM([Amount]))")
     assert message == (
-        f"A field named '{name}' already exists in datasource 'demo'. Use a "
-        "different name or remove the existing field first with "
-        "tableau_remove_calculated_field."
+        f"A field named '{name}' already exists in datasource 'demo'. {end}"
     )
 
 

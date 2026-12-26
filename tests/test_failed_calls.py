@@ -365,6 +365,14 @@ CASES = [
         None,
         id="control_char",
     ),
+    pytest.param(
+        [],
+        calc_fields.tableau_modify_calculated_field,
+        calc_fields.ModifyCalculatedFieldInput,
+        {"datasource_name": "Sales", "field_name": "Region", "new_formula": "1"},
+        None,
+        id="modify_calc_not_calculated",
+    ),
 ]
 
 

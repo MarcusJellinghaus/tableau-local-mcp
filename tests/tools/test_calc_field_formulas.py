@@ -182,9 +182,22 @@ def test_names_that_sanitize_alike_get_different_internal_names(
     assert check_workbook(path, SAMPLE) == []
 
 
-@pytest.mark.parametrize("name", ["Core markets", "core markets", "Amount incl. vat"])
+_OTHER_END = "Use a different name."
+_CALCULATED_END = (
+    "Use a different name or change its formula with tableau_modify_calculated_field."
+)
+
+
+@pytest.mark.parametrize(
+    ("name", "end"),
+    [
+        ("Core markets", _OTHER_END),
+        ("core markets", _OTHER_END),
+        ("Amount incl. vat", _CALCULATED_END),
+    ],
+)
 def test_used_caption_or_set_name_is_refused(
-    sample: Callable[..., Path], run_tool: Run, name: str
+    sample: Callable[..., Path], run_tool: Run, name: str, end: str
 ) -> None:
     path = sample(("<extract count", _SET))
     _add(run_tool, path, "Amount incl. VAT", "[Amount] * 1.19")
@@ -192,9 +205,7 @@ def test_used_caption_or_set_name_is_refused(
     message = _refused(run_tool, path, name, "[Amount] * 2")
 
     assert message == (
-        f"A field named '{name}' already exists in datasource 'demo'. Use a "
-        "different name or remove the existing field first with "
-        "tableau_remove_calculated_field."
+        f"A field named '{name}' already exists in datasource 'demo'. {end}"
     )
 
 

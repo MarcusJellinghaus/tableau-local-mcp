@@ -5,7 +5,7 @@
 An MCP server (stdio) that lets an AI assistant read, modify and query Tableau workbooks on the local
 disk.
 
-The server has 80 tools, plus `tableau_query_hyper` with `--allow-sql-queries`. All of them live in
+The server has 81 tools, plus `tableau_query_hyper` with `--allow-sql-queries`. All of them live in
 `src/tableau_local_mcp/tools/<topic>.py`, one module per topic, each with its input models and the
 helpers only it uses. `src/tableau_local_mcp/server.py` holds the registration import and `main()`,
 which also registers `tableau_query_hyper` when the flag is set.
@@ -74,8 +74,11 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   `_unique_internal_name` (that name, numbered `_2`, `_3` when a known field has it, ignoring
   case), `_check_new_field_name` (the shared display-name check: outer spaces removed, blank or
   used names refused) and `_prepare_new_field` (name check, resolved formula and internal name
-  in one call, before anything is inserted). It reads `<group>` children directly, because it
-  sits beside `set_xml` and can't import it
+  in one call, before anything is inserted); `_is_calculated_field` (a direct column of the
+  datasource whose `<calculation>` has `class='tableau'`) and `_self_reference_chain` (whether a
+  formula leads back to a field, through calculated fields, bins, groups, sets and other
+  datasources; one name table per datasource, visited fields remembered). It reads `<group>`
+  children directly, because it sits beside `set_xml` and can't import it
 - `models_common.py`: input models and path types shared by several tools
 - `datasource_info.py`: what a datasource reads from: its real connections, and which connection
   values a reply may show (user name hidden, paths cut to the file name); extract state; number

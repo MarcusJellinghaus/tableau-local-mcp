@@ -40,6 +40,7 @@ EXTRA_ARGS: dict[str, dict[str, Any]] = {
     "tableau_modify_set": {"set_name": "S", "add_members": ["East"]},
     "tableau_set_color_palette": {"mark_color": "#FF0000"},
     "tableau_add_calculated_field": {"formula": "1"},
+    "tableau_modify_calculated_field": {"new_formula": "1"},
     "tableau_add_table_calculation": {"formula": "1"},
     "tableau_add_group": {"groups": {}},
     "tableau_add_bin": {"bin_size": 10},
