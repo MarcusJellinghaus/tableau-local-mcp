@@ -193,11 +193,10 @@ def test_all_tools_with_a_filepath_refuse_outside_paths(
 def _crafted_archive(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
-    ext: str,
     which: str,
     content: bytes,
 ) -> tuple[Path, Path]:
-    """A .twbx whose only `ext` entry has a crafted name, and a decoy where a raw join would land.
+    """A .twbx whose only .hyper entry has a crafted name, and a decoy where a raw join would land.
 
     Returns:
         (archive, extract folder that the patched `tempfile.mkdtemp` hands out).
@@ -205,9 +204,9 @@ def _crafted_archive(
     extract = tmp_path / "a" / "b" / "extract"
     extract.mkdir(parents=True)
     monkeypatch.setattr(tempfile, "mkdtemp", lambda *args, **kwargs: str(extract))
-    decoy = tmp_path / "a" / f"decoy{ext}"
+    decoy = tmp_path / "a" / "decoy.hyper"
     decoy.write_bytes(b"decoy")
-    entry = f"../../decoy{ext}" if which == "dotdot" else decoy.as_posix()
+    entry = "../../decoy.hyper" if which == "dotdot" else decoy.as_posix()
     archive = tmp_path / "crafted.twbx"
     with zipfile.ZipFile(archive, "w") as z:
         z.writestr(entry, content)
@@ -236,7 +235,7 @@ def test_resolve_hyper_path_keeps_crafted_entry_inside(
     which: str,
 ) -> None:
     content = session_credit_hyper.read_bytes()
-    archive, extract = _crafted_archive(tmp_path, monkeypatch, ".hyper", which, content)
+    archive, extract = _crafted_archive(tmp_path, monkeypatch, which, content)
 
     hyper_path = _resolve_hyper_path(str(archive))
 
