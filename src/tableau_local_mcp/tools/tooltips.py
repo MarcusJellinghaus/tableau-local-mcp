@@ -6,7 +6,7 @@ from typing import Any
 from lxml import etree
 from mcp.types import ToolAnnotations
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.dashboard_xml import _check_font
@@ -40,21 +40,6 @@ class SetTooltipInput(BaseModel):
             "Example: [{'segments': [{'text': 'Sales: ', 'bold': true, 'fontcolor': '#787878'}, {'text': '<[Sales]>', 'fontname': 'Tableau Bold'}]}]"
         ),
     )
-
-    @field_validator("filepath")
-    @classmethod
-    def validate_filepath(cls, v: str) -> str:
-        """Check that the path names a .twb or .twbx file.
-
-        Returns:
-            The unchanged path.
-
-        Raises:
-            ValueError: If the path has another extension.
-        """
-        if not v.endswith((".twb", ".twbx")):
-            raise ValueError("File must be a .twb or .twbx file")
-        return v
 
 
 def _resolve_field_ref(simple_name: str, root: etree._Element) -> str:
@@ -275,21 +260,6 @@ class ListTooltipsInput(BaseModel):
         default=None,
         description="Optional: show tooltip for a specific worksheet only.",
     )
-
-    @field_validator("filepath")
-    @classmethod
-    def validate_filepath(cls, v: str) -> str:
-        """Check that the path names a .twb or .twbx file.
-
-        Returns:
-            The unchanged path.
-
-        Raises:
-            ValueError: If the path has another extension.
-        """
-        if not v.endswith((".twb", ".twbx")):
-            raise ValueError("File must be a .twb or .twbx file")
-        return v
 
 
 def _extract_tooltip_text(elem: etree._Element) -> str:

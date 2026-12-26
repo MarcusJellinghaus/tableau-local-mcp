@@ -2,10 +2,12 @@
 
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+# Stripped here, not by the model: some models keep their other strings as given.
 WorkbookPath = Annotated[
     str,
+    StringConstraints(strip_whitespace=True),
     Field(description="Workbook path, relative to the project folder", min_length=1),
 ]
 
@@ -15,21 +17,6 @@ class ReadWorkbookInput(BaseModel):
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
     filepath: WorkbookPath
-
-    @field_validator("filepath")
-    @classmethod
-    def validate_filepath(cls, v: str) -> str:
-        """Check that the path names a workbook file.
-
-        Returns:
-            The path, unchanged.
-
-        Raises:
-            ValueError: If the path does not end in .twb or .twbx.
-        """
-        if not v.endswith((".twb", ".twbx")):
-            raise ValueError("File must be a .twb or .twbx file")
-        return v
 
 
 class DatasourceSelector(BaseModel):
@@ -41,18 +28,3 @@ class DatasourceSelector(BaseModel):
         default=None,
         description="Name of the datasource to target. If omitted and there is only one datasource, it will be used automatically. Otherwise lists available datasources.",
     )
-
-    @field_validator("filepath")
-    @classmethod
-    def validate_filepath(cls, v: str) -> str:
-        """Check that the path names a workbook file.
-
-        Returns:
-            The path, unchanged.
-
-        Raises:
-            ValueError: If the path does not end in .twb or .twbx.
-        """
-        if not v.endswith((".twb", ".twbx")):
-            raise ValueError("File must be a .twb or .twbx file")
-        return v

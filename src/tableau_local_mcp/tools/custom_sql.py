@@ -3,7 +3,7 @@
 import os
 
 from mcp.types import ToolAnnotations
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.models_common import WorkbookPath
@@ -15,21 +15,6 @@ class CustomSqlInput(BaseModel):
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
     filepath: WorkbookPath
-
-    @field_validator("filepath")
-    @classmethod
-    def validate_filepath(cls, v: str) -> str:
-        """Check that the path names a .twb or .twbx file.
-
-        Returns:
-            The path unchanged.
-
-        Raises:
-            ValueError: If the path has another extension.
-        """
-        if not v.endswith((".twb", ".twbx")):
-            raise ValueError("File must be a .twb or .twbx file")
-        return v
 
 
 @mcp.tool(

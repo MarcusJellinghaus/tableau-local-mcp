@@ -67,21 +67,6 @@ class AddActionInput(BaseModel):
         description="Field mappings for filter actions: {'source_field': 'target_field'}. Omit for 'All Fields'.",
     )
 
-    @field_validator("filepath")
-    @classmethod
-    def validate_filepath(cls, v: str) -> str:
-        """Check that the path names a .twb or .twbx file.
-
-        Returns:
-            The unchanged path.
-
-        Raises:
-            ValueError: If the path has another extension.
-        """
-        if not v.endswith((".twb", ".twbx")):
-            raise ValueError("File must be a .twb or .twbx file")
-        return v
-
     @field_validator("action_type")
     @classmethod
     def validate_action_type(cls, v: str) -> str:
@@ -369,21 +354,6 @@ class RemoveActionInput(BaseModel):
         ..., description="Name (caption) of the action to remove", min_length=1
     )
 
-    @field_validator("filepath")
-    @classmethod
-    def validate_filepath(cls, v: str) -> str:
-        """Check that the path names a .twb or .twbx file.
-
-        Returns:
-            The unchanged path.
-
-        Raises:
-            ValueError: If the path has another extension.
-        """
-        if not v.endswith((".twb", ".twbx")):
-            raise ValueError("File must be a .twb or .twbx file")
-        return v
-
 
 @mcp.tool(
     name="tableau_remove_action",
@@ -438,21 +408,6 @@ class ListActionsInput(BaseModel):
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
     filepath: WorkbookPath
-
-    @field_validator("filepath")
-    @classmethod
-    def validate_filepath(cls, v: str) -> str:
-        """Check that the path names a .twb or .twbx file.
-
-        Returns:
-            The unchanged path.
-
-        Raises:
-            ValueError: If the path has another extension.
-        """
-        if not v.endswith((".twb", ".twbx")):
-            raise ValueError("File must be a .twb or .twbx file")
-        return v
 
 
 @mcp.tool(

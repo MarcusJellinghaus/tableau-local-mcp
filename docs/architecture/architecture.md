@@ -82,7 +82,10 @@ import-linter enforces these rules (`.importlinter`).
 
 - Every file path from a caller passes `_check_path`, which uses `mcp-coder-utils`. It returns the
   one resolved path that is the key in all caches, whatever spelling the caller used. A refused path
-  raises `ToolFailure` naming the project folder.
+  raises `ToolFailure` naming the project folder. After the resolve, `_check_path` checks the file
+  type on the resolved path, in any letter case: `.twb`/`.twbx`, for the Hyper tools
+  `.hyper`/`.twbx`; a `.bak` gets its own message. Order: path, type, existence. A wrong type
+  raises `ToolFailure` naming the path as given.
 - A tool call parses the workbook into an `lxml` tree and caches it in `context.workbooks`. The
   `.twb` of a `.twbx` is read with `ZipFile.read` and parsed from memory, never extracted.
 - A file that can't be read (broken XML, entity expansion, a broken or encrypted `.twbx`, an I/O

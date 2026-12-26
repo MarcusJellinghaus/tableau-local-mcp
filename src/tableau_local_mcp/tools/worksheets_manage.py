@@ -3,7 +3,7 @@
 from lxml import etree
 from mcp.types import ToolAnnotations
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.action_xml import (
     _action_sheets,
@@ -87,6 +87,7 @@ async def tableau_list_worksheets(params: ListWorksheetsInput) -> str:
 class RenameWorksheetInput(BaseModel):
     """Input for renaming a worksheet."""
 
+    # No str_strip_whitespace: sheet names keep their outer spaces; WorkbookPath strips the path.
     model_config = ConfigDict(extra="forbid")
     filepath: WorkbookPath
     old_name: str = Field(
@@ -95,24 +96,6 @@ class RenameWorksheetInput(BaseModel):
     new_name: str = Field(
         ..., description="New name for the worksheet", min_length=1, max_length=200
     )
-
-    @field_validator("filepath")
-    @classmethod
-    def validate_filepath(cls, v: str) -> str:
-        """Strip the path and check that it names a .twb or .twbx file.
-
-        The model strips no strings itself: sheet names keep their outer spaces.
-
-        Returns:
-            The path without outer whitespace.
-
-        Raises:
-            ValueError: If the path has another extension.
-        """
-        v = v.strip()
-        if not v.endswith((".twb", ".twbx")):
-            raise ValueError("File must be a .twb or .twbx file")
-        return v
 
 
 @mcp.tool(

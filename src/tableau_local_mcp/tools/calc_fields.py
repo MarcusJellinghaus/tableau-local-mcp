@@ -117,21 +117,6 @@ class AddCalculatedFieldInput(BaseModel):
         description="Data type: 'string', 'integer', 'real', 'boolean', 'date', 'datetime'",
     )
 
-    @field_validator("filepath")
-    @classmethod
-    def validate_filepath(cls, v: str) -> str:
-        """Check that the path names a .twb or .twbx file.
-
-        Returns:
-            The unchanged path.
-
-        Raises:
-            ValueError: If the path has another extension.
-        """
-        if not v.endswith((".twb", ".twbx")):
-            raise ValueError("File must be a .twb or .twbx file")
-        return v
-
     @field_validator("datatype")
     @classmethod
     def validate_datatype(cls, v: str) -> str:
@@ -235,21 +220,6 @@ class RemoveCalculatedFieldInput(BaseModel):
     field_name: str = Field(
         ..., description="Name of the calculated field to remove", min_length=1
     )
-
-    @field_validator("filepath")
-    @classmethod
-    def validate_filepath(cls, v: str) -> str:
-        """Check that the path names a .twb or .twbx file.
-
-        Returns:
-            The unchanged path.
-
-        Raises:
-            ValueError: If the path has another extension.
-        """
-        if not v.endswith((".twb", ".twbx")):
-            raise ValueError("File must be a .twb or .twbx file")
-        return v
 
 
 @mcp.tool(

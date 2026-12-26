@@ -285,7 +285,7 @@ def test_hyper_file_resolves_to_itself_without_entry(tmp_path: Path) -> None:
     path.write_bytes(b"H")
 
     assert hyper_engine._resolve_hyper_path("plain.hyper") == (
-        _check_path(str(path)),
+        _check_path(str(path), hyper_engine._HYPER_TYPES),
         None,
     )
 
@@ -365,3 +365,12 @@ def test_changed_workbook_drops_its_whole_folder(
     assert not old_b.exists()
     assert not old_folder.exists()
     assert new_a.read_bytes() == b"new A"
+
+
+def test_hyper_entry_in_any_letter_case_is_found(
+    tmp_path: Path, make_twbx: Callable[..., Path]
+) -> None:
+    """The entry name comes back as stored, so the unpacking reads the exact archive name."""
+    path = make_twbx(tmp_path / "demo.twbx", {"Data/X.HYPER": b"not read"})
+
+    assert hyper_engine._extract_names(str(path)) == ["Data/X.HYPER"]

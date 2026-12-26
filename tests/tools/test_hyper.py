@@ -6,6 +6,7 @@ A Hyper process that fails to start raises a failure instead of returning result
 The other Hyper tools name tableau_query_hyper in their replies only while it is registered.
 """
 
+import asyncio
 import shutil
 from collections.abc import Callable
 from pathlib import Path
@@ -414,3 +415,17 @@ def test_hints_name_query_tool_only_when_enabled(
 
     after = replies()
     assert all("tableau_query_hyper" in reply for reply in after), after
+
+
+def test_list_tables_accepts_an_upper_case_extension(
+    tmp_path: Path, session_credit_hyper: Path
+) -> None:
+    shutil.copy(session_credit_hyper, tmp_path / "CREDIT.HYPER")
+
+    reply = asyncio.run(
+        tableau_list_hyper_tables(
+            HyperFileInput.model_validate({"filepath": "CREDIT.HYPER"})
+        )
+    )
+
+    assert '- **"t"** — 1 columns, 50 rows' in reply, reply
