@@ -18,6 +18,7 @@ from tableau_local_mcp.tools import (
     actions,
     calc_fields,
     dashboard_layout,
+    dashboard_tree,
     dashboards,
     encodings,
     field_organization,
@@ -179,8 +180,8 @@ CASES = [
     ),
     pytest.param(
         [DASHBOARD],
-        dashboard_layout.tableau_build_layout_tree,
-        dashboard_layout.BuildLayoutTreeInput,
+        dashboard_tree.tableau_build_layout_tree,
+        dashboard_tree.BuildLayoutTreeInput,
         {"dashboard_name": "D", "layout_tree": {"type": "vert", "children": ["x"]}},
         None,
         id="layout_tree",

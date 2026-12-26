@@ -4,11 +4,21 @@ from lxml import etree
 from pydantic import BaseModel, Field
 
 from tableau_local_mcp.app import mcp
+from tableau_local_mcp.dashboard_xml import (
+    _add_viewpoint,
+    _add_zone,
+    _dashboard_size,
+    _dashboard_zones,
+    _find_dashboard,
+    _set_dashboard_title,
+    _set_fixed_size,
+)
 from tableau_local_mcp.workbook_io import (
     _parse_workbook,
     _parse_workbook_for_edit,
     _store_workbook,
 )
+from tableau_local_mcp.xml_helpers import _WORKBOOK_ORDER, _insert_in_order
 
 
 class DashboardZoneInput(BaseModel):
@@ -58,6 +68,9 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
     Returns:
         Markdown confirmation, or an error message.
     """
+    layout = params.layout.lower()
+    if layout not in ("vertical", "horizontal", "custom"):
+        return "Error: layout must be 'vertical', 'horizontal' or 'custom'."
     try:
         tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
@@ -75,10 +88,9 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
                 available = [ws.get("name", "?") for ws in root.findall(".//worksheet")]
                 return f"Error: Worksheet '{wz.worksheet_name}' not found. Available: {', '.join(available)}"
 
-        # Find dashboards container
-        dashboards_container = root.find(".//dashboards")
+        dashboards_container = root.find("dashboards")
         if dashboards_container is None:
-            dashboards_container = etree.SubElement(root, "dashboards")
+            dashboards_container = _insert_in_order(root, "dashboards", _WORKBOOK_ORDER)
 
         # Create dashboard element
         dash = etree.SubElement(dashboards_container, "dashboard", nsmap=nsmap)
@@ -87,22 +99,13 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
 
         # Layout options (title)
         if params.title and params.show_title:
-            lo = etree.SubElement(dash, "layout-options")
-            title_elem = etree.SubElement(lo, "title")
-            ft = etree.SubElement(title_elem, "formatted-text")
-            run = etree.SubElement(ft, "run")
-            run.set("fontalignment", "0")
-            run.text = params.title
+            _set_dashboard_title(dash, params.title)
 
         # Style
         etree.SubElement(dash, "style")
 
         # Size
-        size = etree.SubElement(dash, "size")
-        size.set("maxheight", str(params.height))
-        size.set("maxwidth", str(params.width))
-        size.set("minheight", str(params.height))
-        size.set("minwidth", str(params.width))
+        _set_fixed_size(etree.SubElement(dash, "size"), params.width, params.height)
 
         # Empty datasources and datasource dependencies required by the DTD
         etree.SubElement(dash, "datasources")
@@ -134,11 +137,11 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
                 zone_id_counter += 1
         else:
             # Create flow container based on layout
-            if params.layout in ("vertical", "horizontal"):
+            if layout in ("vertical", "horizontal"):
                 flow_zone = etree.SubElement(root_zone, "zone")
                 flow_zone.set("h", "100000")
                 flow_zone.set("id", str(zone_id_counter))
-                flow_dir = "vert" if params.layout == "vertical" else "horz"
+                flow_dir = "vert" if layout == "vertical" else "horz"
                 flow_zone.set("param", flow_dir)
                 flow_zone.set("type-v2", "layout-flow")
                 flow_zone.set("w", "100000")
@@ -162,7 +165,7 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
                 for i, wz in enumerate(params.worksheets):
                     ws_zone = etree.SubElement(flow_zone, "zone")
 
-                    if params.layout == "vertical":
+                    if layout == "vertical":
                         zone_h = (94000 if params.show_title else 100000) // n
                         ws_zone.set("h", str(zone_h))
                         ws_zone.set("w", "100000")
@@ -181,7 +184,7 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
                     ws_zone.set("name", wz.worksheet_name)
                     zone_id_counter += 1
 
-            elif params.layout == "custom":
+            elif layout == "custom":
                 # Title zone
                 if params.show_title:
                     title_zone = etree.SubElement(root_zone, "zone")
@@ -225,11 +228,9 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
             win.set("name", params.dashboard_name)
 
             # Add viewpoints (always required by DTD sequence)
-            viewpoints = etree.SubElement(win, "viewpoints")
-            if params.worksheets:
-                for wz in params.worksheets:
-                    vp = etree.SubElement(viewpoints, "viewpoint")
-                    vp.set("name", wz.worksheet_name)
+            etree.SubElement(win, "viewpoints")
+            for wz in params.worksheets:
+                _add_viewpoint(root, params.dashboard_name, wz.worksheet_name)
 
             # DTD requires: (viewpoints, active, device-preview, simple-id)
             active = etree.SubElement(win, "active")
@@ -250,7 +251,7 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
         return (
             f"✅ Created dashboard **{params.dashboard_name}**\n\n"
             f"**Size:** {params.width} × {params.height}\n"
-            f"**Layout:** {params.layout}\n"
+            f"**Layout:** {layout}\n"
             f"**Worksheets:** {ws_list}\n"
             f"**Zones created:** {zone_id_counter - 2}\n\n"
             f"**Important:** Call `tableau_save_workbook` to persist this change."
@@ -302,31 +303,18 @@ async def tableau_modify_dashboard(params: ModifyDashboardInput) -> str:
         tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
-        db = None
-        for d in root.findall(".//dashboard"):
-            if d.get("name") == params.dashboard_name:
-                db = d
-                break
+        db = _find_dashboard(root, params.dashboard_name)
         if db is None:
             return f"Error: Dashboard '{params.dashboard_name}' not found."
 
         changes = []
 
-        # Resize
-        size = db.find("size")
-        if params.new_width is not None:
-            if size is None:
-                size = etree.SubElement(db, "size")
-            size.set("maxwidth", str(params.new_width))
-            size.set("minwidth", str(params.new_width))
-            changes.append(f"Width → {params.new_width}px")
-
-        if params.new_height is not None:
-            if size is None:
-                size = etree.SubElement(db, "size")
-            size.set("maxheight", str(params.new_height))
-            size.set("minheight", str(params.new_height))
-            changes.append(f"Height → {params.new_height}px")
+        # Resize: a new size is always fixed
+        if params.new_width is not None or params.new_height is not None:
+            width, height = _set_fixed_size(
+                _dashboard_size(db), params.new_width, params.new_height
+            )
+            changes.append(f"Size → fixed {width}×{height}px")
 
         # Add worksheet
         if params.add_worksheet:
@@ -339,30 +327,26 @@ async def tableau_modify_dashboard(params: ModifyDashboardInput) -> str:
             if not ws_found:
                 return f"Error: Worksheet '{params.add_worksheet}' not found."
 
-            zones = db.find(".//zones")
-            if zones is None:
-                zones = etree.SubElement(db, "zones")
-
-            existing_ids = [
-                int(z.get("id", "0"))
-                for z in zones.findall(".//zone")
-                if z.get("id", "").isdigit()
-            ]
-            new_id = str(max(existing_ids) + 1) if existing_ids else "100"
-
-            zone = etree.SubElement(zones, "zone")
-            zone.set("h", str(params.add_ws_h))
-            zone.set("id", new_id)
-            zone.set("name", params.add_worksheet)
-            zone.set("w", str(params.add_ws_w))
-            zone.set("x", str(params.add_ws_x))
-            zone.set("y", str(params.add_ws_y))
+            zones = _dashboard_zones(db)
+            zone = _add_zone(
+                zones,
+                zones,
+                params.add_ws_x,
+                params.add_ws_y,
+                params.add_ws_w,
+                params.add_ws_h,
+                {"name": params.add_worksheet},
+            )
+            _add_viewpoint(root, params.dashboard_name, params.add_worksheet)
+            new_id = zone.get("id")
             changes.append(f"Added worksheet '{params.add_worksheet}' (zone {new_id})")
 
-        # Remove zone
+        # Remove zone: only the dashboard's own zones, not those of its devicelayouts
         if params.remove_zone_id:
             removed = False
-            for zone in db.findall(".//zone"):
+            own_zones = db.find("zones")
+            candidates = list(own_zones.iter("zone")) if own_zones is not None else []
+            for zone in candidates:
                 if zone.get("id") == params.remove_zone_id:
                     parent = zone.getparent()
                     if parent is not None:
@@ -371,21 +355,14 @@ async def tableau_modify_dashboard(params: ModifyDashboardInput) -> str:
                     changes.append(f"Removed zone {params.remove_zone_id}")
                     break
             if not removed:
-                changes.append(f"⚠️ Zone ID '{params.remove_zone_id}' not found")
+                return (
+                    f"Error: Zone '{params.remove_zone_id}' not found "
+                    f"in dashboard '{params.dashboard_name}'."
+                )
 
         # Title
         if params.title is not None:
-            title_elem = db.find("title")
-            if title_elem is None:
-                title_elem = etree.SubElement(db, "title")
-            # Clear existing
-            for child in list(title_elem):
-                title_elem.remove(child)
-            ft = etree.SubElement(title_elem, "formatted-text")
-            run = etree.SubElement(ft, "run")
-            run.set("fontname", "Tableau Semibold")
-            run.set("fontsize", "18")
-            run.text = params.title
+            _set_dashboard_title(db, params.title)
             changes.append(f"Title → '{params.title}'")
 
         if not changes:
@@ -398,6 +375,8 @@ async def tableau_modify_dashboard(params: ModifyDashboardInput) -> str:
             + "\n\n"
             "**Important:** Call `tableau_save_workbook` to persist this change."
         )
+    except ValueError as e:
+        return f"Error: {e}"
     except Exception as e:
         return f"Error: {type(e).__name__}: {e}"
 
@@ -510,6 +489,9 @@ async def tableau_remove_dashboard(params: RemoveDashboardInput) -> str:
 
         if not removed:
             return f"Error: Dashboard '{params.dashboard_name}' not found."
+        # The schema requires at least one dashboard in <dashboards>
+        if len(dashboards) == 0:
+            root.remove(dashboards)
 
         # Remove window entry
         windows = root.find("windows")
@@ -560,7 +542,8 @@ async def tableau_list_dashboards(params: ListDashboardsInput) -> str:
             size = db.find("size")
             w = size.get("maxwidth", "?") if size is not None else "?"
             h = size.get("maxheight", "?") if size is not None else "?"
-            zones = db.findall(".//zone")
+            own_zones = db.find("zones")
+            zones = list(own_zones.iter("zone")) if own_zones is not None else []
             ws_zones = [z for z in zones if z.get("name") and not z.get("type-v2")]
             lines.append(
                 f"- **{name}** ({w}×{h}, {len(ws_zones)} worksheet zones, {len(zones)} total zones)"

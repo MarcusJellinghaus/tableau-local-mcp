@@ -244,8 +244,8 @@ def _analyze_dashboard(db: etree._Element) -> dict[str, Any]:
                 content = "".join(run.text for run in text_runs if run.text)
                 if content.strip():
                     z_info["content"] = content.strip()
-        elif z_info["type"] in ["image", "web"]:
-            url = zone.get("param", "")
+        elif z_info["type"] in ("bitmap", "image", "web"):
+            url = zone.get("url") or zone.get("image-file-url") or zone.get("param", "")
             if url:
                 z_info["url"] = url
 
@@ -253,7 +253,7 @@ def _analyze_dashboard(db: etree._Element) -> dict[str, Any]:
         if z_name:
             z_info["name"] = z_name
         z_param = zone.get("param")
-        if z_param and z_info["type"] not in ["image", "web"]:
+        if z_param and z_info["type"] not in ("bitmap", "image", "web"):
             z_info["worksheet"] = z_param
         # Position info
         for attr in ("w", "h", "x", "y"):

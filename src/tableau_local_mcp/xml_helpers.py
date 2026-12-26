@@ -120,39 +120,80 @@ _DS_ELEMENT_ORDER = [
 ]
 
 
-def _insert_in_ds_order(ds: etree._Element, tag: str) -> etree._Element:
-    """Create and insert a child element into a datasource at the correct DTD position.
+# Child order of <workbook>, from WorkbookFile-CT in twb_2026.3.0.xsd
+_WORKBOOK_ORDER = [
+    "document-format-change-manifest",
+    "repository-location",
+    "preferences",
+    "style-theme",
+    "style",
+    "local-data",
+    "datasources",
+    "datasource-relationships",
+    "mapsources",
+    "shared-views",
+    "actions",
+    "worksheets",
+    "dashboards",
+    "windows",
+    "datagraph",
+    "thumbnails",
+    "external",
+    "referenced-extensions",
+    "explain-data",
+    "data-orientation",
+    "tab-agent-config",
+    "accelerator-details",
+    "workbook-optimizer",
+]
 
-    Tableau's XML schema requires elements in a strict order. This function
-    finds the right insertion point by checking what elements already exist
-    and placing the new element after the last element of the same or earlier type.
+# Child order of <dashboard>, from DashboardDoc-G in twb_2026.3.0.xsd
+_DASHBOARD_ORDER = [
+    "layout-options",
+    "repository-location",
+    "style",
+    "size",
+    "datasources",
+    "datasource-dependencies",
+    "zones",
+    "devicelayouts",
+    "simple-id",
+]
+
+
+def _insert_in_order(
+    parent: etree._Element, tag: str, order: list[str]
+) -> etree._Element:
+    """Create a child ``tag`` of ``parent`` at its place in the schema's child order.
+
+    Tableau's XML schema requires children in a strict order. The new element goes
+    after the last child whose tag comes at the same or an earlier place in
+    ``order``; a tag not in ``order`` is appended. The order lists are
+    ``_DS_ELEMENT_ORDER`` (datasource), ``_WORKBOOK_ORDER`` (workbook) and
+    ``_DASHBOARD_ORDER`` (dashboard).
+
+    Returns:
+        The newly created element (already inserted into parent).
+    """
+    if tag not in order:
+        return etree.SubElement(parent, tag)
+    tag_idx = order.index(tag)
+    insert_pos = 0
+    for i, child in enumerate(parent):
+        if child.tag in order and order.index(child.tag) <= tag_idx:
+            insert_pos = i + 1
+    elem = etree.Element(tag)
+    parent.insert(insert_pos, elem)
+    return elem
+
+
+def _insert_in_ds_order(ds: etree._Element, tag: str) -> etree._Element:
+    """Create a child ``tag`` of a datasource at its place in ``_DS_ELEMENT_ORDER``.
 
     Returns:
         The newly created element (already inserted into ds).
     """
-    # Find the index of this tag in the order
-    try:
-        tag_idx = _DS_ELEMENT_ORDER.index(tag)
-    except ValueError:
-        # Unknown tag — append at end
-        elem = etree.SubElement(ds, tag)
-        return elem
-
-    # Find the correct insertion position:
-    # After the last child whose tag is at the same or earlier position in the order
-    insert_pos = 0
-    for i, child in enumerate(ds):
-        child_tag = child.tag
-        try:
-            child_idx = _DS_ELEMENT_ORDER.index(child_tag)
-        except ValueError:
-            continue
-        if child_idx <= tag_idx:
-            insert_pos = i + 1
-
-    elem = etree.Element(tag)
-    ds.insert(insert_pos, elem)
-    return elem
+    return _insert_in_order(ds, tag, _DS_ELEMENT_ORDER)
 
 
 # Mapping from qualifier prefix to column-instance derivation attribute

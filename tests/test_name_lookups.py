@@ -8,7 +8,7 @@ import pytest
 
 from tableau_local_mcp.tools import (
     annotations,
-    dashboard_layout,
+    dashboard_tree,
     dashboards,
     worksheets_create,
     worksheets_manage,
@@ -108,8 +108,8 @@ def test_not_found_lists_nameless_worksheet(
             id="totals-unknown",
         ),
         pytest.param(
-            dashboard_layout.tableau_build_layout_tree,
-            dashboard_layout.BuildLayoutTreeInput,
+            dashboard_tree.tableau_build_layout_tree,
+            dashboard_tree.BuildLayoutTreeInput,
             {
                 "dashboard_name": "Bob's View",
                 "layout_tree": {
@@ -121,8 +121,8 @@ def test_not_found_lists_nameless_worksheet(
             id="layout",
         ),
         pytest.param(
-            dashboard_layout.tableau_build_layout_tree,
-            dashboard_layout.BuildLayoutTreeInput,
+            dashboard_tree.tableau_build_layout_tree,
+            dashboard_tree.BuildLayoutTreeInput,
             {"dashboard_name": "Nobody's", "layout_tree": {"type": "vert"}},
             "Error: Dashboard 'Nobody's' not found.",
             id="layout-unknown",
