@@ -67,8 +67,15 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   columns, `<group>` children and `<local-name>` entries, one per stored internal name), the
   four-level matcher `_match` (exact caption, exact internal name, then both ignoring case) and
   `_resolve_formula`, which writes every reference of a formula with its field's stored internal
-  name and raises `ToolFailure` for an unknown or ambiguous one. It reads `<group>` children
-  directly, because it sits beside `set_xml` and can't import it
+  name and raises `ToolFailure` for an unknown or ambiguous one; `_shown_formula` (a stored
+  formula with references by caption where each caption leads back to its field, for
+  `tableau_list_calculated_fields`); for new fields `_sanitize_field_name`
+  (`[Calculation_<name>]`, every character outside `a-zA-Z0-9_` as `_`),
+  `_unique_internal_name` (that name, numbered `_2`, `_3` when a known field has it, ignoring
+  case), `_check_new_field_name` (the shared display-name check: outer spaces removed, blank or
+  used names refused) and `_prepare_new_field` (name check, resolved formula and internal name
+  in one call, before anything is inserted). It reads `<group>` children directly, because it
+  sits beside `set_xml` and can't import it
 - `models_common.py`: input models and path types shared by several tools
 - `datasource_info.py`: what a datasource reads from: its real connections, and which connection
   values a reply may show (user name hidden, paths cut to the file name); extract state; number

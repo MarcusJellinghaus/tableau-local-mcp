@@ -166,6 +166,20 @@ def _ref_datasource(root: etree._Element, part: str, ref: str) -> etree._Element
     raise ToolFailure(f"Unknown datasource {part} in {ref}.")
 
 
+def _parameter_hits(
+    root: etree._Element, target: etree._Element, ref: str
+) -> list[_Field]:
+    """Find the parameters a reference names when it is looked up outside Parameters.
+
+    Returns:
+        The matching parameters; [] when ``target`` is the Parameters datasource.
+    """
+    params = _parameters_ds(root)
+    if params is None or target is params:
+        return []
+    return _match(_known_fields(params), ref)
+
+
 def _unknown_field_message(
     root: etree._Element, target: etree._Element, ref: str
 ) -> str:
@@ -178,12 +192,7 @@ def _unknown_field_message(
         The error text.
     """
     text = _unbracket(ref)
-    params = _parameters_ds(root)
-    param_hits = (
-        _match(_known_fields(params), ref)
-        if params is not None and target is not params
-        else []
-    )
+    param_hits = _parameter_hits(root, target, ref)
     fields = _known_fields(target)
     tables = [f for f in fields if f.elem.get("datatype") == "table"]
     if param_hits:
@@ -214,7 +223,8 @@ def _resolve_ref(root: etree._Element, ds: etree._Element, ref: str) -> str | No
 
     Returns:
         The reference to write, or None for an unknown field of a datasource that lists
-        no physical fields (the reference stays as written).
+        no physical fields (the reference stays as written), unless it is a bare
+        parameter name.
 
     Raises:
         ToolFailure: For an unknown field or datasource, an ambiguous reference, or a
@@ -242,7 +252,13 @@ def _resolve_ref(root: etree._Element, ds: etree._Element, ref: str) -> str | No
         raise ToolFailure(
             f"{ref} matches several fields: {found}. Use the internal name."
         )
-    if target.get("name") != _PARAMETERS and not _has_physical_fields(target):
+    # A bare parameter name is an error even where no physical field can be checked
+    bare_parameter = lookup == ref and bool(_parameter_hits(root, target, ref))
+    if (
+        target.get("name") != _PARAMETERS
+        and not bare_parameter
+        and not _has_physical_fields(target)
+    ):
         return None
     raise ToolFailure(_unknown_field_message(root, target, lookup))
 

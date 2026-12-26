@@ -299,6 +299,13 @@ def test_datasource_without_physical_fields_keeps_unknown_references() -> None:
     ]
 
 
+def test_datasource_without_physical_fields_refuses_a_bare_parameter_name() -> None:
+    root = _workbook()
+    with pytest.raises(ToolFailure) as exc:
+        _resolve_formula(root, _ds(root, "sqlproxy.pub"), "[Profit Ratio] * [Rate]")
+    assert str(exc.value) == "[Rate] is a parameter: write [Parameters].[Rate]."
+
+
 def test_cross_datasource_reference_to_a_datasource_without_physical_fields() -> None:
     root = _workbook()
     text, warnings = _resolve_formula(
