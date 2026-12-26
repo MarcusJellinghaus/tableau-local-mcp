@@ -13,6 +13,7 @@ from tableau_local_mcp.field_uses import _find_uses, _Use
 from tableau_local_mcp.formula_fields import _PARAMETERS, _Field, _match
 from tableau_local_mcp.formula_text import _escape_name, _unbracket
 from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.reply_stop import _fit
 from tableau_local_mcp.set_xml import _sets
 from tableau_local_mcp.workbook_io import _parse_workbook
 from tableau_local_mcp.xml_helpers import _ds_label
@@ -253,11 +254,12 @@ async def tableau_get_field_dependencies(params: FieldDependenciesInput) -> str:
         params: Workbook, field name and optional datasource.
 
     Returns:
-        str: Per datasource that has the field, the places it is used in.
+        str: Per datasource that has the field, the places it is used in; a long
+        reply ends after a complete datasource with "N of M shown".
     """
     root = _parse_workbook(params.filepath).getroot()
     targets = _targets(root, params.field_name, params.datasource_name)
     blocks = [
         _format_block(ds, elem, _find_uses(root, ds, elem)) for ds, elem in targets
     ]
-    return "\n\n".join(blocks)
+    return _fit(blocks, sep="\n\n", hint="datasource_name")
