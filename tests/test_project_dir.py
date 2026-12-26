@@ -54,9 +54,11 @@ def _link(link: Path, target: Path) -> Path:
     return link
 
 
-def _assert_refused(reply: str) -> None:
-    assert reply.startswith("Error"), reply
-    assert str(state.context.project_dir) in reply, reply
+def _assert_refused(reply: str, path: str, reason: str) -> None:
+    """The refusal names the path, the reason and the project folder once each."""
+    assert f"Path '{path}' refused: {reason}. " in reply, reply
+    assert reply.count(path) == 1, reply
+    assert reply.count(str(state.context.project_dir)) == 1, reply
 
 
 def _list_fields(path: str) -> str:
@@ -88,7 +90,7 @@ TOOLS = [
 
 
 @pytest.mark.parametrize(("call", "kind"), TOOLS)
-@pytest.mark.parametrize("which", ["absolute", "dotdot", "link"])
+@pytest.mark.parametrize("which", ["absolute", "dotdot", "link", "nul"])
 def test_refusals(
     request: pytest.FixtureRequest,
     tmp_path: Path,
@@ -96,21 +98,26 @@ def test_refusals(
     kind: str,
     which: str,
 ) -> None:
-    """An outside path, a `..` path and a link leading outside are refused, naming the folder."""
+    """An outside path, a `..` path, a link leading outside and a NUL path are refused with their reason."""
     outside: Path = (
         request.getfixturevalue("outside_twb")
         if kind == "twb"
         else request.getfixturevalue("session_credit_hyper")
     )
     ext = ".twb" if kind == "twb" else ".hyper"
+    outside_reason = "it lies outside, or a link leads outside"
     if which == "absolute":
-        path = str(outside)
+        path, reason = str(outside), outside_reason
     elif which == "dotdot":
         path = "sub/../sales.twb" if kind == "twb" else "sub/../credit.hyper"
+        reason = "'..' is not allowed"
+    elif which == "link":
+        _link(tmp_path / f"link{ext}", outside)
+        path, reason = f"link{ext}", outside_reason
     else:
-        path = str(_link(tmp_path / f"link{ext}", outside))
+        path, reason = f"bad\0{ext}", "it can't be resolved"
 
-    _assert_refused(call(path))
+    _assert_refused(call(path), path, reason)
 
 
 def test_one_cache_entry_per_file(twb_path: Path) -> None:

@@ -7,6 +7,7 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
+from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.xml_helpers import (
     _find_column_in_ds,
@@ -23,9 +24,7 @@ class AddAliasInput(BaseModel):
     """Input for adding aliases (renaming field values) to a field."""
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     datasource_name: str | None = Field(
         default=None, description="Datasource name (auto-selected if only one)"
     )
@@ -180,9 +179,7 @@ class OrganizeFoldersInput(BaseModel):
     """Input for creating/managing field folders in a datasource."""
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     datasource_name: str | None = Field(
         default=None, description="Datasource name (auto-selected if only one)"
     )
@@ -342,9 +339,7 @@ async def tableau_organize_folders(params: OrganizeFoldersInput) -> str:
 class AddTableCalculationInput(BaseModel):
     """Input for adding a table calculation field to a datasource."""
 
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     field_name: str = Field(
         ...,
         description="Name for the table calculation field (e.g., 'Running Total Sales')",

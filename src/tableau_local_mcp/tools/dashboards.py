@@ -17,6 +17,7 @@ from tableau_local_mcp.dashboard_xml import (
     _set_fixed_size,
     _set_layout_title,
 )
+from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.workbook_io import (
     _parse_workbook,
     _parse_workbook_for_edit,
@@ -38,9 +39,7 @@ class DashboardZoneInput(BaseModel):
 class CreateDashboardInput(BaseModel):
     """Input for creating a dashboard."""
 
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     dashboard_name: str = Field(
         ..., description="Name for the new dashboard", min_length=1
     )
@@ -267,9 +266,7 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
 class ModifyDashboardInput(BaseModel):
     """Input for changing a dashboard's size, title or zones."""
 
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     dashboard_name: str = Field(..., description="Name of the dashboard")
     new_width: int | None = Field(
         default=None, description="New dashboard width in pixels"
@@ -388,9 +385,7 @@ async def tableau_modify_dashboard(params: ModifyDashboardInput) -> str:
 class RenameDashboardInput(BaseModel):
     """Input for renaming a dashboard."""
 
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     old_name: str = Field(..., description="Current dashboard name")
     new_name: str = Field(..., description="New dashboard name")
 
@@ -449,9 +444,7 @@ async def tableau_rename_dashboard(params: RenameDashboardInput) -> str:
 class RemoveDashboardInput(BaseModel):
     """Input for removing a dashboard."""
 
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     dashboard_name: str = Field(..., description="Name of the dashboard to remove")
 
 
@@ -511,9 +504,7 @@ async def tableau_remove_dashboard(params: RemoveDashboardInput) -> str:
 class ListDashboardsInput(BaseModel):
     """Input for listing a workbook's dashboards."""
 
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
 
 
 @mcp.tool(

@@ -7,7 +7,11 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
-from tableau_local_mcp.models_common import DatasourceSelector, ReadWorkbookInput
+from tableau_local_mcp.models_common import (
+    DatasourceSelector,
+    ReadWorkbookInput,
+    WorkbookPath,
+)
 from tableau_local_mcp.workbook_io import (
     _check_path,
     _parse_workbook,
@@ -181,9 +185,7 @@ class ModifyConnectionInput(BaseModel):
     """Input for modifying a datasource connection."""
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     datasource_name: str | None = Field(
         default=None, description="Datasource name (auto-selected if only one)"
     )
@@ -304,9 +306,7 @@ class SaveWorkbookInput(BaseModel):
     """Input for saving a modified workbook."""
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-    filepath: str = Field(
-        ..., description="Absolute path to the .twb file to save", min_length=1
-    )
+    filepath: WorkbookPath
     create_backup: bool = Field(
         default=True, description="Whether to create a .bak backup before overwriting"
     )
@@ -343,7 +343,9 @@ async def tableau_save_workbook(params: SaveWorkbookInput) -> str:
     The complete new file is written to a temp file next to the workbook, which then
     replaces it, so the workbook is always either the old or the new version. By default
     a timestamped .bak backup of the original is made first. A failed save leaves the
-    file unchanged and keeps the edits in memory, so the save can be repeated.
+    file unchanged and keeps the edits in memory, so the save can be repeated. If the
+    file was changed or removed on disk since it was read, the save is refused and the
+    edits are discarded.
 
     The XML is written in Tableau's own style, with the line endings of the source file.
     Its content is checked against the edited tree before the file is replaced. In a
@@ -377,9 +379,7 @@ async def tableau_save_workbook(params: SaveWorkbookInput) -> str:
 class SetDatasourceCaptionInput(BaseModel):
     """Input for changing a datasource's display name."""
 
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     datasource_name: str = Field(..., description="Current datasource name or caption")
     new_caption: str = Field(..., description="New display name for the datasource")
 

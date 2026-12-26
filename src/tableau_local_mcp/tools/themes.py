@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.dashboard_xml import _check_color
+from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import _color_field, _palette_encoding
 
@@ -21,9 +22,7 @@ class ApplyThemeInput(BaseModel):
     """
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     theme_name: str = Field(
         ..., description="Human-readable label for the theme (e.g. 'FinTech Dark')"
     )
