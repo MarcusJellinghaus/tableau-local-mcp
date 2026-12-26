@@ -35,6 +35,7 @@ EXTRA_ARGS: dict[str, dict[str, Any]] = {
     "tableau_query_hyper": {"sql": "SELECT 1"},
     "tableau_add_encoding": {"encoding_type": "color"},
     "tableau_remove_encoding": {"encoding_type": "color"},
+    "tableau_modify_set": {"set_name": "S", "add_members": ["East"]},
 }
 
 

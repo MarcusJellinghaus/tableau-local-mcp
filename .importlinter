@@ -15,8 +15,8 @@ layers =
     tools
     hyper_engine
     action_describe
-    workbook_io | dashboard_xml | action_xml | worksheet_xml
-    app | state | xml_helpers | xml_order | models_common | twb_writer | datasource_info | sheet_refs
+    workbook_io | dashboard_xml | action_xml | worksheet_xml | set_xml
+    app | state | xml_helpers | value_keys | xml_order | models_common | twb_writer | datasource_info | sheet_refs
 exhaustive = True
 
 [importlinter:contract:tools-independent]
@@ -24,3 +24,4 @@ name = Tool modules don't import each other
 type = independence
 modules =
     tableau_local_mcp.tools.*
+

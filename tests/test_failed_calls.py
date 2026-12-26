@@ -270,6 +270,20 @@ CASES = [
         id="set_empty",
     ),
     pytest.param(
+        [
+            (
+                sets.tableau_add_set,
+                sets.AddSetInput,
+                {"set_name": "S", "field_name": "Region", "members": ["East"]},
+            )
+        ],
+        sets.tableau_modify_set,
+        sets.ModifySetInput,
+        {"datasource_name": "Sales", "set_name": "S", "remove_members": ["Nope"]},
+        None,
+        id="modify_set_missing_member",
+    ),
+    pytest.param(
         [],
         encodings.tableau_add_encoding,
         encodings.AddEncodingInput,

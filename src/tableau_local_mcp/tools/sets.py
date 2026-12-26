@@ -1,4 +1,4 @@
-"""MCP tools that add, list and remove datasource sets."""
+"""MCP tools that add, list, change and remove datasource sets."""
 
 from lxml import etree
 from mcp.types import ToolAnnotations
@@ -6,6 +6,20 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.models_common import DatasourceSelector, WorkbookPath
+from tableau_local_mcp.set_xml import (
+    _USER,
+    _change_members,
+    _find_set,
+    _listed,
+    _member_elems,
+    _member_value,
+    _names,
+    _ranking_expression,
+    _set_form,
+    _sets,
+    _values,
+    _write_member,
+)
 from tableau_local_mcp.workbook_io import (
     _parse_workbook,
     _parse_workbook_for_edit,
@@ -80,9 +94,7 @@ def _check_unused_inputs(params: AddSetInput) -> str | None:
     }
     names = [name for name, value in top_n_inputs.items() if value]
     if params.members and names:
-        names = ["members", *names]
-        listed = f"{', '.join(names[:-1])} and {names[-1]}"
-        return f"Error: {listed} can't be combined; give only one kind."
+        return f"Error: {_listed(['members', *names])} can't be combined; give only one kind."
     return None
 
 
@@ -119,8 +131,14 @@ async def tableau_add_set(params: AddSetInput) -> str:
             return error
         ds, ds_caption = _find_datasource(tree, params.datasource_name)
 
+        existing_sets = _sets(ds)
         for grp in ds.findall("group"):
             if grp.get("caption", "").lower() == params.set_name.lower():
+                if grp in existing_sets:
+                    return (
+                        f"Error: A set named '{params.set_name}' already exists in "
+                        f"'{ds_caption}'. To change it, use tableau_modify_set."
+                    )
                 return f"Error: A set named '{params.set_name}' already exists in '{ds_caption}'."
 
         if params.top_direction not in ("top", "bottom") and not (
@@ -154,33 +172,23 @@ async def tableau_add_set(params: AddSetInput) -> str:
         group_elem.set("caption", params.set_name)
         group_elem.set("name", internal_name)
         group_elem.set("name-style", "unqualified")
-        group_elem.set(
-            "{http://www.tableausoftware.com/xml/user}ui-builder", "filter-group"
-        )
+        group_elem.set(_USER + "ui-builder", "filter-group")
 
         if params.members:
             gf_union = etree.SubElement(group_elem, "groupfilter")
             gf_union.set("function", "union")
-            gf_union.set(
-                "{http://www.tableausoftware.com/xml/user}ui-marker", "filter-group"
-            )
+            gf_union.set(_USER + "ui-marker", "filter-group")
 
-            for member_val in params.members:
-                gf_member = etree.SubElement(gf_union, "groupfilter")
-                gf_member.set("function", "member")
-                gf_member.set("level", level)
-                gf_member.set("member", f'"{member_val}"')
+            members = list(dict.fromkeys(params.members))
+            datatype = field_col.get("datatype", "string")
+            for member_val in members:
+                _write_member(gf_union, level, member_val, datatype)
 
             set_type = "manual"
-            detail = f"Members: {', '.join(params.members)}"
+            detail = f"Members: {', '.join(members)}"
 
         elif params.top_n and by_col is not None:
-            # A calculated measure is already aggregated, so it ranks alone.
-            by_name = by_col.get("name", "")
-            if by_col.find("calculation") is not None:
-                expression = by_name
-            else:
-                expression = f"SUM({by_name})"
+            expression = _ranking_expression(by_col)
             gf_end = etree.SubElement(
                 group_elem,
                 "groupfilter",
@@ -247,14 +255,7 @@ async def tableau_list_sets(params: DatasourceSelector) -> str:
         tree = _parse_workbook(params.filepath)
         ds, ds_caption = _find_datasource(tree, params.datasource_name)
 
-        sets = []
-        for grp in ds.findall("group"):
-            ui_builder = grp.get(
-                "{http://www.tableausoftware.com/xml/user}ui-builder", ""
-            )
-            if ui_builder == "filter-group":
-                sets.append(grp)
-
+        sets = _sets(ds)
         if not sets:
             return f"No sets found in datasource '{ds_caption}'."
 
@@ -264,20 +265,16 @@ async def tableau_list_sets(params: DatasourceSelector) -> str:
             lines.append(f"### {name}")
 
             gf = s.find("groupfilter")
-            if gf is not None:
+            form = _set_form(s)
+            if form in ("members", "single", "mixed"):
+                values = [_member_value(m.get("member", "")) for m in _member_elems(s)]
+                lines.append("- **Type:** Manual set")
+                lines.append(f"- **Members ({len(values)}):** {_names(values)}")
+                if form == "mixed":
+                    lines.append("- **Also holds ranges:** change it with new_members")
+            elif gf is not None:
                 func = gf.get("function", "")
-                if func == "union":
-                    members = gf.findall("groupfilter")
-                    member_vals = [
-                        m.get("member", "?").replace('"', "") for m in members
-                    ]
-                    lines.append("- **Type:** Manual set")
-                    lines.append(
-                        f"- **Members ({len(member_vals)}):** {', '.join(member_vals[:10])}"
-                    )
-                    if len(member_vals) > 10:
-                        lines.append(f"  _(and {len(member_vals) - 10} more)_")
-                elif func == "end":
+                if func == "end":
                     count = gf.get("count", "?")
                     direction = gf.get("end", "top")
                     # Older workbooks of this tool kept field and ranking as attributes.
@@ -291,10 +288,7 @@ async def tableau_list_sets(params: DatasourceSelector) -> str:
                     by_field = (
                         order.get("expression", "?")
                         if order is not None
-                        else gf.get(
-                            "{http://www.tableausoftware.com/xml/user}ui-filter-by-field",
-                            "?",
-                        )
+                        else gf.get(_USER + "ui-filter-by-field", "?")
                     )
                     lines.append(
                         f"- **Type:** {'Top' if direction == 'top' else 'Bottom'} {count}"
@@ -383,3 +377,221 @@ async def tableau_remove_set(params: RemoveSetInput) -> str:
 
     except Exception as e:
         return f"Error removing set: {type(e).__name__}: {e}"
+
+
+class ModifySetInput(BaseModel):
+    """Input for changing an existing set in place."""
+
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    filepath: WorkbookPath
+    datasource_name: str | None = Field(
+        default=None, description="Datasource name (auto-selected if only one)"
+    )
+    set_name: str = Field(..., description="Name of the set to change", min_length=1)
+    add_members: list[str] | None = Field(
+        default=None, description="Members to add to a manual set"
+    )
+    remove_members: list[str] | None = Field(
+        default=None, description="Members to remove from a manual set"
+    )
+    new_members: list[str] | None = Field(
+        default=None,
+        description=(
+            "Full new member list of a manual set; not with add_members or "
+            "remove_members"
+        ),
+    )
+    new_top_n: int | None = Field(
+        default=None, ge=1, description="New number of members of a Top N set"
+    )
+    new_top_direction: str | None = Field(
+        default=None, description="'top' or 'bottom' (Top N sets)"
+    )
+    new_top_by_field: str | None = Field(
+        default=None, description="New field to rank by (Top N sets)"
+    )
+
+    @field_validator("filepath")
+    @classmethod
+    def validate_filepath(cls, v: str) -> str:
+        """Check that the path names a .twb or .twbx file.
+
+        Returns:
+            The unchanged path.
+
+        Raises:
+            ValueError: If the path has another extension.
+        """
+        if not v.endswith((".twb", ".twbx")):
+            raise ValueError("File must be a .twb or .twbx file")
+        return v
+
+
+_MEMBER_INPUTS = ("add_members", "remove_members", "new_members")
+_TOP_N_INPUTS = ("new_top_n", "new_top_direction", "new_top_by_field")
+
+
+def _check_modify_inputs(params: ModifySetInput) -> str | None:
+    """Check the change inputs against each other, before the workbook is read.
+
+    Returns:
+        An ``Error: …`` text, or None.
+    """
+    if not any(getattr(params, n) for n in (*_MEMBER_INPUTS, *_TOP_N_INPUTS)):
+        return (
+            "Error: No change given. Give add_members, remove_members or "
+            "new_members for a manual set, or new_top_n, new_top_direction or "
+            "new_top_by_field for a Top N set."
+        )
+    if params.new_top_direction and params.new_top_direction not in ("top", "bottom"):
+        return (
+            "Error: new_top_direction must be 'top' or 'bottom', "
+            f"not '{params.new_top_direction}'."
+        )
+    if params.new_members and (params.add_members or params.remove_members):
+        return (
+            "Error: new_members can't be combined with add_members or remove_members."
+        )
+    remove = _values(params.remove_members)
+    both = [v for v in _values(params.add_members) if v in remove]
+    if both:
+        quoted = [f"'{v}'" for v in both]
+        return f"Error: add_members and remove_members both name {_listed(quoted)}."
+    return None
+
+
+def _change_top_n(
+    ds: etree._Element, group: etree._Element, params: ModifySetInput, ds_caption: str
+) -> list[str] | str:
+    """Change the count, direction and ranking field of a "top" set.
+
+    Only ``count`` and ``end`` of the end groupfilter and ``expression`` of the
+    order groupfilter change; the tree changes only when every check passed.
+
+    Returns:
+        The reply lines, ``["nothing changed"]`` when every value is the current
+        one, or an ``Error: …`` text.
+    """
+    end = group.find("groupfilter")
+    order = end.find("groupfilter[@function='order']") if end is not None else None
+    if end is None or order is None:
+        return "Error: The set is not a Top N set."
+    changes: list[tuple[etree._Element, str, str, str]] = []
+    if params.new_top_n:
+        changes.append((end, "count", str(params.new_top_n), "Count"))
+    if params.new_top_direction:
+        changes.append((end, "end", params.new_top_direction, "Direction"))
+    if params.new_top_by_field:
+        col = _find_column_in_ds(ds, params.new_top_by_field, ignore_case=True)
+        if col is None:
+            return (
+                f"Error: Field '{params.new_top_by_field}' not found in datasource "
+                f"'{ds_caption}'."
+            )
+        changes.append((order, "expression", _ranking_expression(col), "Ranked by"))
+
+    lines = []
+    for elem, attr, new, label in changes:
+        old = elem.get(attr, "")
+        if old != new:
+            elem.set(attr, new)
+            lines.append(f"- {label}: {old} → {new}")
+    return lines or ["nothing changed"]
+
+
+@mcp.tool(
+    name="tableau_modify_set",
+    annotations=ToolAnnotations(
+        title="Modify a Set",
+        readOnlyHint=False,
+        destructiveHint=True,
+        idempotentHint=True,
+        openWorldHint=False,
+    ),
+)
+async def tableau_modify_set(params: ModifySetInput) -> str:
+    """Change an existing set in place.
+
+    The internal name stays, so sheets and formulas that use the set keep working.
+    Kind and field can't be changed, but a Top N set's number, direction and
+    ranking field can. Members are compared exactly and aren't checked against the
+    data. Call tableau_save_workbook afterwards to persist.
+
+    Args:
+        params: Contains filepath, datasource_name, set_name and the change:
+            add_members and/or remove_members, or new_members (manual sets);
+            new_top_n, new_top_direction and/or new_top_by_field (Top N sets).
+
+    Returns:
+        str: The changes made, or an error message.
+    """
+    try:
+        error = _check_modify_inputs(params)
+        if error:
+            return error
+        tree = _parse_workbook_for_edit(params.filepath)
+        ds, ds_caption = _find_datasource(tree, params.datasource_name)
+        group = _find_set(ds, params.set_name)
+        if group is None:
+            sets = [
+                s.get("caption") or s.get("name", "").strip("[]") for s in _sets(ds)
+            ]
+            return (
+                f"Error: Set '{params.set_name}' not found in '{ds_caption}'. "
+                f"Sets: {_names(sets) or 'none'}"
+            )
+        set_name = group.get("caption") or group.get("name", "").strip("[]")
+
+        form = _set_form(group)
+        given_members = [n for n in _MEMBER_INPUTS if getattr(params, n)]
+        given_top_n = [n for n in _TOP_N_INPUTS if getattr(params, n)]
+        if form == "other":
+            return (
+                f"Error: Set '{set_name}' is neither a list of members nor a Top N set; "
+                "its form can't be changed with this tool."
+            )
+        if form == "top" and given_members:
+            return (
+                f"Error: Set '{set_name}' is a Top N set. {_listed(given_members)} "
+                "only apply to manual sets."
+            )
+        if form != "top" and given_top_n:
+            return (
+                f"Error: Set '{set_name}' is a manual set. {_listed(given_top_n)} "
+                "only apply to Top N sets."
+            )
+        if form == "mixed" and not params.new_members:
+            return (
+                f"Error: Set '{set_name}' holds ranges as well as members; only "
+                "new_members can change this set."
+            )
+
+        if form == "top":
+            lines = _change_top_n(ds, group, params, ds_caption)
+        else:
+            lines = _change_members(
+                ds,
+                group,
+                set_name,
+                add_members=params.add_members,
+                remove_members=params.remove_members,
+                new_members=params.new_members,
+            )
+        if isinstance(lines, str):
+            return lines
+        if lines[0] == "nothing changed":
+            return "\n".join(
+                [f"Set '{set_name}' in '{ds_caption}': nothing changed.", *lines[1:]]
+            )
+        _store_workbook(params.filepath, tree)
+        return "\n".join(
+            [
+                f"Changed set '{set_name}' in '{ds_caption}':",
+                *lines,
+                "",
+                "**Important:** Call `tableau_save_workbook` to persist.",
+            ]
+        )
+
+    except Exception as e:
+        return f"Error modifying set: {type(e).__name__}: {e}"

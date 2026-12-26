@@ -17,7 +17,7 @@ from mcp.types import CallToolResult, ListToolsResult, TextContent, Tool
 from tableau_local_mcp import app, server  # noqa: F401
 from tableau_local_mcp.tools import hyper
 
-EXPECTED_TOOL_COUNT = 79
+EXPECTED_TOOL_COUNT = 80
 
 
 def _call(name: str, args: dict[str, Any]) -> CallToolResult:
@@ -184,7 +184,7 @@ def test_save_description_names_changed_or_removed_file() -> None:
 # client with the SQL query tool enabled; names, annotations and output schemas don't count.
 # The limit is the measured size plus 5%. An issue that adds text on purpose raises it in
 # the same PR.
-TOOL_LIST_LIMIT = 84_900
+TOOL_LIST_LIMIT = 86_600
 
 
 def _tool_list_size(tools: list[Tool]) -> int:

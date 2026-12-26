@@ -218,6 +218,31 @@ def _five_fields(folder: Path) -> None:
     )
 
 
+_CORE_MARKETS = (
+    "\n<group caption='Core markets' name='[Core markets]' name-style='unqualified' "
+    "user:ui-builder='filter-group'>"
+    "<groupfilter function='union' user:ui-marker='filter-group'>"
+    "<groupfilter function='member' level='[Region]' member='&quot;West&quot;' />"
+    "<groupfilter function='member' level='[Region]' member='&quot;North&quot;' />"
+    "</groupfilter></group>"
+)
+
+
+def _set_on_sheet(folder: Path) -> None:
+    """Add the set "Core markets" with West and North, and show it on Sheet 1."""
+    instance = (
+        "<column-instance column='[Core markets]' derivation='None' "
+        "name='[none:Core markets:nk]' pivot='key' type='nominal' />"
+    )
+    end = "</datasource-dependencies>"
+    _edit(
+        folder / "demo.twbx",
+        _fields(_CORE_MARKETS),
+        (end, instance + end),
+        ("<cols />", f"<cols>[{_DS}].[none:Core markets:nk]</cols>"),
+    )
+
+
 def _two_copies(folder: Path) -> None:
     (folder / "demo.twbx").rename(folder / "a.twbx")
     shutil.copyfile(folder / "a.twbx", folder / "b.twbx")
@@ -366,6 +391,7 @@ BEFORE: dict[str, Callable[[Path], None]] = {
     "CALC-06": _net_amount_in_use,
     "FLD-04": _with_fields(_SIZE),
     "FLD-05": _with_fields(_NET, _SIZE),
+    "SET-07": _set_on_sheet,
     "DASH-03": _with_dashboards("Overview"),
     "DASH-04": _with_dashboards("Overview"),
     "DASH-05": _with_dashboards("Overview", "Old"),

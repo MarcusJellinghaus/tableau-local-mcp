@@ -5,7 +5,7 @@
 An MCP server (stdio) that lets an AI assistant read, modify and query Tableau workbooks on the local
 disk.
 
-The server has 79 tools, plus `tableau_query_hyper` with `--allow-sql-queries`. All of them live in
+The server has 80 tools, plus `tableau_query_hyper` with `--allow-sql-queries`. All of them live in
 `src/tableau_local_mcp/tools/<topic>.py`, one module per topic, each with its input models and the
 helpers only it uses. `src/tableau_local_mcp/server.py` holds the registration import and `main()`,
 which also registers `tableau_query_hyper` when the flag is set.
@@ -33,6 +33,7 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   for a raw match), `_find_own_column` (only a column of the workbook tree, for the tools that
   write field properties), the field matcher `_ref_matches_field` and the sheet name check
   `_check_sheet_name`
+- `value_keys.py`: write and compare values as Tableau writes them in alias keys and set members
 - `xml_order.py`: Tableau's child element order of a datasource, workbook, `<actions>` and
   dashboard, the tags before a filter or sort in a `<view>` (`_VIEW_PRECEDING`, `_SORT_TAGS`), the
   insert helpers `_insert_in_order`, `_insert_in_ds_order` and `_insert_after_last`, and the
@@ -45,6 +46,9 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 - `worksheet_xml.py`: worksheet helpers shared by the worksheet tools: dependencies, window, uuid,
   mark types, table / pane child order, first pane, colour field and its palette encoding, title
   hiding
+- `set_xml.py`: find sets, tell their form, read and write their members. It also holds
+  `_change_members`, `_values`, `_line` and `_wrap_in_union`, which only `tableau_modify_set`
+  uses: `tools/sets.py` is at the 600-line file-size limit
 - `models_common.py`: input models and path types shared by several tools
 - `datasource_info.py`: what a datasource reads from: its real connections, and which connection
   values a reply may show (user name hidden, paths cut to the file name); extract state; number
@@ -57,7 +61,8 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 
 Imports run one way: `server` → `tools` → core modules, `hyper_engine` → `workbook_io` → `state`,
 `workbook_io` → `twb_writer`, `dashboard_xml` → `xml_helpers`, `action_xml` → `xml_helpers`,
-`action_describe` → `action_xml`, `worksheet_xml` → `xml_helpers`, `dashboard_xml`, `action_xml`
+`action_describe` → `action_xml`, `worksheet_xml` → `xml_helpers`, `set_xml` → `xml_helpers` and
+`value_keys`, `dashboard_xml`, `action_xml`
 and `worksheet_xml` → `xml_order`.
 Tool modules don't import `server` or each other. No core module imports `server` or `tools`.
 import-linter enforces these rules (`.importlinter`).

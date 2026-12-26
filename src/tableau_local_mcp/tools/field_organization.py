@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.value_keys import _bare_key, _value_key
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.xml_helpers import (
     _find_column_in_ds,
@@ -50,30 +51,6 @@ class AddAliasInput(BaseModel):
         if not v.endswith((".twb", ".twbx")):
             raise ValueError("File must be a .twb or .twbx file")
         return v
-
-
-def _alias_key(value: str, datatype: str) -> str:
-    """Write an alias key the way Tableau does for the field's datatype.
-
-    Returns:
-        ``"value"`` for strings, ``#value#`` for dates, else the value as is.
-    """
-    if datatype == "string":
-        return f'"{value}"'
-    if datatype in ("date", "datetime"):
-        return f"#{value}#"
-    return value
-
-
-def _bare_key(key: str) -> str:
-    """Remove one surrounding pair of '"' or '#' so keys compare by value.
-
-    Returns:
-        The key without its surrounding pair, or unchanged if it has none.
-    """
-    if len(key) >= 2 and key[0] == key[-1] and key[0] in '"#':
-        return key[1:-1]
-    return key
 
 
 @mcp.tool(
@@ -146,7 +123,7 @@ async def tableau_add_alias(params: AddAliasInput) -> str:
                 continue
             alias_elem = etree.Element("alias")
             # Tableau writes key before value
-            alias_elem.set("key", _alias_key(original, dtype))
+            alias_elem.set("key", _value_key(original, dtype))
             alias_elem.set("value", alias)
             aliases_elem.insert(pos, alias_elem)
             set_.append(f"'{original}' → '{alias}'")
