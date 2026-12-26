@@ -64,10 +64,16 @@ import-linter enforces these rules (`.importlinter`).
 - Every tool is `async`, takes one pydantic model, is named `tableau_<verb>_<object>` and sets the MCP
   annotations truthfully.
 - Tools return text. Errors are returned as `Error ...` text, not raised.
-- The server reads and writes only inside `--project-dir`; temp folders are the exception.
+- The server reads and writes only inside `--project-dir`; temp folders and the `--log-file` file
+  are the exceptions.
 - Paths that are only written into workbook XML (e.g. a connection's `filename`) are not checked.
 - Only `tableau_save_workbook` writes a user's workbook.
 - Children of a datasource, workbook or dashboard follow Tableau's element order: insert through
   `_insert_in_order`.
 - Filters and sorts in a worksheet's `<view>` go in through `_insert_after_last(view, elem, _VIEW_PRECEDING)`.
-- Nothing is printed to stdout: it carries the MCP protocol.
+- Logging: `--log-level` (DEBUG, INFO, WARNING, ERROR, CRITICAL; default INFO) and `--log-file`.
+  Without `--log-file` the log is plain text on stderr; with it, JSON lines go to the file only.
+- Tool parameters are never logged: no `log_function_call` on the tools. Known limit: the `mcp`
+  library logs the content of malformed requests (non-object `arguments` at WARNING, a broken
+  JSON line at ERROR). Hyper's own `hyperd.log` in its temp folder is outside this rule.
+- Nothing is printed or logged to stdout: it carries the MCP protocol.

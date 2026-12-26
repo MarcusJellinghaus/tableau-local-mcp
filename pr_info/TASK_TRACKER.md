@@ -37,9 +37,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 3: Docs: README and architecture ([step_3.md](./steps/step_3.md))
 
-- [ ] Implementation (README and architecture doc)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (README and architecture doc)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ## Pull Request
 
