@@ -1,14 +1,16 @@
 """MCP tools that create and duplicate worksheets."""
 
-import copy
-import uuid
-
 from lxml import etree
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
+from tableau_local_mcp.worksheet_xml import (
+    _add_dependencies,
+    _new_uuid,
+    _worksheet_window,
+)
 from tableau_local_mcp.xml_helpers import _build_shelf, _resolve_field_full
 
 
@@ -185,16 +187,6 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
         # <view>
         view = etree.SubElement(table, "view")
 
-        # <datasources>
-        dss = etree.SubElement(view, "datasources")
-        ds_ref = etree.SubElement(dss, "datasource")
-        ds_ref.set("caption", ds_caption)
-        ds_ref.set("name", ds_name)
-
-        # <datasource-dependencies>
-        deps = etree.SubElement(view, "datasource-dependencies")
-        deps.set("datasource", ds_name)
-
         # Determine if we need to auto-configure Measure Names/Values
         measure_filter_refs = [
             resolved[mf]["qualified_ref"] for mf in params.measure_filter
@@ -260,9 +252,9 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
                 )
             params.label = "[Multiple Values]"
 
-            # Measure Names filter: <view> holds only <datasources> and
-            # <datasource-dependencies> here and <aggregation> is appended later,
-            # so the filter lands before <aggregation> as Tableau orders them.
+            # Measure Names filter: <view> is empty here; <datasources> and
+            # <datasource-dependencies> go in before it and <aggregation> after it,
+            # as Tableau orders them.
             NS_USER = "http://www.tableausoftware.com/xml/user"
             mn = resolved["[:Measure Names]"]
             filter_elem = etree.SubElement(view, "filter")
@@ -278,26 +270,8 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
                 # lxml escapes the quotes on write; pre-escaped &quot; would be doubled
                 sub_gf.set("member", f'"{ref}"')
 
-        # Add column definitions and column-instances for all resolved fields
-        added_columns = set()
-        added_instances = set()
-        for info in resolved.values():
-            internal = info["internal_name"]
-            if internal not in added_columns:
-                # Deep copy the column element from the datasource
-                col_copy = copy.deepcopy(info["column_elem"])
-                deps.append(col_copy)
-                added_columns.add(internal)
-
-            qname = info["qualified_name"]
-            if qname not in added_instances:
-                ci = etree.SubElement(deps, "column-instance")
-                ci.set("column", f"[{internal}]")
-                ci.set("derivation", info["derivation"])
-                ci.set("name", qname)
-                ci.set("pivot", "key")
-                ci.set("type", info["ci_type"])
-                added_instances.add(qname)
+        # <datasources>, <datasource-dependencies> with columns and column-instances
+        _add_dependencies(view, ds_elem, resolved.values())
 
         # <aggregation>
         agg = etree.SubElement(view, "aggregation")
@@ -354,7 +328,7 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
 
         # <simple-id>
         sid = etree.SubElement(ws, "simple-id")
-        sid.set("uuid", "{" + str(uuid.uuid4()).upper() + "}")
+        sid.set("uuid", _new_uuid())
 
         # Insert worksheet into <worksheets> section
         worksheets_parent = root.find(".//worksheets")
@@ -362,43 +336,8 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
             worksheets_parent = etree.SubElement(root, "worksheets")
         worksheets_parent.append(ws)
 
-        # Build and insert <window> entry
-        win = etree.Element("window", nsmap=nsmap)
-        win.set("class", "worksheet")
-        if params.hidden:
-            win.set("hidden", "true")
-        win.set("name", params.worksheet_name)
-
-        cards = etree.SubElement(win, "cards")
-        # Left edge
-        left = etree.SubElement(cards, "edge")
-        left.set("name", "left")
-        left_strip = etree.SubElement(left, "strip")
-        left_strip.set("size", "234")
-        for card_type in ["pages", "filters", "marks"]:
-            c = etree.SubElement(left_strip, "card")
-            c.set("type", card_type)
-        # Top edge
-        top = etree.SubElement(cards, "edge")
-        top.set("name", "top")
-        for card_type in ["columns", "rows"]:
-            s = etree.SubElement(top, "strip")
-            s.set("size", "2147483647")
-            c = etree.SubElement(s, "card")
-            c.set("type", card_type)
-        title_strip = etree.SubElement(top, "strip")
-        title_strip.set("size", "0")
-        tc = etree.SubElement(title_strip, "card")
-        tc.set("type", "title")
-
-        win_sid = etree.SubElement(win, "simple-id")
-        win_sid.set("uuid", "{" + str(uuid.uuid4()).upper() + "}")
-
-        # Insert window into <windows> section
-        windows_parent = root.find(".//windows")
-        if windows_parent is None:
-            windows_parent = etree.SubElement(root, "windows")
-        windows_parent.append(win)
+        # <window> entry
+        _worksheet_window(root, params.worksheet_name, params.hidden)
 
         # Build summary
         shelf_info = []

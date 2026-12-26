@@ -1,0 +1,120 @@
+"""Tests for the worksheet helpers in worksheet_xml."""
+
+import re
+
+from lxml import etree
+
+from tableau_local_mcp.worksheet_xml import (
+    _add_dependencies,
+    _new_uuid,
+    _worksheet_window,
+)
+from tableau_local_mcp.xml_helpers import _resolve_field_full
+
+_DS = (
+    "<datasource caption='Sales Data' name='federated.1'>"
+    "<column datatype='real' name='[Amount]' role='measure' type='quantitative'/>"
+    "</datasource>"
+)
+
+
+def test_add_dependencies_writes_everything_once() -> None:
+    """An empty view gets datasources, dependencies, column and column-instance, once."""
+    ds = etree.fromstring(_DS)
+    info = _resolve_field_full("Amount", ds, "federated.1")
+    assert info is not None
+    view = etree.Element("view")
+
+    _add_dependencies(view, ds, [info])
+    first = etree.tostring(view)
+    _add_dependencies(view, ds, [info])
+
+    assert etree.tostring(view) == first
+    assert [c.tag for c in view] == ["datasources", "datasource-dependencies"]
+    ref = view.find("datasources/datasource")
+    assert ref is not None
+    assert (ref.get("caption"), ref.get("name")) == ("Sales Data", "federated.1")
+    deps = view.find("datasource-dependencies")
+    assert deps is not None
+    assert deps.get("datasource") == "federated.1"
+    assert [c.tag for c in deps] == ["column", "column-instance"]
+    assert deps[0].get("name") == "[Amount]"
+    assert {str(k): str(v) for k, v in deps[1].attrib.items()} == {
+        "column": "[Amount]",
+        "derivation": "Sum",
+        "name": "[sum:Amount:qk]",
+        "pivot": "key",
+        "type": "quantitative",
+    }
+
+
+def test_add_dependencies_goes_before_other_view_children() -> None:
+    """Datasources and dependencies go before a filter already in the view."""
+    ds = etree.fromstring(_DS)
+    info = _resolve_field_full("Amount", ds, "federated.1")
+    assert info is not None
+    view = etree.fromstring("<view><filter class='categorical'/></view>")
+
+    _add_dependencies(view, ds, [info])
+
+    assert [c.tag for c in view] == [
+        "datasources",
+        "datasource-dependencies",
+        "filter",
+    ]
+
+
+def test_worksheet_window_returns_existing_window_unchanged() -> None:
+    """A sheet that has a window gets that window back, untouched."""
+    root = etree.fromstring(
+        "<workbook><windows>"
+        "<window class='worksheet' name=\"Bob's Sheet\"/>"
+        "</windows></workbook>"
+    )
+    before = etree.tostring(root)
+
+    win = _worksheet_window(root, "Bob's Sheet")
+
+    assert win is root.find("windows/window")
+    assert etree.tostring(root) == before
+
+
+def test_worksheet_window_creates_full_window() -> None:
+    """A sheet without a window gets one with cards and a simple-id, hidden by default."""
+    root = etree.fromstring("<workbook><windows/></workbook>")
+
+    win = _worksheet_window(root, "Sheet 1")
+
+    assert win.getparent() is root.find("windows")
+    assert win.get("class") == "worksheet"
+    assert win.get("name") == "Sheet 1"
+    assert win.get("hidden") == "true"
+    assert [c.get("type") for c in win.iterfind("cards/edge[@name='left']//card")] == [
+        "pages",
+        "filters",
+        "marks",
+    ]
+    assert [c.get("type") for c in win.iterfind("cards/edge[@name='top']//card")] == [
+        "columns",
+        "rows",
+        "title",
+    ]
+    sid = win.find("simple-id")
+    assert sid is not None
+    assert re.fullmatch(r"\{[0-9A-F-]{36}\}", sid.get("uuid", ""))
+
+
+def test_worksheet_window_visible_and_creates_windows() -> None:
+    """hidden=False leaves out the attribute; a missing <windows> is created."""
+    root = etree.fromstring("<workbook/>")
+
+    win = _worksheet_window(root, "Sheet 1", hidden=False)
+
+    assert win.get("hidden") is None
+    assert win.getparent() is root.find("windows")
+
+
+def test_new_uuid_form() -> None:
+    """The uuid is upper case and in braces, as Tableau writes it."""
+    assert re.fullmatch(r"\{[0-9A-F-]{36}\}", _new_uuid())
+    assert _new_uuid() != _new_uuid()
