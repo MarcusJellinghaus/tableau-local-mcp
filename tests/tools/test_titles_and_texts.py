@@ -410,3 +410,65 @@ def test_show_title_clears_show_title_zero(
     assert reply.startswith("✅"), reply
     [zone] = _sheet_zones(path, "D", "Sheet 1")
     assert zone.get("show-title") is None
+
+
+_TITLE_NOTE = "Title saved, but not shown (show_title=false)."
+
+
+def _create(path: Path, run_tool: RunTool, **fields: object) -> str:
+    reply = run_tool(
+        tableau_create_dashboard,
+        CreateDashboardInput,
+        filepath=str(path),
+        dashboard_name="New",
+        worksheets=[{"worksheet_name": "Sheet 1"}],
+        **fields,
+    )
+    assert reply.startswith("✅ Created dashboard **New**"), reply
+    return reply
+
+
+def _dashboard(path: Path, name: str = "New") -> etree._Element:
+    return next(d for d in _root(path).iter("dashboard") if d.get("name") == name)
+
+
+def _title_zones(path: Path) -> list[etree._Element]:
+    return [z for z in _zones(path, "New") if z.get("type-v2") == "title"]
+
+
+def test_create_dashboard_saves_a_hidden_title_and_notes_it(
+    sheet_workbook: Callable[..., Path],
+    run_tool: RunTool,
+    schema_errors: SchemaErrors,
+) -> None:
+    path = sheet_workbook(["Amount"], ["Region"])
+    reply = _create(path, run_tool, title="T", show_title=False)
+    runs = _dashboard(path).findall("layout-options/title//run")
+    assert [r.text for r in runs] == ["T"]
+    assert _title_zones(path) == []
+    assert _TITLE_NOTE in reply
+    assert schema_errors(path) == []
+
+
+def test_create_dashboard_with_a_shown_title_has_no_note(
+    sheet_workbook: Callable[..., Path], run_tool: RunTool
+) -> None:
+    path = sheet_workbook(["Amount"], ["Region"])
+    reply = _create(path, run_tool, title="T", show_title=True)
+    runs = _dashboard(path).findall("layout-options/title//run")
+    assert [r.text for r in runs] == ["T"]
+    assert len(_title_zones(path)) == 1
+    assert _TITLE_NOTE not in reply
+
+
+@pytest.mark.parametrize("title", [None, ""])
+def test_create_dashboard_without_a_title_has_no_note(
+    sheet_workbook: Callable[..., Path], run_tool: RunTool, title: str | None
+) -> None:
+    path = sheet_workbook(["Amount"], ["Region"])
+    fields: dict[str, object] = {"show_title": False}
+    if title is not None:
+        fields["title"] = title
+    reply = _create(path, run_tool, **fields)
+    assert _dashboard(path).find("layout-options") is None
+    assert _TITLE_NOTE not in reply

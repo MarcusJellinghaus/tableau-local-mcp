@@ -118,7 +118,7 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
         dash.set("enable-sort-zone-taborder", "true")
 
         # Layout options (title)
-        if params.title and params.show_title:
+        if params.title:
             _set_layout_title(dash, params.title)
 
         # Style
@@ -269,6 +269,8 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
         _apply_hidden_titles(root, zones.iter("zone"))
         ws_list = ", ".join(wz.worksheet_name for wz in params.worksheets) or "none"
         notes = _edge_notes(zones.iter("zone"))
+        if params.title and not params.show_title:
+            notes = "Title saved, but not shown (show_title=false).\n\n" + notes
         _store_workbook(params.filepath, tree)
         return (
             f"✅ Created dashboard **{name}**\n\n"
