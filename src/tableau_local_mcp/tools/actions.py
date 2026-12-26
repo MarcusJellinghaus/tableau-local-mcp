@@ -408,10 +408,11 @@ class RemoveActionInput(BaseModel):
     ),
 )
 async def tableau_remove_action(params: RemoveActionInput) -> str:
-    """Remove an action from the workbook by name.
+    """Remove one of the workbook's actions by its name, ignoring case.
 
-    Searches all <action> elements and removes the one matching the given name.
-    Call tableau_save_workbook afterwards to persist.
+    Covers filter, highlight, URL, go-to-sheet, change-parameter and change-set-values
+    actions. When several share the name, the first one is removed. Actions of a
+    datasource are not touched. Call tableau_save_workbook afterwards to persist.
 
     Args:
         params: Contains filepath and action_name.
@@ -423,23 +424,19 @@ async def tableau_remove_action(params: RemoveActionInput) -> str:
         tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
-        for actions_parent in [root] + list(root.findall(".//dashboard")):
-            actions_elem = actions_parent.find("actions")
-            if actions_elem is None:
-                continue
-            for action in actions_elem.findall("action"):
-                caption = action.get("caption", action.get("name", ""))
-                if caption.lower() == params.action_name.lower():
-                    actions_elem.remove(action)
-                    _store_workbook(params.filepath, tree)
-                    return (
-                        f"Successfully removed action '{caption}'.\n\n"
-                        f"**Important:** Call `tableau_save_workbook` to persist this change."
-                    )
+        actions = _workbook_actions(root)
+        for action in actions:
+            caption = action.get("caption", action.get("name", ""))
+            if caption.lower() == params.action_name.lower():
+                if (parent := action.getparent()) is not None:
+                    parent.remove(action)
+                _store_workbook(params.filepath, tree)
+                return (
+                    f"Successfully removed action '{caption}'.\n\n"
+                    f"**Important:** Call `tableau_save_workbook` to persist this change."
+                )
 
-        available = []
-        for action in root.findall(".//action"):
-            available.append(action.get("caption", action.get("name", "?")))
+        available = [a.get("caption", a.get("name", "?")) for a in actions]
         return f"Error: Action '{params.action_name}' not found. Available: {', '.join(available) if available else '(none)'}"
 
     except Exception as e:

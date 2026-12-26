@@ -13,8 +13,10 @@ from tableau_local_mcp import state
 from tableau_local_mcp.tools.actions import (
     AddActionInput,
     ListActionsInput,
+    RemoveActionInput,
     tableau_add_action,
     tableau_list_actions,
+    tableau_remove_action,
 )
 from tableau_local_mcp.tools.analysis_visuals import (
     AnalyzeVisualsInput,
@@ -298,6 +300,48 @@ def test_datasource_action_is_not_listed(four_actions: Path, tool: Tool) -> None
     reply = tool.run(four_actions)
     assert "DsAct" not in reply
     assert _has_line(reply, tool.total.format(4))
+
+
+def _remove(path: Path, name: str) -> str:
+    params = RemoveActionInput.model_validate(
+        {"filepath": str(path), "action_name": name}
+    )
+    reply: str = asyncio.run(tableau_remove_action(params))
+    return reply
+
+
+def _workbook_captions(path: Path) -> list[str]:
+    """Captions of the children of the workbook's own ``<actions>``."""
+    actions = _root(path).find("actions")
+    assert actions is not None
+    return [action.get("caption", "") for action in actions]
+
+
+@pytest.mark.parametrize("name", ["Filt", "Go", "SetP", "SetS"])
+def test_remove_each_type(
+    four_actions: Path, name: str, schema_errors: Callable[[Path], list[str]]
+) -> None:
+    reply = _remove(four_actions, name)
+    assert reply.startswith("Successfully removed"), reply
+    others = [n for n in ["Filt", "Go", "SetP", "SetS"] if n != name]
+    assert sorted(_workbook_captions(four_actions)) == sorted(others)
+    assert schema_errors(four_actions) == []
+
+
+def test_remove_unknown_lists_the_four_names(four_actions: Path) -> None:
+    reply = _remove(four_actions, "Nope")
+    assert reply.startswith("Error: Action 'Nope' not found."), reply
+    available = reply.split("Available: ", 1)[1].split(", ")
+    assert sorted(available) == ["Filt", "Go", "SetP", "SetS"]
+
+
+def test_remove_leaves_datasource_action(four_actions: Path) -> None:
+    _ds_action(four_actions)
+    reply = _remove(four_actions, "DsAct")
+    assert reply.startswith("Error: Action 'DsAct' not found."), reply
+    assert "DsAct" not in reply.split("Available: ", 1)[1]
+    ds = _datasource(four_actions, "federated.sales")
+    assert ds.find("actions/action[@caption='DsAct']") is not None
 
 
 @TOOLS
