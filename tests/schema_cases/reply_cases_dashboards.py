@@ -107,7 +107,7 @@ REPLY_CASES_DASHBOARDS = [
         expect=("Set size of 'Dash' to fixed 1000×900.",),
     ),
     ReplyCase(
-        "set_dashboard_size-range_final_bounds",
+        "set_dashboard_size-range_short",
         dashboard_layout.tableau_set_dashboard_size,
         dashboard_layout.SetDashboardDeviceInput,
         {"dashboard_name": "Dash", "size_type": "range", "max_height": 1000},
@@ -123,8 +123,8 @@ REPLY_CASES_DASHBOARDS = [
                 },
             ),
         ),
-        expect=("Set size of 'Dash' to range: max_height 1000.",),
-        absent=("min_width", "max_width"),
+        expect=("Set size of 'Dash' to range.",),
+        absent=("min_width", "max_width", "max_height", "1000"),
     ),
     ReplyCase(
         "modify_dashboard-new_zone_id",
