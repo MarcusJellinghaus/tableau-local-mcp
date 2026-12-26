@@ -57,7 +57,7 @@ Sheet 1):
 - Custom layout with a sheet at `x=-10` → `worksheets[0].x is -10; ...`; `w=0` and
   `h=200000` → errors naming `worksheets[0].w` / `worksheets[0].h`.
 - Limits: `width=1, height=2147483647` succeeds; custom sheet at `x=0, y=0, w=1, h=1`
-  succeeds.
+  succeeds; custom sheet at `x=100000, y=100000, w=100000, h=100000` succeeds.
 - Edge note: custom sheet at `x=50000, w=60000` → the reply contains `right edge`; at
   `y=50000, h=60000` → `bottom edge`.
 - Vertical layout with a sheet at `x=-10` succeeds: values the layout ignores aren't

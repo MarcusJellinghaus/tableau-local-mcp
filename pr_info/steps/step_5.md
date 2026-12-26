@@ -53,7 +53,8 @@ Error reply: `Error: add_ws_w is -5; it must be 1 to 100000.`
 - `add_worksheet="Sheet 1"` with `add_ws_w=-5` → `Error: add_ws_w is -5; it must be 1 to 100000.`;
   `add_ws_w=0`, `add_ws_x=-1` and `add_ws_h=100001` → errors naming them.
 - Limits: `new_width=1, new_height=2147483647` succeeds; `add_ws_x=0, add_ws_y=0,
-  add_ws_w=1, add_ws_h=1` succeeds.
+  add_ws_w=1, add_ws_h=1` succeeds; `add_ws_x=100000, add_ws_y=100000, add_ws_w=100000,
+  add_ws_h=100000` succeeds.
 - Edge note: `add_ws_x=10000` (default `add_ws_w` 100000) → the reply contains
   `right edge`; `add_ws_y=60000` (default `add_ws_h` 50000) → `bottom edge`.
 - `add_ws_w=-5` without `add_worksheet` but with `title="T"` succeeds: the value is ignored.

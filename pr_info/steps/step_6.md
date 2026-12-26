@@ -43,7 +43,7 @@ def _build_zone(
 given = {k: int(node[k]) for k in "xywh" if k in node}
 x, y, w, h = (given.get(k, d) for k, d in zip("xywh", box, strict=True))
 _check_zone(*(given.get(k) for k in "xywh"), prefix=f"{path}.")
-_check_zone(*(None if k in given else v for k, v in zip("xywh", (x, y, w, h))),
+_check_zone(*(None if k in given else v for k, v in zip("xywh", (x, y, w, h), strict=True)),
             prefix=f"{path}: computed ")
 ... build the zone and children as today ...
 ```
