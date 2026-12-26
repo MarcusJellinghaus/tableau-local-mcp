@@ -41,13 +41,24 @@ gets the owner check and the caption references.
 ## ALGORITHM
 
 ```
+_accepted_owners(ds, f):               # shared with the indirect walk (step 5)
+    shared = a direct <group> of ds and a field that is no <group> (column, raw
+             connection column, metadata-record) both have the stored name f.name
+    if not shared: return {"field", "set", "both"}
+    return {"set", "both"} if f.elem.tag == "group" else {"field", "both"}
+
 _find_uses(root, ds, elem):
     f = _field_of(ds, elem); key = (ds name, f.name)
-    accepted = {"set", "both"} if elem.tag == "group" else {"field", "both"}
+    accepted = _accepted_owners(ds, f)
     hits = [r.use for r in _scan(root) if r.field is not elem and
             ((r.key == key and r.owner in accepted) or (r.key is None and r.caption == f.caption))]
     return hits without repeats, in document order
 ```
+
+The owner split only applies when a field and a set share the stored name. A group
+that is no set (a combined field, an action group) and a set that no field shares its
+name with accept every owner, so a `[none:Combined:nk]` instance (owner `field`) stays
+a use.
 
 ## DATA
 
@@ -62,6 +73,8 @@ _find_uses(root, ds, elem):
   set level `[Region]`. Field → rows A, filter C, formula InRegion, set Region; set →
   only rows B, filter C, formula InRegion (no use from the field's own `<column>`).
 - A set action's `target-group` is a use of the set, not of the field.
+- A combined-field `<group>` (no set, no field of the same name) with
+  `[none:Combined:nk]` on rows of a sheet: that rows use is reported.
 - Plain `<Region>` placeholder in a URL action; highlight `field-captions`.
 - Custom SQL: `[Parameters].[Parameter 1]` found; `[dbo].[Orders]` no use.
 - A Measure Names filter on a sheet without `[Multiple Values]` reports its member

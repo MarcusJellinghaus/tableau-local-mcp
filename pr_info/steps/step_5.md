@@ -23,7 +23,7 @@ same scan. Write the tests first, then the code. Update the `field_uses.py` bull
 ```
 queue = [r.field of the direct uses with role "use" and a field]; seen = {target, *queue}
 while queue: field = pop; f = _field_of(ds of field, field); key = (ds name, f.name); via = f.caption
-    accepted = {"set", "both"} if field.tag == "group" else {"field", "both"}
+    accepted = _accepted_owners(ds of field, f)      # the step 3 helper, not a copy
     for r in refs with r.key == key, r.owner in accepted, role "use":
         if r.field is None: indirect.append(replace(r.use, direct=False, via=via))
         elif r.field not in seen: seen.add(r.field); queue.append(r.field)
@@ -47,6 +47,10 @@ uses itself.
 - A set and a field share the name `[Region]`; the set is built on Amount, sheet S
   shows `[io:Region:nk]`, sheet F shows `[none:Region:nk]`. Amount's indirect uses
   include S via Region, not F.
+- A combined-field `<group>` Combined built on Category (no set, no field of the same
+  name); formula C2 has the formula `[federated.x].[none:Combined:nk]` and sheet K shows
+  C2. Category's indirect uses include K via C2 (the `none:` instance, owner `field`,
+  is accepted for the group).
 - A sheet that uses the field directly and through a formula keeps both entries (the
   tool drops the indirect one).
 
