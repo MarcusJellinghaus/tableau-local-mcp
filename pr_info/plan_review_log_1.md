@@ -64,3 +64,17 @@ applied
 applied
 applied
 applied
+
+## Round 3 — 2026-12-26
+
+**Findings**:
+
+`pr_info/steps/step_2.md:76` — medium — When the target datasource has no physical fields, an unknown reference "stays as written", datasource part included. The issue says a datasource given by caption is always written with its internal name, so `[Published Caption].[X]` would be saved with the caption and the reference would be broken. The step 2 test (`[Published].[X]`, "reference kept") passes whether or not the prefix is rewritten. Fix: rewrite the datasource prefix to its internal name and keep only the field part as written, and test with a datasource caption that differs from its internal name.
+
+**Decisions**:
+
+dismiss
+
+**Changes**:
+
+dismiss
