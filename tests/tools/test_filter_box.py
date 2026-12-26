@@ -17,8 +17,10 @@ from tableau_local_mcp.tools.encodings import SetLegendInput, tableau_set_legend
 from tableau_local_mcp.tools.filters_worksheet import (
     AddRelativeDateFilterInput,
     AddWorksheetFilterInput,
+    RemoveWorksheetFilterInput,
     tableau_add_relative_date_filter,
     tableau_add_worksheet_filter,
+    tableau_remove_worksheet_filter,
 )
 from tableau_local_mcp.tools.worksheets_create import (
     DuplicateWorksheetInput,
@@ -29,6 +31,10 @@ from tableau_local_mcp.workbook_io import _check_path
 RunTool = Callable[..., str]
 
 _REGION = "[federated.sales].[none:Region:nk]"
+
+_ORDER_DATE_OK = "[federated.sales].[none:Order Date:ok]"
+
+_ORDER_DATE_QK = "[federated.sales].[none:Order Date:qk]"
 
 _SHEET_1_WINDOW_OPEN = "<window class='worksheet' hidden='true' name='Sheet 1'>"
 
@@ -58,14 +64,86 @@ def _filter_cards(win: etree._Element) -> list[etree._Element]:
     return [c for c in win.iter("card") if c.get("type") == "filter"]
 
 
-def _add_all(run_tool: RunTool, path: Path, worksheet: str = "Sheet 1") -> str:
+def _add_all(
+    run_tool: RunTool,
+    path: Path,
+    worksheet: str = "Sheet 1",
+    field_name: str = "Region",
+) -> str:
     return run_tool(
         tableau_add_worksheet_filter,
         AddWorksheetFilterInput,
         filepath=str(path),
         worksheet_name=worksheet,
-        field_name="Region",
+        field_name=field_name,
         mode="all",
+    )
+
+
+def _add_include(
+    run_tool: RunTool, path: Path, field_name: str, values: list[str]
+) -> str:
+    return run_tool(
+        tableau_add_worksheet_filter,
+        AddWorksheetFilterInput,
+        filepath=str(path),
+        worksheet_name="Sheet 1",
+        field_name=field_name,
+        values=values,
+    )
+
+
+def _add_relative_date(run_tool: RunTool, path: Path) -> str:
+    return run_tool(
+        tableau_add_relative_date_filter,
+        AddRelativeDateFilterInput,
+        filepath=str(path),
+        worksheet_name="Sheet 1",
+        field_name="Order Date",
+        period_type="months",
+        range_type="last",
+        range_n=3,
+    )
+
+
+def _remove(run_tool: RunTool, path: Path, field_name: str | None = None) -> str:
+    return run_tool(
+        tableau_remove_worksheet_filter,
+        RemoveWorksheetFilterInput,
+        filepath=str(path),
+        worksheet_name="Sheet 1",
+        field_name=field_name,
+    )
+
+
+def _add_legend(run_tool: RunTool, path: Path) -> str:
+    return run_tool(
+        tableau_set_legend,
+        SetLegendInput,
+        filepath=str(path),
+        worksheet_name="Sheet 1",
+        legend_type="color",
+    )
+
+
+def _slice_texts(path: Path) -> list[str | None]:
+    return [c.text for c in _view(path).findall("slices/column")]
+
+
+def _without_sheet_1_window(text: str) -> str:
+    """Cut Sheet 1's whole <window> out of the workbook text."""
+    head, sep, tail = text.partition(_SHEET_1_WINDOW_OPEN)
+    assert sep
+    end = "</window>"
+    result = head + tail[tail.index(end) + len(end) :]
+    assert _SHEET_1_WINDOW_OPEN not in result
+    return result
+
+
+def _has_sheet_1_window(path: Path) -> bool:
+    return any(
+        w.get("name") == "Sheet 1"
+        for w in _root(path).findall("./windows/window[@class='worksheet']")
     )
 
 
@@ -239,12 +317,7 @@ def test_window_without_cards_gets_cards(
 def test_sheet_without_window_gets_one(
     write_twb: Callable[[str], Path], run_tool: RunTool
 ) -> None:
-    head, sep, tail = BASE_TWB.partition(_SHEET_1_WINDOW_OPEN)
-    assert sep
-    end = "</window>"
-    text = head + tail[tail.index(end) + len(end) :]
-    assert _SHEET_1_WINDOW_OPEN not in text
-    path = write_twb(text)
+    path = write_twb(_without_sheet_1_window(BASE_TWB))
     _add_all(run_tool, path)
 
     win = _window(path)
@@ -282,3 +355,105 @@ def test_reply_names_the_filter_box(
 
     assert "**Filter:** all values, filter box shown on the sheet" in reply
     assert "quick filter" not in reply.lower()
+
+
+def test_remove_one_keeps_other_boxes_and_cards(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(BASE_TWB)
+    _add_legend(run_tool, path)
+    _add_all(run_tool, path)
+    _add_all(run_tool, path, field_name="Order Date")
+    _remove(run_tool, path, "Region")
+
+    win = _window(path)
+    assert [c.get("param") for c in _filter_cards(win)] == [_ORDER_DATE_OK]
+    assert _slice_texts(path) == [_ORDER_DATE_OK]
+    card_types = {c.get("type") for c in win.iter("card")}
+    assert card_types == _STANDARD_CARDS | {"filter", "color"}
+
+
+def test_remove_all_drops_every_box_and_slices(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(BASE_TWB)
+    _add_legend(run_tool, path)
+    _add_all(run_tool, path)
+    _add_all(run_tool, path, field_name="Order Date")
+    _remove(run_tool, path)
+
+    win = _window(path)
+    assert not _filter_cards(win)
+    assert _view(path).find("slices") is None
+    legend = next(c for c in win.iter("card") if c.get("type") == "color")
+    strip = legend.getparent()
+    assert strip is not None
+    edge = strip.getparent()
+    assert edge is not None
+    assert edge.get("name") == "right"
+
+
+def test_remove_all_keeps_boxes_no_filter_uses(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    other = "[federated.sales].[none:Unused:nk]"
+    path = write_twb(BASE_TWB)
+    _add_all(run_tool, path)
+    cards = _window(path).find("cards")
+    assert cards is not None
+    strip = etree.SubElement(cards[-1], "strip", size="160")
+    etree.SubElement(strip, "card", param=other, type="filter")
+    slices = _view(path).find("slices")
+    assert slices is not None
+    etree.SubElement(slices, "column").text = other
+    _remove(run_tool, path)
+
+    assert [c.get("param") for c in _filter_cards(_window(path))] == [other]
+    assert _slice_texts(path) == [other]
+
+
+def test_include_replacing_all_keeps_box(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(BASE_TWB)
+    _add_all(run_tool, path)
+    _add_include(run_tool, path, "Region", ["East"])
+
+    assert [c.get("param") for c in _filter_cards(_window(path))] == [_REGION]
+    assert _slice_texts(path) == [_REGION]
+
+
+def test_relative_date_replacing_all_drops_box(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(BASE_TWB)
+    _add_all(run_tool, path, field_name="Order Date")
+    assert _slice_texts(path) == [_ORDER_DATE_OK]
+    _add_relative_date(run_tool, path)
+
+    assert not _filter_cards(_window(path))
+    assert _view(path).find("slices") is None
+    assert [f.get("column") for f in _view(path).findall("filter")] == [_ORDER_DATE_QK]
+
+
+def test_remove_without_window_creates_none(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(_without_sheet_1_window(BASE_TWB))
+    _add_include(run_tool, path, "Region", ["East"])
+    _remove(run_tool, path, "Region")
+
+    assert not _view(path).findall("filter")
+    assert not _has_sheet_1_window(path)
+
+
+def test_relative_date_replacing_without_window_creates_none(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(_without_sheet_1_window(BASE_TWB))
+    _add_include(run_tool, path, "Order Date", ["#2024-01-01#"])
+    assert [f.get("column") for f in _view(path).findall("filter")] == [_ORDER_DATE_OK]
+    _add_relative_date(run_tool, path)
+
+    assert [f.get("column") for f in _view(path).findall("filter")] == [_ORDER_DATE_QK]
+    assert not _has_sheet_1_window(path)

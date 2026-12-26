@@ -11,6 +11,7 @@ from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workb
 from tableau_local_mcp.worksheet_xml import (
     _TABLE_ORDER,
     _add_dependencies,
+    _remove_filter_box,
     _remove_same_field_filters,
     _show_filter_box,
 )
@@ -403,7 +404,9 @@ async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
     view = table.find("view")
     if view is None:
         view = _insert_in_order(table, "view", _TABLE_ORDER)
-    _remove_same_field_filters(view, qualified_ref)
+    for old in _remove_same_field_filters(view, qualified_ref):
+        if old != qualified_ref:
+            _remove_filter_box(root, params.worksheet_name, view, old)
     _insert_after_last(view, filt, _VIEW_PRECEDING)
     if mode == "all":
         _show_filter_box(root, params.worksheet_name, view, filt.get("column", ""))
@@ -459,6 +462,9 @@ async def tableau_remove_worksheet_filter(params: RemoveWorksheetFilterInput) ->
             continue
         parent = filt.getparent()
         if parent is not None:
+            _remove_filter_box(
+                root, params.worksheet_name, parent, filt.get("column", "")
+            )
             parent.remove(filt)
         removed += 1
 
@@ -579,7 +585,9 @@ async def tableau_add_relative_date_filter(params: AddRelativeDateFilterInput) -
     view = table.find("view")
     if view is None:
         view = _insert_in_order(table, "view", _TABLE_ORDER)
-    _remove_same_field_filters(view, qualified)
+    for old in _remove_same_field_filters(view, qualified):
+        if old != qualified:
+            _remove_filter_box(root, params.worksheet_name, view, old)
     _insert_after_last(view, filt, _VIEW_PRECEDING)
     _add_dependencies(view, ds, [info])
 

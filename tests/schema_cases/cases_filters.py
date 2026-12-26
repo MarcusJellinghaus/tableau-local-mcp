@@ -90,6 +90,20 @@ _REMOVE_CASES = [
         setup=(_REGION_FILTER, _RATIO_FILTER),
     ),
     Case(
+        "remove_worksheet_filter-filter_box",
+        filters_worksheet.tableau_remove_worksheet_filter,
+        filters_worksheet.RemoveWorksheetFilterInput,
+        {"worksheet_name": "Sheet 1", "field_name": "Region"},
+        xpath=f"{_SHEET_1_VIEW}[not(slices)][not(filter)]",
+        setup=(
+            (
+                filters_worksheet.tableau_add_worksheet_filter,
+                filters_worksheet.AddWorksheetFilterInput,
+                _REGION_ALL,
+            ),
+        ),
+    ),
+    Case(
         "remove_sort-one_field",
         sorts.tableau_remove_sort,
         sorts.RemoveSortInput,

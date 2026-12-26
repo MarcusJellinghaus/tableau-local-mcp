@@ -295,21 +295,57 @@ def _show_filter_box(
         etree.SubElement(slices, "column").text = column
 
 
-def _remove_same_field_filters(view: etree._Element, column_ref: str) -> None:
+def _remove_filter_box(
+    root: etree._Element, ws_name: str, view: etree._Element, column: str
+) -> None:
+    """Remove the filter card and the <slices> entry of exactly ``column``; nothing else.
+
+    The window is only looked up, never created: without one the card cleanup is
+    skipped and ``<slices>`` is still cleaned. A ``<slices>`` left empty goes too.
+    """
+    win = next(
+        (
+            w
+            for w in root.findall("./windows/window[@class='worksheet']")
+            if w.get("name") == ws_name
+        ),
+        None,
+    )
+    cards = win.find("cards") if win is not None else None
+    if cards is not None:
+        _remove_cards(_find_cards(cards, "filter", column))
+
+    slices = view.find("slices")
+    if slices is not None:
+        for entry in slices.findall("column"):
+            if entry.text == column:
+                slices.remove(entry)
+        if len(slices) == 0:
+            view.remove(slices)
+
+
+def _remove_same_field_filters(view: etree._Element, column_ref: str) -> list[str]:
     """Remove filters on the same datasource and prefix:name as column_ref, any suffix.
 
     A new filter replaces an old one on the same field and derivation, so a
     ``none:`` filter goes whatever its suffix, while date-part filters on the
     same field (``yr:``, ``mn:`` ...) stay.
+
+    Returns:
+        The ``column`` of each removed filter, so callers can remove its filter box.
     """
 
     def key(ref: str) -> str:
         return ref.rsplit(":", 1)[0] if ref.count(":") >= 2 else ref
 
     wanted = key(column_ref)
+    removed: list[str] = []
     for filt in view.findall("filter"):
-        if key(filt.get("column", "")) == wanted:
+        old = filt.get("column", "")
+        if key(old) == wanted:
             view.remove(filt)
+            removed.append(old)
+    return removed
 
 
 def _mark_class(name: str) -> str:
