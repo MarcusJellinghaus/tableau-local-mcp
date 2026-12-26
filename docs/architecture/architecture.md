@@ -112,10 +112,14 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   `_qualifier_readings`). `_scan` walks the workbook once and records every reference with
   its use (`_Use`: role `use`, `describes` or `organised in`; the owning sheet, dashboard,
   story, action, datasource, field, folder or hierarchy; the place from the flat table
-  `_PLACES`, `other: <tag>` for an element not in it). It skips connection details,
-  `<relation>`, metadata records, thumbnails, window state, the copies in
-  `<datasource-dependencies>` (but their `<table-calc>`), captions and the owner's own name.
-  `_find_uses` filters the scan for one field by datasource and stored name; a reference
+  `_PLACES`, `other: <tag>` for an element not in it). It skips connection details (but the
+  parameters of custom SQL), `<relation>`, metadata records, thumbnails, window state, the
+  copies in `<datasource-dependencies>` (but their `<table-calc>`), worksheets nested in a
+  story, captions and the owner's own name. A set action's `target-group` has owner `set`;
+  highlight `field-captions` and `<Caption>` placeholders in a URL action's link are caption
+  references. `_find_uses` filters the scan for one field by datasource, stored name and
+  owner (`_accepted_owners`: a field and a set of the same stored name each take their own
+  owner and the bare name), plus the caption references in any datasource; a reference
   inside the field's own element is no use of it
 - `models_common.py`: input models and path types shared by several tools
 - `datasource_info.py`: what a datasource reads from: its real connections, and which connection

@@ -7,6 +7,7 @@ reference with the sheet, field, action or datasource it belongs to and the plac
 stands in; the uses of one field are the scanned references that name it.
 """
 
+import re
 from dataclasses import dataclass, replace
 from urllib.parse import unquote
 
@@ -164,8 +165,9 @@ class _Use:
 class _Ref:
     """One reference the scan found, with the use it makes."""
 
-    key: tuple[str, str] | None  # (datasource name, stored name)
-    caption: str
+    key: tuple[str, str] | None  # (datasource name, stored name); None: by caption
+    caption: str  # caption references only
+    owner: str  # what it may name: "field", "set" or "both"
     use: _Use
     field: etree._Element | None  # the column or group of a datasource it stands in
 
@@ -193,7 +195,11 @@ _PLACES: dict[str, tuple[str, str]] = {
     "drill-path": ("hierarchy", "organised in"),
     "relationship": ("relationship", "use"),
     "datasource-relationships": ("blending", "use"),
+    "slices": ("filter", "use"),
 }
+
+# Plain caption placeholder in a URL action's link, e.g. <Region>
+_PLACEHOLDER_RE = re.compile(r"<([^<>\[\]]+)>")
 
 # Child tag of <encodings> -> place; any other child is its own place
 _ENCODINGS: dict[str, str] = {"text": "label", "lod": "detail", "wedge-size": "angle"}
@@ -220,10 +226,9 @@ _CALC_KINDS: dict[str, str] = {
     "categorical-bin": "group",
 }
 
-# Subtrees that hold no use: connection details, preview images, window state
-_SKIPPED = frozenset(
-    {"connection", "relation", "metadata-records", "thumbnails", "windows"}
-)
+# Subtrees that hold no use: table details, preview images, window state; of a
+# <connection> only the parameters in its custom SQL are read
+_SKIPPED = frozenset({"relation", "metadata-records", "thumbnails", "windows"})
 
 # Owner kinds whose element's own name attribute is no reference
 _NAMED_OWNERS = frozenset(
@@ -262,6 +267,21 @@ def _field_of(ds: etree._Element, elem: etree._Element) -> _Field:
     raise ValueError(f"<{elem.tag}> is no field of datasource '{_ds_label(ds)}'")
 
 
+def _accepted_owners(ds: etree._Element, field: _Field) -> frozenset[str]:
+    """Return the reference owners that name a field, parameter or set.
+
+    Only when a set and a field share the stored name do the owners tell them apart:
+    the set takes ``set`` and the bare name, the field ``field`` and the bare name.
+
+    Returns:
+        The owners a reference to ``field`` may carry.
+    """
+    groups = {f.elem.tag == "group" for f in _all_fields(ds) if f.name == field.name}
+    if groups != {True, False}:
+        return frozenset({"field", "set", "both"})
+    return frozenset({"set" if field.elem.tag == "group" else "field", "both"})
+
+
 class _Scanner:
     """Walk a workbook once and record every reference with the use it makes."""
 
@@ -278,6 +298,12 @@ class _Scanner:
     def walk(self, elem: etree._Element, ctx: _Ctx) -> None:
         """Record the references of an element and its subtree."""
         if not isinstance(elem.tag, str) or elem.tag in _SKIPPED:
+            return
+        if elem.tag == "connection":
+            self._custom_sql(elem, ctx)
+            return
+        parent = elem.getparent()
+        if elem.tag == "worksheet" and (parent is None or parent.tag != "worksheets"):
             return
         owner = self._owner(elem, ctx)
         skip_name = owner is not None and owner.kind in _NAMED_OWNERS
@@ -410,10 +436,56 @@ class _Scanner:
                 ("groupfilter", "expression"),
             )
             place, role = self._attr_place(elem, ctx, attr)
-            self._add(str(value), ctx, _Use(role, ctx.kind, ctx.name, place), formula)
+            use = _Use(role, ctx.kind, ctx.name, place)
+            target_group = tag == "param" and elem.get("name") == "target-group"
+            owner = "set" if target_group and attr == "value" else None
+            self._add(_chains(str(value), formula=formula), ctx, use, owner)
         if elem.text and elem.text.strip():
             place, role = self._attr_place(elem, ctx, "")
-            self._add(elem.text, ctx, _Use(role, ctx.kind, ctx.name, place), False)
+            use = _Use(role, ctx.kind, ctx.name, place)
+            self._add(_chains(elem.text, formula=False), ctx, use)
+        self._read_captions(elem, ctx)
+
+    def _read_captions(self, elem: etree._Element, ctx: _Ctx) -> None:
+        """Record the fields an action names by caption.
+
+        A highlight action lists captions in ``param name='field-captions'``; a URL
+        action's link holds ``<Caption>`` placeholders, as written or percent-encoded.
+        """
+        if next(elem.iterancestors(*_ACTION_TAGS), None) is None:
+            return
+        if elem.tag == "param" and elem.get("name") == "field-captions":
+            captions = elem.get("value", "").split(",")
+            place, role = self._attr_place(elem, ctx, "value")
+        elif elem.tag == "link":
+            values = [v for k, v in elem.attrib.items() if k != "caption"]
+            values.append(elem.text or "")
+            captions = [
+                found
+                for value in values
+                for text in dict.fromkeys((str(value), unquote(str(value))))
+                for found in _PLACEHOLDER_RE.findall(text)
+            ]
+            place, role = self._attr_place(elem, ctx, "")
+        else:
+            return
+        use = _Use(role, ctx.kind, ctx.name, place)
+        for caption in dict.fromkeys(c.strip() for c in captions):
+            if caption:
+                self.refs.append(_Ref(None, caption, "both", use, ctx.field))
+
+    def _custom_sql(self, connection: etree._Element, ctx: _Ctx) -> None:
+        """Record the parameters a connection's custom SQL names.
+
+        Every other chain of the SQL names a database table or column, no field.
+        """
+        for relation in connection.iter("relation"):
+            if relation.get("type") == "text" and relation.text:
+                place, role = self._attr_place(relation, ctx, "")
+                use = _Use(role, ctx.kind, ctx.name, place)
+                chains = _chains(relation.text, formula=False)
+                params = [c for c in chains if c.startswith(f"[{_PARAMETERS}].")]
+                self._add(params, ctx, use)
 
     @staticmethod
     def _attr_place(elem: etree._Element, ctx: _Ctx, attr: str) -> tuple[str, str]:
@@ -444,12 +516,15 @@ class _Scanner:
             role = "use"
         return place, role
 
-    def _add(self, text: str, ctx: _Ctx, use: _Use, formula: bool) -> None:
-        """Record every chain of a text that names a field."""
-        for chain in _chains(text, formula=formula):
+    def _add(
+        self, chains: list[str], ctx: _Ctx, use: _Use, owner: str | None = None
+    ) -> None:
+        """Record every chain that names a field; ``owner`` replaces the chain's own."""
+        for chain in chains:
             found = _resolve_chain(self.root, chain, ctx.ds, self.names, self.instances)
             if found is not None:
-                self.refs.append(_Ref((found[0], found[1]), "", use, ctx.field))
+                key = (found[0], found[1])
+                self.refs.append(_Ref(key, "", owner or found[2], use, ctx.field))
 
 
 def _scan(root: etree._Element) -> list[_Ref]:
@@ -474,12 +549,23 @@ def _find_uses(
 ) -> list[_Use]:
     """Return the direct uses of one field, parameter or set.
 
-    The field is matched by datasource and stored name, never by caption. A reference
-    inside the field's own element is no use of it.
+    The field is matched by datasource, stored name and owner; only the highlight and
+    URL actions, which name fields by caption, are matched by caption, in any
+    datasource. A reference inside the field's own element is no use of it.
 
     Returns:
         The uses in document order, each once.
     """
-    key = (ds.get("name", ""), _field_of(ds, elem).name)
-    hits = [r.use for r in _scan(root) if r.field is not elem and r.key == key]
+    field = _field_of(ds, elem)
+    key = (ds.get("name", ""), field.name)
+    accepted = _accepted_owners(ds, field)
+    hits = [
+        r.use
+        for r in _scan(root)
+        if r.field is not elem
+        and (
+            (r.key == key and r.owner in accepted)
+            or (r.key is None and r.caption == field.caption)
+        )
+    ]
     return list(dict.fromkeys(hits))

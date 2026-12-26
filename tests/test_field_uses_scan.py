@@ -1,187 +1,16 @@
-"""Tests for reading the references a workbook stores and the fields they name."""
+"""Tests for the scan of a workbook and the direct uses of one field."""
 
 import html
 
-import pytest
 from lxml import etree
 
-from tableau_local_mcp.field_uses import (
-    _all_fields,
-    _chains,
-    _field_names,
-    _find_uses,
-    _instance_columns,
-    _resolve_chain,
-)
-from tableau_local_mcp.formula_fields import _known_fields
-
-_TABLE = "[__tableau_internal_object_id__].[demo.csv_X]"
-
-_WORKBOOK = f"""
-<workbook>
-  <datasources>
-    <datasource hasconnection='false' inline='true' name='Parameters'>
-      <column caption='Rate' datatype='real' name='[Parameter 1]' role='measure'
-              type='quantitative' value='0.19' />
-    </datasource>
-    <datasource caption='Sales' name='federated.sales'>
-      <column datatype='real' name='[Amount]' role='measure' type='quantitative' />
-      <column datatype='string' name='[Region]' role='dimension' type='nominal' />
-      <column datatype='date' name='[Order Date]' role='dimension' type='ordinal' />
-      <column caption='demo.csv' datatype='table' name='{_TABLE}' role='measure'
-              type='quantitative' />
-      <column-instance column='[Amount]' derivation='Sum' name='[usr:Amount:qk]'
-                       pivot='key' type='quantitative' />
-      <group caption='Top Regions' name='[Region]' name-style='unqualified'>
-        <groupfilter function='member' level='[Region]' member='&quot;East&quot;' />
-      </group>
-    </datasource>
-  </datasources>
-  <worksheets>
-    <worksheet name='Sheet 1'>
-      <table><view>
-        <datasources><datasource name='federated.sales' /></datasources>
-        <datasource-dependencies datasource='federated.sales'>
-          <column-instance column='[Region]' derivation='InOut' name='[set:Region:nk]'
-                           pivot='key' type='nominal' />
-          <column-instance column='[Amount]' derivation='Sum' name='[agg:Amount:qk]'
-                           pivot='key' type='quantitative' />
-        </datasource-dependencies>
-      </view></table>
-    </worksheet>
-  </worksheets>
-</workbook>
-"""
-
-
-def _root() -> etree._Element:
-    return etree.fromstring(_WORKBOOK.encode("utf-8"))
+from tableau_local_mcp.field_uses import _all_fields, _find_uses
 
 
 def _ds(root: etree._Element, name: str) -> etree._Element:
     found = root.find(f"./datasources/datasource[@name='{name}']")
     assert found is not None, name
     return found
-
-
-def _resolve(chain: str, own: str | None = "federated.sales") -> object:
-    root = _root()
-    return _resolve_chain(
-        root,
-        chain,
-        None if own is None else _ds(root, own),
-        _field_names(root),
-        _instance_columns(root),
-    )
-
-
-def test_chains_keep_whole_names() -> None:
-    assert _chains("DATENAME('weekday', [Order Date])", formula=True) == [
-        "[Order Date]"
-    ]
-
-
-def test_chains_skip_formula_strings_and_comments() -> None:
-    text = "'[Region]' + [Amount] // [Order Date]"
-    assert _chains(text, formula=True) == ["[Amount]"]
-
-
-def test_chains_of_plain_text_ignore_quotes() -> None:
-    text = "Sales' total: <[federated.sales].[sum:Amount:qk]>"
-    assert _chains(text, formula=False) == ["[federated.sales].[sum:Amount:qk]"]
-
-
-def test_chains_of_broken_formula_fall_back() -> None:
-    assert _chains("'open [Amount] + [Region]", formula=True) == [
-        "[Amount]",
-        "[Region]",
-    ]
-
-
-def test_chains_read_percent_encoded_text() -> None:
-    url = "https://example.com/?d=%5BOrder%20Date%5D"
-    assert _chains(url, formula=False) == ["[Order Date]"]
-
-
-def test_chains_find_quoted_measure_names_member() -> None:
-    member = '"[federated.sales].[sum:Amount:qk]"'
-    assert _chains(member, formula=False) == ["[federated.sales].[sum:Amount:qk]"]
-
-
-def test_chains_once_each() -> None:
-    assert _chains("[Amount] + [Amount]", formula=True) == ["[Amount]"]
-
-
-def test_parameter_name_is_matched_whole() -> None:
-    assert _resolve("[Parameters].[Parameter 10]") is None
-    assert _resolve("[Parameters].[Parameter 1]") == (
-        "Parameters",
-        "[Parameter 1]",
-        "both",
-    )
-
-
-@pytest.mark.parametrize(
-    ("chain", "expected"),
-    [
-        ("[federated.sales].[usr:Amount:qk]", ("federated.sales", "[Amount]", "field")),
-        ("[federated.sales].[set:Region:nk]", ("federated.sales", "[Region]", "set")),
-        ("[agg:Amount:qk]", ("federated.sales", "[Amount]", "field")),
-    ],
-)
-def test_resolve_through_column_instance(
-    chain: str, expected: tuple[str, str, str]
-) -> None:
-    assert _resolve(chain) == expected
-
-
-@pytest.mark.parametrize(
-    ("chain", "name"),
-    [
-        ("[federated.sales].[cum:sum:Amount:qk]", "[Amount]"),
-        ("[federated.sales].[pcto:sum:Amount:qk]", "[Amount]"),
-        ("[federated.sales].[sum:Amount:qk:2]", "[Amount]"),
-        (
-            "[federated.sales].[__tableau_internal_object_id__].[cnt:demo.csv_X:qk]",
-            _TABLE,
-        ),
-    ],
-)
-def test_resolve_through_readings(chain: str, name: str) -> None:
-    assert _resolve(chain) == ("federated.sales", name, "field")
-
-
-@pytest.mark.parametrize(
-    ("chain", "owner"),
-    [
-        ("[federated.sales].[io:Region:nk]", "set"),
-        ("[federated.sales].[none:Region:nk]", "field"),
-        ("[federated.sales].[Region]", "both"),
-        ("[Region]", "both"),
-    ],
-)
-def test_resolve_owner(chain: str, owner: str) -> None:
-    assert _resolve(chain) == ("federated.sales", "[Region]", owner)
-
-
-def test_resolve_bare_chain_without_datasource() -> None:
-    assert _resolve("[Amount]", own=None) is None
-
-
-def test_resolve_unknown_field() -> None:
-    assert _resolve("[federated.sales].[sum:Nope:qk]") is None
-
-
-def test_all_fields_add_set_named_like_field() -> None:
-    ds = _ds(_root(), "federated.sales")
-    elems = [f.elem for f in _all_fields(ds) if f.name == "[Region]"]
-    assert [e.tag for e in elems] == ["column", "group"]
-    assert _all_fields(ds)[-1].caption == "Top Regions"
-
-
-def test_all_fields_equal_known_fields_without_shared_name() -> None:
-    ds = _ds(_root(), "Parameters")
-    assert _all_fields(ds) == _known_fields(ds)
 
 
 def _net(formula: str) -> str:
@@ -198,6 +27,7 @@ def _book(
     view: str = "",
     table: str = "",
     top: str = "",
+    sheets: str = "",
     sheet_ds: tuple[str, ...] = ("federated.x",),
 ) -> etree._Element:
     listed = "".join(f"<datasource name='{name}' />" for name in sheet_ds)
@@ -224,6 +54,7 @@ def _book(
         {table}
       </table>
     </worksheet>
+    {sheets}
   </worksheets>
   {top}
 </workbook>
@@ -503,3 +334,142 @@ def test_measure_names_filter_member() -> None:
 def test_unknown_tag_is_other() -> None:
     root = _book(view="<mystery field='[federated.x].[sum:Amount:qk]' />")
     assert _uses(root) == [("use", "sheet", "Sheet 1", "other: mystery")]
+
+
+_REGION_SET = (
+    "<group caption='Top Regions' name='[Region]' name-style='unqualified' "
+    "user:ui-builder='filter-group'><groupfilter function='member' level='[Region]' "
+    "member='&quot;East&quot;' /></group>"
+)
+
+
+def _sheet(name: str, *, view: str = "", table: str = "") -> str:
+    return (
+        f"<worksheet name='{name}'><table><view><datasources>"
+        f"<datasource name='federated.x' /></datasources>{view}</view>{table}"
+        "</table></worksheet>"
+    )
+
+
+def test_field_and_set_with_same_name() -> None:
+    root = _book(
+        ds=(
+            "<column caption='InRegion' datatype='boolean' name='[InRegion]' "
+            "role='dimension' type='nominal'><calculation class='tableau' "
+            "formula='[Region] = &quot;East&quot;' /></column>" + _REGION_SET
+        ),
+        table="<rows>[federated.x].[none:Region:nk]</rows>",
+        sheets=(
+            _sheet("Sheet 2", table="<rows>[federated.x].[io:Region:nk]</rows>")
+            + _sheet(
+                "Sheet 3",
+                view=(
+                    "<filter class='categorical' column='[federated.x].[Region]'>"
+                    "<groupfilter function='member' level='[Region]' "
+                    "member='&quot;East&quot;' /></filter>"
+                ),
+            )
+        ),
+    )
+    assert _uses(root, "[Region]", tag="column") == [
+        ("use", "formula", "InRegion", "formula"),
+        ("use", "set", "Top Regions", "set definition"),
+        ("use", "sheet", "Sheet 1", "rows"),
+        ("use", "sheet", "Sheet 3", "filter"),
+    ]
+    assert _uses(root, "[Region]", tag="group") == [
+        ("use", "formula", "InRegion", "formula"),
+        ("use", "sheet", "Sheet 2", "rows"),
+        ("use", "sheet", "Sheet 3", "filter"),
+    ]
+
+
+def test_set_action_target_group_is_set_use() -> None:
+    root = _book(
+        ds=_REGION_SET,
+        top=(
+            "<actions><edit-group-action caption='SetS' name='[Action4]'><params>"
+            "<param name='target-group' value='[federated.x].[Region]' />"
+            "</params></edit-group-action></actions>"
+        ),
+    )
+    assert _uses(root, "[Region]", tag="group") == [
+        ("use", "action", "SetS", "other: param")
+    ]
+    assert _uses(root, "[Region]", tag="column") == [
+        ("use", "set", "Top Regions", "set definition")
+    ]
+
+
+def test_combined_field_group_instance() -> None:
+    root = _book(
+        ds=(
+            "<group caption='Combined' name='[Combined]' name-style='unqualified'>"
+            "<groupfilter function='crossjoin'>"
+            "<groupfilter function='level-members' level='[Region]' />"
+            "</groupfilter></group>"
+        ),
+        table="<rows>[federated.x].[none:Combined:nk]</rows>",
+    )
+    assert _uses(root, "[Combined]") == [("use", "sheet", "Sheet 1", "rows")]
+
+
+def test_caption_references_in_actions() -> None:
+    root = _book(
+        top=(
+            "<actions>"
+            "<action caption='Open' name='[Action1]'><activation type='on-select' />"
+            "<link expression='https://example.com/?r=&lt;Region&gt;' /></action>"
+            "<action caption='Mark' name='[Action2]'><activation type='on-select' />"
+            "<command command='tsc:brush'>"
+            "<param name='field-captions' value='Amount,Region' /></command></action>"
+            "<action caption='Enc' name='[Action3]'><activation type='on-select' />"
+            "<link expression='https://example.com/?r=%3CRegion%3E' /></action>"
+            "</actions>"
+        )
+    )
+    assert _uses(root, "[Region]") == [
+        ("use", "action", "Open", "other: link"),
+        ("use", "action", "Mark", "other: param"),
+        ("use", "action", "Enc", "other: link"),
+    ]
+    assert _uses(root) == [("use", "action", "Mark", "other: param")]
+
+
+def test_custom_sql_keeps_only_parameters() -> None:
+    root = _book(
+        ds=(
+            "<connection class='federated'>"
+            "<relation name='Custom SQL Query' type='text'>SELECT [Amount] FROM "
+            "[dbo].[Orders] WHERE [Region] = &lt;[Parameters].[Parameter 1]&gt;"
+            "</relation></connection>"
+        )
+    )
+    assert _uses(root, "[Parameter 1]", "Parameters") == [
+        ("use", "datasource", "Sales", "other: relation")
+    ]
+    assert _uses(root) == []
+    assert _uses(root, "[Region]") == []
+
+
+def test_slices_and_filter_give_one_use() -> None:
+    root = _book(
+        view=(
+            "<filter class='categorical' column='[federated.x].[none:Region:nk]'>"
+            "<groupfilter function='level-members' level='[none:Region:nk]' />"
+            "</filter><slices><column>[federated.x].[none:Region:nk]</column></slices>"
+        )
+    )
+    assert _uses(root, "[Region]") == [("use", "sheet", "Sheet 1", "filter")]
+
+
+def test_worksheet_nested_in_story_is_skipped() -> None:
+    root = _book(
+        top=(
+            "<dashboards><dashboard name='Story 1' type='storyboard'>"
+            "<worksheet name='Nested'><table>"
+            "<rows>[federated.x].[sum:Amount:qk]</rows></table></worksheet>"
+            "</dashboard></dashboards>"
+        )
+    )
+    assert _uses(root) == []
