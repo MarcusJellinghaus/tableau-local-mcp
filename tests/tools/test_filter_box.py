@@ -412,6 +412,29 @@ def test_remove_all_keeps_boxes_no_filter_uses(
     assert _slice_texts(path) == [other]
 
 
+def test_remove_leaves_dashboard_window_of_same_name(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(BASE_TWB)
+    _add_all(run_tool, path)
+    windows = _root(path).find("windows")
+    assert windows is not None
+    # First in <windows>, so a match by name alone would find it before the sheet's
+    dashboard = etree.Element("window", {"class": "dashboard"})
+    dashboard.set("name", "Sheet 1")
+    windows.insert(0, dashboard)
+    strip = etree.SubElement(
+        etree.SubElement(etree.SubElement(dashboard, "cards"), "edge", name="right"),
+        "strip",
+        size="160",
+    )
+    etree.SubElement(strip, "card", param=_REGION, type="filter")
+    _remove(run_tool, path, "Region")
+
+    assert not _filter_cards(_window(path))
+    assert [c.get("param") for c in _filter_cards(dashboard)] == [_REGION]
+
+
 def test_include_replacing_all_keeps_box(
     write_twb: Callable[[str], Path], run_tool: RunTool
 ) -> None:

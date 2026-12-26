@@ -151,6 +151,24 @@ def _add_dependencies(
             instances.add(qname)
 
 
+def _find_worksheet_window(root: etree._Element, name: str) -> etree._Element | None:
+    """Return the sheet's <window class='worksheet'>, or None; never creates one.
+
+    Matching by class as well as name keeps a dashboard of the same name out.
+
+    Returns:
+        The ``<window>`` element, or None when the sheet has none.
+    """
+    return next(
+        (
+            w
+            for w in root.findall("./windows/window[@class='worksheet']")
+            if w.get("name") == name
+        ),
+        None,
+    )
+
+
 def _worksheet_window(
     root: etree._Element, name: str, hidden: bool = False
 ) -> etree._Element:
@@ -165,9 +183,9 @@ def _worksheet_window(
     Returns:
         The existing or new ``<window>`` element.
     """
-    for win in root.findall("./windows/window[@class='worksheet']"):
-        if win.get("name") == name:
-            return win
+    existing = _find_worksheet_window(root, name)
+    if existing is not None:
+        return existing
 
     win = etree.Element("window", nsmap={"user": _NS_USER})
     win.set("class", "worksheet")
@@ -303,14 +321,7 @@ def _remove_filter_box(
     The window is only looked up, never created: without one the card cleanup is
     skipped and ``<slices>`` is still cleaned. A ``<slices>`` left empty goes too.
     """
-    win = next(
-        (
-            w
-            for w in root.findall("./windows/window[@class='worksheet']")
-            if w.get("name") == ws_name
-        ),
-        None,
-    )
+    win = _find_worksheet_window(root, ws_name)
     cards = win.find("cards") if win is not None else None
     if cards is not None:
         _remove_cards(_find_cards(cards, "filter", column))
