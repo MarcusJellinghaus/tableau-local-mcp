@@ -1,4 +1,8 @@
-"""Worksheet helpers shared by the worksheet tools: dependencies, window, uuid, marks, palettes."""
+"""Worksheet helpers shared by the worksheet tools.
+
+Dependencies, window, cards on the window's edges, replacing same-field filters, uuid,
+marks and palettes.
+"""
 
 import copy
 import uuid
@@ -203,6 +207,76 @@ def _is_hidden(win: etree._Element) -> bool:
         True for ``hidden='true'`` or ``hidden='1'``; False otherwise or without it.
     """
     return win.get("hidden") in ("true", "1")
+
+
+def _find_cards(
+    cards: etree._Element, card_type: str, param: str
+) -> list[etree._Element]:
+    """Return the cards of that type showing ``param``, such as a legend or filter card.
+
+    Returns:
+        The matching ``<card>`` elements.
+    """
+    return [
+        card
+        for card in cards.iter("card")
+        if card.get("type") == card_type and card.get("param") == param
+    ]
+
+
+def _add_right_card(
+    cards: etree._Element,
+    card_type: str,
+    param: str,
+    pane_spec_id: str | None = None,
+) -> None:
+    """Append a card in a new strip of the right edge, created when missing.
+
+    The card gets ``pane-specification-id`` only when ``pane_spec_id`` is given, as a
+    legend has it and a filter card does not; the attribute order is
+    ``pane-specification-id``, ``param``, ``type``, as Tableau writes it.
+    """
+    edge = next((e for e in cards.findall("edge") if e.get("name") == "right"), None)
+    if edge is None:
+        edge = etree.SubElement(cards, "edge")
+        edge.set("name", "right")
+    strip = etree.SubElement(edge, "strip")
+    strip.set("size", "160")
+    card = etree.SubElement(strip, "card")
+    if pane_spec_id is not None:
+        card.set("pane-specification-id", pane_spec_id)
+    card.set("param", param)
+    card.set("type", card_type)
+
+
+def _remove_cards(matches: list[etree._Element]) -> None:
+    """Remove the cards, then each strip and edge they leave empty."""
+    for card in matches:
+        element = card
+        parent = element.getparent()
+        # card, then its strip, then its edge; <cards> itself stays
+        while parent is not None:
+            parent.remove(element)
+            if len(parent) or parent.tag == "cards":
+                break
+            element, parent = parent, parent.getparent()
+
+
+def _remove_same_field_filters(view: etree._Element, column_ref: str) -> None:
+    """Remove filters on the same datasource and prefix:name as column_ref, any suffix.
+
+    A new filter replaces an old one on the same field and derivation, so a
+    ``none:`` filter goes whatever its suffix, while date-part filters on the
+    same field (``yr:``, ``mn:`` ...) stay.
+    """
+
+    def key(ref: str) -> str:
+        return ref.rsplit(":", 1)[0] if ref.count(":") >= 2 else ref
+
+    wanted = key(column_ref)
+    for filt in view.findall("filter"):
+        if key(filt.get("column", "")) == wanted:
+            view.remove(filt)
 
 
 def _mark_class(name: str) -> str:

@@ -11,9 +11,12 @@ from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workb
 from tableau_local_mcp.worksheet_xml import (
     _PANE_ORDER,
     _add_dependencies,
+    _add_right_card,
     _color_field,
+    _find_cards,
     _first_pane,
     _palette_encoding,
+    _remove_cards,
     _worksheet_window,
 )
 from tableau_local_mcp.xml_helpers import (
@@ -434,48 +437,6 @@ def _encoding_column(ws: etree._Element, encoding: str) -> str | None:
     return None
 
 
-def _legend_cards(
-    cards: etree._Element, legend_type: str, column: str
-) -> list[etree._Element]:
-    """Return the cards of ``cards`` that show the legend of ``column``.
-
-    Returns:
-        The matching ``<card>`` elements.
-    """
-    return [
-        card
-        for card in cards.iter("card")
-        if card.get("type") == legend_type and card.get("param") == column
-    ]
-
-
-def _add_legend_card(cards: etree._Element, legend_type: str, column: str) -> None:
-    """Append the legend card in a new strip of the right edge, created when missing."""
-    edge = next((e for e in cards.findall("edge") if e.get("name") == "right"), None)
-    if edge is None:
-        edge = etree.SubElement(cards, "edge")
-        edge.set("name", "right")
-    strip = etree.SubElement(edge, "strip")
-    strip.set("size", "160")
-    card = etree.SubElement(strip, "card")
-    card.set("pane-specification-id", "0")
-    card.set("param", column)
-    card.set("type", legend_type)
-
-
-def _remove_legend_cards(matches: list[etree._Element]) -> None:
-    """Remove the cards, then each strip and edge they leave empty."""
-    for card in matches:
-        element = card
-        parent = element.getparent()
-        # card, then its strip, then its edge; <cards> itself stays
-        while parent is not None:
-            parent.remove(element)
-            if len(parent) or parent.tag == "cards":
-                break
-            element, parent = parent, parent.getparent()
-
-
 @mcp.tool(
     name="tableau_set_legend",
     description=(
@@ -515,7 +476,7 @@ async def tableau_set_legend(params: SetLegendInput) -> str:
     if cards is None:
         cards = etree.Element("cards")
         win.insert(0, cards)
-    matches = _legend_cards(cards, legend_type, column)
+    matches = _find_cards(cards, legend_type, column)
 
     if params.visible:
         if matches:
@@ -523,14 +484,14 @@ async def tableau_set_legend(params: SetLegendInput) -> str:
                 f"The {legend_type} legend on '{params.worksheet_name}' is "
                 "already shown."
             )
-        _add_legend_card(cards, legend_type, column)
+        _add_right_card(cards, legend_type, column, pane_spec_id="0")
     else:
         if not matches:
             return (
                 f"The {legend_type} legend on '{params.worksheet_name}' is "
                 "already hidden."
             )
-        _remove_legend_cards(matches)
+        _remove_cards(matches)
 
     action = "Shown" if params.visible else "Hidden"
     _store_workbook(params.filepath, tree)

@@ -8,7 +8,11 @@ from pydantic import BaseModel, ConfigDict, Field
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
-from tableau_local_mcp.worksheet_xml import _TABLE_ORDER, _add_dependencies
+from tableau_local_mcp.worksheet_xml import (
+    _TABLE_ORDER,
+    _add_dependencies,
+    _remove_same_field_filters,
+)
 from tableau_local_mcp.xml_helpers import (
     _find_column_in_ds,
     _find_ws_datasource,
@@ -41,23 +45,6 @@ _PERIODS = {
 }
 
 _USER_NS = "{http://www.tableausoftware.com/xml/user}"
-
-
-def _remove_same_field_filters(view: etree._Element, column_ref: str) -> None:
-    """Remove filters on the same datasource and prefix:name as column_ref, any suffix.
-
-    A new filter replaces an old one on the same field and derivation, so a
-    ``none:`` filter goes whatever its suffix, while date-part filters on the
-    same field (``yr:``, ``mn:`` ...) stay.
-    """
-
-    def key(ref: str) -> str:
-        return ref.rsplit(":", 1)[0] if ref.count(":") >= 2 else ref
-
-    wanted = key(column_ref)
-    for filt in view.findall("filter"):
-        if key(filt.get("column", "")) == wanted:
-            view.remove(filt)
 
 
 def _member(value: str, column: etree._Element) -> str:
