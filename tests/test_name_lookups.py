@@ -124,7 +124,7 @@ def test_not_found_lists_nameless_worksheet(
                     "children": [{"type": "worksheet", "name": "Sheet 1"}],
                 },
             },
-            "Successfully built layout tree for dashboard 'Bob's View'.",
+            "Built layout of 'Bob's View'.",
             False,
             id="layout",
         ),

@@ -78,10 +78,9 @@ def test_zone_tools_recreate_zones_in_schema_order(
     fields: dict[str, Any],
 ) -> None:
     _remove_child(dashboard_workbook, "zones")
-    reply = run_tool(
+    run_tool(
         tool, model, filepath=str(dashboard_workbook), dashboard_name="D", **fields
     )
-    assert reply.startswith("✅"), reply
     assert schema_errors(dashboard_workbook) == []
 
 
@@ -100,7 +99,7 @@ def test_new_zone_id_is_unique_across_nested_zones(
     reply = run_tool(
         tool, model, filepath=str(dashboard_workbook), dashboard_name="D", **fields
     )
-    assert reply.startswith("✅"), reply
+    assert " zone 51 " in reply, reply
 
     after = [z.get("id") for z in _zones(dashboard_workbook).iter("zone")]
     assert len(after) == len(set(after))
@@ -113,14 +112,13 @@ def test_size_tool_recreates_size_in_schema_order(
     schema_errors: Callable[[Path], list[str]],
 ) -> None:
     _remove_child(dashboard_workbook, "size")
-    reply = run_tool(
+    run_tool(
         tableau_set_dashboard_size,
         SetDashboardDeviceInput,
         filepath=str(dashboard_workbook),
         dashboard_name="D",
         size_type="automatic",
     )
-    assert reply.startswith("✅"), reply
     assert schema_errors(dashboard_workbook) == []
     tags = [child.tag for child in _dashboard(dashboard_workbook)]
     assert tags.index("size") < tags.index("datasources")
@@ -192,8 +190,7 @@ def test_fixed_size_replaces_automatic_and_range(
     reply = _set_size(
         dashboard_workbook, run_tool, size_type="fixed", width=1000, height=700
     )
-    assert reply.startswith("✅"), reply
-    assert "Fixed 1000×700" in reply
+    assert reply == "Set size of 'D' to fixed 1000×700."
     assert _size(dashboard_workbook) == {
         "sizing-mode": "fixed",
         "minwidth": "1000",
@@ -208,8 +205,7 @@ def test_fixed_size_with_only_width_keeps_fixed_height(
     dashboard_workbook: Path, run_tool: Callable[..., str]
 ) -> None:
     reply = _set_size(dashboard_workbook, run_tool, size_type="fixed", width=800)
-    assert reply.startswith("✅"), reply
-    assert "Fixed 800×900" in reply
+    assert reply == "Set size of 'D' to fixed 800×900."
     size = _size(dashboard_workbook)
     assert size["minheight"] == size["maxheight"] == "900"
     assert size["minwidth"] == size["maxwidth"] == "800"
@@ -274,10 +270,7 @@ def test_range_size_writes_only_given_bounds(
     run_tool: Callable[..., str],
     schema_errors: Callable[[Path], list[str]],
 ) -> None:
-    reply = _set_size(dashboard_workbook, run_tool, size_type="range", min_width=800)
-    assert reply.startswith("✅"), reply
-    assert "**Range minwidth 800**" in reply
-    assert "?" not in reply
+    _set_size(dashboard_workbook, run_tool, size_type="range", min_width=800)
     assert _size(dashboard_workbook) == {"sizing-mode": "range", "minwidth": "800"}
     assert schema_errors(dashboard_workbook) == []
 
@@ -303,10 +296,9 @@ def test_text_bold_and_italic_tags_become_runs(
     run_tool: Callable[..., str],
     schema_errors: Callable[[Path], list[str]],
 ) -> None:
-    reply = _add_text(
+    _add_text(
         dashboard_workbook, run_tool, text_content="Total <b>Sales</b> <i>2026</i>"
     )
-    assert reply.startswith("✅"), reply
     runs = _last_runs(dashboard_workbook)
     assert [(r.text, r.get("bold"), r.get("italic")) for r in runs] == [
         ("Total ", None, None),
@@ -347,14 +339,13 @@ def test_text_font_size_and_color_are_written(
     run_tool: Callable[..., str],
     schema_errors: Callable[[Path], list[str]],
 ) -> None:
-    reply = _add_text(
+    _add_text(
         dashboard_workbook,
         run_tool,
         text_content="Hi",
         font_size="12",
         font_color="#FF0000",
     )
-    assert reply.startswith("✅"), reply
     runs = _last_runs(dashboard_workbook)
     assert [(r.get("fontsize"), r.get("fontcolor")) for r in runs] == [
         ("12", "#FF0000")
@@ -394,7 +385,9 @@ def _zone_by_id(path: Path, zone_id: str) -> etree._Element:
 
 
 def _new_zone_id(reply: str) -> str:
-    return reply.split("**Zone ID:** ")[1].split("\n")[0]
+    match = re.match(r"Added \w+ zone (\d+) to 'D'\.", reply)
+    assert match, reply
+    return match[1]
 
 
 OBJECT_CASES: list[tuple[str, dict[str, str], dict[str, str]]] = [
@@ -431,7 +424,6 @@ def test_object_zone_has_declared_attributes(
     expected: dict[str, str],
 ) -> None:
     reply = _add_object(untitled_dashboard, run_tool, object_type=object_type, **fields)
-    assert reply.startswith("✅"), reply
     zone = _zone_by_id(untitled_dashboard, _new_zone_id(reply))
     for key, value in expected.items():
         assert zone.get(key) == value, key
@@ -459,7 +451,6 @@ def test_object_background_is_last_zone_style(
         background_color="#112233",
         **fields,
     )
-    assert reply.startswith("✅"), reply
     zone = _zone_by_id(untitled_dashboard, _new_zone_id(reply))
     last = zone[-1]
     assert last.tag == "zone-style"
@@ -517,10 +508,7 @@ def test_title_object_writes_layout_options_title(
     run_tool: Callable[..., str],
     schema_errors: Callable[[Path], list[str]],
 ) -> None:
-    reply = _add_object(
-        untitled_dashboard, run_tool, object_type="title", text_content="Sales"
-    )
-    assert reply.startswith("✅"), reply
+    _add_object(untitled_dashboard, run_tool, object_type="title", text_content="Sales")
     db = _dashboard(untitled_dashboard)
     assert db[0].tag == "layout-options"
     runs = db.findall("layout-options/title/formatted-text/run")
@@ -567,7 +555,6 @@ def test_container_writes_flow_direction_param(
         dashboard_name="D",
         container_type=container_type,
     )
-    assert reply.startswith("✅"), reply
     assert "child zones" not in reply
     zone = _zone_by_id(dashboard_workbook, _new_zone_id(reply))
     assert zone.get("type-v2") == "layout-flow"

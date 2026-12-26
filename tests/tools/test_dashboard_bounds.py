@@ -143,9 +143,8 @@ def test_zone_values_at_the_limits_are_written(
     setup(dashboard_workbook, run_tool)
     x, y, w, h = box
 
-    reply = _add(dashboard_workbook, run_tool, tool, model, extra, x=x, y=y, w=w, h=h)
+    _add(dashboard_workbook, run_tool, tool, model, extra, x=x, y=y, w=w, h=h)
 
-    assert reply.startswith("✅"), reply
     zone = _newest_zone(dashboard_workbook)
     assert tuple(zone.get(k) for k in "xywh") == tuple(str(v) for v in box)
 
@@ -178,11 +177,9 @@ def test_zone_over_the_edge_gets_a_note(
 
     reply = _add(dashboard_workbook, run_tool, tool, model, extra, **box)
 
-    assert reply.startswith("✅"), reply
     zone_id = _newest_zone(dashboard_workbook).get("id")
     assert f"Zone {zone_id} " in reply
     assert note in reply
-    assert reply.index(note) < reply.index("**Important:**")
 
 
 @pytest.mark.parametrize(("tool", "model", "extra", "setup"), ZONE_TOOLS)
@@ -198,7 +195,6 @@ def test_zone_with_default_values_gets_no_note(
 
     reply = _add(dashboard_workbook, run_tool, tool, model, extra)
 
-    assert reply.startswith("✅"), reply
     assert "reaches over" not in reply
 
 
@@ -236,9 +232,8 @@ def test_layout_values_at_the_limits_are_written(
 ) -> None:
     x, y, w, h = box
 
-    reply = _move(dashboard_workbook, run_tool, x=x, y=y, w=w, h=h)
+    _move(dashboard_workbook, run_tool, x=x, y=y, w=w, h=h)
 
-    assert reply.startswith("✅"), reply
     root = state.context.workbooks[_check_path(str(dashboard_workbook))].getroot()
     zone = root.find("./dashboards/dashboard[@name='D']/zones//zone[@name='Sheet 1']")
     assert zone is not None
@@ -257,9 +252,7 @@ def test_layout_note_uses_the_zone_values_in_the_file(
 ) -> None:
     reply = _move(dashboard_workbook, run_tool, **box)
 
-    assert reply.startswith("✅"), reply
     assert note in reply
-    assert reply.index(note) < reply.index("**Important:**")
 
 
 def test_layout_inside_the_dashboard_gets_no_note(
@@ -267,7 +260,6 @@ def test_layout_inside_the_dashboard_gets_no_note(
 ) -> None:
     reply = _move(dashboard_workbook, run_tool, x=0, y=0, w=50000, h=50000)
 
-    assert reply.startswith("✅"), reply
     assert "reaches over" not in reply
 
 
@@ -323,9 +315,8 @@ def test_dashboard_size_out_of_range_is_refused(
 def test_fixed_size_at_the_limits_is_written(
     dashboard_workbook: Path, run_tool: RunTool
 ) -> None:
-    reply = _resize(dashboard_workbook, run_tool, "fixed", width=1, height=2147483647)
+    _resize(dashboard_workbook, run_tool, "fixed", width=1, height=2147483647)
 
-    assert reply.startswith("✅"), reply
     attrs = _size_attrs(dashboard_workbook)
     assert attrs["minwidth"] == attrs["maxwidth"] == "1"
     assert attrs["minheight"] == attrs["maxheight"] == "2147483647"
@@ -334,11 +325,8 @@ def test_fixed_size_at_the_limits_is_written(
 def test_range_size_at_the_limits_is_written(
     dashboard_workbook: Path, run_tool: RunTool
 ) -> None:
-    reply = _resize(
-        dashboard_workbook, run_tool, "range", min_width=1, max_width=2147483647
-    )
+    _resize(dashboard_workbook, run_tool, "range", min_width=1, max_width=2147483647)
 
-    assert reply.startswith("✅"), reply
     attrs = _size_attrs(dashboard_workbook)
     assert attrs["minwidth"] == "1"
     assert attrs["maxwidth"] == "2147483647"
@@ -347,9 +335,8 @@ def test_range_size_at_the_limits_is_written(
 def test_automatic_size_ignores_the_width(
     dashboard_workbook: Path, run_tool: RunTool
 ) -> None:
-    reply = _resize(dashboard_workbook, run_tool, "automatic", width=-1)
+    _resize(dashboard_workbook, run_tool, "automatic", width=-1)
 
-    assert reply.startswith("✅"), reply
     assert _size_attrs(dashboard_workbook)["sizing-mode"] == "automatic"
 
 
@@ -420,9 +407,12 @@ def test_create_size_at_the_limits_succeeds(
 ) -> None:
     path = sheet_workbook(["Amount"], ["Region"])
 
-    reply = _create(path, run_tool, width=1, height=2147483647)
+    _create(path, run_tool, width=1, height=2147483647)
 
-    assert reply.startswith("✅"), reply
+    root = state.context.workbooks[_check_path(str(path))].getroot()
+    size = root.find("./dashboards/dashboard[@name='New']/size")
+    assert size is not None
+    assert (size.get("maxwidth"), size.get("maxheight")) == ("1", "2147483647")
 
 
 @pytest.mark.parametrize(
@@ -439,7 +429,8 @@ def test_create_custom_sheet_at_the_limits_succeeds(
 
     reply = _create(path, run_tool, sheet=box)
 
-    assert reply.startswith("✅"), reply
+    x, y, w, h = (box[k] for k in "xywh")
+    assert f" worksheet Sheet 1 {x},{y} {w}×{h}" in reply
 
 
 @pytest.mark.parametrize(
@@ -459,9 +450,7 @@ def test_create_custom_sheet_over_the_edge_gets_a_note(
 
     reply = _create(path, run_tool, sheet=box)
 
-    assert reply.startswith("✅"), reply
-    assert note in reply
-    assert reply.index(note) < reply.index("**Important:**")
+    assert note in reply.splitlines()[-1]
 
 
 def test_create_vertical_layout_ignores_sheet_positions(
@@ -471,7 +460,6 @@ def test_create_vertical_layout_ignores_sheet_positions(
 
     reply = _create(path, run_tool, layout="vertical", sheet={"x": -10})
 
-    assert reply.startswith("✅"), reply
     assert "reaches over" not in reply
 
 
@@ -534,9 +522,8 @@ def test_modify_added_worksheet_out_of_range_is_refused(
 def test_modify_size_at_the_limits_succeeds(
     dashboard_workbook: Path, run_tool: RunTool
 ) -> None:
-    reply = _modify(dashboard_workbook, run_tool, new_width=1, new_height=2147483647)
+    _modify(dashboard_workbook, run_tool, new_width=1, new_height=2147483647)
 
-    assert reply.startswith("✅"), reply
     attrs = _size_attrs(dashboard_workbook)
     assert attrs["maxwidth"] == "1"
     assert attrs["maxheight"] == "2147483647"
@@ -548,7 +535,7 @@ def test_modify_added_worksheet_at_the_limits_is_written(
 ) -> None:
     x, y, w, h = box
 
-    reply = _modify(
+    _modify(
         dashboard_workbook,
         run_tool,
         add_worksheet="Sheet 1",
@@ -558,7 +545,6 @@ def test_modify_added_worksheet_at_the_limits_is_written(
         add_ws_h=h,
     )
 
-    assert reply.startswith("✅"), reply
     zone = _newest_zone(dashboard_workbook)
     assert tuple(zone.get(k) for k in "xywh") == tuple(str(v) for v in box)
 
@@ -572,9 +558,7 @@ def test_modify_added_worksheet_over_the_edge_gets_a_note(
 ) -> None:
     reply = _modify(dashboard_workbook, run_tool, add_worksheet="Sheet 1", **box)
 
-    assert reply.startswith("✅"), reply
     assert note in reply
-    assert reply.index(note) < reply.index("**Important:**")
 
 
 def test_modify_without_added_worksheet_ignores_its_values(
@@ -582,5 +566,4 @@ def test_modify_without_added_worksheet_ignores_its_values(
 ) -> None:
     reply = _modify(dashboard_workbook, run_tool, add_ws_w=-5, title="T")
 
-    assert reply.startswith("✅"), reply
     assert "reaches over" not in reply

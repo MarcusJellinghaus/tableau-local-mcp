@@ -102,8 +102,7 @@ def _add_filter(path: Path, **kwargs: Any) -> None:
         "target_worksheets": ["Sheet 2"],
         **kwargs,
     }
-    reply = asyncio.run(tableau_add_action(AddActionInput.model_validate(fields)))
-    assert reply.startswith("Successfully"), reply
+    asyncio.run(tableau_add_action(AddActionInput.model_validate(fields)))
 
 
 def test_rename_renames_preview(action_workbook: Path, schema_errors: Errors) -> None:

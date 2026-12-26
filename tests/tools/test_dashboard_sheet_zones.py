@@ -86,8 +86,7 @@ def card_workbook(dashboard_workbook: Path, run_tool: RunTool) -> tuple[Path, st
         worksheet_name="Sheet 1",
         field_name="Region",
     )
-    assert reply.startswith("✅"), reply
-    card_id = reply.split("**Zone ID:** ")[1].split("\n")[0]
+    card_id = reply.split(" zone ")[1].split(" ")[0]
     zones = _root(path).find("./dashboards/dashboard[@name='D']/zones")
     assert zones is not None
     sheet_id = next(
@@ -209,8 +208,7 @@ def _add_second_card(path: Path, run_tool: RunTool) -> str:
         worksheet_name="Sheet 1",
         field_name="Region",
     )
-    assert reply.startswith("✅"), reply
-    return reply.split("**Zone ID:** ")[1].split("\n")[0]
+    return reply.split(" zone ")[1].split(" ")[0]
 
 
 @pytest.mark.parametrize("sheet_zone", ["kept", "removed"])
@@ -241,7 +239,7 @@ def test_zone_name_moves_the_sheet_zone_first(
         w=30000,
         h=40000,
     )
-    assert reply.startswith("✅"), reply
+    assert reply == f"Changed zone {moved_id} on 'D'.", reply
     assert _bounds(_zone(path, moved_id)) == {
         "x": "1000",
         "y": "2000",

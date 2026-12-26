@@ -22,6 +22,7 @@ from tableau_local_mcp.dashboard_xml import (
     _quick_filter_param,
 )
 from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.replies import _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import _apply_hidden_titles
 
@@ -205,7 +206,8 @@ async def tableau_build_layout_tree(params: BuildLayoutTreeInput) -> str:
     a nested tree of 'vert' and 'horz' containers, worksheets, and filters.
 
     Returns:
-        Markdown confirmation.
+        A confirmation line, the zone lines of the new layout (as
+        tableau_analyze_visuals shows them), then a line of notes, if any.
 
     Raises:
         ToolFailure: If the dashboard is not found; the message says why.
@@ -235,9 +237,5 @@ async def tableau_build_layout_tree(params: BuildLayoutTreeInput) -> str:
     zone_block = _format_zone_block(_read_dashboard(root, dash))
 
     _store_workbook(params.filepath, tree)
-    return (
-        f"Successfully built layout tree for dashboard '{params.dashboard_name}'.\n\n"
-        f"{zone_block}\n\n"
-        f"{notes}"
-        f"**Important:** Call `tableau_save_workbook` to persist."
-    )
+    head = _reply(f"Built layout of '{dash.get('name', params.dashboard_name)}'.")
+    return "\n".join(part for part in (head, zone_block, notes) if part)

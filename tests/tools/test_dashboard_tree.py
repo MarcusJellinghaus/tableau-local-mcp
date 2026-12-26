@@ -96,7 +96,7 @@ def test_documented_example_is_schema_valid(
 ) -> None:
     _add_region_filter(dashboard_workbook, run_tool)
     reply = _build(dashboard_workbook, run_tool, DOC_EXAMPLE)
-    assert reply.startswith("Successfully built layout tree for dashboard 'D'."), reply
+    assert reply.startswith("Built layout of 'D'.\nD "), reply
     assert schema_errors(dashboard_workbook) == []
     tags = [child.tag for child in _dashboard(dashboard_workbook)]
     assert tags.index("zones") < tags.index("devicelayouts")
@@ -108,8 +108,7 @@ def test_children_split_the_root_evenly(
     dashboard_workbook: Path, run_tool: Callable[..., str]
 ) -> None:
     layout = {"type": "vert", "children": [{"type": "blank"}, {"type": "blank"}]}
-    reply = _build(dashboard_workbook, run_tool, layout)
-    assert reply.startswith("Successfully"), reply
+    _build(dashboard_workbook, run_tool, layout)
     root_zone, first, second = _zones(dashboard_workbook)
     assert _box(root_zone) == ("0", "0", "100000", "100000")
     assert _box(first) == ("0", "0", "100000", "50000")
@@ -123,8 +122,7 @@ def test_given_position_wins(
         "type": "horz",
         "children": [{"type": "blank", "h": 20000}, {"type": "blank"}],
     }
-    reply = _build(dashboard_workbook, run_tool, layout)
-    assert reply.startswith("Successfully"), reply
+    _build(dashboard_workbook, run_tool, layout)
     _, first, second = _zones(dashboard_workbook)
     assert _box(first) == ("0", "0", "50000", "20000")
     assert _box(second) == ("50000", "0", "50000", "100000")
@@ -134,8 +132,7 @@ def test_worksheet_zone_is_counted_as_worksheet(
     dashboard_workbook: Path, run_tool: Callable[..., str]
 ) -> None:
     layout = {"type": "vert", "children": [{"type": "worksheet", "name": "Sheet 1"}]}
-    reply = _build(dashboard_workbook, run_tool, layout)
-    assert reply.startswith("Successfully"), reply
+    _build(dashboard_workbook, run_tool, layout)
     zone = _zones(dashboard_workbook)[1]
     assert zone.get("name") == "Sheet 1"
     assert zone.get("type-v2") is None
@@ -149,8 +146,7 @@ def test_filter_zone_param_is_worksheet_filter_column(
     dashboard_workbook: Path, run_tool: Callable[..., str]
 ) -> None:
     column = _add_region_filter(dashboard_workbook, run_tool)
-    reply = _build(dashboard_workbook, run_tool, DOC_EXAMPLE)
-    assert reply.startswith("Successfully"), reply
+    _build(dashboard_workbook, run_tool, DOC_EXAMPLE)
     zone = _zones(dashboard_workbook)[2]
     assert zone.get("name") == "Sheet 1"
     assert zone.get("type-v2") == "filter"
@@ -267,8 +263,7 @@ def test_digit_string_zone_value_is_accepted(
     dashboard_workbook: Path, run_tool: Callable[..., str]
 ) -> None:
     layout = {"type": "vert", "children": [{"type": "blank", "w": "40000"}]}
-    reply = _build(dashboard_workbook, run_tool, layout)
-    assert reply.startswith("Successfully"), reply
+    _build(dashboard_workbook, run_tool, layout)
     assert _zones(dashboard_workbook)[1].get("w") == "40000"
 
 
@@ -283,8 +278,7 @@ def test_zone_value_limits_are_accepted(
     box: tuple[int, int, int, int],
 ) -> None:
     layout: dict[str, Any] = {"type": "vert", **dict(zip("xywh", box, strict=True))}
-    reply = _build(dashboard_workbook, run_tool, layout)
-    assert reply.startswith("Successfully"), reply
+    _build(dashboard_workbook, run_tool, layout)
     assert _box(_zones(dashboard_workbook)[0]) == tuple(str(v) for v in box)
 
 
@@ -296,9 +290,7 @@ def test_zone_over_the_edge_is_noted(
 ) -> None:
     layout = {"type": "vert", "children": [{"type": "blank", key: 50000}]}
     reply = _build(dashboard_workbook, run_tool, layout)
-    assert reply.startswith("Successfully"), reply
-    assert edge in reply
-    assert reply.index(edge) < reply.index("**Important:**")
+    assert edge in reply.splitlines()[-1], reply
 
 
 def test_second_worksheet_gets_a_viewpoint(
@@ -320,8 +312,7 @@ def test_second_worksheet_gets_a_viewpoint(
             {"type": "worksheet", "name": "Sheet 2"},
         ],
     }
-    reply = _build(dashboard_workbook, run_tool, layout)
-    assert reply.startswith("Successfully"), reply
+    _build(dashboard_workbook, run_tool, layout)
     assert "Sheet 2" in _viewpoints(dashboard_workbook)
 
 
@@ -330,8 +321,7 @@ def test_placing_sheet_again_keeps_one_viewpoint(
 ) -> None:
     assert _viewpoints(dashboard_workbook).count("Sheet 1") == 1
     layout = {"type": "vert", "children": [{"type": "worksheet", "name": "Sheet 1"}]}
-    reply = _build(dashboard_workbook, run_tool, layout)
-    assert reply.startswith("Successfully"), reply
+    _build(dashboard_workbook, run_tool, layout)
     assert _viewpoints(dashboard_workbook).count("Sheet 1") == 1
 
 
@@ -351,8 +341,7 @@ def test_zone_ids_are_unique(
             },
         ],
     }
-    reply = _build(dashboard_workbook, run_tool, layout)
-    assert reply.startswith("Successfully"), reply
+    _build(dashboard_workbook, run_tool, layout)
     ids = [z.get("id") for z in _zones(dashboard_workbook)]
     assert len(ids) == 5
     assert len(set(ids)) == len(ids)
@@ -462,7 +451,6 @@ def test_number_text_is_written_as_text(
     dashboard_workbook: Path, run_tool: Callable[..., str]
 ) -> None:
     layout = {"type": "vert", "children": [{"type": "text", "text": 2026}]}
-    reply = _build(dashboard_workbook, run_tool, layout)
-    assert reply.startswith("Successfully"), reply
+    _build(dashboard_workbook, run_tool, layout)
     zone = _zones(dashboard_workbook)[1]
     assert [run.text for run in zone.iter("run")] == ["2026"]

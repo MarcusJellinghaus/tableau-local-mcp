@@ -127,8 +127,7 @@ def _add(path: Path, **kwargs: Any) -> None:
         "target_worksheets": ["Sheet 2"],
         **kwargs,
     }
-    reply = asyncio.run(tableau_add_action(AddActionInput.model_validate(fields)))
-    assert reply.startswith("Successfully"), reply
+    asyncio.run(tableau_add_action(AddActionInput.model_validate(fields)))
 
 
 def _datasource(path: Path, name: str) -> etree._Element:
@@ -327,8 +326,7 @@ def _workbook_captions(path: Path) -> list[str]:
 def test_remove_each_type(
     four_actions: Path, name: str, schema_errors: Callable[[Path], list[str]]
 ) -> None:
-    reply = _remove(four_actions, name)
-    assert reply.startswith("Successfully removed"), reply
+    _remove(four_actions, name)
     others = [n for n in ["Filt", "Go", "SetP", "SetS"] if n != name]
     assert sorted(_workbook_captions(four_actions)) == sorted(others)
     assert schema_errors(four_actions) == []

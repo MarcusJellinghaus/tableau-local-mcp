@@ -141,14 +141,13 @@ def test_modify_add_worksheet_recreates_zones_in_schema_order(
     schema_errors: Callable[[Path], list[str]],
 ) -> None:
     _remove_child(dashboard_workbook, "zones")
-    reply = run_tool(
+    run_tool(
         tableau_modify_dashboard,
         ModifyDashboardInput,
         filepath=str(dashboard_workbook),
         dashboard_name="D",
         add_worksheet="Sheet 1",
     )
-    assert reply.startswith("✅"), reply
     assert schema_errors(dashboard_workbook) == []
 
 
@@ -158,7 +157,7 @@ def test_modify_size_recreates_size_in_schema_order(
     schema_errors: Callable[[Path], list[str]],
 ) -> None:
     _remove_child(dashboard_workbook, "size")
-    reply = run_tool(
+    run_tool(
         tableau_modify_dashboard,
         ModifyDashboardInput,
         filepath=str(dashboard_workbook),
@@ -166,7 +165,6 @@ def test_modify_size_recreates_size_in_schema_order(
         new_width=800,
         new_height=600,
     )
-    assert reply.startswith("✅"), reply
     assert schema_errors(dashboard_workbook) == []
     tags = [child.tag for child in _dashboard(dashboard_workbook)]
     assert tags.index("size") < tags.index("datasources")
@@ -249,8 +247,7 @@ def test_modify_size_makes_automatic_dashboard_fixed(
 ) -> None:
     _make_automatic(dashboard_workbook)
     reply = _modify_size(dashboard_workbook, run_tool, new_width=800, new_height=600)
-    assert reply.startswith("✅"), reply
-    assert "Size → fixed 800×600px" in reply
+    assert "Size fixed 800×600." in reply
     size = _dashboard(dashboard_workbook).find("size")
     assert size is not None
     assert {str(k): str(v) for k, v in size.attrib.items()} == {
@@ -278,8 +275,7 @@ def test_modify_only_width_keeps_fixed_height(
     dashboard_workbook: Path, run_tool: Callable[..., str]
 ) -> None:
     reply = _modify_size(dashboard_workbook, run_tool, new_width=800)
-    assert reply.startswith("✅"), reply
-    assert "Size → fixed 800×900px" in reply
+    assert "Size fixed 800×900." in reply
     size = _dashboard(dashboard_workbook).find("size")
     assert size is not None
     assert size.get("minheight") == size.get("maxheight") == "900"
@@ -303,9 +299,7 @@ def test_create_layout_is_case_insensitive(
     schema_errors: Callable[[Path], list[str]],
 ) -> None:
     path = sheet_workbook(["Amount"], ["Region"])
-    reply = _create_with_layout(path, "Vertical", run_tool)
-    assert reply.startswith("✅"), reply
-    assert "**Layout:** vertical" in reply
+    _create_with_layout(path, "Vertical", run_tool)
     assert _dashboard(path).find(".//zones//zone[@name='Sheet 1']") is not None
     assert schema_errors(path) == []
 
@@ -332,8 +326,7 @@ def test_create_on_18_1_sample_writes_no_tab_order_attribute(
     )
     assert manifest is not None
     before = etree.tostring(manifest)
-    reply = _create_with_layout(path, "vertical", run_tool)
-    assert reply.startswith("✅"), reply
+    _create_with_layout(path, "vertical", run_tool)
     dashboard = _root(path).find("./dashboards/dashboard[@name='D']")
     assert dashboard is not None
     assert dashboard.get("enable-sort-zone-taborder") is None
@@ -391,8 +384,7 @@ def test_create_title_is_first_child_of_dashboard(
     schema_errors: Callable[[Path], list[str]],
 ) -> None:
     path = sheet_workbook(["Amount"], ["Region"])
-    reply = _create_titled(path, "T", run_tool)
-    assert reply.startswith("✅"), reply
+    _create_titled(path, "T", run_tool)
     db = _dashboard(path)
     assert db[0].tag == "layout-options"
     assert _title_texts(db) == ["T"]
@@ -405,9 +397,8 @@ def test_modify_title_replaces_layout_options_title(
     schema_errors: Callable[[Path], list[str]],
 ) -> None:
     path = sheet_workbook(["Amount"], ["Region"])
-    assert _create_titled(path, "Old", run_tool).startswith("✅")
-    reply = _modify_title(path, "New", run_tool)
-    assert reply.startswith("✅"), reply
+    _create_titled(path, "Old", run_tool)
+    _modify_title(path, "New", run_tool)
     db = _dashboard(path)
     assert _title_texts(db) == ["New"]
     assert db.find("layout-options/title") is not None
@@ -422,8 +413,7 @@ def test_modify_title_removes_stray_title(
 ) -> None:
     stray = etree.SubElement(_dashboard(dashboard_workbook), "title")
     stray.text = "Stray"
-    reply = _modify_title(dashboard_workbook, "New", run_tool)
-    assert reply.startswith("✅"), reply
+    _modify_title(dashboard_workbook, "New", run_tool)
     db = _dashboard(dashboard_workbook)
     assert db.find("title") is None
     assert _title_texts(db) == ["New"]
@@ -445,14 +435,13 @@ def test_modify_add_worksheet_adds_viewpoint(
         cols=["Region"],
     )
     assert "Created worksheet" in created, created
-    reply = run_tool(
+    run_tool(
         tableau_modify_dashboard,
         ModifyDashboardInput,
         filepath=str(dashboard_workbook),
         dashboard_name="D",
         add_worksheet="Sheet 2",
     )
-    assert reply.startswith("✅"), reply
     names = [
         vp.get("name")
         for vp in _root(dashboard_workbook).iterfind(

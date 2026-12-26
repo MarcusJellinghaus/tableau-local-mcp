@@ -81,7 +81,7 @@ def _place(
     dashboard: str = "New",
     layout: str = "vertical",
 ) -> None:
-    reply = run_tool(
+    run_tool(
         tableau_create_dashboard,
         CreateDashboardInput,
         filepath=str(path),
@@ -89,7 +89,6 @@ def _place(
         layout=layout,
         worksheets=[{"worksheet_name": sheet}],
     )
-    assert reply.startswith("✅"), reply
 
 
 @pytest.mark.parametrize("layout", ["vertical", "horizontal", "custom"])
@@ -131,8 +130,7 @@ def test_modify_dashboard_hides_the_title_of_the_new_zone_only(
         dashboard_name="D",
         add_worksheet="Sheet 1",
     )
-    assert reply.startswith("✅"), reply
-    new_id = reply.split("(zone ")[1].split(")")[0]
+    new_id = reply.split("Added zone ")[1].split(".")[0]
     new = next(z for z in _zones(path, "D") if z.get("id") == new_id)
     assert new.get("show-title") == "false"
     assert existing.get("show-title") is None
@@ -154,7 +152,7 @@ def test_layout_tree_hides_the_sheet_zone_not_the_filter_card(
     )
     _hide(path, run_tool)
 
-    reply = run_tool(
+    run_tool(
         tableau_build_layout_tree,
         BuildLayoutTreeInput,
         filepath=str(path),
@@ -167,7 +165,6 @@ def test_layout_tree_hides_the_sheet_zone_not_the_filter_card(
             ],
         },
     )
-    assert reply.startswith("Successfully"), reply
     [sheet] = _sheet_zones(path, "D", "Sheet 1")
     [card] = [z for z in _zones(path, "D") if z.get("type-v2") == "filter"]
     assert sheet.get("show-title") == "false"
@@ -450,7 +447,7 @@ _TITLE_NOTE = "Title saved, but not shown (show_title=false)."
 
 
 def _create(path: Path, run_tool: RunTool, **fields: object) -> str:
-    reply = run_tool(
+    return run_tool(
         tableau_create_dashboard,
         CreateDashboardInput,
         filepath=str(path),
@@ -458,8 +455,6 @@ def _create(path: Path, run_tool: RunTool, **fields: object) -> str:
         worksheets=[{"worksheet_name": "Sheet 1"}],
         **fields,
     )
-    assert reply.startswith("✅ Created dashboard **New**"), reply
-    return reply
 
 
 def _dashboard(path: Path, name: str = "New") -> etree._Element:
@@ -540,8 +535,7 @@ def test_text_object_writes_its_formatted_text(
     dashboard_workbook: Path, run_tool: RunTool, schema_errors: SchemaErrors
 ) -> None:
     path = dashboard_workbook
-    reply = _add_object(path, run_tool, object_type="text", text_content="<b>Hi</b>")
-    assert reply.startswith("✅ Added **text** object"), reply
+    _add_object(path, run_tool, object_type="text", text_content="<b>Hi</b>")
     [zone] = [z for z in _zones(path, "D") if z.get("type-v2") == "text"]
     runs = zone.findall("formatted-text/run")
     assert [(r.text, r.get("bold")) for r in runs] == [("Hi", "true")]
@@ -577,8 +571,7 @@ def test_blank_object_with_empty_text_content_is_added(
 ) -> None:
     path = dashboard_workbook
     reply = _add_object(path, run_tool, object_type="blank", text_content="")
-    assert reply.startswith("✅ Added **blank** object"), reply
-    new_id = reply.split("**Zone ID:** ")[1].split("\n")[0]
+    new_id = reply.split("Added blank zone ")[1].split(" ")[0]
     [zone] = [z for z in _zones(path, "D") if z.get("id") == new_id]
     assert zone.get("type-v2") == "empty"
     assert zone.find("formatted-text") is None

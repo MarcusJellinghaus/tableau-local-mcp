@@ -23,6 +23,7 @@ from tableau_local_mcp.dashboard_xml import (
     _set_layout_title,
 )
 from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.replies import _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.xml_order import _zone_kind
 
@@ -64,7 +65,7 @@ async def tableau_add_dashboard_object(params: AddDashboardObjectInput) -> str:
     """Add a text, title, blank, image or web zone to a dashboard.
 
     Returns:
-        Markdown confirmation with the new zone ID.
+        One line with the new zone's id, plus a note on a zone over the edge.
 
     Raises:
         ToolFailure: If the dashboard is not found, the object type is unknown or
@@ -157,12 +158,9 @@ async def tableau_add_dashboard_object(params: AddDashboardObjectInput) -> str:
         )
 
     _store_workbook(params.filepath, tree)
-    return (
-        f"✅ Added **{obj_type}** object to dashboard **{params.dashboard_name}**\n\n"
-        f"**Zone ID:** {new_id}\n"
-        f"**Position:** ({params.x}, {params.y}) {params.w}×{params.h}\n\n"
-        f"{notes}"
-        f"**Important:** Call `tableau_save_workbook` to persist this change."
+    return _reply(
+        f"Added {obj_type} zone {new_id} to '{db.get('name', params.dashboard_name)}'.",
+        notes,
     )
 
 
@@ -190,7 +188,7 @@ async def tableau_add_dashboard_filter(params: AddDashboardFilterInput) -> str:
     """Add a quick filter zone for a worksheet field to a dashboard.
 
     Returns:
-        Markdown confirmation with the new zone ID.
+        One line with the new zone's id, plus a note on a zone over the edge.
 
     Raises:
         ToolFailure: If the dashboard or worksheet is not found; the message says why.
@@ -227,12 +225,9 @@ async def tableau_add_dashboard_filter(params: AddDashboardFilterInput) -> str:
     notes = _edge_notes([zone])
 
     _store_workbook(params.filepath, tree)
-    return (
-        f"✅ Added quick filter **{params.field_name}** to dashboard **{params.dashboard_name}**\n\n"
-        f"**Source:** {params.worksheet_name}\n"
-        f"**Zone ID:** {new_id}\n\n"
-        f"{notes}"
-        f"**Important:** Call `tableau_save_workbook` to persist."
+    return _reply(
+        f"Added filter zone {new_id} to '{db.get('name', params.dashboard_name)}'.",
+        notes,
     )
 
 
@@ -258,7 +253,7 @@ async def tableau_add_dashboard_container(params: AddDashboardContainerInput) ->
     """Add a horizontal or vertical layout container zone to a dashboard.
 
     Returns:
-        Markdown confirmation with the new zone ID.
+        One line with the new zone's id, plus a note on a zone over the edge.
 
     Raises:
         ToolFailure: If the dashboard is not found or the container type is unknown;
@@ -294,11 +289,9 @@ async def tableau_add_dashboard_container(params: AddDashboardContainerInput) ->
     notes = _edge_notes([zone])
 
     _store_workbook(params.filepath, tree)
-    return (
-        f"✅ Added **{ct}** container to **{params.dashboard_name}**\n\n"
-        f"**Zone ID:** {new_id}\n\n"
-        f"{notes}"
-        f"**Important:** Call `tableau_save_workbook` to persist."
+    return _reply(
+        f"Added container zone {new_id} to '{db.get('name', params.dashboard_name)}'.",
+        notes,
     )
 
 
@@ -332,7 +325,7 @@ async def tableau_set_dashboard_layout(params: SetDashboardLayoutInput) -> str:
     legends), else the first zone with the name.
 
     Returns:
-        Markdown list of the changes.
+        One line with the changed zone's id, plus a note on a zone over the edge.
 
     Raises:
         ToolFailure: If the dashboard or zone is not found, not exactly one of zone_id
@@ -368,31 +361,22 @@ async def tableau_set_dashboard_layout(params: SetDashboardLayoutInput) -> str:
         avail_str = ", ".join(f"id={a[0]} name={a[1]}" for a in avail[:15])
         raise ToolFailure(f"Zone '{identifier}' not found.\nAvailable: {avail_str}")
 
-    changes = []
-    if params.x is not None:
-        target_zone.set("x", str(params.x))
-        changes.append(f"X → {params.x}")
-    if params.y is not None:
-        target_zone.set("y", str(params.y))
-        changes.append(f"Y → {params.y}")
-    if params.w is not None:
-        target_zone.set("w", str(params.w))
-        changes.append(f"W → {params.w}")
-    if params.h is not None:
-        target_zone.set("h", str(params.h))
-        changes.append(f"H → {params.h}")
-
-    if not changes:
+    given = {
+        k: v
+        for k, v in zip("xywh", (params.x, params.y, params.w, params.h), strict=True)
+        if v is not None
+    }
+    if not given:
         raise ToolFailure("No layout changes specified.")
+    for key, value in given.items():
+        target_zone.set(key, str(value))
     notes = _edge_notes([target_zone])
 
     _store_workbook(params.filepath, tree)
-    return (
-        f"✅ Updated layout for zone **{identifier}** in **{params.dashboard_name}**\n\n"
-        + "\n".join(f"- {c}" for c in changes)
-        + "\n\n"
-        + notes
-        + "**Important:** Call `tableau_save_workbook` to persist."
+    return _reply(
+        f"Changed zone {target_zone.get('id', identifier)}"
+        f" on '{db.get('name', params.dashboard_name)}'.",
+        notes,
     )
 
 
@@ -430,7 +414,8 @@ async def tableau_set_dashboard_size(params: SetDashboardDeviceInput) -> str:
     """Set a dashboard's size mode to fixed, automatic or range.
 
     Returns:
-        Markdown confirmation with the new size.
+        One line with the resulting size mode; a fixed size with both sides, since a
+        side not given keeps its value.
 
     Raises:
         ToolFailure: If the dashboard is not found, the size type is unknown, or a
@@ -450,14 +435,14 @@ async def tableau_set_dashboard_size(params: SetDashboardDeviceInput) -> str:
         _check_dashboard_size("width", params.width)
         _check_dashboard_size("height", params.height)
         w, h = _set_fixed_size(size, params.width, params.height)
-        desc = f"Fixed {w}×{h}"
+        desc = f"fixed {w}×{h}"
     elif st == "automatic":
         # Remove fixed constraints
         for attr in ["maxheight", "maxwidth", "minheight", "minwidth"]:
             if attr in size.attrib:
                 del size.attrib[attr]
         size.set("sizing-mode", "automatic")
-        desc = "Automatic"
+        desc = "automatic"
     elif st == "range":
         _check_dashboard_size("min_width", params.min_width)
         _check_dashboard_size("max_width", params.max_width)
@@ -485,12 +470,9 @@ async def tableau_set_dashboard_size(params: SetDashboardDeviceInput) -> str:
         for key, value in given.items():
             size.set(key, str(value))
         size.set("sizing-mode", "range")
-        desc = "Range " + ", ".join(f"{k} {v}" for k, v in given.items())
+        desc = "range"
     else:
         raise ToolFailure("size_type must be 'fixed', 'automatic', or 'range'.")
 
     _store_workbook(params.filepath, tree)
-    return (
-        f"✅ Set dashboard size on **{params.dashboard_name}** → **{desc}**\n\n"
-        f"**Important:** Call `tableau_save_workbook` to persist."
-    )
+    return _reply(f"Set size of '{db.get('name', params.dashboard_name)}' to {desc}.")

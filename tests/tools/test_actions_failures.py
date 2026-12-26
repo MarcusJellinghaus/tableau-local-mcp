@@ -146,8 +146,7 @@ def test_url_action_without_url_is_an_error(action_workbook: Path) -> None:
 
 
 def test_duplicate_action_name_is_an_error(action_workbook: Path) -> None:
-    reply = _try_add(action_workbook, action_name="Dup")
-    assert reply.startswith("Successfully"), reply
+    _try_add(action_workbook, action_name="Dup")
     before = _snapshot(action_workbook)
     with pytest.raises(ToolFailure, match="^An action named 'dup' already exists.$"):
         _try_add(action_workbook, action_name="dup")

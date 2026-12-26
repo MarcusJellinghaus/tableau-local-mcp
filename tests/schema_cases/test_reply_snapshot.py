@@ -1,8 +1,8 @@
 """Guard test: the reply of every schema case and every ReplyCase matches a fixed snapshot.
 
 Every case runs on a file named case.twb, so a reply naming the file is the same in every
-case. The random action GUID is replaced by "<guid>", the timestamp in the name of a
-backup by "<time>". Regenerate `reply_snapshot.json`
+case. The timestamp in the name of a backup is replaced by "<time>". Regenerate
+`reply_snapshot.json`
 with `UPDATE_REPLY_SNAPSHOT=1`, review the diff, then rerun without the variable.
 """
 
@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 from schema_cases.all_cases import CASES
 from schema_cases.reply_cases_calcs import REPLY_CASES_CALCS
+from schema_cases.reply_cases_dashboards import REPLY_CASES_DASHBOARDS
 from schema_cases.reply_cases_fields import REPLY_CASES_FIELDS
 from schema_cases.reply_cases_filters import REPLY_CASES_FILTERS
 from schema_cases.reply_cases_format import REPLY_CASES_FORMAT
@@ -32,18 +33,15 @@ REPLY_CASES: list[ReplyCase] = [
     *REPLY_CASES_MARKS,
     *REPLY_CASES_FORMAT,
     *REPLY_CASES_FILTERS,
+    *REPLY_CASES_DASHBOARDS,
 ]
 
-_GUID = re.compile(r"[0-9A-Fa-f]{32}")
 _TIME = re.compile(r"\d{8}_\d{6}")
 
 
 def _normalise(reply: str) -> str:
-    """Replace the random action GUID by "<guid>" and a backup's timestamp by "<time>".
-
-    The GUID is a run of 32 hex digits, the timestamp eight digits, "_" and six digits.
-    """
-    return _TIME.sub("<time>", _GUID.sub("<guid>", reply))
+    """Replace a backup's timestamp, eight digits, "_" and six digits, by "<time>"."""
+    return _TIME.sub("<time>", reply)
 
 
 def _replies(tmp_path: Path) -> dict[str, str]:
@@ -73,12 +71,6 @@ def test_replies_match_snapshot(tmp_path: Path) -> None:
 def test_case_ids_are_unique() -> None:
     ids = [case.id for case in [*CASES, *REPLY_CASES]]
     assert len(ids) == len(set(ids))
-
-
-def test_normalise_replaces_guid() -> None:
-    assert _normalise("Action 'A' (0123456789ABCDEF0123456789abcdef).") == (
-        "Action 'A' (<guid>)."
-    )
 
 
 def test_normalise_replaces_backup_time() -> None:

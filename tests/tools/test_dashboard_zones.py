@@ -241,7 +241,7 @@ def test_zone_id_of_the_reply_works_in_set_dashboard_layout(
         x=1000,
     )
 
-    assert moved.startswith("✅"), moved
+    assert moved == f"Changed zone {zone_id} on 'D'.", moved
     reply = _analyze(run_tool, zones_workbook, dashboard_name="D")
     assert f"\n  {zone_id} worksheet Sheet 1 1000,6000 80000×80000\n" in reply, reply
 
@@ -401,18 +401,16 @@ def test_create_dashboard_reply_lists_the_zones(
 
     reply = _create(run_tool, path, layout=layout)
 
-    assert reply.startswith("✅ Created dashboard **New**"), reply
-    assert "**Zones created:**" not in reply
     lines = reply.splitlines()
-    assert _HEADER in lines
+    assert lines[:3] == [
+        "Created dashboard 'New'.",
+        _HEADER,
+        "2 container 0,0 100000×100000",
+    ], reply
     assert any(
         re.fullmatch(r" *\d+ title \(dashboard name\) 0,0 100000×6000", ln)
         for ln in lines
     ), reply
-    assert re.search(r"^2 container 0,0 100000×100000$", reply, re.MULTILINE), reply
-    assert reply.endswith(
-        "**Important:** Call `tableau_save_workbook` to persist this change."
-    )
 
 
 def test_create_dashboard_reply_shows_the_title_text(
@@ -442,7 +440,7 @@ def test_zone_id_of_the_create_reply_works_in_other_tools(
         zone_id=zone_id,
         x=1000,
     )
-    assert moved.startswith("✅"), moved
+    assert moved.startswith(f"Changed zone {zone_id} on 'New'."), moved
     removed = run_tool(
         tableau_modify_dashboard,
         ModifyDashboardInput,
@@ -450,7 +448,7 @@ def test_zone_id_of_the_create_reply_works_in_other_tools(
         dashboard_name="New",
         remove_zone_id=zone_id,
     )
-    assert f"- Removed zone {zone_id}" in removed, removed
+    assert removed == "Modified dashboard 'New'.", removed
 
 
 def test_build_layout_tree_reply_lists_the_new_zones(
@@ -469,15 +467,12 @@ def test_build_layout_tree_reply_lists_the_new_zones(
         layout_tree=layout,
     )
 
-    assert reply.startswith(
-        "Successfully built layout tree for dashboard 'D'.\n\nD 1200×900,"
-    ), reply
+    assert reply.startswith("Built layout of 'D'.\nD 1200×900,"), reply
     lines = reply.splitlines()
-    assert re.fullmatch(r"\d+ horz 0,0 100000×100000", lines[3]), reply
-    assert re.fullmatch(r"  \d+ worksheet Sheet 1 0,0 50000×100000", lines[4]), reply
-    assert re.fullmatch(r"  \d+ blank 50000,0 50000×100000", lines[5]), reply
-    assert lines[6] == ""
-    assert reply.endswith("**Important:** Call `tableau_save_workbook` to persist.")
+    assert len(lines) == 5, reply
+    assert re.fullmatch(r"\d+ horz 0,0 100000×100000", lines[2]), reply
+    assert re.fullmatch(r"  \d+ worksheet Sheet 1 0,0 50000×100000", lines[3]), reply
+    assert re.fullmatch(r"  \d+ blank 50000,0 50000×100000", lines[4]), reply
     zone_id = _sheet_zone_id(reply)
 
     moved = run_tool(
@@ -488,7 +483,7 @@ def test_build_layout_tree_reply_lists_the_new_zones(
         zone_id=zone_id,
         y=1000,
     )
-    assert moved.startswith("✅"), moved
+    assert moved.startswith(f"Changed zone {zone_id} on 'D'."), moved
     removed = run_tool(
         tableau_modify_dashboard,
         ModifyDashboardInput,
@@ -496,4 +491,4 @@ def test_build_layout_tree_reply_lists_the_new_zones(
         dashboard_name="D",
         remove_zone_id=zone_id,
     )
-    assert f"- Removed zone {zone_id}" in removed, removed
+    assert removed == "Modified dashboard 'D'.", removed
