@@ -69,6 +69,58 @@ def test_add_dependencies_goes_before_other_view_children() -> None:
     ]
 
 
+def _deps_after_two_calls(ds_xml: str, field: str) -> etree._Element:
+    ds = etree.fromstring(ds_xml)
+    info = _resolve_field_full(field, ds, "federated.1")
+    assert info is not None
+    view = etree.Element("view")
+    _add_dependencies(view, ds, [info])
+    _add_dependencies(view, ds, [info])
+    deps = view.find("datasource-dependencies")
+    assert deps is not None
+    return deps
+
+
+def test_add_dependencies_keeps_custom_sql_column_name() -> None:
+    """A '(Custom SQL Query)' column is added once, and its instance names it in full."""
+    deps = _deps_after_two_calls(
+        "<datasource name='federated.1'>"
+        "<column datatype='string' name='[Region (Custom SQL Query)]' role='dimension'"
+        " type='nominal'/></datasource>",
+        "Region",
+    )
+
+    columns = deps.findall("column")
+    assert [c.get("name") for c in columns] == ["[Region (Custom SQL Query)]"]
+    instances = deps.findall("column-instance")
+    assert len(instances) == 1
+    assert instances[0].get("column") == "[Region (Custom SQL Query)]"
+
+
+def test_add_dependencies_writes_clean_column_for_raw_connection_column() -> None:
+    """A field only in the connection gets one bracketed column with role and type."""
+    deps = _deps_after_two_calls(
+        "<datasource name='federated.1'><connection class='textscan'>"
+        "<relation name='a.csv' table='[a#csv]' type='table'><columns>"
+        "<column datatype='string' name='Segment' ordinal='0'/>"
+        "</columns></relation></connection></datasource>",
+        "Segment",
+    )
+
+    columns = deps.findall("column")
+    assert len(columns) == 1
+    assert {str(k): str(v) for k, v in columns[0].attrib.items()} == {
+        "datatype": "string",
+        "name": "[Segment]",
+        "role": "dimension",
+        "type": "nominal",
+    }
+    instances = deps.findall("column-instance")
+    assert len(instances) == 1
+    assert instances[0].get("column") == "[Segment]"
+    assert instances[0].get("name") == "[none:Segment:nk]"
+
+
 def test_worksheet_window_returns_existing_window_unchanged() -> None:
     """A sheet that has a window gets that window back, untouched."""
     root = etree.fromstring(

@@ -254,7 +254,7 @@ class SetColorPaletteInput(BaseModel):
         description=(
             "List of #RRGGBB colors (e.g., ['#1f77b4', '#ff7f0e']). Without mark_color, "
             "the first color also sets the default mark color; two or more need a field "
-            "on Color."
+            "on Color and can't come with palette_name."
         ),
     )
     mark_color: str | None = Field(
@@ -329,6 +329,8 @@ async def tableau_set_color_palette(params: SetColorPaletteInput) -> str:
                 _check_color(color)
         except ValueError as e:
             return f"Error: {e}"
+        if params.palette_name and len(custom) > 1:
+            return "Error: Give either palette_name or several custom_colors, not both."
         if params.palette_type not in _PALETTE_TYPES:
             return (
                 f"Error: Invalid palette type '{params.palette_type}'. "

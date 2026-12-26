@@ -92,6 +92,26 @@ def _new_uuid() -> str:
     return "{" + str(uuid.uuid4()).upper() + "}"
 
 
+def _dependency_column(column: etree._Element, name: str) -> etree._Element:
+    """Return the <column> a view's <datasource-dependencies> holds for ``column``.
+
+    A datasource column is copied. A raw connection column (no ``role``, name without
+    brackets, connection attributes such as ``ordinal``) becomes a clean column with
+    the bracketed ``name`` and the role and type _resolve_field_full gives it.
+
+    Returns:
+        The new ``<column>`` element, not yet attached.
+    """
+    if column.get("role"):
+        return copy.deepcopy(column)
+    clean = etree.Element("column")
+    clean.set("datatype", column.get("datatype", "string"))
+    clean.set("name", name)
+    clean.set("role", "dimension")
+    clean.set("type", column.get("type", "nominal"))
+    return clean
+
+
 def _add_dependencies(
     view: etree._Element, ds: etree._Element, infos: Iterable[dict[str, Any]]
 ) -> None:
@@ -128,9 +148,10 @@ def _add_dependencies(
     columns = {c.get("name") for c in deps.findall("column")}
     instances = {c.get("name") for c in deps.findall("column-instance")}
     for info in infos:
-        col_name = f"[{info['internal_name']}]"
+        # The column's real name: internal_name may lack " (Custom SQL Query)"
+        col_name = f"[{info['column_elem'].get('name', '').strip('[]')}]"
         if col_name not in columns:
-            deps.append(copy.deepcopy(info["column_elem"]))
+            deps.append(_dependency_column(info["column_elem"], col_name))
             columns.add(col_name)
         qname = info["qualified_name"]
         if qname not in instances:

@@ -24,6 +24,19 @@ from tableau_local_mcp.xml_helpers import (
 )
 
 
+def _set_mark_class(table: etree._Element, mark_class: str) -> None:
+    """Set the mark class of every pane; a table without a pane gets one in its <panes>.
+
+    A pane without <mark> gets one right after its <view>, where the schema has it.
+    """
+    _first_pane(table)
+    for pane in table.findall("panes/pane"):
+        mark = pane.find("mark")
+        if mark is None:
+            mark = _insert_after_last(pane, etree.Element("mark"), ("view",))
+        mark.set("class", mark_class)
+
+
 class ModifyWorksheetInput(BaseModel):
     """Input for changing a worksheet's mark type, title or shelves."""
 
@@ -97,16 +110,8 @@ async def tableau_modify_worksheet(params: ModifyWorksheetInput) -> str:
             except ValueError as e:
                 return f"Error: {e}"
 
-            mark = table.find(".//mark")
-            if mark is None:
-                # Find pane and add mark
-                panes = table.findall(".//pane")
-                if panes:
-                    mark = etree.SubElement(panes[0], "mark")
-
-            if mark is not None:
-                mark.set("class", mark_class)
-                changes.append(f"Mark type → {mark_class}")
+            _set_mark_class(table, mark_class)
+            changes.append(f"Mark type → {mark_class}")
 
         # 2. Change title
         if params.title is not None:
@@ -403,14 +408,7 @@ async def tableau_set_mark_type(params: SetMarkTypeInput) -> str:
         except ValueError as e:
             return f"Error: {e}"
 
-        # A sheet without a pane gets one inside its existing <panes>
-        _first_pane(table)
-        for pane in table.findall("panes/pane"):
-            mark_el = pane.find("mark")
-            if mark_el is None:
-                # A pane's <mark> follows its <view>
-                mark_el = _insert_after_last(pane, etree.Element("mark"), ("view",))
-            mark_el.set("class", mt)
+        _set_mark_class(table, mt)
 
         _store_workbook(params.filepath, tree)
         return (

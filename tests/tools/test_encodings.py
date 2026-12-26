@@ -190,3 +190,59 @@ def test_custom_dimension_colors_twice_leave_one_palette(
     assert len(palettes) == 1
     assert [c.text for c in palettes[0]] == ["#0000FF", "#FFFF00", "#00FFFF"]
     assert len(root.findall(".//style-rule[@element='mark']/encoding")) == 1
+
+
+def test_palette_name_with_several_custom_colors_is_an_error(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(BASE_TWB)
+    reply = run_tool(
+        tableau_set_color_palette,
+        SetColorPaletteInput,
+        filepath=str(path),
+        worksheet_name="Sheet 1",
+        palette_name="tableau10_0",
+        custom_colors=["#FF0000", "#00FF00"],
+    )
+    assert reply.startswith("Error: Give either palette_name or several"), reply
+    assert _check_path(str(path)) not in state.context.workbooks
+
+
+# Sales with a text connection whose raw column Segment has no datasource <column>
+_RAW_SEGMENT_TWB = BASE_TWB.replace(
+    "<datasource caption='Sales' inline='true' name='federated.sales' version='26.3'>",
+    "<datasource caption='Sales' inline='true' name='federated.sales' version='26.3'>"
+    "<connection class='textscan' directory='.' filename='a.csv'>"
+    "<relation name='a.csv' table='[a#csv]' type='table'><columns>"
+    "<column datatype='string' name='Segment' ordinal='0'/>"
+    "</columns></relation></connection>",
+)
+
+
+def test_raw_connection_column_gets_one_clean_dependency(
+    write_twb: Callable[[str], Path],
+    run_tool: RunTool,
+    schema_errors: Callable[[Path], list[str]],
+) -> None:
+    """A field only in the connection is placed, with one bracketed dependency column."""
+    path = write_twb(_RAW_SEGMENT_TWB)
+    for encoding_type in ("detail", "color"):
+        reply = run_tool(
+            tableau_add_encoding,
+            AddEncodingInput,
+            filepath=str(path),
+            worksheet_name="Sheet 2",
+            encoding_type=encoding_type,
+            field_name="Segment",
+        )
+        assert not reply.startswith("Error"), reply
+
+    sheet = _sheet_2(path)
+    columns = sheet.findall(
+        "table/view/datasource-dependencies/column[@name='[Segment]']"
+    )
+    assert len(columns) == 1
+    assert (columns[0].get("role"), columns[0].get("ordinal")) == ("dimension", None)
+    assert not sheet.findall(".//datasource-dependencies/column[@name='Segment']")
+    assert sheet.find("table/panes/pane/encodings/lod") is not None
+    assert schema_errors(path) == []
