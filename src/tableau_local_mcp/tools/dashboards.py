@@ -3,6 +3,10 @@
 from lxml import etree
 from pydantic import BaseModel, Field
 
+from tableau_local_mcp.action_xml import (
+    _remove_dashboard_actions,
+    _rename_dashboard_refs,
+)
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.dashboard_xml import (
     _add_viewpoint,
@@ -430,17 +434,7 @@ async def tableau_rename_dashboard(params: RenameDashboardInput) -> str:
                 win.set("name", params.new_name)
                 updated += 1
 
-        # Update actions that reference this dashboard
-        for action in root.findall(".//action"):
-            for src in action.findall(".//source"):
-                if src.get("dashboard") == params.old_name:
-                    src.set("dashboard", params.new_name)
-                    updated += 1
-            for cmd in action.findall(".//command"):
-                for p in cmd.findall("param"):
-                    if p.get("name") == "target" and p.get("value") == params.old_name:
-                        p.set("value", params.new_name)
-                        updated += 1
+        updated += _rename_dashboard_refs(root, params.old_name, params.new_name)
 
         _store_workbook(params.filepath, tree)
         return (
@@ -501,9 +495,13 @@ async def tableau_remove_dashboard(params: RemoveDashboardInput) -> str:
                     windows.remove(win)
                     break
 
+        count = _remove_dashboard_actions(root, params.dashboard_name)
+        removed_actions = f"**Removed {count} action(s).**\n\n" if count else ""
+
         _store_workbook(params.filepath, tree)
         return (
             f"✅ Removed dashboard **{params.dashboard_name}**\n\n"
+            f"{removed_actions}"
             f"**Important:** Call `tableau_save_workbook` to persist this change."
         )
     except Exception as e:

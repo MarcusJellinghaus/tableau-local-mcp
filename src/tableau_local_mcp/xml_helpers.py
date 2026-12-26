@@ -147,6 +147,16 @@ _WORKBOOK_ORDER = [
     "workbook-optimizer",
 ]
 
+# Child order of <actions>, from ActionList-ActionList-CT in twb_2026.3.0.xsd
+_ACTIONS_ORDER = [
+    "action",
+    "datasources",
+    "datasource-dependencies",
+    "nav-action",
+    "edit-group-action",
+    "edit-parameter-action",
+]
+
 # Child order of <dashboard>, from DashboardDoc-G in twb_2026.3.0.xsd
 _DASHBOARD_ORDER = [
     "layout-options",
@@ -326,36 +336,6 @@ def _table_style_rule(table: etree._Element, element: str) -> etree._Element:
         if rule.get("element") == element:
             return rule
     return etree.SubElement(style, "style-rule", element=element)
-
-
-_COMMAND_TYPES = {
-    "tsc:tsl-filter": "filter",
-    "tsc:brush": "highlight",
-    "tsc:tsl-navigate": "url",
-}
-
-
-def _action_info(action: etree._Element) -> tuple[str, str]:
-    """Return (type, url) of an action: type from its command, else type-v2/type; url from the url param.
-
-    Tableau names the action type only in the command (``tsc:tsl-filter`` etc.),
-    so the command name must not be shown as type or URL.
-
-    Returns:
-        The action type ("" if unknown) and the URL ("" if the action has none).
-    """
-    command = action.find("command")
-    name = command.get("command", "") if command is not None else ""
-    action_type = _COMMAND_TYPES.get(name) or action.get(
-        "type-v2", action.get("type", "")
-    )
-    url = ""
-    if command is not None:
-        for param in command.findall("param"):
-            if param.get("name") == "url":
-                url = param.get("value", "")
-                break
-    return action_type, url
 
 
 def _find_ws_datasource(

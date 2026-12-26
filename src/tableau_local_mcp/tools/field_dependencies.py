@@ -1,6 +1,7 @@
 """MCP tool that traces where a field is used across a workbook."""
 
 import os
+from urllib.parse import unquote
 
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -215,11 +216,13 @@ async def tableau_get_field_dependencies(params: FieldDependenciesInput) -> str:
             lines.append("")
 
         # --- Actions referencing this field ---
+        # Field mappings name their target field percent-encoded in the
+        # <link> expression (Order%20Date), so attribute text is decoded first.
         action_refs = []
         for action in root.findall(".//action"):
             for elem in action.iter():
                 for attr_val in elem.attrib.values():
-                    if _text_contains_field(str(attr_val)):
+                    if _text_contains_field(unquote(str(attr_val))):
                         action_refs.append(
                             action.get("caption", action.get("name", "?"))
                         )
