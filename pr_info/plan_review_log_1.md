@@ -29,3 +29,20 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-26
+
+**Findings**:
+
+pr_info/steps/step_5.md:69 — medium — `_action_sheets` treats a `target` param that names a dashboard as that dashboard's worksheets for every action type. For a `nav-action` the dashboard itself is the target. Step 7 (`pr_info/steps/step_7.md:66`) then removes a `nav-action` whose target dashboard still exists when that dashboard's last worksheet is removed: the action is lost, and the reply counts it as cleaned up. Resolve a `nav-action` target param that names an existing dashboard to a non-empty value (or `None`), so only a missing target sheet or dashboard removes it. Add a Step 7 test: removing the only worksheet of dashboard `D2` keeps a `nav-action` from `Sheet 1` to `D2`.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_5.md (around line 69), change `_action_sheets` so a `nav-action` whose `target` param names an existing dashboard counts that dashboard as its target, not the dashboard's worksheets. Its target set must stay non-empty, or the action must be skipped, while the dashboard exists, so only a missing target sheet or dashboard removes it. Update pr_info/steps/step_7.md (around line 66) to match. Add a Step 7 test: removing the only worksheet of dashboard `D2` keeps a `nav-action` from `Sheet 1` to `D2`, and the reply does not count that action as cleaned up.
+
+**Changes**:
+
+applied
+applied
