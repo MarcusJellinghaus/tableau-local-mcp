@@ -140,8 +140,8 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 ### Step 20: parameters — [step_20.md](./steps/step_20.md)
 
 - [x] Implementation (tests + production code)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 21: connection — [step_21.md](./steps/step_21.md)
 
