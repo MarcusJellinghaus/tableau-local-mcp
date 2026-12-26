@@ -78,7 +78,8 @@ import-linter enforces these rules (`.importlinter`).
   `tableau_query_hyper` query is checked by `_check_sql` first, then runs on a temp copy in a Hyper
   process started with `external_file_blacklist="*"` and `database_dir_whitelist=<copy's folder>`.
 - Hyper logs and extracts live in one temp folder per server, created on first use and deleted on
-  exit (`atexit`). A replaced extract is deleted at once.
+  exit (`atexit`). Each `.twbx` gets one folder in it, with one subfolder per extract. When the
+  workbook changes on disk, its whole folder is deleted at once.
 
 ## Tool list sent to clients
 

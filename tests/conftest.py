@@ -235,6 +235,28 @@ def twbx_path(tmp_path: Path) -> Path:
 
 
 @pytest.fixture
+def make_twbx() -> Callable[..., Path]:
+    """Factory: make_twbx(path, entries, twb="<workbook />") writes a .twbx and returns its path.
+
+    The zip holds `<stem>.twb` with `twb` (no .twb entry when `twb` is None), then
+    `entries` (name -> bytes) in order.
+    """
+
+    def _make(
+        path: Path, entries: dict[str, bytes], twb: str | None = "<workbook />"
+    ) -> Path:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(path, "w") as archive:
+            if twb is not None:
+                archive.writestr(f"{path.stem}.twb", twb)
+            for name, data in entries.items():
+                archive.writestr(name, data)
+        return path
+
+    return _make
+
+
+@pytest.fixture
 def credit_limit_hyper(tmp_path: Path) -> Path:
     """A .hyper with table "public"."t" whose column "Credit Limit" holds 1 to 50."""
     path = tmp_path / "credit.hyper"
