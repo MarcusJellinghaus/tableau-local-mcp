@@ -16,6 +16,7 @@ class _FlakyHyperProcess:
     starts: list[dict[str, str]] = []
 
     def __init__(self, telemetry: Any, parameters: dict[str, str]) -> None:
+        del telemetry  # HyperProcess's signature; unused by the stand-in
         type(self).starts.append(parameters)
         if len(type(self).starts) <= type(self).failures:
             raise HyperException(ContextId(0), f"start {len(type(self).starts)} failed")
