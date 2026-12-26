@@ -76,3 +76,17 @@ tasks
 
 applied
 applied
+
+## Round 4 — 2026-12-26
+
+**Findings**:
+
+`pr_info/steps/step_2.md:35` — medium — Step 2 adds `_Ref.caption`, but nothing reads it until step 3's caption match (`step_3.md:58`). That breaks the round-2 rule that a dataclass field is added in the step that first reads it. CI's vulture run (`--min-confidence 60`) likely flags the unread field on the step 2 commit (analytical, not probed). Add `caption` in step 3, together with `owner` and `key=None`.
+
+**Decisions**:
+
+dismiss
+
+**Changes**:
+
+dismiss
