@@ -38,6 +38,8 @@ class _Use:
     kind: str  # sheet, dashboard, story, datasource, formula, bin, group, set, ...
     name: str  # sheet, field, action, folder or datasource name; "" for the workbook
     place: str  # "rows", "filter", "Top N", "other: <tag>", ...
+    direct: bool = True
+    via: str = ""  # indirect only: caption of the field the place uses itself
 
 
 @dataclass(frozen=True)
@@ -242,14 +244,8 @@ def _instance_label(root: etree._Element, ds_name: str, instance: str) -> str:
     column, derivation = _instance_columns(root).get((ds_name, instance), ("", ""))
     if not column:
         return _unbracket(instance)
-    ds = next(
-        (
-            d
-            for d in root.findall("./datasources/datasource")
-            if d.get("name") == ds_name
-        ),
-        None,
-    )
+    tops = root.findall("./datasources/datasource")
+    ds = next((d for d in tops if d.get("name") == ds_name), None)
     fields = [f for f in _all_fields(ds) if f.name == column] if ds is not None else []
     if fields and fields[0].elem.get("datatype") == "table":
         return "row count"
@@ -535,28 +531,65 @@ def _scan(root: etree._Element) -> list[_Ref]:
     return scanner.refs
 
 
+def _indirect(
+    refs: list[_Ref], start: list[_Ref], target: etree._Element
+) -> list[_Use]:
+    """Return the uses a field reaches through the formulas, bins, groups and sets.
+
+    The walk follows the scanned references from each field that uses the target to the
+    fields that use it in turn, each field once, so a cycle ends. A place outside the
+    datasource fields that uses a reached field is an indirect use of the target.
+
+    Returns:
+        The indirect uses in walk order, ``via`` the caption of the reached field.
+    """
+    queue = [r.field for r in start if r.use.role == "use" and r.field is not None]
+    seen = {target, *queue}
+    found: list[_Use] = []
+    while queue:
+        elem = queue.pop(0)
+        ds = elem.getparent()
+        if ds is None:
+            continue
+        field = _field_of(ds, elem)
+        key = (ds.get("name", ""), field.name)
+        accepted = _accepted_owners(ds, field)
+        for ref in refs:
+            if ref.key != key or ref.owner not in accepted or ref.use.role != "use":
+                continue
+            if ref.field is None:
+                found.append(replace(ref.use, direct=False, via=field.caption))
+            elif ref.field not in seen:
+                seen.add(ref.field)
+                queue.append(ref.field)
+    return found
+
+
 def _find_uses(
     root: etree._Element, ds: etree._Element, elem: etree._Element
 ) -> list[_Use]:
-    """Return the direct uses of one field, parameter or set.
+    """Return the direct and indirect uses of one field, parameter or set.
 
     The field is matched by datasource, stored name and owner; only the highlight and
     URL actions, which name fields by caption, are matched by caption, in any
-    datasource. A reference inside the field's own element is no use of it.
+    datasource. A reference inside the field's own element is no use of it. The
+    indirect uses follow the same scan through the fields that use this one.
 
     Returns:
-        The uses in document order, each once.
+        The direct uses in document order, then the indirect ones, each once.
     """
     field = _field_of(ds, elem)
     key = (ds.get("name", ""), field.name)
     accepted = _accepted_owners(ds, field)
+    refs = _scan(root)
     hits = [
-        r.use
-        for r in _scan(root)
+        r
+        for r in refs
         if r.field is not elem
         and (
             (r.key == key and r.owner in accepted)
             or (r.key is None and r.caption == field.caption)
         )
     ]
-    return list(dict.fromkeys(hits))
+    direct = [r.use for r in hits]
+    return list(dict.fromkeys(direct + _indirect(refs, hits, elem)))

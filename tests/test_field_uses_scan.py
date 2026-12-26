@@ -79,7 +79,11 @@ def _uses(
         for f in _all_fields(ds)
         if f.name == name and (tag is None or f.elem.tag == tag)
     )
-    return [(u.role, u.kind, u.name, u.place) for u in _find_uses(root, ds, elem)]
+    return [
+        (u.role, u.kind, u.name, u.place)
+        for u in _find_uses(root, ds, elem)
+        if u.direct
+    ]
 
 
 def test_direct_places_with_owner() -> None:
