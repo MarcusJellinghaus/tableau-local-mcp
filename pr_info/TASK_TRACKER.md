@@ -31,9 +31,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 2: Shared set helpers, and the fixes of `tableau_add_set` and `tableau_list_sets` — [step_2.md](./steps/step_2.md)
 
-- [ ] Implementation (tests + production code)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (tests + production code)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 3: `tableau_modify_set` for manual sets, with registration and tool bookkeeping — [step_3.md](./steps/step_3.md)
 

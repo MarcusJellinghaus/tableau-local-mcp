@@ -6,13 +6,164 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.models_common import DatasourceSelector, WorkbookPath
+from tableau_local_mcp.value_keys import _bare_key, _value_key
 from tableau_local_mcp.workbook_io import (
     _parse_workbook,
     _parse_workbook_for_edit,
     _store_workbook,
 )
-from tableau_local_mcp.xml_helpers import _find_column_in_ds, _find_datasource
+from tableau_local_mcp.xml_helpers import (
+    _find_column_in_ds,
+    _find_datasource,
+    _resolve_field_full,
+)
 from tableau_local_mcp.xml_order import _insert_in_ds_order
+
+_USER = "{http://www.tableausoftware.com/xml/user}"
+
+
+def _sets(ds: etree._Element) -> list[etree._Element]:
+    """Return the sets of a datasource: its groups built as filter groups.
+
+    Returns:
+        The ``<group user:ui-builder='filter-group'>`` children, in file order.
+    """
+    return [
+        g for g in ds.findall("group") if g.get(_USER + "ui-builder") == "filter-group"
+    ]
+
+
+def _set_form(group: etree._Element) -> str:
+    """Classify the groupfilter tree of a set.
+
+    Returns:
+        "single" for one member directly under the group, "members" for a non-empty
+        union of members on one level, "mixed" for a union of members and ranges on
+        one level with at least one member, "top" for an end/order Top N by records,
+        else "other".
+    """
+    gf = group.find("groupfilter")
+    if gf is None:
+        return "other"
+    function = gf.get("function")
+    if function == "member":
+        return "single"
+    if function == "union":
+        kids = gf.findall("*")
+        if not kids or len({k.get("level") for k in kids}) != 1:
+            return "other"
+        functions = [k.get("function") for k in kids]
+        if all(f == "member" for f in functions):
+            return "members"
+        if "member" in functions and all(f in ("member", "range") for f in functions):
+            return "mixed"
+        return "other"
+    if (
+        function == "end"
+        and gf.find("groupfilter[@function='order']") is not None
+        and gf.get("units") == "records"
+    ):
+        return "top"
+    return "other"
+
+
+def _member_elems(group: etree._Element) -> list[etree._Element]:
+    """Return the member groupfilters of a "single", "members" or "mixed" set.
+
+    Returns:
+        The member groupfilters, in file order; never empty for these forms.
+    """
+    gf = group.find("groupfilter")
+    if gf is None:
+        return []
+    if gf.get("function") == "member":
+        return [gf]
+    return gf.findall("groupfilter[@function='member']")
+
+
+def _member_value(raw: str) -> str:
+    r"""Return a member without outer blanks and one outer pair of '"' or '#'.
+
+    Members compare and list by this value; an escaped ``\"`` reads as ``"``.
+
+    Returns:
+        The bare member value.
+    """
+    return _bare_key(raw.strip()).strip().replace('\\"', '"')
+
+
+def _member_datatype(ds: etree._Element, level: str, keys: list[str]) -> str:
+    """Return the datatype used to write the members of a set on ``level``.
+
+    The field's column decides; without one, the first existing key: '"' is
+    text, '#' a date, anything else a number.
+
+    Returns:
+        A Tableau datatype string.
+    """
+    info = _resolve_field_full(level, ds, ds.get("name", ""))
+    if info is not None:
+        datatype: str = info["column_elem"].get("datatype", "string")
+        return datatype
+    if not keys:
+        return "string"
+    if keys[0].startswith('"'):
+        return "string"
+    if keys[0].startswith("#"):
+        return "date"
+    return "real"
+
+
+def _write_member(
+    parent: etree._Element, level: str, value: str, datatype: str
+) -> etree._Element:
+    """Append one member groupfilter to ``parent``, keyed by the datatype.
+
+    Returns:
+        The new groupfilter.
+    """
+    member = etree.SubElement(parent, "groupfilter")
+    member.set("function", "member")
+    member.set("level", level)
+    member.set("member", _value_key(value, datatype))
+    return member
+
+
+def _ranking_expression(col: etree._Element) -> str:
+    """Return the expression a Top N set ranks by.
+
+    A calculated measure is already aggregated, so it ranks alone.
+
+    Returns:
+        The column name for a calculated field, else ``SUM(<name>)``.
+    """
+    name = col.get("name", "")
+    if col.find("calculation") is not None:
+        return name
+    return f"SUM({name})"
+
+
+def _names(items: list[str]) -> str:
+    """Join at most 10 names, then say how many more there are.
+
+    Returns:
+        ``a, b, …`` plus `` and N more`` beyond the tenth.
+    """
+    text = ", ".join(items[:10])
+    if len(items) > 10:
+        text += f" and {len(items) - 10} more"
+    return text
+
+
+def _listed(names: list[str]) -> str:
+    """Join names as ``a, b and c``.
+
+    Returns:
+        The joined names; one name alone, "" for none.
+    """
+    if len(names) <= 1:
+        return "".join(names)
+    return f"{', '.join(names[:-1])} and {names[-1]}"
 
 
 class AddSetInput(BaseModel):
@@ -80,9 +231,7 @@ def _check_unused_inputs(params: AddSetInput) -> str | None:
     }
     names = [name for name, value in top_n_inputs.items() if value]
     if params.members and names:
-        names = ["members", *names]
-        listed = f"{', '.join(names[:-1])} and {names[-1]}"
-        return f"Error: {listed} can't be combined; give only one kind."
+        return f"Error: {_listed(['members', *names])} can't be combined; give only one kind."
     return None
 
 
@@ -119,8 +268,14 @@ async def tableau_add_set(params: AddSetInput) -> str:
             return error
         ds, ds_caption = _find_datasource(tree, params.datasource_name)
 
+        existing_sets = _sets(ds)
         for grp in ds.findall("group"):
             if grp.get("caption", "").lower() == params.set_name.lower():
+                if grp in existing_sets:
+                    return (
+                        f"Error: A set named '{params.set_name}' already exists in "
+                        f"'{ds_caption}'. To change it, use tableau_modify_set."
+                    )
                 return f"Error: A set named '{params.set_name}' already exists in '{ds_caption}'."
 
         if params.top_direction not in ("top", "bottom") and not (
@@ -154,33 +309,23 @@ async def tableau_add_set(params: AddSetInput) -> str:
         group_elem.set("caption", params.set_name)
         group_elem.set("name", internal_name)
         group_elem.set("name-style", "unqualified")
-        group_elem.set(
-            "{http://www.tableausoftware.com/xml/user}ui-builder", "filter-group"
-        )
+        group_elem.set(_USER + "ui-builder", "filter-group")
 
         if params.members:
             gf_union = etree.SubElement(group_elem, "groupfilter")
             gf_union.set("function", "union")
-            gf_union.set(
-                "{http://www.tableausoftware.com/xml/user}ui-marker", "filter-group"
-            )
+            gf_union.set(_USER + "ui-marker", "filter-group")
 
-            for member_val in params.members:
-                gf_member = etree.SubElement(gf_union, "groupfilter")
-                gf_member.set("function", "member")
-                gf_member.set("level", level)
-                gf_member.set("member", f'"{member_val}"')
+            members = list(dict.fromkeys(params.members))
+            datatype = _member_datatype(ds, level, [])
+            for member_val in members:
+                _write_member(gf_union, level, member_val, datatype)
 
             set_type = "manual"
-            detail = f"Members: {', '.join(params.members)}"
+            detail = f"Members: {', '.join(members)}"
 
         elif params.top_n and by_col is not None:
-            # A calculated measure is already aggregated, so it ranks alone.
-            by_name = by_col.get("name", "")
-            if by_col.find("calculation") is not None:
-                expression = by_name
-            else:
-                expression = f"SUM({by_name})"
+            expression = _ranking_expression(by_col)
             gf_end = etree.SubElement(
                 group_elem,
                 "groupfilter",
@@ -247,14 +392,7 @@ async def tableau_list_sets(params: DatasourceSelector) -> str:
         tree = _parse_workbook(params.filepath)
         ds, ds_caption = _find_datasource(tree, params.datasource_name)
 
-        sets = []
-        for grp in ds.findall("group"):
-            ui_builder = grp.get(
-                "{http://www.tableausoftware.com/xml/user}ui-builder", ""
-            )
-            if ui_builder == "filter-group":
-                sets.append(grp)
-
+        sets = _sets(ds)
         if not sets:
             return f"No sets found in datasource '{ds_caption}'."
 
@@ -264,20 +402,13 @@ async def tableau_list_sets(params: DatasourceSelector) -> str:
             lines.append(f"### {name}")
 
             gf = s.find("groupfilter")
-            if gf is not None:
+            if _set_form(s) in ("members", "single", "mixed"):
+                values = [_member_value(m.get("member", "")) for m in _member_elems(s)]
+                lines.append("- **Type:** Manual set")
+                lines.append(f"- **Members ({len(values)}):** {_names(values)}")
+            elif gf is not None:
                 func = gf.get("function", "")
-                if func == "union":
-                    members = gf.findall("groupfilter")
-                    member_vals = [
-                        m.get("member", "?").replace('"', "") for m in members
-                    ]
-                    lines.append("- **Type:** Manual set")
-                    lines.append(
-                        f"- **Members ({len(member_vals)}):** {', '.join(member_vals[:10])}"
-                    )
-                    if len(member_vals) > 10:
-                        lines.append(f"  _(and {len(member_vals) - 10} more)_")
-                elif func == "end":
+                if func == "end":
                     count = gf.get("count", "?")
                     direction = gf.get("end", "top")
                     # Older workbooks of this tool kept field and ranking as attributes.
