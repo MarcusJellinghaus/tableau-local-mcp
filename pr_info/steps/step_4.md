@@ -14,8 +14,9 @@ following the routine in the summary. Write the tests first. One commit.
 - `src/tableau_local_mcp/hyper_engine.py` (only `_datasource_labels`)
 - `src/tableau_local_mcp/tools/workbook.py`
 - `tests/test_damaged_files.py` (new), `tests/test_save_workbook.py`,
-  `tests/test_project_dir.py`, `tests/test_twb_writer.py`, `tests/tools/test_workbook.py`,
-  `tests/tools/test_workbook_rename.py`, `tests/test_tool_failures.py`
+  `tests/test_project_dir.py`, `tests/test_server.py`, `tests/test_twb_writer.py`,
+  `tests/tools/test_workbook.py`, `tests/tools/test_workbook_rename.py`,
+  `tests/test_tool_failures.py`
 
 ## WHAT
 
@@ -45,7 +46,13 @@ Changes:
   `_save_workbook_to_disk` → `ToolFailure` (messages unchanged).
 - `_save_workbook_to_disk`: one `except OSError` around everything from
   `_read_twb_bytes(filepath)` to `os.replace`; the backup is still removed when the
-  replace fails, and the temp file in `finally`.
+  replace fails, and the temp file in `finally`. Reading the source (`_read_twb_bytes`)
+  and copying the other entries (`_write_twbx`, which calls `_twb_entry_name`) can also
+  raise the other `_UNREADABLE` types for a `.twbx` damaged on disk between read and save
+  (no zip, corrupt entry, no `.twb` entry). The same `try` gets a second clause for them:
+  `except _UNREADABLE_ARCHIVE as e: raise _unreadable(filepath, e) from e`, with
+  `_UNREADABLE_ARCHIVE = tuple(t for t in _UNREADABLE if t is not OSError)` defined next
+  to `_UNREADABLE`. `OSError` keeps its own save message (edits still in memory).
 - `twb_writer.workbook_bytes`: the two `raise ValueError(_CONTENT_CHECK_MESSAGE)` →
   `ToolFailure`. `_qname` keeps its `ValueError` (a bug, not a user error).
 
@@ -73,6 +80,7 @@ _unreadable(given, exc):
     return ToolFailure(f"Could not read '{given}': {reason}")
 save: try: data = workbook_bytes(tree, _read_twb_bytes(path)); write temp; copymode;
           _check_unchanged; backup; replace (on failure remove backup, re-raise)
+      except _UNREADABLE_ARCHIVE as e: raise _unreadable(path, e) from e
       except OSError as e: raise ToolFailure(f"Could not write '{path}': {e.strerror or e}. "
           "The workbook is unchanged and the edits are still in memory; close any "
           "program that has it open and save again.") from e
@@ -99,8 +107,18 @@ resolved path where they do today, except reading errors, which name `given`.
   from the temp file, from writing and from the backup (monkeypatch `tempfile.mkstemp`,
   `os.fsync`, `shutil.copy2`) → `ToolFailure`, cache still holds the edits; replace
   failure still removes the backup; save without changes is a normal reply; a save
-  refused because the file changed on disk discards the edits.
-- `tests/test_project_dir.py`: refused paths → `pytest.raises(ToolFailure)`.
+  refused because the file changed on disk discards the edits; a `.twbx` read and
+  edited, then overwritten on disk with bytes that are no zip (and, parametrized, with
+  a zip without a `.twb` entry) → save raises `ToolFailure` matching `Could not read`
+  and naming the file, the file on disk stays as written and no backup is left.
+- `tests/test_project_dir.py`: in `test_refusals`, only the `_list_fields` and `_save`
+  rows switch to `pytest.raises(ToolFailure)` (message checks of `_assert_refused` on the
+  exception's message); the `_query` rows stay text replies until step 5.
+  `test_no_project_folder` → `pytest.raises(ToolFailure, match="--project-dir")`.
+- `tests/test_server.py`: the failure checks on `tableau_save_workbook` and
+  `tableau_list_fields` (`startswith("Error")`, `"Error" in result`) →
+  `pytest.raises(ToolFailure)`, with `match="File not found"` where the test checks it;
+  the checks after the failed call (file on disk, no backup, cache) stay.
 - `tests/test_twb_writer.py`: the content check expects `ToolFailure`; `_qname`
   still `ValueError`.
 - `tests/tools/test_workbook.py`, `tests/tools/test_workbook_rename.py`: routine;

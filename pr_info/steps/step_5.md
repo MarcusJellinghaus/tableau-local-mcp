@@ -13,7 +13,7 @@ the routine in the summary for `tools/hyper.py`. Write the tests first. One comm
 - `src/tableau_local_mcp/tools/hyper.py`
 - `tests/test_hyper_engine.py`, `tests/tools/test_hyper.py`,
   `tests/tools/test_hyper_extracts.py`, `tests/test_mcp_client.py`,
-  `tests/test_damaged_files.py`, `tests/test_tool_failures.py`
+  `tests/test_damaged_files.py`, `tests/test_project_dir.py`, `tests/test_tool_failures.py`
 
 ## WHAT
 
@@ -95,6 +95,11 @@ Probe first: how Hyper writes the path in its message (quotes, slashes) for a da
   containing the server temp folder (`hyper_engine._server_temp_dir()`).
 - `tests/test_mcp_client.py::test_log_file_holds_no_tool_parameters`: the failing query
   now gives `isError` true; its message check and the log checks stay.
+- `tests/test_project_dir.py`: `test_resolve_hyper_path_keeps_crafted_entry_inside`
+  unpacks the tuple (`hyper_path, entry = _resolve_hyper_path(...)`) and asserts the
+  entry is the crafted entry name; the `_query` rows of `test_refusals` switch to
+  `pytest.raises(ToolFailure)`, with the `_assert_refused` checks on the exception's
+  message.
 - `tests/test_tool_failures.py`: remove `hyper`; add a row with `{"filepath":
   "missing.hyper"}` for `tableau_list_hyper_tables`, expecting `File not found`.
 

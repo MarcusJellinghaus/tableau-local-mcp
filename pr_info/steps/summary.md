@@ -77,7 +77,13 @@ specified." and "No format changes specified." count as "No changes specified" â
   module step deletes its own entries; step 13 deletes the empty set.
 
 `tests/test_failed_calls.py` accepts a raised `ToolFailure` or an `Error` reply from
-step 2 on; step 14 drops the `Error` alternative.
+step 2 on; step 14 drops the `Error` alternative. The same transitional outcome applies
+from step 2 on to the other test sets that run failing calls of tools from several
+modules in one test: `tests/test_project_dir.py::test_all_tools_with_a_filepath_refuse_outside_paths`,
+`tests/test_xml_helpers.py::test_name_only_a_copy_uses_is_an_error_and_changes_nothing`
+and the dashboards, dashboard_tree and annotations rows of `tests/test_name_lookups.py`.
+Their message checks run on the `ToolFailure` message or on the reply. Step 14 drops the
+`Error` alternative there too.
 
 ### Transitional state (steps 3â€“13)
 

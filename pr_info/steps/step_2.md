@@ -4,13 +4,15 @@
 
 Read `pr_info/steps/summary.md`, then implement this step (`pr_info/steps/step_2.md`):
 add `tests/test_tool_failures.py` with the source scan, the client-session failure table
-and the temporary `_NOT_CONVERTED` set, and make `tests/test_failed_calls.py` accept a
-raised `ToolFailure`. Tests only, no source change. One commit.
+and the temporary `_NOT_CONVERTED` set, and make `tests/test_failed_calls.py` and the
+multi-module test sets listed below accept a raised `ToolFailure`. Tests only, no source
+change. One commit.
 
 ## WHERE
 
 - `tests/test_tool_failures.py` (new)
 - `tests/test_failed_calls.py`
+- `tests/test_project_dir.py`, `tests/test_xml_helpers.py`, `tests/test_name_lookups.py`
 
 ## WHAT
 
@@ -54,6 +56,16 @@ def test_every_converted_module_has_a_client_case() -> None: ...
   `reply is None or reply.startswith("Error")` (the `Error` alternative goes in step 14);
   otherwise `reply == expected`. The cache check stays as it is. The setup calls stay as
   they are.
+- The same transitional outcome for the other test sets that run failing calls of tools
+  from several modules: `tests/test_project_dir.py::test_all_tools_with_a_filepath_refuse_outside_paths`,
+  `tests/test_xml_helpers.py::test_name_only_a_copy_uses_is_an_error_and_changes_nothing`
+  and the dashboards, dashboard_tree and annotations rows of
+  `tests/test_name_lookups.py` (`test_not_found_lists_nameless_worksheet`,
+  `test_name_with_apostrophe`). Each call gives a text: the `ToolFailure` message when the
+  tool raised, else the reply, which must start with `Error`. The existing message checks
+  (project folder named, `Worksheet '…' not found.`, `Available: …`) run on that text; a
+  whole-reply comparison compares the text without the `Error: ` prefix. Success rows stay
+  as they are. The `Error` alternative goes in step 14.
 
 ## ALGORITHM
 
@@ -78,5 +90,8 @@ Scan tests fail with the list of `file:line` entries found.
   scan covers only the core modules, which already pass; the coverage test passes with an
   empty table.
 - `tests/test_failed_calls.py` as above.
+- `tests/test_project_dir.py`, `tests/test_xml_helpers.py`, `tests/test_name_lookups.py`:
+  the listed tests accept a raised `ToolFailure` or an `Error` reply, as above; they pass
+  before and after each module step.
 
 Slow or integration tests: none.
