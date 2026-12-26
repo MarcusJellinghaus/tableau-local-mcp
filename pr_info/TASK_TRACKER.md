@@ -133,9 +133,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 19: sets — [step_19.md](./steps/step_19.md)
 
-- [ ] Implementation (tests + production code)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (tests + production code)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 20: parameters — [step_20.md](./steps/step_20.md)
 

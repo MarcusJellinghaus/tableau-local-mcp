@@ -2,7 +2,7 @@
 
 from schema_cases.schema_case import Case
 
-from tableau_local_mcp.tools import formatting, groups_bins
+from tableau_local_mcp.tools import formatting, groups_bins, sets
 
 CASES = [
     Case(
@@ -32,5 +32,48 @@ CASES = [
         formatting.FormatFieldInput,
         {"field_name": "Amount", "format_string": "$#,##0"},
         xpath="//column[@name='[Amount]'][@default-format='*$#,##0']",
+    ),
+    Case(
+        "add_set-manual",
+        sets.tableau_add_set,
+        sets.AddSetInput,
+        {"set_name": "S", "field_name": "region", "members": ["East", "West"]},
+        xpath=(
+            "//group[@caption='S']/groupfilter[@function='union']"
+            "/groupfilter[@function='member'][@level='[Region]'][@member='\"West\"']"
+        ),
+    ),
+    Case(
+        "add_set-top_5_by_amount",
+        sets.tableau_add_set,
+        sets.AddSetInput,
+        {
+            "set_name": "Top",
+            "field_name": "Region",
+            "top_n": 5,
+            "top_by_field": "Amount",
+        },
+        xpath=(
+            "//group[@caption='Top']"
+            "/groupfilter[@function='end'][@count='5'][@end='top'][@units='records']"
+            "/groupfilter[@function='order'][@expression='SUM([Amount])']"
+            "/groupfilter[@function='level-members'][@level='[Region]']"
+        ),
+    ),
+    Case(
+        "add_set-bottom_3_by_calculation",
+        sets.tableau_add_set,
+        sets.AddSetInput,
+        {
+            "set_name": "Bottom",
+            "field_name": "Region",
+            "top_n": 3,
+            "top_direction": "bottom",
+            "top_by_field": "Profit Ratio",
+        },
+        xpath=(
+            "//group[@caption='Bottom']/groupfilter[@end='bottom']"
+            "/groupfilter[@expression='[Calculation_1]']"
+        ),
     ),
 ]
