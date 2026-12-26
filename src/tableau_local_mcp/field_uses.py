@@ -365,12 +365,20 @@ class _Scanner:
             (place, role), or None for an element that sets no place.
         """
         tag = str(elem.tag)
+        if tag in ("currentDeltas", "capturedDeltas"):
+            return "story point value", "use"
         parent = elem.getparent()
         if parent is not None and parent.tag == "encodings":
             return _ENCODINGS.get(tag, tag), "use"
         if tag == "zone":
             zone = _ZONES.get(elem.get("type-v2", ""))
-            return (zone, "use") if zone is not None else None
+            if zone is None:
+                return None
+            layout = next(elem.iterancestors("devicelayout"), None)
+            if layout is not None:
+                device = layout.get("name", "device").lower()
+                zone = f"{zone} in the {device} layout"
+            return zone, "use"
         if ctx.kind == "action" and tag in _ACTION_TAGS:
             action = _action_place(elem)
             return (action, "use") if action is not None else None
@@ -463,7 +471,8 @@ class _Scanner:
                 place = f"other: {elem.tag}"
             role = "use"
         if (
-            attr == "expression"
+            place != "story point value"
+            and attr == "expression"
             and elem.tag == "groupfilter"
             and next(elem.iterancestors("filter"), None) is not None
         ):
