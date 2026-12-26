@@ -39,6 +39,7 @@ A path outside the project folder gets the path message first, in every tool.
 
 Created:
 - `tests/test_workbook_io.py`: `_check_path` type checks, a `DEMO.TWB` entry inside a `.twbx`
+- `tests/test_models_common.py`: `WorkbookPath` strips the path
 
 Modified:
 - `src/tableau_local_mcp/workbook_io.py`: type check in `_check_path`, `_WORKBOOK_TYPES`,
@@ -54,7 +55,7 @@ Modified:
 - `tests/test_project_dir.py`: all-tools type test, no-validator test
 - `tests/test_hyper_engine.py`: `_check_path` on a `.hyper` passes `_HYPER_TYPES`; a
   `Data/X.HYPER` entry is found by `_extract_names`
-- `tests/tools/test_workbook.py`: edit and save under `UPPER.TWBX`; `WorkbookPath` strips the path
+- `tests/tools/test_workbook.py`: edit and save under `UPPER.TWBX`
 - `tests/tools/test_hyper.py`: `tableau_list_hyper_tables` accepts `.HYPER`
 - `tests/test_mcp_client.py`: validation error through an empty `filepath`
 - `docs/architecture/architecture.md`: data flow, the type check

@@ -15,7 +15,7 @@ whole suite pass. One commit for the step.
   `groups_bins.py` (2), `hyper.py` (3), `parameters.py` (3), `sets.py` (3), `tooltips.py` (2),
   `workbook.py` (2), `worksheets_create.py` (1), `worksheets_manage.py` (1)
 - Tests: `tests/test_project_dir.py`, `tests/tools/test_workbook.py`, `tests/tools/test_hyper.py`,
-  `tests/test_mcp_client.py`
+  `tests/test_models_common.py` (new), `tests/test_mcp_client.py`
 
 ## WHAT
 
@@ -64,7 +64,8 @@ every workbook tool.
   - `tests/tools/test_hyper.py`: a Hyper tool accepts `.HYPER`: copy `session_credit_hyper` to `tmp_path / "CREDIT.HYPER"`;
     `tableau_list_hyper_tables(HyperFileInput.model_validate({"filepath": "CREDIT.HYPER"}))`
     lists table `t`
-  - `tests/tools/test_workbook.py`: a model without `str_strip_whitespace` strips the path:
+  - `tests/test_models_common.py` (new, mirrors `models_common.py`): a model without
+    `str_strip_whitespace` strips the path through `WorkbookPath`:
     `SetDatasourceCaptionInput.model_validate({"filepath": " a.twb ", ...}).filepath == "a.twb"`
 - `tests/test_mcp_client.py`: `test_validation_error_reaches_client` sends `{"filepath": ""}`.
 - Must keep passing: `test_rename_strips_the_filepath`, `tests/test_tool_snapshot.py`.
