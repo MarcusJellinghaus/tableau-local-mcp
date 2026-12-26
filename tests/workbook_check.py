@@ -115,16 +115,33 @@ def _names(root: etree._Element, path: str) -> list[str]:
 
 
 def _name_problems(root: etree._Element) -> list[str]:
-    """Names and ids that must be unique, and sheets and windows that belong together."""
-    sheets = _names(root, "worksheets/worksheet") + _names(root, "dashboards/dashboard")
-    problems = _duplicates("sheet or dashboard name", sheets)
+    """Names and ids that must be unique, and sheets and windows that belong together.
+
+    Tableau tells sheet names apart ignoring case, and finds a sheet's window by its class
+    and name, so each worksheet and dashboard needs exactly one window of its own class.
+    """
+    worksheets = _names(root, "worksheets/worksheet")
+    dashboards = _names(root, "dashboards/dashboard")
+    sheets = worksheets + dashboards
+    problems = _duplicates("sheet or dashboard name", (n.lower() for n in sheets))
     problems += _duplicates("uuid", (s.get("uuid") for s in root.iter("simple-id")))
     problems += _duplicates("datasource", _names(root, "datasources/datasource"))
     for datasource in root.findall("datasources/datasource"):
         problems += _duplicates("field", _names(datasource, "column"))
-    windows = set(_names(root, "windows/window"))
-    problems += [f"no window for sheet: {n}" for n in sorted(set(sheets) - windows)]
-    problems += [f"window without a sheet: {n}" for n in sorted(windows - set(sheets))]
+    own = {("worksheet", n) for n in worksheets} | {
+        ("dashboard", n) for n in dashboards
+    }
+    # A window without a class gets "", so the pairs stay sortable and match no sheet.
+    windows = Counter(
+        (w.get("class", ""), w.get("name", "")) for w in root.findall("windows/window")
+    )
+    problems += [f"no window for sheet: {n}" for _, n in sorted(own - windows.keys())]
+    problems += [
+        f"{k} windows for sheet: {n}" for (_, n), k in sorted(windows.items()) if k > 1
+    ]
+    problems += [
+        f"window without a sheet: {n}" for _, n in sorted(windows.keys() - own)
+    ]
     thumbnails = set(_names(root, "thumbnails/thumbnail")) - set(sheets)
     problems += [f"thumbnail without a sheet: {n}" for n in sorted(thumbnails)]
     return problems

@@ -296,6 +296,54 @@ def test_dashboard_damage_is_found(
     assert any(problem in text for text in problems), problems
 
 
+DASH_WINDOW = "<window class='dashboard' name='Dash'"
+SECOND_DASH_WINDOW = (
+    "<window class='dashboard' name='Dash'>"
+    "<simple-id uuid='{33333333-3333-4333-8333-333333333333}' /></window>"
+)
+
+
+@pytest.mark.parametrize(
+    ("replacements", "problems"),
+    [
+        (
+            [(DASH_WINDOW, "<window class='worksheet' name='Dash'")],
+            ["no window for sheet: Dash", "window without a sheet: Dash"],
+        ),
+        (
+            [("</windows>", f"{SECOND_DASH_WINDOW}</windows>")],
+            ["2 windows for sheet: Dash"],
+        ),
+        (
+            [
+                ("<dashboard name='Dash'", "<dashboard name='SHEET 1'"),
+                (DASH_WINDOW, "<window class='dashboard' name='SHEET 1'"),
+            ],
+            ["duplicate sheet or dashboard name: sheet 1"],
+        ),
+        (
+            # A worksheet whose window became a dashboard's, beside a dashboard that
+            # differs from it only in case
+            [
+                ("<window class='worksheet'", "<window class='dashboard'"),
+                ("<dashboard name='Dash'", "<dashboard name='sheet 1'"),
+                (DASH_WINDOW, "<window class='dashboard' name='sheet 1'"),
+            ],
+            [
+                "no window for sheet: Sheet 1",
+                "duplicate sheet or dashboard name: sheet 1",
+            ],
+        ),
+    ],
+)
+def test_window_and_case_damage_is_found(
+    damage_rich: Damage, replacements: list[tuple[str, str]], problems: list[str]
+) -> None:
+    found = check_workbook(damage_rich(*replacements))
+    for problem in problems:
+        assert any(problem in text for text in found), found
+
+
 @pytest.mark.parametrize(
     "formula",
     [
