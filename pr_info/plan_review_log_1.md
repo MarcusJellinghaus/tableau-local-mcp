@@ -19,3 +19,20 @@ tasks
 applied
 applied
 applied
+
+## Round 2 — 2026-12-26
+
+**Findings**:
+
+`src/tableau_local_mcp/server.py:55` (not changed by pr_info/steps/step_1.md:39) — low — The `--project-dir` help text still says "the server reads and writes files only inside it". Once `--log-file` exists that is no longer true. Step 1 adds the write exception to the `--log-file` help but not to `--project-dir`'s, and step 3 changes only the README and the architecture doc.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_1.md (around line 39), add a change to the `--project-dir` help text in src/tableau_local_mcp/server.py (line ~55): note the `--log-file` exception, e.g. "the server reads and writes files only inside it, except the log file given by --log-file".
+
+**Changes**:
+
+applied
+applied
