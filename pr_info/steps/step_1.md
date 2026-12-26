@@ -28,8 +28,7 @@ class CustomSqlInput(BaseModel):
     )
 
 async def tableau_list_custom_sql(params: CustomSqlInput) -> str:
-    """List the Custom SQL queries of a workbook in full, per datasource. Initial SQL, which
-    Tableau runs when it connects, is listed with its length only.
+    """List the Custom SQL queries of a workbook in full, per datasource. Initial SQL, which Tableau runs when it connects, is listed with its length only.
 
     Args: ...
     Returns: ...
@@ -62,7 +61,8 @@ Text edits only:
 - Imports: `Field` from `pydantic`; `_real_connections` from
   `tableau_local_mcp.datasource_info`. Drop `os` if it is no longer used.
 - The client sees the docstring without its Args/Returns sections (`app._client_description`).
-  The text above them must therefore be exactly the two sentences of the issue.
+  The text above them must therefore be exactly the two sentences of the issue, on a single
+  summary line: a summary wrapped over two lines fails ruff D205, and E501 is ignored.
 
 ## ALGORITHM
 
@@ -120,7 +120,8 @@ Initial SQL line, with ` (label)` only when the label isn't empty:
 4. **Only Initial SQL** on a non-federated connection: reported without brackets, not "No
    Custom SQL".
 5. **Nothing found** (a table relation only, an empty `<relation type='text'/>` whose text is
-   `None`, plus a `Parameters` datasource): the reply is exactly
+   `None`, a connection with `one-time-sql=''` and a whitespace-only `initial-sql='  '`, plus a
+   `Parameters` datasource): the reply is exactly
    `No Custom SQL or Initial SQL found.`
 6. **Both Initial SQL attributes on one connection**, with different values
    (`one-time-sql='SET ROLE a'`, `initial-sql='SET ROLE b'`):
