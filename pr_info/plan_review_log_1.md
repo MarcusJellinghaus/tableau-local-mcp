@@ -32,3 +32,27 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-26
+
+**Findings**:
+
+pr_info/steps/step_2.md:57 — high — The prescribed imports `import cases_worksheets` and `from schema_case import BASE_TWB, Case` fail mypy strict. `pyproject.toml` sets `mypy_path = ["src", "tests"]` with `explicit_package_bases`, so mypy names these files `schema_cases.cases_worksheets` and `schema_cases.schema_case` and can't resolve the bare names (`import-not-found`). This conclusion is analytical (not run). Every later case file inherits the pattern. Use `from schema_cases.schema_case import …` / `from schema_cases import cases_worksheets` instead: `tests/` is on `sys.path` through `tests/conftest.py`, and mypy resolves the same names.
+pr_info/steps/summary.md:127 — medium — The at-risk list for the 600-line rule leaves out `formatting.py` (500 lines) and `encodings.py` (467), which the issue names as close to the limit. `formatting.py` grows in steps 6, 7 and 17. `encodings.py` grows in steps 5, 9 and 10, where step 10 adds four palette forms plus `_workbook_palette`. Add both files to the list and give those steps the same fallback note.
+pr_info/steps/step_10.md:84 — medium — "`encodings.py` stays well below 600" has no basis. The file is at 467 lines before steps 5, 9 and 10 add legend cards, the encoding tag map, aggregation checks and four palette forms. Replace the claim with the summary's move rule, e.g. `tableau_set_color_palette` moves to a new `tools/color_palette.py`.
+pr_info/steps/step_26.md:18 — medium — One commit adds cases for about 29 tools across three or more case files. It may also need production fixes, plus the completeness test. That breaks "one step = one commit, one fix-and-commit cycle". Split it into (a) datasource and worksheet cases, (b) dashboard and action cases, and (c) the completeness test with any leftover tools.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_2.md near line 57, replace the bare imports `import cases_worksheets` and `from schema_case import BASE_TWB, Case` with package-qualified ones: `from schema_cases import cases_worksheets` and `from schema_cases.schema_case import BASE_TWB, Case`. mypy (mypy_path=[src, tests], explicit_package_bases) and pytest (tests/ on sys.path through conftest.py) both resolve these names. Apply the same import pattern in every later step that adds or imports a schema case file.
+- In pr_info/steps/summary.md near line 127, add `formatting.py` (500 lines) and `encodings.py` (467 lines) to the 600-line at-risk list. Add the move-rule fallback note to the steps that grow them: steps 6, 7 and 17 for formatting.py, steps 5, 9 and 10 for encodings.py.
+- In pr_info/steps/step_10.md near line 84, replace the unfounded claim "`encodings.py` stays well below 600" with the summary's move rule. Name the target explicitly: if encodings.py would pass 600 lines, `tableau_set_color_palette` and `_workbook_palette` move to a new `tools/color_palette.py`.
+
+**Changes**:
+
+applied
+applied
+applied
+applied
