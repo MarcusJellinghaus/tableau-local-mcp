@@ -12,6 +12,7 @@ from tableau_local_mcp.formula_fields import (
     _NewField,
     _prepare_new_field,
     _resolve_formula,
+    _shown_formula,
     _unique_internal_name,
 )
 
@@ -350,6 +351,75 @@ def test_unclosed_bracket_is_an_error() -> None:
     assert _error("SUM([Amount") == (
         f"Unclosed bracket at position 5 of the formula. {_HINT}"
     )
+
+
+def _shown(formula: str, root: etree._Element | None = None) -> str:
+    root = _workbook() if root is None else root
+    return _shown_formula(root, _ds(root, "federated.sales"), formula)
+
+
+def test_shown_formula_uses_captions() -> None:
+    assert (
+        _shown("IF [Calculation_Amount_incl__VAT] > 1000 THEN 1 END")
+        == "IF [Amount incl. VAT] > 1000 THEN 1 END"
+    )
+
+
+def test_shown_formula_keeps_names_without_caption_and_unknown_references() -> None:
+    assert _shown("[Amount] + [Nope]") == "[Amount] + [Nope]"
+
+
+def test_shown_formula_shows_the_table_object_by_caption() -> None:
+    assert _shown(f"COUNT({_TABLE})") == "COUNT([demo.csv])"
+
+
+def test_shown_formula_keeps_internal_name_of_an_ambiguous_caption() -> None:
+    root, _ = _sales_with(
+        _calc("C1", "[Calculation_1]") + _calc("C1", "[Calculation_2]")
+    )
+    formula = "[Calculation_1] + [Calculation_2]"
+    assert _shown(formula, root) == formula
+
+
+def test_shown_formula_keeps_internal_name_when_the_caption_leads_elsewhere() -> None:
+    root, _ = _sales_with(_calc("Amount", "[Calculation_Amount]"))
+    assert _shown("[Calculation_Amount] - [Amount]", root) == (
+        "[Calculation_Amount] - [Amount]"
+    )
+
+
+def test_shown_formula_escapes_a_caption_with_closing_bracket() -> None:
+    root, _ = _sales_with(_calc("Size [cm]", "[Calculation_Size]"))
+    assert _shown("[Calculation_Size] * 2", root) == "[Size [cm]]] * 2"
+
+
+def test_shown_formula_other_datasource_and_parameter() -> None:
+    stored = (
+        "[federated.targets].[Calculation_2] - [Parameters].[Parameter 1]"
+        " + [federated.targets].[Target] + [sqlproxy.pub].[Calculation_9]"
+    )
+    assert _shown(stored) == (
+        "[Targets].[Goal] - [Parameters].[Rate] + [Targets].[Target]"
+        " + [Published].[Profit Ratio]"
+    )
+
+
+def test_shown_formula_leaves_strings_and_comments_unchanged() -> None:
+    stored = (
+        "// [Calculation_Amount_incl__VAT]\n"
+        "'[Calculation_Amount_incl__VAT]' + [Calculation_Amount_incl__VAT]"
+        ' /* [Calculation_Amount_incl__VAT] */ + "[Calculation_Amount_incl__VAT]"'
+    )
+    assert _shown(stored) == (
+        "// [Calculation_Amount_incl__VAT]\n"
+        "'[Calculation_Amount_incl__VAT]' + [Amount incl. VAT]"
+        ' /* [Calculation_Amount_incl__VAT] */ + "[Calculation_Amount_incl__VAT]"'
+    )
+
+
+def test_shown_formula_of_an_unreadable_formula_is_unchanged() -> None:
+    stored = "[Calculation_Amount_incl__VAT] + 'open"
+    assert _shown(stored) == stored
 
 
 def _add_column(ds: etree._Element, caption: str, name: str) -> None:

@@ -277,6 +277,71 @@ def _resolve_formula(
     return "".join(texts), warnings
 
 
+def _stored_field(
+    root: etree._Element, ds: etree._Element, ref: str
+) -> tuple[str, _Field] | None:
+    """Find the field a stored reference names, by exact stored name.
+
+    The whole chain is looked up in ``ds`` first; then its first part as the exact
+    internal name of another datasource and the rest as a stored name in it.
+
+    Returns:
+        The prefix to show (the other datasource's escaped caption or name and a
+        dot, or "") and the field; None when no field has that stored name.
+    """
+    for field in _known_fields(ds):
+        if field.name == ref:
+            return "", field
+    names = _chain_names(ref)
+    if len(names) < 2:
+        return None
+    wanted, rest = _unbracket(names[0]), ".".join(names[1:])
+    for other in root.findall("./datasources/datasource"):
+        if other is ds or other.get("name") != wanted:
+            continue
+        for field in _known_fields(other):
+            if field.name == rest:
+                return _escape_name(_ds_label(other)) + ".", field
+    return None
+
+
+def _shown_ref(root: etree._Element, ds: etree._Element, ref: str) -> str:
+    """Return a stored reference by caption when the caption resolves to its field.
+
+    Returns:
+        The reference by caption, or ``ref`` unchanged.
+    """
+    found = _stored_field(root, ds, ref)
+    if found is None:
+        return ref
+    prefix, field = found
+    shown = prefix + _escape_name(field.caption)
+    try:
+        back = _resolve_ref(root, ds, shown)
+    except ToolFailure:
+        return ref
+    return shown if back == ref else ref
+
+
+def _shown_formula(root: etree._Element, ds: etree._Element, formula: str) -> str:
+    """Return the formula with references by caption where each leads back to its field.
+
+    Text outside references stays unchanged. A reference whose caption is ambiguous or
+    names another field keeps its stored name, so the result resolves to the stored
+    formula again.
+
+    Returns:
+        The formula to show; a stored formula that can't be split unchanged.
+    """
+    try:
+        pieces = _split_formula(formula)
+    except ToolFailure:
+        return formula
+    return "".join(
+        _shown_ref(root, ds, text) if kind == "ref" else text for kind, text in pieces
+    )
+
+
 def _sanitize_field_name(name: str) -> str:
     """Convert a display name to a Tableau internal column name.
 

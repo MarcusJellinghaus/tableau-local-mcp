@@ -11,8 +11,9 @@ from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from workbook_check import check_workbook
 
+from tableau_local_mcp.models_common import DatasourceSelector
 from tableau_local_mcp.tools import calc_fields as cf
-from tableau_local_mcp.tools import workbook
+from tableau_local_mcp.tools import groups_bins, workbook
 from tableau_local_mcp.workbook_io import _parse_workbook
 
 DS = "federated.07fu49913oy1311csguh715cu05l"
@@ -269,3 +270,52 @@ def test_datasource_without_physical_fields_writes_unknown_references_with_warni
         "[Sales]. They are written as given.\n\n"
         "**Important:** Call `tableau_save_workbook` to persist this change to disk."
     )
+
+
+def _listed(run_tool: Run, path: Path) -> str:
+    return run_tool(
+        cf.tableau_list_calculated_fields, DatasourceSelector, filepath=str(path)
+    )
+
+
+def test_listed_formula_uses_captions_and_works_as_input(
+    sample: Callable[..., Path], run_tool: Run
+) -> None:
+    path = sample()
+    _add(run_tool, path, "Amount incl. VAT", "[Amount] * 1.19")
+    _add(
+        run_tool,
+        path,
+        "Large order",
+        'IF [Amount incl. VAT] > 1000 THEN "large" ELSE "small" END',
+        datatype="string",
+    )
+
+    shown = 'IF [Amount incl. VAT] > 1000 THEN "large" ELSE "small" END'
+    listed = _listed(run_tool, path)
+    assert f"### Large order\n- **Type:** string\n- **Formula:** `{shown}`" in listed
+
+    _add(run_tool, path, "Large order again", shown, datatype="string")
+    assert _formula(path, "Large order again") == _formula(path, "Large order")
+
+
+def test_listed_bin_formula_uses_the_caption(
+    sample: Callable[..., Path], run_tool: Run
+) -> None:
+    path = sample()
+    _add(run_tool, path, "Amount incl. VAT", "[Amount] * 1.19")
+    run_tool(
+        groups_bins.tableau_add_bin,
+        groups_bins.AddBinInput,
+        filepath=str(path),
+        field_name="Amount incl. VAT",
+        bin_size=100,
+    )
+    assert _formula(path, "Amount incl. VAT (bin)") == "[Calculation_Amount_incl__VAT]"
+
+    listed = _listed(run_tool, path)
+    assert (
+        "### Amount incl. VAT (bin)\n- **Type:** integer\n"
+        "- **Formula:** `[Amount incl. VAT]`"
+    ) in listed
+    assert "[Calculation_Amount_incl__VAT]" not in listed

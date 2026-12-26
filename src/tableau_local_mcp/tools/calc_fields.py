@@ -6,7 +6,7 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
-from tableau_local_mcp.formula_fields import _prepare_new_field
+from tableau_local_mcp.formula_fields import _prepare_new_field, _shown_formula
 from tableau_local_mcp.models_common import DatasourceSelector, WorkbookPath
 from tableau_local_mcp.workbook_io import (
     _parse_workbook,
@@ -66,7 +66,8 @@ async def tableau_list_calculated_fields(params: DatasourceSelector) -> str:
             elif calc_attr:
                 formula = calc_attr
             dtype = col.get("datatype", "?")
-            calcs.append((name, dtype, formula.strip()))
+            shown = _shown_formula(tree.getroot(), ds, formula.strip())
+            calcs.append((name, dtype, shown))
 
     if not calcs:
         return f"No calculated fields found in datasource '{ds_caption}'."
