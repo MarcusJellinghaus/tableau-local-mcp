@@ -4,6 +4,13 @@ from lxml import etree
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from tableau_local_mcp.action_xml import (
+    _action_sheets,
+    _check_sheet_rename,
+    _remove_sheet_refs,
+    _rename_sheet_refs,
+    _workbook_actions,
+)
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.workbook_io import (
     _parse_workbook,
@@ -131,12 +138,18 @@ async def tableau_rename_worksheet(params: RenameWorksheetInput) -> str:
         if target_ws is None:
             available = [ws.get("name", "?") for ws in root.findall(".//worksheet")]
             return (
-                f"Worksheet '{old_name}' not found. Available: {', '.join(available)}"
+                f"Error: Worksheet '{old_name}' not found."
+                f" Available: {', '.join(available)}"
             )
 
         for ws in root.findall(".//worksheet"):
             if ws.get("name", "").lower() == new_name.lower() and ws is not target_ws:
                 return f"Error: A worksheet named '{new_name}' already exists."
+
+        try:
+            _check_sheet_rename(root, old_name, new_name)
+        except ValueError as e:
+            return f"Error: {e}"
 
         ref_count = 0
 
@@ -151,15 +164,7 @@ async def tableau_rename_worksheet(params: RenameWorksheetInput) -> str:
                 zone.set("param", new_name)
                 ref_count += 1
 
-        for action in root.findall(".//action"):
-            for source in action.findall(".//source"):
-                if source.get("worksheet") == old_name:
-                    source.set("worksheet", new_name)
-                    ref_count += 1
-            for target in action.findall(".//target"):
-                if target.get("worksheet") == old_name:
-                    target.set("worksheet", new_name)
-                    ref_count += 1
+        ref_count += _rename_sheet_refs(root, old_name, new_name)
 
         for window in root.findall(".//window"):
             if window.get("name") == old_name:
@@ -220,6 +225,7 @@ async def tableau_remove_worksheet(params: RemoveWorksheetInput) -> str:
             return f"Error: Worksheet '{params.worksheet_name}' not found.\nAvailable: {', '.join(avail)}"
 
         removed_refs = []
+        before = {a: _action_sheets(root, a) for a in _workbook_actions(root)}
 
         # 1. Remove the worksheet element itself
         ws_parent = ws_elem.getparent()
@@ -258,27 +264,8 @@ async def tableau_remove_worksheet(params: RemoveWorksheetInput) -> str:
         if vp_count:
             removed_refs.append(f"{vp_count} viewpoint(s)")
 
-        # 5. Clean up actions referencing this worksheet
-        action_count = 0
-        for action in root.findall(".//action"):
-            sources = action.findall(".//source")
-            targets = action.findall(".//target")
-
-            remove_action = False
-            for s in sources:
-                if s.get("worksheet") == params.worksheet_name:
-                    remove_action = True
-                    break
-            for t in targets:
-                if t.get("worksheet") == params.worksheet_name:
-                    remove_action = True
-                    break
-
-            if remove_action:
-                parent = action.getparent()
-                if parent is not None:
-                    parent.remove(action)
-                action_count += 1
+        # 5. Drop the worksheet from actions; remove actions left without sheets
+        action_count = _remove_sheet_refs(root, params.worksheet_name, before)
         if action_count:
             removed_refs.append(f"{action_count} action(s)")
 

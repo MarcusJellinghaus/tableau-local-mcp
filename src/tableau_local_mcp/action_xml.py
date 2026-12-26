@@ -218,16 +218,99 @@ def _remove_dashboard_actions(root: etree._Element, name: str) -> int:
     return count
 
 
+def _exclude_param(action: etree._Element) -> etree._Element | None:
+    """Find an action's ``exclude`` param among its ``_command_params``.
+
+    Returns:
+        The param, or None when the action has none.
+    """
+    params = _command_params(action)
+    return next((p for p in params if p.get("name") == "exclude"), None)
+
+
 def _exclude_items(action: etree._Element) -> list[str]:
     """List the names in an action's ``exclude`` param.
 
     Returns:
         The comma-separated names, or [] when the action has no ``exclude`` param.
     """
-    for param in _command_params(action):
-        if param.get("name") == "exclude":
-            return [name for name in param.get("value", "").split(",") if name]
-    return []
+    param = _exclude_param(action)
+    if param is None:
+        return []
+    return [name for name in param.get("value", "").split(",") if name]
+
+
+def _check_sheet_rename(root: etree._Element, old: str, new: str) -> None:
+    """Refuse a worksheet name that an ``exclude`` param cannot hold.
+
+    Raises:
+        ValueError: If ``new`` has a comma and an ``exclude`` param holds ``old``.
+    """
+    if "," in new and any(old in _exclude_items(a) for a in _workbook_actions(root)):
+        raise ValueError(
+            f"Worksheet name '{new}' has a comma, but an action leaves '{old}' out"
+            " in a comma-separated list. Choose a name without a comma."
+        )
+
+
+def _rename_sheet_refs(root: etree._Element, old: str, new: str) -> int:
+    """Rename worksheet ``old`` to ``new`` in every action of the workbook.
+
+    Covers the places of ``_name_refs`` and the items of the ``exclude`` param.
+
+    Returns:
+        The number of changed references.
+    """
+    count = 0
+    for action in _workbook_actions(root):
+        for elem, attr in _name_refs(action, "worksheet"):
+            if elem.get(attr) == old:
+                elem.set(attr, new)
+                count += 1
+        param = _exclude_param(action)
+        items = _exclude_items(action)
+        if param is not None and old in items:
+            param.set("value", _join_exclude([new if i == old else i for i in items]))
+            count += 1
+    return count
+
+
+def _remove_sheet_refs(
+    root: etree._Element,
+    name: str,
+    before: dict[etree._Element, tuple[list[str] | None, list[str] | None]],
+) -> int:
+    """Drop removed worksheet ``name`` from the actions, and actions left without sheets.
+
+    ``before`` holds ``_action_sheets`` of each action from before the worksheet
+    and its zones were removed. An action is removed when a side that named
+    sheets then names none now; a side that was empty or None stays as it is.
+    The ``exclude`` param goes when its last item does.
+
+    Returns:
+        The number of removed actions.
+    """
+    count = 0
+    for action in _workbook_actions(root):
+        for source in action.findall("source"):
+            for elem in source.findall("exclude-sheet"):
+                if elem.get("name") == name:
+                    source.remove(elem)
+        param = _exclude_param(action)
+        items = _exclude_items(action)
+        if param is not None and name in items:
+            rest = [i for i in items if i != name]
+            if rest:
+                param.set("value", _join_exclude(rest))
+            elif (parent := param.getparent()) is not None:
+                parent.remove(param)
+        old_sources, old_targets = before.get(action, (None, None))
+        sources, targets = _action_sheets(root, action)
+        if (old_sources and sources == []) or (old_targets and targets == []):
+            if (actions := action.getparent()) is not None:
+                actions.remove(action)
+            count += 1
+    return count
 
 
 def _action_sheets(
