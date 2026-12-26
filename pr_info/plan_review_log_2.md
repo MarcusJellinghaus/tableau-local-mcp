@@ -57,3 +57,22 @@ applied
 applied
 applied
 applied
+
+## Round 3 — 2026-12-26
+
+**Findings**:
+
+I found one high-severity gap in the plan. The other issue requirements map to steps that test them.
+
+pr_info/steps/step_6.md:80 — high — The grouped reply is the main new output of step 6: `used in N places` and sheets grouped by their places, e.g. `rows, filter (2 sheets): P, Q` (ALGORITHM at step_6.md:57-60, DATA at step_6.md:71-78). No TESTS item checks it. There is no case where two sheets with the same places share one line with a count and all names, and no case where sheets with different places get separate lines. Nothing checks the count in the first line either. Add a test that builds the issue's example reply (P and Q on rows and filter, MV, Net2) and asserts those lines.
+
+**Decisions**:
+
+tasks
+
+- pr_info/steps/step_6.md:80 — Add a TESTS item for the grouped reply that builds the issue's example: sheets P and Q both use the field on rows and filter, plus MV and Net2 with different places. Assert the first line reads `used in N places` with the right count. Assert P and Q share one line, `rows, filter (2 sheets): P, Q`. Assert that MV and Net2, whose places differ, each get their own line.
+
+**Changes**:
+
+applied
+applied
