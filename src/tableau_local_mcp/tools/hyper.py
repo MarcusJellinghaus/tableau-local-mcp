@@ -418,8 +418,9 @@ async def tableau_query_hyper(params: HyperQueryInput) -> str:
         str: Query results as a Markdown table, plus row count and query info.
 
     Raises:
-        ToolFailure: If the query is refused, or Hyper can't run it; the message says
-            why, with a hint for a missing name or a syntax error.
+        ToolFailure: If the query is refused, the extract can't be copied for it, or
+            Hyper can't run it; the message says why, with a hint for a missing name or
+            a syntax error.
     """
     sql = params.sql.strip().rstrip(";")
     reason = _check_sql(sql)
@@ -428,6 +429,8 @@ async def tableau_query_hyper(params: HyperQueryInput) -> str:
 
     hyper_path, entry = _resolve_hyper_path(params.filepath, params.extract_name)
     query_path = ""
+    # Set once the copy is open: a later HyperException comes from the SQL, not the file
+    opened = False
     try:
         # Second layer behind _check_sql: Hyper itself refuses files outside the copy's
         # folder. If Hyper does not start with these settings, the query does not run.
@@ -439,6 +442,7 @@ async def tableau_query_hyper(params: HyperQueryInput) -> str:
         ):
             query_path = shutil.copy(hyper_path, tmpdir)
             with Connection(endpoint=hyper.endpoint, database=query_path) as conn:
+                opened = True
                 # Execute the query and read at most `limit` rows
                 with conn.execute_query(sql) as result:
                     col_names = [
@@ -469,8 +473,16 @@ async def tableau_query_hyper(params: HyperQueryInput) -> str:
                 lines.append(f"\n**Query:** `{params.sql}`")
                 return "\n".join(lines)
 
+    except OSError as e:
+        # The temp folder or the copy of the extract; its path stays out of the message.
+        where = f"'{params.filepath}'" + (f", extract '{entry}'" if entry else "")
+        reason = e.strerror or type(e).__name__
+        failure = ToolFailure(f"Could not prepare {where} for the query: {reason}")
+        raise failure from e
     except HyperException as e:
-        failure = _hyper_failure(e, params.filepath, entry, hyper_path, query_path)
+        failure = _hyper_failure(
+            e, params.filepath, entry, hyper_path, query_path, query=opened
+        )
         error_msg = str(e).lower()
         # Provide helpful hints for common errors
         if "does not exist" in error_msg:

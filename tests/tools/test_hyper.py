@@ -281,12 +281,8 @@ def test_query_without_rows_is_a_normal_reply(
 @pytest.mark.parametrize(
     ("sql", "start", "hint"),
     [
-        ('SELECT * FROM "public"."nope"', "Hyper could not read", "tableau_list_hyper"),
-        (
-            "SELECT 1 FROM WHERE",
-            "SQL Syntax Error: Hyper could not read",
-            "double-quoted",
-        ),
+        ('SELECT * FROM "public"."nope"', "The query on", "tableau_list_hyper"),
+        ("SELECT 1 FROM WHERE", "SQL Syntax Error: The query on", "double-quoted"),
     ],
     ids=["missing_table", "syntax_error"],
 )
@@ -297,6 +293,7 @@ def test_query_failure_keeps_hint_and_hides_temp_copy(
     credit_limit_hyper: Path,
     run_tool: Callable[..., str],
 ) -> None:
+    """An SQL error names the file, but does not claim that the file can't be read."""
     with pytest.raises(ToolFailure) as raised:
         run_tool(
             tableau_query_hyper,
@@ -305,9 +302,39 @@ def test_query_failure_keeps_hint_and_hides_temp_copy(
             sql=sql,
         )
     message = str(raised.value)
-    assert message.startswith(f"{start} 'credit.hyper': "), message
+    assert message.startswith(f"{start} 'credit.hyper' failed: "), message
+    assert "could not read" not in message.lower(), message
     assert "**Hint:** " in message, message
     assert hint in message, message
+    assert str(credit_limit_hyper) not in message, message
+
+
+def test_query_copy_failure_hides_temp_folder(
+    credit_limit_hyper: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    run_tool: Callable[..., str],
+) -> None:
+    """An OSError while copying the extract is a failure naming the given file only."""
+    targets: list[str] = []
+
+    def _fail_copy(_src: str, dst: str) -> str:
+        targets.append(dst)
+        raise OSError(28, "No space left on device", dst)
+
+    monkeypatch.setattr(shutil, "copy", _fail_copy)
+    with pytest.raises(ToolFailure) as raised:
+        run_tool(
+            tableau_query_hyper,
+            HyperQueryInput,
+            filepath="credit.hyper",
+            sql="SELECT 42 AS answer",
+        )
+    message = str(raised.value)
+    assert message == (
+        "Could not prepare 'credit.hyper' for the query: No space left on device"
+    ), message
+    assert targets, "the copy was not reached"
+    assert targets[0] not in message, message
     assert str(credit_limit_hyper) not in message, message
 
 

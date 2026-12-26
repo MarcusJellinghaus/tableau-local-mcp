@@ -69,13 +69,19 @@ def _get_hyper_process(parameters: dict[str, str] | None = None) -> HyperProcess
 
 
 def _hyper_failure(
-    exc: HyperException, given: str, extract: str | None, *paths: str
+    exc: HyperException,
+    given: str,
+    extract: str | None,
+    *paths: str,
+    query: bool = False,
 ) -> ToolFailure:
     """Hyper's message, naming the given file and extract instead of the paths used.
 
     Hyper writes a path into its message as it was passed; each of `paths` (the checked,
     unpacked or copied file) is replaced by `given`, in its own and in forward-slash
-    spelling, so no temp folder reaches the caller. Empty paths are skipped.
+    spelling, so no temp folder reaches the caller. Empty paths are skipped. With
+    `query`, the file was opened and the SQL failed, so the message does not say that
+    the file can't be read.
 
     Returns:
         The failure to raise.
@@ -84,6 +90,8 @@ def _hyper_failure(
     for path in filter(None, paths):
         text = text.replace(path, given).replace(path.replace("\\", "/"), given)
     where = f"'{given}'" + (f", extract '{extract}'" if extract else "")
+    if query:
+        return ToolFailure(f"The query on {where} failed: {text}")
     return ToolFailure(f"Hyper could not read {where}: {text}")
 
 

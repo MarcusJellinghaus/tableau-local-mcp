@@ -1,6 +1,8 @@
 """A damaged workbook is a tool failure that names the file as the caller gave it."""
 
 import asyncio
+import os
+import tempfile
 import zipfile
 import zlib
 from collections.abc import Callable
@@ -112,3 +114,27 @@ def test_twbx_with_damaged_extract(
     temp = hyper_engine._server_temp_dir()
     assert temp not in message, message
     assert temp.replace("\\", "/") not in message, message
+
+
+def test_extract_folder_that_cant_be_created_hides_temp_path(
+    tmp_path: Path, make_twbx: Callable[..., Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An OSError while unpacking names the given file and the OS reason, not the folder."""
+    make_twbx(tmp_path / "demo.twbx", {"Data/Extracts/a.hyper": b"x"})
+    temp = hyper_engine._server_temp_dir()
+
+    def _fail_mkdtemp(**kwargs: str) -> str:
+        folder = kwargs.get("dir", temp)
+        raise OSError(28, "No space left on device", os.path.join(folder, "x"))
+
+    monkeypatch.setattr(tempfile, "mkdtemp", _fail_mkdtemp)
+    with pytest.raises(ToolFailure) as info:
+        asyncio.run(
+            hyper.tableau_describe_hyper_table(
+                hyper.HyperTableInput(filepath="demo.twbx")
+            )
+        )
+
+    message = str(info.value)
+    assert message == "Could not read 'demo.twbx': No space left on device", message
+    assert temp not in message, message

@@ -9,6 +9,7 @@ import shutil
 import tempfile
 import zipfile
 import zlib
+from collections.abc import Iterator
 from datetime import datetime
 from pathlib import Path
 from typing import BinaryIO
@@ -45,10 +46,30 @@ def _unreadable(given: str, exc: Exception) -> ToolFailure:
 
     Returns:
         The failure to raise; its reason is lxml's message without the `(<string>, line 1)`
-        suffix, or the exception's text.
+        suffix, an OSError's `strerror` (its class name when it has none), so no resolved
+        or temp path reaches the caller, or else the exception's text.
     """
-    reason = exc.msg if isinstance(exc, etree.XMLSyntaxError) else str(exc)
+    if isinstance(exc, etree.XMLSyntaxError):
+        reason = exc.msg
+    elif isinstance(exc, OSError):
+        reason = exc.strerror or type(exc).__name__
+    else:
+        reason = str(exc)
     return ToolFailure(f"Could not read '{given}': {reason}")
+
+
+@contextlib.contextmanager
+def _reading_archive(given: str) -> Iterator[None]:
+    """Raise `_unreadable(given, …)` for a damaged-archive error of the reads inside.
+
+    Only for reads of the source workbook during a save: OSError passes through, so the
+    save reports it with its own message, and so does everything that is not a read.
+    """
+    try:
+        yield
+    except _UNREADABLE_ARCHIVE as e:
+        failure = _unreadable(given, e)
+        raise failure from e
 
 
 def _check_path(filepath: str) -> str:
@@ -209,17 +230,26 @@ def _check_unchanged(filepath: str) -> None:
         )
 
 
-def _write_twbx(filepath: str, twb_data: bytes, out: BinaryIO) -> None:
+def _write_twbx(filepath: str, given: str, twb_data: bytes, out: BinaryIO) -> None:
     """Write the .twbx archive into `out`: all entries of `filepath` in order, with their metadata and the archive comment; only the .twb that was read gets `twb_data`.
 
     Each entry is written from a copy of its source `ZipInfo`, so it keeps its timestamp,
     compression, attributes, extra field and comment: the same content gives the same bytes.
+    A damaged source archive raises ToolFailure naming `given`, the path as the caller gave
+    it; only its reads are converted, not the writes into `out`.
     """
-    with zipfile.ZipFile(filepath, "r") as zin, zipfile.ZipFile(out, "w") as zout:
+    with _reading_archive(given):
+        zin = zipfile.ZipFile(filepath, "r")
+    with zin, zipfile.ZipFile(out, "w") as zout:
         zout.comment = zin.comment
-        twb_name = _twb_entry_name(zin)
+        with _reading_archive(given):
+            twb_name = _twb_entry_name(zin)
         for item in zin.infolist():
-            data = twb_data if item.filename == twb_name else zin.read(item)
+            if item.filename == twb_name:
+                data = twb_data
+            else:
+                with _reading_archive(given):
+                    data = zin.read(item)
             # A copy: writestr changes the ZipInfo it gets (sizes, CRC, offset, flags).
             zout.writestr(copy.copy(item), data)
 
@@ -249,9 +279,12 @@ def _make_backup(filepath: str) -> str:
 
 
 def _save_workbook_to_disk(
-    filepath: str, create_backup: bool
+    filepath: str, create_backup: bool, given: str
 ) -> tuple[bool, str | None]:
     """Write the cached workbook for `filepath` (a key from `_check_path`) atomically to that file.
+
+    `given` is the path as the caller gave it; a source archive that can no longer be
+    read is reported under that name.
 
     The complete new file is built next to the workbook and then replaces it, so the
     workbook is either the old or the new version. Only a failed disk check drops the
@@ -290,7 +323,9 @@ def _save_workbook_to_disk(
     try:
         # Read after the disk check, so the line ending comes from the file the stamp
         # describes. A content check failure raises here, before any temp file exists.
-        data = workbook_bytes(tree, _read_twb_bytes(filepath))
+        with _reading_archive(given):
+            source = _read_twb_bytes(filepath)
+        data = workbook_bytes(tree, source)
 
         # In the workbook's folder: os.replace doesn't work across drives or file systems.
         fd, tmp = tempfile.mkstemp(
@@ -303,7 +338,7 @@ def _save_workbook_to_disk(
         # since Windows refuses both on an open file (WinError 32).
         with os.fdopen(fd, "wb") as f:
             if filepath.lower().endswith(".twbx"):
-                _write_twbx(filepath, data, f)
+                _write_twbx(filepath, given, data, f)
             else:
                 f.write(data)
             f.flush()
@@ -313,10 +348,6 @@ def _save_workbook_to_disk(
         if create_backup:
             backup = _make_backup(filepath)
         os.replace(tmp, filepath)
-    except _UNREADABLE_ARCHIVE as e:
-        # A .twbx damaged on disk with its stamp unchanged since the read.
-        failure = _unreadable(filepath, e)
-        raise failure from e
     except OSError as e:
         # Once the backup exists only the replace is left to fail: the workbook is
         # unchanged, so the backup is not needed.

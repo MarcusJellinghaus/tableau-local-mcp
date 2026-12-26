@@ -37,6 +37,12 @@ CLIENT_CASES: list[tuple[str, str, dict[str, Any], str]] = [
         "File not found",
     ),
     (
+        "hyper",
+        "tableau_query_hyper",
+        {"filepath": "missing.hyper", "sql": "DELETE FROM t"},
+        "Query refused",
+    ),
+    (
         "dashboards",
         "tableau_rename_dashboard",
         {"old_name": "Nope", "new_name": "X"},

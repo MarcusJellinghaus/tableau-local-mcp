@@ -367,10 +367,36 @@ def test_twbx_damaged_on_disk_with_same_stamp_is_reported_as_unreadable(
         monkeypatch.setattr(workbook_io, "_twb_entry_name", _no_twb_entry)
     on_disk = twbx_path.read_bytes()
 
+    # Saved by its name relative to the project folder: the message keeps that spelling.
     with pytest.raises(ToolFailure, match="Could not read") as info:
+        _save(Path(twbx_path.name))
+
+    assert str(info.value).startswith(f"Could not read '{twbx_path.name}': ")
+    assert key not in str(info.value)
+    assert twbx_path.read_bytes() == on_disk
+    assert [p.name for p in tmp_path.iterdir()] == [twbx_path.name]
+    assert _cached_formulas(twbx_path) == ["[Amount] * 2"]
+
+
+@pytest.mark.parametrize("error", [RuntimeError, RecursionError, NotImplementedError])
+def test_bug_while_writing_is_no_unreadable_failure(
+    tmp_path: Path,
+    twbx_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    error: type[Exception],
+) -> None:
+    """Only reads of the source archive become "Could not read"; a bug in writing propagates."""
+    _add_field(twbx_path, "Double", "[Amount] * 2")
+    on_disk = twbx_path.read_bytes()
+
+    def _broken_fsync(_fd: int) -> None:
+        raise error("bug")
+
+    monkeypatch.setattr(os, "fsync", _broken_fsync)
+
+    with pytest.raises(error):
         _save(twbx_path)
 
-    assert key in str(info.value)
     assert twbx_path.read_bytes() == on_disk
     assert [p.name for p in tmp_path.iterdir()] == [twbx_path.name]
     assert _cached_formulas(twbx_path) == ["[Amount] * 2"]

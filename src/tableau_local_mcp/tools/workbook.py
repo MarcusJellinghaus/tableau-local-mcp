@@ -419,7 +419,9 @@ async def tableau_save_workbook(params: SaveWorkbookInput) -> str:
         str: Confirmation with backup path and save location, or a "No changes" reply.
     """
     filepath = _check_path(params.filepath)
-    written, backup_path = _save_workbook_to_disk(filepath, params.create_backup)
+    written, backup_path = _save_workbook_to_disk(
+        filepath, params.create_backup, params.filepath
+    )
     if not written:
         return (
             "No changes since the workbook was read: nothing written, no backup made."
