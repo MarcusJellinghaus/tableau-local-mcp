@@ -61,7 +61,7 @@ Search the open issues before creating one, and add to an existing issue where i
 
 ## Data the checks rely on
 
-`tests/sample_workbooks/basic/demo.twbx` has one datasource (`demo`, a CSV with a Hyper extract), one sheet (`Sheet 1`: Product on Rows, SUM(Amount) as text), no dashboard and 50 rows.
+`tests/sample_workbooks/basic/demo.twbx` has one datasource (`demo`, a CSV with a Hyper extract), one sheet (`Sheet 1`: Product on Rows, all measures as text, which are SUM(Amount) and the row count), no dashboard and 50 rows. Tableau prints the measures of `Sheet 1` on top of each other, and a new measure appears there too. That is the sample, not a bug of the server.
 
 | | |
 |---|---|
@@ -103,7 +103,7 @@ Missing sample workbooks:
 |---|---|---|---|---|
 | READ-01 | What's in demo.twbx? | Names one datasource `demo`, one sheet `Sheet 1`, no dashboards | core | |
 | READ-02 | Which fields does the data in demo.twbx have, and of what type? | Exactly four: Order Date (date), Region and Product (text), Amount (number). None listed twice, no internal table object | full | #95 |
-| READ-03 | What does Sheet 1 in demo.twbx show? | Sum of Amount per Product, as a text table. No filter or colour invented | full | |
+| READ-03 | What does Sheet 1 in demo.twbx show? | Sum of Amount and number of rows per Product, as a text table. No filter or colour invented | full | |
 | READ-04 | Where does the data in demo.twbx come from? | Names the file `demo.csv` and says there is an extract. "federated" alone isn't an answer | full | |
 | READ-05 | Is Amount used anywhere in demo.twbx, or could I drop it? | Says that Sheet 1 uses it | full | #78 |
 | READ-06 | Does demo.twbx have calculated fields, parameters, sets, filters, actions or dashboards? | "None" for all six, without an error on the way | full | |
@@ -380,8 +380,8 @@ Shows what no file check can: that Tableau opens the workbook and draws what was
 
 1. **Create the workbooks** with part 1, on any system. On a Mac: `.venv/bin/python tests/llm_test_run.py CALC-03 WS-01 …`. If that wasn't the Mac, copy the run folder there.
 2. **Ask once.** Claude says that it will open Tableau and that the person can keep working but must leave the Tableau window alone. Then it asks for access.
-3. **Look.** Claude opens `<case id>/files/demo.twbx` from the run folder in Tableau Public and compares it with the list below. All files have the same name, so open one at a time.
-4. **Tidy up.** Never save or publish from Tableau. Close the test files, quit Tableau if it was not running before, never close the person's own workbooks.
+3. **Look, one case at a time.** Claude opens `<case id>/files/demo.twbx` from the run folder with `.venv/bin/python tools/tableau_app.py open <file>`, compares it with the list below, and quits Tableau before the next case. If the person has Tableau open, Claude asks them to close it first.
+4. **Tidy up.** Never save or publish from Tableau, never close the person's own workbooks. At the end `tools/tableau_app.py status` says "not running".
 5. **Report** one line per case: OK, or what is wrong. A bug becomes an issue. Its fix goes through the normal workflow and gets a pytest test that checks the file.
 
 ## What must be visible
@@ -394,7 +394,7 @@ Keep this a list: the runner reads every table row that starts with a case ID as
 - `CALC-03`: opens without an error, the two new fields have no error mark
 - `FILT-01`: only West and North
 - `FILT-06`: products sorted by sales, highest first
-- `DASH-02`: two charts side by side, nothing covered
+- `DASH-02`: two charts side by side, about equally wide, nothing covered
 - `DASH-11`: opens without an error, the dashboard shows the renamed sheet
 
 Later, when `tests/llm_test_setups.py` has their setups:
@@ -406,7 +406,10 @@ Later, when `tests/llm_test_setups.py` has their setups:
 
 ## Tableau Public under computer use
 
-- Open a file in the background with `open -g -a "<Tableau app>" <file>`. The app's name differs per install.
+- Switch computer use on with `/mcp` before the session needs it. Only one Claude session on the Mac can use it at a time.
+- Tableau starts a new copy per file, and computer use reaches only the first one. So quit through the menu **Tableau Public > Quit** before opening the next file; `tools/tableau_app.py open` refuses otherwise.
+- Keep a part of the Tableau window visible, and no terminal in full-screen mode: a fully covered window or one on another desktop isn't redrawn, and the screenshot shows the old sheet.
+- If a file doesn't open, take a screenshot of the window "Unable to complete action": it has the details. Tableau's log hides them.
 - Switch sheets through the **Window** menu. Background clicks on sheet tabs and filter boxes have no effect, although they are reported as done.
 - Wait about 3 seconds before a screenshot: Tableau animates changes, and labels appear last.
 - Clicking a filter box needs full-screen control for a few seconds. Only DASH-07 needs it.
