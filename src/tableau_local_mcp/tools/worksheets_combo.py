@@ -11,6 +11,7 @@ from tableau_local_mcp.app import mcp
 from tableau_local_mcp.dashboard_xml import _check_color
 from tableau_local_mcp.field_refs import _resolve_sheet_field
 from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.replies import _mark_note, _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import (
     _add_dependencies,
@@ -93,7 +94,8 @@ async def tableau_create_combo_chart(params: CreateComboChartInput) -> str:
     optional #RRGGBB colour. The dimensions go on the columns shelf.
 
     Returns:
-        Markdown summary of the new worksheet.
+        One line with the new worksheet's name, and a note per mark class written
+        under another name.
 
     Raises:
         ToolFailure: If a dimension or measure cannot be resolved; the message says
@@ -172,10 +174,8 @@ async def tableau_create_combo_chart(params: CreateComboChartInput) -> str:
     _worksheet_window(root, name, hidden=False)
 
     _store_workbook(params.filepath, tree)
-    return (
-        f"Successfully created combo chart '{name}'.\n\n"
-        f"- **Primary Measure:** {params.measure_1} ({params.measure_1_mark})\n"
-        f"- **Secondary Measure:** {params.measure_2} ({params.measure_2_mark})\n"
-        f"- **Synchronized:** {params.synchronize_axes}\n\n"
-        f"**Important:** Call `tableau_save_workbook` to persist."
+    return _reply(
+        f"Created worksheet '{name}'.",
+        _mark_note(params.measure_1_mark, mark_1),
+        _mark_note(params.measure_2_mark, mark_2),
     )

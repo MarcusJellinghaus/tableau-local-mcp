@@ -202,9 +202,8 @@ def test_add_rows_to_nested_shelf_nests_again(workbook: Path) -> None:
             "add_rows": ["Order Date"],
         }
     )
-    reply = asyncio.run(tableau_modify_worksheet(params))
+    asyncio.run(tableau_modify_worksheet(params))
 
-    assert "Added to Rows: Order Date" in reply, reply
     assert _shelf_text(workbook, "rows") == f"(({AMOUNT} / {REGION}) / {ORDER_DATE})"
 
 
@@ -255,9 +254,8 @@ def test_mark_goes_after_the_pane_view(
     params = model.model_validate(
         {"filepath": str(path), "worksheet_name": "Sheet 1", "mark_type": "Bar"}
     )
-    reply = asyncio.run(tool(params))
+    asyncio.run(tool(params))
 
-    assert reply.startswith("✅"), reply
     root = state.context.workbooks[_check_path(str(path))].getroot()
     panes = root.findall(".//worksheet[@name='Sheet 1']/table/panes")
     assert len(panes) == 1
@@ -363,9 +361,8 @@ def test_modify_title_shows_a_hidden_title(write_twb: Callable[[str], Path]) -> 
     params = ModifyWorksheetInput.model_validate(
         {"filepath": str(path), "worksheet_name": "Sheet 1", "title": "Sales"}
     )
-    reply = asyncio.run(tableau_modify_worksheet(params))
+    asyncio.run(tableau_modify_worksheet(params))
 
-    assert reply.startswith("✅ Modified worksheet"), reply
     root = state.context.workbooks[_check_path(str(path))].getroot()
     window = root.find("windows/window[@name='Sheet 1']")
     assert window is not None
@@ -396,7 +393,7 @@ def _sheet_window(path: Path, name: str) -> etree._Element | None:
     return None
 
 
-_NO_DASHBOARD_NOTE = "no dashboard shows this sheet"
+_NO_DASHBOARD_NOTE = "No dashboard shows this sheet, so it is visible nowhere."
 
 # BASE_TWB whose Dash shows Sheet 2 only in its phone layout
 _PHONE_LAYOUT_ONLY = BASE_TWB.replace(
@@ -422,14 +419,12 @@ def test_hide_then_show_restores_the_workbook(workbook: Path) -> None:
     assert "Created worksheet" in asyncio.run(tableau_create_worksheet(create))
     before = _cached_xml(workbook)
 
-    reply = _set_hidden(workbook, "Sheet 1", True)
-    assert "- Hidden" in reply, reply
+    _set_hidden(workbook, "Sheet 1", True)
     window = _sheet_window(workbook, "Sheet 1")
     assert window is not None
     assert window.get("hidden") == "true"
 
-    reply = _set_hidden(workbook, "Sheet 1", False)
-    assert "- Shown" in reply, reply
+    _set_hidden(workbook, "Sheet 1", False)
     assert _cached_xml(workbook) == before
 
 
@@ -454,7 +449,6 @@ def test_hiding_is_allowed_while_a_dashboard_is_visible(
 ) -> None:
     path = write_twb(BASE_TWB)
     reply = _set_hidden(path, sheet, True)
-    assert "- Hidden" in reply, reply
     assert (_NO_DASHBOARD_NOTE in reply) is note, reply
 
 
@@ -464,7 +458,6 @@ def test_a_filter_card_on_a_dashboard_does_not_show_the_sheet(
     assert _FILTER_ZONE_ONLY != BASE_TWB
     path = write_twb(_FILTER_ZONE_ONLY)
     reply = _set_hidden(path, "Sheet 1", True)
-    assert "- Hidden" in reply, reply
     assert _NO_DASHBOARD_NOTE in reply, reply
 
 
@@ -474,7 +467,6 @@ def test_a_device_layout_does_not_show_the_sheet(
     assert _PHONE_LAYOUT_ONLY != BASE_TWB
     path = write_twb(_PHONE_LAYOUT_ONLY)
     reply = _set_hidden(path, "Sheet 2", True)
-    assert "- Hidden" in reply, reply
     assert _NO_DASHBOARD_NOTE in reply, reply
 
 

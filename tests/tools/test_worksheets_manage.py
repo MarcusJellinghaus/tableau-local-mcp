@@ -67,16 +67,14 @@ def test_title_of_unknown_worksheet_is_an_error(dashboard_workbook: Path) -> Non
 
 
 def test_hide_then_set_restores_card_and_zone(dashboard_workbook: Path) -> None:
-    reply = _set_title(dashboard_workbook, title_text="", hide_title=True)
-    assert reply.startswith("✅ Hidden title"), reply
+    _set_title(dashboard_workbook, title_text="", hide_title=True)
     root = _root(dashboard_workbook)
     assert _title_cards(root) == []
     zones = [z for z in root.iter("zone") if z.get("name") == "Sheet 1"]
     assert zones
     assert all(z.get("show-title") == "false" for z in zones)
 
-    reply = _set_title(dashboard_workbook, title_text="Back")
-    assert reply.startswith("✅ Set title"), reply
+    _set_title(dashboard_workbook, title_text="Back")
     root = _root(dashboard_workbook)
     assert len(_title_cards(root)) == 1
     assert all(
@@ -128,15 +126,14 @@ def test_size_failure_is_an_error(
 
 
 def test_size_writes_nothing_to_view(dashboard_workbook: Path) -> None:
-    reply = _set_size(dashboard_workbook, fit="fit-width")
-    assert reply.startswith("✅ Set size mode"), reply
+    _set_size(dashboard_workbook, fit="fit-width")
     assert _view_size_attrs(_root(dashboard_workbook)) == []
 
 
 def test_standard_without_zoom_is_a_normal_reply(dashboard_workbook: Path) -> None:
     """Asking for the size the sheet already has is no failure: nothing changes."""
     reply = _set_size(dashboard_workbook, fit="standard")
-    assert reply == "**Sheet 1** already has the standard size; nothing changed."
+    assert reply == "No change: worksheet 'Sheet 1' already has the standard size."
 
 
 def test_removing_the_only_worksheet_is_an_error(

@@ -2,7 +2,7 @@
 
 import pytest
 
-from tableau_local_mcp.replies import _also, _count, _reply
+from tableau_local_mcp.replies import _also, _count, _mark_note, _reply
 
 
 @pytest.mark.parametrize(
@@ -41,3 +41,21 @@ def test_reply_leaves_out_empty_notes() -> None:
 
 def test_reply_with_empty_head() -> None:
     assert _reply("", "N.", "M.") == "N. M."
+
+
+@pytest.mark.parametrize(
+    ("given", "written"),
+    [("Map", "Multipolygon"), ("Density", "Heatmap")],
+)
+def test_mark_note_when_names_differ(given: str, written: str) -> None:
+    assert _mark_note(given, written) == f"Mark type: {given} (written as {written})."
+
+
+@pytest.mark.parametrize(
+    ("given", "written"),
+    [("circle", "Circle"), ("Gantt Bar", "GanttBar"), ("BAR", "Bar")],
+)
+def test_no_mark_note_when_names_differ_in_spaces_or_case(
+    given: str, written: str
+) -> None:
+    assert _mark_note(given, written) == ""

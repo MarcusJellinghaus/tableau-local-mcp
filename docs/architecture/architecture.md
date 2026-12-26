@@ -79,7 +79,8 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 - `action_describe.py`: what an action does (type, activation, sheets, URL, field mappings), for
   the listing tools
 - `worksheet_xml.py`: worksheet helpers shared by the worksheet tools: dependencies, window, uuid,
-  mark types, table / pane child order, first pane, mark labels, colour field and its palette
+  mark types, `_datasource_note` (names the datasource a tool picked itself among several),
+  table / pane child order, first pane, mark labels, colour field and its palette
   encoding, title hiding, cards on the window's edges, replacing same-field filters, showing and
   removing a filter's filter box (card and `<slices>` entry)
 - `set_xml.py`: find sets, tell their form, read and write their members. It also holds
@@ -139,7 +140,8 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 - `sheet_refs.py`: the preview images in `<thumbnails>` that renaming and removing a worksheet
   or dashboard update
 - `replies.py`: the reply of a changing tool: `_reply` (head sentence and notes on one line),
-  `_also`, `_count`
+  `_also`, `_count`, `_mark_note` (a mark class written under another name than the given
+  mark type)
 
 `schemas/` holds Tableau's published XSD files for the `.twb` format; only the tests use them so far
 (source, license and limits: `schemas/README.md`).

@@ -13,7 +13,7 @@ from typing import Any
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
-from tableau_local_mcp.xml_helpers import _table_style_rule
+from tableau_local_mcp.xml_helpers import _ds_label, _table_style_rule
 from tableau_local_mcp.xml_order import (
     _WORKBOOK_ORDER,
     _insert_after_last,
@@ -357,6 +357,28 @@ def _remove_same_field_filters(view: etree._Element, column_ref: str) -> list[st
             view.remove(filt)
             removed.append(old)
     return removed
+
+
+def _datasource_note(
+    root: etree._Element, given: str | None, ds: etree._Element
+) -> str:
+    """Name the datasource a tool picked itself among several.
+
+    Parameters doesn't count as a datasource. An empty name counts as none given, as
+    the tools pick a datasource themselves for it.
+
+    Returns:
+        ``"Datasource: '<label>'."`` when no datasource was given and the workbook has
+        several; ``""`` otherwise.
+    """
+    if given:
+        return ""
+    others = [
+        d
+        for d in root.findall("./datasources/datasource")
+        if d.get("name") != "Parameters"
+    ]
+    return f"Datasource: '{_ds_label(ds)}'." if len(others) > 1 else ""
 
 
 def _mark_class(name: str) -> str:

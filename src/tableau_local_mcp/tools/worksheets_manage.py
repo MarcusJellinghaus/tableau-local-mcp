@@ -369,7 +369,8 @@ async def tableau_set_worksheet_title(params: SetWorksheetTitleInput) -> str:
     All checks run before the workbook changes, so an error leaves it as it was.
 
     Returns:
-        Markdown result.
+        One line saying whether the title was set, hidden or shown, with a note when
+        a hidden title can't be recorded in the sheet's window.
 
     Raises:
         ToolFailure: If font options come without title text, neither title_text nor
@@ -407,9 +408,9 @@ async def tableau_set_worksheet_title(params: SetWorksheetTitleInput) -> str:
     if params.hide_title:
         if not _hide_title(root, params.worksheet_name):
             note = (
-                "Note: the sheet's window has no cards, so the hidden title is not"
+                "The sheet's window has no cards, so the hidden title is not"
                 " recorded there; placing this sheet on a dashboard later shows its"
-                " title again.\n\n"
+                " title again."
             )
     else:
         _show_title(root, params.worksheet_name)
@@ -417,17 +418,12 @@ async def tableau_set_worksheet_title(params: SetWorksheetTitleInput) -> str:
 
     name = params.worksheet_name
     if write and params.hide_title:
-        first = (
-            f'✅ Set title on **{name}**: "{text}",'
-            " hidden in the worksheet and on dashboards"
-        )
-    elif write:
-        first = f'✅ Set title on **{name}**: "{text}"'
-    elif params.hide_title:
-        first = f"✅ Hidden title on **{name}**; its text is kept"
-    else:
-        first = f"✅ Shown title on **{name}**; its text is kept"
-    return f"{first}\n\n{note}**Important:** Call `tableau_save_workbook` to persist."
+        return _reply(f"Set and hid title of '{name}'.", note)
+    if write:
+        return _reply(f"Set title of '{name}'.")
+    if params.hide_title:
+        return _reply(f"Hid title of '{name}'. Its text is kept.", note)
+    return _reply(f"Showed title of '{name}'. Its text is kept.")
 
 
 class SetWorksheetSizeInput(BaseModel):
@@ -509,7 +505,8 @@ async def tableau_set_worksheet_size(params: SetWorksheetSizeInput) -> str:
     missing); ``standard`` removes the zoom.
 
     Returns:
-        Markdown result.
+        One line naming the worksheet, or ``No change:`` when it already has the
+        standard size.
 
     Raises:
         ToolFailure: If the size mode is unknown or the worksheet is not found; the
@@ -531,13 +528,10 @@ async def tableau_set_worksheet_size(params: SetWorksheetSizeInput) -> str:
 
     win = _worksheet_window(root, params.worksheet_name)
     if not _set_zoom(win, _ZOOM[fit]):
-        return (
-            f"**{params.worksheet_name}** already has the standard size;"
-            " nothing changed."
+        return _reply(
+            f"No change: worksheet '{params.worksheet_name}' already has the"
+            " standard size."
         )
 
     _store_workbook(params.filepath, tree)
-    return (
-        f"✅ Set size mode on **{params.worksheet_name}** → **{params.fit}**\n\n"
-        f"**Important:** Call `tableau_save_workbook` to persist."
-    )
+    return _reply(f"Set size of '{params.worksheet_name}'.")

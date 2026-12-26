@@ -107,8 +107,11 @@ def test_datasource_named_by_caption_is_used(
             "rows": ["Target"],
         }
     )
-    reply = asyncio.run(tableau_create_worksheet(params))
-    assert "**Datasource:** Targets" in reply, reply
+    asyncio.run(tableau_create_worksheet(params))
+    root = state.context.workbooks[_check_path(str(path))].getroot()
+    ws = next(w for w in root.iter("worksheet") if w.get("name") == "New")
+    deps = ws.findall("table/view/datasource-dependencies")
+    assert [d.get("datasource") for d in deps] == ["federated.targets"]
 
 
 def test_duplicate_of_unknown_worksheet_is_an_error(
@@ -124,7 +127,7 @@ def test_duplicate_of_unknown_worksheet_is_an_error(
         asyncio.run(tableau_duplicate_worksheet(params))
 
 
-def test_reply_shows_the_schema_mark_class(
+def test_gantt_bar_writes_the_schema_mark_class(
     sheet_workbook: Callable[..., Path],
 ) -> None:
     path = sheet_workbook(["Amount"], ["Region"])
@@ -132,7 +135,10 @@ def test_reply_shows_the_schema_mark_class(
         {"filepath": str(path), "worksheet_name": "New", "mark_type": "gantt bar"}
     )
     reply = asyncio.run(tableau_create_worksheet(params))
-    assert "**Mark type:** GanttBar" in reply, reply
+    assert reply == "Created worksheet 'New'."
+    mark = _new_pane(path).find("mark")
+    assert mark is not None
+    assert mark.get("class") == "GanttBar"
 
 
 def test_measure_filter_notes_are_a_normal_reply(
@@ -150,11 +156,9 @@ def test_measure_filter_notes_are_a_normal_reply(
     )
     reply = asyncio.run(tableau_create_worksheet(params))
 
-    assert "Created worksheet" in reply, reply
-    assert "**Note:** measure_filter replaced mark type 'Bar' with Text" in reply
-    assert (
-        "**Note:** measure_filter replaced label 'Region' with [Multiple Values]"
-        in reply
+    assert reply == (
+        "Created worksheet 'Grid'. measure_filter replaced mark type 'Bar' with Text."
+        " measure_filter replaced label 'Region' with [Multiple Values]."
     )
 
 
@@ -163,8 +167,7 @@ def test_duplicate_gets_its_own_uuids(sheet_workbook: Callable[..., Path]) -> No
     params = DuplicateWorksheetInput.model_validate(
         {"filepath": str(path), "source_worksheet": "Sheet 1", "new_name": "Copy"}
     )
-    reply = asyncio.run(tableau_duplicate_worksheet(params))
-    assert reply.startswith("✅"), reply
+    asyncio.run(tableau_duplicate_worksheet(params))
 
     root = state.context.workbooks[_check_path(str(path))].getroot()
 
@@ -268,11 +271,10 @@ def test_measure_filter_writes_text_mark(
     mark = _new_pane(path).find("mark")
     assert mark is not None
     assert mark.get("class") == "Text"
-    assert "**Mark type:** Text" in reply
     if note:
         assert (
-            f"**Note:** measure_filter replaced mark type '{mark_args['mark_type']}'"
-            " with Text" in reply
+            f"measure_filter replaced mark type '{mark_args['mark_type']}'"
+            " with Text." in reply
         )
     else:
         assert "replaced mark type" not in reply
@@ -299,11 +301,9 @@ def test_create_is_visible_by_default(sheet_workbook: Callable[..., Path]) -> No
     assert _sheet_window(path, "New").get("hidden") is None
 
 
-def test_create_hidden_says_so(sheet_workbook: Callable[..., Path]) -> None:
+def test_create_hidden(sheet_workbook: Callable[..., Path]) -> None:
     path = sheet_workbook(["Amount"], ["Region"])
-    reply = _create(path, hidden=True)
-    assert "Created worksheet" in reply, reply
-    assert "**Hidden:**" in reply
+    _create(path, hidden=True)
     assert _sheet_window(path, "New").get("hidden") == "true"
 
 
@@ -311,18 +311,14 @@ def test_duplicate_of_hidden_source_is_visible(
     write_twb: Callable[[str], Path],
 ) -> None:
     path = write_twb(BASE_TWB)
-    reply = _duplicate(path)
-    assert reply.startswith("✅"), reply
-    assert "Hidden" not in reply
+    _duplicate(path)
     assert _sheet_window(path, "Sheet 1").get("hidden") == "true"
     assert _sheet_window(path, "Copy").get("hidden") is None
 
 
-def test_duplicate_hidden_says_so(sheet_workbook: Callable[..., Path]) -> None:
+def test_duplicate_hidden(sheet_workbook: Callable[..., Path]) -> None:
     path = sheet_workbook(["Amount"], ["Region"])
-    reply = _duplicate(path, hidden=True)
-    assert reply.startswith("✅"), reply
-    assert "**Hidden:**" in reply
+    _duplicate(path, hidden=True)
     assert _sheet_window(path, "Copy").get("hidden") == "true"
 
 

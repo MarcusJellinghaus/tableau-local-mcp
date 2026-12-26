@@ -9,6 +9,7 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from tableau_local_mcp.worksheet_xml import (
     _add_dependencies,
     _color_field,
+    _datasource_note,
     _first_pane,
     _mark_class,
     _new_uuid,
@@ -413,3 +414,35 @@ def test_set_mark_labels_clear_without_mark_rule_changes_nothing() -> None:
     _set_mark_labels(pane, False)
 
     assert etree.tostring(pane) == before
+
+
+def _workbook(*datasources: str) -> etree._Element:
+    """A workbook root with these top-level datasources."""
+    return etree.fromstring(
+        f"<workbook><datasources>{''.join(datasources)}</datasources></workbook>"
+    )
+
+
+_PARAMETERS = "<datasource hasconnection='false' name='Parameters'/>"
+_OTHER = "<datasource caption='Targets' name='federated.2'/>"
+
+
+def test_datasource_note_empty_with_given_name() -> None:
+    root = _workbook(_DS, _OTHER)
+    ds = root.find("./datasources/datasource")
+    assert ds is not None
+    assert _datasource_note(root, "Sales Data", ds) == ""
+
+
+def test_datasource_note_empty_with_one_datasource_and_parameters() -> None:
+    root = _workbook(_PARAMETERS, _DS)
+    ds = root.find("./datasources/datasource[@name='federated.1']")
+    assert ds is not None
+    assert _datasource_note(root, None, ds) == ""
+
+
+def test_datasource_note_with_two_datasources() -> None:
+    root = _workbook(_PARAMETERS, _DS, _OTHER)
+    ds = root.find("./datasources/datasource[@name='federated.1']")
+    assert ds is not None
+    assert _datasource_note(root, None, ds) == "Datasource: 'Sales Data'."
