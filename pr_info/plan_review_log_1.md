@@ -70,3 +70,20 @@ tasks
 
 applied
 applied
+
+## Round 4 — 2026-12-26
+
+**Findings**:
+
+pr_info/steps/step_9.md:38 — high — A tooltip reference to a parameter gets rewritten instead of kept as today. `<[Parameters].[Parameter 1]>` splits to the Parameters datasource, and `_resolve_field_full("[Parameter 1]", Parameters, …)` finds the parameter column by its caption, because `_field_candidates` includes the Parameters columns. With `explicit` False, the plain-field branch then writes `<[Parameters].[usr:Parameter 1:qk]>` (or `sum:`) instead of `<[Parameters].[Parameter 1]>`. The issue says `[Parameters].[…]` is allowed in the tooltip "as today", and today the early return keeps it as written. Step 6 handles the same case for reorder, step 9 doesn't. The step 9 TESTS (line 78) only check that it is "accepted", so this slips through. Fix: when the named datasource is Parameters, write the input unchanged and skip the qualified_ref branch, and have the test assert the exact output `<[Parameters].[Parameter 1]>`.
+
+**Decisions**:
+
+tasks
+
+- pr_info/steps/step_9.md:38 — When a tooltip reference names the Parameters datasource, write the input unchanged and skip the `qualified_ref` branch, so `<[Parameters].[Parameter 1]>` stays as written, as it does today. In the step 9 TESTS (line 78), check for the exact output `<[Parameters].[Parameter 1]>`, not only that the input is accepted.
+
+**Changes**:
+
+applied
+applied
