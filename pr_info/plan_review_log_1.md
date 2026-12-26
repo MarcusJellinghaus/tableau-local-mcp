@@ -22,3 +22,17 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-26
+
+**Findings**:
+
+pr_info/steps/step_3.md:26 — low — The longer docstrings for remove (here), list and analyse (step_2.md:57) and field search (step_4.md:30) count toward `TOOL_LIST_LIMIT` (80,400 characters, about 5% headroom), which `test_tool_list_size_budget` in `tests/test_mcp_client.py` checks. No step mentions it. Keep the net growth small, or raise the limit in the same step if the test fails.
+
+**Decisions**:
+
+dismiss
+
+**Changes**:
+
+dismiss
