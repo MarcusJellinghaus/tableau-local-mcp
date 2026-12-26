@@ -69,6 +69,8 @@ dashboard's window.
 - `clash_workbook` (both orders): rename worksheet "Sheet 1" → "Renamed": the worksheet
   window is "Renamed", the dashboard window and `<dashboard name='Sheet 1'>` keep
   "Sheet 1" (compare `_windows`).
+- A `<window>` without a class named "Sheet 1" (added next to the worksheet's window)
+  keeps its name when worksheet "Sheet 1" is renamed to "Renamed".
 - Action targets: add to the clash XML one `<actions>` action with
   `<source dashboard='Sheet 1' type='sheet' worksheet='Sheet 1'/>` and
   `<command command='tsc:tsl-filter'><param name='target' value='Sheet 1'/></command>`.

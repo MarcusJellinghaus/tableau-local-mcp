@@ -39,6 +39,10 @@ Replies unchanged; the rename count no longer counts the worksheet's window.
   `("dashboard", "Sheet 1")` is gone, worksheet "Sheet 1" stays.
 - Rename dashboard "Sheet 1" → "Board" → windows are `("worksheet", "Sheet 1")` and
   `("dashboard", "Board")`.
+- A `<window>` without a class named "Dash" (added right before the dashboard's window, so the
+  first window with the name is the classless one):
+  renaming dashboard "Dash" → "Board" leaves it named "Dash"; removing dashboard "Dash"
+  leaves it in place. This covers the `class == "dashboard"` condition.
 - Action target for the dashboard kind: an action with
   `<param name='target' value='Sheet 1'/>` → renamed to "Board" by the dashboard rename;
   the action is removed by the dashboard remove.
