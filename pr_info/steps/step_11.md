@@ -1,15 +1,16 @@
-# Step 11: `tableau_list_tooltips`: one summary line
+# Step 11: `tableau_list_filters`: one line per filter, all values per sheet
 
 ## LLM prompt
 
 > Read `pr_info/steps/summary.md` and this file (`pr_info/steps/step_11.md`). Implement
 > step 11 only:
 > 1. Write the tests.
-> 2. Rewrite `tableau_list_tooltips`:
->    - read the direct worksheets only;
->    - without a name: one summary line plus the names of the sheets with a custom
->      tooltip;
->    - with `worksheet_name`: the tooltip text and Viz in Tooltip.
+> 2. Rewrite `tableau_list_filters`:
+>    - read the direct worksheets and datasources only;
+>    - without a name: one line per filter with its number of values;
+>    - with `worksheet_name`: that sheet's filters with every included and excluded value;
+>    - datasource filters: all of them without a name; with `worksheet_name`, only those
+>      of the datasources the sheet uses.
 > 3. Update the old Markdown tests, the docstring and `README.md`, and add a row to
 >    `tests/tools/test_reply_sizes.py`.
 >
@@ -17,63 +18,74 @@
 
 ## WHERE
 
-- Modified: `src/tableau_local_mcp/tools/tooltips.py`
-- New: `tests/tools/test_tooltips_compact.py`
-- Modified: `tests/tools/test_tooltips.py` and other tests asserting `# Tooltips in`,
-  `**Customized tooltip:**` or `**Default tooltip**`; `tests/tools/test_reply_sizes.py`;
-  `README.md`
+- Modified: `src/tableau_local_mcp/tools/filters.py`
+- New: `tests/tools/test_filters_compact.py`
+- Modified: `tests/tools/test_filters.py` and other tests asserting `# Filters in`,
+  `## Worksheet:` or `Include (`; `tests/tools/test_reply_sizes.py`; `README.md`
 
 ## WHAT
 
 ```python
 @dataclass(frozen=True)
-class _Tooltip:
-    kind: str            # "custom" | "default" | "no view"
-    text: str            # "" unless custom
-    viz: list[str]       # sheets embedded through Viz in Tooltip
+class _FilterValues:
+    kind: str                 # the filter's class
+    included: list[str]
+    excluded: list[str]
+    other: list[str]          # "range 0 to 100", "relative date …", "all members of …", "include nulls true"
 
-def _read_tooltip(ws: etree._Element) -> _Tooltip: ...   # today's three lookups, as data
-def _tooltip_details(name: str, tip: _Tooltip) -> str: ...
+def _read_filter(filt: etree._Element) -> _FilterValues: ...   # today's _parse_filter_element, as data, nothing cut
+def _filter_line(field: str, values: _FilterValues) -> str: ...      # overview
+def _filter_details(field: str, values: _FilterValues) -> str: ...   # all values
 ```
 
 ## HOW
 
-- Sheets come from `./worksheets/worksheet`.
-- `_fit`, `_fit_groups` come from `reply_stop`.
-- A custom tooltip that is empty or has no formatted text counts as custom, with its text
-  shown as `(empty)` in the details.
+- Field names come from `worksheet_view`:
+  - `_readable_ref` in the overview (`Region`, `SUM(Amount)`);
+  - `_short_ref` with the sheet's own datasource in the details.
+- Datasource filters are read from `./datasources/datasource` (not Parameters), sheets
+  from `./worksheets/worksheet`.
+- With `worksheet_name`, only the filters of the datasources that sheet uses are shown:
+  those named by its `datasource-dependencies`, matched by internal name.
+- `_fit`, `_wrap` and `_matches` come from `reply_stop`.
+- The worksheet lookup by name stays case-insensitive, as today, and a missing sheet
+  still raises with "Available: …".
 
 ## ALGORITHM
 
 ```
-tips = {name: _read_tooltip(ws) for direct worksheets}
-if worksheet_name: matched sheets (case-insensitive, as today; missing -> raise with Available)
-    return _fit([_tooltip_details(...)], sep="\n\n", hint="worksheet_name")
-custom = names with kind "custom"
-not custom -> f"{n} worksheets, all with the default tooltip"
-return _fit_groups([("custom tooltip", custom)], head=f"{n} worksheets, the others with the default tooltip", hint="worksheet_name")
+ds_items = [(ds caption, filter) for top datasources]; sheets = direct worksheets, narrowed by worksheet_name
+if worksheet_name:
+    used = {d.get("datasource") for d in sheet.findall(".//datasource-dependencies")}
+    blocks = details of the filters of the datasources in used + that sheet's filter details
+    the sheet has no filters -> line "<sheet> has no filters." (after any datasource filters)
+    return _fit(blocks, hint="worksheet_name")
+lines = [f"{owner}: {_filter_line(...)}" for every filter]; none -> "No filters found in this workbook."
+return _fit(lines, head=f"{n} filters", hint="worksheet_name")
 ```
 
 ## DATA
 
-- `10 worksheets, all with the default tooltip`
-- ```
-  10 worksheets, the others with the default tooltip
-  custom tooltip (2): Sheet 1, Sheet 3
-  ```
-- Details: `Sheet 1: custom tooltip`, then the text, then `Viz in Tooltip: Sheet 3`;
-  `Sheet 2: default tooltip`; `Sheet 4: no view`.
+- Overview: `Sheet 1: Region (categorical, 12 values)`, `Sheet 1: Region (categorical,
+  excludes 11 values)`, `Sheet 1: SUM(Amount) (quantitative, range 0 to 100)`,
+  `datasource Sales: Region (categorical, 2 values)`.
+- Details: `none:Region:nk (categorical)`, then `_wrap("include", …)` and
+  `_wrap("exclude", …)` with every value, and the `other` parts one per line.
 
 ## TESTS
 
-`tests/tools/test_tooltips_compact.py`:
-- all default: one line;
-- some custom: the line plus their names and nothing else;
-- `worksheet_name` shows the text and the Viz in Tooltip sheet;
-- a story's nested copies are not counted;
-- above the stopping point (many custom sheets): ends after a complete name,
-  `filter by worksheet_name`.
+`tests/tools/test_filters_compact.py`:
+- the overview names every filter with its count;
+- `worksheet_name` shows more than 10 included and more than 10 excluded values in full;
+- a sheet without filters: the reply says so about the sheet, not the workbook;
+- a story's nested worksheet copies are not listed;
+- `worksheet_name` contains nothing about the other sheets' filters;
+- two datasources, each with a datasource filter, and a sheet that uses only one
+  (`tests/two_datasources.py`): `worksheet_name` shows that datasource's filter and not
+  the other's; the overview without a name shows both;
+- above the stopping point: ends after a complete line, `filter by worksheet_name`.
 
-Add the `tableau_list_tooltips` row to `tests/tools/test_reply_sizes.py`.
+Add the `tableau_list_filters` row to `tests/tools/test_reply_sizes.py`; extend
+`tests/compact_workbook.py` with a few filters if it has none yet.
 
 Slow or integration tests: none.

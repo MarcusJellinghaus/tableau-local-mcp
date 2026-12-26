@@ -18,6 +18,7 @@
 
 - Modified: `src/tableau_local_mcp/models_common.py`
 - Modified: `src/tableau_local_mcp/tools/workbook.py`
+- Modified: `src/tableau_local_mcp/datasource_info.py` (`_field_labels`)
 - New: `tests/compact_workbook.py`, `tests/tools/test_reply_sizes.py`,
   `tests/tools/test_list_fields_compact.py`
 - Modified: the tests asserting today's list_fields table (`tests/tools/test_workbook.py`,
@@ -41,8 +42,13 @@ class DatasourceSelector(BaseModel):
 def _datasource_fields(ds: etree._Element) -> dict[str, etree._Element]: ...   # today's collection loop, unchanged
 def _format_of(col: etree._Element) -> str: ...      # "" or the format, without the leading '*'
 def _is_calculated(col: etree._Element) -> bool: ...
-def _field_labels(fields: dict[str, etree._Element]) -> dict[str, str]: ...  # caption, "caption [key]" when captions are equal
 def _field_details(key: str, col: etree._Element, label: str) -> str: ...
+```
+
+`datasource_info.py` (core, so that step 5's `tools/calc_fields.py` can use it too; tool
+modules may not import each other):
+```python
+def _field_labels(fields: dict[str, etree._Element]) -> dict[str, str]: ...  # caption, "caption [key]" when captions are equal
 ```
 
 ## HOW

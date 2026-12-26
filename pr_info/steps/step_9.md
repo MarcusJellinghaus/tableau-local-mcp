@@ -1,32 +1,24 @@
-# Step 9: Worksheet formatters and the new `tableau_analyze_visuals` reply
+# Step 9: Worksheet formatters in `worksheet_view.py`
 
 ## LLM prompt
 
 > Read `pr_info/steps/summary.md` and this file (`pr_info/steps/step_9.md`). Implement
 > step 9 only:
-> 1. Write the tests: unit tests of the formatters, and tool tests including the
->    identifier round trips.
-> 2. Add the formatters to `worksheet_view.py`; extend the collector only where the
->    formatters need more data.
-> 3. Rewrite `_format_visual_analysis` in `tools/analysis_visuals.py`:
->    - without a name: one line per worksheet, one per dashboard (unchanged form) and
->      `N actions: see tableau_list_actions`;
->    - with `worksheet_name`: the details;
->    - with `dashboard_name`: unchanged.
-> 4. Update the old Markdown tests, the docstring and `README.md`, and add a row to
->    `tests/tools/test_reply_sizes.py`.
+> 1. Write the unit tests of the formatters in `tests/test_worksheet_view.py`.
+> 2. Add the formatters to `worksheet_view.py`, and add to the collector only the data
+>    they need. Existing keys of the collector's dict stay, so today's
+>    `tableau_analyze_visuals` reply is unchanged.
+> 3. Name the formatters in the `architecture.md` bullet of `worksheet_view.py`.
 >
-> Finish with all checks passing and one commit.
+> No tool changes yet: step 10 switches `tableau_analyze_visuals` over. Finish with all
+> checks passing and one commit.
 
 ## WHERE
 
 - Modified: `src/tableau_local_mcp/worksheet_view.py`
-- Modified: `src/tableau_local_mcp/tools/analysis_visuals.py` (`_analyze_actions` and the
-  action Markdown go; the actions are counted only)
-- New: `tests/test_worksheet_view.py`, `tests/tools/test_analysis_visuals_compact.py`
-- Modified: `tests/tools/test_analysis_visuals.py` and other tests asserting today's
-  Markdown (`# Visual Analysis`, `### 📊`, `**Rows:**`, …); `tests/tools/test_reply_sizes.py`;
-  `README.md`; the `architecture.md` bullet of `worksheet_view.py` (names the formatters)
+- New: `tests/test_worksheet_view.py`
+- Modified: `docs/architecture/architecture.md` (the bullet of `worksheet_view.py` names
+  the formatters)
 
 ## WHAT
 
@@ -38,22 +30,23 @@ def _readable_ref(root, chain, instances, measures: list[str]) -> str: ...
 def _short_ref(own_ds: str, chain: str, measures: list[str]) -> str: ...
     # sum:Amount:qk; the long form for a table calculation or another datasource
 def _overview_line(root, info: dict[str, Any], instances) -> str: ...
-def _detail_block(info: dict[str, Any], measures: list[str]) -> str: ...
+def _detail_block(root, info: dict[str, Any], measures: list[str]) -> str: ...
 ```
 
-Collector additions in `_analyze_worksheet`:
+Collector additions in `_analyze_worksheet` (new keys only):
 - `info["own_ds"]`: the name of `field_uses._sheet_datasource(root, ws)`, or "";
-- each reference line keeps its `id`, `axis-column`, `label-type` and `value`;
-- filters keep their `column` and `class` only.
+- `info["ref_lines"]`: one dict per reference line with its `id`, `axis-column`,
+  `label-type` and `value`.
+
+The existing keys (`datasources`, `reference_lines`, the filter members) stay until step
+10 removes the old formatter.
 
 ## HOW
 
 - A chain's table-calc prefix is the first part before `:` of its instance name, checked
   against `field_refs._TABLE_CALC_PREFIXES`.
 - Chains are found in shelf texts with `field_reading._chains(text, formula=False)`.
-- `tools/analysis_visuals.py` imports the formatters. Without a name it calls `_fit` with
-  `hint="worksheet_name or dashboard_name"`; with `worksheet_name` it calls
-  `_fit(blocks, sep="\n\n", hint="worksheet_name")`.
+- Datasource captions come from `xml_helpers._ds_label`.
 
 ## ALGORITHM
 
@@ -65,12 +58,11 @@ if parts[0] != own_ds or inst's first ':'-part is a table-calc prefix: return ch
 return _unbracket(inst)       # sum:Amount:qk
 ```
 
-Overview without a name:
+Detail header:
 ```
-ws_lines = [_overview_line(...) for each direct worksheet]
-db_lines = [_format_dashboard_overview(_read_dashboard(root, db)) for each direct dashboard]
-entries = ws_lines + ("\n" + first db line, rest) + ["\n" + f"{n} actions: see tableau_list_actions"] (parts left out when empty)
-return _fit(entries, hint="worksheet_name or dashboard_name")
+deps = info["datasources"] (every datasource the sheet depends on, as today), own_ds first, duplicates dropped
+captions = [_ds_label(ds) for ds in deps]; a name without a top-level datasource stays as it is
+header = f"{name} (datasource {captions[0]})" or f"{name} (datasources {', '.join(captions)})"
 ```
 
 ## DATA
@@ -85,7 +77,7 @@ Category, Region`.
 
 Detail block, one `label: value` line each, left out when empty:
 ```
-Sales by Region (datasource Sales)
+Sales by Region (datasources Sales, Returns)
 title: "Sales by Region"
 rows: none:Region:nk
 columns: sum:Sales:qk
@@ -100,9 +92,10 @@ sorts: none:Region:nk descending by sum:Sales:qk
 reference lines: refline0 on sum:Sales:qk, label automatic, value average
 formatting: …
 ```
+- The header lists every datasource the sheet depends on, by caption, its own first;
+  `datasource` for one, `datasources` for several.
 - A field of another datasource, or a table calculation, keeps its long form
   `[federated.x].[pcto:sum:Amount:qk]`.
-- The datasource is shown by its caption (`_ds_label`).
 - The detail block shows nothing that is readable today less than today does; only the
   filter values move to `tableau_list_filters`.
 
@@ -113,21 +106,13 @@ formatting: …
   Measure Names / Multiple Values;
 - `_readable_ref`;
 - `_overview_line` for a bar sheet, a sheet with Measure Values (the measures are listed)
-  and a sheet without a view.
+  and a sheet without a view;
+- `_detail_block`: shelves in short form, reference line ids, filters with field and kind
+  only;
+- `_detail_block` for a sheet that blends two datasources (`tests/two_datasources.py`):
+  the header names both captions, its own first, and a field of the other datasource keeps
+  its long form.
 
-`tests/tools/test_analysis_visuals_compact.py`:
-- the overview names every worksheet and dashboard and ends with the action count;
-- a story's nested copies are not listed;
-- `worksheet_name` gives the details: shelves in short form and reference line ids;
-- the identifiers are accepted:
-  - the `rows:` value works as input to `tableau_reorder_shelves`;
-  - a long `[ds].[pcto:sum:Amount:qk]` and a field of another datasource also work there;
-  - the reference line id removes the line in `tableau_remove_reference_line`;
-- `dashboard_name` reply unchanged;
-- above the stopping point (many worksheets): ends after a complete line with
-  `filter by worksheet_name or dashboard_name`.
-
-Add the `tableau_analyze_visuals` row (built workbook with colour encodings) to
-`tests/tools/test_reply_sizes.py`.
+The existing tests of `tableau_analyze_visuals` pass unchanged.
 
 Slow or integration tests: none.

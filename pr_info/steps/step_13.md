@@ -1,61 +1,62 @@
-# Step 13: `tableau_list_dashboards`: the overview line from #99
+# Step 13: `tableau_list_worksheets`: one line per sheet
 
 ## LLM prompt
 
 > Read `pr_info/steps/summary.md` and this file (`pr_info/steps/step_13.md`). Implement
 > step 13 only:
 > 1. Write the tests.
-> 2. Rewrite `tableau_list_dashboards`:
->    - read the direct dashboards only;
->    - one line each from `_format_dashboard_overview(_read_dashboard(root, db))`;
+> 2. Rewrite `tableau_list_worksheets`:
+>    - read the direct worksheets only;
+>    - one plain line per sheet, keeping "hidden" and showing the datasource caption;
 >    - the stopping point without a hint.
-> 3. Update the old Markdown tests, the `description=` text and `README.md`, and add a row
->    to `tests/tools/test_reply_sizes.py`.
+> 3. Update the old Markdown tests, the `description=` text, `README.md`, and add a row to
+>    `tests/tools/test_reply_sizes.py`.
 >
 > Finish with all checks passing and one commit.
 
 ## WHERE
 
-- Modified: `src/tableau_local_mcp/tools/dashboards.py` (595 lines: the new code must be
-  shorter than the old; remove imports it no longer needs, such as `_zone_kind`, if
-  nothing else uses them)
-- Modified: `tests/tools/test_sheet_lists_compact.py`
-- Modified: `tests/tools/test_dashboards.py`, `tests/tools/test_dashboard_zones.py`,
-  `tests/tools/test_dashboard_tree.py` and others asserting `**Dashboards (`;
-  `tests/tools/test_reply_sizes.py`; `README.md`
+- Modified: `src/tableau_local_mcp/tools/worksheets_manage.py` (545 lines; must stay below
+  600)
+- New: `tests/tools/test_sheet_lists_compact.py` (steps 14 and 15 add to it)
+- Modified: `tests/tools/test_worksheets_manage.py` and other tests asserting
+  `**Worksheets (`; `tests/tools/test_reply_sizes.py`; `README.md`
 
 ## WHAT
 
-`tableau_list_dashboards` only; no new functions.
+```python
+def _sheet_line(root, ws, hidden: set[str], labels: dict[str, str]) -> str: ...
+```
+`labels` maps a datasource's internal name to its caption (`_ds_label`), or to
+`caption (internal name)` when two top-level datasources share the caption.
 
 ## HOW
 
-- Import `_format_dashboard_overview` and `_read_dashboard` from `dashboard_layout_xml`.
-- Import `_fit` from `reply_stop`.
+- The sheet's datasource is `field_uses._sheet_datasource(root, ws)` (skips Parameters).
+- `_fit` comes from `reply_stop`.
 
 ## ALGORITHM
 
 ```
-dashboards = root.findall("./dashboards/dashboard"); none -> "No dashboards found."
-lines = [_format_dashboard_overview(_read_dashboard(root, db)) for db in dashboards]
-return _fit(lines, head=f"{len(dashboards)} dashboards")
+sheets = root.findall("./worksheets/worksheet"); none -> "No worksheets found."
+hidden = names of hidden worksheet windows (unchanged)
+labels = caption per top datasource, internal name added where captions repeat
+return _fit([_sheet_line(...) for sheets], head=f"{len(sheets)} worksheets")
 ```
 
 ## DATA
 
-```
-2 dashboards
-Overview 1300×800, 31 zones, 12 sheets
-Story 1 (story) 1016×964, 3 zones, 0 sheets
-```
+`Sheet 1: Bar, Sales`; `Sheet 2: hidden, Automatic, Sales`; a sheet without a mark or a
+datasource leaves that part out.
 
 ## TESTS
 
-In `tests/tools/test_sheet_lists_compact.py`:
-- every dashboard and story is named once; the dashboards nested in a story are not
-  listed;
-- above the stopping point (many dashboards): `N of M shown` with no hint.
+`tests/tools/test_sheet_lists_compact.py`:
+- every sheet is named; hidden is kept; the datasource caption is shown;
+- equal captions show the internal names;
+- a story's nested copies are not listed;
+- above the stopping point (many sheets): `N of M shown` with no hint.
 
-Add the `tableau_list_dashboards` row to `tests/tools/test_reply_sizes.py`.
+Add the `tableau_list_worksheets` row to `tests/tools/test_reply_sizes.py`.
 
 Slow or integration tests: none.

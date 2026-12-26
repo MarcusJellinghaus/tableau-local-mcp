@@ -1,84 +1,83 @@
-# Step 10: `tableau_list_filters`: one line per filter, all values per sheet
+# Step 10: The new `tableau_analyze_visuals` reply
 
 ## LLM prompt
 
 > Read `pr_info/steps/summary.md` and this file (`pr_info/steps/step_10.md`). Implement
 > step 10 only:
-> 1. Write the tests.
-> 2. Rewrite `tableau_list_filters`:
->    - read the direct worksheets and datasources only;
->    - without a name: one line per filter with its number of values;
->    - with `worksheet_name`: that sheet's filters with every included and excluded value;
->    - datasource filters are listed in both cases.
-> 3. Update the old Markdown tests, the docstring and `README.md`, and add a row to
+> 1. Write the tool tests, including the identifier round trips.
+> 2. Rewrite `_format_visual_analysis` in `tools/analysis_visuals.py` with the formatters
+>    from step 9:
+>    - without a name: one line per worksheet, one per dashboard (unchanged form) and
+>      `N actions: see tableau_list_actions`;
+>    - with `worksheet_name`: the details;
+>    - with `dashboard_name`: unchanged.
+> 3. Drop the collector keys only the old formatter used (the string `reference_lines`,
+>    the filter members).
+> 4. Update the old Markdown tests, the docstring and `README.md`, and add a row to
 >    `tests/tools/test_reply_sizes.py`.
 >
 > Finish with all checks passing and one commit.
 
 ## WHERE
 
-- Modified: `src/tableau_local_mcp/tools/filters.py`
-- New: `tests/tools/test_filters_compact.py`
-- Modified: `tests/tools/test_filters.py` and other tests asserting `# Filters in`,
-  `## Worksheet:` or `Include (`; `tests/tools/test_reply_sizes.py`; `README.md`
+- Modified: `src/tableau_local_mcp/tools/analysis_visuals.py` (`_analyze_actions`, `_shown`
+  and the action Markdown go; the actions are counted only)
+- Modified: `src/tableau_local_mcp/worksheet_view.py` (the old keys go: filters keep their
+  `column` and `class` only; `reference_lines` strings give way to `ref_lines`)
+- New: `tests/tools/test_analysis_visuals_compact.py`
+- Modified: `tests/tools/test_analysis_visuals.py` and other tests asserting today's
+  Markdown (`# Visual Analysis`, `### 📊`, `**Rows:**`, …); `tests/tools/test_reply_sizes.py`;
+  `README.md`
 
 ## WHAT
 
-```python
-@dataclass(frozen=True)
-class _FilterValues:
-    kind: str                 # the filter's class
-    included: list[str]
-    excluded: list[str]
-    other: list[str]          # "range 0 to 100", "relative date …", "all members of …", "include nulls true"
-
-def _read_filter(filt: etree._Element) -> _FilterValues: ...   # today's _parse_filter_element, as data, nothing cut
-def _filter_line(field: str, values: _FilterValues) -> str: ...      # overview
-def _filter_details(field: str, values: _FilterValues) -> str: ...   # all values
-```
+`_format_visual_analysis` only, calling `_overview_line` and `_detail_block` from
+`worksheet_view`. No new functions.
 
 ## HOW
 
-- Field names come from `worksheet_view`:
-  - `_readable_ref` in the overview (`Region`, `SUM(Amount)`);
-  - `_short_ref` with the sheet's own datasource in the details.
-- Datasource filters are read from `./datasources/datasource` (not Parameters), sheets
-  from `./worksheets/worksheet`.
-- `_fit`, `_wrap` and `_matches` come from `reply_stop`.
-- The worksheet lookup by name stays case-insensitive, as today, and a missing sheet
-  still raises with "Available: …".
+- Without a name it calls `_fit` with `hint="worksheet_name or dashboard_name"`; with
+  `worksheet_name` it calls `_fit(blocks, sep="\n\n", hint="worksheet_name")`.
+- The action count uses `_workbook_actions(root)`; the `_describe_action` import goes if
+  nothing else uses it.
 
 ## ALGORITHM
 
+Overview without a name:
 ```
-ds_items = [(ds caption, filter) for top datasources]; sheets = direct worksheets, narrowed by worksheet_name
-if worksheet_name:
-    blocks = datasource filter details + that sheet's filter details
-    the sheet has no filters -> line "<sheet> has no filters." (after any datasource filters)
-    return _fit(blocks, hint="worksheet_name")
-lines = [f"{owner}: {_filter_line(...)}" for every filter]; none -> "No filters found in this workbook."
-return _fit(lines, head=f"{n} filters", hint="worksheet_name")
+ws_lines = [_overview_line(...) for each direct worksheet]
+db_lines = [_format_dashboard_overview(_read_dashboard(root, db)) for each direct dashboard]
+entries = ws_lines + ("\n" + first db line, rest) + ["\n" + f"{n} actions: see tableau_list_actions"] (parts left out when empty)
+return _fit(entries, hint="worksheet_name or dashboard_name")
+```
+
+With `worksheet_name`:
+```
+blocks = [_detail_block(root, info, info.get("measure_values", [])) for the matched sheets]
+return _fit(blocks, sep="\n\n", hint="worksheet_name")
 ```
 
 ## DATA
 
-- Overview: `Sheet 1: Region (categorical, 12 values)`, `Sheet 1: Region (categorical,
-  excludes 11 values)`, `Sheet 1: SUM(Amount) (quantitative, range 0 to 100)`,
-  `datasource Sales: Region (categorical, 2 values)`.
-- Details: `none:Region:nk (categorical)`, then `_wrap("include", …)` and
-  `_wrap("exclude", …)` with every value, and the `other` parts one per line.
+As in step 9: the overview line, the dashboard lines from #99, then
+`3 actions: see tableau_list_actions`.
 
 ## TESTS
 
-`tests/tools/test_filters_compact.py`:
-- the overview names every filter with its count;
-- `worksheet_name` shows more than 10 included and more than 10 excluded values in full;
-- a sheet without filters: the reply says so about the sheet, not the workbook;
-- a story's nested worksheet copies are not listed;
-- `worksheet_name` contains nothing about the other sheets' filters;
-- above the stopping point: ends after a complete line, `filter by worksheet_name`.
+`tests/tools/test_analysis_visuals_compact.py`:
+- the overview names every worksheet and dashboard and ends with the action count;
+- a story's nested copies are not listed;
+- `worksheet_name` gives the details: shelves in short form and reference line ids;
+- a sheet that blends two datasources: the details name both datasources;
+- the identifiers are accepted:
+  - the `rows:` value works as input to `tableau_reorder_shelves`;
+  - a long `[ds].[pcto:sum:Amount:qk]` and a field of another datasource also work there;
+  - the reference line id removes the line in `tableau_remove_reference_line`;
+- `dashboard_name` reply unchanged;
+- above the stopping point (many worksheets): ends after a complete line with
+  `filter by worksheet_name or dashboard_name`.
 
-Add the `tableau_list_filters` row to `tests/tools/test_reply_sizes.py`; extend
-`tests/compact_workbook.py` with a few filters if it has none yet.
+Add the `tableau_analyze_visuals` row (built workbook with colour encodings) to
+`tests/tools/test_reply_sizes.py`.
 
 Slow or integration tests: none.

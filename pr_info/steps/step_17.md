@@ -1,73 +1,70 @@
-# Step 17: `tableau_query_hyper`: plain rows, decimals unrounded
+# Step 17: `tableau_describe_hyper_table`: one line per column
 
 ## LLM prompt
 
 > Read `pr_info/steps/summary.md` and this file (`pr_info/steps/step_17.md`). Implement
 > step 17 only:
 > 1. Write the tests.
-> 2. Rewrite the reply of `tableau_query_hyper`:
->    - a header line and pipe-separated rows, without the SQL;
->    - decimals no longer rounded to two places;
->    - cells cut at 50 characters are marked, and the reply says so.
+> 2. Rewrite the reply of `tableau_describe_hyper_table`: one line per column, then the
+>    sample rows pipe-separated; cells cut at 40 characters are marked, and the reply says
+>    so.
 > 3. Update the old Markdown tests, the docstring and `README.md`, and add a row to
->    `tests/tools/test_reply_sizes.py` (50 rows × 3 columns).
+>    `tests/tools/test_reply_sizes.py`.
 >
 > Finish with all checks passing and one commit.
 
 ## WHERE
 
-- Modified: `src/tableau_local_mcp/tools/hyper.py` (`tableau_query_hyper`, `_format_cell`)
+- Modified: `src/tableau_local_mcp/tools/hyper.py`
 - Modified: `tests/tools/test_hyper_compact.py`
-- Modified: tests asserting `# Query Results`, `**Rows returned:**`, `**Query:**` or two
-  decimal places (`tests/tools/test_hyper.py` and others); `tests/tools/test_reply_sizes.py`;
-  `README.md`
+- Modified: tests asserting `# Table:`, `| Column | Type | Nullable |` or `## Sample Data`;
+  `tests/tools/test_reply_sizes.py`; `README.md`
 
 ## WHAT
 
 ```python
-_CELL_CHARS = 50
+_SAMPLE_CHARS = 40
 
-def _format_cell(value: object) -> tuple[str, bool]: ...   # (text, was_cut)
+def _cut(text: str, limit: int) -> tuple[str, bool]: ...   # (text[:limit] + "…", True) when longer
 ```
+Steps 17 and 18 share `_cut`.
 
 ## HOW
 
-- Floats are shown with `str(value)`, the shortest exact form; `Decimal` already prints
-  unrounded.
-- Text goes through `_cut(text, _CELL_CHARS)` from step 16.
-- The `limit` parameter and its note stay; #89 rewords the note later.
-- `_check_sql`, the failures and their hints stay unchanged.
+Only the formatting inside `tableau_describe_hyper_table` changes; the table lookup and
+the failures stay.
 
 ## ALGORITHM
 
 ```
-rows empty -> "Query returned 0 rows."
-cells = [[_format_cell(v) for v in row] for row in rows]
-lines = [" | ".join(col_names), *(" | ".join(text for text, _ in row) for row in cells)]
-lines.append(f"{len(rows)} rows" + (f", limited to {limit}; increase limit for more" if len(rows) == limit else ""))
-any cut -> lines.append(f"cells longer than {_CELL_CHARS} characters are cut, marked with …")
+lines = [f"{target_table}: {row_count:,} rows, {len(columns)} columns"]
+lines += [f"{col.name.unescaped}: {col.type}, {'nullable' if nullable else 'not null'}"]
+rows = first 3; if rows: "samples (first 3 rows):", header names " | ", each row " | " with NULL and _cut(…, 40)
+any cut -> f"cells longer than {_SAMPLE_CHARS} characters are cut, marked with …"
+SQL hint line as today, in one short line, when queries are enabled
 ```
 
 ## DATA
 
 ```
-Credit Limit | ratio | label
-1 | 0.3333333333333333 | abc
-…
-50 rows
+"Extract"."Extract": 50 rows, 1 columns
+Credit Limit: integer, nullable
+samples (first 3 rows):
+Credit Limit
+1
+2
+3
 ```
 
 ## TESTS
 
 In `tests/tools/test_hyper_compact.py`:
-- the header and rows are pipe-separated, and the SQL is not repeated;
-- `SELECT 1.0/3` shows more than two decimal places;
-- a text cell longer than 50 characters ends with `…` and the reply says so;
-- the row-limit note when the limit is reached.
+- one line per column with type and nullability;
+- the samples are pipe-separated;
+- a text cell longer than 40 characters ends with `…` and the reply says that cells are
+  cut;
+- a reply without long cells has no such line.
 
-Add the `tableau_query_hyper` row to `tests/tools/test_reply_sizes.py`:
-- query: `SELECT "Credit Limit", "Credit Limit" / 3.0, 'abc' FROM "public"."t"`, run on
-  `credit_limit_hyper`, which gives 50 rows × 3 columns;
-- enable it with `hyper.enable_query_tool()`, as the existing query tests do.
+Add the `tableau_describe_hyper_table` row to `tests/tools/test_reply_sizes.py`.
 
 Slow or integration tests: none (local Hyper API process, as in the existing tests).

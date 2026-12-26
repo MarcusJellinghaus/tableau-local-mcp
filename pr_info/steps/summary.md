@@ -40,7 +40,8 @@ Layer in `.importlinter`: the `app | state | xml_helpers | …` layer.
 - New formatters:
   - `_overview_line`: one line per worksheet, in readable form (`SUM(Amount)` from
     `_instance_label`, Measure Values with its measures from `_measure_values`);
-  - `_detail_block`: the details of one sheet. Shelves are in short form
+  - `_detail_block`: the details of one sheet. Its header names every datasource the
+    sheet depends on, by caption, as today's reply does. Shelves are in short form
     (`sum:Amount:qk`); the long form `[ds].[…]` is kept for table calculations and for
     fields of another datasource; reference line ids are shown;
   - `_short_ref` and `_readable_ref`: used by the formatters and by `tableau_list_filters`.
@@ -71,9 +72,8 @@ Layer in `.importlinter`: the `app | state | xml_helpers | …` layer.
 ### Simplifications chosen (KISS)
 
 - The worksheet data stays a dict and is moved as it is, with no dataclass conversion.
-- `tableau_list_filters`: `worksheet_name` narrows the worksheets only; datasource filters
-  are always listed, with their full values in the details. No lookup from a sheet to its
-  datasources is added.
+- `tableau_list_filters`: with `worksheet_name`, the datasource filters shown are those of
+  the datasources that sheet uses (its `datasource-dependencies`), with their full values.
 - Viz in Tooltip shows in the details of `tableau_list_tooltips` only.
 - The Hyper tools get no stopping point: `tableau_query_hyper` has `limit`, and #89 covers
   the rest.
@@ -112,6 +112,7 @@ Layer in `.importlinter`: the `app | state | xml_helpers | …` layer.
 |---|---|
 | `src/tableau_local_mcp/models_common.py` | `name` on `DatasourceSelector`, shorter `datasource_name` text |
 | `src/tableau_local_mcp/tools/workbook.py` | `tableau_list_fields` |
+| `src/tableau_local_mcp/datasource_info.py` | `_field_labels`, shared by `tableau_list_fields` and `tableau_list_calculated_fields` |
 | `src/tableau_local_mcp/tools/calc_fields.py` | `tableau_list_calculated_fields` |
 | `src/tableau_local_mcp/tools/sets.py` | `tableau_list_sets` |
 | `src/tableau_local_mcp/tools/parameters.py` | `ListParametersInput`, `tableau_list_parameters` |
@@ -143,15 +144,16 @@ New tests go into new files: several existing test files and tool modules are ne
 6. `tableau_list_sets`: one line per set, all members with `name`
 7. `tableau_list_parameters`: own input model, one line per parameter, all values with `name`
 8. Move the worksheet collector into `worksheet_view.py` (refactor, replies unchanged)
-9. Worksheet formatters; `tableau_analyze_visuals` overview and details
-10. `tableau_list_filters`
-11. `tableau_list_tooltips`
-12. `tableau_list_worksheets`
-13. `tableau_list_dashboards`
-14. `tableau_list_actions`
-15. `tableau_list_hyper_tables`
-16. `tableau_describe_hyper_table`
-17. `tableau_query_hyper`
+9. Worksheet formatters in `worksheet_view.py` and their unit tests (replies unchanged)
+10. `tableau_analyze_visuals` overview and details with the formatters of step 9
+11. `tableau_list_filters`
+12. `tableau_list_tooltips`
+13. `tableau_list_worksheets`
+14. `tableau_list_dashboards`
+15. `tableau_list_actions`
+16. `tableau_list_hyper_tables`
+17. `tableau_describe_hyper_table`
+18. `tableau_query_hyper`
 
 Every step is one commit: its tests, the code, the docstring and `README.md` lines of the
 tools it changes, and all checks passing.

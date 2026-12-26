@@ -1,59 +1,61 @@
-# Step 14: `tableau_list_actions`: one line per action
+# Step 14: `tableau_list_dashboards`: the overview line from #99
 
 ## LLM prompt
 
 > Read `pr_info/steps/summary.md` and this file (`pr_info/steps/step_14.md`). Implement
 > step 14 only:
 > 1. Write the tests.
-> 2. Rewrite `tableau_list_actions` to one line per action that keeps everything shown
->    today, with the stopping point without a hint.
-> 3. Update the old Markdown tests, the docstring and `README.md`, and add a row to
->    `tests/tools/test_reply_sizes.py`.
+> 2. Rewrite `tableau_list_dashboards`:
+>    - read the direct dashboards only;
+>    - one line each from `_format_dashboard_overview(_read_dashboard(root, db))`;
+>    - the stopping point without a hint.
+> 3. Update the old Markdown tests, the `description=` text and `README.md`, and add a row
+>    to `tests/tools/test_reply_sizes.py`.
 >
 > Finish with all checks passing and one commit.
 
 ## WHERE
 
-- Modified: `src/tableau_local_mcp/tools/actions.py` (502 lines; must stay below 600)
+- Modified: `src/tableau_local_mcp/tools/dashboards.py` (595 lines: the new code must be
+  shorter than the old; remove imports it no longer needs, such as `_zone_kind`, if
+  nothing else uses them)
 - Modified: `tests/tools/test_sheet_lists_compact.py`
-- Modified: `tests/tools/test_actions.py`, `tests/tools/test_action_listing.py`,
-  `tests/tools/test_action_refs.py` and others asserting `# Actions in`, `**Type:**` or
-  `**Total actions:**`; `tests/tools/test_reply_sizes.py`; `README.md`
+- Modified: `tests/tools/test_dashboards.py`, `tests/tools/test_dashboard_zones.py`,
+  `tests/tools/test_dashboard_tree.py` and others asserting `**Dashboards (`;
+  `tests/tools/test_reply_sizes.py`; `README.md`
 
 ## WHAT
 
-```python
-def _action_line(desc: dict[str, Any], clearing: str) -> str: ...
-```
-`desc` is `_describe_action(root, action)`, unchanged; `type_map`, `act_map` and the
-clearing map stay.
+`tableau_list_dashboards` only; no new functions.
 
 ## HOW
 
-Import `_fit` from `reply_stop`. The action caption stays the identifier for
-`tableau_remove_action`.
+- Import `_format_dashboard_overview` and `_read_dashboard` from `dashboard_layout_xml`.
+- Import `_fit` from `reply_stop`.
 
 ## ALGORITHM
 
 ```
-actions = _workbook_actions(root); none -> "No actions found in this workbook."
-parts per action: type, activation; sources → targets; "<label> <value>" per detail;
-    "fields a → b, c → d"; "url <url>"; "clearing <text>"   (empty parts left out, joined with "; ")
-return _fit([f"{name}: {parts}" ...], head=f"{len(actions)} actions")
+dashboards = root.findall("./dashboards/dashboard"); none -> "No dashboards found."
+lines = [_format_dashboard_overview(_read_dashboard(root, db)) for db in dashboards]
+return _fit(lines, head=f"{len(dashboards)} dashboards")
 ```
 
 ## DATA
 
-`Filter Sales: Filter, On Select; Sheet 1 → Sheet 2, Sheet 3; fields Region → Region;
-clearing Keep selection`. An action without a name is shown as `Action <i>`, as today.
+```
+2 dashboards
+Overview 1300×800, 31 zones, 12 sheets
+Story 1 (story) 1016×964, 3 zones, 0 sheets
+```
 
 ## TESTS
 
 In `tests/tools/test_sheet_lists_compact.py`:
-- one line per action, with everything shown today (type, activation, sources, targets,
-  details, field mappings, URL, clearing);
-- above the stopping point (many actions): `N of M shown` with no hint.
+- every dashboard and story is named once; the dashboards nested in a story are not
+  listed;
+- above the stopping point (many dashboards): `N of M shown` with no hint.
 
-Add the `tableau_list_actions` row to `tests/tools/test_reply_sizes.py`.
+Add the `tableau_list_dashboards` row to `tests/tools/test_reply_sizes.py`.
 
 Slow or integration tests: none.

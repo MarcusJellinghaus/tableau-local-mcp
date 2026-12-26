@@ -38,6 +38,9 @@ def _calc_details(root, ds, col) -> str: ...
   Both go through `_unbracket(_shown_formula(root, ds, ref))`, so the caption is shown
   where it leads back to the field.
 - `_fit_groups` / `_fit` / `_matches` come from `reply_stop`.
+- Equal captions: `_field_labels` from `datasource_info.py` (step 4), over all the
+  datasource's fields, so a calculated field that shares its caption with any field is
+  told apart.
 
 ## ALGORITHM
 
@@ -45,6 +48,7 @@ def _calc_details(root, ds, col) -> str: ...
 cols = _calc_columns(ds); none -> "No calculated fields found in datasource '<ds>'."
 if name: matches by _matches(name, caption, internal name); no match -> normal reply
     return _fit([_calc_details(...)], head=f"{ds}: {k} of {n} calculated fields match '{name}'", hint="name")
+names = _field_labels(...): caption, or "caption [internal]" when two of the datasource's fields share the caption
 groups = [("calculated fields", names), ("bins", "<name> (bin of <src>)"), ("groups", "<name> (group of <src>)")], empty groups left out
 return _fit_groups(groups, head=f"{ds}: {n} calculated fields", hint="name")
 ```
@@ -77,6 +81,8 @@ Details:
 - the shown caption and internal name are accepted by `tableau_modify_calculated_field`
   (internal name) and `tableau_remove_calculated_field` (caption);
 - a formula with an ambiguous caption keeps its internal name;
+- two calculated fields (and a bin and a group) that share a caption: each overview entry
+  shows its internal name too, so the entries differ;
 - `name` narrowing, several matches, no match;
 - above the stopping point: ends after a complete name, `filter by name`.
 
