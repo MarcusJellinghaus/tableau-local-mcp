@@ -366,6 +366,33 @@ def test_members_by_datatype(
     assert _members(path) == expected
 
 
+def test_level_column_wins_over_a_caption_with_its_name(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    decoy = (
+        "<column caption='Store' datatype='string' name='[Calculation_9]' "
+        "role='dimension' type='nominal' />"
+    )
+    group = set_group("S", union_filter("1", level="[Store]"))
+    path = write_twb(with_sales(decoy, STORE, group))
+
+    reply = modify(run_tool, path, add_members=["2"])
+
+    assert reply.startswith("Changed set 'S'"), reply
+    assert _members(path) == ["1", "2"]
+
+
+def test_members_now_counts_a_duplicated_member_once(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    group = set_group("S", union_filter('"East"', '"East"', '"West"'))
+    path = write_twb(with_sales(group))
+
+    reply = modify(run_tool, path, add_members=["South"])
+
+    assert "\n- Members now: 3\n" in reply, reply
+
+
 _SET_INSTANCE = (
     "<column-instance column='[S]' derivation='None' name='[none:S:nk]' "
     "pivot='key' type='nominal' />"

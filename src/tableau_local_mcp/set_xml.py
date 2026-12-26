@@ -3,7 +3,7 @@
 from lxml import etree
 
 from tableau_local_mcp.value_keys import _bare_key, _value_key
-from tableau_local_mcp.xml_helpers import _resolve_field_full
+from tableau_local_mcp.xml_helpers import _field_candidates, _resolve_field_full
 
 _USER = "{http://www.tableausoftware.com/xml/user}"
 
@@ -95,15 +95,23 @@ def _member_value(raw: str) -> str:
 def _member_datatype(ds: etree._Element, level: str, keys: list[str]) -> str:
     """Return the datatype used to write the members of a set on ``level``.
 
-    The field's column decides; without one, the first existing key: '"' is
-    text, '#' a date, anything else a number.
+    The field's column decides. ``level`` is an internal name, so a column with that
+    name wins over one whose caption matches; a field stored only in the connection
+    is found by ``_resolve_field_full``. Without a column, the first existing key
+    decides: '"' is text, '#' a date, anything else a number.
 
     Returns:
         A Tableau datatype string.
     """
-    info = _resolve_field_full(level, ds, ds.get("name", ""))
-    if info is not None:
-        datatype: str = info["column_elem"].get("datatype", "string")
+    named = [
+        c for c in _field_candidates(ds) if c.get("role") and c.get("name") == level
+    ]
+    col: etree._Element | None = named[0] if named else None
+    if col is None:
+        info = _resolve_field_full(level, ds, ds.get("name", ""))
+        col = info["column_elem"] if info is not None else None
+    if col is not None:
+        datatype: str = col.get("datatype", "string")
         return datatype
     if not keys:
         return "string"
@@ -267,5 +275,5 @@ def _change_members(
         *_line("Removed", remove),
         *(["- Removed: all ranges"] if drop_ranges else []),
         *_line("Already in the set", skipped),
-        f"- Members now: {len(kept) + len(adds)}",
+        f"- Members now: {len(dict.fromkeys(kept)) + len(adds)}",
     ]
