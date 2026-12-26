@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from tableau_local_mcp.tools import field_dependencies
+from tableau_local_mcp.tools import actions, field_dependencies
 
 _DS = "federated.region_data"
 
@@ -67,3 +67,30 @@ def test_lists_sort_usage_for_schema_sort_forms(
     )
 
     assert "- **Sheet 1:** Sort" in reply, reply
+
+
+def test_lists_action_whose_link_names_the_field_percent_encoded(
+    action_workbook: Path, run_tool: Callable[..., str]
+) -> None:
+    added = run_tool(
+        actions.tableau_add_action,
+        actions.AddActionInput,
+        filepath=str(action_workbook),
+        dashboard_name="Dash",
+        action_name="Region to Date",
+        action_type="filter",
+        source_worksheets=["Sheet 1"],
+        target_worksheets=["Sheet 2"],
+        field_mappings={"Region": "Order Date"},
+    )
+    assert added.startswith("Successfully"), added
+
+    reply = run_tool(
+        field_dependencies.tableau_get_field_dependencies,
+        field_dependencies.FieldDependenciesInput,
+        filepath=str(action_workbook),
+        field_name="Order Date",
+    )
+
+    assert "## Referenced in Actions" in reply, reply
+    assert "- **Region to Date**" in reply, reply
