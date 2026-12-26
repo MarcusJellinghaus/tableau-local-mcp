@@ -8,6 +8,7 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from two_datasources import TWO_DATASOURCES_TWB
 
 from tableau_local_mcp.field_refs import (
+    _TABLE_CALC_PREFIXES,
     _check_prefix,
     _resolve_any_field,
     _resolve_sheet_field,
@@ -190,3 +191,23 @@ def test_any_field_without_datasource_uses_given_one() -> None:
 
 def test_check_prefix_accepts_known_prefix() -> None:
     _check_prefix("yr:Due [x]:ok", "yr")
+
+
+@pytest.mark.parametrize("prefix", sorted(_TABLE_CALC_PREFIXES))
+def test_check_prefix_accepts_table_calc_prefix(prefix: str) -> None:
+    _check_prefix(f"{prefix}:sum:Amount:qk", prefix, _TABLE_CALC_PREFIXES)
+
+
+def test_check_prefix_table_calc_refuses_derivation_prefix() -> None:
+    """``sum`` is a base prefix, not a table calculation."""
+    with pytest.raises(ToolFailure) as caught:
+        _check_prefix("sum:sum:Amount:qk", "sum", _TABLE_CALC_PREFIXES)
+    assert str(caught.value) == (
+        "Field 'sum:sum:Amount:qk' has the unknown prefix 'sum'. Use: "
+        + ", ".join(sorted(_TABLE_CALC_PREFIXES))
+    )
+
+
+def test_check_prefix_default_refuses_table_calc_prefix() -> None:
+    with pytest.raises(ToolFailure, match=r"unknown prefix 'pcto'\. Use: none, sum,"):
+        _check_prefix("pcto:sum:Amount:qk", "pcto")

@@ -1,6 +1,5 @@
 """MCP tools that change a worksheet's shelves and mark type."""
 
-import re
 from typing import Any
 
 from lxml import etree
@@ -10,7 +9,12 @@ from pydantic import BaseModel, Field
 from tableau_local_mcp.action_xml import _dashboard_sheets
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.dashboard_xml import _remove_layout_title, _set_layout_title
-from tableau_local_mcp.field_refs import _check_prefix, _resolve_sheet_field
+from tableau_local_mcp.field_refs import (
+    _TABLE_CALC_PREFIXES,
+    _check_prefix,
+    _resolve_any_field,
+    _resolve_sheet_field,
+)
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import (
@@ -22,11 +26,7 @@ from tableau_local_mcp.worksheet_xml import (
     _show_title,
     _worksheet_window,
 )
-from tableau_local_mcp.xml_helpers import (
-    _build_shelf,
-    _find_ws_datasource,
-    _resolve_field_full,
-)
+from tableau_local_mcp.xml_helpers import _build_shelf, _find_ws_datasource
 from tableau_local_mcp.xml_order import _insert_after_last, _insert_in_order
 
 
@@ -271,47 +271,36 @@ class ReorderShelvesInput(BaseModel):
     )
 
 
-_QUALIFIED_REF = re.compile(r"\[([^\]]+)\]\.\[([^\]]+)\]")
-
-
 def _shelf_ref(
-    root: etree._Element, field: str, ds: etree._Element, ds_name: str
+    root: etree._Element, field: str, ds: etree._Element
 ) -> tuple[str, dict[str, Any], etree._Element] | None:
-    """Resolve a shelf entry: a qualified [ds].[field] ref is kept if its field exists.
+    """Resolve a shelf entry in the datasource it names, else in the worksheet's.
 
-    Anything else, bracketed or not, is resolved in the worksheet's datasource. The
-    info of a qualified ``prefix:name:suffix`` ref names the instance as the shelf
-    does, so its dependency matches the ref; a table-calc ref (e.g.
-    ``pcto:sum:Amount:qk``) takes derivation and type of its base field, the last
-    three parts. A prefix without a known derivation raises _check_prefix's
-    ToolFailure.
+    Any datasource of the workbook is allowed, because a sheet may blend two. The
+    reference names the datasource by its internal name, also when the input gives
+    its caption. A table-calc form (e.g. ``pcto:sum:Amount:qk``) keeps its instance
+    name and number (``:2``) and takes derivation and type of its base prefix; outer
+    prefixes must be table-calc prefixes. A Parameters field named without a
+    qualifier is kept as ``[Parameters].[name]``. An unknown datasource or a prefix
+    that isn't allowed raises the ToolFailure of _resolve_any_field or _check_prefix.
 
     Returns:
         (ref to write, info of _resolve_field_full, datasource element), or None when
         the field doesn't exist.
     """
-    match = _QUALIFIED_REF.fullmatch(field)
-    if match is None:
-        info = _resolve_field_full(field, ds, ds_name)
-        if info is None:
-            return None
-        _check_prefix(field, info["prefix"])
-        return str(info["qualified_ref"]), info, ds
-    ref_ds, ref_field = match.groups()
-    # prefix:name:suffix, possibly with a table-calc prefix in front
-    parts = ref_field.split(":")
-    base = ":".join(parts[-3:]) if len(parts) >= 3 else parts[0]
-    for candidate in root.findall("datasources/datasource"):
-        if candidate.get("name") == ref_ds:
-            found = _resolve_field_full(base, candidate, ref_ds)
-            if found is None:
-                return None
-            if len(parts) < 3:
-                return field, found, candidate
-            _check_prefix(field, found["prefix"])
-            info = {**found, "qualified_name": f"[{ref_field}]", "qualified_ref": field}
-            return field, info, candidate
-    return None
+    target, info = _resolve_any_field(root, field, ds)
+    if info is None:
+        return None
+    _check_prefix(field, info["base_prefix"])
+    for outer in info["prefixes"][:-1]:
+        _check_prefix(field, outer, _TABLE_CALC_PREFIXES)
+    if target.get("name") == "Parameters" and not info["explicit"]:
+        return f"[Parameters].{info['column_elem'].get('name')}", info, target
+    if info["number"]:
+        name = f"{info['qualified_name'][:-1]}{info['number']}]"
+        ref = f"{info['qualified_ref'][:-1]}{info['number']}]"
+        info = {**info, "qualified_name": name, "qualified_ref": ref}
+    return str(info["qualified_ref"]), info, target
 
 
 @mcp.tool(
@@ -336,7 +325,7 @@ async def tableau_reorder_shelves(params: ReorderShelvesInput) -> str:
 
     ws, table = _worksheet_table(root, params.worksheet_name)
 
-    ds, ds_name = _find_ws_datasource(root, ws)
+    ds, _ = _find_ws_datasource(root, ws)
 
     # Resolve every field before touching the tree, so an unknown field
     # fails the call without changing either shelf.
@@ -351,7 +340,7 @@ async def tableau_reorder_shelves(params: ReorderShelvesInput) -> str:
             continue
         refs = []
         for f in fields:
-            resolved = _shelf_ref(root, f, ds, ds_name)
+            resolved = _shelf_ref(root, f, ds)
             if resolved is None:
                 raise ToolFailure(f"Field '{f}' not found in datasource.")
             ref, info, ref_ds = resolved

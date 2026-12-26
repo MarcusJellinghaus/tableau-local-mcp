@@ -8,12 +8,12 @@ from pydantic import BaseModel, ConfigDict, Field
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.dashboard_xml import _check_color, _check_font
 from tableau_local_mcp.field_columns import _editable_column
+from tableau_local_mcp.field_refs import _check_prefix, _resolve_any_field
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.xml_helpers import (
     _find_datasource,
     _find_ws_datasource,
-    _resolve_field_full,
     _table_style_rule,
 )
 
@@ -263,10 +263,16 @@ async def tableau_set_axis(params: SetAxisInput) -> str:
     field_type = ""
     scope: str | None = None
     if params.field_name:
-        ds, ds_name = _find_ws_datasource(root, ws)
-        info = _resolve_field_full(params.field_name, ds, ds_name)
+        ds, _ = _find_ws_datasource(root, ws)
+        # Any datasource of the workbook: a sheet may blend two
+        target, info = _resolve_any_field(root, params.field_name, ds)
+        if target.get("name") == "Parameters":
+            raise ToolFailure(
+                f"{params.field_name} is a parameter, not a field of the sheet."
+            )
         if info is None:
             raise ToolFailure(f"Field '{params.field_name}' not found in datasource.")
+        _check_prefix(params.field_name, info["prefix"])
         if info["column_elem"].get("role") != "measure":
             raise ToolFailure(
                 f"Field '{params.field_name}' is not a measure, so it has no axis."

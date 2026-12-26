@@ -5,6 +5,7 @@ A field may come as ``Amount``, ``sum:Amount:qk`` or in the long form a reply sh
 up in one datasource and leave the rule which datasource is allowed to the caller.
 """
 
+from collections.abc import Collection, Mapping
 from typing import Any
 
 from lxml import etree
@@ -16,6 +17,25 @@ from tableau_local_mcp.xml_helpers import (
     _ds_label,
     _ref_datasource,
     _resolve_field_full,
+)
+
+# The prefixes Tableau writes in front of the base prefix for its table calculation
+# types (Tableau Help, "Quick table calculations" and "Table calculation types"):
+# percent of total, percent difference, difference, running total, moving
+# calculation, rank by its tie mode, percentile. Only reorder accepts them.
+_TABLE_CALC_PREFIXES = frozenset(
+    {
+        "pcto",
+        "pcdf",
+        "diff",
+        "cum",
+        "win",
+        "rank",
+        "rank_dense",
+        "rank_modified",
+        "rank_unique",
+        "pctrank",
+    }
 )
 
 
@@ -99,18 +119,22 @@ def _resolve_sheet_field(
     return info
 
 
-def _check_prefix(field: str, prefix: str) -> None:
-    """Check that the field's prefix has a known derivation.
+def _check_prefix(
+    field: str, prefix: str, allowed: Collection[str] = _PREFIX_TO_DERIVATION
+) -> None:
+    """Check that the field's prefix is one of ``allowed``.
 
-    Without one, the dependency would be a column-instance whose name says e.g.
-    'Hour' while its derivation says 'None'.
+    By default these are the prefixes with a known derivation. Without one, the
+    dependency would be a column-instance whose name says e.g. 'Hour' while its
+    derivation says 'None'. A set is listed sorted in the message, so the text doesn't
+    depend on the hash order.
 
     Raises:
-        ToolFailure: If the prefix is not in _PREFIX_TO_DERIVATION; the message says
-            why.
+        ToolFailure: If the prefix is not in ``allowed``; the message says why.
     """
-    if prefix not in _PREFIX_TO_DERIVATION:
+    if prefix not in allowed:
+        names = list(allowed) if isinstance(allowed, Mapping) else sorted(allowed)
         raise ToolFailure(
             f"Field '{field}' has the unknown prefix '{prefix}'. "
-            f"Use: {', '.join(_PREFIX_TO_DERIVATION)}"
+            f"Use: {', '.join(names)}"
         )
