@@ -3,7 +3,8 @@
 The bracketed chains of a text, the fields, parameters and sets of every datasource, the
 column instances of the workbook, and the field a chain names, with the stored internal
 name and whether it names the field, the set of the same name, or either. The place
-tables say which place an element of a sheet, datasource or action stands for.
+tables say which place an element of a sheet, dashboard, datasource or action stands
+for.
 """
 
 from urllib.parse import unquote
@@ -170,7 +171,62 @@ _PLACES: dict[str, tuple[str, str]] = {
     "relationship": ("relationship", "use"),
     "datasource-relationships": ("blending", "use"),
     "slices": ("filter", "use"),
+    "shared-view": ("shared filter", "use"),
 }
 
 # Child tag of <encodings> -> place; any other child is its own place
 _ENCODINGS: dict[str, str] = {"text": "label", "lod": "detail", "wedge-size": "angle"}
+
+# Dashboard zone type-v2 -> place
+_ZONES: dict[str, str] = {
+    "text": "text",
+    "filter": "filter card",
+    "paramctrl": "parameter control",
+}
+
+# Action tag, or the command of an <action>, -> place of the references in the action
+_ACTION_PLACES: dict[str, str] = {
+    "tsc:tsl-filter": "filter action",
+    "tsc:brush": "highlight action",
+    "tsc:tsl-navigate": "URL action",
+    "nav-action": "go to sheet action",
+    "edit-parameter-action": "parameter action",
+    "edit-group-action": "set action",
+}
+
+# Owner kind of a datasource's own field -> place of a reference in its definition
+_FIELD_PLACES: dict[str, str] = {
+    "formula": "formula",
+    "bin": "bin",
+    "group": "group",
+    "set": "set definition",
+    "parameter": "parameter values",
+}
+
+# Calculation class of a datasource's direct column -> owner kind
+_CALC_KINDS: dict[str, str] = {
+    "tableau": "formula",
+    "bin": "bin",
+    "categorical-bin": "group",
+}
+
+
+def _action_place(action: etree._Element) -> str | None:
+    """Return the place of the references in an action, by the action's type.
+
+    An ``<action>`` names its type in its command; one without a command but with a
+    link is a URL action, or a filter action for a ``tsl:`` link.
+
+    Returns:
+        ``filter action``, ``URL action``, ...; None for an action of unknown type.
+    """
+    command = action.find("command")
+    if command is not None:
+        return _ACTION_PLACES.get(command.get("command", ""))
+    if action.tag != "action":
+        return _ACTION_PLACES.get(str(action.tag))
+    link = action.find("link")
+    if link is None:
+        return None
+    is_filter = link.get("expression", "").startswith("tsl:")
+    return "filter action" if is_filter else "URL action"

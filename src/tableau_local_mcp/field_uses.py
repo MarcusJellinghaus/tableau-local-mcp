@@ -14,8 +14,12 @@ from lxml import etree
 
 from tableau_local_mcp.action_xml import _ACTION_TAGS
 from tableau_local_mcp.field_reading import (
+    _CALC_KINDS,
     _ENCODINGS,
+    _FIELD_PLACES,
     _PLACES,
+    _ZONES,
+    _action_place,
     _all_fields,
     _chains,
     _field_names,
@@ -59,29 +63,6 @@ _PLACEHOLDER_RE = re.compile(r"<([^<>\[\]]+)>")
 # The chain a shelf or encoding holds for Measure Values, and the Measure Names field
 _MULTIPLE_VALUES = "[Multiple Values]"
 _MEASURE_NAMES = "[:Measure Names]"
-
-# Dashboard zone type-v2 -> place
-_ZONES: dict[str, str] = {
-    "text": "text",
-    "filter": "filter card",
-    "paramctrl": "parameter control",
-}
-
-# Owner kind of a datasource's own field -> place of a reference in its definition
-_FIELD_PLACES: dict[str, str] = {
-    "formula": "formula",
-    "bin": "bin",
-    "group": "group",
-    "set": "set definition",
-    "parameter": "parameter values",
-}
-
-# Calculation class of a datasource's direct column -> owner kind
-_CALC_KINDS: dict[str, str] = {
-    "tableau": "formula",
-    "bin": "bin",
-    "categorical-bin": "group",
-}
 
 # Subtrees that hold no use: table details, preview images, window state; of a
 # <connection> only the parameters in its custom SQL are read
@@ -410,6 +391,9 @@ class _Scanner:
         if tag == "zone":
             zone = _ZONES.get(elem.get("type-v2", ""))
             return (zone, "use") if zone is not None else None
+        if ctx.kind == "action" and tag in _ACTION_TAGS:
+            action = _action_place(elem)
+            return (action, "use") if action is not None else None
         if tag == "filter" and next(elem.iterancestors("extract"), None) is not None:
             return "extract filter", "use"
         if tag == "encoding" and ctx.kind == "datasource":

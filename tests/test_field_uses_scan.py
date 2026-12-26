@@ -179,8 +179,8 @@ def test_action_links() -> None:
             "</action></actions>"
         )
     )
-    assert _uses(root) == [("use", "action", "Open", "other: link")]
-    assert _uses(root, "[Region]") == [("use", "action", "Search", "other: link")]
+    assert _uses(root) == [("use", "action", "Open", "URL action")]
+    assert _uses(root, "[Region]") == [("use", "action", "Search", "URL action")]
 
 
 def test_roles() -> None:
@@ -403,7 +403,7 @@ def test_set_action_target_group_is_set_use() -> None:
         ),
     )
     assert _uses(root, "[Region]", tag="group") == [
-        ("use", "action", "SetS", "other: param")
+        ("use", "action", "SetS", "set action")
     ]
     assert _uses(root, "[Region]", tag="column") == [
         ("use", "set", "Top Regions", "set definition")
@@ -438,11 +438,11 @@ def test_caption_references_in_actions() -> None:
         )
     )
     assert _uses(root, "[Region]") == [
-        ("use", "action", "Open", "other: link"),
-        ("use", "action", "Mark", "other: param"),
-        ("use", "action", "Enc", "other: link"),
+        ("use", "action", "Open", "URL action"),
+        ("use", "action", "Mark", "highlight action"),
+        ("use", "action", "Enc", "URL action"),
     ]
-    assert _uses(root) == [("use", "action", "Mark", "other: param")]
+    assert _uses(root) == [("use", "action", "Mark", "highlight action")]
 
 
 def test_custom_sql_keeps_only_parameters() -> None:
