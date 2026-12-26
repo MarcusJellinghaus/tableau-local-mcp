@@ -20,6 +20,7 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 - `state.py`: the server context (`context`): project folder, whether SQL queries are enabled
   (`allow_sql_queries`), and caches; cleared in place, never rebound
 - `workbook_io.py`: check paths against the project folder; locate, parse and cache workbooks
+- `twb_writer.py`: write a workbook tree in Tableau's XML style and check the content is unchanged
 - `hyper_engine.py`: the Hyper process and `.hyper` extract paths
 - `xml_helpers.py`: shared XML lookups, the field matcher `_ref_matches_field`, `_insert_in_ds_order`
   and `_insert_after_last`
@@ -31,7 +32,7 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 (source, license and limits: `schemas/README.md`).
 
 Imports run one way: `server` → `tools` → core modules, `hyper_engine` → `workbook_io` → `state`,
-`dashboard_xml` → `xml_helpers`, `action_xml` → `xml_helpers`.
+`workbook_io` → `twb_writer`, `dashboard_xml` → `xml_helpers`, `action_xml` → `xml_helpers`.
 Tool modules don't import `server` or each other. No core module imports `server` or `tools`.
 import-linter enforces these rules (`.importlinter`).
 
