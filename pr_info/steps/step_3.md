@@ -3,14 +3,14 @@
 ## LLM prompt
 
 > Read `pr_info/steps/summary.md`, then implement `pr_info/steps/step_3.md`: add this step's
-> tooltip tests to `tests/tools/test_field_copies.py`, then replace the two search passes of
+> tooltip tests to `tests/tools/test_tooltips.py`, then replace the two search passes of
 > `_resolve_field_ref` (`tooltips.py`) with a call to `_resolve_field_full` per datasource.
 > Finish with one commit.
 
 ## WHERE
 
 - `src/tableau_local_mcp/tools/tooltips.py`
-- `tests/tools/test_field_copies.py`
+- `tests/tools/test_tooltips.py`
 
 ## WHAT
 
@@ -46,7 +46,8 @@ Returns `str`: `<[ds].[prefix:name:suffix]>`, or `simple_name` unchanged.
 
 ## TESTS
 
-`tests/tools/test_field_copies.py`, one parametrized test
+`tests/tools/test_tooltips.py` (imports `COPIES_TWB` from `schema_cases.schema_case`), one
+parametrized test
 `test_tooltip_resolves_own_fields_only`. Each row runs `tableau_set_tooltip` on `COPIES_TWB`,
 Sheet 1, `tooltip_lines=[{"segments": [{"text": <text>}]}]`. It checks the reply is not an error
 and the tooltip run text in the cached workbook
@@ -58,6 +59,6 @@ and the tooltip run text in the cached workbook
 | `<Goal>` | `<[federated.targets].[usr:Calculation_2:qk]>` (owner, not the copy) |
 | `<Units>` | `<[federated.sales].[sum:Units:qk]>` (direct column before the connection column) |
 
-Existing tooltip tests: `tests/tools/test_tooltips.py`.
+The existing tooltip tests in the same file keep passing.
 
 Slow or integration tests: none.

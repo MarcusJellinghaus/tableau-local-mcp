@@ -3,12 +3,15 @@
 ## LLM prompt
 
 > Read `pr_info/steps/summary.md`, then implement `pr_info/steps/step_1.md`: add the test workbook
-> `COPIES_TWB` and the tests of this step to the new `tests/tools/test_field_copies.py`, then add
+> `COPIES_TWB` to `tests/schema_cases/schema_case.py`, add this step's tests to
+> `tests/schema_cases/test_schema_cases.py` and `tests/tools/test_workbook.py`, then add
 > `_own_columns` to `xml_helpers.py` and use it in `tableau_list_fields`. Finish with one commit.
 
 ## WHERE
 
-- `tests/tools/test_field_copies.py` (new)
+- `tests/schema_cases/schema_case.py`
+- `tests/schema_cases/test_schema_cases.py`
+- `tests/tools/test_workbook.py`
 - `src/tableau_local_mcp/xml_helpers.py`
 - `src/tableau_local_mcp/tools/workbook.py`
 - `docs/architecture/architecture.md`
@@ -47,15 +50,20 @@ return the kept columns
 
 ## TESTS
 
-`tests/tools/test_field_copies.py`:
+`tests/schema_cases/schema_case.py`:
 
-- Module docstring: tests of the tools on a datasource that holds copies of other datasources'
-  fields.
-- `COPIES_TWB`, built from `BASE_TWB` (`from schema_cases.schema_case import BASE_TWB`) exactly as
-  described in the summary's "Test workbook" section. Assert that each `str.replace` matched once
-  (e.g. `assert BASE_TWB.count(old) == 1` before replacing).
+- `COPIES_TWB`, built from `BASE_TWB` exactly as described in the summary's "Test workbook"
+  section, with `_replace_once(text, old, new)`: it raises `ValueError` unless `text.count(old)
+  == 1`, so a change to `BASE_TWB` can't leave an edit silently unapplied. A comment above
+  `COPIES_TWB` says what it adds: copies of another datasource's fields in Sales.
+
+`tests/schema_cases/test_schema_cases.py`:
+
 - `test_copies_workbook_is_schema_valid`: write `COPIES_TWB` with `write_twb`, load it with
   `_parse_workbook(str(path))`, assert `schema_errors(path) == []`.
+
+`tests/tools/test_workbook.py` (imports `COPIES_TWB` from `schema_cases.schema_case`):
+
 - `test_list_fields_skips_copies_and_keeps_connection_columns`: `tableau_list_fields` with
   `datasource_name="Sales"`. The Name column of the table rows, in order, is
   `["Profit Ratio", "Units", "Segment", "Amount", "Region", "Order Date", "Profit Ratio", "[Units]", "[Quantity]"]`,

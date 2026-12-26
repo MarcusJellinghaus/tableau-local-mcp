@@ -50,9 +50,12 @@ crashes on them, and 24 tools change the copy or write a reference to it.
 
 ## Test workbook
 
-All new tests live in one file, `tests/tools/test_field_copies.py`, and share one workbook,
-`COPIES_TWB`. It is `BASE_TWB` (`tests/schema_cases/schema_case.py`) with two `str.replace` edits.
-Each edit must change the text exactly once:
+The new tests share one workbook, `COPIES_TWB`, defined next to `BASE_TWB` in
+`tests/schema_cases/schema_case.py` and imported with
+`from schema_cases.schema_case import COPIES_TWB`. Each step puts its tests in the existing test
+file of the module it covers (see "Files"). `COPIES_TWB` is `BASE_TWB` with two `str.replace`
+edits. Each edit must change the text exactly once; a small helper in `schema_case.py`
+(`_replace_once(text, old, new)`) raises `ValueError` when `old` occurs other than once:
 
 1. Right after the Sales open tag
    (`<datasource caption='Sales' inline='true' name='federated.sales' version='26.3'>`), a
@@ -115,11 +118,17 @@ tool takes one.
 
 ## Files
 
-Created:
+Tests (all existing files):
 
-- `tests/tools/test_field_copies.py`
+- `tests/schema_cases/schema_case.py`: `COPIES_TWB` and `_replace_once`
+- `tests/schema_cases/test_schema_cases.py`: `COPIES_TWB` is schema-valid (step 1)
+- `tests/tools/test_workbook.py`: `tableau_list_fields` (step 1)
+- `tests/test_xml_helpers.py`: the shared lookups, through their calling tools (step 2)
+- `tests/tools/test_tooltips.py`: the tooltip lookup (step 3)
+- `tests/tools/test_calc_fields.py`: list, add, remove (step 4)
+- `tests/tools/test_field_dependencies.py`: the calculated-fields section (step 5)
 
-Modified:
+Source:
 
 - `src/tableau_local_mcp/xml_helpers.py`: `_own_columns`; the fallback of `_find_column_in_ds`
   and `_resolve_field_full`

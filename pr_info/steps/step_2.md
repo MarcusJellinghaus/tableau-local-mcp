@@ -3,14 +3,14 @@
 ## LLM prompt
 
 > Read `pr_info/steps/summary.md`, then implement `pr_info/steps/step_2.md`: add this step's
-> tests to `tests/tools/test_field_copies.py`, then make `_find_column_in_ds` and
+> tests to `tests/test_xml_helpers.py`, then make `_find_column_in_ds` and
 > `_resolve_field_full` fall back to `_own_columns(ds)` instead of `.//column`. Finish with one
 > commit.
 
 ## WHERE
 
 - `src/tableau_local_mcp/xml_helpers.py`
-- `tests/tools/test_field_copies.py`
+- `tests/test_xml_helpers.py`
 
 ## WHAT
 
@@ -45,7 +45,8 @@ Unchanged: the info dict of `_resolve_field_full`, the column element (or `None`
 
 ## TESTS
 
-`tests/tools/test_field_copies.py`:
+`tests/test_xml_helpers.py` (imports `COPIES_TWB` from `schema_cases.schema_case`; the tests
+reach the two lookups through tools that call them):
 
 - `test_name_only_a_copy_uses_is_an_error_and_changes_nothing`, parametrized; every row on
   `COPIES_TWB` with `datasource_name="Sales"`:

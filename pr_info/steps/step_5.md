@@ -3,13 +3,13 @@
 ## LLM prompt
 
 > Read `pr_info/steps/summary.md`, then implement `pr_info/steps/step_5.md`: add this step's
-> test to `tests/tools/test_field_copies.py`, then make the calculated-fields section of
+> test to `tests/tools/test_field_dependencies.py`, then make the calculated-fields section of
 > `tableau_get_field_dependencies` skip the copies. Finish with one commit.
 
 ## WHERE
 
 - `src/tableau_local_mcp/tools/field_dependencies.py`
-- `tests/tools/test_field_copies.py`
+- `tests/tools/test_field_dependencies.py`
 
 ## WHAT
 
@@ -39,12 +39,13 @@ Unchanged report format: `- **<calc>** (<datasource caption>)` lines.
 
 ## TESTS
 
-`tests/tools/test_field_copies.py`:
+`tests/tools/test_field_dependencies.py` (imports `COPIES_TWB` from `schema_cases.schema_case`,
+next to `BASE_TWB`):
 
 - `test_field_dependencies_lists_copied_formula_under_owner`:
   `tableau_get_field_dependencies` on `COPIES_TWB` with `field_name="Target"`. The reply contains
   `- **Goal** (Targets)` and not `- **Goal** (Sales)`.
 
-Existing tests: `tests/tools/test_field_dependencies.py`.
+The existing tests in the same file keep passing.
 
 Slow or integration tests: none.

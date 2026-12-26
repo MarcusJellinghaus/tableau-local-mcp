@@ -3,13 +3,13 @@
 ## LLM prompt
 
 > Read `pr_info/steps/summary.md`, then implement `pr_info/steps/step_4.md`: add this step's
-> tests to `tests/tools/test_field_copies.py`, then change list, add and remove in
+> tests to `tests/tools/test_calc_fields.py`, then change list, add and remove in
 > `calc_fields.py` as described. Finish with one commit.
 
 ## WHERE
 
 - `src/tableau_local_mcp/tools/calc_fields.py`
-- `tests/tools/test_field_copies.py`
+- `tests/tools/test_calc_fields.py`
 
 ## WHAT
 
@@ -48,7 +48,8 @@ return "Error: Field '<field>' not found in datasource '<ds>'."
 
 ## TESTS
 
-`tests/tools/test_field_copies.py`; every call on `COPIES_TWB` with `datasource_name="Sales"`:
+`tests/tools/test_calc_fields.py` (imports `COPIES_TWB` from `schema_cases.schema_case`); every
+call on `COPIES_TWB` with `datasource_name="Sales"`:
 
 - `test_list_calculated_fields_skips_copies`: the reply names `Profit Ratio`, not `Threshold` or
   `Goal`.
@@ -73,7 +74,7 @@ return "Error: Field '<field>' not found in datasource '<ds>'."
   physical column `[Quantity]`, no caption) answers `Error: 'Quantity' is not a calculated field
   and cannot be removed.` (name compared without brackets; today's code answers "not found").
 
-Existing tests: `tests/tools/test_calc_fields.py`; the schema cases
+Existing tests that keep passing: the others in `tests/tools/test_calc_fields.py`; the schema cases
 `remove_calculated_field-profit_ratio` and `add_calculated_field-*` in
 `tests/schema_cases/cases_datasource.py`.
 
