@@ -51,6 +51,12 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   then one per leading table-calc prefix moved out of the name; a one-name chain loses its
   brackets, a longer chain carries the qualifier in its last name, a trailing `:<digits>` is the
   number)
+- `field_refs.py`: field references given as tool input: `_split_field_input` (the whole text
+  as a field of the sheet's datasource first, else the first name of a chain as a datasource;
+  an unknown one raises), `_resolve_any_field` (lookup in the datasource the input names, for
+  tools that allow every datasource), `_resolve_sheet_field` (only the sheet's own datasource;
+  another one, Parameters included, raises `X belongs to 'Plan', not 'Sales'.`) and
+  `_check_prefix` (a prefix without a known derivation raises)
 - `value_keys.py`: write and compare values as Tableau writes them in alias keys and set members
 - `field_columns.py`: `_editable_column`, the column the seven field property tools (hide,
   description, default aggregation, role, geographic role, alias, default format) write on; for a
@@ -106,7 +112,9 @@ Imports run one way: `server` → `tools` → core modules, `hyper_engine` → `
 `xml_helpers`, `action_xml` → `xml_helpers`, `action_describe` → `action_xml`, `worksheet_xml` →
 `xml_helpers`, `set_xml` → `xml_helpers` and `value_keys`, `field_columns` → `xml_helpers`,
 `dashboard_xml`, `dashboard_layout_xml`, `action_xml`, `worksheet_xml` and `field_columns` →
-`xml_order`, `formula_fields` → `xml_helpers` and `formula_text`, `xml_helpers` → `formula_text`.
+`xml_order`, `formula_fields` → `xml_helpers` and `formula_text`, `dashboard_xml` and
+`formula_fields` may import `field_refs`, `field_refs` → `xml_helpers` and `formula_text`,
+`xml_helpers` → `formula_text`.
 Tool modules don't import `server` or each other. No core module imports `server` or `tools`.
 import-linter enforces these rules (`.importlinter`).
 

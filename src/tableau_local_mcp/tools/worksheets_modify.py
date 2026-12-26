@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from tableau_local_mcp.action_xml import _dashboard_sheets
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.dashboard_xml import _remove_layout_title, _set_layout_title
+from tableau_local_mcp.field_refs import _check_prefix
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import (
@@ -22,7 +23,6 @@ from tableau_local_mcp.worksheet_xml import (
     _worksheet_window,
 )
 from tableau_local_mcp.xml_helpers import (
-    _PREFIX_TO_DERIVATION,
     _build_shelf,
     _find_ws_datasource,
     _resolve_field_full,
@@ -274,23 +274,6 @@ class ReorderShelvesInput(BaseModel):
 _QUALIFIED_REF = re.compile(r"\[([^\]]+)\]\.\[([^\]]+)\]")
 
 
-def _check_prefix(field: str, info: dict[str, Any]) -> None:
-    """Check that the field's prefix has a known derivation.
-
-    Without one, the dependency would be a column-instance whose name says e.g.
-    'Hour' while its derivation says 'None'.
-
-    Raises:
-        ToolFailure: If the prefix is not in _PREFIX_TO_DERIVATION; the message says
-            why.
-    """
-    if info["prefix"] not in _PREFIX_TO_DERIVATION:
-        raise ToolFailure(
-            f"Field '{field}' has the unknown prefix '{info['prefix']}'. "
-            f"Use: {', '.join(_PREFIX_TO_DERIVATION)}"
-        )
-
-
 def _shelf_ref(
     root: etree._Element, field: str, ds: etree._Element, ds_name: str
 ) -> tuple[str, dict[str, Any], etree._Element] | None:
@@ -312,7 +295,7 @@ def _shelf_ref(
         info = _resolve_field_full(field, ds, ds_name)
         if info is None:
             return None
-        _check_prefix(field, info)
+        _check_prefix(field, info["prefix"])
         return str(info["qualified_ref"]), info, ds
     ref_ds, ref_field = match.groups()
     # prefix:name:suffix, possibly with a table-calc prefix in front
@@ -325,7 +308,7 @@ def _shelf_ref(
                 return None
             if len(parts) < 3:
                 return field, found, candidate
-            _check_prefix(field, found)
+            _check_prefix(field, found["prefix"])
             info = {**found, "qualified_name": f"[{ref_field}]", "qualified_ref": field}
             return field, info, candidate
     return None

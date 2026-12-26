@@ -1,0 +1,116 @@
+"""Field references given as tool input: split off the datasource they name and check it.
+
+A field may come as ``Amount``, ``sum:Amount:qk`` or in the long form a reply shows,
+``[federated.a].[sum:Amount:qk]``. These helpers split the datasource off, look the field
+up in one datasource and leave the rule which datasource is allowed to the caller.
+"""
+
+from typing import Any
+
+from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
+
+from tableau_local_mcp.formula_text import _split_chain
+from tableau_local_mcp.xml_helpers import (
+    _PREFIX_TO_DERIVATION,
+    _ds_label,
+    _ref_datasource,
+    _resolve_field_full,
+)
+
+
+def _split_field_input(
+    root: etree._Element, text: str, ds: etree._Element
+) -> tuple[etree._Element | None, str]:
+    """Split the datasource off a field reference given as input.
+
+    The whole text is tried as a field of ``ds`` first, because a field's own name can
+    look like a long form (the object-id column ``[a].[b]``). Otherwise the first name of
+    a chain of two or more names is read as a datasource, by internal name or unique
+    caption; when it matches none, or several by caption, ``_ref_datasource`` raises
+    ToolFailure.
+
+    Returns:
+        (the datasource the text names, the field part), or (None, text) when it names none.
+    """
+    if _resolve_field_full(text, ds, ds.get("name", "")) is not None:
+        return None, text
+    split = _split_chain(text.strip())
+    if split is None:
+        return None, text
+    return _ref_datasource(root, split[0], text), split[1]
+
+
+def _other_ds_message(
+    text: str, named: etree._Element, ds: etree._Element, ds_param: bool
+) -> str:
+    """Describe a field of another datasource than the one the tool works on.
+
+    The advice to set ``datasource_name`` is left out for Parameters: a tool can't work
+    on that datasource.
+
+    Returns:
+        ``[Plan].[Amount] belongs to 'Plan', not 'Sales'.``, plus `` Set datasource_name.``
+        when ``ds_param`` is True.
+    """
+    message = f"{text} belongs to '{_ds_label(named)}', not '{_ds_label(ds)}'."
+    if ds_param and named.get("name") != "Parameters":
+        message += " Set datasource_name."
+    return message
+
+
+def _resolve_any_field(
+    root: etree._Element, text: str, ds: etree._Element
+) -> tuple[etree._Element, dict[str, Any] | None]:
+    """Look up a field in the datasource it names, else in ``ds``; any datasource is allowed.
+
+    An unknown datasource raises ToolFailure, as in ``_split_field_input``.
+
+    Returns:
+        (the datasource searched, the info of ``_resolve_field_full`` or None).
+    """
+    named, part = _split_field_input(root, text, ds)
+    target = ds if named is None else named
+    return target, _resolve_field_full(part, target, target.get("name", ""))
+
+
+def _resolve_sheet_field(
+    root: etree._Element, text: str, ds: etree._Element, *, ds_param: bool
+) -> dict[str, Any] | None:
+    """Look up a field of ``ds``, the one datasource the tool works on.
+
+    ``ds_param`` tells whether the tool has a ``datasource_name`` parameter, which the
+    message for another datasource then suggests.
+
+    Returns:
+        The info of ``_resolve_field_full``; None for an unknown field, so the caller
+        keeps its own not-found message.
+
+    Raises:
+        ToolFailure: If the text names an unknown or another datasource, or the field's
+            prefix has no known derivation.
+    """
+    named, part = _split_field_input(root, text, ds)
+    if named is not None and named is not ds:
+        raise ToolFailure(_other_ds_message(text, named, ds, ds_param))
+    info = _resolve_field_full(part, ds, ds.get("name", ""))
+    if info is not None:
+        _check_prefix(text, info["prefix"])
+    return info
+
+
+def _check_prefix(field: str, prefix: str) -> None:
+    """Check that the field's prefix has a known derivation.
+
+    Without one, the dependency would be a column-instance whose name says e.g.
+    'Hour' while its derivation says 'None'.
+
+    Raises:
+        ToolFailure: If the prefix is not in _PREFIX_TO_DERIVATION; the message says
+            why.
+    """
+    if prefix not in _PREFIX_TO_DERIVATION:
+        raise ToolFailure(
+            f"Field '{field}' has the unknown prefix '{prefix}'. "
+            f"Use: {', '.join(_PREFIX_TO_DERIVATION)}"
+        )
