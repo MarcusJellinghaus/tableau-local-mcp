@@ -58,3 +58,17 @@ applied
 applied
 applied
 applied
+
+## Round 3 — 2026-12-26
+
+**Findings**:
+
+src/tableau_local_mcp/tools/encodings.py:129 — medium — `tableau_add_encoding` drops an explicit `aggregation` on a dimension without saying so. For example, `countd` on Customer writes a `none:…:nk` ref and still reports success. The issue's rule that unknown aggregations must not be silently replaced applies here too: either apply the aggregation (e.g. `ctd:…:qk`) or return an error.
+
+**Decisions**:
+
+dismiss
+
+**Changes**:
+
+dismiss
