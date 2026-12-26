@@ -29,19 +29,33 @@ _COMMAND_TYPES = {
 
 
 def _action_info(action: etree._Element) -> tuple[str, str]:
-    """Return (type, url) of an action: type from its command, else type-v2/type; url from the url param.
+    """Return (type, url) of an action.
 
     Tableau names the action type only in the command (``tsc:tsl-filter`` etc.),
-    so the command name must not be shown as type or URL.
+    so the command name must not be shown as type or URL. A URL action has no
+    command but a ``<link>`` whose expression is the URL; a ``<link>`` whose
+    expression starts with ``tsl:`` holds a filter's field mappings. Workbooks
+    written earlier hold the URL in the ``url`` param of a ``tsc:tsl-navigate``
+    command, which is still read.
 
     Returns:
         The action type ("" if unknown) and the URL ("" if the action has none).
     """
     command = action.find("command")
+    link = action.find("link")
     name = command.get("command", "") if command is not None else ""
-    action_type = _COMMAND_TYPES.get(name) or action.get(
-        "type-v2", action.get("type", "")
+    expression = link.get("expression", "") if link is not None else ""
+    is_mapping = expression.startswith("tsl:")
+    link_type = ""
+    if link is not None:
+        link_type = "filter" if is_mapping else "url"
+    action_type = (
+        _COMMAND_TYPES.get(name)
+        or link_type
+        or action.get("type-v2", action.get("type", ""))
     )
+    if link is not None and not is_mapping:
+        return action_type, expression
     url = ""
     if command is not None:
         for param in command.findall("param"):
@@ -158,6 +172,30 @@ def _add_source(
     for name in dashboard_sheets:
         if name not in chosen:
             etree.SubElement(source, "exclude-sheet", name=name)
+
+
+def _add_link(action: etree._Element, caption: str, expression: str) -> etree._Element:
+    """Append ``<link caption expression …/>`` with the attributes Tableau writes.
+
+    A URL action's link holds the URL unchanged, placeholders such as
+    ``<Category>`` included; a filter's field mappings use a ``tsl:`` expression.
+
+    Returns:
+        The new ``<link>``.
+    """
+    return etree.SubElement(
+        action,
+        "link",
+        {
+            "caption": caption,
+            "delimiter": ",",
+            "escape": "\\",
+            "expression": expression,
+            "include-null": "true",
+            "multi-select": "true",
+            "url-escape": "true",
+        },
+    )
 
 
 def _add_command(

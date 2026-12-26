@@ -9,6 +9,7 @@ import pytest
 from lxml import etree
 
 from tableau_local_mcp import state
+from tableau_local_mcp.action_xml import _action_info
 from tableau_local_mcp.dashboard_xml import _add_zone
 from tableau_local_mcp.tools.actions import (
     AddActionInput,
@@ -331,8 +332,7 @@ def test_empty_unused_input_is_no_error(
 ) -> None:
     reply = _try_add(action_workbook, **fields)
     assert reply.startswith("Successfully"), reply
-    if fields.get("action_type") != "url":
-        assert schema_errors(action_workbook) == []
+    assert schema_errors(action_workbook) == []
 
 
 def test_url_action_with_field_mappings_changes_nothing(action_workbook: Path) -> None:
@@ -346,6 +346,71 @@ def test_url_action_with_field_mappings_changes_nothing(action_workbook: Path) -
     )
     assert reply.startswith("Error"), reply
     assert _snapshot(action_workbook) == before
+
+
+def test_url_action_is_a_link_without_command(
+    action_workbook: Path, schema_errors: Errors
+) -> None:
+    action = _added(
+        action_workbook,
+        action_name="Open",
+        action_type="url",
+        url="https://example.com/<Category>",
+        target_worksheets=None,
+    )
+    assert action.find("command") is None
+    links = action.findall("link")
+    assert len(links) == 1
+    assert links[0].get("caption") == "Open"
+    assert links[0].get("expression") == "https://example.com/<Category>"
+    assert links[0].get("url-action-type") is None
+    assert schema_errors(action_workbook) == []
+
+
+def test_url_action_with_several_sources_has_one_source_with_exclude_sheet(
+    action_workbook: Path, schema_errors: Errors
+) -> None:
+    action = _added(
+        action_workbook,
+        action_type="url",
+        url="https://example.com",
+        source_worksheets=["Sheet 1", "Sheet 2"],
+        target_worksheets=None,
+    )
+    sources = action.findall("source")
+    assert len(sources) == 1
+    assert sources[0].get("worksheet") is None
+    assert sources[0].get("dashboard") == "Dash"
+    assert [e.get("name") for e in sources[0]] == ["Sheet 3"]
+    assert schema_errors(action_workbook) == []
+
+
+def test_list_actions_reads_old_url_command(action_workbook: Path) -> None:
+    root = _root(action_workbook)
+    actions = etree.SubElement(root, "actions")
+    action = etree.SubElement(actions, "action", caption="Old", name="[Action1_OLD]")
+    etree.SubElement(action, "activation", type="on-select")
+    command = etree.SubElement(action, "command", command="tsc:tsl-navigate")
+    etree.SubElement(command, "param", name="url", value="https://old.example.com")
+    etree.SubElement(command, "param", name="target", value="new")
+    reply = _list(action_workbook)
+    assert "**Type:** URL" in reply
+    assert "**URL:** `https://old.example.com`" in reply
+
+
+def test_action_info_of_filter_with_mapping_link() -> None:
+    action = etree.Element("action")
+    etree.SubElement(action, "link", expression="tsl:Dash?Sheet%202~s0=<[x]~na>")
+    etree.SubElement(action, "command", command="tsc:tsl-filter")
+    assert _action_info(action) == ("filter", "")
+    del action[1]
+    assert _action_info(action) == ("filter", "")
+
+
+def test_action_info_of_url_link() -> None:
+    action = etree.Element("action")
+    etree.SubElement(action, "link", expression="https://example.com")
+    assert _action_info(action) == ("url", "https://example.com")
 
 
 def test_duplicate_sources_give_single_sheet_form(

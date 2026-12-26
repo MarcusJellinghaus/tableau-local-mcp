@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from tableau_local_mcp.action_xml import (
     _action_info,
     _add_command,
+    _add_link,
     _add_source,
     _dashboard_sheets,
     _join_exclude,
@@ -192,12 +193,15 @@ async def tableau_add_action(params: AddActionInput) -> str:
         <source dashboard="..." type="sheet">                   (several)
           <exclude-sheet name="..."/>  (each dashboard sheet not a source)
         </source>
-        <command command="tsc:tsl-filter|tsc:brush">
+        <command command="tsc:tsl-filter|tsc:brush">  (filter, highlight)
           <param name="exclude" value="..."/>  (dashboard sheets not targets)
           <param name="special-fields" value="all"/>  (or field-captions)
           <param name="target" value="DashboardName"/>
         </command>
+        <link caption="..." expression="https://..."/>  (URL, no command)
       </action>
+
+    A URL is written unchanged, placeholders such as ``<Category>`` included.
 
     Every source and target must be a worksheet on the dashboard. All inputs
     are checked before the workbook changes. Call tableau_save_workbook
@@ -259,19 +263,8 @@ async def tableau_add_action(params: AddActionInput) -> str:
 
         if params.action_type == "url":
             action = _new_action(root, params.action_name, params.activation)
-            for src_ws in source_ws_actual:
-                etree.SubElement(
-                    action,
-                    "source",
-                    dashboard=db_name_actual,
-                    type="sheet",
-                    worksheet=src_ws,
-                )
-            command_elem = etree.SubElement(
-                action, "command", command="tsc:tsl-navigate"
-            )
-            etree.SubElement(command_elem, "param", name="url", value=params.url or "")
-            etree.SubElement(command_elem, "param", name="target", value="new")
+            _add_source(action, db_name_actual, dashboard_sheets, source_ws_actual)
+            _add_link(action, params.action_name, params.url or "")
         else:
             exclude = _join_exclude(
                 sorted(set(dashboard_sheets) - set(target_ws_actual))
