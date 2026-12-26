@@ -481,7 +481,9 @@ def _check_new_field_name(ds: etree._Element, name: str, ds_caption: str) -> str
     """Return the name without outer spaces; ToolFailure if blank or already used.
 
     A name is used when a known field of ``ds`` has it as caption or as internal name
-    without its brackets, ignoring case.
+    without its brackets, ignoring case. The message names
+    ``tableau_modify_calculated_field`` only when a field using the name is a calculated
+    field, because only those can get a new formula.
 
     Returns:
         The name to store as caption.
@@ -493,14 +495,21 @@ def _check_new_field_name(ds: etree._Element, name: str, ds_caption: str) -> str
     if not clean:
         raise ToolFailure("A field name can't be blank.")
     wanted = clean.lower()
-    if any(
-        wanted in (f.caption.lower(), _unbracket(f.name).lower())
+    used = [
+        f
         for f in _known_fields(ds)
-    ):
+        if wanted in (f.caption.lower(), _unbracket(f.name).lower())
+    ]
+    if used:
+        hint = (
+            "Use a different name or change its formula with "
+            "tableau_modify_calculated_field."
+            if any(_is_calculated_field(ds, f.elem) for f in used)
+            else "Use a different name."
+        )
         raise ToolFailure(
             f"A field named '{clean}' already exists in datasource '{ds_caption}'. "
-            "Use a different name or remove the existing field first with "
-            "tableau_remove_calculated_field."
+            f"{hint}"
         )
     return clean
 

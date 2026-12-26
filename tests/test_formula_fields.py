@@ -487,12 +487,24 @@ def _name_error(name: str, extra: str = "") -> str:
     return str(exc.value)
 
 
-def _used(name: str) -> str:
-    return (
-        f"A field named '{name}' already exists in datasource 'Sales'. Use a "
-        "different name or remove the existing field first with "
-        "tableau_remove_calculated_field."
+def _used(name: str, calculated: bool) -> str:
+    end = (
+        " or change its formula with tableau_modify_calculated_field."
+        if calculated
+        else "."
     )
+    return (
+        f"A field named '{name}' already exists in datasource 'Sales'. "
+        f"Use a different name{end}"
+    )
+
+
+_GROUP = "<group caption='Regions' name='[Region (group)]' />"
+_BIN = (
+    "<column caption='Amount (bin)' datatype='integer' name='[Amount (bin)]' "
+    "role='dimension' type='ordinal'><calculation class='bin' formula='[Amount]' "
+    "peg='0' size-parameter='[Parameters].[Parameter 1]' /></column>"
+)
 
 
 @pytest.mark.parametrize("name", ["", "   "])
@@ -506,21 +518,22 @@ def test_outer_spaces_are_removed() -> None:
 
 
 @pytest.mark.parametrize(
-    ("name", "extra"),
+    ("name", "extra", "calculated"),
     [
-        ("Amount", ""),
-        ("region", ""),
-        ("Amount incl. VAT", ""),
-        ("AMOUNT INCL. VAT", ""),
-        ("Calculation_Amount_incl__VAT", ""),
-        (" Top East ", _set("Top East", "[Set 1]")),
-        ("Set 1", _set("Top East", "[Set 1]")),
-        ("Regions", "<group caption='Regions' name='[Region (group)]' />"),
-        ("region (group)", "<group caption='Regions' name='[Region (group)]' />"),
+        ("Amount", "", False),
+        ("region", "", False),
+        ("Amount incl. VAT", "", True),
+        ("AMOUNT INCL. VAT", "", True),
+        ("Calculation_Amount_incl__VAT", "", True),
+        (" Top East ", _set("Top East", "[Set 1]"), False),
+        ("Set 1", _set("Top East", "[Set 1]"), False),
+        ("Regions", _GROUP, False),
+        ("region (group)", _GROUP, False),
+        ("amount (bin)", _BIN, False),
     ],
 )
-def test_used_name_is_refused(name: str, extra: str) -> None:
-    assert _name_error(name, extra) == _used(name.strip())
+def test_used_name_is_refused(name: str, extra: str, calculated: bool) -> None:
+    assert _name_error(name, extra) == _used(name.strip(), calculated)
 
 
 @pytest.mark.parametrize("name", ["Copy", "Copy Only"])
@@ -561,7 +574,7 @@ def test_prepare_new_field_returns_warnings() -> None:
 @pytest.mark.parametrize(
     ("name", "formula", "message"),
     [
-        ("Amount", "1", _used("Amount")),
+        ("Amount", "1", _used("Amount", calculated=False)),
         ("New", "[Revenue] * 2", "Unknown field [Revenue] in datasource 'Sales'."),
         (
             "New",
