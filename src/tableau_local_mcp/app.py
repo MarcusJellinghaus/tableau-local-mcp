@@ -7,7 +7,7 @@ from typing import Any
 
 from mcp.server.fastmcp import FastMCP
 from mcp.server.fastmcp.exceptions import ToolError
-from mcp.types import Tool
+from mcp.types import Icon, Tool, ToolAnnotations
 from mcp_coder_utils.tool_wrapper import wrap_tool
 
 # FastMCP(...) calls logging.basicConfig, which adds a RichHandler to the root logger unless
@@ -20,7 +20,15 @@ class TableauFastMCP(FastMCP):
     """FastMCP that wraps every tool and registers it without structured output."""
 
     def add_tool(
-        self, fn: Callable[..., Any], name: str | None = None, *args: Any, **kwargs: Any
+        self,
+        fn: Callable[..., Any],
+        name: str | None = None,
+        title: str | None = None,
+        description: str | None = None,
+        annotations: ToolAnnotations | None = None,
+        icons: list[Icon] | None = None,
+        meta: dict[str, Any] | None = None,
+        structured_output: bool | None = None,
     ) -> None:
         """Register fn wrapped by `wrap_tool`, as a tool whose reply is sent once, as text.
 
@@ -31,11 +39,21 @@ class TableauFastMCP(FastMCP):
         and returns the plain function, so the module functions stay unwrapped.
 
         Structured output is off: it would add an output schema to the tool list and send
-        each reply a second time as `structuredContent`.
+        each reply a second time as `structuredContent`, so `structured_output` is
+        ignored. The other parameters go to `FastMCP.add_tool` unchanged.
         """
-        kwargs["structured_output"] = False
+        del structured_output
         wrapped = wrap_tool(fn, error_class=ToolError, name=name or fn.__name__)
-        super().add_tool(wrapped, name, *args, **kwargs)
+        super().add_tool(
+            wrapped,
+            name=name,
+            title=title,
+            description=description,
+            annotations=annotations,
+            icons=icons,
+            meta=meta,
+            structured_output=False,
+        )
 
     async def list_tools(self) -> list[Tool]:
         """List the tools with the compact schema and description the client gets.

@@ -29,9 +29,14 @@ _UNREADABLE: tuple[type[Exception], ...] = (
     RuntimeError,  # encrypted .twbx entry
     NotImplementedError,  # unsupported compression
 )
-# The same without OSError, which a save reports with its own message.
-_UNREADABLE_ARCHIVE: tuple[type[Exception], ...] = tuple(
-    t for t in _UNREADABLE if t is not OSError
+# The same without OSError, which a save reports with its own message. A literal, so
+# pylint can tell that it holds exception classes.
+_UNREADABLE_ARCHIVE: tuple[type[Exception], ...] = (
+    etree.XMLSyntaxError,
+    zipfile.BadZipFile,
+    zlib.error,
+    RuntimeError,  # encrypted .twbx entry
+    NotImplementedError,  # unsupported compression
 )
 
 
