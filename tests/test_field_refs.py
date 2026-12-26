@@ -10,6 +10,7 @@ from two_datasources import TWO_DATASOURCES_TWB
 from tableau_local_mcp.field_refs import (
     _TABLE_CALC_PREFIXES,
     _check_prefix,
+    _field_matcher,
     _resolve_any_field,
     _resolve_sheet_field,
     _split_field_input,
@@ -211,3 +212,119 @@ def test_check_prefix_table_calc_refuses_derivation_prefix() -> None:
 def test_check_prefix_default_refuses_table_calc_prefix() -> None:
     with pytest.raises(ToolFailure, match=r"unknown prefix 'pcto'\. Use: none, sum,"):
         _check_prefix("pcto:sum:Amount:qk", "pcto")
+
+
+_MATCH_ROOT = etree.fromstring(
+    "<workbook><datasources>"
+    "<datasource name='federated.a'>"
+    "<column name='[Sales]' role='measure' type='quantitative'/>"
+    "<column name='[Sales Target]' role='measure' type='quantitative'/>"
+    "<column name='[Region]' role='dimension' type='nominal'/>"
+    "<column name='[Order Date]' role='dimension' type='ordinal'/>"
+    "<column caption='Profit Ratio' name='[Calculation_1]' role='measure'"
+    " type='quantitative'><calculation class='tableau' formula='1'/></column>"
+    "</datasource>"
+    "</datasources></workbook>"
+)
+
+
+def _matches(column_ref: str, field_name: str) -> bool:
+    own = _ds(_MATCH_ROOT, "federated.a")
+    return _field_matcher(_MATCH_ROOT, own, field_name)(column_ref)
+
+
+def test_matcher_does_not_match_prefix_of_other_name() -> None:
+    assert not _matches("[federated.a].[sum:Sales Target:qk]", "Sales")
+    assert _matches("[federated.a].[sum:Sales:qk]", "Sales")
+
+
+def test_matcher_ignores_datasource_name() -> None:
+    assert not _matches("[federated.a].[none:Region:nk]", "federated")
+
+
+def test_matcher_resolves_caption() -> None:
+    assert _matches("[federated.a].[usr:Calculation_1:qk]", "Profit Ratio")
+
+
+def test_matcher_plain_name_matches_any_derivation() -> None:
+    assert _matches("[federated.a].[yr:Order Date:ok]", "Order Date")
+    assert _matches("[federated.a].[none:Order Date:qk]", "Order Date")
+
+
+def test_matcher_full_form_matches_only_itself() -> None:
+    assert _matches("[federated.a].[yr:Order Date:ok]", "yr:Order Date:ok")
+    assert not _matches("[federated.a].[mn:Order Date:ok]", "yr:Order Date:ok")
+
+
+def test_matcher_full_form_with_number() -> None:
+    assert _matches("[federated.a].[yr:Order Date:ok:2]", "yr:Order Date:ok:2")
+    assert not _matches("[federated.a].[yr:Order Date:ok]", "yr:Order Date:ok:2")
+
+
+def test_matcher_fully_qualified_input() -> None:
+    ref = "[federated.a].[yr:Order Date:ok]"
+    assert _matches(ref, ref)
+    assert not _matches("[federated.a].[mn:Order Date:ok]", ref)
+    assert _matches(ref, "[federated.a].[Order Date]")
+
+
+def test_matcher_several_prefixes() -> None:
+    assert _matches("[federated.a].[pcto:sum:Sales:qk]", "Sales")
+    assert not _matches("[federated.a].[pcto:sum:Sales Target:qk]", "Sales")
+
+
+def test_matcher_measure_names_form() -> None:
+    assert _matches("[:Measure Names]", "Measure Names")
+    assert _matches("[:Measure Names]", "[:Measure Names]")
+    assert not _matches("[:Measure Names]", "Measure")
+
+
+def test_matcher_unknown_name() -> None:
+    """``[ds]`` is no datasource of the workbook, so its chain is the name."""
+    assert not _matches("[ds].[none:Foo:nk]", "Foo")
+    assert _matches("[federated.a].[none:Foo:nk]", "Foo")
+
+
+def test_matcher_datasource_filter_form() -> None:
+    assert _matches("[Region]", "Region")
+
+
+def test_matcher_short_form_matches_only_own_datasource() -> None:
+    root = _root()
+    matches = _field_matcher(root, _ds(root, "federated.a"), "sum:Amount:qk")
+    assert matches("[federated.a].[sum:Amount:qk]")
+    assert not matches("[federated.b].[sum:Amount:qk]")
+
+
+def test_matcher_long_form_matches_only_its_datasource() -> None:
+    root = _root()
+    matches = _field_matcher(
+        root, _ds(root, "federated.a"), "[federated.b].[sum:Amount:qk]"
+    )
+    assert matches("[federated.b].[sum:Amount:qk]")
+    assert not matches("[federated.a].[sum:Amount:qk]")
+
+
+def test_matcher_name_with_bracket() -> None:
+    root = _root()
+    matches = _field_matcher(root, _ds(root, "federated.a"), "Size [cm]")
+    assert matches("[federated.a].[sum:Size [cm]]:qk]")
+    assert matches("[Size [cm]]]")
+
+
+def test_matcher_unknown_datasource_raises_once() -> None:
+    root = _root()
+    with pytest.raises(ToolFailure) as caught:
+        _field_matcher(root, _ds(root, "federated.a"), "[nope].[Amount]")
+    assert str(caught.value) == "Unknown datasource [nope] in [nope].[Amount]."
+
+
+def test_matcher_own_only_refuses_other_datasource() -> None:
+    root = _root()
+    with pytest.raises(ToolFailure) as caught:
+        _field_matcher(
+            root, _ds(root, "federated.a"), "[federated.b].[Amount]", own_only=True
+        )
+    assert str(caught.value) == (
+        "[federated.b].[Amount] belongs to 'Plan', not 'Sales'. Set datasource_name."
+    )

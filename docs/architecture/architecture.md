@@ -40,8 +40,7 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   column-instance metadata of a column; the object-id column `[a].[b]` gets its qualifier in the
   last name, default `cnt`), `_ref_datasource` (the datasource the first name of a reference
   chain names: internal name or unique caption), `_ds_label` (a datasource's caption, else its
-  internal name), the field matcher `_ref_matches_field` and the sheet name check
-  `_check_sheet_name`
+  internal name) and the sheet name check `_check_sheet_name`
 - `formula_text.py`: formula text only, imports nothing from the package: `_split_formula` (one
   regex cuts a formula into code, strings, comments and reference chains; an unclosed bracket,
   quote or comment raises `ToolFailure`), `_chain_names`, `_is_name_chain`, `_escape_name` (a name
@@ -55,8 +54,14 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   as a field of the sheet's datasource first, else the first name of a chain as a datasource;
   an unknown one raises), `_resolve_any_field` (lookup in the datasource the input names, for
   tools that allow every datasource), `_resolve_sheet_field` (only the sheet's own datasource;
-  another one, Parameters included, raises `X belongs to 'Plan', not 'Sales'.`) and
-  `_check_prefix` (a prefix without a known derivation raises)
+  another one, Parameters included, raises `X belongs to 'Plan', not 'Sales'.`),
+  `_check_prefix` (a prefix without a known derivation raises) and `_field_matcher` (the test
+  whether a stored filter or sort reference names the input, for the removal tools and the
+  dashboard filter: built once, so an unknown datasource raises before anything is removed; a
+  named datasource must be the stored one, `_stored_parts` gives a reference without one, such
+  as a datasource filter's `[Amount]`, to the sheet's datasource; a plain name is looked up in
+  the stored reference's datasource and matches any derivation, `prefix:name:suffix` only that
+  form and, without a datasource, only in the sheet's datasource)
 - `value_keys.py`: write and compare values as Tableau writes them in alias keys and set members
 - `field_columns.py`: `_editable_column`, the column the seven field property tools (hide,
   description, default aggregation, role, geographic role, alias, default format) write on; for a

@@ -5,6 +5,7 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, Field
 
 from tableau_local_mcp.app import mcp
+from tableau_local_mcp.field_refs import _field_matcher
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import _TABLE_ORDER, _add_dependencies
@@ -12,7 +13,6 @@ from tableau_local_mcp.xml_helpers import (
     _field_info,
     _find_column_in_ds,
     _find_ws_datasource,
-    _ref_matches_field,
 )
 from tableau_local_mcp.xml_order import (
     _SORT_TAGS,
@@ -241,11 +241,9 @@ async def tableau_remove_sort(params: RemoveSortInput) -> str:
         (e, "dimension-to-sort") for e in view.findall("shelf-sorts/shelf-sort-v2")
     ]
     if params.field_name:
-        field_name = params.field_name
+        matches = _field_matcher(root, ds, params.field_name)
         candidates = [
-            (elem, attr)
-            for elem, attr in candidates
-            if _ref_matches_field(ds, elem.get(attr, ""), field_name)
+            (elem, attr) for elem, attr in candidates if matches(elem.get(attr, ""))
         ]
     if not candidates:
         raise ToolFailure("No matching sorts found.")

@@ -5,13 +5,20 @@ A field may come as ``Amount``, ``sum:Amount:qk`` or in the long form a reply sh
 up in one datasource and leave the rule which datasource is allowed to the caller.
 """
 
-from collections.abc import Collection, Mapping
+from collections.abc import Callable, Collection, Mapping
 from typing import Any
 
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
-from tableau_local_mcp.formula_text import _split_chain
+from tableau_local_mcp.formula_text import (
+    _chain_names,
+    _escape_name,
+    _is_name_chain,
+    _qualifier_readings,
+    _split_chain,
+    _unbracket,
+)
 from tableau_local_mcp.xml_helpers import (
     _PREFIX_TO_DERIVATION,
     _ds_label,
@@ -138,3 +145,109 @@ def _check_prefix(
             f"Field '{field}' has the unknown prefix '{prefix}'. "
             f"Use: {', '.join(names)}"
         )
+
+
+def _stored_parts(
+    root: etree._Element, own: etree._Element, column_ref: str
+) -> tuple[etree._Element, str]:
+    """Split a stored filter or sort reference into its datasource and the rest.
+
+    A reference without a datasource part of the workbook, such as a datasource filter's
+    ``[Amount]``, belongs to ``own``.
+
+    Returns:
+        (the datasource, the rest), e.g. (Plan, ``[sum:Amount:qk]``) for
+        ``[federated.b].[sum:Amount:qk]``; (``own``, ``column_ref``) otherwise.
+    """
+    split = _split_chain(column_ref)
+    if split is not None:
+        wanted = _unbracket(split[0])
+        for ds in root.findall("./datasources/datasource"):
+            if ds.get("name") == wanted:
+                return ds, split[1]
+    return own, column_ref
+
+
+def _name_key(name: str) -> str:
+    """Bring a bracketed name into the form names are compared in.
+
+    A one-name chain loses a leading ``:`` inside its brackets, as Tableau's
+    ``[:Measure Names]``; the case is ignored.
+
+    Returns:
+        The name, bracketed and in lower case.
+    """
+    if _is_name_chain(name) and len(_chain_names(name)) == 1:
+        name = _escape_name(_unbracket(name).lstrip(":"))
+    return name.lower()
+
+
+def _fallback_name(part: str) -> str:
+    """Return the bracketed name of an input that is no field, compared as text.
+
+    Returns:
+        ``Foo`` and ``[Foo]`` as ``[Foo]``; a chain of several names unchanged.
+    """
+    text = part.strip()
+    if _is_name_chain(text):
+        if len(_chain_names(text)) > 1:
+            return text
+        text = _unbracket(text)
+    return _escape_name(text)
+
+
+def _field_matcher(
+    root: etree._Element,
+    own: etree._Element,
+    field_name: str,
+    *,
+    own_only: bool = False,
+) -> Callable[[str], bool]:
+    """Build a test whether a stored filter or sort reference names the input field.
+
+    ``own`` is the sheet's datasource, or the one whose filters are removed. The input
+    is read once, so an unknown datasource raises before anything is removed. A
+    datasource the input names must be the stored one. A plain name is looked up in the
+    datasource of each stored reference and matches any derivation, however many
+    prefixes; ``prefix:name:suffix`` matches only that exact form, and without a
+    datasource only in ``own``. Case is ignored.
+
+    Returns:
+        A function that takes a stored column reference and tells whether it matches.
+
+    Raises:
+        ToolFailure: If the input names an unknown datasource, or, with ``own_only``,
+            another datasource than ``own``.
+    """
+    named, part = _split_field_input(root, field_name, own)
+    if own_only and named is not None and named is not own:
+        raise ToolFailure(_other_ds_message(field_name, named, own, True))
+    qualified = bool(_qualifier_readings(part))
+
+    def matches(column_ref: str) -> bool:
+        stored_ds, rest = _stored_parts(root, own, column_ref)
+        if named is not None and stored_ds is not named:
+            return False
+        info = _resolve_field_full(part, stored_ds, "")
+        explicit = bool(info["explicit"]) if info is not None else qualified
+        if explicit and named is None and stored_ds is not own:
+            return False
+        if info is not None and info["explicit"]:
+            exact = str(info["qualified_name"])
+            if info["number"]:
+                exact = exact[:-1] + str(info["number"]) + "]"
+            return rest.lower() == exact.lower()
+        wanted = _name_key(
+            str(info["column_elem"].get("name", ""))
+            if info is not None
+            else _fallback_name(part)
+        )
+        if _name_key(rest) == wanted:
+            return True
+        chained = _is_name_chain(rest) and len(_chain_names(rest)) > 1
+        return any(
+            _name_key(r.name if chained else _escape_name(r.name)) == wanted
+            for r in _qualifier_readings(rest)
+        )
+
+    return matches

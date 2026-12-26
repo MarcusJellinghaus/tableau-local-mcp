@@ -6,13 +6,10 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
+from tableau_local_mcp.field_refs import _field_matcher
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
-from tableau_local_mcp.xml_helpers import (
-    _find_column_in_ds,
-    _find_datasource,
-    _ref_matches_field,
-)
+from tableau_local_mcp.xml_helpers import _find_column_in_ds, _find_datasource
 from tableau_local_mcp.xml_order import _insert_in_ds_order
 
 
@@ -207,12 +204,11 @@ async def tableau_remove_datasource_filter(params: RemoveDatasourceFilterInput) 
     """
     tree = _parse_workbook_for_edit(params.filepath)
     ds, _ = _find_datasource(tree, params.datasource_name)
+    matches = _field_matcher(tree.getroot(), ds, params.field_name or "", own_only=True)
 
     removed = 0
     for filt in ds.findall("filter"):
-        if params.field_name is None or _ref_matches_field(
-            ds, filt.get("column", ""), params.field_name
-        ):
+        if params.field_name is None or matches(filt.get("column", "")):
             ds.remove(filt)
             removed += 1
 

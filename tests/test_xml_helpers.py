@@ -27,7 +27,6 @@ from tableau_local_mcp.xml_helpers import (
     _find_column_in_ds,
     _find_datasource,
     _find_ws_datasource,
-    _ref_matches_field,
     _resolve_field_full,
 )
 
@@ -329,83 +328,6 @@ def test_find_column_in_ds_name_with_bracket() -> None:
     direct = ds.find("column")
 
     assert _find_column_in_ds(ds, "Size [cm]") is direct
-
-
-_MATCH_DS = etree.fromstring(
-    "<datasource name='federated.a'>"
-    "<column name='[Sales]' role='measure' type='quantitative'/>"
-    "<column name='[Sales Target]' role='measure' type='quantitative'/>"
-    "<column name='[Region]' role='dimension' type='nominal'/>"
-    "<column name='[Order Date]' role='dimension' type='ordinal'/>"
-    "<column caption='Profit Ratio' name='[Calculation_1]' role='measure'"
-    " type='quantitative'><calculation class='tableau' formula='1'/></column>"
-    "</datasource>"
-)
-
-
-def test_ref_matches_field_does_not_match_prefix_of_other_name() -> None:
-    assert not _ref_matches_field(
-        _MATCH_DS, "[federated.a].[sum:Sales Target:qk]", "Sales"
-    )
-    assert _ref_matches_field(_MATCH_DS, "[federated.a].[sum:Sales:qk]", "Sales")
-
-
-def test_ref_matches_field_ignores_datasource_name() -> None:
-    assert not _ref_matches_field(
-        _MATCH_DS, "[federated.a].[none:Region:nk]", "federated"
-    )
-
-
-def test_ref_matches_field_resolves_caption() -> None:
-    assert _ref_matches_field(
-        _MATCH_DS, "[federated.a].[usr:Calculation_1:qk]", "Profit Ratio"
-    )
-
-
-def test_ref_matches_field_plain_name_matches_any_derivation() -> None:
-    assert _ref_matches_field(
-        _MATCH_DS, "[federated.a].[yr:Order Date:ok]", "Order Date"
-    )
-    assert _ref_matches_field(
-        _MATCH_DS, "[federated.a].[none:Order Date:qk]", "Order Date"
-    )
-
-
-def test_ref_matches_field_full_form_matches_only_itself() -> None:
-    assert _ref_matches_field(
-        _MATCH_DS, "[federated.a].[yr:Order Date:ok]", "yr:Order Date:ok"
-    )
-    assert not _ref_matches_field(
-        _MATCH_DS, "[federated.a].[mn:Order Date:ok]", "yr:Order Date:ok"
-    )
-
-
-def test_ref_matches_field_fully_qualified_input() -> None:
-    ref = "[federated.a].[yr:Order Date:ok]"
-    assert _ref_matches_field(_MATCH_DS, ref, ref)
-    assert not _ref_matches_field(_MATCH_DS, "[federated.a].[mn:Order Date:ok]", ref)
-    assert _ref_matches_field(_MATCH_DS, ref, "[federated.a].[Order Date]")
-
-
-def test_ref_matches_field_several_prefixes() -> None:
-    assert _ref_matches_field(_MATCH_DS, "[federated.a].[pcto:sum:Sales:qk]", "Sales")
-    assert not _ref_matches_field(
-        _MATCH_DS, "[federated.a].[pcto:sum:Sales Target:qk]", "Sales"
-    )
-
-
-def test_ref_matches_field_measure_names_form() -> None:
-    assert _ref_matches_field(_MATCH_DS, "[:Measure Names]", "Measure Names")
-    assert _ref_matches_field(_MATCH_DS, "[:Measure Names]", "[:Measure Names]")
-    assert not _ref_matches_field(_MATCH_DS, "[:Measure Names]", "Measure")
-
-
-def test_ref_matches_field_unknown_name() -> None:
-    assert _ref_matches_field(_MATCH_DS, "[ds].[none:Foo:nk]", "Foo")
-
-
-def test_ref_matches_field_datasource_filter_form() -> None:
-    assert _ref_matches_field(_MATCH_DS, "[Region]", "Region")
 
 
 @pytest.mark.parametrize(
