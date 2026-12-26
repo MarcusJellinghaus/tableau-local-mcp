@@ -5,10 +5,16 @@
 Read `pr_info/steps/summary.md`, then implement `pr_info/steps/step_1.md` (issue #99). Write the
 tests first, then the code, and make all checks pass. One commit.
 
+## Prerequisite
+
+Before step 1, rebase the branch onto `origin/main`, so that it contains #139 (`e2b5520`) and
+`src/tableau_local_mcp/action_describe.py`.
+
 ## Precondition
 
-The branch must contain #139 (`src/tableau_local_mcp/action_describe.py` exists). If it doesn't,
-write one line to `pr_info/.blocked.txt` and stop.
+Checked only after that rebase: the branch must contain #139
+(`src/tableau_local_mcp/action_describe.py` exists). If it doesn't, write one line to
+`pr_info/.blocked.txt` and stop.
 
 ## WHERE
 
@@ -70,7 +76,8 @@ return _ZONE_KINDS.get(raw, raw)
   - old `type='filter'` → `filter`; prefixed `_.fcp.X.true...type-v2='filter'` → `filter`
   - `type-v2` wins over `type`; unknown `highlighter` → `highlighter`
 - New `tests/tools/test_dashboard_zones.py` (hand-written `.twb` through `write_twb`):
-  - `tableau_list_dashboards` counts a `type-v2='visual'` zone as a worksheet zone and a
-    `type='filter'` zone of the same sheet not
-  - `_dashboard_sheets` returns the sheet of a `visual` zone and skips a `type='filter'` zone
+  `tableau_list_dashboards` counts a `type-v2='visual'` zone as a worksheet zone and a
+  `type='filter'` zone of the same sheet not
+- New `tests/test_action_xml.py` (inline XML parsed with `etree.fromstring`): `_dashboard_sheets`
+  returns the sheet of a `visual` zone and skips a `type='filter'` zone
 - Slow or integration tests: none.

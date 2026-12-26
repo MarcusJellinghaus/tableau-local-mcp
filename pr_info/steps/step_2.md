@@ -49,7 +49,7 @@ def _field_caption(root: etree._Element, ref: str) -> str: ...
 ```
 zones = []; walk(db.find("zones"), depth=0)   # skip when <zones> is missing
 walk(parent, depth): for zone in parent.findall("zone"): zones.append(Zone(...)); walk(zone, depth + 1)
-x/y/w/h/id: zone.get(attr, "?"); hidden: zone.get("hidden") or zone.get("hidden-by-user") in ("true", "1")
+x/y/w/h/id: zone.get(attr, "?"); hidden = zone.get("hidden") in ("true", "1") or zone.get("hidden-by-user") in ("true", "1")
 device_layouts: for dl in db.findall("devicelayouts/devicelayout"): n = zones under dl.find("zones"); keep (name, n) if n
 ```
 
@@ -104,7 +104,8 @@ See WHAT. Values stay strings, as in the file, because the tools take the same n
 - a legend `type-v2='color'` → `color-legend`; an unknown kind; the older `type` attribute
 - title with text from `<layout-options><title>`; title without text → name `""`
 - text with `Æ\n` and a plain `\n` → one space each
-- `hidden='true'`, `hidden-by-user='1'` → hidden; neither → not hidden
+- `hidden='true'`, `hidden-by-user='1'` → hidden; `hidden='false'` → not hidden; neither → not
+  hidden
 - zones in `<devicelayouts>`: not in `zones`; a Phone layout with 2 zones → `[("Phone", 2)]`;
   a layout without zones isn't listed
 - `is-pixels='true'` and `type='storyboard'`

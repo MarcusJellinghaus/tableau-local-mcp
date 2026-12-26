@@ -40,9 +40,11 @@ tableau_build_layout_tree: "Successfully built layout tree for dashboard '<name>
 
 `tests/tools/test_dashboard_zones.py` (on `sheet_workbook` / `dashboard_workbook`):
 
-- `tableau_create_dashboard` (vertical, with title): the reply holds the zone block, including
-  the automatic title's line `title (dashboard name) 0,0 100000×6000`; custom layout: the title
-  at `0,0 100000×6000`
+- `tableau_create_dashboard` (vertical, `show_title` without `title`): the reply holds the zone
+  block, including the automatic title's line `title (dashboard name) 0,0 100000×6000`; custom
+  layout: the title at `0,0 100000×6000`
+- `tableau_create_dashboard` with `title='My heading'`: the title's line reads
+  `title "My heading" 0,0 100000×6000`
 - the worksheet zone id read from the create reply (regex on its zone line) works in
   `tableau_set_dashboard_layout` and as `remove_zone_id` in `tableau_modify_dashboard`
 - `tableau_build_layout_tree`: the reply lists the new zones; an id from it works in

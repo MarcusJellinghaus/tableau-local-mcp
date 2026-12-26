@@ -68,6 +68,7 @@ What `tableau_analyze_visuals` returns:
 Created:
 
 - `tests/tools/test_dashboard_zones.py` — tool-level tests of #99 (steps 1, 4, 5)
+- `tests/test_action_xml.py` — `_dashboard_sheets` (step 1)
 
 Modified:
 
