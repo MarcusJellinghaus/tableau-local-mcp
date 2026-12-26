@@ -19,6 +19,7 @@ from tableau_local_mcp.dashboard_xml import (
 )
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
+from tableau_local_mcp.worksheet_xml import _apply_hidden_titles
 
 
 class BuildLayoutTreeInput(BaseModel):
@@ -178,6 +179,7 @@ async def tableau_build_layout_tree(params: BuildLayoutTreeInput) -> str:
             _ROOT_BOX,
             "layout_tree",
         )
+        _apply_hidden_titles(root, zones.iter("zone"))
         notes = _edge_notes(zones.iter("zone"))
 
         _store_workbook(params.filepath, tree)

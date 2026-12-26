@@ -287,6 +287,36 @@ def _hide_title(root: etree._Element, ws_name: str) -> None:
             zone.set("show-title", "false")
 
 
+def _apply_hidden_titles(root: etree._Element, zones: Iterable[etree._Element]) -> None:
+    """Set show-title='false' on the zones that show a sheet whose title is hidden.
+
+    A title counts as hidden when the sheet's worksheet window exists, has a
+    ``<cards>`` element and no title card in it: that is how ``_hide_title`` stores it
+    and the only state ``_show_title`` can undo. A window without ``<cards>`` does not
+    count as hidden. Only zones of the sheet itself (``_zone_kind`` is ``worksheet``)
+    change; filter cards and legends keep their setting. Windows are matched through
+    ``get`` because sheet names may hold apostrophes, which an XPath literal can't.
+    """
+    windows = root.find("windows")
+    for zone in zones:
+        name = zone.get("name")
+        if not name or _zone_kind(zone) != "worksheet" or windows is None:
+            continue
+        win = next(
+            (
+                w
+                for w in windows.findall("window")
+                if w.get("class") == "worksheet" and w.get("name") == name
+            ),
+            None,
+        )
+        cards = win.find("cards") if win is not None else None
+        if cards is not None and not any(
+            c.get("type") == "title" for c in cards.iter("card")
+        ):
+            zone.set("show-title", "false")
+
+
 def _show_title(root: etree._Element, ws_name: str) -> None:
     """Undo ``_hide_title``: the title card back on the window's top edge, zones shown.
 
