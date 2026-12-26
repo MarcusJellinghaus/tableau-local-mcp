@@ -12,6 +12,7 @@ from tableau_local_mcp.worksheet_xml import (
     _TABLE_ORDER,
     _add_dependencies,
     _remove_same_field_filters,
+    _show_filter_box,
 )
 from tableau_local_mcp.xml_helpers import (
     _find_column_in_ds,
@@ -101,7 +102,8 @@ class AddWorksheetFilterInput(BaseModel):
         default="include",
         description=(
             "For categorical: 'include' (keep only listed values), "
-            "'exclude' (remove listed values), 'all' (show all - quick filter). "
+            "'exclude' (remove listed values), "
+            "'all' (keep all values, show a filter box on the sheet). "
             "For quantitative: 'range' (min+max), 'min' (min only), 'max' (max only)"
         ),
     )
@@ -232,13 +234,13 @@ def _categorical_filter(
     filt.set("column", qualified_ref)
 
     if mode == "all":
-        # Show all values — quick filter
+        # All values; the tool shows the filter box for this mode
         gf = etree.SubElement(filt, "groupfilter")
         gf.set("function", "level-members")
         gf.set("level", qualified_name)
         gf.set(f"{_USER_NS}ui-enumeration", "all")
         gf.set(f"{_USER_NS}ui-marker", "enumerate")
-        return filt, "all values (quick filter)"
+        return filt, "all values, filter box shown on the sheet"
 
     values = params.values
     if not values:
@@ -347,7 +349,7 @@ async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
     Supports:
     - Categorical include: keep only specified values
     - Categorical exclude: remove specified values
-    - Categorical all: show all values (useful for quick filter display)
+    - Categorical all: keep all values and show a filter box on the sheet
     - Quantitative range: filter by min/max numeric or date range
     - Quantitative min/max: filter by single bound
 
@@ -403,6 +405,8 @@ async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
         view = _insert_in_order(table, "view", _TABLE_ORDER)
     _remove_same_field_filters(view, qualified_ref)
     _insert_after_last(view, filt, _VIEW_PRECEDING)
+    if mode == "all":
+        _show_filter_box(root, params.worksheet_name, view, filt.get("column", ""))
     _add_dependencies(view, ds_elem, [info])
 
     # Cache modified tree

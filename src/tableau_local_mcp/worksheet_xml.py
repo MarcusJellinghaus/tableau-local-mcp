@@ -1,6 +1,7 @@
 """Worksheet helpers shared by the worksheet tools.
 
-Dependencies, window, cards on the window's edges, replacing same-field filters, uuid,
+Dependencies, window, cards on the window's edges, filter boxes, replacing same-field
+filters, uuid,
 marks and palettes.
 """
 
@@ -260,6 +261,38 @@ def _remove_cards(matches: list[etree._Element]) -> None:
             if len(parent) or parent.tag == "cards":
                 break
             element, parent = parent, parent.getparent()
+
+
+def _show_filter_box(
+    root: etree._Element, ws_name: str, view: etree._Element, column: str
+) -> None:
+    """Show the filter card of ``column`` on the sheet and add it to the view's <slices>.
+
+    The card goes into a new strip of the window's right edge, without
+    ``pane-specification-id``; a missing window is created, a window without
+    ``<cards>`` gets one as its first child. A new ``<slices>`` goes directly before
+    ``<aggregation>``, else at the end of the view. Card and slice entry are added
+    only when missing. ``is None`` checks are explicit: an lxml element without
+    children is falsy.
+    """
+    win = _worksheet_window(root, ws_name)
+    cards = win.find("cards")
+    if cards is None:
+        cards = etree.Element("cards")
+        win.insert(0, cards)
+    if not _find_cards(cards, "filter", column):
+        _add_right_card(cards, "filter", column)
+
+    slices = view.find("slices")
+    if slices is None:
+        slices = etree.Element("slices")
+        aggregation = view.find("aggregation")
+        if aggregation is not None:
+            aggregation.addprevious(slices)
+        else:
+            view.append(slices)
+    if column not in [c.text for c in slices.findall("column")]:
+        etree.SubElement(slices, "column").text = column
 
 
 def _remove_same_field_filters(view: etree._Element, column_ref: str) -> None:
