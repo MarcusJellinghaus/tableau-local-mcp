@@ -135,6 +135,89 @@ def _target_params(action: etree._Element) -> list[etree._Element]:
     return [p for p in _command_params(action) if p.get("name") == "target"]
 
 
+def _name_refs(action: etree._Element, kind: str) -> list[tuple[etree._Element, str]]:
+    """List the places in an action that hold one name of ``kind``.
+
+    ``kind`` is ``"worksheet"`` or ``"dashboard"``. A worksheet is named in
+    ``source@worksheet`` and ``exclude-sheet@name``, a dashboard in
+    ``source@dashboard``; ``<target>`` names either kind in the attribute of that
+    name, and the value of a target param (``_target_params``) can be either.
+    The ``exclude`` param and the ``tsl:`` link hold names inside a longer text
+    and are not listed.
+
+    Returns:
+        (element, attribute) pairs whose attribute is set, in document order.
+    """
+    refs: list[tuple[etree._Element, str]] = []
+    for source in action.findall("source"):
+        if kind == "worksheet":
+            refs.append((source, "worksheet"))
+            refs.extend((elem, "name") for elem in source.findall("exclude-sheet"))
+        else:
+            refs.append((source, "dashboard"))
+    refs.extend((elem, kind) for elem in action.findall("target"))
+    refs.extend((param, "value") for param in _target_params(action))
+    return [(elem, attr) for elem, attr in refs if elem.get(attr) is not None]
+
+
+def _link_dashboard(action: etree._Element) -> str | None:
+    """Read the dashboard a filter's ``tsl:`` link expression names.
+
+    Returns:
+        The decoded name between ``tsl:`` and ``?``, or None when the action has
+        no such link.
+    """
+    link = action.find("link")
+    expression = link.get("expression", "") if link is not None else ""
+    if not expression.startswith("tsl:") or "?" not in expression:
+        return None
+    return unquote(expression[len("tsl:") : expression.index("?")])
+
+
+def _rename_dashboard_refs(root: etree._Element, old: str, new: str) -> int:
+    """Rename dashboard ``old`` to ``new`` in every action of the workbook.
+
+    Only the workbook's own actions change (``_workbook_actions``).
+
+    Returns:
+        The number of changed references.
+    """
+    count = 0
+    for action in _workbook_actions(root):
+        for elem, attr in _name_refs(action, "dashboard"):
+            if elem.get(attr) == old:
+                elem.set(attr, new)
+                count += 1
+        link = action.find("link")
+        if link is not None and _link_dashboard(action) == old:
+            expression = link.get("expression", "")
+            link.set(
+                "expression",
+                "tsl:" + quote(new, safe="") + expression[expression.index("?") :],
+            )
+            count += 1
+    return count
+
+
+def _remove_dashboard_actions(root: etree._Element, name: str) -> int:
+    """Remove every workbook action that names dashboard ``name``.
+
+    An empty ``<actions>`` left behind is valid and stays.
+
+    Returns:
+        The number of removed actions.
+    """
+    count = 0
+    for action in _workbook_actions(root):
+        names = {elem.get(attr) for elem, attr in _name_refs(action, "dashboard")}
+        if name in names or _link_dashboard(action) == name:
+            parent = action.getparent()
+            if parent is not None:
+                parent.remove(action)
+            count += 1
+    return count
+
+
 def _exclude_items(action: etree._Element) -> list[str]:
     """List the names in an action's ``exclude`` param.
 
