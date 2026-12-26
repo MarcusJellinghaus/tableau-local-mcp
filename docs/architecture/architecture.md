@@ -34,8 +34,14 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   complete column, role and type from the datatype, for a raw connection column),
   `_dimension_type` (the type of a dimension from its datatype), the field lookups
   `_resolve_field_full` and `_find_column_in_ds` (both return such a new, detached column for a
-  raw match and never change the datasource), the field matcher `_ref_matches_field` and the
-  sheet name check `_check_sheet_name`
+  raw match and never change the datasource; `_resolve_field_full` never raises and tries the
+  plain name, caption before internal name, with and without one bracket pair, before the
+  `prefix:name:suffix` readings, internal name before caption), `_field_info` (the reference and
+  column-instance metadata of a column; the object-id column `[a].[b]` gets its qualifier in the
+  last name, default `cnt`), `_ref_datasource` (the datasource the first name of a reference
+  chain names: internal name or unique caption), `_ds_label` (a datasource's caption, else its
+  internal name), the field matcher `_ref_matches_field` and the sheet name check
+  `_check_sheet_name`
 - `formula_text.py`: formula text only, imports nothing from the package: `_split_formula` (one
   regex cuts a formula into code, strings, comments and reference chains; an unclosed bracket,
   quote or comment raises `ToolFailure`), `_chain_names`, `_is_name_chain`, `_escape_name` (a name
@@ -70,10 +76,11 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   uses: `tools/sets.py` is at the 600-line file-size limit
 - `formula_fields.py`: the fields a formula may use (`_known_fields`: own columns, raw connection
   columns, `<group>` children and `<local-name>` entries, one per stored internal name), the
-  four-level matcher `_match` (exact caption, exact internal name, then both ignoring case) and
-  `_resolve_formula`, which writes every reference of a formula with its field's stored internal
-  name and raises `ToolFailure` for an unknown or ambiguous one; `_shown_formula` (a stored
-  formula with references by caption where each caption leads back to its field, for
+  four-level matcher `_match` (exact caption, exact internal name, then both ignoring case;
+  a chain's datasource comes from `xml_helpers._ref_datasource`) and `_resolve_formula`, which
+  writes every reference of a formula with its field's stored internal name and raises
+  `ToolFailure` for an unknown or ambiguous one; `_shown_formula` (a stored formula with
+  references by caption where each caption leads back to its field, for
   `tableau_list_calculated_fields`); for new fields `_sanitize_field_name`
   (`[Calculation_<name>]`, every character outside `a-zA-Z0-9_` as `_`),
   `_unique_internal_name` (that name, numbered `_2`, `_3` when a known field has it, ignoring

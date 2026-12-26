@@ -31,9 +31,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 2: Lookup in one datasource — `_field_info`, new `_resolve_field_full`, `_ref_datasource` and `_ds_label` moved — [step_2.md](./steps/step_2.md)
 
-- [ ] Implementation (tests + production code)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (tests + production code)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 3: `field_refs.py` — split off the datasource, own-datasource check, prefix check — [step_3.md](./steps/step_3.md)
 
