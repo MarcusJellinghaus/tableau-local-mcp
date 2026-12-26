@@ -25,3 +25,24 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-26
+
+**Findings**:
+
+pr_info/steps/step_4.md:82 — medium — The issue decides that "a story called by its name shows its own zones", and its Tests section lists "A story". Step 4 only tests the story in the no-name overview (direct children only, `(story)` marker). No test calls `dashboard_name=<story name>` and checks for the story's zone block with ` (story)` in the header. Add that case.
+pr_info/steps/step_2.md:67 — low — `_field_caption` with a ref that has no derivation, e.g. `[federated.x].[:Measure Names]`: `parts[0]` is `""`. `_find_column_in_ds(ds, "")` then matches the first column with a role and no caption, so the filter shows as ` of Sheet 1` instead of the raw `param`. Treat an empty name as "no matching column", and add a test.
+pr_info/steps/step_1.md:78 — low — The `tableau_list_dashboards` test (code in `tools/dashboards.py`) goes into the new `tests/tools/test_dashboard_zones.py`, though `tests/tools/test_dashboards.py` exists. The issue only rules out `test_dashboard_layout.py` (size limit), and tests should mirror source, so put it in `tests/tools/test_dashboards.py`.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_4.md (around line 82), add a test case that calls the tool with `dashboard_name=<story name>`. It checks that the output has the story's own zone block and that its header carries the ` (story)` marker.
+- In pr_info/steps/step_2.md (around line 67), have `_field_caption` treat an empty name (e.g. `parts[0] == ""` for `[federated.x].[:Measure Names]`) as "no matching column" and fall back to the raw `param`, without calling `_find_column_in_ds(ds, "")`. Add a test for a ref that has no derivation.
+
+**Changes**:
+
+applied
+applied
+applied
