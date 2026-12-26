@@ -198,7 +198,7 @@ class RemoveReferenceLineInput(BaseModel):
     worksheet_name: str = Field(..., description="Name of the worksheet")
     refline_id: str | None = Field(
         default=None,
-        description="Reference line ID to remove (e.g., 'refline0'). If None, removes all.",
+        description="Reference line ID to remove (e.g., 'refline0'). If omitted, removes all.",
     )
 
 
@@ -339,7 +339,7 @@ class RemoveAnnotationInput(BaseModel):
     )
     worksheet_name: str = Field(..., description="Name of the worksheet")
     text_match: str | None = Field(
-        default=None, description="Text to match for removal. None removes all."
+        default=None, description="Text to match for removal. If omitted, removes all."
     )
 
 

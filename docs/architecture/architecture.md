@@ -16,7 +16,9 @@ adds it through `enable_query_tool()` (`tools/hyper.py`) only with `--allow-sql-
 that imports the server without `main()` gets SQL off. The shared core sits in flat modules beside
 `server.py`:
 
-- `app.py`: the `FastMCP` instance the tools register on
+- `app.py`: the `FastMCP` subclass and instance the tools register on. Its `add_tool` registers
+  every tool without structured output, so a reply is sent once, as text; its `list_tools` sends
+  the compact tool list (see "Tool list sent to clients").
 - `state.py`: the server context (`context`): project folder, whether SQL queries are enabled
   (`allow_sql_queries`), and caches; cleared in place, never rebound
 - `workbook_io.py`: check paths against the project folder; locate, parse and cache workbooks
@@ -72,6 +74,24 @@ import-linter enforces these rules (`.importlinter`).
   process started with `external_file_blacklist="*"` and `database_dir_whitelist=<copy's folder>`.
 - Hyper logs and extracts live in one temp folder per server, created on first use and deleted on
   exit (`atexit`). A replaced extract is deleted at once.
+
+## Tool list sent to clients
+
+`TableauFastMCP.list_tools` (`app.py`) sends copies of the registered tools. Their input schemas
+lose the generated `title` entries and the descriptions of the input models (`_compact_schema`);
+parameter names and descriptions, `default` values and the annotations stay. The registered tools
+stay unchanged, and each tool's pydantic model, not the listed schema, checks the arguments.
+
+Optional parameters are listed without the `null` alternative and without `"default": null`.
+Leaving a parameter out always works. An explicit `null` is accepted wherever the tool's model
+allows it (`tableau_create_worksheet` refuses it for `datasource_name`, `color`, `size`, `label`
+and `title`), but a client that checks arguments against the listed schema refuses it.
+Parameter texts therefore say "If omitted, …", not "If None, …".
+
+Descriptions are the tool docstrings without their `Args:`, `Returns:` and `Raises:` sections
+(`_client_description`); the docstrings in the source stay complete. Rule for authors: what helps
+to fill in a parameter goes into its field description; what matters about the reply goes into
+the free text of the docstring.
 
 ## Rules
 

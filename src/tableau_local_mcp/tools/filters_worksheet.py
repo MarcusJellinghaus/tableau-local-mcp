@@ -356,7 +356,7 @@ class RemoveWorksheetFilterInput(BaseModel):
     worksheet_name: str = Field(..., description="Name of the worksheet")
     field_name: str | None = Field(
         default=None,
-        description="Field name of filter to remove. If None, removes all filters.",
+        description="Field name of filter to remove. If omitted, removes all filters.",
     )
 
 

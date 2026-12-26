@@ -187,7 +187,7 @@ class RemoveSortInput(BaseModel):
     worksheet_name: str = Field(..., description="Name of the worksheet")
     field_name: str | None = Field(
         default=None,
-        description="Field name to remove sort from. If None, removes all sorts.",
+        description="Field name to remove sort from. If omitted, removes all sorts.",
     )
 
 

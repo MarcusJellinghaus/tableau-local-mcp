@@ -27,11 +27,11 @@ class ApplyThemeInput(BaseModel):
     )
     worksheet_names: list[str] | None = Field(
         default=None,
-        description="Worksheets to style. If None, applies to ALL worksheets.",
+        description="Worksheets to style. If omitted, applies to ALL worksheets.",
     )
     dashboard_name: str | None = Field(
         default=None,
-        description="Dashboard whose background should be set. If None, skipped.",
+        description="Dashboard whose background should be set. If omitted, skipped.",
     )
 
     # -- Colours --

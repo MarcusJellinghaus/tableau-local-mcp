@@ -172,7 +172,8 @@ class RemoveDatasourceFilterInput(BaseModel):
         ..., description="Absolute path to a .twb or .twbx file", min_length=1
     )
     field_name: str | None = Field(
-        default=None, description="Field name to remove filter for. None = remove all."
+        default=None,
+        description="Field name to remove filter for. If omitted, removes all.",
     )
     datasource_name: str | None = Field(
         default=None, description="Datasource name (auto if only one)"

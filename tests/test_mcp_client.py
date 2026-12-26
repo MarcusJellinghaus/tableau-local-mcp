@@ -5,13 +5,14 @@ reaching the client as `isError=True`.
 """
 
 import asyncio
+import json
 from pathlib import Path
 from typing import Any
 
 import pytest
 from lxml import etree
 from mcp.shared.memory import create_connected_server_and_client_session
-from mcp.types import CallToolResult, ListToolsResult, TextContent
+from mcp.types import CallToolResult, ListToolsResult, TextContent, Tool
 
 from tableau_local_mcp import app, server  # noqa: F401
 from tableau_local_mcp.tools import hyper
@@ -55,6 +56,128 @@ def test_list_tools_with_sql_queries() -> None:
     tools = _list_tools().tools
     assert len(tools) == EXPECTED_TOOL_COUNT + 1
     assert "tableau_query_hyper" in [tool.name for tool in tools]
+
+
+def test_tools_have_no_output_schema() -> None:
+    hyper.enable_query_tool()
+    assert all(tool.outputSchema is None for tool in _list_tools().tools)
+
+
+def _input_properties(tool: Tool) -> dict[str, Any]:
+    """Return the properties of the input model that the tool's `params` refers to."""
+    schema = tool.inputSchema
+    ref: str = schema["properties"]["params"]["$ref"]
+    model = schema["$defs"][ref.rsplit("/", 1)[-1]]
+    properties: dict[str, Any] = model["properties"]
+    return properties
+
+
+def _generated_entries(node: Any, path: str = "", is_def: bool = False) -> list[str]:
+    """Return the paths of `title` keys and of `description` keys on `$defs` entries."""
+    found: list[str] = []
+    if isinstance(node, list):
+        for index, item in enumerate(node):
+            found += _generated_entries(item, f"{path}[{index}]")
+    elif isinstance(node, dict):
+        for key, value in node.items():
+            if key in ("properties", "$defs"):
+                for name, schema in value.items():
+                    found += _generated_entries(
+                        schema, f"{path}/{key}/{name}", is_def=key == "$defs"
+                    )
+            elif key == "title" or (key == "description" and is_def):
+                found.append(f"{path}/{key}")
+            elif key != "default":
+                found += _generated_entries(value, f"{path}/{key}")
+    return found
+
+
+def test_no_generated_titles_or_model_descriptions() -> None:
+    hyper.enable_query_tool()
+    found = {
+        tool.name: entries
+        for tool in _list_tools().tools
+        if (entries := _generated_entries(tool.inputSchema))
+    }
+    assert not found
+
+
+def test_parameters_named_title_and_description_stay() -> None:
+    tools = {tool.name: tool for tool in _list_tools().tools}
+    for name in (
+        "tableau_create_dashboard",
+        "tableau_modify_dashboard",
+        "tableau_create_worksheet",
+        "tableau_modify_worksheet",
+        "tableau_set_axis",
+    ):
+        assert "title" in _input_properties(tools[name]), name
+    assert "description" in _input_properties(tools["tableau_set_field_description"])
+
+
+def test_listed_schemas_offer_no_null() -> None:
+    hyper.enable_query_tool()
+    found = [
+        tool.name
+        for tool in _list_tools().tools
+        if '{"type":"null"}'
+        in (text := json.dumps(tool.inputSchema, separators=(",", ":")))
+        or '"default":null' in text
+    ]
+    assert not found
+
+
+def test_descriptions_have_no_cut_sections() -> None:
+    hyper.enable_query_tool()
+    tools = _list_tools().tools
+    assert all(tool.description for tool in tools)
+    found = [
+        tool.name
+        for tool in tools
+        if any(
+            line.strip() in ("Args:", "Returns:", "Raises:")
+            for line in (tool.description or "").splitlines()
+        )
+    ]
+    assert not found
+
+
+# Characters of all tool descriptions plus input schemas as compact JSON, as listed to a
+# client with the SQL query tool enabled; names, annotations and output schemas don't count.
+# The limit is the measured size plus 5%. An issue that adds text on purpose raises it in
+# the same PR.
+TOOL_LIST_LIMIT = 80_400
+
+
+def _tool_list_size(tools: list[Tool]) -> int:
+    """Characters of all descriptions plus input schemas as compact JSON."""
+    return sum(
+        len(tool.description or "")
+        + len(json.dumps(tool.inputSchema, separators=(",", ":")))
+        for tool in tools
+    )
+
+
+def test_tool_list_size_budget() -> None:
+    hyper.enable_query_tool()
+    tools = _list_tools().tools
+    assert len(tools) == EXPECTED_TOOL_COUNT + 1
+    assert _tool_list_size(tools) <= TOOL_LIST_LIMIT
+
+
+def test_explicit_null_still_works(twb_path: Path) -> None:
+    result = _call(
+        "tableau_list_fields", {"filepath": str(twb_path), "datasource_name": None}
+    )
+    assert not result.isError
+    assert "Amount" in _text(result)
+
+
+def test_reply_has_no_structured_copy(twb_path: Path) -> None:
+    result = _call("tableau_list_fields", {"filepath": str(twb_path)})
+    assert not result.isError
+    assert "Amount" in _text(result)
+    assert result.structuredContent is None
 
 
 def test_read_through_client(twb_path: Path) -> None:
