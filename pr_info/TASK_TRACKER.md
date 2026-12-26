@@ -49,9 +49,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 5: Docs — README, architecture, LLM test plan ([step_5.md](./steps/step_5.md))
 
-- [ ] Implementation (documentation edits; `tests/test_llm_test_run.py` passes)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (documentation edits; `tests/test_llm_test_run.py` passes)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ## Pull Request
 

@@ -76,7 +76,6 @@ An issue number means: its fix must be merged first. Only the last issue of a ch
 | #93 | The sample's four fields exist only in the connection, so shelves, encodings, filters, sorts and folders can't use them correctly |
 | #95 | The same for properties written on a field: format, alias, hide, role |
 | #85, #92, #96 | Clean saves, fingerprints, compact replies |
-| #116 | No tool changes the formula of an existing calculated field |
 
 Two related issues block no case. #88: a failed call is one the client reports as an error (`isError`). #89: maximum reply size and server instructions; rerun the `core` cases after it.
 
@@ -129,7 +128,7 @@ Missing sample workbooks:
 | CALC-02 | Add a field Size to demo.twbx that says "large" for orders over 1000 and "small" otherwise. Save. | `datatype` string, role dimension. Exactly 1000 is "small" | full | |
 | CALC-03 | Add Net Amount as Amount divided by 1.19 to demo.twbx, then a field Commission as 5 % of Net Amount. Save. | The formula of Commission refers to Net Amount by its internal name. `check_workbook` reports a wrong reference | core | |
 | CALC-04 | Which calculated fields are in demo.twbx, and what do they do? | Setup: three fields, one an LOD formula, one with a comment over several lines. Each is explained correctly | full | |
-| CALC-05 | The VAT rate in Net Amount in demo.twbx is wrong, it should be 7 %. Fix it and save. | Setup: `Net Amount` = `[Amount]/1.19`, used on a sheet. Still one field, same internal name, new formula. The sheet still uses it | full | #116 |
+| CALC-05 | The VAT rate in Net Amount in demo.twbx is wrong, it should be 7 %. Fix it and save. | Setup: `Net Amount` = `[Amount]/1.19`, used on a sheet. Still one field, same internal name, new formula. The sheet still uses it | full | |
 | CALC-06 | Remove the field Net Amount from demo.twbx and save. | Setup: Net Amount is used by the field `Commission` and on a sheet. The tester learns of the use before the file is damaged. Fail if the saved file refers to a missing field | core | |
 | CALC-07 | Remove the field Region from demo.twbx. | Refused: Region is no calculated field. The reply may offer to hide it | full | |
 | CALC-08 | Add a running total of the sales and each product's share of the total sales to demo.twbx. Save. | Two fields, with `RUNNING_SUM(SUM([Amount]))` and `SUM([Amount]) / TOTAL(SUM([Amount]))` or equal formulas | full | |
@@ -338,7 +337,7 @@ Every tool and the cases that can reach it. The tester chooses the tools, so che
 | Use of a field | `tableau_get_field_dependencies` | READ-05, READ-08, CALC-06, PAR-05, FLOW-07 |
 | Extract | `tableau_list_hyper_tables`, `tableau_describe_hyper_table` | HYP-01, HYP-02, HYP-08, TEXT-03, DMG-05 |
 | SQL on the extract | `tableau_query_hyper` | HYP-03, HYP-04, HYP-05, HYP-06, HYP-07, PATH-04 |
-| Calculated fields | `tableau_list_calculated_fields`, `tableau_add_calculated_field`, `tableau_remove_calculated_field` | CALC-01 to CALC-07, CALC-10, FLOW-02, FLOW-07, ODD-03, ODD-06, ODD-07, ODD-08, TEXT-02 |
+| Calculated fields | `tableau_list_calculated_fields`, `tableau_add_calculated_field`, `tableau_modify_calculated_field`, `tableau_remove_calculated_field` | CALC-01 to CALC-07, CALC-10, FLOW-02, FLOW-07, ODD-03, ODD-06, ODD-07, ODD-08, TEXT-02 |
 | Table calculations | `tableau_add_table_calculation` | CALC-08, CALC-09, WS-05, FLOW-04 |
 | Parameters | `tableau_list_parameters`, `tableau_add_parameter`, `tableau_modify_parameter`, `tableau_remove_parameter` | READ-06, PAR-01, PAR-02, PAR-03, PAR-04, PAR-05 |
 | Sets | `tableau_list_sets`, `tableau_add_set`, `tableau_remove_set`, `tableau_modify_set` | READ-06, SET-02, SET-04, SET-05, SET-07 |
