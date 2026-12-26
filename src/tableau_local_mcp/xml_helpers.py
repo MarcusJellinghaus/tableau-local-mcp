@@ -77,6 +77,24 @@ def _find_datasource(
     )
 
 
+def _own_columns(ds: etree._Element) -> list[etree._Element]:
+    """Return the datasource's columns in document order, without the copies in <datasource-dependencies>.
+
+    A column inside <datasource-dependencies> is a copy of a field of another
+    datasource (a parameter, or a calculated field) that a formula of this
+    datasource uses; it is not a field of this datasource. Columns in
+    <connection>, <extract>, the object graph and statistical models stay in.
+
+    Returns:
+        The datasource's own <column> elements, in document order.
+    """
+    return [
+        col
+        for col in ds.iter("column")
+        if next(col.iterancestors("datasource-dependencies"), None) is None
+    ]
+
+
 def _sanitize_field_name(name: str) -> str:
     """Convert a display name to a Tableau internal column name.
 

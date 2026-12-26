@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 from lxml import etree
+from schema_cases.schema_case import COPIES_TWB
 
 from tableau_local_mcp.models_common import DatasourceSelector, ReadWorkbookInput
 from tableau_local_mcp.tools import formatting
@@ -120,6 +121,36 @@ def test_list_fields_reads_the_format_child_of_older_workbooks(
     )
 
     assert _amount_row(reply).endswith("| `0.0%` |"), reply
+
+
+def test_list_fields_skips_copies_and_keeps_connection_columns(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    path = write_twb(COPIES_TWB)
+
+    reply = run_tool(
+        wb.tableau_list_fields,
+        DatasourceSelector,
+        filepath=str(path),
+        datasource_name="Sales",
+    )
+
+    rows = [line for line in reply.splitlines() if line.startswith("| ")]
+    names = [row.split(" | ")[1] for row in rows[1:]]  # rows[0] is the header
+    assert names == [
+        "Profit Ratio",
+        "Units",
+        "Segment",
+        "Amount",
+        "Region",
+        "Order Date",
+        "Profit Ratio",
+        "[Units]",
+        "[Quantity]",
+    ], reply
+    assert reply.endswith("**Total fields:** 9"), reply
+    assert "Threshold" not in reply, reply
+    assert "Goal" not in reply, reply
 
 
 def test_modify_connection_refuses_several_named_connections(
