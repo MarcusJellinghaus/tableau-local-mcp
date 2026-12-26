@@ -94,6 +94,17 @@ def _own_columns(ds: etree._Element) -> list[etree._Element]:
     ]
 
 
+def _dimension_type(datatype: str) -> str:
+    """Return the type Tableau gives a dimension of this datatype.
+
+    Returns:
+        ``"ordinal"`` for dates and numbers, ``"nominal"`` for everything else.
+    """
+    return (
+        "ordinal" if datatype in ("date", "datetime", "real", "integer") else "nominal"
+    )
+
+
 def _field_column(raw: etree._Element) -> etree._Element:
     """Return a new, detached <column> for a column without a role (a raw connection column).
 
@@ -103,8 +114,7 @@ def _field_column(raw: etree._Element) -> etree._Element:
     datatype = raw.get("datatype", "string")
     measure = datatype in ("real", "integer")
     role = "measure" if measure else "dimension"
-    ordinal = datatype in ("date", "datetime")
-    col_type = "quantitative" if measure else "ordinal" if ordinal else "nominal"
+    col_type = "quantitative" if measure else _dimension_type(datatype)
     name = "[" + raw.get("name", "").replace("]", "]]") + "]"
     attrib = {"datatype": datatype, "name": name, "role": role, "type": col_type}
     return etree.Element("column", attrib)

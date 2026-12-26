@@ -318,7 +318,24 @@ _FIELD_CASES = [
         field_properties.tableau_convert_field_role,
         field_properties.ConvertFieldRoleInput,
         {"field_name": "Amount", "new_role": "dimension"},
-        xpath=f"{_SALES}/column[@name='[Amount]'][@role='dimension'][@type='nominal']",
+        xpath=f"{_SALES}/column[@name='[Amount]'][@role='dimension'][@type='ordinal']",
+    ),
+    Case(
+        "convert_field_role-date-to_dimension",
+        field_properties.tableau_convert_field_role,
+        field_properties.ConvertFieldRoleInput,
+        {"field_name": "Order Date", "new_role": "dimension"},
+        xpath=(
+            f"{_SALES}/column[@name='[Order Date]'][@role='dimension'][@type='ordinal']"
+        ),
+        # Order Date is a dimension in BASE_TWB; as a measure first, the call changes it
+        setup=(
+            (
+                field_properties.tableau_convert_field_role,
+                field_properties.ConvertFieldRoleInput,
+                {"field_name": "Order Date", "new_role": "measure"},
+            ),
+        ),
     ),
     Case(
         "convert_field_role-to_measure",

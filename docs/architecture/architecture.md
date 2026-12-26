@@ -28,7 +28,8 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   `<datasource-dependencies>`), `_dependency_copies` (the copies of a field in every
   `<datasource-dependencies>`, without story-point deltas), `_field_candidates` (the search order
   of the field lookups: columns with a role, then the raw connection columns), `_field_column` (a
-  complete column, role and type from the datatype, for a raw connection column), the field
+  complete column, role and type from the datatype, for a raw connection column),
+  `_dimension_type` (the type of a dimension from its datatype), the field
   lookups `_resolve_field_full` and `_find_column_in_ds` (both return such a new, detached column
   for a raw match), `_find_own_column` (only a column of the workbook tree, for the tools that
   write field properties), the field matcher `_ref_matches_field` and the sheet name check

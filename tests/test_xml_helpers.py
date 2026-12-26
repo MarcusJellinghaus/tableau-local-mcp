@@ -19,6 +19,7 @@ from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 from tableau_local_mcp.xml_helpers import (
     _check_sheet_name,
     _dependency_copies,
+    _dimension_type,
     _field_column,
     _find_column_in_ds,
     _find_datasource,
@@ -156,6 +157,21 @@ def test_resolve_field_full_prefers_direct_column() -> None:
     info = _resolve_field_full("Sales", ds, "d")
     assert info is not None
     assert info["prefix"] == "sum"
+
+
+@pytest.mark.parametrize(
+    ("datatype", "col_type"),
+    [
+        ("integer", "ordinal"),
+        ("real", "ordinal"),
+        ("date", "ordinal"),
+        ("datetime", "ordinal"),
+        ("string", "nominal"),
+        ("boolean", "nominal"),
+    ],
+)
+def test_dimension_type(datatype: str, col_type: str) -> None:
+    assert _dimension_type(datatype) == col_type
 
 
 @pytest.mark.parametrize(

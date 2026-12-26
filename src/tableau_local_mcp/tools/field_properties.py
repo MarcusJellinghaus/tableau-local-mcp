@@ -6,7 +6,11 @@ from pydantic import BaseModel, Field
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
-from tableau_local_mcp.xml_helpers import _find_datasource, _find_own_column
+from tableau_local_mcp.xml_helpers import (
+    _dimension_type,
+    _find_datasource,
+    _find_own_column,
+)
 
 
 class HideFieldInput(BaseModel):
@@ -198,10 +202,12 @@ async def tableau_convert_field_role(params: ConvertFieldRoleInput) -> str:
         old_role = col.get("role", "dimension")
         col.set("role", new_role)
 
-        if new_role == "measure":
-            col.set("type", "quantitative")
-        else:
-            col.set("type", "nominal")
+        col.set(
+            "type",
+            "quantitative"
+            if new_role == "measure"
+            else _dimension_type(col.get("datatype", "string")),
+        )
 
         _store_workbook(params.filepath, tree)
         return (
