@@ -54,3 +54,20 @@ applied
 applied
 applied
 applied
+
+## Round 3 — 2026-12-27
+
+**Findings**:
+
+pr_info/steps/step_3.md:37 — high — The claim that "one rule gives the set/field split" holds only for column instances. Folder items, hierarchy fields and default sorts store the bare name (e.g. `[Name]`). `_resolve_chain` gives a bare name the owner `both`, and `_accepted_owners` accepts `both` for a set even when a field shares its name. So when `tableau_remove_set` removes a set named like a field, it also deletes that field's folder, hierarchy and default-sort entries. That breaks the issue's rule that the clean-up touches nothing else. Fix: when a field shares the name, a set removes only `set`-owner hits (its `InOut` instances), not `both` hits. Add this case to the step 3 test at line 89 (the field sits in a folder and has a default sort) and to the step 7 test at line 52.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_3.md (~line 37), fix the set/field split for bare-name references. Folder items, hierarchy fields and default sorts store the bare name (e.g. `[Name]`), so they resolve to owner `both`. When `tableau_remove_set` removes a set and a field shares its name, remove only hits whose owner is `set` (the set's `InOut` instances) and skip `both` hits. The field's folder, hierarchy and default-sort entries must stay. Change the claim that 'one rule gives the set/field split' so it covers bare names. In the step 3 test (~line 89), put the same-named field in a folder and give it a default sort, then check both survive. Add the same case to the step 7 test (~line 52).
+
+**Changes**:
+
+applied
+applied
