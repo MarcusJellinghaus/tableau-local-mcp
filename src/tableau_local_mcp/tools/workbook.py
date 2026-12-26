@@ -1,5 +1,7 @@
 """MCP tools that read workbook structure and fields, and change, rename and save workbooks."""
 
+from pathlib import Path
+
 from lxml import etree
 from mcp.types import ToolAnnotations
 from mcp_coder_utils.tool_wrapper import ToolFailure
@@ -19,6 +21,7 @@ from tableau_local_mcp.models_common import (
     ReadWorkbookInput,
     WorkbookPath,
 )
+from tableau_local_mcp.replies import _count, _reply
 from tableau_local_mcp.workbook_io import (
     _check_path,
     _parse_workbook,
@@ -302,7 +305,8 @@ async def tableau_modify_connection(params: ModifyConnectionInput) -> str:
             optional server, port, dbname, username, filename fields.
 
     Returns:
-        str: Summary of changes made.
+        str: One line naming the datasource and each attribute with its old and new
+        value.
 
     Raises:
         ToolFailure: If no attribute to change is given; the message says why.
@@ -320,15 +324,8 @@ async def tableau_modify_connection(params: ModifyConnectionInput) -> str:
         ("filename", params.filename),
     ]:
         if value is not None:
-            old, new = (
-                _shown_value(attr, v) if v else "(not set)"
-                for v in (conn.get(attr), value)
-            )
+            changes.append(_connection_change(attr, conn.get(attr), value))
             conn.set(attr, value)
-            # The user name, and a path that cuts to nothing, are only named.
-            changes.append(
-                f"- {attr}: `{old}` → `{new}`" if old and new else f"- {attr} changed"
-            )
 
     if not changes:
         raise ToolFailure(
@@ -337,12 +334,26 @@ async def tableau_modify_connection(params: ModifyConnectionInput) -> str:
         )
 
     _store_workbook(params.filepath, tree)
+    return _reply(f"Modified connection of '{ds_caption}': {', '.join(changes)}.")
 
-    return (
-        f"Modified connection for datasource '{ds_caption}':\n\n"
-        + "\n".join(changes)
-        + "\n\n**Important:** Call `tableau_save_workbook` to persist these changes."
-    )
+
+def _connection_change(attr: str, raw_old: str | None, value: str) -> str:
+    """Describe the change of one connection attribute as a reply may show it.
+
+    Values reach the reply only through ``_shown_value``. The user name, and a path
+    that cuts to nothing, are only named.
+
+    Returns:
+        ``"<attr> '<old>' → '<new>'"``, with ``(not set)`` for a missing or empty
+        value, or ``"<attr> changed"``.
+    """
+    if attr == "username":
+        return "username changed"
+    old, new = (_shown_value(attr, v) if v else None for v in (raw_old, value))
+    if old == "" or new == "":
+        return f"{attr} changed"
+    old_text, new_text = ("(not set)" if v is None else f"'{v}'" for v in (old, new))
+    return f"{attr} {old_text} → {new_text}"
 
 
 class SaveWorkbookInput(BaseModel):
@@ -385,7 +396,8 @@ async def tableau_save_workbook(params: SaveWorkbookInput) -> str:
         params (SaveWorkbookInput): Contains filepath and create_backup flag.
 
     Returns:
-        str: Confirmation with backup path and save location, or a "No changes" reply.
+        str: One line, with the file name of the backup (it lies next to the
+        workbook), or a "No changes" reply.
     """
     filepath = _check_path(params.filepath)
     written, backup_path = _save_workbook_to_disk(
@@ -395,10 +407,9 @@ async def tableau_save_workbook(params: SaveWorkbookInput) -> str:
         return (
             "No changes since the workbook was read: nothing written, no backup made."
         )
-    result = f"Workbook saved to `{filepath}`."
-    if backup_path:
-        result += f"\nBackup created at `{backup_path}`."
-    return result
+    return _reply(
+        "Workbook saved.", f"Backup: {Path(backup_path).name}" if backup_path else ""
+    )
 
 
 class SetDatasourceCaptionInput(BaseModel):
@@ -464,7 +475,5 @@ async def tableau_set_datasource_caption(params: SetDatasourceCaptionInput) -> s
             count += 1
 
     _store_workbook(params.filepath, tree)
-    return (
-        f"Renamed datasource '{old}' → '{new}', {count - 1} references updated. "
-        "Call tableau_save_workbook to persist."
-    )
+    refs = _count(count - 1, "reference") or "no references"
+    return _reply(f"Renamed datasource '{old}' → '{new}', {refs} updated.")

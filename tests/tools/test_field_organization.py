@@ -100,11 +100,9 @@ def test_alias_second_call_keeps_the_first(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     path = write_twb(_sales())
-    first = _add_alias(run_tool, path, {"East": "E"})
-    second = _add_alias(run_tool, path, {"West": "W"})
+    _add_alias(run_tool, path, {"East": "E"})
+    _add_alias(run_tool, path, {"West": "W"})
 
-    assert first.startswith("Successfully updated aliases"), first
-    assert "**Set:** 'West' → 'W'" in second, second
     assert _aliases(path) == [('"East"', "E"), ('"West"', "W")]
 
 
@@ -116,8 +114,7 @@ def test_alias_update_keeps_position_of_the_others(
     path = write_twb(_sales(_region(pairs=pairs)))
     reply = _add_alias(run_tool, path, {"East": new_value})
 
-    assert reply.startswith("Successfully"), reply
-    assert "Removed" not in reply
+    assert reply == "Updated aliases of 'Region'.", reply
     assert _aliases(path) == [('"North"', "N"), ('"East"', new_value), ('"South"', "S")]
 
 
@@ -126,9 +123,8 @@ def test_alias_duplicate_keys_collapse_to_one_at_first_position(
 ) -> None:
     pairs = [('"East"', "E1"), ('"West"', "W"), ('"East"', "E2")]
     path = write_twb(_sales(_region(pairs=pairs)))
-    reply = _add_alias(run_tool, path, {"East": "Ost"})
+    _add_alias(run_tool, path, {"East": "Ost"})
 
-    assert reply.startswith("Successfully"), reply
     assert _aliases(path) == [('"East"', "Ost"), ('"West"', "W")]
 
 
@@ -152,9 +148,8 @@ def test_alias_key_follows_datatype(
     new_key: str,
 ) -> None:
     path = write_twb(_sales(_region(datatype, [(key, "old")])))
-    reply = _add_alias(run_tool, path, {value: "X", new_value: "Y"})
+    _add_alias(run_tool, path, {value: "X", new_value: "Y"})
 
-    assert reply.startswith("Successfully"), reply
     assert _aliases(path) == [(key, "X"), (new_key, "Y")]
 
 
@@ -162,9 +157,8 @@ def test_alias_wrongly_quoted_integer_key_is_rewritten(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     path = write_twb(_sales(_region("integer", [('"1"', "old")])))
-    reply = _add_alias(run_tool, path, {"1": "One"})
+    _add_alias(run_tool, path, {"1": "One"})
 
-    assert reply.startswith("Successfully"), reply
     assert _aliases(path) == [("1", "One")]
 
 
@@ -172,9 +166,8 @@ def test_alias_into_empty_aliases_element(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     path = write_twb(_sales(_region(pairs=[])))
-    reply = _add_alias(run_tool, path, {"East": "E"})
+    _add_alias(run_tool, path, {"East": "E"})
 
-    assert reply.startswith("Successfully"), reply
     col = _ds(path).find("column")
     assert col is not None
     assert len(col.findall("aliases")) == 1
@@ -188,21 +181,21 @@ def test_alias_into_empty_aliases_element(
             [('"North"', "N"), ('"South"', "S")],
             {"South": "South"},
             [('"North"', "N")],
-            "**Removed:** 'South'",
+            "Updated aliases of 'Region'.",
             id="one-of-two",
         ),
         pytest.param(
             [('"North"', "N")],
             {"North": "North"},
             [],
-            "**Removed:** 'North'",
+            "Updated aliases of 'Region'.",
             id="last",
         ),
         pytest.param(
             [('"North"', "N")],
             {"West": "West"},
             [('"North"', "N")],
-            "**No alias to remove:** 'West'",
+            "Updated aliases of 'Region'. No alias to remove: 'West'.",
             id="no-alias",
         ),
     ],
@@ -218,8 +211,7 @@ def test_alias_equal_to_value_removes_it(
     path = write_twb(_sales(_region(pairs=pairs)))
     reply = _add_alias(run_tool, path, aliases)
 
-    assert reply.startswith("Successfully"), reply
-    assert reply_text in reply, reply
+    assert reply == reply_text, reply
     assert _aliases(path) == expected
     col = _ds(path).find("column")
     assert col is not None
@@ -235,7 +227,7 @@ def test_alias_lands_on_top_level_column_not_raw_connection_column(
         "      </connection>\n" + _COLUMNS
     )
     path = write_twb(_sales(body))
-    reply = run_tool(
+    run_tool(
         fo.tableau_add_alias,
         fo.AddAliasInput,
         filepath=str(path),
@@ -243,7 +235,6 @@ def test_alias_lands_on_top_level_column_not_raw_connection_column(
         aliases={"East": "E"},
     )
 
-    assert reply.startswith("Successfully updated aliases"), reply
     ds = _ds(path)
     raw = ds.find("connection/column")
     assert raw is not None
@@ -266,7 +257,7 @@ def test_alias_goes_before_desc_without_enabled(
         "      </column>"
     )
     path = write_twb(_sales(body))
-    reply = run_tool(
+    run_tool(
         fo.tableau_add_alias,
         fo.AddAliasInput,
         filepath=str(path),
@@ -274,7 +265,6 @@ def test_alias_goes_before_desc_without_enabled(
         aliases={"East": "E"},
     )
 
-    assert reply.startswith("Successfully updated aliases"), reply
     col = _ds(path).find("column")
     assert col is not None
     assert [child.tag for child in col] == ["aliases", "desc"]
@@ -287,7 +277,7 @@ def test_folder_item_uses_column_name_for_caption(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     path = write_twb(_sales())
-    reply = run_tool(
+    run_tool(
         fo.tableau_organize_folders,
         fo.OrganizeFoldersInput,
         filepath=str(path),
@@ -295,8 +285,6 @@ def test_folder_item_uses_column_name_for_caption(
         field_names=["Amount"],
     )
 
-    assert reply.startswith("Successfully organized folder"), reply
-    assert "Role" not in reply
     items = _ds(path).findall("folders-common/folder/folder-item")
     assert [item.get("name") for item in items] == ["[Amount_1]"]
 
@@ -328,14 +316,11 @@ def test_folder_second_call_reports_fields_that_left(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     path = write_twb(_sales())
-    first = _organize(run_tool, path, "F", ["Amount"])
+    _organize(run_tool, path, "F", ["Amount"])
     second = _organize(run_tool, path, "F", ["Region"])
 
-    assert first.startswith("Successfully organized folder"), first
-    assert second.startswith("Successfully organized folder"), second
     assert _folder_items(path) == {"F": [("field", "[Region]")]}
-    assert "**No longer in this folder:** Amount" in second, second
-    assert "**Fields (1):** Region" in second, second
+    assert second == "Set folder 'F'. No longer in this folder: Amount.", second
 
 
 def test_folder_field_moves_out_of_its_old_folder(
@@ -345,10 +330,8 @@ def test_folder_field_moves_out_of_its_old_folder(
     _organize(run_tool, path, "F", ["Amount"])
     reply = _organize(run_tool, path, "G", ["Amount"])
 
-    assert reply.startswith("Successfully organized folder"), reply
     assert _folder_items(path) == {"F": [], "G": [("field", "[Amount_1]")]}
-    assert "**Moved from folder 'F':** Amount" in reply, reply
-    assert "No longer in this folder" not in reply
+    assert reply == "Set folder 'G'. Moved from folder 'F': Amount.", reply
 
 
 def test_folder_keeps_its_hierarchies(
@@ -361,18 +344,15 @@ def test_folder_keeps_its_hierarchies(
         "        </folder>\n      </folders-common>"
     )
     path = write_twb(_sales(body))
-    reply = _organize(run_tool, path, "F", ["Region"])
+    _organize(run_tool, path, "F", ["Region"])
 
-    assert reply.startswith("Successfully organized folder"), reply
     assert _folder_items(path) == {
         "F": [("drillpath", "[Hier]"), ("field", "[Region]")]
     }
 
     reply = _organize(run_tool, path, "F", [])
 
-    assert reply.startswith("Successfully organized folder"), reply
-    assert "**Fields (0):** none" in reply, reply
-    assert "**No longer in this folder:** Region" in reply, reply
+    assert reply == "Set folder 'F'. No longer in this folder: Region.", reply
     assert _folder_items(path) == {"F": [("drillpath", "[Hier]")]}
 
 
@@ -380,10 +360,8 @@ def test_folder_same_field_twice_gives_one_entry(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     path = write_twb(_sales())
-    reply = _organize(run_tool, path, "F", ["Amount", "amount"])
+    _organize(run_tool, path, "F", ["Amount", "amount"])
 
-    assert reply.startswith("Successfully organized folder"), reply
-    assert "**Fields (1):** Amount" in reply, reply
     assert _folder_items(path) == {"F": [("field", "[Amount_1]")]}
 
 
@@ -391,7 +369,7 @@ def test_table_calc_lands_in_top_level_datasource(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     path = write_twb(_WITH_SHEET_TWB)
-    reply = run_tool(
+    run_tool(
         fo.tableau_add_table_calculation,
         fo.AddTableCalculationInput,
         filepath=str(path),
@@ -400,7 +378,6 @@ def test_table_calc_lands_in_top_level_datasource(
         datasource_name="Sales",
     )
 
-    assert reply.startswith("✅ Created table calculation"), reply
     root = state.context.workbooks[_check_path(str(path))].getroot()
     assert root.findall("./datasources/datasource/column[@caption='Running']")
     assert root.findall(".//worksheet//column") == []
@@ -410,7 +387,7 @@ def test_table_calc_column_goes_before_layout(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     path = write_twb(_sales(_COLUMNS + "\n      <layout dim-ordering='alphabetic' />"))
-    reply = run_tool(
+    run_tool(
         fo.tableau_add_table_calculation,
         fo.AddTableCalculationInput,
         filepath=str(path),
@@ -418,7 +395,6 @@ def test_table_calc_column_goes_before_layout(
         formula="RUNNING_SUM(1)",
     )
 
-    assert reply.startswith("✅ Created table calculation"), reply
     tags = [child.tag for child in _ds(path)]
     assert tags == ["column", "column", "column", "layout"]
 
@@ -427,7 +403,7 @@ def test_table_calc_single_addressing_field(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     path = write_twb(_sales())
-    reply = run_tool(
+    run_tool(
         fo.tableau_add_table_calculation,
         fo.AddTableCalculationInput,
         filepath=str(path),
@@ -436,7 +412,6 @@ def test_table_calc_single_addressing_field(
         addressing="Region",
     )
 
-    assert reply.startswith("✅ Created table calculation"), reply
     calc = _ds(path).find("column[@caption='Running']/calculation")
     assert calc is not None
     tcs = calc.findall("table-calc")
@@ -450,7 +425,7 @@ def test_table_calc_several_addressing_fields(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     path = write_twb(_sales())
-    reply = run_tool(
+    run_tool(
         fo.tableau_add_table_calculation,
         fo.AddTableCalculationInput,
         filepath=str(path),
@@ -459,7 +434,6 @@ def test_table_calc_several_addressing_fields(
         addressing="Region, Amount",
     )
 
-    assert reply.startswith("✅ Created table calculation"), reply
     calc = _ds(path).find("column[@caption='Running']/calculation")
     assert calc is not None
     tc = calc.find("table-calc")

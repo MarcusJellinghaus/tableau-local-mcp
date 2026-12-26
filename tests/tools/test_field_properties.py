@@ -160,14 +160,13 @@ def test_hide_field_sets_hidden_on_top_level_column(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     path = write_twb(_ONE_DS_WITH_SHEET_TWB)
-    reply = run_tool(
+    run_tool(
         fp.tableau_hide_field,
         fp.HideFieldInput,
         filepath=str(path),
         field_name="Region",
     )
 
-    assert reply.startswith("✅ Hidden field **Region**"), reply
     root = state.context.workbooks[_check_path(str(path))].getroot()
     top = root.find("./datasources/datasource/column")
     assert top is not None

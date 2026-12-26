@@ -112,12 +112,7 @@ def test_formula_is_stored_with_internal_names(
     expected = "RUNNING_SUM(SUM([Calculation_Amount_incl__VAT])) + [Amount]"
     assert _formula(path, "Running") == expected
     assert _column(path, "Running").get("name") == "[Calculation_Running]"
-    assert reply == (
-        "✅ Created table calculation **Running**\n\n"
-        "**Internal:** `[Calculation_Running]`\n"
-        f"**Formula:** `{expected}`\n"
-        "\n**Important:** Call `tableau_save_workbook` to persist."
-    )
+    assert reply == "Added table calculation 'Running' ([Calculation_Running])."
     _save_and_check(path)
 
 
@@ -128,7 +123,7 @@ def test_physical_field_formula_stays_as_given(
     reply = _add(run_tool, path, "Running", "RUNNING_SUM(SUM([Amount]))")
 
     assert _formula(path, "Running") == "RUNNING_SUM(SUM([Amount]))"
-    assert "**Internal:** `[Calculation_Running]`\n" in reply, reply
+    assert "([Calculation_Running])" in reply, reply
 
 
 def test_datasource_without_physical_fields_writes_unknown_references_with_warning(
@@ -140,12 +135,9 @@ def test_datasource_without_physical_fields_writes_unknown_references_with_warni
     expected = "RUNNING_SUM([Calculation_9] * [Sales])"
     assert _formula(path, "Running", "sqlproxy.pub") == expected
     assert reply == (
-        "✅ Created table calculation **Running**\n\n"
-        "**Internal:** `[Calculation_Running]`\n"
-        f"**Formula:** `{expected}`\n"
-        "**Warning:** Not checked, because their datasource lists no fields: "
-        "[Sales]. They are written as given.\n"
-        "\n**Important:** Call `tableau_save_workbook` to persist."
+        "Added table calculation 'Running' ([Calculation_Running]). "
+        "Warning: Not checked, because their datasource lists no fields: "
+        "[Sales]. They are written as given."
     )
 
 
@@ -169,7 +161,7 @@ def test_names_that_sanitize_alike_get_different_internal_names(
 
     assert [_column(path, name).get("name") for name in names] == internal
     for reply, name in zip(replies, internal, strict=True):
-        assert f"**Internal:** `{name}`\n" in reply, reply
+        assert f"({name})" in reply, reply
     _save_and_check(path)
 
 
@@ -230,7 +222,7 @@ def test_padded_name_is_stored_without_outer_spaces(
     reply = _add(run_tool, path, "  Running total  ", "RUNNING_SUM(SUM([Amount]))")
 
     assert _column(path, "Running total").get("name") == "[Calculation_Running_total]"
-    assert reply.startswith("✅ Created table calculation **Running total**\n"), reply
+    assert "'Running total'" in reply, reply
 
 
 def test_addressing_with_a_bracket_in_the_name_writes_the_stored_name(

@@ -1,7 +1,8 @@
 """Guard test: the reply of every schema case and every ReplyCase matches a fixed snapshot.
 
 Every case runs on a file named case.twb, so a reply naming the file is the same in every
-case. The random action GUID is replaced by "<guid>". Regenerate `reply_snapshot.json`
+case. The random action GUID is replaced by "<guid>", the timestamp in the name of a
+backup by "<time>". Regenerate `reply_snapshot.json`
 with `UPDATE_REPLY_SNAPSHOT=1`, review the diff, then rerun without the variable.
 """
 
@@ -12,19 +13,24 @@ from pathlib import Path
 
 import pytest
 from schema_cases.all_cases import CASES
+from schema_cases.reply_cases_fields import REPLY_CASES_FIELDS
 from schema_cases.reply_cases_sheets import REPLY_CASES_SHEETS
 from schema_cases.schema_case import ReplyCase, run_call, start_case
 
 SNAPSHOT = Path(__file__).parents[1] / "reply_snapshot.json"
 
-REPLY_CASES: list[ReplyCase] = [*REPLY_CASES_SHEETS]
+REPLY_CASES: list[ReplyCase] = [*REPLY_CASES_SHEETS, *REPLY_CASES_FIELDS]
 
 _GUID = re.compile(r"[0-9A-Fa-f]{32}")
+_TIME = re.compile(r"\d{8}_\d{6}")
 
 
 def _normalise(reply: str) -> str:
-    """Replace each run of 32 hex digits (the random action GUID) by "<guid>"."""
-    return _GUID.sub("<guid>", reply)
+    """Replace the random action GUID by "<guid>" and a backup's timestamp by "<time>".
+
+    The GUID is a run of 32 hex digits, the timestamp eight digits, "_" and six digits.
+    """
+    return _TIME.sub("<time>", _GUID.sub("<guid>", reply))
 
 
 def _replies(tmp_path: Path) -> dict[str, str]:
@@ -59,6 +65,12 @@ def test_case_ids_are_unique() -> None:
 def test_normalise_replaces_guid() -> None:
     assert _normalise("Action 'A' (0123456789ABCDEF0123456789abcdef).") == (
         "Action 'A' (<guid>)."
+    )
+
+
+def test_normalise_replaces_backup_time() -> None:
+    assert _normalise("Backup: case.twb.20261226_223002.bak") == (
+        "Backup: case.twb.<time>.bak"
     )
 
 
