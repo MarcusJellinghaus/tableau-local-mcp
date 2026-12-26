@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp import state
 from tableau_local_mcp.action_describe import _link_mappings
@@ -335,17 +336,17 @@ def test_remove_each_type(
 
 
 def test_remove_unknown_lists_the_four_names(four_actions: Path) -> None:
-    reply = _remove(four_actions, "Nope")
-    assert reply.startswith("Error: Action 'Nope' not found."), reply
-    available = reply.split("Available: ", 1)[1].split(", ")
+    with pytest.raises(ToolFailure, match="^Action 'Nope' not found.") as failure:
+        _remove(four_actions, "Nope")
+    available = str(failure.value).split("Available: ", 1)[1].split(", ")
     assert sorted(available) == ["Filt", "Go", "SetP", "SetS"]
 
 
 def test_remove_leaves_datasource_action(four_actions: Path) -> None:
     _ds_action(four_actions)
-    reply = _remove(four_actions, "DsAct")
-    assert reply.startswith("Error: Action 'DsAct' not found."), reply
-    assert "DsAct" not in reply.split("Available: ", 1)[1]
+    with pytest.raises(ToolFailure, match="^Action 'DsAct' not found.") as failure:
+        _remove(four_actions, "DsAct")
+    assert "DsAct" not in str(failure.value).split("Available: ", 1)[1]
     ds = _datasource(four_actions, "federated.sales")
     assert ds.find("actions/action[@caption='DsAct']") is not None
 

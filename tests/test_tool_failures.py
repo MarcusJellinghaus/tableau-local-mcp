@@ -24,7 +24,6 @@ PACKAGE = Path(tableau_local_mcp.__file__).parent
 
 # Tool modules not yet converted to ToolFailure; each module step deletes its entries.
 _NOT_CONVERTED: set[str] = {
-    "actions",
     "analysis_visuals",
     "annotations",
     "calc_fields",
@@ -79,6 +78,12 @@ CLIENT_CASES: list[tuple[str, str, dict[str, Any], str]] = [
         "dashboard_tree",
         "tableau_build_layout_tree",
         {"dashboard_name": "Nope", "layout_tree": {}},
+        "not found",
+    ),
+    (
+        "actions",
+        "tableau_remove_action",
+        {"action_name": "Nope"},
         "not found",
     ),
 ]
