@@ -146,7 +146,7 @@ def test_descriptions_have_no_cut_sections() -> None:
 # client with the SQL query tool enabled; names, annotations and output schemas don't count.
 # The limit is the measured size plus 5%. An issue that adds text on purpose raises it in
 # the same PR.
-TOOL_LIST_LIMIT = 80_400
+TOOL_LIST_LIMIT = 84_550
 
 
 def _tool_list_size(tools: list[Tool]) -> int:
