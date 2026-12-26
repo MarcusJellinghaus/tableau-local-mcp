@@ -5,7 +5,7 @@
 An MCP server (stdio) that lets an AI assistant read, modify and query Tableau workbooks on the local
 disk.
 
-The server has 79 tools, plus `tableau_query_hyper` with `--allow-sql-queries`. All of them live in
+The server has 80 tools, plus `tableau_query_hyper` with `--allow-sql-queries`. All of them live in
 `src/tableau_local_mcp/tools/<topic>.py`, one module per topic, each with its input models and the
 helpers only it uses. `src/tableau_local_mcp/server.py` holds the registration import and `main()`,
 which also registers `tableau_query_hyper` when the flag is set.
@@ -46,6 +46,7 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 - `worksheet_xml.py`: worksheet helpers shared by the worksheet tools: dependencies, window, uuid,
   mark types, table / pane child order, first pane, colour field and its palette encoding, title
   hiding
+- `set_xml.py`: find sets, tell their form, read and write their members
 - `models_common.py`: input models and path types shared by several tools
 - `datasource_info.py`: what a datasource reads from: its real connections, and which connection
   values a reply may show (user name hidden, paths cut to the file name); extract state; number
@@ -58,7 +59,8 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 
 Imports run one way: `server` → `tools` → core modules, `hyper_engine` → `workbook_io` → `state`,
 `workbook_io` → `twb_writer`, `dashboard_xml` → `xml_helpers`, `action_xml` → `xml_helpers`,
-`action_describe` → `action_xml`, `worksheet_xml` → `xml_helpers`, `dashboard_xml`, `action_xml`
+`action_describe` → `action_xml`, `worksheet_xml` → `xml_helpers`, `set_xml` → `xml_helpers` and
+`value_keys`, `dashboard_xml`, `action_xml`
 and `worksheet_xml` → `xml_order`.
 Tool modules don't import `server` or each other. No core module imports `server` or `tools`.
 import-linter enforces these rules (`.importlinter`).

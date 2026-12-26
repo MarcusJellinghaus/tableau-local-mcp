@@ -497,6 +497,23 @@ CASES = [
         ),
     ),
     Case(
+        "modify_set-add_member",
+        sets.tableau_modify_set,
+        sets.ModifySetInput,
+        {"set_name": "S", "add_members": ["West"]},
+        xpath=(
+            "//group[@caption='S']/groupfilter[@function='union']"
+            "/groupfilter[@function='member'][@member='\"West\"']"
+        ),
+        setup=(
+            (
+                sets.tableau_add_set,
+                sets.AddSetInput,
+                {"set_name": "S", "field_name": "Region", "members": ["East"]},
+            ),
+        ),
+    ),
+    Case(
         "add_set-bottom_3_by_calculation",
         sets.tableau_add_set,
         sets.AddSetInput,

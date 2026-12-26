@@ -8,7 +8,7 @@ import pytest
 from lxml import etree
 from schema_cases.schema_case import BASE_TWB
 
-from tableau_local_mcp import state
+from tableau_local_mcp import set_xml, state
 from tableau_local_mcp.models_common import DatasourceSelector
 from tableau_local_mcp.tools import sets
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
@@ -364,4 +364,4 @@ def test_set_form(body: str, form: str) -> None:
         f"{body}</group>"
     )
 
-    assert sets._set_form(group) == form
+    assert set_xml._set_form(group) == form
