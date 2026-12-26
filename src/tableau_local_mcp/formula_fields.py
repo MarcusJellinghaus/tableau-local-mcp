@@ -7,6 +7,7 @@ unique internal name and a display name no other field uses.
 
 import difflib
 import re
+from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -371,6 +372,81 @@ def _shown_formula(root: etree._Element, ds: etree._Element, formula: str) -> st
     return "".join(
         _shown_ref(root, ds, text) if kind == "ref" else text for kind, text in pieces
     )
+
+
+# Attributes that hold references: formulas of calculated fields and bins, the column of
+# a group, the level and expression of a set's group filters
+_REF_ATTRS = ("formula", "column", "level", "expression")
+
+
+def _ref_keys(
+    tables: dict[str, dict[str, _Field]], ds_name: str, text: str
+) -> list[tuple[str, str]]:
+    """Return (ds name, stored name) of every reference in text that names a known field.
+
+    A reference is looked up by exact stored name in ``ds_name`` first, then its first
+    chain part as a datasource name, which also covers the field's own datasource prefix.
+
+    Returns:
+        The keys in formula order; [] for a text ``_split_formula`` can't split.
+    """
+    try:
+        pieces = _split_formula(text)
+    except ToolFailure:
+        return []
+    keys: list[tuple[str, str]] = []
+    for kind, ref in pieces:
+        if kind != "ref":
+            continue
+        if ref in tables.get(ds_name, {}):
+            keys.append((ds_name, ref))
+            continue
+        names = _chain_names(ref)
+        if len(names) > 1:
+            other, rest = _unbracket(names[0]), ".".join(names[1:])
+            if rest in tables.get(other, {}):
+                keys.append((other, rest))
+    return keys
+
+
+def _self_reference_chain(
+    root: etree._Element, ds: etree._Element, name: str, formula: str
+) -> list[str] | None:
+    """Return the captions from the field back to itself when ``formula`` leads to it.
+
+    A breadth-first walk over the fields ``formula`` uses, the fields those use, and so
+    on, through calculated fields, bins, groups and sets of every datasource but
+    Parameters (parameter formulas are values). Each field is visited once.
+
+    Returns:
+        The captions, e.g. ``["Net Amount", "Commission", "Net Amount"]``; None when
+        ``formula`` doesn't lead back to the field ``name`` of ``ds``.
+    """
+    tables = {
+        d.get("name", ""): {f.name: f for f in _known_fields(d)}
+        for d in root.findall("./datasources/datasource")
+        if d.get("name") != _PARAMETERS
+    }
+    target = (ds.get("name", ""), name)
+    start = tables[target[0]][name].caption
+    queue = deque([(target[0], [formula], [start])])
+    visited: set[tuple[str, str]] = set()
+    while queue:
+        ds_name, texts, path = queue.popleft()
+        for key in (k for text in texts for k in _ref_keys(tables, ds_name, text)):
+            field = tables[key[0]][key[1]]
+            if key == target:
+                return [*path, field.caption]
+            if key not in visited:
+                visited.add(key)
+                field_texts = [
+                    value
+                    for e in field.elem.iter("calculation", "groupfilter")
+                    for a in _REF_ATTRS
+                    if (value := e.get(a))
+                ]
+                queue.append((key[0], field_texts, [*path, field.caption]))
+    return None
 
 
 def _sanitize_field_name(name: str) -> str:

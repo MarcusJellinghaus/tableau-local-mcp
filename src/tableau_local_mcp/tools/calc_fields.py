@@ -15,6 +15,7 @@ from tableau_local_mcp.formula_fields import (
     _match,
     _prepare_new_field,
     _resolve_formula,
+    _self_reference_chain,
     _shown_formula,
 )
 from tableau_local_mcp.formula_text import _escape_name, _is_name_chain
@@ -298,8 +299,8 @@ async def tableau_modify_calculated_field(params: ModifyCalculatedFieldInput) ->
 
     Raises:
         ToolFailure: If the field isn't found or isn't a calculated field, the
-            datatype can't change, or the formula can't be resolved; the message says
-            why.
+            datatype can't change, the formula can't be resolved, or it makes the
+            field refer to itself; the message says why.
     """
     _check_formula(params.new_formula)
     tree = _parse_workbook_for_edit(params.filepath)
@@ -320,6 +321,11 @@ async def tableau_modify_calculated_field(params: ModifyCalculatedFieldInput) ->
 
     old_shown = _shown_formula(root, ds, calc.get("formula", ""))
     resolved, warnings = _resolve_formula(root, ds, params.new_formula)
+    chain = _self_reference_chain(root, ds, col.get("name", ""), resolved)
+    if chain is not None:
+        raise ToolFailure(
+            f"'{field.caption}' can't refer to itself: {' → '.join(chain)}."
+        )
     calc.set("formula", resolved)
     if new_type is not None:
         col.set("datatype", new_type)
