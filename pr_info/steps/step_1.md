@@ -49,6 +49,15 @@ parser.add_argument(
 )
 ```
 
+Changed help text of `--project-dir` (the log file is the write exception):
+
+```python
+help=(
+    "The project folder: the server reads and writes files only inside it, "
+    "except the log file given by --log-file."
+),
+```
+
 `tests/conftest.py`:
 
 ```python
