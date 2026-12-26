@@ -10,9 +10,10 @@ from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel
 from schema_cases.schema_case import COPIES_TWB
+from workbook_check import check_workbook
 
 from tableau_local_mcp.models_common import DatasourceSelector, ReadWorkbookInput
-from tableau_local_mcp.tools import formatting
+from tableau_local_mcp.tools import calc_fields, formatting
 from tableau_local_mcp.tools import workbook as wb
 from tableau_local_mcp.workbook_io import _parse_workbook
 
@@ -104,6 +105,30 @@ def test_structure_of_the_sample_workbook(
         "Worksheets (1):\n"
         "Sheet 1"
     ), reply
+
+
+def test_edit_and_save_under_an_upper_case_extension(
+    tmp_path: Path, run_tool: Callable[..., str]
+) -> None:
+    """`.TWBX` passes the input models and the type check, and is saved as a zip."""
+    path = tmp_path / "UPPER.TWBX"
+    original = tmp_path / "original.twbx"
+    shutil.copy(_SAMPLE, path)
+    shutil.copy(_SAMPLE, original)
+
+    run_tool(
+        calc_fields.tableau_add_calculated_field,
+        calc_fields.AddCalculatedFieldInput,
+        filepath="UPPER.TWBX",
+        field_name="Double",
+        formula="[Amount] * 2",
+    )
+    reply = run_tool(
+        wb.tableau_save_workbook, wb.SaveWorkbookInput, filepath="UPPER.TWBX"
+    )
+
+    assert reply.startswith("Workbook saved"), reply
+    assert check_workbook(path, original) == []
 
 
 def _federated(*connections: str) -> str:

@@ -3,7 +3,7 @@
 from lxml import etree
 from mcp.types import ToolAnnotations
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.models_common import DatasourceSelector, WorkbookPath
@@ -62,21 +62,6 @@ class AddSetInput(BaseModel):
         default=None,
         description="Measure field to rank by (for Top N sets, e.g., 'Sales')",
     )
-
-    @field_validator("filepath")
-    @classmethod
-    def validate_filepath(cls, v: str) -> str:
-        """Check that the path names a .twb or .twbx file.
-
-        Returns:
-            The unchanged path.
-
-        Raises:
-            ValueError: If the path has another extension.
-        """
-        if not v.endswith((".twb", ".twbx")):
-            raise ValueError("File must be a .twb or .twbx file")
-        return v
 
 
 def _check_unused_inputs(params: AddSetInput) -> None:
@@ -319,21 +304,6 @@ class RemoveSetInput(BaseModel):
     )
     set_name: str = Field(..., description="Name of the set to remove", min_length=1)
 
-    @field_validator("filepath")
-    @classmethod
-    def validate_filepath(cls, v: str) -> str:
-        """Check that the path names a .twb or .twbx file.
-
-        Returns:
-            The unchanged path.
-
-        Raises:
-            ValueError: If the path has another extension.
-        """
-        if not v.endswith((".twb", ".twbx")):
-            raise ValueError("File must be a .twb or .twbx file")
-        return v
-
 
 @mcp.tool(
     name="tableau_remove_set",
@@ -406,21 +376,6 @@ class ModifySetInput(BaseModel):
     new_top_by_field: str | None = Field(
         default=None, description="New field to rank by (Top N sets)"
     )
-
-    @field_validator("filepath")
-    @classmethod
-    def validate_filepath(cls, v: str) -> str:
-        """Check that the path names a .twb or .twbx file.
-
-        Returns:
-            The unchanged path.
-
-        Raises:
-            ValueError: If the path has another extension.
-        """
-        if not v.endswith((".twb", ".twbx")):
-            raise ValueError("File must be a .twb or .twbx file")
-        return v
 
 
 _MEMBER_INPUTS = ("add_members", "remove_members", "new_members")

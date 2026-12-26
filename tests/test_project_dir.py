@@ -209,6 +209,13 @@ def test_all_tools_with_a_filepath_refuse_outside_paths(
             asyncio.run(fn(params))
 
 
+def test_no_input_model_validates_filepath() -> None:
+    """The file type is checked once, in `_check_path`, not by a validator of the input."""
+    for _, name, _, model in _filepath_tools():
+        for decorator in model.__pydantic_decorators__.field_validators.values():
+            assert "filepath" not in decorator.info.fields, name
+
+
 BACKUP = "demo.twbx.20261224_190500.bak"
 
 

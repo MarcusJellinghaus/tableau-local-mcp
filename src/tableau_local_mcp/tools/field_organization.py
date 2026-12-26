@@ -39,21 +39,6 @@ class AddAliasInput(BaseModel):
         description="Mapping of original value to alias. Example: {'Standard Class': 'Standard', 'First Class': 'Express'}",
     )
 
-    @field_validator("filepath")
-    @classmethod
-    def validate_filepath(cls, v: str) -> str:
-        """Check that the path names a .twb or .twbx file.
-
-        Returns:
-            The unchanged path.
-
-        Raises:
-            ValueError: If the path has another extension.
-        """
-        if not v.endswith((".twb", ".twbx")):
-            raise ValueError("File must be a .twb or .twbx file")
-        return v
-
 
 @mcp.tool(
     name="tableau_add_alias",
@@ -171,21 +156,6 @@ class OrganizeFoldersInput(BaseModel):
     field_names: list[str] = Field(
         ..., description="List of field names to include in this folder"
     )
-
-    @field_validator("filepath")
-    @classmethod
-    def validate_filepath(cls, v: str) -> str:
-        """Check that the path names a .twb or .twbx file.
-
-        Returns:
-            The unchanged path.
-
-        Raises:
-            ValueError: If the path has another extension.
-        """
-        if not v.endswith((".twb", ".twbx")):
-            raise ValueError("File must be a .twb or .twbx file")
-        return v
 
     @field_validator("role")
     @classmethod

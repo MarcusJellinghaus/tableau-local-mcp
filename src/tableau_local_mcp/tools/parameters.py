@@ -157,21 +157,6 @@ class AddParameterInput(BaseModel):
         description="List of allowed values (for list domain, e.g., ['East', 'West', 'Central'])",
     )
 
-    @field_validator("filepath")
-    @classmethod
-    def validate_filepath(cls, v: str) -> str:
-        """Check that the path names a .twb or .twbx file.
-
-        Returns:
-            The unchanged path.
-
-        Raises:
-            ValueError: If the path has another extension.
-        """
-        if not v.endswith((".twb", ".twbx")):
-            raise ValueError("File must be a .twb or .twbx file")
-        return v
-
     @field_validator("datatype")
     @classmethod
     def validate_datatype(cls, v: str) -> str:
@@ -344,21 +329,6 @@ class RemoveParameterInput(BaseModel):
         ..., description="Name of the parameter to remove", min_length=1
     )
 
-    @field_validator("filepath")
-    @classmethod
-    def validate_filepath(cls, v: str) -> str:
-        """Check that the path names a .twb or .twbx file.
-
-        Returns:
-            The unchanged path.
-
-        Raises:
-            ValueError: If the path has another extension.
-        """
-        if not v.endswith((".twb", ".twbx")):
-            raise ValueError("File must be a .twb or .twbx file")
-        return v
-
 
 @mcp.tool(
     name="tableau_remove_parameter",
@@ -418,21 +388,6 @@ class ModifyParameterInput(BaseModel):
             " Not together with new_min, new_max or new_step"
         ),
     )
-
-    @field_validator("filepath")
-    @classmethod
-    def validate_filepath(cls, v: str) -> str:
-        """Check that the path names a .twb or .twbx file.
-
-        Returns:
-            The unchanged path.
-
-        Raises:
-            ValueError: If the path has another extension.
-        """
-        if not v.endswith((".twb", ".twbx")):
-            raise ValueError("File must be a .twb or .twbx file")
-        return v
 
 
 def _update_copies(root: etree._Element, param_col: etree._Element) -> None:

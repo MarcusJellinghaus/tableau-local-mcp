@@ -9,7 +9,7 @@ from typing import Annotated
 
 from mcp.types import ToolAnnotations
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field
 from tableauhyperapi import Connection, HyperException, HyperProcess, TableName
 
 from tableau_local_mcp.app import mcp
@@ -61,21 +61,6 @@ class HyperFileInput(BaseModel):
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
     filepath: HyperPath
-
-    @field_validator("filepath")
-    @classmethod
-    def validate_filepath(cls, v: str) -> str:
-        """Check that the path names a .hyper or .twbx file.
-
-        Returns:
-            The unchanged path.
-
-        Raises:
-            ValueError: If the path has another extension.
-        """
-        if not v.endswith((".hyper", ".twbx")):
-            raise ValueError("File must be a .hyper or .twbx file")
-        return v
 
 
 @mcp.tool(
@@ -207,21 +192,6 @@ class HyperTableInput(BaseModel):
         description="Schema name (default: 'Extract', which is Tableau's default schema for extracts).",
     )
     extract_name: ExtractName = None
-
-    @field_validator("filepath")
-    @classmethod
-    def validate_filepath(cls, v: str) -> str:
-        """Check that the path names a .hyper or .twbx file.
-
-        Returns:
-            The unchanged path.
-
-        Raises:
-            ValueError: If the path has another extension.
-        """
-        if not v.endswith((".hyper", ".twbx")):
-            raise ValueError("File must be a .hyper or .twbx file")
-        return v
 
 
 @mcp.tool(
@@ -355,21 +325,6 @@ class HyperQueryInput(BaseModel):
         le=10000,
     )
     extract_name: ExtractName = None
-
-    @field_validator("filepath")
-    @classmethod
-    def validate_filepath(cls, v: str) -> str:
-        """Check that the path names a .hyper or .twbx file.
-
-        Returns:
-            The unchanged path.
-
-        Raises:
-            ValueError: If the path has another extension.
-        """
-        if not v.endswith((".hyper", ".twbx")):
-            raise ValueError("File must be a .hyper or .twbx file")
-        return v
 
 
 def enable_query_tool() -> None:

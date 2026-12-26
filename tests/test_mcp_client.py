@@ -238,8 +238,8 @@ def test_write_and_save_through_client(twb_path: Path) -> None:
     ]
 
 
-def test_validation_error_reaches_client(tmp_path: Path) -> None:
-    result = _call("tableau_list_fields", {"filepath": str(tmp_path / "sales.txt")})
+def test_validation_error_reaches_client() -> None:
+    result = _call("tableau_list_fields", {"filepath": ""})
     assert result.isError
 
 

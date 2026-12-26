@@ -4,7 +4,7 @@ import os
 from urllib.parse import unquote
 
 from mcp.types import ToolAnnotations
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.action_xml import _ACTION_TAGS
 from tableau_local_mcp.app import mcp
@@ -24,21 +24,6 @@ class FieldDependenciesInput(BaseModel):
         description="Field name to trace dependencies for (e.g., 'Sales', 'Profit Ratio'). Matches against caption or internal name.",
         min_length=1,
     )
-
-    @field_validator("filepath")
-    @classmethod
-    def validate_filepath(cls, v: str) -> str:
-        """Check that the path names a .twb or .twbx file.
-
-        Returns:
-            The path unchanged.
-
-        Raises:
-            ValueError: If the path has another extension.
-        """
-        if not v.endswith((".twb", ".twbx")):
-            raise ValueError("File must be a .twb or .twbx file")
-        return v
 
 
 @mcp.tool(
