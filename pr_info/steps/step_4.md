@@ -81,6 +81,8 @@ Tests:
 - both names: both, no actions
 - no name: worksheet count and overview lines count only direct children (story nested sheets
   not counted), story marked, `automatic` and range sizes, the hint, actions present
+- `dashboard_name=<story name>`: the reply holds the story's own zone block, and its header
+  starts with `<story name> (story) `
 - `'d'` finds `D`; a workbook name with outer spaces (`' Spaced '`) is found by `'Spaced'`;
   an exact match wins over a case-insensitive one (`Sales` and `sales`, called `sales`); two
   case-insensitive matches are both shown (called `SALES`)

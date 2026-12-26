@@ -65,9 +65,13 @@ return f"{w}×{h}" if w and h are both plain numbers else f"{w} × {h}"
 ```
 ds_part, _, col_part = ref.partition("].["); ds = top-level datasource named ds_part.lstrip("[")
 parts = col_part.strip("[]").split(":"); name = ":".join(parts[1:-1]) if len(parts) >= 3 else parts[0]
-col = _find_column_in_ds(ds, name) if ds is not None else None
+col = _find_column_in_ds(ds, name) if ds is not None and name else None   # empty name: no column
 return col.get("caption") or name if col is not None else ref
 ```
+
+An empty name (e.g. `[federated.x].[:Measure Names]` gives `parts[0] == ""`) never reaches
+`_find_column_in_ds`, which would match the first column with a role and no caption; the raw
+`ref` is returned.
 
 ## Names (`Zone.name`)
 
@@ -100,6 +104,8 @@ See WHAT. Values stay strings, as in the file, because the tools take the same n
 - nesting: depths and document order of three levels
 - a filter zone before its sheet: kind `filter`, name `Region of Sheet 1`; with no matching
   column the name holds the raw `param`
+- `_field_caption` with a ref that has no derivation (`[federated.x].[:Measure Names]`, the
+  datasource holding a column with a role and no caption): returns the raw ref
 - a parameter control shows the parameter's caption
 - a legend `type-v2='color'` → `color-legend`; an unknown kind; the older `type` attribute
 - title with text from `<layout-options><title>`; title without text → name `""`
