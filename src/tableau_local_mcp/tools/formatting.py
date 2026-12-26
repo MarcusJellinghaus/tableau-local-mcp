@@ -116,7 +116,7 @@ class SetAxisInput(BaseModel):
         description=(
             "Field whose axis to configure (e.g., 'Sales'); must be a measure on Rows or "
             "Columns. Required for fixed_range_min / fixed_range_max. "
-            "If None, formats apply to all axes."
+            "If omitted, formats apply to all axes."
         ),
     )
     title: str | None = Field(

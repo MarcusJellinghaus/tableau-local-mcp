@@ -82,6 +82,12 @@ lose the generated `title` entries and the descriptions of the input models (`_c
 parameter names and descriptions, `default` values and the annotations stay. The registered tools
 stay unchanged, and each tool's pydantic model, not the listed schema, checks the arguments.
 
+Optional parameters are listed without the `null` alternative and without `"default": null`.
+Leaving a parameter out always works. An explicit `null` is accepted wherever the tool's model
+allows it (`tableau_create_worksheet` refuses it for `datasource_name`, `color`, `size`, `label`
+and `title`), but a client that checks arguments against the listed schema refuses it.
+Parameter texts therefore say "If omitted, …", not "If None, …".
+
 ## Rules
 
 - Every tool is `async`, takes one pydantic model, is named `tableau_<verb>_<object>` and sets the MCP

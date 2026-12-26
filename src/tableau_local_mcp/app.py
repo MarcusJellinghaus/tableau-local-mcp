@@ -45,9 +45,12 @@ def _compact_schema(node: Any, is_def: bool = False) -> Any:
     """Return a copy of a JSON schema node without generated entries.
 
     Drops every `title` and, on a `$defs` entry, its `description` (the input model's
-    docstring). Keys under `properties` and `$defs` are names and always stay; `default`
-    values are data and are kept as they are. New dicts and lists are built throughout, so
-    the node passed in is never changed.
+    docstring). Drops `"default": null` and the `{"type": "null"}` alternative of an
+    `anyOf`; a single remaining alternative moves up into the node. Optional parameters are
+    then listed without `null`, and a client leaves them out instead. Keys under
+    `properties` and `$defs` are names and always stay; other `default` values are data and
+    are kept as they are. New dicts and lists are built throughout, so the node passed in is
+    never changed.
     """
     if isinstance(node, list):
         return [_compact_schema(item) for item in node]
@@ -63,9 +66,17 @@ def _compact_schema(node: Any, is_def: bool = False) -> Any:
         elif key == "title" or (key == "description" and is_def):
             continue
         elif key == "default":
-            compact[key] = value
+            if value is not None:
+                compact[key] = value
         else:
             compact[key] = _compact_schema(value)
+    if "anyOf" in compact:
+        alternatives = [alt for alt in compact["anyOf"] if alt != {"type": "null"}]
+        if len(alternatives) == 1:
+            del compact["anyOf"]
+            compact = {**alternatives[0], **compact}
+        else:
+            compact["anyOf"] = alternatives
     return compact
 
 

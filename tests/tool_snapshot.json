@@ -29,16 +29,8 @@
               "type": "string"
             },
             "field_mappings": {
-              "anyOf": [
-                {
-                  "additionalProperties": true,
-                  "type": "object"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "additionalProperties": true,
+              "type": "object"
             },
             "filepath": {
               "minLength": 1,
@@ -52,29 +44,13 @@
               "type": "array"
             },
             "target_worksheets": {
-              "anyOf": [
-                {
-                  "items": {
-                    "type": "string"
-                  },
-                  "type": "array"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             },
             "url": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             }
           },
           "required": [
@@ -116,15 +92,7 @@
               "type": "object"
             },
             "datasource_name": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "field_name": {
               "type": "string"
@@ -168,26 +136,10 @@
               "type": "string"
             },
             "font_color": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "font_size": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "text": {
               "type": "string"
@@ -196,26 +148,10 @@
               "type": "string"
             },
             "x": {
-              "anyOf": [
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "number"
             },
             "y": {
-              "anyOf": [
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "number"
             }
           },
           "required": [
@@ -251,30 +187,14 @@
           "additionalProperties": false,
           "properties": {
             "bin_name": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "bin_size": {
               "exclusiveMinimum": 0,
               "type": "number"
             },
             "datasource_name": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "field_name": {
               "type": "string"
@@ -317,15 +237,7 @@
           "additionalProperties": false,
           "properties": {
             "datasource_name": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "datatype": {
               "default": "real",
@@ -479,15 +391,7 @@
         "AddDashboardObjectInput": {
           "properties": {
             "background_color": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "dashboard_name": {
               "type": "string"
@@ -497,26 +401,10 @@
               "type": "string"
             },
             "font_color": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "font_size": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "h": {
               "default": 10000,
@@ -526,26 +414,10 @@
               "type": "string"
             },
             "text_content": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "url": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "w": {
               "default": 100000,
@@ -593,29 +465,13 @@
           "additionalProperties": false,
           "properties": {
             "datasource_name": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "exclude_values": {
-              "anyOf": [
-                {
-                  "items": {
-                    "type": "string"
-                  },
-                  "type": "array"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             },
             "field_name": {
               "type": "string"
@@ -625,40 +481,16 @@
               "type": "string"
             },
             "include_values": {
-              "anyOf": [
-                {
-                  "items": {
-                    "type": "string"
-                  },
-                  "type": "array"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             },
             "max_value": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "min_value": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             }
           },
           "required": [
@@ -686,26 +518,10 @@
         "AddEncodingInput": {
           "properties": {
             "aggregation": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "datasource_name": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "encoding_type": {
               "type": "string"
@@ -755,15 +571,7 @@
           "additionalProperties": false,
           "properties": {
             "datasource_name": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "field_name": {
               "type": "string"
@@ -816,18 +624,10 @@
           "additionalProperties": false,
           "properties": {
             "allowed_values": {
-              "anyOf": [
-                {
-                  "items": {
-                    "type": "string"
-                  },
-                  "type": "array"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             },
             "current_value": {
               "type": "string"
@@ -845,26 +645,10 @@
               "type": "string"
             },
             "max_value": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "min_value": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "param_name": {
               "maxLength": 200,
@@ -872,15 +656,7 @@
               "type": "string"
             },
             "step_size": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             }
           },
           "required": [
@@ -912,82 +688,34 @@
               "type": "string"
             },
             "custom_value": {
-              "anyOf": [
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "number"
             },
             "datasource_name": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "filepath": {
               "minLength": 1,
               "type": "string"
             },
             "fill_above": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "fill_below": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "formula": {
               "default": "average",
               "type": "string"
             },
             "label_text": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "label_type": {
               "default": "automatic",
               "type": "string"
             },
             "line_color": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "scope": {
               "default": "per-table",
@@ -1023,15 +751,7 @@
         "AddRelativeDateFilterInput": {
           "properties": {
             "datasource_name": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "field_name": {
               "type": "string"
@@ -1048,15 +768,7 @@
               "type": "string"
             },
             "range_n": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "integer"
             },
             "range_type": {
               "type": "string"
@@ -1100,15 +812,7 @@
           "additionalProperties": false,
           "properties": {
             "datasource_name": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "field_name": {
               "type": "string"
@@ -1118,18 +822,10 @@
               "type": "string"
             },
             "members": {
-              "anyOf": [
-                {
-                  "items": {
-                    "type": "string"
-                  },
-                  "type": "array"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             },
             "set_name": {
               "maxLength": 200,
@@ -1137,31 +833,15 @@
               "type": "string"
             },
             "top_by_field": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "top_direction": {
               "default": "top",
               "type": "string"
             },
             "top_n": {
-              "anyOf": [
-                {
-                  "minimum": 1,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "minimum": 1,
+              "type": "integer"
             }
           },
           "required": [
@@ -1190,15 +870,7 @@
         "AddSortInput": {
           "properties": {
             "datasource_name": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "direction": {
               "default": "DESC",
@@ -1212,33 +884,17 @@
               "type": "string"
             },
             "manual_order": {
-              "anyOf": [
-                {
-                  "items": {
-                    "type": "string"
-                  },
-                  "type": "array"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             },
             "sort_aggregation": {
               "default": "sum",
               "type": "string"
             },
             "sort_by_field": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "sort_type": {
               "default": "natural",
@@ -1274,26 +930,10 @@
         "AddTableCalculationInput": {
           "properties": {
             "addressing": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "datasource_name": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "field_name": {
               "type": "string"
@@ -1381,15 +1021,7 @@
           "additionalProperties": false,
           "properties": {
             "datasource_name": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "field_name": {
               "minLength": 1,
@@ -1404,44 +1036,20 @@
               "type": "string"
             },
             "max_value": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "min_value": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "mode": {
               "default": "include",
               "type": "string"
             },
             "values": {
-              "anyOf": [
-                {
-                  "items": {
-                    "type": "string"
-                  },
-                  "type": "array"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             },
             "worksheet_name": {
               "minLength": 1,
@@ -1481,30 +1089,14 @@
           "additionalProperties": false,
           "properties": {
             "dashboard_name": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "filepath": {
               "minLength": 1,
               "type": "string"
             },
             "worksheet_name": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             }
           },
           "required": [
@@ -1535,150 +1127,54 @@
           "additionalProperties": false,
           "properties": {
             "background_color": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "border_color": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "dashboard_background_color": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "dashboard_name": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "filepath": {
               "minLength": 1,
               "type": "string"
             },
             "font_family": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "header_font_color": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "header_font_family": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "hide_gridlines": {
               "default": false,
               "type": "boolean"
             },
             "mark_color": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "mark_palette": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "row_band_color": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "text_color": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "theme_name": {
               "type": "string"
             },
             "worksheet_names": {
-              "anyOf": [
-                {
-                  "items": {
-                    "type": "string"
-                  },
-                  "type": "array"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             }
           },
           "required": [
@@ -1748,15 +1244,7 @@
         "ConvertFieldRoleInput": {
           "properties": {
             "datasource_name": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "field_name": {
               "type": "string"
@@ -1799,15 +1287,7 @@
           "additionalProperties": false,
           "properties": {
             "datasource_name": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "dimensions": {
               "items": {
@@ -1823,15 +1303,7 @@
               "type": "string"
             },
             "measure_1_color": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "measure_1_mark": {
               "default": "Bar",
@@ -1841,15 +1313,7 @@
               "type": "string"
             },
             "measure_2_color": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "measure_2_mark": {
               "default": "Line",
@@ -1912,15 +1376,7 @@
               "type": "boolean"
             },
             "title": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "width": {
               "default": 1200,
@@ -1990,7 +1446,6 @@
           "additionalProperties": false,
           "properties": {
             "color": {
-              "default": null,
               "type": "string"
             },
             "cols": {
@@ -2000,7 +1455,6 @@
               "type": "array"
             },
             "datasource_name": {
-              "default": null,
               "type": "string"
             },
             "detail": {
@@ -2018,7 +1472,6 @@
               "type": "boolean"
             },
             "label": {
-              "default": null,
               "type": "string"
             },
             "mark_type": {
@@ -2038,11 +1491,9 @@
               "type": "array"
             },
             "size": {
-              "default": null,
               "type": "string"
             },
             "title": {
-              "default": null,
               "type": "string"
             },
             "worksheet_name": {
@@ -2086,26 +1537,11 @@
               "type": "string"
             },
             "schema_name": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": "Extract"
+              "default": "Extract",
+              "type": "string"
             },
             "table_name": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             }
           },
           "required": [
@@ -2180,15 +1616,7 @@
           "additionalProperties": false,
           "properties": {
             "datasource_name": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "field_name": {
               "type": "string"
@@ -2268,15 +1696,7 @@
         "HideFieldInput": {
           "properties": {
             "datasource_name": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "field_name": {
               "type": "string"
@@ -2357,15 +1777,7 @@
           "additionalProperties": false,
           "properties": {
             "datasource_name": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "filepath": {
               "minLength": 1,
@@ -2466,15 +1878,7 @@
           "additionalProperties": false,
           "properties": {
             "datasource_name": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "filepath": {
               "minLength": 1,
@@ -2516,15 +1920,7 @@
               "type": "string"
             },
             "worksheet_name": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             }
           },
           "required": [
@@ -2628,15 +2024,7 @@
           "additionalProperties": false,
           "properties": {
             "datasource_name": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "filepath": {
               "minLength": 1,
@@ -2678,15 +2066,7 @@
               "type": "string"
             },
             "worksheet_name": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             }
           },
           "required": [
@@ -2748,74 +2128,26 @@
           "additionalProperties": false,
           "properties": {
             "datasource_name": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "dbname": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "filename": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "filepath": {
               "minLength": 1,
               "type": "string"
             },
             "port": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "server": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "username": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             }
           },
           "required": [
@@ -2842,15 +2174,7 @@
         "ModifyDashboardInput": {
           "properties": {
             "add_worksheet": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "add_ws_h": {
               "default": 50000,
@@ -2876,48 +2200,16 @@
               "type": "string"
             },
             "new_height": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "integer"
             },
             "new_width": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "integer"
             },
             "remove_zone_id": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "title": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             }
           },
           "required": [
@@ -2956,62 +2248,22 @@
               "type": "string"
             },
             "new_allowed_values": {
-              "anyOf": [
-                {
-                  "items": {
-                    "type": "string"
-                  },
-                  "type": "array"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             },
             "new_max": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "new_min": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "new_step": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "new_value": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "param_name": {
               "minLength": 1,
@@ -3043,32 +2295,16 @@
         "ModifyWorksheetInput": {
           "properties": {
             "add_cols": {
-              "anyOf": [
-                {
-                  "items": {
-                    "type": "string"
-                  },
-                  "type": "array"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             },
             "add_rows": {
-              "anyOf": [
-                {
-                  "items": {
-                    "type": "string"
-                  },
-                  "type": "array"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             },
             "clear_cols": {
               "default": false,
@@ -3079,41 +2315,17 @@
               "type": "boolean"
             },
             "datasource_name": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "filepath": {
               "minLength": 1,
               "type": "string"
             },
             "mark_type": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "title": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "worksheet_name": {
               "type": "string"
@@ -3151,15 +2363,7 @@
           "additionalProperties": false,
           "properties": {
             "datasource_name": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "field_names": {
               "items": {
@@ -3331,15 +2535,7 @@
               "type": "string"
             },
             "text_match": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "worksheet_name": {
               "type": "string"
@@ -3377,15 +2573,7 @@
           "additionalProperties": false,
           "properties": {
             "datasource_name": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "field_name": {
               "minLength": 1,
@@ -3453,26 +2641,10 @@
         "RemoveDatasourceFilterInput": {
           "properties": {
             "datasource_name": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "field_name": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "filepath": {
               "minLength": 1,
@@ -3583,15 +2755,7 @@
               "type": "string"
             },
             "refline_id": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "worksheet_name": {
               "type": "string"
@@ -3629,15 +2793,7 @@
           "additionalProperties": false,
           "properties": {
             "datasource_name": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "filepath": {
               "minLength": 1,
@@ -3673,15 +2829,7 @@
         "RemoveSortInput": {
           "properties": {
             "field_name": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "filepath": {
               "minLength": 1,
@@ -3749,15 +2897,7 @@
         "RemoveWorksheetFilterInput": {
           "properties": {
             "field_name": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "filepath": {
               "minLength": 1,
@@ -3874,36 +3014,20 @@
         "ReorderShelvesInput": {
           "properties": {
             "cols": {
-              "anyOf": [
-                {
-                  "items": {
-                    "type": "string"
-                  },
-                  "type": "array"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             },
             "filepath": {
               "minLength": 1,
               "type": "string"
             },
             "rows": {
-              "anyOf": [
-                {
-                  "items": {
-                    "type": "string"
-                  },
-                  "type": "array"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             },
             "worksheet_name": {
               "type": "string"
@@ -3973,96 +3097,32 @@
         "SetAxisInput": {
           "properties": {
             "field_name": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "filepath": {
               "minLength": 1,
               "type": "string"
             },
             "fixed_range_max": {
-              "anyOf": [
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "number"
             },
             "fixed_range_min": {
-              "anyOf": [
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "number"
             },
             "hide_axis": {
-              "anyOf": [
-                {
-                  "type": "boolean"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "boolean"
             },
             "hide_gridlines": {
-              "anyOf": [
-                {
-                  "type": "boolean"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "boolean"
             },
             "subtitle": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "tick_color": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "title": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "worksheet_name": {
               "type": "string"
@@ -4093,44 +3153,20 @@
         "SetColorPaletteInput": {
           "properties": {
             "custom_colors": {
-              "anyOf": [
-                {
-                  "items": {
-                    "type": "string"
-                  },
-                  "type": "array"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             },
             "filepath": {
               "minLength": 1,
               "type": "string"
             },
             "mark_color": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "palette_name": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "palette_type": {
               "default": "ordered-sequential",
@@ -4176,70 +3212,22 @@
               "type": "string"
             },
             "h": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "integer"
             },
             "w": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "integer"
             },
             "x": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "integer"
             },
             "y": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "integer"
             },
             "zone_id": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "zone_name": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             }
           },
           "required": [
@@ -4274,74 +3262,26 @@
               "type": "string"
             },
             "height": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "integer"
             },
             "max_height": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "integer"
             },
             "max_width": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "integer"
             },
             "min_height": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "integer"
             },
             "min_width": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "integer"
             },
             "size_type": {
               "default": "fixed",
               "type": "string"
             },
             "width": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "integer"
             }
           },
           "required": [
@@ -4408,15 +3348,7 @@
               "type": "string"
             },
             "datasource_name": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "field_name": {
               "type": "string"
@@ -4452,15 +3384,7 @@
         "SetFieldDescriptionInput": {
           "properties": {
             "datasource_name": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "description": {
               "type": "string"
@@ -4499,15 +3423,7 @@
         "SetGeoRoleInput": {
           "properties": {
             "datasource_name": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "field_name": {
               "type": "string"
@@ -4670,129 +3586,41 @@
         "SetWorksheetFormatInput": {
           "properties": {
             "background_color": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "border_color": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "border_style": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "filepath": {
               "minLength": 1,
               "type": "string"
             },
             "font_color": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "font_name": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "font_size": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "header_font_color": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "header_font_size": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "mark_border_color": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "mark_transparency": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "integer"
             },
             "row_band_color": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "worksheet_name": {
               "type": "string"
@@ -4831,26 +3659,10 @@
               "type": "string"
             },
             "height": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "integer"
             },
             "width": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "integer"
             },
             "worksheet_name": {
               "type": "string"
@@ -4885,48 +3697,16 @@
               "type": "string"
             },
             "font_color": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "font_name": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "font_size": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "string"
             },
             "hide_title": {
-              "anyOf": [
-                {
-                  "type": "boolean"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "boolean"
             },
             "title_text": {
               "type": "string"

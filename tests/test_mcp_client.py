@@ -5,6 +5,7 @@ reaching the client as `isError=True`.
 """
 
 import asyncio
+import json
 from pathlib import Path
 from typing import Any
 
@@ -112,6 +113,26 @@ def test_parameters_named_title_and_description_stay() -> None:
     ):
         assert "title" in _input_properties(tools[name]), name
     assert "description" in _input_properties(tools["tableau_set_field_description"])
+
+
+def test_listed_schemas_offer_no_null() -> None:
+    hyper.enable_query_tool()
+    found = [
+        tool.name
+        for tool in _list_tools().tools
+        if '{"type":"null"}'
+        in (text := json.dumps(tool.inputSchema, separators=(",", ":")))
+        or '"default":null' in text
+    ]
+    assert not found
+
+
+def test_explicit_null_still_works(twb_path: Path) -> None:
+    result = _call(
+        "tableau_list_fields", {"filepath": str(twb_path), "datasource_name": None}
+    )
+    assert not result.isError
+    assert "Amount" in _text(result)
 
 
 def test_reply_has_no_structured_copy(twb_path: Path) -> None:
