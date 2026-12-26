@@ -2,13 +2,14 @@
 
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 from lxml import etree
 
 from tableau_local_mcp import state
 from tableau_local_mcp.tools import filters_worksheet as fw
-from tableau_local_mcp.workbook_io import _check_path
+from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 
 _DS = "federated.region_data"
 
@@ -462,3 +463,135 @@ def test_add_quotes_string_members_only(
     assert not reply.startswith("Error"), reply
     written = [gf.get("member") for gf in _view(path).iter("groupfilter")]
     assert [m for m in written if m is not None] == members
+
+
+_VALUES: dict[str, Any] = {"values": ["East"]}
+_MIN: dict[str, Any] = {"min_value": "1"}
+_MAX: dict[str, Any] = {"max_value": "9"}
+_ALL_INPUTS: dict[str, Any] = {**_VALUES, **_MIN, **_MAX}
+_QRANGE = {"field_name": "Sales", "filter_type": "quantitative", "mode": "range"}
+_QMIN = {"field_name": "Sales", "filter_type": "quantitative", "mode": "min"}
+_QMAX = {"field_name": "Sales", "filter_type": "quantitative", "mode": "max"}
+_UNUSED = "Error: {} not used by {} filters with mode '{}'; omit {}."
+
+
+def _add(run_tool: Callable[..., str], path: Path, **fields: Any) -> str:
+    return run_tool(
+        fw.tableau_add_worksheet_filter,
+        fw.AddWorksheetFilterInput,
+        filepath=str(path),
+        worksheet_name="Sheet 1",
+        **{"field_name": "Region", **fields},
+    )
+
+
+@pytest.mark.parametrize(
+    ("kind", "args", "reply_start"),
+    [
+        (
+            {},
+            _ALL_INPUTS,
+            _UNUSED.format(
+                "min_value and max_value are", "categorical", "include", "them"
+            ),
+        ),
+        (
+            _QRANGE,
+            _ALL_INPUTS,
+            _UNUSED.format("values is", "quantitative", "range", "it"),
+        ),
+        (
+            {"mode": "all"},
+            _VALUES,
+            _UNUSED.format("values is", "categorical", "all", "it"),
+        ),
+        (
+            _QMIN,
+            {**_MIN, **_MAX},
+            _UNUSED.format("max_value is", "quantitative", "min", "it"),
+        ),
+        (
+            _QMAX,
+            {**_MIN, **_MAX},
+            _UNUSED.format("min_value is", "quantitative", "max", "it"),
+        ),
+        (
+            {"mode": "exclude"},
+            _ALL_INPUTS,
+            _UNUSED.format(
+                "min_value and max_value are", "categorical", "exclude", "them"
+            ),
+        ),
+        (
+            {"mode": "all"},
+            {**_MIN, **_MAX},
+            _UNUSED.format("min_value and max_value are", "categorical", "all", "them"),
+        ),
+        (
+            {"mode": "all"},
+            _ALL_INPUTS,
+            _UNUSED.format(
+                "values, min_value and max_value are", "categorical", "all", "them"
+            ),
+        ),
+        (
+            {},
+            _MIN,
+            _UNUSED.format("min_value is", "categorical", "include", "it"),
+        ),
+        (
+            {"field_name": "Sales", "filter_type": "Quantitative", "mode": "MIN"},
+            {**_MIN, **_MAX},
+            _UNUSED.format("max_value is", "quantitative", "min", "it"),
+        ),
+        ({"filter_type": "bogus"}, _MIN, "Error: Unknown filter_type"),
+        ({"mode": "bogus"}, _MIN, "Error: Unknown mode"),
+    ],
+    ids=[
+        "include_min_max",
+        "range_values",
+        "all_values",
+        "min_max",
+        "max_min",
+        "exclude_min_max",
+        "all_min_max",
+        "all_everything",
+        "include_min_only",
+        "upper_case",
+        "unknown_type",
+        "unknown_mode",
+    ],
+)
+def test_add_unused_inputs_are_an_error_and_change_nothing(
+    write_twb: Callable[[str], Path],
+    run_tool: Callable[..., str],
+    kind: dict[str, str],
+    args: dict[str, Any],
+    reply_start: str,
+) -> None:
+    path = write_twb(_twb(_filter("none:Region:ok")))
+    before = etree.tostring(_parse_workbook(str(path)))
+
+    reply = _add(run_tool, path, **kind, **args)
+
+    assert reply.startswith(reply_start), reply
+    assert etree.tostring(state.context.workbooks[_check_path(str(path))]) == before
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        {"values": ["East"], "min_value": "", "max_value": ""},
+        {**_QMIN, "values": [], "min_value": "1"},
+    ],
+    ids=["categorical", "quantitative"],
+)
+def test_add_empty_inputs_count_as_not_given(
+    write_twb: Callable[[str], Path],
+    run_tool: Callable[..., str],
+    args: dict[str, Any],
+) -> None:
+    path = write_twb(_twb(_filter("none:Region:ok")))
+    reply = _add(run_tool, path, **args)
+
+    assert reply.startswith("✅"), reply
