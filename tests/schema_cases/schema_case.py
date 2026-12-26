@@ -97,7 +97,7 @@ BASE_TWB = """<?xml version='1.0' encoding='utf-8'?>
     </worksheet>
   </worksheets>
   <dashboards>
-    <dashboard enable-sort-zone-taborder='true' name='Dash'>
+    <dashboard name='Dash'>
       <style />
       <size maxheight='900' maxwidth='1200' minheight='900' minwidth='1200' sizing-mode='fixed' />
       <datasources />

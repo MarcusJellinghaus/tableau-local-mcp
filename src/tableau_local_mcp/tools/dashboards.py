@@ -124,7 +124,6 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
     # Create dashboard element
     dash = etree.SubElement(dashboards_container, "dashboard", nsmap=nsmap)
     dash.set("name", name)
-    dash.set("enable-sort-zone-taborder", "true")
 
     # Layout options (title)
     if params.title:
