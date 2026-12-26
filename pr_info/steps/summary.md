@@ -74,6 +74,7 @@ Unchanged: `datasource_info.py` (`_real_connections` is reused as it is),
 
 ## Steps
 
-1. `step_1.md`: the tool's new behaviour, its tests and the regenerated snapshot (one commit,
-   because the snapshot test fails as soon as the parameter exists).
-2. `step_2.md`: `README.md` and `tests/LLM_TEST_PLAN.md`.
+1. `step_1.md`: the tool's new behaviour, its tests, the regenerated snapshot and the two doc
+   lines in `README.md` and `tests/LLM_TEST_PLAN.md` (one commit, because the snapshot test
+   fails as soon as the parameter exists, and the doc lines are too small for a step of their
+   own).

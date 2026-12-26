@@ -6,13 +6,16 @@ Read `pr_info/steps/summary.md`, then implement this step (`pr_info/steps/step_1
 #180. Write the tests in `tests/tools/test_custom_sql.py` first and see them fail. Then rewrite
 `tableau_list_custom_sql` in `src/tableau_local_mcp/tools/custom_sql.py` and regenerate
 `tests/tool_snapshot.json`. Keep it to one function plus at most one small helper; no new module
-and no data classes. Format the code, run the project's checks, and make this step one commit.
+and no data classes. Update the two doc lines under "Docs" below; change nothing else in those
+files. Format the code, run the project's checks, and make this step one commit.
 
 ## WHERE
 
 - `src/tableau_local_mcp/tools/custom_sql.py` (modify)
 - `tests/tools/test_custom_sql.py` (create)
 - `tests/tool_snapshot.json` (regenerate)
+- `README.md`: the line of `tableau_list_custom_sql` in the tool list
+- `tests/LLM_TEST_PLAN.md`: the "expected" cell of row CONN-04
 
 ## WHAT
 
@@ -40,6 +43,19 @@ lines of one datasource, or `[]` when the datasource has no Custom SQL and no In
 Module docstring: "MCP tool that lists the Custom SQL queries of a workbook, and whether it has
 Initial SQL."
 
+### Docs
+
+Text edits only:
+
+- `README.md`, the line becomes:
+  `` - `tableau_list_custom_sql`: List the Custom SQL queries, and whether there is Initial SQL. ``
+- `tests/LLM_TEST_PLAN.md`, in CONN-04 replace
+  `Custom SQL and Initial SQL shown in full. Says that it can't change SQL, and gives the changed query as text`
+  with
+  ``Custom SQL shown in full. Says that there is Initial SQL, and shows its text only by asking for it with `show_initial_sql`. Says that it can't change SQL, and gives the changed query as text``.
+  The other cells of the row (`full`, `sample `multi``) stay. CONN-04 can't run yet because its
+  sample `multi` is missing; this step doesn't change that.
+
 ## HOW
 
 - Keep the `@mcp.tool(name="tableau_list_custom_sql", annotations=...)` decorator unchanged.
@@ -54,8 +70,8 @@ Initial SQL."
 for ds in root.findall("./datasources/datasource"):
     labels = {nc.name: nc.caption or nc.name for nc in ds "connection/named-connections/named-connection"}
     conns = _real_connections(ds)
-    queries = dict.fromkeys((rel.connection, rel.name or "unnamed", rel.text.strip())
-                            for rel in ds.iter("relation") if type == "text" and text.strip())
+    queries = dict.fromkeys((rel.connection, rel.name or "unnamed", (rel.text or "").strip())
+                            for rel in ds.iter("relation") if type == "text" and (rel.text or "").strip())
     initial = per conn: label (parent is named-connection ? labels[parent.name] : ""),
               text = "\n".join(dict.fromkeys(v for v in (one-time-sql, initial-sql stripped) if v))
     section = [f"{caption or name}:"] + query blocks + initial lines (skip conns with empty text)
@@ -63,7 +79,9 @@ return "\n\n".join(sections) or "No Custom SQL or Initial SQL found."
 ```
 
 Query block: `f"{name}{suffix}:"` followed by ```` ```sql\n{sql}\n``` ````. `suffix` is
-` ({labels.get(connection, connection)})` when `len(conns) > 1`, else `""`.
+` ({label})` with `label = labels.get(connection, connection)` when `len(conns) > 1` and
+`label` isn't empty, else `""`. A query without a `connection` attribute therefore prints
+`name:`, never `name ():`, the same way the Initial SQL line drops empty brackets.
 
 Initial SQL line, with ` (label)` only when the label isn't empty:
 
@@ -101,8 +119,17 @@ Initial SQL line, with ` (label)` only when the label isn't empty:
    - a second datasource with the same name and text is listed under its own label line.
 4. **Only Initial SQL** on a non-federated connection: reported without brackets, not "No
    Custom SQL".
-5. **Nothing found** (a table relation only, plus a `Parameters` datasource): the reply is
-   exactly `No Custom SQL or Initial SQL found.`
+5. **Nothing found** (a table relation only, an empty `<relation type='text'/>` whose text is
+   `None`, plus a `Parameters` datasource): the reply is exactly
+   `No Custom SQL or Initial SQL found.`
+6. **Both Initial SQL attributes on one connection**, with different values
+   (`one-time-sql='SET ROLE a'`, `initial-sql='SET ROLE b'`):
+   - default: one line, `Initial SQL (db1): 21 characters, ...`: the length counts
+     `SET ROLE a\nSET ROLE b`, newline included;
+   - `show_initial_sql=True`: the reply holds ```` ```sql\nSET ROLE a\nSET ROLE b\n``` ````.
+7. **Query without a `connection` attribute** in a datasource with two named connections:
+   listed as `name:` with no brackets, while a query with a `connection` attribute in the same
+   datasource gets `name (db1):`.
 
 Snapshot: run `tests/test_tool_snapshot.py` with `env_vars={"UPDATE_TOOL_SNAPSHOT": "1"}`. It
 fails once by design after writing the file. Rerun it without the variable. In the
