@@ -1,8 +1,14 @@
-"""Schema cases of the tools that change how a worksheet looks: titles and size."""
+"""Schema cases of the tools that change how a worksheet looks: titles, size and legend."""
 
 from schema_cases.schema_case import Case
 
-from tableau_local_mcp.tools import worksheets_manage, worksheets_modify
+from tableau_local_mcp.tools import encodings, worksheets_manage, worksheets_modify
+
+_SHOW_COLOR_LEGEND_SHEET_1 = (
+    encodings.tableau_set_legend,
+    encodings.SetLegendInput,
+    {"worksheet_name": "Sheet 1", "legend_type": "color"},
+)
 
 _HIDE_SHEET_1 = (
     worksheets_manage.tableau_set_worksheet_title,
@@ -17,6 +23,25 @@ _ENTIRE_VIEW_SHEET_1 = (
 )
 
 CASES = [
+    Case(
+        "set_legend-show_color",
+        *_SHOW_COLOR_LEGEND_SHEET_1,
+        xpath=(
+            "//window[@name='Sheet 1']/cards/edge[@name='right']/strip/card[@type='color']"
+            "[@param='[federated.sales].[none:Region:nk]']"
+        ),
+    ),
+    Case(
+        "set_legend-hide_color",
+        encodings.tableau_set_legend,
+        encodings.SetLegendInput,
+        {"worksheet_name": "Sheet 1", "legend_type": "color", "visible": False},
+        xpath=(
+            "//window[@name='Sheet 1'][not(.//card[@type='color'])]"
+            "[not(cards/edge[@name='right'])]"
+        ),
+        setup=(_SHOW_COLOR_LEGEND_SHEET_1,),
+    ),
     *(
         Case(
             f"set_worksheet_size-{fit}",

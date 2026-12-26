@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
+from tableau_local_mcp.worksheet_xml import _worksheet_window
 from tableau_local_mcp.xml_helpers import _find_column_in_ds, _find_ws_datasource
 
 
@@ -407,17 +408,85 @@ class SetLegendInput(BaseModel):
     visible: bool = Field(default=True, description="True to show, False to hide")
 
 
-@mcp.tool(
-    name="tableau_set_legend",
-    description="Show or hide a legend (color, size, shape) on a worksheet.",
-)
-async def tableau_set_legend(params: SetLegendInput) -> str:
-    """Show or hide a worksheet legend.
+_LEGEND_TYPES = ("color", "size", "shape")
+
+
+def _encoding_column(ws: etree._Element, encoding: str) -> str | None:
+    """Return the field of the sheet's first ``<encodings>/<{encoding}>``, if any.
 
     Returns:
-        Markdown confirmation, or a one-line error message.
+        The encoding's ``column`` reference, or None when no pane has that encoding.
+    """
+    for enc in ws.findall(f".//pane/encodings/{encoding}"):
+        column = enc.get("column")
+        if column:
+            return column
+    return None
+
+
+def _legend_cards(
+    cards: etree._Element, legend_type: str, column: str
+) -> list[etree._Element]:
+    """Return the cards of ``cards`` that show the legend of ``column``.
+
+    Returns:
+        The matching ``<card>`` elements.
+    """
+    return [
+        card
+        for card in cards.iter("card")
+        if card.get("type") == legend_type and card.get("param") == column
+    ]
+
+
+def _add_legend_card(cards: etree._Element, legend_type: str, column: str) -> None:
+    """Append the legend card in a new strip of the right edge, created when missing."""
+    edge = next((e for e in cards.findall("edge") if e.get("name") == "right"), None)
+    if edge is None:
+        edge = etree.SubElement(cards, "edge")
+        edge.set("name", "right")
+    strip = etree.SubElement(edge, "strip")
+    strip.set("size", "160")
+    card = etree.SubElement(strip, "card")
+    card.set("pane-specification-id", "0")
+    card.set("param", column)
+    card.set("type", legend_type)
+
+
+def _remove_legend_cards(matches: list[etree._Element]) -> None:
+    """Remove the cards, then each strip and edge they leave empty."""
+    for card in matches:
+        element = card
+        parent = element.getparent()
+        # card, then its strip, then its edge; <cards> itself stays
+        while parent is not None:
+            parent.remove(element)
+            if len(parent) or parent.tag == "cards":
+                break
+            element, parent = parent, parent.getparent()
+
+
+@mcp.tool(
+    name="tableau_set_legend",
+    description=(
+        "Show or hide the legend card of a worksheet's color, size or shape encoding."
+    ),
+)
+async def tableau_set_legend(params: SetLegendInput) -> str:
+    """Show or hide the legend card of an encoding in the worksheet's window.
+
+    Returns:
+        Markdown confirmation, a one-line message when the legend already is as asked,
+        or a one-line error message.
     """
     try:
+        legend_type = params.legend_type.lower()
+        if legend_type not in _LEGEND_TYPES:
+            return (
+                f"Error: Invalid legend type '{params.legend_type}'. "
+                f"Use: {', '.join(_LEGEND_TYPES)}"
+            )
+
         tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
@@ -429,38 +498,39 @@ async def tableau_set_legend(params: SetLegendInput) -> str:
         if ws is None:
             return f"Error: Worksheet '{params.worksheet_name}' not found."
 
-        style = ws.find("style")
-        if style is None:
-            style = etree.SubElement(ws, "style")
+        column = _encoding_column(ws, legend_type)
+        if column is None:
+            return (
+                f"Error: Worksheet '{params.worksheet_name}' has no {legend_type} "
+                "encoding."
+            )
 
-        legend_el_name = f"{params.legend_type}-legend"
+        win = _worksheet_window(root, params.worksheet_name)
+        cards = win.find("cards")
+        if cards is None:
+            cards = etree.Element("cards")
+            win.insert(0, cards)
+        matches = _legend_cards(cards, legend_type, column)
 
-        # Find or create style-rule for legend
-        rule = None
-        for r in style.findall("style-rule"):
-            if r.get("element") == legend_el_name:
-                rule = r
-                break
-        if rule is None:
-            rule = etree.SubElement(style, "style-rule")
-            rule.set("element", legend_el_name)
-
-        # Set display format
-        display_fmt = None
-        for fmt in rule.findall("format"):
-            if fmt.get("attr") == "display":
-                display_fmt = fmt
-                break
-        if display_fmt is None:
-            display_fmt = etree.SubElement(rule, "format")
-            display_fmt.set("attr", "display")
-
-        display_fmt.set("value", "true" if params.visible else "false")
+        if params.visible:
+            if matches:
+                return (
+                    f"The {legend_type} legend on '{params.worksheet_name}' is "
+                    "already shown."
+                )
+            _add_legend_card(cards, legend_type, column)
+        else:
+            if not matches:
+                return (
+                    f"The {legend_type} legend on '{params.worksheet_name}' is "
+                    "already hidden."
+                )
+            _remove_legend_cards(matches)
 
         action = "Shown" if params.visible else "Hidden"
         _store_workbook(params.filepath, tree)
         return (
-            f"✅ {action} **{params.legend_type}** legend on **{params.worksheet_name}**\n\n"
+            f"✅ {action} **{legend_type}** legend on **{params.worksheet_name}**\n\n"
             f"**Important:** Call `tableau_save_workbook` to persist."
         )
     except Exception as e:
