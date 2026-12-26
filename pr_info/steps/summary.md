@@ -71,7 +71,7 @@ The remaining decisions are in issue #109 ("Decisions" table) and apply unchange
 | `tests/test_schemas.py` | Modified: schema checks after an alias merge, an alias removal and a folder move |
 | `README.md` | Modified: the entries for `tableau_add_alias` and `tableau_organize_folders` |
 
-No files are created. If `tests/tools/test_field_organization.py` goes over the line limit, move the alias tests into a new `tests/tools/test_field_aliases.py`.
+No files are created. If `tests/tools/test_field_organization.py` goes over the line limit, add it to `.large-files-allowlist`; it stays the one test file for the module.
 
 Unchanged and still passing:
 - `tests/test_failed_calls.py`: `{"East": 1}` must fail with the workbook unchanged;

@@ -13,7 +13,7 @@
 ## WHERE
 
 - `src/tableau_local_mcp/tools/field_organization.py`: `tableau_add_alias`, new private helpers above it.
-- `tests/tools/test_field_organization.py`: new alias tests. If the file goes over the line limit, move all alias tests into a new `tests/tools/test_field_aliases.py`.
+- `tests/tools/test_field_organization.py`: new alias tests. Keep one test file per module: if the file goes over the line limit, add it to `.large-files-allowlist` instead of splitting it.
 - `tests/test_schemas.py`: extend `test_alias_is_valid`.
 - `README.md`: the `tableau_add_alias` entry.
 
@@ -46,9 +46,12 @@ async def tableau_add_alias(params: AddAliasInput) -> str: ...  # signature unch
 ## ALGORITHM
 
 ```
-if not params.aliases: return "Error: No aliases given."
-if any value is not str: return "Error: Alias values must be text: <keys>"   # before any change
-dtype = col.get("datatype", "string"); aliases_elem = col.find("aliases") or new one via _insert_after_last
+col = _find_column_in_ds(...); if col is None: return "Error: Field '…' not found …"   # 1st check, as today
+if not params.aliases: return "Error: No aliases given."                              # 2nd check
+if any value is not str: return "Error: Alias values must be text: <keys>"           # 3rd check, before any change
+dtype = col.get("datatype", "string")
+if (aliases_elem := col.find("aliases")) is None:
+    aliases_elem = _insert_after_last(col, etree.Element("aliases"), _ALIASES_PRECEDING)
 for original, alias in ((str(k), v) for k, v in params.aliases.items()):
     matches = [a for a in aliases_elem.findall("alias") if _bare_key(a.get("key", "")) == original]
     pos = aliases_elem.index(matches[0]) if matches else len(aliases_elem); remove all matches
@@ -57,7 +60,11 @@ for original, alias in ((str(k), v) for k, v in params.aliases.items()):
 if not aliases_elem.findall("alias"): col.remove(aliases_elem)
 ```
 
-The unknown-field check stays first, as today. Set the attributes with `.set` in the order key, value, so they keep the order Tableau writes them in.
+The checks run in this order: unknown field (first, as today), then empty `aliases`, then non-text values. When several apply, the first one in this order is the error returned.
+
+Test for an existing `<aliases>` with `is None`, never with the truth value of the element: an lxml element without children is falsy, so an empty `<aliases/>` would be replaced by a second one.
+
+Set the attributes with `.set` in the order key, value, so they keep the order Tableau writes them in.
 
 ## DATA
 
