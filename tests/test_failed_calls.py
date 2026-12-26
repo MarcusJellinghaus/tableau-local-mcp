@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel
 
 from tableau_local_mcp import state
@@ -371,6 +372,16 @@ def _run(tool: Tool, model: type[BaseModel], args: dict[str, Any], path: str) ->
     return asyncio.run(tool(model(filepath=path, **args)))
 
 
+def _outcome(
+    tool: Tool, model: type[BaseModel], args: dict[str, Any], path: str
+) -> str | None:
+    """The tool's reply, or None when it raised `ToolFailure`."""
+    try:
+        return _run(tool, model, args, path)
+    except ToolFailure:
+        return None
+
+
 @pytest.mark.parametrize(("setup", "tool", "model", "args", "expected"), CASES)
 def test_failed_call_leaves_cache_unchanged(
     rich_twb_path: Path,
@@ -388,12 +399,12 @@ def test_failed_call_leaves_cache_unchanged(
     _parse_workbook(path)
     before = etree.tostring(state.context.workbooks[_check_path(path)])
 
-    reply = _run(tool, model, args, path)
+    outcome = _outcome(tool, model, args, path)
 
     if expected is None:
-        assert reply.startswith("Error"), reply
+        assert outcome is None or outcome.startswith("Error"), outcome
     else:
-        assert reply == expected
+        assert outcome == expected
     assert etree.tostring(state.context.workbooks[_check_path(path)]) == before
 
 

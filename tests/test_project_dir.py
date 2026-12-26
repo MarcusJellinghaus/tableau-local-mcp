@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any, get_type_hints
 
 import pytest
-from conftest import MINIMAL_TWB
+from conftest import MINIMAL_TWB, failure_text
 from lxml import etree
 from pydantic import BaseModel
 
@@ -197,9 +197,8 @@ def test_all_tools_with_a_filepath_refuse_outside_paths(
         params = model.model_construct(
             filepath=str(outside), **EXTRA_ARGS.get(name, {})
         )
-        reply = asyncio.run(fn(params))
-        assert reply.startswith("Error"), f"{name}: {reply}"
-        assert str(state.context.project_dir) in reply, f"{name}: {reply}"
+        text = failure_text(fn(params))
+        assert str(state.context.project_dir) in text, f"{name}: {text}"
 
 
 def _crafted_archive(

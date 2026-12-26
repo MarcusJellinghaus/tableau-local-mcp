@@ -1,0 +1,185 @@
+"""Tools report failures by raising `ToolFailure`, which reaches the client as `isError`.
+
+The source scan keeps `Error…` reply text and `except Exception` blocks that turn any
+exception into a reply out of the package. The client table runs one failing call per tool
+module through a real MCP client session.
+"""
+
+import ast
+import asyncio
+import pkgutil
+from pathlib import Path
+from typing import Any
+
+import pytest
+from mcp.shared.memory import create_connected_server_and_client_session
+from mcp.types import CallToolResult, TextContent
+
+import tableau_local_mcp
+import tableau_local_mcp.tools
+from tableau_local_mcp import app, server  # noqa: F401
+from tableau_local_mcp.tools import hyper
+
+PACKAGE = Path(tableau_local_mcp.__file__).parent
+
+# Tool modules not yet converted to ToolFailure; each module step deletes its entries.
+_NOT_CONVERTED: set[str] = {
+    "actions",
+    "analysis_visuals",
+    "annotations",
+    "calc_fields",
+    "custom_sql",
+    "dashboard_layout",
+    "dashboard_tree",
+    "dashboards",
+    "encodings",
+    "field_dependencies",
+    "field_organization",
+    "field_properties",
+    "filters",
+    "filters_datasource",
+    "filters_worksheet",
+    "formatting",
+    "groups_bins",
+    "hyper",
+    "parameters",
+    "sets",
+    "sorts",
+    "themes",
+    "tooltips",
+    "workbook",
+    "worksheets_combo",
+    "worksheets_create",
+    "worksheets_manage",
+    "worksheets_modify",
+}
+
+# (module, tool name, arguments without filepath, part of the expected message)
+CLIENT_CASES: list[tuple[str, str, dict[str, Any], str]] = []
+
+
+def _scanned_files() -> list[Path]:
+    """Every .py file of the package, except tool modules still in `_NOT_CONVERTED`."""
+    return [
+        path
+        for path in sorted(PACKAGE.rglob("*.py"))
+        if not (path.parent.name == "tools" and path.stem in _NOT_CONVERTED)
+    ]
+
+
+SCANNED = [
+    pytest.param(path, id=path.relative_to(PACKAGE).as_posix())
+    for path in _scanned_files()
+]
+
+
+def _error_literals(tree: ast.AST) -> list[int]:
+    """Line numbers of string literals and f-strings that start with `Error`."""
+    in_fstring = {
+        id(part)
+        for node in ast.walk(tree)
+        if isinstance(node, ast.JoinedStr)
+        for part in node.values
+    }
+    found: set[int] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.JoinedStr):
+            first = node.values[0] if node.values else None
+            text = first.value if isinstance(first, ast.Constant) else None
+        elif isinstance(node, ast.Constant) and id(node) not in in_fstring:
+            text = node.value
+        else:
+            continue
+        if isinstance(text, str) and text.startswith("Error"):
+            found.add(node.lineno)
+    return sorted(found)
+
+
+def _exception_handlers_returning(tree: ast.AST) -> list[int]:
+    """Line numbers of `except Exception` handlers that contain a `return`."""
+    found: list[int] = []
+    for handler in ast.walk(tree):
+        if not isinstance(handler, ast.ExceptHandler):
+            continue
+        caught = handler.type
+        types = caught.elts if isinstance(caught, ast.Tuple) else [caught]
+        names = {node.id for node in types if isinstance(node, ast.Name)}
+        if "Exception" in names and any(
+            isinstance(node, ast.Return) for node in ast.walk(handler)
+        ):
+            found.append(handler.lineno)
+    return found
+
+
+def _parse(path: Path) -> ast.AST:
+    return ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+
+
+@pytest.mark.parametrize("path", SCANNED)
+def test_no_error_text(path: Path) -> None:
+    """No string literal starts with `Error`: failures are raised, not returned as text."""
+    name = path.relative_to(PACKAGE).as_posix()
+    found = [f"{name}:{line}" for line in _error_literals(_parse(path))]
+    assert not found, found
+
+
+@pytest.mark.parametrize("path", SCANNED)
+def test_no_except_exception_returns_text(path: Path) -> None:
+    """No `except Exception` block returns: unexpected exceptions must propagate."""
+    name = path.relative_to(PACKAGE).as_posix()
+    found = [f"{name}:{line}" for line in _exception_handlers_returning(_parse(path))]
+    assert not found, found
+
+
+def test_scan_finds_error_text_and_returning_handlers() -> None:
+    """The scan helpers report what they look for, so an empty result means something."""
+    tree = ast.parse(
+        "def f(x):\n"
+        "    try:\n"
+        "        return 'ok'\n"
+        "    except (ValueError, Exception):\n"
+        "        return f'Error: {x}'\n"
+        "    except Exception:\n"
+        "        raise\n"
+        "\n"
+        "A = 'Error'\n"
+        "B = f'{A} Error'\n"
+        "C = 'No Error'\n"
+    )
+    assert _error_literals(tree) == [5, 9]
+    assert _exception_handlers_returning(tree) == [4]
+
+
+def _text(result: CallToolResult) -> str:
+    """Join the TextContent blocks of a result."""
+    return "\n".join(
+        block.text for block in result.content if isinstance(block, TextContent)
+    )
+
+
+@pytest.mark.parametrize(("module", "tool", "args", "expected"), CLIENT_CASES)
+def test_failure_reaches_client_as_error(
+    twb_path: Path, module: str, tool: str, args: dict[str, Any], expected: str
+) -> None:
+    """A failing call of each converted module reaches the client with `isError` set."""
+    del module
+    if tool == "tableau_query_hyper":
+        hyper.enable_query_tool()
+
+    async def run() -> CallToolResult:
+        async with create_connected_server_and_client_session(app.mcp) as session:
+            return await session.call_tool(
+                tool, {"params": {"filepath": str(twb_path), **args}}
+            )
+
+    result = asyncio.run(run())
+
+    assert result.isError, _text(result)
+    assert expected in _text(result)
+
+
+def test_every_converted_module_has_a_client_case() -> None:
+    converted = {
+        info.name for info in pkgutil.iter_modules(tableau_local_mcp.tools.__path__)
+    } - _NOT_CONVERTED
+    assert converted <= {row[0] for row in CLIENT_CASES}

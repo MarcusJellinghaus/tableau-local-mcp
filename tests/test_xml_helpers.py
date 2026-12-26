@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from conftest import failure_text
 from lxml import etree
 from pydantic import BaseModel
 from schema_cases.schema_case import COPIES_TWB
@@ -427,7 +428,6 @@ def test_ref_matches_field_datasource_filter_form() -> None:
 )
 def test_name_only_a_copy_uses_is_an_error_and_changes_nothing(
     write_twb: Callable[[str], Path],
-    run_tool: Callable[..., str],
     tool: Callable[..., Any],
     model: type[BaseModel],
     args: dict[str, Any],
@@ -436,9 +436,14 @@ def test_name_only_a_copy_uses_is_an_error_and_changes_nothing(
     path = write_twb(COPIES_TWB)
     before = etree.tostring(_parse_workbook(str(path)))
 
-    reply = run_tool(tool, model, filepath=str(path), datasource_name="Sales", **args)
+    failure_text(
+        tool(
+            model.model_validate(
+                {"filepath": str(path), "datasource_name": "Sales", **args}
+            )
+        )
+    )
 
-    assert reply.startswith("Error"), reply
     assert etree.tostring(state.context.workbooks[_check_path(str(path))]) == before
 
 
