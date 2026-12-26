@@ -64,7 +64,7 @@ class CreateWorksheetInput(BaseModel):
     )
     measure_filter: list[str] = Field(
         default_factory=list,
-        description="Measure field names to show as a Measure Names / Measure Values text grid. Adds Measure Names to Columns, a Measure Names filter, Text = Measure Values, and forces mark type Square.",
+        description="Measure field names to show as a Measure Names / Measure Values text grid. Adds Measure Names to Columns, a Measure Names filter, Text = Measure Values, and forces mark type Text.",
     )
     title: str = Field(None, description="Worksheet title text")  # type: ignore[assignment]  # str | None would change the input schema
     hidden: bool = Field(
@@ -189,14 +189,14 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
     # Read before the overrides below: assigning a field adds it to model_fields_set
     notes: list[str] = []
     label_passed = "label" in params.model_fields_set
-    mark_type_passed = "mark_type" in params.model_fields_set
     if measure_filter_refs:
-        # Force Mark Type to Square for a grid
-        if mark_type_passed and mark_class not in ("Automatic", "Square"):
+        # Text for a grid: a Square mark draws a square over each cell's number,
+        # and Automatic could make Tableau draw bars
+        if mark_class not in ("Automatic", "Text"):
             notes.append(
-                f"measure_filter replaced mark type '{params.mark_type}' with Square"
+                f"measure_filter replaced mark type '{params.mark_type}' with Text"
             )
-        mark_class = "Square"
+        mark_class = "Text"
         # Add Measure Names to cols if not already in cols or rows
         if (
             "[:Measure Names]" not in params.cols

@@ -151,7 +151,7 @@ def test_measure_filter_notes_are_a_normal_reply(
     reply = asyncio.run(tableau_create_worksheet(params))
 
     assert "Created worksheet" in reply, reply
-    assert "**Note:** measure_filter replaced mark type 'Bar' with Square" in reply
+    assert "**Note:** measure_filter replaced mark type 'Bar' with Text" in reply
     assert (
         "**Note:** measure_filter replaced label 'Region' with [Multiple Values]"
         in reply
@@ -245,6 +245,37 @@ def test_create_with_measure_filter_shows_mark_labels(
     assert len(texts) == 1
     assert texts[0].get("column", "").endswith("[Multiple Values]")
     assert _mark_formats(pane) == [("mark-labels-show", "true")]
+
+
+@pytest.mark.parametrize(
+    ("mark_args", "note"),
+    [
+        ({}, False),
+        ({"mark_type": "Automatic"}, False),
+        ({"mark_type": "Text"}, False),
+        ({"mark_type": "Square"}, True),
+        ({"mark_type": "Bar"}, True),
+    ],
+    ids=["not_passed", "automatic", "text", "square", "bar"],
+)
+def test_measure_filter_writes_text_mark(
+    sheet_workbook: Callable[..., Path], mark_args: dict[str, str], note: bool
+) -> None:
+    path = sheet_workbook(["Amount"], ["Region"])
+    reply = _create(path, rows=[], measure_filter=["Amount"], **mark_args)
+    assert "Created worksheet" in reply, reply
+
+    mark = _new_pane(path).find("mark")
+    assert mark is not None
+    assert mark.get("class") == "Text"
+    assert "**Mark type:** Text" in reply
+    if note:
+        assert (
+            f"**Note:** measure_filter replaced mark type '{mark_args['mark_type']}'"
+            " with Text" in reply
+        )
+    else:
+        assert "replaced mark type" not in reply
 
 
 def _duplicate(path: Path, **args: Any) -> str:

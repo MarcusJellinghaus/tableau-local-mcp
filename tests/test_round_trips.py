@@ -178,11 +178,11 @@ def test_create_worksheet_measure_filter_round_trip(rich_twb_path: Path) -> None
 
     mark = ws.find("table/panes/pane/mark")
     assert mark is not None
-    assert mark.get("class") == "Square"
+    assert mark.get("class") == "Text"
     text = ws.find("table/panes/pane/encodings/text")
     assert text is not None
     assert text.get("column", "").endswith("[Multiple Values]")
-    assert "**Mark type:** Square" in reply
+    assert "**Mark type:** Text" in reply
     assert "replaced label 'Region'" in reply
     assert "replaced mark type 'Bar'" in reply
     cols = ws.find("table/cols")
