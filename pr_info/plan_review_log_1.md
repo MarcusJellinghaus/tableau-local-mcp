@@ -28,3 +28,29 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-27
+
+**Findings**:
+
+pr_info/steps/step_2.md:56 — high — The refusal will treat story-point values as uses, which the issue's "Leave" decision forbids. The search walks `<currentDeltas>` / `<capturedDeltas>`, so a story point's saved `<datasource name='Parameters'><column name='[Parameters].[Parameter 1]' value='10'/>` comes back as a direct `story` / `other: column` use with role `use` (analytical: read from `_Scanner.walk`, `_owner` and `_read`, not probed). The plan counts every story place as a refusal, so a parameter or field used only in story-point values is refused instead of removed. `_Use` holds no element, so `field_removal` can't filter these out. Step 1 needs a small `field_uses` change that leaves deltas out of the uses, or the plan must record another way to handle them.
+pr_info/steps/step_2.md:113 — high — No test covers "used only in values stored per story point: not refused, removed". Step 3:91 checks only that the clean-up leaves those values alone, not the refusal. Add the case to step 2's TESTS, with the parameter form from `tests/tools/test_parameters.py` `_STORY`, and an end-to-end case to step 5's TESTS.
+pr_info/steps/step_8.md:23 — medium — `_edit` runs `xml.replace(old, new)` on every match. A replacement on `<datasources>` therefore also inserts the Parameters datasource into each sheet's `<view><datasources>`, which `_sheet_datasource` shows exists in every sheet. Anchor the replacement on the first top-level datasource's opening tag (`<datasources>` followed by the `federated.07fu…` datasource), or use `_rewrite` with a single replacement.
+pr_info/steps/step_2.md:42 — low — The `datasource` row lists only `filter`. A datasource filter with a condition or a Top N gets the place `condition` / `Top N` (`_attr_place` sets them for any kind). The error would then wrongly say "no tool can change it", although `tableau_remove_datasource_filter` removes the filter. Add `(datasource, condition)` and `(datasource, Top N)` to `_CHANGEABLE`.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_2.md (~line 56) and step 1, keep story-point values out of the refusal. Story points save values like `<datasource name='Parameters'><column name='[Parameters].[Parameter 1]' value='10'/>` inside `<currentDeltas>`/`<capturedDeltas>`, and the search currently reports these as story uses. Plan a small step 1 change to `field_uses`: give uses found inside `<currentDeltas>`/`<capturedDeltas>` their own place, e.g. `story point value`, so they no longer appear as `story`/`other: column`. Then make step 2 leave that place out of the refusal, as the issue's 'Leave' decision requires. Record in the plan that `field_uses` output shows these with the new place.
+- In pr_info/steps/step_2.md TESTS (~line 113), add the case 'a parameter used only in values stored per story point is not refused and is removed', built from the parameter form in `_STORY` in `tests/tools/test_parameters.py`. Add a matching end-to-end case to step 5's TESTS.
+- In pr_info/steps/step_8.md (~line 23), fix the PAR-05 setup edit. A plain `xml.replace` on `<datasources>` also inserts the Parameters datasource into every sheet's `<view><datasources>`. Anchor the replacement on the first top-level datasource's opening tag (`<datasources>` followed by the `federated.` datasource), or use `_rewrite` with a single replacement.
+- In pr_info/steps/step_2.md (~line 42), add `(datasource, condition)` and `(datasource, Top N)` to `_CHANGEABLE`. These are datasource filters, which `tableau_remove_datasource_filter` can remove, so the error must not say that no tool can change them. Add them to the step's test cases.
+
+**Changes**:
+
+applied
+applied
+applied
+applied
+applied
