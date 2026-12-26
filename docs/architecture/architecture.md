@@ -137,7 +137,9 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   values a reply may show (user name hidden, paths cut to the file name); extract state; number
   of calculated fields
 - `sheet_refs.py`: the preview images in `<thumbnails>` that renaming and removing a worksheet
-  or dashboard update, and the one-line reply of those tools
+  or dashboard update
+- `replies.py`: the reply of a changing tool: `_reply` (head sentence and notes on one line),
+  `_also`, `_count`
 
 `schemas/` holds Tableau's published XSD files for the `.twb` format; only the tests use them so far
 (source, license and limits: `schemas/README.md`).
@@ -228,6 +230,10 @@ the free text of the docstring.
   without an `Error:` prefix; no `except Exception` turns exceptions into text. Unexpected
   exceptions propagate and are logged by the wrapper. A reply that reports the requested state
   already in place, a note, or an empty list is not an error.
+- A changing tool replies through `_reply`: one sentence with what changed and its name, then
+  only what the caller did not send and needs next (new ids, internal names, counts, side
+  effects, warnings). It never repeats inputs. Every new changing tool gets a case in
+  `tests/schema_cases` and a line in the reply snapshot.
 - The server reads and writes only inside `--project-dir`; temp folders and the `--log-file` file
   are the exceptions.
 - Paths that are only written into workbook XML (e.g. a connection's `filename`) are not checked.

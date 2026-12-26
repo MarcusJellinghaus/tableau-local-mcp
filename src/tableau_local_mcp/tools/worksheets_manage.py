@@ -15,12 +15,8 @@ from tableau_local_mcp.action_xml import (
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.dashboard_xml import _set_layout_title
 from tableau_local_mcp.models_common import WorkbookPath
-from tableau_local_mcp.sheet_refs import (
-    _count,
-    _remove_thumbnails,
-    _rename_thumbnails,
-    _reply,
-)
+from tableau_local_mcp.replies import _also, _count, _reply
+from tableau_local_mcp.sheet_refs import _remove_thumbnails, _rename_thumbnails
 from tableau_local_mcp.workbook_io import (
     _parse_workbook,
     _parse_workbook_for_edit,
@@ -115,7 +111,8 @@ async def tableau_rename_worksheet(params: RenameWorksheetInput) -> str:
         params: Contains filepath, old_name, and new_name.
 
     Returns:
-        str: One line naming what was updated besides the worksheet.
+        str: One line naming what was updated besides the worksheet, or
+        ``No change:`` when the worksheet already has the new name.
 
     Raises:
         ToolFailure: If the worksheet is not found; the message says why.
@@ -146,9 +143,8 @@ async def tableau_rename_worksheet(params: RenameWorksheetInput) -> str:
     new_name = _check_sheet_name(root, params.new_name, own=target_ws)
     _check_sheet_rename(root, old_name, new_name)
 
-    head = f"Renamed worksheet '{old_name}' → '{new_name}'"
     if new_name == old_name:
-        return _reply(head, "updated", [])
+        return _reply(f"No change: worksheet '{old_name}' already has this name.")
 
     # While the worksheet still has its old name: a dashboard of that name
     # keeps the old previews
@@ -176,14 +172,16 @@ async def tableau_rename_worksheet(params: RenameWorksheetInput) -> str:
     _store_workbook(params.filepath, tree)
 
     return _reply(
-        head,
-        "updated",
-        [
-            "window" if window_renamed else "",
-            "preview image" if preview else "",
-            _count(zones, "dashboard zone"),
-            _count(actions, "action"),
-        ],
+        f"Renamed worksheet '{old_name}' → '{new_name}'.",
+        _also(
+            "updated",
+            [
+                "window" if window_renamed else "",
+                "preview image" if preview else "",
+                _count(zones, "dashboard zone"),
+                _count(actions, "action"),
+            ],
+        ),
     )
 
 
@@ -309,14 +307,16 @@ async def tableau_remove_worksheet(params: RemoveWorksheetInput) -> str:
     _store_workbook(params.filepath, tree)
 
     return _reply(
-        f"Removed worksheet '{name}'",
-        "removed",
-        [
-            "window" if window_removed else "",
-            _count(zones, "dashboard zone"),
-            _count(actions, "action"),
-            preview,
-        ],
+        f"Removed worksheet '{name}'.",
+        _also(
+            "removed",
+            [
+                "window" if window_removed else "",
+                _count(zones, "dashboard zone"),
+                _count(actions, "action"),
+                preview,
+            ],
+        ),
     )
 
 

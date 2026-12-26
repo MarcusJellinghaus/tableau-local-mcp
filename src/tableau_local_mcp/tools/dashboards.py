@@ -24,12 +24,8 @@ from tableau_local_mcp.dashboard_xml import (
     _set_layout_title,
 )
 from tableau_local_mcp.models_common import WorkbookPath
-from tableau_local_mcp.sheet_refs import (
-    _count,
-    _remove_thumbnails,
-    _rename_thumbnails,
-    _reply,
-)
+from tableau_local_mcp.replies import _also, _count, _reply
+from tableau_local_mcp.sheet_refs import _remove_thumbnails, _rename_thumbnails
 from tableau_local_mcp.workbook_io import (
     _parse_workbook,
     _parse_workbook_for_edit,
@@ -451,7 +447,8 @@ async def tableau_rename_dashboard(params: RenameDashboardInput) -> str:
     """Rename a dashboard and its window, preview image and actions.
 
     Returns:
-        One line naming what was updated besides the dashboard.
+        One line naming what was updated besides the dashboard, or ``No change:``
+        when the dashboard already has the new name.
 
     Raises:
         ToolFailure: If the dashboard is not found; the message says why.
@@ -467,9 +464,8 @@ async def tableau_rename_dashboard(params: RenameDashboardInput) -> str:
     # The target is skipped, so a case variant of its own name stays allowed.
     new_name = _check_sheet_name(root, params.new_name, own=target)
 
-    head = f"Renamed dashboard '{old}' → '{new_name}'"
     if new_name == old:
-        return _reply(head, "updated", [])
+        return _reply(f"No change: dashboard '{old}' already has this name.")
 
     # While the dashboard still has its old name: a worksheet of that name
     # keeps the old previews
@@ -487,7 +483,10 @@ async def tableau_rename_dashboard(params: RenameDashboardInput) -> str:
 
     _store_workbook(params.filepath, tree)
     items = ["window" if window else "", "preview image" if preview else ""]
-    return _reply(head, "updated", [*items, _count(actions, "action")])
+    return _reply(
+        f"Renamed dashboard '{old}' → '{new_name}'.",
+        _also("updated", [*items, _count(actions, "action")]),
+    )
 
 
 class RemoveDashboardInput(BaseModel):
@@ -551,9 +550,11 @@ async def tableau_remove_dashboard(params: RemoveDashboardInput) -> str:
     preview = bool(_remove_thumbnails(root, [params.dashboard_name]))
 
     _store_workbook(params.filepath, tree)
-    head = f"Removed dashboard '{params.dashboard_name}'"
     items = ["window" if window else "", _count(actions, "action")]
-    return _reply(head, "removed", [*items, "preview image" if preview else ""])
+    return _reply(
+        f"Removed dashboard '{params.dashboard_name}'.",
+        _also("removed", [*items, "preview image" if preview else ""]),
+    )
 
 
 class ListDashboardsInput(BaseModel):

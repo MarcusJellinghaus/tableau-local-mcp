@@ -83,7 +83,7 @@ def test_name_of_other_dashboard_is_refused(workbook: Path) -> None:
 
 def test_own_name_is_allowed(workbook: Path) -> None:
     reply = _rename(workbook, "A", "A")
-    assert reply == "Renamed dashboard 'A' → 'A'. Not saved yet."
+    assert reply == "No change: dashboard 'A' already has this name."
     assert _names(workbook) == ["A", "B"]
 
 

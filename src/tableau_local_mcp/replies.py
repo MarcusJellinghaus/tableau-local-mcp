@@ -1,0 +1,38 @@
+"""The reply of a changing tool: one line of full sentences.
+
+Plain text helpers: the module imports nothing from the package.
+"""
+
+
+def _count(n: int, noun: str) -> str:
+    """Write a count with its noun, plural from 2 on.
+
+    Returns:
+        ``""`` for 0, ``"1 <noun>"`` for 1, ``"<n> <noun>s"`` otherwise.
+    """
+    if n == 0:
+        return ""
+    return f"{n} {noun}" if n == 1 else f"{n} {noun}s"
+
+
+def _also(label: str, items: list[str]) -> str:
+    """Name the side effects of a change in one sentence.
+
+    Empty items are left out.
+
+    Returns:
+        ``"Also <label>: <items>."``; ``""`` without a non-empty item.
+    """
+    shown = [item for item in items if item]
+    return f"Also {label}: {', '.join(shown)}." if shown else ""
+
+
+def _reply(head: str, *notes: str) -> str:
+    """Build the reply of a changing tool from its head sentence and notes.
+
+    Each part is a full sentence; empty parts are left out.
+
+    Returns:
+        The non-empty parts joined with one space.
+    """
+    return " ".join(part for part in (head, *notes) if part)

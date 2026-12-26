@@ -69,7 +69,6 @@ def _rename(path: Path, old: str, new: str) -> str:
         {"filepath": str(path), "old_name": old, "new_name": new}
     )
     reply: str = asyncio.run(tableau_rename_worksheet(params))
-    assert reply.startswith("Renamed worksheet"), reply
     return reply
 
 
@@ -78,7 +77,6 @@ def _remove(path: Path, name: str) -> str:
         {"filepath": str(path), "worksheet_name": name}
     )
     reply: str = asyncio.run(tableau_remove_worksheet(params))
-    assert reply.startswith("Removed worksheet"), reply
     return reply
 
 
@@ -128,7 +126,7 @@ def test_rename_renames_preview_of_sample(tmp_path: Path) -> None:
 def test_rename_to_same_name_changes_nothing(action_workbook: Path) -> None:
     _add_thumbnails(action_workbook, "Sheet 1", "Sheet 3")
     reply = _rename(action_workbook, "Sheet 1", "Sheet 1")
-    assert reply == "Renamed worksheet 'Sheet 1' → 'Sheet 1'. Not saved yet."
+    assert reply == "No change: worksheet 'Sheet 1' already has this name."
     assert _thumbnails(action_workbook) == ["Sheet 1", "Sheet 3"]
 
 
@@ -168,9 +166,7 @@ def test_rename_without_thumbnails_creates_none(action_workbook: Path) -> None:
 def test_reply_names_only_the_window(sheet_workbook: Callable[..., Path]) -> None:
     path = sheet_workbook(["Amount"], ["Region"])
     reply = _rename(path, "Sheet 1", "Sales")
-    assert reply == (
-        "Renamed worksheet 'Sheet 1' → 'Sales'. Also updated: window. Not saved yet."
-    )
+    assert reply == "Renamed worksheet 'Sheet 1' → 'Sales'. Also updated: window."
 
 
 def test_reply_names_everything_updated(action_workbook: Path) -> None:
@@ -179,7 +175,7 @@ def test_reply_names_everything_updated(action_workbook: Path) -> None:
     reply = _rename(action_workbook, "Sheet 1", "Sales")
     assert reply == (
         "Renamed worksheet 'Sheet 1' → 'Sales'. Also updated: window, preview image,"
-        " 1 dashboard zone, 1 action. Not saved yet."
+        " 1 dashboard zone, 1 action."
     )
 
 
@@ -206,7 +202,7 @@ def test_reply_counts_actions_not_references(action_workbook: Path) -> None:
     assert renamed_param is not None
     assert renamed_source.get("worksheet") == "Fourth"
     assert renamed_param.get("value") == "Fourth"
-    assert reply.endswith(" 1 action. Not saved yet."), reply
+    assert reply.endswith(" 1 action."), reply
 
 
 def test_duplicate_gives_copy_no_preview(action_workbook: Path) -> None:
@@ -235,9 +231,7 @@ def test_remove_deletes_preview_of_dashboard_with_the_sheet(
     _add_thumbnails(action_workbook, "Sheet 1", "Dash", "Sheet 3")
     reply = _remove(action_workbook, "Sheet 1")
     assert _thumbnails(action_workbook) == ["Sheet 3"]
-    assert reply.endswith(
-        "preview images of 'Sheet 1' and dashboard 'Dash'. Not saved yet."
-    ), reply
+    assert reply.endswith("preview images of 'Sheet 1' and dashboard 'Dash'."), reply
 
 
 def test_remove_deletes_only_the_dashboard_preview(action_workbook: Path) -> None:
@@ -318,13 +312,13 @@ def test_remove_reply_names_everything_removed(action_workbook: Path) -> None:
     reply = _remove(action_workbook, "Sheet 1")
     assert reply == (
         "Removed worksheet 'Sheet 1'. Also removed: window, 1 dashboard zone,"
-        " 1 action, preview images of 'Sheet 1' and dashboard 'Dash'. Not saved yet."
+        " 1 action, preview images of 'Sheet 1' and dashboard 'Dash'."
     )
 
 
 def test_remove_reply_names_only_the_window(action_workbook: Path) -> None:
     reply = _remove(action_workbook, "Sheet 4")
-    assert reply == "Removed worksheet 'Sheet 4'. Also removed: window. Not saved yet."
+    assert reply == "Removed worksheet 'Sheet 4'. Also removed: window."
 
 
 def _rename_dash(path: Path, old: str, new: str) -> str:
@@ -332,7 +326,6 @@ def _rename_dash(path: Path, old: str, new: str) -> str:
         {"filepath": str(path), "old_name": old, "new_name": new}
     )
     reply: str = asyncio.run(tableau_rename_dashboard(params))
-    assert reply.startswith("Renamed dashboard"), reply
     return reply
 
 
@@ -341,7 +334,6 @@ def _remove_dash(path: Path, name: str) -> str:
         {"filepath": str(path), "dashboard_name": name}
     )
     reply: str = asyncio.run(tableau_remove_dashboard(params))
-    assert reply.startswith("Removed dashboard"), reply
     return reply
 
 
@@ -369,15 +361,13 @@ def test_remove_dashboard_deletes_preview(action_workbook: Path) -> None:
     _add_thumbnails(action_workbook, "Dash", "Sheet 1")
     reply = _remove_dash(action_workbook, "Dash")
     assert _thumbnails(action_workbook) == ["Sheet 1"]
-    assert reply == (
-        "Removed dashboard 'Dash'. Also removed: window, preview image. Not saved yet."
-    )
+    assert reply == "Removed dashboard 'Dash'. Also removed: window, preview image."
 
 
 def test_rename_dashboard_to_same_name_changes_nothing(action_workbook: Path) -> None:
     _add_thumbnails(action_workbook, "Dash")
     reply = _rename_dash(action_workbook, "Dash", "Dash")
-    assert reply == "Renamed dashboard 'Dash' → 'Dash'. Not saved yet."
+    assert reply == "No change: dashboard 'Dash' already has this name."
     assert _thumbnails(action_workbook) == ["Dash"]
 
 
@@ -431,5 +421,5 @@ def test_rename_dashboard_reply_counts_actions(action_workbook: Path) -> None:
     reply = _rename_dash(action_workbook, "Dash", "Board")
     assert reply == (
         "Renamed dashboard 'Dash' → 'Board'. Also updated: window, preview image,"
-        " 1 action. Not saved yet."
+        " 1 action."
     )

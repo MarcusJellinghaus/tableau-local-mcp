@@ -12,11 +12,12 @@ from pathlib import Path
 
 import pytest
 from schema_cases.all_cases import CASES
+from schema_cases.reply_cases_sheets import REPLY_CASES_SHEETS
 from schema_cases.schema_case import ReplyCase, run_call, start_case
 
 SNAPSHOT = Path(__file__).parents[1] / "reply_snapshot.json"
 
-REPLY_CASES: list[ReplyCase] = []
+REPLY_CASES: list[ReplyCase] = [*REPLY_CASES_SHEETS]
 
 _GUID = re.compile(r"[0-9A-Fa-f]{32}")
 
