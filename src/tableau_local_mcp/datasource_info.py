@@ -5,6 +5,7 @@ shown, and of an absolute path only the file name.
 """
 
 import re
+from dataclasses import dataclass
 
 from lxml import etree
 
@@ -59,3 +60,88 @@ def _real_connections(ds: etree._Element) -> list[etree._Element]:
     if conn.get("class") != "federated":
         return [conn]
     return list(conn.findall("named-connections/named-connection/connection"))
+
+
+@dataclass(frozen=True)
+class ConnectionInfo:
+    """Allow-listed attributes of one real connection, as _shown_value lets a reply show them."""
+
+    cls: str
+    filename: str = ""
+    server: str = ""
+    port: str = ""
+    dbname: str = ""
+    friendly_name: str = ""  # server-ds-friendly-name
+    site: str = ""  # <repository-location site> of the datasource
+
+    @property
+    def kind(self) -> str:
+        """Where the data comes from: "published", "file", "database" or "other"."""
+        if self.cls == "sqlproxy":
+            return "published"
+        if self.filename:
+            return "file"
+        if self.server or self.dbname:
+            return "database"
+        return "other"
+
+
+@dataclass(frozen=True)
+class DatasourceInfo:
+    """What a datasource reads its data from, and how many calculated fields it holds."""
+
+    name: str
+    caption: str
+    connections: tuple[ConnectionInfo, ...]
+    extract: bool | None  # None: no <extract>; False: switched off
+    calculated_fields: int
+
+
+def _shown_attr(conn: etree._Element, attr: str) -> str:
+    """Return one attribute of a connection as _shown_value lets a reply show it.
+
+    Returns:
+        The shown value; "" when the attribute is missing.
+    """
+    return _shown_value(attr, conn.get(attr, ""))
+
+
+def _read_datasource(ds: etree._Element) -> DatasourceInfo:
+    """Read a top-level <datasource>; connection values only as _shown_value shows them.
+
+    Returns:
+        The datasource's name, caption, real connections, extract state and the number
+        of its own columns that hold a calculation.
+    """
+    repo = ds.find("repository-location")
+    site = repo.get("site", "") if repo is not None else ""
+    connections = tuple(
+        ConnectionInfo(
+            _shown_attr(conn, "class"),
+            _shown_attr(conn, "filename"),
+            _shown_attr(conn, "server"),
+            _shown_attr(conn, "port"),
+            _shown_attr(conn, "dbname"),
+            _shown_attr(conn, "server-ds-friendly-name"),
+            site,
+        )
+        for conn in _real_connections(ds)
+    )
+    ext = ds.find("extract")
+    extract = (
+        None
+        if ext is None
+        else ext.get("enabled", "true").lower() not in ("false", "0")
+    )
+    calculated = sum(
+        1
+        for col in ds.findall("column")
+        if col.find("calculation") is not None or col.get("calculation") is not None
+    )
+    return DatasourceInfo(
+        name=ds.get("name", ""),
+        caption=ds.get("caption", ""),
+        connections=connections,
+        extract=extract,
+        calculated_fields=calculated,
+    )

@@ -35,7 +35,8 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   mark types, table / pane child order, first pane, colour field and its palette encoding
 - `models_common.py`: input models and path types shared by several tools
 - `datasource_info.py`: what a datasource reads from: its real connections, and which connection
-  values a reply may show (user name hidden, paths cut to the file name)
+  values a reply may show (user name hidden, paths cut to the file name); extract state; number
+  of calculated fields
 
 `schemas/` holds Tableau's published XSD files for the `.twb` format; only the tests use them so far
 (source, license and limits: `schemas/README.md`).

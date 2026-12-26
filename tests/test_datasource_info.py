@@ -4,6 +4,9 @@ import pytest
 from lxml import etree
 
 from tableau_local_mcp.datasource_info import (
+    ConnectionInfo,
+    DatasourceInfo,
+    _read_datasource,
     _real_connections,
     _safe_path,
     _shown_value,
@@ -80,3 +83,44 @@ def test_real_connections_ignore_the_extract_connection() -> None:
     ds = _ds("<extract><connection class='hyper'/></extract>")
 
     assert _real_connections(ds) == []
+
+
+def test_read_datasource() -> None:
+    ds = etree.fromstring(
+        "<datasource caption='Sales' name='federated.x'>"
+        "<connection class='federated'><named-connections>"
+        "<named-connection name='a'><connection class='textscan' username='marker' "
+        "filename='C:\\Users\\marker\\a.csv'/></named-connection>"
+        "</named-connections></connection>"
+        "<column name='[Amount]'/>"
+        "<column name='[Double]'><calculation class='tableau' formula='[Amount]*2'/>"
+        "</column>"
+        "<column name='[Amount (bin)]'><calculation class='bin' formula='[Amount]' "
+        "size-parameter='[Parameters].[Parameter 1]'/></column>"
+        "<extract enabled='0'><connection class='hyper' dbname='x.hyper'/></extract>"
+        "</datasource>"
+    )
+
+    info = _read_datasource(ds)
+
+    assert info == DatasourceInfo(
+        name="federated.x",
+        caption="Sales",
+        connections=(ConnectionInfo(cls="textscan", filename="a.csv"),),
+        extract=False,
+        calculated_fields=2,
+    )
+
+
+@pytest.mark.parametrize(
+    ("conn", "kind"),
+    [
+        (ConnectionInfo(cls="sqlproxy", server="tableau", dbname="Sales"), "published"),
+        (ConnectionInfo(cls="textscan", filename="a.csv"), "file"),
+        (ConnectionInfo(cls="postgres", server="db"), "database"),
+        (ConnectionInfo(cls="hyper", dbname="x.hyper"), "database"),
+        (ConnectionInfo(cls="genericodbc"), "other"),
+    ],
+)
+def test_connection_kind(conn: ConnectionInfo, kind: str) -> None:
+    assert conn.kind == kind
