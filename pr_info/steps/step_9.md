@@ -68,6 +68,14 @@ SubElement(encs, tag, column=info["qualified_ref"]); _add_dependencies(view, ds,
 
 Reply as today, with the reference written.
 
+## Size
+
+`encodings.py` is at risk (summary, "600-line limit"); replacing the hand-written dependency
+block with `_add_dependencies` shrinks it. If the step would still push it past 600,
+`tableau_set_color_palette` with its input model moves to a new `tools/color_palette.py`
+(registered in `server.py`; step 10 rewrites it there), unless step 5's move was enough; the
+step says so.
+
 ## TESTS
 
 - Cases (`cases_marks.py`): one per type (color, size, label, detail, tooltip, shape) on

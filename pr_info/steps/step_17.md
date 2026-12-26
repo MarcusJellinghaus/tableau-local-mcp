@@ -36,6 +36,13 @@ col.set("default-format", "*" + format_string)
 
 Reply as today.
 
+## Size
+
+`formatting.py` is at risk (summary, "600-line limit"); this step shrinks
+`tableau_format_field`. If the file would still be past 600, `tableau_format_field` with its
+input model moves to a new `tools/formatting_field.py` (registered in `server.py`), unless step
+6 or 7 already moved it; the step says so. `workbook.py` stays below 600.
+
 ## TESTS
 
 - Cases: format Amount with `$#,##0`

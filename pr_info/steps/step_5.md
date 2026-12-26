@@ -46,6 +46,12 @@ hidden: remove match, then empty strip / edge
 Replies as today (`✅ Shown **color** legend on **Sheet 1**`). Tool description: shows or hides
 the legend card of a color, size or shape encoding.
 
+## Size
+
+`encodings.py` (467 lines) is at risk (summary, "600-line limit"). If the step would push it
+past 600, `tableau_set_legend` with its input model and private helpers moves to a new
+`tools/legend.py` (registered in `server.py`), and the step says so.
+
 ## TESTS
 
 - Cases: show colour legend (base "Sheet 1" has a colour encoding; xpath

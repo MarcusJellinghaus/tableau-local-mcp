@@ -54,8 +54,12 @@ def modifying_tools() -> dict[str, Callable[..., Any]]:
 
 ## HOW
 
-- Case files sit next to the test file; with pytest's default import mode the test imports them
-  as `import cases_worksheets` and `from schema_case import BASE_TWB, Case`.
+- Case files sit next to the test file (no `__init__.py`). Every import of them is
+  package-qualified: `from schema_cases import cases_worksheets` and
+  `from schema_cases.schema_case import BASE_TWB, Case`. mypy names test modules relative to
+  `tests/` (`mypy_path = ["src", "tests"]`, `explicit_package_bases`), and pytest has `tests/`
+  on `sys.path` through `tests/conftest.py`, so both resolve these names; bare
+  `import cases_worksheets` fails mypy.
 - `test_modifying_tools_do_not_use_the_cached_tree` uses the fixture: same assertions
   (`"_parse_workbook(" not in inspect.getsource(fn)`, `len(...) >= 63`).
 

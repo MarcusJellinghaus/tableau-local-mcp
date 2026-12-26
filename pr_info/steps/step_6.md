@@ -54,6 +54,13 @@ for element, attr, value, scope in formats:
 
 Reply lists the changes as today. Tool description: "Applies to the worksheet's table style."
 
+## Size
+
+`formatting.py` (500 lines) is at risk (summary, "600-line limit"). If the step would push it
+past 600, `tableau_format_field` with its input model moves to a new `tools/formatting_field.py`
+(registered in `server.py`; it doesn't use `_set_format`, which stays with `tableau_set_axis`
+and `tableau_set_worksheet_format`), and the step says so.
+
 ## TESTS
 
 - Cases: one per option (11), each with an xpath on

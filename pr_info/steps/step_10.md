@@ -81,7 +81,10 @@ Reply lists the changes as today.
 `analysis_visuals.py` (547 lines) is at risk (summary, "600-line limit"). It holds only
 `tableau_analyze_visuals`, so no tool can move out: if the palette reader would push it past 600,
 put the reader as a helper (e.g. `_palette_names(table)`) into `worksheet_xml.py` next to
-`_palette_encoding`, and say so here and in the commit. `encodings.py` stays well below 600.
+`_palette_encoding`, and say so here and in the commit. `encodings.py` (467 lines on main) is
+at risk too: if the step would push it past 600, `tableau_set_color_palette` with its input
+model and `_workbook_palette` move to a new `tools/color_palette.py` (registered in
+`server.py`), unless step 9 already moved them; the step says so.
 
 ## TESTS
 

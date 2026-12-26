@@ -71,7 +71,10 @@ writer and reader never disagree (e.g. `tableau_list_fields` with `tableau_forma
   with Amount, Region, Order Date and the calculated measure Profit Ratio; a Parameters
   datasource; worksheets "Sheet 1" and "Sheet 2" with windows; dashboard "Dash" showing
   "Sheet 1") and the `Case` dataclass.
-- `cases_<topic>.py`: lists of `Case`, one file per topic, each below 600 lines.
+- `cases_<topic>.py`: lists of `Case`, one file per topic, each below 600 lines. All imports
+  of these files are package-qualified (`from schema_cases import cases_look`,
+  `from schema_cases.schema_case import BASE_TWB, Case`), so mypy and pytest both resolve
+  them (step 2).
 - `test_schema_cases.py`: the one parametrised test over all case lists, the base-workbook
   validity test and (last step) the completeness test.
 
@@ -126,14 +129,15 @@ its names with the cases' tool names by equality.
 
 CI fails for a file above 600 lines. Files at risk (lines on main): `analysis_visuals.py` (547),
 `worksheets_create.py` (542), `worksheets_modify.py` (535), `filters_worksheet.py` (534),
-`parameters.py` (518), all under `src/tableau_local_mcp/tools/`.
+`parameters.py` (518), `formatting.py` (500), `encodings.py` (467), all under
+`src/tableau_local_mcp/tools/`.
 
 Rule: a step that would push one of them past 600 lines moves the new or touched code into a
 sibling module under `tools/`, and says so in that step's commit and in a line in the step file.
 Tool modules can't import each other (`tools-independent` contract), so what moves is whole
 tools (with their input models and private helpers), into a new module registered in the
 `server.py` tool import list; a helper that both modules need goes into a core module instead.
-The move uses `move_symbol`; the moved tool's tests move to the matching test file. Steps 10, 12, 16, 20 and 22-25 carry a note on this rule.
+The move uses `move_symbol`; the moved tool's tests move to the matching test file. Steps 5, 6, 7, 9, 10, 12, 16, 17, 20 and 22-25 carry a note on this rule.
 
 ## Steps
 

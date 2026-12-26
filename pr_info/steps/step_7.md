@@ -47,6 +47,12 @@ return value
 
 Error replies: `Error: Color 'red' must be #RRGGBB or #AARRGGBB, such as '#FF0000'.`
 
+## Size
+
+`formatting.py` is at risk (summary, "600-line limit"). If the step would push it past 600,
+`tableau_format_field` with its input model moves to a new `tools/formatting_field.py`
+(registered in `server.py`), unless step 6 already moved it; the step says so.
+
 ## TESTS
 
 - `tests/test_dashboard_xml.py`, `_check_color`: `#00000000` passes only with `alpha=True`; `zz`, `red` fail.
