@@ -63,6 +63,12 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 - `set_xml.py`: find sets, tell their form, read and write their members. It also holds
   `_change_members`, `_values`, `_line` and `_wrap_in_union`, which only `tableau_modify_set`
   uses: `tools/sets.py` is at the 600-line file-size limit
+- `formula_fields.py`: the fields a formula may use (`_known_fields`: own columns, raw connection
+  columns, `<group>` children and `<local-name>` entries, one per stored internal name), the
+  four-level matcher `_match` (exact caption, exact internal name, then both ignoring case) and
+  `_resolve_formula`, which writes every reference of a formula with its field's stored internal
+  name and raises `ToolFailure` for an unknown or ambiguous one. It reads `<group>` children
+  directly, because it sits beside `set_xml` and can't import it
 - `models_common.py`: input models and path types shared by several tools
 - `datasource_info.py`: what a datasource reads from: its real connections, and which connection
   values a reply may show (user name hidden, paths cut to the file name); extract state; number
@@ -78,7 +84,7 @@ Imports run one way: `server` → `tools` → core modules, `hyper_engine` → `
 `xml_helpers`, `action_xml` → `xml_helpers`, `action_describe` → `action_xml`, `worksheet_xml` →
 `xml_helpers`, `set_xml` → `xml_helpers` and `value_keys`, `field_columns` → `xml_helpers`,
 `dashboard_xml`, `dashboard_layout_xml`, `action_xml`, `worksheet_xml` and `field_columns` →
-`xml_order`, `xml_helpers` → `formula_text`.
+`xml_order`, `formula_fields` → `xml_helpers` and `formula_text`, `xml_helpers` → `formula_text`.
 Tool modules don't import `server` or each other. No core module imports `server` or `tools`.
 import-linter enforces these rules (`.importlinter`).
 
