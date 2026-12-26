@@ -100,8 +100,11 @@ dashboard, story, action, and a datasource's direct `<column>` and `<group>`. So
 field's `<column name='[Region]'>` is no reference to a set `[Region]`, and a set's
 `<group name='[Region]'>` is no use of the field `[Region]`.
 
-Read per element: every other attribute (`formula` and `expression` as formulas) and the
-element text, through `_chains` and `_resolve_chain`.
+Read per element: every other attribute and the element text, through `_chains` and
+`_resolve_chain`. Only real formulas are read with `formula=True`: the `formula` of a
+`<calculation>` and the `expression` of a `<groupfilter>`. Every other attribute,
+including a `<link expression='https://…'>` of a URL action, is plain text
+(`_CHAIN_RE`), so the `//` of `https://` is no comment start.
 
 ## ALGORITHM
 
@@ -132,6 +135,9 @@ Step 3 adds the owner check and the caption references.
   field captioned "Share of [Amount]" (no use of Amount).
 - Broken stored formula: the scan finishes and finds the names in it.
 - Percent-encoded action link.
+- A field referenced only in a URL action's link placeholder
+  (`https://example.com/?q=<[federated.x].[none:Region:nk]>`) is reported as a use of
+  kind action.
 - Roles: default sort describes, its `using` field a use; sheet colours and number
   format describe; folder and hierarchy are organised in.
 - The same field name in two datasources: only the asked one.
