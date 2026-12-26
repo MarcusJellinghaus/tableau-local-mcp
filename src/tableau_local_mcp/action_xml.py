@@ -12,6 +12,7 @@ from tableau_local_mcp.xml_order import (
     _ACTIONS_ORDER,
     _WORKBOOK_ORDER,
     _insert_in_order,
+    _zone_kind,
 )
 
 # Tags of the actions a workbook's own <actions> holds
@@ -41,8 +42,8 @@ def _dashboard_sheets(root: etree._Element, db: etree._Element) -> list[str]:
     """List the worksheets placed on a dashboard.
 
     Only the dashboard's own ``<zones>`` count, never those of ``devicelayouts``. A
-    zone counts when it has a name, no ``type-v2`` (filter cards and containers have
-    one) and its name is a worksheet of the workbook.
+    zone counts when it has a name, its kind (``_zone_kind``) is ``worksheet`` and
+    its name is a worksheet of the workbook.
 
     Returns:
         The worksheet names in dashboard order, without duplicates.
@@ -54,7 +55,7 @@ def _dashboard_sheets(root: etree._Element, db: etree._Element) -> list[str]:
     names = [
         zone.get("name", "")
         for zone in zones.iter("zone")
-        if zone.get("name") and zone.get("type-v2") is None
+        if zone.get("name") and _zone_kind(zone) == "worksheet"
     ]
     return list(dict.fromkeys(name for name in names if name in worksheets))
 

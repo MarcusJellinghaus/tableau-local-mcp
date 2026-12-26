@@ -36,7 +36,11 @@ from tableau_local_mcp.workbook_io import (
 )
 from tableau_local_mcp.worksheet_xml import _apply_hidden_titles
 from tableau_local_mcp.xml_helpers import _check_sheet_name
-from tableau_local_mcp.xml_order import _WORKBOOK_ORDER, _insert_in_order
+from tableau_local_mcp.xml_order import (
+    _WORKBOOK_ORDER,
+    _insert_in_order,
+    _zone_kind,
+)
 
 
 class DashboardZoneInput(BaseModel):
@@ -582,7 +586,7 @@ async def tableau_list_dashboards(params: ListDashboardsInput) -> str:
         h = size.get("maxheight", "?") if size is not None else "?"
         own_zones = db.find("zones")
         zones = list(own_zones.iter("zone")) if own_zones is not None else []
-        ws_zones = [z for z in zones if z.get("name") and not z.get("type-v2")]
+        ws_zones = [z for z in zones if _zone_kind(z) == "worksheet"]
         lines.append(
             f"- **{name}** ({w}×{h}, {len(ws_zones)} worksheet zones, {len(zones)} total zones)"
         )
