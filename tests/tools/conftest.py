@@ -1,10 +1,12 @@
 """Fixtures shared by the tool tests."""
 
 import asyncio
+import shutil
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from llm_test_setups import SAMPLE, _edit
 from sheet_name_clash import CLASH_TWB, WINDOW_ORDERS
 
 from tableau_local_mcp.tools.dashboards import (
@@ -15,6 +17,19 @@ from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
     tableau_create_worksheet,
 )
+
+
+@pytest.fixture
+def sample(tmp_path: Path) -> Callable[..., Path]:
+    """Factory: a 26.3 copy of the sample .twbx, with more (old, new) replacements."""
+
+    def _make(*replacements: tuple[str, str]) -> Path:
+        path = tmp_path / "demo.twbx"
+        shutil.copyfile(SAMPLE, path)
+        _edit(path, ("version='18.1'", "version='26.3'"), *replacements)
+        return path
+
+    return _make
 
 
 @pytest.fixture

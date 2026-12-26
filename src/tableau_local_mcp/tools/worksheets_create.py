@@ -432,7 +432,8 @@ async def tableau_duplicate_worksheet(params: DuplicateWorksheetInput) -> str:
             ws_sid.set("uuid", _new_uuid())
         source_ws.addnext(new_ws)
 
-        # The source's window is copied likewise; a source without one gets a full window
+        # The source's window is copied likewise; a source without one gets a full window.
+        # Only the source keeps "maximized": one maximized worksheet window per workbook.
         source_win = next(
             (
                 w
@@ -446,6 +447,8 @@ async def tableau_duplicate_worksheet(params: DuplicateWorksheetInput) -> str:
         else:
             new_win = copy.deepcopy(source_win)
             new_win.set("name", name)
+            if "maximized" in new_win.attrib:
+                del new_win.attrib["maximized"]
             if params.hidden:
                 new_win.set("hidden", "true")
             elif "hidden" in new_win.attrib:

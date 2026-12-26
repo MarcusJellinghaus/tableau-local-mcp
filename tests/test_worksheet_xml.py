@@ -121,6 +121,31 @@ def test_add_dependencies_writes_clean_column_for_raw_connection_column() -> Non
     assert instances[0].get("name") == "[none:Segment:nk]"
 
 
+def test_add_dependencies_writes_measure_column_for_raw_real_column() -> None:
+    """A real field only in the connection gets one measure column and a sum instance."""
+    deps = _deps_after_two_calls(
+        "<datasource name='federated.1'><connection class='textscan'>"
+        "<relation name='a.csv' table='[a#csv]' type='table'><columns>"
+        "<column datatype='real' name='Amount' ordinal='3'/>"
+        "</columns></relation></connection></datasource>",
+        "Amount",
+    )
+
+    columns = deps.findall("column")
+    assert len(columns) == 1
+    assert {str(k): str(v) for k, v in columns[0].attrib.items()} == {
+        "datatype": "real",
+        "name": "[Amount]",
+        "role": "measure",
+        "type": "quantitative",
+    }
+    instances = deps.findall("column-instance")
+    assert len(instances) == 1
+    assert instances[0].get("column") == "[Amount]"
+    assert instances[0].get("name") == "[sum:Amount:qk]"
+    assert instances[0].get("type") == "quantitative"
+
+
 def test_worksheet_window_returns_existing_window_unchanged() -> None:
     """A sheet that has a window gets that window back, untouched."""
     root = etree.fromstring(
