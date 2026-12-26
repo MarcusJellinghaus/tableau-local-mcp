@@ -33,6 +33,7 @@ from tableau_local_mcp.workbook_io import (
     _parse_workbook_for_edit,
     _store_workbook,
 )
+from tableau_local_mcp.worksheet_xml import _apply_hidden_titles
 from tableau_local_mcp.xml_helpers import _check_sheet_name
 from tableau_local_mcp.xml_order import _WORKBOOK_ORDER, _insert_in_order
 
@@ -117,7 +118,7 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
         dash.set("enable-sort-zone-taborder", "true")
 
         # Layout options (title)
-        if params.title and params.show_title:
+        if params.title:
             _set_layout_title(dash, params.title)
 
         # Style
@@ -265,8 +266,11 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
             simple_id = etree.SubElement(win, "simple-id")
             simple_id.set("uuid", "{" + str(uuid.uuid4()).upper() + "}")
 
+        _apply_hidden_titles(root, zones.iter("zone"))
         ws_list = ", ".join(wz.worksheet_name for wz in params.worksheets) or "none"
         notes = _edge_notes(zones.iter("zone"))
+        if params.title and not params.show_title:
+            notes = "Title saved, but not shown (show_title=false).\n\n" + notes
         _store_workbook(params.filepath, tree)
         return (
             f"✅ Created dashboard **{name}**\n\n"
@@ -379,6 +383,7 @@ async def tableau_modify_dashboard(params: ModifyDashboardInput) -> str:
                 params.add_ws_h,
                 {"name": params.add_worksheet},
             )
+            _apply_hidden_titles(root, [zone])
             notes = _edge_notes([zone])
             _add_viewpoint(root, params.dashboard_name, params.add_worksheet)
             new_id = zone.get("id")

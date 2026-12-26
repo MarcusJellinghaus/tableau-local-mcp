@@ -43,7 +43,8 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 - `action_describe.py`: what an action does (type, activation, sheets, URL, field mappings), for
   the listing tools
 - `worksheet_xml.py`: worksheet helpers shared by the worksheet tools: dependencies, window, uuid,
-  mark types, table / pane child order, first pane, colour field and its palette encoding
+  mark types, table / pane child order, first pane, colour field and its palette encoding, title
+  hiding
 - `models_common.py`: input models and path types shared by several tools
 - `datasource_info.py`: what a datasource reads from: its real connections, and which connection
   values a reply may show (user name hidden, paths cut to the file name); extract state; number

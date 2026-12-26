@@ -334,3 +334,112 @@ def test_zone_ids_are_unique(
     ids = [z.get("id") for z in _zones(dashboard_workbook)]
     assert len(ids) == 5
     assert len(set(ids)) == len(ids)
+
+
+@pytest.mark.parametrize(
+    ("layout", "message"),
+    [
+        (
+            {"type": "vert", "worksheets": []},
+            "Unknown key 'worksheets' in a vert node. Use: type, children, x, y, w, h.",
+        ),
+        (
+            {"type": "horz", "content": "x"},
+            "Unknown key 'content' in a horz node. Use: type, children, x, y, w, h.",
+        ),
+        (
+            {
+                "type": "vert",
+                "children": [
+                    {"type": "worksheet", "name": "Sheet 1", "title": "Sales"}
+                ],
+            },
+            "Unknown key 'title' in a worksheet node. Use: type, name, x, y, w, h.",
+        ),
+        (
+            {
+                "type": "vert",
+                "children": [
+                    {
+                        "type": "filter",
+                        "worksheet": "Sheet 1",
+                        "field": "Region",
+                        "name": "Region",
+                    }
+                ],
+            },
+            "Unknown key 'name' in a filter node."
+            " Use: type, worksheet, field, x, y, w, h.",
+        ),
+        (
+            {"type": "vert", "children": [{"type": "text", "content": "Sales"}]},
+            "Unknown key 'content' in a text node. Use: type, text, x, y, w, h.",
+        ),
+        (
+            {"type": "vert", "children": [{"type": "blank", "text": "Sales"}]},
+            "Unknown key 'text' in a blank node. Use: type, x, y, w, h.",
+        ),
+        (
+            {"worksheets": ["Sheet 1"]},
+            "Unknown key 'worksheets' in a vert node. Use: type, children, x, y, w, h.",
+        ),
+        (
+            {"type": "vert", "children": [{"type": "text", "content": "x", "w": -1}]},
+            "Unknown key 'content' in a text node. Use: type, text, x, y, w, h.",
+        ),
+    ],
+    ids=[
+        "vert",
+        "horz",
+        "worksheet",
+        "filter",
+        "text",
+        "blank",
+        "root_without_type",
+        "key_before_range",
+    ],
+)
+def test_unknown_node_key_is_an_error(
+    dashboard_workbook: Path,
+    run_tool: Callable[..., str],
+    layout: dict[str, Any],
+    message: str,
+) -> None:
+    _add_region_filter(dashboard_workbook, run_tool)
+    before = _workbook_bytes(dashboard_workbook)
+    reply = _build(dashboard_workbook, run_tool, layout)
+    assert reply == f"Error: {message}"
+    assert _workbook_bytes(dashboard_workbook) == before
+
+
+_MISSING = object()
+
+
+@pytest.mark.parametrize(
+    "text",
+    [_MISSING, None, [], {}, True, "", "  ", "<b></b>"],
+    ids=["missing", "none", "list", "dict", "bool", "empty", "blank", "only_tags"],
+)
+def test_text_node_without_visible_text_is_an_error(
+    dashboard_workbook: Path, run_tool: Callable[..., str], text: object
+) -> None:
+    node: dict[str, Any] = {"type": "text"}
+    if text is not _MISSING:
+        node["text"] = text
+    before = _workbook_bytes(dashboard_workbook)
+    reply = _build(dashboard_workbook, run_tool, {"type": "vert", "children": [node]})
+    assert reply == (
+        "Error: A text node needs 'text', a string or number;"
+        " for an empty area use type 'blank'."
+    )
+    assert _workbook_bytes(dashboard_workbook) == before
+
+
+def test_number_text_is_written_as_text(
+    dashboard_workbook: Path, run_tool: Callable[..., str]
+) -> None:
+    layout = {"type": "vert", "children": [{"type": "text", "text": 2026}]}
+    reply = _build(dashboard_workbook, run_tool, layout)
+    assert reply.startswith("Successfully"), reply
+    zone = _zones(dashboard_workbook)[1]
+    assert [run.text for run in zone.iter("run")] == ["2026"]

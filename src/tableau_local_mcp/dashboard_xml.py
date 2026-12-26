@@ -233,6 +233,15 @@ def _check_font(font_size: str | None, font_color: str | None) -> None:
         _check_color(font_color)
 
 
+def _has_text(text: str) -> bool:
+    """Tell whether text shows anything once <b>/<i> tags and whitespace are removed.
+
+    Returns:
+        True when visible characters remain, False otherwise.
+    """
+    return bool(_STYLE_TAG.sub("", text).strip())
+
+
 def _add_formatted_text(
     parent: etree._Element,
     text: str,
