@@ -16,3 +16,17 @@ tasks
 
 applied
 applied
+
+## Round 2 — 2026-12-26
+
+**Findings**:
+
+`pr_info/steps/step_1.md:72` — low — The test outline passes `_root(path).find("document-format-change-manifest")` straight to `etree.tostring`. `find` can return `None`, so strict mypy will reject this line as written. Bind the result and `assert ... is not None` before serializing, as line 68 already does for the "before" manifest.
+
+**Decisions**:
+
+dismiss
+
+**Changes**:
+
+dismiss
