@@ -25,9 +25,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 1: Right references and dependency columns for fields stored only in the connection — [step_1.md](./steps/step_1.md)
 
-- [ ] Implementation (tests + production code): `_field_column`, `_field_candidates`, `_resolve_field_full`, `_add_dependencies` (delete `_dependency_column`), architecture doc, new `tests/tools/test_sample_fields.py`
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (tests + production code): `_field_column`, `_field_candidates`, `_resolve_field_full`, `_add_dependencies` (delete `_dependency_column`), architecture doc, new `tests/tools/test_sample_fields.py`
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 2: `_find_column_in_ds` finds fields stored only in the connection; property tools stay "not found" — [step_2.md](./steps/step_2.md)
 

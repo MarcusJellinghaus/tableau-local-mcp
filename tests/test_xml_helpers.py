@@ -19,6 +19,7 @@ from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 from tableau_local_mcp.xml_helpers import (
     _check_sheet_name,
     _dependency_copies,
+    _field_column,
     _find_column_in_ds,
     _find_datasource,
     _find_ws_datasource,
@@ -154,6 +155,80 @@ def test_resolve_field_full_prefers_direct_column() -> None:
     info = _resolve_field_full("Sales", ds, "d")
     assert info is not None
     assert info["prefix"] == "sum"
+
+
+@pytest.mark.parametrize(
+    ("datatype", "role", "col_type"),
+    [
+        ("real", "measure", "quantitative"),
+        ("integer", "measure", "quantitative"),
+        ("date", "dimension", "ordinal"),
+        ("datetime", "dimension", "ordinal"),
+        ("string", "dimension", "nominal"),
+        ("boolean", "dimension", "nominal"),
+    ],
+)
+def test_field_column_role_and_type(datatype: str, role: str, col_type: str) -> None:
+    raw = etree.Element("column", datatype=datatype, name="F", ordinal="0")
+    col = _field_column(raw)
+    assert (col.get("role"), col.get("type")) == (role, col_type)
+
+
+def test_field_column_brackets_name_and_leaves_raw_unchanged() -> None:
+    raw = etree.fromstring("<column datatype='real' name='Size [cm]' ordinal='3'/>")
+    before = etree.tostring(raw)
+
+    col = _field_column(raw)
+
+    assert {str(k): str(v) for k, v in col.attrib.items()} == {
+        "datatype": "real",
+        "name": "[Size [cm]]]",
+        "role": "measure",
+        "type": "quantitative",
+    }
+    assert col.getparent() is None
+    assert etree.tostring(raw) == before
+
+
+_RAW_AMOUNT_DS = (
+    "<datasource name='d'><connection class='textscan'>"
+    "<relation name='a.csv' table='[a#csv]' type='table'><columns>"
+    "<column datatype='real' name='Amount' ordinal='3'/>"
+    "</columns></relation></connection></datasource>"
+)
+
+
+def test_resolve_field_full_raw_real_column_is_measure() -> None:
+    ds = etree.fromstring(_RAW_AMOUNT_DS)
+    before = etree.tostring(ds)
+
+    info = _resolve_field_full("Amount", ds, "d")
+
+    assert info is not None
+    assert info["qualified_name"] == "[sum:Amount:qk]"
+    assert info["internal_name"] == "Amount"
+    assert info["column_elem"].get("role") == "measure"
+    assert info["column_elem"].getparent() is None
+    assert etree.tostring(ds) == before
+
+
+def test_resolve_field_full_prefers_nested_column_with_role_over_raw() -> None:
+    ds = etree.fromstring(
+        "<datasource name='d'>"
+        "<connection><relation><columns>"
+        "<column datatype='string' name='Amount' ordinal='0'/>"
+        "</columns></relation></connection>"
+        "<object-graph><column datatype='real' name='[Amount]' role='measure'"
+        " type='quantitative'/></object-graph>"
+        "</datasource>"
+    )
+    nested = ds.find("object-graph/column")
+
+    info = _resolve_field_full("Amount", ds, "d")
+
+    assert info is not None
+    assert info["column_elem"] is nested
+    assert info["qualified_name"] == "[sum:Amount:qk]"
 
 
 def test_find_column_in_ds_ignore_case() -> None:

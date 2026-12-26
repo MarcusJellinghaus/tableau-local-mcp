@@ -95,6 +95,32 @@ def _own_columns(ds: etree._Element) -> list[etree._Element]:
     ]
 
 
+def _field_column(raw: etree._Element) -> etree._Element:
+    """Return a new, detached <column> for a column without a role (a raw connection column).
+
+    Returns:
+        The column with role and type from the datatype; ``raw`` stays unchanged.
+    """
+    datatype = raw.get("datatype", "string")
+    measure = datatype in ("real", "integer")
+    role = "measure" if measure else "dimension"
+    ordinal = datatype in ("date", "datetime")
+    col_type = "quantitative" if measure else "ordinal" if ordinal else "nominal"
+    name = "[" + raw.get("name", "").replace("]", "]]") + "]"
+    attrib = {"datatype": datatype, "name": name, "role": role, "type": col_type}
+    return etree.Element("column", attrib)
+
+
+def _field_candidates(ds: etree._Element) -> list[etree._Element]:
+    """Return the columns the field lookups search: those with a role, then the raw ones.
+
+    Returns:
+        Direct, then nested own columns (no <datasource-dependencies> copies), in that order.
+    """
+    cols = ds.findall("column") + _own_columns(ds)
+    return [c for c in cols if c.get("role")] + [c for c in cols if not c.get("role")]
+
+
 def _check_sheet_name(
     root: etree._Element, name: str, own: etree._Element | None = None
 ) -> str:
@@ -204,70 +230,60 @@ def _resolve_field_full(
     if not clean:
         return None
 
-    explicit_prefix = None
-    explicit_suffix = None
-
-    # Try parsing explicit formatting like prefix:name:suffix
-    # e.g., qr:Order Date:ok
+    explicit_prefix: str | None = None
+    explicit_suffix: str | None = None
+    # An explicit prefix:name:suffix, e.g. qr:Order Date:ok
     parts = clean.split(":")
     if len(parts) == 3:
-        explicit_prefix = parts[0]
-        clean = parts[1]
-        explicit_suffix = parts[2]
-
-    # Strip " (Custom SQL Query)" for robust matching
+        explicit_prefix, clean, explicit_suffix = parts
+    # Matched without " (Custom SQL Query)"
     clean = clean.replace(" (Custom SQL Query)", "")
 
-    # Direct columns first: the connection holds raw columns without role or type.
-    # Never the copies of other datasources' fields in <datasource-dependencies>.
-    columns = ds_elem.findall("column") + _own_columns(ds_elem)
+    # Columns with a role first, then the raw connection columns (matched by their
+    # name as it stands and replaced by a complete new column)
+    columns = _field_candidates(ds_elem)
 
     # Search: caption first, then internal name
     for match_by in ("caption", "internal"):
         for col in columns:
             caption = col.get("caption", "").replace(" (Custom SQL Query)", "")
             name = col.get("name", "")
-            internal = name.strip("[]").replace(" (Custom SQL Query)", "")
+            internal = (name.strip("[]") if col.get("role") else name).replace(
+                " (Custom SQL Query)", ""
+            )
 
             if match_by == "caption" and caption.lower() != clean.lower():
                 continue
             if match_by == "internal" and internal.lower() != clean.lower():
                 continue
 
-            role = col.get("role", "dimension")
-            col_type = col.get("type", "nominal")
-            has_calc = col.find(".//calculation") is not None
+            field = col if col.get("role") else _field_column(col)
+            name = field.get("name", "")
+            has_calc = field.find(".//calculation") is not None
 
-            # Determine qualifier
-            prefix = explicit_prefix
-            suffix = explicit_suffix
-
+            # Qualifier from the role and type, unless given explicitly
+            prefix, suffix = explicit_prefix, explicit_suffix
             if not prefix or not suffix:
-                if role == "measure":
+                if field.get("role", "dimension") == "measure":
                     prefix = prefix or ("usr" if has_calc else "sum")
                     suffix = suffix or "qk"
                 else:
+                    ordinal = field.get("type", "nominal") == "ordinal"
                     prefix = prefix or "none"
-                    suffix = suffix or ("ok" if col_type == "ordinal" else "nk")
+                    suffix = suffix or ("ok" if ordinal else "nk")
 
             qualified_name = f"[{prefix}:{name.strip('[]')}:{suffix}]"
-            full_ref = f"[{ds_name}].{qualified_name}"
-            derivation = _PREFIX_TO_DERIVATION.get(prefix, "None")
-            ci_type = (
-                "quantitative"
-                if suffix == "qk"
-                else ("ordinal" if suffix == "ok" else "nominal")
-            )
-
             return {
-                "qualified_ref": full_ref,
+                "qualified_ref": f"[{ds_name}].{qualified_name}",
                 "qualified_name": qualified_name,
-                "column_elem": col,
+                "column_elem": field,
                 "internal_name": internal,
                 "prefix": prefix,
                 "suffix": suffix,
-                "derivation": derivation,
-                "ci_type": ci_type,
+                "derivation": _PREFIX_TO_DERIVATION.get(prefix, "None"),
+                "ci_type": {"qk": "quantitative", "ok": "ordinal"}.get(
+                    suffix, "nominal"
+                ),
             }
 
     return None

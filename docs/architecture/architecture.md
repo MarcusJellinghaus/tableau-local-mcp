@@ -26,8 +26,10 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 - `hyper_engine.py`: the Hyper process and `.hyper` extract paths
 - `xml_helpers.py`: shared XML lookups, `_own_columns` (a datasource's columns without the copies in
   `<datasource-dependencies>`), `_dependency_copies` (the copies of a field in every
-  `<datasource-dependencies>`, without story-point deltas), the field matcher `_ref_matches_field`
-  and the sheet name check `_check_sheet_name`
+  `<datasource-dependencies>`, without story-point deltas), `_field_candidates` (the search order
+  of the field lookups: columns with a role, then the raw connection columns), `_field_column` (a
+  complete column, role and type from the datatype, for a raw connection column), the field
+  matcher `_ref_matches_field` and the sheet name check `_check_sheet_name`
 - `xml_order.py`: Tableau's child element order of a datasource, workbook, `<actions>` and
   dashboard, the tags before a filter or sort in a `<view>` (`_VIEW_PRECEDING`, `_SORT_TAGS`), the
   insert helpers `_insert_in_order`, `_insert_in_ds_order` and `_insert_after_last`, and the

@@ -60,8 +60,9 @@ def _resolve_field_ref(simple_name: str, root: etree._Element) -> str:
     """Resolve a simple field name like '<FieldName>' to fully-qualified Tableau reference.
 
     Each top-level datasource except Parameters is searched in document order with
-    ``_resolve_field_full``: direct columns first, captions before internal names,
-    never the copies of other datasources' fields. An unknown name is returned
+    ``_resolve_field_full``: columns with a role first, then the raw connection
+    columns, captions before internal names, never the copies of other
+    datasources' fields. An unknown name is returned
     unchanged.
 
     Qualifier key:
