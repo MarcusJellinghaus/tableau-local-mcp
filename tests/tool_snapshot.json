@@ -1788,6 +1788,9 @@
             "filepath": {
               "minLength": 1,
               "type": "string"
+            },
+            "name": {
+              "type": "string"
             }
           },
           "required": [
@@ -1892,6 +1895,9 @@
             },
             "filepath": {
               "minLength": 1,
+              "type": "string"
+            },
+            "name": {
               "type": "string"
             }
           },
@@ -2038,6 +2044,9 @@
             },
             "filepath": {
               "minLength": 1,
+              "type": "string"
+            },
+            "name": {
               "type": "string"
             }
           },

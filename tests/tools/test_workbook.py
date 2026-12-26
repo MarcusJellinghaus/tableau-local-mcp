@@ -303,8 +303,15 @@ def test_structure_hides_secrets_and_user_folders(
     assert "marker" not in reply, reply
 
 
-def _amount_row(reply: str) -> str:
-    return next(line for line in reply.splitlines() if "| Amount |" in line)
+def _amount_details(run_tool: Callable[..., str], path: Path) -> str:
+    reply = run_tool(
+        wb.tableau_list_fields,
+        DatasourceSelector,
+        filepath=str(path),
+        datasource_name="Sales",
+        name="Amount",
+    )
+    return next(line for line in reply.splitlines() if line.startswith("Amount:"))
 
 
 def test_list_fields_shows_the_format_written_by_format_field(
@@ -320,14 +327,9 @@ def test_list_fields_shows_the_format_written_by_format_field(
         format_string="$#,##0",
     )
 
-    reply = run_tool(
-        wb.tableau_list_fields,
-        DatasourceSelector,
-        filepath=str(path),
-        datasource_name="Sales",
-    )
+    details = _amount_details(run_tool, path)
 
-    assert _amount_row(reply).endswith("| `$#,##0` |"), reply
+    assert details.endswith(", format $#,##0"), details
 
 
 def test_list_fields_reads_the_format_child_of_older_workbooks(
@@ -345,14 +347,9 @@ def test_list_fields_reads_the_format_child_of_older_workbooks(
     assert old_column in twb
     path = write_twb(twb)
 
-    reply = run_tool(
-        wb.tableau_list_fields,
-        DatasourceSelector,
-        filepath=str(path),
-        datasource_name="Sales",
-    )
+    details = _amount_details(run_tool, path)
 
-    assert _amount_row(reply).endswith("| `0.0%` |"), reply
+    assert details.endswith(", format 0.0%"), details
 
 
 def test_list_fields_skips_copies_and_keeps_connection_columns(
@@ -367,19 +364,14 @@ def test_list_fields_skips_copies_and_keeps_connection_columns(
         datasource_name="Sales",
     )
 
-    rows = [line for line in reply.splitlines() if line.startswith("| ")]
-    names = [row.split(" | ")[1] for row in rows[1:]]  # rows[0] is the header
-    assert names == [
-        "Amount",
-        "Region",
-        "Order Date",
-        "Profit Ratio",
-        "Units",
-        "Quantity",
-        "Profit Ratio",
-        "Segment",
+    assert reply.splitlines() == [
+        "Sales: 8 fields",
+        "measures, real (3): Amount, Units, Profit Ratio [Profit Ratio]",
+        "dimensions, string (2): Region, Segment",
+        "dimensions, date (1): Order Date",
+        "calculated measures, real (1): Profit Ratio [Calculation_1]",
+        "measures, integer (1): Quantity",
     ], reply
-    assert reply.endswith("**Total fields:** 8"), reply
     assert "Threshold" not in reply, reply
     assert "Goal" not in reply, reply
 

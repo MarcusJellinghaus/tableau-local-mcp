@@ -1,8 +1,12 @@
-"""Tests for the column the field property tools write on."""
+"""Tests for a datasource's fields, their labels, and the column the field property tools write on."""
 
 from lxml import etree
 
-from tableau_local_mcp.field_columns import _editable_column
+from tableau_local_mcp.field_columns import (
+    _datasource_fields,
+    _editable_column,
+    _field_labels,
+)
 
 _DS = (
     "<datasource name='d'>"
@@ -68,3 +72,32 @@ def test_editable_column_creates_one_column_for_raw_field() -> None:
     assert instance is not None
     assert ds.index(new) == ds.index(instance) - 1
     assert etree.tostring(connection) == connection_before
+
+
+def test_datasource_fields_prefers_own_column_and_keeps_raw_ones() -> None:
+    fields = _datasource_fields(etree.fromstring(_DS))
+
+    assert list(fields) == ["Region", "Amount"]
+    assert fields["Region"].get("caption") == "Region"
+    assert fields["Amount"].get("role") == "measure"
+
+
+def test_field_labels_tell_equal_captions_apart() -> None:
+    ds = etree.fromstring(
+        "<datasource name='d'>"
+        "<column caption='Profit' datatype='real' name='[Profit]' role='measure'/>"
+        "<column caption='Profit' datatype='real' name='[Calculation_1]' role='measure'>"
+        "<calculation class='tableau' formula='1'/></column>"
+        "<column caption='Region' datatype='string' name='[Region]' role='dimension'/>"
+        "<column datatype='string' name='[Segment]' role='dimension'/>"
+        "</datasource>"
+    )
+
+    labels = _field_labels(_datasource_fields(ds))
+
+    assert labels == {
+        "Profit": "Profit [Profit]",
+        "Calculation_1": "Profit [Calculation_1]",
+        "Region": "Region",
+        "Segment": "Segment",
+    }

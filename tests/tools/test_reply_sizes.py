@@ -1,0 +1,40 @@
+"""Size budget of each reading tool's reply on the shared synthetic workbook.
+
+A budget is the size the reply had when the tool was made compact, plus about 10 %,
+so a reply that grows again fails here.
+"""
+
+from collections.abc import Callable, Coroutine
+from pathlib import Path
+from typing import Any
+
+import pytest
+from compact_workbook import build_compact_workbook
+from pydantic import BaseModel
+
+from tableau_local_mcp.models_common import DatasourceSelector
+from tableau_local_mcp.tools import workbook
+
+Tool = Callable[[Any], Coroutine[Any, Any, str]]
+
+# tool name -> (tool, input model, fields beside filepath, budget in characters)
+BUDGETS: dict[str, tuple[Tool, type[BaseModel], dict[str, Any], int]] = {
+    "tableau_list_fields": (
+        workbook.tableau_list_fields,
+        DatasourceSelector,
+        {},
+        4_500,
+    ),
+}
+
+
+@pytest.mark.parametrize("name", list(BUDGETS))
+def test_reply_within_budget(
+    name: str, tmp_path: Path, run_tool: Callable[..., str]
+) -> None:
+    tool, model, fields, budget = BUDGETS[name]
+    path = build_compact_workbook(tmp_path / "compact.twb")
+
+    reply = run_tool(tool, model, filepath=str(path), **fields)
+
+    assert len(reply) <= budget, (len(reply), reply)
