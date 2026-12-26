@@ -68,8 +68,11 @@ return n
 ```
 
 Only an action that referenced the removed sheet (a side non-empty before the removal and empty
-after) is removed; an action whose side was already empty, such as a `nav-action` targeting a
-dashboard with no worksheet zones, is left alone. `None` means the side isn't expressed in sheets
+after) is removed; an action whose side was already empty is left alone. A `nav-action` whose
+`target` param names an existing dashboard has that dashboard as its target (`_action_sheets`,
+Step 5), so its target side stays non-empty while the dashboard exists, even when the dashboard
+has no worksheet zones or loses its last worksheet; only a missing target sheet or dashboard
+removes it. `None` means the side isn't expressed in sheets
 (URL actions have no targets, edit-parameter actions no target param) and never removes an action.
 The rule covers: the source worksheet was the removed sheet, the `target` param named it, a
 dashboard source whose other sheets are all in `exclude-sheet`, and an `exclude` that covers all
@@ -101,6 +104,8 @@ Helpers return `int`; reply formats unchanged apart from the counts.
   actions; `schema_errors == []`.
 - remove an unrelated worksheet: a hand-written `nav-action` from `Sheet 1` whose `target` param
   names a dashboard with no worksheet zones survives and is not counted.
+- remove the only worksheet of dashboard `D2`: a hand-written `nav-action` from `Sheet 1` whose
+  `target` param names `D2` survives, and the reply does not count it as a removed action.
 - rename and remove of `exclude` items for `nav-action`, `edit-group-action` and
   `edit-parameter-action` work in `params/param`, not only in `command/param`.
 

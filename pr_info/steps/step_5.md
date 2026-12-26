@@ -35,7 +35,8 @@ def _exclude_items(action: etree._Element) -> list[str]:
 
 def _action_sheets(root: etree._Element, action: etree._Element
                    ) -> tuple[list[str] | None, list[str] | None]:
-    """(sources, targets) as existing worksheet names; None for a side the action doesn't
+    """(sources, targets) as existing worksheet names, except that a nav-action's target param
+    naming an existing dashboard yields that dashboard's name; None for a side the action doesn't
     express in sheets (no worksheet/dashboard source; no target param and no <target>)."""
 
 def _link_mappings(action: etree._Element) -> list[tuple[str, str]]:
@@ -66,7 +67,9 @@ worksheets = names of ./worksheets/worksheet; dashboards = {name: db} of ./dashb
 src = action.find("source"): worksheet attr -> [it] if it exists else []; dashboard attr ->
       _dashboard_sheets(db) minus exclude-sheet names ([] if the dashboard is missing); else None
 targets = None if no target param and no <target>; else for each target param value:
-      dashboard -> _dashboard_sheets(db) minus _exclude_items; worksheet -> [it]; missing -> []
+      dashboard -> for a nav-action [the dashboard name] (it navigates to the dashboard itself),
+                   else _dashboard_sheets(db) minus _exclude_items;
+      worksheet -> [it]; missing -> []
       plus <target worksheet=…> that exist (and <target dashboard=…> as a dashboard)
 return src, deduplicated targets
 ```
