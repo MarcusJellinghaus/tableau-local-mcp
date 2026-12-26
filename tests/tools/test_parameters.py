@@ -1,4 +1,4 @@
-"""tableau_modify_parameter: switching between list and range, and updating the copies."""
+"""The parameter tools: failures, switching between list and range, updating the copies."""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -6,9 +6,12 @@ from typing import Any
 
 import pytest
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
+from pydantic import BaseModel
 from schema_cases.schema_case import BASE_TWB, parameter_copies
 
 from tableau_local_mcp import state
+from tableau_local_mcp.models_common import ReadWorkbookInput
 from tableau_local_mcp.tools import parameters
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 from tableau_local_mcp.xml_helpers import _dependency_copies
@@ -37,7 +40,7 @@ def test_range_to_list_drops_the_range(
         new_allowed_values=["10", "20"],
     )
 
-    assert not reply.startswith("Error"), reply
+    assert reply.startswith("Modified parameter 'Threshold'"), reply
     col = _threshold(path)
     assert col.find("range") is None
     assert [m.get("value") for m in col.iterfind("members/member")] == ["10", "20"]
@@ -59,7 +62,7 @@ def test_list_to_range_drops_the_members(
             param_name="Threshold",
             **args,
         )
-        assert not reply.startswith("Error"), reply
+        assert reply.startswith("Modified parameter 'Threshold'"), reply
 
     col = _threshold(path)
     assert col.find("members") is None
@@ -73,28 +76,101 @@ def test_list_values_and_range_bounds_at_once_are_an_error(
     path = write_twb(BASE_TWB)
     before = etree.tostring(_parse_workbook(str(path)))
 
-    reply = run_tool(
-        parameters.tableau_modify_parameter,
-        parameters.ModifyParameterInput,
-        filepath=str(path),
-        param_name="Threshold",
-        new_allowed_values=["10"],
-        new_max="50",
-    )
+    with pytest.raises(
+        ToolFailure, match="^Give either list values or range bounds, not both.$"
+    ):
+        run_tool(
+            parameters.tableau_modify_parameter,
+            parameters.ModifyParameterInput,
+            filepath=str(path),
+            param_name="Threshold",
+            new_allowed_values=["10"],
+            new_max="50",
+        )
 
-    assert reply == "Error: Give either list values or range bounds, not both."
     assert etree.tostring(_parse_workbook(str(path))) == before
 
 
-def _modify(run_tool: RunTool, path: Path, **args: Any) -> str:
+_REMOVE = (parameters.tableau_remove_parameter, parameters.RemoveParameterInput)
+_MODIFY = (parameters.tableau_modify_parameter, parameters.ModifyParameterInput)
+
+
+@pytest.mark.parametrize(
+    ("tool", "args"),
+    [(_REMOVE, {}), (_MODIFY, {"new_value": "1"})],
+    ids=["remove", "modify"],
+)
+def test_workbook_without_parameters_is_an_error(
+    twb_path: Path,
+    run_tool: RunTool,
+    tool: tuple[Any, type[BaseModel]],
+    args: dict[str, Any],
+) -> None:
+    with pytest.raises(ToolFailure, match="^No parameters found in this workbook.$"):
+        run_tool(*tool, filepath=str(twb_path), param_name="Threshold", **args)
+
+
+def test_list_without_parameters_is_a_normal_reply(
+    twb_path: Path, run_tool: RunTool
+) -> None:
     reply = run_tool(
-        parameters.tableau_modify_parameter,
-        parameters.ModifyParameterInput,
-        filepath=str(path),
-        param_name="Threshold",
-        **args,
+        parameters.tableau_list_parameters,
+        ReadWorkbookInput,
+        filepath=str(twb_path),
     )
-    assert not reply.startswith("Error"), reply
+
+    assert reply == "No parameters found in this workbook."
+
+
+@pytest.mark.parametrize(
+    ("tool", "args"),
+    [(_REMOVE, {}), (_MODIFY, {"new_value": "1"})],
+    ids=["remove", "modify"],
+)
+def test_unknown_parameter_is_an_error_and_changes_nothing(
+    write_twb: Callable[[str], Path],
+    run_tool: RunTool,
+    tool: tuple[Any, type[BaseModel]],
+    args: dict[str, Any],
+) -> None:
+    path = write_twb(BASE_TWB)
+    before = etree.tostring(_parse_workbook(str(path)))
+
+    with pytest.raises(
+        ToolFailure, match="^Parameter 'Nope' not found. Available: Threshold$"
+    ):
+        run_tool(*tool, filepath=str(path), param_name="Nope", **args)
+
+    assert etree.tostring(state.context.workbooks[_check_path(str(path))]) == before
+
+
+def test_modify_without_changes_is_an_error(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(BASE_TWB)
+
+    with pytest.raises(ToolFailure, match="^No changes specified"):
+        run_tool(*_MODIFY, filepath=str(path), param_name="Threshold")
+
+
+def test_used_parameter_name_is_an_error(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(BASE_TWB)
+
+    with pytest.raises(ToolFailure, match="^Parameter 'threshold' already exists.$"):
+        run_tool(
+            parameters.tableau_add_parameter,
+            parameters.AddParameterInput,
+            filepath=str(path),
+            param_name="threshold",
+            current_value="1",
+        )
+
+
+def _modify(run_tool: RunTool, path: Path, **args: Any) -> str:
+    reply = run_tool(*_MODIFY, filepath=str(path), param_name="Threshold", **args)
+    assert reply.startswith("Modified parameter 'Threshold'"), reply
     return reply
 
 

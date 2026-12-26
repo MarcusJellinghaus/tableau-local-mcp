@@ -39,6 +39,8 @@ EXTRA_ARGS: dict[str, dict[str, Any]] = {
     "tableau_modify_set": {"set_name": "S", "add_members": ["East"]},
     "tableau_add_calculated_field": {"formula": "1"},
     "tableau_add_table_calculation": {"formula": "1"},
+    "tableau_add_group": {"groups": {}},
+    "tableau_add_bin": {"bin_size": 10},
 }
 
 

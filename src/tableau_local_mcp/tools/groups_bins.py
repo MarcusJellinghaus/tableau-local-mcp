@@ -1,9 +1,11 @@
 """MCP tools that add custom groups and numeric bins to a datasource."""
 
+import math
 from typing import Any
 
 from lxml import etree
 from mcp.types import ToolAnnotations
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
@@ -82,55 +84,65 @@ async def tableau_add_group(params: AddGroupInput) -> str:
 
     Returns:
         str: Confirmation with group details.
-    """
-    try:
-        tree = _parse_workbook_for_edit(params.filepath)
-        ds, ds_caption = _find_datasource(tree, params.datasource_name)
 
-        src_col = _find_column_in_ds(ds, params.field_name, ignore_case=True)
-        if src_col is None:
-            return (
-                f"Error: Field '{params.field_name}' not found in datasource "
-                f"'{ds_caption}'."
+    Raises:
+        ToolFailure: If the members, the field or the name don't fit; the message
+            says why.
+    """
+    for group_label, members in params.groups.items():
+        if not isinstance(members, list) or not all(
+            isinstance(member, str) for member in members
+        ):
+            raise ToolFailure(
+                f"Members of group '{group_label}' must be a list of text, "
+                f"e.g. ['East', 'West']."
             )
 
-        for col in ds.findall("column"):
-            if col.get("caption", "").lower() == params.group_name.lower():
-                return f"Error: A group named '{params.group_name}' already exists in '{ds_caption}'."
+    tree = _parse_workbook_for_edit(params.filepath)
+    ds, ds_caption = _find_datasource(tree, params.datasource_name)
 
-        # A group is a <column> whose categorical-bin calculation maps each
-        # member of the source field to its group label; no <group> element.
-        col_elem = _insert_in_ds_order(ds, "column")
-        col_elem.set("caption", params.group_name)
-        col_elem.set("datatype", "string")
-        col_elem.set("name", f"[{params.group_name}]")
-        col_elem.set("role", "dimension")
-        col_elem.set("type", "nominal")
-
-        calc_elem = etree.SubElement(col_elem, "calculation")
-        calc_elem.set("class", "categorical-bin")
-        calc_elem.set("column", src_col.get("name", ""))
-        calc_elem.set("new-bin", "true")
-
-        for group_label, members in params.groups.items():
-            bin_elem = etree.SubElement(calc_elem, "bin", value=f'"{group_label}"')
-            for member_val in members:
-                etree.SubElement(bin_elem, "value").text = f'"{member_val}"'
-
-        summary = ", ".join(
-            f"{label} ({len(members)})" for label, members in params.groups.items()
-        )
-        _store_workbook(params.filepath, tree)
-        return (
-            f"Successfully added group to datasource '{ds_caption}':\n\n"
-            f"- **Name:** {params.group_name}\n"
-            f"- **Field:** {_caption(src_col)}\n"
-            f"- **Groups:** {summary}\n\n"
-            f"**Important:** Call `tableau_save_workbook` to persist."
+    src_col = _find_column_in_ds(ds, params.field_name, ignore_case=True)
+    if src_col is None:
+        raise ToolFailure(
+            f"Field '{params.field_name}' not found in datasource '{ds_caption}'."
         )
 
-    except Exception as e:
-        return f"Error adding group: {type(e).__name__}: {e}"
+    for col in ds.findall("column"):
+        if col.get("caption", "").lower() == params.group_name.lower():
+            raise ToolFailure(
+                f"A group named '{params.group_name}' already exists in '{ds_caption}'."
+            )
+
+    # A group is a <column> whose categorical-bin calculation maps each
+    # member of the source field to its group label; no <group> element.
+    col_elem = _insert_in_ds_order(ds, "column")
+    col_elem.set("caption", params.group_name)
+    col_elem.set("datatype", "string")
+    col_elem.set("name", f"[{params.group_name}]")
+    col_elem.set("role", "dimension")
+    col_elem.set("type", "nominal")
+
+    calc_elem = etree.SubElement(col_elem, "calculation")
+    calc_elem.set("class", "categorical-bin")
+    calc_elem.set("column", src_col.get("name", ""))
+    calc_elem.set("new-bin", "true")
+
+    for group_label, members in params.groups.items():
+        bin_elem = etree.SubElement(calc_elem, "bin", value=f'"{group_label}"')
+        for member_val in members:
+            etree.SubElement(bin_elem, "value").text = f'"{member_val}"'
+
+    summary = ", ".join(
+        f"{label} ({len(members)})" for label, members in params.groups.items()
+    )
+    _store_workbook(params.filepath, tree)
+    return (
+        f"Successfully added group to datasource '{ds_caption}':\n\n"
+        f"- **Name:** {params.group_name}\n"
+        f"- **Field:** {_caption(src_col)}\n"
+        f"- **Groups:** {summary}\n\n"
+        f"**Important:** Call `tableau_save_workbook` to persist."
+    )
 
 
 class AddBinInput(BaseModel):
@@ -189,61 +201,64 @@ async def tableau_add_bin(params: AddBinInput) -> str:
 
     Returns:
         str: Confirmation with bin details.
+
+    Raises:
+        ToolFailure: If the bin size, the field or the name don't fit; the message
+            says why.
     """
-    try:
-        tree = _parse_workbook_for_edit(params.filepath)
-        ds, ds_caption = _find_datasource(tree, params.datasource_name)
+    if not math.isfinite(params.bin_size):
+        raise ToolFailure(f"bin_size must be a finite number, not {params.bin_size}.")
 
-        src_col = _find_column_in_ds(ds, params.field_name, ignore_case=True)
-        if src_col is None:
-            return (
-                f"Error: Field '{params.field_name}' not found in datasource "
-                f"'{ds_caption}'."
+    tree = _parse_workbook_for_edit(params.filepath)
+    ds, ds_caption = _find_datasource(tree, params.datasource_name)
+
+    src_col = _find_column_in_ds(ds, params.field_name, ignore_case=True)
+    if src_col is None:
+        raise ToolFailure(
+            f"Field '{params.field_name}' not found in datasource '{ds_caption}'."
+        )
+    field_caption = _caption(src_col)
+
+    display_name = params.bin_name or f"{field_caption} (bin)"
+    internal_name = f"[{display_name}]"
+
+    for col in ds.findall("column"):
+        if col.get("caption", "").lower() == display_name.lower():
+            raise ToolFailure(
+                f"A bin named '{display_name}' already exists in '{ds_caption}'."
             )
-        field_caption = _caption(src_col)
 
-        display_name = params.bin_name or f"{field_caption} (bin)"
-        internal_name = f"[{display_name}]"
+    # Bins in Tableau are <column> elements with a <calculation class="bin"> child.
+    # Real Tableau XML structure:
+    #   <column aggregation='None' caption='Sales (bin)' datatype='integer'
+    #          name='[Sales (bin)]' role='dimension' type='ordinal'>
+    #     <calculation class='bin' decimals='0' formula='[Sales]' peg='0' size='500' />
+    #   </column>
+    col_elem = _insert_in_ds_order(ds, "column")
+    col_elem.set("aggregation", "None")
+    col_elem.set("caption", display_name)
+    col_elem.set("datatype", "integer")
+    col_elem.set("name", internal_name)
+    col_elem.set("role", "dimension")
+    col_elem.set("type", "ordinal")
 
-        # Check for duplicate
-        for col in ds.findall("column"):
-            if col.get("caption", "").lower() == display_name.lower():
-                return f"Error: A bin named '{display_name}' already exists in '{ds_caption}'."
+    calc_elem = etree.SubElement(col_elem, "calculation")
+    calc_elem.set("class", "bin")
+    calc_elem.set("decimals", "0")
+    calc_elem.set("formula", src_col.get("name", ""))
+    calc_elem.set("peg", "0")
+    calc_elem.set(
+        "size",
+        str(int(params.bin_size))
+        if params.bin_size == int(params.bin_size)
+        else str(params.bin_size),
+    )
 
-        # Bins in Tableau are <column> elements with a <calculation class="bin"> child.
-        # Real Tableau XML structure:
-        #   <column aggregation='None' caption='Sales (bin)' datatype='integer'
-        #          name='[Sales (bin)]' role='dimension' type='ordinal'>
-        #     <calculation class='bin' decimals='0' formula='[Sales]' peg='0' size='500' />
-        #   </column>
-        col_elem = _insert_in_ds_order(ds, "column")
-        col_elem.set("aggregation", "None")
-        col_elem.set("caption", display_name)
-        col_elem.set("datatype", "integer")
-        col_elem.set("name", internal_name)
-        col_elem.set("role", "dimension")
-        col_elem.set("type", "ordinal")
-
-        calc_elem = etree.SubElement(col_elem, "calculation")
-        calc_elem.set("class", "bin")
-        calc_elem.set("decimals", "0")
-        calc_elem.set("formula", src_col.get("name", ""))
-        calc_elem.set("peg", "0")
-        calc_elem.set(
-            "size",
-            str(int(params.bin_size))
-            if params.bin_size == int(params.bin_size)
-            else str(params.bin_size),
-        )
-
-        _store_workbook(params.filepath, tree)
-        return (
-            f"Successfully added bin to datasource '{ds_caption}':\n\n"
-            f"- **Name:** {display_name}\n"
-            f"- **Field:** {field_caption}\n"
-            f"- **Bin Size:** {params.bin_size}\n\n"
-            f"**Important:** Call `tableau_save_workbook` to persist."
-        )
-
-    except Exception as e:
-        return f"Error adding bin: {type(e).__name__}: {e}"
+    _store_workbook(params.filepath, tree)
+    return (
+        f"Successfully added bin to datasource '{ds_caption}':\n\n"
+        f"- **Name:** {display_name}\n"
+        f"- **Field:** {field_caption}\n"
+        f"- **Bin Size:** {params.bin_size}\n\n"
+        f"**Important:** Call `tableau_save_workbook` to persist."
+    )

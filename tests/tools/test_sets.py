@@ -1,11 +1,13 @@
-"""tableau_add_set and tableau_list_sets: argument checks and the Top N form."""
+"""The set tools: argument checks, the Top N form and sets that are not there."""
 
+import re
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import pytest
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from schema_cases.schema_case import BASE_TWB
 from set_samples import MIXED, RANGE, STORE, set_group, union_filter, with_sales
 
@@ -45,47 +47,47 @@ def _list(run_tool: RunTool, path: Path) -> str:
     [
         (
             {**_TOP_5, "top_by_field": "Amount", "top_direction": "up"},
-            "Error: top_direction must be 'top' or 'bottom'",
+            "top_direction must be 'top' or 'bottom'",
         ),
         (
             {**_TOP_5, "field_name": "Nope", "top_by_field": "Amount"},
-            "Error: Field 'Nope' not found in datasource",
+            "Field 'Nope' not found in datasource",
         ),
         (
             {**_TOP_5, "top_by_field": "Nope"},
-            "Error: Field 'Nope' not found in datasource",
+            "Field 'Nope' not found in datasource",
         ),
         (
             {"set_name": "S", "field_name": "Nope", "members": ["East"]},
-            "Error: Field 'Nope' not found in datasource",
+            "Field 'Nope' not found in datasource",
         ),
         (
             {**_MEMBERS, "top_n": 5, "top_by_field": "Amount"},
-            "Error: members, top_n and top_by_field can't be combined; give only one kind.",
+            "members, top_n and top_by_field can't be combined; give only one kind.",
         ),
         (
             {**_MEMBERS, "top_n": 5},
-            "Error: members and top_n can't be combined",
+            "members and top_n can't be combined",
         ),
         (
             {**_MEMBERS, "top_by_field": "Amount"},
-            "Error: members and top_by_field can't be combined",
+            "members and top_by_field can't be combined",
         ),
         (
             {**_MEMBERS, "top_direction": "bottom"},
-            "Error: members and top_direction can't be combined",
+            "members and top_direction can't be combined",
         ),
         (
             {**_MEMBERS, "top_n": 5, "top_by_field": "Nope"},
-            "Error: members, top_n and top_by_field can't be combined",
+            "members, top_n and top_by_field can't be combined",
         ),
         (
             {**_MEMBERS, "top_direction": "up"},
-            "Error: top_direction must be 'top' or 'bottom'",
+            "top_direction must be 'top' or 'bottom'",
         ),
         (
             {**_TOP_5, "set_name": "S", "top_by_field": "Amount", "top_direction": ""},
-            "Error: top_direction must be 'top' or 'bottom'",
+            "top_direction must be 'top' or 'bottom'",
         ),
     ],
     ids=[
@@ -111,10 +113,52 @@ def test_bad_argument_is_an_error_and_changes_nothing(
     path = write_twb(BASE_TWB)
     before = etree.tostring(_parse_workbook(str(path)))
 
-    reply = run_tool(sets.tableau_add_set, sets.AddSetInput, filepath=str(path), **args)
+    with pytest.raises(ToolFailure, match=f"^{re.escape(error)}"):
+        run_tool(sets.tableau_add_set, sets.AddSetInput, filepath=str(path), **args)
 
-    assert reply.startswith(error), reply
     assert etree.tostring(state.context.workbooks[_check_path(str(path))]) == before
+
+
+def test_used_set_name_is_an_error(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(BASE_TWB)
+    run_tool(sets.tableau_add_set, sets.AddSetInput, filepath=str(path), **_MEMBERS)
+
+    with pytest.raises(ToolFailure, match="A set named 'S' already exists"):
+        run_tool(sets.tableau_add_set, sets.AddSetInput, filepath=str(path), **_MEMBERS)
+
+
+def test_remove_unknown_set_is_an_error_and_changes_nothing(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(BASE_TWB)
+    before = etree.tostring(_parse_workbook(str(path)))
+
+    with pytest.raises(ToolFailure, match="^Set 'Nope' not found in datasource"):
+        run_tool(
+            sets.tableau_remove_set,
+            sets.RemoveSetInput,
+            filepath=str(path),
+            set_name="Nope",
+        )
+
+    assert etree.tostring(state.context.workbooks[_check_path(str(path))]) == before
+
+
+def test_list_without_sets_is_a_normal_reply(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(BASE_TWB)
+
+    reply = run_tool(
+        sets.tableau_list_sets,
+        DatasourceSelector,
+        filepath=str(path),
+        datasource_name="Sales",
+    )
+
+    assert reply == "No sets found in datasource 'Sales'."
 
 
 @pytest.mark.parametrize(
@@ -135,7 +179,7 @@ def test_members_with_unset_top_n_inputs_write_a_manual_set(
         **extra,
     )
 
-    assert not reply.startswith("Error"), reply
+    assert reply.startswith("Successfully added set"), reply
     root = state.context.workbooks[_check_path(str(path))].getroot()
     members = root.findall(
         ".//group[@caption='S']/groupfilter[@function='union']"
@@ -155,7 +199,7 @@ def test_list_sets_shows_field_and_ranking_of_top_n(
         top_by_field="amount",
         **_TOP_5,
     )
-    assert not reply.startswith("Error"), reply
+    assert reply.startswith("Successfully added set"), reply
 
     listing = run_tool(
         sets.tableau_list_sets,

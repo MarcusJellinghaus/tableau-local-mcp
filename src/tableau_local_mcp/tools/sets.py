@@ -2,6 +2,7 @@
 
 from lxml import etree
 from mcp.types import ToolAnnotations
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
@@ -78,14 +79,15 @@ class AddSetInput(BaseModel):
         return v
 
 
-def _check_unused_inputs(params: AddSetInput) -> str | None:
+def _check_unused_inputs(params: AddSetInput) -> None:
     """Reject members together with any Top N input.
 
     top_direction counts as given only as "bottom": "top" is the default.
     An empty list or text counts as not given.
 
-    Returns:
-        An ``Error …`` reply naming every given input, or None.
+    Raises:
+        ToolFailure: If members come with a Top N input; the message names every
+            given input.
     """
     top_n_inputs = {
         "top_n": params.top_n,
@@ -94,8 +96,9 @@ def _check_unused_inputs(params: AddSetInput) -> str | None:
     }
     names = [name for name, value in top_n_inputs.items() if value]
     if params.members and names:
-        return f"Error: {_listed(['members', *names])} can't be combined; give only one kind."
-    return None
+        raise ToolFailure(
+            f"{_listed(['members', *names])} can't be combined; give only one kind."
+        )
 
 
 @mcp.tool(
@@ -123,113 +126,111 @@ async def tableau_add_set(params: AddSetInput) -> str:
 
     Returns:
         str: Confirmation with set details.
+
+    Raises:
+        ToolFailure: If the inputs don't fit, a field is not found or the name is
+            used; the message says why.
     """
-    try:
-        tree = _parse_workbook_for_edit(params.filepath)
-        error = _check_unused_inputs(params)
-        if error:
-            return error
-        ds, ds_caption = _find_datasource(tree, params.datasource_name)
+    tree = _parse_workbook_for_edit(params.filepath)
+    _check_unused_inputs(params)
+    ds, ds_caption = _find_datasource(tree, params.datasource_name)
 
-        existing_sets = _sets(ds)
-        for grp in ds.findall("group"):
-            if grp.get("caption", "").lower() == params.set_name.lower():
-                if grp in existing_sets:
-                    return (
-                        f"Error: A set named '{params.set_name}' already exists in "
-                        f"'{ds_caption}'. To change it, use tableau_modify_set."
-                    )
-                return f"Error: A set named '{params.set_name}' already exists in '{ds_caption}'."
-
-        if params.top_direction not in ("top", "bottom") and not (
-            params.members and not params.top_direction
-        ):
-            return (
-                f"Error: top_direction must be 'top' or 'bottom', "
-                f"not '{params.top_direction}'."
-            )
-
-        field_col = _find_column_in_ds(ds, params.field_name, ignore_case=True)
-        if field_col is None:
-            return (
-                f"Error: Field '{params.field_name}' not found in datasource "
-                f"'{ds_caption}'."
-            )
-        level = field_col.get("name", "")
-
-        by_col = None
-        if params.top_n and params.top_by_field:
-            by_col = _find_column_in_ds(ds, params.top_by_field, ignore_case=True)
-            if by_col is None:
-                return (
-                    f"Error: Field '{params.top_by_field}' not found in datasource "
-                    f"'{ds_caption}'."
+    existing_sets = _sets(ds)
+    for grp in ds.findall("group"):
+        if grp.get("caption", "").lower() == params.set_name.lower():
+            if grp in existing_sets:
+                raise ToolFailure(
+                    f"A set named '{params.set_name}' already exists in "
+                    f"'{ds_caption}'. To change it, use tableau_modify_set."
                 )
-
-        internal_name = f"[{params.set_name}]"
-
-        group_elem = _insert_in_ds_order(ds, "group")
-        group_elem.set("caption", params.set_name)
-        group_elem.set("name", internal_name)
-        group_elem.set("name-style", "unqualified")
-        group_elem.set(_USER + "ui-builder", "filter-group")
-
-        if params.members:
-            gf_union = etree.SubElement(group_elem, "groupfilter")
-            gf_union.set("function", "union")
-            gf_union.set(_USER + "ui-marker", "filter-group")
-
-            members = list(dict.fromkeys(params.members))
-            datatype = field_col.get("datatype", "string")
-            for member_val in members:
-                _write_member(gf_union, level, member_val, datatype)
-
-            set_type = "manual"
-            detail = f"Members: {', '.join(members)}"
-
-        elif params.top_n and by_col is not None:
-            expression = _ranking_expression(by_col)
-            gf_end = etree.SubElement(
-                group_elem,
-                "groupfilter",
-                count=str(params.top_n),
-                end=params.top_direction,
-                function="end",
-                units="records",
-            )
-            gf_order = etree.SubElement(
-                gf_end,
-                "groupfilter",
-                direction="DESC",
-                expression=expression,
-                function="order",
-            )
-            etree.SubElement(
-                gf_order, "groupfilter", function="level-members", level=level
+            raise ToolFailure(
+                f"A set named '{params.set_name}' already exists in '{ds_caption}'."
             )
 
-            set_type = (
-                f"Top {params.top_n}"
-                if params.top_direction == "top"
-                else f"Bottom {params.top_n}"
-            )
-            detail = f"By: {params.top_by_field}"
-
-        else:
-            return "Error: Provide either 'members' (for manual set) or 'top_n' + 'top_by_field' (for Top N set)."
-
-        _store_workbook(params.filepath, tree)
-        return (
-            f"Successfully added set to datasource '{ds_caption}':\n\n"
-            f"- **Name:** {params.set_name}\n"
-            f"- **Field:** {params.field_name}\n"
-            f"- **Type:** {set_type}\n"
-            f"- **{detail}**\n\n"
-            f"**Important:** Call `tableau_save_workbook` to persist."
+    if params.top_direction not in ("top", "bottom") and not (
+        params.members and not params.top_direction
+    ):
+        raise ToolFailure(
+            f"top_direction must be 'top' or 'bottom', not '{params.top_direction}'."
         )
 
-    except Exception as e:
-        return f"Error adding set: {type(e).__name__}: {e}"
+    field_col = _find_column_in_ds(ds, params.field_name, ignore_case=True)
+    if field_col is None:
+        raise ToolFailure(
+            f"Field '{params.field_name}' not found in datasource '{ds_caption}'."
+        )
+    level = field_col.get("name", "")
+
+    by_col = None
+    if params.top_n and params.top_by_field:
+        by_col = _find_column_in_ds(ds, params.top_by_field, ignore_case=True)
+        if by_col is None:
+            raise ToolFailure(
+                f"Field '{params.top_by_field}' not found in datasource '{ds_caption}'."
+            )
+
+    internal_name = f"[{params.set_name}]"
+
+    group_elem = _insert_in_ds_order(ds, "group")
+    group_elem.set("caption", params.set_name)
+    group_elem.set("name", internal_name)
+    group_elem.set("name-style", "unqualified")
+    group_elem.set(_USER + "ui-builder", "filter-group")
+
+    if params.members:
+        gf_union = etree.SubElement(group_elem, "groupfilter")
+        gf_union.set("function", "union")
+        gf_union.set(_USER + "ui-marker", "filter-group")
+
+        members = list(dict.fromkeys(params.members))
+        datatype = field_col.get("datatype", "string")
+        for member_val in members:
+            _write_member(gf_union, level, member_val, datatype)
+
+        set_type = "manual"
+        detail = f"Members: {', '.join(members)}"
+
+    elif params.top_n and by_col is not None:
+        expression = _ranking_expression(by_col)
+        gf_end = etree.SubElement(
+            group_elem,
+            "groupfilter",
+            count=str(params.top_n),
+            end=params.top_direction,
+            function="end",
+            units="records",
+        )
+        gf_order = etree.SubElement(
+            gf_end,
+            "groupfilter",
+            direction="DESC",
+            expression=expression,
+            function="order",
+        )
+        etree.SubElement(gf_order, "groupfilter", function="level-members", level=level)
+
+        set_type = (
+            f"Top {params.top_n}"
+            if params.top_direction == "top"
+            else f"Bottom {params.top_n}"
+        )
+        detail = f"By: {params.top_by_field}"
+
+    else:
+        raise ToolFailure(
+            "Provide either 'members' (for manual set) or 'top_n' + "
+            "'top_by_field' (for Top N set)."
+        )
+
+    _store_workbook(params.filepath, tree)
+    return (
+        f"Successfully added set to datasource '{ds_caption}':\n\n"
+        f"- **Name:** {params.set_name}\n"
+        f"- **Field:** {params.field_name}\n"
+        f"- **Type:** {set_type}\n"
+        f"- **{detail}**\n\n"
+        f"**Important:** Call `tableau_save_workbook` to persist."
+    )
 
 
 @mcp.tool(
@@ -251,67 +252,61 @@ async def tableau_list_sets(params: DatasourceSelector) -> str:
     Returns:
         str: Markdown list of sets with their type and configuration.
     """
-    try:
-        tree = _parse_workbook(params.filepath)
-        ds, ds_caption = _find_datasource(tree, params.datasource_name)
+    tree = _parse_workbook(params.filepath)
+    ds, ds_caption = _find_datasource(tree, params.datasource_name)
 
-        sets = _sets(ds)
-        if not sets:
-            return f"No sets found in datasource '{ds_caption}'."
+    sets = _sets(ds)
+    if not sets:
+        return f"No sets found in datasource '{ds_caption}'."
 
-        lines = [f"# Sets in '{ds_caption}'\n"]
-        for s in sets:
-            name = s.get("caption", s.get("name", "?"))
-            lines.append(f"### {name}")
+    lines = [f"# Sets in '{ds_caption}'\n"]
+    for s in sets:
+        name = s.get("caption", s.get("name", "?"))
+        lines.append(f"### {name}")
 
-            gf = s.find("groupfilter")
-            form = _set_form(s)
-            if form in ("members", "single", "mixed"):
-                values = [_member_value(m.get("member", "")) for m in _member_elems(s)]
-                lines.append("- **Type:** Manual set")
-                lines.append(f"- **Members ({len(values)}):** {_names(values)}")
-                if form == "mixed":
-                    lines.append("- **Also holds ranges:** change it with new_members")
-            elif gf is not None:
-                func = gf.get("function", "")
-                if func == "end":
-                    count = gf.get("count", "?")
-                    direction = gf.get("end", "top")
-                    # Older workbooks of this tool kept field and ranking as attributes.
-                    levels = gf.find(".//groupfilter[@function='level-members']")
-                    order = gf.find(".//groupfilter[@function='order']")
-                    field = (
-                        levels.get("level", "?")
-                        if levels is not None
-                        else gf.get("field", "?")
-                    )
-                    by_field = (
-                        order.get("expression", "?")
-                        if order is not None
-                        else gf.get(_USER + "ui-filter-by-field", "?")
-                    )
-                    lines.append(
-                        f"- **Type:** {'Top' if direction == 'top' else 'Bottom'} {count}"
-                    )
-                    lines.append(f"- **Field:** {field}")
-                    lines.append(f"- **Ranked by:** {by_field}")
-                elif func == "bucket":
-                    field = gf.get("expression", "?")
-                    size_gf = gf.find("groupfilter")
-                    size = (
-                        size_gf.get("expression", "?") if size_gf is not None else "?"
-                    )
-                    lines.append("- **Type:** Bin")
-                    lines.append(f"- **Field:** {field}")
-                    lines.append(f"- **Bin Size:** {size}")
-                else:
-                    lines.append(f"- **Type:** {func}")
-            lines.append("")
+        gf = s.find("groupfilter")
+        form = _set_form(s)
+        if form in ("members", "single", "mixed"):
+            values = [_member_value(m.get("member", "")) for m in _member_elems(s)]
+            lines.append("- **Type:** Manual set")
+            lines.append(f"- **Members ({len(values)}):** {_names(values)}")
+            if form == "mixed":
+                lines.append("- **Also holds ranges:** change it with new_members")
+        elif gf is not None:
+            func = gf.get("function", "")
+            if func == "end":
+                count = gf.get("count", "?")
+                direction = gf.get("end", "top")
+                # Older workbooks of this tool kept field and ranking as attributes.
+                levels = gf.find(".//groupfilter[@function='level-members']")
+                order = gf.find(".//groupfilter[@function='order']")
+                field = (
+                    levels.get("level", "?")
+                    if levels is not None
+                    else gf.get("field", "?")
+                )
+                by_field = (
+                    order.get("expression", "?")
+                    if order is not None
+                    else gf.get(_USER + "ui-filter-by-field", "?")
+                )
+                lines.append(
+                    f"- **Type:** {'Top' if direction == 'top' else 'Bottom'} {count}"
+                )
+                lines.append(f"- **Field:** {field}")
+                lines.append(f"- **Ranked by:** {by_field}")
+            elif func == "bucket":
+                field = gf.get("expression", "?")
+                size_gf = gf.find("groupfilter")
+                size = size_gf.get("expression", "?") if size_gf is not None else "?"
+                lines.append("- **Type:** Bin")
+                lines.append(f"- **Field:** {field}")
+                lines.append(f"- **Bin Size:** {size}")
+            else:
+                lines.append(f"- **Type:** {func}")
+        lines.append("")
 
-        return "\n".join(lines)
-
-    except Exception as e:
-        return f"Error listing sets: {type(e).__name__}: {e}"
+    return "\n".join(lines)
 
 
 class RemoveSetInput(BaseModel):
@@ -357,26 +352,27 @@ async def tableau_remove_set(params: RemoveSetInput) -> str:
         params: Contains filepath, datasource_name, and set_name.
 
     Returns:
-        str: Confirmation or error message.
+        str: Confirmation.
+
+    Raises:
+        ToolFailure: If the set is not found; the message says why.
     """
-    try:
-        tree = _parse_workbook_for_edit(params.filepath)
-        ds, ds_caption = _find_datasource(tree, params.datasource_name)
+    tree = _parse_workbook_for_edit(params.filepath)
+    ds, ds_caption = _find_datasource(tree, params.datasource_name)
 
-        for grp in ds.findall("group"):
-            caption = grp.get("caption", grp.get("name", ""))
-            if caption.lower() == params.set_name.lower():
-                ds.remove(grp)
-                _store_workbook(params.filepath, tree)
-                return (
-                    f"Successfully removed set '{caption}' from '{ds_caption}'.\n\n"
-                    f"**Important:** Call `tableau_save_workbook` to persist."
-                )
+    for grp in ds.findall("group"):
+        caption = grp.get("caption", grp.get("name", ""))
+        if caption.lower() == params.set_name.lower():
+            ds.remove(grp)
+            _store_workbook(params.filepath, tree)
+            return (
+                f"Successfully removed set '{caption}' from '{ds_caption}'.\n\n"
+                f"**Important:** Call `tableau_save_workbook` to persist."
+            )
 
-        return f"Set '{params.set_name}' not found in datasource '{ds_caption}'."
-
-    except Exception as e:
-        return f"Error removing set: {type(e).__name__}: {e}"
+    raise ToolFailure(
+        f"Set '{params.set_name}' not found in datasource '{ds_caption}'."
+    )
 
 
 class ModifySetInput(BaseModel):
