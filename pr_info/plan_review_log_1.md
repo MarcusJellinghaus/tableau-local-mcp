@@ -29,3 +29,26 @@ tasks
 **Changes**:
 
 applied
+
+## Round 2 — 2026-12-26
+
+**Findings**:
+
+pr_info/steps/step_3.md:45 — medium — `[Parameters].[…]` gets the same "belongs to 'Parameters', not 'Sales'. Set datasource_name." error as any other datasource. Following that advice fails, because `_find_ws_datasource` excludes Parameters ("Datasource 'Parameters' not found"). Leave out the ` Set datasource_name.` sentence when the named datasource is Parameters, and add that case to the step 3 TESTS (`[Parameters].[Parameter 1]` with `ds_param=True`).
+pr_info/steps/step_6.md:22 — medium — `_TABLE_CALC_PREFIXES` is a hard-coded list that is marked "not measured". Today reorder accepts any outer prefix and checks only the base. Any real table-calc prefix missing from the list (for example the moving-calculation prefix) would now be refused on a shelf that reorder accepts today. The step should name where the list comes from (sample workbook or Tableau docs). Its TESTS should run each listed prefix through `tableau_reorder_shelves`, not only `pcto`.
+pr_info/steps/step_3.md:42 — low — `_other_ds_message` needs the label "caption, else internal name", which is `formula_fields._ds_label`. `field_refs` sits below `formula_fields` in the layers and can't import it, so the logic gets copied. Move `_ds_label` to `xml_helpers` together with `_ref_datasource` in step 2 instead.
+
+**Decisions**:
+
+tasks
+
+- pr_info/steps/step_3.md:45 — When the named datasource is Parameters, end the other-datasource error at "belongs to 'Parameters', not '<ds>'." and drop the ` Set datasource_name.` advice: `_find_ws_datasource` leaves Parameters out, so following the advice fails. Add `[Parameters].[Parameter 1]` with `ds_param=True` to the step 3 TESTS and check the message has no datasource_name advice.
+- pr_info/steps/step_6.md:22 — Name the source of `_TABLE_CALC_PREFIXES` (sample workbook or Tableau docs) instead of "not measured". Make sure the list covers every table-calc prefix that reorder accepts today, including the moving-calculation prefix. Change the step 6 TESTS to run each listed prefix through `tableau_reorder_shelves`, not only `pcto`.
+- pr_info/steps/step_3.md:42 — In step 2, move `formula_fields._ds_label` to `xml_helpers` together with `_ref_datasource`. Have `formula_fields` and `field_refs._other_ds_message` both import it from there, so the label logic is not copied into `field_refs`.
+
+**Changes**:
+
+applied
+applied
+applied
+applied
