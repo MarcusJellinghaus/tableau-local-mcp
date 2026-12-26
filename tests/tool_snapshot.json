@@ -2395,6 +2395,9 @@
               "minLength": 1,
               "type": "string"
             },
+            "hidden": {
+              "type": "boolean"
+            },
             "mark_type": {
               "type": "string"
             },

@@ -160,6 +160,30 @@ CASES = [
         ),
     ),
     Case(
+        "modify_worksheet-show",
+        worksheets_modify.tableau_modify_worksheet,
+        worksheets_modify.ModifyWorksheetInput,
+        {"worksheet_name": "Sheet 2", "hidden": False},
+        xpath="/workbook/windows/window[@class='worksheet'][@name='Sheet 2'][not(@hidden)]",
+    ),
+    Case(
+        "modify_worksheet-hide",
+        worksheets_modify.tableau_modify_worksheet,
+        worksheets_modify.ModifyWorksheetInput,
+        {"worksheet_name": "Sheet 2", "hidden": True},
+        xpath=(
+            "/workbook/windows/window[@class='worksheet'][@name='Sheet 2']"
+            "[@hidden='true']"
+        ),
+        setup=(
+            (
+                worksheets_modify.tableau_modify_worksheet,
+                worksheets_modify.ModifyWorksheetInput,
+                {"worksheet_name": "Sheet 2", "hidden": False},
+            ),
+        ),
+    ),
+    Case(
         "reorder_shelves-new_field",
         worksheets_modify.tableau_reorder_shelves,
         worksheets_modify.ReorderShelvesInput,

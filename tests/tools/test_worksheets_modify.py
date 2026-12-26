@@ -13,6 +13,10 @@ from pydantic import BaseModel
 from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp import state
+from tableau_local_mcp.tools.worksheets_create import (
+    CreateWorksheetInput,
+    tableau_create_worksheet,
+)
 from tableau_local_mcp.tools.worksheets_manage import (
     SetWorksheetTitleInput,
     tableau_set_worksheet_title,
@@ -127,7 +131,7 @@ def test_modify_without_changes_is_an_error(workbook: Path) -> None:
         ToolFailure,
         match=(
             "^No changes specified. Provide mark_type, title, add_rows, add_cols,"
-            " clear_rows, or clear_cols.$"
+            " clear_rows, clear_cols, or hidden.$"
         ),
     ):
         asyncio.run(tableau_modify_worksheet(params))
@@ -362,3 +366,108 @@ def test_modify_title_shows_a_hidden_title(write_twb: Callable[[str], Path]) -> 
     assert zone is not None
     assert zone.get("show-title") is None
     assert _sheet_1(path).xpath("layout-options/title//run/text()") == ["Sales"]
+
+
+def _set_hidden(path: Path, name: str, hidden: bool) -> str:
+    params = ModifyWorksheetInput.model_validate(
+        {"filepath": str(path), "worksheet_name": name, "hidden": hidden}
+    )
+    reply: str = asyncio.run(tableau_modify_worksheet(params))
+    return reply
+
+
+def _cached_xml(path: Path) -> bytes:
+    return etree.tostring(state.context.workbooks[_check_path(str(path))])
+
+
+def _sheet_window(path: Path, name: str) -> etree._Element | None:
+    root = state.context.workbooks[_check_path(str(path))].getroot()
+    for win in root.findall("windows/window[@class='worksheet']"):
+        if win.get("name") == name:
+            return win
+    return None
+
+
+_NO_DASHBOARD_NOTE = "no dashboard shows this sheet"
+
+_SHEET_2_WINDOW_OPEN = "<window class='worksheet' hidden='true' name='Sheet 2'>"
+_SHEET_2_WINDOW_START = BASE_TWB.index(_SHEET_2_WINDOW_OPEN)
+_SHEET_2_WINDOW_END = BASE_TWB.index("</window>", _SHEET_2_WINDOW_START) + len(
+    "</window>"
+)
+# BASE_TWB without the window of Sheet 2
+_NO_SHEET_2_WINDOW = BASE_TWB[:_SHEET_2_WINDOW_START] + BASE_TWB[_SHEET_2_WINDOW_END:]
+# BASE_TWB whose Dash shows only a filter card of Sheet 1, not its view
+_FILTER_ZONE_ONLY = BASE_TWB.replace(
+    "<zone h='94000' id='5' name='Sheet 1' w='100000' x='0' y='6000' />",
+    "<zone h='94000' id='5' name='Sheet 1'"
+    " param='[federated.sales].[none:Region:nk]' type-v2='filter'"
+    " w='100000' x='0' y='6000' />",
+    1,
+)
+
+
+def test_hide_then_show_restores_the_workbook(workbook: Path) -> None:
+    create = CreateWorksheetInput.model_validate(
+        {"filepath": str(workbook), "worksheet_name": "Sheet 2", "rows": ["Region"]}
+    )
+    assert "Created worksheet" in asyncio.run(tableau_create_worksheet(create))
+    before = _cached_xml(workbook)
+
+    reply = _set_hidden(workbook, "Sheet 1", True)
+    assert "- Hidden" in reply, reply
+    window = _sheet_window(workbook, "Sheet 1")
+    assert window is not None
+    assert window.get("hidden") == "true"
+
+    reply = _set_hidden(workbook, "Sheet 1", False)
+    assert "- Shown" in reply, reply
+    assert _cached_xml(workbook) == before
+
+
+def test_hiding_the_last_visible_tab_is_refused(workbook: Path) -> None:
+    """One visible sheet and no dashboard: hiding it would leave no tab."""
+    before = _cached_xml(workbook)
+    with pytest.raises(
+        ToolFailure,
+        match="^Hiding 'Sheet 1' would leave no visible sheet or dashboard.$",
+    ):
+        _set_hidden(workbook, "Sheet 1", True)
+    assert _cached_xml(workbook) == before
+
+
+@pytest.mark.parametrize(
+    ("sheet", "note"),
+    [("Sheet 2", True), ("Sheet 1", False)],
+    ids=["off_dash", "on_dash"],
+)
+def test_hiding_is_allowed_while_a_dashboard_is_visible(
+    write_twb: Callable[[str], Path], sheet: str, note: bool
+) -> None:
+    path = write_twb(BASE_TWB)
+    reply = _set_hidden(path, sheet, True)
+    assert "- Hidden" in reply, reply
+    assert (_NO_DASHBOARD_NOTE in reply) is note, reply
+
+
+def test_a_filter_card_on_a_dashboard_does_not_show_the_sheet(
+    write_twb: Callable[[str], Path],
+) -> None:
+    assert _FILTER_ZONE_ONLY != BASE_TWB
+    path = write_twb(_FILTER_ZONE_ONLY)
+    reply = _set_hidden(path, "Sheet 1", True)
+    assert "- Hidden" in reply, reply
+    assert _NO_DASHBOARD_NOTE in reply, reply
+
+
+@pytest.mark.parametrize("hidden", [False, True], ids=["show", "hide"])
+def test_a_sheet_without_a_window_gets_one_in_the_requested_state(
+    write_twb: Callable[[str], Path], hidden: bool
+) -> None:
+    assert _SHEET_2_WINDOW_OPEN not in _NO_SHEET_2_WINDOW
+    path = write_twb(_NO_SHEET_2_WINDOW)
+    reply = _set_hidden(path, "Sheet 2", hidden)
+    assert not reply.startswith("Error"), reply
+    window = _sheet_window(path, "Sheet 2")
+    assert window is not None
+    assert window.get("hidden") == ("true" if hidden else None)
