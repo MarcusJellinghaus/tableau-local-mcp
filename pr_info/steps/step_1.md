@@ -40,7 +40,7 @@ return (names[0], ".".join(names[1:])) if len(names) >= 2 else None
 `_qualifier_readings`:
 ```
 names = _chain_names(text) if _is_name_chain(text) else []
-head, body = (names[:-1], _unbracket(names[-1])) if len(names) >= 2 else ([], text)
+head, body = (names[:-1], _unbracket(names[-1])) if names else ([], text)   # a one-name chain loses its brackets too
 number = trailing ":<digits>" of body, cut off body
 first, last = body.find(":"), body.rfind(":");  no reading when first == last
 prefixes, name, suffix = (body[:first],), body[first+1:last], body[last+1:]
@@ -56,7 +56,12 @@ yield each reading, then while ":" in name: move the part before the first ":" i
   `[_Qualifier(("pcto",), "sum:Amount", "qk", ":2"), _Qualifier(("pcto", "sum"), "Amount", "qk", ":2")]`.
 - `_qualifier_readings("[__tableau_internal_object_id__].[cnt:demo.csv_X:qk]")` →
   `[_Qualifier(("cnt",), "[__tableau_internal_object_id__].[demo.csv_X]", "qk", "")]`.
-- `_qualifier_readings(":Measure Names")` and `_qualifier_readings("Amount")` → `[]`.
+- `_qualifier_readings("[sum:Amount:qk]")` → `[_Qualifier(("sum",), "Amount", "qk", "")]`, the
+  same as for `sum:Amount:qk`; `_qualifier_readings("[sum:Size [cm]]:qk]")` →
+  `[_Qualifier(("sum",), "Size [cm]", "qk", "")]`. The name of a one-name input is plain
+  text; only a chain input gives a bracketed chain.
+- `_qualifier_readings(":Measure Names")`, `_qualifier_readings("[:Measure Names]")` and
+  `_qualifier_readings("Amount")` → `[]`.
 
 ## TESTS
 
@@ -68,6 +73,8 @@ yield each reading, then while ":" in name: move the part before the first ":" i
   - a name with colons (`sum:Ratio: A:qk` → name `Ratio: A` first);
   - `pcto:sum:Amount:qk` with and without `:2`;
   - `sum:Size [cm]:qk`;
+  - the bracketed one-name inputs `[sum:Amount:qk]` (prefix `sum`, name `Amount`, suffix
+    `qk`) and `[sum:Size [cm]]:qk]` (name `Size [cm]`);
   - the object-id chain;
   - `:Measure Names`, `Amount` and `a:b` (no reading).
 

@@ -52,6 +52,9 @@ _field_matcher:  named, part = _split_field_input(root, field_name, own)        
 - Comparisons ignore case, as today.
 - Names are compared in bracketed form: a plain reading name goes through `_escape_name`
   first, so it compares with a column name such as `[Calculation_7]` or `[Size [cm]]]`.
+  `rest` and `part` are one bracketed name such as `[sum:Size [cm]]:qk]`; step 1's
+  `_qualifier_readings` takes those brackets off itself, so its reading name is the plain
+  `Size [cm]` and `_resolve_field_full(part, …)` gets prefix `sum`, not `[sum`.
 - For an explicit input with a number (`:qk:2`), the number is put back before the
   closing bracket of `qualified_name` before comparing.
 - Stored names are read with `_chain_names` and `_unbracket`, never with `strip("[]")`.
@@ -87,13 +90,25 @@ datasources (`[federated.a].[sum:Amount:qk]`, `[federated.b].[sum:Amount:qk]`) a
   - `[Amount]` stored, given as `[federated.a].[Amount]` → removed;
   - `[federated.b].[Amount]` → `belongs to 'Plan', not 'Sales'. Set datasource_name.`,
     nothing removed;
-  - `Size [cm]` stored as `[Size [cm]]]` → removed.
+  - `Size [cm]` stored as `[Size [cm]]]` → removed;
+  - `[nope].[Amount]` → `Unknown datasource [nope] in [nope].[Amount].`, nothing removed.
 - `tableau_add_dashboard_filter` for `Sheet 1` with filters on both datasources:
-  `[federated.b].[sum:Amount:qk]` adds the card of Plan's filter; `[nope].[Amount]` → error.
+  - `[federated.a].[sum:Amount:qk]` (the sheet's own datasource) adds the card of Sales's
+    filter, `[federated.a].[sum:Amount:qk]`;
+  - `[federated.b].[sum:Amount:qk]` adds the card of Plan's filter;
+  - `[nope].[Amount]` → `Unknown datasource [nope] in [nope].[Amount].`, nothing added.
 
 `tests/test_field_refs.py`: the cases of the old `_ref_matches_field` tests (other name
 with the same prefix, caption, any derivation, full form, several prefixes,
 `[:Measure Names]`, unknown name, datasource filter form) with the new API.
+
+The "unknown name" case changes its expectation. Today
+`_ref_matches_field(_MATCH_DS, "[ds].[none:Foo:nk]", "Foo")` is True. With
+`_stored_parts`, `[ds]` is no datasource of the workbook, so the whole reference stays
+`rest` and belongs to `own`; its reading name is the chain `[ds].[Foo]`, not `[Foo]`, so
+the matcher for `Foo` returns **False**. The moved test asserts False for that reference
+and adds `[federated.a].[none:Foo:nk]` (a known datasource, `Foo` not a field of it),
+which still matches `Foo` through the text fallback (True).
 
 Existing tests in `tests/tools/test_filters_worksheet.py`, `tests/tools/test_sorts.py`,
 `tests/tools/test_filters_datasource.py` and `tests/tools/test_dashboard_filter.py` keep

@@ -23,7 +23,8 @@ in one datasource**. Each caller adds its own one-line rule on which datasource 
    - `_split_chain(text)`: `[a].[b].[c]` → `("[a]", "[b].[c]")`; `None` for fewer than
      two names. It uses `_is_name_chain` first, so `[ds].[Size [cm]]]` works.
    - `_qualifier_readings(text)`: the readings of `prefix:name:suffix`, in this order:
-     - a trailing `:<digits>` is cut first;
+     - a one-name chain loses its brackets first (`[sum:Amount:qk]` reads like
+       `sum:Amount:qk`), then a trailing `:<digits>` is cut;
      - first reading: one prefix, and the name is everything between the first and the
        last colon;
      - then one reading per leading table-calc prefix dropped
@@ -34,10 +35,10 @@ in one datasource**. Each caller adds its own one-line rule on which datasource 
    - `_resolve_field_full` keeps its signature and still never raises. That matters
      because the tooltip and `set_xml._member_datatype` call it.
    - The order of attempts:
-     1. the text as given, then without one pair of brackets (only when it is exactly one
-        bracketed name);
-     2. as a plain field, caption before internal name;
-     3. then its qualifier readings, internal name before caption.
+     1. as a plain field: the caption pass over the text as given and without one pair of
+        brackets (only when it is exactly one bracketed name), then the internal-name pass
+        over both, so `[Cost]` finds the same field as `Cost`;
+     2. then its qualifier readings in reading order, each internal name before caption.
    - No `strip("[]")`.
    - The end of the function becomes `_field_info(column, ds_name, prefixes, suffix)`,
      which builds the reference from a column. Encoding with `aggregation`, sort and the
@@ -81,6 +82,7 @@ in one datasource**. Each caller adds its own one-line rule on which datasource 
 | `qualified_name` | the part after the datasource; also the `column-instance` name |
 | `column_elem` | the field's column (a new detached one for a raw connection column) |
 | `internal_name` | `_unbracket` of the column name |
+| `prefixes` | all prefixes, outermost first, e.g. `("pcto", "sum")` |
 | `prefix` | outermost prefix, e.g. `pcto` |
 | `base_prefix` | innermost prefix, the one the derivation comes from, e.g. `sum` |
 | `suffix`, `derivation`, `ci_type` | as today |

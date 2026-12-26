@@ -37,20 +37,25 @@ it).
 ```
 text = simple_name.strip()
 spellings = [text] + ([_unbracket(text)] if text is exactly one bracketed name else [])
-for s in spellings:   col = match(ds, s, caption_first=True);   if col: return _field_info(col, ds_name)
-for s in spellings:
-    for q in _qualifier_readings(s):
-        col = match(ds, q.name, caption_first=False)
+for by in ("caption", "internal"):                 # caption pass over every spelling first
+    for s in spellings:   col = match(ds, s, by);   if col: return _field_info(col, ds_name)
+readings = _qualifier_readings(text)               # unbrackets a one-name chain itself
+for q in readings:                                 # in reading order: a prefix is dropped only when no field has the name
+    for by in ("internal", "caption"):             # prefix:name:suffix: internal name first
+        col = match(ds, q.name, by)
         if col: return _field_info(col, ds_name, q.prefixes, q.suffix, q.number)
 return None
 ```
-`match`:
-- goes over `_field_candidates(ds)`;
-- one pass compares captions, one pass internal names, in the order `caption_first`
-  says;
+`match(ds, s, by)`:
+- goes over `_field_candidates(ds)` and compares captions (`by="caption"`) or internal
+  names (`by="internal"`);
 - ignores case and ` (Custom SQL Query)`, as today;
 - an internal name matches as stored (`[a].[b]`) or `_unbracket`ed (columns with a role)
   or as it stands (raw columns).
+
+So `[Cost]` and `Cost` both find the field with the caption `Cost` (`[Calculation_9]`),
+as `<[Cost]>` does today; `[sum:Amount:qk]` reads as prefix `sum`, name `Amount`,
+suffix `qk`, never with a bracket in the prefix or suffix.
 
 `_field_info`:
 ```
@@ -65,7 +70,8 @@ qualified_name = ".".join(names[:-1] + [_escape_name(f"{pfx}:{_unbracket(names[-
 
 Info dict, keys as in the summary table:
 - `qualified_ref` = `_escape_name(ds_name) + "." + qualified_name`;
-- `prefix` = outermost, `base_prefix` = innermost;
+- `prefixes` = the tuple used (outermost first; `(default,)` without explicit prefixes),
+  `prefix` = outermost, `base_prefix` = innermost;
 - `derivation` = `_PREFIX_TO_DERIVATION.get(base_prefix, "None")`;
 - `number`;
 - `explicit` = bool(prefixes).
@@ -79,7 +85,12 @@ Info dict, keys as in the summary table:
   `sum:Size [cm]:qk` → `[sum:Size [cm]]:qk]`.
 - `[cm] Size [x]` as a caption keeps its outer brackets.
 - `sum:Cost:qk`, where `[Cost]` is one field's internal name and another field's caption,
-  → `[sum:Cost:qk]`; plain `Cost` → the field with that caption.
+  → `[sum:Cost:qk]`; plain `Cost` and bracketed `[Cost]` → both the field with that
+  caption (`[Calculation_9]`), because the caption pass covers both spellings before any
+  internal-name pass.
+- `[sum:Amount:qk]` (one bracketed name, the form `_split_chain` returns) → `prefix` `sum`,
+  `qualified_name` `[sum:Amount:qk]`, the same info as `sum:Amount:qk`; `[sum:Size [cm]]:qk]`
+  → `qualified_name` `[sum:Size [cm]]:qk]`.
 - A name with `:` and `.` (`Ratio: A.B`), plain and as `sum:Ratio: A.B:qk`.
 - `pcto:sum:Amount:qk:2` → `prefix` `pcto`, `base_prefix` `sum`, derivation `Sum`,
   `qualified_name` `[pcto:sum:Amount:qk]`, `number` `:2`.

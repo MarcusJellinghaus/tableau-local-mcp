@@ -11,7 +11,10 @@
 
 - `src/tableau_local_mcp/tools/worksheets_modify.py`: `_shelf_ref` rewritten, `_QUALIFIED_REF` and `re` removed
 - `src/tableau_local_mcp/tools/formatting.py`: `tableau_set_axis`
-- `tests/tools/test_field_refs_shelves.py` (new)
+- `src/tableau_local_mcp/field_refs.py`: `_TABLE_CALC_PREFIXES`, and `_check_prefix` gets
+  the set to check against
+- `tests/tools/test_field_refs_shelves.py` (new); `tests/test_field_refs.py` (the
+  `_check_prefix` cases with `_TABLE_CALC_PREFIXES`)
 
 ## WHAT
 
@@ -19,14 +22,28 @@
 def _shelf_ref(
     root: etree._Element, field: str, ds: etree._Element
 ) -> tuple[str, dict[str, Any], etree._Element] | None: ...   # ds_name parameter dropped
+
+# field_refs.py
+_TABLE_CALC_PREFIXES = frozenset({"pcto", "pcdf", "diff", "cum", "rank", "rank_dense",
+                                  "rank_modified", "rank_unique", "pctrank"})
+def _check_prefix(field: str, prefix: str, allowed: Collection[str] = _PREFIX_TO_DERIVATION) -> None: ...
 ```
+
+`_TABLE_CALC_PREFIXES` holds the table calculation prefixes Tableau writes in front of
+the base prefix (Tableau knowledge, not measured). Any other outer prefix is an unknown
+prefix, so `foo:sum:Amount:qk` is refused although its base `sum` is known. The other
+writing tools need no change: they check the outermost prefix against
+`_PREFIX_TO_DERIVATION` (step 3), which refuses `foo` and every table-calc form. The
+tooltip checks no prefix.
 
 ## ALGORITHM
 
 `_shelf_ref`:
 ```
 target, info = _resolve_any_field(root, field, ds);  if info is None: return None
-_check_prefix(field, info["base_prefix"])                     # table-calc prefixes allowed here
+_check_prefix(field, info["base_prefix"])                     # the derivation's prefix
+for outer in info["prefixes"][:-1]:                           # table-calc prefixes allowed here, nothing else
+    _check_prefix(field, outer, _TABLE_CALC_PREFIXES)
 if target is the Parameters datasource and not info["explicit"]:
     return f"[Parameters].{info['column_elem'].get('name')}", info, target   # kept as today
 if info["number"]: info = {**info, qualified_name/qualified_ref with the number before the closing "]"}
@@ -64,6 +81,8 @@ _check_prefix(params.field_name, info["prefix"]);  then the measure check and _s
   reorder refuses it because it reads only the last three parts.
 - `[nope].[Amount]` → unknown datasource; unchanged.
 - `foo:Amount:qk` → unknown prefix; unchanged.
+- `foo:sum:Amount:qk` and `[federated.b].[foo:sum:Amount:qk]` (an unknown outer prefix
+  before a known base) → unknown prefix `foo`; unchanged.
 - `[federated.a].[:Measure Names]` → not found; unchanged.
 - `[Parameters].[Parameter 1]` stays as written (the existing
   `test_reorder_shelves_keeps_parameter_ref` keeps passing).

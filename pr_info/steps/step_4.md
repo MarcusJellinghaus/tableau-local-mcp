@@ -28,6 +28,11 @@
   `_field_info(info["column_elem"], ds_name, (_AGG_PREFIX[agg],), "qk")` and drop its
   None check. No text is rebuilt from `internal_name`.
 - Drop imports that become unused.
+- `tools/filters_worksheet.py` (600 lines): the new `field_refs` import adds a line, and
+  the `_resolve_field_full` import stays until step 7 (the relative date filter still
+  uses it). Drop the line `ds_name = ds_elem.get("name", "")` of
+  `tableau_add_worksheet_filter`, which nothing uses after the change, so the file stays
+  at 600 lines.
 
 ## ALGORITHM
 
@@ -46,7 +51,10 @@ encoding; modify: `add_rows`). For each tool it checks:
 - `[federated.a].[sum:Amount:qk]` and `[Sales].[sum:Amount:qk]` write exactly
   `[federated.a].[sum:Amount:qk]`, and the `column-instance` name is
   `[sum:Amount:qk]`;
-- `[federated.a].[Amount]` gives the same as `Amount`;
+- `[federated.a].[Amount]` gives the same as `Amount`, and `[federated.a].[Cost]` gives
+  the same as `Cost`: the field with the caption `Cost` (`[Calculation_9]`), not the field
+  whose internal name is `[Cost]` (caption `Unit Cost`), so caption comes before internal
+  name for the bracketed part too;
 - `[federated.b].[sum:Amount:qk]` → `belongs to 'Plan', not 'Sales'. Set datasource_name.`,
   and the cached workbook is unchanged;
 - `[nope].[sum:Amount:qk]` → `Unknown datasource [nope] in [nope].[sum:Amount:qk].`,

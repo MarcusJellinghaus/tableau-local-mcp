@@ -35,7 +35,8 @@ if named is None:                                       # <Amount>, <[Amount]>, 
         info = _resolve_field_full(inner, ds, name(ds));  if info: return f"<{info['qualified_ref']}>"
     return simple_name                                   # may be a Tableau placeholder
 if named.get("name") == "Parameters" or _has_physical_fields(named):
-    candidates = [part] + [bracketed reading names of _qualifier_readings(part)]
+    candidates = [part] + [q.name if chain reading else _escape_name(q.name) for q in _qualifier_readings(part)]
+    # part is e.g. "[sum:Amount:qk]": its reading name is plain "Amount" -> "[Amount]"
     if no _match(_known_fields(named), c) for any c: raise ToolFailure(f"Unknown field {part} in datasource '{label}'.")
 return f"<{_escape_name(named.get('name', ''))}.{part}>"   # internal datasource name, field part as given
 ```
