@@ -150,6 +150,7 @@ _PLACES: dict[str, tuple[str, str]] = {
     "rows": ("rows", "use"),
     "cols": ("columns", "use"),
     "pages": ("pages", "use"),
+    "subtotals": ("subtotals", "use"),
     "filter": ("filter", "use"),
     **dict.fromkeys(_SORT_TAGS, ("sort", "use")),
     "default-sorts": ("default sort", "describes"),
