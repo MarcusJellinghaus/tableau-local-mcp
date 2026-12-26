@@ -21,3 +21,20 @@ tasks
 applied
 applied
 applied
+
+## Round 2 — 2026-12-26
+
+**Findings**:
+
+src/tableau_local_mcp/tools/hyper.py:106 — low — `tableau_list_hyper_tables` reads the entry names once, then calls `_resolve_hyper_path` once per entry, and each call takes a new stamp of the `.twbx`. If the workbook changes on disk partway through the listing, `_unpack` deletes the whole workbook folder, including the extracts this same call has already unpacked. The listing then fails with a misleading "Could not open extract …", or with "No extract named …". Fix: take the stamp once and call `_unpack(path, stamp, n)` directly for every entry.
+
+**Decisions**:
+
+tasks
+
+- In src/tableau_local_mcp/tools/hyper.py (`tableau_list_hyper_tables`, ~line 106), take the `.twbx` stamp once before the loop and call `_unpack(path, stamp, name)` directly for every extract entry, instead of calling `_resolve_hyper_path` per entry. Each per-entry call takes a new stamp, so a workbook change mid-listing deletes extracts that call already unpacked.
+
+**Changes**:
+
+applied
+applied
