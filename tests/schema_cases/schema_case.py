@@ -1,7 +1,9 @@
 """The base workbook and the case type of the schema check of every modifying tool."""
 
+import asyncio
 from collections.abc import Callable, Coroutine
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel
@@ -318,3 +320,39 @@ class Case:
     xpath: str | None = None  # must match after the call: the value check
     setup: tuple[Call, ...] = ()  # (tool, model, args) run first, must not fail
     prepare: Callable[[str], str] | None = None  # edits BASE_TWB text for a variant
+
+
+@dataclass(frozen=True)
+class ReplyCase(Case):
+    """A call whose reply is checked: notes that must stay, and identifiers that must work."""
+
+    expect: tuple[str, ...] = ()  # texts the reply must contain
+    absent: tuple[str, ...] = ()  # texts the reply must not contain
+    then: Callable[[str], Call] | None = (
+        None  # a call built from the reply; must succeed
+    )
+
+
+def run_call(tool: Tool, model: type[BaseModel], args: dict[str, Any]) -> str:
+    """Validate args with model and run the tool.
+
+    Returns:
+        The tool's reply.
+    """
+    return asyncio.run(tool(model.model_validate(args)))
+
+
+def start_case(case: Case, path: Path) -> dict[str, str]:
+    """Write BASE_TWB (through case.prepare) to path and run case.setup on it.
+
+    Returns:
+        {"filepath": path}, the argument every call of the case needs.
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        case.prepare(BASE_TWB) if case.prepare else BASE_TWB, encoding="utf-8"
+    )
+    filepath = {"filepath": str(path)}
+    for tool, model, args in case.setup:
+        run_call(tool, model, {**filepath, **args})
+    return filepath
