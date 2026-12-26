@@ -1,10 +1,12 @@
-"""tableau_set_worksheet_title and tableau_set_worksheet_size.
+"""tableau_set_worksheet_title, tableau_set_worksheet_size and tableau_remove_worksheet.
 
 Title: font checks, and hiding and showing the title again. Size: what has no form in
-the workbook is refused, and the mode never goes to ``<view>``.
+the workbook is refused, and the mode never goes to ``<view>``. Remove: the only
+worksheet stays.
 """
 
 import asyncio
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -12,8 +14,10 @@ from lxml import etree
 
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.worksheets_manage import (
+    RemoveWorksheetInput,
     SetWorksheetSizeInput,
     SetWorksheetTitleInput,
+    tableau_remove_worksheet,
     tableau_set_worksheet_size,
     tableau_set_worksheet_title,
 )
@@ -103,3 +107,19 @@ def test_standard_without_zoom_changes_nothing(dashboard_workbook: Path) -> None
     reply = _set_size(dashboard_workbook, fit="standard")
     assert not reply.startswith(("Error", "✅")), reply
     assert "nothing changed" in reply
+
+
+def test_removing_the_only_worksheet_is_an_error(
+    sheet_workbook: Callable[..., Path],
+) -> None:
+    path = sheet_workbook(["Amount"], ["Region"])
+    before = etree.tostring(_root(path))
+    params = RemoveWorksheetInput.model_validate(
+        {"filepath": str(path), "worksheet_name": "Sheet 1"}
+    )
+    reply = asyncio.run(tableau_remove_worksheet(params))
+    assert reply == (
+        "Error: 'Sheet 1' is the workbook's only worksheet;"
+        " a workbook keeps at least one."
+    ), reply
+    assert etree.tostring(_root(path)) == before

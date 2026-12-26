@@ -203,10 +203,13 @@ class RemoveWorksheetInput(BaseModel):
 
 @mcp.tool(
     name="tableau_remove_worksheet",
-    description="Remove a worksheet and clean up all references (dashboard zones, actions, windows).",
+    description=(
+        "Remove a worksheet and clean up all references (dashboard zones, actions,"
+        " windows). The workbook's only worksheet can't be removed."
+    ),
 )
 async def tableau_remove_worksheet(params: RemoveWorksheetInput) -> str:
-    """Remove a worksheet and the references to it.
+    """Remove a worksheet and the references to it; the only worksheet stays.
 
     Returns:
         Markdown result, or an error message.
@@ -225,6 +228,13 @@ async def tableau_remove_worksheet(params: RemoveWorksheetInput) -> str:
         if ws_elem is None:
             avail = [ws.get("name", "?") for ws in root.findall(".//worksheet")]
             return f"Error: Worksheet '{params.worksheet_name}' not found.\nAvailable: {', '.join(avail)}"
+
+        # Tableau doesn't open a workbook without a worksheet
+        if len(root.findall("./worksheets/worksheet")) <= 1:
+            return (
+                f"Error: '{params.worksheet_name}' is the workbook's only worksheet;"
+                " a workbook keeps at least one."
+            )
 
         removed_refs = []
         before = {a: _action_sheets(root, a) for a in _workbook_actions(root)}

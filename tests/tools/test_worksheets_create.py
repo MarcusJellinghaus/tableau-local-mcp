@@ -1,4 +1,7 @@
-"""tableau_create_worksheet: the title helper and the mark-type check."""
+"""tableau_create_worksheet: the title helper and the mark-type check.
+
+tableau_duplicate_worksheet: the copy gets its own uuid.
+"""
 
 import asyncio
 from collections.abc import Callable
@@ -7,7 +10,9 @@ from pathlib import Path
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
+    DuplicateWorksheetInput,
     tableau_create_worksheet,
+    tableau_duplicate_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -57,3 +62,23 @@ def test_reply_shows_the_schema_mark_class(
     )
     reply = asyncio.run(tableau_create_worksheet(params))
     assert "**Mark type:** GanttBar" in reply, reply
+
+
+def test_duplicate_gets_its_own_uuids(sheet_workbook: Callable[..., Path]) -> None:
+    path = sheet_workbook(["Amount"], ["Region"])
+    params = DuplicateWorksheetInput.model_validate(
+        {"filepath": str(path), "source_worksheet": "Sheet 1", "new_name": "Copy"}
+    )
+    reply = asyncio.run(tableau_duplicate_worksheet(params))
+    assert reply.startswith("✅"), reply
+
+    root = state.context.workbooks[_check_path(str(path))].getroot()
+
+    for tag in ("worksheet", "window"):
+        uuids = {
+            e.get("name"): sid.get("uuid")
+            for e in root.iter(tag)
+            for sid in e.findall("simple-id")
+        }
+        assert uuids["Sheet 1"] and uuids["Copy"], (tag, uuids)
+        assert uuids["Sheet 1"] != uuids["Copy"], tag

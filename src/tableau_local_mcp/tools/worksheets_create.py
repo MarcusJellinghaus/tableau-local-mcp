@@ -1,5 +1,7 @@
 """MCP tools that create and duplicate worksheets."""
 
+import copy
+
 from lxml import etree
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -425,55 +427,37 @@ async def tableau_duplicate_worksheet(params: DuplicateWorksheetInput) -> str:
             avail = [ws.get("name", "?") for ws in root.findall(".//worksheet")]
             return f"Error: Worksheet '{params.source_worksheet}' not found.\nAvailable: {', '.join(avail)}"
 
-        # Deep copy the worksheet
-        import copy
-
+        # The copy goes right after its source and gets its own uuid
         new_ws = copy.deepcopy(source_ws)
         new_ws.set("name", params.new_name)
+        ws_sid = new_ws.find("simple-id")
+        if ws_sid is not None:
+            ws_sid.set("uuid", _new_uuid())
+        source_ws.addnext(new_ws)
 
-        # Insert after source worksheet
-        parent = source_ws.getparent()
-        if parent is not None:
-            idx = list(parent).index(source_ws)
-            parent.insert(idx + 1, new_ws)
-
-        # Create window entry for the new worksheet
-        windows = root.find(".//windows")
-        if windows is not None:
-            # Find source window for reference
-            source_win = None
-            for win in windows.findall("window"):
-                if win.get("name") == params.source_worksheet:
-                    source_win = win
-                    break
-
-            if source_win is not None:
-                new_win = copy.deepcopy(source_win)
-            else:
-                new_win = etree.SubElement(windows, "window")
-                new_win.set("class", "worksheet")
-
+        # The source's window is copied likewise; a source without one gets a full window
+        source_win = next(
+            (
+                w
+                for w in root.findall("./windows/window[@class='worksheet']")
+                if w.get("name") == params.source_worksheet
+            ),
+            None,
+        )
+        if source_win is None:
+            _worksheet_window(root, params.new_name, params.hidden)
+        else:
+            new_win = copy.deepcopy(source_win)
             new_win.set("name", params.new_name)
             if params.hidden:
                 new_win.set("hidden", "true")
             elif "hidden" in new_win.attrib:
                 del new_win.attrib["hidden"]
-
-            # Generate new UUID for simple-id
-            import uuid
-
-            simple_id = new_win.find("simple-id")
-            if simple_id is not None:
-                simple_id.set("uuid", "{" + str(uuid.uuid4()).upper() + "}")
-            else:
-                simple_id = etree.SubElement(new_win, "simple-id")
-                simple_id.set("uuid", "{" + str(uuid.uuid4()).upper() + "}")
-
-            if source_win is not None:
-                idx = list(windows).index(source_win)
-                windows.insert(idx + 1, new_win)
-            else:
-                windows.append(new_win)
+            win_sid = new_win.find("simple-id")
+            if win_sid is None:
+                win_sid = etree.SubElement(new_win, "simple-id")
+            win_sid.set("uuid", _new_uuid())
+            source_win.addnext(new_win)
 
         _store_workbook(params.filepath, tree)
 

@@ -26,6 +26,13 @@ def _thumbnails_instead_of_windows(twb: str) -> str:
     return _cut(twb, "windows", "<thumbnails />")
 
 
+def _no_sheet_2_window(twb: str) -> str:
+    """Return the base workbook without the window of "Sheet 2"."""
+    start = twb.index("<window class='worksheet' hidden='true' name='Sheet 2'>")
+    end = twb.index("</window>", start) + len("</window>")
+    return twb[:start] + twb[end:]
+
+
 CASES = [
     Case(
         "create_worksheet-shelves",
@@ -90,6 +97,35 @@ CASES = [
             "/workbook[.//worksheet[@name='Renamed']][.//zone[@name='Renamed']]"
             "[.//window[@name='Renamed']][not(.//*[@name='Sheet 1'])]"
         ),
+    ),
+    Case(
+        "duplicate_worksheet",
+        worksheets_create.tableau_duplicate_worksheet,
+        worksheets_create.DuplicateWorksheetInput,
+        {"source_worksheet": "Sheet 1", "new_name": "Copy"},
+        xpath=(
+            "/workbook/windows/window[@name='Sheet 1']"
+            "/following-sibling::*[1][self::window[@name='Copy'][@hidden='true']]"
+            "/simple-id[@uuid!='{8CE90A70-9CAB-44A5-BB0C-41CD427BD326}']"
+        ),
+    ),
+    Case(
+        "duplicate_worksheet-no_window",
+        worksheets_create.tableau_duplicate_worksheet,
+        worksheets_create.DuplicateWorksheetInput,
+        {"source_worksheet": "Sheet 2", "new_name": "Copy"},
+        xpath=(
+            "/workbook/windows/window[@class='worksheet'][@name='Copy']"
+            "[cards/edge[@name='left']][simple-id]"
+        ),
+        prepare=_no_sheet_2_window,
+    ),
+    Case(
+        "remove_worksheet",
+        worksheets_manage.tableau_remove_worksheet,
+        worksheets_manage.RemoveWorksheetInput,
+        {"worksheet_name": "Sheet 2"},
+        xpath="/workbook[not(.//*[@name='Sheet 2'])][.//worksheet[@name='Sheet 1']]",
     ),
     Case(
         "swap_rows_cols",

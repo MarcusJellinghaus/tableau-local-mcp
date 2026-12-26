@@ -157,9 +157,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 23: duplicate and remove worksheet — [step_23.md](./steps/step_23.md)
 
-- [ ] Implementation (tests + production code)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (tests + production code)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 24: missing dependencies in shelves, filters and sorts — [step_24.md](./steps/step_24.md)
 
