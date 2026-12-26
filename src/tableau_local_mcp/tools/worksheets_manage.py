@@ -368,7 +368,8 @@ async def tableau_set_worksheet_title(params: SetWorksheetTitleInput) -> str:
     Four rules: giving neither ``title_text`` nor ``hide_title`` is an error; font
     options without a non-empty ``title_text`` are an error; the text is written to
     ``<layout-options><title>`` (the worksheet's first child) when it is non-empty,
-    or when it is ``""`` and ``hide_title`` is not given; then the title is hidden
+    or as an empty title when it is empty and ``hide_title`` is not given; a
+    whitespace-only text counts as empty, as for text zones; then the title is hidden
     (``hide_title=True``) or shown (otherwise). Hiding removes the title card from the
     sheet's window and sets ``show-title='false'`` on the dashboard zones showing the
     sheet itself; showing undoes both. Filter cards and legends keep their own setting.
@@ -378,8 +379,9 @@ async def tableau_set_worksheet_title(params: SetWorksheetTitleInput) -> str:
         Markdown result, or an error message.
     """
     try:
+        has_text = bool(params.title_text and params.title_text.strip())
         fonts = (params.font_name, params.font_size, params.font_color)
-        if any(f is not None for f in fonts) and not params.title_text:
+        if any(f is not None for f in fonts) and not has_text:
             return "Error: font_name, font_size and font_color need title_text."
         if params.title_text is None and params.hide_title is None:
             return "Error: Give title_text, hide_title or both."
@@ -395,13 +397,15 @@ async def tableau_set_worksheet_title(params: SetWorksheetTitleInput) -> str:
         if ws is None:
             return f"Error: Worksheet '{params.worksheet_name}' not found."
 
-        text = params.title_text
-        write = bool(text) or (text == "" and params.hide_title is None)
+        text = params.title_text if has_text and params.title_text else ""
+        write = has_text or (
+            params.title_text is not None and params.hide_title is None
+        )
         if write:
             try:
                 _set_layout_title(
                     ws,
-                    text or "",
+                    text,
                     params.font_size,
                     params.font_color,
                     params.font_name,

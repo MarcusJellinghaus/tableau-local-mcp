@@ -340,7 +340,7 @@ def test_set_title_writes_and_hides_together(
     assert schema_errors(path) == []
 
 
-@pytest.mark.parametrize("text", [None, ""])
+@pytest.mark.parametrize("text", [None, "", "  "], ids=["missing", "empty", "blank"])
 def test_hide_title_keeps_the_text(
     old_title: Path, run_tool: RunTool, text: str | None
 ) -> None:
@@ -369,7 +369,7 @@ def test_show_title_with_a_text_writes_it(old_title: Path, run_tool: RunTool) ->
     assert zone.get("show-title") is None
 
 
-@pytest.mark.parametrize("text", [None, ""])
+@pytest.mark.parametrize("text", [None, "", "  "], ids=["missing", "empty", "blank"])
 def test_show_title_keeps_the_text(
     old_title: Path, run_tool: RunTool, text: str | None
 ) -> None:
@@ -413,8 +413,15 @@ def test_empty_title_text_alone_writes_an_empty_title(
 )
 @pytest.mark.parametrize(
     "fields",
-    [{"hide_title": True}, {"hide_title": False}, {}, {"title_text": ""}],
-    ids=["hide", "show", "nothing", "empty-text"],
+    [
+        {"hide_title": True},
+        {"hide_title": False},
+        {},
+        {"title_text": ""},
+        {"title_text": "  ", "hide_title": True},
+        {"title_text": "  ", "hide_title": False},
+    ],
+    ids=["hide", "show", "nothing", "empty-text", "blank-hide", "blank-show"],
 )
 def test_font_options_without_text_are_an_error(
     old_title: Path,
