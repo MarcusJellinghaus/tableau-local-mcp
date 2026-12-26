@@ -58,7 +58,7 @@ README line: the same sentence.
 new = params.new_caption.strip(); refuse if empty; refuse if new.lower() == "parameters"
 ds, old = _find_datasource(tree, params.datasource_name)        # raises: unknown / ambiguous
 for other in root.findall("./datasources/datasource"), other is not ds:
-    refuse if new.lower() in (other caption lower, other name lower)
+    refuse if new.lower() in ((other.get("caption") or "").lower(), other.get("name", "").lower())
 for elem in root.iterfind(".//datasources/datasource"):          # datasource itself + references
     if elem.get("name") == ds.get("name"): elem.set("caption", new); count += 1
 _store_workbook(...); return one line with old, new, count - 1
@@ -160,6 +160,11 @@ Tests:
    `Demo` (6 entries).
 8. **New caption is stripped:** "demo" → `"  Sales  "` succeeds.
    `_captions(…, "federated.demo")` is all exactly `Sales` (6 entries), without the spaces.
+9. **Other datasource without a caption:** in a variant, insert
+   `<datasource hasconnection='false' inline='true' name='Parameters' version='18.1' />`
+   (no caption) as the first child of the top-level `<datasources>`. "demo" → "Sales"
+   succeeds (reply doesn't start with `Error`) and `_captions(…, "federated.demo")` is
+   all `Sales` (6 entries).
 
 `tests/schema_cases/cases_datasource.py`, case `set_datasource_caption-sales`, new XPath.
 It must fail with the old code, where sheet references keep `Sales`:
