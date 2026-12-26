@@ -51,16 +51,32 @@ def test_start_that_fails_once_is_retried(flaky: type[_FlakyHyperProcess]) -> No
     assert "log_dir" in process.parameters
 
 
-def test_last_failure_propagates(flaky: type[_FlakyHyperProcess]) -> None:
+def test_last_failure_is_a_start_failure(flaky: type[_FlakyHyperProcess]) -> None:
     flaky.failures = hyper_engine._HYPER_START_ATTEMPTS
 
-    with pytest.raises(HyperException) as raised:
+    with pytest.raises(ToolFailure) as raised:
         hyper_engine._get_hyper_process()
 
     assert len(flaky.starts) == hyper_engine._HYPER_START_ATTEMPTS
-    assert raised.value.main_message == (
-        f"start {hyper_engine._HYPER_START_ATTEMPTS} failed"
-    )
+    assert str(raised.value).startswith(
+        f"Hyper failed to start: start {hyper_engine._HYPER_START_ATTEMPTS} failed"
+    ), raised.value
+    assert isinstance(raised.value.__cause__, HyperException)
+
+
+def test_failed_start_does_not_blame_the_file(
+    tmp_path: Path, flaky: type[_FlakyHyperProcess]
+) -> None:
+    """A tool whose Hyper does not start says so, not that the file can't be read."""
+    (tmp_path / "data.hyper").write_bytes(b"H")
+    flaky.failures = hyper_engine._HYPER_START_ATTEMPTS
+
+    with pytest.raises(ToolFailure) as raised:
+        asyncio.run(tableau_list_hyper_tables(HyperFileInput(filepath="data.hyper")))
+
+    message = str(raised.value)
+    assert message.startswith("Hyper failed to start: "), message
+    assert "could not read" not in message, message
 
 
 @pytest.fixture

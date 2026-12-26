@@ -262,7 +262,8 @@ def test_failed_hyper_start_raises(
             sql="SELECT 42 AS answer",
         )
     reply = str(raised.value)
-    assert reply.startswith(f"Hyper could not read '{credit_limit_hyper}': "), reply
+    assert reply.startswith("Hyper failed to start: "), reply
+    assert "could not read" not in reply, reply
     assert "| 42 |" not in reply, reply
 
 

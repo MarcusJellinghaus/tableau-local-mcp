@@ -147,61 +147,61 @@ _CANT_CHANGE = "its form can't be changed"
         (
             (_MANY,),
             {"remove_members": ["Nope"]},
-            "Error: 'Nope' not in set 'S'. Members: "
+            "'Nope' not in set 'S'. Members: "
             + ", ".join(f"R{i}" for i in range(1, 11))
             + " and 2 more",
         ),
         (
             (EAST_WEST,),
             {"remove_members": ["Nope", "Nada"]},
-            "Error: 'Nope' and 'Nada' not in set 'S'. Members: East, West",
+            "'Nope' and 'Nada' not in set 'S'. Members: East, West",
         ),
-        ((_ONE,), {"remove_members": ["East"]}, "Error: Set 'S' would be empty"),
-        ((EAST_WEST,), {}, "Error: No change given."),
+        ((_ONE,), {"remove_members": ["East"]}, "Set 'S' would be empty"),
+        ((EAST_WEST,), {}, "No change given."),
         (
             (EAST_WEST,),
             {"new_members": ["East"], "add_members": ["West"]},
-            "Error: new_members can't be combined with add_members or remove_members.",
+            "new_members can't be combined with add_members or remove_members.",
         ),
         (
             (EAST_WEST,),
             {"add_members": ["East"], "remove_members": ["East"]},
-            "Error: add_members and remove_members both name 'East'.",
+            "add_members and remove_members both name 'East'.",
         ),
         (
             (EAST_WEST,),
             {"add_members": ['"South"'], "remove_members": ["South"]},
-            "Error: add_members and remove_members both name 'South'.",
+            "add_members and remove_members both name 'South'.",
         ),
         (
             (EAST_WEST, TOP),
             {"set_name": "Nope", "add_members": ["South"]},
-            "Error: Set 'Nope' not found in 'Sales'. Sets: S, Top",
+            "Set 'Nope' not found in 'Sales'. Sets: S, Top",
         ),
         (
             (_ACTION,),
             {"set_name": "Action (Region)", "add_members": ["South"]},
-            "Error: Set 'Action (Region)' not found in 'Sales'. Sets: none",
+            "Set 'Action (Region)' not found in 'Sales'. Sets: none",
         ),
         (
             (TOP,),
             {"set_name": "Top", "add_members": ["A"], "remove_members": ["B"]},
-            "Error: Set 'Top' is a Top N set. add_members and remove_members only apply",
+            "Set 'Top' is a Top N set. add_members and remove_members only apply",
         ),
         (
             (set_group("S", "<groupfilter function='union' />"),),
             {"new_members": ["East"]},
-            "Error: Set 'S' is neither",
+            "Set 'S' is neither",
         ),
         (
             (set_group("S", _EXCEPT),),
             {"new_members": ["East"]},
-            "Error: Set 'S' is neither",
+            "Set 'S' is neither",
         ),
         (
             (set_group("S", _CONDITION),),
             {"new_members": ["East"]},
-            "Error: Set 'S' is neither",
+            "Set 'S' is neither",
         ),
         (
             (
@@ -212,12 +212,12 @@ _CANT_CHANGE = "its form can't be changed"
                 ),
             ),
             {"new_members": ["East"]},
-            "Error: Set 'S' is neither",
+            "Set 'S' is neither",
         ),
         (
             (set_group("S", MIXED),),
             {"add_members": ["West"]},
-            "Error: Set 'S' holds ranges as well as members; only new_members can change",
+            "Set 'S' holds ranges as well as members; only new_members can change",
         ),
     ],
     ids=[
@@ -251,7 +251,7 @@ def test_error_changes_nothing(
 
     with pytest.raises(ToolFailure) as info:
         modify(run_tool, path, **args)
-    reply = f"Error: {info.value}"
+    reply = str(info.value)
 
     assert reply.startswith(error), reply
     if "is neither" in error:

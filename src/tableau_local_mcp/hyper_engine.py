@@ -47,12 +47,18 @@ def _get_hyper_process(parameters: dict[str, str] | None = None) -> HyperProcess
 
     On Windows, hyperd now and then exits during startup (exit code 0xC0000409)
     for no reason in our control, so a failed start is tried up to
-    `_HYPER_START_ATTEMPTS` times; the last attempt's HyperException propagates.
+    `_HYPER_START_ATTEMPTS` times.
 
     Returns:
         The started HyperProcess.
+
+    Raises:
+        ToolFailure: If the last attempt fails too: Hyper failed to start, which says
+            nothing about the file the caller named. The server's temp folder is left
+            out of Hyper's message.
     """
-    log_dir = os.path.join(_server_temp_dir(), "logs")
+    temp = _server_temp_dir()
+    log_dir = os.path.join(temp, "logs")
     os.makedirs(log_dir, exist_ok=True)
     settings = {"log_dir": log_dir, **(parameters or {})}
     for _ in range(_HYPER_START_ATTEMPTS - 1):
@@ -63,9 +69,13 @@ def _get_hyper_process(parameters: dict[str, str] | None = None) -> HyperProcess
             )
         except HyperException:
             continue
-    return HyperProcess(
-        telemetry=Telemetry.DO_NOT_SEND_USAGE_DATA_TO_TABLEAU, parameters=settings
-    )
+    try:
+        return HyperProcess(
+            telemetry=Telemetry.DO_NOT_SEND_USAGE_DATA_TO_TABLEAU, parameters=settings
+        )
+    except HyperException as e:
+        text = str(e).replace(temp, "<temp>").replace(temp.replace("\\", "/"), "<temp>")
+        raise ToolFailure(f"Hyper failed to start: {text}") from e
 
 
 def _hyper_failure(

@@ -64,19 +64,13 @@ def _shelf(path: Path, sheet: str, shelf: str) -> str:
     return _sheet(path, sheet).findtext(f"table/{shelf}") or ""
 
 
-def _ok(reply: str) -> None:
-    assert not reply.startswith("Error"), reply
-
-
 def _create(run_tool: Run, path: Path, name: str, **fields: Any) -> None:
-    _ok(
-        run_tool(
-            worksheets_create.tableau_create_worksheet,
-            worksheets_create.CreateWorksheetInput,
-            filepath=str(path),
-            worksheet_name=name,
-            **fields,
-        )
+    run_tool(
+        worksheets_create.tableau_create_worksheet,
+        worksheets_create.CreateWorksheetInput,
+        filepath=str(path),
+        worksheet_name=name,
+        **fields,
     )
 
 
@@ -150,16 +144,14 @@ def test_combo_chart(sample: Callable[..., Path], run_tool: Run) -> None:
     path = sample()
     before = _connection(path)
 
-    _ok(
-        run_tool(
-            worksheets_combo.tableau_create_combo_chart,
-            worksheets_combo.CreateComboChartInput,
-            filepath=str(path),
-            worksheet_name="Combo",
-            dimensions=["Order Date"],
-            measure_1="Amount",
-            measure_2="avg:Amount:qk",
-        )
+    run_tool(
+        worksheets_combo.tableau_create_combo_chart,
+        worksheets_combo.CreateComboChartInput,
+        filepath=str(path),
+        worksheet_name="Combo",
+        dimensions=["Order Date"],
+        measure_1="Amount",
+        measure_2="avg:Amount:qk",
     )
 
     assert _shelf(path, "Combo", "rows") == (
@@ -175,14 +167,12 @@ def test_modify_worksheet(sample: Callable[..., Path], run_tool: Run) -> None:
     path = sample()
     before = _connection(path)
 
-    _ok(
-        run_tool(
-            worksheets_modify.tableau_modify_worksheet,
-            worksheets_modify.ModifyWorksheetInput,
-            filepath=str(path),
-            worksheet_name="Sheet 1",
-            add_cols=["Amount"],
-        )
+    run_tool(
+        worksheets_modify.tableau_modify_worksheet,
+        worksheets_modify.ModifyWorksheetInput,
+        filepath=str(path),
+        worksheet_name="Sheet 1",
+        add_cols=["Amount"],
     )
 
     assert _shelf(path, "Sheet 1", "cols") == f"[{DS}].[sum:Amount:qk]"
@@ -194,15 +184,13 @@ def test_reorder_shelves(sample: Callable[..., Path], run_tool: Run) -> None:
     path = sample()
     before = _connection(path)
 
-    _ok(
-        run_tool(
-            worksheets_modify.tableau_reorder_shelves,
-            worksheets_modify.ReorderShelvesInput,
-            filepath=str(path),
-            worksheet_name="Sheet 1",
-            rows=["Order Date"],
-            cols=["Amount"],
-        )
+    run_tool(
+        worksheets_modify.tableau_reorder_shelves,
+        worksheets_modify.ReorderShelvesInput,
+        filepath=str(path),
+        worksheet_name="Sheet 1",
+        rows=["Order Date"],
+        cols=["Amount"],
     )
 
     assert _shelf(path, "Sheet 1", "rows") == f"[{DS}].[none:Order Date:ok]"
@@ -222,7 +210,6 @@ def _add_encoding(run_tool: Run, path: Path, enc: str, field: str, **more: Any) 
         field_name=field,
         **more,
     )
-    _ok(reply)
     return reply
 
 
@@ -243,17 +230,15 @@ def test_add_worksheet_filter(sample: Callable[..., Path], run_tool: Run) -> Non
     path = sample()
     before = _connection(path)
 
-    _ok(
-        run_tool(
-            filters_worksheet.tableau_add_worksheet_filter,
-            filters_worksheet.AddWorksheetFilterInput,
-            filepath=str(path),
-            worksheet_name="Sheet 1",
-            field_name="Amount",
-            filter_type="quantitative",
-            mode="min",
-            min_value="100",
-        )
+    run_tool(
+        filters_worksheet.tableau_add_worksheet_filter,
+        filters_worksheet.AddWorksheetFilterInput,
+        filepath=str(path),
+        worksheet_name="Sheet 1",
+        field_name="Amount",
+        filter_type="quantitative",
+        mode="min",
+        min_value="100",
     )
 
     filt = _sheet(path, "Sheet 1").find("table/view/filter")
@@ -267,14 +252,12 @@ def test_add_reference_line(sample: Callable[..., Path], run_tool: Run) -> None:
     path = sample()
     before = _connection(path)
 
-    _ok(
-        run_tool(
-            annotations.tableau_add_reference_line,
-            annotations.AddReferenceLineInput,
-            filepath=str(path),
-            worksheet_name="Sheet 1",
-            axis_field="Amount",
-        )
+    run_tool(
+        annotations.tableau_add_reference_line,
+        annotations.AddReferenceLineInput,
+        filepath=str(path),
+        worksheet_name="Sheet 1",
+        axis_field="Amount",
     )
 
     line = next(_sheet(path, "Sheet 1").iter("reference-line"))
@@ -286,29 +269,25 @@ def test_add_reference_line(sample: Callable[..., Path], run_tool: Run) -> None:
 def test_add_action_field_mapping(sample: Callable[..., Path], run_tool: Run) -> None:
     path = sample()
     _create(run_tool, path, "Sheet 2", rows=["Region"])
-    _ok(
-        run_tool(
-            dashboards.tableau_create_dashboard,
-            dashboards.CreateDashboardInput,
-            filepath=str(path),
-            dashboard_name="Dash",
-            worksheets=[{"worksheet_name": "Sheet 1"}, {"worksheet_name": "Sheet 2"}],
-        )
+    run_tool(
+        dashboards.tableau_create_dashboard,
+        dashboards.CreateDashboardInput,
+        filepath=str(path),
+        dashboard_name="Dash",
+        worksheets=[{"worksheet_name": "Sheet 1"}, {"worksheet_name": "Sheet 2"}],
     )
     before = _connection(path)
 
-    _ok(
-        run_tool(
-            actions.tableau_add_action,
-            actions.AddActionInput,
-            filepath=str(path),
-            dashboard_name="Dash",
-            action_name="Filter by date",
-            action_type="filter",
-            source_worksheets=["Sheet 1"],
-            target_worksheets=["Sheet 2"],
-            field_mappings={"Order Date": "Order Date"},
-        )
+    run_tool(
+        actions.tableau_add_action,
+        actions.AddActionInput,
+        filepath=str(path),
+        dashboard_name="Dash",
+        action_name="Filter by date",
+        action_type="filter",
+        source_worksheets=["Sheet 1"],
+        target_worksheets=["Sheet 2"],
+        field_mappings={"Order Date": "Order Date"},
     )
 
     link = next(_root(path).iter("link"))
@@ -323,14 +302,12 @@ def test_set_tooltip(sample: Callable[..., Path], run_tool: Run) -> None:
     path = sample()
     before = _connection(path)
 
-    _ok(
-        run_tool(
-            tooltips.tableau_set_tooltip,
-            tooltips.SetTooltipInput,
-            filepath=str(path),
-            worksheet_name="Sheet 1",
-            tooltip_lines=[{"segments": [{"text": "<Amount>"}]}],
-        )
+    run_tool(
+        tooltips.tableau_set_tooltip,
+        tooltips.SetTooltipInput,
+        filepath=str(path),
+        worksheet_name="Sheet 1",
+        tooltip_lines=[{"segments": [{"text": "<Amount>"}]}],
     )
 
     runs = [r.text for r in _sheet(path, "Sheet 1").iter("run")]
@@ -343,26 +320,22 @@ def test_set_axis_on_raw_measure(
     sample: Callable[..., Path], run_tool: Run, field: str
 ) -> None:
     path = sample()
-    _ok(
-        run_tool(
-            worksheets_modify.tableau_modify_worksheet,
-            worksheets_modify.ModifyWorksheetInput,
-            filepath=str(path),
-            worksheet_name="Sheet 1",
-            add_cols=["Amount"],
-        )
+    run_tool(
+        worksheets_modify.tableau_modify_worksheet,
+        worksheets_modify.ModifyWorksheetInput,
+        filepath=str(path),
+        worksheet_name="Sheet 1",
+        add_cols=["Amount"],
     )
     before = _connection(path)
 
-    _ok(
-        run_tool(
-            formatting.tableau_set_axis,
-            formatting.SetAxisInput,
-            filepath=str(path),
-            worksheet_name="Sheet 1",
-            field_name=field,
-            title="Total",
-        )
+    run_tool(
+        formatting.tableau_set_axis,
+        formatting.SetAxisInput,
+        filepath=str(path),
+        worksheet_name="Sheet 1",
+        field_name=field,
+        title="Total",
     )
 
     formats = [
@@ -392,34 +365,28 @@ def test_role_change_shows_in_references(
 ) -> None:
     """New references use the converted role; existing sheets keep their old copy (known limit)."""
     path = sample()
-    _ok(
-        run_tool(
-            field_properties.tableau_convert_field_role,
-            field_properties.ConvertFieldRoleInput,
-            filepath=str(path),
-            field_name="Amount",
-            new_role="dimension",
-        )
+    run_tool(
+        field_properties.tableau_convert_field_role,
+        field_properties.ConvertFieldRoleInput,
+        filepath=str(path),
+        field_name="Amount",
+        new_role="dimension",
     )
 
     _create(run_tool, path, "Dim", rows=["Amount"])
-    _ok(
-        run_tool(
-            worksheets_modify.tableau_modify_worksheet,
-            worksheets_modify.ModifyWorksheetInput,
-            filepath=str(path),
-            worksheet_name="Sheet 1",
-            add_cols=["Amount"],
-        )
+    run_tool(
+        worksheets_modify.tableau_modify_worksheet,
+        worksheets_modify.ModifyWorksheetInput,
+        filepath=str(path),
+        worksheet_name="Sheet 1",
+        add_cols=["Amount"],
     )
-    _ok(
-        run_tool(
-            tooltips.tableau_set_tooltip,
-            tooltips.SetTooltipInput,
-            filepath=str(path),
-            worksheet_name="Sheet 1",
-            tooltip_lines=[{"segments": [{"text": "<Amount>"}]}],
-        )
+    run_tool(
+        tooltips.tableau_set_tooltip,
+        tooltips.SetTooltipInput,
+        filepath=str(path),
+        worksheet_name="Sheet 1",
+        tooltip_lines=[{"segments": [{"text": "<Amount>"}]}],
     )
 
     ref = f"[{DS}].[none:Amount:ok]"
@@ -434,7 +401,6 @@ def _field_rows(run_tool: Run, path: Path) -> list[tuple[str, str]]:
     reply = run_tool(
         workbook.tableau_list_fields, DatasourceSelector, filepath=str(path)
     )
-    _ok(reply)
     rows = [line.split(" | ") for line in reply.splitlines() if line.startswith("| ")]
     return [(row[1], row[3]) for row in rows[1:]]  # rows[0] is the header
 
@@ -455,13 +421,11 @@ def test_list_fields_lists_each_field_once(
     assert len(before) == 4, before
     assert set(before) == expected
 
-    _ok(
-        run_tool(
-            field_properties.tableau_hide_field,
-            field_properties.HideFieldInput,
-            filepath=str(path),
-            field_name="Product",
-        )
+    run_tool(
+        field_properties.tableau_hide_field,
+        field_properties.HideFieldInput,
+        filepath=str(path),
+        field_name="Product",
     )
 
     after = _field_rows(run_tool, path)
@@ -475,14 +439,12 @@ def test_list_fields_keeps_calculated_field_with_same_shown_name(
     sample: Callable[..., Path], run_tool: Run
 ) -> None:
     path = sample()
-    _ok(
-        run_tool(
-            field_organization.tableau_add_table_calculation,
-            field_organization.AddTableCalculationInput,
-            filepath=str(path),
-            field_name="Amount",
-            formula="RUNNING_SUM(SUM([Amount]))",
-        )
+    run_tool(
+        field_organization.tableau_add_table_calculation,
+        field_organization.AddTableCalculationInput,
+        filepath=str(path),
+        field_name="Amount",
+        formula="RUNNING_SUM(SUM([Amount]))",
     )
 
     names = [name for name, _ in _field_rows(run_tool, path)]
@@ -536,15 +498,13 @@ def test_duplicate_worksheet_window_is_not_maximized(
     source = next(w for w in _windows(path) if w.get("name") == "Sheet 1")
     assert source.get("maximized") == "true"
 
-    _ok(
-        run_tool(
-            worksheets_create.tableau_duplicate_worksheet,
-            worksheets_create.DuplicateWorksheetInput,
-            filepath=str(path),
-            source_worksheet="Sheet 1",
-            new_name="Copy",
-            hidden=hidden,
-        )
+    run_tool(
+        worksheets_create.tableau_duplicate_worksheet,
+        worksheets_create.DuplicateWorksheetInput,
+        filepath=str(path),
+        source_worksheet="Sheet 1",
+        new_name="Copy",
+        hidden=hidden,
     )
 
     windows = _windows(path)

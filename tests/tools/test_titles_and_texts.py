@@ -182,14 +182,13 @@ def test_a_duplicate_of_a_hidden_sheet_is_placed_hidden(
 ) -> None:
     path = sheet_workbook(["Amount"], ["Region"])
     _hide(path, run_tool)
-    reply = run_tool(
+    run_tool(
         tableau_duplicate_worksheet,
         DuplicateWorksheetInput,
         filepath=str(path),
         source_worksheet="Sheet 1",
         new_name="Copy",
     )
-    assert not reply.startswith("Error"), reply
     _place(path, run_tool, sheet="Copy")
     [zone] = _sheet_zones(path, "New", "Copy")
     assert zone.get("show-title") == "false"

@@ -240,7 +240,6 @@ def test_add_set_writes_members_by_datatype_once(
         members=members,
     )
 
-    assert not reply.startswith("Error"), reply
     assert _members_of(path, "S") == expected
     assert f"Members: {', '.join(dict.fromkeys(members))}**" in reply, reply
 
