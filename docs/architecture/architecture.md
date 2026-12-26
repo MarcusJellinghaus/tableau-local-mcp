@@ -136,6 +136,13 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   groups and sets that use the field, each once (so a cycle ends), and returns the places
   outside them that use a reached field, with `direct=False` and `via` the caption of that
   field
+- `field_removal.py`: the check the remove tools run before they remove a calculated field,
+  parameter or set. `_refuse_if_used` raises one `ToolFailure` when `_find_uses` finds a
+  direct use with role `use` (values stored per story point don't count): grouped by kind,
+  captions only, at most 10 names per kind, every place outside the fixed table
+  `_CHANGEABLE` marked "no tool can change it", and one hint chosen by the element. An
+  action use is changeable only for a workbook-level action whose caption no datasource
+  action has
 - `models_common.py`: input models and path types shared by several tools
 - `datasource_info.py`: what a datasource reads from: its real connections, and which connection
   values a reply may show (user name hidden, paths cut to the file name); extract state; number
@@ -156,7 +163,8 @@ Imports run one way: `server` → `tools` → core modules, `hyper_engine` → `
 `dashboard_xml`, `dashboard_layout_xml`, `action_xml`, `worksheet_xml` and `field_columns` →
 `xml_order`, `formula_fields` → `xml_helpers` and `formula_text`, `field_uses` → `field_reading`,
 `action_xml`, `set_xml`, `formula_fields`, `field_refs`, `xml_helpers`, `xml_order` and
-`formula_text`, `field_reading` → `formula_fields`, `field_refs`, `xml_order` and
+`formula_text`, `field_removal` → `field_uses`, `field_reading`, `formula_fields`, `set_xml`
+and `xml_helpers`, `field_reading` → `formula_fields`, `field_refs`, `xml_order` and
 `formula_text`, `dashboard_xml` and
 `formula_fields` may import `field_refs`, `field_refs` → `xml_helpers` and `formula_text`,
 `xml_helpers` → `formula_text`.
