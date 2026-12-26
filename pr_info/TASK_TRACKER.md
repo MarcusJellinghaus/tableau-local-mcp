@@ -43,9 +43,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 4: `tableau_add_dashboard_object` — no empty text zones, no dropped `text_content` — [step_4.md](./steps/step_4.md)
 
-- [ ] Implementation (tests + production code)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (tests + production code)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 5: `tableau_build_layout_tree` — unknown node keys and bad or empty text are errors — [step_5.md](./steps/step_5.md)
 

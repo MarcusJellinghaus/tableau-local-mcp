@@ -15,6 +15,7 @@ from tableau_local_mcp.dashboard_xml import (
     _dashboard_zones,
     _edge_notes,
     _find_dashboard,
+    _has_text,
     _has_title_zone,
     _quick_filter_param,
     _set_fixed_size,
@@ -86,6 +87,17 @@ async def tableau_add_dashboard_object(params: AddDashboardObjectInput) -> str:
             return f"Error: Unknown object type '{obj_type}'. Use: text, title, blank, image, web"
         if obj_type in ("image", "web") and not params.url:
             return f"Error: object_type '{obj_type}' needs url."
+        text = params.text_content or ""
+        if obj_type == "text" and not _has_text(text):
+            return (
+                "Error: object_type 'text' needs text_content;"
+                " for an empty area use object_type 'blank'."
+            )
+        if obj_type in ("blank", "image", "web") and _has_text(text):
+            return (
+                f"Error: object_type '{obj_type}' takes no text_content;"
+                " use object_type 'text' for text."
+            )
         if obj_type == "title" and _has_title_zone(db):
             return (
                 f"Error: Dashboard '{params.dashboard_name}' already has a title;"
@@ -108,10 +120,8 @@ async def tableau_add_dashboard_object(params: AddDashboardObjectInput) -> str:
         new_id = zone.get("id")
         notes = _edge_notes([zone])
 
-        if obj_type == "text" and params.text_content:
-            _add_formatted_text(
-                zone, params.text_content, params.font_size, params.font_color
-            )
+        if obj_type == "text":
+            _add_formatted_text(zone, text, params.font_size, params.font_color)
         elif obj_type == "title":
             runs = db.findall("layout-options/title/formatted-text/run")
             if not params.text_content and any(r.text for r in runs):

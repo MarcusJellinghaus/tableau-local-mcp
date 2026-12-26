@@ -7,6 +7,10 @@ import pytest
 from lxml import etree
 
 from tableau_local_mcp import state
+from tableau_local_mcp.tools.dashboard_layout import (
+    AddDashboardObjectInput,
+    tableau_add_dashboard_object,
+)
 from tableau_local_mcp.tools.dashboard_tree import (
     BuildLayoutTreeInput,
     tableau_build_layout_tree,
@@ -472,3 +476,77 @@ def test_create_dashboard_without_a_title_has_no_note(
     reply = _create(path, run_tool, **fields)
     assert _dashboard(path).find("layout-options") is None
     assert _TITLE_NOTE not in reply
+
+
+def _add_object(path: Path, run_tool: RunTool, **fields: object) -> str:
+    return run_tool(
+        tableau_add_dashboard_object,
+        AddDashboardObjectInput,
+        filepath=str(path),
+        dashboard_name="D",
+        **fields,
+    )
+
+
+@pytest.mark.parametrize("text", [None, "", "   ", "<b></b>", "<b> </b><i></i>"])
+def test_text_object_without_visible_text_is_an_error(
+    dashboard_workbook: Path, run_tool: RunTool, text: str | None
+) -> None:
+    path = dashboard_workbook
+    before = _snapshot(path)
+    fields: dict[str, object] = {"object_type": "text"}
+    if text is not None:
+        fields["text_content"] = text
+    reply = _add_object(path, run_tool, **fields)
+    assert reply == (
+        "Error: object_type 'text' needs text_content;"
+        " for an empty area use object_type 'blank'."
+    ), reply
+    assert _snapshot(path) == before
+
+
+def test_text_object_writes_its_formatted_text(
+    dashboard_workbook: Path, run_tool: RunTool, schema_errors: SchemaErrors
+) -> None:
+    path = dashboard_workbook
+    reply = _add_object(path, run_tool, object_type="text", text_content="<b>Hi</b>")
+    assert reply.startswith("✅ Added **text** object"), reply
+    [zone] = [z for z in _zones(path, "D") if z.get("type-v2") == "text"]
+    runs = zone.findall("formatted-text/run")
+    assert [(r.text, r.get("bold")) for r in runs] == [("Hi", "true")]
+    assert schema_errors(path) == []
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"object_type": "blank"},
+        {"object_type": "image", "url": "https://example.com/a.png"},
+        {"object_type": "web", "url": "https://example.com"},
+    ],
+    ids=["blank", "image", "web"],
+)
+def test_text_content_on_a_non_text_object_is_an_error(
+    dashboard_workbook: Path, run_tool: RunTool, fields: dict[str, object]
+) -> None:
+    path = dashboard_workbook
+    before = _snapshot(path)
+    reply = _add_object(path, run_tool, text_content="Hi", **fields)
+    obj_type = fields["object_type"]
+    assert reply == (
+        f"Error: object_type '{obj_type}' takes no text_content;"
+        " use object_type 'text' for text."
+    ), reply
+    assert _snapshot(path) == before
+
+
+def test_blank_object_with_empty_text_content_is_added(
+    dashboard_workbook: Path, run_tool: RunTool
+) -> None:
+    path = dashboard_workbook
+    reply = _add_object(path, run_tool, object_type="blank", text_content="")
+    assert reply.startswith("✅ Added **blank** object"), reply
+    new_id = reply.split("**Zone ID:** ")[1].split("\n")[0]
+    [zone] = [z for z in _zones(path, "D") if z.get("id") == new_id]
+    assert zone.get("type-v2") == "empty"
+    assert zone.find("formatted-text") is None
