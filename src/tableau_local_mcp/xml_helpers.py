@@ -94,6 +94,28 @@ def _own_columns(ds: etree._Element) -> list[etree._Element]:
     ]
 
 
+def _unbracket(name: str) -> str:
+    """Remove one outer bracket pair from a column name and unescape its ``]]``.
+
+    Returns:
+        ``[Size [cm]]]`` as ``Size [cm]``; a name without outer brackets unchanged.
+    """
+    if len(name) >= 2 and name[0] == "[" and name[-1] == "]":
+        return name[1:-1].replace("]]", "]")
+    return name
+
+
+def _dimension_type(datatype: str) -> str:
+    """Return the type Tableau gives a dimension of this datatype.
+
+    Returns:
+        ``"ordinal"`` for dates and numbers, ``"nominal"`` for everything else.
+    """
+    return (
+        "ordinal" if datatype in ("date", "datetime", "real", "integer") else "nominal"
+    )
+
+
 def _field_column(raw: etree._Element) -> etree._Element:
     """Return a new, detached <column> for a column without a role (a raw connection column).
 
@@ -103,8 +125,7 @@ def _field_column(raw: etree._Element) -> etree._Element:
     datatype = raw.get("datatype", "string")
     measure = datatype in ("real", "integer")
     role = "measure" if measure else "dimension"
-    ordinal = datatype in ("date", "datetime")
-    col_type = "quantitative" if measure else "ordinal" if ordinal else "nominal"
+    col_type = "quantitative" if measure else _dimension_type(datatype)
     name = "[" + raw.get("name", "").replace("]", "]]") + "]"
     attrib = {"datatype": datatype, "name": name, "role": role, "type": col_type}
     return etree.Element("column", attrib)
@@ -387,26 +408,12 @@ def _find_column_in_ds(
         cap = col.get("caption", "")
         name = col.get("name", "")
         if col.get("role"):
-            name = name.strip("[]")
+            name = _unbracket(name)
         if ignore_case:
             cap, name = cap.lower(), name.lower()
         if wanted in (cap, name):
             return col if col.get("role") else _field_column(col)
     return None
-
-
-def _find_own_column(
-    ds: etree._Element, field_name: str, *, ignore_case: bool = False
-) -> etree._Element | None:
-    """Find the column a tool may write a field property on: only one that is part of the tree.
-
-    A field stored only in the connection has no such column, so it counts as not found.
-
-    Returns:
-        The column element of the workbook tree, or None.
-    """
-    col = _find_column_in_ds(ds, field_name, ignore_case=ignore_case)
-    return col if col is not None and col.getparent() is not None else None
 
 
 def _ref_matches_field(ds: etree._Element, column_ref: str, field_name: str) -> bool:

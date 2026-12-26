@@ -24,7 +24,12 @@ from tableau_local_mcp.workbook_io import (
     _save_workbook_to_disk,
     _store_workbook,
 )
-from tableau_local_mcp.xml_helpers import _find_datasource, _own_columns
+from tableau_local_mcp.xml_helpers import (
+    _field_candidates,
+    _field_column,
+    _find_datasource,
+    _unbracket,
+)
 
 
 @mcp.tool(
@@ -174,6 +179,8 @@ async def tableau_list_fields(params: DatasourceSelector) -> str:
     """List all fields (columns) in a specific datasource of a Tableau workbook.
 
     Shows field name, data type, role (dimension/measure), and whether it is a calculated field.
+    Each field appears once, by its internal name; a field stored only as a raw connection
+    column is shown with the role and type Tableau gives it by default.
 
     Args:
         params (DatasourceSelector): Contains filepath and optional datasource_name.
@@ -185,16 +192,22 @@ async def tableau_list_fields(params: DatasourceSelector) -> str:
         tree = _parse_workbook(params.filepath)
         ds, ds_caption = _find_datasource(tree, params.datasource_name)
 
-        columns = _own_columns(ds)
-        if not columns:
+        # Columns with a role come first, so they win over the raw copy of a field.
+        fields: dict[str, etree._Element] = {}
+        for candidate in _field_candidates(ds):
+            if candidate.get("datatype") == "table":
+                continue  # the internal table object, not a field
+            field = candidate if candidate.get("role") else _field_column(candidate)
+            fields.setdefault(_unbracket(field.get("name", "")), field)
+        if not fields:
             return f"No columns found in datasource '{ds_caption}'."
 
         lines = [f"# Fields in '{ds_caption}'\n"]
         lines.append("| # | Name | Data Type | Role | Calculated | Format |")
         lines.append("|---|------|-----------|------|------------|--------|")
 
-        for i, col in enumerate(columns, 1):
-            name = col.get("caption", col.get("name", "?"))
+        for i, (key, col) in enumerate(fields.items(), 1):
+            name = col.get("caption") or key
             dtype = col.get("datatype", "?")
             role = col.get("role", "?")
             has_calc = (
@@ -221,7 +234,7 @@ async def tableau_list_fields(params: DatasourceSelector) -> str:
                 f"| {i} | {name} | {dtype} | {role} | {has_calc} | {default_format} |"
             )
 
-        lines.append(f"\n**Total fields:** {len(columns)}")
+        lines.append(f"\n**Total fields:** {len(fields)}")
         return "\n".join(lines)
 
     except Exception as e:

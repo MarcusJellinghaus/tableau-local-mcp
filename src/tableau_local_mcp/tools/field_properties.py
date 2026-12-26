@@ -4,9 +4,10 @@ from lxml import etree
 from pydantic import BaseModel, Field
 
 from tableau_local_mcp.app import mcp
+from tableau_local_mcp.field_columns import _editable_column
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
-from tableau_local_mcp.xml_helpers import _find_datasource, _find_own_column
+from tableau_local_mcp.xml_helpers import _dimension_type, _find_datasource
 
 
 class HideFieldInput(BaseModel):
@@ -34,7 +35,7 @@ async def tableau_hide_field(params: HideFieldInput) -> str:
         tree = _parse_workbook_for_edit(params.filepath)
         target_ds, _ = _find_datasource(tree, params.datasource_name)
 
-        col = _find_own_column(target_ds, params.field_name)
+        col = _editable_column(target_ds, params.field_name)
         if col is None:
             return f"Error: Field '{params.field_name}' not found."
 
@@ -79,7 +80,7 @@ async def tableau_set_field_description(params: SetFieldDescriptionInput) -> str
         tree = _parse_workbook_for_edit(params.filepath)
         target_ds, _ = _find_datasource(tree, params.datasource_name)
 
-        col = _find_own_column(target_ds, params.field_name)
+        col = _editable_column(target_ds, params.field_name)
         if col is None:
             return f"Error: Field '{params.field_name}' not found."
 
@@ -132,7 +133,7 @@ async def tableau_set_default_aggregation(params: SetDefaultAggregationInput) ->
         tree = _parse_workbook_for_edit(params.filepath)
         target_ds, _ = _find_datasource(tree, params.datasource_name)
 
-        col = _find_own_column(target_ds, params.field_name)
+        col = _editable_column(target_ds, params.field_name)
         if col is None:
             return f"Error: Field '{params.field_name}' not found."
 
@@ -187,7 +188,7 @@ async def tableau_convert_field_role(params: ConvertFieldRoleInput) -> str:
         tree = _parse_workbook_for_edit(params.filepath)
         target_ds, _ = _find_datasource(tree, params.datasource_name)
 
-        col = _find_own_column(target_ds, params.field_name)
+        col = _editable_column(target_ds, params.field_name)
         if col is None:
             return f"Error: Field '{params.field_name}' not found."
 
@@ -198,10 +199,12 @@ async def tableau_convert_field_role(params: ConvertFieldRoleInput) -> str:
         old_role = col.get("role", "dimension")
         col.set("role", new_role)
 
-        if new_role == "measure":
-            col.set("type", "quantitative")
-        else:
-            col.set("type", "nominal")
+        col.set(
+            "type",
+            "quantitative"
+            if new_role == "measure"
+            else _dimension_type(col.get("datatype", "string")),
+        )
 
         _store_workbook(params.filepath, tree)
         return (
@@ -243,7 +246,7 @@ async def tableau_set_geo_role(params: SetGeoRoleInput) -> str:
         tree = _parse_workbook_for_edit(params.filepath)
         target_ds, _ = _find_datasource(tree, params.datasource_name)
 
-        col = _find_own_column(target_ds, params.field_name)
+        col = _editable_column(target_ds, params.field_name)
         if col is None:
             return f"Error: Field '{params.field_name}' not found."
 

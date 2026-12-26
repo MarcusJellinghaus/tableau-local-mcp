@@ -7,14 +7,18 @@ from typing import Any
 import pytest
 from lxml import etree
 
+from tableau_local_mcp.models_common import DatasourceSelector
 from tableau_local_mcp.tools import (
     actions,
     annotations,
     dashboards,
     encodings,
+    field_organization,
+    field_properties,
     filters_worksheet,
     formatting,
     tooltips,
+    workbook,
     worksheets_combo,
     worksheets_create,
     worksheets_modify,
@@ -381,6 +385,143 @@ def test_name_with_bracket_gets_one_dependency_column(
     assert (column["role"], column["type"]) == ("measure", "quantitative")
     assert schema_errors(path) == []
     assert _connection(path) == before
+
+
+def test_role_change_shows_in_references(
+    sample: Callable[..., Path], run_tool: Run
+) -> None:
+    """New references use the converted role; existing sheets keep their old copy (known limit)."""
+    path = sample()
+    _ok(
+        run_tool(
+            field_properties.tableau_convert_field_role,
+            field_properties.ConvertFieldRoleInput,
+            filepath=str(path),
+            field_name="Amount",
+            new_role="dimension",
+        )
+    )
+
+    _create(run_tool, path, "Dim", rows=["Amount"])
+    _ok(
+        run_tool(
+            worksheets_modify.tableau_modify_worksheet,
+            worksheets_modify.ModifyWorksheetInput,
+            filepath=str(path),
+            worksheet_name="Sheet 1",
+            add_cols=["Amount"],
+        )
+    )
+    _ok(
+        run_tool(
+            tooltips.tableau_set_tooltip,
+            tooltips.SetTooltipInput,
+            filepath=str(path),
+            worksheet_name="Sheet 1",
+            tooltip_lines=[{"segments": [{"text": "<Amount>"}]}],
+        )
+    )
+
+    ref = f"[{DS}].[none:Amount:ok]"
+    assert _shelf(path, "Dim", "rows") == ref
+    assert _shelf(path, "Sheet 1", "cols") == ref
+    runs = [r.text for r in _sheet(path, "Sheet 1").iter("run")]
+    assert runs == [f"<{ref}>"]
+
+
+def _field_rows(run_tool: Run, path: Path) -> list[tuple[str, str]]:
+    """The (name, role) of each row of tableau_list_fields."""
+    reply = run_tool(
+        workbook.tableau_list_fields, DatasourceSelector, filepath=str(path)
+    )
+    _ok(reply)
+    rows = [line.split(" | ") for line in reply.splitlines() if line.startswith("| ")]
+    return [(row[1], row[3]) for row in rows[1:]]  # rows[0] is the header
+
+
+def test_list_fields_lists_each_field_once(
+    sample: Callable[..., Path], run_tool: Run
+) -> None:
+    path = sample()
+    expected = {
+        ("Amount", "measure"),
+        ("Product", "dimension"),
+        ("Region", "dimension"),
+        ("Order Date", "dimension"),
+    }
+
+    before = _field_rows(run_tool, path)
+
+    assert len(before) == 4, before
+    assert set(before) == expected
+
+    _ok(
+        run_tool(
+            field_properties.tableau_hide_field,
+            field_properties.HideFieldInput,
+            filepath=str(path),
+            field_name="Product",
+        )
+    )
+
+    after = _field_rows(run_tool, path)
+
+    assert len(after) == 4, after
+    assert set(after) == expected
+    assert after[0] == ("Product", "dimension")
+
+
+def test_list_fields_keeps_calculated_field_with_same_shown_name(
+    sample: Callable[..., Path], run_tool: Run
+) -> None:
+    path = sample()
+    _ok(
+        run_tool(
+            field_organization.tableau_add_table_calculation,
+            field_organization.AddTableCalculationInput,
+            filepath=str(path),
+            field_name="Amount",
+            formula="RUNNING_SUM(SUM([Amount]))",
+        )
+    )
+
+    names = [name for name, _ in _field_rows(run_tool, path)]
+
+    assert len(names) == 5, names
+    assert names.count("Amount") == 2, names
+
+
+def test_list_fields_name_with_bracket_is_one_field(
+    sample: Callable[..., Path], run_tool: Run
+) -> None:
+    """The own column ``[Size [cm]]]`` and the raw column ``Size [cm]`` are one field."""
+    # A dimension, unlike the raw real column, so the row shows the own column won
+    own = (
+        "<column datatype='real' name='[Size [cm]]]' role='dimension' type='ordinal' />"
+    )
+    path = sample(
+        ("name='Amount'", "name='Size [cm]'"),
+        ("<extract count", own + "<extract count"),
+    )
+
+    rows = _field_rows(run_tool, path)
+
+    assert len(rows) == 4, rows
+    assert [row for row in rows if row[0] == "Size [cm]"] == [
+        ("Size [cm]", "dimension")
+    ], rows
+
+
+def test_list_fields_raw_name_in_brackets_stays_distinct(
+    sample: Callable[..., Path], run_tool: Run
+) -> None:
+    """A raw column literally named ``[x]`` is another field than ``x``."""
+    path = sample(("name='Product'", "name='[x]'"), ("name='Region'", "name='x'"))
+
+    names = [name for name, _ in _field_rows(run_tool, path)]
+
+    assert len(names) == 4, names
+    assert {"[x]", "x"} <= set(names), names
 
 
 def _windows(path: Path) -> list[etree._Element]:
