@@ -384,19 +384,7 @@ async def tableau_query_hyper(params: HyperQueryInput) -> str:
 
                 # Data rows
                 for row in rows:
-                    vals = []
-                    for v in row:
-                        if v is None:
-                            vals.append("NULL")
-                        elif isinstance(v, float):
-                            vals.append(f"{v:,.2f}")
-                        elif isinstance(v, int):
-                            vals.append(f"{v:,}")
-                        else:
-                            s = str(v)
-                            s = s[:50] + "..." if len(s) > 50 else s
-                            vals.append(s)
-                    lines.append("| " + " | ".join(vals) + " |")
+                    lines.append("| " + " | ".join(_format_cell(v) for v in row) + " |")
 
                 lines.append(f"\n**Query:** `{params.sql}`")
                 return "\n".join(lines)
@@ -443,3 +431,24 @@ def _check_sql(sql: str) -> str | None:
     if _UNICODE_ESCAPE.search(sql):
         return "it contains a Unicode escape (U& followed by a quote)."
     return None
+
+
+def _format_cell(value: object) -> str:
+    """Format one query result value for the Markdown table.
+
+    No thousands separators: a year or an id must read as written. Booleans are checked
+    before int because bool is a subclass of int.
+
+    Returns:
+        The cell text.
+    """
+    if value is None:
+        return "NULL"
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, float):
+        return f"{value:.2f}"
+    if isinstance(value, int):
+        return str(value)
+    text = str(value)
+    return text[:50] + "..." if len(text) > 50 else text

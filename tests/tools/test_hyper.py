@@ -2,6 +2,7 @@
 
 The other Hyper tools name tableau_query_hyper in their replies only while it is registered.
 The query reply takes its header names from the query result, not from the SQL text.
+Its cells show numbers without thousands separators and booleans as true / false.
 """
 
 import shutil
@@ -16,6 +17,7 @@ from tableau_local_mcp.tools.hyper import (
     HyperFileInput,
     HyperQueryInput,
     HyperTableInput,
+    _format_cell,
     tableau_describe_hyper_table,
     tableau_list_hyper_tables,
     tableau_query_hyper,
@@ -176,7 +178,24 @@ def test_large_sort_still_works(
         sql="SELECT x FROM generate_series(1, 100000) AS s(x) ORDER BY x DESC",
         limit=1,
     )
-    assert "100,000" in reply, reply
+    assert "| 100000 |" in reply, reply
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        (2025, "2025"),
+        (1234567, "1234567"),
+        (2025.0, "2025.00"),
+        (True, "true"),
+        (False, "false"),
+        (None, "NULL"),
+        ("x" * 60, "x" * 50 + "..."),
+    ],
+)
+def test_format_cell(value: object, expected: str) -> None:
+    """Numbers have no thousands separators, so a year or an id reads as written."""
+    assert _format_cell(value) == expected
 
 
 @pytest.mark.parametrize(
