@@ -330,6 +330,40 @@ def test_main_with_missing_project_dir_exits(
     assert "must be an existing folder" in captured.err
 
 
+def test_main_with_invalid_log_level_exits(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit):
+        server.main(["--project-dir", str(tmp_path), "--log-level", "verbose"])
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "--log-level" in captured.err
+
+
+def test_main_with_unopenable_log_file_exits(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit):
+        server.main(["--project-dir", str(tmp_path), "--log-file", str(tmp_path)])
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "--log-file" in captured.err
+
+
+def test_main_with_missing_project_dir_creates_no_log_file(tmp_path: Path) -> None:
+    log_file = tmp_path / "x.log"
+    with pytest.raises(SystemExit):
+        server.main(
+            [
+                "--project-dir",
+                str(tmp_path / "missing"),
+                "--log-file",
+                str(log_file),
+            ]
+        )
+    assert not log_file.exists()
+
+
 def test_main_stores_resolved_project_dir_and_runs(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

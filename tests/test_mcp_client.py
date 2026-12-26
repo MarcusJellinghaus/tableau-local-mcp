@@ -8,6 +8,7 @@ import asyncio
 from pathlib import Path
 from typing import Any
 
+import pytest
 from lxml import etree
 from mcp.shared.memory import create_connected_server_and_client_session
 from mcp.types import CallToolResult, ListToolsResult, TextContent
@@ -79,3 +80,46 @@ def test_write_and_save_through_client(twb_path: Path) -> None:
 def test_validation_error_reaches_client(tmp_path: Path) -> None:
     result = _call("tableau_list_fields", {"filepath": str(tmp_path / "sales.txt")})
     assert result.isError
+
+
+def test_log_file_holds_no_tool_parameters(
+    tmp_path: Path,
+    twb_path: Path,
+    credit_limit_hyper: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(app.mcp, "run", lambda **kwargs: None)
+    log_file = tmp_path / "server.log"
+    server.main(
+        [
+            "--project-dir",
+            str(tmp_path),
+            "--allow-sql-queries",
+            "--log-level",
+            "debug",
+            "--log-file",
+            str(log_file),
+        ]
+    )
+
+    _call(
+        "tableau_query_hyper",
+        {"filepath": str(credit_limit_hyper), "sql": 'SELECT 1 AS "marker_sql_ok"'},
+    )
+    _call(
+        "tableau_query_hyper",
+        {
+            "filepath": str(credit_limit_hyper),
+            "sql": 'SELECT * FROM "marker_missing_table"',
+        },
+    )
+    _call(
+        "tableau_modify_connection",
+        {"filepath": str(twb_path), "username": "marker_user"},
+    )
+
+    log = log_file.read_text(encoding="utf-8")
+    assert "Starting tableau-local-mcp" in log
+    assert "CallToolRequest" in log
+    for marker in ("marker_sql_ok", "marker_missing_table", "marker_user"):
+        assert marker not in log

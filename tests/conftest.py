@@ -2,6 +2,7 @@
 
 import asyncio
 import contextlib
+import logging
 import zipfile
 from collections.abc import Callable, Coroutine, Iterator
 from functools import cache
@@ -128,6 +129,24 @@ def fresh_context(tmp_path: Path) -> Iterator[None]:
     state.context.allow_sql_queries = False
     with contextlib.suppress(ToolError):
         app.mcp.remove_tool("tableau_query_hyper")
+
+
+@pytest.fixture(autouse=True)
+def reset_logging() -> Iterator[None]:
+    """Remove the handlers setup_logging added and restore the root level after each test.
+
+    Without this, a main() test leaves a stderr handler bound to pytest's closed capture
+    stream behind. The exact-type check spares pytest's LogCaptureHandler (a StreamHandler
+    subclass), which a snapshot taken at setup would not know about.
+    """
+    root = logging.getLogger()
+    level = root.level
+    yield
+    for handler in root.handlers[:]:
+        if type(handler) in (logging.StreamHandler, logging.FileHandler):
+            root.removeHandler(handler)
+            handler.close()
+    root.setLevel(level)
 
 
 @pytest.fixture
