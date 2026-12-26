@@ -16,6 +16,7 @@ from typing import Any, get_type_hints
 import pytest
 from conftest import MINIMAL_TWB, failure_text
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel
 
 import tableau_local_mcp.tools
@@ -84,20 +85,22 @@ def _query(path: str) -> str:
     return reply
 
 
+# (call, kind of file, whether the refusal is raised as ToolFailure or replied as text)
 TOOLS = [
-    pytest.param(_list_fields, "twb", id="list_fields"),
-    pytest.param(_save, "twb", id="save_workbook"),
-    pytest.param(_query, "hyper", id="query_hyper"),
+    pytest.param(_list_fields, "twb", True, id="list_fields"),
+    pytest.param(_save, "twb", True, id="save_workbook"),
+    pytest.param(_query, "hyper", False, id="query_hyper"),
 ]
 
 
-@pytest.mark.parametrize(("call", "kind"), TOOLS)
+@pytest.mark.parametrize(("call", "kind", "raises"), TOOLS)
 @pytest.mark.parametrize("which", ["absolute", "dotdot", "link", "nul"])
 def test_refusals(
     request: pytest.FixtureRequest,
     tmp_path: Path,
     call: Callable[[str], str],
     kind: str,
+    raises: bool,
     which: str,
 ) -> None:
     """An outside path, a `..` path, a link leading outside and a NUL path are refused with their reason."""
@@ -119,12 +122,18 @@ def test_refusals(
     else:
         path, reason = f"bad\0{ext}", "it can't be resolved"
 
-    _assert_refused(call(path), path, reason)
+    if raises:
+        with pytest.raises(ToolFailure) as info:
+            call(path)
+        reply = str(info.value)
+    else:
+        reply = call(path)
+    _assert_refused(reply, path, reason)
 
 
 def test_one_cache_entry_per_file(twb_path: Path) -> None:
     for spelling in ("sales.twb", "./sales.twb", str(twb_path)):
-        assert not _list_fields(spelling).startswith("Error")
+        assert "Amount" in _list_fields(spelling)
 
     assert len(state.context.workbooks) == 1
     assert _check_path(str(twb_path)) in state.context.workbooks
@@ -148,7 +157,7 @@ def test_windows_letter_case(tmp_path: Path) -> None:
     assert not reply.startswith("Error"), reply
 
     reply = _save(path)
-    assert not reply.startswith("Error"), reply
+    assert reply.startswith("Workbook saved"), reply
     assert zipfile.is_zipfile(tmp_path / "Sales.TWBX")
     with zipfile.ZipFile(tmp_path / "Sales.TWBX") as archive:
         root = etree.fromstring(archive.read("sales.twb"))
@@ -158,10 +167,8 @@ def test_windows_letter_case(tmp_path: Path) -> None:
 def test_no_project_folder(twb_path: Path) -> None:
     state.context.project_dir = None
 
-    reply = _list_fields(str(twb_path))
-
-    assert reply.startswith("Error"), reply
-    assert "--project-dir" in reply
+    with pytest.raises(ToolFailure, match="--project-dir"):
+        _list_fields(str(twb_path))
 
 
 def _filepath_tools() -> list[tuple[str, str, Tool, type[BaseModel]]]:

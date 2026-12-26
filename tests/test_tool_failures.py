@@ -47,7 +47,6 @@ _NOT_CONVERTED: set[str] = {
     "sorts",
     "themes",
     "tooltips",
-    "workbook",
     "worksheets_combo",
     "worksheets_create",
     "worksheets_manage",
@@ -55,7 +54,14 @@ _NOT_CONVERTED: set[str] = {
 }
 
 # (module, tool name, arguments without filepath, part of the expected message)
-CLIENT_CASES: list[tuple[str, str, dict[str, Any], str]] = []
+CLIENT_CASES: list[tuple[str, str, dict[str, Any], str]] = [
+    (
+        "workbook",
+        "tableau_set_datasource_caption",
+        {"datasource_name": "Nope", "new_caption": "X"},
+        "not found",
+    ),
+]
 
 
 def _scanned_files() -> list[Path]:

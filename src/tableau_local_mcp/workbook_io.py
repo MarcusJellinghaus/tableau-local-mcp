@@ -8,15 +8,42 @@ import os
 import shutil
 import tempfile
 import zipfile
+import zlib
 from datetime import datetime
 from pathlib import Path
 from typing import BinaryIO
 
 from lxml import etree
 from mcp_coder_utils.fs import normalize_path
+from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp.state import FileStamp, context
 from tableau_local_mcp.twb_writer import workbook_bytes, xml_parser
+
+# What reading a .twb or .twbx can raise for a file that is damaged or can't be opened.
+_UNREADABLE: tuple[type[Exception], ...] = (
+    OSError,
+    etree.XMLSyntaxError,
+    zipfile.BadZipFile,
+    zlib.error,
+    RuntimeError,  # encrypted .twbx entry
+    NotImplementedError,  # unsupported compression
+)
+# The same without OSError, which a save reports with its own message.
+_UNREADABLE_ARCHIVE: tuple[type[Exception], ...] = tuple(
+    t for t in _UNREADABLE if t is not OSError
+)
+
+
+def _unreadable(given: str, exc: Exception) -> ToolFailure:
+    """The failure for a file that can't be read, naming the path as the caller gave it.
+
+    Returns:
+        The failure to raise; its reason is lxml's message without the `(<string>, line 1)`
+        suffix, or the exception's text.
+    """
+    reason = exc.msg if isinstance(exc, etree.XMLSyntaxError) else str(exc)
+    return ToolFailure(f"Could not read '{given}': {reason}")
 
 
 def _check_path(filepath: str) -> str:
@@ -28,13 +55,13 @@ def _check_path(filepath: str) -> str:
         The str of the resolved path.
 
     Raises:
-        ValueError: If no project folder is set, or the path is refused (`..`, outside or a
-            link leading outside, or it can't be resolved); the message names the path, the
-            reason and the project folder once each.
+        ToolFailure: If no project folder is set, or the path is refused (`..`, outside or
+            a link leading outside, or it can't be resolved); the message names the path,
+            the reason and the project folder once each.
     """
     project_dir = context.project_dir
     if project_dir is None:
-        raise ValueError(
+        raise ToolFailure(
             "No project folder is set: start the server with --project-dir <folder>."
         )
     try:
@@ -49,7 +76,7 @@ def _check_path(filepath: str) -> str:
             reason = "it can't be resolved"
         else:
             reason = "it lies outside, or a link leads outside"
-        raise ValueError(
+        raise ToolFailure(
             f"Path '{filepath}' refused: {reason}. "
             f"Use a path relative to the project folder '{project_dir}'."
         ) from e
@@ -59,19 +86,20 @@ def _twb_entry_name(archive: zipfile.ZipFile) -> str:
     """Return the name of the archive's first .twb entry: the one read and the one a save replaces.
 
     Raises:
-        ValueError: If the archive contains no .twb entry.
+        zipfile.BadZipFile: If the archive contains no .twb entry: a broken package,
+            reported like any other unreadable archive.
     """
     for name in archive.namelist():
         if name.endswith(".twb"):
             return name
-    raise ValueError(f"No .twb file found inside {archive.filename}")
+    raise zipfile.BadZipFile("it holds no .twb file")
 
 
 def _read_twb_bytes(filepath: str) -> bytes:
     """Return the XML bytes of a .twb, or of the first .twb entry of a .twbx (any letter case of the extension).
 
     The entry is read in memory, so nothing is extracted to disk. A .twbx without a .twb
-    entry raises ValueError (from `_twb_entry_name`).
+    entry raises zipfile.BadZipFile (from `_twb_entry_name`).
 
     Returns:
         The bytes of the workbook XML.
@@ -118,8 +146,10 @@ def _parse_workbook(filepath: str) -> etree._ElementTree:
         The parsed workbook tree, possibly from the cache.
 
     Raises:
-        FileNotFoundError: If the file does not exist.
+        ToolFailure: If the path is refused, the file does not exist, or it can't be read
+            or parsed; the message names the path as the caller gave it.
     """
+    given = filepath
     filepath = _check_path(filepath)
     stamp = _file_stamp(filepath)
     if filepath in context.workbooks:
@@ -130,9 +160,13 @@ def _parse_workbook(filepath: str) -> etree._ElementTree:
         if stamp is None:
             _forget_workbook(filepath)
     if stamp is None:
-        raise FileNotFoundError(f"File not found: {filepath}")
+        raise ToolFailure(f"File not found: {given}")
 
-    tree = etree.parse(io.BytesIO(_read_twb_bytes(filepath)), xml_parser())
+    try:
+        tree = etree.parse(io.BytesIO(_read_twb_bytes(filepath)), xml_parser())
+    except _UNREADABLE as e:
+        failure = _unreadable(given, e)
+        raise failure from e
     context.workbooks[filepath] = tree
     context.disk_state[filepath] = (stamp, _tree_hash(tree))
     return tree
@@ -159,11 +193,11 @@ def _check_unchanged(filepath: str) -> None:
     """Refuse when the file's stamp differs from the one stored at parse time; forgets the cached edits first.
 
     Raises:
-        ValueError: If the file changed on disk or was removed since it was read.
+        ToolFailure: If the file changed on disk or was removed since it was read.
     """
     if _file_stamp(filepath) != context.disk_state[filepath][0]:
         _forget_workbook(filepath)
-        raise ValueError(
+        raise ToolFailure(
             f"'{filepath}' changed on disk since it was read, or was removed. "
             "Nothing was written and the in-memory edits were discarded. "
             "Read the workbook again and redo the changes."
@@ -224,12 +258,13 @@ def _save_workbook_to_disk(
         the read; the backup path is None when nothing was written or `create_backup` is False.
 
     Raises:
-        ValueError: No edits in memory, changed on disk, read-only target, failed content check,
-            or the replace failed; the message is the user-facing text.
+        ToolFailure: No edits in memory, changed on disk, read-only target, failed content
+            check, the .twbx can no longer be read, or reading, writing, the backup or the
+            replace failed; the message is the user-facing text.
     """
     tree = context.workbooks.get(filepath)
     if tree is None:
-        raise ValueError(
+        raise ToolFailure(
             "No modifications found in memory for this workbook. "
             "Use a read or modify tool first, then call save."
         )
@@ -241,22 +276,23 @@ def _save_workbook_to_disk(
     # Checked before the temp file exists: Windows can't delete a read-only temp file
     # (copymode makes it read-only), and on POSIX os.replace would replace a read-only file.
     if not os.access(filepath, os.W_OK):
-        raise ValueError(
+        raise ToolFailure(
             f"'{filepath}' is read-only. Nothing was written and the edits are still "
             "in memory; make the file writable and save again."
         )
-    # Read after the disk check, so the line ending comes from the file the stamp describes.
-    # A content check failure raises here, before any temp file exists.
-    data = workbook_bytes(tree, _read_twb_bytes(filepath))
-
-    # In the workbook's folder: os.replace doesn't work across drives or file systems.
-    fd, tmp = tempfile.mkstemp(
-        dir=os.path.dirname(filepath),
-        prefix=f"~{os.path.basename(filepath)}.",
-        suffix=".tmp",
-    )
+    tmp: str | None = None
     backup: str | None = None
     try:
+        # Read after the disk check, so the line ending comes from the file the stamp
+        # describes. A content check failure raises here, before any temp file exists.
+        data = workbook_bytes(tree, _read_twb_bytes(filepath))
+
+        # In the workbook's folder: os.replace doesn't work across drives or file systems.
+        fd, tmp = tempfile.mkstemp(
+            dir=os.path.dirname(filepath),
+            prefix=f"~{os.path.basename(filepath)}.",
+            suffix=".tmp",
+        )
         # Binary mode: fsync on Windows needs a file opened for writing in "wb".
         # The with block closes the file before the replace and before the clean-up,
         # since Windows refuses both on an open file (WinError 32).
@@ -271,22 +307,28 @@ def _save_workbook_to_disk(
         _check_unchanged(filepath)
         if create_backup:
             backup = _make_backup(filepath)
-        try:
-            os.replace(tmp, filepath)
-        except OSError as e:
-            if backup is not None:
-                with contextlib.suppress(OSError):
-                    os.remove(backup)
-            raise ValueError(
-                f"Could not replace '{filepath}': it may be open in another program or "
-                "read-only. The workbook is unchanged and the edits are still in memory; "
-                "close the other program and save again."
-            ) from e
+        os.replace(tmp, filepath)
+    except _UNREADABLE_ARCHIVE as e:
+        # A .twbx damaged on disk with its stamp unchanged since the read.
+        failure = _unreadable(filepath, e)
+        raise failure from e
+    except OSError as e:
+        # Once the backup exists only the replace is left to fail: the workbook is
+        # unchanged, so the backup is not needed.
+        if backup is not None:
+            with contextlib.suppress(OSError):
+                os.remove(backup)
+        raise ToolFailure(
+            f"Could not write '{filepath}': {e.strerror or e}. The workbook is unchanged "
+            "and the edits are still in memory; close any program that has it open and "
+            "save again."
+        ) from e
     finally:
         # Suppressed, so that the original error reaches the caller; after a
         # successful replace the temp file is already gone.
-        with contextlib.suppress(OSError):
-            os.remove(tmp)
+        if tmp is not None:
+            with contextlib.suppress(OSError):
+                os.remove(tmp)
 
     _forget_workbook(filepath)
     return True, backup

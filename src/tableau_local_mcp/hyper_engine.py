@@ -6,7 +6,7 @@ import shutil
 import tempfile
 import zipfile
 
-from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from tableauhyperapi import HyperException, HyperProcess, Telemetry
 
 from tableau_local_mcp.state import FileStamp, context
@@ -98,7 +98,7 @@ def _datasource_labels(filepath: str) -> dict[str, list[str]]:
     """
     try:
         root = _parse_workbook(filepath).getroot()
-    except (ValueError, etree.XMLSyntaxError):
+    except ToolFailure:
         return {}
     labels: dict[str, list[str]] = {}
     for ds in root.findall("./datasources/datasource"):

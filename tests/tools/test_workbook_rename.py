@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp.tools import workbook as wb
 from tableau_local_mcp.workbook_io import _parse_workbook
@@ -81,14 +82,13 @@ def test_rename_updates_all_references_and_old_name_is_gone(
     assert "5 references" in reply, reply
     assert _captions(path, "federated.demo") == ["Sales"] * 6
 
-    reply = _rename(run_tool, path, "demo", "Again")
-    assert reply.startswith("Error"), reply
-    assert "not found" in reply, reply
-    assert "Sales" in reply, reply
+    with pytest.raises(ToolFailure, match="not found") as info:
+        _rename(run_tool, path, "demo", "Again")
+    assert "Sales" in str(info.value)
     assert _captions(path, "federated.demo") == ["Sales"] * 6
 
-    reply = _rename(run_tool, path, "Sales", "")
-    assert reply.startswith("Error"), reply
+    with pytest.raises(ToolFailure, match="empty"):
+        _rename(run_tool, path, "Sales", "")
     assert _captions(path, "federated.demo") == ["Sales"] * 6
 
 
@@ -99,7 +99,7 @@ def test_rename_leaves_other_datasource_untouched(
 
     reply = _rename(run_tool, path, "demo", "Sales")
 
-    assert not reply.startswith("Error"), reply
+    assert reply.startswith("Renamed datasource"), reply
     assert _captions(path, "federated.costs") == ["Costs", "Costs"]
 
 
@@ -110,22 +110,22 @@ def test_rename_keeps_named_connection_caption(
 
     reply = _rename(run_tool, path, "demo", "Sales")
 
-    assert not reply.startswith("Error"), reply
+    assert reply.startswith("Renamed datasource"), reply
     named = _parse_workbook(str(path)).getroot().find(".//named-connection")
     assert named is not None
     assert named.get("caption") == "demo"
 
 
 @pytest.mark.parametrize(
-    ("datasource_name", "new_caption"),
+    ("datasource_name", "new_caption", "expected"),
     [
-        ("Nope", "Sales"),
-        ("demo", ""),
-        ("demo", "   "),
-        ("demo", "Parameters"),
-        ("demo", "parameters"),
-        ("demo", "costs"),
-        ("demo", "FEDERATED.COSTS"),
+        ("Nope", "Sales", "not found"),
+        ("demo", "", "empty"),
+        ("demo", "   ", "empty"),
+        ("demo", "Parameters", "reserved"),
+        ("demo", "parameters", "reserved"),
+        ("demo", "costs", "already uses"),
+        ("demo", "FEDERATED.COSTS", "already uses"),
     ],
 )
 def test_rename_refusal_leaves_cache_unchanged(
@@ -133,13 +133,14 @@ def test_rename_refusal_leaves_cache_unchanged(
     run_tool: Callable[..., str],
     datasource_name: str,
     new_caption: str,
+    expected: str,
 ) -> None:
     path = write_twb(_RENAME_TWB)
     before = etree.tostring(_parse_workbook(str(path)))
 
-    reply = _rename(run_tool, path, datasource_name, new_caption)
+    with pytest.raises(ToolFailure, match=expected):
+        _rename(run_tool, path, datasource_name, new_caption)
 
-    assert reply.startswith("Error"), reply
     assert etree.tostring(_parse_workbook(str(path))) == before
 
 
@@ -155,12 +156,12 @@ def test_rename_refuses_ambiguous_caption_but_accepts_internal_name(
     path = write_twb(twb)
     before = etree.tostring(_parse_workbook(str(path)))
 
-    reply = _rename(run_tool, path, "demo", "Sales")
-    assert reply.startswith("Error"), reply
+    with pytest.raises(ToolFailure, match="Multiple datasources"):
+        _rename(run_tool, path, "demo", "Sales")
     assert etree.tostring(_parse_workbook(str(path))) == before
 
     reply = _rename(run_tool, path, "federated.costs", "Costs 2")
-    assert not reply.startswith("Error"), reply
+    assert reply.startswith("Renamed datasource"), reply
     assert _captions(path, "federated.costs") == ["Costs 2", "Costs 2"]
 
 
@@ -171,7 +172,7 @@ def test_rename_to_same_name_repairs_stale_references(
 
     reply = _rename(run_tool, path, "demo", "demo")
 
-    assert not reply.startswith("Error"), reply
+    assert reply.startswith("Renamed datasource"), reply
     assert _captions(path, "federated.demo") == ["demo"] * 6
 
 
@@ -182,7 +183,7 @@ def test_rename_changes_case(
 
     reply = _rename(run_tool, path, "demo", "Demo")
 
-    assert not reply.startswith("Error"), reply
+    assert reply.startswith("Renamed datasource"), reply
     assert _captions(path, "federated.demo") == ["Demo"] * 6
 
 
@@ -193,7 +194,7 @@ def test_rename_strips_new_caption(
 
     reply = _rename(run_tool, path, "demo", "  Sales  ")
 
-    assert not reply.startswith("Error"), reply
+    assert reply.startswith("Renamed datasource"), reply
     assert _captions(path, "federated.demo") == ["Sales"] * 6
 
 
@@ -212,5 +213,5 @@ def test_rename_with_uncaptioned_other_datasource(
 
     reply = _rename(run_tool, path, "demo", "Sales")
 
-    assert not reply.startswith("Error"), reply
+    assert reply.startswith("Renamed datasource"), reply
     assert _captions(path, "federated.demo") == ["Sales"] * 6

@@ -13,6 +13,7 @@ from typing import Any
 
 import pytest
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from tableauhyperapi import Connection, CreateMode
 
 from tableau_local_mcp import app, hyper_engine, models_common, server, state  # noqa: F401
@@ -157,13 +158,9 @@ def test_list_fields(twb_path: Path) -> None:
     assert "Region" in result
 
 
-def test_missing_file_is_reported_as_text(tmp_path: Path) -> None:
-    result = asyncio.run(
-        workbook.tableau_list_fields(
-            models_common.DatasourceSelector(filepath=str(tmp_path / "missing.twb"))
-        )
-    )
-    assert "Error" in result
+def test_missing_file_is_a_tool_failure(tmp_path: Path) -> None:
+    with pytest.raises(ToolFailure, match="File not found"):
+        _list_fields(tmp_path / "missing.twb")
 
 
 def test_read_sees_external_change(twb_path: Path) -> None:
@@ -188,7 +185,8 @@ def test_external_change_with_unsaved_edits(twb_path: Path) -> None:
     assert "Double" in result
     assert "Profit" not in result
 
-    assert _save(twb_path).startswith("Error")
+    with pytest.raises(ToolFailure, match="changed on disk"):
+        _save(twb_path)
     assert twb_path.read_bytes() == changed
     assert list(twb_path.parent.glob("*.bak")) == []
 
@@ -201,7 +199,8 @@ def test_save_after_read_only_refuses_on_external_change(twb_path: Path) -> None
     _list_fields(twb_path)
     changed = _with_profit(twb_path.read_bytes())
     _external_write(twb_path, changed)
-    assert _save(twb_path).startswith("Error")
+    with pytest.raises(ToolFailure, match="changed on disk"):
+        _save(twb_path)
     assert twb_path.read_bytes() == changed
     assert list(twb_path.parent.glob("*.bak")) == []
 
@@ -209,9 +208,8 @@ def test_save_after_read_only_refuses_on_external_change(twb_path: Path) -> None
 def test_read_after_file_removed_reports_not_found(twb_path: Path) -> None:
     _list_fields(twb_path)
     twb_path.unlink()
-    result = _list_fields(twb_path)
-    assert result.startswith("Error")
-    assert "File not found" in result
+    with pytest.raises(ToolFailure, match="File not found"):
+        _list_fields(twb_path)
     assert _check_path(str(twb_path)) not in state.context.workbooks
 
 
@@ -221,7 +219,8 @@ def test_file_removed_with_unsaved_edits(twb_path: Path) -> None:
     twb_path.unlink()
     assert "Double" in _list_fields(twb_path)
 
-    assert _save(twb_path).startswith("Error")
+    with pytest.raises(ToolFailure, match="was removed"):
+        _save(twb_path)
     assert not twb_path.exists()
     assert list(twb_path.parent.glob("*.bak")) == []
 

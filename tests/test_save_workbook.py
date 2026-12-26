@@ -5,6 +5,7 @@ import os
 import shutil
 import stat
 import sys
+import tempfile
 import time
 import zipfile
 from datetime import datetime, tzinfo
@@ -15,6 +16,7 @@ import pydantic
 import pytest
 from conftest import MINIMAL_TWB
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp import state, twb_writer, workbook_io
 from tableau_local_mcp.models_common import DatasourceSelector
@@ -162,6 +164,8 @@ def test_twbx_save_without_backup_keeps_users_tmp_save_file(
 @pytest.mark.parametrize(
     ("fixture", "trigger"),
     [
+        ("twb_path", "temp"),
+        ("twbx_path", "temp"),
         ("twb_path", "fsync"),
         ("twbx_path", "fsync"),
         ("twbx_path", "build"),
@@ -182,7 +186,13 @@ def test_failed_save_keeps_original_and_edits(
     original = path.read_bytes()
     _add_field(path, "Double", "[Amount] * 2")
 
-    if trigger == "build":
+    if trigger == "temp":
+
+        def _fail_mkstemp(*_args: object, **_kwargs: object) -> tuple[int, str]:
+            raise OSError(28, "No space left on device")
+
+        monkeypatch.setattr(tempfile, "mkstemp", _fail_mkstemp)
+    elif trigger == "build":
 
         def _fail_writestr(*_args: object, **_kwargs: object) -> None:
             raise OSError("write failed")
@@ -211,7 +221,10 @@ def test_failed_save_keeps_original_and_edits(
 
         monkeypatch.setattr(twb_writer, "serialize", _changed_serialize)
 
-    assert _save(path).startswith("Error")
+    expected = "nothing was written" if trigger == "content" else "Could not write"
+    with pytest.raises(ToolFailure, match=expected) as info:
+        _save(path)
+    assert "edits are still in memory" in str(info.value)
     assert path.read_bytes() == original
     assert not list(tmp_path.glob("*.bak"))
     assert [p.name for p in tmp_path.iterdir()] == [path.name]
@@ -231,11 +244,11 @@ def test_failed_replace_deletes_only_its_own_backup(
 
     monkeypatch.setattr(os, "replace", _fail_replace)
 
-    reply = _save(workbook_path)
+    with pytest.raises(ToolFailure, match="Could not write") as info:
+        _save(workbook_path)
 
-    assert reply.startswith("Error"), reply
-    assert "another program" in reply
-    assert "read-only" in reply
+    assert "Access is denied" in str(info.value)
+    assert "close any program that has it open" in str(info.value)
     assert workbook_path.read_bytes() == original
     assert list(tmp_path.glob("*.bak")) == [earlier]
     assert earlier.read_bytes() == b"earlier"
@@ -262,9 +275,9 @@ def test_second_disk_check_refuses_change(
     monkeypatch.setattr(shutil, "copymode", _copymode_then_change)
     changed = workbook_path.read_bytes() + b" "
 
-    reply = _save(workbook_path)
+    with pytest.raises(ToolFailure, match="changed on disk"):
+        _save(workbook_path)
 
-    assert "changed on disk" in reply, reply
     assert workbook_path.read_bytes() == changed
     assert not list(tmp_path.glob("*.bak"))
     assert not _temp_files(tmp_path)
@@ -276,12 +289,11 @@ def test_read_only_target_is_refused(tmp_path: Path, workbook_path: Path) -> Non
     _add_field(workbook_path, "Double", "[Amount] * 2")
     os.chmod(workbook_path, stat.S_IREAD)
     try:
-        reply = _save(workbook_path)
+        with pytest.raises(ToolFailure, match="read-only"):
+            _save(workbook_path)
     finally:
         os.chmod(workbook_path, stat.S_IREAD | stat.S_IWRITE)
 
-    assert reply.startswith("Error"), reply
-    assert "read-only" in reply
     assert workbook_path.read_bytes() == original
     assert not list(tmp_path.glob("*.bak"))
     assert not _temp_files(tmp_path)
@@ -317,10 +329,8 @@ def test_save_without_changes_on_read_only_file_is_not_an_error(
 
 
 def test_save_without_read_is_still_an_error(workbook_path: Path) -> None:
-    reply = _save(workbook_path)
-
-    assert reply.startswith("Error"), reply
-    assert "No modifications" in reply
+    with pytest.raises(ToolFailure, match="No modifications"):
+        _save(workbook_path)
 
 
 def test_changed_on_disk_wins_over_no_changes(
@@ -330,12 +340,40 @@ def test_changed_on_disk_wins_over_no_changes(
     changed = workbook_path.read_bytes() + b" "
     workbook_path.write_bytes(changed)
 
-    reply = _save(workbook_path)
+    with pytest.raises(ToolFailure, match="changed on disk"):
+        _save(workbook_path)
 
-    assert reply.startswith("Error"), reply
-    assert "changed on disk" in reply
     assert workbook_path.read_bytes() == changed
     assert [p.name for p in tmp_path.iterdir()] == [workbook_path.name]
+
+
+@pytest.mark.parametrize("damage", ["no_zip", "no_twb_entry"])
+def test_twbx_damaged_on_disk_with_same_stamp_is_reported_as_unreadable(
+    tmp_path: Path, twbx_path: Path, monkeypatch: pytest.MonkeyPatch, damage: str
+) -> None:
+    """A .twbx damaged after the read, its stamp unchanged, passes the disk check; reading it then fails."""
+    _add_field(twbx_path, "Double", "[Amount] * 2")
+    key = _check_path(str(twbx_path))
+    if damage == "no_zip":
+        stored_mtime_ns = state.context.disk_state[key][0][0]
+        atime_ns = twbx_path.stat().st_atime_ns
+        twbx_path.write_bytes(b"x" * twbx_path.stat().st_size)
+        os.utime(twbx_path, ns=(atime_ns, stored_mtime_ns))
+    else:
+
+        def _no_twb_entry(_archive: zipfile.ZipFile) -> str:
+            raise zipfile.BadZipFile("it holds no .twb file")
+
+        monkeypatch.setattr(workbook_io, "_twb_entry_name", _no_twb_entry)
+    on_disk = twbx_path.read_bytes()
+
+    with pytest.raises(ToolFailure, match="Could not read") as info:
+        _save(twbx_path)
+
+    assert key in str(info.value)
+    assert twbx_path.read_bytes() == on_disk
+    assert [p.name for p in tmp_path.iterdir()] == [twbx_path.name]
+    assert _cached_formulas(twbx_path) == ["[Amount] * 2"]
 
 
 class _FixedDatetime(datetime):

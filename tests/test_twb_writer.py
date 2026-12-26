@@ -5,6 +5,7 @@ from io import BytesIO
 
 import pytest
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp import twb_writer
 from tableau_local_mcp.twb_writer import (
@@ -238,5 +239,12 @@ def test_content_check_refuses_changed_output(
     src = _TABLEAU_STYLE.encode("utf-8")
     tree = _parse(src)
     monkeypatch.setattr(twb_writer, "serialize", patch(twb_writer.serialize))
-    with pytest.raises(ValueError, match="nothing was written"):
+    with pytest.raises(ToolFailure, match="nothing was written"):
         workbook_bytes(tree, src)
+
+
+def test_missing_namespace_prefix_is_a_bug_not_a_tool_failure() -> None:
+    """A name whose namespace has no prefix in scope can't come from a parsed file."""
+    with pytest.raises(ValueError, match="No namespace prefix") as info:
+        twb_writer._qname("{urn:x}a", {}, attribute=False)
+    assert not isinstance(info.value, ToolFailure)
