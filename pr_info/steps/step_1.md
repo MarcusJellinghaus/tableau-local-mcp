@@ -15,7 +15,8 @@
 - `docs/architecture/architecture.md`: add `_dependency_copies` to the `xml_helpers.py` entry
   ("the copies of a field in every `<datasource-dependencies>`, without story-point deltas")
 - `tests/schema_cases/schema_case.py`: new function `parameter_copies`
-- `tests/test_xml_helpers.py`, `tests/tools/test_parameters.py`: new tests
+- `tests/test_xml_helpers.py`, `tests/tools/test_parameters.py`,
+  `tests/schema_cases/test_schema_cases.py`: new tests
 
 ## WHAT
 
@@ -79,7 +80,9 @@ for col in _dependency_copies(root, "Parameters", param_col.get("name", "")):
 
 `tests/schema_cases/schema_case.py`: add `parameter_copies(twb: str) -> str`. It uses
 `_replace_once` to add copies of `[Parameter 1]` ("Threshold") to the base workbook text.
-Every inserted piece must be valid against the schema (step 2 checks that):
+Every inserted piece must be valid against the schema; the test below checks that in this
+step. If the schema rejects the result, fix the inserted XML here, before writing the other
+tests:
 - **Sheet 1**: a new `<datasource-dependencies datasource='Parameters'>` after the
   `federated.sales` one in its `<view>`. It holds a full copy (attributes, `<calculation>`,
   `<range>`) plus `default-format='n#,##0'` and a `<column-instance>` after the column. The
@@ -92,12 +95,19 @@ Every inserted piece must be valid against the schema (step 2 checks that):
 - **Sales datasource**: a full copy in a `<datasource-dependencies datasource='Parameters'>`
   after its last `<column>`.
 
+`tests/schema_cases/test_schema_cases.py`:
+- `test_parameter_copies_workbook_is_schema_valid`, modelled on
+  `test_copies_workbook_is_schema_valid`: write `parameter_copies(BASE_TWB)` with `write_twb`,
+  parse it with `_parse_workbook`, assert `schema_errors(path) == []`.
+
 `tests/test_xml_helpers.py`:
 - `test_dependency_copies_finds_every_copy_of_a_field`: a small inline workbook with copies of
-  `[P]` in a datasource, a worksheet view and a dashboard. Each copy has its own caption. There
-  is also a decoy `[P]` in another datasource's dependencies, a `[Q]` in the Parameters
-  dependencies, and a `[P]` copy inside `<story-point><currentDeltas><worksheet>`. Assert the
-  captions returned are exactly the three real copies, in document order.
+  `[P's]` in a datasource, a worksheet view and a dashboard. Each copy has its own caption.
+  There is also a decoy `[P's]` in another datasource's dependencies, a `[Q]` in the Parameters
+  dependencies, and a `[P's]` copy inside `<story-point><currentDeltas><worksheet>`. Call the
+  helper with `"[P's]"` and assert the captions returned are exactly the three real copies, in
+  document order. The apostrophe proves names are compared with `get()`, not built into an
+  XPath string.
 
 `tests/tools/test_parameters.py`. Helpers: `_copies(path)`, which calls `_dependency_copies` on
 the cached tree for `[Parameter 1]`, and `_matches(copy, param)`, which compares value (if the

@@ -54,6 +54,7 @@ every copy in the workbook:
 | `src/tableau_local_mcp/tools/parameters.py` | add `_update_copies`, call it in `tableau_modify_parameter` |
 | `docs/architecture/architecture.md` | name `_dependency_copies` in the `xml_helpers.py` entry |
 | `tests/schema_cases/schema_case.py` | add `parameter_copies(twb)`, which adds parameter copies to a workbook text; `BASE_TWB` stays as it is |
+| `tests/schema_cases/test_schema_cases.py` | test that `parameter_copies(BASE_TWB)` is schema-valid |
 | `tests/test_xml_helpers.py` | test for `_dependency_copies` |
 | `tests/tools/test_parameters.py` | tests that the copies follow the parameter |
 | `tests/schema_cases/cases_datasource.py` | two `modify_parameter-copies_…` schema cases with `prepare=parameter_copies` |

@@ -39,11 +39,9 @@ Case(
 
 `test_modifying_tool_writes_valid_xml` in `tests/schema_cases/test_schema_cases.py` already
 runs every case: it applies `prepare` to `BASE_TWB`, calls the tool, validates the result
-against the schema and checks the xpath. No change to the test runner.
-
-If the schema rejects the workbook because of XML that `parameter_copies` inserted (not
-because of what the tool wrote), fix that XML in `parameter_copies`. Step 1's tests must still
-pass afterwards.
+against the schema and checks the xpath. No change to the test runner. `parameter_copies`
+is already schema-valid (step 1 tests that), so a schema error here comes from what the tool
+wrote.
 
 ## ALGORITHM
 
