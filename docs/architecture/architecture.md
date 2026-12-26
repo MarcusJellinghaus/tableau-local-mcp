@@ -33,6 +33,7 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   for a raw match), `_find_own_column` (only a column of the workbook tree, for the tools that
   write field properties), the field matcher `_ref_matches_field` and the sheet name check
   `_check_sheet_name`
+- `value_keys.py`: write and compare values as Tableau writes them in alias keys and set members
 - `xml_order.py`: Tableau's child element order of a datasource, workbook, `<actions>` and
   dashboard, the tags before a filter or sort in a `<view>` (`_VIEW_PRECEDING`, `_SORT_TAGS`), the
   insert helpers `_insert_in_order`, `_insert_in_ds_order` and `_insert_after_last`, and the
