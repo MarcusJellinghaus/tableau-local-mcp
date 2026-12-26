@@ -3,7 +3,7 @@
 import pytest
 from lxml import etree
 
-from tableau_local_mcp.field_uses import (
+from tableau_local_mcp.field_reading import (
     _all_fields,
     _chains,
     _field_names,

@@ -1,10 +1,9 @@
 """Where a field, parameter or set is used in a workbook.
 
-This module reads the references a workbook stores: the bracketed chains in a text, and
-which field each chain names, with the stored internal name and whether it names the
-field, the set of the same name, or either. One scan of the workbook records every
-reference with the sheet, field, action or datasource it belongs to and the place it
-stands in; the uses of one field are the scanned references that name it.
+One scan of the workbook records every reference with the sheet, field, action or
+datasource it belongs to and the place it stands in; the uses of one field are the
+scanned references that name it. ``field_reading`` reads the references themselves. The
+measures a sheet shows through Measure Values are read here too.
 """
 
 import re
@@ -12,143 +11,23 @@ from dataclasses import dataclass, replace
 from urllib.parse import unquote
 
 from lxml import etree
-from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp.action_xml import _ACTION_TAGS
-from tableau_local_mcp.field_refs import _stored_parts
-from tableau_local_mcp.formula_fields import _PARAMETERS, _Field, _known_fields
-from tableau_local_mcp.formula_text import (
-    _CHAIN_RE,
-    _escape_name,
-    _is_name_chain,
-    _qualifier_readings,
-    _split_formula,
-    _unbracket,
+from tableau_local_mcp.field_reading import (
+    _ENCODINGS,
+    _PLACES,
+    _all_fields,
+    _chains,
+    _field_names,
+    _instance_columns,
+    _resolve_chain,
 )
+from tableau_local_mcp.field_refs import _stored_parts
+from tableau_local_mcp.formula_fields import _PARAMETERS, _Field
+from tableau_local_mcp.formula_text import _unbracket
 from tableau_local_mcp.set_xml import _sets
 from tableau_local_mcp.xml_helpers import _ds_label
 from tableau_local_mcp.xml_order import _SORT_TAGS
-
-
-def _chains(text: str, *, formula: bool) -> list[str]:
-    """Return the reference chains a text holds, as written.
-
-    The text is read as it stands and percent-decoded, as URLs store names. A formula is
-    split with ``_split_formula``, so names in its strings and comments are no chains; a
-    broken formula, and any other text, gives every bracketed chain.
-
-    Returns:
-        The chains in text order, each once.
-    """
-    found: dict[str, None] = {}
-    texts = dict.fromkeys((text, unquote(text)))
-    for part in texts:
-        chains: list[str] | None = None
-        if formula:
-            try:
-                chains = [t for kind, t in _split_formula(part) if kind == "ref"]
-            except ToolFailure:
-                chains = None
-        if chains is None:
-            chains = _CHAIN_RE.findall(part)
-        found.update(dict.fromkeys(chains))
-    return list(found)
-
-
-def _all_fields(ds: etree._Element) -> list[_Field]:
-    """Return every field, parameter and set of a datasource.
-
-    ``_known_fields`` keeps one entry per stored name, so a set named like a field is
-    missing there; every direct ``<group>`` child not in that list is added after it.
-
-    Returns:
-        The fields of ``_known_fields``, then the groups it left out.
-    """
-    fields = _known_fields(ds)
-    listed = {id(field.elem) for field in fields}
-    for group in ds.findall("group"):
-        if id(group) not in listed:
-            name = group.get("name", "")
-            if name:
-                caption = group.get("caption", "") or _unbracket(name)
-                fields.append(_Field(name, caption, group))
-    return fields
-
-
-def _field_names(root: etree._Element) -> dict[str, set[str]]:
-    """Return the stored field names of every top-level datasource.
-
-    Returns:
-        Datasource name -> the bracketed stored names of its fields.
-    """
-    return {
-        ds.get("name", ""): {field.name for field in _all_fields(ds)}
-        for ds in root.findall("./datasources/datasource")
-    }
-
-
-def _instance_columns(root: etree._Element) -> dict[tuple[str, str], tuple[str, str]]:
-    """Return the column and derivation of every column instance the workbook stores.
-
-    Instances come from every ``<datasource-dependencies>`` (keyed by its ``datasource``)
-    and from the ``<column-instance>`` children of a top-level datasource.
-
-    Returns:
-        (datasource name, instance name) -> (column name, derivation).
-    """
-    instances: dict[tuple[str, str], tuple[str, str]] = {}
-
-    def add(ds_name: str, inst: etree._Element) -> None:
-        name = inst.get("name", "")
-        if ds_name and name:
-            instances.setdefault(
-                (ds_name, name), (inst.get("column", ""), inst.get("derivation", ""))
-            )
-
-    for deps in root.iter("datasource-dependencies"):
-        for inst in deps.findall("column-instance"):
-            add(deps.get("datasource", ""), inst)
-    for ds in root.findall("./datasources/datasource"):
-        for inst in ds.findall("column-instance"):
-            add(ds.get("name", ""), inst)
-    return instances
-
-
-def _resolve_chain(
-    root: etree._Element,
-    chain: str,
-    own: etree._Element | None,
-    names: dict[str, set[str]],
-    instances: dict[tuple[str, str], tuple[str, str]],
-) -> tuple[str, str, str] | None:
-    """Tell which field a stored reference chain names.
-
-    A chain without a datasource part belongs to ``own``; without ``own`` it names no
-    field. The rest is tried as a stored name, then as a column instance, then in its
-    ``prefix:name:suffix`` readings. The owner says what the chain may name: ``set`` for
-    an ``io`` instance (derivation ``InOut``), ``field`` for any other instance, ``both``
-    for the bare name, which a field and a set of the same name share.
-
-    Returns:
-        (datasource name, stored name, owner); None for a chain that names no field.
-    """
-    ds, rest = _stored_parts(root, own if own is not None else root, chain)
-    if ds is root:
-        return None
-    ds_name = ds.get("name", "")
-    known = names.get(ds_name, set())
-    if rest in known:
-        return ds_name, rest, "both"
-    if (ds_name, rest) in instances:
-        column, derivation = instances[ds_name, rest]
-        return ds_name, column, "set" if derivation == "InOut" else "field"
-    for reading in _qualifier_readings(rest):
-        name = (
-            reading.name if _is_name_chain(reading.name) else _escape_name(reading.name)
-        )
-        if name in known:
-            return ds_name, name, "set" if reading.prefixes[0] == "io" else "field"
-    return None
 
 
 @dataclass(frozen=True)
@@ -172,37 +51,12 @@ class _Ref:
     field: etree._Element | None  # the column or group of a datasource it stands in
 
 
-# Tag -> (place, role) of the first such element a reference stands in
-_PLACES: dict[str, tuple[str, str]] = {
-    "rows": ("rows", "use"),
-    "cols": ("columns", "use"),
-    "pages": ("pages", "use"),
-    "filter": ("filter", "use"),
-    **dict.fromkeys(_SORT_TAGS, ("sort", "use")),
-    "default-sorts": ("default sort", "describes"),
-    "reference-line": ("reference line", "use"),
-    "reference-band": ("reference line", "use"),
-    "distribution-band": ("reference line", "use"),
-    "title": ("title", "use"),
-    "subtitle": ("title", "use"),
-    "customized-tooltip": ("tooltip text", "use"),
-    "customized-label": ("label text", "use"),
-    "annotation": ("annotation", "use"),
-    "table-calc": ("table calculation", "use"),
-    "encoding": ("colours", "describes"),
-    "format": ("number format", "describes"),
-    "folder": ("folder", "organised in"),
-    "drill-path": ("hierarchy", "organised in"),
-    "relationship": ("relationship", "use"),
-    "datasource-relationships": ("blending", "use"),
-    "slices": ("filter", "use"),
-}
-
 # Plain caption placeholder in a URL action's link, e.g. <Region>
 _PLACEHOLDER_RE = re.compile(r"<([^<>\[\]]+)>")
 
-# Child tag of <encodings> -> place; any other child is its own place
-_ENCODINGS: dict[str, str] = {"text": "label", "lod": "detail", "wedge-size": "angle"}
+# The chain a shelf or encoding holds for Measure Values, and the Measure Names field
+_MULTIPLE_VALUES = "[Multiple Values]"
+_MEASURE_NAMES = "[:Measure Names]"
 
 # Dashboard zone type-v2 -> place
 _ZONES: dict[str, str] = {
@@ -282,6 +136,129 @@ def _accepted_owners(ds: etree._Element, field: _Field) -> frozenset[str]:
     return frozenset({"set" if field.elem.tag == "group" else "field", "both"})
 
 
+def _sheet_datasource(
+    root: etree._Element, sheet: etree._Element
+) -> etree._Element | None:
+    """Return the datasource a sheet's bare chains belong to.
+
+    Returns:
+        The first top-level datasource but Parameters its view lists, or None.
+    """
+    tops = {ds.get("name", ""): ds for ds in root.findall("./datasources/datasource")}
+    for ref in sheet.findall("./table/view/datasources/datasource"):
+        name = ref.get("name", "")
+        if name != _PARAMETERS and name in tops:
+            return tops[name]
+    return None
+
+
+def _measure_name_members(sheet: etree._Element) -> list[etree._Element]:
+    """Return the member groupfilters of a sheet's view filters on Measure Names.
+
+    Returns:
+        The ``groupfilter function='member'`` elements, in file order.
+    """
+    return [
+        group
+        for filt in sheet.findall("./table/view/filter")
+        if filt.get("column", "").endswith(_MEASURE_NAMES)
+        for group in filt.iter("groupfilter")
+        if group.get("function") == "member"
+    ]
+
+
+def _attr_chains(elems: list[etree._Element]) -> list[str]:
+    """Return the chains in the attributes and text of elements and their subtrees.
+
+    Returns:
+        The chains in file order.
+    """
+    texts = [
+        str(text)
+        for elem in elems
+        for node in elem.iter()
+        if isinstance(node.tag, str)
+        for text in (*node.attrib.values(), node.text or "")
+    ]
+    return [chain for text in texts for chain in _chains(text, formula=False)]
+
+
+def _measure_values(root: etree._Element, ws: etree._Element) -> list[tuple[str, str]]:
+    """Return the measures a sheet shows through Measure Values.
+
+    A sheet shows them when a chain on its rows, columns or pane encodings ends with
+    ``[Multiple Values]``. Its Measure Names filter lists them as members; without
+    members they are the quantitative column instances of the sheet's datasource
+    dependencies that no shelf, encoding, view filter or sort uses.
+
+    Returns:
+        (datasource name, bracketed instance name) per measure, in file order; [] for a
+        sheet without Measure Values.
+    """
+    own = _sheet_datasource(root, ws)
+
+    def split(chain: str) -> tuple[str, str] | None:
+        ds, rest = _stored_parts(root, own if own is not None else root, chain)
+        return None if ds is root else (ds.get("name", ""), rest)
+
+    shelves = [
+        *ws.findall("./table/rows"),
+        *ws.findall("./table/cols"),
+        *ws.findall("./table/panes/pane/encodings/*"),
+    ]
+    shelf_chains = _attr_chains(shelves)
+    if not any(chain.endswith(_MULTIPLE_VALUES) for chain in shelf_chains):
+        return []
+    members = [
+        found
+        for group in _measure_name_members(ws)
+        if (found := split(group.get("member", "").strip('"'))) is not None
+    ]
+    if members:
+        return list(dict.fromkeys(members))
+    view = ws.find("./table/view")
+    if view is None:
+        return []
+    used_elems = [e for e in view if e.tag == "filter" or e.tag in _SORT_TAGS]
+    used = {split(chain) for chain in shelf_chains + _attr_chains(used_elems)}
+    candidates = [
+        (deps.get("datasource", ""), inst.get("name", ""))
+        for deps in view.findall("datasource-dependencies")
+        for inst in deps.findall("column-instance")
+        if inst.get("type") == "quantitative"
+    ]
+    return [c for c in dict.fromkeys(candidates) if c not in used]
+
+
+def _instance_label(root: etree._Element, ds_name: str, instance: str) -> str:
+    """Return a readable name of a column instance, e.g. ``SUM(Amount)``.
+
+    An instance of the table column (``datatype='table'``) counts rows; an instance
+    without derivation is the field's caption.
+
+    Returns:
+        ``row count``, the caption, or ``DERIVATION(caption)``.
+    """
+    column, derivation = _instance_columns(root).get((ds_name, instance), ("", ""))
+    if not column:
+        return _unbracket(instance)
+    ds = next(
+        (
+            d
+            for d in root.findall("./datasources/datasource")
+            if d.get("name") == ds_name
+        ),
+        None,
+    )
+    fields = [f for f in _all_fields(ds) if f.name == column] if ds is not None else []
+    if fields and fields[0].elem.get("datatype") == "table":
+        return "row count"
+    caption = fields[0].caption if fields else _unbracket(column)
+    if derivation in ("", "None"):
+        return caption
+    return f"{derivation.upper()}({caption})"
+
+
 class _Scanner:
     """Walk a workbook once and record every reference with the use it makes."""
 
@@ -294,10 +271,14 @@ class _Scanner:
         self.fields = {f.elem: f for ds in tops for f in _all_fields(ds)}
         self.sets = {group for ds in tops for group in _sets(ds)}
         self.refs: list[_Ref] = []
+        # Measure Names members already recorded as Measure Values
+        self.members: set[etree._Element] = set()
 
     def walk(self, elem: etree._Element, ctx: _Ctx) -> None:
         """Record the references of an element and its subtree."""
         if not isinstance(elem.tag, str) or elem.tag in _SKIPPED:
+            return
+        if elem in self.members:
             return
         if elem.tag == "connection":
             self._custom_sql(elem, ctx)
@@ -306,6 +287,8 @@ class _Scanner:
         if elem.tag == "worksheet" and (parent is None or parent.tag != "worksheets"):
             return
         owner = self._owner(elem, ctx)
+        if owner is not None and owner.kind == "sheet":
+            self._measure_values(elem, owner)
         skip_name = owner is not None and owner.kind in _NAMED_OWNERS
         ctx = self._enter(elem, owner or ctx)
         if ctx.mode == "read" and elem.tag != "column-instance":
@@ -324,7 +307,7 @@ class _Scanner:
         top = parent is not None and parent.getparent() is self.root
         name = elem.get("name", "")
         if top and container == "worksheets":
-            return _Ctx(ds=self._sheet_ds(elem), kind="sheet", name=name)
+            return _Ctx(ds=_sheet_datasource(self.root, elem), kind="sheet", name=name)
         if top and container == "dashboards":
             story = elem.get("type") == "storyboard"
             return _Ctx(kind="story" if story else "dashboard", name=name)
@@ -354,17 +337,25 @@ class _Scanner:
             return replace(ctx, kind=kind, name=name)
         return None
 
-    def _sheet_ds(self, sheet: etree._Element) -> etree._Element | None:
-        """Return the datasource a sheet's bare chains belong to.
+    def _measure_values(self, sheet: etree._Element, ctx: _Ctx) -> None:
+        """Record the measures a sheet shows through Measure Values.
 
-        Returns:
-            The first top-level datasource but Parameters its view lists, or None.
+        Each is one use, ``Measure Values (<derivation>)``; the Measure Names members
+        that list them are not read again, so a member is no ``filter`` use as well.
         """
-        for ref in sheet.findall("./table/view/datasources/datasource"):
-            name = ref.get("name", "")
-            if name != _PARAMETERS and name in self.tops:
-                return self.tops[name]
-        return None
+        measures = _measure_values(self.root, sheet)
+        if not measures:
+            return
+        self.members.update(_measure_name_members(sheet))
+        for ds_name, instance in measures:
+            ds = self.tops.get(ds_name)
+            found = _resolve_chain(self.root, instance, ds, self.names, self.instances)
+            if found is None:
+                continue
+            derivation = self.instances.get((ds_name, instance), ("", ""))[1]
+            how = derivation.lower() if derivation not in ("", "None") else "as is"
+            use = _Use("use", "sheet", ctx.name, f"Measure Values ({how})")
+            self.refs.append(_Ref((found[0], found[1]), "", found[2], use, None))
 
     def _field_kind(self, ds: etree._Element, elem: etree._Element) -> str:
         """Return the owner kind of a datasource's direct column or group.
