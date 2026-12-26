@@ -23,10 +23,10 @@ from tableau_local_mcp.xml_helpers import (
     _field_column,
     _find_column_in_ds,
     _find_datasource,
-    _find_own_column,
     _find_ws_datasource,
     _ref_matches_field,
     _resolve_field_full,
+    _unbracket,
 )
 
 
@@ -300,19 +300,32 @@ def test_find_column_in_ds_blank_name_is_none(ignore_case: bool) -> None:
     assert _find_column_in_ds(ds, "", ignore_case=ignore_case) is None
 
 
-def test_find_own_column_raw_only_field_is_none() -> None:
-    ds = etree.fromstring(_RAW_AMOUNT_DS)
-    assert _find_own_column(ds, "Amount") is None
-    assert _find_own_column(ds, "amount", ignore_case=True) is None
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        ("[[x]]]", "[x]"),
+        ("[Size [cm]]]", "Size [cm]"),
+        ("[Amount]", "Amount"),
+        ("Amount", "Amount"),
+    ],
+)
+def test_unbracket(name: str, expected: str) -> None:
+    assert _unbracket(name) == expected
 
 
-def test_find_own_column_returns_direct_column() -> None:
+def test_find_column_in_ds_name_with_bracket() -> None:
     ds = etree.fromstring(
-        "<datasource name='d'><column name='[Region]' role='dimension'/></datasource>"
+        "<datasource name='d'>"
+        "<connection><relation><columns>"
+        "<column datatype='real' name='Size [cm]' ordinal='0'/>"
+        "</columns></relation></connection>"
+        "<column datatype='real' name='[Size [cm]]]' role='measure'"
+        " type='quantitative'/>"
+        "</datasource>"
     )
     direct = ds.find("column")
-    assert _find_own_column(ds, "Region") is direct
-    assert _find_own_column(ds, "region", ignore_case=True) is direct
+
+    assert _find_column_in_ds(ds, "Size [cm]") is direct
 
 
 _MATCH_DS = etree.fromstring(

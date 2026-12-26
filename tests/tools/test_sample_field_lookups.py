@@ -266,6 +266,16 @@ def test_add_set_top_n(
     assert order.get("expression") == "SUM([Amount])"
 
 
+def _raw_columns(path: Path) -> list[bytes]:
+    """Every column of the datasource without a role, serialized."""
+    return [etree.tostring(c) for c in _ds(path).iter("column") if not c.get("role")]
+
+
+def _own(path: Path, name: str) -> list[etree._Element]:
+    """The direct columns of the datasource named ``name``."""
+    return [c for c in _ds(path).findall("column") if c.get("name") == name]
+
+
 @pytest.mark.parametrize(
     ("tool", "model", "args"),
     [
@@ -306,20 +316,119 @@ def test_add_set_top_n(
         ),
     ],
 )
-def test_field_property_tools_do_not_find_raw_fields(
+def test_field_property_tools_create_one_column(
     sample: Callable[..., Path],
     run_tool: Run,
+    schema_errors: Errors,
     tool: Callable[..., Any],
     model: type[BaseModel],
     args: dict[str, Any],
 ) -> None:
-    """These tools write on the field's column, which a field stored only in the connection lacks."""
+    """A field stored only in the connection gets its own column; the raw columns stay."""
+    path = sample()
+    raw_before = _raw_columns(path)
+
+    _run_ok(run_tool, schema_errors, path, tool, model, **args)
+
+    assert _raw_columns(path) == raw_before
+    assert len(_own(path, f"[{args['field_name']}]")) == 1
+
+
+def test_two_properties_give_one_column(
+    sample: Callable[..., Path], run_tool: Run, schema_errors: Errors
+) -> None:
+    path = sample()
+
+    _run_ok(
+        run_tool,
+        schema_errors,
+        path,
+        field_properties.tableau_hide_field,
+        field_properties.HideFieldInput,
+        field_name="Product",
+    )
+    _run_ok(
+        run_tool,
+        schema_errors,
+        path,
+        field_properties.tableau_set_field_description,
+        field_properties.SetFieldDescriptionInput,
+        field_name="Product",
+        description="What was sold",
+    )
+
+    columns = _own(path, "[Product]")
+    assert len(columns) == 1
+    assert columns[0].get("hidden") == "true"
+    assert columns[0].find("desc") is not None
+
+
+def test_name_with_bracket_gets_one_column(
+    sample: Callable[..., Path], run_tool: Run, schema_errors: Errors
+) -> None:
+    path = sample(("name='Amount'", "name='Size [cm]'"))
+
+    _run_ok(
+        run_tool,
+        schema_errors,
+        path,
+        field_properties.tableau_set_default_aggregation,
+        field_properties.SetDefaultAggregationInput,
+        field_name="Size [cm]",
+        aggregation="avg",
+    )
+    _run_ok(
+        run_tool,
+        schema_errors,
+        path,
+        formatting.tableau_format_field,
+        formatting.FormatFieldInput,
+        field_name="Size [cm]",
+        format_string="#,##0",
+    )
+
+    # The schema accepts duplicate columns, so count them
+    columns = _own(path, "[Size [cm]]]")
+    assert len(columns) == 1
+    assert columns[0].get("aggregation") == "Avg"
+    assert columns[0].get("default-format") == "*#,##0"
+
+
+def test_failed_call_leaves_no_column(
+    sample: Callable[..., Path], run_tool: Run
+) -> None:
     path = sample()
     before = etree.tostring(_parse_workbook(str(path)))
 
-    reply = run_tool(tool, model, filepath=str(path), **args)
+    reply = run_tool(
+        field_properties.tableau_set_default_aggregation,
+        field_properties.SetDefaultAggregationInput,
+        filepath=str(path),
+        field_name="Amount",
+        aggregation="bogus",
+    )
 
     assert reply.startswith("Error"), reply
-    assert "not found" in reply
     cached = state.context.workbooks.get(_check_path(str(path)))
     assert cached is None or etree.tostring(cached) == before
+
+
+@pytest.mark.parametrize("field", ["Order Date", "Amount"])
+def test_convert_to_dimension_is_ordinal(
+    sample: Callable[..., Path], run_tool: Run, schema_errors: Errors, field: str
+) -> None:
+    path = sample()
+
+    _run_ok(
+        run_tool,
+        schema_errors,
+        path,
+        field_properties.tableau_convert_field_role,
+        field_properties.ConvertFieldRoleInput,
+        field_name=field,
+        new_role="dimension",
+    )
+
+    columns = _own(path, f"[{field}]")
+    assert len(columns) == 1
+    assert (columns[0].get("role"), columns[0].get("type")) == ("dimension", "ordinal")

@@ -29,12 +29,16 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   `<datasource-dependencies>`, without story-point deltas), `_field_candidates` (the search order
   of the field lookups: columns with a role, then the raw connection columns), `_field_column` (a
   complete column, role and type from the datatype, for a raw connection column),
-  `_dimension_type` (the type of a dimension from its datatype), the field
-  lookups `_resolve_field_full` and `_find_column_in_ds` (both return such a new, detached column
-  for a raw match), `_find_own_column` (only a column of the workbook tree, for the tools that
-  write field properties), the field matcher `_ref_matches_field` and the sheet name check
+  `_dimension_type` (the type of a dimension from its datatype), `_unbracket` (a column name
+  without one outer bracket pair, `]]` as `]`), the field lookups `_resolve_field_full` and
+  `_find_column_in_ds` (both return such a new, detached column for a raw match and never change
+  the datasource), the field matcher `_ref_matches_field` and the sheet name check
   `_check_sheet_name`
 - `value_keys.py`: write and compare values as Tableau writes them in alias keys and set members
+- `field_columns.py`: `_editable_column`, the column the seven field property tools (hide,
+  description, default aggregation, role, geographic role, alias, default format) write on; for a
+  field stored only in the connection it inserts a complete `<column>` directly in the datasource
+  (`_insert_in_ds_order`)
 - `xml_order.py`: Tableau's child element order of a datasource, workbook, `<actions>` and
   dashboard, the tags before a filter or sort in a `<view>` (`_VIEW_PRECEDING`, `_SORT_TAGS`), the
   insert helpers `_insert_in_order`, `_insert_in_ds_order` and `_insert_after_last`, and the
@@ -63,8 +67,8 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 Imports run one way: `server` → `tools` → core modules, `hyper_engine` → `workbook_io` → `state`,
 `workbook_io` → `twb_writer`, `dashboard_xml` → `xml_helpers`, `action_xml` → `xml_helpers`,
 `action_describe` → `action_xml`, `worksheet_xml` → `xml_helpers`, `set_xml` → `xml_helpers` and
-`value_keys`, `dashboard_xml`, `action_xml`
-and `worksheet_xml` → `xml_order`.
+`value_keys`, `field_columns` → `xml_helpers`, `dashboard_xml`, `action_xml`, `worksheet_xml` and
+`field_columns` → `xml_order`.
 Tool modules don't import `server` or each other. No core module imports `server` or `tools`.
 import-linter enforces these rules (`.importlinter`).
 

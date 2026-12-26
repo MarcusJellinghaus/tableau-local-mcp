@@ -7,14 +7,11 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
+from tableau_local_mcp.field_columns import _editable_column
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.value_keys import _bare_key, _value_key
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
-from tableau_local_mcp.xml_helpers import (
-    _find_column_in_ds,
-    _find_datasource,
-    _find_own_column,
-)
+from tableau_local_mcp.xml_helpers import _find_column_in_ds, _find_datasource
 from tableau_local_mcp.xml_order import _insert_after_last, _insert_in_ds_order
 
 # Children of a <column> that come before its <aliases>
@@ -83,7 +80,7 @@ async def tableau_add_alias(params: AddAliasInput) -> str:
         tree = _parse_workbook_for_edit(params.filepath)
         ds, ds_caption = _find_datasource(tree, params.datasource_name)
 
-        target_col = _find_own_column(ds, params.field_name, ignore_case=True)
+        target_col = _editable_column(ds, params.field_name, ignore_case=True)
         if target_col is None:
             return (
                 f"Error: Field '{params.field_name}' not found in datasource "

@@ -6,11 +6,11 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.dashboard_xml import _check_color, _check_font
+from tableau_local_mcp.field_columns import _editable_column
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.xml_helpers import (
     _find_datasource,
-    _find_own_column,
     _find_ws_datasource,
     _resolve_field_full,
     _table_style_rule,
@@ -79,7 +79,7 @@ async def tableau_format_field(params: FormatFieldInput) -> str:
         tree = _parse_workbook_for_edit(params.filepath)
         ds, ds_caption = _find_datasource(tree, params.datasource_name)
 
-        target_col = _find_own_column(ds, params.field_name, ignore_case=True)
+        target_col = _editable_column(ds, params.field_name, ignore_case=True)
         if target_col is None:
             return (
                 f"Error: Field '{params.field_name}' not found in datasource "

@@ -12,6 +12,7 @@ from tableau_local_mcp.tools import (
     annotations,
     dashboards,
     encodings,
+    field_properties,
     filters_worksheet,
     formatting,
     tooltips,
@@ -381,6 +382,48 @@ def test_name_with_bracket_gets_one_dependency_column(
     assert (column["role"], column["type"]) == ("measure", "quantitative")
     assert schema_errors(path) == []
     assert _connection(path) == before
+
+
+def test_role_change_shows_in_references(
+    sample: Callable[..., Path], run_tool: Run
+) -> None:
+    """New references use the converted role; existing sheets keep their old copy (known limit)."""
+    path = sample()
+    _ok(
+        run_tool(
+            field_properties.tableau_convert_field_role,
+            field_properties.ConvertFieldRoleInput,
+            filepath=str(path),
+            field_name="Amount",
+            new_role="dimension",
+        )
+    )
+
+    _create(run_tool, path, "Dim", rows=["Amount"])
+    _ok(
+        run_tool(
+            worksheets_modify.tableau_modify_worksheet,
+            worksheets_modify.ModifyWorksheetInput,
+            filepath=str(path),
+            worksheet_name="Sheet 1",
+            add_cols=["Amount"],
+        )
+    )
+    _ok(
+        run_tool(
+            tooltips.tableau_set_tooltip,
+            tooltips.SetTooltipInput,
+            filepath=str(path),
+            worksheet_name="Sheet 1",
+            tooltip_lines=[{"segments": [{"text": "<Amount>"}]}],
+        )
+    )
+
+    ref = f"[{DS}].[none:Amount:ok]"
+    assert _shelf(path, "Dim", "rows") == ref
+    assert _shelf(path, "Sheet 1", "cols") == ref
+    runs = [r.text for r in _sheet(path, "Sheet 1").iter("run")]
+    assert runs == [f"<{ref}>"]
 
 
 def _windows(path: Path) -> list[etree._Element]:
