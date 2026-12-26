@@ -10,6 +10,8 @@ import pytest
 from lxml import etree
 
 from tableau_local_mcp import state
+from tableau_local_mcp.action_describe import _link_mappings
+from tableau_local_mcp.action_xml import _mapping_expression
 from tableau_local_mcp.tools.actions import (
     AddActionInput,
     ListActionsInput,
@@ -474,3 +476,51 @@ def test_analyze_unknown_name_is_an_error(action_workbook: Path, field: str) -> 
     reply = asyncio.run(tableau_analyze_visuals(params))
     assert reply.startswith("Error: "), reply
     assert "'Nope' not found" in reply
+
+
+@pytest.mark.parametrize(
+    "first",
+    [
+        ("[ds].[none:R&D:nk]", "[ds].[none:Region:nk]"),
+        ("[ds].[none:Region:nk]", "[ds].[none:P&L:nk]"),
+        ("[ds].[none:R&D:nk]", "[ds].[none:P&L:nk]"),
+        ("[R&D].[none:R:nk]", "[R&D].[none:Area:nk]"),
+        ("x~na>&y", "[ds].[none:Area:nk]"),
+    ],
+    ids=["source", "target", "both", "datasource", "fake_end"],
+)
+@pytest.mark.parametrize(
+    "second",
+    [[], [("[ds].[none:Region:nk]", "[ds].[none:Area:nk]")]],
+    ids=["alone", "followed"],
+)
+def test_mappings_with_ampersand_read_back_as_written(
+    first: tuple[str, str], second: list[tuple[str, str]]
+) -> None:
+    pairs = [first, *second]
+    action = etree.Element("action")
+    etree.SubElement(action, "link", expression=_mapping_expression("Dash", pairs))
+    assert _link_mappings(action) == pairs
+
+
+@TOOLS
+def test_filter_mapping_with_ampersand_is_shown(
+    action_workbook: Path, tool: Tool
+) -> None:
+    column = _insert_in_ds_order(
+        _datasource(action_workbook, "federated.sales"), "column"
+    )
+    column.set("caption", "R&D")
+    column.set("datatype", "string")
+    column.set("name", "[R&D]")
+    column.set("role", "dimension")
+    column.set("type", "nominal")
+    _add(action_workbook, field_mappings={"R&D": "Region"})
+    reply = tool.run(action_workbook)
+    assert (
+        tool.mappings.format(
+            "[federated.sales].[none:R&D:nk]", "[federated.sales].[none:Region:nk]"
+        )
+        in reply
+    )
+    assert "~na>" not in reply

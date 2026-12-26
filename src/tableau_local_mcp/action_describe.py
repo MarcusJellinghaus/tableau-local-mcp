@@ -1,5 +1,6 @@
 """What a workbook action does, for the listing tools."""
 
+import re
 from typing import Any
 from urllib.parse import unquote
 
@@ -77,7 +78,10 @@ def _link_mappings(action: etree._Element) -> list[tuple[str, str]]:
     """Read the field mappings of a filter's ``tsl:`` link expression.
 
     Each mapping is ``<target ref %-encoded>~s0=<<source ref>~na>``, joined
-    with ``&`` after the ``?`` (see ``_mapping_expression``).
+    with ``&`` after the ``?`` (see ``_mapping_expression``). An ``&`` separates
+    two mappings only between the ``>`` that ends one and the next
+    ``<target>~s0=<``, because the source is written raw and may itself contain
+    ``&``; the source is therefore not percent-decoded either.
 
     Returns:
         (source ref, target ref) pairs, or [] when the action has no such link.
@@ -87,7 +91,7 @@ def _link_mappings(action: etree._Element) -> list[tuple[str, str]]:
     if not expression.startswith("tsl:") or "?" not in expression:
         return []
     pairs: list[tuple[str, str]] = []
-    for part in expression.split("?", 1)[1].split("&"):
+    for part in re.split(r"(?<=>)&(?=[^<>]*~s0=<)", expression.split("?", 1)[1]):
         target, _, rest = part.partition("~s0=")
         pairs.append((rest.removeprefix("<").removesuffix("~na>"), unquote(target)))
     return pairs
