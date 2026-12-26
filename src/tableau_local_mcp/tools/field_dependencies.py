@@ -125,24 +125,28 @@ async def tableau_get_field_dependencies(params: FieldDependenciesInput) -> str:
             if pages is not None and pages.text and _text_contains_field(pages.text):
                 usages.append("Pages shelf")
 
-            for enc_name in (
-                "color",
-                "size",
-                "shape",
-                "label",
-                "detail",
-                "tooltip",
-                "path",
+            # Encoding element -> shelf name: <text> is the Label shelf, <lod> Detail;
+            # both only inside <encodings>, as <text> is also a common tag elsewhere
+            for enc_path, shelf in (
+                ("color", "Color"),
+                ("size", "Size"),
+                ("shape", "Shape"),
+                ("label", "Label"),
+                ("encodings/text", "Label"),
+                ("detail", "Detail"),
+                ("encodings/lod", "Detail"),
+                ("tooltip", "Tooltip"),
+                ("path", "Path"),
             ):
-                for enc in table.findall(f".//{enc_name}"):
+                for enc in table.findall(f".//{enc_path}"):
                     col_attr = enc.get("column", "")
                     if _text_contains_field(col_attr):
-                        usages.append(f"{enc_name.capitalize()} encoding")
+                        usages.append(f"{shelf} encoding")
                         break
                     for child in enc.iter():
                         for attr_val in child.attrib.values():
                             if _text_contains_field(str(attr_val)):
-                                usages.append(f"{enc_name.capitalize()} encoding")
+                                usages.append(f"{shelf} encoding")
                                 break
 
             for filt in table.findall(".//filter"):

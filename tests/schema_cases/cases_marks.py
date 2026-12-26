@@ -2,7 +2,9 @@
 
 from schema_cases.schema_case import Case
 
-from tableau_local_mcp.tools import worksheets_create, worksheets_modify
+from tableau_local_mcp.tools import encodings, worksheets_create, worksheets_modify
+
+_SHEET_2_ENCODINGS = "//worksheet[@name='Sheet 2']//pane/encodings"
 
 
 def _empty_panes_of_sheet_2(twb: str) -> str:
@@ -10,6 +12,99 @@ def _empty_panes_of_sheet_2(twb: str) -> str:
     start = twb.index("<panes>", twb.index("<worksheet name='Sheet 2'>"))
     end = twb.index("</panes>", start) + len("</panes>")
     return twb[:start] + "<panes />" + twb[end:]
+
+
+def _style_instead_of_encodings_in_sheet_2(twb: str) -> str:
+    """Return the base workbook whose "Sheet 2" pane has a <style> and no <encodings>."""
+    assert twb.count("<encodings />") == 1
+    return twb.replace("<encodings />", "<style />")
+
+
+def _add_encoding(encoding_type: str, field_name: str, xpath: str) -> Case:
+    """Return the case of one encoding type on "Sheet 2"."""
+    return Case(
+        f"add_encoding-{encoding_type}",
+        encodings.tableau_add_encoding,
+        encodings.AddEncodingInput,
+        {
+            "worksheet_name": "Sheet 2",
+            "encoding_type": encoding_type,
+            "field_name": field_name,
+        },
+        xpath=xpath,
+    )
+
+
+_ENCODING_CASES = [
+    _add_encoding(
+        "color",
+        "Region",
+        f"{_SHEET_2_ENCODINGS}/color[@column='[federated.sales].[none:Region:nk]']",
+    ),
+    _add_encoding(
+        "size",
+        "Amount",
+        f"{_SHEET_2_ENCODINGS}/size[@column='[federated.sales].[sum:Amount:qk]']",
+    ),
+    _add_encoding(
+        "label",
+        "Amount",
+        f"{_SHEET_2_ENCODINGS}/text[@column='[federated.sales].[sum:Amount:qk]']",
+    ),
+    _add_encoding(
+        "detail",
+        "Region",
+        f"{_SHEET_2_ENCODINGS}/lod[@column='[federated.sales].[none:Region:nk]']",
+    ),
+    _add_encoding(
+        "tooltip",
+        "Profit Ratio",
+        f"{_SHEET_2_ENCODINGS}/tooltip"
+        "[@column='[federated.sales].[usr:Calculation_1:qk]']",
+    ),
+    _add_encoding(
+        "shape",
+        "Region",
+        f"{_SHEET_2_ENCODINGS}/shape[@column='[federated.sales].[none:Region:nk]']",
+    ),
+    Case(
+        "add_encoding-second_detail",
+        encodings.tableau_add_encoding,
+        encodings.AddEncodingInput,
+        {
+            "worksheet_name": "Sheet 2",
+            "encoding_type": "detail",
+            "field_name": "Order Date",
+        },
+        xpath=f"count({_SHEET_2_ENCODINGS}/lod)=2",
+        setup=(
+            (
+                encodings.tableau_add_encoding,
+                encodings.AddEncodingInput,
+                {
+                    "worksheet_name": "Sheet 2",
+                    "encoding_type": "detail",
+                    "field_name": "Region",
+                },
+            ),
+        ),
+    ),
+    Case(
+        "add_encoding-pane_with_style",
+        encodings.tableau_add_encoding,
+        encodings.AddEncodingInput,
+        {"worksheet_name": "Sheet 2", "encoding_type": "color", "field_name": "Region"},
+        xpath=f"{_SHEET_2_ENCODINGS}[color][following-sibling::style]",
+        prepare=_style_instead_of_encodings_in_sheet_2,
+    ),
+    Case(
+        "remove_encoding-color",
+        encodings.tableau_remove_encoding,
+        encodings.RemoveEncodingInput,
+        {"worksheet_name": "Sheet 1", "encoding_type": "color"},
+        xpath="not(//worksheet[@name='Sheet 1']//pane/encodings/color)",
+    ),
+]
 
 
 CASES = [
@@ -59,4 +154,5 @@ CASES = [
         ),
         prepare=_empty_panes_of_sheet_2,
     ),
+    *_ENCODING_CASES,
 ]

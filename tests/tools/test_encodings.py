@@ -1,16 +1,85 @@
-"""tableau_set_legend: the legend card needs an encoding and is added only once."""
+"""Encoding tools: field references and aggregations; the legend card needs an encoding."""
 
 from collections.abc import Callable
 from pathlib import Path
 
+import pytest
 from lxml import etree
 from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp import state
-from tableau_local_mcp.tools.encodings import SetLegendInput, tableau_set_legend
+from tableau_local_mcp.tools.encodings import (
+    AddEncodingInput,
+    SetLegendInput,
+    tableau_add_encoding,
+    tableau_set_legend,
+)
 from tableau_local_mcp.workbook_io import _check_path
 
 RunTool = Callable[..., str]
+
+
+def _sheet_2(path: Path) -> etree._Element:
+    root = state.context.workbooks[_check_path(str(path))].getroot()
+    return next(w for w in root.iter("worksheet") if w.get("name") == "Sheet 2")
+
+
+@pytest.mark.parametrize(
+    ("field_name", "aggregation", "instance", "derivation"),
+    [
+        ("Profit Ratio", None, "[usr:Calculation_1:qk]", "User"),
+        ("Order Date", None, "[none:Order Date:ok]", "None"),
+        ("Amount", "countd", "[ctd:Amount:qk]", "CountD"),
+        ("Amount", "median", "[med:Amount:qk]", "Median"),
+    ],
+    ids=["calculated_measure", "ordinal_dimension", "countd", "median"],
+)
+def test_add_encoding_writes_reference_and_instance(
+    write_twb: Callable[[str], Path],
+    run_tool: RunTool,
+    field_name: str,
+    aggregation: str | None,
+    instance: str,
+    derivation: str,
+) -> None:
+    path = write_twb(BASE_TWB)
+    reply = run_tool(
+        tableau_add_encoding,
+        AddEncodingInput,
+        filepath=str(path),
+        worksheet_name="Sheet 2",
+        encoding_type="size",
+        field_name=field_name,
+        aggregation=aggregation,
+    )
+    assert not reply.startswith("Error"), reply
+
+    sheet = _sheet_2(path)
+    size = sheet.find("table/panes/pane/encodings/size")
+    assert size is not None
+    assert size.get("column") == f"[federated.sales].{instance}"
+    instances = [
+        ci for ci in sheet.iter("column-instance") if ci.get("name") == instance
+    ]
+    assert len(instances) == 1
+    assert instances[0].get("derivation") == derivation
+
+
+def test_unknown_aggregation_is_an_error(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(BASE_TWB)
+    reply = run_tool(
+        tableau_add_encoding,
+        AddEncodingInput,
+        filepath=str(path),
+        worksheet_name="Sheet 2",
+        encoding_type="size",
+        field_name="Amount",
+        aggregation="mode",
+    )
+    assert reply.startswith("Error: Unknown aggregation 'mode'"), reply
+    assert _check_path(str(path)) not in state.context.workbooks
 
 
 def _legend_cards(path: Path, legend_type: str) -> list[etree._Element]:

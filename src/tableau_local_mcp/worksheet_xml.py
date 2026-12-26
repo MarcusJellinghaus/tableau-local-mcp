@@ -54,6 +54,22 @@ _TABLE_ORDER = [
     "tooltip-style",
 ]
 
+# Child order of a <pane>, from Workbook-PaneSpecification-G in twb_2026.3.0.xsd
+_PANE_ORDER = [
+    "view",
+    "mark",
+    "mark-sizing",
+    "add-in",
+    "encodings",
+    "label-data",
+    "dropline",
+    "trendline",
+    "reference-line",
+    "customized-tooltip",
+    "customized-label",
+    "style",
+]
+
 # Tags that come before a new <datasource-dependencies> in a worksheet's <view>
 _DEPS_PRECEDING: tuple[str, ...] = (
     "datasources",

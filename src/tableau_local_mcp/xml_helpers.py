@@ -216,6 +216,7 @@ _PREFIX_TO_DERIVATION = {
     "ctd": "CountD",
     "min": "Min",
     "max": "Max",
+    "med": "Median",
     "mn": "Month",
     "tmn": "Month-Trunc",
     "yr": "Year",

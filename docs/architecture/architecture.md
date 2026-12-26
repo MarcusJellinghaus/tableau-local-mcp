@@ -105,8 +105,8 @@ the free text of the docstring.
   are the exceptions.
 - Paths that are only written into workbook XML (e.g. a connection's `filename`) are not checked.
 - Only `tableau_save_workbook` writes a user's workbook.
-- Children of a datasource, workbook, dashboard or a worksheet's `<table>` (`_TABLE_ORDER`)
-  follow Tableau's element order: insert through `_insert_in_order`.
+- Children of a datasource, workbook, dashboard, a worksheet's `<table>` (`_TABLE_ORDER`) or
+  `<pane>` (`_PANE_ORDER`) follow Tableau's element order: insert through `_insert_in_order`.
 - Filters and sorts in a worksheet's `<view>` go in through `_insert_after_last(view, elem, _VIEW_PRECEDING)`.
 - Logging: `--log-level` (DEBUG, INFO, WARNING, ERROR, CRITICAL; default INFO) and `--log-file`.
   Without `--log-file` the log is plain text on stderr; with it, JSON lines go to the file only.

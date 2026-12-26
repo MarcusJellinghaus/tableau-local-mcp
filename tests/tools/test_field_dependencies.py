@@ -69,6 +69,32 @@ def test_lists_sort_usage_for_schema_sort_forms(
     assert "- **Sheet 1:** Sort" in reply, reply
 
 
+@pytest.mark.parametrize(
+    ("encoding_xml", "usage"),
+    [
+        (f"<text column='[{_DS}].[sum:Amount:qk]' />", "Label encoding"),
+        (f"<lod column='[{_DS}].[sum:Amount:qk]' />", "Detail encoding"),
+    ],
+    ids=["text", "lod"],
+)
+def test_lists_label_and_detail_encodings(
+    write_twb: Callable[[str], Path],
+    run_tool: Callable[..., str],
+    encoding_xml: str,
+    usage: str,
+) -> None:
+    pane = f"</view><panes><pane><encodings>{encoding_xml}</encodings></pane></panes>"
+    path = write_twb(_twb("").replace("</view>", pane, 1))
+    reply = run_tool(
+        field_dependencies.tableau_get_field_dependencies,
+        field_dependencies.FieldDependenciesInput,
+        filepath=str(path),
+        field_name="Amount",
+    )
+
+    assert f"- **Sheet 1:** {usage}" in reply, reply
+
+
 def test_lists_action_whose_link_names_the_field_percent_encoded(
     action_workbook: Path, run_tool: Callable[..., str]
 ) -> None:

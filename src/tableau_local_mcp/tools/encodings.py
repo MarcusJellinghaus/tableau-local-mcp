@@ -5,8 +5,41 @@ from pydantic import BaseModel, Field
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
-from tableau_local_mcp.worksheet_xml import _worksheet_window
-from tableau_local_mcp.xml_helpers import _find_column_in_ds, _find_ws_datasource
+from tableau_local_mcp.worksheet_xml import (
+    _PANE_ORDER,
+    _add_dependencies,
+    _first_pane,
+    _worksheet_window,
+)
+from tableau_local_mcp.xml_helpers import (
+    _find_ws_datasource,
+    _insert_in_order,
+    _resolve_field_full,
+)
+
+# Encoding type -> its element in a pane's <encodings>
+_ENCODING_TAGS = {
+    "color": "color",
+    "size": "size",
+    "label": "text",
+    "text": "text",
+    "detail": "lod",
+    "tooltip": "tooltip",
+    "shape": "shape",
+}
+# Shelves that hold several fields; the others hold one
+_REPEATABLE = {"lod", "tooltip"}
+# Aggregation -> prefix of the field reference
+_AGG_PREFIX = {
+    "sum": "sum",
+    "avg": "avg",
+    "min": "min",
+    "max": "max",
+    "count": "cnt",
+    "countd": "ctd",
+    "median": "med",
+    "none": "none",
+}
 
 
 class AddEncodingInput(BaseModel):
@@ -37,7 +70,8 @@ class AddEncodingInput(BaseModel):
     name="tableau_add_encoding",
     description=(
         "Add a field to a worksheet encoding shelf (Color, Size, Label, Detail, Tooltip, Shape). "
-        "This places a field on the marks card for visual encoding."
+        "This places a field on the marks card for visual encoding. Color, Size, Label and "
+        "Shape hold one field, which a new one replaces; Detail and Tooltip hold several."
     ),
 )
 async def tableau_add_encoding(params: AddEncodingInput) -> str:
@@ -47,10 +81,23 @@ async def tableau_add_encoding(params: AddEncodingInput) -> str:
         Markdown confirmation, or a one-line error message.
     """
     try:
+        enc_type = params.encoding_type.lower()
+        tag = _ENCODING_TAGS.get(enc_type)
+        if tag is None:
+            return (
+                f"Error: Invalid encoding type '{params.encoding_type}'. "
+                f"Use: {', '.join(_ENCODING_TAGS)}"
+            )
+        agg = params.aggregation.lower() if params.aggregation else None
+        if agg is not None and agg not in _AGG_PREFIX:
+            return (
+                f"Error: Unknown aggregation '{params.aggregation}'. "
+                f"Use: {', '.join(_AGG_PREFIX)}"
+            )
+
         tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
-        # Find worksheet
         ws = None
         for w in root.findall(".//worksheet"):
             if w.get("name") == params.worksheet_name:
@@ -59,121 +106,54 @@ async def tableau_add_encoding(params: AddEncodingInput) -> str:
         if ws is None:
             return f"Error: Worksheet '{params.worksheet_name}' not found."
 
-        table = ws.find(".//table")
-        if table is None:
+        table = ws.find("table")
+        view = table.find("view") if table is not None else None
+        if table is None or view is None:
             return "Error: No table element in worksheet."
 
-        # Find datasource
         ds, ds_name = _find_ws_datasource(root, ws, params.datasource_name)
 
-        # Find the field column
-        field_col = _find_column_in_ds(ds, params.field_name)
-        if field_col is None:
+        info = _resolve_field_full(params.field_name, ds, ds_name)
+        if info is None:
             avail = [
                 col.get("caption", "") or col.get("name", "").strip("[]")
                 for col in ds.findall("column")
                 if col.get("role")
             ]
             return f"Error: Field '{params.field_name}' not found.\nAvailable: {', '.join(avail[:20])}"
+        if agg is not None and info["column_elem"].get("role") == "measure":
+            info = _resolve_field_full(
+                f"{_AGG_PREFIX[agg]}:{info['internal_name']}:qk", ds, ds_name
+            )
+            if info is None:
+                return f"Error: Field '{params.field_name}' not found."
+        ref = info["qualified_ref"]
 
-        col_name = field_col.get("name", "").strip("[]")
-        role = field_col.get("role", "dimension")
-
-        # Determine aggregation and build qualified reference
-        if role == "measure":
-            agg = (params.aggregation or "sum").lower()
-            agg_map = {
-                "sum": "sum",
-                "avg": "avg",
-                "min": "min",
-                "max": "max",
-                "count": "cnt",
-                "countd": "cntd",
-                "median": "med",
-                "none": "none",
-            }
-            agg_prefix = agg_map.get(agg, "sum")
-            qualified = f"[{ds_name}].[{agg_prefix}:{col_name}:qk]"
-        else:
-            qualified = f"[{ds_name}].[none:{col_name}:nk]"
-
-        # Find or create pane and encodings
-        pane = table.find(".//pane")
-        if pane is None:
-            pane = etree.SubElement(table, "pane")
-
+        pane = _first_pane(table)
         encodings = pane.find("encodings")
         if encodings is None:
-            encodings = etree.SubElement(pane, "encodings")
+            encodings = _insert_in_order(pane, "encodings", _PANE_ORDER)
 
-        # Check if encoding type already exists, replace it
-        enc_type = params.encoding_type.lower()
-        valid_types = ("color", "size", "label", "detail", "tooltip", "shape", "text")
-        if enc_type not in valid_types:
-            return f"Error: Invalid encoding type '{enc_type}'. Use: {', '.join(valid_types)}"
-
-        for existing in encodings.findall("encoding"):
-            if existing.get("attr") == enc_type:
+        same = encodings.findall(tag)
+        if tag in _REPEATABLE:
+            if any(e.get("column") == ref for e in same):
+                return (
+                    f"'{params.field_name}' is already on the {enc_type} shelf of "
+                    f"'{params.worksheet_name}'."
+                )
+        else:
+            for existing in same:
                 encodings.remove(existing)
 
-        # Add new encoding
-        enc_elem = etree.SubElement(encodings, "encoding")
-        enc_elem.set("attr", enc_type)
-        enc_elem.set("column", qualified)
-        if enc_type == "color" and role == "measure":
-            enc_elem.set("type", "ordered-sequential")
-
-        # Ensure datasource-dependencies includes this column
-        view = table.find("view")
-        if view is not None:
-            dep = None
-            for d in view.findall("datasource-dependencies"):
-                if d.get("datasource") == ds_name:
-                    dep = d
-                    break
-            if dep is None:
-                dep = etree.SubElement(view, "datasource-dependencies")
-                dep.set("datasource", ds_name)
-
-            # Add column definition if not present
-            col_exists = False
-            for c in dep.findall("column"):
-                if c.get("name") == f"[{col_name}]":
-                    col_exists = True
-                    break
-            if not col_exists:
-                col_def = etree.SubElement(dep, "column")
-                col_def.set("datatype", field_col.get("datatype", "string"))
-                col_def.set("name", f"[{col_name}]")
-                col_def.set("role", role)
-                col_def.set("type", "quantitative" if role == "measure" else "nominal")
-
-            # Add column-instance if not present
-            inst_name = (
-                qualified.split("].[")[1].rstrip("]") if "].[" in qualified else ""
-            )
-            inst_exists = any(
-                ci.get("name") == f"[{inst_name}]"
-                for ci in dep.findall("column-instance")
-            )
-            if not inst_exists and inst_name:
-                ci = etree.SubElement(dep, "column-instance")
-                ci.set("column", f"[{col_name}]")
-                if role == "measure":
-                    agg_upper = (params.aggregation or "sum").capitalize()
-                    ci.set("derivation", agg_upper if agg_upper != "None" else "None")
-                else:
-                    ci.set("derivation", "None")
-                ci.set("name", f"[{inst_name}]")
-                ci.set("pivot", "key")
-                ci.set("type", "quantitative" if role == "measure" else "nominal")
+        etree.SubElement(encodings, tag, column=ref)
+        _add_dependencies(view, ds, [info])
 
         _store_workbook(params.filepath, tree)
 
         return (
             f"✅ Added **{enc_type}** encoding to worksheet **{params.worksheet_name}**\n\n"
             f"**Field:** {params.field_name}\n"
-            f"**Reference:** `{qualified}`\n\n"
+            f"**Reference:** `{ref}`\n\n"
             f"**Important:** Call `tableau_save_workbook` to persist this change."
         )
     except Exception as e:
@@ -204,6 +184,14 @@ async def tableau_remove_encoding(params: RemoveEncodingInput) -> str:
         Markdown confirmation, or a one-line message when nothing was found or on error.
     """
     try:
+        enc_type = params.encoding_type.lower()
+        tag = _ENCODING_TAGS.get(enc_type)
+        if tag is None:
+            return (
+                f"Error: Invalid encoding type '{params.encoding_type}'. "
+                f"Use: {', '.join(_ENCODING_TAGS)}"
+            )
+
         tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
@@ -216,13 +204,15 @@ async def tableau_remove_encoding(params: RemoveEncodingInput) -> str:
             return f"Error: Worksheet '{params.worksheet_name}' not found."
 
         removed = False
-        for pane in ws.findall(".//pane"):
-            encodings = pane.find("encodings")
-            if encodings is not None:
-                for enc in encodings.findall("encoding"):
-                    if enc.get("attr") == params.encoding_type.lower():
-                        encodings.remove(enc)
-                        removed = True
+        for encodings in ws.findall(".//pane/encodings"):
+            # <encoding attr=…> is the form earlier versions of this tool wrote
+            for enc in list(encodings):
+                if enc.tag == tag or (
+                    enc.tag == "encoding"
+                    and _ENCODING_TAGS.get(enc.get("attr", "")) == tag
+                ):
+                    encodings.remove(enc)
+                    removed = True
 
         if not removed:
             return f"No '{params.encoding_type}' encoding found on worksheet '{params.worksheet_name}'."
