@@ -25,3 +25,23 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-26
+
+**Findings**:
+
+pr_info/steps/step_5.md:47 — medium — The issue sets the check order on save: changed on disk → nothing changed → read-only. The plan tests only the last two (no-change on a read-only file). No test covers changed on disk before nothing changed. Add a case: read, change the file on disk with no edits in memory, then save. The reply must be the "changed on disk" error, not `No changes`. Without it, swapping checks 1 and 2 still passes every test.
+pr_info/steps/step_6.md:55 — low — `test_replaced_extract_is_deleted` rewrites the `.twbx` and relies on a new stamp. A rewrite with identical content keeps the size, and on a coarse-mtime filesystem it can also keep the mtime. No re-extract then happens and the test fails. Pin the change explicitly: set a different mtime with `os.utime` or change the content size.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_5.md (around line 47), add a test for the check order between 'changed on disk' and 'nothing changed': read the workbook, change the file on disk with no edits in memory, then save. Assert that the reply is the 'changed on disk' error and not `No changes`.
+- In pr_info/steps/step_6.md (around line 55), make the file change in `test_replaced_extract_is_deleted` explicit. After rewriting the `.twbx`, set a different mtime with `os.utime`, or change the content size, so that the re-extract always happens, even on filesystems with coarse mtimes.
+
+**Changes**:
+
+applied
+applied
+applied
