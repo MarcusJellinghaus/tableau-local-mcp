@@ -151,8 +151,7 @@ async def tableau_add_calculated_field(params: AddCalculatedFieldInput) -> str:
     """Add a new calculated field to a datasource in a Tableau workbook.
 
     The field is injected into the TWB XML as a <column> element with a nested
-    <calculation> element. You must call tableau_save_workbook afterwards to
-    persist the change to disk.
+    <calculation> element.
 
     Args:
         params (AddCalculatedFieldInput): Contains filepath, datasource_name,
@@ -287,8 +286,7 @@ async def tableau_modify_calculated_field(params: ModifyCalculatedFieldInput) ->
     integer and real is possible for the datatype. Not detected: a change of the
     aggregation level (e.g. [Amount] to SUM([Amount])). Aliases, filter values and
     colours that name old results aren't adjusted; extract values aren't touched.
-    Fields the new formula uses may be missing from a sheet's dependencies. Call
-    tableau_save_workbook afterwards to persist.
+    Fields the new formula uses may be missing from a sheet's dependencies.
 
     Args:
         params (ModifyCalculatedFieldInput): Contains filepath, datasource_name,
@@ -378,8 +376,7 @@ async def tableau_remove_calculated_field(params: RemoveCalculatedFieldInput) ->
     """Remove a calculated field from a datasource.
 
     Only calculated fields (those with a <calculation> element) can be removed.
-    Native database columns cannot be removed. Call tableau_save_workbook
-    afterwards to persist.
+    Native database columns cannot be removed.
 
     Args:
         params (RemoveCalculatedFieldInput): Contains filepath, datasource_name, field_name.

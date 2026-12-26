@@ -83,7 +83,6 @@ async def tableau_add_datasource_filter(params: AddDatasourceFilterInput) -> str
     Datasource filters apply to ALL worksheets using this datasource. Supports
     categorical include/exclude and range filters. Criteria of different kinds
     (include, exclude, range) are an error.
-    Call tableau_save_workbook afterwards to persist.
 
     Args:
         params: Contains filepath, datasource_name, field_name, and filter criteria.

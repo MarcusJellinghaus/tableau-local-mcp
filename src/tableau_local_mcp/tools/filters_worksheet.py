@@ -355,7 +355,6 @@ async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
     - Quantitative min/max: filter by single bound
 
     Inputs the chosen filter_type and mode don't use are an error.
-    Call tableau_save_workbook afterwards to persist.
 
     Returns:
         Markdown summary of the filter.

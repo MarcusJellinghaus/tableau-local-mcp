@@ -103,7 +103,6 @@ async def tableau_add_set(params: AddSetInput) -> str:
     by a measure). field_name and top_by_field are matched by caption or name,
     ignoring case; a calculated measure ranks as it is, any other measure by its SUM.
     members together with Top N inputs are an error.
-    Call tableau_save_workbook afterwards to persist.
 
     Args:
         params: Contains filepath, datasource_name, set_name, field_name,
@@ -472,7 +471,7 @@ async def tableau_modify_set(params: ModifySetInput) -> str:
     The internal name stays, so sheets and formulas that use the set keep working.
     Kind and field can't be changed, but a Top N set's number, direction and
     ranking field can. Members are compared exactly and aren't checked against the
-    data. Call tableau_save_workbook afterwards to persist.
+    data.
 
     Args:
         params: Contains filepath, datasource_name, set_name and the change:

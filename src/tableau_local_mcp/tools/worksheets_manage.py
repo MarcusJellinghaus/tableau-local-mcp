@@ -111,8 +111,6 @@ class RenameWorksheetInput(BaseModel):
 async def tableau_rename_worksheet(params: RenameWorksheetInput) -> str:
     """Rename a worksheet and update its window, preview image, dashboard zones and actions.
 
-    Call tableau_save_workbook afterwards to persist.
-
     Args:
         params: Contains filepath, old_name, and new_name.
 

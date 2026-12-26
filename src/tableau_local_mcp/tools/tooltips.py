@@ -229,8 +229,6 @@ async def tableau_set_tooltip(params: SetTooltipInput) -> str:
     fontcolor other than '#RRGGBB' or a fontsize other than a whole number of points
     is an error and changes nothing.
 
-    Call tableau_save_workbook afterwards to persist.
-
     Example tooltip_lines:
     [
         {"segments": [

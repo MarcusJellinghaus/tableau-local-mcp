@@ -61,7 +61,6 @@ async def tableau_add_group(params: AddGroupInput) -> str:
     """Add a custom group to a datasource (combines dimension values into named groups).
 
     Example: Group states into 'Northeast', 'West Coast', etc.
-    Call tableau_save_workbook afterwards to persist.
 
     Args:
         params: Contains filepath, datasource_name, group_name, field_name,
@@ -163,7 +162,6 @@ async def tableau_add_bin(params: AddBinInput) -> str:
     """Add a bin field to a datasource (groups numeric values into ranges).
 
     Example: Sales binned at 1000 creates ranges $0-$1K, $1K-$2K, etc.
-    Call tableau_save_workbook afterwards to persist.
 
     Args:
         params: Contains filepath, datasource_name, field_name, bin_size,

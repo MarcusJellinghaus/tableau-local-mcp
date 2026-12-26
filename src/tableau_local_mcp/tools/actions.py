@@ -248,8 +248,7 @@ async def tableau_add_action(params: AddActionInput) -> str:
     sheets' one; the sheets of one side must share a datasource.
 
     Every source and target must be a worksheet on the dashboard. All inputs
-    are checked before the workbook changes. Call tableau_save_workbook
-    afterwards to persist.
+    are checked before the workbook changes.
 
     Args:
         params: Contains filepath, dashboard_name, action_name, action_type,
@@ -376,7 +375,7 @@ async def tableau_remove_action(params: RemoveActionInput) -> str:
 
     Covers filter, highlight, URL, go-to-sheet, change-parameter and change-set-values
     actions. When several share the name, the first one is removed. Actions of a
-    datasource are not touched. Call tableau_save_workbook afterwards to persist.
+    datasource are not touched.
 
     Args:
         params: Contains filepath and action_name.

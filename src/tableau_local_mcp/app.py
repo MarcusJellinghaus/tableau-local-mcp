@@ -138,4 +138,14 @@ def _compact_schema(node: Any, is_def: bool = False) -> Any:
     return compact
 
 
-mcp = TableauFastMCP("tableau_local_mcp")
+INSTRUCTIONS = (
+    "Design and improve Tableau dashboards in local workbook files, the way a person does in "
+    "Tableau. Look at data only as far as the design needs it. "
+    "Edits stay in memory until tableau_save_workbook writes them. "
+    "Files must lie in the project folder. "
+    "Close the workbook in Tableau before editing it. "
+    "Start with tableau_read_workbook_structure for .twb and .twbx, and with "
+    "tableau_list_hyper_tables for .hyper, which the first tool does not accept."
+)
+
+mcp = TableauFastMCP("tableau_local_mcp", instructions=INSTRUCTIONS)

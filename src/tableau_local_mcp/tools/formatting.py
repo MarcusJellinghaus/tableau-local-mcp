@@ -53,7 +53,6 @@ async def tableau_format_field(params: FormatFieldInput) -> str:
     field uses unless it sets its own format.
     Common format strings: '$#,##0', '0.0%', '#,##0.00', 'MM/DD/YYYY',
     '$#,##0.00', '0.0', '#,##0'.
-    Call tableau_save_workbook afterwards to persist.
 
     Args:
         params: Contains filepath, datasource_name, field_name, format_string.

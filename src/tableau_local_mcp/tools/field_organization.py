@@ -59,7 +59,6 @@ async def tableau_add_alias(params: AddAliasInput) -> str:
     matched exactly, so North → north sets an alias.
 
     Example: Rename 'Standard Class' to 'Standard', 'First Class' to 'Express'.
-    Call tableau_save_workbook afterwards to persist.
 
     Args:
         params: Contains filepath, datasource_name, field_name, and aliases dict.
@@ -191,8 +190,6 @@ async def tableau_organize_folders(params: OrganizeFoldersInput) -> str:
     and the reply names them; an empty list clears it. A field given here
     leaves any other folder it was in, and the reply names that folder.
     Hierarchies in the folder stay.
-
-    Call tableau_save_workbook afterwards to persist.
 
     Args:
         params: Contains filepath, datasource_name, folder_name, role, field_names.

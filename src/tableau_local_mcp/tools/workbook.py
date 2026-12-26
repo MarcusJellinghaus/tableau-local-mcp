@@ -296,7 +296,6 @@ async def tableau_modify_connection(params: ModifyConnectionInput) -> str:
     changed; a federated datasource with several named connections is refused.
     The reply names each changed attribute; the user name is never shown, and of an
     absolute path only the file name.
-    Call tableau_save_workbook afterwards to persist.
 
     Args:
         params (ModifyConnectionInput): Contains filepath, datasource_name, and

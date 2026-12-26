@@ -207,7 +207,7 @@ async def tableau_add_parameter(params: AddParameterInput) -> str:
 
     Creates a parameter with the specified type, default value, and constraints.
     Supports range parameters (with min/max/step), list parameters (dropdown),
-    and all-value parameters. Call tableau_save_workbook afterwards to persist.
+    and all-value parameters.
 
     Args:
         params: Contains filepath, param_name, datatype, current_value,
@@ -435,7 +435,6 @@ async def tableau_modify_parameter(params: ModifyParameterInput) -> str:
     Only the attributes you provide will be changed; others remain untouched.
     New range bounds turn a list parameter into a range parameter, new allowed
     values turn a range parameter into a list parameter; one call can't do both.
-    Call tableau_save_workbook afterwards to persist.
 
     Args:
         params: Contains filepath, param_name, and optional new values.

@@ -121,8 +121,6 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
     the matching <window> entry. Field names are auto-resolved to qualified
     Tableau references.
 
-    Call tableau_save_workbook afterwards to persist.
-
     Returns:
         Markdown summary of the new worksheet.
 
