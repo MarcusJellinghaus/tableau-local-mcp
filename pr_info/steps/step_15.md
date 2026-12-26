@@ -30,8 +30,10 @@ clearing map stay.
 
 ## HOW
 
-Import `_fit` from `reply_stop`. The action caption stays the identifier for
-`tableau_remove_action`.
+Import `_fit` and `_quoted` from `reply_stop`. The action caption stays the identifier
+for `tableau_remove_action`. Every name joined into a list (sources, targets, the field
+names of the mappings) goes through `_quoted`, so a name holding a comma stands in
+quotes.
 
 ## ALGORITHM
 
@@ -46,6 +48,7 @@ return _fit([f"{name}: {parts}" ...], head=f"{len(actions)} actions")
 
 `Filter Sales: Filter, On Select; Sheet 1 → Sheet 2, Sheet 3; fields Region → Region;
 clearing Keep selection`. An action without a name is shown as `Action <i>`, as today.
+A target sheet named `Sales, net` reads `Sheet 1 → "Sales, net", Sheet 3`.
 
 ## TESTS
 
@@ -54,6 +57,8 @@ In `tests/tools/test_sheet_lists_compact.py`:
   details, field mappings, URL, clearing);
 - the action caption shown before the `:` is accepted by `tableau_remove_action`: passing
   it removes that action;
+- a source or target sheet whose name holds a comma (`Sales, net`) is shown in double
+  quotes;
 - above the stopping point (many actions): `N of M shown` with no hint.
 
 Add the `tableau_list_actions` row to `tests/tools/test_reply_sizes.py`.

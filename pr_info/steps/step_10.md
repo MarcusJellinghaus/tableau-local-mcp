@@ -57,6 +57,12 @@ blocks = [_detail_block(root, info, info.get("measure_values", [])) for the matc
 return _fit(blocks, sep="\n\n", hint="worksheet_name")
 ```
 
+With both `worksheet_name` and `dashboard_name`, as today, the reply keeps both parts:
+```
+blocks = worksheet detail blocks + [_format_zone_block(_read_dashboard(root, db)) for the matched dashboards]
+return _fit(blocks, sep="\n\n", hint="worksheet_name or dashboard_name")
+```
+
 ## DATA
 
 As in step 9: the overview line, the dashboard lines from #99, then
@@ -70,10 +76,13 @@ As in step 9: the overview line, the dashboard lines from #99, then
 - `worksheet_name` gives the details: shelves in short form and reference line ids;
 - a sheet that blends two datasources: the details name both datasources;
 - the identifiers are accepted:
-  - the `rows:` value works as input to `tableau_reorder_shelves`;
+  - the `rows:` value of a sheet with one field on Rows works as input to
+    `tableau_reorder_shelves`;
   - a long `[ds].[pcto:sum:Amount:qk]` and a field of another datasource also work there;
   - the reference line id removes the line in `tableau_remove_reference_line`;
 - `dashboard_name` reply unchanged;
+- `worksheet_name` and `dashboard_name` together: the reply holds the worksheet's
+  details and the dashboard's zone block, and nothing about other sheets or dashboards;
 - above the stopping point (many worksheets): ends after a complete line with
   `filter by worksheet_name or dashboard_name`.
 

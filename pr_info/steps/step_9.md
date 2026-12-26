@@ -46,6 +46,14 @@ The existing keys (`datasources`, `reference_lines`, the filter members) stay un
 - A chain's table-calc prefix is the first part before `:` of its instance name, checked
   against `field_refs._TABLE_CALC_PREFIXES`.
 - Chains are found in shelf texts with `field_reading._chains(text, formula=False)`.
+- Shelf structure in the details: the `rows:` and `columns:` lines are the stored shelf
+  text with each chain replaced by its `_short_ref` form (`str.replace` per chain found
+  by `_chains`). Everything between the chains stays as stored: nesting ` / `, crossing
+  ` * ` and the parentheses of blended axes. The overview line uses the same
+  replacement with `_readable_ref`.
+- Every name joined into a list (shelf, encoding and filter fields in the overview; the
+  datasource captions of the header) goes through `reply_stop._quoted`, so a name
+  holding a comma stands in quotes.
 - Datasource captions come from `xml_helpers._ds_label`.
 
 ## ALGORITHM
@@ -69,8 +77,10 @@ header = f"{name} (datasource {captions[0]})" or f"{name} (datasources {', '.joi
 
 Overview line: `Sales by Region: Region × SUM(Sales); Bar; color Profit Ratio; filters
 Category, Region`.
-- The rows labels come before the `×`, the columns labels after it; several fields on a
-  shelf are joined with ", ", and an empty shelf leaves out its side and the `×`.
+- The rows labels come before the `×`, the columns labels after it; each shelf keeps
+  its stored structure (see HOW), and an empty shelf leaves out its side and the `×`.
+- Encoding and filter fields are joined with ", ", each through `_quoted`:
+  `filters "Sales, net", Region`.
 - Marks are joined with "/"; `dual axis` follows when set.
 - Each encoding reads `<kind> <labels>`.
 - A sheet without a view: `Name: no view`.
@@ -79,8 +89,8 @@ Detail block, one `label: value` line each, left out when empty:
 ```
 Sales by Region (datasources Sales, Returns)
 title: "Sales by Region"
-rows: none:Region:nk
-columns: sum:Sales:qk
+rows: (none:Category:nk / none:Region:nk)
+columns: (sum:Sales:qk * sum:Profit:qk)
 pages: …
 marks: Bar, dual axis
 totals: Grand Total (Row)
@@ -109,6 +119,11 @@ formatting: …
   and a sheet without a view;
 - `_detail_block`: shelves in short form, reference line ids, filters with field and kind
   only;
+- a sheet whose rows nest two fields (`/`) and whose columns cross two fields (`*`),
+  with parentheses: `_detail_block` keeps the operators and parentheses as stored, with
+  each field in short form, and `_overview_line` keeps them with readable labels;
+- a field and a filter whose caption holds a comma (`Sales, net`): `_overview_line`
+  shows it in double quotes, so the list still splits correctly;
 - `_detail_block` for a sheet that blends two datasources (`tests/two_datasources.py`):
   the header names both captions, its own first, and a field of the other datasource keeps
   its long form.
