@@ -16,3 +16,20 @@ tasks
 
 applied
 applied
+
+## Round 2 — 2026-12-26
+
+**Findings**:
+
+`pr_info/steps/step_1.md:95` — medium — All sample cases for steps 1–3 go into one new file, `tests/tools/test_sample_fields.py`. That adds up to about 9 tool cases plus create, prefix, axis and `]` cases in step 1, 8 tool groups plus 7 parametrized #95 tools in step 2, and the duplicate case in step 3. The file could pass the 600-line limit that the issue calls out for `test_actions.py` and `test_field_organization.py`, and the size check would then fail in step 2 or 3. The plan should say to split the file, for example a second file for the step 2 lookup-only and #95 cases, sharing the `sample` fixture through `conftest.py` or a helper module, when it nears 600 lines.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_1.md (around line 95), add a rule to the plan: keep `tests/tools/test_sample_fields.py` under the 600-line limit. If it gets close while doing steps 2–3, move the step 2 lookup-only cases and the #95 parametrized tool cases into a second test file. Share the `sample` fixture between the two files through `tests/tools/conftest.py` or a shared helper module. Mention the same split in the step 2 and step 3 plan files where they add cases to that file.
+
+**Changes**:
+
+applied
+applied
