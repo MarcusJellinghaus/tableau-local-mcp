@@ -24,7 +24,7 @@ dependencies = [
     "mcp>=1.0.0,<2",
     "lxml>=5.0.0",
     "pydantic>=2.0.0",
-    "tableauhyperapi>=0.0.19000",
+    "tableauhyperapi>=0.0.27579",
     # No minimum: installed from GitHub HEAD ([tool.mcp-coder.install-from-github]).
     "mcp-coder-utils",
 ]

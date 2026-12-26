@@ -5,6 +5,8 @@ from pathlib import Path
 
 import pytest
 
+from tableau_local_mcp import hyper_engine
+from tableau_local_mcp.tools import hyper as hyper_tools
 from tableau_local_mcp.tools.hyper import HyperQueryInput, tableau_query_hyper
 
 READ_CSV = "('{csv}', COLUMNS => DESCRIPTOR(a text, b text), FORMAT => 'csv')"
@@ -103,3 +105,84 @@ def test_accepted(
     assert not reply.startswith(("Error", "SQL Syntax Error")), reply
     if expected is not None:
         assert reply == expected
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT * FROM external{read}",
+        'SELECT * FROM U&"\\0065xternal"{read}',
+        "{copy}",
+        "COPY \"public\".\"t\" FROM '{csv}' WITH (FORMAT => 'csv')",
+        'CREATE DATABASE "{dir}/d.hyper"',
+        'ATTACH DATABASE "{other}" AS o',
+    ],
+)
+def test_engine_refuses_outside_files(
+    sql: str,
+    outside_dir: Path,
+    credit_limit_hyper: Path,
+    session_credit_hyper: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    run_tool: Callable[..., str],
+) -> None:
+    """Hyper's own settings refuse outside files even when the text check lets the query through."""
+    monkeypatch.setattr(hyper_tools, "_check_sql", lambda sql: None)
+    folder = outside_dir.as_posix()
+    csv = f"{folder}/data.csv"
+    query = sql.format(
+        read=READ_CSV.format(csv=csv),
+        copy=COPY_TO.format(dir=folder),
+        csv=csv,
+        dir=folder,
+        other=session_credit_hyper.as_posix(),
+    )
+    reply = run_tool(
+        tableau_query_hyper,
+        HyperQueryInput,
+        filepath=str(credit_limit_hyper),
+        sql=query,
+    )
+    assert "Error" in reply, reply
+    assert "secret" not in reply, reply
+    assert [p.name for p in outside_dir.iterdir()] == ["data.csv"]
+    if sql.startswith('COPY "public"'):
+        # data.csv does not fit table t, so only "inaccessible" shows Hyper refused the file.
+        assert "inaccessible" in reply, reply
+
+
+def test_large_sort_still_works(
+    credit_limit_hyper: Path, run_tool: Callable[..., str]
+) -> None:
+    """A 100,000-row sort still runs under the file-access settings."""
+    reply = run_tool(
+        tableau_query_hyper,
+        HyperQueryInput,
+        filepath=str(credit_limit_hyper),
+        sql="SELECT x FROM generate_series(1, 100000) AS s(x) ORDER BY x DESC",
+        limit=1,
+    )
+    assert "100,000" in reply, reply
+
+
+def test_failed_hyper_start_returns_error(
+    credit_limit_hyper: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    run_tool: Callable[..., str],
+) -> None:
+    """When Hyper does not start with the settings, the query does not run."""
+    real = hyper_engine._get_hyper_process
+    monkeypatch.setattr(
+        hyper_tools,
+        "_get_hyper_process",
+        lambda parameters=None: real({**(parameters or {}), "no_such_setting": "1"}),
+    )
+    reply = run_tool(
+        tableau_query_hyper,
+        HyperQueryInput,
+        filepath=str(credit_limit_hyper),
+        sql="SELECT 42 AS answer",
+    )
+    assert reply.startswith("Error"), reply
+    assert "# Query Results" not in reply, reply
+    assert "| 42 |" not in reply, reply

@@ -13,10 +13,11 @@ from tableau_local_mcp.workbook_io import _check_path, _file_stamp
 _hyper_log_dir: str | None = None
 
 
-def _get_hyper_process() -> HyperProcess:
+def _get_hyper_process(parameters: dict[str, str] | None = None) -> HyperProcess:
     """Create a HyperProcess with a writable log directory.
 
     The Hyper engine needs to write log files, so we point it to a temp dir.
+    `parameters` are extra Hyper settings, added to `log_dir`.
 
     Returns:
         The started HyperProcess.
@@ -26,7 +27,7 @@ def _get_hyper_process() -> HyperProcess:
         _hyper_log_dir = tempfile.mkdtemp(prefix="hyper_logs_")
     return HyperProcess(
         telemetry=Telemetry.DO_NOT_SEND_USAGE_DATA_TO_TABLEAU,
-        parameters={"log_dir": _hyper_log_dir},
+        parameters={"log_dir": _hyper_log_dir, **(parameters or {})},
     )
 
 

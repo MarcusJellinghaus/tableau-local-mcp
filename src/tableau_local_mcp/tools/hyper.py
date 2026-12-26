@@ -337,7 +337,14 @@ async def tableau_query_hyper(params: HyperQueryInput) -> str:
 
         hyper_path = _resolve_hyper_path(params.filepath)
 
-        with tempfile.TemporaryDirectory() as tmpdir, _get_hyper_process() as hyper:
+        # Second layer behind _check_sql: Hyper itself refuses files outside the copy's
+        # folder. If Hyper does not start with these settings, the query does not run.
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            _get_hyper_process(
+                {"external_file_blacklist": "*", "database_dir_whitelist": tmpdir}
+            ) as hyper,
+        ):
             query_path = shutil.copy(hyper_path, tmpdir)
             with Connection(endpoint=hyper.endpoint, database=query_path) as conn:
                 # Execute the query and read at most `limit` rows
