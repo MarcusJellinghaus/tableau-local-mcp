@@ -184,6 +184,7 @@ Missing sample workbooks:
 | WS-08 | Add an empty sheet Scratch to demo.twbx and save. Then: delete it again and save. | First: a visible sheet, and Sheet 1 unchanged. Second: as before the first change | full | |
 | WS-09 | Turn Sheet 1 in demo.twbx into a bar chart with the products across the bottom, and let it fill the whole window. Save. | Mark Bar, Product on Columns, Amount on Rows, zoom `entire-view` in the window | full | #93 |
 | WS-10 | Show Amount and Net Amount next to each other per region in one table in demo.twbx. Then: swap rows and columns. Save. | Setup: field Net Amount. Measure Names filter with exactly these two measures. After the swap the shelves are exchanged and nothing is lost | full | #93 |
+| WS-11 | Sheet 1 in demo.twbx has no tab any more. Bring it back and save. | Setup: Sheet 1 hidden. Its window has no `hidden` attribute any more; nothing else changed | full | |
 
 ### LOOK: encodings, axes, lines, notes, tooltips, themes
 
@@ -333,7 +334,7 @@ Every tool and the cases that can reach it. The tester chooses the tools, so che
 
 | Tool group | Tools | Cases |
 |---|---|---|
-| Overview | `tableau_read_workbook_structure`, `tableau_list_fields`, `tableau_list_worksheets`, `tableau_list_dashboards`, `tableau_analyze_visuals` | READ-01, READ-02, READ-03, READ-04, READ-06, READ-09, READ-10, DASH-05, CLEAR-01, CLEAR-03 |
+| Overview | `tableau_read_workbook_structure`, `tableau_list_fields`, `tableau_list_worksheets`, `tableau_list_dashboards`, `tableau_analyze_visuals` | READ-01, READ-02, READ-03, READ-04, READ-06, READ-09, READ-10, WS-11, DASH-05, CLEAR-01, CLEAR-03 |
 | Use of a field | `tableau_get_field_dependencies` | READ-05, READ-08, CALC-06, PAR-05, FLOW-07 |
 | Extract | `tableau_list_hyper_tables`, `tableau_describe_hyper_table` | HYP-01, HYP-02, HYP-08, TEXT-03, DMG-05 |
 | SQL on the extract | `tableau_query_hyper` | HYP-03, HYP-04, HYP-05, HYP-06, HYP-07, PATH-04 |
@@ -346,7 +347,7 @@ Every tool and the cases that can reach it. The tester chooses the tools, so che
 | Hide, description, aggregation | `tableau_hide_field`, `tableau_set_field_description`, `tableau_set_default_aggregation` | FLD-01, FLD-03, FLOW-05 |
 | Role | `tableau_convert_field_role`, `tableau_set_geo_role` | FLD-06, FLD-07 |
 | Create, copy, rename, remove sheets | `tableau_create_worksheet`, `tableau_duplicate_worksheet`, `tableau_rename_worksheet`, `tableau_remove_worksheet` | WS-01 to WS-04, WS-06, WS-07, WS-08, WS-10, DASH-11, FLOW-03, ODD-02, ODD-05 |
-| Change a sheet | `tableau_modify_worksheet`, `tableau_set_mark_type`, `tableau_swap_rows_cols`, `tableau_reorder_shelves`, `tableau_set_worksheet_size` | WS-07, WS-09, WS-10, FLOW-03 |
+| Change a sheet | `tableau_modify_worksheet`, `tableau_set_mark_type`, `tableau_swap_rows_cols`, `tableau_reorder_shelves`, `tableau_set_worksheet_size` | WS-07, WS-09, WS-10, WS-11, FLOW-03 |
 | Combo chart and totals | `tableau_create_combo_chart`, `tableau_add_totals` | WS-03, WS-05 |
 | Encodings and colours | `tableau_add_encoding`, `tableau_remove_encoding`, `tableau_set_color_palette`, `tableau_set_legend` | WS-04, LOOK-01, LOOK-02, LOOK-03 |
 | Axes and reference lines | `tableau_set_axis`, `tableau_add_reference_line`, `tableau_remove_reference_line` | LOOK-04, LOOK-05 |

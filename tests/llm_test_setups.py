@@ -199,6 +199,19 @@ def _net_total_on_new_sheet(folder: Path) -> None:
     _rewrite(folder / "demo.twbx", change)
 
 
+def _hidden_sheet(folder: Path) -> None:
+    """Hide Sheet 1: its window gets hidden='true'."""
+
+    def change(xml: str) -> str:
+        tag = "<window class='worksheet'"
+        new, count = re.subn(tag, f"{tag} hidden='true'", xml, count=1)
+        if count != 1:
+            raise ValueError("no worksheet window in the sample")
+        return new
+
+    _rewrite(folder / "demo.twbx", change)
+
+
 def _five_fields(folder: Path) -> None:
     """Add two unused fields, and three used: on a sheet, by a formula, by a datasource filter."""
     factor = _field(6, "VAT Factor", "1.19")
@@ -389,6 +402,7 @@ BEFORE: dict[str, Callable[[Path], None]] = {
     ),
     "CALC-05": _net_amount_on_sheet,
     "CALC-06": _net_amount_in_use,
+    "WS-11": _hidden_sheet,
     "FLD-04": _with_fields(_SIZE),
     "FLD-05": _with_fields(_NET, _SIZE),
     "SET-07": _set_on_sheet,
