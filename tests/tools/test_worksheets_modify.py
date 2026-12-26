@@ -1,15 +1,18 @@
-"""tableau_reorder_shelves: every field resolves, or nothing changes."""
+"""tableau_reorder_shelves resolves every field or changes nothing; mark-type checks."""
 
 import asyncio
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from lxml import etree
 
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.worksheets_modify import (
     ReorderShelvesInput,
+    SetMarkTypeInput,
     tableau_reorder_shelves,
+    tableau_set_mark_type,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -98,3 +101,16 @@ def test_empty_rows_clear_the_shelf(workbook: Path) -> None:
     assert "Reordered shelves" in reply
     assert _shelf_text(workbook, "rows") is None
     assert _shelf_text(workbook, "cols") == REGION
+
+
+def test_set_mark_type_unknown_type_is_an_error_and_changes_nothing(
+    workbook: Path,
+) -> None:
+    tree = state.context.workbooks[_check_path(str(workbook))]
+    before = etree.tostring(tree)
+    params = SetMarkTypeInput.model_validate(
+        {"filepath": str(workbook), "worksheet_name": "Sheet 1", "mark_type": "Blob"}
+    )
+    reply = asyncio.run(tableau_set_mark_type(params))
+    assert reply.startswith("Error: Invalid mark type 'Blob'"), reply
+    assert etree.tostring(state.context.workbooks[_check_path(str(workbook))]) == before

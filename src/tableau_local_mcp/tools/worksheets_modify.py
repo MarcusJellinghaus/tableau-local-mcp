@@ -8,9 +8,11 @@ from pydantic import BaseModel, Field
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.dashboard_xml import _remove_layout_title, _set_layout_title
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
+from tableau_local_mcp.worksheet_xml import _first_pane, _mark_class
 from tableau_local_mcp.xml_helpers import (
     _build_shelf,
     _find_ws_datasource,
+    _insert_after_last,
     _resolve_field_full,
 )
 
@@ -24,7 +26,7 @@ class ModifyWorksheetInput(BaseModel):
     worksheet_name: str = Field(..., description="Name of the worksheet to modify")
     mark_type: str | None = Field(
         default=None,
-        description="New mark type: Automatic, Bar, Line, Area, Circle, Square, Shape, Pie, Gantt Bar, Text, Map",
+        description="New mark type: Automatic, Bar, Line, Area, Circle, Square, Shape, Pie, Gantt Bar, Text, Map, Polygon, Density",
     )
     title: str | None = Field(
         default=None, description="New worksheet title text (use '' to clear title)"
@@ -87,21 +89,10 @@ async def tableau_modify_worksheet(params: ModifyWorksheetInput) -> str:
 
         # 1. Change mark type
         if params.mark_type:
-            valid_marks = {
-                "Automatic": "Automatic",
-                "Bar": "Bar",
-                "Line": "Line",
-                "Area": "Area",
-                "Circle": "Circle",
-                "Square": "Square",
-                "Shape": "Shape",
-                "Pie": "Pie",
-                "Gantt Bar": "Gantt Bar",
-                "Text": "Text",
-                "Map": "Map",
-            }
-            if params.mark_type not in valid_marks:
-                return f"Error: Invalid mark type '{params.mark_type}'. Valid: {', '.join(valid_marks)}"
+            try:
+                mark_class = _mark_class(params.mark_type)
+            except ValueError as e:
+                return f"Error: {e}"
 
             mark = table.find(".//mark")
             if mark is None:
@@ -111,8 +102,8 @@ async def tableau_modify_worksheet(params: ModifyWorksheetInput) -> str:
                     mark = etree.SubElement(panes[0], "mark")
 
             if mark is not None:
-                mark.set("class", valid_marks[params.mark_type])
-                changes.append(f"Mark type → {params.mark_type}")
+                mark.set("class", mark_class)
+                changes.append(f"Mark type → {mark_class}")
 
         # 2. Change title
         if params.title is not None:
@@ -470,43 +461,18 @@ async def tableau_set_mark_type(params: SetMarkTypeInput) -> str:
         if table is None:
             return "Error: No table element."
 
-        valid_types = {
-            "automatic": "Automatic",
-            "bar": "Bar",
-            "line": "Line",
-            "area": "Area",
-            "circle": "Circle",
-            "square": "Square",
-            "shape": "Shape",
-            "pie": "Pie",
-            "gantt bar": "Gantt Bar",
-            "text": "Text",
-            "map": "Map",
-            "polygon": "Polygon",
-            "density": "Density",
-        }
-        mt = valid_types.get(params.mark_type.lower())
-        if not mt:
-            return f"Error: Invalid mark type. Use: {', '.join(valid_types.values())}"
+        try:
+            mt = _mark_class(params.mark_type)
+        except ValueError as e:
+            return f"Error: {e}"
 
-        # Find or create pane > mark
-        for pane in table.findall(".//pane"):
+        # A sheet without a pane gets one inside its existing <panes>
+        _first_pane(table)
+        for pane in table.findall("panes/pane"):
             mark_el = pane.find("mark")
             if mark_el is None:
-                mark_el = etree.SubElement(pane, "mark")
-            mark_el.set("class", mt)
-
-        # If no panes, create one
-        panes = table.findall(".//pane")
-        if not panes:
-            view = table.find("view")
-            if view is None:
-                view = etree.SubElement(table, "view")
-            panes_el = view.find("panes")
-            if panes_el is None:
-                panes_el = etree.SubElement(view, "panes")
-            pane = etree.SubElement(panes_el, "pane")
-            mark_el = etree.SubElement(pane, "mark")
+                # A pane's <mark> follows its <view>
+                mark_el = _insert_after_last(pane, etree.Element("mark"), ("view",))
             mark_el.set("class", mt)
 
         _store_workbook(params.filepath, tree)

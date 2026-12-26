@@ -9,6 +9,7 @@ from tableau_local_mcp.dashboard_xml import _set_layout_title
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import (
     _add_dependencies,
+    _mark_class,
     _new_uuid,
     _worksheet_window,
 )
@@ -42,7 +43,7 @@ class CreateWorksheetInput(BaseModel):
     )
     mark_type: str = Field(
         "Automatic",
-        description="Mark type: Automatic, Bar, Line, Area, Circle, Square, Shape, Pie, Gantt Bar, Text, Map",
+        description="Mark type: Automatic, Bar, Line, Area, Circle, Square, Shape, Pie, Gantt Bar, Text, Map, Polygon, Density",
     )
     color: str = Field(  # type: ignore[assignment]  # str | None would change the input schema
         None, description="Field name for Color encoding (e.g., 'Profit Ratio')"
@@ -104,6 +105,11 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
         existing_names = [w.get("name", "") for w in root.findall(".//worksheet")]
         if params.worksheet_name in existing_names:
             return f"Error: Worksheet '{params.worksheet_name}' already exists."
+
+        try:
+            mark_class = _mark_class(params.mark_type)
+        except ValueError as e:
+            return f"Error: {e}"
 
         # Select datasource
         datasources = [
@@ -193,14 +199,11 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
         mark_type_passed = "mark_type" in params.model_fields_set
         if measure_filter_refs:
             # Force Mark Type to Square for a grid
-            if mark_type_passed and params.mark_type.lower() not in (
-                "automatic",
-                "square",
-            ):
+            if mark_type_passed and mark_class not in ("Automatic", "Square"):
                 notes.append(
                     f"measure_filter replaced mark type '{params.mark_type}' with Square"
                 )
-            params.mark_type = "Square"
+            mark_class = "Square"
             # Add Measure Names to cols if not already in cols or rows
             if (
                 "[:Measure Names]" not in params.cols
@@ -286,7 +289,7 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
 
         # <mark>
         mark = etree.SubElement(pane, "mark")
-        mark.set("class", params.mark_type)
+        mark.set("class", mark_class)
 
         # <encodings>
         encodings = etree.SubElement(pane, "encodings")
@@ -356,7 +359,7 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
         return (
             f"✅ Created worksheet **{params.worksheet_name}**\n\n"
             f"**Datasource:** {ds_caption}\n"
-            f"**Mark type:** {params.mark_type}\n"
+            f"**Mark type:** {mark_class}\n"
             f"**Shelves:** {'; '.join(shelf_info) if shelf_info else 'empty'}\n"
             f"**Encodings:** {'; '.join(enc_info) if enc_info else 'none'}\n"
             f"**Fields resolved:** {len(resolved)}\n"

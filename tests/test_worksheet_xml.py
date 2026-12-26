@@ -2,10 +2,13 @@
 
 import re
 
+import pytest
 from lxml import etree
 
 from tableau_local_mcp.worksheet_xml import (
     _add_dependencies,
+    _first_pane,
+    _mark_class,
     _new_uuid,
     _worksheet_window,
 )
@@ -118,3 +121,57 @@ def test_new_uuid_form() -> None:
     """The uuid is upper case and in braces, as Tableau writes it."""
     assert re.fullmatch(r"\{[0-9A-F-]{36}\}", _new_uuid())
     assert _new_uuid() != _new_uuid()
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        ("gantt bar", "GanttBar"),
+        ("MAP", "Multipolygon"),
+        ("Density", "Heatmap"),
+        ("Bar", "Bar"),
+    ],
+)
+def test_mark_class_maps_input_names_ignoring_case(name: str, expected: str) -> None:
+    """Input names map to the schema's mark class, whatever their case."""
+    assert _mark_class(name) == expected
+
+
+def test_mark_class_unknown_name_raises() -> None:
+    """An unknown name raises, listing the input names."""
+    with pytest.raises(
+        ValueError, match=r"Invalid mark type 'Blob'\. Use: .*Gantt Bar"
+    ):
+        _mark_class("Blob")
+
+
+def test_first_pane_returns_existing_pane() -> None:
+    """A table with a pane gets that pane back, untouched."""
+    table = etree.fromstring("<table><panes><pane id='1'/><pane/></panes></table>")
+    before = etree.tostring(table)
+
+    pane = _first_pane(table)
+
+    assert pane.get("id") == "1"
+    assert etree.tostring(table) == before
+
+
+def test_first_pane_creates_pane_inside_empty_panes() -> None:
+    """An empty <panes> gets one pane holding view and mark, and no second <panes>."""
+    table = etree.fromstring("<table><view/><style/><panes/><rows/></table>")
+
+    pane = _first_pane(table)
+
+    assert [c.tag for c in table] == ["view", "style", "panes", "rows"]
+    assert pane.getparent() is table.find("panes")
+    assert [c.tag for c in pane] == ["view", "mark"]
+    assert pane.xpath("view/breakdown[@value='auto'] and mark[@class='Automatic']")
+
+
+def test_first_pane_creates_missing_panes_in_table_order() -> None:
+    """A table without <panes> gets it after <style> and before <rows>."""
+    table = etree.fromstring("<table><view/><style/><rows/><cols/></table>")
+
+    _first_pane(table)
+
+    assert [c.tag for c in table] == ["view", "style", "panes", "rows", "cols"]

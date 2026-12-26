@@ -1,4 +1,4 @@
-"""Worksheet helpers shared by the worksheet tools: dependencies, window and uuid."""
+"""Worksheet helpers shared by the worksheet tools: dependencies, window, uuid, marks."""
 
 import copy
 import uuid
@@ -7,9 +7,52 @@ from typing import Any
 
 from lxml import etree
 
-from tableau_local_mcp.xml_helpers import _insert_after_last
+from tableau_local_mcp.xml_helpers import _insert_after_last, _insert_in_order
 
 _NS_USER = "http://www.tableausoftware.com/xml/user"
+
+# Mark-type input name (lower case) -> the schema's mark class
+_MARK_TYPES: dict[str, str] = {
+    "automatic": "Automatic",
+    "bar": "Bar",
+    "line": "Line",
+    "area": "Area",
+    "circle": "Circle",
+    "square": "Square",
+    "shape": "Shape",
+    "pie": "Pie",
+    "gantt bar": "GanttBar",
+    "text": "Text",
+    "map": "Multipolygon",
+    "polygon": "Polygon",
+    "density": "Heatmap",
+}
+
+# Child order of a worksheet's <table>, from Workbook-VisualSpecification-G in
+# twb_2026.3.0.xsd
+_TABLE_ORDER = [
+    "view",
+    "style",
+    "panes",
+    "mark-layout",
+    "rows",
+    "cols",
+    "table-calc-densification",
+    "pages",
+    "join-lod-include-overrides",
+    "join-lod-exclude-overrides",
+    "subtotals",
+    "table-calculations",
+    "show-full-range",
+    "extend-time-series",
+    "consider-zeros-empty",
+    "percentages",
+    "mark-labels",
+    "annotations",
+    "page-trail-options",
+    "trail-overrides",
+    "tooltip-style",
+]
 
 # Tags that come before a new <datasource-dependencies> in a worksheet's <view>
 _DEPS_PRECEDING: tuple[str, ...] = (
@@ -125,3 +168,41 @@ def _worksheet_window(
         windows = etree.SubElement(root, "windows")
     windows.append(win)
     return win
+
+
+def _mark_class(name: str) -> str:
+    """Return the schema's mark class for a mark-type name, ignoring case.
+
+    Returns:
+        The mark class, e.g. "GanttBar" for "Gantt Bar".
+
+    Raises:
+        ValueError: For a name that is not a mark type.
+    """
+    mark_class = _MARK_TYPES.get(name.strip().lower())
+    if mark_class is None:
+        names = ", ".join(n.title() for n in _MARK_TYPES)
+        raise ValueError(f"Invalid mark type '{name}'. Use: {names}")
+    return mark_class
+
+
+def _first_pane(table: etree._Element) -> etree._Element:
+    """Return the table's first <pane>; create one inside the existing <panes> when it has none.
+
+    A new pane holds <view><breakdown value='auto'/></view> and an Automatic <mark>, in
+    the schema's pane order. A missing <panes> is created at its place in the table.
+
+    Returns:
+        The existing or new ``<pane>`` element.
+    """
+    pane = table.find("panes/pane")
+    if pane is not None:
+        return pane
+    panes = table.find("panes")
+    if panes is None:
+        panes = _insert_in_order(table, "panes", _TABLE_ORDER)
+    pane = etree.SubElement(panes, "pane")
+    view = etree.SubElement(pane, "view")
+    etree.SubElement(view, "breakdown", value="auto")
+    etree.SubElement(pane, "mark", {"class": "Automatic"})
+    return pane
