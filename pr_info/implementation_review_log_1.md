@@ -19,3 +19,17 @@ tasks
 applied
 applied
 applied
+
+## Round 2 — 2026-12-26
+
+**Findings**:
+
+src/tableau_local_mcp/formula_fields.py:324 — low — `_shown_ref` rebuilds the whole field list (`_known_fields`, which walks every column of the datasource and creates a new element for each raw column) several times per reference: once in `_stored_field` and again in `_resolve_ref` / `_match`, plus more on a miss. `tableau_list_calculated_fields` (`tools/calc_fields.py:69`) does this for every reference of every calculated field, so on large workbooks the list tool's cost grows with calcs × references × columns. I worked this out from the code and did not measure it. Fix: build `_known_fields(ds)` once per call and pass it down.
+
+**Decisions**:
+
+dismiss
+
+**Changes**:
+
+dismiss
