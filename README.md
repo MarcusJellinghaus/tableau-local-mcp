@@ -63,7 +63,7 @@ This MCP Server provides an extensive set of 81 tools, plus `tableau_query_hyper
 - `tableau_add_table_calculation`: Add a table calculation field to a datasource.
 
 ### Sets, Groups, and Bins
-- `tableau_list_sets`: List all sets defined in a datasource.
+- `tableau_list_sets`: One line per set (manual with its member count, Top N, bin); with `name`, every member of the matching sets.
 - `tableau_add_set`: Add a set to a datasource in a Tableau workbook.
 - `tableau_modify_set`: Change the members or Top N settings of an existing set in place.
 - `tableau_remove_set`: Remove a set from a datasource.

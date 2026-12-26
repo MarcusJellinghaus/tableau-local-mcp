@@ -33,12 +33,13 @@ def _members_of(path: Path, caption: str) -> list[str | None]:
     return [m.get("member") for m in found]
 
 
-def _list(run_tool: RunTool, path: Path) -> str:
+def _list(run_tool: RunTool, path: Path, **fields: str) -> str:
     return run_tool(
         sets.tableau_list_sets,
         DatasourceSelector,
         filepath=str(path),
         datasource_name="Sales",
+        **fields,
     )
 
 
@@ -206,9 +207,7 @@ def test_list_sets_shows_field_and_ranking_of_top_n(
         datasource_name="Sales",
     )
 
-    assert "- **Type:** Top 5" in listing, listing
-    assert "- **Field:** [Region]" in listing, listing
-    assert "- **Ranked by:** SUM([Amount])" in listing, listing
+    assert "Top: top 5 of [Region] by SUM([Amount])" in listing.splitlines(), listing
 
 
 @pytest.mark.parametrize(
@@ -281,10 +280,9 @@ def test_list_sets_shows_one_member_form_as_manual_set(
     )
     path = write_twb(with_sales(set_group("One", single)))
 
-    listing = _list(run_tool, path)
+    listing = _list(run_tool, path, name="One")
 
-    assert "- **Type:** Manual set" in listing, listing
-    assert "- **Members (1):** East" in listing, listing
+    assert listing.splitlines()[1:] == ["One: manual, 1 member", "members (1): East"]
 
 
 @pytest.mark.parametrize(
@@ -295,21 +293,9 @@ def test_list_sets_removes_only_the_outer_quotes(
 ) -> None:
     path = write_twb(with_sales(set_group("Q", union_filter(raw))))
 
-    listing = _list(run_tool, path)
+    listing = _list(run_tool, path, name="Q")
 
-    assert '- **Members (1):** 5" pipe\n' in listing, listing
-
-
-def test_list_sets_shows_ten_members_and_how_many_more(
-    write_twb: Callable[[str], Path], run_tool: RunTool
-) -> None:
-    members = [f'"R{i}"' for i in range(1, 13)]
-    path = write_twb(with_sales(set_group("Many", union_filter(*members))))
-
-    listing = _list(run_tool, path)
-
-    shown = ", ".join(f"R{i}" for i in range(1, 11))
-    assert f"- **Members (12):** {shown} and 2 more\n" in listing, listing
+    assert listing.splitlines()[-1] == 'members (1): 5" pipe', listing
 
 
 def test_list_sets_marks_a_set_that_also_holds_ranges(
@@ -317,12 +303,15 @@ def test_list_sets_marks_a_set_that_also_holds_ranges(
 ) -> None:
     path = write_twb(with_sales(set_group("Mix", MIXED)))
 
-    listing = _list(run_tool, path)
+    overview = _list(run_tool, path)
+    details = _list(run_tool, path, name="Mix")
 
-    assert (
-        "- **Type:** Manual set\n- **Members (1):** East\n"
-        "- **Also holds ranges:** change it with new_members\n"
-    ) in listing, listing
+    assert overview.splitlines()[1] == "Mix: manual, 1 member, also holds ranges"
+    assert details.splitlines()[1:] == [
+        "Mix: manual, 1 member, also holds ranges",
+        "members (1): East",
+        "change it with new_members",
+    ], details
 
 
 _MEMBER = "<groupfilter function='member' level='[Region]' member='\"East\"' />"

@@ -9,6 +9,7 @@ from tableau_local_mcp.app import mcp
 from tableau_local_mcp.field_removal import _remove_unused
 from tableau_local_mcp.models_common import DatasourceSelector, WorkbookPath
 from tableau_local_mcp.replies import _reply
+from tableau_local_mcp.reply_stop import _fit, _matches, _wrap
 from tableau_local_mcp.set_xml import (
     _USER,
     _change_members,
@@ -213,13 +214,19 @@ async def tableau_add_set(params: AddSetInput) -> str:
     ),
 )
 async def tableau_list_sets(params: DatasourceSelector) -> str:
-    """List all sets defined in a datasource.
+    """List the sets of a datasource, one line each.
+
+    A line names the set by the caption tableau_modify_set and tableau_remove_set
+    take, and says what it is: a manual set with its member count, a Top N set
+    with its field and ranking, or a bin. With name, each matching set (by part of
+    its caption or internal name, ignoring case and brackets) shows every member.
+    A long reply ends after a complete set and says how many are shown.
 
     Args:
-        params: Contains filepath and optional datasource_name.
+        params: Contains filepath, optional datasource_name and optional name.
 
     Returns:
-        str: Markdown list of sets with their type and configuration.
+        str: One line per set, or the details of the matching sets.
     """
     tree = _parse_workbook(params.filepath)
     ds, ds_caption = _find_datasource(tree, params.datasource_name)
@@ -228,53 +235,82 @@ async def tableau_list_sets(params: DatasourceSelector) -> str:
     if not sets:
         return f"No sets found in datasource '{ds_caption}'."
 
-    lines = [f"# Sets in '{ds_caption}'\n"]
-    for s in sets:
-        name = s.get("caption", s.get("name", "?"))
-        lines.append(f"### {name}")
+    if params.name:
+        needle = params.name
+        hits = [
+            s for s in sets if _matches(needle, s.get("caption", ""), s.get("name", ""))
+        ]
+        if not hits:
+            return f"No set in '{ds_caption}' matches '{needle}'."
+        return _fit(
+            [_set_details(s) for s in hits],
+            head=f"{ds_caption}: {len(hits)} of {len(sets)} sets match '{needle}'",
+            hint="name",
+        )
+    return _fit(
+        [_set_line(s) for s in sets],
+        head=f"{ds_caption}: {len(sets)} sets",
+        hint="name",
+    )
 
-        gf = s.find("groupfilter")
-        form = _set_form(s)
-        if form in ("members", "single", "mixed"):
-            values = [_member_value(m.get("member", "")) for m in _member_elems(s)]
-            lines.append("- **Type:** Manual set")
-            lines.append(f"- **Members ({len(values)}):** {_names(values)}")
-            if form == "mixed":
-                lines.append("- **Also holds ranges:** change it with new_members")
-        elif gf is not None:
-            func = gf.get("function", "")
-            if func == "end":
-                count = gf.get("count", "?")
-                direction = gf.get("end", "top")
-                # Older workbooks of this tool kept field and ranking as attributes.
-                levels = gf.find(".//groupfilter[@function='level-members']")
-                order = gf.find(".//groupfilter[@function='order']")
-                field = (
-                    levels.get("level", "?")
-                    if levels is not None
-                    else gf.get("field", "?")
-                )
-                by_field = (
-                    order.get("expression", "?")
-                    if order is not None
-                    else gf.get(_USER + "ui-filter-by-field", "?")
-                )
-                lines.append(
-                    f"- **Type:** {'Top' if direction == 'top' else 'Bottom'} {count}"
-                )
-                lines.append(f"- **Field:** {field}")
-                lines.append(f"- **Ranked by:** {by_field}")
-            elif func == "bucket":
-                field = gf.get("expression", "?")
-                size_gf = gf.find("groupfilter")
-                size = size_gf.get("expression", "?") if size_gf is not None else "?"
-                lines.append("- **Type:** Bin")
-                lines.append(f"- **Field:** {field}")
-                lines.append(f"- **Bin Size:** {size}")
-            else:
-                lines.append(f"- **Type:** {func}")
-        lines.append("")
 
+def _manual_values(s: etree._Element) -> list[str] | None:
+    """Read the members of a manual set.
+
+    Returns:
+        The member values, or None when the set is not a manual set.
+    """
+    if _set_form(s) not in ("members", "single", "mixed"):
+        return None
+    return [_member_value(m.get("member", "")) for m in _member_elems(s)]
+
+
+def _set_line(s: etree._Element) -> str:
+    """Write the set's caption and what it is, in one line.
+
+    Returns:
+        ``<caption>: manual, N members``, ``<caption>: top N of <field> by <ranking>``,
+        ``<caption>: bin of <field>, size <size>`` or ``<caption>: <function>``.
+    """
+    caption = s.get("caption") or s.get("name", "?")
+    values = _manual_values(s)
+    if values is not None:
+        count = f"{len(values)} member{'' if len(values) == 1 else 's'}"
+        ranges = ", also holds ranges" if _set_form(s) == "mixed" else ""
+        return f"{caption}: manual, {count}{ranges}"
+    gf = s.find("groupfilter")
+    func = gf.get("function", "") if gf is not None else ""
+    if gf is not None and func == "end":
+        direction = "top" if gf.get("end", "top") == "top" else "bottom"
+        # Older workbooks of this tool kept field and ranking as attributes.
+        levels = gf.find(".//groupfilter[@function='level-members']")
+        order = gf.find(".//groupfilter[@function='order']")
+        field = levels.get("level", "?") if levels is not None else gf.get("field", "?")
+        by_field = (
+            order.get("expression", "?")
+            if order is not None
+            else gf.get(_USER + "ui-filter-by-field", "?")
+        )
+        return f"{caption}: {direction} {gf.get('count', '?')} of {field} by {by_field}"
+    if gf is not None and func == "bucket":
+        size_gf = gf.find("groupfilter")
+        size = size_gf.get("expression", "?") if size_gf is not None else "?"
+        return f"{caption}: bin of {gf.get('expression', '?')}, size {size}"
+    return f"{caption}: {func or 'no definition'}"
+
+
+def _set_details(s: etree._Element) -> str:
+    """Write ``_set_line`` and, for a manual set, every member.
+
+    Returns:
+        The lines of the set, joined by newlines.
+    """
+    lines = [_set_line(s)]
+    values = _manual_values(s)
+    if values is not None:
+        lines += _wrap("members", values)
+        if _set_form(s) == "mixed":
+            lines.append("change it with new_members")
     return "\n".join(lines)
 
 
