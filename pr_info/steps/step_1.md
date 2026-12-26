@@ -9,7 +9,7 @@ Read `pr_info/steps/summary.md`, then implement this step (`pr_info/steps/step_1
 
 - `src/tableau_local_mcp/server.py` (change `main()`)
 - `tests/conftest.py` (new autouse fixture)
-- `tests/test_server.py` (two usage-error tests)
+- `tests/test_server.py` (three usage-error tests)
 - `tests/test_mcp_client.py` (one no-sensitive-data test)
 
 ## WHAT
@@ -106,6 +106,9 @@ handler bound to pytest's closed capture stream behind for later tests.
   `captured.out == ""`, `"--log-level"` in `captured.err`.
 - `test_main_with_unopenable_log_file_exits`: `--log-file <tmp_path>` (a folder) → `SystemExit`,
   `captured.out == ""`, `"--log-file"` in `captured.err`.
+- `test_main_with_missing_project_dir_creates_no_log_file`: `--project-dir <tmp_path>/missing
+  --log-file <tmp_path>/x.log` → `SystemExit`, and `<tmp_path>/x.log` does not exist afterwards
+  (logging is set up only after the arguments and the project folder are checked).
 
 `tests/test_mcp_client.py` (reuses `_call` and `_text`):
 

@@ -31,6 +31,9 @@ Read `pr_info/steps/summary.md`, then implement this step (`pr_info/steps/step_3
 
 - "The server reads and writes only inside `--project-dir`; temp folders are the exception." →
   temp folders and the `--log-file` file are the exceptions.
+- New rule: logging options. `--log-level` (DEBUG, INFO, WARNING, ERROR, CRITICAL; default
+  INFO) and `--log-file`. Without `--log-file` the log is plain text on stderr; with it, JSON lines
+  go to the file only. Nothing is ever written to stdout: it carries the MCP protocol.
 - New rule: tool parameters are never logged, no `log_function_call` on the tools; the known limit
   of the `mcp` library as in the README; `hyperd.log` is outside the rule.
 
