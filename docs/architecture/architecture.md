@@ -46,7 +46,9 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 - `worksheet_xml.py`: worksheet helpers shared by the worksheet tools: dependencies, window, uuid,
   mark types, table / pane child order, first pane, colour field and its palette encoding, title
   hiding
-- `set_xml.py`: find sets, tell their form, read and write their members
+- `set_xml.py`: find sets, tell their form, read and write their members. It also holds
+  `_change_members`, `_values`, `_line` and `_wrap_in_union`, which only `tableau_modify_set`
+  uses: `tools/sets.py` is at the 600-line file-size limit
 - `models_common.py`: input models and path types shared by several tools
 - `datasource_info.py`: what a datasource reads from: its real connections, and which connection
   values a reply may show (user name hidden, paths cut to the file name); extract state; number

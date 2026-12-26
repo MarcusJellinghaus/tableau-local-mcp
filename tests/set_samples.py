@@ -48,8 +48,13 @@ def union_filter(*members: str, level: str = "[Region]") -> str:
 
 EAST = member_filter('"East"')
 EAST_WEST = set_group("S", union_filter('"East"', '"West"'))
-_RANGE = "<groupfilter from='\"A\"' function='range' level='[Region]' to='\"C\"' />"
-MIXED = f"<groupfilter function='union'>{EAST}{_RANGE}</groupfilter>"
+RANGE = "<groupfilter from='\"A\"' function='range' level='[Region]' to='\"C\"' />"
+MIXED = f"<groupfilter function='union'>{EAST}{RANGE}</groupfilter>"
+# Store is an integer dimension of Sales.
+STORE = (
+    "<column caption='Store' datatype='integer' name='[Store]' role='dimension' "
+    "type='ordinal' />"
+)
 
 
 def top_set(

@@ -12,6 +12,7 @@ from set_samples import (
     EAST_WEST,
     MIXED,
     SALES_OPEN,
+    STORE,
     TOP,
     USER,
     RunTool,
@@ -295,11 +296,7 @@ def test_mixed_set_takes_new_members_and_drops_ranges(
     assert _members(path) == ['"East"', '"West"']
 
 
-# Store is an integer column; Segment exists only in the connection, as an integer.
-_STORE = (
-    "<column caption='Store' datatype='integer' name='[Store]' role='dimension' "
-    "type='ordinal' />"
-)
+# Segment exists only in the connection, as an integer.
 _CONNECTION = (
     "<connection class='textscan' directory='.' filename='a.csv'>"
     "<relation name='a.csv' table='[a#csv]' type='table'><columns>"
@@ -361,7 +358,7 @@ def test_members_by_datatype(
 ) -> None:
     twb = BASE_TWB.replace(SALES_OPEN, SALES_OPEN + _CONNECTION)
     group = set_group("S", union_filter(*keys, level=level))
-    path = write_twb(with_sales(_STORE, group, twb=twb))
+    path = write_twb(with_sales(STORE, group, twb=twb))
 
     reply = modify(run_tool, path, **args)
 

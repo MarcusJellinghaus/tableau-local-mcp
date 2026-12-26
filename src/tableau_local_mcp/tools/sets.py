@@ -11,7 +11,6 @@ from tableau_local_mcp.set_xml import (
     _change_members,
     _find_set,
     _listed,
-    _member_datatype,
     _member_elems,
     _member_value,
     _names,
@@ -181,7 +180,7 @@ async def tableau_add_set(params: AddSetInput) -> str:
             gf_union.set(_USER + "ui-marker", "filter-group")
 
             members = list(dict.fromkeys(params.members))
-            datatype = _member_datatype(ds, level, [])
+            datatype = field_col.get("datatype", "string")
             for member_val in members:
                 _write_member(gf_union, level, member_val, datatype)
 
@@ -266,10 +265,13 @@ async def tableau_list_sets(params: DatasourceSelector) -> str:
             lines.append(f"### {name}")
 
             gf = s.find("groupfilter")
-            if _set_form(s) in ("members", "single", "mixed"):
+            form = _set_form(s)
+            if form in ("members", "single", "mixed"):
                 values = [_member_value(m.get("member", "")) for m in _member_elems(s)]
                 lines.append("- **Type:** Manual set")
                 lines.append(f"- **Members ({len(values)}):** {_names(values)}")
+                if form == "mixed":
+                    lines.append("- **Also holds ranges:** change it with new_members")
             elif gf is not None:
                 func = gf.get("function", "")
                 if func == "end":
@@ -286,10 +288,7 @@ async def tableau_list_sets(params: DatasourceSelector) -> str:
                     by_field = (
                         order.get("expression", "?")
                         if order is not None
-                        else gf.get(
-                            "{http://www.tableausoftware.com/xml/user}ui-filter-by-field",
-                            "?",
-                        )
+                        else gf.get(_USER + "ui-filter-by-field", "?")
                     )
                     lines.append(
                         f"- **Type:** {'Top' if direction == 'top' else 'Bottom'} {count}"

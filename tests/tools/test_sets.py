@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 from lxml import etree
 from schema_cases.schema_case import BASE_TWB
+from set_samples import MIXED, RANGE, STORE, set_group, union_filter, with_sales
 
 from tableau_local_mcp import set_xml, state
 from tableau_local_mcp.models_common import DatasourceSelector
@@ -19,34 +20,6 @@ _TOP_5 = {"set_name": "Top", "field_name": "Region", "top_n": 5}
 _MEMBERS = {"set_name": "S", "field_name": "Region", "members": ["East"]}
 
 _USER_NS = "xmlns:user='http://www.tableausoftware.com/xml/user'"
-_STORE = (
-    "<column caption='Store' datatype='integer' name='[Store]' role='dimension' "
-    "type='ordinal' />"
-)
-_SALES_END = "    </datasource>\n  </datasources>"
-
-
-def _with_sales(xml: str) -> str:
-    """Return BASE_TWB with ``xml`` appended to the Sales datasource."""
-    assert BASE_TWB.count(_SALES_END) == 1
-    return BASE_TWB.replace(_SALES_END, f"      {xml}\n{_SALES_END}")
-
-
-def _set_group(caption: str, body: str) -> str:
-    """Return a set group on the Sales datasource with the given groupfilters."""
-    return (
-        f"<group caption='{caption}' name='[{caption}]' name-style='unqualified' "
-        f"user:ui-builder='filter-group'>{body}</group>"
-    )
-
-
-def _union(*members: str) -> str:
-    """Return a union of member groupfilters on [Region] with the raw keys given."""
-    kids = "".join(
-        f"<groupfilter function='member' level='[Region]' member='{m}' />"
-        for m in members
-    )
-    return f"<groupfilter function='union' user:ui-marker='filter-group'>{kids}</groupfilter>"
 
 
 def _members_of(path: Path, caption: str) -> list[str | None]:
@@ -212,7 +185,7 @@ def test_add_set_writes_members_by_datatype_once(
     members: list[str],
     expected: list[str],
 ) -> None:
-    path = write_twb(_with_sales(_STORE))
+    path = write_twb(with_sales(STORE))
 
     reply = run_tool(
         sets.tableau_add_set,
@@ -231,7 +204,7 @@ def test_add_set_writes_members_by_datatype_once(
 @pytest.mark.parametrize(
     ("group", "names_modify"),
     [
-        (_set_group("S", _union('"West"')), True),
+        (set_group("S", union_filter('"West"')), True),
         (
             "<group caption='S' name='[S]' name-style='unqualified'>"
             "<groupfilter function='member' level='[Region]' member='\"West\"' />"
@@ -247,7 +220,7 @@ def test_add_set_name_clash_is_an_error_and_changes_nothing(
     group: str,
     names_modify: bool,
 ) -> None:
-    path = write_twb(_with_sales(group))
+    path = write_twb(with_sales(group))
     before = etree.tostring(_parse_workbook(str(path)))
 
     reply = run_tool(
@@ -266,7 +239,7 @@ def test_list_sets_shows_one_member_form_as_manual_set(
         "<groupfilter function='member' level='[Region]' member='\"East\"' "
         "user:ui-enumeration='inclusive' user:ui-marker='enumerate' />"
     )
-    path = write_twb(_with_sales(_set_group("One", single)))
+    path = write_twb(with_sales(set_group("One", single)))
 
     listing = _list(run_tool, path)
 
@@ -280,7 +253,7 @@ def test_list_sets_shows_one_member_form_as_manual_set(
 def test_list_sets_removes_only_the_outer_quotes(
     write_twb: Callable[[str], Path], run_tool: RunTool, raw: str
 ) -> None:
-    path = write_twb(_with_sales(_set_group("Q", _union(raw))))
+    path = write_twb(with_sales(set_group("Q", union_filter(raw))))
 
     listing = _list(run_tool, path)
 
@@ -291,7 +264,7 @@ def test_list_sets_shows_ten_members_and_how_many_more(
     write_twb: Callable[[str], Path], run_tool: RunTool
 ) -> None:
     members = [f'"R{i}"' for i in range(1, 13)]
-    path = write_twb(_with_sales(_set_group("Many", _union(*members))))
+    path = write_twb(with_sales(set_group("Many", union_filter(*members))))
 
     listing = _list(run_tool, path)
 
@@ -299,10 +272,22 @@ def test_list_sets_shows_ten_members_and_how_many_more(
     assert f"- **Members (12):** {shown} and 2 more\n" in listing, listing
 
 
+def test_list_sets_marks_a_set_that_also_holds_ranges(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(with_sales(set_group("Mix", MIXED)))
+
+    listing = _list(run_tool, path)
+
+    assert (
+        "- **Type:** Manual set\n- **Members (1):** East\n"
+        "- **Also holds ranges:** change it with new_members\n"
+    ) in listing, listing
+
+
 _MEMBER = "<groupfilter function='member' level='[Region]' member='\"East\"' />"
 _MEMBER_2 = "<groupfilter function='member' level='[Region]' member='\"West\"' />"
 _OTHER_LEVEL = "<groupfilter function='member' level='[Store]' member='1' />"
-_RANGE = "<groupfilter from='\"A\"' function='range' level='[Region]' to='\"C\"' />"
 _RANGE_OTHER_LEVEL = "<groupfilter from='1' function='range' level='[Store]' to='3' />"
 _EXCEPT = (
     "<groupfilter function='except'>"
@@ -331,7 +316,7 @@ def _end(units: str, body: str) -> str:
     [
         (_union_of(_MEMBER, _MEMBER_2), "members"),
         (_MEMBER, "single"),
-        (_union_of(_MEMBER, _RANGE), "mixed"),
+        (_union_of(_MEMBER, RANGE), "mixed"),
         (_union_of(), "other"),
         (_union_of(_MEMBER, _OTHER_LEVEL), "other"),
         (_union_of(_MEMBER, _RANGE_OTHER_LEVEL), "other"),
