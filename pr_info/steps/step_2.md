@@ -63,6 +63,9 @@ No new return values.
   - `ATTACH DATABASE "<session_credit_hyper>" AS o` (an existing file outside the project)
 
   Assert `"Error" in reply`, `"secret" not in reply`, and `outside_dir` still holds only `data.csv`.
+  For the `COPY ... FROM` case also assert `"inaccessible" in reply`: `data.csv` does not fit
+  table `t` (one INTEGER column), so a generic error would also appear without
+  `external_file_blacklist`.
 - `test_large_sort_still_works` —
   `SELECT x FROM generate_series(1, 100000) AS s(x) ORDER BY x DESC` with `limit=1`; the reply
   contains `100,000`.

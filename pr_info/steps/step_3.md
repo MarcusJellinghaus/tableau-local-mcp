@@ -66,7 +66,8 @@ main(argv):
 
 - `tests/test_server.py`:
   - `test_all_tools_are_registered_with_prefix_and_description`: 79 tools, no
-    `tableau_query_hyper`. New `..._with_sql_queries`: after `hyper_tools.enable_query_tool()`,
+    `tableau_query_hyper`, and no tool description contains `tableau_query_hyper` (covers the
+    `tableau_list_hyper_tables` docstring, which is sent to the client). New `..._with_sql_queries`: after `hyper_tools.enable_query_tool()`,
     80 tools including it.
   - `test_main_with_allow_sql_queries_registers_query_tool`: `mcp.run` patched as in the existing
     test; `server.main(["--project-dir", str(tmp_path), "--allow-sql-queries"])`; the tool is listed

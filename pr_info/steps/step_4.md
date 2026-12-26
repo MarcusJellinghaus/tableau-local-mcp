@@ -20,7 +20,9 @@
   `--allow-sql-queries`.
 - Every place that presents SQL queries mentions the flag: "What It Does" (Query bullet), the
   "Hyper Data Query" category row, the `tableau_query_hyper` entry in the tool list, the "Query
-  extract data" usage example, and "How It Works" (Hyper Queries bullet).
+  extract data" usage example, "How It Works" (Hyper Queries bullet and the `SQL query` label in
+  its diagram), and the tech-stack line "Tableau Hyper API — SQL queries on `.hyper` extract
+  files".
 - Configuration: a short paragraph and an `args` example with `--allow-sql-queries`. It states the
   rules (one SELECT or WITH; no `external`, no `U&` escape; Hyper also blocks files outside the
   query copy's folder) and that the SQL check is not a complete sandbox, so the flag stays off
