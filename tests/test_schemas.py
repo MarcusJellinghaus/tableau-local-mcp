@@ -66,6 +66,23 @@ def test_alias_is_valid(
         assert schema_errors(workbook_with_sheet) == []
 
 
+def test_folder_move_is_valid(
+    workbook_with_sheet: Path,
+    schema_errors: SchemaErrors,
+    run_tool: Callable[..., str],
+) -> None:
+    for folder, fields in (("F", ["Region", "Amount"]), ("G", ["Region"])):
+        reply = run_tool(
+            fo.tableau_organize_folders,
+            fo.OrganizeFoldersInput,
+            filepath=str(workbook_with_sheet),
+            folder_name=folder,
+            field_names=fields,
+        )
+        assert not reply.startswith("Error"), reply
+    assert schema_errors(workbook_with_sheet) == []
+
+
 @pytest.mark.parametrize("addressing", ["Region", "Region,Amount"])
 def test_table_calculation_is_valid(
     workbook_with_sheet: Path,

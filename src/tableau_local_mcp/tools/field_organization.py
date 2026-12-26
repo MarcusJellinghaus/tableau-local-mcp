@@ -239,9 +239,13 @@ class OrganizeFoldersInput(BaseModel):
     ),
 )
 async def tableau_organize_folders(params: OrganizeFoldersInput) -> str:
-    """Create or update a folder in a datasource to organize fields.
+    """Set the fields of a folder in a datasource, creating the folder if needed.
 
-    Fields placed in folders appear grouped in the data pane for cleaner navigation.
+    The list replaces the folder's fields: fields not given leave the folder,
+    and the reply names them; an empty list clears it. A field given here
+    leaves any other folder it was in, and the reply names that folder.
+    Hierarchies in the folder stay.
+
     Call tableau_save_workbook afterwards to persist.
 
     Args:
@@ -283,22 +287,52 @@ async def tableau_organize_folders(params: OrganizeFoldersInput) -> str:
             target_folder = etree.SubElement(folders_common, "folder")
             target_folder.set("name", params.folder_name)
             # Note: Tableau's <folder> inside <folders-common> does NOT use a 'role' attribute
-        else:
-            for item in target_folder.findall("folder-item"):
-                target_folder.remove(item)
 
-        for col in (c for c in cols if c is not None):
+        # Internal names, already bracketed; each field once, in the order given
+        new_names = list(
+            dict.fromkeys(c.get("name", "") for c in cols if c is not None)
+        )
+        display = {
+            c.get("name", ""): c.get("caption") or c.get("name", "").strip("[]")
+            for c in ds.iter("column")
+            if c.get("role")
+        }
+        left: list[str] = []
+        moved_from: dict[str, list[str]] = {}
+        # Only field entries are touched: hierarchies (drillpath) stay
+        for folder in folders_common.findall("folder"):
+            for item in folder.findall("folder-item[@type='field']"):
+                name = item.get("name", "")
+                shown = display.get(name, name.strip("[]"))
+                if folder is target_folder:
+                    folder.remove(item)
+                    if name not in new_names:
+                        left.append(shown)
+                elif name in new_names:
+                    folder.remove(item)
+                    moved_from.setdefault(folder.get("name", ""), []).append(shown)
+
+        for name in new_names:
             item = etree.SubElement(target_folder, "folder-item")
-            # The column's internal name, already bracketed
-            item.set("name", col.get("name", ""))
+            item.set("name", name)
             item.set("type", "field")
 
         _store_workbook(params.filepath, tree)
+        shown_fields = [display.get(n, n.strip("[]")) for n in new_names]
+        lines = [
+            f"- **Fields ({len(new_names)}):** {', '.join(shown_fields) or 'none'}\n"
+        ]
+        if left:
+            lines.append(f"- **No longer in this folder:** {', '.join(left)}\n")
+        lines.extend(
+            f"- **Moved from folder '{old}':** {', '.join(fields)}\n"
+            for old, fields in moved_from.items()
+        )
         return (
             f"Successfully organized folder in datasource '{ds_caption}':\n\n"
             f"- **Folder:** {params.folder_name}\n"
-            f"- **Fields ({len(params.field_names)}):** {', '.join(params.field_names)}\n\n"
-            f"**Important:** Call `tableau_save_workbook` to persist."
+            + "".join(lines)
+            + "\n**Important:** Call `tableau_save_workbook` to persist."
         )
 
     except Exception as e:

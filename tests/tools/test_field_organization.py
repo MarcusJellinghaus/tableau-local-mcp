@@ -364,6 +364,92 @@ def test_folder_unknown_field_is_an_error_and_creates_nothing(
         assert _ds(path).find("folders-common") is None
 
 
+def _folder_items(path: Path) -> dict[str, list[tuple[str, str]]]:
+    """Each folder's name mapped to its (type, name) entries, in document order."""
+    return {
+        folder.get("name", ""): [
+            (item.get("type", ""), item.get("name", ""))
+            for item in folder.findall("folder-item")
+        ]
+        for folder in _ds(path).findall("folders-common/folder")
+    }
+
+
+def _organize(
+    run_tool: Callable[..., str], path: Path, folder: str, fields: list[str]
+) -> str:
+    return run_tool(
+        fo.tableau_organize_folders,
+        fo.OrganizeFoldersInput,
+        filepath=str(path),
+        folder_name=folder,
+        field_names=fields,
+    )
+
+
+def test_folder_second_call_reports_fields_that_left(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    path = write_twb(_sales())
+    first = _organize(run_tool, path, "F", ["Amount"])
+    second = _organize(run_tool, path, "F", ["Region"])
+
+    assert first.startswith("Successfully organized folder"), first
+    assert second.startswith("Successfully organized folder"), second
+    assert _folder_items(path) == {"F": [("field", "[Region]")]}
+    assert "**No longer in this folder:** Amount" in second, second
+    assert "**Fields (1):** Region" in second, second
+
+
+def test_folder_field_moves_out_of_its_old_folder(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    path = write_twb(_sales())
+    _organize(run_tool, path, "F", ["Amount"])
+    reply = _organize(run_tool, path, "G", ["Amount"])
+
+    assert reply.startswith("Successfully organized folder"), reply
+    assert _folder_items(path) == {"F": [], "G": [("field", "[Amount_1]")]}
+    assert "**Moved from folder 'F':** Amount" in reply, reply
+    assert "No longer in this folder" not in reply
+
+
+def test_folder_keeps_its_hierarchies(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    body = (
+        _COLUMNS + "\n      <folders-common>\n        <folder name='F'>\n"
+        "          <folder-item name='[Amount_1]' type='field' />\n"
+        "          <folder-item name='[Hier]' type='drillpath' />\n"
+        "        </folder>\n      </folders-common>"
+    )
+    path = write_twb(_sales(body))
+    reply = _organize(run_tool, path, "F", ["Region"])
+
+    assert reply.startswith("Successfully organized folder"), reply
+    assert _folder_items(path) == {
+        "F": [("drillpath", "[Hier]"), ("field", "[Region]")]
+    }
+
+    reply = _organize(run_tool, path, "F", [])
+
+    assert reply.startswith("Successfully organized folder"), reply
+    assert "**Fields (0):** none" in reply, reply
+    assert "**No longer in this folder:** Region" in reply, reply
+    assert _folder_items(path) == {"F": [("drillpath", "[Hier]")]}
+
+
+def test_folder_same_field_twice_gives_one_entry(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    path = write_twb(_sales())
+    reply = _organize(run_tool, path, "F", ["Amount", "amount"])
+
+    assert reply.startswith("Successfully organized folder"), reply
+    assert "**Fields (1):** Amount" in reply, reply
+    assert _folder_items(path) == {"F": [("field", "[Amount_1]")]}
+
+
 def test_table_calc_several_datasources_without_name_is_an_error(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
