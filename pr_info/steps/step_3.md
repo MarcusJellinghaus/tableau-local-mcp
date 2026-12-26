@@ -21,11 +21,14 @@ gets the owner check and the caption references.
 
 ## Rules added to the scan
 
-- Set/field owner: each `_Ref` keeps the owner `_resolve_chain` gives (`field`, `set`,
-  `both`); `param name='target-group'` of a set action → owner `set`.
+- Set/field owner: `_Ref` gets the field `owner: str` (`field`, `set`, `both`; first
+  read here) and keeps the owner `_resolve_chain` gives; `param name='target-group'`
+  of a set action → owner `set`. Caption references get owner `both`.
 - Captions are no references, with two exceptions, both caption references
   (`key=None`): `param name='field-captions'` (split at `,`) and plain `<Caption>`
-  placeholders (`<([^<>\[\]]+)>`) in an action's `link`.
+  placeholders (`<([^<>\[\]]+)>`) in an action's `link`. The placeholder regex runs on
+  the raw and the percent-decoded link text, as `_chains` does, so `%3CRegion%3E` is
+  found too.
 - Custom SQL: inside `<connection>`, the text of `relation[@type='text']` is read; only
   chains whose first name is `[Parameters]` are kept. The rest of `<connection>` stays
   skipped.
@@ -62,7 +65,7 @@ a use.
 
 ## DATA
 
-`_find_uses` returns `list[_Use]`, all `direct=True` in this step.
+`_find_uses` returns `list[_Use]`, all direct uses (`direct`/`via` come in step 5).
 
 ## TESTS
 

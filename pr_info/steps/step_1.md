@@ -54,10 +54,11 @@ plus the `name` of every direct `<group>` child (a set named like a field).
 ```
 ds, rest = _stored_parts(root, own if own is not None else root, chain)
 if ds is root: return None                      # bare chain without a context datasource
-if rest in names[ds]: return ds, rest, "both"
-if (ds, rest) in instances: col, der = ...; return ds, col, "set" if der == "InOut" else "field"
+ds_name = ds.get("name")                         # names and instances are keyed by name
+if rest in names[ds_name]: return ds_name, rest, "both"
+if (ds_name, rest) in instances: col, der = ...; return ds_name, col, "set" if der == "InOut" else "field"
 for r in _qualifier_readings(rest): name = r.name if _is_name_chain(r.name) else _escape_name(r.name)
-    if name in names[ds]: return ds, name, "set" if r.prefixes[0] == "io" else "field"
+    if name in names[ds_name]: return ds_name, name, "set" if r.prefixes[0] == "io" else "field"
 return None
 ```
 

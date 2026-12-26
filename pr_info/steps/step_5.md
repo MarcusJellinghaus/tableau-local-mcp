@@ -18,6 +18,13 @@ same scan. Write the tests first, then the code. Update the `field_uses.py` bull
 `_find_uses` keeps its signature; a private helper
 `_indirect(refs: list[_Ref], start: list[_Ref], target: etree._Element) -> list[_Use]`.
 
+`_Use` gets its last two fields here, the first step that reads them:
+
+```python
+    direct: bool = True
+    via: str = ""        # indirect only
+```
+
 ## ALGORITHM
 
 ```

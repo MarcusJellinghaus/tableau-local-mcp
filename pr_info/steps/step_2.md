@@ -27,14 +27,13 @@ class _Use:
                          # "hierarchy", "workbook"
     name: str            # sheet, field, action, folder or datasource name; "" for workbook
     place: str           # "rows", "filter", "Top N", "other: <tag>", ...
-    direct: bool = True
-    via: str = ""        # indirect only (step 5)
+    # direct and via come in step 5, the first step that reads them
 
 @dataclass(frozen=True)
 class _Ref:              # one reference found by the scan
     key: tuple[str, str] | None     # (ds name, stored name); None for a caption reference (step 3)
     caption: str                    # caption references only
-    owner: str                      # "field", "set", "both"
+    # owner comes in step 3, the first step that reads it
     use: _Use
     field: etree._Element | None    # the column or group of a datasource it stands in
 
@@ -74,7 +73,8 @@ Owner (kind, name), from the element entered:
 - any other top-level child of `<workbook>` → workbook, "".
 
 Context datasource for bare chains: a top-level datasource is its own; a sheet's is the
-top-level datasource its `view/datasources/datasource` names first; a `<filter>`'s is the
+first top-level datasource other than `Parameters` that its `view/datasources/datasource`
+names (Tableau often lists `Parameters` first); a `<filter>`'s is the
 datasource of its `column` (`_stored_parts`); in `<datasource-dependencies>` the one its
 `datasource` attribute names.
 
@@ -89,7 +89,9 @@ calculation, a `<style>` `encoding` → (colours, describes; default colours in 
 datasource), `format` → (number format, describes), folder and drill-path → (folder /
 hierarchy, organised in), relationship, datasource-relationships → blending, zone by
 `type-v2` (text → text, filter → filter card, paramctrl → parameter control). Attribute
-overrides: `expression` of a `groupfilter` → Top N; `using` → role use. No entry →
+overrides: `expression` of a `groupfilter` → Top N only for an order or end groupfilter
+(`function='order'` or inside `function='end'`), condition for a condition filter
+(`function='filter'`); `using` → role use. No entry →
 `other: <tag of the element holding the reference>`, role use.
 
 Skipped: `<connection>` (step 3 reads its custom SQL), every other `<relation>`,
@@ -119,7 +121,8 @@ Step 3 adds the owner check and the caption references.
 
 ## DATA
 
-`_find_uses` returns `list[_Use]`, all `direct=True` in this step.
+`_find_uses` returns `list[_Use]`, all direct uses (`_Use` has no `direct`/`via` field
+yet). The owner `_resolve_chain` returns is not stored in this step.
 
 ## TESTS
 
@@ -143,6 +146,14 @@ Step 3 adds the owner check and the caption references.
 - The same field name in two datasources: only the asked one.
 - Copies in `<datasource-dependencies>` are no use, their `<table-calc>` is.
 - A bare reference in a datasource filter belongs to that datasource.
+- A sheet whose `view/datasources` lists `Parameters` first: a bare chain on it
+  resolves against the other datasource.
+- A Top N filter (order groupfilter `expression='SUM([Amount])'`) gives place `Top N`; a
+  condition filter (`function='filter'`, `expression='SUM([Amount]) > 100'`) gives
+  `condition`, not `Top N`.
+- Skip rules: a field that appears only in a `<connection>` `<cols><map key='[Amount]'>`,
+  in `<windows>` card state (`<card param='[federated.x].[none:Region:nk]'>`), in
+  `<thumbnails>` and in `<metadata-records>` has no use.
 - An unknown tag gives `other: <tag>`.
 
 Slow or integration tests: none.
