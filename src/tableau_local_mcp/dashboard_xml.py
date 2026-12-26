@@ -1,13 +1,18 @@
-"""Dashboard lookups and zone and size helpers shared by the dashboard tools."""
+"""Dashboard lookups, zone and size helpers, and the zone reader of the dashboard tools."""
 
 import re
 from collections.abc import Iterable
+from dataclasses import dataclass
 
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
-from tableau_local_mcp.xml_helpers import _ref_matches_field
-from tableau_local_mcp.xml_order import _DASHBOARD_ORDER, _insert_in_order
+from tableau_local_mcp.xml_helpers import _find_column_in_ds, _ref_matches_field
+from tableau_local_mcp.xml_order import (
+    _DASHBOARD_ORDER,
+    _insert_in_order,
+    _zone_kind,
+)
 
 
 def _find_dashboard(root: etree._Element, name: str) -> etree._Element | None:
@@ -379,4 +384,189 @@ def _quick_filter_param(
     raise ToolFailure(
         f"Worksheet '{ws.get('name', '')}' has no filter on '{field_name}'."
         " Add one with tableau_add_worksheet_filter first."
+    )
+
+
+@dataclass(frozen=True)
+class Zone:
+    """One zone of a dashboard, with values as in the file.
+
+    ``depth`` is 0 for a child of ``<zones>``; ``name`` is "" when the zone has none.
+    """
+
+    depth: int
+    zone_id: str
+    kind: str
+    name: str
+    x: str
+    y: str
+    w: str
+    h: str
+    hidden: bool
+
+
+@dataclass(frozen=True)
+class DashboardLayout:
+    """What a dashboard or story holds, for the zone lines.
+
+    ``zones`` are the dashboard's own zones in document order; ``device_layouts``
+    holds ``(layout name, zone count)`` for each device layout that has zones.
+    """
+
+    name: str
+    size: str
+    is_pixels: bool
+    is_story: bool
+    zones: list[Zone]
+    device_layouts: list[tuple[str, int]]
+
+
+_TRUE = ("true", "1")
+_LINE_BREAK = re.compile(r"Æ?\r?\n")
+
+
+def _runs_text(parent: etree._Element | None) -> str:
+    """Join the ``formatted-text/run`` texts of ``parent`` on one line.
+
+    Returns:
+        The text, line breaks (with Tableau's ``Æ`` before them) as one space and
+        outer spaces stripped; "" when ``parent`` is None or has no runs.
+    """
+    if parent is None:
+        return ""
+    text = "".join(run.text or "" for run in parent.findall("formatted-text/run"))
+    return _LINE_BREAK.sub(" ", text).strip()
+
+
+def _field_caption(root: etree._Element, ref: str) -> str:
+    """Name the field of a column reference such as ``[federated.x].[none:Region:nk]``.
+
+    The column is looked up in the top-level datasource the reference names. A
+    reference without a field name, such as ``[federated.x].[:Measure Names]``, is
+    never looked up, since an empty name would match an unrelated column.
+
+    Returns:
+        The column's caption, else the field name; ``ref`` itself when the
+        datasource or column isn't found.
+    """
+    ds_part, _, col_part = ref.partition("].[")
+    ds_name = ds_part.lstrip("[")
+    ds = next(
+        (
+            d
+            for d in root.findall("./datasources/datasource")
+            if d.get("name") == ds_name
+        ),
+        None,
+    )
+    parts = col_part.strip("[]").split(":")
+    name = ":".join(parts[1:-1]) if len(parts) >= 3 else parts[0]
+    col = _find_column_in_ds(ds, name) if ds is not None and name else None
+    if col is None:
+        return ref
+    return col.get("caption") or name
+
+
+def _zone_name(
+    root: etree._Element, db: etree._Element, zone: etree._Element, kind: str
+) -> str:
+    """Name a zone for its zone line: its text, field, URL or sheet, by kind.
+
+    Returns:
+        The name, or "" when the zone has none.
+    """
+    if kind == "title":
+        return _runs_text(db.find("layout-options/title"))
+    if kind == "text":
+        return _runs_text(zone)
+    if kind == "filter":
+        return (
+            f"{_field_caption(root, zone.get('param', ''))} of {zone.get('name', '')}"
+        )
+    if kind == "parameter":
+        return _field_caption(root, zone.get("param", ""))
+    if kind in ("image", "web"):
+        return zone.get("url") or zone.get("image-file-url") or zone.get("param") or ""
+    return zone.get("name", "")
+
+
+def _bound(lo: str | None, hi: str | None) -> str:
+    """Describe one dimension of a dashboard size from its min and max.
+
+    Returns:
+        ``lo`` when both are equal, ``lo-hi``, ``lo+``, ``up to hi`` or ``any``.
+    """
+    if lo is not None and lo == hi:
+        return lo
+    if lo is not None and hi is not None:
+        return f"{lo}-{hi}"
+    if lo is not None:
+        return f"{lo}+"
+    if hi is not None:
+        return f"up to {hi}"
+    return "any"
+
+
+def _size_text(size: etree._Element | None) -> str:
+    """Describe a dashboard ``<size>`` in one word or ``width×height``.
+
+    Returns:
+        ``automatic``, ``1200×900`` for plain numbers, otherwise width and height
+        with spaces around the ``×``, such as ``500-1000 × any``.
+    """
+    if size is None or size.get("sizing-mode") == "automatic":
+        return "automatic"
+    w = _bound(size.get("minwidth"), size.get("maxwidth"))
+    h = _bound(size.get("minheight"), size.get("maxheight"))
+    if w.isdigit() and h.isdigit():
+        return f"{w}×{h}"
+    return f"{w} × {h}"
+
+
+def _read_dashboard(root: etree._Element, db: etree._Element) -> DashboardLayout:
+    """Read a dashboard or story into plain data for the zone lines.
+
+    Only the dashboard's own ``<zones>`` are read; zones of ``<devicelayouts>`` are
+    only counted. Missing ids and positions are ``?``.
+
+    Returns:
+        The dashboard's layout.
+    """
+    zones: list[Zone] = []
+
+    def walk(parent: etree._Element, depth: int) -> None:
+        for zone in parent.findall("zone"):
+            kind = _zone_kind(zone)
+            zones.append(
+                Zone(
+                    depth=depth,
+                    zone_id=zone.get("id", "?"),
+                    kind=kind,
+                    name=_zone_name(root, db, zone, kind),
+                    x=zone.get("x", "?"),
+                    y=zone.get("y", "?"),
+                    w=zone.get("w", "?"),
+                    h=zone.get("h", "?"),
+                    hidden=zone.get("hidden") in _TRUE
+                    or zone.get("hidden-by-user") in _TRUE,
+                )
+            )
+            walk(zone, depth + 1)
+
+    own = db.find("zones")
+    if own is not None:
+        walk(own, 0)
+    device_layouts = []
+    for dl in db.findall("devicelayouts/devicelayout"):
+        dl_zones = dl.find("zones")
+        count = len(list(dl_zones.iter("zone"))) if dl_zones is not None else 0
+        if count:
+            device_layouts.append((dl.get("name", ""), count))
+    return DashboardLayout(
+        name=db.get("name", ""),
+        size=_size_text(db.find("size")),
+        is_pixels=own is not None and own.get("is-pixels") in _TRUE,
+        is_story=db.get("type") == "storyboard",
+        zones=zones,
+        device_layouts=device_layouts,
     )
