@@ -408,8 +408,14 @@ async def tableau_set_worksheet_title(params: SetWorksheetTitleInput) -> str:
                 )
             except ValueError as e:
                 return f"Error: {e}"
+        note = ""
         if params.hide_title:
-            _hide_title(root, params.worksheet_name)
+            if not _hide_title(root, params.worksheet_name):
+                note = (
+                    "Note: the sheet's window has no cards, so the hidden title is not"
+                    " recorded there; placing this sheet on a dashboard later shows its"
+                    " title again.\n\n"
+                )
         else:
             _show_title(root, params.worksheet_name)
         _store_workbook(params.filepath, tree)
@@ -426,7 +432,9 @@ async def tableau_set_worksheet_title(params: SetWorksheetTitleInput) -> str:
             first = f"✅ Hidden title on **{name}**; its text is kept"
         else:
             first = f"✅ Shown title on **{name}**; its text is kept"
-        return f"{first}\n\n**Important:** Call `tableau_save_workbook` to persist."
+        return (
+            f"{first}\n\n{note}**Important:** Call `tableau_save_workbook` to persist."
+        )
     except Exception as e:
         return f"Error: {type(e).__name__}: {e}"
 

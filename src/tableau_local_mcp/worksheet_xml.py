@@ -266,14 +266,23 @@ def _palette_encoding(table: etree._Element, field: str) -> etree._Element:
     return enc
 
 
-def _hide_title(root: etree._Element, ws_name: str) -> None:
+def _hide_title(root: etree._Element, ws_name: str) -> bool:
     """Drop the title card from the sheet's window and hide the title on dashboards.
 
     A strip left without cards goes too. Every dashboard zone showing the sheet itself
     (its name is the sheet and its kind is ``worksheet`` per ``_zone_kind``) gets
     ``show-title='false'``; filter cards and legends of the sheet keep their own setting.
+
+    Limit: a window without ``<cards>`` can't record the hidden state, so
+    ``_apply_hidden_titles`` doesn't see it and a later placement of the sheet shows its
+    title again. Only the zones that exist now are hidden then.
+
+    Returns:
+        True when the hidden state is recorded on the window, False for a window
+        without ``<cards>``.
     """
     win = _worksheet_window(root, ws_name)
+    recorded = win.find("cards") is not None
     for card in [c for c in win.iter("card") if c.get("type") == "title"]:
         strip = card.getparent()
         if strip is None:
@@ -285,6 +294,7 @@ def _hide_title(root: etree._Element, ws_name: str) -> None:
     for zone in root.iter("zone"):
         if zone.get("name") == ws_name and _zone_kind(zone) == "worksheet":
             zone.set("show-title", "false")
+    return recorded
 
 
 def _apply_hidden_titles(root: etree._Element, zones: Iterable[etree._Element]) -> None:

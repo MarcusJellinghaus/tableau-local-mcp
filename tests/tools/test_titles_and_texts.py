@@ -243,6 +243,44 @@ def test_a_window_without_cards_does_not_count_as_hidden(
     assert zone.get("show-title") is None
 
 
+def test_hiding_with_a_window_without_cards_notes_the_limit(
+    sheet_workbook: Callable[..., Path], run_tool: RunTool
+) -> None:
+    path = sheet_workbook(["Amount"], ["Region"])
+    win = next(
+        w
+        for w in _root(path).iter("window")
+        if w.get("class") == "worksheet" and w.get("name") == "Sheet 1"
+    )
+    cards = win.find("cards")
+    assert cards is not None
+    win.remove(cards)
+    _place(path, run_tool, dashboard="First")
+
+    reply = run_tool(
+        tableau_set_worksheet_title,
+        SetWorksheetTitleInput,
+        filepath=str(path),
+        worksheet_name="Sheet 1",
+        hide_title=True,
+    )
+    assert reply.startswith("✅ Hidden title on **Sheet 1**"), reply
+    assert (
+        "Note: the sheet's window has no cards, so the hidden title is not recorded"
+        " there; placing this sheet on a dashboard later shows its title again."
+    ) in reply
+    [zone] = _sheet_zones(path, "First", "Sheet 1")
+    assert zone.get("show-title") == "false"
+
+
+def test_hiding_with_a_window_with_cards_has_no_note(
+    old_title: Path, run_tool: RunTool
+) -> None:
+    reply = _set_title(old_title, run_tool, hide_title=True)
+    assert reply.startswith("✅"), reply
+    assert "Note:" not in reply
+
+
 def _set_title(path: Path, run_tool: RunTool, **fields: object) -> str:
     return run_tool(
         tableau_set_worksheet_title,
