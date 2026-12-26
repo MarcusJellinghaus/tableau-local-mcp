@@ -221,13 +221,18 @@ async def tableau_remove_encoding(params: RemoveEncodingInput) -> str:
 
     removed = False
     for encodings in ws.findall(".//pane/encodings"):
+        hit = False
         # <encoding attr=…> is the form earlier versions of this tool wrote
         for enc in list(encodings):
             if enc.tag == tag or (
                 enc.tag == "encoding" and _ENCODING_TAGS.get(enc.get("attr", "")) == tag
             ):
                 encodings.remove(enc)
-                removed = True
+                hit = removed = True
+        pane = encodings.getparent()
+        if hit and tag == "text" and pane is not None:
+            # A pane without a label must not keep showing mark labels
+            _set_mark_labels(pane, False)
 
     if not removed:
         raise ToolFailure(

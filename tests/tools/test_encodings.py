@@ -155,6 +155,52 @@ def test_label_joins_existing_pane_style(
     assert schema_errors(path) == []
 
 
+def _remove(path: Path, run_tool: RunTool, encoding_type: str) -> str:
+    return run_tool(
+        tableau_remove_encoding,
+        RemoveEncodingInput,
+        filepath=str(path),
+        worksheet_name="Sheet 2",
+        encoding_type=encoding_type,
+    )
+
+
+@pytest.mark.parametrize("encoding_type", ["label", "text"])
+def test_removed_label_switches_mark_labels_off(
+    write_twb: Callable[[str], Path], run_tool: RunTool, encoding_type: str
+) -> None:
+    """Without a label the pane keeps no mark-label setting and no empty style."""
+    path = write_twb(BASE_TWB)
+    _add_amount(path, run_tool, encoding_type)
+    reply = _remove(path, run_tool, encoding_type)
+    assert reply.startswith(f"✅ Removed **{encoding_type}** encoding"), reply
+
+    pane = _sheet_2(path).find("table/panes/pane")
+    assert pane is not None
+    assert pane.find("encodings/text") is None
+    assert pane.find("style") is None
+
+
+def test_removed_label_keeps_other_pane_formats(
+    write_twb: Callable[[str], Path],
+    run_tool: RunTool,
+    schema_errors: Callable[[Path], list[str]],
+) -> None:
+    assert BASE_TWB.count("<encodings />") == 1
+    path = write_twb(
+        BASE_TWB.replace(
+            "<encodings />",
+            "<encodings /><style><style-rule element='mark'>"
+            "<format attr='mark-color' value='#FF0000' /></style-rule></style>",
+        )
+    )
+    _add_amount(path, run_tool, "label")
+    _remove(path, run_tool, "label")
+
+    assert _mark_formats(path) == [("mark-color", "#FF0000")]
+    assert schema_errors(path) == []
+
+
 def test_unknown_aggregation_is_an_error(
     write_twb: Callable[[str], Path], run_tool: RunTool
 ) -> None:
