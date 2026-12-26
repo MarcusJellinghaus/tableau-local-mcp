@@ -25,3 +25,21 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-26
+
+**Findings**:
+
+`pr_info/steps/step_2.md:69` — medium — One Expected item has no test: "If Hyper does not start with these settings, the tool returns an Error text. It never runs the query without them." Add a test that makes the settings fail, for example by monkeypatching `_get_hyper_process` in `tools/hyper.py` to add an unknown setting or to raise. It should assert that the reply starts with `Error` and holds no query result. Otherwise nothing guards against a later change that falls back to running Hyper without the settings.
+`pr_info/steps/step_3.md:42` — low — Three Expected items are only implemented, never asserted: the new `tableau_query_hyper` docstring, the new `sql` field description (both from step 1), and the `--allow-sql-queries` help text that says the check is not a complete sandbox. The snapshot strips descriptions, so all three can disappear without a test failing. One small assertion each would cover them, for example `"external"` in the tool description and `"sandbox"` in the `--help` output.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_2.md (around line 69), add a test for the Expected item 'If Hyper does not start with these settings, the tool returns an Error text and never runs the query without them'. Monkeypatch `_get_hyper_process` in `tools/hyper.py` so that starting Hyper with the settings fails (raise, or pass an unknown setting). Assert that the reply starts with `Error` and contains no query result rows.
+
+**Changes**:
+
+applied
+applied
