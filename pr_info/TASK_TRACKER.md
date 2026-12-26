@@ -169,9 +169,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 25: quoted members of worksheet filters — [step_25.md](./steps/step_25.md)
 
-- [ ] Implementation (tests + production code)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (tests + production code)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 26: cases for the remaining tools, completeness check — [step_26.md](./steps/step_26.md)
 

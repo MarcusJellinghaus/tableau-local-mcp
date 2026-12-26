@@ -10,7 +10,42 @@ _SHEET_2_DEPS = (
     "[column[@name='[Region]']]"
 )
 
+# A string member is written in quotes
+_EAST = (
+    "//worksheet[@name='Sheet 1']/table/view/filter//groupfilter[@member='\"East\"']"
+)
+
 CASES = [
+    Case(
+        "add_worksheet_filter-include_one",
+        filters_worksheet.tableau_add_worksheet_filter,
+        filters_worksheet.AddWorksheetFilterInput,
+        {"worksheet_name": "Sheet 1", "field_name": "Region", "values": ["East"]},
+        xpath=_EAST,
+    ),
+    Case(
+        "add_worksheet_filter-include_two",
+        filters_worksheet.tableau_add_worksheet_filter,
+        filters_worksheet.AddWorksheetFilterInput,
+        {
+            "worksheet_name": "Sheet 1",
+            "field_name": "Region",
+            "values": ["East", "West"],
+        },
+        xpath=_EAST,
+    ),
+    Case(
+        "add_worksheet_filter-exclude",
+        filters_worksheet.tableau_add_worksheet_filter,
+        filters_worksheet.AddWorksheetFilterInput,
+        {
+            "worksheet_name": "Sheet 1",
+            "field_name": "Region",
+            "mode": "exclude",
+            "values": ["East"],
+        },
+        xpath=_EAST,
+    ),
     Case(
         "add_worksheet_filter-new_field",
         filters_worksheet.tableau_add_worksheet_filter,

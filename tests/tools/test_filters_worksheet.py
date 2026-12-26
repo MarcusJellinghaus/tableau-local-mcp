@@ -20,6 +20,7 @@ _COLUMNS = """
       </column>
       <column caption='Region' datatype='string' name='[Region]' role='dimension' type='nominal' />
       <column caption='Order Date' datatype='date' name='[Order Date]' role='dimension' type='ordinal' />
+      <column caption='Year' datatype='integer' name='[Year]' role='dimension' type='ordinal' />
 """
 
 
@@ -420,3 +421,44 @@ def test_add_invalid_mode_leaves_view_unchanged(
 
     assert reply.startswith("Error"), reply
     assert _columns(path) == [f"[{_DS}].[none:Region:ok]"]
+
+
+@pytest.mark.parametrize(
+    ("field", "mode", "values", "members"),
+    [
+        ("Region", "include", ["East"], ['"East"']),
+        ("Region", "include", ["East", '"West"'], ['"East"', '"West"']),
+        ("Region", "exclude", ["East", "West"], ['"East"', '"West"']),
+        ("Year", "include", ["2024"], ["2024"]),
+        ("Year", "exclude", ["2023", "2024"], ["2023", "2024"]),
+    ],
+    ids=[
+        "string_one",
+        "string_already_quoted",
+        "string_exclude",
+        "integer",
+        "integer_exclude",
+    ],
+)
+def test_add_quotes_string_members_only(
+    write_twb: Callable[[str], Path],
+    run_tool: Callable[..., str],
+    field: str,
+    mode: str,
+    values: list[str],
+    members: list[str],
+) -> None:
+    path = write_twb(_twb(""))
+    reply = run_tool(
+        fw.tableau_add_worksheet_filter,
+        fw.AddWorksheetFilterInput,
+        filepath=str(path),
+        worksheet_name="Sheet 1",
+        field_name=field,
+        mode=mode,
+        values=values,
+    )
+
+    assert not reply.startswith("Error"), reply
+    written = [gf.get("member") for gf in _view(path).iter("groupfilter")]
+    assert [m for m in written if m is not None] == members

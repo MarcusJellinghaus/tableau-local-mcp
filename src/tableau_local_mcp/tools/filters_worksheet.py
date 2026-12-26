@@ -54,6 +54,20 @@ def _remove_same_field_filters(view: etree._Element, column_ref: str) -> None:
             view.remove(filt)
 
 
+def _member(value: str, column: etree._Element) -> str:
+    """Quote a member value for a string field; other datatypes stay as given.
+
+    Tableau stores string members in quotes, as ``tableau_add_datasource_filter``
+    writes them; a value already in quotes stays as is.
+
+    Returns:
+        The value to write into the ``member`` attribute.
+    """
+    if column.get("datatype", "string") == "string" and not value.startswith('"'):
+        return f'"{value}"'
+    return value
+
+
 class AddWorksheetFilterInput(BaseModel):
     """Input for adding a filter to a worksheet."""
 
@@ -184,6 +198,7 @@ async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
 
         qualified_ref = info["qualified_ref"]
         qualified_name = info["qualified_name"]
+        column = info["column_elem"]
 
         # Build the filter detached; it goes into the view once all checks passed
         filter_type = params.filter_type.lower()
@@ -214,7 +229,7 @@ async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
                     gf = etree.SubElement(filt, "groupfilter")
                     gf.set("function", "member")
                     gf.set("level", qualified_name)
-                    gf.set("member", params.values[0])
+                    gf.set("member", _member(params.values[0], column))
                     gf.set(
                         "{http://www.tableausoftware.com/xml/user}ui-domain", "relevant"
                     )
@@ -245,7 +260,7 @@ async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
                         member = etree.SubElement(gf, "groupfilter")
                         member.set("function", "member")
                         member.set("level", qualified_name)
-                        member.set("member", val)
+                        member.set("member", _member(val, column))
                 desc = f"include {len(params.values)} values: {', '.join(params.values[:5])}"
                 if len(params.values) > 5:
                     desc += f"... (+{len(params.values) - 5} more)"
@@ -275,7 +290,7 @@ async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
                     exc = etree.SubElement(gf, "groupfilter")
                     exc.set("function", "member")
                     exc.set("level", qualified_name)
-                    exc.set("member", params.values[0])
+                    exc.set("member", _member(params.values[0], column))
                 else:
                     exc_union = etree.SubElement(gf, "groupfilter")
                     exc_union.set("function", "union")
@@ -283,7 +298,7 @@ async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
                         member = etree.SubElement(exc_union, "groupfilter")
                         member.set("function", "member")
                         member.set("level", qualified_name)
-                        member.set("member", val)
+                        member.set("member", _member(val, column))
 
                 desc = f"exclude {len(params.values)} values: {', '.join(params.values[:5])}"
                 if len(params.values) > 5:
