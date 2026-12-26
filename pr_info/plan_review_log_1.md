@@ -22,3 +22,21 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-26
+
+**Findings**:
+
+pr_info/steps/step_3.md:83 — medium — The plan only tests showing a sheet that has no window (`hidden=false`). The issue says showing *or* hiding creates the window in the requested state, but nothing tests hiding such a sheet. Add a case: `BASE_TWB` without the `Sheet 2` window, `hidden=true` creates a window with `hidden='true'`. Dashboard `Dash` is visible, so the call is not refused.
+pr_info/steps/step_2.md:19 — low — The new helper `_is_hidden` in `worksheet_xml.py` has no unit test in `tests/test_worksheet_xml.py`. The list tool tests cover it only indirectly. Add a parametrized test for `"true"`, `"1"`, `"false"` and a missing attribute.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_3.md (around line 83), add a test case for hiding a sheet that has no window: start from `BASE_TWB` with the `Sheet 2` window removed, call with `hidden=true`, and assert a window for `Sheet 2` is created with `hidden='true'` (dashboard `Dash` stays visible, so the call is not refused).
+
+**Changes**:
+
+applied
+applied
