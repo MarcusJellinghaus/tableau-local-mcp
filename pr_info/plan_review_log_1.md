@@ -59,3 +59,20 @@ applied
 applied
 applied
 applied
+
+## Round 3 — 2026-12-27
+
+**Findings**:
+
+pr_info/steps/step_5.md:41 — high — Step 5 can't be built as written. It wants `_field_labels` run over all of the datasource's fields, but step 4 (pr_info/steps/step_4.md:42) puts the helper that collects those fields, `_datasource_fields`, in `tools/workbook.py`. `tools/calc_fields.py` may not import it: the `.importlinter` rule "Tool modules don't import each other" forbids that. Fix: in step 4, put `_datasource_fields` in a core module (e.g. `datasource_info.py`, next to `_field_labels`) so both tools can import it.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_4.md (~line 42), place the `_datasource_fields` helper in a core module (e.g. `datasource_info.py`, next to `_field_labels`) instead of `tools/workbook.py`, and update pr_info/steps/step_5.md (~line 41) and any other step that uses it to import it from that core module, so `tools/calc_fields.py` does not import another tool module and the `.importlinter` rule "Tool modules don't import each other" holds.
+
+**Changes**:
+
+applied
+applied
