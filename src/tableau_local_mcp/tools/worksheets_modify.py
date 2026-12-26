@@ -7,6 +7,7 @@ from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, Field
 
+from tableau_local_mcp.action_xml import _dashboard_sheets
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.dashboard_xml import _remove_layout_title, _set_layout_title
 from tableau_local_mcp.models_common import WorkbookPath
@@ -85,6 +86,20 @@ def _other_visible_tab(root: etree._Element, name: str) -> bool:
         not _is_hidden(w)
         for w in root.findall("./windows/window")
         if not (w.get("class") == "worksheet" and w.get("name") == name)
+    )
+
+
+def _on_a_dashboard(root: etree._Element, name: str) -> bool:
+    """Whether a dashboard's own layout shows the sheet ``name``.
+
+    Device layouts don't count, as in ``_dashboard_sheets``.
+
+    Returns:
+        True when a dashboard's ``<zones>`` hold the sheet's view.
+    """
+    return any(
+        name in _dashboard_sheets(root, db)
+        for db in root.findall("./dashboards/dashboard")
     )
 
 
@@ -223,11 +238,7 @@ async def tableau_modify_worksheet(params: ModifyWorksheetInput) -> str:
         else:
             win.attrib.pop("hidden", "")
         changes.append("Hidden" if params.hidden else "Shown")
-        # Only the sheet's view zone counts: filter and legend zones carry its name too
-        if params.hidden and not any(
-            z.get("name") == name and z.get("type-v2") is None
-            for z in root.iter("zone")
-        ):
+        if params.hidden and not _on_a_dashboard(root, name):
             changes.append(
                 "Note: no dashboard shows this sheet, so it is visible nowhere"
             )

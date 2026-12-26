@@ -14,6 +14,7 @@ from typing import Any
 import pytest
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
+from schema_cases.cases_worksheets import _no_sheet_2_window
 from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp import state
@@ -191,12 +192,6 @@ def test_rename_strips_the_filepath(sheet_workbook: Callable[..., Path]) -> None
     assert reply.startswith("Renamed worksheet"), reply
     names = [w.get("name") for w in _root(path).findall("./worksheets/worksheet")]
     assert names == ["Renamed"]
-
-
-def _no_sheet_2_window(twb: str) -> str:
-    start = twb.index("<window class='worksheet' hidden='true' name='Sheet 2'>")
-    end = twb.index("</window>", start) + len("</window>")
-    return twb[:start] + twb[end:]
 
 
 @pytest.mark.parametrize(

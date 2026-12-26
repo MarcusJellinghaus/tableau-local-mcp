@@ -10,6 +10,7 @@ import pytest
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel
+from schema_cases.cases_worksheets import _no_sheet_2_window
 from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp import state
@@ -390,13 +391,13 @@ def _sheet_window(path: Path, name: str) -> etree._Element | None:
 
 _NO_DASHBOARD_NOTE = "no dashboard shows this sheet"
 
-_SHEET_2_WINDOW_OPEN = "<window class='worksheet' hidden='true' name='Sheet 2'>"
-_SHEET_2_WINDOW_START = BASE_TWB.index(_SHEET_2_WINDOW_OPEN)
-_SHEET_2_WINDOW_END = BASE_TWB.index("</window>", _SHEET_2_WINDOW_START) + len(
-    "</window>"
+# BASE_TWB whose Dash shows Sheet 2 only in its phone layout
+_PHONE_LAYOUT_ONLY = BASE_TWB.replace(
+    "<size sizing-mode='vscroll' />",
+    "<size sizing-mode='vscroll' /><zones>"
+    "<zone h='100000' id='6' name='Sheet 2' w='100000' x='0' y='0' /></zones>",
+    1,
 )
-# BASE_TWB without the window of Sheet 2
-_NO_SHEET_2_WINDOW = BASE_TWB[:_SHEET_2_WINDOW_START] + BASE_TWB[_SHEET_2_WINDOW_END:]
 # BASE_TWB whose Dash shows only a filter card of Sheet 1, not its view
 _FILTER_ZONE_ONLY = BASE_TWB.replace(
     "<zone h='94000' id='5' name='Sheet 1' w='100000' x='0' y='6000' />",
@@ -460,12 +461,21 @@ def test_a_filter_card_on_a_dashboard_does_not_show_the_sheet(
     assert _NO_DASHBOARD_NOTE in reply, reply
 
 
+def test_a_device_layout_does_not_show_the_sheet(
+    write_twb: Callable[[str], Path],
+) -> None:
+    assert _PHONE_LAYOUT_ONLY != BASE_TWB
+    path = write_twb(_PHONE_LAYOUT_ONLY)
+    reply = _set_hidden(path, "Sheet 2", True)
+    assert "- Hidden" in reply, reply
+    assert _NO_DASHBOARD_NOTE in reply, reply
+
+
 @pytest.mark.parametrize("hidden", [False, True], ids=["show", "hide"])
 def test_a_sheet_without_a_window_gets_one_in_the_requested_state(
     write_twb: Callable[[str], Path], hidden: bool
 ) -> None:
-    assert _SHEET_2_WINDOW_OPEN not in _NO_SHEET_2_WINDOW
-    path = write_twb(_NO_SHEET_2_WINDOW)
+    path = write_twb(_no_sheet_2_window(BASE_TWB))
     reply = _set_hidden(path, "Sheet 2", hidden)
     assert not reply.startswith("Error"), reply
     window = _sheet_window(path, "Sheet 2")
