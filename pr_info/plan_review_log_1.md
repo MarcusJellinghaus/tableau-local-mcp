@@ -28,3 +28,21 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-26
+
+**Findings**:
+
+pr_info/steps/step_1.md:43 — low — Step 1 is called a pure move, but it adds a `pane_spec_id=None` parameter. Nothing calls the `None` path until step 2, and the step 1 TESTS item ("existing tests pass unchanged") does not exercise it. Either call it an allowed edit that step 2 test 1 covers, or move the parameter into step 2.
+pr_info/steps/step_3.md:77 — low — DATA says the no-create window lookup also covers "a relative date filter replacing an `:ok` filter on a sheet without a window", but no TESTS item covers that path. Test 6 only covers the remove tool. Extend test 6, or drop the claim.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_3.md, extend TESTS item 6 (or add a new item) to cover this case: a relative-date filter replaces an existing `:ok` filter on a sheet that has no window, and afterwards the workbook still has no new window or tab. This matches what the DATA section around line 77 says.
+
+**Changes**:
+
+applied
+applied
