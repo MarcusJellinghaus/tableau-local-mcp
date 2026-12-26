@@ -89,6 +89,14 @@ after, against an expected text):
 - a set and a field with the same internal name: removing the set leaves the field's copy
   and its non-`InOut` instances; removing the field leaves the set's `InOut` instance
 - values in a story point's `<currentDeltas>` stay
+- completeness: one workbook puts the field in every `describes` and `organised in` place of
+  `_PLACES` (default sort, colours, folder, hierarchy) and in a `<format>` for each attribute
+  of `_FORMATS` plus one other attribute (`format: …`), with the default colours of the
+  datasource. Before removal, `_find_uses` reports each of these places (so the workbook
+  really covers them). After `_remove_unused`, no element outside story-point deltas names the
+  field: every attribute and text of the tree is resolved with `_resolve_chain` against the
+  field's `(ds name, stored name)`, and none matches. A place missing from `_CLEANUP` fails
+  this test
 - an unused field whose workbook has nothing else of it: only the element is removed
 - `_remove_unused` on a used field raises and leaves the tree unchanged
 - a schema check (the `schema_errors` fixture) on the cleaned workbook passes. If Tableau's

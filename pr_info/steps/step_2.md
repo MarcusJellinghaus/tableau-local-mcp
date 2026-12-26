@@ -37,7 +37,7 @@ a second search.
 
 | Kind | Places |
 |---|---|
-| sheet | rows, columns, filter, condition, Top N, sort, reference line, title, tooltip text, annotation, and every encoding place (colour, size, label, detail, shape, tooltip, angle, path, …: take them from `_ENCODINGS` and the pane encoding tags the tests use) |
+| sheet | rows, columns, filter, condition, Top N, sort, reference line, title, tooltip text, annotation, table calculation, and every encoding place (colour, size, label, detail, shape, tooltip, angle, path, …: take them from `_ENCODINGS` and the pane encoding tags the tests use) |
 | dashboard | filter card, parameter control, text |
 | datasource | filter |
 | action | the six action places of `_ACTION_PLACES`, only for workbook-level actions |
@@ -45,13 +45,25 @@ a second search.
 | bin | bin |
 | group | group |
 | set | set definition |
+| parameter | parameter values |
 
-Not in the set, so "no tool can change it": pages, subtotals, label text, table calculation,
-Measure Values (…), extract filter, custom SQL, default sort with `using`, relationship,
-blending, shared filter, parameter values, every story place, every `… in the … layout`
-place, every `other: …`. A datasource-level action has kind `action` like a workbook action:
-`_refusal` treats an action use as changeable only when `./actions/*` of the workbook has an
-action with that caption (or name).
+`table calculation` is changeable: taking the instance off the shelf removes its addressing.
+`parameter values` (a parameter bound to the field) is changeable with
+`tableau_remove_parameter` on that parameter.
+
+Not in the set, so "no tool can change it": pages, subtotals, label text, Measure Values (…),
+extract filter, custom SQL, default sort with `using`, relationship, blending, shared filter,
+every story place, every `… in the … layout` place, every `other: …`, and every use in a
+datasource-level action.
+
+Workbook-level and datasource-level actions both have kind `action`, and `_Use` holds no
+element, so the caption alone can't tell them apart. `_refusal` decides by where the action
+sits: it collects the captions (else names) of the actions under `./actions/*` of the root
+(workbook level) and of the actions under `./datasources/datasource/actions/*`, the place
+`_Scanner._owner` accepts as a datasource action (`grand is ctx.ds`). An action use is
+changeable only when its name is among the workbook-level captions and not among the
+datasource-level ones. A caption held by both levels counts as datasource level, so the
+error refuses too often rather than too rarely (#100).
 
 ## HOW
 
@@ -103,6 +115,11 @@ raise ToolFailure(head line + no-tool line + "Removing the sheet also works." if
 - a hidden field in use: refused
 - pages, a combo chart's leftover measure (`other: pane`), a datasource-level action, a
   parameter control in a phone layout: each `no tool can change it`
+- a table calculation addressing the field, and a parameter bound to the field (`parameter
+  values`): refused, and neither is marked `no tool can change it`
+- a workbook-level action and a datasource-level action with the same caption, both using
+  the field: the datasource-level use is marked `no tool can change it`; a workbook-level
+  action alone with that caption is not
 - a place on a sheet: `Removing the sheet also works.`
 - 12 sheets use the field: 10 names, `and 2 more`, the pointer to
   `tableau_get_field_dependencies`; 100 uses stay under 600 characters

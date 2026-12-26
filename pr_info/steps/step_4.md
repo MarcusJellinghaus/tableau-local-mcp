@@ -43,7 +43,7 @@ step 2.
 
 ## TESTS
 
-- `tests/tools/test_calc_field_remove.py` (via `run_tool` from `tests/tools/conftest.py`):
+- `tests/tools/test_calc_field_remove.py` (via the `run_tool` fixture from `tests/conftest.py`):
   - "Double" on the Rows of sheet "U": refused; the cached workbook is unchanged
   - "Net" on sheet "P", in bin "NetBin" and in a datasource filter: all three in the error
   - a group and a bin in use: refused

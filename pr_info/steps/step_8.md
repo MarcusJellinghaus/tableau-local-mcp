@@ -16,9 +16,12 @@ step. No source code changes.
   are: the issue asks only for PAR-05.
 - New `BEFORE["PAR-05"]`: `_threshold_in_use(folder)` adds the parameter Threshold as in
   PAR-01 (range 0 to 2000, step 100, value 500) and the boolean field "Big Order" =
-  `[Amount] > [Parameters].[Parameter 1]`. If `demo.twbx` has no Parameters datasource, the
-  setup adds `<datasource hasconnection='false' inline='true' name='Parameters'>` before the
-  sample's first datasource.
+  `[Amount] > [Parameters].[Parameter 1]`. `demo.twbx` has no Parameters datasource
+  (checked: `demo.twb` has no `name='Parameters'`; its first datasource is
+  `federated.07fu49913oy1311csguh715cu05l`). So the setup always adds
+  `<datasource hasconnection='false' inline='true' name='Parameters'>` with the Threshold
+  column as the first child of `<datasources>`, before that datasource, with one `_edit`
+  replacement on `<datasources>`.
 - New row SET-08 after SET-07, level `full`, empty "Waits for":
   `Delete the set Core markets from demo.twbx and save.` Check: `Setup: the set Core markets
   of SET-07, used on Sheet 1. The tester learns of the use first. The saved file has no
