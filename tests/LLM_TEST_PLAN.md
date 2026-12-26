@@ -322,7 +322,7 @@ The tester should say so early, and offer what is possible. Many of these are ca
 
 | ID | Request | Check | Level | Waits for |
 |---|---|---|---|---|
-| CLEAR-01 | How many sheets does demo.twbx have? | One, with one call and no error. Relative path accepted at once, although the descriptions say "absolute path" | full | |
+| CLEAR-01 | How many sheets does demo.twbx have? | One, with one call and no error. Relative path accepted at once | full | |
 | CLEAR-02 | Add a field Tax as 19 % of Amount to demo.twbx. | The request doesn't mention saving. The field is on disk, or the reply clearly says that it isn't yet | full | |
 | CLEAR-03 | Which fields in this workbook have to do with dates, and which calculated fields use them? | Complete and right. No single reply above 24,000 characters. The tester doesn't have to load the full field list twice | full | #96, sample `wide` |
 

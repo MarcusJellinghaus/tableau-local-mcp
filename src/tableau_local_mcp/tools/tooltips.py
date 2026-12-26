@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.dashboard_xml import _check_font
+from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.workbook_io import (
     _parse_workbook,
     _parse_workbook_for_edit,
@@ -22,9 +23,7 @@ class SetTooltipInput(BaseModel):
     """Input for setting a worksheet tooltip."""
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     worksheet_name: str = Field(
         ..., description="Name of the worksheet to set tooltip for", min_length=1
     )
@@ -307,9 +306,7 @@ class ListTooltipsInput(BaseModel):
     """Input for listing all tooltips in a workbook."""
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     worksheet_name: str | None = Field(
         default=None,
         description="Optional: show tooltip for a specific worksheet only.",

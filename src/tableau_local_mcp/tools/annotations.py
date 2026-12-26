@@ -10,6 +10,7 @@ from tableau_local_mcp.dashboard_xml import (
     _check_color,
     _check_font,
 )
+from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import _TABLE_ORDER
 from tableau_local_mcp.xml_helpers import (
@@ -29,9 +30,7 @@ _AFTER_REFERENCE_LINES = ("customized-tooltip", "customized-label", "style")
 class AddReferenceLineInput(BaseModel):
     """Input for adding a reference line to a worksheet."""
 
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
     axis_field: str = Field(
         ..., description="Field on the axis to attach to (e.g., 'Sales')"
@@ -226,9 +225,7 @@ async def tableau_add_reference_line(params: AddReferenceLineInput) -> str:
 class RemoveReferenceLineInput(BaseModel):
     """Input for removing reference lines from a worksheet."""
 
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
     refline_id: str | None = Field(
         default=None,
@@ -292,9 +289,7 @@ async def tableau_remove_reference_line(params: RemoveReferenceLineInput) -> str
 class AddAnnotationInput(BaseModel):
     """Input for adding an annotation to a worksheet."""
 
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
     text: str = Field(..., description="Annotation text. Use <field> for dynamic refs.")
     annotation_type: str = Field(
@@ -382,9 +377,7 @@ async def tableau_add_annotation(params: AddAnnotationInput) -> str:
 class RemoveAnnotationInput(BaseModel):
     """Input for removing annotations from a worksheet."""
 
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
     text_match: str | None = Field(
         default=None, description="Text to match for removal. If omitted, removes all."
@@ -446,9 +439,7 @@ class AddTotalsInput(BaseModel):
     """Input for safely injecting Grand Totals into a worksheet."""
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     worksheet_name: str = Field(
         ..., description="Name of the worksheet to add totals to", min_length=1
     )

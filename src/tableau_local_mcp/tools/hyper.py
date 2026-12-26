@@ -5,6 +5,7 @@ import os
 import re
 import shutil
 import tempfile
+from typing import Annotated
 
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -22,19 +23,20 @@ _FIRST_KEYWORD = re.compile(
 _EXTERNAL = re.compile(r"\bexternal\b", re.IGNORECASE)
 _UNICODE_ESCAPE = re.compile(r"u&[\"']", re.IGNORECASE)
 
+HyperPath = Annotated[
+    str,
+    Field(
+        description="Path to a .hyper or .twbx file, relative to the project folder",
+        min_length=1,
+    ),
+]
+
 
 class HyperFileInput(BaseModel):
     """Input for Hyper file operations."""
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-    filepath: str = Field(
-        ...,
-        description=(
-            "Path to a .hyper file directly, OR a .twbx file (the .hyper inside will be found automatically). "
-            "Example: '/Users/you/Documents/My Tableau Repository/Workbooks/Superstore.twbx'"
-        ),
-        min_length=1,
-    )
+    filepath: HyperPath
 
     @field_validator("filepath")
     @classmethod
@@ -130,9 +132,7 @@ class HyperTableInput(BaseModel):
     """Input for describing a specific table in a Hyper file."""
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-    filepath: str = Field(
-        ..., description="Path to a .hyper or .twbx file", min_length=1
-    )
+    filepath: HyperPath
     table_name: str | None = Field(
         default=None,
         description="Table name to describe. If omitted and only one table exists, it is used automatically.",
@@ -172,7 +172,7 @@ async def tableau_describe_hyper_table(params: HyperTableInput) -> str:
     """Show column names, data types, and nullability for a table in a Hyper extract.
 
     Also returns the total row count and sample values for each column.
-    Use this to understand the data structure before writing SQL queries.
+    Use this to understand the data structure.
 
     Args:
         params (HyperTableInput): Contains filepath, optional table_name and schema_name.
@@ -262,9 +262,7 @@ class HyperQueryInput(BaseModel):
     """Input for querying data from a Hyper extract."""
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-    filepath: str = Field(
-        ..., description="Path to a .hyper or .twbx file", min_length=1
-    )
+    filepath: HyperPath
     sql: str = Field(
         ...,
         description=(

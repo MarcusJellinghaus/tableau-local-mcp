@@ -15,6 +15,7 @@ from tableau_local_mcp.dashboard_xml import (
     _find_dashboard,
     _quick_filter_param,
 )
+from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 
 
@@ -22,9 +23,7 @@ class BuildLayoutTreeInput(BaseModel):
     """Input for building a hierarchical dashboard layout tree."""
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     dashboard_name: str = Field(
         ..., description="Name of the dashboard to rebuild", min_length=1
     )

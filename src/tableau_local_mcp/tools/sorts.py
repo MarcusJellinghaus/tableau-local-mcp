@@ -4,6 +4,7 @@ from lxml import etree
 from pydantic import BaseModel, Field
 
 from tableau_local_mcp.app import mcp
+from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import _TABLE_ORDER, _add_dependencies
 from tableau_local_mcp.xml_helpers import (
@@ -24,9 +25,7 @@ _AGG_PREFIX = {"sum": "sum", "avg": "avg", "min": "min", "max": "max", "count": 
 class AddSortInput(BaseModel):
     """Input for adding a sort to a worksheet."""
 
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
     field_name: str = Field(
         ..., description="Field to sort on (e.g., 'Sales', 'Category')"
@@ -187,9 +186,7 @@ async def tableau_add_sort(params: AddSortInput) -> str:
 class RemoveSortInput(BaseModel):
     """Input for removing sorts from a worksheet."""
 
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
     field_name: str | None = Field(
         default=None,

@@ -16,15 +16,14 @@ from tableau_local_mcp.dashboard_xml import (
     _set_fixed_size,
     _set_layout_title,
 )
+from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 
 
 class AddDashboardObjectInput(BaseModel):
     """Input for adding a non-worksheet object to a dashboard."""
 
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     dashboard_name: str = Field(..., description="Name of the dashboard")
     object_type: str = Field(
         ..., description="Object type: 'text', 'blank', 'image', 'web', 'title'"
@@ -141,9 +140,7 @@ async def tableau_add_dashboard_object(params: AddDashboardObjectInput) -> str:
 class AddDashboardFilterInput(BaseModel):
     """Input for adding a quick filter card to a dashboard."""
 
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     dashboard_name: str = Field(..., description="Name of the dashboard")
     worksheet_name: str = Field(..., description="Worksheet that contains the filter")
     field_name: str = Field(
@@ -212,9 +209,7 @@ async def tableau_add_dashboard_filter(params: AddDashboardFilterInput) -> str:
 class AddDashboardContainerInput(BaseModel):
     """Input for adding a layout container to a dashboard."""
 
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     dashboard_name: str = Field(..., description="Name of the dashboard")
     container_type: str = Field(
         ..., description="Container type: 'horizontal' or 'vertical'"
@@ -276,9 +271,7 @@ async def tableau_add_dashboard_container(params: AddDashboardContainerInput) ->
 class SetDashboardLayoutInput(BaseModel):
     """Input for moving or resizing a dashboard zone."""
 
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     dashboard_name: str = Field(..., description="Name of the dashboard")
     zone_id: str | None = Field(
         default=None,
@@ -363,9 +356,7 @@ async def tableau_set_dashboard_layout(params: SetDashboardLayoutInput) -> str:
 class SetDashboardDeviceInput(BaseModel):
     """Input for setting a dashboard's size mode."""
 
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     dashboard_name: str = Field(..., description="Name of the dashboard")
     size_type: str = Field(default="fixed", description="'fixed', 'automatic', 'range'")
     width: int | None = Field(default=None, description="Width in pixels (for fixed)")

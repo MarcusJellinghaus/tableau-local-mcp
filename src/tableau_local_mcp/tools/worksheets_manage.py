@@ -13,6 +13,7 @@ from tableau_local_mcp.action_xml import (
 )
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.dashboard_xml import _set_layout_title
+from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.workbook_io import (
     _parse_workbook,
     _parse_workbook_for_edit,
@@ -24,9 +25,7 @@ from tableau_local_mcp.worksheet_xml import _hide_title, _show_title, _worksheet
 class ListWorksheetsInput(BaseModel):
     """Input for listing a workbook's worksheets."""
 
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
 
 
 @mcp.tool(
@@ -69,9 +68,7 @@ class RenameWorksheetInput(BaseModel):
     """Input for renaming a worksheet."""
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     old_name: str = Field(
         ..., description="Current name of the worksheet", min_length=1
     )
@@ -193,9 +190,7 @@ async def tableau_rename_worksheet(params: RenameWorksheetInput) -> str:
 class RemoveWorksheetInput(BaseModel):
     """Input for removing a worksheet."""
 
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     worksheet_name: str = Field(
         ..., description="Name of the worksheet to remove", min_length=1
     )
@@ -295,9 +290,7 @@ async def tableau_remove_worksheet(params: RemoveWorksheetInput) -> str:
 class SetWorksheetTitleInput(BaseModel):
     """Input for setting or hiding a worksheet title."""
 
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
     title_text: str = Field(
         ...,
@@ -382,9 +375,7 @@ async def tableau_set_worksheet_title(params: SetWorksheetTitleInput) -> str:
 class SetWorksheetSizeInput(BaseModel):
     """Input for setting a worksheet's size mode."""
 
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
     fit: str = Field(
         default="standard",

@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.dashboard_xml import _remove_layout_title, _set_layout_title
+from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import (
     _TABLE_ORDER,
@@ -42,9 +43,7 @@ def _set_mark_class(table: etree._Element, mark_class: str) -> None:
 class ModifyWorksheetInput(BaseModel):
     """Input for changing a worksheet's mark type, title or shelves."""
 
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet to modify")
     mark_type: str | None = Field(
         default=None,
@@ -188,9 +187,7 @@ async def tableau_modify_worksheet(params: ModifyWorksheetInput) -> str:
 class ReorderShelvesInput(BaseModel):
     """Input for replacing the contents of a worksheet's Rows and Columns shelves."""
 
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
     rows: list[str] | None = Field(
         default=None,
@@ -348,9 +345,7 @@ async def tableau_reorder_shelves(params: ReorderShelvesInput) -> str:
 class SwapRowsColsInput(BaseModel):
     """Input for swapping a worksheet's Rows and Columns shelves."""
 
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
 
 
@@ -406,9 +401,7 @@ async def tableau_swap_rows_cols(params: SwapRowsColsInput) -> str:
 class SetMarkTypeInput(BaseModel):
     """Input for setting a worksheet's mark type."""
 
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
     mark_type: str = Field(
         ...,

@@ -142,6 +142,44 @@ def test_descriptions_have_no_cut_sections() -> None:
     assert not found
 
 
+WORKBOOK_PATH_TEXT = "Workbook path, relative to the project folder"
+HYPER_PATH_TEXT = "Path to a .hyper or .twbx file, relative to the project folder"
+HYPER_TOOLS = {
+    "tableau_list_hyper_tables",
+    "tableau_describe_hyper_table",
+    "tableau_query_hyper",
+}
+
+
+def test_filepath_descriptions() -> None:
+    hyper.enable_query_tool()
+    found = {
+        tool.name: props["filepath"].get("description")
+        for tool in _list_tools().tools
+        if "filepath" in (props := _input_properties(tool))
+    }
+    expected = {
+        name: HYPER_PATH_TEXT if name in HYPER_TOOLS else WORKBOOK_PATH_TEXT
+        for name in found
+    }
+    assert found == expected
+    assert found.keys() >= HYPER_TOOLS
+
+
+def test_describe_hyper_table_does_not_mention_sql() -> None:
+    tools = {tool.name: tool for tool in _list_tools().tools}
+    assert "SQL" not in (tools["tableau_describe_hyper_table"].description or "")
+
+
+def test_save_description_names_changed_or_removed_file() -> None:
+    tools = {tool.name: tool for tool in _list_tools().tools}
+    text = " ".join((tools["tableau_save_workbook"].description or "").split())
+    assert (
+        "If the file was changed or removed on disk since it was read, "
+        "the save is refused and the edits are discarded."
+    ) in text
+
+
 # Characters of all tool descriptions plus input schemas as compact JSON, as listed to a
 # client with the SQL query tool enabled; names, annotations and output schemas don't count.
 # The limit is the measured size plus 5%. An issue that adds text on purpose raises it in
