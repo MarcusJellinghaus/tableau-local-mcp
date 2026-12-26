@@ -7,13 +7,16 @@ from pydantic import BaseModel, Field
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.dashboard_xml import _check_color
 from tableau_local_mcp.field_refs import _resolve_sheet_field
+from tableau_local_mcp.formula_text import _split_chain, _unbracket
 from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.replies import _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import (
     _PANE_ORDER,
     _add_dependencies,
     _add_right_card,
     _color_field,
+    _datasource_note,
     _find_cards,
     _first_pane,
     _palette_encoding,
@@ -51,6 +54,17 @@ _AGG_PREFIX = {
     "median": "med",
     "none": "none",
 }
+
+
+def _short_ref(ref: str) -> str:
+    """Write a qualified column-instance ref without datasource and brackets.
+
+    Returns:
+        ``[federated.sales].[sum:Amount:qk]`` as ``sum:Amount:qk``; a ref that is no
+        chain of two names without its outer brackets.
+    """
+    split = _split_chain(ref)
+    return _unbracket(split[1] if split is not None else ref)
 
 
 def _find_worksheet(root: etree._Element, name: str) -> etree._Element:
@@ -102,8 +116,9 @@ async def tableau_add_encoding(params: AddEncodingInput) -> str:
     """Place a field on an encoding shelf of a worksheet.
 
     Returns:
-        Markdown confirmation, or a one-line message when the field already is on the
-        shelf.
+        One line: added or replaced, the encoding and the resolved field in short form
+        (``sum:Amount:qk``), plus the datasource the tool picked among several; or a
+        "No change" line when the field already is on the shelf.
 
     Raises:
         ToolFailure: If the encoding type, aggregation, worksheet or field is not
@@ -154,15 +169,17 @@ async def tableau_add_encoding(params: AddEncodingInput) -> str:
         encodings = _insert_in_order(pane, "encodings", _PANE_ORDER)
 
     same = encodings.findall(tag)
+    replaced = False
     if tag in _REPEATABLE:
         if any(e.get("column") == ref for e in same):
-            return (
-                f"'{params.field_name}' is already on the {enc_type} shelf of "
-                f"'{params.worksheet_name}'."
+            return _reply(
+                f"No change: '{params.field_name}' is already on the {enc_type} "
+                f"shelf of '{params.worksheet_name}'."
             )
     else:
         for existing in same:
             encodings.remove(existing)
+            replaced = True
 
     etree.SubElement(encodings, tag, column=ref)
     if tag == "text":
@@ -172,11 +189,10 @@ async def tableau_add_encoding(params: AddEncodingInput) -> str:
 
     _store_workbook(params.filepath, tree)
 
-    return (
-        f"✅ Added **{enc_type}** encoding to worksheet **{params.worksheet_name}**\n\n"
-        f"**Field:** {params.field_name}\n"
-        f"**Reference:** `{ref}`\n\n"
-        f"**Important:** Call `tableau_save_workbook` to persist this change."
+    verb = "Replaced" if replaced else "Added"
+    return _reply(
+        f"{verb} {enc_type} {_short_ref(ref)} on '{params.worksheet_name}'.",
+        _datasource_note(root, params.datasource_name, ds),
     )
 
 
@@ -199,7 +215,7 @@ async def tableau_remove_encoding(params: RemoveEncodingInput) -> str:
     """Clear an encoding shelf of a worksheet.
 
     Returns:
-        Markdown confirmation.
+        One line naming the cleared encoding and the worksheet.
 
     Raises:
         ToolFailure: If the encoding type or worksheet is not valid, or the shelf
@@ -238,10 +254,7 @@ async def tableau_remove_encoding(params: RemoveEncodingInput) -> str:
         )
 
     _store_workbook(params.filepath, tree)
-    return (
-        f"✅ Removed **{params.encoding_type}** encoding from **{params.worksheet_name}**\n\n"
-        f"**Important:** Call `tableau_save_workbook` to persist this change."
-    )
+    return _reply(f"Removed {enc_type} from '{params.worksheet_name}'.")
 
 
 class SetColorPaletteInput(BaseModel):
@@ -329,7 +342,8 @@ async def tableau_set_color_palette(params: SetColorPaletteInput) -> str:
     '<sheet> <field caption>'; those of a measure a nested custom palette.
 
     Returns:
-        Markdown list of the changes.
+        One line naming the worksheet, and the name of a workbook palette the tool
+        created.
 
     Raises:
         ToolFailure: If a colour, the palette type or the worksheet is not valid, a
@@ -372,7 +386,6 @@ async def tableau_set_color_palette(params: SetColorPaletteInput) -> str:
             "add a field to Color first."
         )
 
-    changes = []
     if mark_color:
         rule = _table_style_rule(table, "mark")
         fmt = next(
@@ -382,13 +395,12 @@ async def tableau_set_color_palette(params: SetColorPaletteInput) -> str:
         if fmt is None:
             fmt = etree.SubElement(rule, "format", attr="mark-color")
         fmt.set("value", mark_color)
-        changes.append(f"Mark color → {mark_color}")
 
+    new_palette = ""
     if field is not None:
         enc = _palette_encoding(table, field)
         if params.palette_name:
             enc.set("palette", params.palette_name)
-            changes.append(f"Palette → {params.palette_name}")
         elif field.endswith(":qk]"):
             enc.set("type", "custom-interpolated")
             palette = etree.SubElement(
@@ -396,24 +408,20 @@ async def tableau_set_color_palette(params: SetColorPaletteInput) -> str:
             )
             for color in custom:
                 etree.SubElement(palette, "color").text = color
-            changes.append(f"Custom colors ({len(custom)})")
         else:
-            name = f"{params.worksheet_name} {_field_caption(table, field)}"
-            _workbook_palette(root, name, custom)
-            enc.set("palette", name)
-            changes.append(f"Custom colors ({len(custom)}) → palette '{name}'")
+            new_palette = f"{params.worksheet_name} {_field_caption(table, field)}"
+            _workbook_palette(root, new_palette, custom)
+            enc.set("palette", new_palette)
         if params.reverse:
             enc.set("reverse", "true")
-            changes.append("Reversed")
 
     _store_workbook(params.filepath, tree)
 
-    return (
-        f"✅ Updated colors on worksheet **{params.worksheet_name}**\n\n"
-        + "\n".join(f"- {c}" for c in changes)
-        + "\n\n"
-        "**Important:** Call `tableau_save_workbook` to persist this change."
-    )
+    if new_palette:
+        return _reply(
+            f"Set colors on '{params.worksheet_name}', new palette '{new_palette}'."
+        )
+    return _reply(f"Set colors on '{params.worksheet_name}'.")
 
 
 class SetLegendInput(BaseModel):
@@ -453,8 +461,8 @@ async def tableau_set_legend(params: SetLegendInput) -> str:
     """Show or hide the legend card of an encoding in the worksheet's window.
 
     Returns:
-        Markdown confirmation, or a one-line message when the legend already is as
-        asked.
+        One line naming the worksheet, or a "No change" line when the legend already is
+        as asked.
 
     Raises:
         ToolFailure: If the legend type or worksheet is not valid, or the sheet has
@@ -486,22 +494,18 @@ async def tableau_set_legend(params: SetLegendInput) -> str:
 
     if params.visible:
         if matches:
-            return (
-                f"The {legend_type} legend on '{params.worksheet_name}' is "
-                "already shown."
+            return _reply(
+                f"No change: the {legend_type} legend on '{params.worksheet_name}' "
+                "is already shown."
             )
         _add_right_card(cards, legend_type, column, pane_spec_id="0")
     else:
         if not matches:
-            return (
-                f"The {legend_type} legend on '{params.worksheet_name}' is "
-                "already hidden."
+            return _reply(
+                f"No change: the {legend_type} legend on '{params.worksheet_name}' "
+                "is already hidden."
             )
         _remove_cards(matches)
 
-    action = "Shown" if params.visible else "Hidden"
     _store_workbook(params.filepath, tree)
-    return (
-        f"✅ {action} **{legend_type}** legend on **{params.worksheet_name}**\n\n"
-        f"**Important:** Call `tableau_save_workbook` to persist."
-    )
+    return _reply(f"Set legend on '{params.worksheet_name}'.")

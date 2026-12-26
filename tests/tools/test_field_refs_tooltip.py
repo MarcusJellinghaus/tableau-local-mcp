@@ -111,9 +111,8 @@ def test_tooltip_reference(
 ) -> None:
     path = write_twb(_TWB)
 
-    reply = _set(run_tool, path, sheet, text)
+    _set(run_tool, path, sheet, text)
 
-    assert reply.startswith("✅ Added new"), reply
     assert _runs(path, sheet) == [expected]
 
 

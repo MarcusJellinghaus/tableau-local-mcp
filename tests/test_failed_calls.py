@@ -43,8 +43,8 @@ Call = tuple[Tool, type[BaseModel], dict[str, Any]]
 
 
 def test_apply_theme_header_font_only_is_a_change(rich_twb_path: Path) -> None:
-    """A header font alone is a theme change: it is reported and stored in the cache."""
-    result = asyncio.run(
+    """A header font alone is a theme change: it is stored in the cache."""
+    asyncio.run(
         themes.tableau_apply_theme(
             themes.ApplyThemeInput(
                 filepath=str(rich_twb_path),
@@ -54,8 +54,6 @@ def test_apply_theme_header_font_only_is_a_change(rich_twb_path: Path) -> None:
         )
     )
 
-    assert result.startswith("Successfully applied theme")
-    assert "Georgia" in result
     tree = state.context.workbooks[_check_path(str(rich_twb_path))]
     assert (
         tree.find(

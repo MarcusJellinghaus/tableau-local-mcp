@@ -57,7 +57,7 @@ def test_add_encoding_writes_reference_and_instance(
         field_name=field_name,
         aggregation=aggregation,
     )
-    assert reply.startswith("✅ Added **size** encoding"), reply
+    assert reply == f"Added size {instance[1:-1]} on 'Sheet 2'."
 
     sheet = _sheet_2(path)
     size = sheet.find("table/panes/pane/encodings/size")
@@ -97,8 +97,7 @@ def test_label_encoding_shows_mark_labels(
 ) -> None:
     """Tableau draws the label values only when the pane also shows mark labels."""
     path = write_twb(BASE_TWB)
-    reply = _add_amount(path, run_tool, encoding_type)
-    assert reply.startswith(f"✅ Added **{encoding_type}** encoding"), reply
+    _add_amount(path, run_tool, encoding_type)
 
     pane = _sheet_2(path).find("table/panes/pane")
     assert pane is not None
@@ -172,8 +171,7 @@ def test_removed_label_switches_mark_labels_off(
     """Without a label the pane keeps no mark-label setting and no empty style."""
     path = write_twb(BASE_TWB)
     _add_amount(path, run_tool, encoding_type)
-    reply = _remove(path, run_tool, encoding_type)
-    assert reply.startswith(f"✅ Removed **{encoding_type}** encoding"), reply
+    _remove(path, run_tool, encoding_type)
 
     pane = _sheet_2(path).find("table/panes/pane")
     assert pane is not None
@@ -235,8 +233,9 @@ def test_field_already_on_a_repeatable_shelf_is_a_normal_reply(
         for _ in range(2)
     ]
 
-    assert replies[0].startswith("✅ Added **detail** encoding"), replies[0]
-    assert replies[1] == "'Region' is already on the detail shelf of 'Sheet 2'."
+    assert replies[1] == (
+        "No change: 'Region' is already on the detail shelf of 'Sheet 2'."
+    )
     assert len(_sheet_2(path).findall("table/panes/pane/encodings/lod")) == 1
 
 
@@ -340,8 +339,7 @@ def test_showing_twice_adds_one_card(
         for _ in range(2)
     ]
 
-    assert replies[0].startswith("✅ Shown **color** legend"), replies[0]
-    assert replies[1] == "The color legend on 'Sheet 1' is already shown."
+    assert replies[1] == "No change: the color legend on 'Sheet 1' is already shown."
     assert len(_legend_cards(path, "color")) == 1
 
 
@@ -358,7 +356,7 @@ def test_hiding_a_hidden_legend_is_a_normal_reply(
         visible=False,
     )
 
-    assert reply == "The color legend on 'Sheet 1' is already hidden."
+    assert reply == "No change: the color legend on 'Sheet 1' is already hidden."
 
 
 def test_palette_without_color_encoding_is_an_error(
@@ -429,14 +427,13 @@ def test_custom_dimension_colors_twice_leave_one_palette(
 ) -> None:
     path = write_twb(BASE_TWB)
     for colors in (["#FF0000", "#00FF00"], ["#0000FF", "#FFFF00", "#00FFFF"]):
-        reply = run_tool(
+        run_tool(
             tableau_set_color_palette,
             SetColorPaletteInput,
             filepath=str(path),
             worksheet_name="Sheet 1",
             custom_colors=colors,
         )
-        assert reply.startswith("✅ Updated colors"), reply
 
     root = state.context.workbooks[_check_path(str(path))].getroot()
     palettes = [
@@ -484,7 +481,7 @@ def test_raw_connection_column_gets_one_clean_dependency(
     """A field only in the connection is placed, with one bracketed dependency column."""
     path = write_twb(_RAW_SEGMENT_TWB)
     for encoding_type in ("detail", "color"):
-        reply = run_tool(
+        run_tool(
             tableau_add_encoding,
             AddEncodingInput,
             filepath=str(path),
@@ -492,7 +489,6 @@ def test_raw_connection_column_gets_one_clean_dependency(
             encoding_type=encoding_type,
             field_name="Segment",
         )
-        assert reply.startswith("✅ Added"), reply
 
     sheet = _sheet_2(path)
     columns = sheet.findall(

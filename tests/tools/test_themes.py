@@ -86,9 +86,16 @@ def test_no_settings_is_an_error_and_changes_nothing(workbook: Path) -> None:
 
 
 def test_header_font_alone_is_a_setting(workbook: Path) -> None:
-    reply = _apply(workbook, header_font_family="Inter")
-    assert "No theme properties" not in reply
-    assert reply.count("Header Font → Inter") == 1
+    _apply(workbook, header_font_family="Inter")
+    ws = _root(workbook).find(".//worksheet[@name='Sheet 1']")
+    assert ws is not None
+    assert (
+        ws.find(
+            "table/style/style-rule[@element='header']/format[@attr='font-family']"
+            "[@value='Inter']"
+        )
+        is not None
+    )
 
 
 @pytest.mark.parametrize(
@@ -148,8 +155,7 @@ def test_invalid_colour_is_an_error_and_purges_nothing(
 
 
 def test_transparent_border_is_accepted(workbook: Path) -> None:
-    reply = _apply(workbook, border_color="#00000000")
-    assert "Borders → #00000000" in reply
+    _apply(workbook, border_color="#00000000")
     ws = _root(workbook).find(".//worksheet[@name='Sheet 1']")
     assert ws is not None
     assert (
@@ -173,20 +179,14 @@ def test_dashboard_name_alone_is_no_theme_property(workbook: Path) -> None:
 def test_dashboard_colour_alone_purges_sheet_backgrounds(workbook: Path) -> None:
     _dashboard(workbook, "Dash")
     _apply(workbook, background_color="#111111")
-    reply = _apply(
-        workbook, dashboard_name="Dash", dashboard_background_color="#222222"
-    )
-    assert "Dashboard BG → #222222" in reply
+    _apply(workbook, dashboard_name="Dash", dashboard_background_color="#222222")
     assert _sheet_backgrounds(workbook) == []
     assert _dashboard_colour(_find_dashboard(workbook, "Dash")) == "#222222"
 
 
 def test_dashboard_name_with_quote(workbook: Path) -> None:
     _dashboard(workbook, "Bob's")
-    reply = _apply(
-        workbook, dashboard_name="Bob's", dashboard_background_color="#222222"
-    )
-    assert reply.startswith("Successfully applied theme"), reply
+    _apply(workbook, dashboard_name="Bob's", dashboard_background_color="#222222")
     assert _dashboard_colour(_find_dashboard(workbook, "Bob's")) == "#222222"
 
 
@@ -227,8 +227,9 @@ def test_mark_palette_names_sheets_without_color_encoding(
 ) -> None:
     path = write_twb(BASE_TWB)
     reply = _apply(path, mark_palette="tableau10_0")
-    assert "- Mark Palette → tableau10_0" in reply
-    assert "Sheets without a color encoding: Sheet 2" in reply
+    assert reply == (
+        "Applied theme to 2 worksheets. Sheets without a color encoding: Sheet 2."
+    )
     root = _root(path)
     assert (
         root.find(

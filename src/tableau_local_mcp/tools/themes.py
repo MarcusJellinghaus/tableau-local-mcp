@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.dashboard_xml import _check_color
 from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.replies import _count, _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import _color_field, _palette_encoding
 
@@ -112,7 +113,8 @@ async def tableau_apply_theme(params: ApplyThemeInput) -> str:
     'view-size', no 'font-color' – only 'color' for text).
 
     Returns:
-        Markdown summary of the applied theme.
+        One line: the number of styled worksheets, and the sheets mark_palette skipped
+        for lack of a color encoding.
 
     Raises:
         ToolFailure: If no theme property is given, a worksheet, the dashboard or a
@@ -121,7 +123,6 @@ async def tableau_apply_theme(params: ApplyThemeInput) -> str:
     """
     tree = _parse_workbook_for_edit(params.filepath)
     root = tree.getroot()
-    changes: list[str] = []
 
     # ── Helper: upsert a <format> inside a <style-rule> ──────────
     def _set_fmt(
@@ -210,8 +211,6 @@ async def tableau_apply_theme(params: ApplyThemeInput) -> str:
             raise ToolFailure(
                 "No targeted worksheet has a color encoding for mark_palette."
             )
-
-    ws_names_str = ", ".join(ws.get("name", "?") for ws in target_ws)
 
     # ── PASS 1: Purge old color formats ──────────────────────────
     purge_attrs = {"background-color", "band-color", "color"}
@@ -308,11 +307,6 @@ async def tableau_apply_theme(params: ApplyThemeInput) -> str:
     if params.mark_palette:
         for table, field in palette_targets:
             _palette_encoding(table, field).set("palette", params.mark_palette)
-        changes.append(f"Mark Palette → {params.mark_palette}")
-        if no_color_sheets:
-            changes.append(
-                "Sheets without a color encoding: " + ", ".join(no_color_sheets)
-            )
 
     # ── Dashboard background ─────────────────────────────────────
     if params.dashboard_background_color and dash is not None:
@@ -335,33 +329,12 @@ async def tableau_apply_theme(params: ApplyThemeInput) -> str:
         if dr is None:
             dr = etree.SubElement(ds, "style-rule", element="dashboard")
         _set_fmt(dr, "background-color", params.dashboard_background_color)
-        changes.append(f"Dashboard BG → {params.dashboard_background_color}")
-
-    # ── Build change report ──────────────────────────────────────
-    if params.background_color:
-        changes.append(f"Background → {params.background_color}")
-    if params.text_color:
-        changes.append(f"Text → {params.text_color}")
-    if params.header_font_color:
-        changes.append(f"Header Text → {params.header_font_color}")
-    if params.header_font_family:
-        changes.append(f"Header Font → {params.header_font_family}")
-    if params.font_family:
-        changes.append(f"Font → {params.font_family}")
-    if params.hide_gridlines:
-        changes.append("Gridlines → hidden")
-    if params.border_color:
-        changes.append(f"Borders → {params.border_color}")
-    if params.row_band_color:
-        changes.append(f"Row Band → {params.row_band_color}")
-    if params.mark_color:
-        changes.append(f"Mark Colour → {params.mark_color}")
 
     _store_workbook(params.filepath, tree)
-    return (
-        f"Successfully applied theme **{params.theme_name}** "
-        f"to {len(target_ws)} worksheet(s): {ws_names_str}\n\n"
-        + "\n".join(f"- {c}" for c in changes)
-        + "\n\n"
-        "**Important:** Call `tableau_save_workbook` to persist."
+    sheets = _count(len(target_ws), "worksheet") or "no worksheets"
+    skipped = (
+        f"Sheets without a color encoding: {', '.join(no_color_sheets)}."
+        if no_color_sheets
+        else ""
     )
+    return _reply(f"Applied theme to {sheets}.", skipped)

@@ -94,11 +94,11 @@ def test_setting_twice_leaves_one_tooltip(
     write_twb: Callable[[str], Path], run_tool: RunTool
 ) -> None:
     path = write_twb(BASE_TWB)
-    assert _set(run_tool, path, {"text": "first"}).startswith("✅ Added new")
+    assert _set(run_tool, path, {"text": "first"}) == "Added tooltip on 'Sheet 1'."
 
     reply = _set(run_tool, path, {"text": "second"})
 
-    assert reply.startswith("✅ Replaced existing"), reply
+    assert reply == "Replaced tooltip on 'Sheet 1'."
     root = state.context.workbooks[_check_path(str(path))].getroot()
     runs = root.xpath("//worksheet[@name='Sheet 1']//customized-tooltip//run/text()")
     assert runs == ["second"]
@@ -130,7 +130,7 @@ def test_tooltip_in_second_pane_is_replaced_there(
 
     reply = _set(run_tool, path, {"text": "new"})
 
-    assert reply.startswith("✅ Replaced existing"), reply
+    assert reply == "Replaced tooltip on 'Sheet 1'."
     root = state.context.workbooks[_check_path(str(path))].getroot()
     panes = root.findall(".//worksheet[@name='Sheet 1']/table/panes/pane")
     assert [p.find("customized-tooltip") is not None for p in panes] == [False, True]
@@ -156,7 +156,7 @@ def test_tooltip_resolves_own_fields_only(
 
     reply = _set(run_tool, path, {"text": text})
 
-    assert reply.startswith("✅ Added new"), reply
+    assert reply == "Added tooltip on 'Sheet 1'."
     root = state.context.workbooks[_check_path(str(path))].getroot()
     runs = root.xpath("//worksheet[@name='Sheet 1']//customized-tooltip//run/text()")
     assert runs == [expected]

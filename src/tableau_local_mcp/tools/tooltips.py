@@ -23,6 +23,7 @@ from tableau_local_mcp.formula_text import (
     _qualifier_readings,
 )
 from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.replies import _reply
 from tableau_local_mcp.workbook_io import (
     _parse_workbook,
     _parse_workbook_for_edit,
@@ -245,7 +246,7 @@ async def tableau_set_tooltip(params: SetTooltipInput) -> str:
         params: Contains filepath, worksheet_name, and tooltip_lines.
 
     Returns:
-        str: Confirmation message with tooltip details.
+        str: One line: whether the tooltip was added or replaced, and the worksheet.
 
     Raises:
         ToolFailure: If the worksheet is not found or has no table; the message
@@ -285,31 +286,17 @@ async def tableau_set_tooltip(params: SetTooltipInput) -> str:
     # goes into the first pane, at its place in the pane's child order.
     slot = table.find("panes/pane/customized-tooltip")
     if slot is not None:
-        action = "Replaced existing"
+        verb = "Replaced"
     else:
         slot = _insert_in_order(_first_pane(table), "customized-tooltip", _PANE_ORDER)
-        action = "Added new"
+        verb = "Added"
     slot.addnext(new_tooltip)
     pane = slot.getparent()
     if pane is not None:
         pane.remove(slot)
 
-    # Count segments for summary
-    total_segments = sum(len(line.get("segments", [])) for line in params.tooltip_lines)
-    total_lines = len(params.tooltip_lines)
-
-    # Cache the modified tree
     _store_workbook(params.filepath, tree)
-    return (
-        f"✅ {action} tooltip on worksheet **{params.worksheet_name}**.\n\n"
-        f"**{total_lines} lines** with **{total_segments} text segments** total.\n\n"
-        f"**Formatting features used:** "
-        f"{'bold, ' if any(s.get('bold') for line in params.tooltip_lines for s in line.get('segments', [])) else ''}"
-        f"{'fontcolor, ' if any(s.get('fontcolor') for line in params.tooltip_lines for s in line.get('segments', [])) else ''}"
-        f"{'fontname, ' if any(s.get('fontname') for line in params.tooltip_lines for s in line.get('segments', [])) else ''}"
-        f"{'fontsize' if any(s.get('fontsize') for line in params.tooltip_lines for s in line.get('segments', [])) else ''}"
-        f"\n\n**Important:** Call `tableau_save_workbook` to persist this change."
-    )
+    return _reply(f"{verb} tooltip on '{params.worksheet_name}'.")
 
 
 class ListTooltipsInput(BaseModel):
