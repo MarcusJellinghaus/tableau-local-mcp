@@ -46,5 +46,6 @@ if not written: return "No changes since the workbook was read: nothing written,
 - `test_save_without_changes_writes_nothing`: read with a read tool, then save. The reply starts with `No changes`; bytes and `st_mtime_ns` are unchanged; no `.bak`; no temp file.
 - `test_save_without_changes_on_read_only_file_is_not_an_error`: read, `chmod` read-only, save → the `No changes` reply.
 - `test_save_without_read_is_still_an_error`: save without any read → `Error` (no modifications in memory).
+- `test_changed_on_disk_wins_over_no_changes`: read with a read tool, change the file on disk (no edits in memory), then save → the reply is the `changed on disk` error, not `No changes`.
 
 Slow or integration tests: none.

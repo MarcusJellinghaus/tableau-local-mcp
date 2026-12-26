@@ -52,7 +52,7 @@ then extract as today into the new subfolder.
   - List the tables of `rich_twbx_path` with `tableau_list_hyper_tables`.
   - Assert exactly one folder exists in `temp`, holding `logs` and the extract.
   - Run the captured callbacks; assert `temp` is empty.
-- `test_replaced_extract_is_deleted`: list the tables of `rich_twbx_path`, rewrite the `.twbx` (new stamp), list again → the first extract file is gone and the new one exists.
+- `test_replaced_extract_is_deleted`: list the tables of `rich_twbx_path`, rewrite the `.twbx`, then set a different mtime with `os.utime` so the stamp always changes (also on filesystems with coarse mtimes), list again → the first extract file is gone and the new one exists.
 - `test_extracts_of_two_workbooks_get_own_folders`: two `.twbx` with the same entry name → two different extract paths, both existing.
 - The existing retry tests still pass (`log_dir` present).
 
