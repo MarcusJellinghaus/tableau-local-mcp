@@ -61,9 +61,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 7: colour checks of `tableau_set_axis` and `tableau_apply_theme` — [step_7.md](./steps/step_7.md)
 
-- [ ] Implementation (tests + production code)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (tests + production code)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 8: mark types — [step_8.md](./steps/step_8.md)
 

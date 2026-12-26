@@ -117,19 +117,27 @@ def _set_fixed_size(
 
 
 _COLOR = re.compile(r"#[0-9A-Fa-f]{6}")
+_COLOR_ALPHA = re.compile(r"#[0-9A-Fa-f]{6}(?:[0-9A-Fa-f]{2})?")
 _STYLE_TAG = re.compile(r"(</?[bi]>)")
 
 
-def _check_color(value: str) -> str:
-    """Check that ``value`` is a ``#RRGGBB`` colour.
+def _check_color(value: str, alpha: bool = False) -> str:
+    """Check that ``value`` is a ``#RRGGBB`` colour, or with ``alpha`` also ``#AARRGGBB``.
+
+    Only tools that document ``#AARRGGBB`` pass ``alpha=True``.
 
     Returns:
         ``value`` unchanged.
 
     Raises:
-        ValueError: If ``value`` is not ``#RRGGBB``.
+        ValueError: If ``value`` is not ``#RRGGBB`` (with ``alpha``: nor ``#AARRGGBB``).
     """
-    if not _COLOR.fullmatch(value):
+    if alpha:
+        if not _COLOR_ALPHA.fullmatch(value):
+            raise ValueError(
+                f"Color '{value}' must be #RRGGBB or #AARRGGBB, such as '#FF0000'."
+            )
+    elif not _COLOR.fullmatch(value):
         raise ValueError(f"Color '{value}' must be #RRGGBB, such as '#FF0000'.")
     return value
 

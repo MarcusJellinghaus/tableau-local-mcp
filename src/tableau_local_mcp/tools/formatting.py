@@ -132,7 +132,9 @@ class SetAxisInput(BaseModel):
     )
     hide_axis: bool | None = Field(default=None, description="Hide the entire axis")
     hide_gridlines: bool | None = Field(default=None, description="Hide gridlines")
-    tick_color: str | None = Field(default=None, description="Tick mark color (hex)")
+    tick_color: str | None = Field(
+        default=None, description="Tick mark color (#RRGGBB)"
+    )
 
 
 def _set_format(
@@ -219,6 +221,11 @@ async def tableau_set_axis(params: SetAxisInput) -> str:
         Markdown list of the changes, or a one-line message when nothing changed or on error.
     """
     try:
+        if params.tick_color:
+            try:
+                _check_color(params.tick_color)
+            except ValueError as e:
+                return f"Error: {e}"
         formats: list[tuple[str, str]] = []
         changes: list[str] = []
         if params.title is not None:

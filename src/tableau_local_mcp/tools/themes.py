@@ -5,6 +5,7 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
+from tableau_local_mcp.dashboard_xml import _check_color
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 
 
@@ -37,19 +38,19 @@ class ApplyThemeInput(BaseModel):
     # -- Colours --
     background_color: str | None = Field(
         default=None,
-        description="Worksheet/pane/cell background (#hex, e.g. '#0B0D17'). Use #AARRGGBB for transparency.",
+        description="Worksheet/pane/cell background, #RRGGBB or #AARRGGBB (e.g. '#0B0D17'). Use #AARRGGBB for transparency.",
     )
     text_color: str | None = Field(
         default=None,
-        description="Default text colour for data cells/labels (#hex, e.g. '#CCCCCC').",
+        description="Default text colour for data cells/labels, #RRGGBB or #AARRGGBB (e.g. '#CCCCCC').",
     )
     header_font_color: str | None = Field(
         default=None,
-        description="Header text colour (#hex, e.g. '#FFFFFF').",
+        description="Header text colour, #RRGGBB or #AARRGGBB (e.g. '#FFFFFF').",
     )
     dashboard_background_color: str | None = Field(
         default=None,
-        description="Dashboard outer background (#hex, e.g. '#15151A').",
+        description="Dashboard outer background, #RRGGBB or #AARRGGBB (e.g. '#15151A').",
     )
 
     # -- Fonts --
@@ -65,7 +66,7 @@ class ApplyThemeInput(BaseModel):
     # -- Borders & gridlines --
     border_color: str | None = Field(
         default=None,
-        description="Border/gridline colour, or '#00000000' to hide (#hex).",
+        description="Border/gridline colour, #RRGGBB or #AARRGGBB; '#00000000' hides it.",
     )
     hide_gridlines: bool = Field(
         default=False,
@@ -75,13 +76,13 @@ class ApplyThemeInput(BaseModel):
     # -- Row banding --
     row_band_color: str | None = Field(
         default=None,
-        description="Alternating row band colour for crosstabs (#hex, e.g. '#151828').",
+        description="Alternating row band colour for crosstabs, #RRGGBB or #AARRGGBB (e.g. '#151828').",
     )
 
     # -- Mark colours --
     mark_color: str | None = Field(
         default=None,
-        description="Default mark colour (#hex, e.g. '#00D2D3').",
+        description="Default mark colour, #RRGGBB or #AARRGGBB (e.g. '#00D2D3').",
     )
     mark_palette: str | None = Field(
         default=None,
@@ -171,6 +172,22 @@ async def tableau_apply_theme(params: ApplyThemeInput) -> str:
         )
         if not any(settings) and not params.hide_gridlines:
             return "No theme properties were provided."
+
+        colors = (
+            params.background_color,
+            params.text_color,
+            params.header_font_color,
+            params.dashboard_background_color,
+            params.border_color,
+            params.row_band_color,
+            params.mark_color,
+        )
+        try:
+            for color in colors:
+                if color:
+                    _check_color(color, alpha=True)
+        except ValueError as e:
+            return f"Error: {e}"
 
         ws_names_str = ", ".join(ws.get("name", "?") for ws in target_ws)
 

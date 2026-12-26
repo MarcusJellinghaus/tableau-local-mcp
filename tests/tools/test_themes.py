@@ -114,6 +114,39 @@ def test_errors_change_nothing(workbook: Path, kwargs: dict[str, Any]) -> None:
     assert _dump(workbook) == before
 
 
+@pytest.mark.parametrize(
+    ("kwargs", "value"),
+    [
+        pytest.param({"row_band_color": "red"}, "red", id="row-band-named"),
+        pytest.param({"mark_color": "zz"}, "zz", id="mark-not-hex"),
+    ],
+)
+def test_invalid_colour_is_an_error_and_purges_nothing(
+    workbook: Path, kwargs: dict[str, Any], value: str
+) -> None:
+    _apply(workbook, background_color="#111111")
+    before = _dump(workbook)
+    reply = _apply(workbook, background_color="#333333", **kwargs)
+    assert reply == (
+        f"Error: Color '{value}' must be #RRGGBB or #AARRGGBB, such as '#FF0000'."
+    )
+    assert _dump(workbook) == before
+
+
+def test_transparent_border_is_accepted(workbook: Path) -> None:
+    reply = _apply(workbook, border_color="#00000000")
+    assert "Borders → #00000000" in reply
+    ws = _root(workbook).find(".//worksheet[@name='Sheet 1']")
+    assert ws is not None
+    assert (
+        ws.find(
+            "table/style/style-rule[@element='cell']/format[@attr='border-color']"
+            "[@value='#00000000']"
+        )
+        is not None
+    )
+
+
 def test_dashboard_name_without_colour_is_ignored(workbook: Path) -> None:
     _dashboard(workbook, "Dash")
     before = _dump(workbook)

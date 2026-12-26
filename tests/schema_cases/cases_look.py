@@ -5,6 +5,7 @@ from schema_cases.schema_case import Case
 from tableau_local_mcp.tools import (
     encodings,
     formatting,
+    themes,
     worksheets_manage,
     worksheets_modify,
 )
@@ -153,5 +154,45 @@ CASES = [
             ),
         )
         for option, value, element, attr, expected, scope in _WORKSHEET_FORMATS
+    ),
+    Case(
+        "set_axis-tick_color",
+        formatting.tableau_set_axis,
+        formatting.SetAxisInput,
+        {"worksheet_name": "Sheet 1", "tick_color": "#112233"},
+        xpath=(
+            f"{_SHEET_1_STYLE}/style-rule[@element='axis']"
+            "/format[@attr='tick-color'][@value='#112233']"
+        ),
+    ),
+    Case(
+        "set_axis-title",
+        formatting.tableau_set_axis,
+        formatting.SetAxisInput,
+        {"worksheet_name": "Sheet 1", "field_name": "Amount", "title": "Revenue"},
+        xpath=(
+            f"{_SHEET_1_STYLE}/style-rule[@element='axis']/format[@attr='title']"
+            "[@field='[federated.sales].[sum:Amount:qk]'][@scope='cols'][@value='Revenue']"
+        ),
+    ),
+    Case(
+        "apply_theme-background_color",
+        themes.tableau_apply_theme,
+        themes.ApplyThemeInput,
+        {"theme_name": "Dark", "background_color": "#0B0D17"},
+        xpath=(
+            f"{_SHEET_1_STYLE}/style-rule[@element='pane']"
+            "/format[@attr='background-color'][@value='#0B0D17'][not(@data-class)]"
+        ),
+    ),
+    Case(
+        "apply_theme-row_band_color",
+        themes.tableau_apply_theme,
+        themes.ApplyThemeInput,
+        {"theme_name": "Banded", "row_band_color": "#151828"},
+        xpath=(
+            f"{_SHEET_1_STYLE}/style-rule[@element='pane']"
+            "/format[@attr='band-color'][@value='#151828'][@scope='rows']"
+        ),
     ),
 ]

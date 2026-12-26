@@ -207,6 +207,13 @@ def test_no_settings_change_nothing(workbook: Path) -> None:
     assert _dump(workbook) == before
 
 
+def test_named_tick_colour_is_an_error(workbook: Path) -> None:
+    before = _dump(workbook)
+    reply = _set_axis(workbook, title="T", tick_color="blue")
+    assert reply == "Error: Color 'blue' must be #RRGGBB, such as '#FF0000'."
+    assert _dump(workbook) == before
+
+
 def _set_format(path: Path, **kwargs: Any) -> str:
     params = SetWorksheetFormatInput.model_validate(
         {"filepath": str(path), "worksheet_name": "Sheet 1", **kwargs}
