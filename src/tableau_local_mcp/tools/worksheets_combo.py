@@ -1,12 +1,28 @@
 """MCP tool that creates a dual-axis combo chart worksheet."""
 
+from typing import Any
+
 from lxml import etree
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
+from tableau_local_mcp.dashboard_xml import _check_color
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
-from tableau_local_mcp.xml_helpers import _find_datasource, _resolve_field_full
+from tableau_local_mcp.worksheet_xml import (
+    _add_dependencies,
+    _mark_class,
+    _new_uuid,
+    _worksheet_window,
+)
+from tableau_local_mcp.xml_helpers import (
+    _WORKBOOK_ORDER,
+    _build_shelf,
+    _find_datasource,
+    _insert_in_order,
+    _resolve_field_full,
+    _table_style_rule,
+)
 
 
 class CreateComboChartInput(BaseModel):
@@ -26,21 +42,41 @@ class CreateComboChartInput(BaseModel):
     )
     measure_1: str = Field(..., description="First measure field (e.g., 'Sales')")
     measure_1_mark: str = Field(
-        default="Bar", description="Mark type for first measure (e.g., 'Bar', 'Line')"
+        default="Bar",
+        description=(
+            "Mark type for first measure: Automatic, Bar, Line, Area, Circle, Square, "
+            "Shape, Pie, Gantt Bar, Text, Map, Polygon, Density"
+        ),
     )
     measure_1_color: str | None = Field(
-        default=None, description="Hex color for first measure"
+        default=None, description="#RRGGBB colour for first measure"
     )
     measure_2: str = Field(..., description="Second measure field (e.g., 'Profit')")
     measure_2_mark: str = Field(
-        default="Line", description="Mark type for second measure"
+        default="Line", description="Mark type for second measure, as for the first"
     )
     measure_2_color: str | None = Field(
-        default=None, description="Hex color for second measure"
+        default=None, description="#RRGGBB colour for second measure"
     )
     synchronize_axes: bool = Field(
         default=True, description="Whether to synchronize the two measure axes"
     )
+
+
+def _measure_pane(
+    panes: etree._Element, pane_id: str, ref: str, mark_class: str, color: str | None
+) -> None:
+    """Add the pane of one measure: its axis, mark class and, if given, mark colour."""
+    pane = etree.SubElement(panes, "pane")
+    pane.set("id", pane_id)
+    pane.set("selection-relaxation-option", "selection-relaxation-allow")
+    pane.set("y-axis-name", ref)
+    etree.SubElement(etree.SubElement(pane, "view"), "breakdown", value="auto")
+    etree.SubElement(pane, "mark", {"class": mark_class})
+    if color:
+        rule = etree.SubElement(etree.SubElement(pane, "style"), "style-rule")
+        rule.set("element", "mark")
+        etree.SubElement(rule, "format", attr="mark-color", value=color)
 
 
 @mcp.tool(
@@ -52,8 +88,9 @@ class CreateComboChartInput(BaseModel):
 async def tableau_create_combo_chart(params: CreateComboChartInput) -> str:
     """Create a new dual-axis combo chart worksheet.
 
-    This constructs a worksheet with two measures on the rows shelf,
-    configured as a dual axis, with independent mark types and colors.
+    Both measures go on the rows shelf, folded into a dual axis (synchronized when
+    synchronize_axes is set); each measure gets its own pane with its mark type and
+    optional #RRGGBB colour. The dimensions go on the columns shelf.
 
     Returns:
         Markdown summary of the new worksheet, or a one-line error message.
@@ -62,111 +99,80 @@ async def tableau_create_combo_chart(params: CreateComboChartInput) -> str:
         tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
-        ds, ds_caption = _find_datasource(tree, params.datasource_name)
+        ds, _ = _find_datasource(tree, params.datasource_name)
         ds_name = ds.get("name", "")
 
-        # Check worksheet name
         existing_names = [w.get("name", "") for w in root.findall(".//worksheet")]
         if params.worksheet_name in existing_names:
             return f"Error: Worksheet '{params.worksheet_name}' already exists."
 
-        ws = etree.Element("worksheet", name=params.worksheet_name)
-        worksheets_parent = root.find("worksheets")
-        if worksheets_parent is None:
-            worksheets_parent = etree.SubElement(root, "worksheets")
-        worksheets_parent.append(ws)
-        etree.SubElement(ws, "datasource-dependencies", datasource=ds_name)
-
-        table = etree.SubElement(ws, "table")
-        view = etree.SubElement(table, "view")
-        datasources_view = etree.SubElement(view, "datasources")
-        etree.SubElement(
-            datasources_view, "datasource", caption=ds_caption, name=ds_name
-        )
-
-        # Resolve fields
-        dim_refs = []
+        dims: list[dict[str, Any]] = []
         for dim in params.dimensions:
             fd = _resolve_field_full(dim, ds, ds_name)
             if not fd:
                 return f"Error: Dimension field '{dim}' could not be resolved."
-            dim_refs.append(fd["qualified_name"])
+            dims.append(fd)
 
         m1 = _resolve_field_full(params.measure_1, ds, ds_name)
         if not m1:
             return f"Error: Measure '{params.measure_1}' could not be resolved."
-
         m2 = _resolve_field_full(params.measure_2, ds, ds_name)
         if not m2:
             return f"Error: Measure '{params.measure_2}' could not be resolved."
 
-        # Setup Panes (Dual Axis = 2 panes)
-        panes = etree.SubElement(table, "panes")
+        try:
+            mark_1 = _mark_class(params.measure_1_mark)
+            mark_2 = _mark_class(params.measure_2_mark)
+            for color in (params.measure_1_color, params.measure_2_color):
+                if color:
+                    _check_color(color)
+        except ValueError as e:
+            return f"Error: {e}"
 
-        # Pane 1 (Primary axis)
-        pane1 = etree.SubElement(
-            panes, "pane", {"selection-relaxation-option": "selection-relaxation-allow"}
+        worksheets = root.find("worksheets")
+        if worksheets is None:
+            worksheets = _insert_in_order(root, "worksheets", _WORKBOOK_ORDER)
+        ws = etree.SubElement(
+            worksheets,
+            "worksheet",
+            nsmap={"user": "http://www.tableausoftware.com/xml/user"},
         )
-        etree.SubElement(pane1, "view")
-        etree.SubElement(pane1, "mark", {"class": params.measure_1_mark})
+        ws.set("name", params.worksheet_name)
+        table = etree.SubElement(ws, "table")
+        view = etree.SubElement(table, "view")
+        _add_dependencies(view, ds, [*dims, m1, m2])
+        etree.SubElement(view, "aggregation", value="true")
 
-        # Pane 2 (Secondary axis)
-        pane2 = etree.SubElement(
-            panes,
-            "pane",
-            {
-                "id": "1",
-                "selection-relaxation-option": "selection-relaxation-allow",
-                "y-axis-name": m2["qualified_name"],
-            },
-        )
-        etree.SubElement(pane2, "view")
-        etree.SubElement(pane2, "mark", {"class": params.measure_2_mark})
+        m1_ref = m1["qualified_ref"]
+        m2_ref = m2["qualified_ref"]
 
-        # Style rule for colors
-        style = etree.SubElement(ws, "style")
-        if params.measure_1_color or params.measure_2_color:
-            rule_mark = etree.SubElement(style, "style-rule", {"element": "mark"})
-            if params.measure_1_color:
-                etree.SubElement(
-                    rule_mark,
-                    "format",
-                    {"attr": "mark-color", "value": params.measure_1_color, "id": "0"},
-                )
-            if params.measure_2_color:
-                etree.SubElement(
-                    rule_mark,
-                    "format",
-                    {"attr": "mark-color", "value": params.measure_2_color, "id": "1"},
-                )
-
-        # Rows and Cols
-        rows = etree.SubElement(table, "rows")
-        rows.text = f"{m1['qualified_name']}, {m2['qualified_name']}"
-
-        cols = etree.SubElement(table, "cols")
-        if dim_refs:
-            cols.text = ", ".join(dim_refs)
-
-        # Synchronization
+        # Dual axis: the second measure's axis folds onto the first one
+        space = etree.SubElement(_table_style_rule(table, "axis"), "encoding")
+        space.set("attr", "space")
+        space.set("class", "0")
+        space.set("field", m2_ref)
+        space.set("field-type", "quantitative")
+        space.set("fold", "true")
+        space.set("scope", "rows")
         if params.synchronize_axes:
-            # Add a style-rule for axes synchronization instead of table-level format if using multiple measures
-            rule_axis = etree.SubElement(style, "style-rule", {"element": "axis"})
-            etree.SubElement(
-                rule_axis, "format", {"attr": "sync-axes", "value": "true"}
-            )
+            space.set("synchronized", "true")
+        space.set("type", "space")
 
-        # Window
-        windows_parent = root.find("windows")
-        if windows_parent is None:
-            windows_parent = etree.SubElement(root, "windows")
-        win = etree.SubElement(
-            windows_parent,
-            "window",
-            {"class": "worksheet", "name": params.worksheet_name},
+        panes = etree.SubElement(table, "panes")
+        pane = etree.SubElement(panes, "pane")
+        pane.set("selection-relaxation-option", "selection-relaxation-allow")
+        etree.SubElement(etree.SubElement(pane, "view"), "breakdown", value="auto")
+        etree.SubElement(pane, "mark", {"class": "Automatic"})
+        _measure_pane(panes, "1", m1_ref, mark_1, params.measure_1_color)
+        _measure_pane(panes, "2", m2_ref, mark_2, params.measure_2_color)
+
+        etree.SubElement(table, "rows").text = f"({m1_ref} + {m2_ref})"
+        etree.SubElement(table, "cols").text = (
+            _build_shelf([d["qualified_ref"] for d in dims]) or None
         )
-        win_viewpoints = etree.SubElement(win, "viewpoints")
-        etree.SubElement(win_viewpoints, "viewpoint", {"name": m1["qualified_name"]})
+
+        etree.SubElement(ws, "simple-id").set("uuid", _new_uuid())
+        _worksheet_window(root, params.worksheet_name, hidden=False)
 
         _store_workbook(params.filepath, tree)
         return (

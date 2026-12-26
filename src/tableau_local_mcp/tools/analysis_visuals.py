@@ -77,8 +77,14 @@ def _analyze_worksheet(ws: etree._Element) -> dict[str, Any]:
             mark_types.add(mc.get("class", "automatic"))
     info["mark_type"] = list(mark_types) if mark_types else ["automatic"]
 
-    if len(panes) > 1:
+    # A dual axis folds one measure's axis onto the other; panes alone are separate axes
+    dual_axis = table.find(
+        "style/style-rule[@element='axis']/encoding[@attr='space'][@fold='true']"
+    )
+    if dual_axis is not None:
         info["dual_axis"] = True
+    elif len(panes) > 1:
+        info["multiple_panes"] = True
 
     # --- Encodings (color, size, shape, label, detail, tooltip, path) ---
     encodings: dict[str, Any] = {}
@@ -328,6 +334,8 @@ def _format_visual_analysis(analysis: dict[str, Any]) -> str:
 
         if ws.get("dual_axis"):
             lines.append("**Dual Axis Detected**")
+        elif ws.get("multiple_panes"):
+            lines.append("**Multiple panes (separate axes)**")
 
         if ws.get("totals"):
             lines.append(f"**Totals:** {', '.join(ws['totals'])}")

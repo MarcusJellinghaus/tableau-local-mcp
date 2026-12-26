@@ -20,6 +20,10 @@ from tableau_local_mcp.tools.encodings import (
     tableau_add_encoding,
     tableau_set_color_palette,
 )
+from tableau_local_mcp.tools.worksheets_combo import (
+    CreateComboChartInput,
+    tableau_create_combo_chart,
+)
 
 IMAGE_URL = "https://example.com/logo.png"
 WEB_URL = "https://example.com/page"
@@ -153,3 +157,49 @@ def test_reports_palette_of_set_color_palette(
 
     assert "**color_palettes:**" in reply, reply
     assert reported in reply.split("**color_palettes:**", 1)[1], reply
+
+
+def test_combo_chart_is_a_dual_axis(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    path = write_twb(BASE_TWB)
+    reply = run_tool(
+        tableau_create_combo_chart,
+        CreateComboChartInput,
+        filepath=str(path),
+        worksheet_name="Combo",
+        dimensions=["Order Date"],
+        measure_1="Amount",
+        measure_2="Profit Ratio",
+    )
+    assert not reply.startswith("Error"), reply
+
+    reply = run_tool(
+        tableau_analyze_visuals,
+        AnalyzeVisualsInput,
+        filepath=str(path),
+        worksheet_name="Combo",
+    )
+
+    assert "**Dual Axis Detected**" in reply, reply
+    assert "Multiple panes" not in reply
+
+
+def test_two_panes_without_fold_are_separate_axes(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    two_panes = (
+        "<panes><pane><mark class='Bar' /></pane>"
+        "<pane id='1'><mark class='Line' /></pane></panes>"
+    )
+    path = write_twb(_TWB.replace("<rows>", two_panes + "<rows>", 1))
+
+    reply = run_tool(
+        tableau_analyze_visuals,
+        AnalyzeVisualsInput,
+        filepath=str(path),
+        worksheet_name="Sheet 1",
+    )
+
+    assert "**Multiple panes (separate axes)**" in reply, reply
+    assert "Dual Axis" not in reply

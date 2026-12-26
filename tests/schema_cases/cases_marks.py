@@ -2,7 +2,12 @@
 
 from schema_cases.schema_case import Case
 
-from tableau_local_mcp.tools import encodings, worksheets_create, worksheets_modify
+from tableau_local_mcp.tools import (
+    encodings,
+    worksheets_combo,
+    worksheets_create,
+    worksheets_modify,
+)
 
 _SHEET_2_ENCODINGS = "//worksheet[@name='Sheet 2']//pane/encodings"
 
@@ -161,6 +166,43 @@ _PALETTE_CASES = [
 ]
 
 
+_COMBO_ARGS = {
+    "worksheet_name": "Combo",
+    "dimensions": ["Order Date"],
+    "measure_1": "Amount",
+    "measure_1_mark": "Bar",
+    "measure_1_color": "#4e79a7",
+    "measure_2": "Profit Ratio",
+    "measure_2_mark": "Line",
+}
+
+_COMBO_SPACE = (
+    "//worksheet[@name='Combo']/table/style/style-rule[@element='axis']"
+    "/encoding[@attr='space'][@fold='true']"
+    "[@field='[federated.sales].[usr:Calculation_1:qk]']"
+)
+
+_COMBO_CASES = [
+    Case(
+        "create_combo_chart-synchronized",
+        worksheets_combo.tableau_create_combo_chart,
+        worksheets_combo.CreateComboChartInput,
+        _COMBO_ARGS,
+        xpath=f"{_COMBO_SPACE}[@synchronized='true'] and "
+        "//worksheet[@name='Combo']/table/panes"
+        "/pane[@id='1'][mark[@class='Bar']]/style/style-rule[@element='mark']"
+        "/format[@attr='mark-color'][@value='#4e79a7']",
+    ),
+    Case(
+        "create_combo_chart-not_synchronized",
+        worksheets_combo.tableau_create_combo_chart,
+        worksheets_combo.CreateComboChartInput,
+        {**_COMBO_ARGS, "synchronize_axes": False},
+        xpath=f"{_COMBO_SPACE}[not(@synchronized)]",
+    ),
+]
+
+
 CASES = [
     Case(
         "create_worksheet-mark_gantt_bar",
@@ -210,4 +252,5 @@ CASES = [
     ),
     *_ENCODING_CASES,
     *_PALETTE_CASES,
+    *_COMBO_CASES,
 ]
