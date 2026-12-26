@@ -34,11 +34,14 @@ if named is None:                                       # <Amount>, <[Amount]>, 
     for ds in [own] + other non-Parameters datasources in document order (own skipped the second time):
         info = _resolve_field_full(inner, ds, name(ds));  if info: return f"<{info['qualified_ref']}>"
     return simple_name                                   # may be a Tableau placeholder
+info = _resolve_field_full(part, named, named.get("name", ""))
+if info is not None and not info["explicit"]:           # <[ds].[Amount]>: the same as <Amount>
+    return f"<{info['qualified_ref']}>"
 if named.get("name") == "Parameters" or _has_physical_fields(named):
     candidates = [part] + [q.name if chain reading else _escape_name(q.name) for q in _qualifier_readings(part)]
     # part is e.g. "[sum:Amount:qk]": its reading name is plain "Amount" -> "[Amount]"
     if no _match(_known_fields(named), c) for any c: raise ToolFailure(f"Unknown field {part} in datasource '{label}'.")
-return f"<{_escape_name(named.get('name', ''))}.{part}>"   # internal datasource name, field part as given
+return f"<{_escape_name(named.get('name', ''))}.{part}>"   # explicit prefix:name:suffix, sets, <local-name> fields: internal datasource name, field part as given
 ```
 
 ## HOW
@@ -61,6 +64,8 @@ The `run.text` of each segment, with every `<…>` replaced by the returned text
   `<[federated.a].[sum:Amount:qk]>`.
 - `<[Amount]>` resolves as today; `<Nope>` stays `<Nope>`.
 - `<[Plan].[sum:Amount:qk]>` → `<[federated.b].[sum:Amount:qk]>`.
+- `<[federated.a].[Amount]>` → `<[federated.a].[sum:Amount:qk]>`, the same as `<Amount>`
+  on `Sheet 1`.
 - `<[federated.a].[attr:Region:nk]>` is accepted unchanged (`attr:` has no derivation).
 - `<[nope].[sum:Amount:qk]>` → `Unknown datasource [nope] in [nope].[sum:Amount:qk].`;
   nothing written.
