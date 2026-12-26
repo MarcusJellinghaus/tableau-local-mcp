@@ -18,3 +18,22 @@ tasks
 
 applied
 applied
+
+## Round 2 — 2026-12-26
+
+**Findings**:
+
+Review done: no critical, high or medium findings. The changed tests pass (103 in the title, layout-tree and client files, plus 17 passed and 3 skipped in `tests/test_project_dir.py`).
+
+src/tableau_local_mcp/tools/worksheets_manage.py:399 — low — With `hide_title=True` or `False`, a whitespace-only `title_text` (e.g. `"  "`) counts as a text: it overwrites the kept title with a blank one and passes the font-options check. The issue's table says an empty text keeps the old one, and text zones in this branch treat blank text as empty. A `.strip()` check in the font check (line 382) and in `write` (line 399) would line it up.
+
+**Decisions**:
+
+tasks
+
+- In src/tableau_local_mcp/tools/worksheets_manage.py, treat a whitespace-only title_text (e.g. "  ") as empty, the same way text zones on this branch do. Apply a .strip() check both in the font-options check (around line 382) and in the write decision (around line 399), so a blank text keeps the existing title text and does not count as a given text. Add tests for hide_title=True and hide_title=False with title_text="  ". Each should check that the old title text is kept and that font options alone are handled the same way as for an empty text.
+
+**Changes**:
+
+applied
+applied
