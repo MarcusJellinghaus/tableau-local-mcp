@@ -2,12 +2,14 @@
 
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
+import pytest
 from lxml import etree
 
 from tableau_local_mcp import state
 from tableau_local_mcp.tools import filters_datasource as fd
-from tableau_local_mcp.workbook_io import _check_path
+from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 
 _TWB = """<?xml version='1.0' encoding='utf-8'?>
 <workbook version='18.1'>
@@ -138,6 +140,77 @@ def test_add_range_writes_min_and_max_children(
     assert filt.get("min") is None
     assert filt.get("max") is None
     assert [(child.tag, child.text) for child in filt] == [("min", "1"), ("max", "9")]
+
+
+_INCLUDE: dict[str, Any] = {"include_values": ["East"]}
+_EXCLUDE: dict[str, Any] = {"exclude_values": ["West"]}
+_MIN: dict[str, Any] = {"min_value": "1"}
+_MAX: dict[str, Any] = {"max_value": "9"}
+
+
+@pytest.mark.parametrize(
+    ("args", "names"),
+    [
+        (
+            {**_INCLUDE, **_EXCLUDE, **_MIN, **_MAX},
+            "include_values, exclude_values, min_value and max_value",
+        ),
+        ({**_EXCLUDE, **_MIN}, "exclude_values and min_value"),
+        ({**_EXCLUDE, **_MAX}, "exclude_values and max_value"),
+        ({**_INCLUDE, **_EXCLUDE}, "include_values and exclude_values"),
+        ({**_INCLUDE, **_MIN}, "include_values and min_value"),
+        ({**_INCLUDE, **_MAX}, "include_values and max_value"),
+    ],
+    ids=[
+        "all",
+        "exclude_min",
+        "exclude_max",
+        "include_exclude",
+        "include_min",
+        "include_max",
+    ],
+)
+def test_add_criteria_of_different_kinds_is_an_error_and_changes_nothing(
+    write_twb: Callable[[str], Path],
+    run_tool: Callable[..., str],
+    args: dict[str, Any],
+    names: str,
+) -> None:
+    path = write_twb(_TWB)
+    before = etree.tostring(_parse_workbook(str(path)))
+
+    reply = run_tool(
+        fd.tableau_add_datasource_filter,
+        fd.AddDatasourceFilterInput,
+        filepath=str(path),
+        field_name="Region",
+        **args,
+    )
+
+    assert reply == f"Error: {names} can't be combined; give only one kind."
+    assert etree.tostring(state.context.workbooks[_check_path(str(path))]) == before
+
+
+def test_add_empty_criteria_count_as_not_given(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    path = write_twb(_TWB)
+    reply = run_tool(
+        fd.tableau_add_datasource_filter,
+        fd.AddDatasourceFilterInput,
+        filepath=str(path),
+        field_name="Region",
+        include_values=["East"],
+        exclude_values=[],
+        min_value="",
+    )
+
+    assert not reply.startswith("Error"), reply
+    (filt,) = _ds(path).findall("filter")
+    assert filt.get("class") == "categorical"
+    (outer,) = filt.findall("groupfilter")
+    enumeration = outer.get("{http://www.tableausoftware.com/xml/user}ui-enumeration")
+    assert enumeration == "inclusive"
 
 
 def test_remove_without_datasource_name_is_ambiguous_and_keeps_filters(
