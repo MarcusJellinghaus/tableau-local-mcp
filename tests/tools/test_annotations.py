@@ -153,6 +153,11 @@ def _remove_panes(path: Path) -> None:
         pytest.param(None, {"formula": "custom"}, id="custom-without-value"),
         pytest.param(None, {"axis_field": "X"}, id="unknown-field"),
         pytest.param(_remove_panes, {}, id="no-pane"),
+        pytest.param(None, {"scope": "table"}, id="unknown-scope"),
+        pytest.param(None, {"label_type": "label"}, id="unknown-label-type"),
+        pytest.param(None, {"line_color": "red"}, id="named-line-colour"),
+        pytest.param(None, {"fill_above": "#ff00"}, id="short-fill-above"),
+        pytest.param(None, {"fill_below": "blue"}, id="named-fill-below"),
     ],
 )
 def test_errors_change_nothing(
@@ -163,9 +168,46 @@ def test_errors_change_nothing(
     if prepare is not None:
         prepare(workbook)
     before = _dump(workbook)
-    reply = _add(workbook, line_color="#ff0000", **kwargs)
+    reply = _add(workbook, **{"line_color": "#ff0000", **kwargs})
     assert reply.startswith("Error: ")
     assert _dump(workbook) == before
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "message"),
+    [
+        pytest.param(
+            {"scope": "table"},
+            "Error: Unknown scope 'table'. Use one of: per-cell, per-pane, per-table.",
+            id="scope",
+        ),
+        pytest.param(
+            {"label_type": "label"},
+            "Error: Unknown label_type 'label'. "
+            "Use one of: automatic, computation, custom, none, value.",
+            id="label-type",
+        ),
+        pytest.param(
+            {"line_color": "red"},
+            "Error: Color 'red' must be #RRGGBB or #AARRGGBB, such as '#FF0000'.",
+            id="colour",
+        ),
+    ],
+)
+def test_error_names_the_accepted_values(
+    workbook: Path, kwargs: dict[str, Any], message: str
+) -> None:
+    assert _add(workbook, **kwargs) == message
+
+
+def test_transparent_fill_is_accepted(
+    workbook: Path, schema_errors: Callable[[Path], list[str]]
+) -> None:
+    reply = _add(workbook, fill_above="#00000000")
+    assert not reply.startswith("Error"), reply
+    formats = [(f.get("attr"), f.get("value")) for f in _refline_formats(workbook)]
+    assert formats == [("fill-above", "#00000000")]
+    assert schema_errors(workbook) == []
 
 
 def test_removed_id_is_reused_and_ids_stay_unique(workbook: Path) -> None:

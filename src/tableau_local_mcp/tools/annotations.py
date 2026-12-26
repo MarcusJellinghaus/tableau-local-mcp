@@ -5,6 +5,7 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
+from tableau_local_mcp.dashboard_xml import _check_color
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.xml_helpers import (
     _find_ws_datasource,
@@ -13,6 +14,8 @@ from tableau_local_mcp.xml_helpers import (
 )
 
 _FORMULAS = {"average", "median", "min", "max", "sum", "total", "custom"}
+_SCOPES = {"per-table", "per-pane", "per-cell"}
+_LABEL_TYPES = {"automatic", "custom", "value", "computation", "none"}
 # Children of <pane> that the schema places after <reference-line>.
 _AFTER_REFERENCE_LINES = ("customized-tooltip", "customized-label", "style")
 
@@ -40,24 +43,34 @@ class AddReferenceLineInput(BaseModel):
     )
     label_type: str = Field(
         default="automatic",
-        description="Label: 'automatic', 'custom', 'value', 'computation', 'none'",
+        description=(
+            "Label, one of: 'automatic', 'custom', 'value', 'computation', 'none'"
+        ),
     )
     label_text: str | None = Field(
         default=None, description="Custom label text (use <Value> for computed value)"
     )
     scope: str = Field(
-        default="per-table", description="Scope: 'per-table', 'per-pane', 'per-cell'"
+        default="per-table",
+        description="Scope, one of: 'per-table', 'per-pane', 'per-cell'",
     )
     line_color: str | None = Field(
-        default=None, description="Line color hex (e.g., '#ff0000')"
+        default=None,
+        description="Line color, #RRGGBB or #AARRGGBB (e.g., '#ff0000')",
     )
     fill_above: str | None = Field(
         default=None,
-        description="Fill color above line (hex). Use '#00000000' for transparent.",
+        description=(
+            "Fill color above line, #RRGGBB or #AARRGGBB. "
+            "Use '#00000000' for transparent."
+        ),
     )
     fill_below: str | None = Field(
         default=None,
-        description="Fill color below line (hex). Use '#00000000' for transparent.",
+        description=(
+            "Fill color below line, #RRGGBB or #AARRGGBB. "
+            "Use '#00000000' for transparent."
+        ),
     )
     datasource_name: str | None = Field(
         default=None, description="Datasource name (auto-detects)"
@@ -96,6 +109,21 @@ async def tableau_add_reference_line(params: AddReferenceLineInput) -> str:
             )
         if params.formula == "custom" and params.custom_value is None:
             return "Error: Formula 'custom' needs custom_value."
+        for value, allowed, name in (
+            (params.scope, _SCOPES, "scope"),
+            (params.label_type, _LABEL_TYPES, "label_type"),
+        ):
+            if value not in allowed:
+                return (
+                    f"Error: Unknown {name} '{value}'. "
+                    f"Use one of: {', '.join(sorted(allowed))}."
+                )
+        try:
+            for colour in (params.line_color, params.fill_above, params.fill_below):
+                if colour:
+                    _check_color(colour, alpha=True)
+        except ValueError as e:
+            return f"Error: {e}"
 
         table = ws.find(".//table")
         if table is None:

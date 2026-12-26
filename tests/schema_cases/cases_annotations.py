@@ -1,10 +1,10 @@
-"""Schema cases of the tools that add text to a worksheet's panes: tooltips."""
+"""Schema cases of the tools that add to a worksheet's panes: tooltips, reference lines."""
 
 from collections.abc import Callable
 
 from schema_cases.schema_case import Case
 
-from tableau_local_mcp.tools import tooltips
+from tableau_local_mcp.tools import annotations, tooltips
 
 _TOOLTIP_LINES = [
     {
@@ -74,5 +74,48 @@ CASES = [
         "//worksheet[@name='Sheet 2']/table/panes[count(pane)=1]"
         "/pane[mark][customized-tooltip]",
         prepare=_empty_panes_of_sheet_2,
+    ),
+    Case(
+        "add_reference_line-per_pane_value_colours",
+        annotations.tableau_add_reference_line,
+        annotations.AddReferenceLineInput,
+        {
+            "worksheet_name": "Sheet 1",
+            "axis_field": "Amount",
+            "scope": "per-pane",
+            "label_type": "value",
+            "line_color": "#FF0000",
+            "fill_above": "#00000000",
+            "fill_below": "#0000FF",
+        },
+        xpath=(
+            _SHEET_PANE.format("Sheet 1")
+            + "/reference-line[@id='refline0'][@scope='per-pane'][@label-type='value']"
+            "/ancestor::table/style/style-rule[@element='refline']"
+            "[format[@attr='stroke-color'][@id='refline0'][@value='#FF0000']]"
+            "[format[@attr='fill-above'][@id='refline0'][@value='#00000000']]"
+            "[format[@attr='fill-below'][@id='refline0'][@value='#0000FF']]"
+        ),
+    ),
+    Case(
+        "remove_reference_line-by_id",
+        annotations.tableau_remove_reference_line,
+        annotations.RemoveReferenceLineInput,
+        {"worksheet_name": "Sheet 1", "refline_id": "refline0"},
+        xpath=(
+            "//worksheet[@name='Sheet 1'][not(.//reference-line)]"
+            "[not(.//style-rule[@element='refline']/format)]"
+        ),
+        setup=(
+            (
+                annotations.tableau_add_reference_line,
+                annotations.AddReferenceLineInput,
+                {
+                    "worksheet_name": "Sheet 1",
+                    "axis_field": "Amount",
+                    "line_color": "#FF0000",
+                },
+            ),
+        ),
     ),
 ]
