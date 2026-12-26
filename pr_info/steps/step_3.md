@@ -46,7 +46,7 @@ No change in return values.
   - Build a `.twbx` with fixed `ZipInfo`s: `sales.twb` DEFLATED with `date_time=(2020, 1, 2, 3, 4, 6)` and a set `external_attr`; a second entry STORED; an archive comment.
   - Add a field and save.
   - Per entry: name order, `date_time`, `compress_type`, `external_attr` and entry comment are equal to the source. The archive comment is equal too.
-- New `test_same_content_gives_same_twbx_bytes`: two copies of one `.twbx` (different file names in `tmp_path`), the same edit on each, both saved → equal bytes.
+- New `test_same_content_gives_same_twbx_bytes`: two copies of one `.twbx` (different file names in `tmp_path`), the same edit on each, both saved → equal bytes. Before the second save, monkeypatch `time.localtime` to shift the time it is given by one hour: `zipfile` derives a written file's `date_time` from it, so today's code (`ZipFile.write` of a fresh temp file) stamps the two `.twb` entries differently and the test fails; copied `ZipInfo`s are not affected.
 - `test_failed_save_keeps_original_and_edits`:
   - The save no longer uses a temp folder. Drop the `tempfile.tempdir` set-up, the `"temp"` entry in `expected`, the `temp` folder assertion, and the stale comment about extracting.
   - The "build" trigger now patches `zipfile.ZipFile.writestr` to raise `OSError`.

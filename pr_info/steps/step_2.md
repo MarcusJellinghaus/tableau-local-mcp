@@ -6,8 +6,7 @@
 ## WHERE
 
 - `src/tableau_local_mcp/workbook_io.py`
-- `tests/test_project_dir.py`
-- `tests/test_save_workbook.py` (new test)
+- `tests/test_project_dir.py` (one test removed, one new)
 
 ## WHAT
 
@@ -43,7 +42,7 @@ with open(filepath, "rb") as f: return f.read()
 ## TESTS
 
 - `tests/test_project_dir.py`: delete `test_resolve_twb_path_keeps_crafted_entry_inside` and drop the `_resolve_twb_path` import. Nothing is extracted any more, so the risk it guarded is gone. `_crafted_archive` stays for the Hyper test.
-- `tests/test_save_workbook.py`: new `test_reading_twbx_leaves_no_temp_folder`. Point `tempfile.tempdir` at an empty `tmp_path / "temp"`, parse `twbx_path` with a read tool, and assert the folder is still empty.
+- `tests/test_project_dir.py`, in place of the deleted test: new `test_reading_twbx_leaves_no_temp_folder`. Point `tempfile.tempdir` at an empty `tmp_path / "temp"`, parse `twbx_path` with a read tool, and assert the folder is still empty.
 - Leave the "build" trigger of `test_failed_save_keeps_original_and_edits` for step 3; it still works here.
 
 Slow or integration tests: none.

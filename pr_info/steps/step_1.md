@@ -70,10 +70,14 @@ result = out + "\n"; if newline == "\r\n": replace "\n" by "\r\n" (attribute val
 
 ```
 indented = indent_copy(tree); data = serialize(indented, source_newline(source))
-reparsed = etree.parse(BytesIO(data), xml_parser())
-if c14n2(reparsed) != c14n2(indented): raise ValueError("... nothing was written, the edits are still in memory")
+try: reparsed = etree.parse(BytesIO(data), xml_parser())
+except etree.XMLSyntaxError as e: raise ValueError(<content-check message>) from e
+if c14n2(reparsed) != c14n2(indented): raise ValueError(<content-check message>)
 return data
 ```
+
+`<content-check message>`: one message for both cases ("... nothing was written, the edits are still in
+memory"), so malformed output fails the save with it, not with `Error saving workbook: XMLSyntaxError`.
 
 `c14n2` = `etree.tostring(tree, method="c14n2")`. It treats `text = ""` and `None` the same, which `_tree_hash` would not.
 
@@ -91,6 +95,8 @@ return data
 - New `SubElement` with no whitespace → indented on its own line.
 - Removing an element's only child → `<worksheets />`.
 - Content stays the same (c14n2 equal after a parse round trip) for: `&#13;&#10;` in a formula attribute; `'` `"` `<` `&` in attributes; CDATA; comments before the root; `<run> </run>` kept as one space; `<run>` holding only a line break kept; mixed content kept; `thumbnail` text kept as is.
-- Content check: patch `twb_writer.serialize` to drop a character → `workbook_bytes` raises `ValueError`.
+- Content check, parametrized over two patches of `twb_writer.serialize`; both → `workbook_bytes` raises `ValueError` with the content-check message:
+  - well-formed change: one character of an attribute value replaced (e.g. `formula='[A] * 2'` → `'[A] * 3'`);
+  - not well-formed: the output cut before the root's closing tag.
 
 Slow or integration tests: none.
