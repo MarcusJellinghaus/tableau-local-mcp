@@ -94,3 +94,21 @@ tasks
 
 applied
 applied
+
+## Round 5 — 2026-12-26
+
+**Findings**:
+
+pr_info/steps/summary.md:30 — high — CI's file-size gate (`mcp-coder check file-size --max-lines 600`, `.github/workflows/ci.yml:146`) applies on every commit, but the plan only checks the 600-line split in step 9. `field_uses.py` grows in steps 1–5 (the reading helpers, the place table, the scan, the special references, Measure Values and the indirect walk) and gets more fixes in steps 7–8. If it passes 600 lines earlier, every step from then until step 9 fails CI. The gate also counts test files: `tests/test_field_uses.py` (about 45 cases with inline XML over steps 1–5) and `tests/test_field_uses_places.py` (about 56 hand-built workbooks over steps 7–9) are likely to pass 600 lines too, and no step plans for that. Make the split a rule for whichever step crosses the limit, and say how each test file is split (for example one places test file per step 7/8/9).
+pr_info/steps/step_10.md:19 — medium — The measure list is added only to encoding entries. But `_measure_values` (step 4) also finds `[Multiple Values]` on rows and cols. With Measure Values on a shelf, `tableau_analyze_visuals` would still show the bare `[Multiple Values]`, so the issue's "lists the measures behind `Multiple Values`" is only partly met. Add the list after `[Multiple Values]` on rows and cols too, and add a TESTS case for it.
+
+**Decisions**:
+
+tasks
+
+- pr_info/steps/summary.md:30 — Make the 600-line file-size limit (CI `check file-size --max-lines 600`) a rule for every step, not just step 9. Any step that would push `src/tableau_local_mcp/field_uses.py`, `tests/test_field_uses.py` or `tests/test_field_uses_places.py` past 600 lines splits that file in the same commit. State the planned splits up front: one places test file per places step (sheet, datasource, dashboard/story/workbook); split `tests/test_field_uses.py` by topic (reading helpers, scan/special references, indirect walk) once it nears the limit; and name the module split for `field_uses.py` (e.g. the reading helpers and place table in their own module) so it can happen in whichever step crosses the limit.
+
+**Changes**:
+
+applied
+applied
