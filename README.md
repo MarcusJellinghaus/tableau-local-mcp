@@ -70,8 +70,8 @@ This MCP Server provides an extensive set of 79 tools, plus `tableau_query_hyper
 
 ### Organization & Formatting
 - `tableau_format_field`: Set the number or date format on a field in a datasource.
-- `tableau_add_alias`: Add aliases (renamed display values) to a dimension field.
-- `tableau_organize_folders`: Create or update a folder in a datasource to organize fields.
+- `tableau_add_alias`: Add, change or remove aliases (display names for values) of a field; existing aliases are kept.
+- `tableau_organize_folders`: Set the fields of a folder in a datasource; fields leave their old folder, hierarchies stay.
 - `tableau_hide_field`: Hide or unhide a field in the data pane.
 - `tableau_set_field_description`: Set or update the description/comment on a field.
 - `tableau_set_default_aggregation`: Set the default aggregation for a measure field.

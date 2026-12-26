@@ -53,6 +53,30 @@ class AddAliasInput(BaseModel):
         return v
 
 
+def _alias_key(value: str, datatype: str) -> str:
+    """Write an alias key the way Tableau does for the field's datatype.
+
+    Returns:
+        ``"value"`` for strings, ``#value#`` for dates, else the value as is.
+    """
+    if datatype == "string":
+        return f'"{value}"'
+    if datatype in ("date", "datetime"):
+        return f"#{value}#"
+    return value
+
+
+def _bare_key(key: str) -> str:
+    """Remove one surrounding pair of '"' or '#' so keys compare by value.
+
+    Returns:
+        The key without its surrounding pair, or unchanged if it has none.
+    """
+    if len(key) >= 2 and key[0] == key[-1] and key[0] in '"#':
+        return key[1:-1]
+    return key
+
+
 @mcp.tool(
     name="tableau_add_alias",
     annotations=ToolAnnotations(
@@ -64,7 +88,11 @@ class AddAliasInput(BaseModel):
     ),
 )
 async def tableau_add_alias(params: AddAliasInput) -> str:
-    """Add aliases (renamed display values) to a dimension field.
+    """Add, change or remove aliases (display names for values) of a field.
+
+    Existing aliases are kept; only the values given change. Giving a value
+    itself as its alias (North → North) removes that alias. Values are
+    matched exactly, so North → north sets an alias.
 
     Example: Rename 'Standard Class' to 'Standard', 'First Class' to 'Express'.
     Call tableau_save_workbook afterwards to persist.
@@ -86,25 +114,62 @@ async def tableau_add_alias(params: AddAliasInput) -> str:
                 f"'{ds_caption}'."
             )
 
-        old_aliases = target_col.find("aliases")
-        if old_aliases is not None:
-            target_col.remove(old_aliases)
+        if not params.aliases:
+            return "Error: No aliases given."
+        not_text = [str(k) for k, v in params.aliases.items() if not isinstance(v, str)]
+        if not_text:
+            return f"Error: Alias values must be text: {', '.join(not_text)}"
 
-        # The schema allows no 'enabled' attribute on a column's <aliases>
-        aliases_elem = etree.Element("aliases")
-        for original, alias in params.aliases.items():
-            alias_elem = etree.SubElement(aliases_elem, "alias")
-            alias_elem.set("key", f'"{original}"')
+        dtype = target_col.get("datatype", "string")
+        # An lxml element without children is falsy, so compare with None
+        aliases_elem = target_col.find("aliases")
+        if aliases_elem is None:
+            # The schema allows no 'enabled' attribute on a column's <aliases>
+            aliases_elem = _insert_after_last(
+                target_col, etree.Element("aliases"), _ALIASES_PRECEDING
+            )
+
+        set_: list[str] = []
+        removed: list[str] = []
+        absent: list[str] = []
+        for original, alias in ((str(k), v) for k, v in params.aliases.items()):
+            # Remove every entry of the value; the new one takes the first's place
+            matches = [
+                a
+                for a in aliases_elem.findall("alias")
+                if _bare_key(a.get("key", "")) == original
+            ]
+            pos = aliases_elem.index(matches[0]) if matches else len(aliases_elem)
+            for match in matches:
+                aliases_elem.remove(match)
+            if alias == original:
+                (removed if matches else absent).append(f"'{original}'")
+                continue
+            alias_elem = etree.Element("alias")
+            # Tableau writes key before value
+            alias_elem.set("key", _alias_key(original, dtype))
             alias_elem.set("value", alias)
-        _insert_after_last(target_col, aliases_elem, _ALIASES_PRECEDING)
+            aliases_elem.insert(pos, alias_elem)
+            set_.append(f"'{original}' → '{alias}'")
 
-        summary = ", ".join(f"'{k}' → '{v}'" for k, v in params.aliases.items())
+        if not aliases_elem.findall("alias"):
+            target_col.remove(aliases_elem)
+
         _store_workbook(params.filepath, tree)
+        lines = [
+            f"- **{label}:** {', '.join(items)}\n"
+            for label, items in (
+                ("Set", set_),
+                ("Removed", removed),
+                ("No alias to remove", absent),
+            )
+            if items
+        ]
         return (
-            f"Successfully added aliases to field in datasource '{ds_caption}':\n\n"
+            f"Successfully updated aliases in datasource '{ds_caption}':\n\n"
             f"- **Field:** {params.field_name}\n"
-            f"- **Aliases:** {summary}\n\n"
-            f"**Important:** Call `tableau_save_workbook` to persist."
+            + "".join(lines)
+            + "\n**Important:** Call `tableau_save_workbook` to persist."
         )
 
     except Exception as e:
@@ -174,9 +239,13 @@ class OrganizeFoldersInput(BaseModel):
     ),
 )
 async def tableau_organize_folders(params: OrganizeFoldersInput) -> str:
-    """Create or update a folder in a datasource to organize fields.
+    """Set the fields of a folder in a datasource, creating the folder if needed.
 
-    Fields placed in folders appear grouped in the data pane for cleaner navigation.
+    The list replaces the folder's fields: fields not given leave the folder,
+    and the reply names them; an empty list clears it. A field given here
+    leaves any other folder it was in, and the reply names that folder.
+    Hierarchies in the folder stay.
+
     Call tableau_save_workbook afterwards to persist.
 
     Args:
@@ -218,22 +287,52 @@ async def tableau_organize_folders(params: OrganizeFoldersInput) -> str:
             target_folder = etree.SubElement(folders_common, "folder")
             target_folder.set("name", params.folder_name)
             # Note: Tableau's <folder> inside <folders-common> does NOT use a 'role' attribute
-        else:
-            for item in target_folder.findall("folder-item"):
-                target_folder.remove(item)
 
-        for col in (c for c in cols if c is not None):
+        # Internal names, already bracketed; each field once, in the order given
+        new_names = list(
+            dict.fromkeys(c.get("name", "") for c in cols if c is not None)
+        )
+        display = {
+            c.get("name", ""): c.get("caption") or c.get("name", "").strip("[]")
+            for c in ds.iter("column")
+            if c.get("role")
+        }
+        left: list[str] = []
+        moved_from: dict[str, list[str]] = {}
+        # Only field entries are touched: hierarchies (drillpath) stay
+        for folder in folders_common.findall("folder"):
+            for item in folder.findall("folder-item[@type='field']"):
+                name = item.get("name", "")
+                shown = display.get(name, name.strip("[]"))
+                if folder is target_folder:
+                    folder.remove(item)
+                    if name not in new_names:
+                        left.append(shown)
+                elif name in new_names:
+                    folder.remove(item)
+                    moved_from.setdefault(folder.get("name", ""), []).append(shown)
+
+        for name in new_names:
             item = etree.SubElement(target_folder, "folder-item")
-            # The column's internal name, already bracketed
-            item.set("name", col.get("name", ""))
+            item.set("name", name)
             item.set("type", "field")
 
         _store_workbook(params.filepath, tree)
+        shown_fields = [display.get(n, n.strip("[]")) for n in new_names]
+        lines = [
+            f"- **Fields ({len(new_names)}):** {', '.join(shown_fields) or 'none'}\n"
+        ]
+        if left:
+            lines.append(f"- **No longer in this folder:** {', '.join(left)}\n")
+        lines.extend(
+            f"- **Moved from folder '{old}':** {', '.join(fields)}\n"
+            for old, fields in moved_from.items()
+        )
         return (
             f"Successfully organized folder in datasource '{ds_caption}':\n\n"
             f"- **Folder:** {params.folder_name}\n"
-            f"- **Fields ({len(params.field_names)}):** {', '.join(params.field_names)}\n\n"
-            f"**Important:** Call `tableau_save_workbook` to persist."
+            + "".join(lines)
+            + "\n**Important:** Call `tableau_save_workbook` to persist."
         )
 
     except Exception as e:
