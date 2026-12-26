@@ -19,3 +19,23 @@ tasks
 applied
 applied
 applied
+
+## Round 2 — 2026-12-26
+
+**Findings**:
+
+pr_info/steps/step_4.md:69 — medium — The issue says a window without a class matches neither kind and is left alone. That applies to rename, remove and duplicate, but only step 5 tests it, and only for remove. Add a test that a classless window named "Sheet 1" stays unchanged when the worksheet is renamed.
+pr_info/steps/step_7.md:40 — medium — Same gap for the dashboard tools: no test shows that a classless window named like the dashboard is left alone by dashboard rename and remove. The new `class == "dashboard"` condition in this step is what makes that true, so it needs a test.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_4.md (around line 69), add a test that a classless `<window>` named "Sheet 1" stays unchanged when the worksheet "Sheet 1" is renamed.
+- In pr_info/steps/step_7.md (around line 40), add tests that a classless `<window>` with the dashboard's name stays unchanged by dashboard rename and by dashboard remove. These tests cover the new `class == "dashboard"` condition.
+
+**Changes**:
+
+applied
+applied
+applied
