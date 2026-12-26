@@ -18,3 +18,22 @@ tasks
 applied
 applied
 applied
+
+## Round 2 — 2026-12-26
+
+**Findings**:
+
+`src/tableau_local_mcp/tools/sorts.py:114` — medium — `tableau_add_sort` now builds the sort reference from the `_find_column_in_ds` result. That function returns the first column whose caption or internal name matches, in column order. The old code used `_resolve_field_full`, which checks captions first, as the shelves do (#97). Case: field A has internal name `[Cost]`, and field B `[Calculation_9]` has the caption "Cost". The shelves write B for `Cost`, but the sort is written on A if A comes first. That breaks the "as the shelves write it" promise in the comment at lines 112-113. Fix: keep `_find_column_in_ds` as the gate that refuses the long form, but take the field from `_resolve_field_full(params.field_name, ds, ds_name)`, which no longer uses `strip("[]")`. No test covers a sort in this case. Found by reading the code, not run.
+
+**Decisions**:
+
+tasks
+
+- In src/tableau_local_mcp/tools/sorts.py around line 114, keep `_find_column_in_ds` as the gate that refuses an unknown long-form field. Build the sort reference from `_resolve_field_full(params.field_name, ds, ds_name)` so captions are checked first, the way the shelves resolve them. Example: one field has internal name `[Cost]` and another, `[Calculation_9]`, has the caption "Cost"; `Cost` must resolve to `[Calculation_9]` whatever the column order.
+- Add a test for `tableau_add_sort` in that case. The datasource has a field with internal name `[Cost]` listed before a field `[Calculation_9]` whose caption is "Cost". Assert that a sort on `Cost` references `[Calculation_9]`, the same field the shelves write.
+
+**Changes**:
+
+applied
+applied
+applied
