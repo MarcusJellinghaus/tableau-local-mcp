@@ -80,3 +80,24 @@ tasks
 
 applied
 applied
+
+## Round 4 — 2026-12-26
+
+**Findings**:
+
+pr_info/steps/step_10.md:22 — high — Step 10 misses `sets.py:385`: `tableau_remove_set` replies "Set '…' not found in datasource '…'." with no `Error` prefix, so the source scan can't find it. The issue says a named thing a remove tool can't find stays an error. Step 10 neither converts it nor adds an explicit test, yet its own client row (`tableau_remove_set` with an unknown set → `not found`) depends on it raising.
+pr_info/steps/step_10.md:17 — high — Two rows in `tests/test_failed_calls.py` fail only because of `except Exception` in `groups_bins.py`. `group` (`groups={"North": 1}`) raises `TypeError` at `for member_val in members`. `bin` (`bin_size=inf`, which passes `gt=0`) raises `OverflowError` at `int(params.bin_size)`. Once step 10 deletes those blocks, both exceptions reach the step 2 `_outcome` helper, which only catches `ToolFailure`, so both rows fail. Step 10 needs input checks that raise `ToolFailure`: every group's members must be a list of text, and `bin_size` must be finite. It also needs an explicit test for each.
+pr_info/steps/summary.md:155 — medium — The routine deletes every `except Exception` block but says nothing about failure tests whose only failure path today is that catch-all: a user-input error that surfaces as `TypeError` or `OverflowError`. The rule should be: add an explicit check that raises `ToolFailure` for such user-input errors. Don't make the test expect the raw exception.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_10.md, add `sets.py:385`, the reply from `tableau_remove_set` "Set '…' not found in datasource '…'.", to the failures that must raise `ToolFailure`, and add an explicit test for it. The source scan misses it because it has no `Error` prefix, and the step's own client row depends on it.
+- In pr_info/steps/step_10.md, add input checks to `groups_bins.py` that raise `ToolFailure` before the `except Exception` blocks are deleted. Every group's members must be a list of text, which covers the `groups={"North": 1}` `TypeError`. `bin_size` must be finite, which covers the `bin_size=inf` `OverflowError`. Add an explicit test for each so the `group` and `bin` rows in `tests/test_failed_calls.py` keep passing through `_outcome`.
+
+**Changes**:
+
+applied
+applied
+applied
