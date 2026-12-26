@@ -45,3 +45,17 @@ tasks
 applied
 applied
 applied
+
+## Round 3 — 2026-12-26
+
+**Findings**:
+
+src/tableau_local_mcp/tools/sets.py:182 — medium — `tableau_add_set` removes duplicates by raw input and writes each member as given, but `tableau_modify_set` cleans its inputs first (strips blanks, outer `"`/`#` and `\"` via `_values`). So `["East", " East"]` gives two members, and `'"East"'` on a text field is written as `""East""`. Both tools are supposed to share how members are written. Using `_values(params.members)` here would make `tableau_add_set` match `tableau_modify_set`.
+
+**Decisions**:
+
+dismiss
+
+**Changes**:
+
+dismiss
