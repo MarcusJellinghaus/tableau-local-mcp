@@ -23,6 +23,31 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ## Tasks
 
-<!-- Tasks populated from pr_info/steps/ by prepare_task_tracker -->
+### Step 1: `tableau_convert_field_role` sets the type from the datatype
+
+See [step_1.md](./steps/step_1.md)
+
+- [ ] Implementation (tests + production code)
+- [ ] Quality checks — fix all issues
+- [ ] Commit message prepared
+
+### Step 2: the seven field property tools create the field's own column
+
+See [step_2.md](./steps/step_2.md)
+
+- [ ] Implementation (tests + production code)
+- [ ] Quality checks — fix all issues
+- [ ] Commit message prepared
+
+### Step 3: `tableau_list_fields` lists each field once, with role and type
+
+See [step_3.md](./steps/step_3.md)
+
+- [ ] Implementation (tests + production code)
+- [ ] Quality checks — fix all issues
+- [ ] Commit message prepared
 
 ## Pull Request
+
+- [ ] PR review
+- [ ] PR summary prepared
