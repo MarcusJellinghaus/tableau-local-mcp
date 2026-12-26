@@ -55,9 +55,12 @@ Unchanged: the info dict of `_resolve_field_full`, the column element (or `None`
   - `tableau_create_worksheet`, `worksheet_name="New"`, `rows=["Goal"]`, `cols=[]`
     (`_resolve_field_full`).
 
-  Assert: the reply starts with `"Error"`, and `_check_path(str(path)) not in
-  state.context.workbooks` (a modifying tool stores a workbook only on success, so nothing
-  changed, the copy included).
+  Before the call, load the workbook with `_parse_workbook(str(path))` and keep
+  `before = etree.tostring(<that tree>)`. Assert: the reply starts with `"Error"`, and
+  `etree.tostring(state.context.workbooks[_check_path(str(path))]) == before` (a modifying tool
+  stores its edited copy only on success, so nothing changed, the copy included). Don't assert
+  that the path is missing from `state.context.workbooks`: the tool's own parse caches the tree
+  before the lookup fails.
 - `test_reorder_shelves_keeps_parameter_ref`: `tableau_reorder_shelves` on `COPIES_TWB`, Sheet 1,
   `rows=["[Parameters].[Parameter 1]"]`. The reply is not an error, and the cached Sheet 1's
   `<rows>` text is `[Parameters].[Parameter 1]`. It guards a constraint of the issue and passes
