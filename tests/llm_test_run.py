@@ -37,8 +37,6 @@ _SESSION_PREFIX = "llm_session_"
 _CASE_ID = re.compile(r"[A-Z]+-\d\d")
 # A workbook named without a folder; "../x/demo.twbx" and "C:/x.twbx" stay as they are.
 _FILE_NAME = re.compile(r"(?<![\w./\\-])\w+\.(?:twbx?|hyper|xlsx)\b", re.IGNORECASE)
-# Until #88 the server reports errors as normal results that start with "Error".
-_ERROR_TEXT = re.compile(r'\s*(?:\{"result":\s*")?Error\b')
 
 
 @dataclass(frozen=True)
@@ -137,7 +135,7 @@ def read_event(event: dict[str, Any], outcome: Outcome) -> bool:
             result = block.get("content", "")
             if isinstance(result, list):
                 result = "\n".join(part.get("text", "") for part in result)
-            if block.get("is_error") or _ERROR_TEXT.match(result):
+            if block.get("is_error"):
                 outcome.errors.append(result)
     return False
 

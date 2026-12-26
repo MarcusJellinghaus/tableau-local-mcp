@@ -87,14 +87,23 @@ def test_instruction_has_no_frontmatter() -> None:
 def test_events_become_an_outcome() -> None:
     outcome = Outcome()
     call = {"type": "tool_use", "name": "mcp__tableau-local__tableau_list_fields"}
-    failed = {"type": "tool_result", "content": '{"result":"Error: no such file"}'}
+    failed = {
+        "type": "tool_result",
+        "content": '{"result":"Error: no such file"}',
+        "is_error": True,
+    }
     good = {"type": "tool_result", "content": [{"type": "text", "text": "4 fields"}]}
+    # Only the error flag counts: a reply that merely starts with "Error" is a result.
+    error_text = {"type": "tool_result", "content": "Error bars added"}
     assert not read_event({"type": "system", "subtype": "init"}, outcome)
     assert not read_event(
         {"type": "assistant", "message": {"content": [call]}}, outcome
     )
     assert not read_event({"type": "user", "message": {"content": [failed]}}, outcome)
     assert not read_event({"type": "user", "message": {"content": [good]}}, outcome)
+    assert not read_event(
+        {"type": "user", "message": {"content": [error_text]}}, outcome
+    )
     assert read_event(
         {"type": "result", "total_cost_usd": 0.5, "result": "Ok"}, outcome
     )
