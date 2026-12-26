@@ -1,5 +1,6 @@
 """The FastMCP instance that every tool registers on."""
 
+import inspect
 import logging
 from collections.abc import Callable
 from typing import Any
@@ -26,19 +27,47 @@ class TableauFastMCP(FastMCP):
         super().add_tool(fn, *args, **kwargs)
 
     async def list_tools(self) -> list[Tool]:
-        """List the tools with the compact schema the client gets.
+        """List the tools with the compact schema and description the client gets.
 
-        The listed tools are copies: the registered tools keep their full schema, and each
-        tool's pydantic model still checks the arguments.
+        The listed tools are copies: the registered tools keep their full schema and
+        docstring, and each tool's pydantic model still checks the arguments.
 
         Returns:
             The registered tools, each with its input schema passed through
-            `_compact_schema`.
+            `_compact_schema` and its description through `_client_description`.
         """
-        return [
-            tool.model_copy(update={"inputSchema": _compact_schema(tool.inputSchema)})
-            for tool in await super().list_tools()
-        ]
+        listed: list[Tool] = []
+        for tool in await super().list_tools():
+            update: dict[str, Any] = {"inputSchema": _compact_schema(tool.inputSchema)}
+            if tool.description:
+                update["description"] = _client_description(tool.description)
+            listed.append(tool.model_copy(update=update))
+        return listed
+
+
+_CUT_SECTIONS = frozenset({"Args:", "Returns:", "Raises:"})
+
+
+def _client_description(doc: str) -> str:
+    """Return the docstring as sent to clients: dedented, without the cut sections.
+
+    A section starts at a line that is exactly `Args:`, `Returns:` or `Raises:` and runs up
+    to the next non-blank line without indentation; a blank line inside it doesn't end it.
+    The parameters are described in the input schema already. Other text, such as a
+    sentence starting with "Returns" or an `Examples:` block, stays. `inspect.cleandoc`
+    gives the same result whether Python keeps the docstring's indentation or not.
+    """
+    kept: list[str] = []
+    skipping = False
+    for line in inspect.cleandoc(doc).splitlines():
+        if line in _CUT_SECTIONS:
+            skipping = True
+            continue
+        if skipping and (not line.strip() or line[0].isspace()):
+            continue
+        skipping = False
+        kept.append(line)
+    return "\n".join(kept).strip()
 
 
 def _compact_schema(node: Any, is_def: bool = False) -> Any:

@@ -127,6 +127,21 @@ def test_listed_schemas_offer_no_null() -> None:
     assert not found
 
 
+def test_descriptions_have_no_cut_sections() -> None:
+    hyper.enable_query_tool()
+    tools = _list_tools().tools
+    assert all(tool.description for tool in tools)
+    found = [
+        tool.name
+        for tool in tools
+        if any(
+            line.strip() in ("Args:", "Returns:", "Raises:")
+            for line in (tool.description or "").splitlines()
+        )
+    ]
+    assert not found
+
+
 def test_explicit_null_still_works(twb_path: Path) -> None:
     result = _call(
         "tableau_list_fields", {"filepath": str(twb_path), "datasource_name": None}

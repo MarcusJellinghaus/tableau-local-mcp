@@ -88,6 +88,11 @@ allows it (`tableau_create_worksheet` refuses it for `datasource_name`, `color`,
 and `title`), but a client that checks arguments against the listed schema refuses it.
 Parameter texts therefore say "If omitted, …", not "If None, …".
 
+Descriptions are the tool docstrings without their `Args:`, `Returns:` and `Raises:` sections
+(`_client_description`); the docstrings in the source stay complete. Rule for authors: what helps
+to fill in a parameter goes into its field description; what matters about the reply goes into
+the free text of the docstring.
+
 ## Rules
 
 - Every tool is `async`, takes one pydantic model, is named `tableau_<verb>_<object>` and sets the MCP
