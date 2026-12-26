@@ -509,7 +509,7 @@ def test_remove_last_sheet_of_dashboard_keeps_nav_to_it(
             "worksheets": [{"worksheet_name": "Sheet 4"}],
         }
     )
-    assert not asyncio.run(tableau_create_dashboard(params)).startswith("Error")
+    asyncio.run(tableau_create_dashboard(params))
     _insert(action_workbook, "nav-action", source={"worksheet": "Sheet 1"}, target="D2")
     reply = _remove_ws(action_workbook, "Sheet 4")
     assert _param_values(_hand(action_workbook)) == ["D2"]

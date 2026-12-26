@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.dashboard_layout import (
@@ -150,9 +151,8 @@ def test_dashboard_filter_without_worksheet_filter_is_an_error(
     before = etree.tostring(
         state.context.workbooks[_check_path(str(dashboard_workbook))]
     )
-    reply = _add_db_filter(dashboard_workbook, run_tool, "Region")
-    assert reply.startswith("Error"), reply
-    assert "tableau_add_worksheet_filter" in reply
+    with pytest.raises(ToolFailure, match="tableau_add_worksheet_filter"):
+        _add_db_filter(dashboard_workbook, run_tool, "Region")
     assert (
         etree.tostring(state.context.workbooks[_check_path(str(dashboard_workbook))])
         == before

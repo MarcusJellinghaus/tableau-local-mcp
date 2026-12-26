@@ -29,9 +29,6 @@ _NOT_CONVERTED: set[str] = {
     "annotations",
     "calc_fields",
     "custom_sql",
-    "dashboard_layout",
-    "dashboard_tree",
-    "dashboards",
     "encodings",
     "field_dependencies",
     "field_organization",
@@ -65,6 +62,24 @@ CLIENT_CASES: list[tuple[str, str, dict[str, Any], str]] = [
         "tableau_list_hyper_tables",
         {"filepath": "missing.hyper"},
         "File not found",
+    ),
+    (
+        "dashboards",
+        "tableau_rename_dashboard",
+        {"old_name": "Nope", "new_name": "X"},
+        "not found",
+    ),
+    (
+        "dashboard_layout",
+        "tableau_set_dashboard_size",
+        {"dashboard_name": "Nope"},
+        "not found",
+    ),
+    (
+        "dashboard_tree",
+        "tableau_build_layout_tree",
+        {"dashboard_name": "Nope", "layout_tree": {}},
+        "not found",
     ),
 ]
 

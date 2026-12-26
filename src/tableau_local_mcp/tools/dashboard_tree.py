@@ -1,5 +1,6 @@
 """MCP tool that rebuilds a dashboard's zones from a nested layout tree."""
 
+from contextlib import suppress
 from typing import Any
 
 from lxml import etree
@@ -66,13 +67,33 @@ def _tree_worksheet(root: etree._Element, name: Any) -> etree._Element:
         The ``<worksheet>`` element.
 
     Raises:
-        ValueError: If name is not a non-empty string or no worksheet has that name.
+        ToolFailure: If name is not a non-empty string or no worksheet has that name.
     """
     if isinstance(name, str) and name:
         for ws in root.findall("./worksheets/worksheet"):
             if ws.get("name") == name:
                 return ws
-    raise ValueError(f"Worksheet '{name}' not found.")
+    raise ToolFailure(f"Worksheet '{name}' not found.")
+
+
+def _zone_value(node: dict[str, Any], key: str, path: str) -> int:
+    """Return node[key] as an int; numbers, floats and digit strings are accepted.
+
+    Returns:
+        The value after ``int()``.
+
+    Raises:
+        ToolFailure: If the value is None, a bool, or not convertible by ``int()``;
+            the message names ``f"{path}.{key}"``.
+    """
+    value = node[key]
+    number: int | None = None
+    if value is not None and not isinstance(value, bool):
+        with suppress(TypeError, ValueError, OverflowError):
+            number = int(value)
+    if number is None:
+        raise ToolFailure(f"{path}.{key} is {value!r}; it must be a number.")
+    return number
 
 
 def _build_zone(
@@ -91,24 +112,24 @@ def _build_zone(
     ``computed``.
 
     Raises:
-        ValueError: For a node that isn't a dict, an unknown type, a key its type
-            doesn't take (checked before x/y/w/h), an x/y/w/h outside its range, an
-            unknown worksheet, a filter without worksheet/field or without a matching
-            worksheet filter, or a text node whose text is not a string or number or
-            shows nothing.
+        ToolFailure: For a node that isn't a dict, an unknown type, a key its type
+            doesn't take (checked before x/y/w/h), an x/y/w/h that isn't a number or
+            is outside its range, an unknown worksheet, a filter without
+            worksheet/field or without a matching worksheet filter, or a text node
+            whose text is not a string or number or shows nothing.
     """
     if not isinstance(node, dict):
-        raise ValueError(f"Each layout node must be a dict, got {node!r}.")
+        raise ToolFailure(f"Each layout node must be a dict, got {node!r}.")
     kind = node.get("type", "vert")
     if not isinstance(kind, str) or kind not in _NODE_KEYS:
-        raise ValueError(f"Unknown node type '{kind}'. Use: {_NODE_TYPES}")
+        raise ToolFailure(f"Unknown node type '{kind}'. Use: {_NODE_TYPES}")
     valid = ("type", *_NODE_KEYS[kind], "x", "y", "w", "h")
     for key in node:
         if key not in valid:
-            raise ValueError(
+            raise ToolFailure(
                 f"Unknown key '{key}' in a {kind} node. Use: {', '.join(valid)}."
             )
-    given = {k: int(node[k]) for k in "xywh" if k in node}
+    given = {k: _zone_value(node, k, path) for k in "xywh" if k in node}
     x, y, w, h = (given.get(k, d) for k, d in zip("xywh", box, strict=True))
     computed = {k: v for k, v in zip("xywh", box, strict=True) if k not in given}
     _check_zone(
@@ -127,7 +148,7 @@ def _build_zone(
         )
         kids = node.get("children", [])
         if not isinstance(kids, list):
-            raise ValueError("'children' must be a list of layout nodes.")
+            raise ToolFailure("'children' must be a list of layout nodes.")
         n = len(kids)
         for i, kid in enumerate(kids):
             kid_box = (
@@ -145,7 +166,7 @@ def _build_zone(
     elif kind == "filter":
         ws_name, field = node.get("worksheet"), node.get("field")
         if not ws_name or not field or not isinstance(field, str):
-            raise ValueError("A filter node needs 'worksheet' and 'field'.")
+            raise ToolFailure("A filter node needs 'worksheet' and 'field'.")
         ws = _tree_worksheet(root, ws_name)
         attrs = {
             "name": ws.get("name", ""),
@@ -160,7 +181,7 @@ def _build_zone(
             or not isinstance(text, (str, int, float))
             or not _has_text(str(text))
         ):
-            raise ValueError(
+            raise ToolFailure(
                 "A text node needs 'text', a string or number;"
                 " for an empty area use type 'blank'."
             )
@@ -183,39 +204,37 @@ async def tableau_build_layout_tree(params: BuildLayoutTreeInput) -> str:
     a nested tree of 'vert' and 'horz' containers, worksheets, and filters.
 
     Returns:
-        Markdown confirmation, or a one-line error message.
+        Markdown confirmation.
+
+    Raises:
+        ToolFailure: If the dashboard is not found; the message says why.
     """
-    try:
-        tree = _parse_workbook_for_edit(params.filepath)
-        root = tree.getroot()
+    tree = _parse_workbook_for_edit(params.filepath)
+    root = tree.getroot()
 
-        dash = _find_dashboard(root, params.dashboard_name)
-        if dash is None:
-            return f"Error: Dashboard '{params.dashboard_name}' not found."
+    dash = _find_dashboard(root, params.dashboard_name)
+    if dash is None:
+        raise ToolFailure(f"Dashboard '{params.dashboard_name}' not found.")
 
-        old_zones = dash.find("zones")
-        if old_zones is not None:
-            dash.remove(old_zones)
-        zones = _dashboard_zones(dash)
-        _build_zone(
-            params.layout_tree,
-            zones,
-            zones,
-            root,
-            params.dashboard_name,
-            _ROOT_BOX,
-            "layout_tree",
-        )
-        _apply_hidden_titles(root, zones.iter("zone"))
-        notes = _edge_notes(zones.iter("zone"))
+    old_zones = dash.find("zones")
+    if old_zones is not None:
+        dash.remove(old_zones)
+    zones = _dashboard_zones(dash)
+    _build_zone(
+        params.layout_tree,
+        zones,
+        zones,
+        root,
+        params.dashboard_name,
+        _ROOT_BOX,
+        "layout_tree",
+    )
+    _apply_hidden_titles(root, zones.iter("zone"))
+    notes = _edge_notes(zones.iter("zone"))
 
-        _store_workbook(params.filepath, tree)
-        return (
-            f"Successfully built layout tree for dashboard '{params.dashboard_name}'.\n\n"
-            f"{notes}"
-            f"**Important:** Call `tableau_save_workbook` to persist."
-        )
-    except (ValueError, ToolFailure) as e:
-        return f"Error: {e}"
-    except Exception as e:
-        return f"Error building layout tree: {type(e).__name__}: {e}"
+    _store_workbook(params.filepath, tree)
+    return (
+        f"Successfully built layout tree for dashboard '{params.dashboard_name}'.\n\n"
+        f"{notes}"
+        f"**Important:** Call `tableau_save_workbook` to persist."
+    )

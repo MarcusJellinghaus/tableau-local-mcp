@@ -46,8 +46,7 @@ def workbook(sheet_workbook: Callable[..., Path]) -> Path:
             "worksheets": [{"worksheet_name": "Sheet 1"}],
         }
     )
-    reply = asyncio.run(tableau_create_dashboard(params))
-    assert not reply.startswith("Error")
+    asyncio.run(tableau_create_dashboard(params))
     return path
 
 

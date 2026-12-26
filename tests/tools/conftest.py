@@ -56,8 +56,7 @@ def action_workbook(sheet_workbook: Callable[..., Path]) -> Path:
             ],
         }
     )
-    reply = asyncio.run(tableau_create_dashboard(dashboard))
-    assert not reply.startswith("Error"), reply
+    asyncio.run(tableau_create_dashboard(dashboard))
     return path
 
 
@@ -72,8 +71,7 @@ def dashboard_workbook(sheet_workbook: Callable[..., Path]) -> Path:
             "worksheets": [{"worksheet_name": "Sheet 1"}],
         }
     )
-    reply = asyncio.run(tableau_create_dashboard(params))
-    assert not reply.startswith("Error"), reply
+    asyncio.run(tableau_create_dashboard(params))
     return path
 
 

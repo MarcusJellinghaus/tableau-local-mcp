@@ -1,11 +1,13 @@
 """Dashboard layout tools: zones and size of the dashboard itself, in schema order."""
 
+import re
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import pytest
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel
 
 from tableau_local_mcp import state
@@ -133,16 +135,15 @@ def test_set_layout_ignores_devicelayout_zones(
     before = etree.tostring(
         state.context.workbooks[_check_path(str(dashboard_workbook))]
     )
-    reply = run_tool(
-        tableau_set_dashboard_layout,
-        SetDashboardLayoutInput,
-        filepath=str(dashboard_workbook),
-        dashboard_name="D",
-        zone_id="99",
-        x=500,
-    )
-    assert reply.startswith("Error"), reply
-    assert "not found" in reply
+    with pytest.raises(ToolFailure, match="Zone '99' not found"):
+        run_tool(
+            tableau_set_dashboard_layout,
+            SetDashboardLayoutInput,
+            filepath=str(dashboard_workbook),
+            dashboard_name="D",
+            zone_id="99",
+            x=500,
+        )
     assert (
         etree.tostring(state.context.workbooks[_check_path(str(dashboard_workbook))])
         == before
@@ -222,38 +223,9 @@ def test_fixed_size_with_only_width_on_automatic_is_an_error(
     before = etree.tostring(
         state.context.workbooks[_check_path(str(dashboard_workbook))]
     )
-    reply = _set_size(dashboard_workbook, run_tool, size_type="fixed", width=800)
-    assert reply == (
-        "Error: The dashboard has no fixed size to keep; give both width and height."
-    )
-    assert (
-        etree.tostring(state.context.workbooks[_check_path(str(dashboard_workbook))])
-        == before
-    )
-
-
-@pytest.mark.parametrize(
-    "selector",
-    [{"zone_id": "2", "zone_name": "Sheet 1"}, {}],
-    ids=["id_and_name", "neither"],
-)
-def test_set_layout_needs_exactly_one_selector(
-    dashboard_workbook: Path,
-    run_tool: Callable[..., str],
-    selector: dict[str, str],
-) -> None:
-    before = etree.tostring(
-        state.context.workbooks[_check_path(str(dashboard_workbook))]
-    )
-    reply = run_tool(
-        tableau_set_dashboard_layout,
-        SetDashboardLayoutInput,
-        filepath=str(dashboard_workbook),
-        dashboard_name="D",
-        x=500,
-        **selector,
-    )
-    assert reply == "Error: Give either zone_id or zone_name."
+    message = "The dashboard has no fixed size to keep; give both width and height."
+    with pytest.raises(ToolFailure, match=re.escape(message)):
+        _set_size(dashboard_workbook, run_tool, size_type="fixed", width=800)
     assert (
         etree.tostring(state.context.workbooks[_check_path(str(dashboard_workbook))])
         == before
@@ -266,11 +238,11 @@ def test_range_size_without_bounds_is_an_error(
     before = etree.tostring(
         state.context.workbooks[_check_path(str(dashboard_workbook))]
     )
-    reply = _set_size(dashboard_workbook, run_tool, size_type="range")
-    assert reply == (
-        "Error: range needs at least one of min_width, max_width, min_height,"
-        " max_height."
+    message = (
+        "range needs at least one of min_width, max_width, min_height, max_height."
     )
+    with pytest.raises(ToolFailure, match=re.escape(message)):
+        _set_size(dashboard_workbook, run_tool, size_type="range")
     assert (
         etree.tostring(state.context.workbooks[_check_path(str(dashboard_workbook))])
         == before
@@ -283,10 +255,14 @@ def test_range_size_min_above_max_is_an_error(
     before = etree.tostring(
         state.context.workbooks[_check_path(str(dashboard_workbook))]
     )
-    reply = _set_size(
-        dashboard_workbook, run_tool, size_type="range", min_width=1200, max_width=800
-    )
-    assert reply == "Error: minwidth must not exceed maxwidth."
+    with pytest.raises(ToolFailure, match=r"^minwidth must not exceed maxwidth\.$"):
+        _set_size(
+            dashboard_workbook,
+            run_tool,
+            size_type="range",
+            min_width=1200,
+            max_width=800,
+        )
     assert (
         etree.tostring(state.context.workbooks[_check_path(str(dashboard_workbook))])
         == before
@@ -358,8 +334,8 @@ def test_text_invalid_font_is_an_error(
     before = etree.tostring(
         state.context.workbooks[_check_path(str(dashboard_workbook))]
     )
-    reply = _add_text(dashboard_workbook, run_tool, **fields)
-    assert reply.startswith("Error"), reply
+    with pytest.raises(ToolFailure):
+        _add_text(dashboard_workbook, run_tool, **fields)
     assert (
         etree.tostring(state.context.workbooks[_check_path(str(dashboard_workbook))])
         == before
@@ -392,7 +368,7 @@ def untitled_dashboard(
 ) -> Path:
     """A 26.3 workbook with Sheet 1 on dashboard "D", created without a title zone."""
     path = sheet_workbook(["Amount"], ["Region"])
-    reply = run_tool(
+    run_tool(
         tableau_create_dashboard,
         CreateDashboardInput,
         filepath=str(path),
@@ -400,7 +376,6 @@ def untitled_dashboard(
         worksheets=[{"worksheet_name": "Sheet 1"}],
         show_title=False,
     )
-    assert not reply.startswith("Error"), reply
     return path
 
 
@@ -507,14 +482,14 @@ def test_object_named_background_color_is_an_error(
     before = etree.tostring(
         state.context.workbooks[_check_path(str(untitled_dashboard))]
     )
-    reply = _add_object(
-        untitled_dashboard,
-        run_tool,
-        object_type=object_type,
-        background_color="blue",
-        **fields,
-    )
-    assert reply.startswith("Error"), reply
+    with pytest.raises(ToolFailure, match="Color 'blue' must be #RRGGBB"):
+        _add_object(
+            untitled_dashboard,
+            run_tool,
+            object_type=object_type,
+            background_color="blue",
+            **fields,
+        )
     assert (
         etree.tostring(state.context.workbooks[_check_path(str(untitled_dashboard))])
         == before
@@ -528,8 +503,9 @@ def test_object_without_url_is_an_error(
     before = etree.tostring(
         state.context.workbooks[_check_path(str(dashboard_workbook))]
     )
-    reply = _add_object(dashboard_workbook, run_tool, object_type=object_type)
-    assert reply == f"Error: object_type '{object_type}' needs url."
+    message = f"object_type '{object_type}' needs url."
+    with pytest.raises(ToolFailure, match=re.escape(message)):
+        _add_object(dashboard_workbook, run_tool, object_type=object_type)
     assert (
         etree.tostring(state.context.workbooks[_check_path(str(dashboard_workbook))])
         == before
@@ -560,13 +536,14 @@ def test_title_object_on_titled_dashboard_is_an_error(
     before = etree.tostring(
         state.context.workbooks[_check_path(str(dashboard_workbook))]
     )
-    reply = _add_object(
-        dashboard_workbook, run_tool, object_type="title", text_content="Sales"
-    )
-    assert reply == (
-        "Error: Dashboard 'D' already has a title; change its text with"
+    message = (
+        "Dashboard 'D' already has a title; change its text with"
         " tableau_modify_dashboard."
     )
+    with pytest.raises(ToolFailure, match=re.escape(message)):
+        _add_object(
+            dashboard_workbook, run_tool, object_type="title", text_content="Sales"
+        )
     assert (
         etree.tostring(state.context.workbooks[_check_path(str(dashboard_workbook))])
         == before

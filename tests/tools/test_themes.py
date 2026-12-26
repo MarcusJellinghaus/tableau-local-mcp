@@ -41,8 +41,7 @@ def _dashboard(path: Path, name: str, title: str | None = None) -> etree._Elemen
             "title": title,
         }
     )
-    reply = asyncio.run(tableau_create_dashboard(params))
-    assert not reply.startswith("Error")
+    asyncio.run(tableau_create_dashboard(params))
     return _find_dashboard(path, name)
 
 

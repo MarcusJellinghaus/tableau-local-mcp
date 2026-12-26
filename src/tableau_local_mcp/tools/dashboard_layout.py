@@ -64,104 +64,106 @@ async def tableau_add_dashboard_object(params: AddDashboardObjectInput) -> str:
     """Add a text, title, blank, image or web zone to a dashboard.
 
     Returns:
-        Markdown confirmation with the new zone ID, or an error message.
+        Markdown confirmation with the new zone ID.
+
+    Raises:
+        ToolFailure: If the dashboard is not found, the object type is unknown or
+            lacks its url, a text object has no text or another object has text, or
+            the dashboard already has a title; the message says why.
     """
-    try:
-        tree = _parse_workbook_for_edit(params.filepath)
-        root = tree.getroot()
+    tree = _parse_workbook_for_edit(params.filepath)
+    root = tree.getroot()
 
-        db = _find_dashboard(root, params.dashboard_name)
-        if db is None:
-            return f"Error: Dashboard '{params.dashboard_name}' not found."
+    db = _find_dashboard(root, params.dashboard_name)
+    if db is None:
+        raise ToolFailure(f"Dashboard '{params.dashboard_name}' not found.")
 
-        zones = _dashboard_zones(db)
-        obj_type = params.object_type.lower()
-        url = params.url or ""
-        attrs_by_type = {
-            "text": {"type-v2": "text", "is-centered": "false"},
-            "title": {"type-v2": "title"},
-            "blank": {"type-v2": "empty"},
-            "image": {"type-v2": "bitmap", "param": url, "image-file-url": url},
-            "web": {"type-v2": "web", "url": url},
-        }
-        if obj_type not in attrs_by_type:
-            return f"Error: Unknown object type '{obj_type}'. Use: text, title, blank, image, web"
-        if obj_type in ("image", "web") and not params.url:
-            return f"Error: object_type '{obj_type}' needs url."
-        text = params.text_content or ""
-        if obj_type == "text" and not _has_text(text):
-            return (
-                "Error: object_type 'text' needs text_content;"
-                " for an empty area use object_type 'blank'."
-            )
-        if obj_type in ("blank", "image", "web") and _has_text(text):
-            return (
-                f"Error: object_type '{obj_type}' takes no text_content;"
-                " use object_type 'text' for text."
-            )
-        if obj_type == "title" and _has_title_zone(db):
-            return (
-                f"Error: Dashboard '{params.dashboard_name}' already has a title;"
-                " change its text with tableau_modify_dashboard."
-            )
-        if params.background_color is not None:
-            _check_color(params.background_color)
-        _check_font(params.font_size, params.font_color)
-        _check_zone(params.x, params.y, params.w, params.h)
-
-        zone = _add_zone(
-            zones,
-            zones,
-            params.x,
-            params.y,
-            params.w,
-            params.h,
-            attrs_by_type[obj_type],
+    zones = _dashboard_zones(db)
+    obj_type = params.object_type.lower()
+    url = params.url or ""
+    attrs_by_type = {
+        "text": {"type-v2": "text", "is-centered": "false"},
+        "title": {"type-v2": "title"},
+        "blank": {"type-v2": "empty"},
+        "image": {"type-v2": "bitmap", "param": url, "image-file-url": url},
+        "web": {"type-v2": "web", "url": url},
+    }
+    if obj_type not in attrs_by_type:
+        raise ToolFailure(
+            f"Unknown object type '{obj_type}'. Use: text, title, blank, image, web"
         )
-        new_id = zone.get("id")
-        notes = _edge_notes([zone])
+    if obj_type in ("image", "web") and not params.url:
+        raise ToolFailure(f"object_type '{obj_type}' needs url.")
+    text = params.text_content or ""
+    if obj_type == "text" and not _has_text(text):
+        raise ToolFailure(
+            "object_type 'text' needs text_content;"
+            " for an empty area use object_type 'blank'."
+        )
+    if obj_type in ("blank", "image", "web") and _has_text(text):
+        raise ToolFailure(
+            f"object_type '{obj_type}' takes no text_content;"
+            " use object_type 'text' for text."
+        )
+    if obj_type == "title" and _has_title_zone(db):
+        raise ToolFailure(
+            f"Dashboard '{params.dashboard_name}' already has a title;"
+            " change its text with tableau_modify_dashboard."
+        )
+    if params.background_color is not None:
+        _check_color(params.background_color)
+    _check_font(params.font_size, params.font_color)
+    _check_zone(params.x, params.y, params.w, params.h)
 
-        if obj_type == "text":
-            _add_formatted_text(zone, text, params.font_size, params.font_color)
-        elif obj_type == "title":
-            runs = db.findall("layout-options/title/formatted-text/run")
-            if not params.text_content and any(r.text for r in runs):
-                # The title text set before the zone existed is what the zone shows;
-                # bold, italic and font name stay, the font values were checked above.
-                for run in runs:
-                    if params.font_size is not None:
-                        run.set("fontsize", params.font_size)
-                    if params.font_color is not None:
-                        run.set("fontcolor", params.font_color)
-            else:
-                _set_layout_title(
-                    db,
-                    params.text_content or params.dashboard_name,
-                    params.font_size,
-                    params.font_color,
-                )
+    zone = _add_zone(
+        zones,
+        zones,
+        params.x,
+        params.y,
+        params.w,
+        params.h,
+        attrs_by_type[obj_type],
+    )
+    new_id = zone.get("id")
+    notes = _edge_notes([zone])
 
-        if params.background_color is not None:
-            style = etree.SubElement(zone, "zone-style")
-            etree.SubElement(
-                style,
-                "format",
-                attr="background-color",
-                value=params.background_color,
+    if obj_type == "text":
+        _add_formatted_text(zone, text, params.font_size, params.font_color)
+    elif obj_type == "title":
+        runs = db.findall("layout-options/title/formatted-text/run")
+        if not params.text_content and any(r.text for r in runs):
+            # The title text set before the zone existed is what the zone shows;
+            # bold, italic and font name stay, the font values were checked above.
+            for run in runs:
+                if params.font_size is not None:
+                    run.set("fontsize", params.font_size)
+                if params.font_color is not None:
+                    run.set("fontcolor", params.font_color)
+        else:
+            _set_layout_title(
+                db,
+                params.text_content or params.dashboard_name,
+                params.font_size,
+                params.font_color,
             )
 
-        _store_workbook(params.filepath, tree)
-        return (
-            f"✅ Added **{obj_type}** object to dashboard **{params.dashboard_name}**\n\n"
-            f"**Zone ID:** {new_id}\n"
-            f"**Position:** ({params.x}, {params.y}) {params.w}×{params.h}\n\n"
-            f"{notes}"
-            f"**Important:** Call `tableau_save_workbook` to persist this change."
+    if params.background_color is not None:
+        style = etree.SubElement(zone, "zone-style")
+        etree.SubElement(
+            style,
+            "format",
+            attr="background-color",
+            value=params.background_color,
         )
-    except (ValueError, ToolFailure) as e:
-        return f"Error: {e}"
-    except Exception as e:
-        return f"Error: {type(e).__name__}: {e}"
+
+    _store_workbook(params.filepath, tree)
+    return (
+        f"✅ Added **{obj_type}** object to dashboard **{params.dashboard_name}**\n\n"
+        f"**Zone ID:** {new_id}\n"
+        f"**Position:** ({params.x}, {params.y}) {params.w}×{params.h}\n\n"
+        f"{notes}"
+        f"**Important:** Call `tableau_save_workbook` to persist this change."
+    )
 
 
 class AddDashboardFilterInput(BaseModel):
@@ -188,52 +190,50 @@ async def tableau_add_dashboard_filter(params: AddDashboardFilterInput) -> str:
     """Add a quick filter zone for a worksheet field to a dashboard.
 
     Returns:
-        Markdown confirmation with the new zone ID, or an error message.
+        Markdown confirmation with the new zone ID.
+
+    Raises:
+        ToolFailure: If the dashboard or worksheet is not found; the message says why.
     """
-    try:
-        tree = _parse_workbook_for_edit(params.filepath)
-        root = tree.getroot()
+    tree = _parse_workbook_for_edit(params.filepath)
+    root = tree.getroot()
 
-        db = _find_dashboard(root, params.dashboard_name)
-        if db is None:
-            return f"Error: Dashboard '{params.dashboard_name}' not found."
+    db = _find_dashboard(root, params.dashboard_name)
+    if db is None:
+        raise ToolFailure(f"Dashboard '{params.dashboard_name}' not found.")
 
-        ws = None
-        for w in root.findall(".//worksheet"):
-            if w.get("name") == params.worksheet_name:
-                ws = w
-                break
-        if ws is None:
-            return f"Error: Worksheet '{params.worksheet_name}' not found."
+    ws = None
+    for w in root.findall(".//worksheet"):
+        if w.get("name") == params.worksheet_name:
+            ws = w
+            break
+    if ws is None:
+        raise ToolFailure(f"Worksheet '{params.worksheet_name}' not found.")
 
-        param = _quick_filter_param(root, ws, params.field_name)
-        _check_zone(params.x, params.y, params.w, params.h)
+    param = _quick_filter_param(root, ws, params.field_name)
+    _check_zone(params.x, params.y, params.w, params.h)
 
-        zones = _dashboard_zones(db)
-        zone = _add_zone(
-            zones,
-            zones,
-            params.x,
-            params.y,
-            params.w,
-            params.h,
-            {"name": params.worksheet_name, "type-v2": "filter", "param": param},
-        )
-        new_id = zone.get("id")
-        notes = _edge_notes([zone])
+    zones = _dashboard_zones(db)
+    zone = _add_zone(
+        zones,
+        zones,
+        params.x,
+        params.y,
+        params.w,
+        params.h,
+        {"name": params.worksheet_name, "type-v2": "filter", "param": param},
+    )
+    new_id = zone.get("id")
+    notes = _edge_notes([zone])
 
-        _store_workbook(params.filepath, tree)
-        return (
-            f"✅ Added quick filter **{params.field_name}** to dashboard **{params.dashboard_name}**\n\n"
-            f"**Source:** {params.worksheet_name}\n"
-            f"**Zone ID:** {new_id}\n\n"
-            f"{notes}"
-            f"**Important:** Call `tableau_save_workbook` to persist."
-        )
-    except (ValueError, ToolFailure) as e:
-        return f"Error: {e}"
-    except Exception as e:
-        return f"Error: {type(e).__name__}: {e}"
+    _store_workbook(params.filepath, tree)
+    return (
+        f"✅ Added quick filter **{params.field_name}** to dashboard **{params.dashboard_name}**\n\n"
+        f"**Source:** {params.worksheet_name}\n"
+        f"**Zone ID:** {new_id}\n\n"
+        f"{notes}"
+        f"**Important:** Call `tableau_save_workbook` to persist."
+    )
 
 
 class AddDashboardContainerInput(BaseModel):
@@ -258,49 +258,48 @@ async def tableau_add_dashboard_container(params: AddDashboardContainerInput) ->
     """Add a horizontal or vertical layout container zone to a dashboard.
 
     Returns:
-        Markdown confirmation with the new zone ID, or an error message.
+        Markdown confirmation with the new zone ID.
+
+    Raises:
+        ToolFailure: If the dashboard is not found or the container type is unknown;
+            the message says why.
     """
-    try:
-        tree = _parse_workbook_for_edit(params.filepath)
-        root = tree.getroot()
+    tree = _parse_workbook_for_edit(params.filepath)
+    root = tree.getroot()
 
-        db = _find_dashboard(root, params.dashboard_name)
-        if db is None:
-            return f"Error: Dashboard '{params.dashboard_name}' not found."
+    db = _find_dashboard(root, params.dashboard_name)
+    if db is None:
+        raise ToolFailure(f"Dashboard '{params.dashboard_name}' not found.")
 
-        ct = params.container_type.lower()
-        if ct not in ("horizontal", "vertical"):
-            return "Error: container_type must be 'horizontal' or 'vertical'."
-        _check_zone(params.x, params.y, params.w, params.h)
+    ct = params.container_type.lower()
+    if ct not in ("horizontal", "vertical"):
+        raise ToolFailure("container_type must be 'horizontal' or 'vertical'.")
+    _check_zone(params.x, params.y, params.w, params.h)
 
-        zones = _dashboard_zones(db)
-        zone = _add_zone(
-            zones,
-            zones,
-            params.x,
-            params.y,
-            params.w,
-            params.h,
-            {
-                "is-fixed": "false",
-                "type-v2": "layout-flow",
-                "param": "horz" if ct == "horizontal" else "vert",
-            },
-        )
-        new_id = zone.get("id")
-        notes = _edge_notes([zone])
+    zones = _dashboard_zones(db)
+    zone = _add_zone(
+        zones,
+        zones,
+        params.x,
+        params.y,
+        params.w,
+        params.h,
+        {
+            "is-fixed": "false",
+            "type-v2": "layout-flow",
+            "param": "horz" if ct == "horizontal" else "vert",
+        },
+    )
+    new_id = zone.get("id")
+    notes = _edge_notes([zone])
 
-        _store_workbook(params.filepath, tree)
-        return (
-            f"✅ Added **{ct}** container to **{params.dashboard_name}**\n\n"
-            f"**Zone ID:** {new_id}\n\n"
-            f"{notes}"
-            f"**Important:** Call `tableau_save_workbook` to persist."
-        )
-    except (ValueError, ToolFailure) as e:
-        return f"Error: {e}"
-    except Exception as e:
-        return f"Error: {type(e).__name__}: {e}"
+    _store_workbook(params.filepath, tree)
+    return (
+        f"✅ Added **{ct}** container to **{params.dashboard_name}**\n\n"
+        f"**Zone ID:** {new_id}\n\n"
+        f"{notes}"
+        f"**Important:** Call `tableau_save_workbook` to persist."
+    )
 
 
 class SetDashboardLayoutInput(BaseModel):
@@ -333,69 +332,68 @@ async def tableau_set_dashboard_layout(params: SetDashboardLayoutInput) -> str:
     legends), else the first zone with the name.
 
     Returns:
-        Markdown list of the changes, a no-change notice, or an error message.
+        Markdown list of the changes.
+
+    Raises:
+        ToolFailure: If the dashboard or zone is not found, not exactly one of zone_id
+            and zone_name is given, or no change is given; the message says why.
     """
-    try:
-        tree = _parse_workbook_for_edit(params.filepath)
-        root = tree.getroot()
+    tree = _parse_workbook_for_edit(params.filepath)
+    root = tree.getroot()
 
-        db = _find_dashboard(root, params.dashboard_name)
-        if db is None:
-            return f"Error: Dashboard '{params.dashboard_name}' not found."
+    db = _find_dashboard(root, params.dashboard_name)
+    if db is None:
+        raise ToolFailure(f"Dashboard '{params.dashboard_name}' not found.")
 
-        if (params.zone_id is None) == (params.zone_name is None):
-            return "Error: Give either zone_id or zone_name."
-        _check_zone(params.x, params.y, params.w, params.h)
-        key, identifier = (
-            ("id", params.zone_id)
-            if params.zone_id is not None
-            else ("name", params.zone_name)
-        )
+    if (params.zone_id is None) == (params.zone_name is None):
+        raise ToolFailure("Give either zone_id or zone_name.")
+    _check_zone(params.x, params.y, params.w, params.h)
+    key, identifier = (
+        ("id", params.zone_id)
+        if params.zone_id is not None
+        else ("name", params.zone_name)
+    )
 
-        # Only the dashboard's own zones, not those of its devicelayouts
-        zones = db.find("zones")
-        dashboard_zones = list(zones.iter("zone")) if zones is not None else []
-        matches = [z for z in dashboard_zones if z.get(key) == identifier]
-        if key == "name":
-            # Stable: the first zone showing the sheet, else the first zone with the name
-            matches.sort(key=lambda z: _zone_kind(z) != "worksheet")
-        target_zone = matches[0] if matches else None
+    # Only the dashboard's own zones, not those of its devicelayouts
+    zones = db.find("zones")
+    dashboard_zones = list(zones.iter("zone")) if zones is not None else []
+    matches = [z for z in dashboard_zones if z.get(key) == identifier]
+    if key == "name":
+        # Stable: the first zone showing the sheet, else the first zone with the name
+        matches.sort(key=lambda z: _zone_kind(z) != "worksheet")
+    target_zone = matches[0] if matches else None
 
-        if target_zone is None:
-            avail = [(z.get("id", "?"), z.get("name", "")) for z in dashboard_zones]
-            avail_str = ", ".join(f"id={a[0]} name={a[1]}" for a in avail[:15])
-            return f"Error: Zone '{identifier}' not found.\nAvailable: {avail_str}"
+    if target_zone is None:
+        avail = [(z.get("id", "?"), z.get("name", "")) for z in dashboard_zones]
+        avail_str = ", ".join(f"id={a[0]} name={a[1]}" for a in avail[:15])
+        raise ToolFailure(f"Zone '{identifier}' not found.\nAvailable: {avail_str}")
 
-        changes = []
-        if params.x is not None:
-            target_zone.set("x", str(params.x))
-            changes.append(f"X → {params.x}")
-        if params.y is not None:
-            target_zone.set("y", str(params.y))
-            changes.append(f"Y → {params.y}")
-        if params.w is not None:
-            target_zone.set("w", str(params.w))
-            changes.append(f"W → {params.w}")
-        if params.h is not None:
-            target_zone.set("h", str(params.h))
-            changes.append(f"H → {params.h}")
+    changes = []
+    if params.x is not None:
+        target_zone.set("x", str(params.x))
+        changes.append(f"X → {params.x}")
+    if params.y is not None:
+        target_zone.set("y", str(params.y))
+        changes.append(f"Y → {params.y}")
+    if params.w is not None:
+        target_zone.set("w", str(params.w))
+        changes.append(f"W → {params.w}")
+    if params.h is not None:
+        target_zone.set("h", str(params.h))
+        changes.append(f"H → {params.h}")
 
-        if not changes:
-            return "No layout changes specified."
-        notes = _edge_notes([target_zone])
+    if not changes:
+        raise ToolFailure("No layout changes specified.")
+    notes = _edge_notes([target_zone])
 
-        _store_workbook(params.filepath, tree)
-        return (
-            f"✅ Updated layout for zone **{identifier}** in **{params.dashboard_name}**\n\n"
-            + "\n".join(f"- {c}" for c in changes)
-            + "\n\n"
-            + notes
-            + "**Important:** Call `tableau_save_workbook` to persist."
-        )
-    except (ValueError, ToolFailure) as e:
-        return f"Error: {e}"
-    except Exception as e:
-        return f"Error: {type(e).__name__}: {e}"
+    _store_workbook(params.filepath, tree)
+    return (
+        f"✅ Updated layout for zone **{identifier}** in **{params.dashboard_name}**\n\n"
+        + "\n".join(f"- {c}" for c in changes)
+        + "\n\n"
+        + notes
+        + "**Important:** Call `tableau_save_workbook` to persist."
+    )
 
 
 class SetDashboardDeviceInput(BaseModel):
@@ -432,68 +430,67 @@ async def tableau_set_dashboard_size(params: SetDashboardDeviceInput) -> str:
     """Set a dashboard's size mode to fixed, automatic or range.
 
     Returns:
-        Markdown confirmation with the new size, or an error message.
+        Markdown confirmation with the new size.
+
+    Raises:
+        ToolFailure: If the dashboard is not found, the size type is unknown, or a
+            range has no bound or a minimum above its maximum; the message says why.
     """
-    try:
-        tree = _parse_workbook_for_edit(params.filepath)
-        root = tree.getroot()
+    tree = _parse_workbook_for_edit(params.filepath)
+    root = tree.getroot()
 
-        db = _find_dashboard(root, params.dashboard_name)
-        if db is None:
-            return f"Error: Dashboard '{params.dashboard_name}' not found."
+    db = _find_dashboard(root, params.dashboard_name)
+    if db is None:
+        raise ToolFailure(f"Dashboard '{params.dashboard_name}' not found.")
 
-        size = _dashboard_size(db)
+    size = _dashboard_size(db)
 
-        st = params.size_type.lower()
-        if st == "fixed":
-            _check_dashboard_size("width", params.width)
-            _check_dashboard_size("height", params.height)
-            w, h = _set_fixed_size(size, params.width, params.height)
-            desc = f"Fixed {w}×{h}"
-        elif st == "automatic":
-            # Remove fixed constraints
-            for attr in ["maxheight", "maxwidth", "minheight", "minwidth"]:
-                if attr in size.attrib:
-                    del size.attrib[attr]
-            size.set("sizing-mode", "automatic")
-            desc = "Automatic"
-        elif st == "range":
-            _check_dashboard_size("min_width", params.min_width)
-            _check_dashboard_size("max_width", params.max_width)
-            _check_dashboard_size("min_height", params.min_height)
-            _check_dashboard_size("max_height", params.max_height)
-            bounds = {
-                "minwidth": params.min_width,
-                "maxwidth": params.max_width,
-                "minheight": params.min_height,
-                "maxheight": params.max_height,
-            }
-            given = {k: v for k, v in bounds.items() if v is not None}
-            if not given:
-                return (
-                    "Error: range needs at least one of min_width, max_width,"
-                    " min_height, max_height."
-                )
-            for lo, hi in (("minwidth", "maxwidth"), ("minheight", "maxheight")):
-                if lo in given and hi in given and given[lo] > given[hi]:
-                    return f"Error: {lo} must not exceed {hi}."
-            # Bounds not given are dropped so no old fixed or range value lingers.
-            for key in bounds:
-                if key in size.attrib:
-                    del size.attrib[key]
-            for key, value in given.items():
-                size.set(key, str(value))
-            size.set("sizing-mode", "range")
-            desc = "Range " + ", ".join(f"{k} {v}" for k, v in given.items())
-        else:
-            return "Error: size_type must be 'fixed', 'automatic', or 'range'."
+    st = params.size_type.lower()
+    if st == "fixed":
+        _check_dashboard_size("width", params.width)
+        _check_dashboard_size("height", params.height)
+        w, h = _set_fixed_size(size, params.width, params.height)
+        desc = f"Fixed {w}×{h}"
+    elif st == "automatic":
+        # Remove fixed constraints
+        for attr in ["maxheight", "maxwidth", "minheight", "minwidth"]:
+            if attr in size.attrib:
+                del size.attrib[attr]
+        size.set("sizing-mode", "automatic")
+        desc = "Automatic"
+    elif st == "range":
+        _check_dashboard_size("min_width", params.min_width)
+        _check_dashboard_size("max_width", params.max_width)
+        _check_dashboard_size("min_height", params.min_height)
+        _check_dashboard_size("max_height", params.max_height)
+        bounds = {
+            "minwidth": params.min_width,
+            "maxwidth": params.max_width,
+            "minheight": params.min_height,
+            "maxheight": params.max_height,
+        }
+        given = {k: v for k, v in bounds.items() if v is not None}
+        if not given:
+            raise ToolFailure(
+                "range needs at least one of min_width, max_width,"
+                " min_height, max_height."
+            )
+        for lo, hi in (("minwidth", "maxwidth"), ("minheight", "maxheight")):
+            if lo in given and hi in given and given[lo] > given[hi]:
+                raise ToolFailure(f"{lo} must not exceed {hi}.")
+        # Bounds not given are dropped so no old fixed or range value lingers.
+        for key in bounds:
+            if key in size.attrib:
+                del size.attrib[key]
+        for key, value in given.items():
+            size.set(key, str(value))
+        size.set("sizing-mode", "range")
+        desc = "Range " + ", ".join(f"{k} {v}" for k, v in given.items())
+    else:
+        raise ToolFailure("size_type must be 'fixed', 'automatic', or 'range'.")
 
-        _store_workbook(params.filepath, tree)
-        return (
-            f"✅ Set dashboard size on **{params.dashboard_name}** → **{desc}**\n\n"
-            f"**Important:** Call `tableau_save_workbook` to persist."
-        )
-    except (ValueError, ToolFailure) as e:
-        return f"Error: {e}"
-    except Exception as e:
-        return f"Error: {type(e).__name__}: {e}"
+    _store_workbook(params.filepath, tree)
+    return (
+        f"✅ Set dashboard size on **{params.dashboard_name}** → **{desc}**\n\n"
+        f"**Important:** Call `tableau_save_workbook` to persist."
+    )
