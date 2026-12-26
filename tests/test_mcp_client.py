@@ -166,6 +166,11 @@ def test_filepath_descriptions() -> None:
     assert found.keys() >= HYPER_TOOLS
 
 
+def test_describe_hyper_table_does_not_mention_sql() -> None:
+    tools = {tool.name: tool for tool in _list_tools().tools}
+    assert "SQL" not in (tools["tableau_describe_hyper_table"].description or "")
+
+
 # Characters of all tool descriptions plus input schemas as compact JSON, as listed to a
 # client with the SQL query tool enabled; names, annotations and output schemas don't count.
 # The limit is the measured size plus 5%. An issue that adds text on purpose raises it in

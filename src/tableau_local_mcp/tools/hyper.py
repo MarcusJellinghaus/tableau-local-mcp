@@ -172,7 +172,7 @@ async def tableau_describe_hyper_table(params: HyperTableInput) -> str:
     """Show column names, data types, and nullability for a table in a Hyper extract.
 
     Also returns the total row count and sample values for each column.
-    Use this to understand the data structure before writing SQL queries.
+    Use this to understand the data structure.
 
     Args:
         params (HyperTableInput): Contains filepath, optional table_name and schema_name.
