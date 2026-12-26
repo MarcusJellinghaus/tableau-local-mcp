@@ -1,8 +1,30 @@
-"""Schema cases of the tools that change how a worksheet looks: titles, size and legend."""
+"""Schema cases of the tools that change how a worksheet looks: titles, size, legend, format."""
 
 from schema_cases.schema_case import Case
 
-from tableau_local_mcp.tools import encodings, worksheets_manage, worksheets_modify
+from tableau_local_mcp.tools import (
+    encodings,
+    formatting,
+    worksheets_manage,
+    worksheets_modify,
+)
+
+_SHEET_1_STYLE = "//worksheet[@name='Sheet 1']/table/style"
+
+# (option, value, style-rule element, format attr, expected value, scope)
+_WORKSHEET_FORMATS = [
+    ("background_color", "#F5F5F5", "worksheet", "background-color", "#F5F5F5", None),
+    ("font_name", "Arial", "cell", "font-family", "Arial", None),
+    ("font_size", "12", "cell", "font-size", "12", None),
+    ("font_color", "#333333", "cell", "color", "#333333", None),
+    ("border_color", "#CCCCCC", "cell", "border-color", "#CCCCCC", None),
+    ("border_style", "thin", "cell", "border-width", "1", None),
+    ("header_font_size", "11", "header", "font-size", "11", None),
+    ("header_font_color", "#111111", "header", "color", "#111111", None),
+    ("mark_transparency", 128, "mark", "mark-transparency", "128", None),
+    ("mark_border_color", "#000000", "mark", "stroke-color", "#000000", None),
+    ("row_band_color", "#EEEEEE", "pane", "band-color", "#EEEEEE", "rows"),
+]
 
 _SHOW_COLOR_LEGEND_SHEET_1 = (
     encodings.tableau_set_legend,
@@ -117,5 +139,19 @@ CASES = [
                 {"worksheet_name": "Sheet 1", "title": "T"},
             ),
         ),
+    ),
+    *(
+        Case(
+            f"set_worksheet_format-{option}",
+            formatting.tableau_set_worksheet_format,
+            formatting.SetWorksheetFormatInput,
+            {"worksheet_name": "Sheet 1", option: value},
+            xpath=(
+                f"{_SHEET_1_STYLE}/style-rule[@element='{element}']"
+                f"/format[@attr='{attr}'][@value='{expected}']"
+                + (f"[@scope='{scope}']" if scope else "")
+            ),
+        )
+        for option, value, element, attr, expected, scope in _WORKSHEET_FORMATS
     ),
 ]

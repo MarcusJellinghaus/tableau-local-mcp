@@ -12,8 +12,10 @@ from tableau_local_mcp import state
 from tableau_local_mcp.tools.formatting import (
     FormatFieldInput,
     SetAxisInput,
+    SetWorksheetFormatInput,
     tableau_format_field,
     tableau_set_axis,
+    tableau_set_worksheet_format,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -203,6 +205,108 @@ def test_no_settings_change_nothing(workbook: Path) -> None:
     before = _dump(workbook)
     assert _set_axis(workbook) == "No axis changes specified."
     assert _dump(workbook) == before
+
+
+def _set_format(path: Path, **kwargs: Any) -> str:
+    params = SetWorksheetFormatInput.model_validate(
+        {"filepath": str(path), "worksheet_name": "Sheet 1", **kwargs}
+    )
+    reply: str = asyncio.run(tableau_set_worksheet_format(params))
+    return reply
+
+
+@pytest.mark.parametrize(
+    ("prepare", "kwargs"),
+    [
+        pytest.param(None, {"font_color": "red"}, id="named-colour"),
+        pytest.param(None, {"font_size": "9pt"}, id="font-size-with-unit"),
+        pytest.param(None, {"header_font_size": "0"}, id="header-font-size-zero"),
+        pytest.param(None, {"border_style": "dashed"}, id="unknown-border-style"),
+        pytest.param(None, {"mark_transparency": 256}, id="transparency-above-255"),
+        pytest.param(None, {"row_band_color": "#EEE"}, id="short-hex"),
+        pytest.param(_remove_table, {"font_size": "10"}, id="no-table"),
+    ],
+)
+def test_worksheet_format_errors_change_nothing(
+    workbook: Path,
+    prepare: Callable[[Path], None] | None,
+    kwargs: dict[str, Any],
+) -> None:
+    if prepare is not None:
+        prepare(workbook)
+    before = _dump(workbook)
+    reply = _set_format(workbook, background_color="#FFFFFF", **kwargs)
+    assert reply.startswith("Error: "), reply
+    assert _dump(workbook) == before
+
+
+def test_worksheet_format_writes_only_the_table_style(
+    workbook: Path, schema_errors: Callable[[Path], list[str]]
+) -> None:
+    reply = _set_format(
+        workbook,
+        background_color="#F5F5F5",
+        font_name="Arial",
+        font_size="10",
+        font_color="#333333",
+        border_color="#CCCCCC",
+        border_style="medium",
+        header_font_size="11",
+        header_font_color="#111111",
+        mark_transparency=200,
+        mark_border_color="#000000",
+        row_band_color="#EEEEEE",
+    )
+    assert not reply.startswith("Error"), reply
+    ws = _root(workbook).find(".//worksheet[@name='Sheet 1']")
+    assert ws is not None
+    assert ws.find("style") is None
+    style = ws.find("table/style")
+    assert style is not None
+    formats = {
+        (rule.get("element"), f.get("attr"), f.get("scope")): f.get("value")
+        for rule in style.findall("style-rule")
+        for f in rule.findall("format")
+    }
+    assert formats == {
+        ("worksheet", "background-color", None): "#F5F5F5",
+        ("cell", "font-family", None): "Arial",
+        ("cell", "font-size", None): "10",
+        ("cell", "color", None): "#333333",
+        ("cell", "border-color", None): "#CCCCCC",
+        ("cell", "border-style", None): "solid",
+        ("cell", "border-width", None): "2",
+        ("header", "font-size", None): "11",
+        ("header", "color", None): "#111111",
+        ("mark", "mark-transparency", None): "200",
+        ("mark", "stroke-color", None): "#000000",
+        ("pane", "band-color", "rows"): "#EEEEEE",
+        ("header", "band-color", "rows"): "#EEEEEE",
+        ("cell", "band-color", "rows"): "#EEEEEE",
+        ("table", "band-size", "rows"): "1",
+    }
+    assert all(len(rule) for rule in style.findall("style-rule"))
+    assert schema_errors(workbook) == []
+
+
+def test_border_style_none_has_no_width(workbook: Path) -> None:
+    _set_format(workbook, border_style="none")
+    rule = _root(workbook).find(
+        ".//worksheet[@name='Sheet 1']/table/style/style-rule[@element='cell']"
+    )
+    assert rule is not None
+    assert [(f.get("attr"), f.get("value")) for f in rule.findall("format")] == [
+        ("border-style", "none")
+    ]
+
+
+def test_worksheet_format_second_call_replaces_the_value(workbook: Path) -> None:
+    _set_format(workbook, font_color="#111111")
+    _set_format(workbook, font_color="#222222")
+    formats = _root(workbook).findall(
+        ".//worksheet[@name='Sheet 1']/table/style/style-rule[@element='cell']/format"
+    )
+    assert [(f.get("attr"), f.get("value")) for f in formats] == [("color", "#222222")]
 
 
 _TWB = """<?xml version='1.0' encoding='utf-8'?>
