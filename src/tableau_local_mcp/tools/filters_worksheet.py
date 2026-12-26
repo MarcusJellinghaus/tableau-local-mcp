@@ -8,7 +8,13 @@ from pydantic import BaseModel, ConfigDict, Field
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
-from tableau_local_mcp.worksheet_xml import _TABLE_ORDER, _add_dependencies
+from tableau_local_mcp.worksheet_xml import (
+    _TABLE_ORDER,
+    _add_dependencies,
+    _remove_filter_box,
+    _remove_same_field_filters,
+    _show_filter_box,
+)
 from tableau_local_mcp.xml_helpers import (
     _find_column_in_ds,
     _find_ws_datasource,
@@ -41,23 +47,6 @@ _PERIODS = {
 }
 
 _USER_NS = "{http://www.tableausoftware.com/xml/user}"
-
-
-def _remove_same_field_filters(view: etree._Element, column_ref: str) -> None:
-    """Remove filters on the same datasource and prefix:name as column_ref, any suffix.
-
-    A new filter replaces an old one on the same field and derivation, so a
-    ``none:`` filter goes whatever its suffix, while date-part filters on the
-    same field (``yr:``, ``mn:`` ...) stay.
-    """
-
-    def key(ref: str) -> str:
-        return ref.rsplit(":", 1)[0] if ref.count(":") >= 2 else ref
-
-    wanted = key(column_ref)
-    for filt in view.findall("filter"):
-        if key(filt.get("column", "")) == wanted:
-            view.remove(filt)
 
 
 def _member(value: str, column: etree._Element) -> str:
@@ -114,7 +103,8 @@ class AddWorksheetFilterInput(BaseModel):
         default="include",
         description=(
             "For categorical: 'include' (keep only listed values), "
-            "'exclude' (remove listed values), 'all' (show all - quick filter). "
+            "'exclude' (remove listed values), "
+            "'all' (keep all values, show a filter box on the sheet). "
             "For quantitative: 'range' (min+max), 'min' (min only), 'max' (max only)"
         ),
     )
@@ -245,13 +235,13 @@ def _categorical_filter(
     filt.set("column", qualified_ref)
 
     if mode == "all":
-        # Show all values — quick filter
+        # All values; the tool shows the filter box for this mode
         gf = etree.SubElement(filt, "groupfilter")
         gf.set("function", "level-members")
         gf.set("level", qualified_name)
         gf.set(f"{_USER_NS}ui-enumeration", "all")
         gf.set(f"{_USER_NS}ui-marker", "enumerate")
-        return filt, "all values (quick filter)"
+        return filt, "all values, filter box shown on the sheet"
 
     values = params.values
     if not values:
@@ -360,7 +350,7 @@ async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
     Supports:
     - Categorical include: keep only specified values
     - Categorical exclude: remove specified values
-    - Categorical all: show all values (useful for quick filter display)
+    - Categorical all: keep all values and show a filter box on the sheet
     - Quantitative range: filter by min/max numeric or date range
     - Quantitative min/max: filter by single bound
 
@@ -414,8 +404,12 @@ async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
     view = table.find("view")
     if view is None:
         view = _insert_in_order(table, "view", _TABLE_ORDER)
-    _remove_same_field_filters(view, qualified_ref)
+    for old in _remove_same_field_filters(view, qualified_ref):
+        if old != qualified_ref:
+            _remove_filter_box(root, params.worksheet_name, view, old)
     _insert_after_last(view, filt, _VIEW_PRECEDING)
+    if mode == "all":
+        _show_filter_box(root, params.worksheet_name, view, filt.get("column", ""))
     _add_dependencies(view, ds_elem, [info])
 
     # Cache modified tree
@@ -468,6 +462,9 @@ async def tableau_remove_worksheet_filter(params: RemoveWorksheetFilterInput) ->
             continue
         parent = filt.getparent()
         if parent is not None:
+            _remove_filter_box(
+                root, params.worksheet_name, parent, filt.get("column", "")
+            )
             parent.remove(filt)
         removed += 1
 
@@ -588,7 +585,9 @@ async def tableau_add_relative_date_filter(params: AddRelativeDateFilterInput) -
     view = table.find("view")
     if view is None:
         view = _insert_in_order(table, "view", _TABLE_ORDER)
-    _remove_same_field_filters(view, qualified)
+    for old in _remove_same_field_filters(view, qualified):
+        if old != qualified:
+            _remove_filter_box(root, params.worksheet_name, view, old)
     _insert_after_last(view, filt, _VIEW_PRECEDING)
     _add_dependencies(view, ds, [info])
 

@@ -1,4 +1,9 @@
-"""Worksheet helpers shared by the worksheet tools: dependencies, window, uuid, marks, palettes."""
+"""Worksheet helpers shared by the worksheet tools.
+
+Dependencies, window, cards on the window's edges, filter boxes, replacing same-field
+filters, uuid,
+marks and palettes.
+"""
 
 import copy
 import uuid
@@ -146,6 +151,24 @@ def _add_dependencies(
             instances.add(qname)
 
 
+def _find_worksheet_window(root: etree._Element, name: str) -> etree._Element | None:
+    """Return the sheet's <window class='worksheet'>, or None; never creates one.
+
+    Matching by class as well as name keeps a dashboard of the same name out.
+
+    Returns:
+        The ``<window>`` element, or None when the sheet has none.
+    """
+    return next(
+        (
+            w
+            for w in root.findall("./windows/window[@class='worksheet']")
+            if w.get("name") == name
+        ),
+        None,
+    )
+
+
 def _worksheet_window(
     root: etree._Element, name: str, hidden: bool = False
 ) -> etree._Element:
@@ -160,9 +183,9 @@ def _worksheet_window(
     Returns:
         The existing or new ``<window>`` element.
     """
-    for win in root.findall("./windows/window[@class='worksheet']"):
-        if win.get("name") == name:
-            return win
+    existing = _find_worksheet_window(root, name)
+    if existing is not None:
+        return existing
 
     win = etree.Element("window", nsmap={"user": _NS_USER})
     win.set("class", "worksheet")
@@ -203,6 +226,137 @@ def _is_hidden(win: etree._Element) -> bool:
         True for ``hidden='true'`` or ``hidden='1'``; False otherwise or without it.
     """
     return win.get("hidden") in ("true", "1")
+
+
+def _find_cards(
+    cards: etree._Element, card_type: str, param: str
+) -> list[etree._Element]:
+    """Return the cards of that type showing ``param``, such as a legend or filter card.
+
+    Returns:
+        The matching ``<card>`` elements.
+    """
+    return [
+        card
+        for card in cards.iter("card")
+        if card.get("type") == card_type and card.get("param") == param
+    ]
+
+
+def _add_right_card(
+    cards: etree._Element,
+    card_type: str,
+    param: str,
+    pane_spec_id: str | None = None,
+) -> None:
+    """Append a card in a new strip of the right edge, created when missing.
+
+    The card gets ``pane-specification-id`` only when ``pane_spec_id`` is given, as a
+    legend has it and a filter card does not; the attribute order is
+    ``pane-specification-id``, ``param``, ``type``, as Tableau writes it.
+    """
+    edge = next((e for e in cards.findall("edge") if e.get("name") == "right"), None)
+    if edge is None:
+        edge = etree.SubElement(cards, "edge")
+        edge.set("name", "right")
+    strip = etree.SubElement(edge, "strip")
+    strip.set("size", "160")
+    card = etree.SubElement(strip, "card")
+    if pane_spec_id is not None:
+        card.set("pane-specification-id", pane_spec_id)
+    card.set("param", param)
+    card.set("type", card_type)
+
+
+def _remove_cards(matches: list[etree._Element]) -> None:
+    """Remove the cards, then each strip and edge they leave empty."""
+    for card in matches:
+        element = card
+        parent = element.getparent()
+        # card, then its strip, then its edge; <cards> itself stays
+        while parent is not None:
+            parent.remove(element)
+            if len(parent) or parent.tag == "cards":
+                break
+            element, parent = parent, parent.getparent()
+
+
+def _show_filter_box(
+    root: etree._Element, ws_name: str, view: etree._Element, column: str
+) -> None:
+    """Show the filter card of ``column`` on the sheet and add it to the view's <slices>.
+
+    The card goes into a new strip of the window's right edge, without
+    ``pane-specification-id``; a missing window is created, a window without
+    ``<cards>`` gets one as its first child. A new ``<slices>`` goes directly before
+    ``<aggregation>``, else at the end of the view. Card and slice entry are added
+    only when missing. ``is None`` checks are explicit: an lxml element without
+    children is falsy.
+    """
+    win = _worksheet_window(root, ws_name)
+    cards = win.find("cards")
+    if cards is None:
+        cards = etree.Element("cards")
+        win.insert(0, cards)
+    if not _find_cards(cards, "filter", column):
+        _add_right_card(cards, "filter", column)
+
+    slices = view.find("slices")
+    if slices is None:
+        slices = etree.Element("slices")
+        aggregation = view.find("aggregation")
+        if aggregation is not None:
+            aggregation.addprevious(slices)
+        else:
+            view.append(slices)
+    if column not in [c.text for c in slices.findall("column")]:
+        etree.SubElement(slices, "column").text = column
+
+
+def _remove_filter_box(
+    root: etree._Element, ws_name: str, view: etree._Element, column: str
+) -> None:
+    """Remove the filter card and the <slices> entry of exactly ``column``; nothing else.
+
+    The window is only looked up, never created: without one the card cleanup is
+    skipped and ``<slices>`` is still cleaned. A ``<slices>`` left empty goes too.
+    """
+    win = _find_worksheet_window(root, ws_name)
+    cards = win.find("cards") if win is not None else None
+    if cards is not None:
+        _remove_cards(_find_cards(cards, "filter", column))
+
+    slices = view.find("slices")
+    if slices is not None:
+        for entry in slices.findall("column"):
+            if entry.text == column:
+                slices.remove(entry)
+        if len(slices) == 0:
+            view.remove(slices)
+
+
+def _remove_same_field_filters(view: etree._Element, column_ref: str) -> list[str]:
+    """Remove filters on the same datasource and prefix:name as column_ref, any suffix.
+
+    A new filter replaces an old one on the same field and derivation, so a
+    ``none:`` filter goes whatever its suffix, while date-part filters on the
+    same field (``yr:``, ``mn:`` ...) stay.
+
+    Returns:
+        The ``column`` of each removed filter, so callers can remove its filter box.
+    """
+
+    def key(ref: str) -> str:
+        return ref.rsplit(":", 1)[0] if ref.count(":") >= 2 else ref
+
+    wanted = key(column_ref)
+    removed: list[str] = []
+    for filt in view.findall("filter"):
+        old = filt.get("column", "")
+        if key(old) == wanted:
+            view.remove(filt)
+            removed.append(old)
+    return removed
 
 
 def _mark_class(name: str) -> str:

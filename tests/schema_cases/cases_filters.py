@@ -1,6 +1,6 @@
 """Schema cases of the tools that add filters and sorts to a worksheet."""
 
-from schema_cases.schema_case import Case
+from schema_cases.schema_case import Case, _replace_once
 
 from tableau_local_mcp.tools import filters_worksheet, sorts
 
@@ -16,6 +16,26 @@ _EAST = (
 )
 
 _SHEET_1_VIEW = "//worksheet[@name='Sheet 1']/table/view"
+
+_REGION_SLICE = f"{_SHEET_1_VIEW}/slices[column='[federated.sales].[none:Region:nk]']"
+
+_REGION_ALL = {"worksheet_name": "Sheet 1", "field_name": "Region", "mode": "all"}
+
+
+def _shelf_sort_in_sheet_1(twb: str) -> str:
+    """Insert <single-value-per-nest-shelf-sorts /> before Sheet 1's <aggregation>.
+
+    Returns:
+        The workbook text with the shelf sort element.
+    """
+    sheet_1, sep, rest = twb.partition("<worksheet name='Sheet 2'>")
+    sheet_1 = _replace_once(
+        sheet_1,
+        "<aggregation value='true' />",
+        "<single-value-per-nest-shelf-sorts />\n          <aggregation value='true' />",
+    )
+    return sheet_1 + sep + rest
+
 
 _REGION_FILTER = (
     filters_worksheet.tableau_add_worksheet_filter,
@@ -70,6 +90,20 @@ _REMOVE_CASES = [
         setup=(_REGION_FILTER, _RATIO_FILTER),
     ),
     Case(
+        "remove_worksheet_filter-filter_box",
+        filters_worksheet.tableau_remove_worksheet_filter,
+        filters_worksheet.RemoveWorksheetFilterInput,
+        {"worksheet_name": "Sheet 1", "field_name": "Region"},
+        xpath=f"{_SHEET_1_VIEW}[not(slices)][not(filter)]",
+        setup=(
+            (
+                filters_worksheet.tableau_add_worksheet_filter,
+                filters_worksheet.AddWorksheetFilterInput,
+                _REGION_ALL,
+            ),
+        ),
+    ),
+    Case(
         "remove_sort-one_field",
         sorts.tableau_remove_sort,
         sorts.RemoveSortInput,
@@ -117,6 +151,21 @@ CASES = [
             "values": ["East"],
         },
         xpath=_EAST,
+    ),
+    Case(
+        "add_worksheet_filter-all",
+        filters_worksheet.tableau_add_worksheet_filter,
+        filters_worksheet.AddWorksheetFilterInput,
+        _REGION_ALL,
+        xpath=_REGION_SLICE,
+    ),
+    Case(
+        "add_worksheet_filter-all_after_shelf_sort",
+        filters_worksheet.tableau_add_worksheet_filter,
+        filters_worksheet.AddWorksheetFilterInput,
+        _REGION_ALL,
+        xpath=_REGION_SLICE,
+        prepare=_shelf_sort_in_sheet_1,
     ),
     Case(
         "add_worksheet_filter-new_field",
