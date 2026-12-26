@@ -32,3 +32,29 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-26
+
+**Findings**:
+
+`src/tableau_local_mcp/tools/sorts.py:101` — medium — `tableau_add_sort` still builds its field ref by hand (`none:…:nk` for every dimension, `sum:…:qk` for every measure) and passes that to `_resolve_field_full`. A calculated measure gets `sum:` instead of `usr:`, and an ordinal field such as Order Date gets `:nk` instead of the `:ok` that shelves and encodings now use. This is the same bug the issue fixed in `tableau_add_encoding`. The sort's `column` then doesn't match the field on the shelf, so Tableau doesn't apply the sort, and the new `_add_dependencies` call adds a column-instance that nothing uses. Fix: resolve the bare field name with `_resolve_field_full` and its defaults (analytical, not probed).
+`src/tableau_local_mcp/tools/worksheets_modify.py:221` — low — `_shelf_ref` writes the dependency of the base field (`parts[-3:]`), not the instance the shelf uses. A table-calc ref such as `[pcto:sum:Amount:qk]` gets a `[sum:Amount:qk]` instance. A date prefix that `_PREFIX_TO_DERIVATION` lacks (`tqr`, `tdy`, `dy`, `wk`) gets `derivation='None'` under a name that says otherwise. This only happens for qualified refs that are not already in the view's dependencies (analytical).
+`src/tableau_local_mcp/tools/tooltips.py:268` — low — `tableau_set_tooltip` now looks for an existing `<customized-tooltip>` only in the first pane; the old code searched the whole sheet. On a sheet whose tooltip is in another pane (e.g. a combo chart's measure pane), the old tooltip stays, a second one is added to pane 0, and the reply says "Added new" instead of "Replaced existing".
+`src/tableau_local_mcp/tools/worksheets_modify.py:121` — low — `tableau_modify_worksheet` with a non-empty `title` writes `<layout-options><title>` but doesn't undo `hide_title`. `tableau_set_worksheet_title` calls `_show_title` for that, so after a hidden title the same request gives different results in the two tools.
+
+**Decisions**:
+
+tasks
+
+- In src/tableau_local_mcp/tools/sorts.py `tableau_add_sort` (~line 101): stop building the field ref by hand (`none:…:nk` / `sum:…:qk`). Resolve the bare field name with `_resolve_field_full` and its defaults, the way `tableau_add_encoding` and the shelves do: `usr:` for calculated measures, `:ok` for ordinal fields such as dates. Then the sort's `column` and its `_add_dependencies` column-instance match the field on the shelf. Add tests for a calculated measure and for an ordinal date field, and assert that the sort column equals the shelf ref.
+- In src/tableau_local_mcp/tools/worksheets_modify.py `_shelf_ref` (~line 221): write the dependency for the instance the shelf actually uses, not the base field from `parts[-3:]`. A table-calc ref such as `[pcto:sum:Amount:qk]` must get its own matching column-instance. For a date prefix that `_PREFIX_TO_DERIVATION` lacks (`tqr`, `tdy`, `dy`, `wk`), add the mapping or reject the ref, but never write `derivation='None'` under a prefixed name. Add tests for a table-calc ref and for one of the missing date prefixes.
+- In src/tableau_local_mcp/tools/tooltips.py `tableau_set_tooltip` (~line 268): look for an existing `<customized-tooltip>` in every pane of the sheet, not just the first. Replace it where it is, and report "Replaced existing". Add a test with a two-pane sheet whose tooltip sits in the second pane: after the call there is exactly one tooltip, and the reply says it was replaced.
+- In src/tableau_local_mcp/tools/worksheets_modify.py `tableau_modify_worksheet` (~line 121): when a non-empty `title` is set, call `_show_title`, as `tableau_set_worksheet_title` does, so a title hidden earlier becomes visible again and the two tools give the same result. Add a test that hides a title, then sets one through `tableau_modify_worksheet`, and checks that it is shown.
+
+**Changes**:
+
+applied
+applied
+applied
+applied
+applied
