@@ -4,6 +4,7 @@ from typing import Any
 
 from lxml import etree
 from mcp.types import ToolAnnotations
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
@@ -92,96 +93,90 @@ async def tableau_create_combo_chart(params: CreateComboChartInput) -> str:
     optional #RRGGBB colour. The dimensions go on the columns shelf.
 
     Returns:
-        Markdown summary of the new worksheet, or a one-line error message.
+        Markdown summary of the new worksheet.
+
+    Raises:
+        ToolFailure: If a dimension or measure cannot be resolved; the message says
+            why.
     """
-    try:
-        tree = _parse_workbook_for_edit(params.filepath)
-        root = tree.getroot()
+    tree = _parse_workbook_for_edit(params.filepath)
+    root = tree.getroot()
 
-        ds, _ = _find_datasource(tree, params.datasource_name)
-        ds_name = ds.get("name", "")
+    ds, _ = _find_datasource(tree, params.datasource_name)
+    ds_name = ds.get("name", "")
 
-        try:
-            name = _check_sheet_name(root, params.worksheet_name)
-        except ValueError as e:
-            return f"Error: {e}"
+    name = _check_sheet_name(root, params.worksheet_name)
 
-        dims: list[dict[str, Any]] = []
-        for dim in params.dimensions:
-            fd = _resolve_field_full(dim, ds, ds_name)
-            if not fd:
-                return f"Error: Dimension field '{dim}' could not be resolved."
-            dims.append(fd)
+    dims: list[dict[str, Any]] = []
+    for dim in params.dimensions:
+        fd = _resolve_field_full(dim, ds, ds_name)
+        if not fd:
+            raise ToolFailure(f"Dimension field '{dim}' could not be resolved.")
+        dims.append(fd)
 
-        m1 = _resolve_field_full(params.measure_1, ds, ds_name)
-        if not m1:
-            return f"Error: Measure '{params.measure_1}' could not be resolved."
-        m2 = _resolve_field_full(params.measure_2, ds, ds_name)
-        if not m2:
-            return f"Error: Measure '{params.measure_2}' could not be resolved."
+    m1 = _resolve_field_full(params.measure_1, ds, ds_name)
+    if not m1:
+        raise ToolFailure(f"Measure '{params.measure_1}' could not be resolved.")
+    m2 = _resolve_field_full(params.measure_2, ds, ds_name)
+    if not m2:
+        raise ToolFailure(f"Measure '{params.measure_2}' could not be resolved.")
 
-        try:
-            mark_1 = _mark_class(params.measure_1_mark)
-            mark_2 = _mark_class(params.measure_2_mark)
-            for color in (params.measure_1_color, params.measure_2_color):
-                if color:
-                    _check_color(color)
-        except ValueError as e:
-            return f"Error: {e}"
+    mark_1 = _mark_class(params.measure_1_mark)
+    mark_2 = _mark_class(params.measure_2_mark)
+    for color in (params.measure_1_color, params.measure_2_color):
+        if color:
+            _check_color(color)
 
-        worksheets = root.find("worksheets")
-        if worksheets is None:
-            worksheets = _insert_in_order(root, "worksheets", _WORKBOOK_ORDER)
-        ws = etree.SubElement(
-            worksheets,
-            "worksheet",
-            nsmap={"user": "http://www.tableausoftware.com/xml/user"},
-        )
-        ws.set("name", name)
-        table = etree.SubElement(ws, "table")
-        view = etree.SubElement(table, "view")
-        _add_dependencies(view, ds, [*dims, m1, m2])
-        etree.SubElement(view, "aggregation", value="true")
+    worksheets = root.find("worksheets")
+    if worksheets is None:
+        worksheets = _insert_in_order(root, "worksheets", _WORKBOOK_ORDER)
+    ws = etree.SubElement(
+        worksheets,
+        "worksheet",
+        nsmap={"user": "http://www.tableausoftware.com/xml/user"},
+    )
+    ws.set("name", name)
+    table = etree.SubElement(ws, "table")
+    view = etree.SubElement(table, "view")
+    _add_dependencies(view, ds, [*dims, m1, m2])
+    etree.SubElement(view, "aggregation", value="true")
 
-        m1_ref = m1["qualified_ref"]
-        m2_ref = m2["qualified_ref"]
+    m1_ref = m1["qualified_ref"]
+    m2_ref = m2["qualified_ref"]
 
-        # Dual axis: the second measure's axis folds onto the first one
-        space = etree.SubElement(_table_style_rule(table, "axis"), "encoding")
-        space.set("attr", "space")
-        space.set("class", "0")
-        space.set("field", m2_ref)
-        space.set("field-type", "quantitative")
-        space.set("fold", "true")
-        space.set("scope", "rows")
-        if params.synchronize_axes:
-            space.set("synchronized", "true")
-        space.set("type", "space")
+    # Dual axis: the second measure's axis folds onto the first one
+    space = etree.SubElement(_table_style_rule(table, "axis"), "encoding")
+    space.set("attr", "space")
+    space.set("class", "0")
+    space.set("field", m2_ref)
+    space.set("field-type", "quantitative")
+    space.set("fold", "true")
+    space.set("scope", "rows")
+    if params.synchronize_axes:
+        space.set("synchronized", "true")
+    space.set("type", "space")
 
-        panes = etree.SubElement(table, "panes")
-        pane = etree.SubElement(panes, "pane")
-        pane.set("selection-relaxation-option", "selection-relaxation-allow")
-        etree.SubElement(etree.SubElement(pane, "view"), "breakdown", value="auto")
-        etree.SubElement(pane, "mark", {"class": "Automatic"})
-        _measure_pane(panes, "1", m1_ref, mark_1, params.measure_1_color)
-        _measure_pane(panes, "2", m2_ref, mark_2, params.measure_2_color)
+    panes = etree.SubElement(table, "panes")
+    pane = etree.SubElement(panes, "pane")
+    pane.set("selection-relaxation-option", "selection-relaxation-allow")
+    etree.SubElement(etree.SubElement(pane, "view"), "breakdown", value="auto")
+    etree.SubElement(pane, "mark", {"class": "Automatic"})
+    _measure_pane(panes, "1", m1_ref, mark_1, params.measure_1_color)
+    _measure_pane(panes, "2", m2_ref, mark_2, params.measure_2_color)
 
-        etree.SubElement(table, "rows").text = f"({m1_ref} + {m2_ref})"
-        etree.SubElement(table, "cols").text = (
-            _build_shelf([d["qualified_ref"] for d in dims]) or None
-        )
+    etree.SubElement(table, "rows").text = f"({m1_ref} + {m2_ref})"
+    etree.SubElement(table, "cols").text = (
+        _build_shelf([d["qualified_ref"] for d in dims]) or None
+    )
 
-        etree.SubElement(ws, "simple-id").set("uuid", _new_uuid())
-        _worksheet_window(root, name, hidden=False)
+    etree.SubElement(ws, "simple-id").set("uuid", _new_uuid())
+    _worksheet_window(root, name, hidden=False)
 
-        _store_workbook(params.filepath, tree)
-        return (
-            f"Successfully created combo chart '{name}'.\n\n"
-            f"- **Primary Measure:** {params.measure_1} ({params.measure_1_mark})\n"
-            f"- **Secondary Measure:** {params.measure_2} ({params.measure_2_mark})\n"
-            f"- **Synchronized:** {params.synchronize_axes}\n\n"
-            f"**Important:** Call `tableau_save_workbook` to persist."
-        )
-
-    except Exception as e:
-        return f"Error creating combo chart: {type(e).__name__}: {e}"
+    _store_workbook(params.filepath, tree)
+    return (
+        f"Successfully created combo chart '{name}'.\n\n"
+        f"- **Primary Measure:** {params.measure_1} ({params.measure_1_mark})\n"
+        f"- **Secondary Measure:** {params.measure_2} ({params.measure_2_mark})\n"
+        f"- **Synchronized:** {params.synchronize_axes}\n\n"
+        f"**Important:** Call `tableau_save_workbook` to persist."
+    )

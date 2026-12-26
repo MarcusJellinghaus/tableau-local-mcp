@@ -1,11 +1,13 @@
 """Dashboard tools: schema-valid placement of <dashboards>, removal and renaming."""
 
 import asyncio
+import re
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.dashboards import (
@@ -35,8 +37,7 @@ def _create(path: Path, name: str) -> None:
             "worksheets": [{"worksheet_name": "Sheet 1"}],
         }
     )
-    reply = asyncio.run(tableau_create_dashboard(params))
-    assert not reply.startswith("Error"), reply
+    asyncio.run(tableau_create_dashboard(params))
 
 
 def _remove(path: Path, name: str) -> str:
@@ -72,8 +73,8 @@ def _names(path: Path) -> list[str | None]:
 
 def test_name_of_other_dashboard_is_refused(workbook: Path) -> None:
     before = etree.tostring(_root(workbook))
-    reply = _rename(workbook, "A", "b")
-    assert reply == "Error: A dashboard named 'B' already exists."
+    with pytest.raises(ToolFailure, match="^A dashboard named 'B' already exists.$"):
+        _rename(workbook, "A", "b")
     assert _names(workbook) == ["A", "B"]
     assert etree.tostring(_root(workbook)) == before
 
@@ -175,13 +176,14 @@ def test_modify_remove_zone_ignores_devicelayout_zones(
     _add_devicelayout_zone(
         dashboard_workbook, {"id": "99", "x": "0", "y": "0", "w": "10", "h": "10"}
     )
-    run_tool(
-        tableau_modify_dashboard,
-        ModifyDashboardInput,
-        filepath=str(dashboard_workbook),
-        dashboard_name="D",
-        remove_zone_id="99",
-    )
+    with pytest.raises(ToolFailure, match="Zone '99' not found"):
+        run_tool(
+            tableau_modify_dashboard,
+            ModifyDashboardInput,
+            filepath=str(dashboard_workbook),
+            dashboard_name="D",
+            remove_zone_id="99",
+        )
     ids = [
         z.get("id")
         for z in _dashboard(dashboard_workbook).iterfind("devicelayouts//zone")
@@ -193,15 +195,31 @@ def test_modify_remove_missing_zone_is_an_error(
     dashboard_workbook: Path, run_tool: Callable[..., str]
 ) -> None:
     before = etree.tostring(_root(dashboard_workbook))
-    reply = run_tool(
-        tableau_modify_dashboard,
-        ModifyDashboardInput,
-        filepath=str(dashboard_workbook),
-        dashboard_name="D",
-        new_width=640,
-        remove_zone_id="999",
-    )
-    assert reply == "Error: Zone '999' not found in dashboard 'D'."
+    with pytest.raises(
+        ToolFailure, match=re.escape("Zone '999' not found in dashboard 'D'.")
+    ):
+        run_tool(
+            tableau_modify_dashboard,
+            ModifyDashboardInput,
+            filepath=str(dashboard_workbook),
+            dashboard_name="D",
+            new_width=640,
+            remove_zone_id="999",
+        )
+    assert etree.tostring(_root(dashboard_workbook)) == before
+
+
+def test_modify_without_changes_is_an_error(
+    dashboard_workbook: Path, run_tool: Callable[..., str]
+) -> None:
+    before = etree.tostring(_root(dashboard_workbook))
+    with pytest.raises(ToolFailure, match=r"^No changes specified\.$"):
+        run_tool(
+            tableau_modify_dashboard,
+            ModifyDashboardInput,
+            filepath=str(dashboard_workbook),
+            dashboard_name="D",
+        )
     assert etree.tostring(_root(dashboard_workbook)) == before
 
 
@@ -248,10 +266,9 @@ def test_modify_only_width_on_automatic_dashboard_is_an_error(
 ) -> None:
     _make_automatic(dashboard_workbook)
     before = etree.tostring(_root(dashboard_workbook))
-    reply = _modify_size(dashboard_workbook, run_tool, new_width=800)
-    assert reply == (
-        "Error: The dashboard has no fixed size to keep; give both width and height."
-    )
+    message = "The dashboard has no fixed size to keep; give both width and height."
+    with pytest.raises(ToolFailure, match=re.escape(message)):
+        _modify_size(dashboard_workbook, run_tool, new_width=800)
     assert etree.tostring(_root(dashboard_workbook)) == before
 
 
@@ -295,8 +312,9 @@ def test_create_unknown_layout_is_an_error(
     sheet_workbook: Callable[..., Path], run_tool: Callable[..., str]
 ) -> None:
     path = sheet_workbook(["Amount"], ["Region"])
-    reply = _create_with_layout(path, "diagonal", run_tool)
-    assert reply == "Error: layout must be 'vertical', 'horizontal' or 'custom'."
+    message = "layout must be 'vertical', 'horizontal' or 'custom'."
+    with pytest.raises(ToolFailure, match=re.escape(message)):
+        _create_with_layout(path, "diagonal", run_tool)
     assert _root(path).find(".//dashboard") is None
 
 

@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ValidationError
 from sheet_name_clash import (
     CLASH_TWB,
@@ -86,9 +87,9 @@ def _create(run_tool: Callable[..., str], tool_id: str, path: Path, name: str) -
 @pytest.mark.parametrize(
     ("name", "error"),
     [
-        ("sheet 2", "Error: A worksheet named 'Sheet 2' already exists."),
-        ("DASH", "Error: A dashboard named 'Dash' already exists."),
-        ("story 1", "Error: A story named 'Story 1' already exists."),
+        ("sheet 2", "A worksheet named 'Sheet 2' already exists."),
+        ("DASH", "A dashboard named 'Dash' already exists."),
+        ("story 1", "A story named 'Story 1' already exists."),
     ],
 )
 def test_create_refuses_a_taken_name_in_any_case(
@@ -100,9 +101,10 @@ def test_create_refuses_a_taken_name_in_any_case(
 ) -> None:
     before = etree.tostring(_parse_workbook(str(clash_workbook)).getroot())
 
-    reply = _create(run_tool, tool_id, clash_workbook, name)
+    with pytest.raises(ToolFailure) as caught:
+        _create(run_tool, tool_id, clash_workbook, name)
 
-    assert reply == error
+    assert str(caught.value) == error
     assert etree.tostring(cached_root(clash_workbook)) == before
 
 
@@ -110,8 +112,7 @@ def test_create_refuses_a_taken_name_in_any_case(
 def test_create_strips_outer_spaces(
     run_tool: Callable[..., str], clash_workbook: Path, tool_id: str
 ) -> None:
-    reply = _create(run_tool, tool_id, clash_workbook, " New ")
-    assert not reply.startswith("Error"), reply
+    _create(run_tool, tool_id, clash_workbook, " New ")
 
     names = [w.get("name") for w in cached_root(clash_workbook).iter("worksheet")]
     assert "New" in names
@@ -124,12 +125,8 @@ def test_create_refuses_a_blank_name(
     run_tool: Callable[..., str], clash_workbook: Path, tool_id: str
 ) -> None:
     before = etree.tostring(_parse_workbook(str(clash_workbook)).getroot())
-    try:
-        reply = _create(run_tool, tool_id, clash_workbook, "   ")
-    except ValidationError:
-        pass
-    else:
-        assert reply.startswith("Error"), reply
+    with pytest.raises((ValidationError, ToolFailure)):
+        _create(run_tool, tool_id, clash_workbook, "   ")
 
     assert etree.tostring(cached_root(clash_workbook)) == before
 
@@ -197,9 +194,9 @@ def _worksheet_names(path: Path) -> list[str | None]:
 @pytest.mark.parametrize(
     ("new_name", "error"),
     [
-        ("dash", "Error: A dashboard named 'Dash' already exists."),
-        ("story 1", "Error: A story named 'Story 1' already exists."),
-        ("SHEET 1", "Error: A worksheet named 'Sheet 1' already exists."),
+        ("dash", "A dashboard named 'Dash' already exists."),
+        ("story 1", "A story named 'Story 1' already exists."),
+        ("SHEET 1", "A worksheet named 'Sheet 1' already exists."),
     ],
 )
 def test_rename_refuses_a_taken_name_in_any_case(
@@ -207,7 +204,9 @@ def test_rename_refuses_a_taken_name_in_any_case(
 ) -> None:
     before = etree.tostring(_parse_workbook(str(clash_workbook)).getroot())
 
-    assert _rename(run_tool, clash_workbook, "Sheet 2", new_name) == error
+    with pytest.raises(ToolFailure) as caught:
+        _rename(run_tool, clash_workbook, "Sheet 2", new_name)
+    assert str(caught.value) == error
     assert etree.tostring(cached_root(clash_workbook)) == before
 
 
@@ -226,12 +225,8 @@ def test_rename_refuses_a_blank_name(
     run_tool: Callable[..., str], clash_workbook: Path
 ) -> None:
     before = etree.tostring(_parse_workbook(str(clash_workbook)).getroot())
-    try:
-        reply = _rename(run_tool, clash_workbook, "Sheet 2", "   ")
-    except ValidationError:
-        pass
-    else:
-        assert reply.startswith("Error"), reply
+    with pytest.raises((ValidationError, ToolFailure)):
+        _rename(run_tool, clash_workbook, "Sheet 2", "   ")
 
     assert etree.tostring(cached_root(clash_workbook)) == before
 
@@ -330,7 +325,7 @@ def test_rename_leaves_a_container_param_alone(
     run_tool: Callable[..., str], write_twb: Callable[[str], Path]
 ) -> None:
     path = write_twb(PLAIN_TWB)
-    reply = run_tool(
+    run_tool(
         tableau_create_worksheet,
         CreateWorksheetInput,
         filepath=str(path),
@@ -338,8 +333,7 @@ def test_rename_leaves_a_container_param_alone(
         rows=["Amount"],
         cols=["Region"],
     )
-    assert not reply.startswith("Error"), reply
-    reply = run_tool(
+    run_tool(
         tableau_create_dashboard,
         CreateDashboardInput,
         filepath=str(path),
@@ -347,7 +341,6 @@ def test_rename_leaves_a_container_param_alone(
         layout="vertical",
         worksheets=[{"worksheet_name": "vert"}],
     )
-    assert not reply.startswith("Error"), reply
 
     reply = _rename(run_tool, path, "vert", "Renamed")
     assert reply.startswith("Renamed worksheet"), reply

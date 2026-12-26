@@ -3,6 +3,7 @@
 from typing import Any
 
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
 
 
 def _find_datasource(
@@ -17,7 +18,7 @@ def _find_datasource(
         (datasource_element, datasource_caption_or_name).
 
     Raises:
-        ValueError: If the workbook has no datasources, the name is missing or
+        ToolFailure: If the workbook has no datasources, the name is missing or
             ambiguous, or no datasource matches it.
     """
     root = tree.getroot()
@@ -32,14 +33,14 @@ def _find_datasource(
     ]
 
     if not real_ds:
-        raise ValueError("No datasources found in this workbook.")
+        raise ToolFailure("No datasources found in this workbook.")
 
     if datasource_name is None:
         if len(real_ds) == 1:
             ds = real_ds[0]
             return ds, ds.get("caption", ds.get("name", "unknown"))
         names = [ds.get("caption", ds.get("name", "?")) for ds in real_ds]
-        raise ValueError(
+        raise ToolFailure(
             f"Multiple datasources found. Please specify datasource_name. "
             f"Available: {', '.join(names)}"
         )
@@ -64,14 +65,14 @@ def _find_datasource(
             f"'{ds.get('caption', '')}' (internal: {ds.get('name', '')})"
             for ds in caption_matches
         ]
-        raise ValueError(
+        raise ToolFailure(
             f"Multiple datasources found with caption '{datasource_name}'. "
             f"Please disambiguate by using the internal name instead. "
             f"Matches: {', '.join(names)}"
         )
 
     names = [ds.get("caption", ds.get("name", "?")) for ds in real_ds]
-    raise ValueError(
+    raise ToolFailure(
         f"Datasource '{datasource_name}' not found. Available: {', '.join(names)}"
     )
 
@@ -154,11 +155,11 @@ def _check_sheet_name(
         The name without outer whitespace.
 
     Raises:
-        ValueError: If the name is blank or another sheet has it.
+        ToolFailure: If the name is blank or another sheet has it.
     """
     clean = name.strip()
     if not clean:
-        raise ValueError("A name can't be blank.")
+        raise ToolFailure("A name can't be blank.")
     sheets = root.findall("./worksheets/worksheet") + root.findall(
         "./dashboards/dashboard"
     )
@@ -172,7 +173,7 @@ def _check_sheet_name(
             kind = "story"
         else:
             kind = "dashboard"
-        raise ValueError(f"A {kind} named '{existing}' already exists.")
+        raise ToolFailure(f"A {kind} named '{existing}' already exists.")
     return clean
 
 
@@ -201,6 +202,21 @@ def _dependency_copies(
             continue
         copies += [c for c in deps.findall("column") if c.get("name") == column_name]
     return copies
+
+
+def _check_formula(formula: str) -> None:
+    r"""Refuse a formula with a character XML can't hold (control characters other than tab, LF, CR).
+
+    Raises:
+        ToolFailure: Naming the character as \uXXXX and its position.
+    """
+    for i, ch in enumerate(formula):
+        if ord(ch) < 0x20 and ch not in "\t\n\r":
+            raise ToolFailure(
+                f"The formula holds the control character \\u{ord(ch):04x} at "
+                f"position {i + 1}; XML can't store it. A regex \\b escaped only "
+                "once in JSON arrives as a backspace (\\u0008): write \\\\b in JSON."
+            )
 
 
 # Mapping from qualifier prefix to column-instance derivation attribute
@@ -347,7 +363,7 @@ def _find_ws_datasource(
         (datasource_element, ds_internal_name).
 
     Raises:
-        ValueError: If the workbook has no datasources, or datasource_name
+        ToolFailure: If the workbook has no datasources, or datasource_name
             matches none of them.
     """
     # All top-level datasources, in workbook order
@@ -358,7 +374,7 @@ def _find_ws_datasource(
     ]
 
     if not top:
-        raise ValueError("No datasources found in this workbook.")
+        raise ToolFailure("No datasources found in this workbook.")
 
     # If specific datasource requested
     if datasource_name:
@@ -366,7 +382,7 @@ def _find_ws_datasource(
             if datasource_name in (ds.get("caption", ""), ds.get("name", "")):
                 return ds, ds.get("name", "")
         avail = [f"{ds.get('caption', '')} ({ds.get('name', '')})" for ds in top]
-        raise ValueError(
+        raise ToolFailure(
             f"Datasource '{datasource_name}' not found. Available: {', '.join(avail)}"
         )
 

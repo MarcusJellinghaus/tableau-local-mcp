@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel
 
 from tableau_local_mcp import state
@@ -101,7 +102,7 @@ async def _drop_dashboard_size(params: _DashboardRef) -> str:
     """Remove the dashboard's <size>, so a size call has to create one.
 
     Returns:
-        A reply that does not start with "Error".
+        "Removed size."
     """
     root = state.context.workbooks[_check_path(params.filepath)].getroot()
     dashboard = root.find(f".//dashboard[@name='{params.dashboard_name}']")
@@ -331,7 +332,7 @@ CASES = [
         themes.tableau_apply_theme,
         themes.ApplyThemeInput,
         {"theme_name": "T"},
-        "No theme properties were provided.",
+        None,
         id="theme_no_settings",
     ),
     pytest.param(
@@ -339,7 +340,7 @@ CASES = [
         formatting.tableau_set_axis,
         formatting.SetAxisInput,
         {"worksheet_name": "Sheet 1"},
-        "No axis changes specified.",
+        None,
         id="axis_no_changes",
     ),
     pytest.param(
@@ -347,7 +348,7 @@ CASES = [
         formatting.tableau_set_worksheet_format,
         formatting.SetWorksheetFormatInput,
         {"worksheet_name": "Sheet 1"},
-        "No format changes specified.",
+        None,
         id="format_no_changes",
     ),
     pytest.param(
@@ -383,17 +384,15 @@ def test_failed_call_leaves_cache_unchanged(
     """An error or "no changes" reply leaves the cached workbook byte for byte as it was."""
     path = str(rich_twb_path)
     for setup_tool, setup_model, setup_args in setup:
-        reply = _run(setup_tool, setup_model, setup_args, path)
-        assert not reply.startswith("Error"), reply
+        _run(setup_tool, setup_model, setup_args, path)
     _parse_workbook(path)
     before = etree.tostring(state.context.workbooks[_check_path(path)])
 
-    reply = _run(tool, model, args, path)
-
     if expected is None:
-        assert reply.startswith("Error"), reply
+        with pytest.raises(ToolFailure):
+            _run(tool, model, args, path)
     else:
-        assert reply == expected
+        assert _run(tool, model, args, path) == expected
     assert etree.tostring(state.context.workbooks[_check_path(path)]) == before
 
 

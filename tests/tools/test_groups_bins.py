@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel
 from schema_cases.schema_case import BASE_TWB
 
@@ -36,10 +37,62 @@ def test_unknown_field_is_an_error_and_changes_nothing(
     path = write_twb(BASE_TWB)
     before = etree.tostring(_parse_workbook(str(path)))
 
-    reply = run_tool(tool, model, filepath=str(path), field_name="Nope", **args)
+    with pytest.raises(ToolFailure, match="^Field 'Nope' not found in datasource"):
+        run_tool(tool, model, filepath=str(path), field_name="Nope", **args)
 
-    assert reply.startswith("Error: Field 'Nope' not found in datasource"), reply
     assert etree.tostring(state.context.workbooks[_check_path(str(path))]) == before
+
+
+@pytest.mark.parametrize(
+    ("tool", "model", "args", "error"),
+    [
+        (
+            groups_bins.tableau_add_group,
+            groups_bins.AddGroupInput,
+            {**_GROUP, "groups": {"North": 1}},
+            "Members of group 'North' must be a list of text",
+        ),
+        (
+            groups_bins.tableau_add_group,
+            groups_bins.AddGroupInput,
+            {**_GROUP, "groups": {"North": ["East", 2]}},
+            "Members of group 'North' must be a list of text",
+        ),
+        (
+            groups_bins.tableau_add_bin,
+            groups_bins.AddBinInput,
+            {"bin_size": float("inf")},
+            "bin_size must be a finite number",
+        ),
+    ],
+    ids=["group_members_not_a_list", "group_member_not_text", "bin_size_infinite"],
+)
+def test_bad_input_is_an_error_and_changes_nothing(
+    write_twb: Callable[[str], Path],
+    run_tool: RunTool,
+    tool: Any,
+    model: type[BaseModel],
+    args: dict[str, Any],
+    error: str,
+) -> None:
+    path = write_twb(BASE_TWB)
+    before = etree.tostring(_parse_workbook(str(path)))
+
+    with pytest.raises(ToolFailure, match=error):
+        run_tool(tool, model, filepath=str(path), field_name="Region", **args)
+
+    assert etree.tostring(state.context.workbooks[_check_path(str(path))]) == before
+
+
+def test_used_group_name_is_an_error(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(BASE_TWB)
+    args = {"filepath": str(path), "field_name": "Region", **_GROUP}
+    run_tool(groups_bins.tableau_add_group, groups_bins.AddGroupInput, **args)
+
+    with pytest.raises(ToolFailure, match="A group named 'G' already exists"):
+        run_tool(groups_bins.tableau_add_group, groups_bins.AddGroupInput, **args)
 
 
 def test_group_writes_no_group_element(

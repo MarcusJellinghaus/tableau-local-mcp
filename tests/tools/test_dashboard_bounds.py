@@ -1,11 +1,13 @@
 """Range checks on dashboard sizes and zone positions, and the edge notes in replies."""
 
+import re
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import pytest
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel
 
 from tableau_local_mcp import state
@@ -121,9 +123,10 @@ def test_zone_value_out_of_range_is_refused(
     setup(dashboard_workbook, run_tool)
     before = _xml(dashboard_workbook)
 
-    reply = _add(dashboard_workbook, run_tool, tool, model, extra, **{name: value})
+    message = f"{name} is {value}; it must be {low} to 100000."
+    with pytest.raises(ToolFailure, match=re.escape(message)):
+        _add(dashboard_workbook, run_tool, tool, model, extra, **{name: value})
 
-    assert reply == f"Error: {name} is {value}; it must be {low} to 100000."
     assert _xml(dashboard_workbook) == before
 
 
@@ -220,10 +223,11 @@ def test_layout_value_out_of_range_is_refused(
 ) -> None:
     before = _xml(dashboard_workbook)
 
-    reply = _move(dashboard_workbook, run_tool, **{name: value})
-
     low = 0 if name in "xy" else 1
-    assert reply == f"Error: {name} is {value}; it must be {low} to 100000."
+    message = f"{name} is {value}; it must be {low} to 100000."
+    with pytest.raises(ToolFailure, match=re.escape(message)):
+        _move(dashboard_workbook, run_tool, **{name: value})
+
     assert _xml(dashboard_workbook) == before
 
 
@@ -310,9 +314,10 @@ def test_dashboard_size_out_of_range_is_refused(
 ) -> None:
     before = _xml(dashboard_workbook)
 
-    reply = _resize(dashboard_workbook, run_tool, size_type, **sizes)
+    message = f"{name} is {value}; it must be 1 to 2147483647."
+    with pytest.raises(ToolFailure, match=re.escape(message)):
+        _resize(dashboard_workbook, run_tool, size_type, **sizes)
 
-    assert reply == f"Error: {name} is {value}; it must be 1 to 2147483647."
     assert _xml(dashboard_workbook) == before
 
 
@@ -384,9 +389,10 @@ def test_create_size_out_of_range_is_refused(
     path = sheet_workbook(["Amount"], ["Region"])
     before = _xml(path)
 
-    reply = _create(path, run_tool, **sizes)
+    message = f"{name} is {value}; it must be 1 to 2147483647."
+    with pytest.raises(ToolFailure, match=re.escape(message)):
+        _create(path, run_tool, **sizes)
 
-    assert reply == f"Error: {name} is {value}; it must be 1 to 2147483647."
     assert _xml(path) == before
 
 
@@ -403,11 +409,10 @@ def test_create_custom_sheet_out_of_range_is_refused(
     path = sheet_workbook(["Amount"], ["Region"])
     before = _xml(path)
 
-    reply = _create(path, run_tool, sheet={name: value})
+    message = f"worksheets[0].{name} is {value}; it must be {low} to 100000."
+    with pytest.raises(ToolFailure, match=re.escape(message)):
+        _create(path, run_tool, sheet={name: value})
 
-    assert reply == (
-        f"Error: worksheets[0].{name} is {value}; it must be {low} to 100000."
-    )
     assert _xml(path) == before
 
 
@@ -499,9 +504,10 @@ def test_modify_size_out_of_range_is_refused(
 ) -> None:
     before = _xml(dashboard_workbook)
 
-    reply = _modify(dashboard_workbook, run_tool, **sizes)
+    message = f"{name} is {value}; it must be 1 to 2147483647."
+    with pytest.raises(ToolFailure, match=re.escape(message)):
+        _modify(dashboard_workbook, run_tool, **sizes)
 
-    assert reply == f"Error: {name} is {value}; it must be 1 to 2147483647."
     assert _xml(dashboard_workbook) == before
 
 
@@ -519,11 +525,10 @@ def test_modify_added_worksheet_out_of_range_is_refused(
 ) -> None:
     before = _xml(dashboard_workbook)
 
-    reply = _modify(
-        dashboard_workbook, run_tool, add_worksheet="Sheet 1", **{name: value}
-    )
+    message = f"{name} is {value}; it must be {low} to 100000."
+    with pytest.raises(ToolFailure, match=re.escape(message)):
+        _modify(dashboard_workbook, run_tool, add_worksheet="Sheet 1", **{name: value})
 
-    assert reply == f"Error: {name} is {value}; it must be {low} to 100000."
     assert _xml(dashboard_workbook) == before
 
 

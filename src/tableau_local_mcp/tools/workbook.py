@@ -2,6 +2,7 @@
 
 from lxml import etree
 from mcp.types import ToolAnnotations
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
@@ -59,49 +60,45 @@ async def tableau_read_workbook_structure(params: ReadWorkbookInput) -> str:
         str: Plain lines: the Tableau release and file format, then a
         "<Section> (N):" heading per list, followed by its items.
     """
-    try:
-        tree = _parse_workbook(params.filepath)
-        root = tree.getroot()
+    tree = _parse_workbook(params.filepath)
+    root = tree.getroot()
 
-        build = (root.get("source-build") or "").partition(" ")[0]
-        fmt = root.get("version") or "unknown"
-        lines = [
-            f"Saved by Tableau {build} (file format {fmt})"
-            if build
-            else f"File format {fmt}"
-        ]
+    build = (root.get("source-build") or "").partition(" ")[0]
+    fmt = root.get("version") or "unknown"
+    lines = [
+        f"Saved by Tableau {build} (file format {fmt})"
+        if build
+        else f"File format {fmt}"
+    ]
 
-        # Top level only: worksheets repeat each datasource they use as a reference.
-        datasources = root.findall("./datasources/datasource")
-        ds_lines: list[str] = []
-        ds_count = 0
-        for ds in datasources:
-            if ds.get("name") != "Parameters":
-                ds_count += 1
-                ds_lines += _datasource_lines(_read_datasource(ds))
-        lines += [f"Datasources ({ds_count}):", *ds_lines]
+    # Top level only: worksheets repeat each datasource they use as a reference.
+    datasources = root.findall("./datasources/datasource")
+    ds_lines: list[str] = []
+    ds_count = 0
+    for ds in datasources:
+        if ds.get("name") != "Parameters":
+            ds_count += 1
+            ds_lines += _datasource_lines(_read_datasource(ds))
+    lines += [f"Datasources ({ds_count}):", *ds_lines]
 
-        # Direct children only: a story's captured state repeats sheets by name.
-        worksheets = [w.get("name", "") for w in root.findall("./worksheets/worksheet")]
-        lines += _section("Worksheets", worksheets)
+    # Direct children only: a story's captured state repeats sheets by name.
+    worksheets = [w.get("name", "") for w in root.findall("./worksheets/worksheet")]
+    lines += _section("Worksheets", worksheets)
 
-        dashboards = [d.get("name", "") for d in root.findall("./dashboards/dashboard")]
-        if dashboards:
-            lines += _section("Dashboards", dashboards)
+    dashboards = [d.get("name", "") for d in root.findall("./dashboards/dashboard")]
+    if dashboards:
+        lines += _section("Dashboards", dashboards)
 
-        parameters = [
-            f"{col.get('caption') or col.get('name', '')} ({col.get('datatype', '?')})"
-            for ds in datasources
-            if ds.get("name") == "Parameters"
-            for col in ds.findall("column")
-        ]
-        if parameters:
-            lines += _section("Parameters", parameters)
+    parameters = [
+        f"{col.get('caption') or col.get('name', '')} ({col.get('datatype', '?')})"
+        for ds in datasources
+        if ds.get("name") == "Parameters"
+        for col in ds.findall("column")
+    ]
+    if parameters:
+        lines += _section("Parameters", parameters)
 
-        return "\n".join(lines)
-
-    except Exception as e:
-        return f"Error reading workbook: {type(e).__name__}: {e}"
+    return "\n".join(lines)
 
 
 def _section(title: str, items: list[str]) -> list[str]:
@@ -188,57 +185,52 @@ async def tableau_list_fields(params: DatasourceSelector) -> str:
     Returns:
         str: Markdown-formatted table of all fields.
     """
-    try:
-        tree = _parse_workbook(params.filepath)
-        ds, ds_caption = _find_datasource(tree, params.datasource_name)
+    tree = _parse_workbook(params.filepath)
+    ds, ds_caption = _find_datasource(tree, params.datasource_name)
 
-        # Columns with a role come first, so they win over the raw copy of a field.
-        fields: dict[str, etree._Element] = {}
-        for candidate in _field_candidates(ds):
-            if candidate.get("datatype") == "table":
-                continue  # the internal table object, not a field
-            field = candidate if candidate.get("role") else _field_column(candidate)
-            fields.setdefault(_unbracket(field.get("name", "")), field)
-        if not fields:
-            return f"No columns found in datasource '{ds_caption}'."
+    # Columns with a role come first, so they win over the raw copy of a field.
+    fields: dict[str, etree._Element] = {}
+    for candidate in _field_candidates(ds):
+        if candidate.get("datatype") == "table":
+            continue  # the internal table object, not a field
+        field = candidate if candidate.get("role") else _field_column(candidate)
+        fields.setdefault(_unbracket(field.get("name", "")), field)
+    if not fields:
+        return f"No columns found in datasource '{ds_caption}'."
 
-        lines = [f"# Fields in '{ds_caption}'\n"]
-        lines.append("| # | Name | Data Type | Role | Calculated | Format |")
-        lines.append("|---|------|-----------|------|------------|--------|")
+    lines = [f"# Fields in '{ds_caption}'\n"]
+    lines.append("| # | Name | Data Type | Role | Calculated | Format |")
+    lines.append("|---|------|-----------|------|------------|--------|")
 
-        for i, (key, col) in enumerate(fields.items(), 1):
-            name = col.get("caption") or key
-            dtype = col.get("datatype", "?")
-            role = col.get("role", "?")
-            has_calc = (
-                "Yes"
-                if col.get("calculation") is not None
-                or col.find("calculation") is not None
-                else "No"
-            )
+    for i, (key, col) in enumerate(fields.items(), 1):
+        name = col.get("caption") or key
+        dtype = col.get("datatype", "?")
+        role = col.get("role", "?")
+        has_calc = (
+            "Yes"
+            if col.get("calculation") is not None or col.find("calculation") is not None
+            else "No"
+        )
 
-            # Tableau writes the default-format attribute with a leading '*';
-            # older workbooks may hold <format> children instead.
-            default_format = "-"
-            fmt = col.get("default-format")
-            if fmt:
-                default_format = f"`{fmt.removeprefix('*')}`"
-            else:
-                format_elem = col.find(".//format[@attr='numbers']")
-                if format_elem is None:
-                    format_elem = col.find(".//format[@attr='format-string']")
-                if format_elem is not None:
-                    default_format = f"`{format_elem.get('value')}`"
+        # Tableau writes the default-format attribute with a leading '*';
+        # older workbooks may hold <format> children instead.
+        default_format = "-"
+        fmt = col.get("default-format")
+        if fmt:
+            default_format = f"`{fmt.removeprefix('*')}`"
+        else:
+            format_elem = col.find(".//format[@attr='numbers']")
+            if format_elem is None:
+                format_elem = col.find(".//format[@attr='format-string']")
+            if format_elem is not None:
+                default_format = f"`{format_elem.get('value')}`"
 
-            lines.append(
-                f"| {i} | {name} | {dtype} | {role} | {has_calc} | {default_format} |"
-            )
+        lines.append(
+            f"| {i} | {name} | {dtype} | {role} | {has_calc} | {default_format} |"
+        )
 
-        lines.append(f"\n**Total fields:** {len(fields)}")
-        return "\n".join(lines)
-
-    except Exception as e:
-        return f"Error listing fields: {type(e).__name__}: {e}"
+    lines.append(f"\n**Total fields:** {len(fields)}")
+    return "\n".join(lines)
 
 
 class ModifyConnectionInput(BaseModel):
@@ -281,20 +273,20 @@ def _target_connection(ds: etree._Element) -> etree._Element:
     else the datasource's own <connection>.
 
     Raises:
-        ValueError: No connection; or several named connections, listing their captions
-            (or names).
+        ToolFailure: If there is no connection, or several named connections; the message
+            says why and lists their captions (or names).
     """
     ds_caption = ds.get("caption") or ds.get("name", "?")
     conn = ds.find("connection")
     if conn is None:
-        raise ValueError(f"No connection element found in datasource '{ds_caption}'.")
+        raise ToolFailure(f"No connection element found in datasource '{ds_caption}'.")
     real = _real_connections(ds)
     if len(real) > 1:
         named = [r.getparent() for r in real]
         labels = ", ".join(
             n.get("caption") or n.get("name", "?") for n in named if n is not None
         )
-        raise ValueError(
+        raise ToolFailure(
             f"Datasource '{ds_caption}' has several connections: {labels}. "
             "Only a datasource with one connection can be modified."
         )
@@ -326,50 +318,47 @@ async def tableau_modify_connection(params: ModifyConnectionInput) -> str:
             optional server, port, dbname, username, filename fields.
 
     Returns:
-        str: Summary of changes made, or error message.
+        str: Summary of changes made.
+
+    Raises:
+        ToolFailure: If no attribute to change is given; the message says why.
     """
-    try:
-        tree = _parse_workbook_for_edit(params.filepath)
-        ds, ds_caption = _find_datasource(tree, params.datasource_name)
-        try:
-            conn = _target_connection(ds)
-        except ValueError as e:
-            return f"Error: {e}"
+    tree = _parse_workbook_for_edit(params.filepath)
+    ds, ds_caption = _find_datasource(tree, params.datasource_name)
+    conn = _target_connection(ds)
 
-        changes = []
-        for attr, value in [
-            ("server", params.server),
-            ("port", params.port),
-            ("dbname", params.dbname),
-            ("username", params.username),
-            ("filename", params.filename),
-        ]:
-            if value is not None:
-                old, new = (
-                    _shown_value(attr, v) if v else "(not set)"
-                    for v in (conn.get(attr), value)
-                )
-                conn.set(attr, value)
-                # The user name, and a path that cuts to nothing, are only named.
-                changes.append(
-                    f"- {attr}: `{old}` → `{new}`"
-                    if old and new
-                    else f"- {attr} changed"
-                )
+    changes = []
+    for attr, value in [
+        ("server", params.server),
+        ("port", params.port),
+        ("dbname", params.dbname),
+        ("username", params.username),
+        ("filename", params.filename),
+    ]:
+        if value is not None:
+            old, new = (
+                _shown_value(attr, v) if v else "(not set)"
+                for v in (conn.get(attr), value)
+            )
+            conn.set(attr, value)
+            # The user name, and a path that cuts to nothing, are only named.
+            changes.append(
+                f"- {attr}: `{old}` → `{new}`" if old and new else f"- {attr} changed"
+            )
 
-        if not changes:
-            return "No changes specified. Provide at least one of: server, port, dbname, username, filename."
-
-        _store_workbook(params.filepath, tree)
-
-        return (
-            f"Modified connection for datasource '{ds_caption}':\n\n"
-            + "\n".join(changes)
-            + "\n\n**Important:** Call `tableau_save_workbook` to persist these changes."
+    if not changes:
+        raise ToolFailure(
+            "No changes specified. Provide at least one of: server, port, dbname, "
+            "username, filename."
         )
 
-    except Exception as e:
-        return f"Error modifying connection: {type(e).__name__}: {e}"
+    _store_workbook(params.filepath, tree)
+
+    return (
+        f"Modified connection for datasource '{ds_caption}':\n\n"
+        + "\n".join(changes)
+        + "\n\n**Important:** Call `tableau_save_workbook` to persist these changes."
+    )
 
 
 class SaveWorkbookInput(BaseModel):
@@ -429,13 +418,10 @@ async def tableau_save_workbook(params: SaveWorkbookInput) -> str:
     Returns:
         str: Confirmation with backup path and save location, or a "No changes" reply.
     """
-    try:
-        filepath = _check_path(params.filepath)
-        written, backup_path = _save_workbook_to_disk(filepath, params.create_backup)
-    except ValueError as e:
-        return f"Error: {e}"
-    except Exception as e:
-        return f"Error saving workbook: {type(e).__name__}: {e}"
+    filepath = _check_path(params.filepath)
+    written, backup_path = _save_workbook_to_disk(
+        filepath, params.create_backup, params.filepath
+    )
     if not written:
         return (
             "No changes since the workbook was read: nothing written, no backup made."
@@ -472,46 +458,44 @@ async def tableau_set_datasource_caption(params: SetDatasourceCaptionInput) -> s
     the first change, so a refusal leaves the workbook unchanged.
 
     Returns:
-        One line with the old and new name and the number of references updated, or a
-        one-line error message.
-    """  # noqa: DOC501  # each ValueError is caught below and becomes the reply
-    try:
-        tree = _parse_workbook_for_edit(params.filepath)
-        root = tree.getroot()
+        One line with the old and new name and the number of references updated.
 
-        new = params.new_caption.strip()
-        if not new:
-            raise ValueError("The new caption is empty.")
-        if new.lower() == "parameters":
-            raise ValueError("'Parameters' is reserved for the workbook's parameters.")
+    Raises:
+        ToolFailure: If the new caption is empty, reserved or used by another datasource;
+            the message says why.
+    """
+    tree = _parse_workbook_for_edit(params.filepath)
+    root = tree.getroot()
 
-        ds, old = _find_datasource(tree, params.datasource_name)
+    new = params.new_caption.strip()
+    if not new:
+        raise ToolFailure("The new caption is empty.")
+    if new.lower() == "parameters":
+        raise ToolFailure("'Parameters' is reserved for the workbook's parameters.")
 
-        for other in root.findall("./datasources/datasource"):
-            if other is ds:
-                continue
-            other_caption = other.get("caption") or ""
-            other_name = other.get("name", "")
-            if new.lower() in (other_caption.lower(), other_name.lower()):
-                raise ValueError(
-                    f"Datasource '{other_caption or other_name}' already uses the "
-                    f"name '{new}'."
-                )
+    ds, old = _find_datasource(tree, params.datasource_name)
 
-        # Story points hold <datasource> elements outside <datasources>, where the
-        # schema forbids a caption; <named-connection> is a different tag.
-        count = 0
-        for elem in root.iterfind(".//datasources/datasource"):
-            if elem.get("name") == ds.get("name"):
-                elem.set("caption", new)
-                count += 1
+    for other in root.findall("./datasources/datasource"):
+        if other is ds:
+            continue
+        other_caption = other.get("caption") or ""
+        other_name = other.get("name", "")
+        if new.lower() in (other_caption.lower(), other_name.lower()):
+            raise ToolFailure(
+                f"Datasource '{other_caption or other_name}' already uses the "
+                f"name '{new}'."
+            )
 
-        _store_workbook(params.filepath, tree)
-        return (
-            f"Renamed datasource '{old}' → '{new}', {count - 1} references updated. "
-            "Call tableau_save_workbook to persist."
-        )
-    except ValueError as e:
-        return f"Error: {e}"
-    except Exception as e:
-        return f"Error: {type(e).__name__}: {e}"
+    # Story points hold <datasource> elements outside <datasources>, where the
+    # schema forbids a caption; <named-connection> is a different tag.
+    count = 0
+    for elem in root.iterfind(".//datasources/datasource"):
+        if elem.get("name") == ds.get("name"):
+            elem.set("caption", new)
+            count += 1
+
+    _store_workbook(params.filepath, tree)
+    return (
+        f"Renamed datasource '{old}' → '{new}', {count - 1} references updated. "
+        "Call tableau_save_workbook to persist."
+    )

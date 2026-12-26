@@ -6,7 +6,9 @@ from collections.abc import Callable
 from typing import Any
 
 from mcp.server.fastmcp import FastMCP
-from mcp.types import Tool
+from mcp.server.fastmcp.exceptions import ToolError
+from mcp.types import Icon, Tool, ToolAnnotations
+from mcp_coder_utils.tool_wrapper import wrap_tool
 
 # FastMCP(...) calls logging.basicConfig, which adds a RichHandler to the root logger unless
 # the root logger has a handler already. Without this NullHandler every record appears twice
@@ -15,16 +17,43 @@ logging.getLogger().addHandler(logging.NullHandler())
 
 
 class TableauFastMCP(FastMCP):
-    """FastMCP that registers every tool without structured output."""
+    """FastMCP that wraps every tool and registers it without structured output."""
 
-    def add_tool(self, fn: Callable[..., Any], *args: Any, **kwargs: Any) -> None:
-        """Register fn as a tool whose reply is sent once, as text only.
+    def add_tool(
+        self,
+        fn: Callable[..., Any],
+        name: str | None = None,
+        title: str | None = None,
+        description: str | None = None,
+        annotations: ToolAnnotations | None = None,
+        icons: list[Icon] | None = None,
+        meta: dict[str, Any] | None = None,
+        structured_output: bool | None = None,
+    ) -> None:
+        """Register fn wrapped by `wrap_tool`, as a tool whose reply is sent once, as text.
 
-        Structured output would add an output schema to the tool list and send each reply a
-        second time as `structuredContent`.
+        The wrapper turns a `ToolFailure` into FastMCP's `ToolError`, so the client gets
+        `isError: true` with the message; other exceptions pass through and are reported
+        as errors by FastMCP. It logs one line per call: tool name, duration, outcome and
+        exception type name, never parameters or messages. `@mcp.tool` calls this method
+        and returns the plain function, so the module functions stay unwrapped.
+
+        Structured output is off: it would add an output schema to the tool list and send
+        each reply a second time as `structuredContent`, so `structured_output` is
+        ignored. The other parameters go to `FastMCP.add_tool` unchanged.
         """
-        kwargs["structured_output"] = False
-        super().add_tool(fn, *args, **kwargs)
+        del structured_output
+        wrapped = wrap_tool(fn, error_class=ToolError, name=name or fn.__name__)
+        super().add_tool(
+            wrapped,
+            name=name,
+            title=title,
+            description=description,
+            annotations=annotations,
+            icons=icons,
+            meta=meta,
+            structured_output=False,
+        )
 
     async def list_tools(self) -> list[Tool]:
         """List the tools with the compact schema and description the client gets.

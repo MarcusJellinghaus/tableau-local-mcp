@@ -4,6 +4,7 @@ import copy
 
 from lxml import etree
 from mcp.types import ToolAnnotations
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
@@ -86,6 +87,42 @@ class CreateWorksheetInput(BaseModel):
         return v
 
 
+def _select_datasource(
+    root: etree._Element, datasource_name: str | None
+) -> etree._Element:
+    """Pick the datasource by name or caption, or the only one when none is named.
+
+    Returns:
+        The datasource element.
+
+    Raises:
+        ToolFailure: If there is no datasource, the named one is missing, or several
+            exist and none is named; the message says why.
+    """
+    datasources = [
+        ds
+        for ds in root.findall("./datasources/datasource")
+        if ds.get("name", "") != "Parameters"
+    ]
+    if not datasources:
+        raise ToolFailure("No datasources found in workbook.")
+    names = [f"{ds.get('caption', '')} ({ds.get('name', '')})" for ds in datasources]
+    if datasource_name:
+        for ds in datasources:
+            if (
+                ds.get("name") == datasource_name
+                or ds.get("caption") == datasource_name
+            ):
+                return ds
+        raise ToolFailure(f"Datasource not found. Available: {', '.join(names)}")
+    if len(datasources) == 1:
+        return datasources[0]
+    raise ToolFailure(
+        "Multiple datasources. Please specify datasource_name."
+        f" Available: {', '.join(names)}"
+    )
+
+
 @mcp.tool(
     name="tableau_create_worksheet",
     annotations=ToolAnnotations(title="Create a New Worksheet", readOnlyHint=False),
@@ -101,283 +138,244 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
     Call tableau_save_workbook afterwards to persist.
 
     Returns:
-        Markdown summary of the new worksheet, or a one-line error message.
+        Markdown summary of the new worksheet.
+
+    Raises:
+        ToolFailure: If a field cannot be resolved; the message says why.
     """
-    try:
-        tree = _parse_workbook_for_edit(params.filepath)
-        root = tree.getroot()
+    tree = _parse_workbook_for_edit(params.filepath)
+    root = tree.getroot()
 
-        try:
-            name = _check_sheet_name(root, params.worksheet_name)
-        except ValueError as e:
-            return f"Error: {e}"
+    name = _check_sheet_name(root, params.worksheet_name)
+    mark_class = _mark_class(params.mark_type)
 
-        try:
-            mark_class = _mark_class(params.mark_type)
-        except ValueError as e:
-            return f"Error: {e}"
+    ds_elem = _select_datasource(root, params.datasource_name)
+    ds_name = ds_elem.get("name", "")
+    ds_caption = ds_elem.get("caption", ds_name)
 
-        # Select datasource
-        datasources = [
-            ds
-            for ds in root.findall("./datasources/datasource")
-            if ds.get("name", "") != "Parameters"
-        ]
-        if not datasources:
-            return "Error: No datasources found in workbook."
+    # Collect all fields that need resolution
+    all_field_names = (
+        list(params.rows)
+        + list(params.cols)
+        + list(params.detail)
+        + list(params.measure_filter)
+    )
+    if params.color:
+        all_field_names.append(params.color)
+    if params.size:
+        all_field_names.append(params.size)
+    if params.label:
+        all_field_names.append(params.label)
 
-        ds_elem = None
-        if params.datasource_name:
-            for ds in datasources:
-                if (
-                    ds.get("name") == params.datasource_name
-                    or ds.get("caption") == params.datasource_name
-                ):
-                    ds_elem = ds
-                    break
-            if ds_elem is None:
-                names = [
-                    f"{ds.get('caption', '')} ({ds.get('name', '')})"
-                    for ds in datasources
-                ]
-                return f"Datasource not found. Available: {', '.join(names)}"
-        elif len(datasources) == 1:
-            ds_elem = datasources[0]
+    # Resolve all fields
+    resolved = {}  # field_name -> resolution dict
+    errors = []
+    for fname in all_field_names:
+        if fname in resolved:
+            continue
+        info = _resolve_field_full(fname, ds_elem, ds_name)
+        if info is None:
+            errors.append(fname)
         else:
-            names = [
-                f"{ds.get('caption', '')} ({ds.get('name', '')})" for ds in datasources
-            ]
-            return f"Multiple datasources. Please specify datasource_name. Available: {', '.join(names)}"
+            resolved[fname] = info
 
-        ds_name = ds_elem.get("name", "")
-        ds_caption = ds_elem.get("caption", ds_name)
+    if errors:
+        raise ToolFailure(f"Could not resolve fields: {', '.join(errors)}")
 
-        # Collect all fields that need resolution
-        all_field_names = (
-            list(params.rows)
-            + list(params.cols)
-            + list(params.detail)
-            + list(params.measure_filter)
-        )
-        if params.color:
-            all_field_names.append(params.color)
-        if params.size:
-            all_field_names.append(params.size)
-        if params.label:
-            all_field_names.append(params.label)
+    # Build the worksheet XML
+    nsmap = {"user": "http://www.tableausoftware.com/xml/user"}
+    ws = etree.Element("worksheet", nsmap=nsmap)
+    ws.set("name", name)
 
-        # Resolve all fields
-        resolved = {}  # field_name -> resolution dict
-        errors = []
-        for fname in all_field_names:
-            if fname in resolved:
-                continue
-            info = _resolve_field_full(fname, ds_elem, ds_name)
-            if info is None:
-                errors.append(fname)
-            else:
-                resolved[fname] = info
+    if params.title:
+        _set_layout_title(ws, params.title)
 
-        if errors:
-            return f"Error: Could not resolve fields: {', '.join(errors)}"
+    # <table>
+    table = etree.SubElement(ws, "table")
 
-        # Build the worksheet XML
-        nsmap = {"user": "http://www.tableausoftware.com/xml/user"}
-        ws = etree.Element("worksheet", nsmap=nsmap)
-        ws.set("name", name)
+    # <view>
+    view = etree.SubElement(table, "view")
 
-        if params.title:
-            _set_layout_title(ws, params.title)
-
-        # <table>
-        table = etree.SubElement(ws, "table")
-
-        # <view>
-        view = etree.SubElement(table, "view")
-
-        # Determine if we need to auto-configure Measure Names/Values
-        measure_filter_refs = [
-            resolved[mf]["qualified_ref"] for mf in params.measure_filter
-        ]
-        # Read before the overrides below: assigning a field adds it to model_fields_set
-        notes: list[str] = []
-        label_passed = "label" in params.model_fields_set
-        mark_type_passed = "mark_type" in params.model_fields_set
-        if measure_filter_refs:
-            # Force Mark Type to Square for a grid
-            if mark_type_passed and mark_class not in ("Automatic", "Square"):
-                notes.append(
-                    f"measure_filter replaced mark type '{params.mark_type}' with Square"
-                )
-            mark_class = "Square"
-            # Add Measure Names to cols if not already in cols or rows
-            if (
-                "[:Measure Names]" not in params.cols
-                and "[:Measure Names]" not in params.rows
-            ):
-                params.cols.append("[:Measure Names]")
-            # Add explicit dependency if missing; internal names are bracket-free
-            # like those of _resolve_field_full, since column-instance adds the brackets
-            if "[:Measure Names]" not in resolved:
-                resolved["[:Measure Names]"] = {
-                    "qualified_ref": f"[{ds_name}].[:Measure Names]",
-                    "internal_name": ":Measure Names",
-                    "qualified_name": "[:Measure Names]",
-                    "derivation": "None",
-                    "ci_type": "nominal",
-                    "column_elem": etree.Element(
-                        "column",
-                        {
-                            "datatype": "string",
-                            "name": "[:Measure Names]",
-                            "role": "dimension",
-                            "type": "nominal",
-                        },
-                    ),
-                }
-            if "[Multiple Values]" not in resolved:
-                resolved["[Multiple Values]"] = {
-                    "qualified_ref": f"[{ds_name}].[Multiple Values]",
-                    "internal_name": "Multiple Values",
-                    "qualified_name": "[Multiple Values]",
-                    "derivation": "None",
-                    "ci_type": "quantitative",
-                    "column_elem": etree.Element(
-                        "column",
-                        {
-                            "datatype": "real",
-                            "name": "[Multiple Values]",
-                            "role": "measure",
-                            "type": "quantitative",
-                        },
-                    ),
-                }
-            # Force Text encoding to [Multiple Values]
-            if label_passed:
-                notes.append(
-                    f"measure_filter replaced label '{params.label}' with [Multiple Values]"
-                )
-            params.label = "[Multiple Values]"
-
-            # Measure Names filter: <view> is empty here; <datasources> and
-            # <datasource-dependencies> go in before it and <aggregation> after it,
-            # as Tableau orders them.
-            NS_USER = "http://www.tableausoftware.com/xml/user"
-            mn = resolved["[:Measure Names]"]
-            filter_elem = etree.SubElement(view, "filter")
-            filter_elem.set("class", "categorical")
-            filter_elem.set("column", mn["qualified_ref"])
-            gf = etree.SubElement(filter_elem, "groupfilter")
-            gf.set("function", "union")
-            gf.set(etree.QName(NS_USER, "op"), "manual")
-            for ref in measure_filter_refs:
-                sub_gf = etree.SubElement(gf, "groupfilter")
-                sub_gf.set("function", "member")
-                sub_gf.set("level", mn["qualified_name"])
-                # lxml escapes the quotes on write; pre-escaped &quot; would be doubled
-                sub_gf.set("member", f'"{ref}"')
-
-        # <datasources>, <datasource-dependencies> with columns and column-instances
-        _add_dependencies(view, ds_elem, resolved.values())
-
-        # <aggregation>
-        agg = etree.SubElement(view, "aggregation")
-        agg.set("value", "true")
-
-        # <style> (empty but required)
-        etree.SubElement(table, "style")
-
-        # <panes>
-        panes = etree.SubElement(table, "panes")
-        pane = etree.SubElement(panes, "pane")
-        pane.set("selection-relaxation-option", "selection-relaxation-disallow")
-        pane_view = etree.SubElement(pane, "view")
-        bd = etree.SubElement(pane_view, "breakdown")
-        bd.set("value", "auto")
-
-        # <mark>
-        mark = etree.SubElement(pane, "mark")
-        mark.set("class", mark_class)
-
-        # <encodings>
-        encodings = etree.SubElement(pane, "encodings")
-        if params.color and params.color in resolved:
-            enc = etree.SubElement(encodings, "color")
-            enc.set("column", resolved[params.color]["qualified_ref"])
-        if params.size and params.size in resolved:
-            enc = etree.SubElement(encodings, "size")
-            enc.set("column", resolved[params.size]["qualified_ref"])
-        if params.label and params.label in resolved:
-            enc = etree.SubElement(encodings, "text")
-            enc.set("column", resolved[params.label]["qualified_ref"])
-        for d in params.detail:
-            if d in resolved:
-                enc = etree.SubElement(encodings, "lod")
-                enc.set("column", resolved[d]["qualified_ref"])
-
-        # <rows> and <cols>
-        rows_el = etree.SubElement(table, "rows")
-        rows_el.text = (
-            _build_shelf(
-                [resolved[f]["qualified_ref"] for f in params.rows if f in resolved]
+    # Determine if we need to auto-configure Measure Names/Values
+    measure_filter_refs = [
+        resolved[mf]["qualified_ref"] for mf in params.measure_filter
+    ]
+    # Read before the overrides below: assigning a field adds it to model_fields_set
+    notes: list[str] = []
+    label_passed = "label" in params.model_fields_set
+    mark_type_passed = "mark_type" in params.model_fields_set
+    if measure_filter_refs:
+        # Force Mark Type to Square for a grid
+        if mark_type_passed and mark_class not in ("Automatic", "Square"):
+            notes.append(
+                f"measure_filter replaced mark type '{params.mark_type}' with Square"
             )
-            if params.rows
-            else None
-        )
-        cols_el = etree.SubElement(table, "cols")
-        cols_el.text = (
-            _build_shelf(
-                [resolved[f]["qualified_ref"] for f in params.cols if f in resolved]
+        mark_class = "Square"
+        # Add Measure Names to cols if not already in cols or rows
+        if (
+            "[:Measure Names]" not in params.cols
+            and "[:Measure Names]" not in params.rows
+        ):
+            params.cols.append("[:Measure Names]")
+        # Add explicit dependency if missing; internal names are bracket-free
+        # like those of _resolve_field_full, since column-instance adds the brackets
+        if "[:Measure Names]" not in resolved:
+            resolved["[:Measure Names]"] = {
+                "qualified_ref": f"[{ds_name}].[:Measure Names]",
+                "internal_name": ":Measure Names",
+                "qualified_name": "[:Measure Names]",
+                "derivation": "None",
+                "ci_type": "nominal",
+                "column_elem": etree.Element(
+                    "column",
+                    {
+                        "datatype": "string",
+                        "name": "[:Measure Names]",
+                        "role": "dimension",
+                        "type": "nominal",
+                    },
+                ),
+            }
+        if "[Multiple Values]" not in resolved:
+            resolved["[Multiple Values]"] = {
+                "qualified_ref": f"[{ds_name}].[Multiple Values]",
+                "internal_name": "Multiple Values",
+                "qualified_name": "[Multiple Values]",
+                "derivation": "None",
+                "ci_type": "quantitative",
+                "column_elem": etree.Element(
+                    "column",
+                    {
+                        "datatype": "real",
+                        "name": "[Multiple Values]",
+                        "role": "measure",
+                        "type": "quantitative",
+                    },
+                ),
+            }
+        # Force Text encoding to [Multiple Values]
+        if label_passed:
+            notes.append(
+                f"measure_filter replaced label '{params.label}' with [Multiple Values]"
             )
-            if params.cols
-            else None
+        params.label = "[Multiple Values]"
+
+        # Measure Names filter: <view> is empty here; <datasources> and
+        # <datasource-dependencies> go in before it and <aggregation> after it,
+        # as Tableau orders them.
+        NS_USER = "http://www.tableausoftware.com/xml/user"
+        mn = resolved["[:Measure Names]"]
+        filter_elem = etree.SubElement(view, "filter")
+        filter_elem.set("class", "categorical")
+        filter_elem.set("column", mn["qualified_ref"])
+        gf = etree.SubElement(filter_elem, "groupfilter")
+        gf.set("function", "union")
+        gf.set(etree.QName(NS_USER, "op"), "manual")
+        for ref in measure_filter_refs:
+            sub_gf = etree.SubElement(gf, "groupfilter")
+            sub_gf.set("function", "member")
+            sub_gf.set("level", mn["qualified_name"])
+            # lxml escapes the quotes on write; pre-escaped &quot; would be doubled
+            sub_gf.set("member", f'"{ref}"')
+
+    # <datasources>, <datasource-dependencies> with columns and column-instances
+    _add_dependencies(view, ds_elem, resolved.values())
+
+    # <aggregation>
+    agg = etree.SubElement(view, "aggregation")
+    agg.set("value", "true")
+
+    # <style> (empty but required)
+    etree.SubElement(table, "style")
+
+    # <panes>
+    panes = etree.SubElement(table, "panes")
+    pane = etree.SubElement(panes, "pane")
+    pane.set("selection-relaxation-option", "selection-relaxation-disallow")
+    pane_view = etree.SubElement(pane, "view")
+    bd = etree.SubElement(pane_view, "breakdown")
+    bd.set("value", "auto")
+
+    # <mark>
+    mark = etree.SubElement(pane, "mark")
+    mark.set("class", mark_class)
+
+    # <encodings>
+    encodings = etree.SubElement(pane, "encodings")
+    if params.color and params.color in resolved:
+        enc = etree.SubElement(encodings, "color")
+        enc.set("column", resolved[params.color]["qualified_ref"])
+    if params.size and params.size in resolved:
+        enc = etree.SubElement(encodings, "size")
+        enc.set("column", resolved[params.size]["qualified_ref"])
+    if params.label and params.label in resolved:
+        enc = etree.SubElement(encodings, "text")
+        enc.set("column", resolved[params.label]["qualified_ref"])
+    for d in params.detail:
+        if d in resolved:
+            enc = etree.SubElement(encodings, "lod")
+            enc.set("column", resolved[d]["qualified_ref"])
+
+    # <rows> and <cols>
+    rows_el = etree.SubElement(table, "rows")
+    rows_el.text = (
+        _build_shelf(
+            [resolved[f]["qualified_ref"] for f in params.rows if f in resolved]
         )
-
-        # <simple-id>
-        sid = etree.SubElement(ws, "simple-id")
-        sid.set("uuid", _new_uuid())
-
-        # Insert worksheet into <worksheets>, created before <windows> when missing
-        worksheets_parent = root.find("worksheets")
-        if worksheets_parent is None:
-            worksheets_parent = _insert_in_order(root, "worksheets", _WORKBOOK_ORDER)
-        worksheets_parent.append(ws)
-
-        # <window> entry
-        _worksheet_window(root, name, params.hidden)
-
-        # Build summary
-        shelf_info = []
-        if params.rows:
-            shelf_info.append(f"Rows: {', '.join(params.rows)}")
-        if params.cols:
-            shelf_info.append(f"Cols: {', '.join(params.cols)}")
-        enc_info = []
-        if params.color:
-            enc_info.append(f"Color={params.color}")
-        if params.size:
-            enc_info.append(f"Size={params.size}")
-        if params.label:
-            enc_info.append(f"Label={params.label}")
-        if params.detail:
-            enc_info.append(f"Detail={', '.join(params.detail)}")
-
-        # Cache modified tree
-        _store_workbook(params.filepath, tree)
-        return (
-            f"✅ Created worksheet **{name}**\n\n"
-            f"**Datasource:** {ds_caption}\n"
-            f"**Mark type:** {mark_class}\n"
-            f"**Shelves:** {'; '.join(shelf_info) if shelf_info else 'empty'}\n"
-            f"**Encodings:** {'; '.join(enc_info) if enc_info else 'none'}\n"
-            f"**Fields resolved:** {len(resolved)}\n"
-            + "".join(f"**Note:** {n}\n" for n in notes)
-            + "\n"
-            "**Important:** Call `tableau_save_workbook` to persist this change."
+        if params.rows
+        else None
+    )
+    cols_el = etree.SubElement(table, "cols")
+    cols_el.text = (
+        _build_shelf(
+            [resolved[f]["qualified_ref"] for f in params.cols if f in resolved]
         )
+        if params.cols
+        else None
+    )
 
-    except Exception as e:
-        return f"Error creating worksheet: {type(e).__name__}: {e}"
+    # <simple-id>
+    sid = etree.SubElement(ws, "simple-id")
+    sid.set("uuid", _new_uuid())
+
+    # Insert worksheet into <worksheets>, created before <windows> when missing
+    worksheets_parent = root.find("worksheets")
+    if worksheets_parent is None:
+        worksheets_parent = _insert_in_order(root, "worksheets", _WORKBOOK_ORDER)
+    worksheets_parent.append(ws)
+
+    # <window> entry
+    _worksheet_window(root, name, params.hidden)
+
+    # Build summary
+    shelf_info = []
+    if params.rows:
+        shelf_info.append(f"Rows: {', '.join(params.rows)}")
+    if params.cols:
+        shelf_info.append(f"Cols: {', '.join(params.cols)}")
+    enc_info = []
+    if params.color:
+        enc_info.append(f"Color={params.color}")
+    if params.size:
+        enc_info.append(f"Size={params.size}")
+    if params.label:
+        enc_info.append(f"Label={params.label}")
+    if params.detail:
+        enc_info.append(f"Detail={', '.join(params.detail)}")
+
+    # Cache modified tree
+    _store_workbook(params.filepath, tree)
+    return (
+        f"✅ Created worksheet **{name}**\n\n"
+        f"**Datasource:** {ds_caption}\n"
+        f"**Mark type:** {mark_class}\n"
+        f"**Shelves:** {'; '.join(shelf_info) if shelf_info else 'empty'}\n"
+        f"**Encodings:** {'; '.join(enc_info) if enc_info else 'none'}\n"
+        f"**Fields resolved:** {len(resolved)}\n"
+        + "".join(f"**Note:** {n}\n" for n in notes)
+        + "\n"
+        "**Important:** Call `tableau_save_workbook` to persist this change."
+    )
 
 
 class DuplicateWorksheetInput(BaseModel):
@@ -402,70 +400,70 @@ async def tableau_duplicate_worksheet(params: DuplicateWorksheetInput) -> str:
     """Clone a worksheet and its window under a new name.
 
     Returns:
-        Markdown result, or an error message.
+        Markdown result.
+
+    Raises:
+        ToolFailure: If the source worksheet is not found; the message says why.
     """
-    try:
-        tree = _parse_workbook_for_edit(params.filepath)
-        root = tree.getroot()
+    tree = _parse_workbook_for_edit(params.filepath)
+    root = tree.getroot()
 
-        try:
-            name = _check_sheet_name(root, params.new_name)
-        except ValueError as e:
-            return f"Error: {e}"
+    name = _check_sheet_name(root, params.new_name)
 
-        # Find source worksheet
-        source_ws = None
-        for ws in root.findall(".//worksheet"):
-            if ws.get("name") == params.source_worksheet:
-                source_ws = ws
-                break
+    # Find source worksheet
+    source_ws = None
+    for ws in root.findall(".//worksheet"):
+        if ws.get("name") == params.source_worksheet:
+            source_ws = ws
+            break
 
-        if source_ws is None:
-            avail = [ws.get("name", "?") for ws in root.findall(".//worksheet")]
-            return f"Error: Worksheet '{params.source_worksheet}' not found.\nAvailable: {', '.join(avail)}"
-
-        # The copy goes right after its source and gets its own uuid
-        new_ws = copy.deepcopy(source_ws)
-        new_ws.set("name", name)
-        ws_sid = new_ws.find("simple-id")
-        if ws_sid is not None:
-            ws_sid.set("uuid", _new_uuid())
-        source_ws.addnext(new_ws)
-
-        # The source's window is copied likewise; a source without one gets a full window.
-        # Only the source keeps "maximized": one maximized worksheet window per workbook.
-        source_win = next(
-            (
-                w
-                for w in root.findall("./windows/window[@class='worksheet']")
-                if w.get("name") == params.source_worksheet
-            ),
-            None,
+    if source_ws is None:
+        avail = [ws.get("name", "?") for ws in root.findall(".//worksheet")]
+        raise ToolFailure(
+            f"Worksheet '{params.source_worksheet}' not found.\n"
+            f"Available: {', '.join(avail)}"
         )
-        if source_win is None:
-            _worksheet_window(root, name, params.hidden)
-        else:
-            new_win = copy.deepcopy(source_win)
-            new_win.set("name", name)
-            if "maximized" in new_win.attrib:
-                del new_win.attrib["maximized"]
-            if params.hidden:
-                new_win.set("hidden", "true")
-            elif "hidden" in new_win.attrib:
-                del new_win.attrib["hidden"]
-            win_sid = new_win.find("simple-id")
-            if win_sid is None:
-                win_sid = etree.SubElement(new_win, "simple-id")
-            win_sid.set("uuid", _new_uuid())
-            source_win.addnext(new_win)
 
-        _store_workbook(params.filepath, tree)
+    # The copy goes right after its source and gets its own uuid
+    new_ws = copy.deepcopy(source_ws)
+    new_ws.set("name", name)
+    ws_sid = new_ws.find("simple-id")
+    if ws_sid is not None:
+        ws_sid.set("uuid", _new_uuid())
+    source_ws.addnext(new_ws)
 
-        return (
-            f"✅ Duplicated worksheet **{params.source_worksheet}** → **{name}**\n\n"
-            f"The new worksheet is an exact copy with all shelves, encodings, and filters.\n"
-            f"You can now modify it using other tools.\n\n"
-            f"**Important:** Call `tableau_save_workbook` to persist this change."
-        )
-    except Exception as e:
-        return f"Error: {type(e).__name__}: {e}"
+    # The source's window is copied likewise; a source without one gets a full window.
+    # Only the source keeps "maximized": one maximized worksheet window per workbook.
+    source_win = next(
+        (
+            w
+            for w in root.findall("./windows/window[@class='worksheet']")
+            if w.get("name") == params.source_worksheet
+        ),
+        None,
+    )
+    if source_win is None:
+        _worksheet_window(root, name, params.hidden)
+    else:
+        new_win = copy.deepcopy(source_win)
+        new_win.set("name", name)
+        if "maximized" in new_win.attrib:
+            del new_win.attrib["maximized"]
+        if params.hidden:
+            new_win.set("hidden", "true")
+        elif "hidden" in new_win.attrib:
+            del new_win.attrib["hidden"]
+        win_sid = new_win.find("simple-id")
+        if win_sid is None:
+            win_sid = etree.SubElement(new_win, "simple-id")
+        win_sid.set("uuid", _new_uuid())
+        source_win.addnext(new_win)
+
+    _store_workbook(params.filepath, tree)
+
+    return (
+        f"✅ Duplicated worksheet **{params.source_worksheet}** → **{name}**\n\n"
+        f"The new worksheet is an exact copy with all shelves, encodings, and filters.\n"
+        f"You can now modify it using other tools.\n\n"
+        f"**Important:** Call `tableau_save_workbook` to persist this change."
+    )

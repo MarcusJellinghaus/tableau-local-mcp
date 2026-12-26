@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from set_samples import (
     EAST_WEST,
     MIXED,
@@ -146,38 +147,38 @@ def test_top_n_equal_values_are_not_stored(
         (
             (TOP,),
             {"set_name": "Top", "new_top_n": 3, "new_top_by_field": "Nope"},
-            "Error: Field 'Nope' not found in datasource 'Sales'.",
+            "Field 'Nope' not found in datasource 'Sales'.",
         ),
         (
             (TOP,),
             {"set_name": "Top", "new_top_direction": "up"},
-            "Error: new_top_direction must be 'top' or 'bottom', not 'up'.",
+            "new_top_direction must be 'top' or 'bottom', not 'up'.",
         ),
         (
             (EAST_WEST,),
             {"new_top_n": 3, "new_top_by_field": "Amount"},
-            "Error: Set 'S' is a manual set. new_top_n and new_top_by_field only "
+            "Set 'S' is a manual set. new_top_n and new_top_by_field only "
             "apply to Top N sets.",
         ),
         (
             (set_group("S", MIXED),),
             {"new_members": ["East"], "new_top_direction": "bottom"},
-            "Error: Set 'S' is a manual set. new_top_direction only apply",
+            "Set 'S' is a manual set. new_top_direction only apply",
         ),
         (
             (TOP,),
             {"set_name": "Top", "add_members": ["A"], "new_top_n": 3},
-            "Error: Set 'Top' is a Top N set. add_members only apply to manual sets.",
+            "Set 'Top' is a Top N set. add_members only apply to manual sets.",
         ),
         (
             (top_set(order=""),),
             {"set_name": "Top", "new_top_n": 3},
-            "Error: Set 'Top' is neither",
+            "Set 'Top' is neither",
         ),
         (
             (top_set(units="percent"),),
             {"set_name": "Top", "new_top_n": 3},
-            "Error: Set 'Top' is neither",
+            "Set 'Top' is neither",
         ),
     ],
     ids=[
@@ -201,7 +202,9 @@ def test_top_n_error_changes_nothing(
     tree = _parse_workbook(str(path))
     before = etree.tostring(tree)
 
-    reply = modify(run_tool, path, **args)
+    with pytest.raises(ToolFailure) as info:
+        modify(run_tool, path, **args)
+    reply = str(info.value)
 
     assert reply.startswith(error), reply
     assert "new_top_n" not in reply or "manual set" in reply, reply

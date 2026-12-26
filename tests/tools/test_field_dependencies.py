@@ -4,6 +4,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from schema_cases.schema_case import BASE_TWB, COPIES_TWB
 
 from tableau_local_mcp.tools import actions, field_dependencies, groups_bins
@@ -162,3 +163,30 @@ def test_field_dependencies_lists_copied_formula_under_owner(
 
     assert "- **Goal** (Targets)" in reply, reply
     assert "- **Goal** (Sales)" not in reply, reply
+
+
+def test_field_without_references_is_a_normal_reply(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    path = write_twb(_twb(""))
+    reply = run_tool(
+        field_dependencies.tableau_get_field_dependencies,
+        field_dependencies.FieldDependenciesInput,
+        filepath=str(path),
+        field_name="Nope",
+    )
+
+    assert reply.startswith("# Field Dependencies: `Nope`"), reply
+    assert "_No references found for this field." in reply, reply
+
+
+def test_missing_workbook_is_an_error(
+    tmp_path: Path, run_tool: Callable[..., str]
+) -> None:
+    with pytest.raises(ToolFailure, match="^File not found: "):
+        run_tool(
+            field_dependencies.tableau_get_field_dependencies,
+            field_dependencies.FieldDependenciesInput,
+            filepath=str(tmp_path / "missing.twb"),
+            field_name="Region",
+        )

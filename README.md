@@ -251,7 +251,7 @@ By default the log is plain text on stderr and no file is written. `--log-file <
 "args": ["--project-dir", "<folder with your workbooks>", "--log-level", "DEBUG", "--log-file", "<path to log file>"]
 ```
 
-The log never holds the parameters of a well-formed tool call, at any level: they can contain SQL, usernames, server names and formulas. Known limits:
+The log never holds the parameters of a well-formed tool call, at any level: they can contain SQL, usernames, server names and formulas. Every tool call gets one log line with the tool name, duration, outcome and exception type, never its parameters or error message; a failed call reaches the client as an error (`isError`). Known limits:
 
 - The `mcp` library logs the content of malformed requests: `arguments` that are not an object at WARNING, a line that is not valid JSON at ERROR.
 - Hyper writes its own `hyperd.log` in its temp folder; it can contain SQL.

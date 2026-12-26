@@ -4,6 +4,7 @@ import re
 from collections.abc import Iterable
 
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp.xml_helpers import _ref_matches_field
 from tableau_local_mcp.xml_order import _DASHBOARD_ORDER, _insert_in_order
@@ -102,11 +103,11 @@ def _check_zone(
     parameter name (``w``, ``add_ws_w``, ``worksheets[1].w``).
 
     Raises:
-        ValueError: For the first value outside its range.
+        ToolFailure: For the first value outside its range.
     """
     for letter, value, low in (("x", x, 0), ("y", y, 0), ("w", w, 1), ("h", h, 1)):
         if value is not None and not low <= value <= _ZONE_MAX:
-            raise ValueError(
+            raise ToolFailure(
                 f"{prefix}{letter} is {value}; it must be {low} to {_ZONE_MAX}."
             )
 
@@ -118,10 +119,10 @@ def _check_dashboard_size(name: str, value: int | None) -> None:
     """Check a dashboard width, height or range bound: 1 to 2147483647; skip None.
 
     Raises:
-        ValueError: If ``value`` is outside the range; the message names ``name``.
+        ToolFailure: If ``value`` is outside the range; the message names ``name``.
     """
     if value is not None and not 1 <= value <= _DASHBOARD_SIZE_MAX:
-        raise ValueError(f"{name} is {value}; it must be 1 to {_DASHBOARD_SIZE_MAX}.")
+        raise ToolFailure(f"{name} is {value}; it must be 1 to {_DASHBOARD_SIZE_MAX}.")
 
 
 def _edge_notes(zones: Iterable[etree._Element]) -> str:
@@ -176,12 +177,12 @@ def _set_fixed_size(
         The ``(width, height)`` written.
 
     Raises:
-        ValueError: If a dimension is missing and the dashboard has no fixed value for it.
+        ToolFailure: If a dimension is missing and the dashboard has no fixed value for it.
     """
     w = width if width is not None else _fixed_dimension(size, "width")
     h = height if height is not None else _fixed_dimension(size, "height")
     if w is None or h is None:
-        raise ValueError(
+        raise ToolFailure(
             "The dashboard has no fixed size to keep; give both width and height."
         )
     size.set("minwidth", str(w))
@@ -206,15 +207,15 @@ def _check_color(value: str, alpha: bool = False) -> str:
         ``value`` unchanged.
 
     Raises:
-        ValueError: If ``value`` is not ``#RRGGBB`` (with ``alpha``: nor ``#AARRGGBB``).
+        ToolFailure: If ``value`` is not ``#RRGGBB`` (with ``alpha``: nor ``#AARRGGBB``).
     """
     if alpha:
         if not _COLOR_ALPHA.fullmatch(value):
-            raise ValueError(
+            raise ToolFailure(
                 f"Color '{value}' must be #RRGGBB or #AARRGGBB, such as '#FF0000'."
             )
     elif not _COLOR.fullmatch(value):
-        raise ValueError(f"Color '{value}' must be #RRGGBB, such as '#FF0000'.")
+        raise ToolFailure(f"Color '{value}' must be #RRGGBB, such as '#FF0000'.")
     return value
 
 
@@ -222,11 +223,11 @@ def _check_font(font_size: str | None, font_color: str | None) -> None:
     """Check the font size and colour of a text run; None means not given.
 
     Raises:
-        ValueError: If font_size is not a whole number above 0 or font_color is not
+        ToolFailure: If font_size is not a whole number above 0 or font_color is not
             #RRGGBB.
     """
     if font_size is not None and not (font_size.isdigit() and int(font_size) > 0):
-        raise ValueError(
+        raise ToolFailure(
             f"Font size '{font_size}' must be a whole number of points, such as '12'."
         )
     if font_color is not None:
@@ -297,7 +298,7 @@ def _set_layout_title(
     ``<layout-options>`` comes first in the child order of both, so a missing one is
     inserted at index 0. The schema has no ``<title>`` directly under the parent; a
     stray one is removed so the sheet keeps a single title. ``_check_font`` runs
-    before anything changes, so a bad font size or colour raises its ValueError
+    before anything changes, so a bad font size or colour raises its ToolFailure
     with the parent left as it was.
     """
     _check_font(font_size, font_color)
@@ -365,7 +366,7 @@ def _quick_filter_param(
         The filter's ``column``, such as ``[federated.sales].[none:Region:nk]``.
 
     Raises:
-        ValueError: If the worksheet doesn't filter on the field.
+        ToolFailure: If the worksheet doesn't filter on the field.
     """
     datasources = {
         ds.get("name"): ds for ds in root.findall("./datasources/datasource")
@@ -375,7 +376,7 @@ def _quick_filter_param(
         ds = datasources.get(column.split("].[", 1)[0].removeprefix("["))
         if ds is not None and _ref_matches_field(ds, column, field_name):
             return column
-    raise ValueError(
+    raise ToolFailure(
         f"Worksheet '{ws.get('name', '')}' has no filter on '{field_name}'."
         " Add one with tableau_add_worksheet_filter first."
     )

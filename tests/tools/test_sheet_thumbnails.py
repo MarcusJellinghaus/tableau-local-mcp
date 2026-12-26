@@ -218,8 +218,7 @@ def test_duplicate_gives_copy_no_preview(action_workbook: Path) -> None:
             "new_name": "Copy",
         }
     )
-    reply = asyncio.run(tableau_duplicate_worksheet(params))
-    assert not reply.startswith("Error"), reply
+    asyncio.run(tableau_duplicate_worksheet(params))
     assert _thumbnails(action_workbook) == ["Sheet 1", "Sheet 3"]
 
 

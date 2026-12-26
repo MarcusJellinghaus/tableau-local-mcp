@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.actions import (
@@ -371,14 +372,15 @@ def test_rename_ws_updates_exclude_in_params(action_workbook: Path, tag: str) ->
 def test_rename_ws_to_comma_name_in_exclude_fails(action_workbook: Path) -> None:
     _add(action_workbook)
     before = etree.tostring(_root(action_workbook))
-    reply = _rename_ws(action_workbook, "Sheet 3", "A,B")
-    assert reply.startswith("Error"), reply
+    with pytest.raises(ToolFailure, match="^Worksheet name 'A,B' has a comma"):
+        _rename_ws(action_workbook, "Sheet 3", "A,B")
     assert etree.tostring(_root(action_workbook)) == before
     assert _rename_ws(action_workbook, "Sheet 4", "A,B").startswith("Renamed worksheet")
 
 
 def test_rename_unknown_ws_is_error(action_workbook: Path) -> None:
-    assert _rename_ws(action_workbook, "Nope", "Other").startswith("Error")
+    with pytest.raises(ToolFailure, match="^Worksheet 'Nope' not found."):
+        _rename_ws(action_workbook, "Nope", "Other")
 
 
 def test_rename_ws_new_keeps_navigate_target(action_workbook: Path) -> None:
@@ -509,7 +511,7 @@ def test_remove_last_sheet_of_dashboard_keeps_nav_to_it(
             "worksheets": [{"worksheet_name": "Sheet 4"}],
         }
     )
-    assert not asyncio.run(tableau_create_dashboard(params)).startswith("Error")
+    asyncio.run(tableau_create_dashboard(params))
     _insert(action_workbook, "nav-action", source={"worksheet": "Sheet 1"}, target="D2")
     reply = _remove_ws(action_workbook, "Sheet 4")
     assert _param_values(_hand(action_workbook)) == ["D2"]

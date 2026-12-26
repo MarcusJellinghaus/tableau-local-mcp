@@ -1,11 +1,13 @@
 """Layout tree: schema-valid zones with positions, worksheet and filter zones, viewpoints."""
 
+import re
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import pytest
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.dashboard_tree import (
@@ -187,9 +189,8 @@ def test_invalid_node_is_an_error(
     before = etree.tostring(
         state.context.workbooks[_check_path(str(dashboard_workbook))]
     )
-    reply = _build(dashboard_workbook, run_tool, {"type": "vert", "children": [node]})
-    assert reply.startswith("Error: "), reply
-    assert message in reply
+    with pytest.raises(ToolFailure, match=re.escape(message)):
+        _build(dashboard_workbook, run_tool, {"type": "vert", "children": [node]})
     assert (
         etree.tostring(state.context.workbooks[_check_path(str(dashboard_workbook))])
         == before
@@ -205,19 +206,19 @@ def _workbook_bytes(path: Path) -> bytes:
     [
         (
             {"type": "vert", "x": -5, "w": -7},
-            "Error: layout_tree.x is -5; it must be 0 to 100000.",
+            "layout_tree.x is -5; it must be 0 to 100000.",
         ),
         (
             {"type": "vert", "children": [{"type": "blank", "h": 300000}]},
-            "Error: layout_tree.children[0].h is 300000; it must be 1 to 100000.",
+            "layout_tree.children[0].h is 300000; it must be 1 to 100000.",
         ),
         (
             {"type": "vert", "children": [{"type": "blank", "w": 0.9}]},
-            "Error: layout_tree.children[0].w is 0; it must be 1 to 100000.",
+            "layout_tree.children[0].w is 0; it must be 1 to 100000.",
         ),
         (
             {"type": "vert", "h": 3, "children": [{"type": "blank"}] * 4},
-            "Error: layout_tree.children[0]: computed h is 0; it must be 1 to 100000.",
+            "layout_tree.children[0]: computed h is 0; it must be 1 to 100000.",
         ),
         (
             {
@@ -226,8 +227,7 @@ def _workbook_bytes(path: Path) -> bytes:
                 "w": 100000,
                 "children": [{"type": "blank"}, {"type": "blank"}],
             },
-            "Error: layout_tree.children[1]: computed x is 140000;"
-            " it must be 0 to 100000.",
+            "layout_tree.children[1]: computed x is 140000; it must be 0 to 100000.",
         ),
     ],
     ids=[
@@ -245,9 +245,32 @@ def test_zone_value_out_of_range_is_an_error(
     message: str,
 ) -> None:
     before = _workbook_bytes(dashboard_workbook)
-    reply = _build(dashboard_workbook, run_tool, layout)
-    assert reply == message
+    with pytest.raises(ToolFailure, match=f"^{re.escape(message)}$"):
+        _build(dashboard_workbook, run_tool, layout)
     assert _workbook_bytes(dashboard_workbook) == before
+
+
+@pytest.mark.parametrize(
+    "value", ["abc", None, True, [1], {}], ids=["text", "none", "bool", "list", "dict"]
+)
+def test_non_numeric_zone_value_is_an_error(
+    dashboard_workbook: Path, run_tool: Callable[..., str], value: Any
+) -> None:
+    before = _workbook_bytes(dashboard_workbook)
+    layout = {"type": "vert", "children": [{"type": "blank", "w": value}]}
+    message = f"layout_tree.children[0].w is {value!r}; it must be a number."
+    with pytest.raises(ToolFailure, match=f"^{re.escape(message)}$"):
+        _build(dashboard_workbook, run_tool, layout)
+    assert _workbook_bytes(dashboard_workbook) == before
+
+
+def test_digit_string_zone_value_is_accepted(
+    dashboard_workbook: Path, run_tool: Callable[..., str]
+) -> None:
+    layout = {"type": "vert", "children": [{"type": "blank", "w": "40000"}]}
+    reply = _build(dashboard_workbook, run_tool, layout)
+    assert reply.startswith("Successfully"), reply
+    assert _zones(dashboard_workbook)[1].get("w") == "40000"
 
 
 @pytest.mark.parametrize(
@@ -407,8 +430,8 @@ def test_unknown_node_key_is_an_error(
 ) -> None:
     _add_region_filter(dashboard_workbook, run_tool)
     before = _workbook_bytes(dashboard_workbook)
-    reply = _build(dashboard_workbook, run_tool, layout)
-    assert reply == f"Error: {message}"
+    with pytest.raises(ToolFailure, match=f"^{re.escape(message)}$"):
+        _build(dashboard_workbook, run_tool, layout)
     assert _workbook_bytes(dashboard_workbook) == before
 
 
@@ -427,11 +450,12 @@ def test_text_node_without_visible_text_is_an_error(
     if text is not _MISSING:
         node["text"] = text
     before = _workbook_bytes(dashboard_workbook)
-    reply = _build(dashboard_workbook, run_tool, {"type": "vert", "children": [node]})
-    assert reply == (
-        "Error: A text node needs 'text', a string or number;"
+    message = (
+        "A text node needs 'text', a string or number;"
         " for an empty area use type 'blank'."
     )
+    with pytest.raises(ToolFailure, match=f"^{re.escape(message)}$"):
+        _build(dashboard_workbook, run_tool, {"type": "vert", "children": [node]})
     assert _workbook_bytes(dashboard_workbook) == before
 
 

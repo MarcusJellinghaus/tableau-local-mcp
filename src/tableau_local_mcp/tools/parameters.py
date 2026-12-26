@@ -5,6 +5,7 @@ from copy import deepcopy
 
 from lxml import etree
 from mcp.types import ToolAnnotations
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
@@ -19,6 +20,9 @@ from tableau_local_mcp.xml_order import _insert_in_ds_order
 
 # domain_type input -> param-domain-type in the XML; the schema calls "all" "any"
 _DOMAIN = {"range": "range", "list": "list", "all": "any"}
+
+# A normal reply of the list tool, a failure of the remove and modify tools.
+_NO_PARAMETERS = "No parameters found in this workbook."
 
 
 @mcp.tool(
@@ -40,55 +44,51 @@ async def tableau_list_parameters(params: ReadWorkbookInput) -> str:
     Returns:
         str: Markdown-formatted list of parameters.
     """
-    try:
-        tree = _parse_workbook(params.filepath)
-        root = tree.getroot()
-        params_ds = root.find(".//datasource[@name='Parameters']")
-        if params_ds is None:
-            return "No parameters found in this workbook."
+    tree = _parse_workbook(params.filepath)
+    root = tree.getroot()
+    params_ds = root.find(".//datasource[@name='Parameters']")
+    if params_ds is None:
+        return _NO_PARAMETERS
 
-        columns = params_ds.findall(".//column")
-        if not columns:
-            return "Parameters datasource exists but contains no parameters."
+    columns = params_ds.findall(".//column")
+    if not columns:
+        return "Parameters datasource exists but contains no parameters."
 
-        lines = ["# Workbook Parameters\n"]
-        for col in columns:
-            name = col.get("caption", col.get("name", "?"))
-            dtype = col.get("datatype", "?")
-            value = col.get("value", "N/A")
-            param_domain = col.get("param-domain-type", "")
-            lines.append(f"### {name}")
-            lines.append(f"- **Type:** {dtype}")
-            if value != "N/A":
-                lines.append(f"- **Current Value:** {value}")
-            if param_domain:
-                lines.append(f"- **Domain:** {param_domain}")
+    lines = ["# Workbook Parameters\n"]
+    for col in columns:
+        name = col.get("caption", col.get("name", "?"))
+        dtype = col.get("datatype", "?")
+        value = col.get("value", "N/A")
+        param_domain = col.get("param-domain-type", "")
+        lines.append(f"### {name}")
+        lines.append(f"- **Type:** {dtype}")
+        if value != "N/A":
+            lines.append(f"- **Current Value:** {value}")
+        if param_domain:
+            lines.append(f"- **Domain:** {param_domain}")
 
-            # Check for range constraints
-            range_elem = col.find("range")
-            if range_elem is not None:
-                rmin = range_elem.get("min", "")
-                rmax = range_elem.get("max", "")
-                granularity = range_elem.get("granularity", "")
-                if rmin or rmax:
-                    lines.append(f"- **Range:** {rmin} to {rmax}")
-                if granularity:
-                    lines.append(f"- **Step Size:** {granularity}")
+        # Check for range constraints
+        range_elem = col.find("range")
+        if range_elem is not None:
+            rmin = range_elem.get("min", "")
+            rmax = range_elem.get("max", "")
+            granularity = range_elem.get("granularity", "")
+            if rmin or rmax:
+                lines.append(f"- **Range:** {rmin} to {rmax}")
+            if granularity:
+                lines.append(f"- **Step Size:** {granularity}")
 
-            # Check for list members
-            members = col.findall(".//member")
-            if members:
-                vals = [m.get("value", "?") for m in members[:10]]
-                lines.append(f"- **Allowed Values:** {', '.join(vals)}")
-                if len(members) > 10:
-                    lines.append(f"  _(and {len(members) - 10} more)_")
+        # Check for list members
+        members = col.findall(".//member")
+        if members:
+            vals = [m.get("value", "?") for m in members[:10]]
+            lines.append(f"- **Allowed Values:** {', '.join(vals)}")
+            if len(members) > 10:
+                lines.append(f"  _(and {len(members) - 10} more)_")
 
-            lines.append("")
+        lines.append("")
 
-        return "\n".join(lines)
-
-    except Exception as e:
-        return f"Error listing parameters: {type(e).__name__}: {e}"
+    return "\n".join(lines)
 
 
 def _next_parameter_name(params_ds: etree._Element) -> str:
@@ -230,87 +230,109 @@ async def tableau_add_parameter(params: AddParameterInput) -> str:
 
     Returns:
         str: Confirmation message with parameter details.
+
+    Raises:
+        ToolFailure: If a parameter of that name exists; the message says why.
     """
-    try:
-        tree = _parse_workbook_for_edit(params.filepath)
-        root = tree.getroot()
+    tree = _parse_workbook_for_edit(params.filepath)
+    root = tree.getroot()
 
-        # Find or create the Parameters datasource
-        params_ds = root.find(".//datasource[@name='Parameters']")
-        if params_ds is None:
-            datasources = root.find("datasources")
-            if datasources is None:
-                datasources = etree.SubElement(root, "datasources")
-            params_ds = etree.SubElement(datasources, "datasource")
-            params_ds.set("name", "Parameters")
-            params_ds.set("hasconnection", "false")
-            params_ds.set("inline", "true")
+    # Find or create the Parameters datasource
+    params_ds = root.find(".//datasource[@name='Parameters']")
+    if params_ds is None:
+        datasources = root.find("datasources")
+        if datasources is None:
+            datasources = etree.SubElement(root, "datasources")
+        params_ds = etree.SubElement(datasources, "datasource")
+        params_ds.set("name", "Parameters")
+        params_ds.set("hasconnection", "false")
+        params_ds.set("inline", "true")
 
-        # Check for duplicate
-        for col in params_ds.findall("column"):
-            existing = col.get("caption", col.get("name", ""))
-            if existing.lower() == params.param_name.lower():
-                return f"Error: Parameter '{params.param_name}' already exists."
+    for col in params_ds.findall("column"):
+        existing = col.get("caption", col.get("name", ""))
+        if existing.lower() == params.param_name.lower():
+            raise ToolFailure(f"Parameter '{params.param_name}' already exists.")
 
-        internal_name = _next_parameter_name(params_ds)
-        value = _format_param_value(params.current_value, params.datatype)
+    internal_name = _next_parameter_name(params_ds)
+    value = _format_param_value(params.current_value, params.datatype)
 
-        col_elem = _insert_in_ds_order(params_ds, "column")
-        col_elem.set("caption", params.param_name)
-        col_elem.set("datatype", params.datatype)
-        col_elem.set("name", internal_name)
-        col_elem.set("param-domain-type", _DOMAIN[params.domain_type])
-        col_elem.set("value", value)
+    col_elem = _insert_in_ds_order(params_ds, "column")
+    col_elem.set("caption", params.param_name)
+    col_elem.set("datatype", params.datatype)
+    col_elem.set("name", internal_name)
+    col_elem.set("param-domain-type", _DOMAIN[params.domain_type])
+    col_elem.set("value", value)
 
-        if params.datatype in ("integer", "real"):
-            col_elem.set("role", "measure")
-            col_elem.set("type", "quantitative")
-        else:
-            col_elem.set("role", "dimension")
-            col_elem.set("type", "nominal")
+    if params.datatype in ("integer", "real"):
+        col_elem.set("role", "measure")
+        col_elem.set("type", "quantitative")
+    else:
+        col_elem.set("role", "dimension")
+        col_elem.set("type", "nominal")
 
-        calc_elem = etree.SubElement(col_elem, "calculation")
-        calc_elem.set("class", "tableau")
-        calc_elem.set("formula", value)
+    calc_elem = etree.SubElement(col_elem, "calculation")
+    calc_elem.set("class", "tableau")
+    calc_elem.set("formula", value)
 
-        if params.domain_type == "range" and (params.min_value or params.max_value):
-            range_elem = etree.SubElement(col_elem, "range")
-            if params.min_value:
-                range_elem.set("min", params.min_value)
-            if params.max_value:
-                range_elem.set("max", params.max_value)
-            if params.step_size:
-                range_elem.set("granularity", params.step_size)
+    if params.domain_type == "range" and (params.min_value or params.max_value):
+        range_elem = etree.SubElement(col_elem, "range")
+        if params.min_value:
+            range_elem.set("min", params.min_value)
+        if params.max_value:
+            range_elem.set("max", params.max_value)
+        if params.step_size:
+            range_elem.set("granularity", params.step_size)
 
-        if params.domain_type == "list" and params.allowed_values:
-            members_elem = etree.SubElement(col_elem, "members")
-            for val in params.allowed_values:
-                member = etree.SubElement(members_elem, "member")
-                member.set("value", _format_param_value(val, params.datatype))
+    if params.domain_type == "list" and params.allowed_values:
+        members_elem = etree.SubElement(col_elem, "members")
+        for val in params.allowed_values:
+            member = etree.SubElement(members_elem, "member")
+            member.set("value", _format_param_value(val, params.datatype))
 
-        result = (
-            f"Successfully added parameter:\n\n"
-            f"- **Name:** {params.param_name}\n"
-            f"- **Internal:** `{internal_name}`\n"
-            f"- **Type:** {params.datatype}\n"
-            f"- **Default Value:** {params.current_value}\n"
-            f"- **Domain:** {params.domain_type}\n"
-        )
-        if params.domain_type == "range" and params.min_value:
-            result += f"- **Range:** {params.min_value} to {params.max_value}"
-            if params.step_size:
-                result += f" (step: {params.step_size})"
-            result += "\n"
-        if params.domain_type == "list" and params.allowed_values:
-            result += f"- **Allowed Values:** {', '.join(params.allowed_values)}\n"
-        result += (
-            "\n**Important:** Call `tableau_save_workbook` to persist this change."
-        )
-        _store_workbook(params.filepath, tree)
-        return result
+    result = (
+        f"Successfully added parameter:\n\n"
+        f"- **Name:** {params.param_name}\n"
+        f"- **Internal:** `{internal_name}`\n"
+        f"- **Type:** {params.datatype}\n"
+        f"- **Default Value:** {params.current_value}\n"
+        f"- **Domain:** {params.domain_type}\n"
+    )
+    if params.domain_type == "range" and params.min_value:
+        result += f"- **Range:** {params.min_value} to {params.max_value}"
+        if params.step_size:
+            result += f" (step: {params.step_size})"
+        result += "\n"
+    if params.domain_type == "list" and params.allowed_values:
+        result += f"- **Allowed Values:** {', '.join(params.allowed_values)}\n"
+    result += "\n**Important:** Call `tableau_save_workbook` to persist this change."
+    _store_workbook(params.filepath, tree)
+    return result
 
-    except Exception as e:
-        return f"Error adding parameter: {type(e).__name__}: {e}"
+
+def _parameter_column(
+    root: etree._Element, param_name: str
+) -> tuple[etree._Element, etree._Element]:
+    """Find a parameter by caption or name, ignoring case.
+
+    Returns:
+        The Parameters datasource and the parameter's column.
+
+    Raises:
+        ToolFailure: If the workbook has no parameters or none of that name; the
+            message lists the parameters there are.
+    """
+    params_ds = root.find(".//datasource[@name='Parameters']")
+    if params_ds is None:
+        raise ToolFailure(_NO_PARAMETERS)
+    for col in params_ds.findall("column"):
+        if col.get("caption", col.get("name", "")).lower() == param_name.lower():
+            return params_ds, col
+    available = [
+        col.get("caption", col.get("name", "?")) for col in params_ds.findall("column")
+    ]
+    raise ToolFailure(
+        f"Parameter '{param_name}' not found. Available: {', '.join(available)}"
+    )
 
 
 class RemoveParameterInput(BaseModel):
@@ -355,33 +377,17 @@ async def tableau_remove_parameter(params: RemoveParameterInput) -> str:
         params: Contains filepath and param_name.
 
     Returns:
-        str: Confirmation or error message.
+        str: Confirmation.
     """
-    try:
-        tree = _parse_workbook_for_edit(params.filepath)
-        root = tree.getroot()
-        params_ds = root.find(".//datasource[@name='Parameters']")
-        if params_ds is None:
-            return "No parameters found in this workbook."
-
-        for col in params_ds.findall("column"):
-            caption = col.get("caption", col.get("name", ""))
-            if caption.lower() == params.param_name.lower():
-                params_ds.remove(col)
-                _store_workbook(params.filepath, tree)
-                return (
-                    f"Successfully removed parameter '{caption}'.\n\n"
-                    f"**Important:** Call `tableau_save_workbook` to persist this change."
-                )
-
-        available = [
-            col.get("caption", col.get("name", "?"))
-            for col in params_ds.findall("column")
-        ]
-        return f"Parameter '{params.param_name}' not found. Available: {', '.join(available)}"
-
-    except Exception as e:
-        return f"Error removing parameter: {type(e).__name__}: {e}"
+    tree = _parse_workbook_for_edit(params.filepath)
+    params_ds, col = _parameter_column(tree.getroot(), params.param_name)
+    caption = col.get("caption", col.get("name", ""))
+    params_ds.remove(col)
+    _store_workbook(params.filepath, tree)
+    return (
+        f"Successfully removed parameter '{caption}'.\n\n"
+        f"**Important:** Call `tableau_save_workbook` to persist this change."
+    )
 
 
 class ModifyParameterInput(BaseModel):
@@ -481,6 +487,10 @@ async def tableau_modify_parameter(params: ModifyParameterInput) -> str:
 
     Returns:
         str: Summary of changes made.
+
+    Raises:
+        ToolFailure: If the inputs don't fit, nothing is to change or the parameter
+            is not found; the message says why.
     """
     new_range = (
         params.new_min is not None
@@ -488,79 +498,62 @@ async def tableau_modify_parameter(params: ModifyParameterInput) -> str:
         or params.new_step is not None
     )
     if new_range and params.new_allowed_values is not None:
-        return "Error: Give either list values or range bounds, not both."
-    try:
-        tree = _parse_workbook_for_edit(params.filepath)
-        root = tree.getroot()
-        params_ds = root.find(".//datasource[@name='Parameters']")
-        if params_ds is None:
-            return "No parameters found in this workbook."
+        raise ToolFailure("Give either list values or range bounds, not both.")
+    tree = _parse_workbook_for_edit(params.filepath)
+    root = tree.getroot()
+    _, target_col = _parameter_column(root, params.param_name)
 
-        target_col = None
-        for col in params_ds.findall("column"):
-            caption = col.get("caption", col.get("name", ""))
-            if caption.lower() == params.param_name.lower():
-                target_col = col
-                break
+    changes = []
+    datatype = target_col.get("datatype", "string")
 
-        if target_col is None:
-            available = [
-                col.get("caption", col.get("name", "?"))
-                for col in params_ds.findall("column")
-            ]
-            return f"Parameter '{params.param_name}' not found. Available: {', '.join(available)}"
+    if params.new_value is not None:
+        formatted = _format_param_value(params.new_value, datatype)
+        target_col.set("value", formatted)
+        calc = target_col.find("calculation")
+        if calc is not None:
+            calc.set("formula", formatted)
+        changes.append(f"Value → {params.new_value}")
 
-        changes = []
-        datatype = target_col.get("datatype", "string")
+    # <members> and <range> exclude each other; both are the column's last child
+    if new_range:
+        old_members = target_col.find("members")
+        if old_members is not None:
+            target_col.remove(old_members)
+        range_elem = target_col.find("range")
+        if range_elem is None:
+            range_elem = etree.SubElement(target_col, "range")
+        target_col.set("param-domain-type", "range")
+        if params.new_min is not None:
+            range_elem.set("min", params.new_min)
+            changes.append(f"Min → {params.new_min}")
+        if params.new_max is not None:
+            range_elem.set("max", params.new_max)
+            changes.append(f"Max → {params.new_max}")
+        if params.new_step is not None:
+            range_elem.set("granularity", params.new_step)
+            changes.append(f"Step → {params.new_step}")
 
-        if params.new_value is not None:
-            formatted = _format_param_value(params.new_value, datatype)
-            target_col.set("value", formatted)
-            calc = target_col.find("calculation")
-            if calc is not None:
-                calc.set("formula", formatted)
-            changes.append(f"Value → {params.new_value}")
+    if params.new_allowed_values is not None:
+        for old in (target_col.find("members"), target_col.find("range")):
+            if old is not None:
+                target_col.remove(old)
+        target_col.set("param-domain-type", "list")
+        members_elem = etree.SubElement(target_col, "members")
+        for val in params.new_allowed_values:
+            member = etree.SubElement(members_elem, "member")
+            member.set("value", _format_param_value(val, datatype))
+        changes.append(f"Allowed values → {', '.join(params.new_allowed_values)}")
 
-        # <members> and <range> exclude each other; both are the column's last child
-        if new_range:
-            old_members = target_col.find("members")
-            if old_members is not None:
-                target_col.remove(old_members)
-            range_elem = target_col.find("range")
-            if range_elem is None:
-                range_elem = etree.SubElement(target_col, "range")
-            target_col.set("param-domain-type", "range")
-            if params.new_min is not None:
-                range_elem.set("min", params.new_min)
-                changes.append(f"Min → {params.new_min}")
-            if params.new_max is not None:
-                range_elem.set("max", params.new_max)
-                changes.append(f"Max → {params.new_max}")
-            if params.new_step is not None:
-                range_elem.set("granularity", params.new_step)
-                changes.append(f"Step → {params.new_step}")
-
-        if params.new_allowed_values is not None:
-            for old in (target_col.find("members"), target_col.find("range")):
-                if old is not None:
-                    target_col.remove(old)
-            target_col.set("param-domain-type", "list")
-            members_elem = etree.SubElement(target_col, "members")
-            for val in params.new_allowed_values:
-                member = etree.SubElement(members_elem, "member")
-                member.set("value", _format_param_value(val, datatype))
-            changes.append(f"Allowed values → {', '.join(params.new_allowed_values)}")
-
-        if not changes:
-            return "No changes specified. Provide at least one of: new_value, new_min, new_max, new_step, new_allowed_values."
-
-        _update_copies(root, target_col)
-        _store_workbook(params.filepath, tree)
-        return (
-            f"Modified parameter '{params.param_name}':\n\n"
-            + "\n".join(f"- {c}" for c in changes)
-            + "\n\n**Important:** Call `tableau_save_workbook` to persist."
+    if not changes:
+        raise ToolFailure(
+            "No changes specified. Provide at least one of: new_value, new_min, "
+            "new_max, new_step, new_allowed_values."
         )
 
-    except Exception as e:
-        return f"Error modifying parameter: {type(e).__name__}: {e}"
+    _update_copies(root, target_col)
+    _store_workbook(params.filepath, tree)
+    return (
+        f"Modified parameter '{params.param_name}':\n\n"
+        + "\n".join(f"- {c}" for c in changes)
+        + "\n\n**Important:** Call `tableau_save_workbook` to persist."
+    )

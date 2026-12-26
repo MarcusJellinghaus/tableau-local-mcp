@@ -83,14 +83,12 @@ def test_modifying_tool_writes_valid_xml(
     )
     filepath = {"filepath": str(path)}
     for tool, model, args in case.setup:
-        reply = _run(tool, model, {**filepath, **args})
-        assert not reply.startswith("Error"), reply
+        _run(tool, model, {**filepath, **args})
     before = etree.tostring(_parse_workbook(str(path)))
 
     reply = _run(case.tool, case.model, {**filepath, **case.args})
 
     tree = state.context.workbooks[_check_path(str(path))]
-    assert not reply.startswith("Error"), reply
     assert etree.tostring(tree) != before, reply
     assert schema_errors(path) == []
     if case.xpath:

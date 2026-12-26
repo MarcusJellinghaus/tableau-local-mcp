@@ -5,6 +5,7 @@ from typing import Any
 
 from lxml import etree
 from mcp.types import ToolAnnotations
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.action_describe import _describe_action
@@ -523,45 +524,51 @@ async def tableau_analyze_visuals(params: AnalyzeVisualsInput) -> str:
 
     Returns:
         str: Markdown-formatted visual analysis of the workbook.
+
+    Raises:
+        ToolFailure: If the named worksheet or dashboard is missing; the message says
+            why.
     """
-    try:
-        tree = _parse_workbook(params.filepath)
-        root = tree.getroot()
+    tree = _parse_workbook(params.filepath)
+    root = tree.getroot()
 
-        analysis: dict[str, Any] = {"filepath": params.filepath}
+    analysis: dict[str, Any] = {"filepath": params.filepath}
 
-        # --- Worksheets ---
-        all_ws = root.findall(".//worksheet")
-        if params.worksheet_name:
-            all_ws = [
-                ws
-                for ws in all_ws
-                if ws.get("name", "").lower() == params.worksheet_name.lower()
-            ]
-            if not all_ws:
-                available = [ws.get("name", "?") for ws in root.findall(".//worksheet")]
-                return f"Error: Worksheet '{params.worksheet_name}' not found. Available: {', '.join(available)}"
+    # --- Worksheets ---
+    all_ws = root.findall(".//worksheet")
+    if params.worksheet_name:
+        all_ws = [
+            ws
+            for ws in all_ws
+            if ws.get("name", "").lower() == params.worksheet_name.lower()
+        ]
+        if not all_ws:
+            available = [ws.get("name", "?") for ws in root.findall(".//worksheet")]
+            raise ToolFailure(
+                f"Worksheet '{params.worksheet_name}' not found. "
+                f"Available: {', '.join(available)}"
+            )
 
-        analysis["worksheets"] = [_analyze_worksheet(ws) for ws in all_ws]
+    analysis["worksheets"] = [_analyze_worksheet(ws) for ws in all_ws]
 
-        # --- Dashboards ---
-        all_db = root.findall(".//dashboard")
-        if params.dashboard_name:
-            all_db = [
-                db
-                for db in all_db
-                if db.get("name", "").lower() == params.dashboard_name.lower()
-            ]
-            if not all_db:
-                available = [db.get("name", "?") for db in root.findall(".//dashboard")]
-                return f"Error: Dashboard '{params.dashboard_name}' not found. Available: {', '.join(available)}"
+    # --- Dashboards ---
+    all_db = root.findall(".//dashboard")
+    if params.dashboard_name:
+        all_db = [
+            db
+            for db in all_db
+            if db.get("name", "").lower() == params.dashboard_name.lower()
+        ]
+        if not all_db:
+            available = [db.get("name", "?") for db in root.findall(".//dashboard")]
+            raise ToolFailure(
+                f"Dashboard '{params.dashboard_name}' not found. "
+                f"Available: {', '.join(available)}"
+            )
 
-        analysis["dashboards"] = [_analyze_dashboard(db) for db in all_db]
+    analysis["dashboards"] = [_analyze_dashboard(db) for db in all_db]
 
-        # --- Actions ---
-        analysis["actions"] = _analyze_actions(root)
+    # --- Actions ---
+    analysis["actions"] = _analyze_actions(root)
 
-        return _format_visual_analysis(analysis)
-
-    except Exception as e:
-        return f"Error analyzing visuals: {type(e).__name__}: {e}"
+    return _format_visual_analysis(analysis)

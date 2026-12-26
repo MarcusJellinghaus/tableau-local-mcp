@@ -4,6 +4,7 @@ import re
 
 from lxml import etree
 from mcp.types import ToolAnnotations
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
@@ -14,6 +15,7 @@ from tableau_local_mcp.workbook_io import (
     _store_workbook,
 )
 from tableau_local_mcp.xml_helpers import (
+    _check_formula,
     _find_datasource,
     _own_columns,
 )
@@ -60,38 +62,34 @@ async def tableau_list_calculated_fields(params: DatasourceSelector) -> str:
     Returns:
         str: Markdown list of calculated fields with their Tableau formulas.
     """
-    try:
-        tree = _parse_workbook(params.filepath)
-        ds, ds_caption = _find_datasource(tree, params.datasource_name)
+    tree = _parse_workbook(params.filepath)
+    ds, ds_caption = _find_datasource(tree, params.datasource_name)
 
-        calcs = []
-        for col in ds.findall("column"):
-            calc_elem = col.find("calculation")
-            calc_attr = col.get("calculation")
-            if calc_elem is not None or calc_attr:
-                name = col.get("caption", col.get("name", "?"))
-                formula = ""
-                if calc_elem is not None:
-                    formula = calc_elem.get("formula", calc_elem.text or "")
-                elif calc_attr:
-                    formula = calc_attr
-                dtype = col.get("datatype", "?")
-                calcs.append((name, dtype, formula.strip()))
+    calcs = []
+    for col in ds.findall("column"):
+        calc_elem = col.find("calculation")
+        calc_attr = col.get("calculation")
+        if calc_elem is not None or calc_attr:
+            name = col.get("caption", col.get("name", "?"))
+            formula = ""
+            if calc_elem is not None:
+                formula = calc_elem.get("formula", calc_elem.text or "")
+            elif calc_attr:
+                formula = calc_attr
+            dtype = col.get("datatype", "?")
+            calcs.append((name, dtype, formula.strip()))
 
-        if not calcs:
-            return f"No calculated fields found in datasource '{ds_caption}'."
+    if not calcs:
+        return f"No calculated fields found in datasource '{ds_caption}'."
 
-        lines = [f"# Calculated Fields in '{ds_caption}'\n"]
-        for name, dtype, formula in calcs:
-            lines.append(f"### {name}")
-            lines.append(f"- **Type:** {dtype}")
-            lines.append(f"- **Formula:** `{formula}`\n")
+    lines = [f"# Calculated Fields in '{ds_caption}'\n"]
+    for name, dtype, formula in calcs:
+        lines.append(f"### {name}")
+        lines.append(f"- **Type:** {dtype}")
+        lines.append(f"- **Formula:** `{formula}`\n")
 
-        lines.append(f"**Total calculated fields:** {len(calcs)}")
-        return "\n".join(lines)
-
-    except Exception as e:
-        return f"Error listing calculated fields: {type(e).__name__}: {e}"
+    lines.append(f"**Total calculated fields:** {len(calcs)}")
+    return "\n".join(lines)
 
 
 class AddCalculatedFieldInput(BaseModel):
@@ -173,56 +171,57 @@ async def tableau_add_calculated_field(params: AddCalculatedFieldInput) -> str:
             field_name, formula, and datatype.
 
     Returns:
-        str: Confirmation message with the field details, or error description.
+        str: Confirmation message with the field details.
+
+    Raises:
+        ToolFailure: If the formula can't be stored or the name is used; the message
+            says why.
     """
-    try:
-        tree = _parse_workbook_for_edit(params.filepath)
-        ds, ds_caption = _find_datasource(tree, params.datasource_name)
+    _check_formula(params.formula)
+    tree = _parse_workbook_for_edit(params.filepath)
+    ds, ds_caption = _find_datasource(tree, params.datasource_name)
 
-        # Check for duplicate names
-        for col in _own_columns(ds):
-            if _field_label(col).lower() == params.field_name.lower():
-                return (
-                    f"Error: A field named '{params.field_name}' already exists in "
-                    f"datasource '{ds_caption}'. Use a different name or remove the "
-                    f"existing field first with tableau_remove_calculated_field."
-                )
+    # Check for duplicate names
+    for col in _own_columns(ds):
+        if _field_label(col).lower() == params.field_name.lower():
+            raise ToolFailure(
+                f"A field named '{params.field_name}' already exists in "
+                f"datasource '{ds_caption}'. Use a different name or remove the "
+                f"existing field first with tableau_remove_calculated_field."
+            )
 
-        # Build the internal name
-        internal_name = _sanitize_field_name(params.field_name)
+    # Build the internal name
+    internal_name = _sanitize_field_name(params.field_name)
 
-        # Create the <column> element
-        col_elem = _insert_in_ds_order(ds, "column")
-        col_elem.set("caption", params.field_name)
-        col_elem.set("datatype", params.datatype)
-        col_elem.set("name", internal_name)
-        col_elem.set(
-            "role", "measure" if params.datatype in ("integer", "real") else "dimension"
-        )
-        col_elem.set(
-            "type",
-            "quantitative" if params.datatype in ("integer", "real") else "nominal",
-        )
+    # Create the <column> element
+    col_elem = _insert_in_ds_order(ds, "column")
+    col_elem.set("caption", params.field_name)
+    col_elem.set("datatype", params.datatype)
+    col_elem.set("name", internal_name)
+    col_elem.set(
+        "role", "measure" if params.datatype in ("integer", "real") else "dimension"
+    )
+    col_elem.set(
+        "type",
+        "quantitative" if params.datatype in ("integer", "real") else "nominal",
+    )
 
-        # Create the nested <calculation> element
-        calc_elem = etree.SubElement(col_elem, "calculation")
-        calc_elem.set("class", "tableau")
-        calc_elem.set("formula", params.formula)
+    # Create the nested <calculation> element
+    calc_elem = etree.SubElement(col_elem, "calculation")
+    calc_elem.set("class", "tableau")
+    calc_elem.set("formula", params.formula)
 
-        # Update cache
-        _store_workbook(params.filepath, tree)
+    # Update cache
+    _store_workbook(params.filepath, tree)
 
-        return (
-            f"Successfully added calculated field to datasource '{ds_caption}':\n\n"
-            f"- **Name:** {params.field_name}\n"
-            f"- **Internal:** `{internal_name}`\n"
-            f"- **Formula:** `{params.formula}`\n"
-            f"- **Type:** {params.datatype}\n\n"
-            f"**Important:** Call `tableau_save_workbook` to persist this change to disk."
-        )
-
-    except Exception as e:
-        return f"Error adding calculated field: {type(e).__name__}: {e}"
+    return (
+        f"Successfully added calculated field to datasource '{ds_caption}':\n\n"
+        f"- **Name:** {params.field_name}\n"
+        f"- **Internal:** `{internal_name}`\n"
+        f"- **Formula:** `{params.formula}`\n"
+        f"- **Type:** {params.datatype}\n\n"
+        f"**Important:** Call `tableau_save_workbook` to persist this change to disk."
+    )
 
 
 class RemoveCalculatedFieldInput(BaseModel):
@@ -274,30 +273,34 @@ async def tableau_remove_calculated_field(params: RemoveCalculatedFieldInput) ->
         params (RemoveCalculatedFieldInput): Contains filepath, datasource_name, field_name.
 
     Returns:
-        str: Confirmation or error message.
+        str: Confirmation message.
+
+    Raises:
+        ToolFailure: If the field is not found or not a calculated field; the message
+            says why.
     """
-    try:
-        tree = _parse_workbook_for_edit(params.filepath)
-        ds, ds_caption = _find_datasource(tree, params.datasource_name)
+    tree = _parse_workbook_for_edit(params.filepath)
+    ds, ds_caption = _find_datasource(tree, params.datasource_name)
 
-        # Direct columns first, so an own field wins over a connection column of the
-        # same name. Only a direct child with a calculation is removed.
-        wanted = params.field_name.lower()
-        for col in ds.findall("column") + _own_columns(ds):
-            if _field_label(col).lower() != wanted:
-                continue
-            if col.getparent() is not ds or (
-                col.find("calculation") is None and col.get("calculation") is None
-            ):
-                return f"Error: '{params.field_name}' is not a calculated field and cannot be removed."
-            ds.remove(col)
-            _store_workbook(params.filepath, tree)
-            return (
-                f"Removed calculated field '{params.field_name}' from '{ds_caption}'.\n\n"
-                f"**Important:** Call `tableau_save_workbook` to persist this change."
+    # Direct columns first, so an own field wins over a connection column of the
+    # same name. Only a direct child with a calculation is removed.
+    wanted = params.field_name.lower()
+    for col in ds.findall("column") + _own_columns(ds):
+        if _field_label(col).lower() != wanted:
+            continue
+        if col.getparent() is not ds or (
+            col.find("calculation") is None and col.get("calculation") is None
+        ):
+            raise ToolFailure(
+                f"'{params.field_name}' is not a calculated field and cannot be removed."
             )
+        ds.remove(col)
+        _store_workbook(params.filepath, tree)
+        return (
+            f"Removed calculated field '{params.field_name}' from '{ds_caption}'.\n\n"
+            f"**Important:** Call `tableau_save_workbook` to persist this change."
+        )
 
-        return f"Error: Field '{params.field_name}' not found in datasource '{ds_caption}'."
-
-    except Exception as e:
-        return f"Error removing field: {type(e).__name__}: {e}"
+    raise ToolFailure(
+        f"Field '{params.field_name}' not found in datasource '{ds_caption}'."
+    )

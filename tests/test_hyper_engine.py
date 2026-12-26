@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from tableauhyperapi import HyperException
 from tableauhyperapi.hyperexception import ContextId
 
@@ -50,16 +51,32 @@ def test_start_that_fails_once_is_retried(flaky: type[_FlakyHyperProcess]) -> No
     assert "log_dir" in process.parameters
 
 
-def test_last_failure_propagates(flaky: type[_FlakyHyperProcess]) -> None:
+def test_last_failure_is_a_start_failure(flaky: type[_FlakyHyperProcess]) -> None:
     flaky.failures = hyper_engine._HYPER_START_ATTEMPTS
 
-    with pytest.raises(HyperException) as raised:
+    with pytest.raises(ToolFailure) as raised:
         hyper_engine._get_hyper_process()
 
     assert len(flaky.starts) == hyper_engine._HYPER_START_ATTEMPTS
-    assert raised.value.main_message == (
-        f"start {hyper_engine._HYPER_START_ATTEMPTS} failed"
-    )
+    assert str(raised.value).startswith(
+        f"Hyper failed to start: start {hyper_engine._HYPER_START_ATTEMPTS} failed"
+    ), raised.value
+    assert isinstance(raised.value.__cause__, HyperException)
+
+
+def test_failed_start_does_not_blame_the_file(
+    tmp_path: Path, flaky: type[_FlakyHyperProcess]
+) -> None:
+    """A tool whose Hyper does not start says so, not that the file can't be read."""
+    (tmp_path / "data.hyper").write_bytes(b"H")
+    flaky.failures = hyper_engine._HYPER_START_ATTEMPTS
+
+    with pytest.raises(ToolFailure) as raised:
+        asyncio.run(tableau_list_hyper_tables(HyperFileInput(filepath="data.hyper")))
+
+    message = str(raised.value)
+    assert message.startswith("Hyper failed to start: "), message
+    assert "could not read" not in message, message
 
 
 @pytest.fixture
@@ -151,9 +168,11 @@ def test_extracts_of_two_workbooks_get_own_folders(
     first = make_twbx(tmp_path / "a" / "rich.twbx", entries)
     second = make_twbx(tmp_path / "b" / "rich.twbx", entries)
 
-    first_extract = Path(hyper_engine._resolve_hyper_path(str(first)))
-    second_extract = Path(hyper_engine._resolve_hyper_path(str(second)))
+    first_path, first_entry = hyper_engine._resolve_hyper_path(str(first))
+    second_path, _ = hyper_engine._resolve_hyper_path(str(second))
+    first_extract, second_extract = Path(first_path), Path(second_path)
 
+    assert first_entry == "Data/Extracts/rich.hyper"
     assert first_extract != second_extract
     assert first_extract.is_file()
     assert second_extract.is_file()
@@ -203,7 +222,7 @@ def test_several_extracts_without_name_list_them_with_captions(
     del server_temp  # used for its setup only
     path = make_twbx(tmp_path / "two.twbx", {A: b"A", B: b"B"}, twb=LABELLED_TWB)
 
-    with pytest.raises(ValueError) as raised:
+    with pytest.raises(ToolFailure) as raised:
         hyper_engine._resolve_hyper_path(str(path))
 
     assert str(raised.value) == (
@@ -227,8 +246,10 @@ def test_chosen_extract_alone_is_unpacked(
     data = {A: b"A", B: b"B"}
     path = make_twbx(tmp_path / "two.twbx", data)
 
-    hyper_path = Path(hyper_engine._resolve_hyper_path(str(path), chosen))
+    resolved, entry = hyper_engine._resolve_hyper_path(str(path), chosen)
+    hyper_path = Path(resolved)
 
+    assert entry == chosen
     assert hyper_path.read_bytes() == data[chosen]
     entries = _entries_of(path)
     assert other not in entries
@@ -247,7 +268,7 @@ def test_unknown_name_lists_available_extracts(
     del server_temp  # used for its setup only
     path = make_twbx(tmp_path / "wb.twbx", entries, twb=LABELLED_TWB)
 
-    with pytest.raises(ValueError) as raised:
+    with pytest.raises(ToolFailure) as raised:
         hyper_engine._resolve_hyper_path(str(path), "Data/Extracts/c.hyper")
 
     labels = {A: "'Data/Extracts/a.hyper' (Orders)"}
@@ -259,11 +280,26 @@ def test_unknown_name_lists_available_extracts(
     _assert_no_sql_hint_phrases(str(raised.value))
 
 
+def test_hyper_file_resolves_to_itself_without_entry(tmp_path: Path) -> None:
+    path = tmp_path / "plain.hyper"
+    path.write_bytes(b"H")
+
+    assert hyper_engine._resolve_hyper_path("plain.hyper") == (
+        _check_path(str(path)),
+        None,
+    )
+
+
+def test_missing_file_is_a_failure_naming_it_as_given() -> None:
+    with pytest.raises(ToolFailure, match=r"^File not found: missing\.twbx$"):
+        hyper_engine._resolve_hyper_path("missing.twbx")
+
+
 def test_extract_name_for_hyper_file_is_refused(tmp_path: Path) -> None:
     path = tmp_path / "plain.hyper"
     path.write_bytes(b"H")
 
-    with pytest.raises(ValueError) as raised:
+    with pytest.raises(ToolFailure) as raised:
         hyper_engine._resolve_hyper_path(str(path), A)
 
     assert str(raised.value) == (
@@ -283,7 +319,7 @@ def test_no_readable_twb_lists_names_without_captions(
     path = make_twbx(tmp_path / "two.twbx", {A: b"A", B: b"B"}, twb=twb)
 
     assert hyper_engine._datasource_labels(str(path)) == {}
-    with pytest.raises(ValueError) as raised:
+    with pytest.raises(ToolFailure) as raised:
         hyper_engine._resolve_hyper_path(str(path))
 
     assert str(raised.value).endswith(
@@ -304,8 +340,8 @@ def test_names_that_clean_to_one_file_stay_apart(
     first, second = names
     path = make_twbx(tmp_path / "two.twbx", {first: b"first", second: b"second"})
 
-    first_path = Path(hyper_engine._resolve_hyper_path(str(path), first))
-    second_path = Path(hyper_engine._resolve_hyper_path(str(path), second))
+    first_path = Path(hyper_engine._resolve_hyper_path(str(path), first)[0])
+    second_path = Path(hyper_engine._resolve_hyper_path(str(path), second)[0])
 
     assert first_path != second_path
     assert first_path.read_bytes() == b"first"
@@ -317,13 +353,13 @@ def test_changed_workbook_drops_its_whole_folder(
 ) -> None:
     del server_temp  # used for its setup only
     path = make_twbx(tmp_path / "two.twbx", {A: b"A", B: b"B"})
-    old_a = Path(hyper_engine._resolve_hyper_path(str(path), A))
-    old_b = Path(hyper_engine._resolve_hyper_path(str(path), B))
+    old_a = Path(hyper_engine._resolve_hyper_path(str(path), A)[0])
+    old_b = Path(hyper_engine._resolve_hyper_path(str(path), B)[0])
     old_folder = Path(state.context.hyper_extracts[_check_path(str(path))][1])
 
     make_twbx(path, {A: b"new A"})
     _bump_mtime(path)
-    new_a = Path(hyper_engine._resolve_hyper_path(str(path)))
+    new_a = Path(hyper_engine._resolve_hyper_path(str(path))[0])
 
     assert not old_a.exists()
     assert not old_b.exists()

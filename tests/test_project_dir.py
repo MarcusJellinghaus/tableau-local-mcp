@@ -6,6 +6,7 @@ import inspect
 import json
 import os
 import pkgutil
+import re
 import sys
 import tempfile
 import zipfile
@@ -16,6 +17,7 @@ from typing import Any, get_type_hints
 import pytest
 from conftest import MINIMAL_TWB
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel
 
 import tableau_local_mcp.tools
@@ -36,6 +38,11 @@ EXTRA_ARGS: dict[str, dict[str, Any]] = {
     "tableau_add_encoding": {"encoding_type": "color"},
     "tableau_remove_encoding": {"encoding_type": "color"},
     "tableau_modify_set": {"set_name": "S", "add_members": ["East"]},
+    "tableau_set_color_palette": {"mark_color": "#FF0000"},
+    "tableau_add_calculated_field": {"formula": "1"},
+    "tableau_add_table_calculation": {"formula": "1"},
+    "tableau_add_group": {"groups": {}},
+    "tableau_add_bin": {"bin_size": 10},
 }
 
 
@@ -84,6 +91,7 @@ def _query(path: str) -> str:
     return reply
 
 
+# (call, kind of file)
 TOOLS = [
     pytest.param(_list_fields, "twb", id="list_fields"),
     pytest.param(_save, "twb", id="save_workbook"),
@@ -119,12 +127,14 @@ def test_refusals(
     else:
         path, reason = f"bad\0{ext}", "it can't be resolved"
 
-    _assert_refused(call(path), path, reason)
+    with pytest.raises(ToolFailure) as info:
+        call(path)
+    _assert_refused(str(info.value), path, reason)
 
 
 def test_one_cache_entry_per_file(twb_path: Path) -> None:
     for spelling in ("sales.twb", "./sales.twb", str(twb_path)):
-        assert not _list_fields(spelling).startswith("Error")
+        assert "Amount" in _list_fields(spelling)
 
     assert len(state.context.workbooks) == 1
     assert _check_path(str(twb_path)) in state.context.workbooks
@@ -138,17 +148,16 @@ def test_windows_letter_case(tmp_path: Path) -> None:
     path = str(tmp_path / "Sales.twbx")
 
     assert "Amount" in _list_fields(path)
-    reply = asyncio.run(
+    asyncio.run(
         calc_fields.tableau_add_calculated_field(
             calc_fields.AddCalculatedFieldInput(
                 filepath=path, field_name="Double", formula="[Amount] * 2"
             )
         )
     )
-    assert not reply.startswith("Error"), reply
 
     reply = _save(path)
-    assert not reply.startswith("Error"), reply
+    assert reply.startswith("Workbook saved"), reply
     assert zipfile.is_zipfile(tmp_path / "Sales.TWBX")
     with zipfile.ZipFile(tmp_path / "Sales.TWBX") as archive:
         root = etree.fromstring(archive.read("sales.twb"))
@@ -158,10 +167,8 @@ def test_windows_letter_case(tmp_path: Path) -> None:
 def test_no_project_folder(twb_path: Path) -> None:
     state.context.project_dir = None
 
-    reply = _list_fields(str(twb_path))
-
-    assert reply.startswith("Error"), reply
-    assert "--project-dir" in reply
+    with pytest.raises(ToolFailure, match="--project-dir"):
+        _list_fields(str(twb_path))
 
 
 def _filepath_tools() -> list[tuple[str, str, Tool, type[BaseModel]]]:
@@ -191,15 +198,15 @@ def test_all_tools_with_a_filepath_refuse_outside_paths(
     assert len(tools) == sum(
         '"filepath"' in json.dumps(tool.inputSchema) for tool in registered
     )
+    project_dir = re.escape(str(state.context.project_dir))
 
     for module_name, name, fn, model in tools:
         outside = session_credit_hyper if module_name == "hyper" else outside_twb
         params = model.model_construct(
             filepath=str(outside), **EXTRA_ARGS.get(name, {})
         )
-        reply = asyncio.run(fn(params))
-        assert reply.startswith("Error"), f"{name}: {reply}"
-        assert str(state.context.project_dir) in reply, f"{name}: {reply}"
+        with pytest.raises(ToolFailure, match=project_dir):
+            asyncio.run(fn(params))
 
 
 def _crafted_archive(
@@ -249,8 +256,12 @@ def test_resolve_hyper_path_keeps_crafted_entry_inside(
     content = session_credit_hyper.read_bytes()
     archive, extract = _crafted_archive(tmp_path, monkeypatch, which, content)
 
-    hyper_path = _resolve_hyper_path(str(archive))
+    with zipfile.ZipFile(archive) as z:
+        crafted = z.namelist()[0]
 
+    hyper_path, entry = _resolve_hyper_path(str(archive))
+
+    assert entry == crafted
     assert Path(hyper_path).resolve().is_relative_to(extract.resolve())
     assert Path(hyper_path).read_bytes() == content
 

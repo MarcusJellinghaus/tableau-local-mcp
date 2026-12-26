@@ -4,6 +4,7 @@ import re
 from typing import Any
 
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, Field
 
 from tableau_local_mcp.app import mcp
@@ -37,6 +38,36 @@ def _set_mark_class(table: etree._Element, mark_class: str) -> None:
         if mark is None:
             mark = _insert_after_last(pane, etree.Element("mark"), ("view",))
         mark.set("class", mark_class)
+
+
+def _worksheet_table(
+    root: etree._Element, worksheet_name: str, list_available: bool = False
+) -> tuple[etree._Element, etree._Element]:
+    """Find a worksheet by name and its <table>.
+
+    ``list_available`` adds the workbook's worksheet names to the not-found message.
+
+    Returns:
+        (worksheet element, its table element).
+
+    Raises:
+        ToolFailure: If the worksheet is not found or has no table; the message says
+            why.
+    """
+    ws = next(
+        (w for w in root.findall(".//worksheet") if w.get("name") == worksheet_name),
+        None,
+    )
+    if ws is None:
+        message = f"Worksheet '{worksheet_name}' not found."
+        if list_available:
+            avail = [w.get("name", "?") for w in root.findall(".//worksheet")]
+            message += f"\nAvailable: {', '.join(avail)}"
+        raise ToolFailure(message)
+    table = ws.find(".//table")
+    if table is None:
+        raise ToolFailure("No table element in worksheet.")
+    return ws, table
 
 
 class ModifyWorksheetInput(BaseModel):
@@ -85,102 +116,90 @@ async def tableau_modify_worksheet(params: ModifyWorksheetInput) -> str:
     """Change a worksheet's mark type, title or shelves.
 
     Returns:
-        Markdown result, or an error message.
+        Markdown result.
+
+    Raises:
+        ToolFailure: If a field is not found or no change is given; the message says
+            why.
     """
-    try:
-        tree = _parse_workbook_for_edit(params.filepath)
-        root = tree.getroot()
+    tree = _parse_workbook_for_edit(params.filepath)
+    root = tree.getroot()
 
-        # Find worksheet
-        ws = None
-        for w in root.findall(".//worksheet"):
-            if w.get("name") == params.worksheet_name:
-                ws = w
-                break
-        if ws is None:
-            avail = [w.get("name", "?") for w in root.findall(".//worksheet")]
-            return f"Error: Worksheet '{params.worksheet_name}' not found.\nAvailable: {', '.join(avail)}"
+    ws, table = _worksheet_table(root, params.worksheet_name, list_available=True)
 
-        table = ws.find(".//table")
-        if table is None:
-            return "Error: No table element in worksheet."
+    changes = []
 
-        changes = []
+    # 1. Change mark type
+    if params.mark_type:
+        mark_class = _mark_class(params.mark_type)
+        _set_mark_class(table, mark_class)
+        changes.append(f"Mark type → {mark_class}")
 
-        # 1. Change mark type
-        if params.mark_type:
-            try:
-                mark_class = _mark_class(params.mark_type)
-            except ValueError as e:
-                return f"Error: {e}"
+    # 2. Change title
+    if params.title is not None:
+        if params.title == "":
+            _remove_layout_title(ws)
+            changes.append("Title cleared")
+        else:
+            _set_layout_title(ws, params.title)
+            # A title hidden by tableau_set_worksheet_title shows again
+            _show_title(root, params.worksheet_name)
+            changes.append(f"Title → '{params.title}'")
 
-            _set_mark_class(table, mark_class)
-            changes.append(f"Mark type → {mark_class}")
+    # 3. Handle Rows/Cols modifications
+    if params.add_rows or params.add_cols or params.clear_rows or params.clear_cols:
+        ds, ds_name = _find_ws_datasource(root, ws, params.datasource_name)
 
-        # 2. Change title
-        if params.title is not None:
-            if params.title == "":
-                _remove_layout_title(ws)
-                changes.append("Title cleared")
-            else:
-                _set_layout_title(ws, params.title)
-                # A title hidden by tableau_set_worksheet_title shows again
-                _show_title(root, params.worksheet_name)
-                changes.append(f"Title → '{params.title}'")
+        # Resolve every field before touching a shelf
+        shelves: list[tuple[str, str, bool, list[str], list[dict[str, Any]]]] = []
+        for tag, label, clear, fields in (
+            ("rows", "Rows", params.clear_rows, params.add_rows or []),
+            ("cols", "Columns", params.clear_cols, params.add_cols or []),
+        ):
+            infos = []
+            for f in fields:
+                info = _resolve_field_full(f, ds, ds_name)
+                if info is None:
+                    raise ToolFailure(f"Field '{f}' not found in datasource.")
+                infos.append(info)
+            shelves.append((tag, label, clear, fields, infos))
 
-        # 3. Handle Rows/Cols modifications
-        if params.add_rows or params.add_cols or params.clear_rows or params.clear_cols:
-            ds, ds_name = _find_ws_datasource(root, ws, params.datasource_name)
+        added: list[dict[str, Any]] = []
+        for tag, label, clear, fields, infos in shelves:
+            shelf_el = table.find(tag)
+            if clear and shelf_el is not None:
+                shelf_el.text = None
+                changes.append(f"{label} cleared")
+            if not infos:
+                continue
+            if shelf_el is None:
+                shelf_el = _insert_in_order(table, tag, _TABLE_ORDER)
+            refs = [str(i["qualified_ref"]) for i in infos]
+            current = shelf_el.text.strip() if shelf_el.text else ""
+            # A nested shelf (a / b) becomes ((a / b) / c)
+            shelf_el.text = _build_shelf([current, *refs] if current else refs)
+            added.extend(infos)
+            changes.append(f"Added to {label}: {', '.join(fields)}")
 
-            # Resolve every field before touching a shelf
-            shelves: list[tuple[str, str, bool, list[str], list[dict[str, Any]]]] = []
-            for tag, label, clear, fields in (
-                ("rows", "Rows", params.clear_rows, params.add_rows or []),
-                ("cols", "Columns", params.clear_cols, params.add_cols or []),
-            ):
-                infos = []
-                for f in fields:
-                    info = _resolve_field_full(f, ds, ds_name)
-                    if info is None:
-                        return f"Error: Field '{f}' not found in datasource."
-                    infos.append(info)
-                shelves.append((tag, label, clear, fields, infos))
+        if added:
+            view = table.find("view")
+            if view is None:
+                view = _insert_in_order(table, "view", _TABLE_ORDER)
+            _add_dependencies(view, ds, added)
 
-            added: list[dict[str, Any]] = []
-            for tag, label, clear, fields, infos in shelves:
-                shelf_el = table.find(tag)
-                if clear and shelf_el is not None:
-                    shelf_el.text = None
-                    changes.append(f"{label} cleared")
-                if not infos:
-                    continue
-                if shelf_el is None:
-                    shelf_el = _insert_in_order(table, tag, _TABLE_ORDER)
-                refs = [str(i["qualified_ref"]) for i in infos]
-                current = shelf_el.text.strip() if shelf_el.text else ""
-                # A nested shelf (a / b) becomes ((a / b) / c)
-                shelf_el.text = _build_shelf([current, *refs] if current else refs)
-                added.extend(infos)
-                changes.append(f"Added to {label}: {', '.join(fields)}")
-
-            if added:
-                view = table.find("view")
-                if view is None:
-                    view = _insert_in_order(table, "view", _TABLE_ORDER)
-                _add_dependencies(view, ds, added)
-
-        if not changes:
-            return "No changes specified. Provide mark_type, title, add_rows, add_cols, clear_rows, or clear_cols."
-
-        _store_workbook(params.filepath, tree)
-
-        return (
-            f"✅ Modified worksheet **{params.worksheet_name}**\n\n"
-            f"**Changes:**\n" + "\n".join(f"- {c}" for c in changes) + "\n\n"
-            "**Important:** Call `tableau_save_workbook` to persist this change."
+    if not changes:
+        raise ToolFailure(
+            "No changes specified. Provide mark_type, title, add_rows, add_cols,"
+            " clear_rows, or clear_cols."
         )
-    except Exception as e:
-        return f"Error: {type(e).__name__}: {e}"
+
+    _store_workbook(params.filepath, tree)
+
+    return (
+        f"✅ Modified worksheet **{params.worksheet_name}**\n\n"
+        f"**Changes:**\n" + "\n".join(f"- {c}" for c in changes) + "\n\n"
+        "**Important:** Call `tableau_save_workbook` to persist this change."
+    )
 
 
 class ReorderShelvesInput(BaseModel):
@@ -208,10 +227,11 @@ def _check_prefix(field: str, info: dict[str, Any]) -> None:
     'Hour' while its derivation says 'None'.
 
     Raises:
-        ValueError: For a prefix not in _PREFIX_TO_DERIVATION.
+        ToolFailure: If the prefix is not in _PREFIX_TO_DERIVATION; the message says
+            why.
     """
     if info["prefix"] not in _PREFIX_TO_DERIVATION:
-        raise ValueError(
+        raise ToolFailure(
             f"Field '{field}' has the unknown prefix '{info['prefix']}'. "
             f"Use: {', '.join(_PREFIX_TO_DERIVATION)}"
         )
@@ -227,7 +247,7 @@ def _shelf_ref(
     does, so its dependency matches the ref; a table-calc ref (e.g.
     ``pcto:sum:Amount:qk``) takes derivation and type of its base field, the last
     three parts. A prefix without a known derivation raises _check_prefix's
-    ValueError.
+    ToolFailure.
 
     Returns:
         (ref to write, info of _resolve_field_full, datasource element), or None when
@@ -268,77 +288,65 @@ async def tableau_reorder_shelves(params: ReorderShelvesInput) -> str:
     """Replace the fields on a worksheet's Rows and Columns shelves.
 
     Returns:
-        Markdown result, or an error message.
+        Markdown result.
+
+    Raises:
+        ToolFailure: If a field is not found or neither shelf is given; the message
+            says why.
     """
-    try:
-        tree = _parse_workbook_for_edit(params.filepath)
-        root = tree.getroot()
+    tree = _parse_workbook_for_edit(params.filepath)
+    root = tree.getroot()
 
-        ws = None
-        for w in root.findall(".//worksheet"):
-            if w.get("name") == params.worksheet_name:
-                ws = w
-                break
-        if ws is None:
-            return f"Error: Worksheet '{params.worksheet_name}' not found."
+    ws, table = _worksheet_table(root, params.worksheet_name)
 
-        table = ws.find(".//table")
-        if table is None:
-            return "Error: No table element."
+    ds, ds_name = _find_ws_datasource(root, ws)
 
-        ds, ds_name = _find_ws_datasource(root, ws)
+    # Resolve every field before touching the tree, so an unknown field
+    # fails the call without changing either shelf.
+    shelves: list[tuple[str, str, list[str], list[str]]] = []
+    # Datasource name -> (datasource, infos of its fields), for the dependencies
+    used: dict[str, tuple[etree._Element, list[dict[str, Any]]]] = {}
+    for tag, label, fields in (
+        ("rows", "Rows", params.rows),
+        ("cols", "Cols", params.cols),
+    ):
+        if fields is None:
+            continue
+        refs = []
+        for f in fields:
+            resolved = _shelf_ref(root, f, ds, ds_name)
+            if resolved is None:
+                raise ToolFailure(f"Field '{f}' not found in datasource.")
+            ref, info, ref_ds = resolved
+            refs.append(ref)
+            used.setdefault(ref_ds.get("name", ""), (ref_ds, []))[1].append(info)
+        shelves.append((tag, label, fields, refs))
 
-        # Resolve every field before touching the tree, so an unknown field
-        # fails the call without changing either shelf.
-        shelves: list[tuple[str, str, list[str], list[str]]] = []
-        # Datasource name -> (datasource, infos of its fields), for the dependencies
-        used: dict[str, tuple[etree._Element, list[dict[str, Any]]]] = {}
-        for tag, label, fields in (
-            ("rows", "Rows", params.rows),
-            ("cols", "Cols", params.cols),
-        ):
-            if fields is None:
-                continue
-            refs = []
-            for f in fields:
-                try:
-                    resolved = _shelf_ref(root, f, ds, ds_name)
-                except ValueError as e:
-                    return f"Error: {e}"
-                if resolved is None:
-                    return f"Error: Field '{f}' not found in datasource."
-                ref, info, ref_ds = resolved
-                refs.append(ref)
-                used.setdefault(ref_ds.get("name", ""), (ref_ds, []))[1].append(info)
-            shelves.append((tag, label, fields, refs))
+    if not shelves:
+        raise ToolFailure("No changes specified. Provide rows or cols.")
 
-        if not shelves:
-            return "No changes specified. Provide rows or cols."
+    changes = []
+    for tag, label, fields, refs in shelves:
+        shelf_el = table.find(tag)
+        if shelf_el is None:
+            shelf_el = _insert_in_order(table, tag, _TABLE_ORDER)
+        shelf_el.text = _build_shelf(refs) or None
+        changes.append(f"{label} → {' / '.join(fields)}")
 
-        changes = []
-        for tag, label, fields, refs in shelves:
-            shelf_el = table.find(tag)
-            if shelf_el is None:
-                shelf_el = _insert_in_order(table, tag, _TABLE_ORDER)
-            shelf_el.text = _build_shelf(refs) or None
-            changes.append(f"{label} → {' / '.join(fields)}")
+    if used:
+        view = table.find("view")
+        if view is None:
+            view = _insert_in_order(table, "view", _TABLE_ORDER)
+        for ref_ds, infos in used.values():
+            _add_dependencies(view, ref_ds, infos)
 
-        if used:
-            view = table.find("view")
-            if view is None:
-                view = _insert_in_order(table, "view", _TABLE_ORDER)
-            for ref_ds, infos in used.values():
-                _add_dependencies(view, ref_ds, infos)
-
-        _store_workbook(params.filepath, tree)
-        return (
-            f"✅ Reordered shelves on **{params.worksheet_name}**\n\n"
-            + "\n".join(f"- {c}" for c in changes)
-            + "\n\n"
-            "**Important:** Call `tableau_save_workbook` to persist."
-        )
-    except Exception as e:
-        return f"Error: {type(e).__name__}: {e}"
+    _store_workbook(params.filepath, tree)
+    return (
+        f"✅ Reordered shelves on **{params.worksheet_name}**\n\n"
+        + "\n".join(f"- {c}" for c in changes)
+        + "\n\n"
+        "**Important:** Call `tableau_save_workbook` to persist."
+    )
 
 
 class SwapRowsColsInput(BaseModel):
@@ -356,45 +364,32 @@ async def tableau_swap_rows_cols(params: SwapRowsColsInput) -> str:
     """Swap a worksheet's Rows and Columns shelves.
 
     Returns:
-        Markdown result, or an error message.
+        Markdown result.
     """
-    try:
-        tree = _parse_workbook_for_edit(params.filepath)
-        root = tree.getroot()
+    tree = _parse_workbook_for_edit(params.filepath)
+    root = tree.getroot()
 
-        ws = None
-        for w in root.findall(".//worksheet"):
-            if w.get("name") == params.worksheet_name:
-                ws = w
-                break
-        if ws is None:
-            return f"Error: Worksheet '{params.worksheet_name}' not found."
+    _, table = _worksheet_table(root, params.worksheet_name)
 
-        table = ws.find(".//table")
-        if table is None:
-            return "Error: No table element."
+    rows_el = table.find("rows")
+    cols_el = table.find("cols")
 
-        rows_el = table.find("rows")
-        cols_el = table.find("cols")
+    rows_text = rows_el.text if rows_el is not None else None
+    cols_text = cols_el.text if cols_el is not None else None
 
-        rows_text = rows_el.text if rows_el is not None else None
-        cols_text = cols_el.text if cols_el is not None else None
+    if rows_el is None:
+        rows_el = etree.SubElement(table, "rows")
+    if cols_el is None:
+        cols_el = etree.SubElement(table, "cols")
 
-        if rows_el is None:
-            rows_el = etree.SubElement(table, "rows")
-        if cols_el is None:
-            cols_el = etree.SubElement(table, "cols")
+    rows_el.text = cols_text
+    cols_el.text = rows_text
 
-        rows_el.text = cols_text
-        cols_el.text = rows_text
-
-        _store_workbook(params.filepath, tree)
-        return (
-            f"✅ Swapped Rows ↔ Columns on **{params.worksheet_name}**\n\n"
-            f"**Important:** Call `tableau_save_workbook` to persist."
-        )
-    except Exception as e:
-        return f"Error: {type(e).__name__}: {e}"
+    _store_workbook(params.filepath, tree)
+    return (
+        f"✅ Swapped Rows ↔ Columns on **{params.worksheet_name}**\n\n"
+        f"**Important:** Call `tableau_save_workbook` to persist."
+    )
 
 
 class SetMarkTypeInput(BaseModel):
@@ -416,35 +411,18 @@ async def tableau_set_mark_type(params: SetMarkTypeInput) -> str:
     """Set the mark type of every pane in a worksheet.
 
     Returns:
-        Markdown result, or an error message.
+        Markdown result.
     """
-    try:
-        tree = _parse_workbook_for_edit(params.filepath)
-        root = tree.getroot()
+    tree = _parse_workbook_for_edit(params.filepath)
+    root = tree.getroot()
 
-        ws = None
-        for w in root.findall(".//worksheet"):
-            if w.get("name") == params.worksheet_name:
-                ws = w
-                break
-        if ws is None:
-            return f"Error: Worksheet '{params.worksheet_name}' not found."
+    _, table = _worksheet_table(root, params.worksheet_name)
 
-        table = ws.find(".//table")
-        if table is None:
-            return "Error: No table element."
+    mt = _mark_class(params.mark_type)
+    _set_mark_class(table, mt)
 
-        try:
-            mt = _mark_class(params.mark_type)
-        except ValueError as e:
-            return f"Error: {e}"
-
-        _set_mark_class(table, mt)
-
-        _store_workbook(params.filepath, tree)
-        return (
-            f"✅ Set mark type on **{params.worksheet_name}** → **{mt}**\n\n"
-            f"**Important:** Call `tableau_save_workbook` to persist."
-        )
-    except Exception as e:
-        return f"Error: {type(e).__name__}: {e}"
+    _store_workbook(params.filepath, tree)
+    return (
+        f"✅ Set mark type on **{params.worksheet_name}** → **{mt}**\n\n"
+        f"**Important:** Call `tableau_save_workbook` to persist."
+    )

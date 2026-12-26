@@ -8,6 +8,7 @@ import tempfile
 from typing import Annotated
 
 from mcp.types import ToolAnnotations
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from tableauhyperapi import Connection, HyperException, HyperProcess, TableName
 
@@ -17,6 +18,7 @@ from tableau_local_mcp.hyper_engine import (
     _extract_label,
     _extract_names,
     _get_hyper_process,
+    _hyper_failure,
     _resolve_hyper_path,
     _stamp_of,
     _unpack,
@@ -102,70 +104,65 @@ async def tableau_list_hyper_tables(params: HyperFileInput) -> str:
     Returns:
         str: Markdown list of all schemas and tables found in the extract.
     """
-    try:
-        names = _extract_names(params.filepath)
-        files: list[tuple[str | None, str]]
-        if len(names) > 1:
-            # One stamp for all entries: a stamp per entry would let a change on disk
-            # mid-listing delete the extracts this call has already unpacked.
-            path = _check_path(params.filepath)
-            stamp = _stamp_of(path)
-            labels = _datasource_labels(path)
-            files = [
-                (_extract_label(n, labels), _unpack(path, stamp, n)) for n in names
-            ]
-        else:
-            files = [(None, _resolve_hyper_path(params.filepath))]
+    names = _extract_names(params.filepath)
+    # (entry, heading, path); the heading is shown only for several extracts
+    files: list[tuple[str | None, str | None, str]]
+    if len(names) > 1:
+        # One stamp for all entries: a stamp per entry would let a change on disk
+        # mid-listing delete the extracts this call has already unpacked.
+        path = _check_path(params.filepath)
+        stamp = _stamp_of(path)
+        labels = _datasource_labels(path)
+        files = [
+            (n, _extract_label(n, labels), _unpack(path, stamp, n, params.filepath))
+            for n in names
+        ]
+    else:
+        hyper_path, entry = _resolve_hyper_path(params.filepath)
+        files = [(entry, None, hyper_path)]
 
-        lines = [f"# Tables in '{os.path.basename(params.filepath)}'\n"]
-        total_tables = 0
+    lines = [f"# Tables in '{os.path.basename(params.filepath)}'\n"]
+    total_tables = 0
+    # The entry and path being read, so a failure names the extract
+    current: tuple[str | None, str | None] = (None, None)
+    try:
         with _get_hyper_process() as hyper:
-            for heading, hyper_path in files:
+            for entry, heading, hyper_path in files:
+                current = (entry, hyper_path)
                 if heading:
                     lines.append(f"## Extract: {heading}\n")
-                file_lines, count = _file_table_lines(hyper, heading, hyper_path)
+                file_lines, count = _file_table_lines(hyper, hyper_path)
                 lines += file_lines
                 if heading and count == 0:
                     lines.append("_no tables_\n")
                 total_tables += count
+    except HyperException as e:
+        read_entry, read_path = current
+        failure = _hyper_failure(e, params.filepath, read_entry, read_path or "")
+        raise failure from e
 
-        if total_tables == 0:
-            return "No tables found in this Hyper file."
+    if total_tables == 0:
+        return "No tables found in this Hyper file."
 
-        lines.append(f"\n**Total:** {total_tables} table(s)")
-        if context.allow_sql_queries:
-            lines.append(
-                "\n_Use `tableau_describe_hyper_table` to see columns, "
-                "or `tableau_query_hyper` to run SQL queries._"
-            )
-        else:
-            lines.append("\n_Use `tableau_describe_hyper_table` to see columns._")
-        return "\n".join(lines)
-
-    except Exception as e:
-        return f"Error listing Hyper tables: {type(e).__name__}: {e}"
+    lines.append(f"\n**Total:** {total_tables} table(s)")
+    if context.allow_sql_queries:
+        lines.append(
+            "\n_Use `tableau_describe_hyper_table` to see columns, "
+            "or `tableau_query_hyper` to run SQL queries._"
+        )
+    else:
+        lines.append("\n_Use `tableau_describe_hyper_table` to see columns._")
+    return "\n".join(lines)
 
 
-def _file_table_lines(
-    hyper: HyperProcess, heading: str | None, hyper_path: str
-) -> tuple[list[str], int]:
+def _file_table_lines(hyper: HyperProcess, hyper_path: str) -> tuple[list[str], int]:
     """Open one Hyper file and return its `_table_lines`.
 
     Returns:
         The lines, and the number of tables they list.
-
-    Raises:
-        ValueError: If the file cannot be opened and has a `heading`, which the
-            message names, so the caller sees which of several extracts failed.
-        HyperException: If the file cannot be opened and has no heading.
     """
-    try:
-        with Connection(endpoint=hyper.endpoint, database=hyper_path) as conn:
-            return _table_lines(conn)
-    except HyperException as e:
-        if heading:
-            raise ValueError(f"Could not open extract {heading}: {e}") from e
-        raise
+    with Connection(endpoint=hyper.endpoint, database=hyper_path) as conn:
+        return _table_lines(conn)
 
 
 def _table_lines(conn: Connection) -> tuple[list[str], int]:
@@ -251,10 +248,13 @@ async def tableau_describe_hyper_table(params: HyperTableInput) -> str:
 
     Returns:
         str: Markdown table of column details with sample data.
-    """
-    try:
-        hyper_path = _resolve_hyper_path(params.filepath, params.extract_name)
 
+    Raises:
+        ToolFailure: If the schema has no tables, the table is missing or not chosen
+            among several, or Hyper can't read the file; the message says why.
+    """
+    hyper_path, entry = _resolve_hyper_path(params.filepath, params.extract_name)
+    try:
         with (
             _get_hyper_process() as hyper,
             Connection(endpoint=hyper.endpoint, database=hyper_path) as conn,
@@ -264,14 +264,14 @@ async def tableau_describe_hyper_table(params: HyperTableInput) -> str:
             # Find the table
             all_tables = conn.catalog.get_table_names(schema)
             if not all_tables:
-                return f"No tables found in schema '{schema}'."
+                raise ToolFailure(f"No tables found in schema '{schema}'.")
 
             if params.table_name is None:
                 if len(all_tables) == 1:
                     target_table = all_tables[0]
                 else:
                     names = [str(t) for t in all_tables]
-                    return (
+                    raise ToolFailure(
                         f"Multiple tables found in schema '{schema}'. "
                         f"Please specify table_name. Available: {', '.join(names)}"
                     )
@@ -280,7 +280,7 @@ async def tableau_describe_hyper_table(params: HyperTableInput) -> str:
                 # Verify it exists
                 if not conn.catalog.has_table(target_table):
                     names = [str(t) for t in all_tables]
-                    return (
+                    raise ToolFailure(
                         f"Table '{params.table_name}' not found in schema '{schema}'. "
                         f"Available: {', '.join(names)}"
                     )
@@ -326,8 +326,9 @@ async def tableau_describe_hyper_table(params: HyperTableInput) -> str:
                 )
             return "\n".join(lines)
 
-    except Exception as e:
-        return f"Error describing table: {type(e).__name__}: {e}"
+    except HyperException as e:
+        failure = _hyper_failure(e, params.filepath, entry, hyper_path)
+        raise failure from e
 
 
 class HyperQueryInput(BaseModel):
@@ -415,15 +416,22 @@ async def tableau_query_hyper(params: HyperQueryInput) -> str:
 
     Returns:
         str: Query results as a Markdown table, plus row count and query info.
+
+    Raises:
+        ToolFailure: If the query is refused, the extract can't be copied for it, or
+            Hyper can't run it; the message says why, with a hint for a missing name or
+            a syntax error.
     """
+    sql = params.sql.strip().rstrip(";")
+    reason = _check_sql(sql)
+    if reason:
+        raise ToolFailure(f"Query refused: {reason}")
+
+    hyper_path, entry = _resolve_hyper_path(params.filepath, params.extract_name)
+    query_path = ""
+    # Set once the copy is open: a later HyperException comes from the SQL, not the file
+    opened = False
     try:
-        sql = params.sql.strip().rstrip(";")
-        reason = _check_sql(sql)
-        if reason:
-            return f"Error: query refused: {reason}"
-
-        hyper_path = _resolve_hyper_path(params.filepath, params.extract_name)
-
         # Second layer behind _check_sql: Hyper itself refuses files outside the copy's
         # folder. If Hyper does not start with these settings, the query does not run.
         with (
@@ -434,6 +442,7 @@ async def tableau_query_hyper(params: HyperQueryInput) -> str:
         ):
             query_path = shutil.copy(hyper_path, tmpdir)
             with Connection(endpoint=hyper.endpoint, database=query_path) as conn:
+                opened = True
                 # Execute the query and read at most `limit` rows
                 with conn.execute_query(sql) as result:
                     col_names = [
@@ -464,23 +473,34 @@ async def tableau_query_hyper(params: HyperQueryInput) -> str:
                 lines.append(f"\n**Query:** `{params.sql}`")
                 return "\n".join(lines)
 
-    except Exception as e:
-        error_msg = str(e)
+    except OSError as e:
+        # The temp folder or the copy of the extract; its path stays out of the message.
+        where = f"'{params.filepath}'" + (f", extract '{entry}'" if entry else "")
+        reason = e.strerror or type(e).__name__
+        failure = ToolFailure(f"Could not prepare {where} for the query: {reason}")
+        raise failure from e
+    except HyperException as e:
+        failure = _hyper_failure(
+            e, params.filepath, entry, hyper_path, query_path, query=opened
+        )
+        error_msg = str(e).lower()
         # Provide helpful hints for common errors
-        if "does not exist" in error_msg.lower():
-            return (
-                f"Error: {error_msg}\n\n"
+        if "does not exist" in error_msg:
+            hinted = ToolFailure(
+                f"{failure}\n\n"
                 f"**Hint:** Use `tableau_list_hyper_tables` to see available tables, "
                 f"and `tableau_describe_hyper_table` to see column names. "
                 f"Table and column names are case-sensitive and must be double-quoted."
             )
-        if "syntax error" in error_msg.lower():
+            raise hinted from e
+        if "syntax error" in error_msg:
             syntax_hint = (
                 "**Hint:** Use double-quoted identifiers for names: "
                 '`SELECT "Column" FROM "Schema"."Table"`'
             )
-            return f"SQL Syntax Error: {error_msg}\n\n" + syntax_hint
-        return f"Error executing query: {type(e).__name__}: {e}"
+            hinted = ToolFailure(f"SQL Syntax Error: {failure}\n\n" + syntax_hint)
+            raise hinted from e
+        raise failure from e
 
 
 def _check_sql(sql: str) -> str | None:

@@ -10,6 +10,7 @@ import copy
 from io import BytesIO
 
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
 
 _XML_NS = "http://www.w3.org/XML/1998/namespace"
 _INDENT = "  "
@@ -220,16 +221,16 @@ def workbook_bytes(tree: etree._ElementTree, source: bytes) -> bytes:
         The UTF-8 bytes to write.
 
     Raises:
-        ValueError: If the written bytes parse to other content than the indented copy.
+        ToolFailure: If the written bytes parse to other content than the indented copy.
     """
     indented = indent_copy(tree)
     data = serialize(indented, source_newline(source))
     try:
         reparsed = etree.parse(BytesIO(data), xml_parser())
     except etree.XMLSyntaxError as e:
-        raise ValueError(_CONTENT_CHECK_MESSAGE) from e
+        raise ToolFailure(_CONTENT_CHECK_MESSAGE) from e
     if etree.tostring(reparsed, method="c14n2") != etree.tostring(
         indented, method="c14n2"
     ):
-        raise ValueError(_CONTENT_CHECK_MESSAGE)
+        raise ToolFailure(_CONTENT_CHECK_MESSAGE)
     return data

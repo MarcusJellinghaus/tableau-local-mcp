@@ -1,11 +1,13 @@
 """Tests for the shared XML lookups and insertion helpers."""
 
+import asyncio
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import pytest
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel
 from schema_cases.schema_case import COPIES_TWB
 
@@ -17,6 +19,7 @@ from tableau_local_mcp.tools import (
 )
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 from tableau_local_mcp.xml_helpers import (
+    _check_formula,
     _check_sheet_name,
     _dependency_copies,
     _dimension_type,
@@ -107,6 +110,20 @@ def test_find_datasource_ignores_worksheet_references() -> None:
     assert name == "Alpha"
     ds, _ = _find_datasource(tree, "Alpha")
     assert ds is top
+
+
+def test_find_datasource_without_a_name_refuses_two_datasources() -> None:
+    tree = _tree(
+        "<workbook><datasources>"
+        "<datasource name='one'/><datasource caption='Two' name='two'/>"
+        "</datasources></workbook>"
+    )
+    with pytest.raises(
+        ToolFailure,
+        match=r"^Multiple datasources found\. Please specify datasource_name\."
+        r" Available: one, Two$",
+    ):
+        _find_datasource(tree, None)
 
 
 _DS_ONE = "<datasource name='one'><column name='[X]' role='dimension'/></datasource>"
@@ -406,39 +423,45 @@ def test_ref_matches_field_datasource_filter_form() -> None:
 
 
 @pytest.mark.parametrize(
-    ("tool", "model", "args"),
+    ("tool", "model", "args", "message"),
     [
         (
             field_properties.tableau_hide_field,
             field_properties.HideFieldInput,
             {"field_name": "Goal"},
+            r"^Field 'Goal' not found\.",
         ),
         (
             field_properties.tableau_set_field_description,
             field_properties.SetFieldDescriptionInput,
             {"field_name": "Threshold", "description": "x"},
+            r"^Field 'Threshold' not found\.",
         ),
         (
             worksheets_create.tableau_create_worksheet,
             worksheets_create.CreateWorksheetInput,
             {"worksheet_name": "New", "rows": ["Goal"], "cols": []},
+            r"^Could not resolve fields: Goal",
         ),
     ],
 )
 def test_name_only_a_copy_uses_is_an_error_and_changes_nothing(
     write_twb: Callable[[str], Path],
-    run_tool: Callable[..., str],
     tool: Callable[..., Any],
     model: type[BaseModel],
     args: dict[str, Any],
+    message: str,
 ) -> None:
     """A field that Sales holds only as a copy of another datasource's field is not found."""
     path = write_twb(COPIES_TWB)
     before = etree.tostring(_parse_workbook(str(path)))
+    params = model.model_validate(
+        {"filepath": str(path), "datasource_name": "Sales", **args}
+    )
 
-    reply = run_tool(tool, model, filepath=str(path), datasource_name="Sales", **args)
+    with pytest.raises(ToolFailure, match=message):
+        asyncio.run(tool(params))
 
-    assert reply.startswith("Error"), reply
     assert etree.tostring(state.context.workbooks[_check_path(str(path))]) == before
 
 
@@ -448,7 +471,7 @@ def test_reorder_shelves_keeps_parameter_ref(
     """A qualified parameter ref goes on the shelf as written, not resolved in Sales."""
     path = write_twb(COPIES_TWB)
 
-    reply = run_tool(
+    run_tool(
         worksheets_modify.tableau_reorder_shelves,
         worksheets_modify.ReorderShelvesInput,
         filepath=str(path),
@@ -456,7 +479,6 @@ def test_reorder_shelves_keeps_parameter_ref(
         rows=["[Parameters].[Parameter 1]"],
     )
 
-    assert not reply.startswith("Error"), reply
     root = state.context.workbooks[_check_path(str(path))].getroot()
     assert root.findtext("./worksheets/worksheet[@name='Sheet 1']/table/rows") == (
         "[Parameters].[Parameter 1]"
@@ -487,7 +509,7 @@ def test_check_sheet_name_returns_stripped_name() -> None:
 @pytest.mark.parametrize("name", ["", "   "])
 def test_check_sheet_name_refuses_blank(name: str) -> None:
     root = etree.fromstring(_SHEETS_WB)
-    with pytest.raises(ValueError, match="^A name can't be blank\\.$"):
+    with pytest.raises(ToolFailure, match="^A name can't be blank\\.$"):
         _check_sheet_name(root, name)
 
 
@@ -503,7 +525,7 @@ def test_check_sheet_name_refuses_existing_name_ignoring_case(
     name: str, message: str
 ) -> None:
     root = etree.fromstring(_SHEETS_WB)
-    with pytest.raises(ValueError) as exc:
+    with pytest.raises(ToolFailure) as exc:
         _check_sheet_name(root, name)
     assert str(exc.value) == message
 
@@ -523,3 +545,23 @@ def test_check_sheet_name_ignores_nested_story_elements() -> None:
 def test_check_sheet_name_ignores_nameless_sheet() -> None:
     root = etree.fromstring(_SHEETS_WB)
     assert _check_sheet_name(root, "Other") == "Other"
+
+
+def test_check_formula_accepts_tab_and_line_breaks() -> None:
+    """Tab, LF and CR are the control characters XML can hold."""
+    _check_formula("IF [A]\t> 0\r\nTHEN 1\nEND")
+
+
+@pytest.mark.parametrize(
+    ("formula", "code", "position"),
+    [("REGEXP_MATCH([A], '\b')", "\\u0008", 20), ("[A]\x00", "\\u0000", 4)],
+)
+def test_check_formula_refuses_other_control_characters(
+    formula: str, code: str, position: int
+) -> None:
+    """A control character XML can't store is named with its position."""
+    with pytest.raises(ToolFailure, match=r"\\u00") as caught:
+        _check_formula(formula)
+
+    assert code in str(caught.value)
+    assert f"position {position}" in str(caught.value)

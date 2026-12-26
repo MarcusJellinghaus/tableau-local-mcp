@@ -3,7 +3,9 @@
 from collections.abc import Callable
 from pathlib import Path
 
+import pytest
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from schema_cases.schema_case import COPIES_TWB
 
 from tableau_local_mcp import state
@@ -38,7 +40,7 @@ def test_calculated_field_goes_after_last_column_before_layout(
         formula="[Amount] * 2",
     )
 
-    assert not reply.startswith("Error"), reply
+    assert reply.startswith("Successfully added calculated field"), reply
     ds = (
         state.context.workbooks[_check_path(str(path))]
         .getroot()
@@ -103,9 +105,37 @@ def test_add_refuses_name_of_column_without_caption(
     write_twb: Callable[[str], Path], run_tool: RunTool
 ) -> None:
     path = write_twb(COPIES_TWB)
-    reply = _add(run_tool, path, "Quantity")
 
-    assert reply.startswith("Error: A field named 'Quantity' already exists"), reply
+    with pytest.raises(ToolFailure, match="A field named 'Quantity' already exists"):
+        _add(run_tool, path, "Quantity")
+
+
+def test_add_refuses_a_control_character_in_the_formula(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    """A regex "\\b" escaped once in JSON arrives as a backspace, which XML can't hold."""
+    path = write_twb(_SALES_TWB)
+
+    with pytest.raises(ToolFailure, match=r"\\u0008 at position 20"):
+        run_tool(
+            cf.tableau_add_calculated_field,
+            cf.AddCalculatedFieldInput,
+            filepath=str(path),
+            field_name="Word",
+            formula="REGEXP_MATCH([A], '\b')",
+            datatype="boolean",
+        )
+
+
+def test_list_without_calculated_fields_is_a_normal_reply(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(_SALES_TWB)
+    reply = run_tool(
+        cf.tableau_list_calculated_fields, DatasourceSelector, filepath=str(path)
+    )
+
+    assert reply == "No calculated fields found in datasource 'Sales'."
 
 
 def test_own_field_with_the_name_of_a_copy(
@@ -116,14 +146,12 @@ def test_own_field_with_the_name_of_a_copy(
     """Goal is only a copy in Sales: it can be added, removed and added again."""
     path = write_twb(COPIES_TWB)
 
-    reply = _add(run_tool, path, "Goal")
-    assert not reply.startswith("Error"), reply
+    _add(run_tool, path, "Goal")
     reply = _remove(run_tool, path, "Goal")
     assert reply.startswith("Removed calculated field"), reply
-    reply = _remove(run_tool, path, "Goal")
-    assert reply.startswith("Error: Field 'Goal' not found"), reply
-    reply = _add(run_tool, path, "Goal")
-    assert not reply.startswith("Error"), reply
+    with pytest.raises(ToolFailure, match="Field 'Goal' not found"):
+        _remove(run_tool, path, "Goal")
+    _add(run_tool, path, "Goal")
 
     ds = _sales(path)
     assert (
@@ -153,19 +181,21 @@ def test_remove_connection_only_column_is_not_a_calculated_field(
     write_twb: Callable[[str], Path], run_tool: RunTool
 ) -> None:
     path = write_twb(COPIES_TWB)
-    reply = _remove(run_tool, path, "Segment")
 
-    assert (
-        reply == "Error: 'Segment' is not a calculated field and cannot be removed."
-    ), reply
+    with pytest.raises(
+        ToolFailure,
+        match="^'Segment' is not a calculated field and cannot be removed.$",
+    ):
+        _remove(run_tool, path, "Segment")
 
 
 def test_remove_column_without_caption_is_not_a_calculated_field(
     write_twb: Callable[[str], Path], run_tool: RunTool
 ) -> None:
     path = write_twb(COPIES_TWB)
-    reply = _remove(run_tool, path, "Quantity")
 
-    assert (
-        reply == "Error: 'Quantity' is not a calculated field and cannot be removed."
-    ), reply
+    with pytest.raises(
+        ToolFailure,
+        match="^'Quantity' is not a calculated field and cannot be removed.$",
+    ):
+        _remove(run_tool, path, "Quantity")

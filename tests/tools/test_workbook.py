@@ -3,9 +3,12 @@
 import shutil
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
+from pydantic import BaseModel
 from schema_cases.schema_case import COPIES_TWB
 
 from tableau_local_mcp.models_common import DatasourceSelector, ReadWorkbookInput
@@ -283,7 +286,7 @@ def test_list_fields_shows_the_format_written_by_format_field(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     path = write_twb(_TWB)
-    reply = run_tool(
+    run_tool(
         formatting.tableau_format_field,
         formatting.FormatFieldInput,
         filepath=str(path),
@@ -291,7 +294,6 @@ def test_list_fields_shows_the_format_written_by_format_field(
         field_name="Amount",
         format_string="$#,##0",
     )
-    assert not reply.startswith("Error"), reply
 
     reply = run_tool(
         wb.tableau_list_fields,
@@ -373,17 +375,58 @@ def test_modify_connection_refuses_several_named_connections(
     path = write_twb(twb)
     before = etree.tostring(_parse_workbook(str(path)))
 
-    reply = run_tool(
-        wb.tableau_modify_connection,
-        wb.ModifyConnectionInput,
-        filepath=str(path),
-        datasource_name="Sales",
-        filename="c.csv",
-    )
+    with pytest.raises(ToolFailure, match="several connections: Orders, excel.2"):
+        run_tool(
+            wb.tableau_modify_connection,
+            wb.ModifyConnectionInput,
+            filepath=str(path),
+            datasource_name="Sales",
+            filename="c.csv",
+        )
 
-    assert reply.startswith("Error"), reply
-    assert "Orders, excel.2" in reply, reply
     assert etree.tostring(_parse_workbook(str(path))) == before
+
+
+def test_modify_connection_without_changes_is_a_failure(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    path = write_twb(_TWB)
+    before = etree.tostring(_parse_workbook(str(path)))
+
+    with pytest.raises(ToolFailure, match="No changes specified"):
+        run_tool(
+            wb.tableau_modify_connection,
+            wb.ModifyConnectionInput,
+            filepath=str(path),
+            datasource_name="Sales",
+        )
+
+    assert etree.tostring(_parse_workbook(str(path))) == before
+
+
+@pytest.mark.parametrize(
+    ("tool", "model", "fields"),
+    [
+        (wb.tableau_list_fields, DatasourceSelector, {}),
+        (wb.tableau_modify_connection, wb.ModifyConnectionInput, {"server": "s"}),
+        (
+            wb.tableau_set_datasource_caption,
+            wb.SetDatasourceCaptionInput,
+            {"new_caption": "X"},
+        ),
+    ],
+)
+def test_unknown_datasource_is_a_failure(
+    write_twb: Callable[[str], Path],
+    run_tool: Callable[..., str],
+    tool: Callable[..., Any],
+    model: type[BaseModel],
+    fields: dict[str, str],
+) -> None:
+    path = write_twb(_TWB)
+
+    with pytest.raises(ToolFailure, match="'Nope' not found"):
+        run_tool(tool, model, filepath=str(path), datasource_name="Nope", **fields)
 
 
 def _modify(

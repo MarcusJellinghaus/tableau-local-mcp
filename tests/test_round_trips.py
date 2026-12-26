@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp.tools import (
     dashboards,
@@ -118,18 +119,15 @@ def test_twbx_round_trip_keeps_hyper_extract(
 
 
 def test_create_worksheet_unknown_measure_filter(rich_twb_path: Path) -> None:
-    result = asyncio.run(
-        worksheets_create.tableau_create_worksheet(
-            worksheets_create.CreateWorksheetInput.model_validate(
-                {
-                    "filepath": str(rich_twb_path),
-                    "worksheet_name": "Grid",
-                    "measure_filter": ["Nope"],
-                }
-            )
-        )
+    params = worksheets_create.CreateWorksheetInput.model_validate(
+        {
+            "filepath": str(rich_twb_path),
+            "worksheet_name": "Grid",
+            "measure_filter": ["Nope"],
+        }
     )
-    assert result.startswith("Error: Could not resolve fields:")
+    with pytest.raises(ToolFailure, match="^Could not resolve fields:"):
+        asyncio.run(worksheets_create.tableau_create_worksheet(params))
 
 
 def test_create_worksheet_measure_filter_round_trip(rich_twb_path: Path) -> None:

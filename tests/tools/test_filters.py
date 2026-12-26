@@ -3,6 +3,9 @@
 from collections.abc import Callable
 from pathlib import Path
 
+import pytest
+from mcp_coder_utils.tool_wrapper import ToolFailure
+
 from tableau_local_mcp.tools import filters
 
 _DS = "federated.region_data"
@@ -41,3 +44,19 @@ def test_relative_date_filter_is_listed_with_its_stored_values(
     )
 
     assert "Relative date: month, periods -2 to 0, include future: true" in reply, reply
+
+
+def test_unknown_worksheet_is_an_error(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    path = write_twb(_TWB)
+
+    with pytest.raises(
+        ToolFailure, match="^Worksheet 'Nope' not found. Available: Sheet 1$"
+    ):
+        run_tool(
+            filters.tableau_list_filters,
+            filters.ListFiltersInput,
+            filepath=str(path),
+            worksheet_name="Nope",
+        )

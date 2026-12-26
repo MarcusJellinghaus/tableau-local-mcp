@@ -1,11 +1,15 @@
-"""tableau_create_worksheet: the title helper and the mark-type check.
+"""tableau_create_worksheet: the title helper, the mark-type and datasource checks.
 
-tableau_duplicate_worksheet: the copy gets its own uuid.
+tableau_duplicate_worksheet: the copy gets its own uuid; an unknown source fails.
 """
 
 import asyncio
 from collections.abc import Callable
 from pathlib import Path
+
+import pytest
+from mcp_coder_utils.tool_wrapper import ToolFailure
+from schema_cases.schema_case import COPIES_TWB
 
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.worksheets_create import (
@@ -46,11 +50,71 @@ def test_unknown_mark_type_is_an_error_and_adds_nothing(
     params = CreateWorksheetInput.model_validate(
         {"filepath": str(path), "worksheet_name": "New", "mark_type": "Blob"}
     )
-    reply = asyncio.run(tableau_create_worksheet(params))
-    assert reply.startswith("Error: Invalid mark type 'Blob'"), reply
+    with pytest.raises(ToolFailure, match="^Invalid mark type 'Blob'"):
+        asyncio.run(tableau_create_worksheet(params))
 
     root = state.context.workbooks[_check_path(str(path))].getroot()
     assert all(w.get("name") != "New" for w in root.iter("worksheet"))
+
+
+@pytest.mark.parametrize(
+    ("datasource", "match"),
+    [
+        (
+            None,
+            r"^Multiple datasources\. Please specify datasource_name\. Available: "
+            r"Sales \(federated\.sales\), Targets \(federated\.targets\)$",
+        ),
+        (
+            "Nope",
+            r"^Datasource not found\. Available: "
+            r"Sales \(federated\.sales\), Targets \(federated\.targets\)$",
+        ),
+    ],
+    ids=["several_unnamed", "unknown_name"],
+)
+def test_datasource_choice_failure_is_an_error_and_adds_nothing(
+    write_twb: Callable[[str], Path], datasource: str | None, match: str
+) -> None:
+    path = write_twb(COPIES_TWB)
+    args = {"filepath": str(path), "worksheet_name": "New", "rows": ["Amount"]}
+    if datasource is not None:
+        args["datasource_name"] = datasource
+    params = CreateWorksheetInput.model_validate(args)
+    with pytest.raises(ToolFailure, match=match):
+        asyncio.run(tableau_create_worksheet(params))
+
+    root = state.context.workbooks[_check_path(str(path))].getroot()
+    assert all(w.get("name") != "New" for w in root.iter("worksheet"))
+
+
+def test_datasource_named_by_caption_is_used(
+    write_twb: Callable[[str], Path],
+) -> None:
+    path = write_twb(COPIES_TWB)
+    params = CreateWorksheetInput.model_validate(
+        {
+            "filepath": str(path),
+            "worksheet_name": "New",
+            "datasource_name": "Targets",
+            "rows": ["Target"],
+        }
+    )
+    reply = asyncio.run(tableau_create_worksheet(params))
+    assert "**Datasource:** Targets" in reply, reply
+
+
+def test_duplicate_of_unknown_worksheet_is_an_error(
+    sheet_workbook: Callable[..., Path],
+) -> None:
+    path = sheet_workbook(["Amount"], ["Region"])
+    params = DuplicateWorksheetInput.model_validate(
+        {"filepath": str(path), "source_worksheet": "Nope", "new_name": "Copy"}
+    )
+    with pytest.raises(
+        ToolFailure, match="^Worksheet 'Nope' not found.\nAvailable: Sheet 1$"
+    ):
+        asyncio.run(tableau_duplicate_worksheet(params))
 
 
 def test_reply_shows_the_schema_mark_class(
@@ -62,6 +126,29 @@ def test_reply_shows_the_schema_mark_class(
     )
     reply = asyncio.run(tableau_create_worksheet(params))
     assert "**Mark type:** GanttBar" in reply, reply
+
+
+def test_measure_filter_notes_are_a_normal_reply(
+    sheet_workbook: Callable[..., Path],
+) -> None:
+    path = sheet_workbook(["Amount"], ["Region"])
+    params = CreateWorksheetInput.model_validate(
+        {
+            "filepath": str(path),
+            "worksheet_name": "Grid",
+            "measure_filter": ["Amount"],
+            "label": "Region",
+            "mark_type": "Bar",
+        }
+    )
+    reply = asyncio.run(tableau_create_worksheet(params))
+
+    assert "Created worksheet" in reply, reply
+    assert "**Note:** measure_filter replaced mark type 'Bar' with Square" in reply
+    assert (
+        "**Note:** measure_filter replaced label 'Region' with [Multiple Values]"
+        in reply
+    )
 
 
 def test_duplicate_gets_its_own_uuids(sheet_workbook: Callable[..., Path]) -> None:

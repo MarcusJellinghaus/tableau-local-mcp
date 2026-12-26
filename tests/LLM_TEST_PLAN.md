@@ -78,7 +78,7 @@ An issue number means: its fix must be merged first. Only the last issue of a ch
 | #85, #92, #96 | Clean saves, fingerprints, compact replies |
 | #116 | No tool changes the formula of an existing calculated field |
 
-Two related issues block no case. #88: until it is merged, failures are judged by the reply text; afterwards also by `isError`. #89: maximum reply size and server instructions; rerun the `core` cases after it.
+Two related issues block no case. #88: a failed call is one the client reports as an error (`isError`). #89: maximum reply size and server instructions; rerun the `core` cases after it.
 
 The command-line tools of #14 (`check`, `describe`) are not MCP tools, so no case covers them.
 

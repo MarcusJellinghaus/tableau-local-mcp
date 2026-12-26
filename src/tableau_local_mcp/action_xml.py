@@ -5,6 +5,7 @@ import uuid
 from urllib.parse import quote, unquote
 
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp.xml_helpers import _find_ws_datasource
 from tableau_local_mcp.xml_order import (
@@ -203,10 +204,10 @@ def _check_sheet_rename(root: etree._Element, old: str, new: str) -> None:
     """Refuse a worksheet name that an ``exclude`` param cannot hold.
 
     Raises:
-        ValueError: If ``new`` has a comma and an ``exclude`` param holds ``old``.
+        ToolFailure: If ``new`` has a comma and an ``exclude`` param holds ``old``.
     """
     if "," in new and any(old in _exclude_items(a) for a in _workbook_actions(root)):
-        raise ValueError(
+        raise ToolFailure(
             f"Worksheet name '{new}' has a comma, but an action leaves '{old}' out"
             " in a comma-separated list. Choose a name without a comma."
         )
@@ -353,11 +354,11 @@ def _join_exclude(names: list[str]) -> str:
         The names joined with ``,``.
 
     Raises:
-        ValueError: If a name contains a comma.
+        ToolFailure: If a name contains a comma.
     """
     for name in names:
         if "," in name:
-            raise ValueError(
+            raise ToolFailure(
                 f"Worksheet '{name}' has a comma in its name, so the action cannot"
                 " leave it out. Rename the worksheet or make it a target."
             )
@@ -376,7 +377,7 @@ def _side_datasource(
         (datasource_element, ds_internal_name).
 
     Raises:
-        ValueError: If the sheets use different datasources, or the workbook has
+        ToolFailure: If the sheets use different datasources, or the workbook has
             no datasources.
     """
     worksheets = {
@@ -388,12 +389,12 @@ def _side_datasource(
             ds, ds_name = _find_ws_datasource(root, worksheets[name])
             found.setdefault(ds_name, ds)
     if len(found) > 1:
-        raise ValueError(
+        raise ToolFailure(
             f"Worksheets {', '.join(sheets)} use different datasources"
             f" ({', '.join(found)}), so their fields cannot be mapped."
         )
     if not found:
-        raise ValueError("No worksheets given to map fields on.")
+        raise ToolFailure("No worksheets given to map fields on.")
     ds_name, ds = next(iter(found.items()))
     return ds, ds_name
 

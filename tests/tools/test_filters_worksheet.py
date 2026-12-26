@@ -1,11 +1,13 @@
 """Tests for the tools that add and remove worksheet filters."""
 
+import re
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import pytest
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp import state
 from tableau_local_mcp.tools import filters_worksheet as fw
@@ -126,7 +128,7 @@ def test_remove_does_not_touch_similar_names(
     )
     reply = _remove(run_tool, path, "Sales")
 
-    assert not reply.startswith("Error"), reply
+    assert reply.startswith("✅"), reply
     assert _columns(path) == [f"[{_DS}].[sum:Sales Target:qk]"]
 
 
@@ -134,9 +136,10 @@ def test_remove_does_not_match_the_datasource_name(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     path = write_twb(_twb(_filter("sum:Sales:qk")))
-    reply = _remove(run_tool, path, "Region")
 
-    assert reply == "No matching filters found."
+    with pytest.raises(ToolFailure, match=r"^No matching filters found\.$"):
+        _remove(run_tool, path, "Region")
+
     assert (
         state.context.workbooks[_check_path(str(path))]
         .getroot()
@@ -152,7 +155,7 @@ def test_remove_by_caption_of_calculated_field(
     )
     reply = _remove(run_tool, path, "Profit Ratio")
 
-    assert not reply.startswith("Error"), reply
+    assert reply.startswith("✅"), reply
     assert _columns(path) == [f"[{_DS}].[sum:Sales:qk]"]
 
 
@@ -170,7 +173,7 @@ def test_remove_by_name_removes_all_date_parts(
     )
     reply = _remove(run_tool, path, "Order Date")
 
-    assert not reply.startswith("Error"), reply
+    assert reply.startswith("✅"), reply
     assert _columns(path) == [f"[{_DS}].[none:Region:nk]"]
 
 
@@ -182,7 +185,7 @@ def test_remove_by_full_form_removes_only_that_one(
     )
     reply = _remove(run_tool, path, "yr:Order Date:ok")
 
-    assert not reply.startswith("Error"), reply
+    assert reply.startswith("✅"), reply
     assert _columns(path) == [f"[{_DS}].[mn:Order Date:ok]"]
 
 
@@ -194,7 +197,7 @@ def test_remove_by_fully_qualified_reference(
     )
     reply = _remove(run_tool, path, f"[{_DS}].[yr:Order Date:ok]")
 
-    assert not reply.startswith("Error"), reply
+    assert reply.startswith("✅"), reply
     assert _columns(path) == [f"[{_DS}].[mn:Order Date:ok]"]
 
 
@@ -206,7 +209,7 @@ def test_remove_by_name_removes_quick_table_calc_filter(
     )
     reply = _remove(run_tool, path, "Sales")
 
-    assert not reply.startswith("Error"), reply
+    assert reply.startswith("✅"), reply
     assert _columns(path) == [f"[{_DS}].[pcto:sum:Sales Target:qk]"]
 
 
@@ -221,7 +224,7 @@ def test_remove_measure_names_filter(
     )
     reply = _remove(run_tool, path, "Measure Names")
 
-    assert not reply.startswith("Error"), reply
+    assert reply.startswith("✅"), reply
     assert _columns(path) == [f"[{_DS}].[none:Region:nk]"]
 
 
@@ -285,9 +288,10 @@ def test_relative_date_invalid_input_is_an_error(
     fields: dict[str, object],
 ) -> None:
     path = write_twb(_twb(_filter("none:Order Date:nk")))
-    reply = _add_relative(run_tool, path, **fields)
 
-    assert reply.startswith("Error"), reply
+    with pytest.raises(ToolFailure):
+        _add_relative(run_tool, path, **fields)
+
     assert _columns(path) == [f"[{_DS}].[none:Order Date:nk]"]
 
 
@@ -295,9 +299,11 @@ def test_relative_date_string_field_error_text(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     path = write_twb(_twb(""))
-    reply = _add_relative(run_tool, path, field_name="Region")
 
-    assert reply == "Error: Field 'Region' is not a date or datetime field."
+    with pytest.raises(ToolFailure) as failure:
+        _add_relative(run_tool, path, field_name="Region")
+
+    assert str(failure.value) == "Field 'Region' is not a date or datetime field."
 
 
 def test_relative_date_honours_datasource_name(
@@ -306,7 +312,7 @@ def test_relative_date_honours_datasource_name(
     path = write_twb(_TWO_DS_TWB)
     reply = _add_relative(run_tool, path, datasource_name="Second")
 
-    assert not reply.startswith("Error"), reply
+    assert reply.startswith("✅"), reply
     assert _columns(path) == ["[federated.b].[none:Order Date:qk]"]
 
 
@@ -318,7 +324,7 @@ def test_relative_date_replaces_none_filter_and_keeps_date_parts(
     )
     for _ in range(2):
         reply = _add_relative(run_tool, path)
-        assert not reply.startswith("Error"), reply
+        assert reply.startswith("✅"), reply
 
     columns = _columns(path)
     assert columns.count(f"[{_DS}].[yr:Order Date:ok]") == 1
@@ -332,7 +338,7 @@ def test_relative_date_goes_before_aggregation(
     path = write_twb(_twb("          <aggregation value='true' />"))
     reply = _add_relative(run_tool, path)
 
-    assert not reply.startswith("Error"), reply
+    assert reply.startswith("✅"), reply
     assert [child.tag for child in _view(path)] == [
         "datasources",
         "datasource-dependencies",
@@ -361,7 +367,7 @@ def test_add_replaces_filter_with_other_suffix(
     path = write_twb(_twb(_filter("none:Region:ok")))
     reply = _add_region(run_tool, path)
 
-    assert not reply.startswith("Error"), reply
+    assert reply.startswith("✅"), reply
     assert _columns(path) == [f"[{_DS}].[none:Region:nk]"]
 
 
@@ -371,7 +377,7 @@ def test_add_goes_before_aggregation(
     path = write_twb(_twb("          <aggregation value='true' />"))
     reply = _add_region(run_tool, path)
 
-    assert not reply.startswith("Error"), reply
+    assert reply.startswith("✅"), reply
     assert [child.tag for child in _view(path)] == [
         "datasources",
         "datasource-dependencies",
@@ -398,30 +404,13 @@ def test_add_adds_the_dependency_once(
     path = write_twb(_twb(""))
     for _ in range(2):
         reply = add(run_tool, path)
-        assert not reply.startswith("Error"), reply
+        assert reply.startswith("✅"), reply
 
     (deps,) = _view(path).findall("datasource-dependencies")
     assert [(e.tag, e.get("name")) for e in deps] == [
         ("column", column),
         ("column-instance", instance),
     ]
-
-
-def test_add_invalid_mode_leaves_view_unchanged(
-    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
-) -> None:
-    path = write_twb(_twb(_filter("none:Region:ok")))
-    reply = run_tool(
-        fw.tableau_add_worksheet_filter,
-        fw.AddWorksheetFilterInput,
-        filepath=str(path),
-        worksheet_name="Sheet 1",
-        field_name="Region",
-        mode="foo",
-    )
-
-    assert reply.startswith("Error"), reply
-    assert _columns(path) == [f"[{_DS}].[none:Region:ok]"]
 
 
 @pytest.mark.parametrize(
@@ -460,7 +449,7 @@ def test_add_quotes_string_members_only(
         values=values,
     )
 
-    assert not reply.startswith("Error"), reply
+    assert reply.startswith("✅"), reply
     written = [gf.get("member") for gf in _view(path).iter("groupfilter")]
     assert [m for m in written if m is not None] == members
 
@@ -472,7 +461,7 @@ _ALL_INPUTS: dict[str, Any] = {**_VALUES, **_MIN, **_MAX}
 _QRANGE = {"field_name": "Sales", "filter_type": "quantitative", "mode": "range"}
 _QMIN = {"field_name": "Sales", "filter_type": "quantitative", "mode": "min"}
 _QMAX = {"field_name": "Sales", "filter_type": "quantitative", "mode": "max"}
-_UNUSED = "Error: {} not used by {} filters with mode '{}'; omit {}."
+_UNUSED = "{} not used by {} filters with mode '{}'; omit {}."
 
 
 def _add(run_tool: Callable[..., str], path: Path, **fields: Any) -> str:
@@ -486,7 +475,7 @@ def _add(run_tool: Callable[..., str], path: Path, **fields: Any) -> str:
 
 
 @pytest.mark.parametrize(
-    ("kind", "args", "reply_start"),
+    ("kind", "args", "message"),
     [
         (
             {},
@@ -544,8 +533,8 @@ def _add(run_tool: Callable[..., str], path: Path, **fields: Any) -> str:
             {**_MIN, **_MAX},
             _UNUSED.format("max_value is", "quantitative", "min", "it"),
         ),
-        ({"filter_type": "bogus"}, _MIN, "Error: Unknown filter_type"),
-        ({"mode": "bogus"}, _MIN, "Error: Unknown mode"),
+        ({"filter_type": "bogus"}, _MIN, "Unknown filter_type"),
+        ({"mode": "bogus"}, _MIN, "Unknown mode"),
     ],
     ids=[
         "include_min_max",
@@ -567,14 +556,14 @@ def test_add_unused_inputs_are_an_error_and_change_nothing(
     run_tool: Callable[..., str],
     kind: dict[str, str],
     args: dict[str, Any],
-    reply_start: str,
+    message: str,
 ) -> None:
     path = write_twb(_twb(_filter("none:Region:ok")))
     before = etree.tostring(_parse_workbook(str(path)))
 
-    reply = _add(run_tool, path, **kind, **args)
+    with pytest.raises(ToolFailure, match=f"^{re.escape(message)}"):
+        _add(run_tool, path, **kind, **args)
 
-    assert reply.startswith(reply_start), reply
     assert etree.tostring(state.context.workbooks[_check_path(str(path))]) == before
 
 

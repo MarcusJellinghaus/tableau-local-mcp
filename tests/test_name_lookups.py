@@ -1,10 +1,12 @@
 """Tool lookups by name with nameless worksheets and names containing an apostrophe."""
 
 import asyncio
+import re
 from pathlib import Path
 from typing import Any
 
 import pytest
+from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp.tools import (
     annotations,
@@ -85,26 +87,31 @@ def workbook_path(tmp_path: Path) -> Path:
 def test_not_found_lists_nameless_worksheet(
     workbook_path: Path, tool: Any, model: Any, args: dict[str, Any], missing: str
 ) -> None:
-    result = asyncio.run(tool(model(filepath=str(workbook_path), **args)))
-    assert result.startswith(f"Error: Worksheet '{missing}' not found.")
-    assert "Available: Sheet 1, O'Brien, ?" in result
+    params = model(filepath=str(workbook_path), **args)
+    not_found = re.escape(f"Worksheet '{missing}' not found.")
+
+    with pytest.raises(ToolFailure, match=f"^{not_found}") as caught:
+        asyncio.run(tool(params))
+    assert "Available: Sheet 1, O'Brien, ?" in str(caught.value)
 
 
 @pytest.mark.parametrize(
-    "tool, model, args, expected",
+    "tool, model, args, expected, fails",
     [
         pytest.param(
             annotations.tableau_add_totals,
             annotations.AddTotalsInput,
             {"worksheet_name": "O'Brien", "row_totals": True},
             "Successfully added Grand Totals to 'O'Brien'.",
+            False,
             id="totals",
         ),
         pytest.param(
             annotations.tableau_add_totals,
             annotations.AddTotalsInput,
             {"worksheet_name": "Nobody's"},
-            "Error: Worksheet 'Nobody's' not found.",
+            "Worksheet 'Nobody's' not found.",
+            True,
             id="totals-unknown",
         ),
         pytest.param(
@@ -118,19 +125,31 @@ def test_not_found_lists_nameless_worksheet(
                 },
             },
             "Successfully built layout tree for dashboard 'Bob's View'.",
+            False,
             id="layout",
         ),
         pytest.param(
             dashboard_tree.tableau_build_layout_tree,
             dashboard_tree.BuildLayoutTreeInput,
             {"dashboard_name": "Nobody's", "layout_tree": {"type": "vert"}},
-            "Error: Dashboard 'Nobody's' not found.",
+            "Dashboard 'Nobody's' not found.",
+            True,
             id="layout-unknown",
         ),
     ],
 )
 def test_name_with_apostrophe(
-    workbook_path: Path, tool: Any, model: Any, args: dict[str, Any], expected: str
+    workbook_path: Path,
+    tool: Any,
+    model: Any,
+    args: dict[str, Any],
+    expected: str,
+    fails: bool,
 ) -> None:
-    result = asyncio.run(tool(model(filepath=str(workbook_path), **args)))
-    assert result.startswith(expected)
+    params = model(filepath=str(workbook_path), **args)
+
+    if fails:
+        with pytest.raises(ToolFailure, match=f"^{re.escape(expected)}"):
+            asyncio.run(tool(params))
+    else:
+        assert asyncio.run(tool(params)).startswith(expected)

@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp import state
@@ -41,8 +42,7 @@ def _dashboard(path: Path, name: str, title: str | None = None) -> etree._Elemen
             "title": title,
         }
     )
-    reply = asyncio.run(tableau_create_dashboard(params))
-    assert not reply.startswith("Error")
+    asyncio.run(tableau_create_dashboard(params))
     return _find_dashboard(path, name)
 
 
@@ -75,11 +75,12 @@ def _dashboard_colour(dash: etree._Element) -> str | None:
     return None if fmt is None else fmt.get("value")
 
 
-def test_no_settings_changes_nothing(workbook: Path) -> None:
+def test_no_settings_is_an_error_and_changes_nothing(workbook: Path) -> None:
     _apply(workbook, background_color="#111111")
     assert _sheet_backgrounds(workbook)
     before = _dump(workbook)
-    assert _apply(workbook) == "No theme properties were provided."
+    with pytest.raises(ToolFailure, match=r"^No theme properties were provided\.$"):
+        _apply(workbook)
     assert _sheet_backgrounds(workbook)
     assert _dump(workbook) == before
 
@@ -91,27 +92,38 @@ def test_header_font_alone_is_a_setting(workbook: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    "kwargs",
+    ("kwargs", "message"),
     [
-        pytest.param({"dashboard_name": "Nope"}, id="unknown-dashboard"),
+        pytest.param(
+            {"dashboard_name": "Nope"},
+            r"^Dashboard 'Nope' not found\.$",
+            id="unknown-dashboard",
+        ),
         pytest.param(
             {"dashboard_name": "Nope", "dashboard_background_color": "#222222"},
+            r"^Dashboard 'Nope' not found\.$",
             id="unknown-dashboard-with-colour",
         ),
         pytest.param(
-            {"dashboard_background_color": "#222222"}, id="colour-without-dashboard"
+            {"dashboard_background_color": "#222222"},
+            r"^dashboard_background_color needs dashboard_name\.$",
+            id="colour-without-dashboard",
         ),
         pytest.param(
-            {"worksheet_names": ["Sheet 1", "Nope"]}, id="one-unknown-worksheet"
+            {"worksheet_names": ["Sheet 1", "Nope"]},
+            "^Worksheet\\(s\\) not found: Nope$",
+            id="one-unknown-worksheet",
         ),
     ],
 )
-def test_errors_change_nothing(workbook: Path, kwargs: dict[str, Any]) -> None:
+def test_errors_change_nothing(
+    workbook: Path, kwargs: dict[str, Any], message: str
+) -> None:
     _dashboard(workbook, "Dash")
     _apply(workbook, background_color="#111111")
     before = _dump(workbook)
-    reply = _apply(workbook, background_color="#333333", **kwargs)
-    assert reply.startswith("Error: ")
+    with pytest.raises(ToolFailure, match=message):
+        _apply(workbook, background_color="#333333", **kwargs)
     assert _dump(workbook) == before
 
 
@@ -127,9 +139,10 @@ def test_invalid_colour_is_an_error_and_purges_nothing(
 ) -> None:
     _apply(workbook, background_color="#111111")
     before = _dump(workbook)
-    reply = _apply(workbook, background_color="#333333", **kwargs)
-    assert reply == (
-        f"Error: Color '{value}' must be #RRGGBB or #AARRGGBB, such as '#FF0000'."
+    with pytest.raises(ToolFailure) as caught:
+        _apply(workbook, background_color="#333333", **kwargs)
+    assert str(caught.value) == (
+        f"Color '{value}' must be #RRGGBB or #AARRGGBB, such as '#FF0000'."
     )
     assert _dump(workbook) == before
 
@@ -148,11 +161,12 @@ def test_transparent_border_is_accepted(workbook: Path) -> None:
     )
 
 
-def test_dashboard_name_without_colour_is_ignored(workbook: Path) -> None:
+def test_dashboard_name_alone_is_no_theme_property(workbook: Path) -> None:
+    """A known dashboard without its colour passes the name check, then sets nothing."""
     _dashboard(workbook, "Dash")
     before = _dump(workbook)
-    reply = _apply(workbook, dashboard_name="Dash")
-    assert "Error:" not in reply
+    with pytest.raises(ToolFailure, match=r"^No theme properties were provided\.$"):
+        _apply(workbook, dashboard_name="Dash")
     assert _dump(workbook) == before
 
 
@@ -172,7 +186,7 @@ def test_dashboard_name_with_quote(workbook: Path) -> None:
     reply = _apply(
         workbook, dashboard_name="Bob's", dashboard_background_color="#222222"
     )
-    assert "Error" not in reply
+    assert reply.startswith("Successfully applied theme"), reply
     assert _dashboard_colour(_find_dashboard(workbook, "Bob's")) == "#222222"
 
 
@@ -233,8 +247,9 @@ def test_mark_palette_alone_without_color_encoding_is_an_error(
     path = write_twb(BASE_TWB)
     _apply(path, background_color="#111111")
     before = _dump(path)
-    reply = _apply(path, mark_palette="tableau10_0", worksheet_names=["Sheet 2"])
-    assert reply == (
-        "Error: No targeted worksheet has a color encoding for mark_palette."
-    )
+    with pytest.raises(
+        ToolFailure,
+        match=r"^No targeted worksheet has a color encoding for mark_palette\.$",
+    ):
+        _apply(path, mark_palette="tableau10_0", worksheet_names=["Sheet 2"])
     assert _dump(path) == before

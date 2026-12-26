@@ -4,6 +4,7 @@ from typing import Any
 
 from lxml import etree
 from mcp.types import ToolAnnotations
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
@@ -11,7 +12,11 @@ from tableau_local_mcp.field_columns import _editable_column
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.value_keys import _bare_key, _value_key
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
-from tableau_local_mcp.xml_helpers import _find_column_in_ds, _find_datasource
+from tableau_local_mcp.xml_helpers import (
+    _check_formula,
+    _find_column_in_ds,
+    _find_datasource,
+)
 from tableau_local_mcp.xml_order import _insert_after_last, _insert_in_ds_order
 
 # Children of a <column> that come before its <aliases>
@@ -75,78 +80,77 @@ async def tableau_add_alias(params: AddAliasInput) -> str:
 
     Returns:
         str: Confirmation with alias details.
+
+    Raises:
+        ToolFailure: If the field is not found or the aliases are missing or not
+            text; the message says why.
     """
-    try:
-        tree = _parse_workbook_for_edit(params.filepath)
-        ds, ds_caption = _find_datasource(tree, params.datasource_name)
+    tree = _parse_workbook_for_edit(params.filepath)
+    ds, ds_caption = _find_datasource(tree, params.datasource_name)
 
-        target_col = _editable_column(ds, params.field_name, ignore_case=True)
-        if target_col is None:
-            return (
-                f"Error: Field '{params.field_name}' not found in datasource "
-                f"'{ds_caption}'."
-            )
-
-        if not params.aliases:
-            return "Error: No aliases given."
-        not_text = [str(k) for k, v in params.aliases.items() if not isinstance(v, str)]
-        if not_text:
-            return f"Error: Alias values must be text: {', '.join(not_text)}"
-
-        dtype = target_col.get("datatype", "string")
-        # An lxml element without children is falsy, so compare with None
-        aliases_elem = target_col.find("aliases")
-        if aliases_elem is None:
-            # The schema allows no 'enabled' attribute on a column's <aliases>
-            aliases_elem = _insert_after_last(
-                target_col, etree.Element("aliases"), _ALIASES_PRECEDING
-            )
-
-        set_: list[str] = []
-        removed: list[str] = []
-        absent: list[str] = []
-        for original, alias in ((str(k), v) for k, v in params.aliases.items()):
-            # Remove every entry of the value; the new one takes the first's place
-            matches = [
-                a
-                for a in aliases_elem.findall("alias")
-                if _bare_key(a.get("key", "")) == original
-            ]
-            pos = aliases_elem.index(matches[0]) if matches else len(aliases_elem)
-            for match in matches:
-                aliases_elem.remove(match)
-            if alias == original:
-                (removed if matches else absent).append(f"'{original}'")
-                continue
-            alias_elem = etree.Element("alias")
-            # Tableau writes key before value
-            alias_elem.set("key", _value_key(original, dtype))
-            alias_elem.set("value", alias)
-            aliases_elem.insert(pos, alias_elem)
-            set_.append(f"'{original}' → '{alias}'")
-
-        if not aliases_elem.findall("alias"):
-            target_col.remove(aliases_elem)
-
-        _store_workbook(params.filepath, tree)
-        lines = [
-            f"- **{label}:** {', '.join(items)}\n"
-            for label, items in (
-                ("Set", set_),
-                ("Removed", removed),
-                ("No alias to remove", absent),
-            )
-            if items
-        ]
-        return (
-            f"Successfully updated aliases in datasource '{ds_caption}':\n\n"
-            f"- **Field:** {params.field_name}\n"
-            + "".join(lines)
-            + "\n**Important:** Call `tableau_save_workbook` to persist."
+    target_col = _editable_column(ds, params.field_name, ignore_case=True)
+    if target_col is None:
+        raise ToolFailure(
+            f"Field '{params.field_name}' not found in datasource '{ds_caption}'."
         )
 
-    except Exception as e:
-        return f"Error adding aliases: {type(e).__name__}: {e}"
+    if not params.aliases:
+        raise ToolFailure("No aliases given.")
+    not_text = [str(k) for k, v in params.aliases.items() if not isinstance(v, str)]
+    if not_text:
+        raise ToolFailure(f"Alias values must be text: {', '.join(not_text)}")
+
+    dtype = target_col.get("datatype", "string")
+    # An lxml element without children is falsy, so compare with None
+    aliases_elem = target_col.find("aliases")
+    if aliases_elem is None:
+        # The schema allows no 'enabled' attribute on a column's <aliases>
+        aliases_elem = _insert_after_last(
+            target_col, etree.Element("aliases"), _ALIASES_PRECEDING
+        )
+
+    set_: list[str] = []
+    removed: list[str] = []
+    absent: list[str] = []
+    for original, alias in ((str(k), v) for k, v in params.aliases.items()):
+        # Remove every entry of the value; the new one takes the first's place
+        matches = [
+            a
+            for a in aliases_elem.findall("alias")
+            if _bare_key(a.get("key", "")) == original
+        ]
+        pos = aliases_elem.index(matches[0]) if matches else len(aliases_elem)
+        for match in matches:
+            aliases_elem.remove(match)
+        if alias == original:
+            (removed if matches else absent).append(f"'{original}'")
+            continue
+        alias_elem = etree.Element("alias")
+        # Tableau writes key before value
+        alias_elem.set("key", _value_key(original, dtype))
+        alias_elem.set("value", alias)
+        aliases_elem.insert(pos, alias_elem)
+        set_.append(f"'{original}' → '{alias}'")
+
+    if not aliases_elem.findall("alias"):
+        target_col.remove(aliases_elem)
+
+    _store_workbook(params.filepath, tree)
+    lines = [
+        f"- **{label}:** {', '.join(items)}\n"
+        for label, items in (
+            ("Set", set_),
+            ("Removed", removed),
+            ("No alias to remove", absent),
+        )
+        if items
+    ]
+    return (
+        f"Successfully updated aliases in datasource '{ds_caption}':\n\n"
+        f"- **Field:** {params.field_name}\n"
+        + "".join(lines)
+        + "\n**Important:** Call `tableau_save_workbook` to persist."
+    )
 
 
 class OrganizeFoldersInput(BaseModel):
@@ -224,90 +228,81 @@ async def tableau_organize_folders(params: OrganizeFoldersInput) -> str:
 
     Returns:
         str: Confirmation with folder details.
+
+    Raises:
+        ToolFailure: If a field is not found; the message says why.
     """
-    try:
-        tree = _parse_workbook_for_edit(params.filepath)
-        ds, ds_caption = _find_datasource(tree, params.datasource_name)
+    tree = _parse_workbook_for_edit(params.filepath)
+    ds, ds_caption = _find_datasource(tree, params.datasource_name)
 
-        # Resolve every field before anything is created
-        cols = [
-            _find_column_in_ds(ds, field, ignore_case=True)
-            for field in params.field_names
-        ]
-        missing = [
-            f for f, c in zip(params.field_names, cols, strict=True) if c is None
-        ]
-        if missing:
-            return (
-                f"Error: Field(s) not found in datasource '{ds_caption}': "
-                f"{', '.join(missing)}"
-            )
-
-        # Folders must live inside <folders-common>, not directly in datasource
-        folders_common = ds.find("folders-common")
-        if folders_common is None:
-            folders_common = _insert_in_ds_order(ds, "folders-common")
-
-        target_folder = None
-        for folder in folders_common.findall("folder"):
-            if folder.get("name", "").lower() == params.folder_name.lower():
-                target_folder = folder
-                break
-
-        if target_folder is None:
-            target_folder = etree.SubElement(folders_common, "folder")
-            target_folder.set("name", params.folder_name)
-            # Note: Tableau's <folder> inside <folders-common> does NOT use a 'role' attribute
-
-        # Internal names, already bracketed; each field once, in the order given
-        new_names = list(
-            dict.fromkeys(c.get("name", "") for c in cols if c is not None)
-        )
-        display = {
-            c.get("name", ""): c.get("caption") or c.get("name", "").strip("[]")
-            for c in ds.iter("column")
-            if c.get("role")
-        }
-        left: list[str] = []
-        moved_from: dict[str, list[str]] = {}
-        # Only field entries are touched: hierarchies (drillpath) stay
-        for folder in folders_common.findall("folder"):
-            for item in folder.findall("folder-item[@type='field']"):
-                name = item.get("name", "")
-                shown = display.get(name, name.strip("[]"))
-                if folder is target_folder:
-                    folder.remove(item)
-                    if name not in new_names:
-                        left.append(shown)
-                elif name in new_names:
-                    folder.remove(item)
-                    moved_from.setdefault(folder.get("name", ""), []).append(shown)
-
-        for name in new_names:
-            item = etree.SubElement(target_folder, "folder-item")
-            item.set("name", name)
-            item.set("type", "field")
-
-        _store_workbook(params.filepath, tree)
-        shown_fields = [display.get(n, n.strip("[]")) for n in new_names]
-        lines = [
-            f"- **Fields ({len(new_names)}):** {', '.join(shown_fields) or 'none'}\n"
-        ]
-        if left:
-            lines.append(f"- **No longer in this folder:** {', '.join(left)}\n")
-        lines.extend(
-            f"- **Moved from folder '{old}':** {', '.join(fields)}\n"
-            for old, fields in moved_from.items()
-        )
-        return (
-            f"Successfully organized folder in datasource '{ds_caption}':\n\n"
-            f"- **Folder:** {params.folder_name}\n"
-            + "".join(lines)
-            + "\n**Important:** Call `tableau_save_workbook` to persist."
+    # Resolve every field before anything is created
+    cols = [
+        _find_column_in_ds(ds, field, ignore_case=True) for field in params.field_names
+    ]
+    missing = [f for f, c in zip(params.field_names, cols, strict=True) if c is None]
+    if missing:
+        raise ToolFailure(
+            f"Field(s) not found in datasource '{ds_caption}': {', '.join(missing)}"
         )
 
-    except Exception as e:
-        return f"Error organizing folders: {type(e).__name__}: {e}"
+    # Folders must live inside <folders-common>, not directly in datasource
+    folders_common = ds.find("folders-common")
+    if folders_common is None:
+        folders_common = _insert_in_ds_order(ds, "folders-common")
+
+    target_folder = None
+    for folder in folders_common.findall("folder"):
+        if folder.get("name", "").lower() == params.folder_name.lower():
+            target_folder = folder
+            break
+
+    if target_folder is None:
+        target_folder = etree.SubElement(folders_common, "folder")
+        target_folder.set("name", params.folder_name)
+        # Note: Tableau's <folder> inside <folders-common> does NOT use a 'role' attribute
+
+    # Internal names, already bracketed; each field once, in the order given
+    new_names = list(dict.fromkeys(c.get("name", "") for c in cols if c is not None))
+    display = {
+        c.get("name", ""): c.get("caption") or c.get("name", "").strip("[]")
+        for c in ds.iter("column")
+        if c.get("role")
+    }
+    left: list[str] = []
+    moved_from: dict[str, list[str]] = {}
+    # Only field entries are touched: hierarchies (drillpath) stay
+    for folder in folders_common.findall("folder"):
+        for item in folder.findall("folder-item[@type='field']"):
+            name = item.get("name", "")
+            shown = display.get(name, name.strip("[]"))
+            if folder is target_folder:
+                folder.remove(item)
+                if name not in new_names:
+                    left.append(shown)
+            elif name in new_names:
+                folder.remove(item)
+                moved_from.setdefault(folder.get("name", ""), []).append(shown)
+
+    for name in new_names:
+        item = etree.SubElement(target_folder, "folder-item")
+        item.set("name", name)
+        item.set("type", "field")
+
+    _store_workbook(params.filepath, tree)
+    shown_fields = [display.get(n, n.strip("[]")) for n in new_names]
+    lines = [f"- **Fields ({len(new_names)}):** {', '.join(shown_fields) or 'none'}\n"]
+    if left:
+        lines.append(f"- **No longer in this folder:** {', '.join(left)}\n")
+    lines.extend(
+        f"- **Moved from folder '{old}':** {', '.join(fields)}\n"
+        for old, fields in moved_from.items()
+    )
+    return (
+        f"Successfully organized folder in datasource '{ds_caption}':\n\n"
+        f"- **Folder:** {params.folder_name}\n"
+        + "".join(lines)
+        + "\n**Important:** Call `tableau_save_workbook` to persist."
+    )
 
 
 class AddTableCalculationInput(BaseModel):
@@ -344,70 +339,71 @@ async def tableau_add_table_calculation(params: AddTableCalculationInput) -> str
     """Add a table calculation field to a datasource.
 
     Returns:
-        Markdown confirmation, or a one-line error message.
+        Markdown confirmation.
+
+    Raises:
+        ToolFailure: If the formula can't be stored, the name is used or an
+            addressing field is not found; the message says why.
     """
-    try:
-        tree = _parse_workbook_for_edit(params.filepath)
-        target_ds, ds_caption = _find_datasource(tree, params.datasource_name)
+    _check_formula(params.formula)
+    tree = _parse_workbook_for_edit(params.filepath)
+    target_ds, ds_caption = _find_datasource(tree, params.datasource_name)
 
-        # Check for duplicate
-        for existing in target_ds.findall("column"):
-            if existing.get("caption") == params.field_name:
-                return f"Error: Field '{params.field_name}' already exists."
+    # Check for duplicate
+    for existing in target_ds.findall("column"):
+        if existing.get("caption") == params.field_name:
+            raise ToolFailure(f"Field '{params.field_name}' already exists.")
 
-        # Resolve the addressing fields before the column is inserted
-        addr_fields = (
-            [f.strip() for f in params.addressing.split(",") if f.strip()]
-            if params.addressing
-            else []
+    # Resolve the addressing fields before the column is inserted
+    addr_fields = (
+        [f.strip() for f in params.addressing.split(",") if f.strip()]
+        if params.addressing
+        else []
+    )
+    addr_cols = [
+        _find_column_in_ds(target_ds, f, ignore_case=True) for f in addr_fields
+    ]
+    missing = [f for f, c in zip(addr_fields, addr_cols, strict=True) if c is None]
+    if missing:
+        raise ToolFailure(
+            f"Field(s) not found in datasource '{ds_caption}': {', '.join(missing)}"
         )
-        addr_cols = [
-            _find_column_in_ds(target_ds, f, ignore_case=True) for f in addr_fields
-        ]
-        missing = [f for f, c in zip(addr_fields, addr_cols, strict=True) if c is None]
-        if missing:
-            return (
-                f"Error: Field(s) not found in datasource '{ds_caption}': "
-                f"{', '.join(missing)}"
-            )
-        ds_name = target_ds.get("name", "")
-        addr_refs = [
-            f"[{ds_name}].[{c.get('name', '').strip('[]')}]"
-            for c in addr_cols
-            if c is not None
-        ]
+    ds_name = target_ds.get("name", "")
+    addr_refs = [
+        f"[{ds_name}].[{c.get('name', '').strip('[]')}]"
+        for c in addr_cols
+        if c is not None
+    ]
 
-        # Create the table calculation column
-        safe_name = "Calculation_TC_" + params.field_name.replace(" ", "_").replace(
-            "/", "_"
-        )
-        col = _insert_in_ds_order(target_ds, "column")
-        col.set("caption", params.field_name)
-        col.set("datatype", "real")
-        col.set("name", f"[{safe_name}]")
-        col.set("role", "measure")
-        col.set("type", "quantitative")
+    # Create the table calculation column
+    safe_name = "Calculation_TC_" + params.field_name.replace(" ", "_").replace(
+        "/", "_"
+    )
+    col = _insert_in_ds_order(target_ds, "column")
+    col.set("caption", params.field_name)
+    col.set("datatype", "real")
+    col.set("name", f"[{safe_name}]")
+    col.set("role", "measure")
+    col.set("type", "quantitative")
 
-        calc = etree.SubElement(col, "calculation")
-        calc.set("class", "tableau")
-        calc.set("formula", params.formula)
+    calc = etree.SubElement(col, "calculation")
+    calc.set("class", "tableau")
+    calc.set("formula", params.formula)
 
-        # Table calc addressing: one field as ordering-field, several as <order>
-        if addr_refs:
-            table_calc = etree.SubElement(calc, "table-calc")
-            table_calc.set("ordering-type", "Field")
-            if len(addr_refs) == 1:
-                table_calc.set("ordering-field", addr_refs[0])
-            else:
-                for ref in addr_refs:
-                    etree.SubElement(table_calc, "order").set("field", ref)
+    # Table calc addressing: one field as ordering-field, several as <order>
+    if addr_refs:
+        table_calc = etree.SubElement(calc, "table-calc")
+        table_calc.set("ordering-type", "Field")
+        if len(addr_refs) == 1:
+            table_calc.set("ordering-field", addr_refs[0])
+        else:
+            for ref in addr_refs:
+                etree.SubElement(table_calc, "order").set("field", ref)
 
-        _store_workbook(params.filepath, tree)
-        return (
-            f"✅ Created table calculation **{params.field_name}**\n\n"
-            f"**Formula:** `{params.formula}`\n"
-            + (f"**Addressing:** {params.addressing}\n" if params.addressing else "")
-            + "\n**Important:** Call `tableau_save_workbook` to persist."
-        )
-    except Exception as e:
-        return f"Error: {type(e).__name__}: {e}"
+    _store_workbook(params.filepath, tree)
+    return (
+        f"✅ Created table calculation **{params.field_name}**\n\n"
+        f"**Formula:** `{params.formula}`\n"
+        + (f"**Addressing:** {params.addressing}\n" if params.addressing else "")
+        + "\n**Important:** Call `tableau_save_workbook` to persist."
+    )

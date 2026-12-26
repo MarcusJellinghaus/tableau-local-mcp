@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.dashboard_layout import (
@@ -181,14 +182,13 @@ def test_a_duplicate_of_a_hidden_sheet_is_placed_hidden(
 ) -> None:
     path = sheet_workbook(["Amount"], ["Region"])
     _hide(path, run_tool)
-    reply = run_tool(
+    run_tool(
         tableau_duplicate_worksheet,
         DuplicateWorksheetInput,
         filepath=str(path),
         source_worksheet="Sheet 1",
         new_name="Copy",
     )
-    assert not reply.startswith("Error"), reply
     _place(path, run_tool, sheet="Copy")
     [zone] = _sheet_zones(path, "New", "Copy")
     assert zone.get("show-title") == "false"
@@ -392,8 +392,9 @@ def test_set_title_without_text_or_hide_title_is_an_error(
 ) -> None:
     path = old_title
     before = _snapshot(path)
-    reply = _set_title(path, run_tool)
-    assert reply == "Error: Give title_text, hide_title or both.", reply
+    with pytest.raises(ToolFailure) as info:
+        _set_title(path, run_tool)
+    assert str(info.value) == "Give title_text, hide_title or both."
     assert _snapshot(path) == before
 
 
@@ -432,8 +433,9 @@ def test_font_options_without_text_are_an_error(
 ) -> None:
     path = old_title
     before = _snapshot(path)
-    reply = _set_title(path, run_tool, **fields, **{font: value})
-    assert reply == "Error: font_name, font_size and font_color need title_text.", reply
+    with pytest.raises(ToolFailure) as info:
+        _set_title(path, run_tool, **fields, **{font: value})
+    assert str(info.value) == "font_name, font_size and font_color need title_text."
     assert _snapshot(path) == before
 
 
@@ -442,10 +444,8 @@ def test_invalid_font_with_hide_title_changes_nothing(
 ) -> None:
     path = old_title
     before = _snapshot(path)
-    reply = _set_title(
-        path, run_tool, title_text="New", font_size="9pt", hide_title=True
-    )
-    assert reply.startswith("Error"), reply
+    with pytest.raises(ToolFailure):
+        _set_title(path, run_tool, title_text="New", font_size="9pt", hide_title=True)
     assert _snapshot(path) == before
 
 
@@ -542,11 +542,12 @@ def test_text_object_without_visible_text_is_an_error(
     fields: dict[str, object] = {"object_type": "text"}
     if text is not None:
         fields["text_content"] = text
-    reply = _add_object(path, run_tool, **fields)
-    assert reply == (
-        "Error: object_type 'text' needs text_content;"
+    with pytest.raises(ToolFailure) as info:
+        _add_object(path, run_tool, **fields)
+    assert str(info.value) == (
+        "object_type 'text' needs text_content;"
         " for an empty area use object_type 'blank'."
-    ), reply
+    )
     assert _snapshot(path) == before
 
 
@@ -576,12 +577,13 @@ def test_text_content_on_a_non_text_object_is_an_error(
 ) -> None:
     path = dashboard_workbook
     before = _snapshot(path)
-    reply = _add_object(path, run_tool, text_content="Hi", **fields)
+    with pytest.raises(ToolFailure) as info:
+        _add_object(path, run_tool, text_content="Hi", **fields)
     obj_type = fields["object_type"]
-    assert reply == (
-        f"Error: object_type '{obj_type}' takes no text_content;"
+    assert str(info.value) == (
+        f"object_type '{obj_type}' takes no text_content;"
         " use object_type 'text' for text."
-    ), reply
+    )
     assert _snapshot(path) == before
 
 
