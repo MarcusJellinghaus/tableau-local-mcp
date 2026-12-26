@@ -23,6 +23,23 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ## Tasks
 
-<!-- Tasks populated from pr_info/steps/ by prepare_task_tracker -->
+### Step 1: Column names from the query result
+
+See [step_1.md](./steps/step_1.md)
+
+- [ ] Implementation (tests + production code): header names from `result.schema.columns`, delete `_extract_column_names_from_sql`, add `test_header_names_come_from_the_result`
+- [ ] Quality checks — fix all issues
+- [ ] Commit message prepared
+
+### Step 2: Cell formatting without thousands separators
+
+See [step_2.md](./steps/step_2.md)
+
+- [ ] Implementation (tests + production code): add `_format_cell`, use it in the row loop, add `test_format_cell`, update `test_large_sort_still_works`
+- [ ] Quality checks — fix all issues
+- [ ] Commit message prepared
 
 ## Pull Request
+
+- [ ] PR review: review the full branch diff against the plan and fix findings
+- [ ] PR summary prepared
