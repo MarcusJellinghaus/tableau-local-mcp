@@ -18,7 +18,6 @@ from typing import Any
 import pytest
 from lxml import etree
 from mcp.server.fastmcp.exceptions import ToolError
-from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel
 from tableauhyperapi import Connection, CreateMode, Name, TableName
 
@@ -223,21 +222,6 @@ def run_tool() -> Callable[..., str]:
         return asyncio.run(tool(model.model_validate(fields)))
 
     return _run
-
-
-def failure_text(call: Coroutine[Any, Any, str]) -> str:
-    """Run a tool call that must fail and return what it says.
-
-    Returns:
-        The `ToolFailure` message when the tool raised; otherwise the reply, which must
-        start with `Error`, without its `Error: ` prefix.
-    """
-    try:
-        reply = asyncio.run(call)
-    except ToolFailure as e:
-        return str(e)
-    assert reply.startswith("Error"), reply
-    return reply.removeprefix("Error: ")
 
 
 @pytest.fixture

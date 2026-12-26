@@ -1,11 +1,11 @@
 """Tests for the shared XML lookups and insertion helpers."""
 
+import asyncio
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import pytest
-from conftest import failure_text
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel
@@ -423,22 +423,25 @@ def test_ref_matches_field_datasource_filter_form() -> None:
 
 
 @pytest.mark.parametrize(
-    ("tool", "model", "args"),
+    ("tool", "model", "args", "message"),
     [
         (
             field_properties.tableau_hide_field,
             field_properties.HideFieldInput,
             {"field_name": "Goal"},
+            r"^Field 'Goal' not found\.",
         ),
         (
             field_properties.tableau_set_field_description,
             field_properties.SetFieldDescriptionInput,
             {"field_name": "Threshold", "description": "x"},
+            r"^Field 'Threshold' not found\.",
         ),
         (
             worksheets_create.tableau_create_worksheet,
             worksheets_create.CreateWorksheetInput,
             {"worksheet_name": "New", "rows": ["Goal"], "cols": []},
+            r"^Could not resolve fields: Goal",
         ),
     ],
 )
@@ -447,18 +450,17 @@ def test_name_only_a_copy_uses_is_an_error_and_changes_nothing(
     tool: Callable[..., Any],
     model: type[BaseModel],
     args: dict[str, Any],
+    message: str,
 ) -> None:
     """A field that Sales holds only as a copy of another datasource's field is not found."""
     path = write_twb(COPIES_TWB)
     before = etree.tostring(_parse_workbook(str(path)))
-
-    failure_text(
-        tool(
-            model.model_validate(
-                {"filepath": str(path), "datasource_name": "Sales", **args}
-            )
-        )
+    params = model.model_validate(
+        {"filepath": str(path), "datasource_name": "Sales", **args}
     )
+
+    with pytest.raises(ToolFailure, match=message):
+        asyncio.run(tool(params))
 
     assert etree.tostring(state.context.workbooks[_check_path(str(path))]) == before
 

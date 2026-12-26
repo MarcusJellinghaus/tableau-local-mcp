@@ -1,11 +1,12 @@
 """Tool lookups by name with nameless worksheets and names containing an apostrophe."""
 
 import asyncio
+import re
 from pathlib import Path
 from typing import Any
 
 import pytest
-from conftest import failure_text
+from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp.tools import (
     annotations,
@@ -86,9 +87,12 @@ def workbook_path(tmp_path: Path) -> Path:
 def test_not_found_lists_nameless_worksheet(
     workbook_path: Path, tool: Any, model: Any, args: dict[str, Any], missing: str
 ) -> None:
-    text = failure_text(tool(model(filepath=str(workbook_path), **args)))
-    assert text.startswith(f"Worksheet '{missing}' not found.")
-    assert "Available: Sheet 1, O'Brien, ?" in text
+    params = model(filepath=str(workbook_path), **args)
+    not_found = re.escape(f"Worksheet '{missing}' not found.")
+
+    with pytest.raises(ToolFailure, match=f"^{not_found}") as caught:
+        asyncio.run(tool(params))
+    assert "Available: Sheet 1, O'Brien, ?" in str(caught.value)
 
 
 @pytest.mark.parametrize(
@@ -142,6 +146,10 @@ def test_name_with_apostrophe(
     expected: str,
     fails: bool,
 ) -> None:
-    call = tool(model(filepath=str(workbook_path), **args))
-    text = failure_text(call) if fails else asyncio.run(call)
-    assert text.startswith(expected)
+    params = model(filepath=str(workbook_path), **args)
+
+    if fails:
+        with pytest.raises(ToolFailure, match=f"^{re.escape(expected)}"):
+            asyncio.run(tool(params))
+    else:
+        assert asyncio.run(tool(params)).startswith(expected)

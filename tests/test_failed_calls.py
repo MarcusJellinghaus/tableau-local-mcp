@@ -102,7 +102,7 @@ async def _drop_dashboard_size(params: _DashboardRef) -> str:
     """Remove the dashboard's <size>, so a size call has to create one.
 
     Returns:
-        A reply that does not start with "Error".
+        "Removed size."
     """
     root = state.context.workbooks[_check_path(params.filepath)].getroot()
     dashboard = root.find(f".//dashboard[@name='{params.dashboard_name}']")
@@ -372,16 +372,6 @@ def _run(tool: Tool, model: type[BaseModel], args: dict[str, Any], path: str) ->
     return asyncio.run(tool(model(filepath=path, **args)))
 
 
-def _outcome(
-    tool: Tool, model: type[BaseModel], args: dict[str, Any], path: str
-) -> str | None:
-    """The tool's reply, or None when it raised `ToolFailure`."""
-    try:
-        return _run(tool, model, args, path)
-    except ToolFailure:
-        return None
-
-
 @pytest.mark.parametrize(("setup", "tool", "model", "args", "expected"), CASES)
 def test_failed_call_leaves_cache_unchanged(
     rich_twb_path: Path,
@@ -394,17 +384,15 @@ def test_failed_call_leaves_cache_unchanged(
     """An error or "no changes" reply leaves the cached workbook byte for byte as it was."""
     path = str(rich_twb_path)
     for setup_tool, setup_model, setup_args in setup:
-        reply = _run(setup_tool, setup_model, setup_args, path)
-        assert not reply.startswith("Error"), reply
+        _run(setup_tool, setup_model, setup_args, path)
     _parse_workbook(path)
     before = etree.tostring(state.context.workbooks[_check_path(path)])
 
-    outcome = _outcome(tool, model, args, path)
-
     if expected is None:
-        assert outcome is None or outcome.startswith("Error"), outcome
+        with pytest.raises(ToolFailure):
+            _run(tool, model, args, path)
     else:
-        assert outcome == expected
+        assert _run(tool, model, args, path) == expected
     assert etree.tostring(state.context.workbooks[_check_path(path)]) == before
 
 

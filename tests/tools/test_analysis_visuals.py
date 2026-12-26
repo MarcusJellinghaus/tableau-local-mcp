@@ -131,7 +131,7 @@ def test_reports_palette_of_set_color_palette(
 ) -> None:
     path = write_twb(BASE_TWB)
     if sheet == "Sheet 2":
-        reply = run_tool(
+        run_tool(
             tableau_add_encoding,
             AddEncodingInput,
             filepath=str(path),
@@ -139,8 +139,7 @@ def test_reports_palette_of_set_color_palette(
             encoding_type="color",
             field_name="Amount",
         )
-        assert not reply.startswith("Error"), reply
-    reply = run_tool(
+    run_tool(
         tableau_set_color_palette,
         SetColorPaletteInput,
         filepath=str(path),
@@ -148,7 +147,6 @@ def test_reports_palette_of_set_color_palette(
         palette_name=palette_name,
         custom_colors=colors,
     )
-    assert not reply.startswith("Error"), reply
 
     reply = run_tool(
         tableau_analyze_visuals,
@@ -165,7 +163,7 @@ def test_combo_chart_is_a_dual_axis(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     path = write_twb(BASE_TWB)
-    reply = run_tool(
+    run_tool(
         tableau_create_combo_chart,
         CreateComboChartInput,
         filepath=str(path),
@@ -174,7 +172,6 @@ def test_combo_chart_is_a_dual_axis(
         measure_1="Amount",
         measure_2="Profit Ratio",
     )
-    assert not reply.startswith("Error"), reply
 
     reply = run_tool(
         tableau_analyze_visuals,

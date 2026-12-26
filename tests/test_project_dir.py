@@ -6,6 +6,7 @@ import inspect
 import json
 import os
 import pkgutil
+import re
 import sys
 import tempfile
 import zipfile
@@ -14,7 +15,7 @@ from pathlib import Path
 from typing import Any, get_type_hints
 
 import pytest
-from conftest import MINIMAL_TWB, failure_text
+from conftest import MINIMAL_TWB
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel
@@ -147,14 +148,13 @@ def test_windows_letter_case(tmp_path: Path) -> None:
     path = str(tmp_path / "Sales.twbx")
 
     assert "Amount" in _list_fields(path)
-    reply = asyncio.run(
+    asyncio.run(
         calc_fields.tableau_add_calculated_field(
             calc_fields.AddCalculatedFieldInput(
                 filepath=path, field_name="Double", formula="[Amount] * 2"
             )
         )
     )
-    assert not reply.startswith("Error"), reply
 
     reply = _save(path)
     assert reply.startswith("Workbook saved"), reply
@@ -198,14 +198,15 @@ def test_all_tools_with_a_filepath_refuse_outside_paths(
     assert len(tools) == sum(
         '"filepath"' in json.dumps(tool.inputSchema) for tool in registered
     )
+    project_dir = re.escape(str(state.context.project_dir))
 
     for module_name, name, fn, model in tools:
         outside = session_credit_hyper if module_name == "hyper" else outside_twb
         params = model.model_construct(
             filepath=str(outside), **EXTRA_ARGS.get(name, {})
         )
-        text = failure_text(fn(params))
-        assert str(state.context.project_dir) in text, f"{name}: {text}"
+        with pytest.raises(ToolFailure, match=project_dir):
+            asyncio.run(fn(params))
 
 
 def _crafted_archive(

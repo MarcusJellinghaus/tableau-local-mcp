@@ -286,7 +286,7 @@ def test_list_fields_shows_the_format_written_by_format_field(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     path = write_twb(_TWB)
-    reply = run_tool(
+    run_tool(
         formatting.tableau_format_field,
         formatting.FormatFieldInput,
         filepath=str(path),
@@ -294,7 +294,6 @@ def test_list_fields_shows_the_format_written_by_format_field(
         field_name="Amount",
         format_string="$#,##0",
     )
-    assert not reply.startswith("Error"), reply
 
     reply = run_tool(
         wb.tableau_list_fields,

@@ -103,9 +103,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 14: Remove the last `Error` reply checks from the tests — [step_14.md](./steps/step_14.md)
 
-- [ ] Implementation (tests + production code)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (tests + production code)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 15: LLM test run judges failures by `isError` — [step_15.md](./steps/step_15.md)
 
