@@ -53,6 +53,8 @@ Changes:
   `except _UNREADABLE_ARCHIVE as e: raise _unreadable(filepath, e) from e`, with
   `_UNREADABLE_ARCHIVE = tuple(t for t in _UNREADABLE if t is not OSError)` defined next
   to `_UNREADABLE`. `OSError` keeps its own save message (edits still in memory).
+  This clause is reached only when the file's stamp is unchanged since the read;
+  otherwise `_check_unchanged` refuses first.
 - `twb_writer.workbook_bytes`: the two `raise ValueError(_CONTENT_CHECK_MESSAGE)` →
   `ToolFailure`. `_qname` keeps its `ValueError` (a bug, not a user error).
 
@@ -107,10 +109,15 @@ resolved path where they do today, except reading errors, which name `given`.
   from the temp file, from writing and from the backup (monkeypatch `tempfile.mkstemp`,
   `os.fsync`, `shutil.copy2`) → `ToolFailure`, cache still holds the edits; replace
   failure still removes the backup; save without changes is a normal reply; a save
-  refused because the file changed on disk discards the edits; a `.twbx` read and
-  edited, then overwritten on disk with bytes that are no zip (and, parametrized, with
-  a zip without a `.twb` entry) → save raises `ToolFailure` matching `Could not read`
-  and naming the file, the file on disk stays as written and no backup is left.
+  refused because the file changed on disk discards the edits; a damaged `.twbx` at
+  save time: this path runs only when the file's stamp is unchanged, because
+  `_check_unchanged` runs first and otherwise refuses with "changed on disk". So the test
+  reads and edits a `.twbx`, then overwrites it with non-zip bytes of the same size and
+  sets the stored mtime back with `os.utime(path, ns=(atime_ns, stored_mtime_ns))`;
+  a second, parametrized case monkeypatches `_twb_entry_name` (used by `_read_twb_bytes`
+  and `_write_twbx`) to raise `zipfile.BadZipFile` (no `.twb` entry). Both → save raises
+  `ToolFailure` matching `Could not read` and naming the file; the file on disk is
+  unchanged by the save, no backup is left, and the cache still holds the edits.
 - `tests/test_project_dir.py`: in `test_refusals`, only the `_list_fields` and `_save`
   rows switch to `pytest.raises(ToolFailure)` (message checks of `_assert_refused` on the
   exception's message); the `_query` rows stay text replies until step 5.
