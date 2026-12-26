@@ -119,6 +119,15 @@ def test_worksheet_window_visible_and_creates_windows() -> None:
     assert win.getparent() is root.find("windows")
 
 
+def test_worksheet_window_creates_windows_before_thumbnails() -> None:
+    """A missing <windows> goes at its schema place, before <thumbnails>."""
+    root = etree.fromstring("<workbook><worksheets/><thumbnails/></workbook>")
+
+    _worksheet_window(root, "Sheet 1")
+
+    assert [child.tag for child in root] == ["worksheets", "windows", "thumbnails"]
+
+
 def test_new_uuid_form() -> None:
     """The uuid is upper case and in braces, as Tableau writes it."""
     assert re.fullmatch(r"\{[0-9A-F-]{36}\}", _new_uuid())

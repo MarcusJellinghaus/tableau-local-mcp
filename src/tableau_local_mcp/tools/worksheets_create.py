@@ -13,7 +13,12 @@ from tableau_local_mcp.worksheet_xml import (
     _new_uuid,
     _worksheet_window,
 )
-from tableau_local_mcp.xml_helpers import _build_shelf, _resolve_field_full
+from tableau_local_mcp.xml_helpers import (
+    _WORKBOOK_ORDER,
+    _build_shelf,
+    _insert_in_order,
+    _resolve_field_full,
+)
 
 
 class CreateWorksheetInput(BaseModel):
@@ -222,6 +227,7 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
                     "column_elem": etree.Element(
                         "column",
                         {
+                            "datatype": "string",
                             "name": "[:Measure Names]",
                             "role": "dimension",
                             "type": "nominal",
@@ -238,6 +244,7 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
                     "column_elem": etree.Element(
                         "column",
                         {
+                            "datatype": "real",
                             "name": "[Multiple Values]",
                             "role": "measure",
                             "type": "quantitative",
@@ -329,10 +336,10 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
         sid = etree.SubElement(ws, "simple-id")
         sid.set("uuid", _new_uuid())
 
-        # Insert worksheet into <worksheets> section
-        worksheets_parent = root.find(".//worksheets")
+        # Insert worksheet into <worksheets>, created before <windows> when missing
+        worksheets_parent = root.find("worksheets")
         if worksheets_parent is None:
-            worksheets_parent = etree.SubElement(root, "worksheets")
+            worksheets_parent = _insert_in_order(root, "worksheets", _WORKBOOK_ORDER)
         worksheets_parent.append(ws)
 
         # <window> entry

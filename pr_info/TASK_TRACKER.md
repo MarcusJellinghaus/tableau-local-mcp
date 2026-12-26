@@ -151,9 +151,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 22: `tableau_create_worksheet` fixes — [step_22.md](./steps/step_22.md)
 
-- [ ] Implementation (tests + production code)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (tests + production code)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 23: duplicate and remove worksheet — [step_23.md](./steps/step_23.md)
 

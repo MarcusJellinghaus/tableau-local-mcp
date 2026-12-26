@@ -8,6 +8,24 @@ from tableau_local_mcp.tools import (
     worksheets_modify,
 )
 
+
+def _cut(twb: str, tag: str, replacement: str = "") -> str:
+    """Return the workbook text with the element ``<tag>…</tag>`` replaced."""
+    start = twb.index(f"<{tag}>")
+    end = twb.index(f"</{tag}>", start) + len(f"</{tag}>")
+    return twb[:start] + replacement + twb[end:]
+
+
+def _no_worksheets(twb: str) -> str:
+    """Return the base workbook without worksheets and dashboard, with an empty <windows>."""
+    return _cut(_cut(_cut(twb, "worksheets"), "dashboards"), "windows", "<windows />")
+
+
+def _thumbnails_instead_of_windows(twb: str) -> str:
+    """Return the base workbook whose <windows> is replaced by an empty <thumbnails>."""
+    return _cut(twb, "windows", "<thumbnails />")
+
+
 CASES = [
     Case(
         "create_worksheet-shelves",
@@ -30,6 +48,38 @@ CASES = [
             "detail": ["Order Date"],
         },
         xpath="//worksheet[@name='New']//encodings/lod",
+    ),
+    Case(
+        "create_worksheet-measure_filter",
+        worksheets_create.tableau_create_worksheet,
+        worksheets_create.CreateWorksheetInput,
+        {"worksheet_name": "Grid", "measure_filter": ["Amount"]},
+        xpath=(
+            "//worksheet[@name='Grid']"
+            "//column[@name='[:Measure Names]'][@datatype='string']"
+        ),
+    ),
+    Case(
+        "create_worksheet-no_worksheets",
+        worksheets_create.tableau_create_worksheet,
+        worksheets_create.CreateWorksheetInput,
+        {"worksheet_name": "New", "rows": ["Region"]},
+        xpath=(
+            "/workbook/worksheets[worksheet[@name='New']]"
+            "[following-sibling::*[1][self::windows]]"
+        ),
+        prepare=_no_worksheets,
+    ),
+    Case(
+        "create_worksheet-no_windows",
+        worksheets_create.tableau_create_worksheet,
+        worksheets_create.CreateWorksheetInput,
+        {"worksheet_name": "New", "rows": ["Region"]},
+        xpath=(
+            "/workbook/windows[window[@name='New']]"
+            "[following-sibling::*[1][self::thumbnails]]"
+        ),
+        prepare=_thumbnails_instead_of_windows,
     ),
     Case(
         "rename_worksheet",

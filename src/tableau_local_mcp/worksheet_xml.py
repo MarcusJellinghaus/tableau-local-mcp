@@ -8,6 +8,7 @@ from typing import Any
 from lxml import etree
 
 from tableau_local_mcp.xml_helpers import (
+    _WORKBOOK_ORDER,
     _insert_after_last,
     _insert_in_order,
     _table_style_rule,
@@ -149,7 +150,8 @@ def _worksheet_window(
 
     A new window holds <cards> (left: pages, filters, marks; top: columns, rows, title)
     and a <simple-id>, as tableau_create_worksheet always wrote it. ``hidden`` applies
-    only to a new window.
+    only to a new window. A missing <windows> is created at its place in the workbook,
+    before <thumbnails>.
 
     Returns:
         The existing or new ``<window>`` element.
@@ -183,9 +185,9 @@ def _worksheet_window(
 
     etree.SubElement(win, "simple-id").set("uuid", _new_uuid())
 
-    windows = root.find(".//windows")
+    windows = root.find("windows")
     if windows is None:
-        windows = etree.SubElement(root, "windows")
+        windows = _insert_in_order(root, "windows", _WORKBOOK_ORDER)
     windows.append(win)
     return win
 
