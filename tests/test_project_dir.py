@@ -31,6 +31,7 @@ Tool = Callable[[Any], Coroutine[Any, Any, str]]
 EXTRA_ARGS: dict[str, dict[str, Any]] = {
     "tableau_set_axis": {"worksheet_name": "Sheet 1", "title": "T"},
     "tableau_set_worksheet_format": {"worksheet_name": "Sheet 1", "font_size": "10"},
+    "tableau_set_worksheet_title": {"worksheet_name": "Sheet 1", "title_text": "T"},
     "tableau_query_hyper": {"sql": "SELECT 1"},
     "tableau_add_encoding": {"encoding_type": "color"},
     "tableau_remove_encoding": {"encoding_type": "color"},

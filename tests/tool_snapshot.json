@@ -3723,8 +3723,7 @@
           },
           "required": [
             "filepath",
-            "worksheet_name",
-            "title_text"
+            "worksheet_name"
           ],
           "type": "object"
         }

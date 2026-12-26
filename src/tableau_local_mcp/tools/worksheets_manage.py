@@ -332,9 +332,12 @@ class SetWorksheetTitleInput(BaseModel):
 
     filepath: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
-    title_text: str = Field(
-        ...,
-        description="Title text. Use <field> placeholders for dynamic fields (e.g., '<Sheet Name>').",
+    title_text: str | None = Field(
+        default=None,
+        description=(
+            "Title text; <field> placeholders such as '<Sheet Name>'."
+            " Omit to keep the current text."
+        ),
     )
     font_name: str | None = Field(
         default=None, description="Font name (e.g., 'Tableau Semibold')"
@@ -346,8 +349,8 @@ class SetWorksheetTitleInput(BaseModel):
     hide_title: bool | None = Field(
         default=None,
         description=(
-            "Set True to hide the title in the worksheet and on dashboards;"
-            " setting a title shows it again"
+            "True hides the title in the worksheet and on dashboards,"
+            " False shows it again"
         ),
     )
 
@@ -355,24 +358,32 @@ class SetWorksheetTitleInput(BaseModel):
 @mcp.tool(
     name="tableau_set_worksheet_title",
     description=(
-        "Set or hide a worksheet title with formatted text, font, size, and color."
-        " hide_title hides it in the worksheet and on dashboards; setting a title"
-        " shows it again."
+        "Set, hide or show a worksheet title with font, size and color."
+        " Without title_text the current text is kept."
     ),
 )
 async def tableau_set_worksheet_title(params: SetWorksheetTitleInput) -> str:
-    """Set or hide a worksheet title.
+    """Set, hide or show a worksheet title.
 
-    The title goes to ``<layout-options><title>``, the worksheet's first child.
-    Hiding removes the title card from the sheet's window and sets
-    ``show-title='false'`` on the dashboard zones showing the sheet itself (not its
-    filter cards or legends); setting a title shows the title card and those sheet
-    zones again (filter cards and legends keep their own setting).
+    Four rules: giving neither ``title_text`` nor ``hide_title`` is an error; font
+    options without a non-empty ``title_text`` are an error; the text is written to
+    ``<layout-options><title>`` (the worksheet's first child) when it is non-empty,
+    or when it is ``""`` and ``hide_title`` is not given; then the title is hidden
+    (``hide_title=True``) or shown (otherwise). Hiding removes the title card from the
+    sheet's window and sets ``show-title='false'`` on the dashboard zones showing the
+    sheet itself; showing undoes both. Filter cards and legends keep their own setting.
+    All checks run before the workbook changes, so an error leaves it as it was.
 
     Returns:
         Markdown result, or an error message.
     """
     try:
+        fonts = (params.font_name, params.font_size, params.font_color)
+        if any(f is not None for f in fonts) and not params.title_text:
+            return "Error: font_name, font_size and font_color need title_text."
+        if params.title_text is None and params.hide_title is None:
+            return "Error: Give title_text, hide_title or both."
+
         tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
@@ -384,31 +395,38 @@ async def tableau_set_worksheet_title(params: SetWorksheetTitleInput) -> str:
         if ws is None:
             return f"Error: Worksheet '{params.worksheet_name}' not found."
 
+        text = params.title_text
+        write = bool(text) or (text == "" and params.hide_title is None)
+        if write:
+            try:
+                _set_layout_title(
+                    ws,
+                    text or "",
+                    params.font_size,
+                    params.font_color,
+                    params.font_name,
+                )
+            except ValueError as e:
+                return f"Error: {e}"
         if params.hide_title:
             _hide_title(root, params.worksheet_name)
-            _store_workbook(params.filepath, tree)
-            return (
-                f"✅ Hidden title on **{params.worksheet_name}**\n\n"
-                f"**Important:** Call `tableau_save_workbook` to persist."
-            )
-
-        try:
-            _set_layout_title(
-                ws,
-                params.title_text,
-                params.font_size,
-                params.font_color,
-                params.font_name,
-            )
-        except ValueError as e:
-            return f"Error: {e}"
-        _show_title(root, params.worksheet_name)
-
+        else:
+            _show_title(root, params.worksheet_name)
         _store_workbook(params.filepath, tree)
-        return (
-            f'✅ Set title on **{params.worksheet_name}**: "{params.title_text}"\n\n'
-            f"**Important:** Call `tableau_save_workbook` to persist."
-        )
+
+        name = params.worksheet_name
+        if write and params.hide_title:
+            first = (
+                f'✅ Set title on **{name}**: "{text}",'
+                " hidden in the worksheet and on dashboards"
+            )
+        elif write:
+            first = f'✅ Set title on **{name}**: "{text}"'
+        elif params.hide_title:
+            first = f"✅ Hidden title on **{name}**; its text is kept"
+        else:
+            first = f"✅ Shown title on **{name}**; its text is kept"
+        return f"{first}\n\n**Important:** Call `tableau_save_workbook` to persist."
     except Exception as e:
         return f"Error: {type(e).__name__}: {e}"
 

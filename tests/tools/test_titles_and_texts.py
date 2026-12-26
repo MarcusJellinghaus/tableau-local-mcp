@@ -237,3 +237,176 @@ def test_a_window_without_cards_does_not_count_as_hidden(
     _place(path, run_tool, dashboard="Second")
     [zone] = _sheet_zones(path, "Second", "Sheet 1")
     assert zone.get("show-title") is None
+
+
+def _set_title(path: Path, run_tool: RunTool, **fields: object) -> str:
+    return run_tool(
+        tableau_set_worksheet_title,
+        SetWorksheetTitleInput,
+        filepath=str(path),
+        worksheet_name="Sheet 1",
+        **fields,
+    )
+
+
+def _runs(path: Path, sheet: str = "Sheet 1") -> list[etree._Element]:
+    """The <run> elements of the worksheet's layout title."""
+    ws = next(w for w in _root(path).iter("worksheet") if w.get("name") == sheet)
+    ft = ws.find("layout-options/title/formatted-text")
+    assert ft is not None
+    return list(ft.iter("run"))
+
+
+def _has_title_card(path: Path, sheet: str = "Sheet 1") -> bool:
+    win = next(
+        w
+        for w in _root(path).iter("window")
+        if w.get("class") == "worksheet" and w.get("name") == sheet
+    )
+    return any(c.get("type") == "title" for c in win.iter("card"))
+
+
+def _snapshot(path: Path) -> bytes:
+    return etree.tostring(_root(path))
+
+
+@pytest.fixture
+def old_title(dashboard_workbook: Path, run_tool: RunTool) -> Path:
+    """dashboard_workbook with title "Old" on Sheet 1."""
+    reply = _set_title(dashboard_workbook, run_tool, title_text="Old")
+    assert reply.startswith("✅"), reply
+    return dashboard_workbook
+
+
+def test_set_title_writes_and_hides_together(
+    old_title: Path, run_tool: RunTool, schema_errors: SchemaErrors
+) -> None:
+    path = old_title
+    reply = _set_title(
+        path, run_tool, title_text="New", font_size="14", hide_title=True
+    )
+    assert reply.startswith(
+        '✅ Set title on **Sheet 1**: "New", hidden in the worksheet and on dashboards'
+    ), reply
+    assert "tableau_save_workbook" in reply
+    runs = _runs(path)
+    assert [r.text for r in runs] == ["New"]
+    assert runs[0].get("fontsize") == "14"
+    assert not _has_title_card(path)
+    [zone] = _sheet_zones(path, "D", "Sheet 1")
+    assert zone.get("show-title") == "false"
+    assert schema_errors(path) == []
+
+
+@pytest.mark.parametrize("text", [None, ""])
+def test_hide_title_keeps_the_text(
+    old_title: Path, run_tool: RunTool, text: str | None
+) -> None:
+    path = old_title
+    fields: dict[str, object] = {"hide_title": True}
+    if text is not None:
+        fields["title_text"] = text
+    reply = _set_title(path, run_tool, **fields)
+    assert reply.startswith("✅ Hidden title on **Sheet 1**; its text is kept"), reply
+    assert "tableau_save_workbook" in reply
+    assert [r.text for r in _runs(path)] == ["Old"]
+    assert not _has_title_card(path)
+    [zone] = _sheet_zones(path, "D", "Sheet 1")
+    assert zone.get("show-title") == "false"
+
+
+def test_show_title_with_a_text_writes_it(old_title: Path, run_tool: RunTool) -> None:
+    path = old_title
+    _hide(path, run_tool)
+    reply = _set_title(path, run_tool, title_text="New", hide_title=False)
+    assert reply.startswith('✅ Set title on **Sheet 1**: "New"'), reply
+    assert "hidden" not in reply.splitlines()[0]
+    assert [r.text for r in _runs(path)] == ["New"]
+    assert _has_title_card(path)
+    [zone] = _sheet_zones(path, "D", "Sheet 1")
+    assert zone.get("show-title") is None
+
+
+@pytest.mark.parametrize("text", [None, ""])
+def test_show_title_keeps_the_text(
+    old_title: Path, run_tool: RunTool, text: str | None
+) -> None:
+    path = old_title
+    _hide(path, run_tool)
+    fields: dict[str, object] = {"hide_title": False}
+    if text is not None:
+        fields["title_text"] = text
+    reply = _set_title(path, run_tool, **fields)
+    assert reply.startswith("✅ Shown title on **Sheet 1**; its text is kept"), reply
+    assert "tableau_save_workbook" in reply
+    assert [r.text for r in _runs(path)] == ["Old"]
+    assert _has_title_card(path)
+    [zone] = _sheet_zones(path, "D", "Sheet 1")
+    assert zone.get("show-title") is None
+
+
+def test_set_title_without_text_or_hide_title_is_an_error(
+    old_title: Path, run_tool: RunTool
+) -> None:
+    path = old_title
+    before = _snapshot(path)
+    reply = _set_title(path, run_tool)
+    assert reply == "Error: Give title_text, hide_title or both.", reply
+    assert _snapshot(path) == before
+
+
+def test_empty_title_text_alone_writes_an_empty_title(
+    old_title: Path, run_tool: RunTool
+) -> None:
+    path = old_title
+    reply = _set_title(path, run_tool, title_text="")
+    assert reply.startswith("✅ Set title on **Sheet 1**"), reply
+    assert _runs(path) == []
+    assert _has_title_card(path)
+
+
+@pytest.mark.parametrize(
+    ("font", "value"),
+    [("font_name", "Arial"), ("font_size", "14"), ("font_color", "#333333")],
+)
+@pytest.mark.parametrize(
+    "fields",
+    [{"hide_title": True}, {"hide_title": False}, {}, {"title_text": ""}],
+    ids=["hide", "show", "nothing", "empty-text"],
+)
+def test_font_options_without_text_are_an_error(
+    old_title: Path,
+    run_tool: RunTool,
+    font: str,
+    value: str,
+    fields: dict[str, object],
+) -> None:
+    path = old_title
+    before = _snapshot(path)
+    reply = _set_title(path, run_tool, **fields, **{font: value})
+    assert reply == "Error: font_name, font_size and font_color need title_text.", reply
+    assert _snapshot(path) == before
+
+
+def test_invalid_font_with_hide_title_changes_nothing(
+    old_title: Path, run_tool: RunTool
+) -> None:
+    path = old_title
+    before = _snapshot(path)
+    reply = _set_title(
+        path, run_tool, title_text="New", font_size="9pt", hide_title=True
+    )
+    assert reply.startswith("Error"), reply
+    assert _snapshot(path) == before
+
+
+def test_show_title_clears_show_title_zero(
+    dashboard_workbook: Path, run_tool: RunTool
+) -> None:
+    path = dashboard_workbook
+    [zone] = _sheet_zones(path, "D", "Sheet 1")
+    zone.set("show-title", "0")
+    reply = _set_title(path, run_tool, hide_title=False)
+    assert reply.startswith("✅"), reply
+    [zone] = _sheet_zones(path, "D", "Sheet 1")
+    assert zone.get("show-title") is None

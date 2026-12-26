@@ -322,8 +322,8 @@ def _show_title(root: etree._Element, ws_name: str) -> None:
 
     The card goes into a new ``<strip size='0'>`` at the end of the top edge, as a new
     window holds it, only when the window has no title card. ``show-title='false'`` is
-    removed only from the zones showing the sheet itself; a filter card or legend whose
-    title is hidden stays hidden.
+    removed only from the zones showing the sheet itself (``show-title='0'`` counts as
+    hidden too); a filter card or legend whose title is hidden stays hidden.
     """
     win = _worksheet_window(root, ws_name)
     if not any(c.get("type") == "title" for c in win.iter("card")):
@@ -342,6 +342,6 @@ def _show_title(root: etree._Element, ws_name: str) -> None:
         if (
             zone.get("name") == ws_name
             and _zone_kind(zone) == "worksheet"
-            and zone.get("show-title") == "false"
+            and zone.get("show-title") in ("false", "0")
         ):
             del zone.attrib["show-title"]
