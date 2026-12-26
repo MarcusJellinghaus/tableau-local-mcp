@@ -31,3 +31,35 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-26
+
+**Findings**:
+
+pr_info/steps/summary.md:82 — high — The transitional plan only covers `tests/test_failed_calls.py` (the `_outcome` helper added in step 2). Three other test sets run tools from several modules in one test and assert `reply.startswith("Error")`, so each module step from 4 to 13 breaks some of their rows: `tests/test_project_dir.py:199` (`test_all_tools_with_a_filepath_refuse_outside_paths`, every tool), `tests/test_xml_helpers.py:251` (`test_name_only_a_copy_uses_is_an_error_and_changes_nothing`) and `tests/test_name_lookups.py:89/107/127` (dashboards, dashboard_tree, annotations). No step names them. Fix: in step 2, give them the same "raised `ToolFailure` or `Error` reply" outcome as `test_failed_calls.py`, and finish them in step 14.
+pr_info/steps/step_4.md:103 — high — The TESTS item says "`tests/test_project_dir.py`: refused paths → `pytest.raises(ToolFailure)`". But `test_refusals` is parametrized with `_list_fields`, `_save` and `_query`, and `_query` is `tableau_query_hyper`, which keeps returning text until step 5. A blanket switch fails the query rows in step 4. Only the list_fields and save rows (and `test_no_project_folder`) can change here.
+pr_info/steps/step_5.md:14 — high — The WHERE/TESTS lists leave out `tests/test_project_dir.py`. Step 5 makes `_resolve_hyper_path` return a tuple, and `test_resolve_hyper_path_keeps_crafted_entry_inside` (`tests/test_project_dir.py:250`) uses the result as a path, so that test breaks. The `_query` rows of `test_refusals` also start raising in this step and must move to `pytest.raises(ToolFailure)`.
+pr_info/steps/step_4.md:16 — medium — `tests/test_server.py` is not listed, yet step 4 converts the tools it calls. Its failure checks on `tableau_save_workbook` and `tableau_list_fields` (lines 166, 191, 204, 213, 224: `startswith("Error")` / `"Error" in result`) fail once those tools raise.
+pr_info/steps/step_8.md:14 — medium — `tests/test_round_trips.py:132` (`test_create_worksheet_unknown_measure_filter`, `result.startswith("Error: Could not resolve fields:")`) calls `tableau_create_worksheet`, which step 8 converts. The file is not listed in WHERE/TESTS.
+pr_info/steps/step_4.md:46 — medium — Save converts only `OSError`. In the save path, `_read_twb_bytes` (workbook_io.py:250) and `_write_twbx` (via `_twb_entry_name`, workbook_io.py:181) now raise `zipfile.BadZipFile`, and zip reads can raise `zlib.error`, for a `.twbx` damaged on disk after it was read. Those errors reach the client as unexpected exceptions with raw text; today the missing-`.twb` case is a `ValueError` reply. Fix: also catch `_UNREADABLE` around the source read and convert it with `_unreadable`.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_2.md and summary.md, extend the transitional "raised `ToolFailure` or `Error` reply" outcome to the multi-module test sets `tests/test_project_dir.py` (`test_all_tools_with_a_filepath_refuse_outside_paths`), `tests/test_xml_helpers.py` (`test_name_only_a_copy_uses_is_an_error_and_changes_nothing`) and `tests/test_name_lookups.py` (dashboards, dashboard_tree, annotations rows). In step_14.md, remove the transitional alternative from these sets too.
+- In pr_info/steps/step_4.md TESTS, limit the `tests/test_project_dir.py` `test_refusals` switch to `pytest.raises(ToolFailure)` to the `_list_fields` and `_save` rows and `test_no_project_folder`. The `_query` rows stay as text replies until step 5.
+- In pr_info/steps/step_5.md WHERE/TESTS, add `tests/test_project_dir.py`: update `test_resolve_hyper_path_keeps_crafted_entry_inside` for the tuple that `_resolve_hyper_path` now returns, and switch the `_query` rows of `test_refusals` to `pytest.raises(ToolFailure)`.
+- In pr_info/steps/step_4.md WHERE/TESTS, add `tests/test_server.py`: change its failure checks on `tableau_save_workbook` and `tableau_list_fields` (the `startswith("Error")` / `"Error" in result` assertions) to `pytest.raises(ToolFailure)`.
+- In pr_info/steps/step_8.md WHERE/TESTS, add `tests/test_round_trips.py` `test_create_worksheet_unknown_measure_filter`: change it to `pytest.raises(ToolFailure)` with a match on the 'Could not resolve fields:' message.
+- In pr_info/steps/step_4.md, make the save conversion also catch `_UNREADABLE` (`zipfile.BadZipFile`, `zlib.error`, etc.) around the source read and `_write_twbx`, convert it with `_unreadable`, and add a test for a `.twbx` damaged on disk between read and save.
+
+**Changes**:
+
+applied
+applied
+applied
+applied
+applied
+applied
+applied
