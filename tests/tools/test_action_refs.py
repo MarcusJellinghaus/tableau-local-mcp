@@ -321,7 +321,9 @@ def test_rename_ws_updates_source_worksheet(
     action_workbook: Path, schema_errors: Errors, tag: str
 ) -> None:
     _insert(action_workbook, tag, source={"dashboard": "Dash", "worksheet": "Sheet 1"})
-    assert _rename_ws(action_workbook, "Sheet 1", "First").startswith("Successfully")
+    assert _rename_ws(action_workbook, "Sheet 1", "First").startswith(
+        "Renamed worksheet"
+    )
     assert _source(_hand(action_workbook)).get("worksheet") == "First"
     assert schema_errors(action_workbook) == []
 
@@ -372,7 +374,7 @@ def test_rename_ws_to_comma_name_in_exclude_fails(action_workbook: Path) -> None
     reply = _rename_ws(action_workbook, "Sheet 3", "A,B")
     assert reply.startswith("Error"), reply
     assert etree.tostring(_root(action_workbook)) == before
-    assert _rename_ws(action_workbook, "Sheet 4", "A,B").startswith("Successfully")
+    assert _rename_ws(action_workbook, "Sheet 4", "A,B").startswith("Renamed worksheet")
 
 
 def test_rename_unknown_ws_is_error(action_workbook: Path) -> None:

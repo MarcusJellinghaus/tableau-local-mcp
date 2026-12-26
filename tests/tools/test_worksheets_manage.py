@@ -135,6 +135,6 @@ def test_rename_strips_the_filepath(sheet_workbook: Callable[..., Path]) -> None
     assert params.filepath == str(path)
 
     reply = asyncio.run(tableau_rename_worksheet(params))
-    assert reply.startswith("Successfully"), reply
+    assert reply.startswith("Renamed worksheet"), reply
     names = [w.get("name") for w in _root(path).findall("./worksheets/worksheet")]
     assert names == ["Renamed"]

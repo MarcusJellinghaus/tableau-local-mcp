@@ -14,6 +14,7 @@ from tableau_local_mcp.action_xml import (
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.dashboard_xml import _set_layout_title
 from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.sheet_refs import _count, _rename_thumbnails, _reply
 from tableau_local_mcp.workbook_io import (
     _parse_workbook,
     _parse_workbook_for_edit,
@@ -107,11 +108,7 @@ class RenameWorksheetInput(BaseModel):
     ),
 )
 async def tableau_rename_worksheet(params: RenameWorksheetInput) -> str:
-    """Rename a worksheet and update all references throughout the workbook.
-
-    Updates the worksheet name and finds all places that reference it:
-    dashboard zones, actions (source/target), and window elements. This
-    ensures the workbook remains consistent after the rename.
+    """Rename a worksheet and update its window, preview image, dashboard zones and actions.
 
     Call tableau_save_workbook afterwards to persist.
 
@@ -119,7 +116,7 @@ async def tableau_rename_worksheet(params: RenameWorksheetInput) -> str:
         params: Contains filepath, old_name, and new_name.
 
     Returns:
-        str: Confirmation with count of updated references.
+        str: One line naming what was updated besides the worksheet, or an error.
     """
     try:
         tree = _parse_workbook_for_edit(params.filepath)
@@ -152,35 +149,44 @@ async def tableau_rename_worksheet(params: RenameWorksheetInput) -> str:
         except ValueError as e:
             return f"Error: {e}"
 
-        ref_count = 0
+        head = f"Renamed worksheet '{old_name}' → '{new_name}'"
+        if new_name == old_name:
+            return _reply(head, "updated", [])
 
+        # While the worksheet still has its old name: a dashboard of that name
+        # keeps the old previews
+        preview = _rename_thumbnails(root, old_name, new_name)
         target_ws.set("name", new_name)
-        ref_count += 1
 
+        zones = 0
         for zone in root.findall(".//zone"):
             if zone.get("name") == old_name:
                 zone.set("name", new_name)
-                ref_count += 1
+                zones += 1
 
-        ref_count += _rename_sheet_refs(root, old_name, new_name)
+        actions = _rename_sheet_refs(root, old_name, new_name)
 
+        window_renamed = False
         for window in root.findall(".//window"):
             # A dashboard of the same name has a window of class "dashboard"
             if window.get("class") == "worksheet" and window.get("name") == old_name:
                 window.set("name", new_name)
-                ref_count += 1
+                window_renamed = True
             for viewpoint in window.findall(".//viewpoint"):
                 if viewpoint.get("name") == old_name:
                     viewpoint.set("name", new_name)
-                    ref_count += 1
 
         _store_workbook(params.filepath, tree)
 
-        return (
-            f"Successfully renamed worksheet '{old_name}' → '{new_name}'.\n\n"
-            f"**Updated {ref_count} references** across the workbook "
-            f"(worksheet element, dashboard zones, actions, windows).\n\n"
-            f"**Important:** Call `tableau_save_workbook` to persist this change."
+        return _reply(
+            head,
+            "updated",
+            [
+                "window" if window_renamed else "",
+                "preview image" if preview else "",
+                _count(zones, "dashboard zone"),
+                _count(actions, "action"),
+            ],
         )
 
     except Exception as e:
