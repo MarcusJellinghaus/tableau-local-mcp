@@ -127,7 +127,7 @@ def _resolve_sheet_field(
 
 
 def _check_prefix(
-    field: str, prefix: str, allowed: Collection[str] = _PREFIX_TO_DERIVATION
+    field: str, prefix: str, allowed: Collection[str] | None = None
 ) -> None:
     """Check that the field's prefix is one of ``allowed``.
 
@@ -139,6 +139,8 @@ def _check_prefix(
     Raises:
         ToolFailure: If the prefix is not in ``allowed``; the message says why.
     """
+    if allowed is None:
+        allowed = _PREFIX_TO_DERIVATION
     if prefix not in allowed:
         names = list(allowed) if isinstance(allowed, Mapping) else sorted(allowed)
         raise ToolFailure(

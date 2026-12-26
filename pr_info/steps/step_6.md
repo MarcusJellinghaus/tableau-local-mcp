@@ -26,7 +26,7 @@ def _shelf_ref(
 # field_refs.py
 _TABLE_CALC_PREFIXES = frozenset({"pcto", "pcdf", "diff", "cum", "win", "rank", "rank_dense",
                                   "rank_modified", "rank_unique", "pctrank"})
-def _check_prefix(field: str, prefix: str, allowed: Collection[str] = _PREFIX_TO_DERIVATION) -> None: ...
+def _check_prefix(field: str, prefix: str, allowed: Collection[str] | None = None) -> None: ...
 ```
 
 `_TABLE_CALC_PREFIXES` holds the prefixes Tableau writes in front of the base prefix for
