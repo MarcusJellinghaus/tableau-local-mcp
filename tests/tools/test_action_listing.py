@@ -22,6 +22,10 @@ from tableau_local_mcp.tools.analysis_visuals import (
     AnalyzeVisualsInput,
     tableau_analyze_visuals,
 )
+from tableau_local_mcp.tools.field_dependencies import (
+    FieldDependenciesInput,
+    tableau_get_field_dependencies,
+)
 from tableau_local_mcp.tools.parameters import (
     AddParameterInput,
     tableau_add_parameter,
@@ -342,6 +346,45 @@ def test_remove_leaves_datasource_action(four_actions: Path) -> None:
     assert "DsAct" not in reply.split("Available: ", 1)[1]
     ds = _datasource(four_actions, "federated.sales")
     assert ds.find("actions/action[@caption='DsAct']") is not None
+
+
+def _dependencies(path: Path, field: str) -> str:
+    params = FieldDependenciesInput.model_validate(
+        {"filepath": str(path), "field_name": field}
+    )
+    reply: str = asyncio.run(tableau_get_field_dependencies(params))
+    return reply
+
+
+def _action_refs(reply: str) -> list[str]:
+    """Lines of the ``## Referenced in Actions`` section of ``reply``."""
+    assert "## Referenced in Actions\n\n" in reply, reply
+    section = reply.split("## Referenced in Actions\n\n", 1)[1]
+    return section.split("\n\n", 1)[0].split("\n")
+
+
+def test_field_search_finds_parameter_action(four_actions: Path) -> None:
+    refs = _action_refs(_dependencies(four_actions, "Region"))
+    assert "- **SetP**" in refs
+
+
+def test_field_search_finds_datasource_action_of_any_tag(four_actions: Path) -> None:
+    _ds_action(four_actions)
+    ds_actions = _datasource(four_actions, "federated.sales").find("actions")
+    assert ds_actions is not None
+    action = _insert_in_order(ds_actions, "edit-parameter-action", _ACTIONS_ORDER)
+    action.set("caption", "DsParam")
+    action.set("name", "[Action8_DS]")
+    etree.SubElement(action, "activation", type="on-select")
+    params_elem = etree.SubElement(action, "params")
+    etree.SubElement(
+        params_elem,
+        "param",
+        name="source-field",
+        value="[federated.sales].[none:Amount:qk]",
+    )
+    refs = _action_refs(_dependencies(four_actions, "Amount"))
+    assert "- **DsParam**" in refs
 
 
 @TOOLS

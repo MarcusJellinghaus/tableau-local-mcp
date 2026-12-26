@@ -6,6 +6,7 @@ from urllib.parse import unquote
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from tableau_local_mcp.action_xml import _ACTION_TAGS
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.workbook_io import _parse_workbook
 from tableau_local_mcp.xml_helpers import _SORT_TAGS
@@ -56,7 +57,8 @@ async def tableau_get_field_dependencies(params: FieldDependenciesInput) -> str:
     Traces a field through: worksheet shelves (rows, columns), encodings
     (color, size, label, detail, tooltip), filters, sorts, calculated field
     formulas (fields that reference this field), sets, parameters, and
-    dashboard actions.
+    actions (filter, highlight, URL, go-to-sheet, parameter and set actions,
+    also those of a datasource).
 
     Useful for impact analysis before renaming or removing a field.
 
@@ -224,8 +226,10 @@ async def tableau_get_field_dependencies(params: FieldDependenciesInput) -> str:
         # --- Actions referencing this field ---
         # Field mappings name their target field percent-encoded in the
         # <link> expression (Order%20Date), so attribute text is decoded first.
+        # root.iter, not _workbook_actions: actions inside a datasource count too,
+        # so a field only they use isn't reported as unused.
         action_refs = []
-        for action in root.findall(".//action"):
+        for action in root.iter(*_ACTION_TAGS):
             for elem in action.iter():
                 for attr_val in elem.attrib.values():
                     if _text_contains_field(unquote(str(attr_val))):
