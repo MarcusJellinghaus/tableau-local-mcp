@@ -93,6 +93,11 @@ Each case keeps a second thumbnail that must stay, unless the case is about the 
   `<dashboard name='Story' type='storyboard'><zones><zone id='1' name='Sheet 4'/></zones></dashboard>`
   to `<dashboards>`, previews `Story, Sheet 3`, remove "Sheet 4" → `Sheet 3`; reply has
   `preview image of story 'Story'` (no schema check here)
+- three preview labels (the "a, b and c" form of `_and_join`): add the same story by hand and a
+  zone `<zone id='99' name='Sheet 4'/>` to Dash's own `<zones>`, previews
+  `Sheet 4, Dash, Story, Sheet 3`, remove "Sheet 4" → `Sheet 3`; reply has
+  `preview images of 'Sheet 4', dashboard 'Dash' and story 'Story'` (Dash comes before Story in
+  `<dashboards>`; no schema check here)
 - remove, then rename: previews `Sheet 1` (height 1), `Sheet 2` (height 2); remove "Sheet 1",
   rename "Sheet 2" → "Sheet 1" → exactly one preview "Sheet 1", with height 2
 - the same with a leftover: previews `Gone` (height 1, no sheet), `Sheet 2` (height 2); rename
