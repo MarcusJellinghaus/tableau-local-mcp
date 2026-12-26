@@ -15,6 +15,7 @@ from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import _TABLE_ORDER
 from tableau_local_mcp.xml_helpers import (
+    _check_formula,
     _find_ws_datasource,
     _resolve_field_full,
     _table_style_rule,
@@ -94,133 +95,129 @@ async def tableau_add_reference_line(params: AddReferenceLineInput) -> str:
     """Add a reference line to a worksheet.
 
     Returns:
-        Markdown confirmation, or a one-line error message.
+        Markdown confirmation.
+
+    Raises:
+        ToolFailure: If the worksheet, field or pane is missing or an option is
+            invalid; the message says why.
     """
-    try:
-        tree = _parse_workbook_for_edit(params.filepath)
-        root = tree.getroot()
+    tree = _parse_workbook_for_edit(params.filepath)
+    root = tree.getroot()
 
-        ws = None
-        for w in root.findall(".//worksheet"):
-            if w.get("name") == params.worksheet_name:
-                ws = w
-                break
-        if ws is None:
-            return f"Error: Worksheet '{params.worksheet_name}' not found."
+    ws = None
+    for w in root.findall(".//worksheet"):
+        if w.get("name") == params.worksheet_name:
+            ws = w
+            break
+    if ws is None:
+        raise ToolFailure(f"Worksheet '{params.worksheet_name}' not found.")
 
-        if params.formula not in _FORMULAS:
-            return (
-                f"Error: Unknown formula '{params.formula}'. "
-                f"Use one of: {', '.join(sorted(_FORMULAS))}."
+    _check_formula(params.formula)
+    if params.formula not in _FORMULAS:
+        raise ToolFailure(
+            f"Unknown formula '{params.formula}'. "
+            f"Use one of: {', '.join(sorted(_FORMULAS))}."
+        )
+    if params.formula == "custom" and params.custom_value is None:
+        raise ToolFailure("Formula 'custom' needs custom_value.")
+    for value, allowed, name in (
+        (params.scope, _SCOPES, "scope"),
+        (params.label_type, _LABEL_TYPES, "label_type"),
+    ):
+        if value not in allowed:
+            raise ToolFailure(
+                f"Unknown {name} '{value}'. Use one of: {', '.join(sorted(allowed))}."
             )
-        if params.formula == "custom" and params.custom_value is None:
-            return "Error: Formula 'custom' needs custom_value."
-        for value, allowed, name in (
-            (params.scope, _SCOPES, "scope"),
-            (params.label_type, _LABEL_TYPES, "label_type"),
-        ):
-            if value not in allowed:
-                return (
-                    f"Error: Unknown {name} '{value}'. "
-                    f"Use one of: {', '.join(sorted(allowed))}."
-                )
-        try:
-            for colour in (params.line_color, params.fill_above, params.fill_below):
-                if colour:
-                    _check_color(colour, alpha=True)
-        except (ValueError, ToolFailure) as e:
-            return f"Error: {e}"
+    for colour in (params.line_color, params.fill_above, params.fill_below):
+        if colour:
+            _check_color(colour, alpha=True)
 
-        table = ws.find(".//table")
-        if table is None:
-            return "Error: No table element."
+    table = ws.find(".//table")
+    if table is None:
+        raise ToolFailure("No table element.")
 
-        ds, ds_name = _find_ws_datasource(root, ws, params.datasource_name)
-        info = _resolve_field_full(params.axis_field, ds, ds_name)
-        if info is None:
-            return f"Error: Field '{params.axis_field}' not found."
-        ref = info["qualified_ref"]
+    ds, ds_name = _find_ws_datasource(root, ws, params.datasource_name)
+    info = _resolve_field_full(params.axis_field, ds, ds_name)
+    if info is None:
+        raise ToolFailure(f"Field '{params.axis_field}' not found.")
+    ref = info["qualified_ref"]
 
-        panes = table.findall(".//pane")
-        if not panes:
-            return f"Error: Worksheet '{params.worksheet_name}' has no pane."
-        pane = next(
-            (p for p in panes if ref in (p.get("x-axis-name"), p.get("y-axis-name"))),
-            panes[0],
+    panes = table.findall(".//pane")
+    if not panes:
+        raise ToolFailure(f"Worksheet '{params.worksheet_name}' has no pane.")
+    pane = next(
+        (p for p in panes if ref in (p.get("x-axis-name"), p.get("y-axis-name"))),
+        panes[0],
+    )
+
+    existing = list(ws.iter("reference-line"))
+    ids = {line.get("id") for line in existing}
+    n = 0
+    while f"refline{n}" in ids:
+        n += 1
+    ref_id = f"refline{n}"
+    # One above the highest, so a removed line never leaves a z-order to repeat.
+    z_order = 1 + max(
+        (
+            int(z)
+            for line in pane.iter("reference-line")
+            if (z := line.get("z-order", "")).isdigit()
+        ),
+        default=0,
+    )
+
+    rl = etree.Element("reference-line")
+    rl.set("id", ref_id)
+    rl.set("axis-column", ref)
+    rl.set("value-column", ref)
+    rl.set("scope", params.scope)
+    rl.set("label-type", params.label_type)
+    rl.set("z-order", str(z_order))
+    if params.formula == "custom":
+        rl.set("formula", "constant")
+        rl.set("value", str(params.custom_value))
+    else:
+        rl.set("formula", params.formula)
+    rl.set("enable-instant-analytics", "true")
+
+    if params.label_text:
+        rl.set("label", params.label_text)
+        rl.set("label-type", "custom")
+
+    formats = [
+        (attr, colour)
+        for attr, colour in (
+            ("stroke-color", params.line_color),
+            ("fill-above", params.fill_above),
+            ("fill-below", params.fill_below),
         )
+        if colour
+    ]
+    for attr, _ in formats:
+        if attr != "stroke-color":
+            rl.set(attr, "true")
 
-        existing = list(ws.iter("reference-line"))
-        ids = {line.get("id") for line in existing}
-        n = 0
-        while f"refline{n}" in ids:
-            n += 1
-        ref_id = f"refline{n}"
-        # One above the highest, so a removed line never leaves a z-order to repeat.
-        z_order = 1 + max(
-            (
-                int(z)
-                for line in pane.iter("reference-line")
-                if (z := line.get("z-order", "")).isdigit()
-            ),
-            default=0,
-        )
+    after = next((child for child in pane if child.tag in _AFTER_REFERENCE_LINES), None)
+    if after is not None:
+        after.addprevious(rl)
+    else:
+        pane.append(rl)
 
-        rl = etree.Element("reference-line")
-        rl.set("id", ref_id)
-        rl.set("axis-column", ref)
-        rl.set("value-column", ref)
-        rl.set("scope", params.scope)
-        rl.set("label-type", params.label_type)
-        rl.set("z-order", str(z_order))
-        if params.formula == "custom":
-            rl.set("formula", "constant")
-            rl.set("value", str(params.custom_value))
-        else:
-            rl.set("formula", params.formula)
-        rl.set("enable-instant-analytics", "true")
+    if formats:
+        rule = _table_style_rule(table, "refline")
+        for attr, colour in formats:
+            etree.SubElement(rule, "format", attr=attr, id=ref_id, value=colour)
 
-        if params.label_text:
-            rl.set("label", params.label_text)
-            rl.set("label-type", "custom")
+    _store_workbook(params.filepath, tree)
 
-        formats = [
-            (attr, colour)
-            for attr, colour in (
-                ("stroke-color", params.line_color),
-                ("fill-above", params.fill_above),
-                ("fill-below", params.fill_below),
-            )
-            if colour
-        ]
-        for attr, _ in formats:
-            if attr != "stroke-color":
-                rl.set(attr, "true")
-
-        after = next(
-            (child for child in pane if child.tag in _AFTER_REFERENCE_LINES), None
-        )
-        if after is not None:
-            after.addprevious(rl)
-        else:
-            pane.append(rl)
-
-        if formats:
-            rule = _table_style_rule(table, "refline")
-            for attr, colour in formats:
-                etree.SubElement(rule, "format", attr=attr, id=ref_id, value=colour)
-
-        _store_workbook(params.filepath, tree)
-
-        return (
-            f"✅ Added reference line to **{params.worksheet_name}**\n\n"
-            f"**Axis:** {params.axis_field}\n"
-            f"**Formula:** {params.formula}\n"
-            f"**Scope:** {params.scope}\n"
-            f"**ID:** {ref_id}\n\n"
-            f"**Important:** Call `tableau_save_workbook` to persist this change."
-        )
-    except Exception as e:
-        return f"Error: {type(e).__name__}: {e}"
+    return (
+        f"✅ Added reference line to **{params.worksheet_name}**\n\n"
+        f"**Axis:** {params.axis_field}\n"
+        f"**Formula:** {params.formula}\n"
+        f"**Scope:** {params.scope}\n"
+        f"**ID:** {ref_id}\n\n"
+        f"**Important:** Call `tableau_save_workbook` to persist this change."
+    )
 
 
 class RemoveReferenceLineInput(BaseModel):
@@ -242,49 +239,50 @@ async def tableau_remove_reference_line(params: RemoveReferenceLineInput) -> str
     """Remove reference lines from a worksheet.
 
     Returns:
-        Markdown confirmation, or a one-line message when nothing was found or on error.
+        Markdown confirmation.
+
+    Raises:
+        ToolFailure: If the worksheet is missing or no reference line matches; the
+            message says why.
     """
-    try:
-        tree = _parse_workbook_for_edit(params.filepath)
-        root = tree.getroot()
+    tree = _parse_workbook_for_edit(params.filepath)
+    root = tree.getroot()
 
-        ws = None
-        for w in root.findall(".//worksheet"):
-            if w.get("name") == params.worksheet_name:
-                ws = w
-                break
-        if ws is None:
-            return f"Error: Worksheet '{params.worksheet_name}' not found."
+    ws = None
+    for w in root.findall(".//worksheet"):
+        if w.get("name") == params.worksheet_name:
+            ws = w
+            break
+    if ws is None:
+        raise ToolFailure(f"Worksheet '{params.worksheet_name}' not found.")
 
-        removed_ids: set[str] = set()
-        removed = 0
-        for rl in ws.findall(".//reference-line"):
-            if params.refline_id is None or rl.get("id") == params.refline_id:
-                parent = rl.getparent()
-                if parent is not None:
-                    parent.remove(rl)
-                rl_id = rl.get("id")
-                if rl_id is not None:
-                    removed_ids.add(rl_id)
-                removed += 1
+    removed_ids: set[str] = set()
+    removed = 0
+    for rl in ws.findall(".//reference-line"):
+        if params.refline_id is None or rl.get("id") == params.refline_id:
+            parent = rl.getparent()
+            if parent is not None:
+                parent.remove(rl)
+            rl_id = rl.get("id")
+            if rl_id is not None:
+                removed_ids.add(rl_id)
+            removed += 1
 
-        if removed == 0:
-            return "No reference lines found to remove."
+    if removed == 0:
+        raise ToolFailure("No reference lines found to remove.")
 
-        # Line formats sit in <table><style>, or in <worksheet><style> from older versions.
-        for fmt in ws.findall(".//style-rule[@element='refline']/format"):
-            if fmt.get("id") in removed_ids:
-                rule = fmt.getparent()
-                if rule is not None:
-                    rule.remove(fmt)
+    # Line formats sit in <table><style>, or in <worksheet><style> from older versions.
+    for fmt in ws.findall(".//style-rule[@element='refline']/format"):
+        if fmt.get("id") in removed_ids:
+            rule = fmt.getparent()
+            if rule is not None:
+                rule.remove(fmt)
 
-        _store_workbook(params.filepath, tree)
-        return (
-            f"✅ Removed {removed} reference line(s) from **{params.worksheet_name}**\n\n"
-            f"**Important:** Call `tableau_save_workbook` to persist this change."
-        )
-    except Exception as e:
-        return f"Error: {type(e).__name__}: {e}"
+    _store_workbook(params.filepath, tree)
+    return (
+        f"✅ Removed {removed} reference line(s) from **{params.worksheet_name}**\n\n"
+        f"**Important:** Call `tableau_save_workbook` to persist this change."
+    )
 
 
 class AddAnnotationInput(BaseModel):
@@ -319,60 +317,56 @@ async def tableau_add_annotation(params: AddAnnotationInput) -> str:
     Point and mark annotations need a target mark, which this tool can't set.
 
     Returns:
-        Markdown confirmation, or a one-line error message.
+        Markdown confirmation.
+
+    Raises:
+        ToolFailure: If the type or font is invalid or the worksheet or its table is
+            missing; the message says why.
     """
-    try:
-        if params.annotation_type != "area":
-            return (
-                f"Error: Annotation type '{params.annotation_type}' needs a target "
-                "mark, which this tool can't set; use 'area'."
-            )
-        try:
-            _check_font(params.font_size, params.font_color)
-        except (ValueError, ToolFailure) as e:
-            return f"Error: {e}"
-
-        tree = _parse_workbook_for_edit(params.filepath)
-        root = tree.getroot()
-
-        ws = None
-        for w in root.findall(".//worksheet"):
-            if w.get("name") == params.worksheet_name:
-                ws = w
-                break
-        if ws is None:
-            return f"Error: Worksheet '{params.worksheet_name}' not found."
-
-        table = ws.find(".//table")
-        if table is None:
-            return "Error: No table element."
-
-        annotations = table.find("annotations")
-        if annotations is None:
-            annotations = _insert_in_order(table, "annotations", _TABLE_ORDER)
-
-        used = {
-            int(i) for a in ws.iter("annotation") if (i := a.get("id", "")).isdigit()
-        }
-        anno_id = min(set(range(len(used) + 1)) - used)
-        anno = etree.SubElement(
-            annotations, "annotation", {"class": "area", "id": str(anno_id)}
+    if params.annotation_type != "area":
+        raise ToolFailure(
+            f"Annotation type '{params.annotation_type}' needs a target "
+            "mark, which this tool can't set; use 'area'."
         )
-        _add_formatted_text(anno, params.text, params.font_size, params.font_color)
-        etree.SubElement(
-            anno,
-            "text",
-            x=str(0.5 if params.x is None else params.x),
-            y=str(0.5 if params.y is None else params.y),
-        )
+    _check_font(params.font_size, params.font_color)
 
-        _store_workbook(params.filepath, tree)
-        return (
-            f'✅ Added **{params.annotation_type}** annotation on **{params.worksheet_name}**: "{params.text}"\n\n'
-            f"**Important:** Call `tableau_save_workbook` to persist."
-        )
-    except Exception as e:
-        return f"Error: {type(e).__name__}: {e}"
+    tree = _parse_workbook_for_edit(params.filepath)
+    root = tree.getroot()
+
+    ws = None
+    for w in root.findall(".//worksheet"):
+        if w.get("name") == params.worksheet_name:
+            ws = w
+            break
+    if ws is None:
+        raise ToolFailure(f"Worksheet '{params.worksheet_name}' not found.")
+
+    table = ws.find(".//table")
+    if table is None:
+        raise ToolFailure("No table element.")
+
+    annotations = table.find("annotations")
+    if annotations is None:
+        annotations = _insert_in_order(table, "annotations", _TABLE_ORDER)
+
+    used = {int(i) for a in ws.iter("annotation") if (i := a.get("id", "")).isdigit()}
+    anno_id = min(set(range(len(used) + 1)) - used)
+    anno = etree.SubElement(
+        annotations, "annotation", {"class": "area", "id": str(anno_id)}
+    )
+    _add_formatted_text(anno, params.text, params.font_size, params.font_color)
+    etree.SubElement(
+        anno,
+        "text",
+        x=str(0.5 if params.x is None else params.x),
+        y=str(0.5 if params.y is None else params.y),
+    )
+
+    _store_workbook(params.filepath, tree)
+    return (
+        f'✅ Added **{params.annotation_type}** annotation on **{params.worksheet_name}**: "{params.text}"\n\n'
+        f"**Important:** Call `tableau_save_workbook` to persist."
+    )
 
 
 class RemoveAnnotationInput(BaseModel):
@@ -393,47 +387,48 @@ async def tableau_remove_annotation(params: RemoveAnnotationInput) -> str:
     """Remove annotations from a worksheet.
 
     Returns:
-        Markdown confirmation, or a one-line message when nothing matched or on error.
+        Markdown confirmation.
+
+    Raises:
+        ToolFailure: If the worksheet is missing or no annotation matches; the
+            message says why.
     """
-    try:
-        tree = _parse_workbook_for_edit(params.filepath)
-        root = tree.getroot()
+    tree = _parse_workbook_for_edit(params.filepath)
+    root = tree.getroot()
 
-        ws = None
-        for w in root.findall(".//worksheet"):
-            if w.get("name") == params.worksheet_name:
-                ws = w
-                break
-        if ws is None:
-            return f"Error: Worksheet '{params.worksheet_name}' not found."
+    ws = None
+    for w in root.findall(".//worksheet"):
+        if w.get("name") == params.worksheet_name:
+            ws = w
+            break
+    if ws is None:
+        raise ToolFailure(f"Worksheet '{params.worksheet_name}' not found.")
 
-        removed = 0
-        for annotations in ws.findall(".//annotations"):
-            for anno in list(annotations.findall("annotation")):
-                if params.text_match:
-                    text_parts = [r.text or "" for r in anno.findall(".//run")]
-                    full_text = "".join(text_parts)
-                    if params.text_match.lower() in full_text.lower():
-                        annotations.remove(anno)
-                        removed += 1
-                else:
+    removed = 0
+    for annotations in ws.findall(".//annotations"):
+        for anno in list(annotations.findall("annotation")):
+            if params.text_match:
+                text_parts = [r.text or "" for r in anno.findall(".//run")]
+                full_text = "".join(text_parts)
+                if params.text_match.lower() in full_text.lower():
                     annotations.remove(anno)
                     removed += 1
-            # The schema has no empty <annotations>.
-            parent = annotations.getparent()
-            if annotations.find("annotation") is None and parent is not None:
-                parent.remove(annotations)
+            else:
+                annotations.remove(anno)
+                removed += 1
+        # The schema has no empty <annotations>.
+        parent = annotations.getparent()
+        if annotations.find("annotation") is None and parent is not None:
+            parent.remove(annotations)
 
-        if removed == 0:
-            return "No matching annotations found."
+    if removed == 0:
+        raise ToolFailure("No matching annotations found.")
 
-        _store_workbook(params.filepath, tree)
-        return (
-            f"✅ Removed {removed} annotation(s) from **{params.worksheet_name}**\n\n"
-            f"**Important:** Call `tableau_save_workbook` to persist."
-        )
-    except Exception as e:
-        return f"Error: {type(e).__name__}: {e}"
+    _store_workbook(params.filepath, tree)
+    return (
+        f"✅ Removed {removed} annotation(s) from **{params.worksheet_name}**\n\n"
+        f"**Important:** Call `tableau_save_workbook` to persist."
+    )
 
 
 class AddTotalsInput(BaseModel):
@@ -467,47 +462,47 @@ async def tableau_add_totals(params: AddTotalsInput) -> str:
     shelf is created at its place in the table only to set a total.
 
     Returns:
-        Markdown summary of the row and column totals, or a one-line error message.
+        Markdown summary of the row and column totals, or a note that there were no
+        totals to remove.
+
+    Raises:
+        ToolFailure: If the worksheet or its table is missing; the message says why.
     """
-    try:
-        tree = _parse_workbook_for_edit(params.filepath)
-        root = tree.getroot()
+    tree = _parse_workbook_for_edit(params.filepath)
+    root = tree.getroot()
 
-        ws = None
-        for w in root.findall(".//worksheet"):
-            if w.get("name") == params.worksheet_name:
-                ws = w
-                break
-        if ws is None:
-            return f"Error: Worksheet '{params.worksheet_name}' not found."
+    ws = None
+    for w in root.findall(".//worksheet"):
+        if w.get("name") == params.worksheet_name:
+            ws = w
+            break
+    if ws is None:
+        raise ToolFailure(f"Worksheet '{params.worksheet_name}' not found.")
 
-        table = ws.find("table")
-        if table is None:
-            return f"Error: Worksheet '{params.worksheet_name}' has no <table> object."
+    table = ws.find("table")
+    if table is None:
+        raise ToolFailure(f"Worksheet '{params.worksheet_name}' has no <table> object.")
 
-        removed = False
-        for tag, on in (("cols", params.row_totals), ("rows", params.col_totals)):
-            shelf = table.find(tag)
-            if shelf is None:
-                if not on:
-                    continue
-                shelf = _insert_in_order(table, tag, _TABLE_ORDER)
-            if on:
-                shelf.set("total", "true")
-            elif shelf.get("total") is not None:
-                del shelf.attrib["total"]
-                removed = True
+    removed = False
+    for tag, on in (("cols", params.row_totals), ("rows", params.col_totals)):
+        shelf = table.find(tag)
+        if shelf is None:
+            if not on:
+                continue
+            shelf = _insert_in_order(table, tag, _TABLE_ORDER)
+        if on:
+            shelf.set("total", "true")
+        elif shelf.get("total") is not None:
+            del shelf.attrib["total"]
+            removed = True
 
-        if not (params.row_totals or params.col_totals or removed):
-            return f"No grand totals to remove on '{params.worksheet_name}'."
+    if not (params.row_totals or params.col_totals or removed):
+        return f"No grand totals to remove on '{params.worksheet_name}'."
 
-        _store_workbook(params.filepath, tree)
-        return (
-            f"Successfully added Grand Totals to '{params.worksheet_name}'.\n\n"
-            f"- **Rows:** {params.row_totals}\n"
-            f"- **Cols:** {params.col_totals}\n\n"
-            f"**Important:** Call `tableau_save_workbook` to persist."
-        )
-
-    except Exception as e:
-        return f"Error adding grand totals: {type(e).__name__}: {e}"
+    _store_workbook(params.filepath, tree)
+    return (
+        f"Successfully added Grand Totals to '{params.worksheet_name}'.\n\n"
+        f"- **Rows:** {params.row_totals}\n"
+        f"- **Cols:** {params.col_totals}\n\n"
+        f"**Important:** Call `tableau_save_workbook` to persist."
+    )

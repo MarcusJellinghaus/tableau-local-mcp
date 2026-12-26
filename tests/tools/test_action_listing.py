@@ -474,9 +474,8 @@ def test_analyze_unknown_name_is_an_error(action_workbook: Path, field: str) -> 
     params = AnalyzeVisualsInput.model_validate(
         {"filepath": str(action_workbook), field: "Nope"}
     )
-    reply = asyncio.run(tableau_analyze_visuals(params))
-    assert reply.startswith("Error: "), reply
-    assert "'Nope' not found" in reply
+    with pytest.raises(ToolFailure, match="'Nope' not found"):
+        asyncio.run(tableau_analyze_visuals(params))
 
 
 @pytest.mark.parametrize(

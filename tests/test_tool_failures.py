@@ -22,12 +22,6 @@ from tableau_local_mcp.tools import hyper
 
 PACKAGE = Path(tableau_local_mcp.__file__).parent
 
-# Tool modules not yet converted to ToolFailure; each module step deletes its entries.
-_NOT_CONVERTED: set[str] = {
-    "analysis_visuals",
-    "annotations",
-}
-
 # (module, tool name, arguments without filepath, part of the expected message)
 CLIENT_CASES: list[tuple[str, str, dict[str, Any], str]] = [
     (
@@ -191,21 +185,24 @@ CLIENT_CASES: list[tuple[str, str, dict[str, Any], str]] = [
         {"worksheet_name": "Nope"},
         "not found",
     ),
+    (
+        "annotations",
+        "tableau_remove_reference_line",
+        {"worksheet_name": "Nope"},
+        "not found",
+    ),
+    (
+        "analysis_visuals",
+        "tableau_analyze_visuals",
+        {"dashboard_name": "Nope"},
+        "not found",
+    ),
 ]
-
-
-def _scanned_files() -> list[Path]:
-    """Every .py file of the package, except tool modules still in `_NOT_CONVERTED`."""
-    return [
-        path
-        for path in sorted(PACKAGE.rglob("*.py"))
-        if not (path.parent.name == "tools" and path.stem in _NOT_CONVERTED)
-    ]
 
 
 SCANNED = [
     pytest.param(path, id=path.relative_to(PACKAGE).as_posix())
-    for path in _scanned_files()
+    for path in sorted(PACKAGE.rglob("*.py"))
 ]
 
 
@@ -297,7 +294,7 @@ def _text(result: CallToolResult) -> str:
 def test_failure_reaches_client_as_error(
     twb_path: Path, module: str, tool: str, args: dict[str, Any], expected: str
 ) -> None:
-    """A failing call of each converted module reaches the client with `isError` set."""
+    """A failing call of each tool module reaches the client with `isError` set."""
     del module
     if tool == "tableau_query_hyper":
         hyper.enable_query_tool()
@@ -314,8 +311,8 @@ def test_failure_reaches_client_as_error(
     assert expected in _text(result)
 
 
-def test_every_converted_module_has_a_client_case() -> None:
-    converted = {
+def test_every_tool_module_has_a_client_case() -> None:
+    modules = {
         info.name for info in pkgutil.iter_modules(tableau_local_mcp.tools.__path__)
-    } - _NOT_CONVERTED
-    assert converted <= {row[0] for row in CLIENT_CASES}
+    }
+    assert modules <= {row[0] for row in CLIENT_CASES}

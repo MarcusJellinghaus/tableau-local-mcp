@@ -7,16 +7,19 @@ from typing import Any
 
 import pytest
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.annotations import (
     AddAnnotationInput,
     AddReferenceLineInput,
     AddTotalsInput,
+    RemoveAnnotationInput,
     RemoveReferenceLineInput,
     tableau_add_annotation,
     tableau_add_reference_line,
     tableau_add_totals,
+    tableau_remove_annotation,
     tableau_remove_reference_line,
 )
 from tableau_local_mcp.workbook_io import _check_path
@@ -172,8 +175,8 @@ def test_errors_change_nothing(
     if prepare is not None:
         prepare(workbook)
     before = _dump(workbook)
-    reply = _add(workbook, **{"line_color": "#ff0000", **kwargs})
-    assert reply.startswith("Error: ")
+    with pytest.raises(ToolFailure):
+        _add(workbook, **{"line_color": "#ff0000", **kwargs})
     assert _dump(workbook) == before
 
 
@@ -182,18 +185,18 @@ def test_errors_change_nothing(
     [
         pytest.param(
             {"scope": "table"},
-            "Error: Unknown scope 'table'. Use one of: per-cell, per-pane, per-table.",
+            "Unknown scope 'table'. Use one of: per-cell, per-pane, per-table.",
             id="scope",
         ),
         pytest.param(
             {"label_type": "label"},
-            "Error: Unknown label_type 'label'. "
+            "Unknown label_type 'label'. "
             "Use one of: automatic, computation, custom, none, value.",
             id="label-type",
         ),
         pytest.param(
             {"line_color": "red"},
-            "Error: Color 'red' must be #RRGGBB or #AARRGGBB, such as '#FF0000'.",
+            "Color 'red' must be #RRGGBB or #AARRGGBB, such as '#FF0000'.",
             id="colour",
         ),
     ],
@@ -201,14 +204,35 @@ def test_errors_change_nothing(
 def test_error_names_the_accepted_values(
     workbook: Path, kwargs: dict[str, Any], message: str
 ) -> None:
-    assert _add(workbook, **kwargs) == message
+    with pytest.raises(ToolFailure) as caught:
+        _add(workbook, **kwargs)
+    assert str(caught.value) == message
+
+
+def test_formula_with_a_control_character_is_refused(workbook: Path) -> None:
+    before = _dump(workbook)
+    with pytest.raises(ToolFailure, match=r"\\u0008"):
+        _add(workbook, formula="average\b")
+    assert _dump(workbook) == before
+
+
+def test_remove_without_lines_fails(workbook: Path) -> None:
+    with pytest.raises(ToolFailure, match=r"^No reference lines found to remove\.$"):
+        _remove(workbook)
+
+
+def test_remove_unknown_line_id_fails(workbook: Path) -> None:
+    _add(workbook)
+    before = _dump(workbook)
+    with pytest.raises(ToolFailure, match=r"^No reference lines found to remove\.$"):
+        _remove(workbook, "refline9")
+    assert _dump(workbook) == before
 
 
 def test_transparent_fill_is_accepted(
     workbook: Path, schema_errors: Callable[[Path], list[str]]
 ) -> None:
-    reply = _add(workbook, fill_above="#00000000")
-    assert not reply.startswith("Error"), reply
+    _add(workbook, fill_above="#00000000")
     formats = [(f.get("attr"), f.get("value")) for f in _refline_formats(workbook)]
     assert formats == [("fill-above", "#00000000")]
     assert schema_errors(workbook) == []
@@ -296,16 +320,50 @@ def test_annotation_errors_change_nothing(
 ) -> None:
     _annotate(workbook)
     before = _dump(workbook)
-    reply = _annotate(workbook, **kwargs)
-    assert reply.startswith("Error: ")
+    with pytest.raises(ToolFailure):
+        _annotate(workbook, **kwargs)
     assert _dump(workbook) == before
 
 
 def test_point_annotation_error_names_area(workbook: Path) -> None:
-    assert _annotate(workbook, annotation_type="point") == (
-        "Error: Annotation type 'point' needs a target mark, which this tool can't "
+    with pytest.raises(ToolFailure) as caught:
+        _annotate(workbook, annotation_type="point")
+    assert str(caught.value) == (
+        "Annotation type 'point' needs a target mark, which this tool can't "
         "set; use 'area'."
     )
+
+
+def _remove_annotation(path: Path, text_match: str | None = None) -> str:
+    params = RemoveAnnotationInput.model_validate(
+        {"filepath": str(path), "worksheet_name": "Sheet 1", "text_match": text_match}
+    )
+    reply: str = asyncio.run(tableau_remove_annotation(params))
+    return reply
+
+
+def test_remove_annotation_removes_the_match(workbook: Path) -> None:
+    _annotate(workbook)
+    assert "Removed 1 annotation(s)" in _remove_annotation(workbook, "peak")
+    assert _table(workbook).find("annotations") is None
+
+
+@pytest.mark.parametrize(
+    ("annotate", "text_match"),
+    [
+        pytest.param(False, None, id="none-there"),
+        pytest.param(True, "Valley", id="no-match"),
+    ],
+)
+def test_remove_annotation_without_match_fails(
+    workbook: Path, annotate: bool, text_match: str | None
+) -> None:
+    if annotate:
+        _annotate(workbook)
+    before = _dump(workbook)
+    with pytest.raises(ToolFailure, match=r"^No matching annotations found\.$"):
+        _remove_annotation(workbook, text_match)
+    assert _dump(workbook) == before
 
 
 def _totals(path: Path, **kwargs: Any) -> str:
@@ -317,7 +375,7 @@ def _totals(path: Path, **kwargs: Any) -> str:
 
 
 def test_both_totals_false_leaves_no_subtotals(workbook: Path) -> None:
-    assert not _totals(workbook, row_totals=True, col_totals=True).startswith("Error")
+    _totals(workbook, row_totals=True, col_totals=True)
     reply = _totals(workbook)
     assert reply.startswith("Successfully added Grand Totals"), reply
     table = _table(workbook)

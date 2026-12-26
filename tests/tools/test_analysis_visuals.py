@@ -4,6 +4,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp.tools.analysis_visuals import (
@@ -190,7 +191,7 @@ def test_reports_both_grand_totals(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     path = write_twb(BASE_TWB)
-    reply = run_tool(
+    run_tool(
         tableau_add_totals,
         AddTotalsInput,
         filepath=str(path),
@@ -198,7 +199,6 @@ def test_reports_both_grand_totals(
         row_totals=True,
         col_totals=True,
     )
-    assert not reply.startswith("Error"), reply
 
     reply = run_tool(
         tableau_analyze_visuals,
@@ -228,3 +228,32 @@ def test_two_panes_without_fold_are_separate_axes(
 
     assert "**Multiple panes (separate axes)**" in reply, reply
     assert "Dual Axis" not in reply
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "message"),
+    [
+        pytest.param(
+            {"worksheet_name": "Nope"},
+            "Worksheet 'Nope' not found. Available: Sheet 1",
+            id="worksheet",
+        ),
+        pytest.param(
+            {"dashboard_name": "Nope"},
+            "Dashboard 'Nope' not found. Available: ",
+            id="dashboard",
+        ),
+    ],
+)
+def test_unknown_sheet_fails_and_names_the_available_ones(
+    write_twb: Callable[[str], Path],
+    run_tool: Callable[..., str],
+    kwargs: dict[str, str],
+    message: str,
+) -> None:
+    path = write_twb(_TWB)
+    with pytest.raises(ToolFailure) as caught:
+        run_tool(
+            tableau_analyze_visuals, AnalyzeVisualsInput, filepath=str(path), **kwargs
+        )
+    assert str(caught.value) == message
