@@ -4,7 +4,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-from schema_cases.schema_case import BASE_TWB
+from schema_cases.schema_case import BASE_TWB, COPIES_TWB
 
 from tableau_local_mcp.tools import actions, field_dependencies, groups_bins
 
@@ -146,3 +146,19 @@ def test_lists_group_of_the_field(
 
     assert "## Referenced in Calculated Fields" in reply, reply
     assert "- **Areas** (Sales)" in reply, reply
+
+
+def test_field_dependencies_lists_copied_formula_under_owner(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    path = write_twb(COPIES_TWB)
+
+    reply = run_tool(
+        field_dependencies.tableau_get_field_dependencies,
+        field_dependencies.FieldDependenciesInput,
+        filepath=str(path),
+        field_name="Target",
+    )
+
+    assert "- **Goal** (Targets)" in reply, reply
+    assert "- **Goal** (Sales)" not in reply, reply
