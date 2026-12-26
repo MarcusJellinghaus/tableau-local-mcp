@@ -5,6 +5,8 @@ from typing import Any
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
+from tableau_local_mcp.formula_text import _escape_name, _unbracket
+
 
 def _find_datasource(
     tree: etree._ElementTree, datasource_name: str | None
@@ -95,17 +97,6 @@ def _own_columns(ds: etree._Element) -> list[etree._Element]:
     ]
 
 
-def _unbracket(name: str) -> str:
-    """Remove one outer bracket pair from a column name and unescape its ``]]``.
-
-    Returns:
-        ``[Size [cm]]]`` as ``Size [cm]``; a name without outer brackets unchanged.
-    """
-    if len(name) >= 2 and name[0] == "[" and name[-1] == "]":
-        return name[1:-1].replace("]]", "]")
-    return name
-
-
 def _dimension_type(datatype: str) -> str:
     """Return the type Tableau gives a dimension of this datatype.
 
@@ -127,7 +118,7 @@ def _field_column(raw: etree._Element) -> etree._Element:
     measure = datatype in ("real", "integer")
     role = "measure" if measure else "dimension"
     col_type = "quantitative" if measure else _dimension_type(datatype)
-    name = "[" + raw.get("name", "").replace("]", "]]") + "]"
+    name = _escape_name(raw.get("name", ""))
     attrib = {"datatype": datatype, "name": name, "role": role, "type": col_type}
     return etree.Element("column", attrib)
 

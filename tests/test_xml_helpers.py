@@ -29,7 +29,6 @@ from tableau_local_mcp.xml_helpers import (
     _find_ws_datasource,
     _ref_matches_field,
     _resolve_field_full,
-    _unbracket,
 )
 
 
@@ -315,19 +314,6 @@ def test_find_column_in_ds_prefers_nested_column_with_role_over_raw() -> None:
 def test_find_column_in_ds_blank_name_is_none(ignore_case: bool) -> None:
     ds = etree.fromstring(_RAW_AMOUNT_DS)
     assert _find_column_in_ds(ds, "", ignore_case=ignore_case) is None
-
-
-@pytest.mark.parametrize(
-    ("name", "expected"),
-    [
-        ("[[x]]]", "[x]"),
-        ("[Size [cm]]]", "Size [cm]"),
-        ("[Amount]", "Amount"),
-        ("Amount", "Amount"),
-    ],
-)
-def test_unbracket(name: str, expected: str) -> None:
-    assert _unbracket(name) == expected
 
 
 def test_find_column_in_ds_name_with_bracket() -> None:

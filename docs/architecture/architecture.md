@@ -32,11 +32,15 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   `<datasource-dependencies>`, without story-point deltas), `_field_candidates` (the search order
   of the field lookups: columns with a role, then the raw connection columns), `_field_column` (a
   complete column, role and type from the datatype, for a raw connection column),
-  `_dimension_type` (the type of a dimension from its datatype), `_unbracket` (a column name
-  without one outer bracket pair, `]]` as `]`), the field lookups `_resolve_field_full` and
-  `_find_column_in_ds` (both return such a new, detached column for a raw match and never change
-  the datasource), the field matcher `_ref_matches_field` and the sheet name check
-  `_check_sheet_name`
+  `_dimension_type` (the type of a dimension from its datatype), the field lookups
+  `_resolve_field_full` and `_find_column_in_ds` (both return such a new, detached column for a
+  raw match and never change the datasource), the field matcher `_ref_matches_field` and the
+  sheet name check `_check_sheet_name`
+- `formula_text.py`: formula text only, imports nothing from the package: `_split_formula` (one
+  regex cuts a formula into code, strings, comments and reference chains; an unclosed bracket,
+  quote or comment raises `ToolFailure`), `_chain_names`, `_is_name_chain`, `_escape_name` (a name
+  in brackets, `]` as `]]`) and `_unbracket` (a column name without one outer bracket pair, `]]`
+  as `]`)
 - `value_keys.py`: write and compare values as Tableau writes them in alias keys and set members
 - `field_columns.py`: `_editable_column`, the column the seven field property tools (hide,
   description, default aggregation, role, geographic role, alias, default format) write on; for a
@@ -74,7 +78,7 @@ Imports run one way: `server` → `tools` → core modules, `hyper_engine` → `
 `xml_helpers`, `action_xml` → `xml_helpers`, `action_describe` → `action_xml`, `worksheet_xml` →
 `xml_helpers`, `set_xml` → `xml_helpers` and `value_keys`, `field_columns` → `xml_helpers`,
 `dashboard_xml`, `dashboard_layout_xml`, `action_xml`, `worksheet_xml` and `field_columns` →
-`xml_order`.
+`xml_order`, `xml_helpers` → `formula_text`.
 Tool modules don't import `server` or each other. No core module imports `server` or `tools`.
 import-linter enforces these rules (`.importlinter`).
 

@@ -13,6 +13,7 @@ from tableau_local_mcp.datasource_info import (
     _real_connections,
     _shown_value,
 )
+from tableau_local_mcp.formula_text import _unbracket
 from tableau_local_mcp.models_common import (
     DatasourceSelector,
     ReadWorkbookInput,
@@ -29,7 +30,6 @@ from tableau_local_mcp.xml_helpers import (
     _field_candidates,
     _field_column,
     _find_datasource,
-    _unbracket,
 )
 
 
