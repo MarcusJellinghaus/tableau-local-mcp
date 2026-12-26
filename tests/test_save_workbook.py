@@ -16,7 +16,7 @@ import pytest
 from conftest import MINIMAL_TWB
 from lxml import etree
 
-from tableau_local_mcp import state, workbook_io
+from tableau_local_mcp import state, twb_writer, workbook_io
 from tableau_local_mcp.tools import calc_fields, workbook
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -159,6 +159,8 @@ def test_twbx_save_without_backup_keeps_users_tmp_save_file(
         ("twbx_path", "build"),
         ("twb_path", "backup"),
         ("twbx_path", "backup"),
+        ("twb_path", "content"),
+        ("twbx_path", "content"),
     ],
 )
 def test_failed_save_keeps_original_and_edits(
@@ -191,6 +193,15 @@ def test_failed_save_keeps_original_and_edits(
             raise OSError("disk full")
 
         monkeypatch.setattr(shutil, "copy2", _fail_copy)
+    elif trigger == "content":
+        real_serialize = twb_writer.serialize
+
+        def _changed_serialize(tree: etree._ElementTree, newline: str) -> bytes:
+            return real_serialize(tree, newline).replace(
+                b"[Amount] * 2", b"[Amount] * 3"
+            )
+
+        monkeypatch.setattr(twb_writer, "serialize", _changed_serialize)
 
     assert _save(path).startswith("Error")
     assert path.read_bytes() == original

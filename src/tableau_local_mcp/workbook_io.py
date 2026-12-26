@@ -15,7 +15,7 @@ from lxml import etree
 from mcp_coder_utils.fs import normalize_path
 
 from tableau_local_mcp.state import FileStamp, context
-from tableau_local_mcp.twb_writer import xml_parser
+from tableau_local_mcp.twb_writer import workbook_bytes, xml_parser
 
 
 def _check_path(filepath: str) -> str:
@@ -209,8 +209,8 @@ def _save_workbook_to_disk(filepath: str, create_backup: bool) -> str | None:
         The backup path, or None when `create_backup` is False.
 
     Raises:
-        ValueError: No edits in memory, changed on disk, read-only target, or the replace failed;
-            the message is the user-facing text.
+        ValueError: No edits in memory, changed on disk, read-only target, failed content check,
+            or the replace failed; the message is the user-facing text.
     """
     tree = context.workbooks.get(filepath)
     if tree is None:
@@ -226,6 +226,9 @@ def _save_workbook_to_disk(filepath: str, create_backup: bool) -> str | None:
             f"'{filepath}' is read-only. Nothing was written and the edits are still "
             "in memory; make the file writable and save again."
         )
+    # Read after the disk check, so the line ending comes from the file the stamp describes.
+    # A content check failure raises here, before any temp file exists.
+    data = workbook_bytes(tree, _read_twb_bytes(filepath))
 
     # In the workbook's folder: os.replace doesn't work across drives or file systems.
     fd, tmp = tempfile.mkstemp(
@@ -240,15 +243,9 @@ def _save_workbook_to_disk(filepath: str, create_backup: bool) -> str | None:
         # since Windows refuses both on an open file (WinError 32).
         with os.fdopen(fd, "wb") as f:
             if filepath.lower().endswith(".twbx"):
-                _write_twbx(
-                    filepath,
-                    etree.tostring(
-                        tree, xml_declaration=True, encoding="utf-8", pretty_print=True
-                    ),
-                    f,
-                )
+                _write_twbx(filepath, data, f)
             else:
-                tree.write(f, xml_declaration=True, encoding="utf-8", pretty_print=True)
+                f.write(data)
             f.flush()
             os.fsync(f.fileno())
         shutil.copymode(filepath, tmp)

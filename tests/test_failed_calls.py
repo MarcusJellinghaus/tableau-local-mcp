@@ -33,6 +33,7 @@ from tableau_local_mcp.tools import (
     worksheets_manage,
     worksheets_modify,
 )
+from tableau_local_mcp.twb_writer import workbook_bytes
 from tableau_local_mcp.workbook_io import (
     _check_path,
     _parse_workbook,
@@ -86,12 +87,10 @@ def test_edit_copy_keeps_root_siblings(rich_twb_path: Path) -> None:
     assert edit_copy is not original
     assert b"<!-- build 20261.26.0101.0000 -->" in etree.tostring(original)
     assert etree.tostring(edit_copy) == etree.tostring(original)
-    saved: list[bytes] = []
-    for name, tree in (("original.twb", original), ("copy.twb", edit_copy)):
-        out = rich_twb_path.parent / name
-        tree.write(str(out), xml_declaration=True, encoding="utf-8", pretty_print=True)
-        saved.append(out.read_bytes())
-    assert saved[0] == saved[1]
+    source = rich_twb_path.read_bytes()
+    saved = workbook_bytes(original, source)
+    assert b"<!-- build 20261.26.0101.0000 -->" in saved
+    assert workbook_bytes(edit_copy, source) == saved
 
 
 class _DashboardRef(BaseModel):
