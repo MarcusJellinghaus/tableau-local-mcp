@@ -35,9 +35,9 @@ See [step_1.md](./steps/step_1.md)
 
 See [step_2.md](./steps/step_2.md)
 
-- [ ] Implementation: `tableau_add_dashboard_object` keeps existing title text and uses `_has_title_zone`, tests in `tests/tools/test_dashboard_title.py`
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation: `tableau_add_dashboard_object` keeps existing title text and uses `_has_title_zone`, tests in `tests/tools/test_dashboard_title.py`
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ## Pull Request
 

@@ -7,6 +7,10 @@ import pytest
 from lxml import etree
 
 from tableau_local_mcp import state
+from tableau_local_mcp.tools.dashboard_layout import (
+    AddDashboardObjectInput,
+    tableau_add_dashboard_object,
+)
 from tableau_local_mcp.tools.dashboard_tree import (
     BuildLayoutTreeInput,
     tableau_build_layout_tree,
@@ -183,3 +187,70 @@ def test_empty_title_without_title_zone_has_no_note(
     reply = _modify(path, run_tool, title="")
     assert "Title → ''" in reply, reply
     assert NOTE not in reply
+
+
+def _title_runs(path: Path) -> list[etree._Element]:
+    return _dashboard(path).findall("layout-options/title/formatted-text/run")
+
+
+def _add_title_object(
+    path: Path, run_tool: Callable[..., str], **fields: str | None
+) -> str:
+    reply = run_tool(
+        tableau_add_dashboard_object,
+        AddDashboardObjectInput,
+        filepath=str(path),
+        dashboard_name="D",
+        object_type="title",
+        **fields,
+    )
+    assert reply.startswith("✅"), reply
+    return reply
+
+
+def test_title_object_keeps_existing_text_and_format(
+    sheet_workbook: Callable[..., Path],
+    run_tool: Callable[..., str],
+    schema_errors: Callable[[Path], list[str]],
+) -> None:
+    path = _new_dashboard(sheet_workbook, run_tool, show_title=False)
+    _modify(path, run_tool, title="<b>Hello</b>")
+    _add_title_object(path, run_tool, font_size="20", font_color="#FF0000")
+    runs = _title_runs(path)
+    assert [r.text for r in runs] == ["Hello"]
+    assert runs[0].get("bold") == "true"
+    assert runs[0].get("fontsize") == "20"
+    assert runs[0].get("fontcolor") == "#FF0000"
+    assert _title_zone(path) is not None
+    reply = _modify(path, run_tool, title="Hello")
+    assert NOTE not in reply, reply
+    assert schema_errors(path) == []
+
+
+def test_title_object_with_empty_text_keeps_existing_text(
+    sheet_workbook: Callable[..., Path], run_tool: Callable[..., str]
+) -> None:
+    path = _new_dashboard(sheet_workbook, run_tool, show_title=False)
+    _modify(path, run_tool, title="<b>Hello</b>")
+    before = [dict(r.attrib) for r in _title_runs(path)]
+    _add_title_object(path, run_tool, text_content="")
+    runs = _title_runs(path)
+    assert [r.text for r in runs] == ["Hello"]
+    assert [dict(r.attrib) for r in runs] == before
+
+
+def test_title_object_without_any_title_uses_dashboard_name(
+    sheet_workbook: Callable[..., Path], run_tool: Callable[..., str]
+) -> None:
+    path = _new_dashboard(sheet_workbook, run_tool, show_title=False)
+    _add_title_object(path, run_tool)
+    assert [r.text for r in _title_runs(path)] == ["D"]
+
+
+def test_title_object_with_text_replaces_title(
+    sheet_workbook: Callable[..., Path], run_tool: Callable[..., str]
+) -> None:
+    path = _new_dashboard(sheet_workbook, run_tool, show_title=False)
+    _modify(path, run_tool, title="Hello")
+    _add_title_object(path, run_tool, text_content="New")
+    assert [r.text for r in _title_runs(path)] == ["New"]
