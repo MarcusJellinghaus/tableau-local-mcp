@@ -6,6 +6,7 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
+from tableau_local_mcp.field_refs import _resolve_sheet_field
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import (
@@ -377,10 +378,9 @@ async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
         )
 
     ds_elem = _pick_datasource(root, params.datasource_name)
-    ds_name = ds_elem.get("name", "")
 
     # Resolve the field
-    info = _resolve_field_full(params.field_name, ds_elem, ds_name)
+    info = _resolve_sheet_field(root, params.field_name, ds_elem, ds_param=True)
     if info is None:
         raise ToolFailure(
             f"Could not resolve field '{params.field_name}' in datasource."

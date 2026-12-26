@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.dashboard_xml import _set_layout_title
+from tableau_local_mcp.field_refs import _resolve_sheet_field
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import (
@@ -18,11 +19,7 @@ from tableau_local_mcp.worksheet_xml import (
     _set_mark_labels,
     _worksheet_window,
 )
-from tableau_local_mcp.xml_helpers import (
-    _build_shelf,
-    _check_sheet_name,
-    _resolve_field_full,
-)
+from tableau_local_mcp.xml_helpers import _build_shelf, _check_sheet_name
 from tableau_local_mcp.xml_order import _WORKBOOK_ORDER, _insert_in_order
 
 # Reply line of create and duplicate when the new sheet is hidden
@@ -162,7 +159,7 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
     for fname in all_field_names:
         if fname in resolved:
             continue
-        info = _resolve_field_full(fname, ds_elem, ds_name)
+        info = _resolve_sheet_field(root, fname, ds_elem, ds_param=True)
         if info is None:
             errors.append(fname)
         else:

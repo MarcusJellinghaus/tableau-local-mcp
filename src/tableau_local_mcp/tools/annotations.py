@@ -11,13 +11,13 @@ from tableau_local_mcp.dashboard_xml import (
     _check_color,
     _check_font,
 )
+from tableau_local_mcp.field_refs import _resolve_sheet_field
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import _TABLE_ORDER
 from tableau_local_mcp.xml_helpers import (
     _check_formula,
     _find_ws_datasource,
-    _resolve_field_full,
     _table_style_rule,
 )
 from tableau_local_mcp.xml_order import _insert_in_order
@@ -136,8 +136,8 @@ async def tableau_add_reference_line(params: AddReferenceLineInput) -> str:
     if table is None:
         raise ToolFailure("No table element.")
 
-    ds, ds_name = _find_ws_datasource(root, ws, params.datasource_name)
-    info = _resolve_field_full(params.axis_field, ds, ds_name)
+    ds, _ = _find_ws_datasource(root, ws, params.datasource_name)
+    info = _resolve_sheet_field(root, params.axis_field, ds, ds_param=True)
     if info is None:
         raise ToolFailure(f"Field '{params.axis_field}' not found.")
     ref = info["qualified_ref"]

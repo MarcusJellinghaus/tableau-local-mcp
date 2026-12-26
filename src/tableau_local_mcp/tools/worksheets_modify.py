@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from tableau_local_mcp.action_xml import _dashboard_sheets
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.dashboard_xml import _remove_layout_title, _set_layout_title
-from tableau_local_mcp.field_refs import _check_prefix
+from tableau_local_mcp.field_refs import _check_prefix, _resolve_sheet_field
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import (
@@ -189,7 +189,7 @@ async def tableau_modify_worksheet(params: ModifyWorksheetInput) -> str:
 
     # 3. Handle Rows/Cols modifications
     if params.add_rows or params.add_cols or params.clear_rows or params.clear_cols:
-        ds, ds_name = _find_ws_datasource(root, ws, params.datasource_name)
+        ds, _ = _find_ws_datasource(root, ws, params.datasource_name)
 
         # Resolve every field before touching a shelf
         shelves: list[tuple[str, str, bool, list[str], list[dict[str, Any]]]] = []
@@ -199,7 +199,7 @@ async def tableau_modify_worksheet(params: ModifyWorksheetInput) -> str:
         ):
             infos = []
             for f in fields:
-                info = _resolve_field_full(f, ds, ds_name)
+                info = _resolve_sheet_field(root, f, ds, ds_param=True)
                 if info is None:
                     raise ToolFailure(f"Field '{f}' not found in datasource.")
                 infos.append(info)
