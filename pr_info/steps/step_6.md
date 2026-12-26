@@ -82,6 +82,11 @@ Also stored for it: default sort, number format on P
 `tests/tools/test_field_dependencies.py`:
 
 - The sample: Amount is used on "Sheet 1" through Measure Values.
+- Grouped reply, the issue's example: field Net on rows and in a filter of sheets P and
+  Q, through Measure Values (as is) on sheet MV, and in the formula Net2. The first line
+  reads `Net [Calculation_Net] in demo: used in 6 places`; P and Q share the one line
+  `rows, filter (2 sheets): P, Q`; MV gets its own line
+  `Measure Values (as is) (1 sheet): MV` and Net2 its own line `formulas: Net2`.
 - "Order" (formula `1`) and "Weekday" (`DATENAME('weekday', [Order Date])`): no use of
   Order.
 - `[Region]` and `Region` find the same uses; `Parameter 1` and `[Parameter 1]` too.
