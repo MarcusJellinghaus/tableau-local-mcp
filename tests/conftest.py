@@ -5,7 +5,10 @@ The exception is the dummy-data samples under tests/sample_workbooks/.
 
 import asyncio
 import contextlib
+import importlib
+import inspect
 import logging
+import pkgutil
 import zipfile
 from collections.abc import Callable, Coroutine, Iterator
 from functools import cache
@@ -19,6 +22,7 @@ from pydantic import BaseModel
 from tableauhyperapi import Connection, CreateMode
 
 import tableau_local_mcp
+import tableau_local_mcp.tools
 from tableau_local_mcp import app, hyper_engine, state
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
@@ -86,6 +90,18 @@ def _load_schema(version: str) -> etree.XMLSchema:
         stand_in = SCHEMAS_DIR / stand_ins[element.get("namespace", "")]
         element.set("schemaLocation", stand_in.as_uri())
     return etree.XMLSchema(xsd)
+
+
+@pytest.fixture
+def modifying_tools() -> dict[str, Callable[..., Any]]:
+    """Every coroutine in tableau_local_mcp.tools whose source calls _store_workbook(, by name."""
+    tools: dict[str, Callable[..., Any]] = {}
+    for info in pkgutil.iter_modules(tableau_local_mcp.tools.__path__):
+        module = importlib.import_module(f"tableau_local_mcp.tools.{info.name}")
+        for name, fn in inspect.getmembers(module, inspect.iscoroutinefunction):
+            if "_store_workbook(" in inspect.getsource(fn):
+                tools[name] = fn
+    return tools
 
 
 @pytest.fixture

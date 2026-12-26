@@ -1,9 +1,7 @@
 """Tool calls that fail leave the cached workbook unchanged, and changes that succeed are stored."""
 
 import asyncio
-import importlib
 import inspect
-import pkgutil
 from collections.abc import Callable, Coroutine
 from pathlib import Path
 from typing import Any
@@ -12,7 +10,6 @@ import pytest
 from lxml import etree
 from pydantic import BaseModel
 
-import tableau_local_mcp.tools
 from tableau_local_mcp import state
 from tableau_local_mcp.tools import (
     actions,
@@ -387,15 +384,12 @@ def test_failed_call_leaves_cache_unchanged(
     assert etree.tostring(state.context.workbooks[_check_path(path)]) == before
 
 
-def test_modifying_tools_do_not_use_the_cached_tree() -> None:
+def test_modifying_tools_do_not_use_the_cached_tree(
+    modifying_tools: dict[str, Callable[..., Any]],
+) -> None:
     """Every tool that stores into the cache loads a copy, so a failure can't touch the cache."""
-    count = 0
-    for info in pkgutil.iter_modules(tableau_local_mcp.tools.__path__):
-        module = importlib.import_module(f"tableau_local_mcp.tools.{info.name}")
-        for name, fn in inspect.getmembers(module, inspect.iscoroutinefunction):
-            src = inspect.getsource(fn)
-            if "_store_workbook(" not in src:
-                continue
-            count += 1
-            assert "_parse_workbook(" not in src, f"{info.name}.{name} edits the cache"
-    assert count >= 63
+    for name, fn in modifying_tools.items():
+        assert "_parse_workbook(" not in inspect.getsource(fn), (
+            f"{name} edits the cache"
+        )
+    assert len(modifying_tools) >= 63
