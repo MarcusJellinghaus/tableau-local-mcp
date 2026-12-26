@@ -17,6 +17,7 @@ from conftest import MINIMAL_TWB
 from lxml import etree
 
 from tableau_local_mcp import state, twb_writer, workbook_io
+from tableau_local_mcp.models_common import DatasourceSelector
 from tableau_local_mcp.tools import calc_fields, workbook
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -37,6 +38,13 @@ def _save(path: Path, backup: bool = True) -> str:
         workbook.tableau_save_workbook(
             workbook.SaveWorkbookInput(filepath=str(path), create_backup=backup)
         )
+    )
+    return result
+
+
+def _list_fields(path: Path) -> str:
+    result: str = asyncio.run(
+        workbook.tableau_list_fields(DatasourceSelector(filepath=str(path)))
     )
     return result
 
@@ -278,6 +286,56 @@ def test_read_only_target_is_refused(tmp_path: Path, workbook_path: Path) -> Non
     assert not list(tmp_path.glob("*.bak"))
     assert not _temp_files(tmp_path)
     assert _cached_formulas(workbook_path) == ["[Amount] * 2"]
+
+
+def test_save_without_changes_writes_nothing(
+    tmp_path: Path, workbook_path: Path
+) -> None:
+    assert "Amount" in _list_fields(workbook_path)
+    original = workbook_path.read_bytes()
+    mtime_ns = workbook_path.stat().st_mtime_ns
+
+    reply = _save(workbook_path)
+
+    assert reply.startswith("No changes"), reply
+    assert workbook_path.read_bytes() == original
+    assert workbook_path.stat().st_mtime_ns == mtime_ns
+    assert [p.name for p in tmp_path.iterdir()] == [workbook_path.name]
+
+
+def test_save_without_changes_on_read_only_file_is_not_an_error(
+    workbook_path: Path,
+) -> None:
+    assert "Amount" in _list_fields(workbook_path)
+    os.chmod(workbook_path, stat.S_IREAD)
+    try:
+        reply = _save(workbook_path)
+    finally:
+        os.chmod(workbook_path, stat.S_IREAD | stat.S_IWRITE)
+
+    assert reply.startswith("No changes"), reply
+
+
+def test_save_without_read_is_still_an_error(workbook_path: Path) -> None:
+    reply = _save(workbook_path)
+
+    assert reply.startswith("Error"), reply
+    assert "No modifications" in reply
+
+
+def test_changed_on_disk_wins_over_no_changes(
+    tmp_path: Path, workbook_path: Path
+) -> None:
+    assert "Amount" in _list_fields(workbook_path)
+    changed = workbook_path.read_bytes() + b" "
+    workbook_path.write_bytes(changed)
+
+    reply = _save(workbook_path)
+
+    assert reply.startswith("Error"), reply
+    assert "changed on disk" in reply
+    assert workbook_path.read_bytes() == changed
+    assert [p.name for p in tmp_path.iterdir()] == [workbook_path.name]
 
 
 class _FixedDatetime(datetime):

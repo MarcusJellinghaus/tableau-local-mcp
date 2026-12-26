@@ -198,15 +198,19 @@ def _make_backup(filepath: str) -> str:
     return backup
 
 
-def _save_workbook_to_disk(filepath: str, create_backup: bool) -> str | None:
+def _save_workbook_to_disk(
+    filepath: str, create_backup: bool
+) -> tuple[bool, str | None]:
     """Write the cached workbook for `filepath` (a key from `_check_path`) atomically to that file.
 
     The complete new file is built next to the workbook and then replaces it, so the
     workbook is either the old or the new version. Only a failed disk check drops the
-    cached edits; any other failure keeps them, so the save can be repeated.
+    cached edits; any other failure keeps them, so the save can be repeated. A tree
+    unchanged since the read is not written, makes no backup and stays cached.
 
     Returns:
-        The backup path, or None when `create_backup` is False.
+        (written, backup path): written is False when the cached tree is unchanged since
+        the read; the backup path is None when nothing was written or `create_backup` is False.
 
     Raises:
         ValueError: No edits in memory, changed on disk, read-only target, failed content check,
@@ -219,6 +223,10 @@ def _save_workbook_to_disk(filepath: str, create_backup: bool) -> str | None:
             "Use a read or modify tool first, then call save."
         )
     _check_unchanged(filepath)
+    # After the disk check, so a file changed on disk is reported even without edits;
+    # before the read-only check, so saving an unedited read-only file is no error.
+    if _tree_hash(tree) == context.disk_state[filepath][1]:
+        return False, None
     # Checked before the temp file exists: Windows can't delete a read-only temp file
     # (copymode makes it read-only), and on POSIX os.replace would replace a read-only file.
     if not os.access(filepath, os.W_OK):
@@ -270,4 +278,4 @@ def _save_workbook_to_disk(filepath: str, create_backup: bool) -> str | None:
             os.remove(tmp)
 
     _forget_workbook(filepath)
-    return backup
+    return True, backup
