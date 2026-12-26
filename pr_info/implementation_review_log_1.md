@@ -22,3 +22,20 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-27
+
+**Findings**:
+
+src/tableau_local_mcp/tools/dashboard_layout.py:474 — low — The range reply of `set_dashboard_size` only repeats what the caller sent. Lines 467–472 drop every bound that wasn't given, so the "final bounds" are always exactly the inputs (e.g. `range: max_height 1000.`). That breaks the architecture rule that a reply "never repeats inputs". The round-1 fix assumed that bounds not sent keep their old values, and the code shows they don't. The range reply should be `Set size of 'Dash' to range.`, and the docstring and the `set_dashboard_size-range_final_bounds` ReplyCase should change to match.
+
+**Decisions**:
+
+tasks
+
+- In src/tableau_local_mcp/tools/dashboard_layout.py around line 474, revert the `set_dashboard_size` range reply to `Set size of '<dashboard>' to range.` without listing bounds. Lines 467–472 drop any bound that wasn't sent, so the listed bounds would only repeat the inputs, and the architecture rule says a reply never repeats inputs. Update the function docstring to match, and change the `set_dashboard_size-range_final_bounds` ReplyCase (rename it if needed) so it asserts the short range reply instead of the bounds.
+
+**Changes**:
+
+applied
+applied
