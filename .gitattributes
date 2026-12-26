@@ -87,6 +87,7 @@
 *.eot binary
 *.gz binary
 *.zip binary
+*.twbx binary
 *.tar binary
 *.pyc binary
 *.pyd binary

@@ -310,19 +310,29 @@ async def tableau_save_workbook(params: SaveWorkbookInput) -> str:
     a timestamped .bak backup of the original is made first. A failed save leaves the
     file unchanged and keeps the edits in memory, so the save can be repeated.
 
+    The XML is written in Tableau's own style, with the line endings of the source file.
+    Its content is checked against the edited tree before the file is replaced. In a
+    .twbx, every entry keeps its order, timestamp, compression and attributes, and the
+    archive comment is kept. A save with nothing changed since the read writes nothing
+    and makes no backup.
+
     Args:
         params (SaveWorkbookInput): Contains filepath and create_backup flag.
 
     Returns:
-        str: Confirmation with backup path and save location.
+        str: Confirmation with backup path and save location, or a "No changes" reply.
     """
     try:
         filepath = _check_path(params.filepath)
-        backup_path = _save_workbook_to_disk(filepath, params.create_backup)
+        written, backup_path = _save_workbook_to_disk(filepath, params.create_backup)
     except ValueError as e:
         return f"Error: {e}"
     except Exception as e:
         return f"Error saving workbook: {type(e).__name__}: {e}"
+    if not written:
+        return (
+            "No changes since the workbook was read: nothing written, no backup made."
+        )
     result = f"Workbook saved to `{filepath}`."
     if backup_path:
         result += f"\nBackup created at `{backup_path}`."

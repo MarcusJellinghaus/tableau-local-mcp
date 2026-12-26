@@ -1,4 +1,7 @@
-"""Shared fixtures: minimal workbooks, built per test because *.twb(x) is gitignored."""
+"""Shared fixtures: minimal workbooks, built per test because *.twb(x) is gitignored.
+
+The exception is the dummy-data samples under tests/sample_workbooks/.
+"""
 
 import asyncio
 import contextlib

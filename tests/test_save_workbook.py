@@ -5,7 +5,7 @@ import os
 import shutil
 import stat
 import sys
-import tempfile
+import time
 import zipfile
 from datetime import datetime, tzinfo
 from pathlib import Path
@@ -16,7 +16,8 @@ import pytest
 from conftest import MINIMAL_TWB
 from lxml import etree
 
-from tableau_local_mcp import state, workbook_io
+from tableau_local_mcp import state, twb_writer, workbook_io
+from tableau_local_mcp.models_common import DatasourceSelector
 from tableau_local_mcp.tools import calc_fields, workbook
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -37,6 +38,13 @@ def _save(path: Path, backup: bool = True) -> str:
         workbook.tableau_save_workbook(
             workbook.SaveWorkbookInput(filepath=str(path), create_backup=backup)
         )
+    )
+    return result
+
+
+def _list_fields(path: Path) -> str:
+    result: str = asyncio.run(
+        workbook.tableau_list_fields(DatasourceSelector(filepath=str(path)))
     )
     return result
 
@@ -84,6 +92,62 @@ def test_twbx_save_keeps_every_twb_entry(tmp_path: Path) -> None:
         assert archive.read("b.twb") == MINIMAL_TWB.encode()
 
 
+def _entry_metadata(path: Path) -> tuple[bytes, list[tuple[object, ...]]]:
+    """The archive comment, and per entry: name, date_time, compress_type, external_attr, comment."""
+    with zipfile.ZipFile(path) as archive:
+        return archive.comment, [
+            (
+                info.filename,
+                info.date_time,
+                info.compress_type,
+                info.external_attr,
+                info.comment,
+            )
+            for info in archive.infolist()
+        ]
+
+
+def test_twbx_save_keeps_entry_metadata_and_comment(tmp_path: Path) -> None:
+    path = tmp_path / "sales.twbx"
+    twb_info = zipfile.ZipInfo("sales.twb", date_time=(2020, 1, 2, 3, 4, 6))
+    twb_info.compress_type = zipfile.ZIP_DEFLATED
+    twb_info.external_attr = 0o100640 << 16
+    twb_info.comment = b"the workbook"
+    other_info = zipfile.ZipInfo("Image/logo.txt", date_time=(2019, 5, 6, 7, 8, 10))
+    other_info.compress_type = zipfile.ZIP_STORED
+    other_info.comment = b"an image"
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.comment = b"archive comment"
+        archive.writestr(twb_info, MINIMAL_TWB)
+        archive.writestr(other_info, "keep me")
+    before = _entry_metadata(path)
+    _add_field(path, "Double", "[Amount] * 2")
+
+    assert _save(path).startswith("Workbook saved")
+    assert _entry_metadata(path) == before
+    assert _disk_formulas(path) == ["[Amount] * 2"]
+
+
+def test_same_content_gives_same_twbx_bytes(
+    tmp_path: Path, twbx_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    copy_path = tmp_path / "copy.twbx"
+    shutil.copyfile(twbx_path, copy_path)
+    _add_field(twbx_path, "Double", "[Amount] * 2")
+    _add_field(copy_path, "Double", "[Amount] * 2")
+    assert _save(twbx_path).startswith("Workbook saved")
+    real_localtime = time.localtime
+
+    def _localtime_one_hour_later(secs: float | None = None) -> time.struct_time:
+        return real_localtime((time.time() if secs is None else secs) + 3600)
+
+    # zipfile stamps an entry it builds from a file with time.localtime of its mtime.
+    monkeypatch.setattr(time, "localtime", _localtime_one_hour_later)
+
+    assert _save(copy_path).startswith("Workbook saved")
+    assert copy_path.read_bytes() == twbx_path.read_bytes()
+
+
 def test_twbx_save_without_backup_keeps_users_tmp_save_file(
     tmp_path: Path, twbx_path: Path
 ) -> None:
@@ -103,6 +167,8 @@ def test_twbx_save_without_backup_keeps_users_tmp_save_file(
         ("twbx_path", "build"),
         ("twb_path", "backup"),
         ("twbx_path", "backup"),
+        ("twb_path", "content"),
+        ("twbx_path", "content"),
     ],
 )
 def test_failed_save_keeps_original_and_edits(
@@ -114,18 +180,15 @@ def test_failed_save_keeps_original_and_edits(
 ) -> None:
     path: Path = request.getfixturevalue(fixture)
     original = path.read_bytes()
-    # Edit first: reading a .twbx extracts it into tempfile's folder.
     _add_field(path, "Double", "[Amount] * 2")
-    expected = [path.name]
-    if trigger == "build":
-        monkeypatch.setattr(tempfile, "tempdir", str(tmp_path / "no_such_dir"))
-    else:
-        temp = tmp_path / "temp"
-        temp.mkdir()
-        expected.append("temp")
-        monkeypatch.setattr(tempfile, "tempdir", str(temp))
 
-    if trigger == "fsync":
+    if trigger == "build":
+
+        def _fail_writestr(*_args: object, **_kwargs: object) -> None:
+            raise OSError("write failed")
+
+        monkeypatch.setattr(zipfile.ZipFile, "writestr", _fail_writestr)
+    elif trigger == "fsync":
 
         def _fail_fsync(_fd: int) -> None:
             raise OSError("fsync failed")
@@ -138,13 +201,20 @@ def test_failed_save_keeps_original_and_edits(
             raise OSError("disk full")
 
         monkeypatch.setattr(shutil, "copy2", _fail_copy)
+    elif trigger == "content":
+        real_serialize = twb_writer.serialize
+
+        def _changed_serialize(tree: etree._ElementTree, newline: str) -> bytes:
+            return real_serialize(tree, newline).replace(
+                b"[Amount] * 2", b"[Amount] * 3"
+            )
+
+        monkeypatch.setattr(twb_writer, "serialize", _changed_serialize)
 
     assert _save(path).startswith("Error")
     assert path.read_bytes() == original
     assert not list(tmp_path.glob("*.bak"))
-    assert sorted(p.name for p in tmp_path.iterdir()) == sorted(expected)
-    if trigger != "build":
-        assert list((tmp_path / "temp").iterdir()) == []
+    assert [p.name for p in tmp_path.iterdir()] == [path.name]
     assert _cached_formulas(path) == ["[Amount] * 2"]
 
 
@@ -216,6 +286,56 @@ def test_read_only_target_is_refused(tmp_path: Path, workbook_path: Path) -> Non
     assert not list(tmp_path.glob("*.bak"))
     assert not _temp_files(tmp_path)
     assert _cached_formulas(workbook_path) == ["[Amount] * 2"]
+
+
+def test_save_without_changes_writes_nothing(
+    tmp_path: Path, workbook_path: Path
+) -> None:
+    assert "Amount" in _list_fields(workbook_path)
+    original = workbook_path.read_bytes()
+    mtime_ns = workbook_path.stat().st_mtime_ns
+
+    reply = _save(workbook_path)
+
+    assert reply.startswith("No changes"), reply
+    assert workbook_path.read_bytes() == original
+    assert workbook_path.stat().st_mtime_ns == mtime_ns
+    assert [p.name for p in tmp_path.iterdir()] == [workbook_path.name]
+
+
+def test_save_without_changes_on_read_only_file_is_not_an_error(
+    workbook_path: Path,
+) -> None:
+    assert "Amount" in _list_fields(workbook_path)
+    os.chmod(workbook_path, stat.S_IREAD)
+    try:
+        reply = _save(workbook_path)
+    finally:
+        os.chmod(workbook_path, stat.S_IREAD | stat.S_IWRITE)
+
+    assert reply.startswith("No changes"), reply
+
+
+def test_save_without_read_is_still_an_error(workbook_path: Path) -> None:
+    reply = _save(workbook_path)
+
+    assert reply.startswith("Error"), reply
+    assert "No modifications" in reply
+
+
+def test_changed_on_disk_wins_over_no_changes(
+    tmp_path: Path, workbook_path: Path
+) -> None:
+    assert "Amount" in _list_fields(workbook_path)
+    changed = workbook_path.read_bytes() + b" "
+    workbook_path.write_bytes(changed)
+
+    reply = _save(workbook_path)
+
+    assert reply.startswith("Error"), reply
+    assert "changed on disk" in reply
+    assert workbook_path.read_bytes() == changed
+    assert [p.name for p in tmp_path.iterdir()] == [workbook_path.name]
 
 
 class _FixedDatetime(datetime):

@@ -23,11 +23,7 @@ from tableau_local_mcp import app, server, state  # noqa: F401
 from tableau_local_mcp.hyper_engine import _resolve_hyper_path
 from tableau_local_mcp.models_common import DatasourceSelector
 from tableau_local_mcp.tools import calc_fields, hyper, workbook
-from tableau_local_mcp.workbook_io import (
-    _check_path,
-    _parse_workbook,
-    _resolve_twb_path,
-)
+from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 
 Tool = Callable[[Any], Coroutine[Any, Any, str]]
 
@@ -197,11 +193,10 @@ def test_all_tools_with_a_filepath_refuse_outside_paths(
 def _crafted_archive(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
-    ext: str,
     which: str,
     content: bytes,
 ) -> tuple[Path, Path]:
-    """A .twbx whose only `ext` entry has a crafted name, and a decoy where a raw join would land.
+    """A .twbx whose only .hyper entry has a crafted name, and a decoy where a raw join would land.
 
     Returns:
         (archive, extract folder that the patched `tempfile.mkdtemp` hands out).
@@ -209,28 +204,27 @@ def _crafted_archive(
     extract = tmp_path / "a" / "b" / "extract"
     extract.mkdir(parents=True)
     monkeypatch.setattr(tempfile, "mkdtemp", lambda *args, **kwargs: str(extract))
-    decoy = tmp_path / "a" / f"decoy{ext}"
+    decoy = tmp_path / "a" / "decoy.hyper"
     decoy.write_bytes(b"decoy")
-    entry = f"../../decoy{ext}" if which == "dotdot" else decoy.as_posix()
+    entry = "../../decoy.hyper" if which == "dotdot" else decoy.as_posix()
     archive = tmp_path / "crafted.twbx"
     with zipfile.ZipFile(archive, "w") as z:
         z.writestr(entry, content)
     return archive, extract
 
 
-@pytest.mark.parametrize("which", ["dotdot", "absolute"])
-def test_resolve_twb_path_keeps_crafted_entry_inside(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, which: str
+def test_reading_twbx_leaves_no_temp_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, twbx_path: Path
 ) -> None:
-    archive, extract = _crafted_archive(
-        tmp_path, monkeypatch, ".twb", which, MINIMAL_TWB.encode("utf-8")
-    )
+    """The .twb of a .twbx is read from the zip in memory, so nothing lands in the temp folder."""
+    temp = tmp_path / "temp"
+    temp.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(temp))
 
-    twb_path, original = _resolve_twb_path(str(archive))
+    reply = _list_fields(str(twbx_path))
 
-    assert original == str(archive)
-    assert Path(twb_path).resolve().is_relative_to(extract.resolve())
-    assert Path(twb_path).read_text(encoding="utf-8") == MINIMAL_TWB
+    assert "Amount" in reply, reply
+    assert not list(temp.iterdir())
 
 
 @pytest.mark.parametrize("which", ["dotdot", "absolute"])
@@ -241,7 +235,7 @@ def test_resolve_hyper_path_keeps_crafted_entry_inside(
     which: str,
 ) -> None:
     content = session_credit_hyper.read_bytes()
-    archive, extract = _crafted_archive(tmp_path, monkeypatch, ".hyper", which, content)
+    archive, extract = _crafted_archive(tmp_path, monkeypatch, which, content)
 
     hyper_path = _resolve_hyper_path(str(archive))
 

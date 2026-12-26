@@ -3,6 +3,7 @@
 import contextlib
 import copy
 import hashlib
+import io
 import os
 import shutil
 import tempfile
@@ -14,6 +15,7 @@ from lxml import etree
 from mcp_coder_utils.fs import normalize_path
 
 from tableau_local_mcp.state import FileStamp, context
+from tableau_local_mcp.twb_writer import workbook_bytes, xml_parser
 
 
 def _check_path(filepath: str) -> str:
@@ -54,23 +56,20 @@ def _twb_entry_name(archive: zipfile.ZipFile) -> str:
     raise ValueError(f"No .twb file found inside {archive.filename}")
 
 
-def _resolve_twb_path(filepath: str) -> tuple[str, str | None]:
-    """Resolve an existing .twb or .twbx path, already checked by `_check_path`, to the XML file path.
+def _read_twb_bytes(filepath: str) -> bytes:
+    """Return the XML bytes of a .twb, or of the first .twb entry of a .twbx (any letter case of the extension).
 
-    For .twbx files (extension in any letter case), extracts the .twb XML to a temp
-    directory; a .twbx without a .twb entry raises ValueError (from `_twb_entry_name`).
+    The entry is read in memory, so nothing is extracted to disk. A .twbx without a .twb
+    entry raises ValueError (from `_twb_entry_name`).
 
     Returns:
-        (twb_path, twbx_original_path_or_none).
+        The bytes of the workbook XML.
     """
     if filepath.lower().endswith(".twbx"):
-        # Extract the .twb from inside the .twbx zip
-        tmpdir = tempfile.mkdtemp(prefix="tableau_mcp_")
-        with zipfile.ZipFile(filepath, "r") as z:
-            # extract() cleans "..", drive letters and a leading "/" from the entry name,
-            # so its returned path stays inside tmpdir; a raw join of the name would not.
-            return z.extract(_twb_entry_name(z), tmpdir), filepath
-    return filepath, None
+        with zipfile.ZipFile(filepath) as z:
+            return z.read(_twb_entry_name(z))
+    with open(filepath, "rb") as f:
+        return f.read()
 
 
 def _file_stamp(path: str) -> FileStamp | None:
@@ -122,14 +121,7 @@ def _parse_workbook(filepath: str) -> etree._ElementTree:
     if stamp is None:
         raise FileNotFoundError(f"File not found: {filepath}")
 
-    twb_path, _ = _resolve_twb_path(filepath)
-    parser = etree.XMLParser(
-        remove_blank_text=False,
-        strip_cdata=False,
-        resolve_entities=False,
-        no_network=True,
-    )
-    tree = etree.parse(twb_path, parser)
+    tree = etree.parse(io.BytesIO(_read_twb_bytes(filepath)), xml_parser())
     context.workbooks[filepath] = tree
     context.disk_state[filepath] = (stamp, _tree_hash(tree))
     return tree
@@ -167,22 +159,19 @@ def _check_unchanged(filepath: str) -> None:
         )
 
 
-def _write_twbx(filepath: str, tree: etree._ElementTree, out: BinaryIO) -> None:
-    """Write the .twbx archive into `out`: all entries from `filepath` in order, only the .twb that was read replaced."""
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmpdir:
-        # Added with ZipFile.write from a real file, so the entry gets that file's permissions.
-        tmp_twb = os.path.join(tmpdir, "workbook.twb")
-        tree.write(tmp_twb, xml_declaration=True, encoding="utf-8", pretty_print=True)
-        with (
-            zipfile.ZipFile(filepath, "r") as zin,
-            zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zout,
-        ):
-            twb_name = _twb_entry_name(zin)
-            for item in zin.infolist():
-                if item.filename == twb_name:
-                    zout.write(tmp_twb, twb_name)
-                else:
-                    zout.writestr(item, zin.read(item.filename))
+def _write_twbx(filepath: str, twb_data: bytes, out: BinaryIO) -> None:
+    """Write the .twbx archive into `out`: all entries of `filepath` in order, with their metadata and the archive comment; only the .twb that was read gets `twb_data`.
+
+    Each entry is written from a copy of its source `ZipInfo`, so it keeps its timestamp,
+    compression, attributes, extra field and comment: the same content gives the same bytes.
+    """
+    with zipfile.ZipFile(filepath, "r") as zin, zipfile.ZipFile(out, "w") as zout:
+        zout.comment = zin.comment
+        twb_name = _twb_entry_name(zin)
+        for item in zin.infolist():
+            data = twb_data if item.filename == twb_name else zin.read(item)
+            # A copy: writestr changes the ZipInfo it gets (sizes, CRC, offset, flags).
+            zout.writestr(copy.copy(item), data)
 
 
 def _make_backup(filepath: str) -> str:
@@ -209,19 +198,23 @@ def _make_backup(filepath: str) -> str:
     return backup
 
 
-def _save_workbook_to_disk(filepath: str, create_backup: bool) -> str | None:
+def _save_workbook_to_disk(
+    filepath: str, create_backup: bool
+) -> tuple[bool, str | None]:
     """Write the cached workbook for `filepath` (a key from `_check_path`) atomically to that file.
 
     The complete new file is built next to the workbook and then replaces it, so the
     workbook is either the old or the new version. Only a failed disk check drops the
-    cached edits; any other failure keeps them, so the save can be repeated.
+    cached edits; any other failure keeps them, so the save can be repeated. A tree
+    unchanged since the read is not written, makes no backup and stays cached.
 
     Returns:
-        The backup path, or None when `create_backup` is False.
+        (written, backup path): written is False when the cached tree is unchanged since
+        the read; the backup path is None when nothing was written or `create_backup` is False.
 
     Raises:
-        ValueError: No edits in memory, changed on disk, read-only target, or the replace failed;
-            the message is the user-facing text.
+        ValueError: No edits in memory, changed on disk, read-only target, failed content check,
+            or the replace failed; the message is the user-facing text.
     """
     tree = context.workbooks.get(filepath)
     if tree is None:
@@ -230,6 +223,10 @@ def _save_workbook_to_disk(filepath: str, create_backup: bool) -> str | None:
             "Use a read or modify tool first, then call save."
         )
     _check_unchanged(filepath)
+    # After the disk check, so a file changed on disk is reported even without edits;
+    # before the read-only check, so saving an unedited read-only file is no error.
+    if _tree_hash(tree) == context.disk_state[filepath][1]:
+        return False, None
     # Checked before the temp file exists: Windows can't delete a read-only temp file
     # (copymode makes it read-only), and on POSIX os.replace would replace a read-only file.
     if not os.access(filepath, os.W_OK):
@@ -237,6 +234,9 @@ def _save_workbook_to_disk(filepath: str, create_backup: bool) -> str | None:
             f"'{filepath}' is read-only. Nothing was written and the edits are still "
             "in memory; make the file writable and save again."
         )
+    # Read after the disk check, so the line ending comes from the file the stamp describes.
+    # A content check failure raises here, before any temp file exists.
+    data = workbook_bytes(tree, _read_twb_bytes(filepath))
 
     # In the workbook's folder: os.replace doesn't work across drives or file systems.
     fd, tmp = tempfile.mkstemp(
@@ -251,9 +251,9 @@ def _save_workbook_to_disk(filepath: str, create_backup: bool) -> str | None:
         # since Windows refuses both on an open file (WinError 32).
         with os.fdopen(fd, "wb") as f:
             if filepath.lower().endswith(".twbx"):
-                _write_twbx(filepath, tree, f)
+                _write_twbx(filepath, data, f)
             else:
-                tree.write(f, xml_declaration=True, encoding="utf-8", pretty_print=True)
+                f.write(data)
             f.flush()
             os.fsync(f.fileno())
         shutil.copymode(filepath, tmp)
@@ -278,4 +278,4 @@ def _save_workbook_to_disk(filepath: str, create_backup: bool) -> str | None:
             os.remove(tmp)
 
     _forget_workbook(filepath)
-    return backup
+    return True, backup
