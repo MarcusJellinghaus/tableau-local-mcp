@@ -491,6 +491,39 @@ def test_list_fields_keeps_calculated_field_with_same_shown_name(
     assert names.count("Amount") == 2, names
 
 
+def test_list_fields_name_with_bracket_is_one_field(
+    sample: Callable[..., Path], run_tool: Run
+) -> None:
+    """The own column ``[Size [cm]]]`` and the raw column ``Size [cm]`` are one field."""
+    # A dimension, unlike the raw real column, so the row shows the own column won
+    own = (
+        "<column datatype='real' name='[Size [cm]]]' role='dimension' type='ordinal' />"
+    )
+    path = sample(
+        ("name='Amount'", "name='Size [cm]'"),
+        ("<extract count", own + "<extract count"),
+    )
+
+    rows = _field_rows(run_tool, path)
+
+    assert len(rows) == 4, rows
+    assert [row for row in rows if row[0] == "Size [cm]"] == [
+        ("Size [cm]", "dimension")
+    ], rows
+
+
+def test_list_fields_raw_name_in_brackets_stays_distinct(
+    sample: Callable[..., Path], run_tool: Run
+) -> None:
+    """A raw column literally named ``[x]`` is another field than ``x``."""
+    path = sample(("name='Product'", "name='[x]'"), ("name='Region'", "name='x'"))
+
+    names = [name for name, _ in _field_rows(run_tool, path)]
+
+    assert len(names) == 4, names
+    assert {"[x]", "x"} <= set(names), names
+
+
 def _windows(path: Path) -> list[etree._Element]:
     return _root(path).findall("windows/window[@class='worksheet']")
 
