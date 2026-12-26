@@ -2117,6 +2117,65 @@
       "type": "object"
     }
   },
+  "tableau_modify_calculated_field": {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Change a Calculated Field's Formula"
+    },
+    "inputSchema": {
+      "$defs": {
+        "ModifyCalculatedFieldInput": {
+          "additionalProperties": false,
+          "properties": {
+            "datasource_name": {
+              "type": "string"
+            },
+            "field_name": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "filepath": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "new_datatype": {
+              "enum": [
+                "string",
+                "integer",
+                "real",
+                "boolean",
+                "date",
+                "datetime"
+              ],
+              "type": "string"
+            },
+            "new_formula": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "filepath",
+            "field_name",
+            "new_formula"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "params": {
+          "$ref": "#/$defs/ModifyCalculatedFieldInput"
+        }
+      },
+      "required": [
+        "params"
+      ],
+      "type": "object"
+    }
+  },
   "tableau_modify_connection": {
     "annotations": {
       "destructiveHint": false,

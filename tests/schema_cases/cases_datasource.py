@@ -181,6 +181,16 @@ _CALCULATION_CASES = [
         xpath=f"{_SALES}[not(column[@caption='Profit Ratio'])]",
     ),
     Case(
+        "modify_calculated_field-profit_ratio",
+        calc_fields.tableau_modify_calculated_field,
+        calc_fields.ModifyCalculatedFieldInput,
+        {"field_name": "Profit Ratio", "new_formula": "[Amount] * 2"},
+        xpath=(
+            f"{_SALES}/column[@caption='Profit Ratio']"
+            "/calculation[@formula='[Amount] * 2']"
+        ),
+    ),
+    Case(
         "add_table_calculation-no_addressing",
         field_organization.tableau_add_table_calculation,
         field_organization.AddTableCalculationInput,

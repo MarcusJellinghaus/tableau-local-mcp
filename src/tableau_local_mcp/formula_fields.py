@@ -68,6 +68,21 @@ def _known_fields(ds: etree._Element) -> list[_Field]:
     return list(fields.values())
 
 
+def _is_calculated_field(ds: etree._Element, elem: etree._Element) -> bool:
+    """Tell whether an element is a calculated field of ``ds``.
+
+    A calculated field is a direct ``<column>`` of ``ds`` whose ``<calculation>`` has
+    ``class='tableau'``; bins, groups, sets and raw columns are not.
+
+    Returns:
+        True for a calculated field of ``ds``.
+    """
+    if elem.tag != "column" or elem.getparent() is not ds:
+        return False
+    calc = elem.find("calculation")
+    return calc is not None and calc.get("class") == "tableau"
+
+
 def _has_physical_fields(ds: etree._Element) -> bool:
     """Tell whether a datasource lists any physical field.
 
