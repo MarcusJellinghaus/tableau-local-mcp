@@ -52,7 +52,10 @@ reply adds "**Internal:** `<name>`" and one "**Warning:** …" line per warning
 - `tests/tools/test_table_calc_formulas.py` (new), on a copy of the sample, exact formulas
   and names:
   - `RUNNING_SUM(SUM([Revenue]))` → error, workbook unchanged
-  - `RUNNING_SUM(SUM([Amount]))` → stored with the internal name; reply shows it
+  - `RUNNING_SUM(SUM([Amount]))` → stored with the internal name; the reply's `**Internal:**`
+    line shows the new field's internal name
+  - a datasource with no physical fields (hand-written workbook): an unknown reference is
+    written as given, and the reply contains a `**Warning:**` line
   - "A B" / "A_B", "RT" next to "TC RT", "Size [cm]" → unique, schema-valid names
   - name "Amount" (physical field) refused; empty, spaces-only and padded names
   - addressing with a name that holds `]`

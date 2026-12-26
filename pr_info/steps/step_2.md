@@ -75,6 +75,11 @@ the reference: for a reference to another datasource such as `[Published].[X]`, 
 named datasource, not the local `ds`. When it is False, an unknown reference stays as written
 and `_resolve_formula` returns one warning naming those references.
 
+The `Parameters` datasource is excluded from this rule: parameter columns always hold a
+`<calculation>`, so it would otherwise count as having no physical fields. An unknown
+parameter reference such as `[Parameters].[Nope]` always raises the unknown-field error and is
+never written with a warning.
+
 ## DATA
 
 - `_resolve_formula(root, ds, "[Amount incl. VAT] > 1000")` →
@@ -100,6 +105,8 @@ and `_resolve_formula` returns one warning naming those references.
   - a caption containing `]`; the table object's two-part name and its caption
   - `[Other].[Field]` by internal name and by unique caption; own datasource left out; unknown
     datasource; `[Parameters].[…]`; a bare parameter name
+  - an unknown parameter `[Parameters].[Nope]`: an error that names it and lists similar
+    parameters (never kept with a warning)
   - unknown field with similar names; `[Number of Records]` hint; `[Size [cm]] + [Amount]` hint
   - a set stored as `[Top [x]]` is refused
   - a datasource without physical fields: unknown kept, one warning; known still rewritten

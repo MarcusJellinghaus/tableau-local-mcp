@@ -52,8 +52,9 @@ matching rules.
   a caption with `]` shown escaped; other datasource and parameter; strings and comments
   unchanged; unreadable stored formula unchanged.
 - `tests/tools/test_calc_field_formulas.py`: on the sample, the listed formula of
-  "Large order" uses `[Amount incl. VAT]`, and passing it to `tableau_add_calculated_field`
-  gives the same stored formula; a bin of the calculated field "Amount incl. VAT" (not raw
+  "Large order" uses `[Amount incl. VAT]`; passing it to `tableau_add_calculated_field` under
+  a new field name (the same name is refused by the duplicate check) stores the same formula
+  as the original "Large order"; a bin of the calculated field "Amount incl. VAT" (not raw
   `Amount`, whose caption equals its internal name) lists its formula with
   `[Amount incl. VAT]`, not `[Calculation_Amount_incl__VAT]`, so the test fails if the
   internal name is shown.

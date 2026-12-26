@@ -52,6 +52,8 @@ warning adds a line `- **Warning:** <text>`.
   - a parameter (`[Parameters].[…]`) and a field of a second datasource (edit the copy with
     the `sample` fixture's replacements)
   - `[Number of Records]` → error suggesting `COUNT([demo.csv])`
+  - a datasource with no physical fields (hand-written workbook): an unknown reference is
+    written as given, and the reply contains the `- **Warning:** <text>` line
   - the saved file passes `check_workbook` (`tests/workbook_check.py`)
   - duplicate captions and clashes with sets are checked directly, not by `check_workbook`
 - Then the full test suite; fix tests whose formulas name fields that don't exist.
