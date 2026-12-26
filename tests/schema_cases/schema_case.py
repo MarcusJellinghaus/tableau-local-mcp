@@ -238,6 +238,75 @@ COPIES_TWB = _replace_once(
 )
 
 
+_REGION_INSTANCE = (
+    "<column-instance column='[Region]' derivation='None' name='[none:Region:nk]'"
+    " pivot='key' type='nominal' />"
+)
+
+# A field of Sales that happens to share the parameter's internal name
+_DECOY = """
+            <column caption='Decoy' datatype='integer' name='[Parameter 1]' role='measure' type='quantitative' value='10'>
+              <calculation class='tableau' formula='10' />
+            </column>"""
+
+_VIEW_DEPS_END = (
+    "          </datasource-dependencies>\n          <aggregation value='true' />"
+)
+
+_SHEET_1_COPY = """          </datasource-dependencies>
+          <datasource-dependencies datasource='Parameters'>
+            <column caption='Threshold' datatype='integer' default-format='n#,##0' name='[Parameter 1]' param-domain-type='range' role='measure' type='quantitative' value='10'>
+              <calculation class='tableau' formula='10' />
+              <range granularity='1' max='100' min='0' />
+            </column>
+            <column-instance column='[Parameter 1]' derivation='None' name='[none:Parameter 1:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />"""
+
+_SHEET_2_COPY = """          </datasource-dependencies>
+          <datasource-dependencies datasource='Parameters'>
+            <column caption='Threshold' datatype='integer' name='[Parameter 1]' param-domain-type='range' role='measure' type='quantitative'>
+              <range granularity='1' max='100' min='0' />
+            </column>
+          </datasource-dependencies>
+          <aggregation value='true' />"""
+
+_DASH_COPY = """<datasources />
+      <datasource-dependencies datasource='Parameters'>
+        <column caption='Threshold' datatype='integer' name='[Parameter 1]' param-domain-type='range' role='measure' type='quantitative' value='7'>
+          <calculation class='tableau' formula='7' />
+          <range granularity='1' max='50' min='0' />
+        </column>
+      </datasource-dependencies>"""
+
+_SALES_COPY = """      <datasource-dependencies datasource='Parameters'>
+        <column caption='Threshold' datatype='integer' name='[Parameter 1]' param-domain-type='range' role='measure' type='quantitative' value='10'>
+          <calculation class='tableau' formula='10' />
+          <range granularity='1' max='100' min='0' />
+        </column>
+      </datasource-dependencies>
+"""
+
+
+def parameter_copies(twb: str) -> str:
+    """Add copies of the parameter Threshold ([Parameter 1]) to a workbook text.
+
+    Sheet 1 gets a full copy with a format and a column-instance, plus a decoy of the same
+    name in its Sales dependencies; Sheet 2 a copy without value and calculation; the
+    dashboard Dash an outdated copy (value 7, max 50); Sales a full copy.
+
+    Returns:
+        The workbook text with the copies.
+    """
+    sheet_1, sep, rest = twb.partition("<worksheet name='Sheet 2'>")
+    sheet_1 = _replace_once(sheet_1, _REGION_INSTANCE, _REGION_INSTANCE + _DECOY)
+    sheet_1 = _replace_once(sheet_1, _VIEW_DEPS_END, _SHEET_1_COPY)
+    sheet_1 = _replace_once(sheet_1, _SALES_END, _SALES_COPY + _SALES_END)
+    rest = _replace_once(rest, _VIEW_DEPS_END, _SHEET_2_COPY)
+    rest = _replace_once(rest, "<datasources />", _DASH_COPY)
+    return sheet_1 + sep + rest
+
+
 @dataclass(frozen=True)
 class Case:
     """One call of a modifying tool on BASE_TWB, whose result the schema must accept."""

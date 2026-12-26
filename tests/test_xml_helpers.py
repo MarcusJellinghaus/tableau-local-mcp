@@ -20,6 +20,7 @@ from tableau_local_mcp.xml_helpers import (
     _VIEW_PRECEDING,
     _ZONE_KINDS,
     _check_sheet_name,
+    _dependency_copies,
     _find_column_in_ds,
     _find_datasource,
     _find_ws_datasource,
@@ -59,6 +60,50 @@ def _workbook(datasources: str, worksheet: str) -> etree._Element:
         f"<workbook><datasources>{datasources}</datasources>"
         f"<worksheets>{worksheet}</worksheets></workbook>"
     )
+
+
+def test_dependency_copies_finds_every_copy_of_a_field() -> None:
+    root = etree.fromstring(
+        """<workbook>
+  <datasources>
+    <datasource name='Parameters'><column caption='Own' name="[P's]" /></datasource>
+    <datasource name='ds1'>
+      <datasource-dependencies datasource='Parameters'>
+        <column caption='In ds1' name="[P's]" />
+        <column caption='Other' name='[Q]' />
+      </datasource-dependencies>
+      <datasource-dependencies datasource='ds2'>
+        <column caption='Decoy' name="[P's]" />
+      </datasource-dependencies>
+    </datasource>
+  </datasources>
+  <worksheets>
+    <worksheet name='S'><table><view>
+      <datasource-dependencies datasource='Parameters'>
+        <column caption='In sheet' name="[P's]" />
+      </datasource-dependencies>
+    </view></table></worksheet>
+  </worksheets>
+  <dashboards>
+    <dashboard name='D'>
+      <datasource-dependencies datasource='Parameters'>
+        <column caption='In dashboard' name="[P's]" />
+      </datasource-dependencies>
+    </dashboard>
+    <dashboard name='Story' type-v2='storyboard'>
+      <story-points><story-point><currentDeltas><worksheet name='S'>
+        <datasource-dependencies datasource='Parameters'>
+          <column caption='In story point' name="[P's]" />
+        </datasource-dependencies>
+      </worksheet></currentDeltas></story-point></story-points>
+    </dashboard>
+  </dashboards>
+</workbook>"""
+    )
+
+    copies = _dependency_copies(root, "Parameters", "[P's]")
+
+    assert [c.get("caption") for c in copies] == ["In ds1", "In sheet", "In dashboard"]
 
 
 _ALPHA_WB = """

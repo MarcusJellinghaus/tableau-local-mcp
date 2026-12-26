@@ -130,6 +130,33 @@ def _check_sheet_name(
     return clean
 
 
+def _dependency_copies(
+    root: etree._Element, datasource: str, column_name: str
+) -> list[etree._Element]:
+    """Return the copies of a field in every <datasource-dependencies> of the workbook.
+
+    A copy is a <column> named ``column_name`` directly in a
+    <datasource-dependencies datasource=``datasource``>: in sheets, dashboards, actions,
+    shared views, stories, other datasources or <datasource-relationships>. Copies inside a
+    story point's <currentDeltas> or <capturedDeltas> are left out: they hold what that story
+    point saved. Names are compared through ``get`` because they may hold apostrophes,
+    which an XPath literal can't.
+
+    Returns:
+        The copy <column> elements in document order; [] when there are none.
+    """
+    copies: list[etree._Element] = []
+    for deps in root.iter("datasource-dependencies"):
+        if deps.get("datasource") != datasource:
+            continue
+        if any(
+            a.tag in ("currentDeltas", "capturedDeltas") for a in deps.iterancestors()
+        ):
+            continue
+        copies += [c for c in deps.findall("column") if c.get("name") == column_name]
+    return copies
+
+
 def _sanitize_field_name(name: str) -> str:
     """Convert a display name to a Tableau internal column name.
 
