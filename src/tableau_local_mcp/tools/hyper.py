@@ -9,11 +9,20 @@ from typing import Annotated
 
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-from tableauhyperapi import Connection, TableName
+from tableauhyperapi import Connection, HyperException, HyperProcess, TableName
 
 from tableau_local_mcp.app import mcp
-from tableau_local_mcp.hyper_engine import _get_hyper_process, _resolve_hyper_path
+from tableau_local_mcp.hyper_engine import (
+    _datasource_labels,
+    _extract_label,
+    _extract_names,
+    _get_hyper_process,
+    _resolve_hyper_path,
+    _stamp_of,
+    _unpack,
+)
 from tableau_local_mcp.state import context
+from tableau_local_mcp.workbook_io import _check_path
 
 # Possessive and atomic groups: Hyper's block comments don't nest and its line comments end
 # only at \r or \n, so a backtracking match could skip a statement hidden inside a "comment".
@@ -28,6 +37,18 @@ HyperPath = Annotated[
     Field(
         description="Path to a .hyper or .twbx file, relative to the project folder",
         min_length=1,
+    ),
+]
+
+# The extract_name field of the describe and query inputs
+ExtractName = Annotated[
+    str | None,
+    Field(
+        description=(
+            "Exact name of the .hyper inside a .twbx, as tableau_list_hyper_tables shows it. "
+            "If omitted, the only extract is used; with several, the reply is an error "
+            "listing their names."
+        ),
     ),
 ]
 
@@ -67,8 +88,9 @@ class HyperFileInput(BaseModel):
 async def tableau_list_hyper_tables(params: HyperFileInput) -> str:
     """List all tables and schemas in a .hyper extract file.
 
-    Works with both .hyper files directly and .twbx files (automatically
-    extracts the .hyper from inside the archive).
+    Works with both .hyper files directly and .twbx files. For a .twbx with
+    several extracts, the tables are grouped by file; each heading shows the
+    entry name to pass as extract_name and the datasources that use it.
 
     This is the first tool to call when exploring data in a Tableau extract.
     It shows you which tables are available so you can then use
@@ -81,51 +103,96 @@ async def tableau_list_hyper_tables(params: HyperFileInput) -> str:
         str: Markdown list of all schemas and tables found in the extract.
     """
     try:
-        hyper_path = _resolve_hyper_path(params.filepath)
+        names = _extract_names(params.filepath)
+        files: list[tuple[str | None, str]]
+        if len(names) > 1:
+            # One stamp for all entries: a stamp per entry would let a change on disk
+            # mid-listing delete the extracts this call has already unpacked.
+            path = _check_path(params.filepath)
+            stamp = _stamp_of(path)
+            labels = _datasource_labels(path)
+            files = [
+                (_extract_label(n, labels), _unpack(path, stamp, n)) for n in names
+            ]
+        else:
+            files = [(None, _resolve_hyper_path(params.filepath))]
 
-        with (
-            _get_hyper_process() as hyper,
-            Connection(endpoint=hyper.endpoint, database=hyper_path) as conn,
-        ):
-            catalog = conn.catalog
+        lines = [f"# Tables in '{os.path.basename(params.filepath)}'\n"]
+        total_tables = 0
+        with _get_hyper_process() as hyper:
+            for heading, hyper_path in files:
+                if heading:
+                    lines.append(f"## Extract: {heading}\n")
+                file_lines, count = _file_table_lines(hyper, heading, hyper_path)
+                lines += file_lines
+                if heading and count == 0:
+                    lines.append("_no tables_\n")
+                total_tables += count
 
-            # Get all schemas
-            schemas = catalog.get_schema_names()
-            lines = [f"# Tables in '{os.path.basename(params.filepath)}'\n"]
+        if total_tables == 0:
+            return "No tables found in this Hyper file."
 
-            total_tables = 0
-            for schema in schemas:
-                tables = catalog.get_table_names(schema)
-                if tables:
-                    lines.append(f"## Schema: `{schema}`\n")
-                    for table in tables:
-                        table_def = catalog.get_table_definition(table)
-                        col_count = len(table_def.columns)
-                        # Get row count
-                        row_count_result = conn.execute_scalar_query(
-                            f"SELECT COUNT(*) FROM {table}"  # noqa: S608  # TableName escapes the name
-                        )
-                        lines.append(
-                            f"- **{table.name}** — {col_count} columns, "
-                            f"{row_count_result:,} rows"
-                        )
-                        total_tables += 1
-
-            if total_tables == 0:
-                return "No tables found in this Hyper file."
-
-            lines.append(f"\n**Total:** {total_tables} table(s)")
-            if context.allow_sql_queries:
-                lines.append(
-                    "\n_Use `tableau_describe_hyper_table` to see columns, "
-                    "or `tableau_query_hyper` to run SQL queries._"
-                )
-            else:
-                lines.append("\n_Use `tableau_describe_hyper_table` to see columns._")
-            return "\n".join(lines)
+        lines.append(f"\n**Total:** {total_tables} table(s)")
+        if context.allow_sql_queries:
+            lines.append(
+                "\n_Use `tableau_describe_hyper_table` to see columns, "
+                "or `tableau_query_hyper` to run SQL queries._"
+            )
+        else:
+            lines.append("\n_Use `tableau_describe_hyper_table` to see columns._")
+        return "\n".join(lines)
 
     except Exception as e:
         return f"Error listing Hyper tables: {type(e).__name__}: {e}"
+
+
+def _file_table_lines(
+    hyper: HyperProcess, heading: str | None, hyper_path: str
+) -> tuple[list[str], int]:
+    """Open one Hyper file and return its `_table_lines`.
+
+    Returns:
+        The lines, and the number of tables they list.
+
+    Raises:
+        ValueError: If the file cannot be opened and has a `heading`, which the
+            message names, so the caller sees which of several extracts failed.
+        HyperException: If the file cannot be opened and has no heading.
+    """
+    try:
+        with Connection(endpoint=hyper.endpoint, database=hyper_path) as conn:
+            return _table_lines(conn)
+    except HyperException as e:
+        if heading:
+            raise ValueError(f"Could not open extract {heading}: {e}") from e
+        raise
+
+
+def _table_lines(conn: Connection) -> tuple[list[str], int]:
+    """The "## Schema" and table lines of one Hyper file, and its table count.
+
+    Returns:
+        The lines, and the number of tables they list.
+    """
+    catalog = conn.catalog
+    lines: list[str] = []
+    total_tables = 0
+    for schema in catalog.get_schema_names():
+        tables = catalog.get_table_names(schema)
+        if tables:
+            lines.append(f"## Schema: `{schema}`\n")
+            for table in tables:
+                table_def = catalog.get_table_definition(table)
+                col_count = len(table_def.columns)
+                row_count_result = conn.execute_scalar_query(
+                    f"SELECT COUNT(*) FROM {table}"  # noqa: S608  # TableName escapes the name
+                )
+                lines.append(
+                    f"- **{table.name}** — {col_count} columns, "
+                    f"{row_count_result:,} rows"
+                )
+                total_tables += 1
+    return lines, total_tables
 
 
 class HyperTableInput(BaseModel):
@@ -141,6 +208,7 @@ class HyperTableInput(BaseModel):
         default="Extract",
         description="Schema name (default: 'Extract', which is Tableau's default schema for extracts).",
     )
+    extract_name: ExtractName = None
 
     @field_validator("filepath")
     @classmethod
@@ -174,14 +242,18 @@ async def tableau_describe_hyper_table(params: HyperTableInput) -> str:
     Also returns the total row count and sample values for each column.
     Use this to understand the data structure.
 
+    A .twbx with several extracts needs extract_name; without it, the reply is
+    an error that lists the names.
+
     Args:
-        params (HyperTableInput): Contains filepath, optional table_name and schema_name.
+        params (HyperTableInput): Contains filepath, optional table_name,
+            schema_name and extract_name.
 
     Returns:
         str: Markdown table of column details with sample data.
     """
     try:
-        hyper_path = _resolve_hyper_path(params.filepath)
+        hyper_path = _resolve_hyper_path(params.filepath, params.extract_name)
 
         with (
             _get_hyper_process() as hyper,
@@ -280,6 +352,7 @@ class HyperQueryInput(BaseModel):
         ge=1,
         le=10000,
     )
+    extract_name: ExtractName = None
 
     @field_validator("filepath")
     @classmethod
@@ -328,13 +401,17 @@ async def tableau_query_hyper(params: HyperQueryInput) -> str:
     changed. At most 'limit' rows (default 100) are returned, even if the query has
     its own larger LIMIT.
 
+    A .twbx with several extracts needs extract_name; without it, the reply is
+    an error that lists the names.
+
     Examples:
         - SELECT "Category", SUM("Sales") as total FROM "Extract"."Extract" GROUP BY "Category"
         - SELECT "Customer Name", "Sales" FROM "Extract"."Extract" WHERE "Region" = 'West' ORDER BY "Sales" DESC
         - SELECT COUNT(*) FROM "Extract"."Extract" WHERE "Profit" < 0
 
     Args:
-        params (HyperQueryInput): Contains filepath, sql query, and row limit.
+        params (HyperQueryInput): Contains filepath, sql query, row limit and
+            optional extract_name.
 
     Returns:
         str: Query results as a Markdown table, plus row count and query info.
@@ -345,7 +422,7 @@ async def tableau_query_hyper(params: HyperQueryInput) -> str:
         if reason:
             return f"Error: query refused: {reason}"
 
-        hyper_path = _resolve_hyper_path(params.filepath)
+        hyper_path = _resolve_hyper_path(params.filepath, params.extract_name)
 
         # Second layer behind _check_sql: Hyper itself refuses files outside the copy's
         # folder. If Hyper does not start with these settings, the query does not run.

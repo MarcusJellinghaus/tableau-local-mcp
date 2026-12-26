@@ -1,8 +1,9 @@
 """tableau_query_hyper refuses SQL that could reach files other than the queried one.
 
-The other Hyper tools name tableau_query_hyper in their replies only while it is registered.
 The query reply takes its header names from the query result, not from the SQL text.
 Its cells show numbers without thousands separators and booleans as true / false.
+A Hyper process that fails to start returns an error instead of results.
+The other Hyper tools name tableau_query_hyper in their replies only while it is registered.
 """
 
 import shutil

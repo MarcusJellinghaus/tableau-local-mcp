@@ -22,8 +22,10 @@ class ServerContext:
     workbooks: dict[str, etree._ElementTree] = field(default_factory=dict)
     # Stamp of the .twb/.twbx when it was parsed, and sha256 of the parsed tree; same keys as workbooks
     disk_state: dict[str, tuple[FileStamp, bytes]] = field(default_factory=dict)
-    # .twbx -> (path of its extracted .hyper, stamp of the .twbx when extracted)
-    hyper_extracts: dict[str, tuple[str, FileStamp]] = field(default_factory=dict)
+    # .twbx -> (its stamp when unpacked, its extract folder, {.hyper entry name: unpacked path})
+    hyper_extracts: dict[str, tuple[FileStamp, str, dict[str, str]]] = field(
+        default_factory=dict
+    )
 
     def clear(self) -> None:
         """Empty all caches in place; project_dir and allow_sql_queries are kept."""
