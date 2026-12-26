@@ -15,6 +15,7 @@ from tableau_local_mcp.dashboard_xml import (
     _dashboard_zones,
     _edge_notes,
     _find_dashboard,
+    _has_text,
     _quick_filter_param,
 )
 from tableau_local_mcp.models_common import WorkbookPath
@@ -44,7 +45,16 @@ class BuildLayoutTreeInput(BaseModel):
     )
 
 
-_NODE_TYPES = "vert, horz, worksheet, filter, text, blank"
+# Node type -> its own keys; every node also takes type, x, y, w, h
+_NODE_KEYS: dict[str, tuple[str, ...]] = {
+    "vert": ("children",),
+    "horz": ("children",),
+    "worksheet": ("name",),
+    "filter": ("worksheet", "field"),
+    "text": ("text",),
+    "blank": (),
+}
+_NODE_TYPES = ", ".join(_NODE_KEYS)
 _ROOT_BOX = (0, 0, 100000, 100000)
 
 
@@ -80,12 +90,23 @@ def _build_zone(
     ``computed``.
 
     Raises:
-        ValueError: For a node that isn't a dict, an x/y/w/h outside its range, an
-            unknown type, an unknown worksheet, or a filter without worksheet/field or
-            without a matching worksheet filter.
+        ValueError: For a node that isn't a dict, an unknown type, a key its type
+            doesn't take (checked before x/y/w/h), an x/y/w/h outside its range, an
+            unknown worksheet, a filter without worksheet/field or without a matching
+            worksheet filter, or a text node whose text is not a string or number or
+            shows nothing.
     """
     if not isinstance(node, dict):
         raise ValueError(f"Each layout node must be a dict, got {node!r}.")
+    kind = node.get("type", "vert")
+    if not isinstance(kind, str) or kind not in _NODE_KEYS:
+        raise ValueError(f"Unknown node type '{kind}'. Use: {_NODE_TYPES}")
+    valid = ("type", *_NODE_KEYS[kind], "x", "y", "w", "h")
+    for key in node:
+        if key not in valid:
+            raise ValueError(
+                f"Unknown key '{key}' in a {kind} node. Use: {', '.join(valid)}."
+            )
     given = {k: int(node[k]) for k in "xywh" if k in node}
     x, y, w, h = (given.get(k, d) for k, d in zip("xywh", box, strict=True))
     computed = {k: v for k, v in zip("xywh", box, strict=True) if k not in given}
@@ -99,7 +120,6 @@ def _build_zone(
         computed.get("h"),
         f"{path}: computed ",
     )
-    kind = node.get("type", "vert")
     if kind in ("vert", "horz"):
         zone = _add_zone(
             parent, zones, x, y, w, h, {"type-v2": "layout-flow", "param": kind}
@@ -133,14 +153,20 @@ def _build_zone(
         }
         _add_zone(parent, zones, x, y, w, h, attrs)
     elif kind == "text":
+        text = node.get("text")
+        if (
+            isinstance(text, bool)
+            or not isinstance(text, (str, int, float))
+            or not _has_text(str(text))
+        ):
+            raise ValueError(
+                "A text node needs 'text', a string or number;"
+                " for an empty area use type 'blank'."
+            )
         zone = _add_zone(parent, zones, x, y, w, h, {"type-v2": "text"})
-        text = str(node.get("text", ""))
-        if text:
-            _add_formatted_text(zone, text)
-    elif kind == "blank":
-        _add_zone(parent, zones, x, y, w, h, {"type-v2": "empty"})
+        _add_formatted_text(zone, str(text))
     else:
-        raise ValueError(f"Unknown node type '{kind}'. Use: {_NODE_TYPES}")
+        _add_zone(parent, zones, x, y, w, h, {"type-v2": "empty"})
 
 
 @mcp.tool(
