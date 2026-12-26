@@ -25,3 +25,23 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-26
+
+**Findings**:
+
+pr_info/steps/step_1.md:31 — medium — The WHAT docstring puts the summary on two lines with no blank line after it. Ruff `D` is selected with the google convention, so D205 ("1 blank line required between summary line and description") fails, and the HOW rule "exactly the two sentences" leaves the implementer no stated fix. Fix: put both sentences on one line (E501 is ignored), or put a blank line between them, and say which.
+pr_info/steps/step_1.md:122 — low — The issue decides that an empty Initial SQL value isn't reported, but no test checks it. Fix: add `one-time-sql=''` or a whitespace-only `initial-sql` on a connection to the "Nothing found" case, so the reply must stay `No Custom SQL or Initial SQL found.`
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_1.md (around line 31), change the WHAT docstring so it passes ruff D205: put both summary sentences on one line (E501 is ignored), and update the HOW rule "exactly the two sentences" so it says they go on a single line.
+- In pr_info/steps/step_1.md (around line 122), extend the "Nothing found" test case with a connection that has `one-time-sql=''` or a whitespace-only `initial-sql`, and assert the reply is still `No Custom SQL or Initial SQL found.`
+
+**Changes**:
+
+applied
+applied
+applied
