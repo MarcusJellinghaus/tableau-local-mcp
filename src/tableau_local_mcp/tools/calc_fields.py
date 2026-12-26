@@ -14,8 +14,20 @@ from tableau_local_mcp.workbook_io import (
 from tableau_local_mcp.xml_helpers import (
     _find_datasource,
     _insert_in_ds_order,
+    _own_columns,
     _sanitize_field_name,
 )
+
+
+def _field_label(col: etree._Element) -> str:
+    """Return the column's caption, or its name without brackets when it has no caption."""
+    caption = col.get("caption")
+    if caption is not None:
+        return caption
+    name = col.get("name", "")
+    if name.startswith("[") and name.endswith("]"):
+        return name[1:-1]
+    return name
 
 
 @mcp.tool(
@@ -42,7 +54,7 @@ async def tableau_list_calculated_fields(params: DatasourceSelector) -> str:
         ds, ds_caption = _find_datasource(tree, params.datasource_name)
 
         calcs = []
-        for col in ds.findall(".//column"):
+        for col in ds.findall("column"):
             calc_elem = col.find("calculation")
             calc_attr = col.get("calculation")
             if calc_elem is not None or calc_attr:
@@ -157,9 +169,8 @@ async def tableau_add_calculated_field(params: AddCalculatedFieldInput) -> str:
         ds, ds_caption = _find_datasource(tree, params.datasource_name)
 
         # Check for duplicate names
-        for col in ds.findall(".//column"):
-            existing_name = col.get("caption", col.get("name", ""))
-            if existing_name.lower() == params.field_name.lower():
+        for col in _own_columns(ds):
+            if _field_label(col).lower() == params.field_name.lower():
                 return (
                     f"Error: A field named '{params.field_name}' already exists in "
                     f"datasource '{ds_caption}'. Use a different name or remove the "
@@ -258,17 +269,22 @@ async def tableau_remove_calculated_field(params: RemoveCalculatedFieldInput) ->
         tree = _parse_workbook_for_edit(params.filepath)
         ds, ds_caption = _find_datasource(tree, params.datasource_name)
 
-        for col in ds.findall(".//column"):
-            name = col.get("caption", col.get("name", ""))
-            if name.lower() == params.field_name.lower():
-                if col.find("calculation") is None and col.get("calculation") is None:
-                    return f"Error: '{params.field_name}' is not a calculated field and cannot be removed."
-                ds.remove(col)
-                _store_workbook(params.filepath, tree)
-                return (
-                    f"Removed calculated field '{params.field_name}' from '{ds_caption}'.\n\n"
-                    f"**Important:** Call `tableau_save_workbook` to persist this change."
-                )
+        # Direct columns first, so an own field wins over a connection column of the
+        # same name. Only a direct child with a calculation is removed.
+        wanted = params.field_name.lower()
+        for col in ds.findall("column") + _own_columns(ds):
+            if _field_label(col).lower() != wanted:
+                continue
+            if col.getparent() is not ds or (
+                col.find("calculation") is None and col.get("calculation") is None
+            ):
+                return f"Error: '{params.field_name}' is not a calculated field and cannot be removed."
+            ds.remove(col)
+            _store_workbook(params.filepath, tree)
+            return (
+                f"Removed calculated field '{params.field_name}' from '{ds_caption}'.\n\n"
+                f"**Important:** Call `tableau_save_workbook` to persist this change."
+            )
 
         return f"Error: Field '{params.field_name}' not found in datasource '{ds_caption}'."
 

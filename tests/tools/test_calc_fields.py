@@ -3,9 +3,15 @@
 from collections.abc import Callable
 from pathlib import Path
 
+from lxml import etree
+from schema_cases.schema_case import COPIES_TWB
+
 from tableau_local_mcp import state
+from tableau_local_mcp.models_common import DatasourceSelector
 from tableau_local_mcp.tools import calc_fields as cf
 from tableau_local_mcp.workbook_io import _check_path
+
+RunTool = Callable[..., str]
 
 _SALES_TWB = """<?xml version='1.0' encoding='utf-8'?>
 <workbook version='18.1'>
@@ -44,3 +50,122 @@ def test_calculated_field_goes_after_last_column_before_layout(
         ("column", "Double"),
         ("layout", None),
     ]
+
+
+def _sales(path: Path) -> etree._Element:
+    ds = (
+        state.context.workbooks[_check_path(str(path))]
+        .getroot()
+        .find("./datasources/datasource[@name='federated.sales']")
+    )
+    assert ds is not None
+    return ds
+
+
+def _add(run_tool: RunTool, path: Path, field_name: str) -> str:
+    return run_tool(
+        cf.tableau_add_calculated_field,
+        cf.AddCalculatedFieldInput,
+        filepath=str(path),
+        datasource_name="Sales",
+        field_name=field_name,
+        formula="[Amount] * 2",
+    )
+
+
+def _remove(run_tool: RunTool, path: Path, field_name: str) -> str:
+    return run_tool(
+        cf.tableau_remove_calculated_field,
+        cf.RemoveCalculatedFieldInput,
+        filepath=str(path),
+        datasource_name="Sales",
+        field_name=field_name,
+    )
+
+
+def test_list_calculated_fields_skips_copies(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(COPIES_TWB)
+    reply = run_tool(
+        cf.tableau_list_calculated_fields,
+        DatasourceSelector,
+        filepath=str(path),
+        datasource_name="Sales",
+    )
+
+    assert "Profit Ratio" in reply, reply
+    assert "Threshold" not in reply, reply
+    assert "Goal" not in reply, reply
+
+
+def test_add_refuses_name_of_column_without_caption(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(COPIES_TWB)
+    reply = _add(run_tool, path, "Quantity")
+
+    assert reply.startswith("Error: A field named 'Quantity' already exists"), reply
+
+
+def test_own_field_with_the_name_of_a_copy(
+    write_twb: Callable[[str], Path],
+    run_tool: RunTool,
+    schema_errors: Callable[[Path], list[str]],
+) -> None:
+    """Goal is only a copy in Sales: it can be added, removed and added again."""
+    path = write_twb(COPIES_TWB)
+
+    reply = _add(run_tool, path, "Goal")
+    assert not reply.startswith("Error"), reply
+    reply = _remove(run_tool, path, "Goal")
+    assert reply.startswith("Removed calculated field"), reply
+    reply = _remove(run_tool, path, "Goal")
+    assert reply.startswith("Error: Field 'Goal' not found"), reply
+    reply = _add(run_tool, path, "Goal")
+    assert not reply.startswith("Error"), reply
+
+    ds = _sales(path)
+    assert (
+        ds.find(
+            "datasource-dependencies[@datasource='federated.targets']"
+            "/column[@caption='Goal']"
+        )
+        is not None
+    )
+    assert len(ds.findall("column[@caption='Goal']")) == 1
+    assert schema_errors(path) == []
+
+
+def test_remove_own_field_shadowed_by_connection_column(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(COPIES_TWB)
+    reply = _remove(run_tool, path, "Profit Ratio")
+
+    assert reply.startswith("Removed calculated field"), reply
+    ds = _sales(path)
+    assert ds.find("column[@caption='Profit Ratio']") is None
+    assert ds.find("connection//column[@name='Profit Ratio']") is not None
+
+
+def test_remove_connection_only_column_is_not_a_calculated_field(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(COPIES_TWB)
+    reply = _remove(run_tool, path, "Segment")
+
+    assert (
+        reply == "Error: 'Segment' is not a calculated field and cannot be removed."
+    ), reply
+
+
+def test_remove_column_without_caption_is_not_a_calculated_field(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(COPIES_TWB)
+    reply = _remove(run_tool, path, "Quantity")
+
+    assert (
+        reply == "Error: 'Quantity' is not a calculated field and cannot be removed."
+    ), reply
