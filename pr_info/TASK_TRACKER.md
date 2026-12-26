@@ -26,8 +26,8 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 ### Step 1: Datasource filter rejects criteria of different kinds — [step_1.md](./steps/step_1.md)
 
 - [x] Implementation (tests + production code)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 2: Worksheet filter rejects inputs its kind doesn't use — [step_2.md](./steps/step_2.md)
 
