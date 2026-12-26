@@ -378,6 +378,33 @@ def test_add_goes_before_aggregation(
     ]
 
 
+@pytest.mark.parametrize(
+    ("add", "column", "instance"),
+    [
+        (_add_region, "[Region]", "[none:Region:nk]"),
+        (_add_relative, "[Order Date]", "[none:Order Date:qk]"),
+    ],
+    ids=["worksheet_filter", "relative_date"],
+)
+def test_add_adds_the_dependency_once(
+    write_twb: Callable[[str], Path],
+    run_tool: Callable[..., str],
+    add: Callable[[Callable[..., str], Path], str],
+    column: str,
+    instance: str,
+) -> None:
+    path = write_twb(_twb(""))
+    for _ in range(2):
+        reply = add(run_tool, path)
+        assert not reply.startswith("Error"), reply
+
+    (deps,) = _view(path).findall("datasource-dependencies")
+    assert [(e.tag, e.get("name")) for e in deps] == [
+        ("column", column),
+        ("column-instance", instance),
+    ]
+
+
 def test_add_invalid_mode_leaves_view_unchanged(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:

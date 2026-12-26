@@ -1,4 +1,4 @@
-"""tableau_reorder_shelves resolves every field or changes nothing; mark-type checks."""
+"""tableau_reorder_shelves resolves every field or changes nothing; shelf nesting; mark types."""
 
 import asyncio
 from collections.abc import Callable
@@ -9,8 +9,10 @@ from lxml import etree
 
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.worksheets_modify import (
+    ModifyWorksheetInput,
     ReorderShelvesInput,
     SetMarkTypeInput,
+    tableau_modify_worksheet,
     tableau_reorder_shelves,
     tableau_set_mark_type,
 )
@@ -18,6 +20,7 @@ from tableau_local_mcp.workbook_io import _check_path
 
 REGION = "[federated.sales].[none:Region:nk]"
 AMOUNT = "[federated.sales].[sum:Amount:qk]"
+ORDER_DATE = "[federated.sales].[none:Order Date:ok]"
 
 
 @pytest.fixture
@@ -101,6 +104,21 @@ def test_empty_rows_clear_the_shelf(workbook: Path) -> None:
     assert "Reordered shelves" in reply
     assert _shelf_text(workbook, "rows") is None
     assert _shelf_text(workbook, "cols") == REGION
+
+
+def test_add_rows_to_nested_shelf_nests_again(workbook: Path) -> None:
+    _reorder(workbook, rows=["Amount", "Region"])
+    params = ModifyWorksheetInput.model_validate(
+        {
+            "filepath": str(workbook),
+            "worksheet_name": "Sheet 1",
+            "add_rows": ["Order Date"],
+        }
+    )
+    reply = asyncio.run(tableau_modify_worksheet(params))
+
+    assert "Added to Rows: Order Date" in reply, reply
+    assert _shelf_text(workbook, "rows") == f"(({AMOUNT} / {REGION}) / {ORDER_DATE})"
 
 
 def test_set_mark_type_unknown_type_is_an_error_and_changes_nothing(

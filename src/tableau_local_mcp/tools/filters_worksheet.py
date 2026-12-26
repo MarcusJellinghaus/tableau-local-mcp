@@ -6,11 +6,13 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
+from tableau_local_mcp.worksheet_xml import _TABLE_ORDER, _add_dependencies
 from tableau_local_mcp.xml_helpers import (
     _VIEW_PRECEDING,
     _find_column_in_ds,
     _find_ws_datasource,
     _insert_after_last,
+    _insert_in_order,
     _ref_matches_field,
     _resolve_field_full,
 )
@@ -138,9 +140,6 @@ async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
         table = ws.find(".//table")
         if table is None:
             return f"Error: Worksheet '{params.worksheet_name}' has no <table> element."
-        view = table.find("view")
-        if view is None:
-            view = etree.SubElement(table, "view")
 
         # Resolve datasource
         datasources = [
@@ -329,8 +328,12 @@ async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
         else:
             return f"Error: Unknown filter_type '{filter_type}'. Use 'categorical' or 'quantitative'."
 
+        view = table.find("view")
+        if view is None:
+            view = _insert_in_order(table, "view", _TABLE_ORDER)
         _remove_same_field_filters(view, qualified_ref)
         _insert_after_last(view, filt, _VIEW_PRECEDING)
+        _add_dependencies(view, ds_elem, [info])
 
         # Cache modified tree
         _store_workbook(params.filepath, tree)
@@ -492,7 +495,10 @@ async def tableau_add_relative_date_filter(params: AddRelativeDateFilterInput) -
             )
 
         col_name = col.get("name", "").strip("[]")
-        qualified = f"[{ds_name}].[none:{col_name}:qk]"
+        info = _resolve_field_full(f"none:{col_name}:qk", ds, ds_name)
+        if info is None:
+            return f"Error: Field '{params.field_name}' not found."
+        qualified = str(info["qualified_ref"])
 
         # Offsets relative to the current period (0)
         if rt == "last" and n is not None:
@@ -508,10 +514,6 @@ async def tableau_add_relative_date_filter(params: AddRelativeDateFilterInput) -
         if table is None:
             return "Error: No table element."
 
-        view = table.find("view")
-        if view is None:
-            view = etree.SubElement(table, "view")
-
         filt = etree.Element("filter")
         filt.set("class", "relative-date")
         filt.set("column", qualified)
@@ -521,8 +523,12 @@ async def tableau_add_relative_date_filter(params: AddRelativeDateFilterInput) -
         filt.set("include-null", str(params.include_null).lower())
         filt.set("period-type-v2", period)
 
+        view = table.find("view")
+        if view is None:
+            view = _insert_in_order(table, "view", _TABLE_ORDER)
         _remove_same_field_filters(view, qualified)
         _insert_after_last(view, filt, _VIEW_PRECEDING)
+        _add_dependencies(view, ds, [info])
 
         _store_workbook(params.filepath, tree)
         return (

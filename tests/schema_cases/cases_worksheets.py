@@ -128,6 +128,52 @@ CASES = [
         xpath="/workbook[not(.//*[@name='Sheet 2'])][.//worksheet[@name='Sheet 1']]",
     ),
     Case(
+        "modify_worksheet-add_rows",
+        worksheets_modify.tableau_modify_worksheet,
+        worksheets_modify.ModifyWorksheetInput,
+        {"worksheet_name": "Sheet 1", "add_rows": ["Order Date"]},
+        xpath=(
+            "//worksheet[@name='Sheet 1']/table"
+            "[rows='([federated.sales].[none:Region:nk]"
+            " / [federated.sales].[none:Order Date:ok])']"
+            "/view/datasource-dependencies/column-instance[@name='[none:Order Date:ok]']"
+        ),
+    ),
+    Case(
+        "modify_worksheet-add_cols_nested",
+        worksheets_modify.tableau_modify_worksheet,
+        worksheets_modify.ModifyWorksheetInput,
+        {"worksheet_name": "Sheet 1", "add_cols": ["Order Date"]},
+        xpath=(
+            "//worksheet[@name='Sheet 1']/table"
+            "[cols='(([federated.sales].[sum:Amount:qk]"
+            " / [federated.sales].[none:Region:nk])"
+            " / [federated.sales].[none:Order Date:ok])']"
+            "/view/datasource-dependencies/column-instance[@name='[none:Order Date:ok]']"
+        ),
+        setup=(
+            (
+                worksheets_modify.tableau_modify_worksheet,
+                worksheets_modify.ModifyWorksheetInput,
+                {"worksheet_name": "Sheet 1", "add_cols": ["Region"]},
+            ),
+        ),
+    ),
+    Case(
+        "reorder_shelves-new_field",
+        worksheets_modify.tableau_reorder_shelves,
+        worksheets_modify.ReorderShelvesInput,
+        {
+            "worksheet_name": "Sheet 1",
+            "rows": ["Region", "[federated.sales].[pcto:usr:Calculation_1:qk]"],
+        },
+        xpath=(
+            "//worksheet[@name='Sheet 1']/table/view/datasource-dependencies"
+            "[column[@name='[Calculation_1]']]"
+            "/column-instance[@name='[usr:Calculation_1:qk]']"
+        ),
+    ),
+    Case(
         "swap_rows_cols",
         worksheets_modify.tableau_swap_rows_cols,
         worksheets_modify.SwapRowsColsInput,

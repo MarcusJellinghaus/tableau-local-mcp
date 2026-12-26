@@ -183,9 +183,29 @@ def test_add_sort_goes_before_aggregation(
     assert not reply.startswith("Error"), reply
     assert [child.tag for child in _view(path)] == [
         "datasources",
+        "datasource-dependencies",
         "natural-sort",
         "aggregation",
     ]
+
+
+def test_add_sort_adds_each_dependency_once(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    path = write_twb(_twb(""))
+    for _ in range(2):
+        reply = _add(run_tool, path, sort_type="field", sort_by_field="Sales")
+        assert not reply.startswith("Error"), reply
+
+    (deps,) = _view(path).findall("datasource-dependencies")
+    assert deps.get("datasource") == _DS
+    assert [(e.tag, e.get("name")) for e in deps] == [
+        ("column", "[Region]"),
+        ("column-instance", "[none:Region:nk]"),
+        ("column", "[Sales]"),
+        ("column-instance", "[sum:Sales:qk]"),
+    ]
+    assert len(_view(path).findall("datasources/datasource")) == 1
 
 
 # --- tableau_remove_sort ----------------------------------------------------

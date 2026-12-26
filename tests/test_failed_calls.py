@@ -199,7 +199,6 @@ CASES = [
         id="filter_type",
     ),
     pytest.param(
-        # The filter creates the worksheet's <view>, which a sort needs.
         [REGION_FILTER, REGION_SORT],
         sorts.tableau_add_sort,
         sorts.AddSortInput,

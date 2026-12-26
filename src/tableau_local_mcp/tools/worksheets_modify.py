@@ -1,6 +1,7 @@
 """MCP tools that change a worksheet's shelves and mark type."""
 
 import re
+from typing import Any
 
 from lxml import etree
 from pydantic import BaseModel, Field
@@ -8,11 +9,17 @@ from pydantic import BaseModel, Field
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.dashboard_xml import _remove_layout_title, _set_layout_title
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
-from tableau_local_mcp.worksheet_xml import _first_pane, _mark_class
+from tableau_local_mcp.worksheet_xml import (
+    _TABLE_ORDER,
+    _add_dependencies,
+    _first_pane,
+    _mark_class,
+)
 from tableau_local_mcp.xml_helpers import (
     _build_shelf,
     _find_ws_datasource,
     _insert_after_last,
+    _insert_in_order,
     _resolve_field_full,
 )
 
@@ -81,10 +88,6 @@ async def tableau_modify_worksheet(params: ModifyWorksheetInput) -> str:
         if table is None:
             return "Error: No table element in worksheet."
 
-        view = table.find("view")
-        if view is None:
-            return "Error: No view element in worksheet."
-
         changes = []
 
         # 1. Change mark type
@@ -116,124 +119,44 @@ async def tableau_modify_worksheet(params: ModifyWorksheetInput) -> str:
 
         # 3. Handle Rows/Cols modifications
         if params.add_rows or params.add_cols or params.clear_rows or params.clear_cols:
-            # Find datasource for field resolution
-            datasources = root.findall(".//datasource[@caption]")
-            if not datasources:
-                datasources = [
-                    d
-                    for d in root.findall(".//datasource")
-                    if d.get("name", "").startswith("federated.")
-                ]
+            ds, ds_name = _find_ws_datasource(root, ws, params.datasource_name)
 
-            ds = None
-            if params.datasource_name:
-                for d in datasources:
-                    if (
-                        d.get("caption") == params.datasource_name
-                        or d.get("name") == params.datasource_name
-                    ):
-                        ds = d
-                        break
-            elif len(datasources) >= 1:
-                ds = datasources[0]
-
-            if ds is None:
-                return "Error: Could not find datasource."
-
-            ds_name = ds.get("name")
-
-            # Build field lookup
-            field_map = {}
-            for col in ds.findall(".//column"):
-                caption = col.get("caption", "")
-                name = col.get("name", "").strip("[]")
-                datatype = col.get("datatype", "string")
-                role = col.get("role", "dimension")
-                is_calc = col.find("calculation") is not None
-
-                key = caption if caption else name
-                field_map[key] = {
-                    "name": name,
-                    "datatype": datatype,
-                    "role": role,
-                    "is_calc": is_calc,
-                }
-
-            def _resolve_field_ref(field_name: str) -> str | None:
-                """Resolve field name to qualified shelf reference.
-
-                Returns:
-                    The qualified reference, or None if the field is unknown.
-                """
-                info = field_map.get(field_name)
-                if not info:
-                    return None
-
-                col_name = info["name"]
-                role = info["role"]
-                is_calc = info["is_calc"]
-                datatype = info["datatype"]
-
-                if role == "measure" or datatype in ("real", "integer"):
-                    if is_calc:
-                        return f"[{ds_name}].[usr:{col_name}:qk]"
-                    else:
-                        return f"[{ds_name}].[sum:{col_name}:qk]"
-                else:
-                    return f"[{ds_name}].[none:{col_name}:nk]"
-
-            # Modify Rows
-            # Rows is actually at table level as direct child or rows text
-            rows_elem = table.find("rows")
-            cols_elem = table.find("cols")
-
-            if params.clear_rows and rows_elem is not None:
-                rows_elem.text = ""
-                changes.append("Rows cleared")
-
-            if params.clear_cols and cols_elem is not None:
-                cols_elem.text = ""
-                changes.append("Columns cleared")
-
-            if params.add_rows:
-                if rows_elem is None:
-                    rows_elem = etree.SubElement(table, "rows")
-                    rows_elem.text = ""
-
-                current = rows_elem.text.strip() if rows_elem.text else ""
-                new_refs = []
-                for f in params.add_rows:
-                    ref = _resolve_field_ref(f)
-                    if ref:
-                        new_refs.append(ref)
-                    else:
+            # Resolve every field before touching a shelf
+            shelves: list[tuple[str, str, bool, list[str], list[dict[str, Any]]]] = []
+            for tag, label, clear, fields in (
+                ("rows", "Rows", params.clear_rows, params.add_rows or []),
+                ("cols", "Columns", params.clear_cols, params.add_cols or []),
+            ):
+                infos = []
+                for f in fields:
+                    info = _resolve_field_full(f, ds, ds_name)
+                    if info is None:
                         return f"Error: Field '{f}' not found in datasource."
+                    infos.append(info)
+                shelves.append((tag, label, clear, fields, infos))
 
-                if current:
-                    rows_elem.text = current + " " + " ".join(new_refs)
-                else:
-                    rows_elem.text = " ".join(new_refs)
-                changes.append(f"Added to Rows: {', '.join(params.add_rows)}")
+            added: list[dict[str, Any]] = []
+            for tag, label, clear, fields, infos in shelves:
+                shelf_el = table.find(tag)
+                if clear and shelf_el is not None:
+                    shelf_el.text = None
+                    changes.append(f"{label} cleared")
+                if not infos:
+                    continue
+                if shelf_el is None:
+                    shelf_el = _insert_in_order(table, tag, _TABLE_ORDER)
+                refs = [str(i["qualified_ref"]) for i in infos]
+                current = shelf_el.text.strip() if shelf_el.text else ""
+                # A nested shelf (a / b) becomes ((a / b) / c)
+                shelf_el.text = _build_shelf([current, *refs] if current else refs)
+                added.extend(infos)
+                changes.append(f"Added to {label}: {', '.join(fields)}")
 
-            if params.add_cols:
-                if cols_elem is None:
-                    cols_elem = etree.SubElement(table, "cols")
-                    cols_elem.text = ""
-
-                current = cols_elem.text.strip() if cols_elem.text else ""
-                new_refs = []
-                for f in params.add_cols:
-                    ref = _resolve_field_ref(f)
-                    if ref:
-                        new_refs.append(ref)
-                    else:
-                        return f"Error: Field '{f}' not found in datasource."
-
-                if current:
-                    cols_elem.text = current + " " + " ".join(new_refs)
-                else:
-                    cols_elem.text = " ".join(new_refs)
-                changes.append(f"Added to Columns: {', '.join(params.add_cols)}")
+            if added:
+                view = table.find("view")
+                if view is None:
+                    view = _insert_in_order(table, "view", _TABLE_ORDER)
+                _add_dependencies(view, ds, added)
 
         if not changes:
             return "No changes specified. Provide mark_type, title, add_rows, add_cols, clear_rows, or clear_cols."
@@ -271,26 +194,29 @@ _QUALIFIED_REF = re.compile(r"\[([^\]]+)\]\.\[([^\]]+)\]")
 
 def _shelf_ref(
     root: etree._Element, field: str, ds: etree._Element, ds_name: str
-) -> str | None:
+) -> tuple[str, dict[str, Any], etree._Element] | None:
     """Resolve a shelf entry: a qualified [ds].[field] ref is kept if its field exists.
 
-    Anything else, bracketed or not, is resolved in the worksheet's datasource.
+    Anything else, bracketed or not, is resolved in the worksheet's datasource. For a
+    qualified ref with a table-calc prefix, the info is that of the base field
+    (``prefix:name:suffix``, the last three parts).
 
     Returns:
-        The qualified ref to write, or None when the field doesn't exist.
+        (ref to write, info of _resolve_field_full, datasource element), or None when
+        the field doesn't exist.
     """
     match = _QUALIFIED_REF.fullmatch(field)
     if match is None:
         info = _resolve_field_full(field, ds, ds_name)
-        return None if info is None else str(info["qualified_ref"])
+        return None if info is None else (str(info["qualified_ref"]), info, ds)
     ref_ds, ref_field = match.groups()
     # prefix:name:suffix, possibly with a table-calc prefix in front
     parts = ref_field.split(":")
-    name = parts[-2] if len(parts) >= 3 else parts[0]
+    base = ":".join(parts[-3:]) if len(parts) >= 3 else parts[0]
     for candidate in root.findall("datasources/datasource"):
         if candidate.get("name") == ref_ds:
-            found = _resolve_field_full(name, candidate, ref_ds) is not None
-            return field if found else None
+            found = _resolve_field_full(base, candidate, ref_ds)
+            return None if found is None else (field, found, candidate)
     return None
 
 
@@ -328,6 +254,8 @@ async def tableau_reorder_shelves(params: ReorderShelvesInput) -> str:
         # Resolve every field before touching the tree, so an unknown field
         # fails the call without changing either shelf.
         shelves: list[tuple[str, str, list[str], list[str]]] = []
+        # Datasource name -> (datasource, infos of its fields), for the dependencies
+        used: dict[str, tuple[etree._Element, list[dict[str, Any]]]] = {}
         for tag, label, fields in (
             ("rows", "Rows", params.rows),
             ("cols", "Cols", params.cols),
@@ -336,10 +264,12 @@ async def tableau_reorder_shelves(params: ReorderShelvesInput) -> str:
                 continue
             refs = []
             for f in fields:
-                ref = _shelf_ref(root, f, ds, ds_name)
-                if ref is None:
+                resolved = _shelf_ref(root, f, ds, ds_name)
+                if resolved is None:
                     return f"Error: Field '{f}' not found in datasource."
+                ref, info, ref_ds = resolved
                 refs.append(ref)
+                used.setdefault(ref_ds.get("name", ""), (ref_ds, []))[1].append(info)
             shelves.append((tag, label, fields, refs))
 
         if not shelves:
@@ -349,9 +279,16 @@ async def tableau_reorder_shelves(params: ReorderShelvesInput) -> str:
         for tag, label, fields, refs in shelves:
             shelf_el = table.find(tag)
             if shelf_el is None:
-                shelf_el = etree.SubElement(table, tag)
+                shelf_el = _insert_in_order(table, tag, _TABLE_ORDER)
             shelf_el.text = _build_shelf(refs) or None
             changes.append(f"{label} → {' / '.join(fields)}")
+
+        if used:
+            view = table.find("view")
+            if view is None:
+                view = _insert_in_order(table, "view", _TABLE_ORDER)
+            for ref_ds, infos in used.values():
+                _add_dependencies(view, ref_ds, infos)
 
         _store_workbook(params.filepath, tree)
         return (

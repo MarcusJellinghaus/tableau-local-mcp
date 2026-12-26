@@ -163,9 +163,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 24: missing dependencies in shelves, filters and sorts — [step_24.md](./steps/step_24.md)
 
-- [ ] Implementation (tests + production code)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (tests + production code)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 25: quoted members of worksheet filters — [step_25.md](./steps/step_25.md)
 

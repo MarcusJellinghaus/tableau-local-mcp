@@ -11,6 +11,7 @@ from pydantic import BaseModel
 from schema_cases import (
     cases_annotations,
     cases_datasource,
+    cases_filters,
     cases_look,
     cases_marks,
     cases_worksheets,
@@ -28,6 +29,7 @@ CASES = [
     *cases_marks.CASES,
     *cases_annotations.CASES,
     *cases_datasource.CASES,
+    *cases_filters.CASES,
 ]
 
 
