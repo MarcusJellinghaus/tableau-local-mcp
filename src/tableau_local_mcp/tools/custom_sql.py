@@ -1,11 +1,11 @@
-"""MCP tool that lists the Custom SQL and Initial SQL queries of a workbook."""
+"""MCP tool that lists the Custom SQL queries of a workbook, and whether it has Initial SQL."""
 
-import os
-
+from lxml import etree
 from mcp.types import ToolAnnotations
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
+from tableau_local_mcp.datasource_info import _real_connections
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.workbook_io import _parse_workbook
 
@@ -15,6 +15,64 @@ class CustomSqlInput(BaseModel):
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
     filepath: WorkbookPath
+    show_initial_sql: bool = Field(
+        False, description="Show the text of Initial SQL, which may hold passwords"
+    )
+
+
+def _datasource_section(ds: etree._Element, show_initial_sql: bool) -> list[str]:
+    """Return the lines of one datasource: its label, its queries, its Initial SQL.
+
+    Each query is listed once per (connection, name, stripped text), even when
+    <object-graph> repeats it. Initial SQL shows its length only, unless
+    show_initial_sql, because it may hold passwords.
+
+    Returns:
+        The lines; [] when the datasource has no Custom SQL and no Initial SQL.
+    """
+    labels = {
+        nc.get("name", ""): nc.get("caption") or nc.get("name", "")
+        for nc in ds.findall("connection/named-connections/named-connection")
+    }
+    conns = _real_connections(ds)
+    queries = dict.fromkeys(
+        (
+            rel.get("connection", ""),
+            rel.get("name") or "unnamed",
+            (rel.text or "").strip(),
+        )
+        for rel in ds.iter("relation")
+        if rel.get("type") == "text" and (rel.text or "").strip()
+    )
+    lines: list[str] = []
+    for connection, name, sql in queries:
+        label = labels.get(connection, connection) if len(conns) > 1 else ""
+        suffix = f" ({label})" if label else ""
+        lines += [f"{name}{suffix}:", f"```sql\n{sql}\n```"]
+    for conn in conns:
+        parent = conn.getparent()
+        label = (
+            labels.get(parent.get("name", ""), "")
+            if parent is not None and parent.tag == "named-connection"
+            else ""
+        )
+        values = (
+            conn.get(attr, "").strip() for attr in ("one-time-sql", "initial-sql")
+        )
+        text = "\n".join(dict.fromkeys(v for v in values if v))
+        if not text:
+            continue
+        brackets = f" ({label})" if label else ""
+        if show_initial_sql:
+            lines += [f"Initial SQL{brackets}:", f"```sql\n{text}\n```"]
+        else:
+            lines.append(
+                f"Initial SQL{brackets}: {len(text)} characters, may hold passwords; "
+                "show_initial_sql=true shows it"
+            )
+    if not lines:
+        return []
+    return [f"{ds.get('caption') or ds.get('name', '')}:", *lines]
 
 
 @mcp.tool(
@@ -28,71 +86,19 @@ class CustomSqlInput(BaseModel):
     ),
 )
 async def tableau_list_custom_sql(params: CustomSqlInput) -> str:
-    """Extract and display all Custom SQL queries from datasource connections.
-
-    Finds every <relation type='text'> element in the workbook, which represents
-    a Custom SQL query used as a datasource table. Shows the datasource name,
-    the relation/table alias, and the full SQL text.
-
-    Also detects Initial SQL statements configured on connections.
+    """List the Custom SQL queries of a workbook in full, per datasource. Initial SQL, which Tableau runs when it connects, is listed with its length only.
 
     Args:
-        params: Contains filepath to the workbook.
+        params: The workbook path, and whether to show the text of Initial SQL.
 
     Returns:
-        str: Markdown-formatted list of all Custom SQL queries found.
+        str: Per datasource its label line, its queries and its Initial SQL lines;
+        "No Custom SQL or Initial SQL found." when there are none.
     """
-    tree = _parse_workbook(params.filepath)
-    root = tree.getroot()
-    lines = [f"# Custom SQL Queries in `{os.path.basename(params.filepath)}`\n"]
-
-    found_any = False
-
-    for ds in root.findall(".//datasource"):
-        ds_caption = ds.get("caption", ds.get("name", "unnamed"))
-        ds_name = ds.get("name", "")
-
-        if ds_name == "Parameters":
-            continue
-
-        ds_queries = []
-
-        for rel in ds.findall(".//relation"):
-            if rel.get("type") == "text" and rel.text:
-                sql_text = rel.text.strip()
-                rel_name = rel.get("name", "unnamed")
-                rel_table = rel.get("table", "")
-                ds_queries.append(
-                    {
-                        "name": rel_name,
-                        "table": rel_table,
-                        "sql": sql_text,
-                    }
-                )
-
-        for conn in ds.findall(".//connection"):
-            initial_sql = conn.get("initial-sql", "")
-            if initial_sql:
-                ds_queries.append(
-                    {
-                        "name": "(Initial SQL)",
-                        "table": "",
-                        "sql": initial_sql.strip(),
-                    }
-                )
-
-        if ds_queries:
-            found_any = True
-            lines.append(f"## Datasource: {ds_caption}\n")
-            for i, q in enumerate(ds_queries, 1):
-                lines.append(f"### Query {i}: {q['name']}")
-                if q["table"]:
-                    lines.append(f"**Table alias:** `{q['table']}`")
-                lines.append(f"\n```sql\n{q['sql']}\n```\n")
-
-    if not found_any:
-        lines.append(
-            "_No Custom SQL queries found. All datasources use direct table references._"
-        )
-
-    return "\n".join(lines)
+    root = _parse_workbook(params.filepath).getroot()
+    sections = [
+        "\n".join(section)
+        for ds in root.findall("./datasources/datasource")
+        if (section := _datasource_section(ds, params.show_initial_sql))
+    ]
+    return "\n\n".join(sections) or "No Custom SQL or Initial SQL found."

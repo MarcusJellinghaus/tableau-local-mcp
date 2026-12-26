@@ -1820,6 +1820,10 @@
             "filepath": {
               "minLength": 1,
               "type": "string"
+            },
+            "show_initial_sql": {
+              "default": false,
+              "type": "boolean"
             }
           },
           "required": [
