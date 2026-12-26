@@ -468,7 +468,7 @@ def test_reorder_shelves_keeps_parameter_ref(
     """A qualified parameter ref goes on the shelf as written, not resolved in Sales."""
     path = write_twb(COPIES_TWB)
 
-    reply = run_tool(
+    run_tool(
         worksheets_modify.tableau_reorder_shelves,
         worksheets_modify.ReorderShelvesInput,
         filepath=str(path),
@@ -476,7 +476,6 @@ def test_reorder_shelves_keeps_parameter_ref(
         rows=["[Parameters].[Parameter 1]"],
     )
 
-    assert not reply.startswith("Error"), reply
     root = state.context.workbooks[_check_path(str(path))].getroot()
     assert root.findtext("./worksheets/worksheet[@name='Sheet 1']/table/rows") == (
         "[Parameters].[Parameter 1]"

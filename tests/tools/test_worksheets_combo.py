@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp import state
@@ -36,7 +37,7 @@ def test_rows_hold_both_measures_on_a_dual_axis(
     reply = run_tool(
         tableau_create_combo_chart, CreateComboChartInput, filepath=str(path), **_ARGS
     )
-    assert not reply.startswith("Error"), reply
+    assert reply.startswith("Successfully created combo chart"), reply
 
     rows = _tree(path).find(".//worksheet[@name='Combo']/table/rows")
     assert rows is not None
@@ -46,20 +47,53 @@ def test_rows_hold_both_measures_on_a_dual_axis(
 
 
 @pytest.mark.parametrize(
-    "bad",
-    [{"measure_2_mark": "Sparkline"}, {"measure_1_color": "red"}],
+    ("bad", "match"),
+    [
+        ({"measure_2_mark": "Sparkline"}, "^Invalid mark type 'Sparkline'"),
+        ({"measure_1_color": "red"}, "red"),
+    ],
     ids=["unknown_mark", "color_name"],
 )
 def test_invalid_mark_or_color_is_an_error_and_adds_no_sheet(
-    write_twb: Callable[[str], Path], run_tool: RunTool, bad: dict[str, str]
+    write_twb: Callable[[str], Path],
+    run_tool: RunTool,
+    bad: dict[str, str],
+    match: str,
 ) -> None:
     path = write_twb(BASE_TWB)
-    reply = run_tool(
-        tableau_create_combo_chart,
-        CreateComboChartInput,
-        filepath=str(path),
-        **{**_ARGS, **bad},
-    )
+    with pytest.raises(ToolFailure, match=match):
+        run_tool(
+            tableau_create_combo_chart,
+            CreateComboChartInput,
+            filepath=str(path),
+            **{**_ARGS, **bad},
+        )
 
-    assert reply.startswith("Error"), reply
+    assert _tree(path).find(".//worksheet[@name='Combo']") is None
+
+
+@pytest.mark.parametrize(
+    ("bad", "match"),
+    [
+        ({"dimensions": ["Nope"]}, "^Dimension field 'Nope' could not be resolved"),
+        ({"measure_1": "Nope"}, "^Measure 'Nope' could not be resolved"),
+        ({"measure_2": "Nope"}, "^Measure 'Nope' could not be resolved"),
+    ],
+    ids=["dimension", "measure_1", "measure_2"],
+)
+def test_unknown_field_is_an_error_and_adds_no_sheet(
+    write_twb: Callable[[str], Path],
+    run_tool: RunTool,
+    bad: dict[str, Any],
+    match: str,
+) -> None:
+    path = write_twb(BASE_TWB)
+    with pytest.raises(ToolFailure, match=match):
+        run_tool(
+            tableau_create_combo_chart,
+            CreateComboChartInput,
+            filepath=str(path),
+            **{**_ARGS, **bad},
+        )
+
     assert _tree(path).find(".//worksheet[@name='Combo']") is None

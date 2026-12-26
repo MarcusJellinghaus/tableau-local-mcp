@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel
 from schema_cases.schema_case import BASE_TWB
 
@@ -20,9 +21,11 @@ from tableau_local_mcp.tools.worksheets_modify import (
     ModifyWorksheetInput,
     ReorderShelvesInput,
     SetMarkTypeInput,
+    SwapRowsColsInput,
     tableau_modify_worksheet,
     tableau_reorder_shelves,
     tableau_set_mark_type,
+    tableau_swap_rows_cols,
 )
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 
@@ -73,8 +76,8 @@ def test_two_fields_on_one_shelf_are_nested(workbook: Path) -> None:
 def test_unknown_field_is_an_error_and_changes_nothing(
     workbook: Path, shelves: dict[str, list[str]]
 ) -> None:
-    reply = _reorder(workbook, **shelves)
-    assert reply == "Error: Field 'X' not found in datasource."
+    with pytest.raises(ToolFailure, match="^Field 'X' not found in datasource.$"):
+        _reorder(workbook, **shelves)
     assert _shelf_text(workbook, "rows") == AMOUNT
     assert _shelf_text(workbook, "cols") == REGION
 
@@ -101,10 +104,74 @@ def test_qualified_ref_of_existing_field_is_kept(workbook: Path) -> None:
 def test_unknown_bracketed_field_is_an_error_and_changes_nothing(
     workbook: Path, field: str
 ) -> None:
-    reply = _reorder(workbook, rows=[field])
-    assert reply == f"Error: Field '{field}' not found in datasource."
+    with pytest.raises(ToolFailure) as caught:
+        _reorder(workbook, rows=[field])
+    assert str(caught.value) == f"Field '{field}' not found in datasource."
     assert _shelf_text(workbook, "rows") == AMOUNT
     assert _shelf_text(workbook, "cols") == REGION
+
+
+def test_reorder_without_shelves_is_an_error(workbook: Path) -> None:
+    with pytest.raises(
+        ToolFailure, match="^No changes specified. Provide rows or cols.$"
+    ):
+        _reorder(workbook)
+    assert _shelf_text(workbook, "rows") == AMOUNT
+
+
+def test_modify_without_changes_is_an_error(workbook: Path) -> None:
+    params = ModifyWorksheetInput.model_validate(
+        {"filepath": str(workbook), "worksheet_name": "Sheet 1"}
+    )
+    with pytest.raises(
+        ToolFailure,
+        match=(
+            "^No changes specified. Provide mark_type, title, add_rows, add_cols,"
+            " clear_rows, or clear_cols.$"
+        ),
+    ):
+        asyncio.run(tableau_modify_worksheet(params))
+
+
+def test_modify_unknown_field_is_an_error_and_changes_nothing(workbook: Path) -> None:
+    params = ModifyWorksheetInput.model_validate(
+        {"filepath": str(workbook), "worksheet_name": "Sheet 1", "add_rows": ["X"]}
+    )
+    with pytest.raises(ToolFailure, match="^Field 'X' not found in datasource.$"):
+        asyncio.run(tableau_modify_worksheet(params))
+    assert _shelf_text(workbook, "rows") == AMOUNT
+
+
+def test_modify_unknown_worksheet_lists_the_sheets(workbook: Path) -> None:
+    params = ModifyWorksheetInput.model_validate(
+        {"filepath": str(workbook), "worksheet_name": "Nope", "mark_type": "Bar"}
+    )
+    with pytest.raises(
+        ToolFailure, match="^Worksheet 'Nope' not found.\nAvailable: Sheet 1$"
+    ):
+        asyncio.run(tableau_modify_worksheet(params))
+
+
+@pytest.mark.parametrize(
+    ("tool", "model", "args"),
+    [
+        (tableau_reorder_shelves, ReorderShelvesInput, {"rows": ["Region"]}),
+        (tableau_swap_rows_cols, SwapRowsColsInput, {}),
+        (tableau_set_mark_type, SetMarkTypeInput, {"mark_type": "Bar"}),
+    ],
+    ids=["reorder", "swap", "set_mark_type"],
+)
+def test_unknown_worksheet_is_an_error(
+    workbook: Path,
+    tool: Callable[..., Coroutine[Any, Any, str]],
+    model: type[BaseModel],
+    args: dict[str, Any],
+) -> None:
+    params = model.model_validate(
+        {"filepath": str(workbook), "worksheet_name": "Nope", **args}
+    )
+    with pytest.raises(ToolFailure, match="^Worksheet 'Nope' not found.$"):
+        asyncio.run(tool(params))
 
 
 def test_empty_rows_clear_the_shelf(workbook: Path) -> None:
@@ -178,7 +245,7 @@ def test_mark_goes_after_the_pane_view(
     )
     reply = asyncio.run(tool(params))
 
-    assert not reply.startswith("Error"), reply
+    assert reply.startswith("✅"), reply
     root = state.context.workbooks[_check_path(str(path))].getroot()
     panes = root.findall(".//worksheet[@name='Sheet 1']/table/panes")
     assert len(panes) == 1
@@ -197,8 +264,8 @@ def test_set_mark_type_unknown_type_is_an_error_and_changes_nothing(
     params = SetMarkTypeInput.model_validate(
         {"filepath": str(workbook), "worksheet_name": "Sheet 1", "mark_type": "Blob"}
     )
-    reply = asyncio.run(tableau_set_mark_type(params))
-    assert reply.startswith("Error: Invalid mark type 'Blob'"), reply
+    with pytest.raises(ToolFailure, match="^Invalid mark type 'Blob'"):
+        asyncio.run(tableau_set_mark_type(params))
     assert etree.tostring(state.context.workbooks[_check_path(str(workbook))]) == before
 
 
@@ -257,11 +324,12 @@ def test_unknown_prefix_is_an_error_and_changes_nothing(
 ) -> None:
     path = write_twb(BASE_TWB)
     before = etree.tostring(_parse_workbook(str(path)))
-    reply = _reorder(path, cols=[field])
+    with pytest.raises(ToolFailure) as caught:
+        _reorder(path, cols=[field])
 
-    assert reply.startswith(f"Error: Field '{field}' has the unknown prefix 'foo'"), (
-        reply
-    )
+    assert str(caught.value).startswith(
+        f"Field '{field}' has the unknown prefix 'foo'"
+    ), caught.value
     assert etree.tostring(state.context.workbooks[_check_path(str(path))]) == before
 
 
@@ -276,7 +344,7 @@ def test_modify_title_shows_a_hidden_title(write_twb: Callable[[str], Path]) -> 
             "hide_title": True,
         }
     )
-    assert not asyncio.run(tableau_set_worksheet_title(hide)).startswith("Error")
+    asyncio.run(tableau_set_worksheet_title(hide))
     root = state.context.workbooks[_check_path(str(path))].getroot()
     assert root.xpath("//zone[@name='Sheet 1']/@show-title") == ["false"]
 
@@ -285,7 +353,7 @@ def test_modify_title_shows_a_hidden_title(write_twb: Callable[[str], Path]) -> 
     )
     reply = asyncio.run(tableau_modify_worksheet(params))
 
-    assert not reply.startswith("Error"), reply
+    assert reply.startswith("✅ Modified worksheet"), reply
     root = state.context.workbooks[_check_path(str(path))].getroot()
     window = root.find("windows/window[@name='Sheet 1']")
     assert window is not None

@@ -42,10 +42,6 @@ _NOT_CONVERTED: set[str] = {
     "sorts",
     "themes",
     "tooltips",
-    "worksheets_combo",
-    "worksheets_create",
-    "worksheets_manage",
-    "worksheets_modify",
 }
 
 # (module, tool name, arguments without filepath, part of the expected message)
@@ -85,6 +81,35 @@ CLIENT_CASES: list[tuple[str, str, dict[str, Any], str]] = [
         "tableau_remove_action",
         {"action_name": "Nope"},
         "not found",
+    ),
+    (
+        "worksheets_create",
+        "tableau_duplicate_worksheet",
+        {"source_worksheet": "Nope", "new_name": "X"},
+        "not found",
+    ),
+    (
+        "worksheets_manage",
+        "tableau_rename_worksheet",
+        {"old_name": "Nope", "new_name": "X"},
+        "not found",
+    ),
+    (
+        "worksheets_modify",
+        "tableau_swap_rows_cols",
+        {"worksheet_name": "Nope"},
+        "not found",
+    ),
+    (
+        "worksheets_combo",
+        "tableau_create_combo_chart",
+        {
+            "worksheet_name": "Combo",
+            "dimensions": ["Nope"],
+            "measure_1": "Nope",
+            "measure_2": "Nope",
+        },
+        "could not be resolved",
     ),
 ]
 
