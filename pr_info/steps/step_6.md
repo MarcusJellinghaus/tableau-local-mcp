@@ -29,6 +29,17 @@ and write the stripped name everywhere. Tests first. One commit.
 - Use `new_name` for `target.set`, the window loop, `_rename_dashboard_refs` and the reply.
   (The window loop's class condition comes in step 7.)
 
+In both tools, as in step 3, `except ValueError as e: return f"Error: {e}"` must wrap
+the `_check_sheet_name` call directly:
+```python
+try:
+    name = _check_sheet_name(root, params.dashboard_name)  # rename: params.new_name, own=target
+except ValueError as e:
+    return f"Error: {e}"
+```
+Otherwise the tools' generic `except Exception` replies
+`Error: ValueError: A ... already exists.` instead of the required text.
+
 ## HOW
 
 Import `_check_sheet_name` from `tableau_local_mcp.xml_helpers` (the module already

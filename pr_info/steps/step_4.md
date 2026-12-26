@@ -20,8 +20,12 @@ step 3). One commit.
 1. `RenameWorksheetInput.model_config = ConfigDict(extra="forbid")` — drop
    `str_strip_whitespace`, so `old_name` keeps its spaces. Fields, descriptions and
    `min_length`/`max_length` stay.
-2. Target lookup stays as today (exact match first, then ignoring case), now on the
-   unstripped `old_name`.
+2. Target lookup keeps its order (exact match first, then ignoring case), now on the
+   unstripped `old_name`, and searches `root.findall("./worksheets/worksheet")` instead
+   of `root.findall(".//worksheet")` (also for the "Available" list): only direct
+   children of `<worksheets>`, so a story's nested `<worksheet>` is never the target.
+   This also makes `target_ws`, passed as `own` to `_check_sheet_name`, one of the
+   elements that check compares against.
 3. Replace the own-kind "already exists" loop with
    `new_name = _check_sheet_name(root, params.new_name, own=target_ws)`
    (`ValueError` → `return f"Error: {e}"`), before `_check_sheet_rename`.
