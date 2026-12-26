@@ -386,32 +386,62 @@ class SetDatasourceCaptionInput(BaseModel):
 
 @mcp.tool(
     name="tableau_set_datasource_caption",
-    description="Set or update the display name (caption) of a datasource.",
+    description=(
+        "Rename a datasource (its caption) and update the references to it in sheets, "
+        "dashboards and actions."
+    ),
 )
 async def tableau_set_datasource_caption(params: SetDatasourceCaptionInput) -> str:
-    """Rename a datasource's display name.
+    """Rename a datasource and every reference to it.
+
+    References are the <datasource> elements under a <datasources> element in sheets,
+    dashboards, actions and shared views. They are matched by internal name, not by
+    caption, so a stale caption is repaired too, and references without a caption get
+    one. The new caption is stripped and must not be empty, 'Parameters', or the
+    caption or internal name of another datasource (any case). All checks run before
+    the first change, so a refusal leaves the workbook unchanged.
 
     Returns:
-        Markdown confirmation, or a one-line error message.
-    """
+        One line with the old and new name and the number of references updated, or a
+        one-line error message.
+    """  # noqa: DOC501  # each ValueError is caught below and becomes the reply
     try:
         tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
-        for ds in root.findall(".//datasource"):
-            ds_name = ds.get("name", "")
-            ds_caption = ds.get("caption", "")
-            if ds_name == "Parameters":
+        new = params.new_caption.strip()
+        if not new:
+            raise ValueError("The new caption is empty.")
+        if new.lower() == "parameters":
+            raise ValueError("'Parameters' is reserved for the workbook's parameters.")
+
+        ds, old = _find_datasource(tree, params.datasource_name)
+
+        for other in root.findall("./datasources/datasource"):
+            if other is ds:
                 continue
-            if params.datasource_name in (ds_caption, ds_name):
-                old = ds_caption or ds_name
-                ds.set("caption", params.new_caption)
-                _store_workbook(params.filepath, tree)
-                return (
-                    f"✅ Renamed datasource **{old}** → **{params.new_caption}**\n\n"
-                    f"**Important:** Call `tableau_save_workbook` to persist."
+            other_caption = other.get("caption") or ""
+            other_name = other.get("name", "")
+            if new.lower() in (other_caption.lower(), other_name.lower()):
+                raise ValueError(
+                    f"Datasource '{other_caption or other_name}' already uses the "
+                    f"name '{new}'."
                 )
 
-        return f"Error: Datasource '{params.datasource_name}' not found."
+        # Story points hold <datasource> elements outside <datasources>, where the
+        # schema forbids a caption; <named-connection> is a different tag.
+        count = 0
+        for elem in root.iterfind(".//datasources/datasource"):
+            if elem.get("name") == ds.get("name"):
+                elem.set("caption", new)
+                count += 1
+
+        _store_workbook(params.filepath, tree)
+        return (
+            f"Renamed datasource '{old}' → '{new}', {count - 1} references updated. "
+            "Call tableau_save_workbook to persist."
+        )
+    except ValueError as e:
+        return f"Error: {e}"
     except Exception as e:
         return f"Error: {type(e).__name__}: {e}"
