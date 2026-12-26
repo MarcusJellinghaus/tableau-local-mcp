@@ -4,14 +4,15 @@
 
 Read `pr_info/steps/summary.md`, `pr_info/steps/step_7.md` and this file. Implement
 step 8 only: add a parametrised test with one field in each datasource place below to
-`tests/test_field_uses_places.py`, each workbook valid against the schema, and the
+`tests/test_field_uses_places_datasource.py`, each workbook valid against the schema, and the
 fixes to `_PLACES` / the owner rules in `src/tableau_local_mcp/field_uses.py` that the
 cases show. Write the tests first, then the fixes. One commit.
 
 ## WHERE
 
-- `tests/test_field_uses_places.py`
-- `src/tableau_local_mcp/field_uses.py` (labels and rules only)
+- New: `tests/test_field_uses_places_datasource.py`
+- `src/tableau_local_mcp/field_uses.py` (labels and rules only; the "File size" split
+  of `summary.md` if it crosses 600 lines)
 
 ## WHAT
 
@@ -22,7 +23,7 @@ DATASOURCE_PLACES: list[_Place]
 def test_datasource_place_is_found(write_twb, schema_errors, case: _Place) -> None: ...
 ```
 
-Reuses `_Place` and `_check_place` from step 7.
+Imports `_Place` and `_check_place` from `tests/field_uses_place_case.py` (step 7).
 
 ## HOW
 
@@ -51,5 +52,6 @@ None beyond the test cases.
 
 ## TESTS
 
-`tests/test_field_uses_places.py`: `test_datasource_place_is_found` (about 16 cases).
+`tests/test_field_uses_places_datasource.py`: `test_datasource_place_is_found` (about
+16 cases).
 Slow or integration tests: none.

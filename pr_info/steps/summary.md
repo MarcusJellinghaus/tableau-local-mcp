@@ -27,8 +27,7 @@ only uses of that exact element. `tableau_analyze_visuals` lists the measures be
     sets (visited set, no second walk);
   - Measure Values: `_measure_values(root, ws)` and `_instance_label(...)`, shared with
     `tableau_analyze_visuals`.
-  - Split rule: only if the module passes 600 lines, the place table and owner rules move
-    to a module of plain XML rules in the lowest layer (checked in step 9).
+  - Its split is planned up front (see "File size" below).
 - **Result type** `_Use(role, kind, name, place, direct, via)`; roles `use`,
   `describes`, `organised in`.
 - **Field / set with the same internal name**: every reference carries an owner flag:
@@ -42,6 +41,28 @@ only uses of that exact element. `tableau_analyze_visuals` lists the measures be
   grouped reply from the issue. No length limit of its own.
 - **`tableau_analyze_visuals`**: only the measure list after `[Multiple Values]` is new.
 - No change to `_field_matcher`, `_resolve_field_full`, `_known_fields`, `_match`.
+
+## File size (every step)
+
+CI runs `mcp-coder check file-size --max-lines 600`, so a step that would push
+`src/tableau_local_mcp/field_uses.py`, `tests/test_field_uses.py` or a places test file
+past 600 lines splits that file in the same commit. Planned splits:
+
+- **`field_uses.py`**: the reading helpers (`_chains`, `_field_names`,
+  `_instance_columns`, `_resolve_chain`) and the place table (`_PLACES`, `_ENCODINGS`)
+  move with `move_symbol` to a new module `src/tableau_local_mcp/field_reading.py`. It
+  imports `formula_fields`, so its layer is a new line `field_reading` directly below
+  `action_describe | field_uses` in `.importlinter`; plus a line in
+  `docs/architecture/architecture.md`. Its tests move to `tests/test_field_reading.py`.
+- **`tests/test_field_uses.py`**, once it nears the limit: split by topic into
+  `tests/test_field_uses_reading.py` (reading helpers; `tests/test_field_reading.py`
+  once the module is split), `tests/test_field_uses_scan.py` (scan, special references,
+  Measure Values) and `tests/test_field_uses_indirect.py` (indirect walk).
+- **Places tests**: one file per places step from the start:
+  `tests/test_field_uses_places_sheet.py` (step 7),
+  `tests/test_field_uses_places_datasource.py` (step 8),
+  `tests/test_field_uses_places_workbook.py` (step 9). `_Place` and `_check_place` live
+  once in `tests/field_uses_place_case.py` (created in step 7, no tests of its own).
 
 ## Decisions taken for this plan (not spelled out in the issue)
 
@@ -59,7 +80,12 @@ Created:
 
 - `src/tableau_local_mcp/field_uses.py`
 - `tests/test_field_uses.py`
-- `tests/test_field_uses_places.py`
+- `tests/field_uses_place_case.py`
+- `tests/test_field_uses_places_sheet.py`, `tests/test_field_uses_places_datasource.py`,
+  `tests/test_field_uses_places_workbook.py`
+- Only in the step that crosses 600 lines: `src/tableau_local_mcp/field_reading.py`,
+  `tests/test_field_reading.py`, and the topic files of `tests/test_field_uses.py`
+  (see "File size")
 
 Modified:
 
@@ -84,6 +110,7 @@ Modified:
 6. Tool rewrite: input, lookup, errors, reply.
 7. One parametrised test per place: sheet places.
 8. One parametrised test per place: datasource places.
-9. One parametrised test per place: dashboard, story and workbook places (and the
-   module split, if `field_uses.py` passes 600 lines).
+9. One parametrised test per place: dashboard, story and workbook places.
 10. `tableau_analyze_visuals` lists the measures behind `[Multiple Values]`.
+
+Every step applies the "File size" splits when it crosses 600 lines.

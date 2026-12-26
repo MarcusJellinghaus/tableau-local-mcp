@@ -9,8 +9,10 @@ that the cases show. Write the tests first, then the fixes. One commit.
 
 ## WHERE
 
-- New: `tests/test_field_uses_places.py`
-- `src/tableau_local_mcp/field_uses.py` (labels and rules only)
+- New: `tests/field_uses_place_case.py` (`_Place`, `_check_place`; no tests)
+- New: `tests/test_field_uses_places_sheet.py`
+- `src/tableau_local_mcp/field_uses.py` (labels and rules only; the "File size" split
+  of `summary.md` if it crosses 600 lines)
 
 ## WHAT
 
@@ -29,7 +31,9 @@ def test_sheet_place_is_found(write_twb, schema_errors, case: _Place) -> None: .
 ```
 
 `_Place` and a shared `_check_place(write_twb, schema_errors, case)` helper are defined
-here once; steps 8 and 9 add their own case lists and test functions to the same file.
+once in `tests/field_uses_place_case.py`; `SHEET_PLACES` and the test are in
+`tests/test_field_uses_places_sheet.py`. Steps 8 and 9 import both from the case module
+and put their cases in their own test files.
 
 ## HOW
 
@@ -65,5 +69,5 @@ None beyond the test cases.
 
 ## TESTS
 
-`tests/test_field_uses_places.py`: `test_sheet_place_is_found` (about 30 cases). Slow or
-integration tests: none.
+`tests/test_field_uses_places_sheet.py`: `test_sheet_place_is_found` (about 30 cases).
+Slow or integration tests: none.
