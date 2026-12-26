@@ -204,6 +204,21 @@ def _dependency_copies(
     return copies
 
 
+def _check_formula(formula: str) -> None:
+    r"""Refuse a formula with a character XML can't hold (control characters other than tab, LF, CR).
+
+    Raises:
+        ToolFailure: Naming the character as \uXXXX and its position.
+    """
+    for i, ch in enumerate(formula):
+        if ord(ch) < 0x20 and ch not in "\t\n\r":
+            raise ToolFailure(
+                f"The formula holds the control character \\u{ord(ch):04x} at "
+                f"position {i + 1}; XML can't store it. A regex \\b escaped only "
+                "once in JSON arrives as a backspace (\\u0008): write \\\\b in JSON."
+            )
+
+
 # Mapping from qualifier prefix to column-instance derivation attribute
 _PREFIX_TO_DERIVATION = {
     "none": "None",

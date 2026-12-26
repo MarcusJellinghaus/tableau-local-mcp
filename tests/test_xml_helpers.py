@@ -19,6 +19,7 @@ from tableau_local_mcp.tools import (
 )
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 from tableau_local_mcp.xml_helpers import (
+    _check_formula,
     _check_sheet_name,
     _dependency_copies,
     _dimension_type,
@@ -542,3 +543,23 @@ def test_check_sheet_name_ignores_nested_story_elements() -> None:
 def test_check_sheet_name_ignores_nameless_sheet() -> None:
     root = etree.fromstring(_SHEETS_WB)
     assert _check_sheet_name(root, "Other") == "Other"
+
+
+def test_check_formula_accepts_tab_and_line_breaks() -> None:
+    """Tab, LF and CR are the control characters XML can hold."""
+    _check_formula("IF [A]\t> 0\r\nTHEN 1\nEND")
+
+
+@pytest.mark.parametrize(
+    ("formula", "code", "position"),
+    [("REGEXP_MATCH([A], '\b')", "\\u0008", 20), ("[A]\x00", "\\u0000", 4)],
+)
+def test_check_formula_refuses_other_control_characters(
+    formula: str, code: str, position: int
+) -> None:
+    """A control character XML can't store is named with its position."""
+    with pytest.raises(ToolFailure, match=r"\\u00") as caught:
+        _check_formula(formula)
+
+    assert code in str(caught.value)
+    assert f"position {position}" in str(caught.value)

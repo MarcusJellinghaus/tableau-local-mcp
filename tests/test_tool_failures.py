@@ -26,12 +26,8 @@ PACKAGE = Path(tableau_local_mcp.__file__).parent
 _NOT_CONVERTED: set[str] = {
     "analysis_visuals",
     "annotations",
-    "calc_fields",
     "custom_sql",
     "encodings",
-    "field_dependencies",
-    "field_organization",
-    "field_properties",
     "filters",
     "filters_datasource",
     "filters_worksheet",
@@ -110,6 +106,30 @@ CLIENT_CASES: list[tuple[str, str, dict[str, Any], str]] = [
             "measure_2": "Nope",
         },
         "could not be resolved",
+    ),
+    (
+        "calc_fields",
+        "tableau_remove_calculated_field",
+        {"field_name": "Nope"},
+        "not found",
+    ),
+    (
+        "field_organization",
+        "tableau_add_table_calculation",
+        {"field_name": "Word", "formula": "REGEXP_MATCH([Region], '\b')"},
+        "\\u0008",
+    ),
+    (
+        "field_properties",
+        "tableau_hide_field",
+        {"field_name": "Nope"},
+        "not found",
+    ),
+    (
+        "field_dependencies",
+        "tableau_get_field_dependencies",
+        {"filepath": "missing.twb", "field_name": "Region"},
+        "File not found",
     ),
 ]
 

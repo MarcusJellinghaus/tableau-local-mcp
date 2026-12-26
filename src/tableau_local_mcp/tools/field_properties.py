@@ -1,6 +1,7 @@
 """MCP tools that hide fields and set their description, aggregation, role and geographic role."""
 
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, Field
 
 from tableau_local_mcp.app import mcp
@@ -8,6 +9,24 @@ from tableau_local_mcp.field_columns import _editable_column
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.xml_helpers import _dimension_type, _find_datasource
+
+
+def _target_column(
+    tree: etree._ElementTree, datasource_name: str | None, field_name: str
+) -> etree._Element:
+    """Find a field's editable <column> in the chosen datasource.
+
+    Returns:
+        The column element.
+
+    Raises:
+        ToolFailure: If the field is not found; the message says why.
+    """
+    target_ds, _ = _find_datasource(tree, datasource_name)
+    col = _editable_column(target_ds, field_name)
+    if col is None:
+        raise ToolFailure(f"Field '{field_name}' not found.")
+    return col
 
 
 class HideFieldInput(BaseModel):
@@ -29,30 +48,23 @@ async def tableau_hide_field(params: HideFieldInput) -> str:
     """Hide or unhide a field in the data pane.
 
     Returns:
-        Markdown confirmation, or a one-line error message.
+        Markdown confirmation.
     """
-    try:
-        tree = _parse_workbook_for_edit(params.filepath)
-        target_ds, _ = _find_datasource(tree, params.datasource_name)
+    tree = _parse_workbook_for_edit(params.filepath)
+    col = _target_column(tree, params.datasource_name, params.field_name)
 
-        col = _editable_column(target_ds, params.field_name)
-        if col is None:
-            return f"Error: Field '{params.field_name}' not found."
+    if params.hidden:
+        col.set("hidden", "true")
+    else:
+        if "hidden" in col.attrib:
+            del col.attrib["hidden"]
 
-        if params.hidden:
-            col.set("hidden", "true")
-        else:
-            if "hidden" in col.attrib:
-                del col.attrib["hidden"]
-
-        action = "Hidden" if params.hidden else "Unhidden"
-        _store_workbook(params.filepath, tree)
-        return (
-            f"✅ {action} field **{params.field_name}**\n\n"
-            f"**Important:** Call `tableau_save_workbook` to persist."
-        )
-    except Exception as e:
-        return f"Error: {type(e).__name__}: {e}"
+    action = "Hidden" if params.hidden else "Unhidden"
+    _store_workbook(params.filepath, tree)
+    return (
+        f"✅ {action} field **{params.field_name}**\n\n"
+        f"**Important:** Call `tableau_save_workbook` to persist."
+    )
 
 
 class SetFieldDescriptionInput(BaseModel):
@@ -74,35 +86,28 @@ async def tableau_set_field_description(params: SetFieldDescriptionInput) -> str
     """Set a field's description.
 
     Returns:
-        Markdown confirmation, or a one-line error message.
+        Markdown confirmation.
     """
-    try:
-        tree = _parse_workbook_for_edit(params.filepath)
-        target_ds, _ = _find_datasource(tree, params.datasource_name)
+    tree = _parse_workbook_for_edit(params.filepath)
+    col = _target_column(tree, params.datasource_name, params.field_name)
 
-        col = _editable_column(target_ds, params.field_name)
-        if col is None:
-            return f"Error: Field '{params.field_name}' not found."
+    # Find or create desc element
+    desc = col.find("desc")
+    if desc is None:
+        desc = etree.SubElement(col, "desc")
+    # Clear existing
+    for child in list(desc):
+        desc.remove(child)
 
-        # Find or create desc element
-        desc = col.find("desc")
-        if desc is None:
-            desc = etree.SubElement(col, "desc")
-        # Clear existing
-        for child in list(desc):
-            desc.remove(child)
+    ft = etree.SubElement(desc, "formatted-text")
+    run = etree.SubElement(ft, "run")
+    run.text = params.description
 
-        ft = etree.SubElement(desc, "formatted-text")
-        run = etree.SubElement(ft, "run")
-        run.text = params.description
-
-        _store_workbook(params.filepath, tree)
-        return (
-            f'✅ Set description on **{params.field_name}**: "{params.description}"\n\n'
-            f"**Important:** Call `tableau_save_workbook` to persist."
-        )
-    except Exception as e:
-        return f"Error: {type(e).__name__}: {e}"
+    _store_workbook(params.filepath, tree)
+    return (
+        f'✅ Set description on **{params.field_name}**: "{params.description}"\n\n'
+        f"**Important:** Call `tableau_save_workbook` to persist."
+    )
 
 
 class SetDefaultAggregationInput(BaseModel):
@@ -127,40 +132,36 @@ async def tableau_set_default_aggregation(params: SetDefaultAggregationInput) ->
     """Set a field's default aggregation.
 
     Returns:
-        Markdown confirmation, or a one-line error message.
+        Markdown confirmation.
+
+    Raises:
+        ToolFailure: If the aggregation is unknown; the message says why.
     """
-    try:
-        tree = _parse_workbook_for_edit(params.filepath)
-        target_ds, _ = _find_datasource(tree, params.datasource_name)
+    tree = _parse_workbook_for_edit(params.filepath)
+    col = _target_column(tree, params.datasource_name, params.field_name)
 
-        col = _editable_column(target_ds, params.field_name)
-        if col is None:
-            return f"Error: Field '{params.field_name}' not found."
+    agg_map = {
+        "sum": "Sum",
+        "avg": "Avg",
+        "min": "Min",
+        "max": "Max",
+        "count": "Count",
+        "countd": "CountD",
+        "median": "Median",
+        "attr": "Attr",
+        "none": "None",
+    }
+    agg_val = agg_map.get(params.aggregation.lower())
+    if not agg_val:
+        raise ToolFailure(f"Invalid aggregation. Use: {', '.join(agg_map.keys())}")
 
-        agg_map = {
-            "sum": "Sum",
-            "avg": "Avg",
-            "min": "Min",
-            "max": "Max",
-            "count": "Count",
-            "countd": "CountD",
-            "median": "Median",
-            "attr": "Attr",
-            "none": "None",
-        }
-        agg_val = agg_map.get(params.aggregation.lower())
-        if not agg_val:
-            return f"Error: Invalid aggregation. Use: {', '.join(agg_map.keys())}"
+    col.set("aggregation", agg_val)
 
-        col.set("aggregation", agg_val)
-
-        _store_workbook(params.filepath, tree)
-        return (
-            f"✅ Set default aggregation on **{params.field_name}** → **{agg_val}**\n\n"
-            f"**Important:** Call `tableau_save_workbook` to persist."
-        )
-    except Exception as e:
-        return f"Error: {type(e).__name__}: {e}"
+    _store_workbook(params.filepath, tree)
+    return (
+        f"✅ Set default aggregation on **{params.field_name}** → **{agg_val}**\n\n"
+        f"**Important:** Call `tableau_save_workbook` to persist."
+    )
 
 
 class ConvertFieldRoleInput(BaseModel):
@@ -182,37 +183,34 @@ async def tableau_convert_field_role(params: ConvertFieldRoleInput) -> str:
     """Convert a field to a dimension or measure.
 
     Returns:
-        Markdown confirmation, or a one-line error message.
+        Markdown confirmation.
+
+    Raises:
+        ToolFailure: If the role is neither dimension nor measure; the message says
+            why.
     """
-    try:
-        tree = _parse_workbook_for_edit(params.filepath)
-        target_ds, _ = _find_datasource(tree, params.datasource_name)
+    tree = _parse_workbook_for_edit(params.filepath)
+    col = _target_column(tree, params.datasource_name, params.field_name)
 
-        col = _editable_column(target_ds, params.field_name)
-        if col is None:
-            return f"Error: Field '{params.field_name}' not found."
+    new_role = params.new_role.lower()
+    if new_role not in ("dimension", "measure"):
+        raise ToolFailure("new_role must be 'dimension' or 'measure'.")
 
-        new_role = params.new_role.lower()
-        if new_role not in ("dimension", "measure"):
-            return "Error: new_role must be 'dimension' or 'measure'."
+    old_role = col.get("role", "dimension")
+    col.set("role", new_role)
 
-        old_role = col.get("role", "dimension")
-        col.set("role", new_role)
+    col.set(
+        "type",
+        "quantitative"
+        if new_role == "measure"
+        else _dimension_type(col.get("datatype", "string")),
+    )
 
-        col.set(
-            "type",
-            "quantitative"
-            if new_role == "measure"
-            else _dimension_type(col.get("datatype", "string")),
-        )
-
-        _store_workbook(params.filepath, tree)
-        return (
-            f"✅ Converted **{params.field_name}**: {old_role} → **{new_role}**\n\n"
-            f"**Important:** Call `tableau_save_workbook` to persist."
-        )
-    except Exception as e:
-        return f"Error: {type(e).__name__}: {e}"
+    _store_workbook(params.filepath, tree)
+    return (
+        f"✅ Converted **{params.field_name}**: {old_role} → **{new_role}**\n\n"
+        f"**Important:** Call `tableau_save_workbook` to persist."
+    )
 
 
 class SetGeoRoleInput(BaseModel):
@@ -240,48 +238,46 @@ async def tableau_set_geo_role(params: SetGeoRoleInput) -> str:
     """Set or remove a field's geographic role.
 
     Returns:
-        Markdown confirmation, or a one-line error message.
+        Markdown confirmation.
+
+    Raises:
+        ToolFailure: If the geographic role is unknown; the message says why.
     """
-    try:
-        tree = _parse_workbook_for_edit(params.filepath)
-        target_ds, _ = _find_datasource(tree, params.datasource_name)
+    tree = _parse_workbook_for_edit(params.filepath)
+    col = _target_column(tree, params.datasource_name, params.field_name)
 
-        col = _editable_column(target_ds, params.field_name)
-        if col is None:
-            return f"Error: Field '{params.field_name}' not found."
+    geo_map = {
+        "country": "[Country].[Name]",
+        "state": "[State].[Name]",
+        "city": "[City].[Name]",
+        "zipcode": "[ZipCode].[Name]",
+        "county": "[County].[Name]",
+        "cbsa": "[CBSA/MSA].[Name]",
+        "areacode": "[AreaCode].[Name]",
+        "latitude": "[Geographical].[Latitude]",
+        "longitude": "[Geographical].[Longitude]",
+    }
 
-        geo_map = {
-            "country": "[Country].[Name]",
-            "state": "[State].[Name]",
-            "city": "[City].[Name]",
-            "zipcode": "[ZipCode].[Name]",
-            "county": "[County].[Name]",
-            "cbsa": "[CBSA/MSA].[Name]",
-            "areacode": "[AreaCode].[Name]",
-            "latitude": "[Geographical].[Latitude]",
-            "longitude": "[Geographical].[Longitude]",
-        }
-
-        role_key = params.geo_role.lower()
-        if role_key == "none":
-            if "semantic-role" in col.attrib:
-                del col.attrib["semantic-role"]
-            _store_workbook(params.filepath, tree)
-            return (
-                f"✅ Removed geographic role from **{params.field_name}**\n\n"
-                f"**Important:** Call `tableau_save_workbook` to persist."
-            )
-
-        sem_role = geo_map.get(role_key)
-        if not sem_role:
-            return f"Error: Unknown geo role '{params.geo_role}'. Use: {', '.join(geo_map.keys())}"
-
-        col.set("semantic-role", sem_role)
-
+    role_key = params.geo_role.lower()
+    if role_key == "none":
+        if "semantic-role" in col.attrib:
+            del col.attrib["semantic-role"]
         _store_workbook(params.filepath, tree)
         return (
-            f"✅ Set geographic role on **{params.field_name}** → **{params.geo_role}**\n\n"
+            f"✅ Removed geographic role from **{params.field_name}**\n\n"
             f"**Important:** Call `tableau_save_workbook` to persist."
         )
-    except Exception as e:
-        return f"Error: {type(e).__name__}: {e}"
+
+    sem_role = geo_map.get(role_key)
+    if not sem_role:
+        raise ToolFailure(
+            f"Unknown geo role '{params.geo_role}'. Use: {', '.join(geo_map.keys())}"
+        )
+
+    col.set("semantic-role", sem_role)
+
+    _store_workbook(params.filepath, tree)
+    return (
+        f"✅ Set geographic role on **{params.field_name}** → **{params.geo_role}**\n\n"
+        f"**Important:** Call `tableau_save_workbook` to persist."
+    )

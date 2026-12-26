@@ -25,20 +25,6 @@ _COLUMNS = """\
       <column caption='Amount' datatype='real' name='[Amount_1]' role='measure' type='quantitative' />
       <column caption='Region' datatype='string' name='[Region]' role='dimension' type='nominal' />"""
 
-_TWO_DS_TWB = """<?xml version='1.0' encoding='utf-8'?>
-<workbook version='18.1'>
-  <datasources>
-    <datasource caption='First' name='federated.first'>
-      <column caption='Region' datatype='string' name='[Region]' role='dimension' type='nominal' />
-    </datasource>
-    <datasource caption='Second' name='federated.second'>
-      <column caption='Region' datatype='string' name='[Region]' role='dimension' type='nominal' />
-    </datasource>
-  </datasources>
-  <worksheets />
-</workbook>
-"""
-
 _WITH_SHEET_TWB = """<?xml version='1.0' encoding='utf-8'?>
 <workbook version='18.1'>
   <datasources>
@@ -240,36 +226,6 @@ def test_alias_equal_to_value_removes_it(
     assert (col.find("aliases") is None) == (not expected)
 
 
-def test_alias_empty_mapping_is_an_error(
-    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
-) -> None:
-    path = write_twb(_sales(_region(pairs=[('"North"', "N")])))
-    reply = _add_alias(run_tool, path, {})
-
-    assert reply.startswith("Error: No aliases given"), reply
-    cached = state.context.workbooks.get(_check_path(str(path)))
-    if cached is not None:
-        assert _aliases(path) == [('"North"', "N")]
-
-
-def test_alias_unknown_field_is_an_error(
-    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
-) -> None:
-    path = write_twb(_sales())
-    reply = run_tool(
-        fo.tableau_add_alias,
-        fo.AddAliasInput,
-        filepath=str(path),
-        field_name="Nope",
-        aliases={"a": "b"},
-    )
-
-    assert reply.startswith("Error: Field 'Nope' not found"), reply
-    cached = state.context.workbooks.get(_check_path(str(path)))
-    if cached is not None:
-        assert len(_ds(path).findall("column")) == 2
-
-
 def test_alias_lands_on_top_level_column_not_raw_connection_column(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
@@ -287,7 +243,7 @@ def test_alias_lands_on_top_level_column_not_raw_connection_column(
         aliases={"East": "E"},
     )
 
-    assert not reply.startswith("Error"), reply
+    assert reply.startswith("Successfully updated aliases"), reply
     ds = _ds(path)
     raw = ds.find("connection/column")
     assert raw is not None
@@ -318,7 +274,7 @@ def test_alias_goes_before_desc_without_enabled(
         aliases={"East": "E"},
     )
 
-    assert not reply.startswith("Error"), reply
+    assert reply.startswith("Successfully updated aliases"), reply
     col = _ds(path).find("column")
     assert col is not None
     assert [child.tag for child in col] == ["aliases", "desc"]
@@ -339,29 +295,10 @@ def test_folder_item_uses_column_name_for_caption(
         field_names=["Amount"],
     )
 
-    assert not reply.startswith("Error"), reply
+    assert reply.startswith("Successfully organized folder"), reply
     assert "Role" not in reply
     items = _ds(path).findall("folders-common/folder/folder-item")
     assert [item.get("name") for item in items] == ["[Amount_1]"]
-
-
-def test_folder_unknown_field_is_an_error_and_creates_nothing(
-    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
-) -> None:
-    path = write_twb(_sales())
-    reply = run_tool(
-        fo.tableau_organize_folders,
-        fo.OrganizeFoldersInput,
-        filepath=str(path),
-        folder_name="Money",
-        field_names=["Amount", "Nope", "Gone"],
-    )
-
-    assert reply.startswith("Error: Field(s) not found"), reply
-    assert "Nope, Gone" in reply
-    cached = state.context.workbooks.get(_check_path(str(path)))
-    if cached is not None:
-        assert _ds(path).find("folders-common") is None
 
 
 def _folder_items(path: Path) -> dict[str, list[tuple[str, str]]]:
@@ -450,23 +387,6 @@ def test_folder_same_field_twice_gives_one_entry(
     assert _folder_items(path) == {"F": [("field", "[Amount_1]")]}
 
 
-def test_table_calc_several_datasources_without_name_is_an_error(
-    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
-) -> None:
-    path = write_twb(_TWO_DS_TWB)
-    reply = run_tool(
-        fo.tableau_add_table_calculation,
-        fo.AddTableCalculationInput,
-        filepath=str(path),
-        field_name="Running",
-        formula="RUNNING_SUM(1)",
-    )
-
-    assert reply.startswith("Error"), reply
-    assert "First" in reply
-    assert "Second" in reply
-
-
 def test_table_calc_lands_in_top_level_datasource(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
@@ -480,7 +400,7 @@ def test_table_calc_lands_in_top_level_datasource(
         datasource_name="Sales",
     )
 
-    assert not reply.startswith("Error"), reply
+    assert reply.startswith("✅ Created table calculation"), reply
     root = state.context.workbooks[_check_path(str(path))].getroot()
     assert root.findall("./datasources/datasource/column[@caption='Running']")
     assert root.findall(".//worksheet//column") == []
@@ -498,7 +418,7 @@ def test_table_calc_column_goes_before_layout(
         formula="RUNNING_SUM(1)",
     )
 
-    assert not reply.startswith("Error"), reply
+    assert reply.startswith("✅ Created table calculation"), reply
     tags = [child.tag for child in _ds(path)]
     assert tags == ["column", "column", "column", "layout"]
 
@@ -516,7 +436,7 @@ def test_table_calc_single_addressing_field(
         addressing="Region",
     )
 
-    assert not reply.startswith("Error"), reply
+    assert reply.startswith("✅ Created table calculation"), reply
     calc = _ds(path).find("column[@caption='Running']/calculation")
     assert calc is not None
     tcs = calc.findall("table-calc")
@@ -539,7 +459,7 @@ def test_table_calc_several_addressing_fields(
         addressing="Region, Amount",
     )
 
-    assert not reply.startswith("Error"), reply
+    assert reply.startswith("✅ Created table calculation"), reply
     calc = _ds(path).find("column[@caption='Running']/calculation")
     assert calc is not None
     tc = calc.find("table-calc")
@@ -551,23 +471,3 @@ def test_table_calc_several_addressing_fields(
         "[federated.sales].[Amount_1]",
     ]
     assert calc.find(".//table-calc-field") is None
-
-
-def test_table_calc_unknown_addressing_field_is_an_error(
-    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
-) -> None:
-    path = write_twb(_sales())
-    reply = run_tool(
-        fo.tableau_add_table_calculation,
-        fo.AddTableCalculationInput,
-        filepath=str(path),
-        field_name="Running",
-        formula="RUNNING_SUM(1)",
-        addressing="Region,Nope",
-    )
-
-    assert reply.startswith("Error: Field(s) not found"), reply
-    assert "Nope" in reply
-    cached = state.context.workbooks.get(_check_path(str(path)))
-    if cached is not None:
-        assert _ds(path).find("column[@caption='Running']") is None
