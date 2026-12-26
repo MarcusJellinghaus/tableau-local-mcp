@@ -18,3 +18,22 @@ tasks
 applied
 applied
 applied
+
+## Round 2 — 2026-12-26
+
+**Findings**:
+
+`pr_info/steps/step_2.md:44` — medium — The "neither given" check runs before the font check. So a call with only font options (no `title_text`, no `hide_title`) gets "Give title_text, hide_title or both." The issue wants font options without text to get an error that says they need `title_text`, whether or not `hide_title` is set. Run the font check first, or include that case in it, and add the case (font option only, no `title_text`, no `hide_title`) to the font-options test list at line 77.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_2.md (around line 44), move the font-options check ahead of the 'neither given' check. A call with font options but no `title_text` must get the error saying font options need `title_text`, whether or not `hide_title` is set. It must not get 'Give title_text, hide_title or both.'
+- In the font-options test list in pr_info/steps/step_2.md (around line 77), add a case with a font option only (no `title_text`, no `hide_title`). It must expect the error saying font options need `title_text`.
+
+**Changes**:
+
+applied
+applied
+applied
