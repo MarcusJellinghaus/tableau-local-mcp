@@ -21,6 +21,7 @@ from tableau_local_mcp.dashboard_xml import (
 )
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
+from tableau_local_mcp.xml_helpers import _zone_kind
 
 
 class AddDashboardObjectInput(BaseModel):
@@ -308,6 +309,9 @@ class SetDashboardLayoutInput(BaseModel):
 async def tableau_set_dashboard_layout(params: SetDashboardLayoutInput) -> str:
     """Move or resize a dashboard zone found by ID or name.
 
+    A name finds the zone showing that worksheet first (not its filter cards or
+    legends), else the first zone with the name.
+
     Returns:
         Markdown list of the changes, a no-change notice, or an error message.
     """
@@ -331,9 +335,11 @@ async def tableau_set_dashboard_layout(params: SetDashboardLayoutInput) -> str:
         # Only the dashboard's own zones, not those of its devicelayouts
         zones = db.find("zones")
         dashboard_zones = list(zones.iter("zone")) if zones is not None else []
-        target_zone = next(
-            (z for z in dashboard_zones if z.get(key) == identifier), None
-        )
+        matches = [z for z in dashboard_zones if z.get(key) == identifier]
+        if key == "name":
+            # Stable: the first zone showing the sheet, else the first zone with the name
+            matches.sort(key=lambda z: _zone_kind(z) != "worksheet")
+        target_zone = matches[0] if matches else None
 
         if target_zone is None:
             avail = [(z.get("id", "?"), z.get("name", "")) for z in dashboard_zones]

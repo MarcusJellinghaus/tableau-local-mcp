@@ -18,6 +18,7 @@ from tableau_local_mcp.tools import (
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 from tableau_local_mcp.xml_helpers import (
     _VIEW_PRECEDING,
+    _ZONE_KINDS,
     _check_sheet_name,
     _find_column_in_ds,
     _find_datasource,
@@ -25,7 +26,28 @@ from tableau_local_mcp.xml_helpers import (
     _insert_after_last,
     _ref_matches_field,
     _resolve_field_full,
+    _zone_kind,
 )
+
+
+@pytest.mark.parametrize(
+    ("attrib", "kind"),
+    [
+        *(({"type-v2": raw}, word) for raw, word in _ZONE_KINDS.items()),
+        *(({"type-v2": raw}, raw) for raw in ("filter", "title", "text", "web")),
+        ({"type-v2": "layout-flow", "param": "vert"}, "vert"),
+        ({"type-v2": "layout-flow", "param": "horz"}, "horz"),
+        ({"type-v2": "layout-flow"}, "layout-flow"),
+        ({"name": "Sheet 1"}, "worksheet"),
+        ({}, "?"),
+        ({"type": "filter", "name": "Sheet 1"}, "filter"),
+        ({"_.fcp.SetMembershipControl.true...type-v2": "filter"}, "filter"),
+        ({"type-v2": "title", "type": "filter"}, "title"),
+        ({"type-v2": "highlighter"}, "highlighter"),
+    ],
+)
+def test_zone_kind(attrib: dict[str, str], kind: str) -> None:
+    assert _zone_kind(etree.Element("zone", attrib)) == kind
 
 
 def _tree(xml: str) -> etree._ElementTree:
