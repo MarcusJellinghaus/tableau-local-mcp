@@ -10,6 +10,7 @@ from tableau_local_mcp.dashboard_xml import _check_color, _check_font
 from tableau_local_mcp.field_columns import _editable_column
 from tableau_local_mcp.field_refs import _check_prefix, _resolve_any_field
 from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.replies import _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.xml_helpers import (
     _find_datasource,
@@ -58,7 +59,7 @@ async def tableau_format_field(params: FormatFieldInput) -> str:
         params: Contains filepath, datasource_name, field_name, format_string.
 
     Returns:
-        str: Confirmation with format details.
+        One-line confirmation naming the field.
 
     Raises:
         ToolFailure: If the field is not found in the datasource; the message says
@@ -78,12 +79,7 @@ async def tableau_format_field(params: FormatFieldInput) -> str:
     target_col.set("default-format", f"*{params.format_string}")
 
     _store_workbook(params.filepath, tree)
-    return (
-        f"Successfully formatted field in datasource '{ds_caption}':\n\n"
-        f"- **Field:** {params.field_name}\n"
-        f"- **Format:** `{params.format_string}`\n\n"
-        f"**Important:** Call `tableau_save_workbook` to persist."
-    )
+    return _reply(f"Set format of '{params.field_name}'.")
 
 
 def _find_worksheet(
@@ -218,7 +214,8 @@ async def tableau_set_axis(params: SetAxisInput) -> str:
     """Change a worksheet's axes.
 
     Returns:
-        Markdown list of the changes.
+        One-line confirmation naming the field, or all axes without one, and the
+        worksheet.
 
     Raises:
         ToolFailure: If nothing is to change, the tick colour, worksheet, field or
@@ -227,23 +224,17 @@ async def tableau_set_axis(params: SetAxisInput) -> str:
     if params.tick_color:
         _check_color(params.tick_color)
     formats: list[tuple[str, str]] = []
-    changes: list[str] = []
     if params.title is not None:
         formats.append(("title", params.title))
-        changes.append(f"Title → '{params.title}'" if params.title else "Title hidden")
     if params.subtitle is not None:
         formats.append(("subtitle", params.subtitle))
         formats.append(("auto-subtitle", "false"))
-        changes.append(f"Subtitle → '{params.subtitle}'")
     if params.hide_axis is not None:
         formats.append(("display", "false" if params.hide_axis else "true"))
-        changes.append(f"Axis {'hidden' if params.hide_axis else 'shown'}")
     if params.hide_gridlines is not None:
         formats.append(("line-visibility", "off" if params.hide_gridlines else "on"))
-        changes.append(f"Gridlines {'hidden' if params.hide_gridlines else 'shown'}")
     if params.tick_color:
         formats.append(("tick-color", params.tick_color))
-        changes.append(f"Tick color → {params.tick_color}")
 
     has_range = params.fixed_range_min is not None or params.fixed_range_max is not None
     if not formats and not has_range:
@@ -324,18 +315,13 @@ async def tableau_set_axis(params: SetAxisInput) -> str:
             encoding.set(
                 "range-type", "fixedmin" if range_min is not None else "fixedmax"
             )
-        if params.fixed_range_min is not None:
-            changes.append(f"Range min → {float(params.fixed_range_min)}")
-        if params.fixed_range_max is not None:
-            changes.append(f"Range max → {float(params.fixed_range_max)}")
 
     _store_workbook(params.filepath, tree)
-    return (
-        f"✅ Updated axis on **{params.worksheet_name}**\n\n"
-        + "\n".join(f"- {c}" for c in changes)
-        + "\n\n"
-        "**Important:** Call `tableau_save_workbook` to persist this change."
-    )
+    if params.field_name:
+        return _reply(
+            f"Set axis of '{params.field_name}' on '{params.worksheet_name}'."
+        )
+    return _reply(f"Set axes on '{params.worksheet_name}'.")
 
 
 class SetWorksheetFormatInput(BaseModel):
@@ -382,13 +368,13 @@ _BORDER_WIDTHS = {"thin": "1", "medium": "2"}
 
 def _worksheet_formats(
     params: SetWorksheetFormatInput,
-) -> tuple[list[_Format], list[str]]:
+) -> list[_Format]:
     """Check the given options and turn them into <table><style> formats.
 
     An empty option counts as not given.
 
     Returns:
-        The formats to write and one reply line per option.
+        The formats to write.
 
     Raises:
         ToolFailure: If a colour is not #RRGGBB, a font size is not a whole number
@@ -396,7 +382,6 @@ def _worksheet_formats(
             outside 0-255.
     """
     formats: list[_Format] = []
-    changes: list[str] = []
     if params.background_color:
         formats.append(
             (
@@ -406,22 +391,17 @@ def _worksheet_formats(
                 None,
             )
         )
-        changes.append(f"Background → {params.background_color}")
     if params.font_name:
         formats.append(("cell", "font-family", params.font_name, None))
-        changes.append(f"Font → {params.font_name}")
     if params.font_size:
         _check_font(params.font_size, None)
         formats.append(("cell", "font-size", params.font_size, None))
-        changes.append(f"Font size → {params.font_size}")
     if params.font_color:
         formats.append(("cell", "color", _check_color(params.font_color), None))
-        changes.append(f"Font color → {params.font_color}")
     if params.border_color:
         formats.append(
             ("cell", "border-color", _check_color(params.border_color), None)
         )
-        changes.append(f"Border color → {params.border_color}")
     if params.border_style:
         if params.border_style == "none":
             formats.append(("cell", "border-style", "none", None))
@@ -434,16 +414,13 @@ def _worksheet_formats(
             raise ToolFailure(
                 f"Border style '{params.border_style}' must be 'none', 'thin' or 'medium'."
             )
-        changes.append(f"Border style → {params.border_style}")
     if params.header_font_size:
         _check_font(params.header_font_size, None)
         formats.append(("header", "font-size", params.header_font_size, None))
-        changes.append(f"Header font size → {params.header_font_size}")
     if params.header_font_color:
         formats.append(
             ("header", "color", _check_color(params.header_font_color), None)
         )
-        changes.append(f"Header font color → {params.header_font_color}")
     if params.mark_transparency is not None:
         if not 0 <= params.mark_transparency <= 255:
             raise ToolFailure(
@@ -452,12 +429,10 @@ def _worksheet_formats(
         formats.append(
             ("mark", "mark-transparency", str(params.mark_transparency), None)
         )
-        changes.append(f"Mark transparency → {params.mark_transparency}")
     if params.mark_border_color:
         formats.append(
             ("mark", "stroke-color", _check_color(params.mark_border_color), None)
         )
-        changes.append(f"Mark border → {params.mark_border_color}")
     if params.row_band_color:
         color = _check_color(params.row_band_color)
         formats.extend(
@@ -465,8 +440,7 @@ def _worksheet_formats(
             for element in ("pane", "header", "cell")
         )
         formats.append(("table", "band-size", "1", "rows"))
-        changes.append(f"Row band color → {params.row_band_color}")
-    return formats, changes
+    return formats
 
 
 @mcp.tool(
@@ -480,13 +454,13 @@ async def tableau_set_worksheet_format(params: SetWorksheetFormatInput) -> str:
     """Format a worksheet.
 
     Returns:
-        Markdown list of the changes.
+        One-line confirmation naming the worksheet.
 
     Raises:
         ToolFailure: If nothing is to change or the worksheet is not found; the
             message says why.
     """
-    formats, changes = _worksheet_formats(params)
+    formats = _worksheet_formats(params)
     if not formats:
         raise ToolFailure("No format changes specified.")
 
@@ -497,9 +471,4 @@ async def tableau_set_worksheet_format(params: SetWorksheetFormatInput) -> str:
         _set_format(_table_style_rule(table, element), attr, value, scope=scope)
 
     _store_workbook(params.filepath, tree)
-    return (
-        f"✅ Formatted worksheet **{params.worksheet_name}**\n\n"
-        + "\n".join(f"- {c}" for c in changes)
-        + "\n\n"
-        "**Important:** Call `tableau_save_workbook` to persist this change."
-    )
+    return _reply(f"Set format of '{params.worksheet_name}'.")

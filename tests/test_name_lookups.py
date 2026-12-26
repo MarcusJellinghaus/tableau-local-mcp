@@ -102,7 +102,7 @@ def test_not_found_lists_nameless_worksheet(
             annotations.tableau_add_totals,
             annotations.AddTotalsInput,
             {"worksheet_name": "O'Brien", "row_totals": True},
-            "Successfully added Grand Totals to 'O'Brien'.",
+            "Grand totals on 'O'Brien': rows on, columns off.",
             False,
             id="totals",
         ),
