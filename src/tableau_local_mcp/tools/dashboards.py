@@ -11,8 +11,11 @@ from tableau_local_mcp.app import mcp
 from tableau_local_mcp.dashboard_xml import (
     _add_viewpoint,
     _add_zone,
+    _check_dashboard_size,
+    _check_zone,
     _dashboard_size,
     _dashboard_zones,
+    _edge_notes,
     _find_dashboard,
     _set_fixed_size,
     _set_layout_title,
@@ -29,10 +32,10 @@ class DashboardZoneInput(BaseModel):
     """Placement of one worksheet on the new dashboard."""
 
     worksheet_name: str = Field(..., description="Name of existing worksheet to place")
-    x: int = Field(default=0, description="X position (0-100000 range, Tableau units)")
-    y: int = Field(default=0, description="Y position (0-100000 range)")
-    w: int = Field(default=100000, description="Width (0-100000 range)")
-    h: int = Field(default=100000, description="Height (0-100000 range)")
+    x: int = Field(default=0, description="X position, 0-100000")
+    y: int = Field(default=0, description="Y position, 0-100000")
+    w: int = Field(default=100000, description="Width, 1-100000")
+    h: int = Field(default=100000, description="Height, 1-100000")
 
 
 class CreateDashboardInput(BaseModel):
@@ -44,8 +47,8 @@ class CreateDashboardInput(BaseModel):
     dashboard_name: str = Field(
         ..., description="Name for the new dashboard", min_length=1
     )
-    width: int = Field(default=1200, description="Dashboard width in pixels")
-    height: int = Field(default=900, description="Dashboard height in pixels")
+    width: int = Field(default=1200, description="Width in pixels, 1-2147483647")
+    height: int = Field(default=900, description="Height in pixels, 1-2147483647")
     worksheets: list[DashboardZoneInput] = Field(
         default=[],
         description="List of worksheets to place on dashboard with positions",
@@ -76,6 +79,11 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
     if layout not in ("vertical", "horizontal", "custom"):
         return "Error: layout must be 'vertical', 'horizontal' or 'custom'."
     try:
+        _check_dashboard_size("width", params.width)
+        _check_dashboard_size("height", params.height)
+        if layout == "custom":
+            for i, wz in enumerate(params.worksheets):
+                _check_zone(wz.x, wz.y, wz.w, wz.h, prefix=f"worksheets[{i}].")
         tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
         nsmap = {"user": "http://www.tableausoftware.com/xml/user"}
@@ -251,6 +259,7 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
             simple_id.set("uuid", "{" + str(uuid.uuid4()).upper() + "}")
 
         ws_list = ", ".join(wz.worksheet_name for wz in params.worksheets) or "none"
+        notes = _edge_notes(zones.iter("zone"))
         _store_workbook(params.filepath, tree)
         return (
             f"✅ Created dashboard **{params.dashboard_name}**\n\n"
@@ -258,8 +267,11 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
             f"**Layout:** {layout}\n"
             f"**Worksheets:** {ws_list}\n"
             f"**Zones created:** {zone_id_counter - 2}\n\n"
+            f"{notes}"
             f"**Important:** Call `tableau_save_workbook` to persist this change."
         )
+    except ValueError as e:
+        return f"Error: {e}"
     except Exception as e:
         return f"Error: {type(e).__name__}: {e}"
 
@@ -272,18 +284,22 @@ class ModifyDashboardInput(BaseModel):
     )
     dashboard_name: str = Field(..., description="Name of the dashboard")
     new_width: int | None = Field(
-        default=None, description="New dashboard width in pixels"
+        default=None, description="New fixed width in pixels, 1-2147483647"
     )
     new_height: int | None = Field(
-        default=None, description="New dashboard height in pixels"
+        default=None, description="New fixed height in pixels, 1-2147483647"
     )
     add_worksheet: str | None = Field(
         default=None, description="Worksheet name to add to the dashboard"
     )
-    add_ws_x: int = Field(default=0, description="X position for added worksheet")
-    add_ws_y: int = Field(default=0, description="Y position for added worksheet")
-    add_ws_w: int = Field(default=100000, description="Width for added worksheet")
-    add_ws_h: int = Field(default=50000, description="Height for added worksheet")
+    add_ws_x: int = Field(default=0, description="X of added worksheet, 0-100000")
+    add_ws_y: int = Field(default=0, description="Y of added worksheet, 0-100000")
+    add_ws_w: int = Field(
+        default=100000, description="Width of added worksheet, 1-100000"
+    )
+    add_ws_h: int = Field(
+        default=50000, description="Height of added worksheet, 1-100000"
+    )
     remove_zone_id: str | None = Field(
         default=None, description="Zone ID to remove from dashboard"
     )
@@ -312,9 +328,12 @@ async def tableau_modify_dashboard(params: ModifyDashboardInput) -> str:
             return f"Error: Dashboard '{params.dashboard_name}' not found."
 
         changes = []
+        notes = ""
 
         # Resize: a new size is always fixed
         if params.new_width is not None or params.new_height is not None:
+            _check_dashboard_size("new_width", params.new_width)
+            _check_dashboard_size("new_height", params.new_height)
             width, height = _set_fixed_size(
                 _dashboard_size(db), params.new_width, params.new_height
             )
@@ -331,6 +350,13 @@ async def tableau_modify_dashboard(params: ModifyDashboardInput) -> str:
             if not ws_found:
                 return f"Error: Worksheet '{params.add_worksheet}' not found."
 
+            _check_zone(
+                params.add_ws_x,
+                params.add_ws_y,
+                params.add_ws_w,
+                params.add_ws_h,
+                prefix="add_ws_",
+            )
             zones = _dashboard_zones(db)
             zone = _add_zone(
                 zones,
@@ -341,6 +367,7 @@ async def tableau_modify_dashboard(params: ModifyDashboardInput) -> str:
                 params.add_ws_h,
                 {"name": params.add_worksheet},
             )
+            notes = _edge_notes([zone])
             _add_viewpoint(root, params.dashboard_name, params.add_worksheet)
             new_id = zone.get("id")
             changes.append(f"Added worksheet '{params.add_worksheet}' (zone {new_id})")
@@ -377,7 +404,8 @@ async def tableau_modify_dashboard(params: ModifyDashboardInput) -> str:
             f"✅ Modified dashboard **{params.dashboard_name}**\n\n"
             + "\n".join(f"- {c}" for c in changes)
             + "\n\n"
-            "**Important:** Call `tableau_save_workbook` to persist this change."
+            + notes
+            + "**Important:** Call `tableau_save_workbook` to persist this change."
         )
     except ValueError as e:
         return f"Error: {e}"

@@ -8,9 +8,12 @@ from tableau_local_mcp.dashboard_xml import (
     _add_formatted_text,
     _add_zone,
     _check_color,
+    _check_dashboard_size,
     _check_font,
+    _check_zone,
     _dashboard_size,
     _dashboard_zones,
+    _edge_notes,
     _find_dashboard,
     _quick_filter_param,
     _set_fixed_size,
@@ -34,10 +37,10 @@ class AddDashboardObjectInput(BaseModel):
         description="For 'text'/'title': the text content (supports <b>, <i> tags)",
     )
     url: str | None = Field(default=None, description="For 'web'/'image': the URL")
-    x: int = Field(default=0, description="X position (Tableau units, 0-100000)")
-    y: int = Field(default=0, description="Y position")
-    w: int = Field(default=100000, description="Width")
-    h: int = Field(default=10000, description="Height")
+    x: int = Field(default=0, description="X position, 0-100000")
+    y: int = Field(default=0, description="Y position, 0-100000")
+    w: int = Field(default=100000, description="Width, 1-100000")
+    h: int = Field(default=10000, description="Height, 1-100000")
     background_color: str | None = Field(
         default=None, description="Background color (hex)"
     )
@@ -92,6 +95,7 @@ async def tableau_add_dashboard_object(params: AddDashboardObjectInput) -> str:
         if params.background_color is not None:
             _check_color(params.background_color)
         _check_font(params.font_size, params.font_color)
+        _check_zone(params.x, params.y, params.w, params.h)
 
         zone = _add_zone(
             zones,
@@ -103,6 +107,7 @@ async def tableau_add_dashboard_object(params: AddDashboardObjectInput) -> str:
             attrs_by_type[obj_type],
         )
         new_id = zone.get("id")
+        notes = _edge_notes([zone])
 
         if obj_type == "text" and params.text_content:
             _add_formatted_text(
@@ -130,6 +135,7 @@ async def tableau_add_dashboard_object(params: AddDashboardObjectInput) -> str:
             f"✅ Added **{obj_type}** object to dashboard **{params.dashboard_name}**\n\n"
             f"**Zone ID:** {new_id}\n"
             f"**Position:** ({params.x}, {params.y}) {params.w}×{params.h}\n\n"
+            f"{notes}"
             f"**Important:** Call `tableau_save_workbook` to persist this change."
         )
     except ValueError as e:
@@ -150,10 +156,10 @@ class AddDashboardFilterInput(BaseModel):
         ...,
         description="Field name to show as quick filter (e.g., 'Region', 'Category')",
     )
-    x: int = Field(default=0, description="X position for the filter card")
-    y: int = Field(default=0, description="Y position")
-    w: int = Field(default=20000, description="Width")
-    h: int = Field(default=50000, description="Height")
+    x: int = Field(default=0, description="X position, 0-100000")
+    y: int = Field(default=0, description="Y position, 0-100000")
+    w: int = Field(default=20000, description="Width, 1-100000")
+    h: int = Field(default=50000, description="Height, 1-100000")
 
 
 @mcp.tool(
@@ -183,6 +189,7 @@ async def tableau_add_dashboard_filter(params: AddDashboardFilterInput) -> str:
             return f"Error: Worksheet '{params.worksheet_name}' not found."
 
         param = _quick_filter_param(root, ws, params.field_name)
+        _check_zone(params.x, params.y, params.w, params.h)
 
         zones = _dashboard_zones(db)
         zone = _add_zone(
@@ -195,12 +202,14 @@ async def tableau_add_dashboard_filter(params: AddDashboardFilterInput) -> str:
             {"name": params.worksheet_name, "type-v2": "filter", "param": param},
         )
         new_id = zone.get("id")
+        notes = _edge_notes([zone])
 
         _store_workbook(params.filepath, tree)
         return (
             f"✅ Added quick filter **{params.field_name}** to dashboard **{params.dashboard_name}**\n\n"
             f"**Source:** {params.worksheet_name}\n"
             f"**Zone ID:** {new_id}\n\n"
+            f"{notes}"
             f"**Important:** Call `tableau_save_workbook` to persist."
         )
     except ValueError as e:
@@ -219,10 +228,10 @@ class AddDashboardContainerInput(BaseModel):
     container_type: str = Field(
         ..., description="Container type: 'horizontal' or 'vertical'"
     )
-    x: int = Field(default=0, description="X position")
-    y: int = Field(default=0, description="Y position")
-    w: int = Field(default=80000, description="Width")
-    h: int = Field(default=80000, description="Height")
+    x: int = Field(default=0, description="X position, 0-100000")
+    y: int = Field(default=0, description="Y position, 0-100000")
+    w: int = Field(default=80000, description="Width, 1-100000")
+    h: int = Field(default=80000, description="Height, 1-100000")
 
 
 @mcp.tool(
@@ -246,6 +255,7 @@ async def tableau_add_dashboard_container(params: AddDashboardContainerInput) ->
         ct = params.container_type.lower()
         if ct not in ("horizontal", "vertical"):
             return "Error: container_type must be 'horizontal' or 'vertical'."
+        _check_zone(params.x, params.y, params.w, params.h)
 
         zones = _dashboard_zones(db)
         zone = _add_zone(
@@ -262,13 +272,17 @@ async def tableau_add_dashboard_container(params: AddDashboardContainerInput) ->
             },
         )
         new_id = zone.get("id")
+        notes = _edge_notes([zone])
 
         _store_workbook(params.filepath, tree)
         return (
             f"✅ Added **{ct}** container to **{params.dashboard_name}**\n\n"
             f"**Zone ID:** {new_id}\n\n"
+            f"{notes}"
             f"**Important:** Call `tableau_save_workbook` to persist."
         )
+    except ValueError as e:
+        return f"Error: {e}"
     except Exception as e:
         return f"Error: {type(e).__name__}: {e}"
 
@@ -288,10 +302,10 @@ class SetDashboardLayoutInput(BaseModel):
         default=None,
         description="Or (not both): worksheet/object name to find the zone",
     )
-    x: int | None = Field(default=None, description="New X position")
-    y: int | None = Field(default=None, description="New Y position")
-    w: int | None = Field(default=None, description="New width")
-    h: int | None = Field(default=None, description="New height")
+    x: int | None = Field(default=None, description="New X, 0-100000")
+    y: int | None = Field(default=None, description="New Y, 0-100000")
+    w: int | None = Field(default=None, description="New width, 1-100000")
+    h: int | None = Field(default=None, description="New height, 1-100000")
 
 
 @mcp.tool(
@@ -314,6 +328,7 @@ async def tableau_set_dashboard_layout(params: SetDashboardLayoutInput) -> str:
 
         if (params.zone_id is None) == (params.zone_name is None):
             return "Error: Give either zone_id or zone_name."
+        _check_zone(params.x, params.y, params.w, params.h)
         key, identifier = (
             ("id", params.zone_id)
             if params.zone_id is not None
@@ -348,14 +363,18 @@ async def tableau_set_dashboard_layout(params: SetDashboardLayoutInput) -> str:
 
         if not changes:
             return "No layout changes specified."
+        notes = _edge_notes([target_zone])
 
         _store_workbook(params.filepath, tree)
         return (
             f"✅ Updated layout for zone **{identifier}** in **{params.dashboard_name}**\n\n"
             + "\n".join(f"- {c}" for c in changes)
             + "\n\n"
-            "**Important:** Call `tableau_save_workbook` to persist."
+            + notes
+            + "**Important:** Call `tableau_save_workbook` to persist."
         )
+    except ValueError as e:
+        return f"Error: {e}"
     except Exception as e:
         return f"Error: {type(e).__name__}: {e}"
 
@@ -368,12 +387,24 @@ class SetDashboardDeviceInput(BaseModel):
     )
     dashboard_name: str = Field(..., description="Name of the dashboard")
     size_type: str = Field(default="fixed", description="'fixed', 'automatic', 'range'")
-    width: int | None = Field(default=None, description="Width in pixels (for fixed)")
-    height: int | None = Field(default=None, description="Height in pixels (for fixed)")
-    min_width: int | None = Field(default=None, description="Min width (for range)")
-    max_width: int | None = Field(default=None, description="Max width (for range)")
-    min_height: int | None = Field(default=None, description="Min height (for range)")
-    max_height: int | None = Field(default=None, description="Max height (for range)")
+    width: int | None = Field(
+        default=None, description="Width in pixels, 1-2147483647 (fixed)"
+    )
+    height: int | None = Field(
+        default=None, description="Height in pixels, 1-2147483647 (fixed)"
+    )
+    min_width: int | None = Field(
+        default=None, description="Min width, 1-2147483647 (range)"
+    )
+    max_width: int | None = Field(
+        default=None, description="Max width, 1-2147483647 (range)"
+    )
+    min_height: int | None = Field(
+        default=None, description="Min height, 1-2147483647 (range)"
+    )
+    max_height: int | None = Field(
+        default=None, description="Max height, 1-2147483647 (range)"
+    )
 
 
 @mcp.tool(
@@ -398,6 +429,8 @@ async def tableau_set_dashboard_size(params: SetDashboardDeviceInput) -> str:
 
         st = params.size_type.lower()
         if st == "fixed":
+            _check_dashboard_size("width", params.width)
+            _check_dashboard_size("height", params.height)
             w, h = _set_fixed_size(size, params.width, params.height)
             desc = f"Fixed {w}×{h}"
         elif st == "automatic":
@@ -408,6 +441,10 @@ async def tableau_set_dashboard_size(params: SetDashboardDeviceInput) -> str:
             size.set("sizing-mode", "automatic")
             desc = "Automatic"
         elif st == "range":
+            _check_dashboard_size("min_width", params.min_width)
+            _check_dashboard_size("max_width", params.max_width)
+            _check_dashboard_size("min_height", params.min_height)
+            _check_dashboard_size("max_height", params.max_height)
             bounds = {
                 "minwidth": params.min_width,
                 "maxwidth": params.max_width,
