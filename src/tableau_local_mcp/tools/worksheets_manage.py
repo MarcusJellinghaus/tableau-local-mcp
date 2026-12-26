@@ -422,59 +422,104 @@ class SetWorksheetSizeInput(BaseModel):
     worksheet_name: str = Field(..., description="Name of the worksheet")
     fit: str = Field(
         default="standard",
-        description="Size mode: 'standard', 'fit-width', 'fit-height', 'entire-view', 'fixed'",
+        description="Size mode: 'standard', 'fit-width', 'fit-height' or 'entire-view'",
     )
-    width: int | None = Field(default=None, description="Width in pixels (for fixed)")
-    height: int | None = Field(default=None, description="Height in pixels (for fixed)")
+    width: int | None = Field(
+        default=None,
+        description="Not supported: a worksheet has no fixed size; use a dashboard size",
+    )
+    height: int | None = Field(
+        default=None,
+        description="Not supported: a worksheet has no fixed size; use a dashboard size",
+    )
+
+
+# Size mode → <zoom type>; standard has no <zoom>
+_ZOOM: dict[str, str | None] = {
+    "standard": None,
+    "fit-width": "fit-width",
+    "fit-height": "fit-height",
+    "entire-view": "entire-view",
+}
+
+
+def _set_zoom(win: etree._Element, zoom_type: str | None) -> bool:
+    """Write ``<viewpoint><zoom type=…/></viewpoint>`` in a worksheet window.
+
+    ``<viewpoint>`` goes between ``<cards>`` and ``<simple-id>``; ``<zoom>`` after an
+    optional ``<current-page>``. ``None`` removes ``<zoom>``, and ``<viewpoint>`` when
+    left empty.
+
+    Returns:
+        Whether the window changed.
+    """
+    vp = win.find("viewpoint")
+    zoom = vp.find("zoom") if vp is not None else None
+    if zoom_type is None:
+        if vp is None or zoom is None:
+            return False
+        vp.remove(zoom)
+        if len(vp) == 0 and not vp.attrib:
+            win.remove(vp)
+        return True
+    if vp is None:
+        vp = etree.Element("viewpoint")
+        simple_id = win.find("simple-id")
+        if simple_id is not None:
+            simple_id.addprevious(vp)
+        else:
+            win.append(vp)
+    if zoom is None:
+        zoom = etree.Element("zoom")
+        page = vp.find("current-page")
+        if page is not None:
+            page.addnext(zoom)
+        else:
+            vp.insert(0, zoom)
+    zoom.set("type", zoom_type)
+    return True
 
 
 @mcp.tool(
     name="tableau_set_worksheet_size",
-    description="Set the worksheet size/fit mode: standard, fit-width, fit-height, entire-view, or fixed dimensions.",
+    description=(
+        "Set the worksheet size mode: standard, fit-width, fit-height or entire-view."
+        " A fixed size is a dashboard setting."
+    ),
 )
 async def tableau_set_worksheet_size(params: SetWorksheetSizeInput) -> str:
     """Set a worksheet's size mode.
+
+    The mode goes to ``<viewpoint><zoom type=…/>`` in the sheet's window (created when
+    missing); ``standard`` removes the zoom.
 
     Returns:
         Markdown result, or an error message.
     """
     try:
+        fit = params.fit.lower()
+        if fit == "fixed":
+            return (
+                "Error: A fixed worksheet size has no form in the workbook;"
+                " use a dashboard size."
+            )
+        if fit not in _ZOOM:
+            return f"Error: Invalid fit. Use: {', '.join(_ZOOM)}"
+
         tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
-        ws = None
-        for w in root.findall(".//worksheet"):
-            if w.get("name") == params.worksheet_name:
-                ws = w
-                break
-        if ws is None:
+        if not any(
+            w.get("name") == params.worksheet_name for w in root.iter("worksheet")
+        ):
             return f"Error: Worksheet '{params.worksheet_name}' not found."
 
-        table = ws.find(".//table")
-        if table is None:
-            return "Error: No table element."
-
-        view = table.find("view")
-        if view is None:
-            view = etree.SubElement(table, "view")
-
-        fit_map = {
-            "standard": "normal",
-            "fit-width": "fit-width",
-            "fit-height": "fit-height",
-            "entire-view": "entire-view",
-            "fixed": "fixed",
-        }
-        fit_val = fit_map.get(params.fit.lower())
-        if not fit_val:
-            return f"Error: Invalid fit. Use: {', '.join(fit_map.keys())}"
-
-        view.set("fit", fit_val)
-        if params.fit.lower() == "fixed":
-            if params.width:
-                view.set("width", str(params.width))
-            if params.height:
-                view.set("height", str(params.height))
+        win = _worksheet_window(root, params.worksheet_name)
+        if not _set_zoom(win, _ZOOM[fit]):
+            return (
+                f"**{params.worksheet_name}** already has the standard size;"
+                " nothing changed."
+            )
 
         _store_workbook(params.filepath, tree)
         return (

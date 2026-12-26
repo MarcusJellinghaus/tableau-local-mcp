@@ -1,4 +1,8 @@
-"""tableau_set_worksheet_title: font checks, and hiding and showing the title again."""
+"""tableau_set_worksheet_title and tableau_set_worksheet_size.
+
+Title: font checks, and hiding and showing the title again. Size: what has no form in
+the workbook is refused, and the mode never goes to ``<view>``.
+"""
 
 import asyncio
 from pathlib import Path
@@ -8,7 +12,9 @@ from lxml import etree
 
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.worksheets_manage import (
+    SetWorksheetSizeInput,
     SetWorksheetTitleInput,
+    tableau_set_worksheet_size,
     tableau_set_worksheet_title,
 )
 from tableau_local_mcp.workbook_io import _check_path
@@ -60,3 +66,40 @@ def test_hide_then_set_restores_card_and_zone(dashboard_workbook: Path) -> None:
         for z in root.iter("zone")
         if z.get("name") == "Sheet 1"
     )
+
+
+def _set_size(path: Path, **args: Any) -> str:
+    params = SetWorksheetSizeInput.model_validate(
+        {"filepath": str(path), "worksheet_name": "Sheet 1", **args}
+    )
+    reply: str = asyncio.run(tableau_set_worksheet_size(params))
+    return reply
+
+
+def _view_size_attrs(root: etree._Element) -> list[str]:
+    return [
+        attr
+        for view in root.iter("view")
+        for attr in ("fit", "width", "height")
+        if view.get(attr) is not None
+    ]
+
+
+def test_fixed_size_is_an_error(dashboard_workbook: Path) -> None:
+    reply = _set_size(dashboard_workbook, fit="fixed", width=800, height=600)
+    assert reply.startswith("Error"), reply
+    root = _root(dashboard_workbook)
+    assert _view_size_attrs(root) == []
+    assert root.find(".//window/viewpoint/zoom") is None
+
+
+def test_size_writes_nothing_to_view(dashboard_workbook: Path) -> None:
+    reply = _set_size(dashboard_workbook, fit="fit-width")
+    assert not reply.startswith("Error"), reply
+    assert _view_size_attrs(_root(dashboard_workbook)) == []
+
+
+def test_standard_without_zoom_changes_nothing(dashboard_workbook: Path) -> None:
+    reply = _set_size(dashboard_workbook, fit="standard")
+    assert not reply.startswith(("Error", "✅")), reply
+    assert "nothing changed" in reply

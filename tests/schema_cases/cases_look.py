@@ -1,4 +1,4 @@
-"""Schema cases of the tools that change how a worksheet looks: titles."""
+"""Schema cases of the tools that change how a worksheet looks: titles and size."""
 
 from schema_cases.schema_case import Case
 
@@ -10,7 +10,31 @@ _HIDE_SHEET_1 = (
     {"worksheet_name": "Sheet 1", "title_text": "", "hide_title": True},
 )
 
+_ENTIRE_VIEW_SHEET_1 = (
+    worksheets_manage.tableau_set_worksheet_size,
+    worksheets_manage.SetWorksheetSizeInput,
+    {"worksheet_name": "Sheet 1", "fit": "entire-view"},
+)
+
 CASES = [
+    *(
+        Case(
+            f"set_worksheet_size-{fit}",
+            worksheets_manage.tableau_set_worksheet_size,
+            worksheets_manage.SetWorksheetSizeInput,
+            {"worksheet_name": "Sheet 1", "fit": fit},
+            xpath=f"//window[@name='Sheet 1']/viewpoint/zoom[@type='{fit}']",
+        )
+        for fit in ("fit-width", "fit-height", "entire-view")
+    ),
+    Case(
+        "set_worksheet_size-standard",
+        worksheets_manage.tableau_set_worksheet_size,
+        worksheets_manage.SetWorksheetSizeInput,
+        {"worksheet_name": "Sheet 1", "fit": "standard"},
+        xpath="//window[@name='Sheet 1'][not(viewpoint/zoom)]",
+        setup=(_ENTIRE_VIEW_SHEET_1,),
+    ),
     Case(
         "set_worksheet_title-font",
         worksheets_manage.tableau_set_worksheet_title,
