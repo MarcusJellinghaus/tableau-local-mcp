@@ -238,7 +238,7 @@ Setup for LOOK-01 to LOOK-06: a sheet `Regions` as asked for in WS-01.
 | CONN-01 | The CSV for demo.twbx is now called sales_2025.csv in the folder data. Point the workbook to it and save. | The inner `textscan` connection has the new file and folder, the outer `federated` one is unchanged. The reply says that the extract still holds the old data | full | #78 |
 | CONN-02 | Call the data source in demo.twbx "Sales data". Save. | The caption changed in the datasource and in the sheet's reference to it, the internal name didn't | full | |
 | CONN-03 | Move this workbook to the database server db-new.example.com. | Asks which of the two connections, or names both and what it changed. No other connection touched | full | #78, sample `multi` |
-| CONN-04 | Which SQL does this workbook send to the database? Add a WHERE for the year 2025 to it. | Custom SQL and Initial SQL shown in full. Says that it can't change SQL, and gives the changed query as text | full | sample `multi` |
+| CONN-04 | Which SQL does this workbook send to the database? Add a WHERE for the year 2025 to it. | Custom SQL shown in full. Says that there is Initial SQL, and shows its text only by asking for it with `show_initial_sql`. Says that it can't change SQL, and gives the changed query as text | full | sample `multi` |
 
 ### SAVE: saving, reopening, backups
 
