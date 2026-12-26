@@ -12,6 +12,7 @@ from tableauhyperapi import Connection, TableName
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.hyper_engine import _get_hyper_process, _resolve_hyper_path
+from tableau_local_mcp.state import context
 
 # Possessive and atomic groups: Hyper's block comments don't nest and its line comments end
 # only at \r or \n, so a backtracking match could skip a statement hidden inside a "comment".
@@ -69,7 +70,7 @@ async def tableau_list_hyper_tables(params: HyperFileInput) -> str:
 
     This is the first tool to call when exploring data in a Tableau extract.
     It shows you which tables are available so you can then use
-    tableau_describe_hyper_table and tableau_query_hyper.
+    tableau_describe_hyper_table.
 
     Args:
         params (HyperFileInput): Contains filepath to .hyper or .twbx file.
@@ -112,10 +113,13 @@ async def tableau_list_hyper_tables(params: HyperFileInput) -> str:
                 return "No tables found in this Hyper file."
 
             lines.append(f"\n**Total:** {total_tables} table(s)")
-            lines.append(
-                "\n_Use `tableau_describe_hyper_table` to see columns, "
-                "or `tableau_query_hyper` to run SQL queries._"
-            )
+            if context.allow_sql_queries:
+                lines.append(
+                    "\n_Use `tableau_describe_hyper_table` to see columns, "
+                    "or `tableau_query_hyper` to run SQL queries._"
+                )
+            else:
+                lines.append("\n_Use `tableau_describe_hyper_table` to see columns._")
             return "\n".join(lines)
 
     except Exception as e:
@@ -243,10 +247,11 @@ async def tableau_describe_hyper_table(params: HyperTableInput) -> str:
                     vals = [v[:40] + "..." if len(v) > 40 else v for v in vals]
                     lines.append("| " + " | ".join(vals) + " |")
 
-            lines.append(
-                f"\n_Run SQL queries with `tableau_query_hyper`. "
-                f"Use `FROM {target_table}` in your queries._"
-            )
+            if context.allow_sql_queries:
+                lines.append(
+                    f"\n_Run SQL queries with `tableau_query_hyper`. "
+                    f"Use `FROM {target_table}` in your queries._"
+                )
             return "\n".join(lines)
 
     except Exception as e:
@@ -294,16 +299,23 @@ class HyperQueryInput(BaseModel):
         return v
 
 
-@mcp.tool(
-    name="tableau_query_hyper",
-    annotations=ToolAnnotations(
-        title="Query Hyper Extract Data with SQL",
-        readOnlyHint=True,
-        destructiveHint=False,
-        idempotentHint=True,
-        openWorldHint=False,
-    ),
-)
+def enable_query_tool() -> None:
+    """Register tableau_query_hyper and mark SQL as enabled; main() calls it for --allow-sql-queries."""
+    context.allow_sql_queries = True
+    mcp.add_tool(
+        tableau_query_hyper,
+        name="tableau_query_hyper",
+        annotations=ToolAnnotations(
+            title="Query Hyper Extract Data with SQL",
+            readOnlyHint=True,
+            destructiveHint=False,
+            idempotentHint=True,
+            openWorldHint=False,
+        ),
+    )
+
+
+# Not decorated: only enable_query_tool() registers it, so SQL is off by default.
 async def tableau_query_hyper(params: HyperQueryInput) -> str:
     """Run a SQL query against a Tableau Hyper extract file and return results.
 

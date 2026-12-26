@@ -1,4 +1,7 @@
-"""tableau_query_hyper refuses SQL that could reach files other than the queried one."""
+"""tableau_query_hyper refuses SQL that could reach files other than the queried one.
+
+The other Hyper tools name tableau_query_hyper in their replies only while it is registered.
+"""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -7,7 +10,14 @@ import pytest
 
 from tableau_local_mcp import hyper_engine
 from tableau_local_mcp.tools import hyper as hyper_tools
-from tableau_local_mcp.tools.hyper import HyperQueryInput, tableau_query_hyper
+from tableau_local_mcp.tools.hyper import (
+    HyperFileInput,
+    HyperQueryInput,
+    HyperTableInput,
+    tableau_describe_hyper_table,
+    tableau_list_hyper_tables,
+    tableau_query_hyper,
+)
 
 READ_CSV = "('{csv}', COLUMNS => DESCRIPTOR(a text, b text), FORMAT => 'csv')"
 COPY_TO = "COPY (SELECT 1 AS a) TO '{dir}/c.csv' WITH (FORMAT => 'csv')"
@@ -186,3 +196,33 @@ def test_failed_hyper_start_returns_error(
     assert reply.startswith("Error"), reply
     assert "# Query Results" not in reply, reply
     assert "| 42 |" not in reply, reply
+
+
+def test_hints_name_query_tool_only_when_enabled(
+    credit_limit_hyper: Path, run_tool: Callable[..., str]
+) -> None:
+    """The list and describe replies point to tableau_query_hyper only while it is registered."""
+
+    def replies() -> list[str]:
+        return [
+            run_tool(
+                tableau_list_hyper_tables,
+                HyperFileInput,
+                filepath=str(credit_limit_hyper),
+            ),
+            run_tool(
+                tableau_describe_hyper_table,
+                HyperTableInput,
+                filepath=str(credit_limit_hyper),
+                schema_name="public",
+            ),
+        ]
+
+    before = replies()
+    assert not any(reply.startswith("Error") for reply in before), before
+    assert all("tableau_query_hyper" not in reply for reply in before), before
+
+    hyper_tools.enable_query_tool()
+
+    after = replies()
+    assert all("tableau_query_hyper" in reply for reply in after), after
