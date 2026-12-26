@@ -26,10 +26,6 @@ PACKAGE = Path(tableau_local_mcp.__file__).parent
 _NOT_CONVERTED: set[str] = {
     "analysis_visuals",
     "annotations",
-    "encodings",
-    "formatting",
-    "themes",
-    "tooltips",
 }
 
 # (module, tool name, arguments without filepath, part of the expected message)
@@ -169,6 +165,30 @@ CLIENT_CASES: list[tuple[str, str, dict[str, Any], str]] = [
         "sorts",
         "tableau_add_sort",
         {"worksheet_name": "Nope", "field_name": "Region"},
+        "not found",
+    ),
+    (
+        "encodings",
+        "tableau_remove_encoding",
+        {"worksheet_name": "Nope", "encoding_type": "color"},
+        "not found",
+    ),
+    (
+        "formatting",
+        "tableau_set_axis",
+        {"worksheet_name": "Nope"},
+        "No axis changes specified.",
+    ),
+    (
+        "themes",
+        "tableau_apply_theme",
+        {"theme_name": "Plain"},
+        "No theme properties were provided.",
+    ),
+    (
+        "tooltips",
+        "tableau_list_tooltips",
+        {"worksheet_name": "Nope"},
         "not found",
     ),
 ]

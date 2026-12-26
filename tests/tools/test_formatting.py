@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.formatting import (
@@ -120,43 +121,56 @@ def _remove_table(path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    ("shelves", "prepare", "kwargs"),
+    ("shelves", "prepare", "kwargs", "message"),
     [
         pytest.param(
             (["Amount"], ["Region"]),
             None,
             {"fixed_range_min": 0},
+            "^fixed_range_min / fixed_range_max require field_name",
             id="range-without-field",
         ),
         pytest.param(
             (["Amount"], ["Region"]),
             None,
             {"field_name": "X", "fixed_range_min": 0},
+            "^Field 'X' not found in datasource",
             id="unknown-field",
         ),
         pytest.param(
             (["Amount"], ["Region"]),
             None,
             {"field_name": "Region", "fixed_range_min": 0},
+            "^Field 'Region' is not a measure",
             id="dimension",
         ),
         pytest.param(
             (["Region"], []),
             None,
             {"field_name": "Amount", "fixed_range_min": 0},
+            "^Field 'Amount' is on neither Rows nor Columns",
             id="field-on-neither-shelf",
         ),
         pytest.param(
             (["Amount"], ["Region"]),
             _remove_table,
             {"field_name": "Amount", "fixed_range_min": 0},
+            r"^Worksheet 'Sheet 1' has no table\.$",
             id="no-table",
         ),
         pytest.param(
             (["Amount"], ["Region"]),
             None,
             {"field_name": "Amount", "fixed_range_min": 5, "fixed_range_max": 5},
+            r"^Range min \(5\.0\) must be below range max \(5\.0\)\.$",
             id="min-not-below-max",
+        ),
+        pytest.param(
+            (["Amount"], ["Region"]),
+            None,
+            {"worksheet_name": "Nope"},
+            r"^Worksheet 'Nope' not found\.$",
+            id="unknown-worksheet",
         ),
     ],
 )
@@ -165,13 +179,14 @@ def test_errors_change_nothing(
     shelves: tuple[list[str], list[str]],
     prepare: Callable[[Path], None] | None,
     kwargs: dict[str, Any],
+    message: str,
 ) -> None:
     path = sheet_workbook(*shelves)
     if prepare is not None:
         prepare(path)
     before = _dump(path)
-    reply = _set_axis(path, title="T", **kwargs)
-    assert reply.startswith("Error: ")
+    with pytest.raises(ToolFailure, match=message):
+        _set_axis(path, **{"title": "T", **kwargs})
     assert _dump(path) == before
 
 
@@ -203,14 +218,17 @@ def test_title_without_and_with_field_are_two_formats(workbook: Path) -> None:
 
 def test_no_settings_change_nothing(workbook: Path) -> None:
     before = _dump(workbook)
-    assert _set_axis(workbook) == "No axis changes specified."
+    with pytest.raises(ToolFailure, match=r"^No axis changes specified\.$"):
+        _set_axis(workbook)
     assert _dump(workbook) == before
 
 
 def test_named_tick_colour_is_an_error(workbook: Path) -> None:
     before = _dump(workbook)
-    reply = _set_axis(workbook, title="T", tick_color="blue")
-    assert reply == "Error: Color 'blue' must be #RRGGBB, such as '#FF0000'."
+    with pytest.raises(
+        ToolFailure, match=r"^Color 'blue' must be #RRGGBB, such as '#FF0000'\.$"
+    ):
+        _set_axis(workbook, title="T", tick_color="blue")
     assert _dump(workbook) == before
 
 
@@ -223,27 +241,58 @@ def _set_format(path: Path, **kwargs: Any) -> str:
 
 
 @pytest.mark.parametrize(
-    ("prepare", "kwargs"),
+    ("prepare", "kwargs", "message"),
     [
-        pytest.param(None, {"font_color": "red"}, id="named-colour"),
-        pytest.param(None, {"font_size": "9pt"}, id="font-size-with-unit"),
-        pytest.param(None, {"header_font_size": "0"}, id="header-font-size-zero"),
-        pytest.param(None, {"border_style": "dashed"}, id="unknown-border-style"),
-        pytest.param(None, {"mark_transparency": 256}, id="transparency-above-255"),
-        pytest.param(None, {"row_band_color": "#EEE"}, id="short-hex"),
-        pytest.param(_remove_table, {"font_size": "10"}, id="no-table"),
+        pytest.param(None, {"font_color": "red"}, "^Color 'red'", id="named-colour"),
+        pytest.param(None, {"font_size": "9pt"}, "9pt", id="font-size-with-unit"),
+        pytest.param(
+            None, {"header_font_size": "0"}, "'0'", id="header-font-size-zero"
+        ),
+        pytest.param(
+            None,
+            {"border_style": "dashed"},
+            "^Border style 'dashed' must be",
+            id="unknown-border-style",
+        ),
+        pytest.param(
+            None,
+            {"mark_transparency": 256},
+            "^Mark transparency 256 must be between 0 and 255",
+            id="transparency-above-255",
+        ),
+        pytest.param(None, {"row_band_color": "#EEE"}, "^Color '#EEE'", id="short-hex"),
+        pytest.param(
+            _remove_table,
+            {"font_size": "10"},
+            r"^Worksheet 'Sheet 1' has no table\.$",
+            id="no-table",
+        ),
+        pytest.param(
+            None,
+            {"worksheet_name": "Nope"},
+            r"^Worksheet 'Nope' not found\.$",
+            id="unknown-worksheet",
+        ),
     ],
 )
 def test_worksheet_format_errors_change_nothing(
     workbook: Path,
     prepare: Callable[[Path], None] | None,
     kwargs: dict[str, Any],
+    message: str,
 ) -> None:
     if prepare is not None:
         prepare(workbook)
     before = _dump(workbook)
-    reply = _set_format(workbook, background_color="#FFFFFF", **kwargs)
-    assert reply.startswith("Error: "), reply
+    with pytest.raises(ToolFailure, match=message):
+        _set_format(workbook, background_color="#FFFFFF", **kwargs)
+    assert _dump(workbook) == before
+
+
+def test_no_format_settings_is_an_error(workbook: Path) -> None:
+    before = _dump(workbook)
+    with pytest.raises(ToolFailure, match=r"^No format changes specified\.$"):
+        _set_format(workbook, font_name="")
     assert _dump(workbook) == before
 
 
@@ -264,7 +313,7 @@ def test_worksheet_format_writes_only_the_table_style(
         mark_border_color="#000000",
         row_band_color="#EEEEEE",
     )
-    assert not reply.startswith("Error"), reply
+    assert reply.startswith("✅ Formatted worksheet"), reply
     ws = _root(workbook).find(".//worksheet[@name='Sheet 1']")
     assert ws is not None
     assert ws.find("style") is None
@@ -340,15 +389,17 @@ def test_unknown_field_is_an_error_and_adds_no_column(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     path = write_twb(_TWB)
-    reply = run_tool(
-        tableau_format_field,
-        FormatFieldInput,
-        filepath=str(path),
-        field_name="Missing",
-        format_string="#,##0",
-    )
+    with pytest.raises(
+        ToolFailure, match=r"^Field 'Missing' not found in datasource 'Sales'\.$"
+    ):
+        run_tool(
+            tableau_format_field,
+            FormatFieldInput,
+            filepath=str(path),
+            field_name="Missing",
+            format_string="#,##0",
+        )
 
-    assert reply.startswith("Error: Field 'Missing' not found"), reply
     cached = state.context.workbooks.get(_check_path(str(path)))
     if cached is not None:
         ds = cached.getroot().find("./datasources/datasource")
@@ -368,7 +419,7 @@ def test_format_lands_on_top_level_column_not_connection_column(
         format_string="$#,##0",
     )
 
-    assert not reply.startswith("Error"), reply
+    assert reply.startswith("Successfully formatted field"), reply
     root = state.context.workbooks[_check_path(str(path))].getroot()
     top = root.find("./datasources/datasource/column")
     assert top is not None

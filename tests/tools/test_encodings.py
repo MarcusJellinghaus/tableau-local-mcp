@@ -5,14 +5,17 @@ from pathlib import Path
 
 import pytest
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.encodings import (
     AddEncodingInput,
+    RemoveEncodingInput,
     SetColorPaletteInput,
     SetLegendInput,
     tableau_add_encoding,
+    tableau_remove_encoding,
     tableau_set_color_palette,
     tableau_set_legend,
 )
@@ -54,7 +57,7 @@ def test_add_encoding_writes_reference_and_instance(
         field_name=field_name,
         aggregation=aggregation,
     )
-    assert not reply.startswith("Error"), reply
+    assert reply.startswith("✅ Added **size** encoding"), reply
 
     sheet = _sheet_2(path)
     size = sheet.find("table/panes/pane/encodings/size")
@@ -71,17 +74,96 @@ def test_unknown_aggregation_is_an_error(
     write_twb: Callable[[str], Path], run_tool: RunTool
 ) -> None:
     path = write_twb(BASE_TWB)
-    reply = run_tool(
-        tableau_add_encoding,
-        AddEncodingInput,
-        filepath=str(path),
-        worksheet_name="Sheet 2",
-        encoding_type="size",
-        field_name="Amount",
-        aggregation="mode",
-    )
-    assert reply.startswith("Error: Unknown aggregation 'mode'"), reply
+    with pytest.raises(ToolFailure, match="^Unknown aggregation 'mode'"):
+        run_tool(
+            tableau_add_encoding,
+            AddEncodingInput,
+            filepath=str(path),
+            worksheet_name="Sheet 2",
+            encoding_type="size",
+            field_name="Amount",
+            aggregation="mode",
+        )
     assert _check_path(str(path)) not in state.context.workbooks
+
+
+def test_field_already_on_a_repeatable_shelf_is_a_normal_reply(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    """Placing a field a second time on Detail changes nothing and is not a failure."""
+    path = write_twb(BASE_TWB)
+    replies = [
+        run_tool(
+            tableau_add_encoding,
+            AddEncodingInput,
+            filepath=str(path),
+            worksheet_name="Sheet 2",
+            encoding_type="detail",
+            field_name="Region",
+        )
+        for _ in range(2)
+    ]
+
+    assert replies[0].startswith("✅ Added **detail** encoding"), replies[0]
+    assert replies[1] == "'Region' is already on the detail shelf of 'Sheet 2'."
+    assert len(_sheet_2(path).findall("table/panes/pane/encodings/lod")) == 1
+
+
+@pytest.mark.parametrize(
+    ("args", "message"),
+    [
+        ({"worksheet_name": "Nope"}, r"^Worksheet 'Nope' not found\.$"),
+        ({"encoding_type": "glow"}, "^Invalid encoding type 'glow'"),
+        ({"field_name": "Nope"}, "^Field 'Nope' not found.\nAvailable: "),
+    ],
+    ids=["worksheet", "encoding_type", "field"],
+)
+def test_add_encoding_unknown_input_is_an_error(
+    write_twb: Callable[[str], Path],
+    run_tool: RunTool,
+    args: dict[str, str],
+    message: str,
+) -> None:
+    path = write_twb(BASE_TWB)
+    call = {
+        "worksheet_name": "Sheet 2",
+        "encoding_type": "size",
+        "field_name": "Amount",
+        **args,
+    }
+    with pytest.raises(ToolFailure, match=message):
+        run_tool(tableau_add_encoding, AddEncodingInput, filepath=str(path), **call)
+
+
+def test_remove_missing_encoding_is_an_error(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(BASE_TWB)
+    with pytest.raises(
+        ToolFailure,
+        match=r"^No 'shape' encoding found on worksheet 'Sheet 2'\.$",
+    ):
+        run_tool(
+            tableau_remove_encoding,
+            RemoveEncodingInput,
+            filepath=str(path),
+            worksheet_name="Sheet 2",
+            encoding_type="shape",
+        )
+
+
+def test_remove_encoding_from_unknown_worksheet_is_an_error(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(BASE_TWB)
+    with pytest.raises(ToolFailure, match=r"^Worksheet 'Nope' not found\.$"):
+        run_tool(
+            tableau_remove_encoding,
+            RemoveEncodingInput,
+            filepath=str(path),
+            worksheet_name="Nope",
+            encoding_type="color",
+        )
 
 
 def _legend_cards(path: Path, legend_type: str) -> list[etree._Element]:
@@ -99,56 +181,100 @@ def test_legend_without_encoding_is_an_error(
     write_twb: Callable[[str], Path], run_tool: RunTool
 ) -> None:
     path = write_twb(BASE_TWB)
-    reply = run_tool(
-        tableau_set_legend,
-        SetLegendInput,
-        filepath=str(path),
-        worksheet_name="Sheet 1",
-        legend_type="size",
-    )
-    assert reply.startswith("Error"), reply
-    assert "no size encoding" in reply
+    with pytest.raises(
+        ToolFailure, match=r"^Worksheet 'Sheet 1' has no size encoding\.$"
+    ):
+        run_tool(
+            tableau_set_legend,
+            SetLegendInput,
+            filepath=str(path),
+            worksheet_name="Sheet 1",
+            legend_type="size",
+        )
 
 
 def test_showing_twice_adds_one_card(
     write_twb: Callable[[str], Path], run_tool: RunTool
 ) -> None:
+    """Showing a shown legend is a normal reply that adds no second card."""
     path = write_twb(BASE_TWB)
-    for _ in range(2):
-        reply = run_tool(
+    replies = [
+        run_tool(
             tableau_set_legend,
             SetLegendInput,
             filepath=str(path),
             worksheet_name="Sheet 1",
             legend_type="color",
         )
-        assert not reply.startswith("Error"), reply
+        for _ in range(2)
+    ]
+
+    assert replies[0].startswith("✅ Shown **color** legend"), replies[0]
+    assert replies[1] == "The color legend on 'Sheet 1' is already shown."
     assert len(_legend_cards(path, "color")) == 1
+
+
+def test_hiding_a_hidden_legend_is_a_normal_reply(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(BASE_TWB)
+    reply = run_tool(
+        tableau_set_legend,
+        SetLegendInput,
+        filepath=str(path),
+        worksheet_name="Sheet 1",
+        legend_type="color",
+        visible=False,
+    )
+
+    assert reply == "The color legend on 'Sheet 1' is already hidden."
 
 
 def test_palette_without_color_encoding_is_an_error(
     write_twb: Callable[[str], Path], run_tool: RunTool
 ) -> None:
     path = write_twb(BASE_TWB)
-    reply = run_tool(
-        tableau_set_color_palette,
-        SetColorPaletteInput,
-        filepath=str(path),
-        worksheet_name="Sheet 2",
-        palette_name="tableau10_0",
-    )
-    assert reply.startswith("Error: Worksheet 'Sheet 2' has no color encoding"), reply
+    with pytest.raises(ToolFailure, match="^Worksheet 'Sheet 2' has no color encoding"):
+        run_tool(
+            tableau_set_color_palette,
+            SetColorPaletteInput,
+            filepath=str(path),
+            worksheet_name="Sheet 2",
+            palette_name="tableau10_0",
+        )
     assert not _sheet_2(path).findall(".//style-rule")
+
+
+def test_no_colour_change_is_an_error(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(BASE_TWB)
+    with pytest.raises(
+        ToolFailure,
+        match=(
+            r"^No changes specified\. Provide mark_color, palette_name, or "
+            r"custom_colors\.$"
+        ),
+    ):
+        run_tool(
+            tableau_set_color_palette,
+            SetColorPaletteInput,
+            filepath=str(path),
+            worksheet_name="Sheet 1",
+            reverse=True,
+        )
+    assert _check_path(str(path)) not in state.context.workbooks
 
 
 @pytest.mark.parametrize(
     ("args", "message"),
     [
-        ({"mark_color": "blue"}, "Error: Color 'blue'"),
-        ({"custom_colors": ["#FF0000", "red"]}, "Error: Color 'red'"),
-        ({"palette_type": "sequential"}, "Error: Invalid palette type"),
+        ({"mark_color": "blue"}, "^Color 'blue'"),
+        ({"custom_colors": ["#FF0000", "red"]}, "^Color 'red'"),
+        ({"palette_type": "sequential"}, "^Invalid palette type"),
+        ({"mark_color": "#FF0000", "worksheet_name": "Nope"}, "^Worksheet 'Nope'"),
     ],
-    ids=["mark_color", "custom_color", "palette_type"],
+    ids=["mark_color", "custom_color", "palette_type", "worksheet"],
 )
 def test_invalid_color_input_is_an_error(
     write_twb: Callable[[str], Path],
@@ -157,14 +283,14 @@ def test_invalid_color_input_is_an_error(
     message: str,
 ) -> None:
     path = write_twb(BASE_TWB)
-    reply = run_tool(
-        tableau_set_color_palette,
-        SetColorPaletteInput,
-        filepath=str(path),
-        worksheet_name="Sheet 1",
-        **args,
-    )
-    assert reply.startswith(message), reply
+    call: dict[str, object] = {"worksheet_name": "Sheet 1", **args}
+    with pytest.raises(ToolFailure, match=message):
+        run_tool(
+            tableau_set_color_palette,
+            SetColorPaletteInput,
+            filepath=str(path),
+            **call,
+        )
 
 
 def test_custom_dimension_colors_twice_leave_one_palette(
@@ -179,7 +305,7 @@ def test_custom_dimension_colors_twice_leave_one_palette(
             worksheet_name="Sheet 1",
             custom_colors=colors,
         )
-        assert not reply.startswith("Error"), reply
+        assert reply.startswith("✅ Updated colors"), reply
 
     root = state.context.workbooks[_check_path(str(path))].getroot()
     palettes = [
@@ -196,15 +322,15 @@ def test_palette_name_with_several_custom_colors_is_an_error(
     write_twb: Callable[[str], Path], run_tool: RunTool
 ) -> None:
     path = write_twb(BASE_TWB)
-    reply = run_tool(
-        tableau_set_color_palette,
-        SetColorPaletteInput,
-        filepath=str(path),
-        worksheet_name="Sheet 1",
-        palette_name="tableau10_0",
-        custom_colors=["#FF0000", "#00FF00"],
-    )
-    assert reply.startswith("Error: Give either palette_name or several"), reply
+    with pytest.raises(ToolFailure, match="^Give either palette_name or several"):
+        run_tool(
+            tableau_set_color_palette,
+            SetColorPaletteInput,
+            filepath=str(path),
+            worksheet_name="Sheet 1",
+            palette_name="tableau10_0",
+            custom_colors=["#FF0000", "#00FF00"],
+        )
     assert _check_path(str(path)) not in state.context.workbooks
 
 
@@ -235,7 +361,7 @@ def test_raw_connection_column_gets_one_clean_dependency(
             encoding_type=encoding_type,
             field_name="Segment",
         )
-        assert not reply.startswith("Error"), reply
+        assert reply.startswith("✅ Added"), reply
 
     sheet = _sheet_2(path)
     columns = sheet.findall(

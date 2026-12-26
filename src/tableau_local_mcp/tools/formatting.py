@@ -75,32 +75,52 @@ async def tableau_format_field(params: FormatFieldInput) -> str:
 
     Returns:
         str: Confirmation with format details.
+
+    Raises:
+        ToolFailure: If the field is not found in the datasource; the message says
+            why.
     """
-    try:
-        tree = _parse_workbook_for_edit(params.filepath)
-        ds, ds_caption = _find_datasource(tree, params.datasource_name)
+    tree = _parse_workbook_for_edit(params.filepath)
+    ds, ds_caption = _find_datasource(tree, params.datasource_name)
 
-        target_col = _editable_column(ds, params.field_name, ignore_case=True)
-        if target_col is None:
-            return (
-                f"Error: Field '{params.field_name}' not found in datasource "
-                f"'{ds_caption}'."
-            )
-
-        # Tableau stores a field's default format as the column's
-        # default-format attribute, the format string behind a leading '*'.
-        target_col.set("default-format", f"*{params.format_string}")
-
-        _store_workbook(params.filepath, tree)
-        return (
-            f"Successfully formatted field in datasource '{ds_caption}':\n\n"
-            f"- **Field:** {params.field_name}\n"
-            f"- **Format:** `{params.format_string}`\n\n"
-            f"**Important:** Call `tableau_save_workbook` to persist."
+    target_col = _editable_column(ds, params.field_name, ignore_case=True)
+    if target_col is None:
+        raise ToolFailure(
+            f"Field '{params.field_name}' not found in datasource '{ds_caption}'."
         )
 
-    except Exception as e:
-        return f"Error formatting field: {type(e).__name__}: {e}"
+    # Tableau stores a field's default format as the column's
+    # default-format attribute, the format string behind a leading '*'.
+    target_col.set("default-format", f"*{params.format_string}")
+
+    _store_workbook(params.filepath, tree)
+    return (
+        f"Successfully formatted field in datasource '{ds_caption}':\n\n"
+        f"- **Field:** {params.field_name}\n"
+        f"- **Format:** `{params.format_string}`\n\n"
+        f"**Important:** Call `tableau_save_workbook` to persist."
+    )
+
+
+def _find_worksheet(
+    root: etree._Element, name: str, table_path: str
+) -> tuple[etree._Element, etree._Element]:
+    """Find a worksheet by its exact name, and its ``<table>`` at ``table_path``.
+
+    Returns:
+        The ``<worksheet>`` element and its ``<table>``.
+
+    Raises:
+        ToolFailure: If no worksheet has that name or it has no table; the message
+            says why.
+    """
+    for ws in root.findall(".//worksheet"):
+        if ws.get("name") == name:
+            table = ws.find(table_path)
+            if table is None:
+                raise ToolFailure(f"Worksheet '{name}' has no table.")
+            return ws, table
+    raise ToolFailure(f"Worksheet '{name}' not found.")
 
 
 class SetAxisInput(BaseModel):
@@ -214,144 +234,118 @@ async def tableau_set_axis(params: SetAxisInput) -> str:
     """Change a worksheet's axes.
 
     Returns:
-        Markdown list of the changes, or a one-line message when nothing changed or on error.
+        Markdown list of the changes.
+
+    Raises:
+        ToolFailure: If nothing is to change, the tick colour, worksheet, field or
+            range is not valid; the message says why.
     """
-    try:
-        if params.tick_color:
-            try:
-                _check_color(params.tick_color)
-            except (ValueError, ToolFailure) as e:
-                return f"Error: {e}"
-        formats: list[tuple[str, str]] = []
-        changes: list[str] = []
-        if params.title is not None:
-            formats.append(("title", params.title))
-            changes.append(
-                f"Title → '{params.title}'" if params.title else "Title hidden"
-            )
-        if params.subtitle is not None:
-            formats.append(("subtitle", params.subtitle))
-            formats.append(("auto-subtitle", "false"))
-            changes.append(f"Subtitle → '{params.subtitle}'")
-        if params.hide_axis is not None:
-            formats.append(("display", "false" if params.hide_axis else "true"))
-            changes.append(f"Axis {'hidden' if params.hide_axis else 'shown'}")
-        if params.hide_gridlines is not None:
-            formats.append(
-                ("line-visibility", "off" if params.hide_gridlines else "on")
-            )
-            changes.append(
-                f"Gridlines {'hidden' if params.hide_gridlines else 'shown'}"
-            )
-        if params.tick_color:
-            formats.append(("tick-color", params.tick_color))
-            changes.append(f"Tick color → {params.tick_color}")
+    if params.tick_color:
+        _check_color(params.tick_color)
+    formats: list[tuple[str, str]] = []
+    changes: list[str] = []
+    if params.title is not None:
+        formats.append(("title", params.title))
+        changes.append(f"Title → '{params.title}'" if params.title else "Title hidden")
+    if params.subtitle is not None:
+        formats.append(("subtitle", params.subtitle))
+        formats.append(("auto-subtitle", "false"))
+        changes.append(f"Subtitle → '{params.subtitle}'")
+    if params.hide_axis is not None:
+        formats.append(("display", "false" if params.hide_axis else "true"))
+        changes.append(f"Axis {'hidden' if params.hide_axis else 'shown'}")
+    if params.hide_gridlines is not None:
+        formats.append(("line-visibility", "off" if params.hide_gridlines else "on"))
+        changes.append(f"Gridlines {'hidden' if params.hide_gridlines else 'shown'}")
+    if params.tick_color:
+        formats.append(("tick-color", params.tick_color))
+        changes.append(f"Tick color → {params.tick_color}")
 
-        has_range = (
-            params.fixed_range_min is not None or params.fixed_range_max is not None
+    has_range = params.fixed_range_min is not None or params.fixed_range_max is not None
+    if not formats and not has_range:
+        raise ToolFailure("No axis changes specified.")
+
+    # Check everything before touching the tree, so an invalid request
+    # fails the call without writing any format or range.
+    tree = _parse_workbook_for_edit(params.filepath)
+    root = tree.getroot()
+    ws, table = _find_worksheet(root, params.worksheet_name, ".//table")
+
+    if has_range and not params.field_name:
+        raise ToolFailure("fixed_range_min / fixed_range_max require field_name.")
+
+    field_ref: str | None = None
+    field_type = ""
+    scope: str | None = None
+    if params.field_name:
+        ds, ds_name = _find_ws_datasource(root, ws)
+        info = _resolve_field_full(params.field_name, ds, ds_name)
+        if info is None:
+            raise ToolFailure(f"Field '{params.field_name}' not found in datasource.")
+        if info["column_elem"].get("role") != "measure":
+            raise ToolFailure(
+                f"Field '{params.field_name}' is not a measure, so it has no axis."
+            )
+        field_ref = info["qualified_ref"]
+        field_type = info["ci_type"]
+        scope = _shelf_scope(table, info["qualified_ref"])
+        if scope is None:
+            raise ToolFailure(
+                f"Field '{params.field_name}' is on neither Rows nor "
+                f"Columns of '{params.worksheet_name}'."
+            )
+
+    encoding = None
+    range_min = range_max = None
+    if has_range and field_ref is not None and scope is not None:
+        encoding = _find_space_encoding(table, field_ref, scope)
+        range_min = _merge_end(
+            params.fixed_range_min,
+            encoding.get("min") if encoding is not None else None,
         )
-        if not formats and not has_range:
-            return "No axis changes specified."
-
-        # Check everything before touching the tree, so an invalid request
-        # fails the call without writing any format or range.
-        tree = _parse_workbook_for_edit(params.filepath)
-        root = tree.getroot()
-
-        ws = None
-        for w in root.findall(".//worksheet"):
-            if w.get("name") == params.worksheet_name:
-                ws = w
-                break
-        if ws is None:
-            return f"Error: Worksheet '{params.worksheet_name}' not found."
-        table = ws.find(".//table")
-        if table is None:
-            return f"Error: Worksheet '{params.worksheet_name}' has no table."
-
-        if has_range and not params.field_name:
-            return "Error: fixed_range_min / fixed_range_max require field_name."
-
-        field_ref: str | None = None
-        field_type = ""
-        scope: str | None = None
-        if params.field_name:
-            ds, ds_name = _find_ws_datasource(root, ws)
-            info = _resolve_field_full(params.field_name, ds, ds_name)
-            if info is None:
-                return f"Error: Field '{params.field_name}' not found in datasource."
-            if info["column_elem"].get("role") != "measure":
-                return (
-                    f"Error: Field '{params.field_name}' is not a measure, "
-                    "so it has no axis."
-                )
-            field_ref = info["qualified_ref"]
-            field_type = info["ci_type"]
-            scope = _shelf_scope(table, info["qualified_ref"])
-            if scope is None:
-                return (
-                    f"Error: Field '{params.field_name}' is on neither Rows nor "
-                    f"Columns of '{params.worksheet_name}'."
-                )
-
-        encoding = None
-        range_min = range_max = None
-        if has_range and field_ref is not None and scope is not None:
-            encoding = _find_space_encoding(table, field_ref, scope)
-            range_min = _merge_end(
-                params.fixed_range_min,
-                encoding.get("min") if encoding is not None else None,
-            )
-            range_max = _merge_end(
-                params.fixed_range_max,
-                encoding.get("max") if encoding is not None else None,
-            )
-            if (
-                range_min is not None
-                and range_max is not None
-                and range_min >= range_max
-            ):
-                return (
-                    f"Error: Range min ({range_min}) must be below "
-                    f"range max ({range_max})."
-                )
-
-        rule = _table_style_rule(table, "axis")
-        for attr, value in formats:
-            _set_format(rule, attr, value, field_ref, scope)
-
-        if has_range and field_ref is not None and scope is not None:
-            if encoding is None:
-                encoding = etree.SubElement(rule, "encoding", attr="space")
-                encoding.set("class", "0")
-                encoding.set("field", field_ref)
-                encoding.set("field-type", field_type)
-                encoding.set("scope", scope)
-                encoding.set("type", "space")
-            if range_min is not None:
-                encoding.set("min", str(range_min))
-            if range_max is not None:
-                encoding.set("max", str(range_max))
-            if range_min is not None and range_max is not None:
-                encoding.set("range-type", "fixed")
-            else:
-                encoding.set(
-                    "range-type", "fixedmin" if range_min is not None else "fixedmax"
-                )
-            if params.fixed_range_min is not None:
-                changes.append(f"Range min → {float(params.fixed_range_min)}")
-            if params.fixed_range_max is not None:
-                changes.append(f"Range max → {float(params.fixed_range_max)}")
-
-        _store_workbook(params.filepath, tree)
-        return (
-            f"✅ Updated axis on **{params.worksheet_name}**\n\n"
-            + "\n".join(f"- {c}" for c in changes)
-            + "\n\n"
-            "**Important:** Call `tableau_save_workbook` to persist this change."
+        range_max = _merge_end(
+            params.fixed_range_max,
+            encoding.get("max") if encoding is not None else None,
         )
-    except Exception as e:
-        return f"Error: {type(e).__name__}: {e}"
+        if range_min is not None and range_max is not None and range_min >= range_max:
+            raise ToolFailure(
+                f"Range min ({range_min}) must be below range max ({range_max})."
+            )
+
+    rule = _table_style_rule(table, "axis")
+    for attr, value in formats:
+        _set_format(rule, attr, value, field_ref, scope)
+
+    if has_range and field_ref is not None and scope is not None:
+        if encoding is None:
+            encoding = etree.SubElement(rule, "encoding", attr="space")
+            encoding.set("class", "0")
+            encoding.set("field", field_ref)
+            encoding.set("field-type", field_type)
+            encoding.set("scope", scope)
+            encoding.set("type", "space")
+        if range_min is not None:
+            encoding.set("min", str(range_min))
+        if range_max is not None:
+            encoding.set("max", str(range_max))
+        if range_min is not None and range_max is not None:
+            encoding.set("range-type", "fixed")
+        else:
+            encoding.set(
+                "range-type", "fixedmin" if range_min is not None else "fixedmax"
+            )
+        if params.fixed_range_min is not None:
+            changes.append(f"Range min → {float(params.fixed_range_min)}")
+        if params.fixed_range_max is not None:
+            changes.append(f"Range max → {float(params.fixed_range_max)}")
+
+    _store_workbook(params.filepath, tree)
+    return (
+        f"✅ Updated axis on **{params.worksheet_name}**\n\n"
+        + "\n".join(f"- {c}" for c in changes)
+        + "\n\n"
+        "**Important:** Call `tableau_save_workbook` to persist this change."
+    )
 
 
 class SetWorksheetFormatInput(BaseModel):
@@ -407,8 +401,9 @@ def _worksheet_formats(
         The formats to write and one reply line per option.
 
     Raises:
-        ValueError: If a colour is not #RRGGBB, a font size is not a whole number above 0,
-            border_style is not none / thin / medium or mark_transparency is outside 0-255.
+        ToolFailure: If a colour is not #RRGGBB, a font size is not a whole number
+            above 0, border_style is not none / thin / medium or mark_transparency is
+            outside 0-255.
     """
     formats: list[_Format] = []
     changes: list[str] = []
@@ -446,7 +441,7 @@ def _worksheet_formats(
                 ("cell", "border-width", _BORDER_WIDTHS[params.border_style], None)
             )
         else:
-            raise ValueError(
+            raise ToolFailure(
                 f"Border style '{params.border_style}' must be 'none', 'thin' or 'medium'."
             )
         changes.append(f"Border style → {params.border_style}")
@@ -461,7 +456,7 @@ def _worksheet_formats(
         changes.append(f"Header font color → {params.header_font_color}")
     if params.mark_transparency is not None:
         if not 0 <= params.mark_transparency <= 255:
-            raise ValueError(
+            raise ToolFailure(
                 f"Mark transparency {params.mark_transparency} must be between 0 and 255."
             )
         formats.append(
@@ -495,37 +490,26 @@ async def tableau_set_worksheet_format(params: SetWorksheetFormatInput) -> str:
     """Format a worksheet.
 
     Returns:
-        Markdown list of the changes, or a one-line message when nothing changed or on error.
+        Markdown list of the changes.
+
+    Raises:
+        ToolFailure: If nothing is to change or the worksheet is not found; the
+            message says why.
     """
-    try:
-        try:
-            formats, changes = _worksheet_formats(params)
-        except (ValueError, ToolFailure) as e:
-            return f"Error: {e}"
-        if not formats:
-            return "No format changes specified."
+    formats, changes = _worksheet_formats(params)
+    if not formats:
+        raise ToolFailure("No format changes specified.")
 
-        tree = _parse_workbook_for_edit(params.filepath)
-        ws = None
-        for w in tree.getroot().findall(".//worksheet"):
-            if w.get("name") == params.worksheet_name:
-                ws = w
-                break
-        if ws is None:
-            return f"Error: Worksheet '{params.worksheet_name}' not found."
-        table = ws.find("table")
-        if table is None:
-            return f"Error: Worksheet '{params.worksheet_name}' has no table."
+    tree = _parse_workbook_for_edit(params.filepath)
+    _, table = _find_worksheet(tree.getroot(), params.worksheet_name, "table")
 
-        for element, attr, value, scope in formats:
-            _set_format(_table_style_rule(table, element), attr, value, scope=scope)
+    for element, attr, value, scope in formats:
+        _set_format(_table_style_rule(table, element), attr, value, scope=scope)
 
-        _store_workbook(params.filepath, tree)
-        return (
-            f"✅ Formatted worksheet **{params.worksheet_name}**\n\n"
-            + "\n".join(f"- {c}" for c in changes)
-            + "\n\n"
-            "**Important:** Call `tableau_save_workbook` to persist this change."
-        )
-    except Exception as e:
-        return f"Error: {type(e).__name__}: {e}"
+    _store_workbook(params.filepath, tree)
+    return (
+        f"✅ Formatted worksheet **{params.worksheet_name}**\n\n"
+        + "\n".join(f"- {c}" for c in changes)
+        + "\n\n"
+        "**Important:** Call `tableau_save_workbook` to persist this change."
+    )

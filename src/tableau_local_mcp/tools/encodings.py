@@ -48,6 +48,21 @@ _AGG_PREFIX = {
 }
 
 
+def _find_worksheet(root: etree._Element, name: str) -> etree._Element:
+    """Find a worksheet by its exact name.
+
+    Returns:
+        The ``<worksheet>`` element.
+
+    Raises:
+        ToolFailure: If no worksheet has that name; the message says why.
+    """
+    for w in root.findall(".//worksheet"):
+        if w.get("name") == name:
+            return w
+    raise ToolFailure(f"Worksheet '{name}' not found.")
+
+
 class AddEncodingInput(BaseModel):
     """Input for placing a field on an encoding shelf of a worksheet."""
 
@@ -82,86 +97,83 @@ async def tableau_add_encoding(params: AddEncodingInput) -> str:
     """Place a field on an encoding shelf of a worksheet.
 
     Returns:
-        Markdown confirmation, or a one-line error message.
+        Markdown confirmation, or a one-line message when the field already is on the
+        shelf.
+
+    Raises:
+        ToolFailure: If the encoding type, aggregation, worksheet or field is not
+            valid; the message says why.
     """
-    try:
-        enc_type = params.encoding_type.lower()
-        tag = _ENCODING_TAGS.get(enc_type)
-        if tag is None:
-            return (
-                f"Error: Invalid encoding type '{params.encoding_type}'. "
-                f"Use: {', '.join(_ENCODING_TAGS)}"
-            )
-        agg = params.aggregation.lower() if params.aggregation else None
-        if agg is not None and agg not in _AGG_PREFIX:
-            return (
-                f"Error: Unknown aggregation '{params.aggregation}'. "
-                f"Use: {', '.join(_AGG_PREFIX)}"
-            )
-
-        tree = _parse_workbook_for_edit(params.filepath)
-        root = tree.getroot()
-
-        ws = None
-        for w in root.findall(".//worksheet"):
-            if w.get("name") == params.worksheet_name:
-                ws = w
-                break
-        if ws is None:
-            return f"Error: Worksheet '{params.worksheet_name}' not found."
-
-        table = ws.find("table")
-        view = table.find("view") if table is not None else None
-        if table is None or view is None:
-            return "Error: No table element in worksheet."
-
-        ds, ds_name = _find_ws_datasource(root, ws, params.datasource_name)
-
-        info = _resolve_field_full(params.field_name, ds, ds_name)
-        if info is None:
-            avail = [
-                col.get("caption", "") or col.get("name", "").strip("[]")
-                for col in ds.findall("column")
-                if col.get("role")
-            ]
-            return f"Error: Field '{params.field_name}' not found.\nAvailable: {', '.join(avail[:20])}"
-        if agg is not None and info["column_elem"].get("role") == "measure":
-            info = _resolve_field_full(
-                f"{_AGG_PREFIX[agg]}:{info['internal_name']}:qk", ds, ds_name
-            )
-            if info is None:
-                return f"Error: Field '{params.field_name}' not found."
-        ref = info["qualified_ref"]
-
-        pane = _first_pane(table)
-        encodings = pane.find("encodings")
-        if encodings is None:
-            encodings = _insert_in_order(pane, "encodings", _PANE_ORDER)
-
-        same = encodings.findall(tag)
-        if tag in _REPEATABLE:
-            if any(e.get("column") == ref for e in same):
-                return (
-                    f"'{params.field_name}' is already on the {enc_type} shelf of "
-                    f"'{params.worksheet_name}'."
-                )
-        else:
-            for existing in same:
-                encodings.remove(existing)
-
-        etree.SubElement(encodings, tag, column=ref)
-        _add_dependencies(view, ds, [info])
-
-        _store_workbook(params.filepath, tree)
-
-        return (
-            f"✅ Added **{enc_type}** encoding to worksheet **{params.worksheet_name}**\n\n"
-            f"**Field:** {params.field_name}\n"
-            f"**Reference:** `{ref}`\n\n"
-            f"**Important:** Call `tableau_save_workbook` to persist this change."
+    enc_type = params.encoding_type.lower()
+    tag = _ENCODING_TAGS.get(enc_type)
+    if tag is None:
+        raise ToolFailure(
+            f"Invalid encoding type '{params.encoding_type}'. "
+            f"Use: {', '.join(_ENCODING_TAGS)}"
         )
-    except Exception as e:
-        return f"Error: {type(e).__name__}: {e}"
+    agg = params.aggregation.lower() if params.aggregation else None
+    if agg is not None and agg not in _AGG_PREFIX:
+        raise ToolFailure(
+            f"Unknown aggregation '{params.aggregation}'. Use: {', '.join(_AGG_PREFIX)}"
+        )
+
+    tree = _parse_workbook_for_edit(params.filepath)
+    root = tree.getroot()
+    ws = _find_worksheet(root, params.worksheet_name)
+
+    table = ws.find("table")
+    view = table.find("view") if table is not None else None
+    if table is None or view is None:
+        raise ToolFailure("No table element in worksheet.")
+
+    ds, ds_name = _find_ws_datasource(root, ws, params.datasource_name)
+
+    info = _resolve_field_full(params.field_name, ds, ds_name)
+    if info is None:
+        avail = [
+            col.get("caption", "") or col.get("name", "").strip("[]")
+            for col in ds.findall("column")
+            if col.get("role")
+        ]
+        raise ToolFailure(
+            f"Field '{params.field_name}' not found.\n"
+            f"Available: {', '.join(avail[:20])}"
+        )
+    if agg is not None and info["column_elem"].get("role") == "measure":
+        info = _resolve_field_full(
+            f"{_AGG_PREFIX[agg]}:{info['internal_name']}:qk", ds, ds_name
+        )
+        if info is None:
+            raise ToolFailure(f"Field '{params.field_name}' not found.")
+    ref = info["qualified_ref"]
+
+    pane = _first_pane(table)
+    encodings = pane.find("encodings")
+    if encodings is None:
+        encodings = _insert_in_order(pane, "encodings", _PANE_ORDER)
+
+    same = encodings.findall(tag)
+    if tag in _REPEATABLE:
+        if any(e.get("column") == ref for e in same):
+            return (
+                f"'{params.field_name}' is already on the {enc_type} shelf of "
+                f"'{params.worksheet_name}'."
+            )
+    else:
+        for existing in same:
+            encodings.remove(existing)
+
+    etree.SubElement(encodings, tag, column=ref)
+    _add_dependencies(view, ds, [info])
+
+    _store_workbook(params.filepath, tree)
+
+    return (
+        f"✅ Added **{enc_type}** encoding to worksheet **{params.worksheet_name}**\n\n"
+        f"**Field:** {params.field_name}\n"
+        f"**Reference:** `{ref}`\n\n"
+        f"**Important:** Call `tableau_save_workbook` to persist this change."
+    )
 
 
 class RemoveEncodingInput(BaseModel):
@@ -183,49 +195,44 @@ async def tableau_remove_encoding(params: RemoveEncodingInput) -> str:
     """Clear an encoding shelf of a worksheet.
 
     Returns:
-        Markdown confirmation, or a one-line message when nothing was found or on error.
+        Markdown confirmation.
+
+    Raises:
+        ToolFailure: If the encoding type or worksheet is not valid, or the shelf
+            is empty; the message says why.
     """
-    try:
-        enc_type = params.encoding_type.lower()
-        tag = _ENCODING_TAGS.get(enc_type)
-        if tag is None:
-            return (
-                f"Error: Invalid encoding type '{params.encoding_type}'. "
-                f"Use: {', '.join(_ENCODING_TAGS)}"
-            )
-
-        tree = _parse_workbook_for_edit(params.filepath)
-        root = tree.getroot()
-
-        ws = None
-        for w in root.findall(".//worksheet"):
-            if w.get("name") == params.worksheet_name:
-                ws = w
-                break
-        if ws is None:
-            return f"Error: Worksheet '{params.worksheet_name}' not found."
-
-        removed = False
-        for encodings in ws.findall(".//pane/encodings"):
-            # <encoding attr=…> is the form earlier versions of this tool wrote
-            for enc in list(encodings):
-                if enc.tag == tag or (
-                    enc.tag == "encoding"
-                    and _ENCODING_TAGS.get(enc.get("attr", "")) == tag
-                ):
-                    encodings.remove(enc)
-                    removed = True
-
-        if not removed:
-            return f"No '{params.encoding_type}' encoding found on worksheet '{params.worksheet_name}'."
-
-        _store_workbook(params.filepath, tree)
-        return (
-            f"✅ Removed **{params.encoding_type}** encoding from **{params.worksheet_name}**\n\n"
-            f"**Important:** Call `tableau_save_workbook` to persist this change."
+    enc_type = params.encoding_type.lower()
+    tag = _ENCODING_TAGS.get(enc_type)
+    if tag is None:
+        raise ToolFailure(
+            f"Invalid encoding type '{params.encoding_type}'. "
+            f"Use: {', '.join(_ENCODING_TAGS)}"
         )
-    except Exception as e:
-        return f"Error: {type(e).__name__}: {e}"
+
+    tree = _parse_workbook_for_edit(params.filepath)
+    ws = _find_worksheet(tree.getroot(), params.worksheet_name)
+
+    removed = False
+    for encodings in ws.findall(".//pane/encodings"):
+        # <encoding attr=…> is the form earlier versions of this tool wrote
+        for enc in list(encodings):
+            if enc.tag == tag or (
+                enc.tag == "encoding" and _ENCODING_TAGS.get(enc.get("attr", "")) == tag
+            ):
+                encodings.remove(enc)
+                removed = True
+
+    if not removed:
+        raise ToolFailure(
+            f"No '{params.encoding_type}' encoding found on worksheet "
+            f"'{params.worksheet_name}'."
+        )
+
+    _store_workbook(params.filepath, tree)
+    return (
+        f"✅ Removed **{params.encoding_type}** encoding from **{params.worksheet_name}**\n\n"
+        f"**Important:** Call `tableau_save_workbook` to persist this change."
+    )
 
 
 class SetColorPaletteInput(BaseModel):
@@ -313,96 +320,91 @@ async def tableau_set_color_palette(params: SetColorPaletteInput) -> str:
     '<sheet> <field caption>'; those of a measure a nested custom palette.
 
     Returns:
-        Markdown list of the changes, or a one-line message when nothing changed or on error.
+        Markdown list of the changes.
+
+    Raises:
+        ToolFailure: If a colour, the palette type or the worksheet is not valid, a
+            palette has no color encoding to go on, or nothing is to change; the
+            message says why.
     """
-    try:
-        custom = params.custom_colors or []
-        try:
-            if params.mark_color:
-                _check_color(params.mark_color)
-            for color in custom:
-                _check_color(color)
-        except (ValueError, ToolFailure) as e:
-            return f"Error: {e}"
-        if params.palette_name and len(custom) > 1:
-            return "Error: Give either palette_name or several custom_colors, not both."
-        if params.palette_type not in _PALETTE_TYPES:
-            return (
-                f"Error: Invalid palette type '{params.palette_type}'. "
-                f"Use: {', '.join(_PALETTE_TYPES)}"
-            )
-
-        tree = _parse_workbook_for_edit(params.filepath)
-        root = tree.getroot()
-
-        ws = None
-        for w in root.findall(".//worksheet"):
-            if w.get("name") == params.worksheet_name:
-                ws = w
-                break
-        if ws is None:
-            return f"Error: Worksheet '{params.worksheet_name}' not found."
-
-        table = ws.find("table")
-        if table is None:
-            return "Error: No table element in worksheet."
-
-        wants_palette = bool(params.palette_name) or len(custom) > 1
-        field = _color_field(table) if wants_palette else None
-        if wants_palette and field is None:
-            return (
-                f"Error: Worksheet '{params.worksheet_name}' has no color encoding; "
-                "add a field to Color first."
-            )
-
-        changes = []
-        mark_color = params.mark_color or (custom[0] if custom else None)
-        if mark_color:
-            rule = _table_style_rule(table, "mark")
-            fmt = next(
-                (f for f in rule.findall("format") if f.get("attr") == "mark-color"),
-                None,
-            )
-            if fmt is None:
-                fmt = etree.SubElement(rule, "format", attr="mark-color")
-            fmt.set("value", mark_color)
-            changes.append(f"Mark color → {mark_color}")
-
-        if field is not None:
-            enc = _palette_encoding(table, field)
-            if params.palette_name:
-                enc.set("palette", params.palette_name)
-                changes.append(f"Palette → {params.palette_name}")
-            elif field.endswith(":qk]"):
-                enc.set("type", "custom-interpolated")
-                palette = etree.SubElement(
-                    enc, "color-palette", name="Custom", type=params.palette_type
-                )
-                for color in custom:
-                    etree.SubElement(palette, "color").text = color
-                changes.append(f"Custom colors ({len(custom)})")
-            else:
-                name = f"{params.worksheet_name} {_field_caption(table, field)}"
-                _workbook_palette(root, name, custom)
-                enc.set("palette", name)
-                changes.append(f"Custom colors ({len(custom)}) → palette '{name}'")
-            if params.reverse:
-                enc.set("reverse", "true")
-                changes.append("Reversed")
-
-        if not changes:
-            return "No changes specified. Provide mark_color, palette_name, or custom_colors."
-
-        _store_workbook(params.filepath, tree)
-
-        return (
-            f"✅ Updated colors on worksheet **{params.worksheet_name}**\n\n"
-            + "\n".join(f"- {c}" for c in changes)
-            + "\n\n"
-            "**Important:** Call `tableau_save_workbook` to persist this change."
+    custom = params.custom_colors or []
+    if params.mark_color:
+        _check_color(params.mark_color)
+    for color in custom:
+        _check_color(color)
+    if params.palette_name and len(custom) > 1:
+        raise ToolFailure(
+            "Give either palette_name or several custom_colors, not both."
         )
-    except Exception as e:
-        return f"Error: {type(e).__name__}: {e}"
+    if params.palette_type not in _PALETTE_TYPES:
+        raise ToolFailure(
+            f"Invalid palette type '{params.palette_type}'. "
+            f"Use: {', '.join(_PALETTE_TYPES)}"
+        )
+    mark_color = params.mark_color or (custom[0] if custom else None)
+    wants_palette = bool(params.palette_name) or len(custom) > 1
+    if not mark_color and not wants_palette:
+        raise ToolFailure(
+            "No changes specified. Provide mark_color, palette_name, or custom_colors."
+        )
+
+    tree = _parse_workbook_for_edit(params.filepath)
+    root = tree.getroot()
+    ws = _find_worksheet(root, params.worksheet_name)
+
+    table = ws.find("table")
+    if table is None:
+        raise ToolFailure("No table element in worksheet.")
+
+    field = _color_field(table) if wants_palette else None
+    if wants_palette and field is None:
+        raise ToolFailure(
+            f"Worksheet '{params.worksheet_name}' has no color encoding; "
+            "add a field to Color first."
+        )
+
+    changes = []
+    if mark_color:
+        rule = _table_style_rule(table, "mark")
+        fmt = next(
+            (f for f in rule.findall("format") if f.get("attr") == "mark-color"),
+            None,
+        )
+        if fmt is None:
+            fmt = etree.SubElement(rule, "format", attr="mark-color")
+        fmt.set("value", mark_color)
+        changes.append(f"Mark color → {mark_color}")
+
+    if field is not None:
+        enc = _palette_encoding(table, field)
+        if params.palette_name:
+            enc.set("palette", params.palette_name)
+            changes.append(f"Palette → {params.palette_name}")
+        elif field.endswith(":qk]"):
+            enc.set("type", "custom-interpolated")
+            palette = etree.SubElement(
+                enc, "color-palette", name="Custom", type=params.palette_type
+            )
+            for color in custom:
+                etree.SubElement(palette, "color").text = color
+            changes.append(f"Custom colors ({len(custom)})")
+        else:
+            name = f"{params.worksheet_name} {_field_caption(table, field)}"
+            _workbook_palette(root, name, custom)
+            enc.set("palette", name)
+            changes.append(f"Custom colors ({len(custom)}) → palette '{name}'")
+        if params.reverse:
+            enc.set("reverse", "true")
+            changes.append("Reversed")
+
+    _store_workbook(params.filepath, tree)
+
+    return (
+        f"✅ Updated colors on worksheet **{params.worksheet_name}**\n\n"
+        + "\n".join(f"- {c}" for c in changes)
+        + "\n\n"
+        "**Important:** Call `tableau_save_workbook` to persist this change."
+    )
 
 
 class SetLegendInput(BaseModel):
@@ -484,62 +486,55 @@ async def tableau_set_legend(params: SetLegendInput) -> str:
     """Show or hide the legend card of an encoding in the worksheet's window.
 
     Returns:
-        Markdown confirmation, a one-line message when the legend already is as asked,
-        or a one-line error message.
+        Markdown confirmation, or a one-line message when the legend already is as
+        asked.
+
+    Raises:
+        ToolFailure: If the legend type or worksheet is not valid, or the sheet has
+            no such encoding; the message says why.
     """
-    try:
-        legend_type = params.legend_type.lower()
-        if legend_type not in _LEGEND_TYPES:
-            return (
-                f"Error: Invalid legend type '{params.legend_type}'. "
-                f"Use: {', '.join(_LEGEND_TYPES)}"
-            )
-
-        tree = _parse_workbook_for_edit(params.filepath)
-        root = tree.getroot()
-
-        ws = None
-        for w in root.findall(".//worksheet"):
-            if w.get("name") == params.worksheet_name:
-                ws = w
-                break
-        if ws is None:
-            return f"Error: Worksheet '{params.worksheet_name}' not found."
-
-        column = _encoding_column(ws, legend_type)
-        if column is None:
-            return (
-                f"Error: Worksheet '{params.worksheet_name}' has no {legend_type} "
-                "encoding."
-            )
-
-        win = _worksheet_window(root, params.worksheet_name)
-        cards = win.find("cards")
-        if cards is None:
-            cards = etree.Element("cards")
-            win.insert(0, cards)
-        matches = _legend_cards(cards, legend_type, column)
-
-        if params.visible:
-            if matches:
-                return (
-                    f"The {legend_type} legend on '{params.worksheet_name}' is "
-                    "already shown."
-                )
-            _add_legend_card(cards, legend_type, column)
-        else:
-            if not matches:
-                return (
-                    f"The {legend_type} legend on '{params.worksheet_name}' is "
-                    "already hidden."
-                )
-            _remove_legend_cards(matches)
-
-        action = "Shown" if params.visible else "Hidden"
-        _store_workbook(params.filepath, tree)
-        return (
-            f"✅ {action} **{legend_type}** legend on **{params.worksheet_name}**\n\n"
-            f"**Important:** Call `tableau_save_workbook` to persist."
+    legend_type = params.legend_type.lower()
+    if legend_type not in _LEGEND_TYPES:
+        raise ToolFailure(
+            f"Invalid legend type '{params.legend_type}'. "
+            f"Use: {', '.join(_LEGEND_TYPES)}"
         )
-    except Exception as e:
-        return f"Error: {type(e).__name__}: {e}"
+
+    tree = _parse_workbook_for_edit(params.filepath)
+    root = tree.getroot()
+    ws = _find_worksheet(root, params.worksheet_name)
+
+    column = _encoding_column(ws, legend_type)
+    if column is None:
+        raise ToolFailure(
+            f"Worksheet '{params.worksheet_name}' has no {legend_type} encoding."
+        )
+
+    win = _worksheet_window(root, params.worksheet_name)
+    cards = win.find("cards")
+    if cards is None:
+        cards = etree.Element("cards")
+        win.insert(0, cards)
+    matches = _legend_cards(cards, legend_type, column)
+
+    if params.visible:
+        if matches:
+            return (
+                f"The {legend_type} legend on '{params.worksheet_name}' is "
+                "already shown."
+            )
+        _add_legend_card(cards, legend_type, column)
+    else:
+        if not matches:
+            return (
+                f"The {legend_type} legend on '{params.worksheet_name}' is "
+                "already hidden."
+            )
+        _remove_legend_cards(matches)
+
+    action = "Shown" if params.visible else "Hidden"
+    _store_workbook(params.filepath, tree)
+    return (
+        f"✅ {action} **{legend_type}** legend on **{params.worksheet_name}**\n\n"
+        f"**Important:** Call `tableau_save_workbook` to persist."
+    )

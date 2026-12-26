@@ -207,70 +207,63 @@ async def tableau_set_tooltip(params: SetTooltipInput) -> str:
 
     Returns:
         str: Confirmation message with tooltip details.
+
+    Raises:
+        ToolFailure: If the worksheet is not found or has no table; the message
+            says why.
     """
-    try:
-        tree = _parse_workbook_for_edit(params.filepath)
-        root = tree.getroot()
+    tree = _parse_workbook_for_edit(params.filepath)
+    root = tree.getroot()
 
-        # Find the worksheet
-        ws = None
-        for w in root.findall(".//worksheet"):
-            if w.get("name", "") == params.worksheet_name:
-                ws = w
-                break
+    # Find the worksheet
+    ws = None
+    for w in root.findall(".//worksheet"):
+        if w.get("name", "") == params.worksheet_name:
+            ws = w
+            break
 
-        if ws is None:
-            available = [w.get("name", "?") for w in root.findall(".//worksheet")]
-            return (
-                f"Worksheet '{params.worksheet_name}' not found.\n\n"
-                f"Available worksheets: {', '.join(available)}"
-            )
-
-        table = ws.find("table")
-        if table is None:
-            return f"Error: Worksheet '{params.worksheet_name}' has no table element."
-
-        try:
-            new_tooltip = _build_tooltip_xml(params.tooltip_lines, root)
-        except (ValueError, ToolFailure) as e:
-            return f"Error: {e}"
-
-        # An existing tooltip is replaced where it stands, in whichever pane; a new one
-        # goes into the first pane, at its place in the pane's child order.
-        slot = table.find("panes/pane/customized-tooltip")
-        if slot is not None:
-            action = "Replaced existing"
-        else:
-            slot = _insert_in_order(
-                _first_pane(table), "customized-tooltip", _PANE_ORDER
-            )
-            action = "Added new"
-        slot.addnext(new_tooltip)
-        pane = slot.getparent()
-        if pane is not None:
-            pane.remove(slot)
-
-        # Count segments for summary
-        total_segments = sum(
-            len(line.get("segments", [])) for line in params.tooltip_lines
-        )
-        total_lines = len(params.tooltip_lines)
-
-        # Cache the modified tree
-        _store_workbook(params.filepath, tree)
-        return (
-            f"✅ {action} tooltip on worksheet **{params.worksheet_name}**.\n\n"
-            f"**{total_lines} lines** with **{total_segments} text segments** total.\n\n"
-            f"**Formatting features used:** "
-            f"{'bold, ' if any(s.get('bold') for line in params.tooltip_lines for s in line.get('segments', [])) else ''}"
-            f"{'fontcolor, ' if any(s.get('fontcolor') for line in params.tooltip_lines for s in line.get('segments', [])) else ''}"
-            f"{'fontname, ' if any(s.get('fontname') for line in params.tooltip_lines for s in line.get('segments', [])) else ''}"
-            f"{'fontsize' if any(s.get('fontsize') for line in params.tooltip_lines for s in line.get('segments', [])) else ''}"
-            f"\n\n**Important:** Call `tableau_save_workbook` to persist this change."
+    if ws is None:
+        available = [w.get("name", "?") for w in root.findall(".//worksheet")]
+        raise ToolFailure(
+            f"Worksheet '{params.worksheet_name}' not found.\n\n"
+            f"Available worksheets: {', '.join(available)}"
         )
 
-    except Exception as e:
-        return f"Error setting tooltip: {type(e).__name__}: {e}"
+    table = ws.find("table")
+    if table is None:
+        raise ToolFailure(f"Worksheet '{params.worksheet_name}' has no table element.")
+
+    new_tooltip = _build_tooltip_xml(params.tooltip_lines, root)
+
+    # An existing tooltip is replaced where it stands, in whichever pane; a new one
+    # goes into the first pane, at its place in the pane's child order.
+    slot = table.find("panes/pane/customized-tooltip")
+    if slot is not None:
+        action = "Replaced existing"
+    else:
+        slot = _insert_in_order(_first_pane(table), "customized-tooltip", _PANE_ORDER)
+        action = "Added new"
+    slot.addnext(new_tooltip)
+    pane = slot.getparent()
+    if pane is not None:
+        pane.remove(slot)
+
+    # Count segments for summary
+    total_segments = sum(len(line.get("segments", [])) for line in params.tooltip_lines)
+    total_lines = len(params.tooltip_lines)
+
+    # Cache the modified tree
+    _store_workbook(params.filepath, tree)
+    return (
+        f"✅ {action} tooltip on worksheet **{params.worksheet_name}**.\n\n"
+        f"**{total_lines} lines** with **{total_segments} text segments** total.\n\n"
+        f"**Formatting features used:** "
+        f"{'bold, ' if any(s.get('bold') for line in params.tooltip_lines for s in line.get('segments', [])) else ''}"
+        f"{'fontcolor, ' if any(s.get('fontcolor') for line in params.tooltip_lines for s in line.get('segments', [])) else ''}"
+        f"{'fontname, ' if any(s.get('fontname') for line in params.tooltip_lines for s in line.get('segments', [])) else ''}"
+        f"{'fontsize' if any(s.get('fontsize') for line in params.tooltip_lines for s in line.get('segments', [])) else ''}"
+        f"\n\n**Important:** Call `tableau_save_workbook` to persist this change."
+    )
 
 
 class ListTooltipsInput(BaseModel):
@@ -340,91 +333,91 @@ async def tableau_list_tooltips(params: ListTooltipsInput) -> str:
 
     Returns:
         str: Markdown-formatted list of all tooltips.
+
+    Raises:
+        ToolFailure: If the named worksheet is not found; the message says why.
     """
-    try:
-        tree = _parse_workbook(params.filepath)
-        root = tree.getroot()
-        lines = [f"# Tooltips in `{os.path.basename(params.filepath)}`\n"]
+    tree = _parse_workbook(params.filepath)
+    root = tree.getroot()
+    lines = [f"# Tooltips in `{os.path.basename(params.filepath)}`\n"]
 
-        worksheets = root.findall(".//worksheet")
-        if params.worksheet_name:
-            worksheets = [
-                ws
-                for ws in worksheets
-                if ws.get("name", "").lower() == params.worksheet_name.lower()
-            ]
-            if not worksheets:
-                available = [ws.get("name", "?") for ws in root.findall(".//worksheet")]
-                return f"Worksheet '{params.worksheet_name}' not found. Available: {', '.join(available)}"
+    worksheets = root.findall(".//worksheet")
+    if params.worksheet_name:
+        worksheets = [
+            ws
+            for ws in worksheets
+            if ws.get("name", "").lower() == params.worksheet_name.lower()
+        ]
+        if not worksheets:
+            available = [ws.get("name", "?") for ws in root.findall(".//worksheet")]
+            raise ToolFailure(
+                f"Worksheet '{params.worksheet_name}' not found. "
+                f"Available: {', '.join(available)}"
+            )
 
-        for ws in worksheets:
-            ws_name = ws.get("name", "unnamed")
-            lines.append(f"## {ws_name}\n")
+    for ws in worksheets:
+        ws_name = ws.get("name", "unnamed")
+        lines.append(f"## {ws_name}\n")
 
-            # Look for customized-tooltip in multiple locations
-            tooltip_found = False
+        # Look for customized-tooltip in multiple locations
+        tooltip_found = False
 
-            # Path 1: <table><pane><customized-tooltip>
-            for ct in ws.findall(".//customized-tooltip"):
-                tooltip_found = True
-                formatted = ct.find("formatted-text")
+        # Path 1: <table><pane><customized-tooltip>
+        for ct in ws.findall(".//customized-tooltip"):
+            tooltip_found = True
+            formatted = ct.find("formatted-text")
+            if formatted is not None:
+                text = _extract_tooltip_text(formatted)
+                if text.strip():
+                    lines.append(f"**Customized tooltip:**\n```\n{text.strip()}\n```\n")
+                else:
+                    lines.append("**Customized tooltip:** _(empty)_\n")
+
+                # Check for Viz in Tooltip references
+                for run in formatted.findall(".//run"):
+                    viz_ref = run.get("vizref", "")
+                    if viz_ref:
+                        lines.append(
+                            f"**Viz in Tooltip:** Embeds worksheet `{viz_ref}`\n"
+                        )
+            else:
+                lines.append("**Customized tooltip:** _(no formatted text)_\n")
+            break  # Only first customized-tooltip per worksheet
+
+        # Path 2: Check tooltip encoding attributes
+        if not tooltip_found:
+            for enc in ws.findall(".//tooltip"):
+                formatted = enc.find("formatted-text")
                 if formatted is not None:
                     text = _extract_tooltip_text(formatted)
                     if text.strip():
+                        tooltip_found = True
                         lines.append(
-                            f"**Customized tooltip:**\n```\n{text.strip()}\n```\n"
+                            f"**Tooltip encoding:**\n```\n{text.strip()}\n```\n"
                         )
-                    else:
-                        lines.append("**Customized tooltip:** _(empty)_\n")
+                    break
 
-                    # Check for Viz in Tooltip references
-                    for run in formatted.findall(".//run"):
-                        viz_ref = run.get("vizref", "")
-                        if viz_ref:
-                            lines.append(
-                                f"**Viz in Tooltip:** Embeds worksheet `{viz_ref}`\n"
-                            )
-                else:
-                    lines.append("**Customized tooltip:** _(no formatted text)_\n")
-                break  # Only first customized-tooltip per worksheet
-
-            # Path 2: Check tooltip encoding attributes
-            if not tooltip_found:
-                for enc in ws.findall(".//tooltip"):
-                    formatted = enc.find("formatted-text")
-                    if formatted is not None:
-                        text = _extract_tooltip_text(formatted)
-                        if text.strip():
-                            tooltip_found = True
-                            lines.append(
-                                f"**Tooltip encoding:**\n```\n{text.strip()}\n```\n"
-                            )
+        # Path 3: Check for tooltip style attributes
+        if not tooltip_found:
+            table = ws.find(".//table")
+            if table is not None:
+                # Check if tooltip is responsive/auto
+                tooltip_style = None
+                for style in ws.findall(".//style-rule"):
+                    element = style.get("element", "")
+                    if "tooltip" in element.lower():
+                        tooltip_style = element
                         break
 
-            # Path 3: Check for tooltip style attributes
-            if not tooltip_found:
-                table = ws.find(".//table")
-                if table is not None:
-                    # Check if tooltip is responsive/auto
-                    tooltip_style = None
-                    for style in ws.findall(".//style-rule"):
-                        element = style.get("element", "")
-                        if "tooltip" in element.lower():
-                            tooltip_style = element
-                            break
-
-                    if tooltip_style:
-                        lines.append(
-                            f"**Tooltip style:** `{tooltip_style}` (default/automatic)\n"
-                        )
-                    else:
-                        lines.append(
-                            "**Default tooltip** _(automatic — Tableau generates from visible fields)_\n"
-                        )
+                if tooltip_style:
+                    lines.append(
+                        f"**Tooltip style:** `{tooltip_style}` (default/automatic)\n"
+                    )
                 else:
-                    lines.append("**No table/view** _(tooltip not applicable)_\n")
+                    lines.append(
+                        "**Default tooltip** _(automatic — Tableau generates from visible fields)_\n"
+                    )
+            else:
+                lines.append("**No table/view** _(tooltip not applicable)_\n")
 
-        return "\n".join(lines)
-
-    except Exception as e:
-        return f"Error listing tooltips: {type(e).__name__}: {e}"
+    return "\n".join(lines)

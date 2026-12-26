@@ -332,7 +332,7 @@ CASES = [
         themes.tableau_apply_theme,
         themes.ApplyThemeInput,
         {"theme_name": "T"},
-        "No theme properties were provided.",
+        None,
         id="theme_no_settings",
     ),
     pytest.param(
@@ -340,7 +340,7 @@ CASES = [
         formatting.tableau_set_axis,
         formatting.SetAxisInput,
         {"worksheet_name": "Sheet 1"},
-        "No axis changes specified.",
+        None,
         id="axis_no_changes",
     ),
     pytest.param(
@@ -348,7 +348,7 @@ CASES = [
         formatting.tableau_set_worksheet_format,
         formatting.SetWorksheetFormatInput,
         {"worksheet_name": "Sheet 1"},
-        "No format changes specified.",
+        None,
         id="format_no_changes",
     ),
     pytest.param(
