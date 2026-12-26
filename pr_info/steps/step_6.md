@@ -24,14 +24,31 @@ def _shelf_ref(
 ) -> tuple[str, dict[str, Any], etree._Element] | None: ...   # ds_name parameter dropped
 
 # field_refs.py
-_TABLE_CALC_PREFIXES = frozenset({"pcto", "pcdf", "diff", "cum", "rank", "rank_dense",
+_TABLE_CALC_PREFIXES = frozenset({"pcto", "pcdf", "diff", "cum", "win", "rank", "rank_dense",
                                   "rank_modified", "rank_unique", "pctrank"})
 def _check_prefix(field: str, prefix: str, allowed: Collection[str] = _PREFIX_TO_DERIVATION) -> None: ...
 ```
 
-`_TABLE_CALC_PREFIXES` holds the table calculation prefixes Tableau writes in front of
-the base prefix (Tableau knowledge, not measured). Any other outer prefix is an unknown
-prefix, so `foo:sum:Amount:qk` is refused although its base `sum` is known. The other
+`_TABLE_CALC_PREFIXES` holds the prefixes Tableau writes in front of the base prefix for
+its table calculation types (Tableau Help, "Quick table calculations" and "Table
+calculation types"; Tableau knowledge — the sample workbook holds none, and the only
+prefix the repo's tests read from a Tableau file is `pcto`):
+
+| prefix | table calculation |
+|---|---|
+| `pcto` | percent of total |
+| `pcdf` | percent difference (also year-over-year growth) |
+| `diff` | difference |
+| `cum` | running total (also YTD total) |
+| `win` | moving calculation (moving average) |
+| `rank`, `rank_dense`, `rank_modified`, `rank_unique` | rank, by its tie mode |
+| `pctrank` | percentile |
+
+Today reorder accepts any outer prefix and checks only the base. This list keeps every
+table calculation type Tableau offers accepted, so no shelf Tableau writes is refused
+that reorder takes today. Any other outer prefix is an unknown prefix, so
+`foo:sum:Amount:qk` is refused although its base `sum` is known; a comment above
+`_TABLE_CALC_PREFIXES` names the Tableau Help pages as its source. The other
 writing tools need no change: they check the outermost prefix against
 `_PREFIX_TO_DERIVATION` (step 3), which refuses `foo` and every table-calc form. The
 tooltip checks no prefix.
@@ -77,6 +94,10 @@ _check_prefix(params.field_name, info["prefix"]);  then the measure check and _s
 - Table-calc forms, each keeping its instance name with the derivation of `sum`:
   `pcto:sum:Amount:qk`, `[federated.b].[pcto:sum:Amount:qk]`,
   `[federated.a].[pcto:sum:Amount:qk:2]` (written with `:2`).
+- Parametrized over every prefix in `_TABLE_CALC_PREFIXES`:
+  `[federated.a].[<prefix>:sum:Amount:qk]` through `tableau_reorder_shelves` is written
+  exactly, with the `column-instance` name `[<prefix>:sum:Amount:qk]` and derivation
+  `Sum`.
 - `[federated.a].[sum:Ratio: A.B:qk]`, whose name holds `:` and `.`, is accepted. Today
   reorder refuses it because it reads only the last three parts.
 - `[nope].[Amount]` → unknown datasource; unchanged.

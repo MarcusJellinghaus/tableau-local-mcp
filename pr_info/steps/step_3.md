@@ -11,6 +11,7 @@
 ## WHERE
 
 - `src/tableau_local_mcp/field_refs.py` (new): imports `xml_helpers` and `formula_text` only
+  (`_ds_label` and `_ref_datasource` come from `xml_helpers`; no copy of the label logic)
 - `src/tableau_local_mcp/tools/worksheets_modify.py`: imports `_check_prefix` from `field_refs`
 - `.importlinter`: a new layer `field_refs` between
   `workbook_io | dashboard_xml | … | formula_fields` and `app | state | xml_helpers | …`
@@ -44,12 +45,15 @@ _resolve_sheet_field:
 ## DATA
 
 - `_other_ds_message`: `"[Plan].[Amount] belongs to 'Plan', not 'Sales'."` plus
-  `" Set datasource_name."` when `ds_param`. The text is the input as given; a label is
-  the caption, else the internal name.
+  `" Set datasource_name."` when `ds_param` and the named datasource isn't Parameters.
+  The text is the input as given; a label comes from `xml_helpers._ds_label` (moved there
+  in step 2): the caption, else the internal name.
 - `_resolve_sheet_field` returns the info dict of `_resolve_field_full`, or None for an
   unknown field; the caller keeps its own not-found message.
-- `[Parameters].[…]` gives the same "belongs to" error, because Parameters is another
-  datasource.
+- `[Parameters].[…]` gives the "belongs to" error, because Parameters is another
+  datasource, and it ends at `belongs to 'Parameters', not 'Sales'.` even when
+  `ds_param` is True: `_find_ws_datasource` leaves Parameters out, so setting
+  `datasource_name` to it would fail.
 
 ## TESTS
 
@@ -75,7 +79,9 @@ _resolve_sheet_field:
 - `_resolve_sheet_field`:
   - own datasource → same info as `sum:Amount:qk`;
   - another datasource → the exact message, with and without `ds_param`;
-  - `[Parameters].[Parameter 1]` → error;
+  - `[Parameters].[Parameter 1]` with `ds_param=True` → exactly
+    `[Parameters].[Parameter 1] belongs to 'Parameters', not 'Sales'.`, with no
+    `datasource_name` advice;
   - `foo:Amount:qk` → unknown prefix;
   - `pcto:sum:Amount:qk` → unknown prefix `pcto`;
   - an unknown field → None.

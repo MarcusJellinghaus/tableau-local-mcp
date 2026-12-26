@@ -45,7 +45,8 @@ in one datasource**. Each caller adds its own one-line rule on which datasource 
      relative date filter call it directly instead of rebuilding a text.
    - Object-id column: the qualifier goes into the last part, with default `cnt` for
      `datatype='table'`.
-   - `_ref_datasource` moves here from `formula_fields.py`, as the issue demands.
+   - `_ref_datasource` moves here from `formula_fields.py`, as the issue demands, and
+     `_ds_label` with it, so `field_refs` can name a datasource without copying it.
 3. **New module `field_refs.py`** (input references; own import layer between
    `xml_helpers` and `dashboard_xml`/`formula_fields`). It holds:
    - `_split_field_input(root, text, ds)` → `(named datasource | None, field part)`. It

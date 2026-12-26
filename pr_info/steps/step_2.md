@@ -1,4 +1,4 @@
-# Step 2 — Lookup in one datasource: `_field_info`, new `_resolve_field_full`, `_ref_datasource` moved
+# Step 2 — Lookup in one datasource: `_field_info`, new `_resolve_field_full`, `_ref_datasource` and `_ds_label` moved
 
 ## LLM prompt
 
@@ -10,8 +10,10 @@
 ## WHERE
 
 - `src/tableau_local_mcp/xml_helpers.py`
-- `src/tableau_local_mcp/formula_fields.py`: `_ref_datasource` moves out (use the
-  `move_symbol` refactoring tool). `formula_fields` imports it from `xml_helpers`.
+- `src/tableau_local_mcp/formula_fields.py`: `_ref_datasource` and `_ds_label` move out
+  (use the `move_symbol` refactoring tool). `formula_fields` imports both from
+  `xml_helpers`; `field_refs` (step 3) imports `_ds_label` from there too, so the label
+  logic exists once.
 - `tests/test_field_lookup.py` (new)
 - `docs/architecture/architecture.md`: the `xml_helpers.py` and `formula_fields.py` bullets
 
@@ -26,6 +28,7 @@ def _field_info(
 def _resolve_field_full(simple_name: str, ds_elem: etree._Element, ds_name: str) -> dict[str, Any] | None: ...  # signature unchanged
 
 def _ref_datasource(root: etree._Element, part: str, ref: str) -> etree._Element: ...  # moved unchanged
+def _ds_label(ds: etree._Element) -> str: ...  # moved unchanged: caption, else internal name
 ```
 
 `_resolve_field_full` still never raises (the tooltip and `set_xml._member_datatype` call
@@ -101,7 +104,8 @@ Info dict, keys as in the summary table:
   reading.
 - `foo:Amount:qk` is found with prefix `foo` (the refusal comes in step 3).
 - `_field_info` with explicit prefixes and with defaults.
-- `_ref_datasource`: its existing tests keep passing from the new location.
+- `_ref_datasource` and `_ds_label`: their existing tests keep passing from the new
+  location (imports in the tests follow the move).
 
 Existing tests (`tests/test_xml_helpers.py`, `tests/test_worksheet_xml.py`,
 `tests/test_formula_fields.py`, the tool tests) keep passing. A test that asserts the old
