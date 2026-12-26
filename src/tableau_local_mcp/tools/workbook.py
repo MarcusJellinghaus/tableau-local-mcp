@@ -24,7 +24,7 @@ from tableau_local_mcp.workbook_io import (
     _save_workbook_to_disk,
     _store_workbook,
 )
-from tableau_local_mcp.xml_helpers import _find_datasource
+from tableau_local_mcp.xml_helpers import _find_datasource, _own_columns
 
 
 @mcp.tool(
@@ -185,7 +185,7 @@ async def tableau_list_fields(params: DatasourceSelector) -> str:
         tree = _parse_workbook(params.filepath)
         ds, ds_caption = _find_datasource(tree, params.datasource_name)
 
-        columns = ds.findall(".//column")
+        columns = _own_columns(ds)
         if not columns:
             return f"No columns found in datasource '{ds_caption}'."
 

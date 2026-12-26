@@ -1,7 +1,21 @@
 """Tests for the shared XML lookups and insertion helpers."""
 
-from lxml import etree
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 
+import pytest
+from lxml import etree
+from pydantic import BaseModel
+from schema_cases.schema_case import COPIES_TWB
+
+from tableau_local_mcp import state
+from tableau_local_mcp.tools import (
+    field_properties,
+    worksheets_create,
+    worksheets_modify,
+)
+from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 from tableau_local_mcp.xml_helpers import (
     _VIEW_PRECEDING,
     _find_column_in_ds,
@@ -199,3 +213,61 @@ def test_insert_after_last_goes_after_preceding_tags() -> None:
         "filter",
         "aggregation",
     ]
+
+
+@pytest.mark.parametrize(
+    ("tool", "model", "args"),
+    [
+        (
+            field_properties.tableau_hide_field,
+            field_properties.HideFieldInput,
+            {"field_name": "Goal"},
+        ),
+        (
+            field_properties.tableau_set_field_description,
+            field_properties.SetFieldDescriptionInput,
+            {"field_name": "Threshold", "description": "x"},
+        ),
+        (
+            worksheets_create.tableau_create_worksheet,
+            worksheets_create.CreateWorksheetInput,
+            {"worksheet_name": "New", "rows": ["Goal"], "cols": []},
+        ),
+    ],
+)
+def test_name_only_a_copy_uses_is_an_error_and_changes_nothing(
+    write_twb: Callable[[str], Path],
+    run_tool: Callable[..., str],
+    tool: Callable[..., Any],
+    model: type[BaseModel],
+    args: dict[str, Any],
+) -> None:
+    """A field that Sales holds only as a copy of another datasource's field is not found."""
+    path = write_twb(COPIES_TWB)
+    before = etree.tostring(_parse_workbook(str(path)))
+
+    reply = run_tool(tool, model, filepath=str(path), datasource_name="Sales", **args)
+
+    assert reply.startswith("Error"), reply
+    assert etree.tostring(state.context.workbooks[_check_path(str(path))]) == before
+
+
+def test_reorder_shelves_keeps_parameter_ref(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    """A qualified parameter ref goes on the shelf as written, not resolved in Sales."""
+    path = write_twb(COPIES_TWB)
+
+    reply = run_tool(
+        worksheets_modify.tableau_reorder_shelves,
+        worksheets_modify.ReorderShelvesInput,
+        filepath=str(path),
+        worksheet_name="Sheet 1",
+        rows=["[Parameters].[Parameter 1]"],
+    )
+
+    assert not reply.startswith("Error"), reply
+    root = state.context.workbooks[_check_path(str(path))].getroot()
+    assert root.findtext("./worksheets/worksheet[@name='Sheet 1']/table/rows") == (
+        "[Parameters].[Parameter 1]"
+    )

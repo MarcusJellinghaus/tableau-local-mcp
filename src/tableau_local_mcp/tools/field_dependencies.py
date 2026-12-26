@@ -10,7 +10,7 @@ from tableau_local_mcp.action_xml import _ACTION_TAGS
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.workbook_io import _parse_workbook
-from tableau_local_mcp.xml_helpers import _SORT_TAGS
+from tableau_local_mcp.xml_helpers import _SORT_TAGS, _own_columns
 
 
 class FieldDependenciesInput(BaseModel):
@@ -177,7 +177,7 @@ async def tableau_get_field_dependencies(params: FieldDependenciesInput) -> str:
             ds_caption = ds.get("caption", ds.get("name", ""))
             if ds.get("name") == "Parameters":
                 continue
-            for col in ds.findall(".//column"):
+            for col in _own_columns(ds):
                 calc = col.find("calculation")
                 formula = ""
                 if calc is not None:

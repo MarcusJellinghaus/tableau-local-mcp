@@ -16,7 +16,7 @@ from tableau_local_mcp.workbook_io import (
     _store_workbook,
 )
 from tableau_local_mcp.worksheet_xml import _PANE_ORDER, _first_pane
-from tableau_local_mcp.xml_helpers import _insert_in_order
+from tableau_local_mcp.xml_helpers import _insert_in_order, _resolve_field_full
 
 
 class SetTooltipInput(BaseModel):
@@ -58,7 +58,10 @@ class SetTooltipInput(BaseModel):
 def _resolve_field_ref(simple_name: str, root: etree._Element) -> str:
     """Resolve a simple field name like '<FieldName>' to fully-qualified Tableau reference.
 
-    Searches datasource columns for matching captions or internal names.
+    Each top-level datasource except Parameters is searched in document order with
+    ``_resolve_field_full``: direct columns first, captions before internal names,
+    never the copies of other datasources' fields. An unknown name is returned
+    unchanged.
 
     Qualifier key:
       none = no aggregation (dimension)
@@ -72,55 +75,20 @@ def _resolve_field_ref(simple_name: str, root: etree._Element) -> str:
           '<[datasource].[none:FIELD:ok]>'  for dimensions (ordinal)
           '<[datasource].[sum:FIELD:qk]>'   for measures
           '<[datasource].[usr:FIELD:qk]>'   for calculated measures
+        or ``simple_name`` unchanged when no datasource has the field.
     """
     # Already fully qualified with qualifier?
     if simple_name.startswith("<[") and "].[" in simple_name:
         return simple_name
 
-    # Strip < > for matching
     clean = simple_name.strip("<>").strip()
-    if not clean:
-        return simple_name
-
-    # Search all datasources for a matching field
-    # Priority: caption match first, then internal name match
-    for ds in root.findall(".//datasource"):
+    for ds in root.findall("datasources/datasource"):
         ds_name = ds.get("name", "")
         if ds_name == "Parameters":
             continue
-        # Pass 1: exact caption match (display name)
-        for col in ds.findall(".//column"):
-            caption = col.get("caption", "")
-            if caption.lower() == clean.lower():
-                name = col.get("name", "")
-                internal = name.strip("[]")
-                role = col.get("role", "dimension")
-                col_type = col.get("type", "nominal")
-                has_calc = col.find(".//calculation") is not None
-                if role == "measure":
-                    prefix = "usr" if has_calc else "sum"
-                    suffix = "qk"
-                else:
-                    prefix = "none"
-                    suffix = "ok" if col_type == "ordinal" else "nk"
-                return f"<[{ds_name}].[{prefix}:{internal}:{suffix}]>"
-        # Pass 2: internal name match (fallback)
-        for col in ds.findall(".//column"):
-            name = col.get("name", "")
-            internal = name.strip("[]")
-            if internal.lower() == clean.lower():
-                role = col.get("role", "dimension")
-                col_type = col.get("type", "nominal")
-                has_calc = col.find(".//calculation") is not None
-                if role == "measure":
-                    prefix = "usr" if has_calc else "sum"
-                    suffix = "qk"
-                else:
-                    prefix = "none"
-                    suffix = "ok" if col_type == "ordinal" else "nk"
-                return f"<[{ds_name}].[{prefix}:{internal}:{suffix}]>"
-
-    # No match found — return as-is
+        info = _resolve_field_full(clean, ds, ds_name)
+        if info:
+            return f"<{info['qualified_ref']}>"
     return simple_name
 
 

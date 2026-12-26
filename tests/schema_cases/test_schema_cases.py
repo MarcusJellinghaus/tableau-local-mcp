@@ -17,7 +17,7 @@ from schema_cases import (
     cases_marks,
     cases_worksheets,
 )
-from schema_cases.schema_case import BASE_TWB, Case, Tool
+from schema_cases.schema_case import BASE_TWB, COPIES_TWB, Case, Tool
 
 from tableau_local_mcp import state
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
@@ -42,6 +42,14 @@ def _run(tool: Tool, model: type[BaseModel], args: dict[str, Any]) -> str:
 def test_base_workbook_is_valid(tmp_path: Path, schema_errors: SchemaErrors) -> None:
     path = tmp_path / "base.twb"
     path.write_text(BASE_TWB, encoding="utf-8")
+    _parse_workbook(str(path))
+    assert schema_errors(path) == []
+
+
+def test_copies_workbook_is_schema_valid(
+    write_twb: Callable[[str], Path], schema_errors: SchemaErrors
+) -> None:
+    path = write_twb(COPIES_TWB)
     _parse_workbook(str(path))
     assert schema_errors(path) == []
 

@@ -77,6 +77,24 @@ def _find_datasource(
     )
 
 
+def _own_columns(ds: etree._Element) -> list[etree._Element]:
+    """Return the datasource's columns in document order, without the copies in <datasource-dependencies>.
+
+    A column inside <datasource-dependencies> is a copy of a field of another
+    datasource (a parameter, or a calculated field) that a formula of this
+    datasource uses; it is not a field of this datasource. Columns in
+    <connection>, <extract>, the object graph and statistical models stay in.
+
+    Returns:
+        The datasource's own <column> elements, in document order.
+    """
+    return [
+        col
+        for col in ds.iter("column")
+        if next(col.iterancestors("datasource-dependencies"), None) is None
+    ]
+
+
 def _sanitize_field_name(name: str) -> str:
     """Convert a display name to a Tableau internal column name.
 
@@ -257,8 +275,9 @@ def _resolve_field_full(
     # Strip " (Custom SQL Query)" for robust matching
     clean = clean.replace(" (Custom SQL Query)", "")
 
-    # Direct columns first: the connection holds raw columns without role or type
-    columns = ds_elem.findall("column") + ds_elem.findall(".//column")
+    # Direct columns first: the connection holds raw columns without role or type.
+    # Never the copies of other datasources' fields in <datasource-dependencies>.
+    columns = ds_elem.findall("column") + _own_columns(ds_elem)
 
     # Search: caption first, then internal name
     for match_by in ("caption", "internal"):
@@ -405,14 +424,15 @@ def _find_column_in_ds(
 ) -> etree._Element | None:
     """Find a column element in a datasource by caption or name.
 
-    Direct columns are searched before nested ones; only columns with a role
-    count, which skips the raw columns of the connection.
+    Direct columns are searched before the other nested ones, never the copies
+    of other datasources' fields in <datasource-dependencies>; only columns
+    with a role count, which skips the raw columns of the connection.
 
     Returns:
         The column element, or None when no column matches.
     """
     wanted = field_name.lower() if ignore_case else field_name
-    for col in ds.findall("column") + ds.findall(".//column"):
+    for col in ds.findall("column") + _own_columns(ds):
         if not col.get("role", ""):
             continue
         cap = col.get("caption", "")

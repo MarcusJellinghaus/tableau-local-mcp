@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 from lxml import etree
-from schema_cases.schema_case import BASE_TWB
+from schema_cases.schema_case import BASE_TWB, COPIES_TWB
 
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.tooltips import SetTooltipInput, tableau_set_tooltip
@@ -92,3 +92,26 @@ def test_tooltip_in_second_pane_is_replaced_there(
     runs = root.xpath("//worksheet[@name='Sheet 1']//customized-tooltip//run/text()")
     assert runs == ["new"]
     assert schema_errors(path) == []
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("<Threshold>", "<Threshold>"),
+        ("<Goal>", "<[federated.targets].[usr:Calculation_2:qk]>"),
+        ("<Units>", "<[federated.sales].[sum:Units:qk]>"),
+    ],
+    ids=["parameter_copy_stays_text", "copy_resolves_to_owner", "direct_column_first"],
+)
+def test_tooltip_resolves_own_fields_only(
+    write_twb: Callable[[str], Path], run_tool: RunTool, text: str, expected: str
+) -> None:
+    """Field references resolve to a datasource's own fields, never to copies."""
+    path = write_twb(COPIES_TWB)
+
+    reply = _set(run_tool, path, {"text": text})
+
+    assert not reply.startswith("Error"), reply
+    root = state.context.workbooks[_check_path(str(path))].getroot()
+    runs = root.xpath("//worksheet[@name='Sheet 1']//customized-tooltip//run/text()")
+    assert runs == [expected]

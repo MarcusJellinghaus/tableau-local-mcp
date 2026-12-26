@@ -177,6 +177,67 @@ BASE_TWB = """<?xml version='1.0' encoding='utf-8'?>
 """
 
 
+def _replace_once(text: str, old: str, new: str) -> str:
+    """Replace old by new; raise if old does not occur exactly once.
+
+    So a change to BASE_TWB can't leave an edit silently unapplied.
+    """
+    count = text.count(old)
+    if count != 1:
+        raise ValueError(f"expected one occurrence, found {count}: {old!r}")
+    return text.replace(old, new)
+
+
+_SALES_OPEN = (
+    "<datasource caption='Sales' inline='true' name='federated.sales' version='26.3'>"
+)
+
+_SALES_CONNECTION = """
+      <connection class='textscan' directory='.' filename='a.csv'>
+        <relation name='a.csv' table='[a#csv]' type='table'>
+          <columns>
+            <column datatype='real' name='Profit Ratio' ordinal='0' />
+            <column datatype='real' name='Units' ordinal='1' />
+            <column datatype='string' name='Segment' ordinal='2' />
+          </columns>
+        </relation>
+      </connection>"""
+
+_SALES_END = "    </datasource>\n  </datasources>"
+
+_SALES_TAIL_AND_TARGETS = """      <column datatype='real' name='[Units]' role='measure' type='quantitative' />
+      <column datatype='integer' name='[Quantity]' role='measure' type='quantitative' />
+      <layout dim-ordering='alphabetic' measure-ordering='alphabetic' show-structure='true' />
+      <datasource-dependencies datasource='Parameters'>
+        <column caption='Threshold' datatype='integer' name='[Parameter 1]' param-domain-type='range' role='measure' type='quantitative' value='10'>
+          <calculation class='tableau' formula='10' />
+          <range granularity='1' max='100' min='0' />
+        </column>
+      </datasource-dependencies>
+      <datasource-dependencies datasource='federated.targets'>
+        <column caption='Goal' datatype='real' name='[Calculation_2]' role='measure' type='quantitative'>
+          <calculation class='tableau' formula='SUM([Target])' />
+        </column>
+      </datasource-dependencies>
+    </datasource>
+    <datasource caption='Targets' inline='true' name='federated.targets' version='26.3'>
+      <column caption='Target' datatype='real' name='[Target]' role='measure' type='quantitative' />
+      <column caption='Goal' datatype='real' name='[Calculation_2]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='SUM([Target])' />
+      </column>
+    </datasource>
+  </datasources>"""
+
+# BASE_TWB plus copies of another datasource's fields in Sales: <datasource-dependencies>
+# holding the parameter Threshold and Goal, a calculated field of Targets. Sales also gets
+# a connection with raw columns and two own measures without caption, Units and Quantity.
+COPIES_TWB = _replace_once(
+    _replace_once(BASE_TWB, _SALES_OPEN, _SALES_OPEN + _SALES_CONNECTION),
+    _SALES_END,
+    _SALES_TAIL_AND_TARGETS,
+)
+
+
 @dataclass(frozen=True)
 class Case:
     """One call of a modifying tool on BASE_TWB, whose result the schema must accept."""
