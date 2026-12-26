@@ -10,6 +10,7 @@ from lxml import etree
 from pydantic import BaseModel
 from schema_cases import (
     cases_annotations,
+    cases_dashboards,
     cases_datasource,
     cases_filters,
     cases_look,
@@ -30,6 +31,7 @@ CASES = [
     *cases_annotations.CASES,
     *cases_datasource.CASES,
     *cases_filters.CASES,
+    *cases_dashboards.CASES,
 ]
 
 
@@ -42,6 +44,10 @@ def test_base_workbook_is_valid(tmp_path: Path, schema_errors: SchemaErrors) -> 
     path.write_text(BASE_TWB, encoding="utf-8")
     _parse_workbook(str(path))
     assert schema_errors(path) == []
+
+
+def test_every_modifying_tool_has_a_case(modifying_tools: dict[str, Any]) -> None:
+    assert {case.tool.__name__ for case in CASES} == set(modifying_tools)
 
 
 @pytest.mark.parametrize("case", CASES, ids=lambda c: c.id)

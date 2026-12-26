@@ -2,9 +2,21 @@
 
 from schema_cases.schema_case import Case
 
-from tableau_local_mcp.tools import formatting, groups_bins, parameters, sets, workbook
+from tableau_local_mcp.tools import (
+    calc_fields,
+    field_organization,
+    field_properties,
+    filters_datasource,
+    formatting,
+    groups_bins,
+    parameters,
+    sets,
+    workbook,
+)
 
 _PARAMETER_1 = "//datasource[@name='Parameters']/column[@caption='Threshold']"
+
+_SALES = "//datasources/datasource[@name='federated.sales']"
 
 _SALES_OPEN = (
     "<datasource caption='Sales' inline='true' name='federated.sales' version='26.3'>"
@@ -101,6 +113,287 @@ _PARAMETER_CASES = [
         {"param_name": "Threshold", "new_value": "42"},
         xpath=f"{_PARAMETER_1}[@value='42'][calculation[@formula='42']]",
     ),
+    Case(
+        "remove_parameter-only_one",
+        parameters.tableau_remove_parameter,
+        parameters.RemoveParameterInput,
+        {"param_name": "Threshold"},
+        xpath="//datasource[@name='Parameters'][not(column)]",
+    ),
+]
+
+_REGION_ALIAS = (
+    field_organization.tableau_add_alias,
+    field_organization.AddAliasInput,
+    {"field_name": "Region", "aliases": {"East": "E"}},
+)
+
+_CALCULATION_CASES = [
+    Case(
+        "add_calculated_field-real",
+        calc_fields.tableau_add_calculated_field,
+        calc_fields.AddCalculatedFieldInput,
+        {"field_name": "Double", "formula": "[Amount] * 2"},
+        xpath=(
+            f"{_SALES}/column[@caption='Double'][@role='measure']"
+            "/calculation[@formula='[Amount] * 2']"
+        ),
+    ),
+    Case(
+        "add_calculated_field-string",
+        calc_fields.tableau_add_calculated_field,
+        calc_fields.AddCalculatedFieldInput,
+        {"field_name": "Label", "formula": "[Region] + '!'", "datatype": "string"},
+        xpath=f"{_SALES}/column[@caption='Label'][@role='dimension'][@type='nominal']",
+    ),
+    Case(
+        "remove_calculated_field-profit_ratio",
+        calc_fields.tableau_remove_calculated_field,
+        calc_fields.RemoveCalculatedFieldInput,
+        {"field_name": "Profit Ratio"},
+        xpath=f"{_SALES}[not(column[@caption='Profit Ratio'])]",
+    ),
+    Case(
+        "add_table_calculation-no_addressing",
+        field_organization.tableau_add_table_calculation,
+        field_organization.AddTableCalculationInput,
+        {"field_name": "Running", "formula": "RUNNING_SUM(SUM([Amount]))"},
+        xpath=(
+            f"{_SALES}/column[@caption='Running']"
+            "/calculation[@formula='RUNNING_SUM(SUM([Amount]))'][not(table-calc)]"
+        ),
+    ),
+    Case(
+        "add_table_calculation-one_field",
+        field_organization.tableau_add_table_calculation,
+        field_organization.AddTableCalculationInput,
+        {
+            "field_name": "Running",
+            "formula": "RUNNING_SUM(SUM([Amount]))",
+            "addressing": "Region",
+        },
+        xpath=(
+            f"{_SALES}/column[@caption='Running']/calculation/table-calc"
+            "[@ordering-field='[federated.sales].[Region]']"
+        ),
+    ),
+    Case(
+        "add_table_calculation-two_fields",
+        field_organization.tableau_add_table_calculation,
+        field_organization.AddTableCalculationInput,
+        {
+            "field_name": "Running",
+            "formula": "RUNNING_SUM(SUM([Amount]))",
+            "addressing": "Region, Order Date",
+        },
+        xpath=(
+            f"{_SALES}/column[@caption='Running']/calculation/table-calc"
+            "/order[@field='[federated.sales].[Order Date]']"
+        ),
+    ),
+]
+
+_FIELD_CASES = [
+    Case(
+        "add_alias-dimension",
+        *_REGION_ALIAS,
+        xpath=f"{_SALES}/column[@name='[Region]']/aliases/alias[@key='\"East\"'][@value='E']",
+    ),
+    Case(
+        "add_alias-calculated_field",
+        field_organization.tableau_add_alias,
+        field_organization.AddAliasInput,
+        {"field_name": "Profit Ratio", "aliases": {"1": "One"}},
+        xpath=f"{_SALES}/column[@name='[Calculation_1]'][calculation]/aliases/alias",
+    ),
+    Case(
+        "organize_folders-new",
+        field_organization.tableau_organize_folders,
+        field_organization.OrganizeFoldersInput,
+        {"folder_name": "Main", "field_names": ["Region", "Amount"]},
+        xpath=(
+            f"{_SALES}/folders-common/folder[@name='Main']"
+            "/folder-item[@name='[Amount]'][@type='field']"
+        ),
+    ),
+    Case(
+        "organize_folders-update",
+        field_organization.tableau_organize_folders,
+        field_organization.OrganizeFoldersInput,
+        {"folder_name": "Main", "field_names": ["Order Date"]},
+        xpath=(
+            f"{_SALES}/folders-common/folder[@name='Main']"
+            "[not(folder-item[@name='[Region]'])]/folder-item[@name='[Order Date]']"
+        ),
+        setup=(
+            (
+                field_organization.tableau_organize_folders,
+                field_organization.OrganizeFoldersInput,
+                {"folder_name": "Main", "field_names": ["Region"]},
+            ),
+        ),
+    ),
+    Case(
+        "hide_field-hide",
+        field_properties.tableau_hide_field,
+        field_properties.HideFieldInput,
+        {"field_name": "Region"},
+        xpath=f"{_SALES}/column[@name='[Region]'][@hidden='true']",
+    ),
+    Case(
+        "hide_field-unhide",
+        field_properties.tableau_hide_field,
+        field_properties.HideFieldInput,
+        {"field_name": "Region", "hidden": False},
+        xpath=f"{_SALES}/column[@name='[Region]'][not(@hidden)]",
+        setup=(
+            (
+                field_properties.tableau_hide_field,
+                field_properties.HideFieldInput,
+                {"field_name": "Region"},
+            ),
+        ),
+    ),
+    Case(
+        "set_field_description-dimension",
+        field_properties.tableau_set_field_description,
+        field_properties.SetFieldDescriptionInput,
+        {"field_name": "Region", "description": "Sales region"},
+        xpath=(
+            f"{_SALES}/column[@name='[Region]']/desc/formatted-text"
+            "/run[text()='Sales region']"
+        ),
+    ),
+    Case(
+        "set_field_description-calculated_field",
+        field_properties.tableau_set_field_description,
+        field_properties.SetFieldDescriptionInput,
+        {"field_name": "Profit Ratio", "description": "Share"},
+        xpath=f"{_SALES}/column[@name='[Calculation_1]'][calculation]/desc",
+    ),
+    Case(
+        "set_field_description-aliased_field",
+        field_properties.tableau_set_field_description,
+        field_properties.SetFieldDescriptionInput,
+        {"field_name": "Region", "description": "Sales region"},
+        xpath=f"{_SALES}/column[@name='[Region]'][aliases]/desc",
+        setup=(_REGION_ALIAS,),
+    ),
+    Case(
+        "set_default_aggregation-avg",
+        field_properties.tableau_set_default_aggregation,
+        field_properties.SetDefaultAggregationInput,
+        {"field_name": "Amount", "aggregation": "avg"},
+        xpath=f"{_SALES}/column[@name='[Amount]'][@aggregation='Avg']",
+    ),
+    Case(
+        "convert_field_role-to_dimension",
+        field_properties.tableau_convert_field_role,
+        field_properties.ConvertFieldRoleInput,
+        {"field_name": "Amount", "new_role": "dimension"},
+        xpath=f"{_SALES}/column[@name='[Amount]'][@role='dimension'][@type='nominal']",
+    ),
+    Case(
+        "convert_field_role-to_measure",
+        field_properties.tableau_convert_field_role,
+        field_properties.ConvertFieldRoleInput,
+        {"field_name": "Region", "new_role": "measure"},
+        xpath=f"{_SALES}/column[@name='[Region]'][@role='measure']",
+    ),
+    Case(
+        "set_geo_role-state",
+        field_properties.tableau_set_geo_role,
+        field_properties.SetGeoRoleInput,
+        {"field_name": "Region", "geo_role": "State"},
+        xpath=f"{_SALES}/column[@name='[Region]'][@semantic-role='[State].[Name]']",
+    ),
+    Case(
+        "set_geo_role-none",
+        field_properties.tableau_set_geo_role,
+        field_properties.SetGeoRoleInput,
+        {"field_name": "Region", "geo_role": "none"},
+        xpath=f"{_SALES}/column[@name='[Region]'][not(@semantic-role)]",
+        setup=(
+            (
+                field_properties.tableau_set_geo_role,
+                field_properties.SetGeoRoleInput,
+                {"field_name": "Region", "geo_role": "State"},
+            ),
+        ),
+    ),
+    Case(
+        "set_datasource_caption-sales",
+        workbook.tableau_set_datasource_caption,
+        workbook.SetDatasourceCaptionInput,
+        {"datasource_name": "Sales", "new_caption": "Revenue"},
+        xpath=f"{_SALES}[@caption='Revenue']",
+    ),
+]
+
+_REGION_FILTER = (
+    filters_datasource.tableau_add_datasource_filter,
+    filters_datasource.AddDatasourceFilterInput,
+    {"field_name": "Region", "include_values": ["East"]},
+)
+
+_DATASOURCE_FILTER_CASES = [
+    Case(
+        "add_datasource_filter-include",
+        *_REGION_FILTER,
+        xpath=(
+            f"{_SALES}/filter[@class='categorical'][@column='[Region]']"
+            "/groupfilter[@function='union']"
+            "/groupfilter[@function='member'][@member='\"East\"']"
+        ),
+    ),
+    Case(
+        "add_datasource_filter-exclude",
+        filters_datasource.tableau_add_datasource_filter,
+        filters_datasource.AddDatasourceFilterInput,
+        {"field_name": "Region", "exclude_values": ["East", "West"]},
+        xpath=f"{_SALES}/filter[@column='[Region]']/groupfilter/groupfilter[2]",
+    ),
+    Case(
+        "add_datasource_filter-range",
+        filters_datasource.tableau_add_datasource_filter,
+        filters_datasource.AddDatasourceFilterInput,
+        {"field_name": "Amount", "min_value": "0", "max_value": "100"},
+        xpath=(
+            f"{_SALES}/filter[@class='quantitative'][@column='[Amount]']"
+            "[min='0'][max='100']"
+        ),
+    ),
+    Case(
+        "add_datasource_filter-replace",
+        filters_datasource.tableau_add_datasource_filter,
+        filters_datasource.AddDatasourceFilterInput,
+        {"field_name": "Region", "include_values": ["West"]},
+        xpath=f"{_SALES}[count(filter)=1]/filter//groupfilter[@member='\"West\"']",
+        setup=(_REGION_FILTER,),
+    ),
+    Case(
+        "remove_datasource_filter-one_field",
+        filters_datasource.tableau_remove_datasource_filter,
+        filters_datasource.RemoveDatasourceFilterInput,
+        {"field_name": "Region"},
+        xpath=f"{_SALES}[not(filter[@column='[Region]'])][filter[@column='[Amount]']]",
+        setup=(
+            _REGION_FILTER,
+            (
+                filters_datasource.tableau_add_datasource_filter,
+                filters_datasource.AddDatasourceFilterInput,
+                {"field_name": "Amount", "min_value": "0"},
+            ),
+        ),
+    ),
+    Case(
+        "remove_datasource_filter-all",
+        filters_datasource.tableau_remove_datasource_filter,
+        filters_datasource.RemoveDatasourceFilterInput,
+        {},
+        xpath=f"{_SALES}[not(filter)]",
+        setup=(_REGION_FILTER,),
+    ),
 ]
 
 CASES = [
@@ -160,6 +453,20 @@ CASES = [
         ),
     ),
     Case(
+        "remove_set-manual",
+        sets.tableau_remove_set,
+        sets.RemoveSetInput,
+        {"set_name": "S"},
+        xpath=f"{_SALES}[not(group)]",
+        setup=(
+            (
+                sets.tableau_add_set,
+                sets.AddSetInput,
+                {"set_name": "S", "field_name": "Region", "members": ["East"]},
+            ),
+        ),
+    ),
+    Case(
         "add_set-bottom_3_by_calculation",
         sets.tableau_add_set,
         sets.AddSetInput,
@@ -176,6 +483,9 @@ CASES = [
         ),
     ),
     *_PARAMETER_CASES,
+    *_CALCULATION_CASES,
+    *_FIELD_CASES,
+    *_DATASOURCE_FILTER_CASES,
     Case(
         "modify_connection-federated_filename",
         workbook.tableau_modify_connection,

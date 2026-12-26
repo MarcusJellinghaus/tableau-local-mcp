@@ -1,0 +1,370 @@
+"""Schema cases of the tools that change dashboards, their zones and actions."""
+
+from schema_cases.schema_case import Case
+
+from tableau_local_mcp.tools import (
+    actions,
+    dashboard_layout,
+    dashboard_tree,
+    dashboards,
+    filters_worksheet,
+)
+
+_DASH = "//dashboards/dashboard[@name='Dash']"
+
+_SHEET_2_ON_DASH = (
+    dashboards.tableau_modify_dashboard,
+    dashboards.ModifyDashboardInput,
+    {"dashboard_name": "Dash", "add_worksheet": "Sheet 2"},
+)
+
+_REGION_FILTER = (
+    filters_worksheet.tableau_add_worksheet_filter,
+    filters_worksheet.AddWorksheetFilterInput,
+    {"worksheet_name": "Sheet 1", "field_name": "Region", "values": ["East"]},
+)
+
+# Dash has a title zone (id 4); a new title needs it gone
+_NO_TITLE_ZONE = (
+    dashboards.tableau_modify_dashboard,
+    dashboards.ModifyDashboardInput,
+    {"dashboard_name": "Dash", "remove_zone_id": "4"},
+)
+
+_FILTER_ACTION = (
+    actions.tableau_add_action,
+    actions.AddActionInput,
+    {
+        "dashboard_name": "Dash",
+        "action_name": "A",
+        "action_type": "filter",
+        "source_worksheets": ["Sheet 1"],
+        "target_worksheets": ["Sheet 2"],
+    },
+)
+
+_BOTH_SHEETS = [{"worksheet_name": "Sheet 1"}, {"worksheet_name": "Sheet 2"}]
+
+_DASHBOARD_CASES = [
+    Case(
+        "create_dashboard-vertical",
+        dashboards.tableau_create_dashboard,
+        dashboards.CreateDashboardInput,
+        {"dashboard_name": "D2", "worksheets": _BOTH_SHEETS, "title": "Overview"},
+        xpath=(
+            "//dashboard[@name='D2'][layout-options/title]/zones/zone"
+            "/zone[@param='vert']/zone[@name='Sheet 2']"
+        ),
+    ),
+    Case(
+        "create_dashboard-horizontal",
+        dashboards.tableau_create_dashboard,
+        dashboards.CreateDashboardInput,
+        {"dashboard_name": "D2", "worksheets": _BOTH_SHEETS, "layout": "horizontal"},
+        xpath="//dashboard[@name='D2']/zones/zone/zone[@param='horz']/zone[@w='50000']",
+    ),
+    Case(
+        "create_dashboard-custom",
+        dashboards.tableau_create_dashboard,
+        dashboards.CreateDashboardInput,
+        {
+            "dashboard_name": "D2",
+            "layout": "custom",
+            "show_title": False,
+            "worksheets": [{"worksheet_name": "Sheet 2", "x": 10, "w": 500}],
+        },
+        xpath="//dashboard[@name='D2']/zones/zone/zone[@name='Sheet 2'][@x='10']",
+    ),
+    Case(
+        "create_dashboard-empty",
+        dashboards.tableau_create_dashboard,
+        dashboards.CreateDashboardInput,
+        {"dashboard_name": "D2"},
+        xpath=(
+            "/workbook[windows/window[@class='dashboard'][@name='D2']]"
+            "//dashboard[@name='D2']/zones/zone/zone[@type-v2='title']"
+        ),
+    ),
+    Case(
+        "modify_dashboard-size",
+        dashboards.tableau_modify_dashboard,
+        dashboards.ModifyDashboardInput,
+        {"dashboard_name": "Dash", "new_width": 800},
+        xpath=f"{_DASH}/size[@maxwidth='800'][@minwidth='800'][@sizing-mode='fixed']",
+    ),
+    Case(
+        "modify_dashboard-add_worksheet",
+        *_SHEET_2_ON_DASH,
+        xpath=(
+            f"/workbook[windows/window[@name='Dash']/viewpoints"
+            f"/viewpoint[@name='Sheet 2']]{_DASH}//zone[@name='Sheet 2']"
+        ),
+    ),
+    Case(
+        "modify_dashboard-remove_zone",
+        *_NO_TITLE_ZONE,
+        xpath=f"{_DASH}[not(.//zone[@id='4'])]",
+    ),
+    Case(
+        "modify_dashboard-title",
+        dashboards.tableau_modify_dashboard,
+        dashboards.ModifyDashboardInput,
+        {"dashboard_name": "Dash", "title": "Sales"},
+        xpath=f"{_DASH}/layout-options/title//run[text()='Sales']",
+    ),
+    Case(
+        "rename_dashboard-no_actions",
+        dashboards.tableau_rename_dashboard,
+        dashboards.RenameDashboardInput,
+        {"old_name": "Dash", "new_name": "Board"},
+        xpath="/workbook[dashboards/dashboard[@name='Board']]/windows/window[@name='Board']",
+    ),
+    Case(
+        "rename_dashboard-with_action",
+        dashboards.tableau_rename_dashboard,
+        dashboards.RenameDashboardInput,
+        {"old_name": "Dash", "new_name": "Board"},
+        xpath=(
+            "//actions/action[source[@dashboard='Board']]"
+            "/command/param[@name='target'][@value='Board']"
+        ),
+        setup=(_SHEET_2_ON_DASH, _FILTER_ACTION),
+    ),
+    Case(
+        "remove_dashboard-last",
+        dashboards.tableau_remove_dashboard,
+        dashboards.RemoveDashboardInput,
+        {"dashboard_name": "Dash"},
+        xpath="/workbook[not(dashboards)][not(windows/window[@name='Dash'])]",
+    ),
+    Case(
+        "remove_dashboard-with_action",
+        dashboards.tableau_remove_dashboard,
+        dashboards.RemoveDashboardInput,
+        {"dashboard_name": "Dash"},
+        xpath="/workbook[not(dashboards)][not(.//action)]",
+        setup=(_SHEET_2_ON_DASH, _FILTER_ACTION),
+    ),
+]
+
+_OBJECT_CASES = [
+    Case(
+        "add_dashboard_object-text",
+        dashboard_layout.tableau_add_dashboard_object,
+        dashboard_layout.AddDashboardObjectInput,
+        {
+            "dashboard_name": "Dash",
+            "object_type": "text",
+            "text_content": "Hello",
+            "font_size": "14",
+            "font_color": "#112233",
+        },
+        xpath=f"{_DASH}//zone[@type-v2='text']/formatted-text/run[text()='Hello']",
+    ),
+    Case(
+        "add_dashboard_object-title",
+        dashboard_layout.tableau_add_dashboard_object,
+        dashboard_layout.AddDashboardObjectInput,
+        {"dashboard_name": "Dash", "object_type": "title", "text_content": "Top"},
+        xpath=f"{_DASH}[layout-options/title//run[text()='Top']]//zone[@type-v2='title']",
+        setup=(_NO_TITLE_ZONE,),
+    ),
+    Case(
+        "add_dashboard_object-blank_with_background",
+        dashboard_layout.tableau_add_dashboard_object,
+        dashboard_layout.AddDashboardObjectInput,
+        {
+            "dashboard_name": "Dash",
+            "object_type": "blank",
+            "background_color": "#FF0000",
+        },
+        xpath=(
+            f"{_DASH}//zone[@type-v2='empty']/zone-style"
+            "/format[@attr='background-color'][@value='#FF0000']"
+        ),
+    ),
+    Case(
+        "add_dashboard_object-image",
+        dashboard_layout.tableau_add_dashboard_object,
+        dashboard_layout.AddDashboardObjectInput,
+        {"dashboard_name": "Dash", "object_type": "image", "url": "logo.png"},
+        xpath=f"{_DASH}//zone[@type-v2='bitmap'][@param='logo.png']",
+    ),
+    Case(
+        "add_dashboard_object-web",
+        dashboard_layout.tableau_add_dashboard_object,
+        dashboard_layout.AddDashboardObjectInput,
+        {"dashboard_name": "Dash", "object_type": "web", "url": "https://example.com"},
+        xpath=f"{_DASH}//zone[@type-v2='web'][@url='https://example.com']",
+    ),
+    Case(
+        "add_dashboard_filter-region",
+        dashboard_layout.tableau_add_dashboard_filter,
+        dashboard_layout.AddDashboardFilterInput,
+        {"dashboard_name": "Dash", "worksheet_name": "Sheet 1", "field_name": "Region"},
+        xpath=(
+            f"{_DASH}//zone[@type-v2='filter'][@name='Sheet 1']"
+            "[@param='[federated.sales].[none:Region:nk]']"
+        ),
+        setup=(_REGION_FILTER,),
+    ),
+    Case(
+        "add_dashboard_container-horizontal",
+        dashboard_layout.tableau_add_dashboard_container,
+        dashboard_layout.AddDashboardContainerInput,
+        {"dashboard_name": "Dash", "container_type": "horizontal"},
+        xpath=f"{_DASH}//zone[@type-v2='layout-flow'][@param='horz']",
+    ),
+    Case(
+        "add_dashboard_container-vertical",
+        dashboard_layout.tableau_add_dashboard_container,
+        dashboard_layout.AddDashboardContainerInput,
+        {"dashboard_name": "Dash", "container_type": "vertical"},
+        xpath=f"{_DASH}/zones/zone[@type-v2='layout-flow'][@param='vert']",
+    ),
+    Case(
+        "set_dashboard_layout-by_id",
+        dashboard_layout.tableau_set_dashboard_layout,
+        dashboard_layout.SetDashboardLayoutInput,
+        {"dashboard_name": "Dash", "zone_id": "5", "h": 50000},
+        xpath=f"{_DASH}//zone[@id='5'][@h='50000']",
+    ),
+    Case(
+        "set_dashboard_layout-by_name",
+        dashboard_layout.tableau_set_dashboard_layout,
+        dashboard_layout.SetDashboardLayoutInput,
+        {"dashboard_name": "Dash", "zone_name": "Sheet 1", "x": 100, "w": 9000},
+        xpath=f"{_DASH}//zone[@name='Sheet 1'][@x='100'][@w='9000']",
+    ),
+    Case(
+        "set_dashboard_size-fixed",
+        dashboard_layout.tableau_set_dashboard_size,
+        dashboard_layout.SetDashboardDeviceInput,
+        {"dashboard_name": "Dash", "width": 1000, "height": 700},
+        xpath=f"{_DASH}/size[@sizing-mode='fixed'][@maxwidth='1000'][@minheight='700']",
+    ),
+    Case(
+        "set_dashboard_size-automatic",
+        dashboard_layout.tableau_set_dashboard_size,
+        dashboard_layout.SetDashboardDeviceInput,
+        {"dashboard_name": "Dash", "size_type": "automatic"},
+        xpath=f"{_DASH}/size[@sizing-mode='automatic'][not(@maxwidth)]",
+    ),
+    Case(
+        "set_dashboard_size-range",
+        dashboard_layout.tableau_set_dashboard_size,
+        dashboard_layout.SetDashboardDeviceInput,
+        {
+            "dashboard_name": "Dash",
+            "size_type": "range",
+            "min_width": 800,
+            "max_width": 1600,
+        },
+        xpath=(
+            f"{_DASH}/size[@sizing-mode='range'][@minwidth='800'][@maxwidth='1600']"
+            "[not(@maxheight)]"
+        ),
+    ),
+    Case(
+        "build_layout_tree-all_node_types",
+        dashboard_tree.tableau_build_layout_tree,
+        dashboard_tree.BuildLayoutTreeInput,
+        {
+            "dashboard_name": "Dash",
+            "layout_tree": {
+                "type": "vert",
+                "children": [
+                    {"type": "text", "text": "Header"},
+                    {
+                        "type": "horz",
+                        "children": [
+                            {"type": "worksheet", "name": "Sheet 1"},
+                            {"type": "worksheet", "name": "Sheet 2"},
+                        ],
+                    },
+                    {"type": "filter", "worksheet": "Sheet 1", "field": "Region"},
+                    {"type": "blank"},
+                ],
+            },
+        },
+        xpath=(
+            f"/workbook[windows/window[@name='Dash']/viewpoints"
+            f"/viewpoint[@name='Sheet 2']]{_DASH}/zones/zone[@param='vert']"
+            "[zone[@type-v2='filter']][zone[@type-v2='empty']]"
+            "/zone[@param='horz']/zone[@name='Sheet 2']"
+        ),
+        setup=(_REGION_FILTER,),
+    ),
+]
+
+_ACTION_CASES = [
+    Case(
+        "add_action-filter_all_fields",
+        *_FILTER_ACTION,
+        xpath=(
+            "//actions/action[@caption='A'][source[@worksheet='Sheet 1']]"
+            "/command[@command='tsc:tsl-filter']/param[@name='special-fields']"
+        ),
+        setup=(_SHEET_2_ON_DASH,),
+    ),
+    Case(
+        "add_action-filter_mapped_fields",
+        actions.tableau_add_action,
+        actions.AddActionInput,
+        {
+            "dashboard_name": "Dash",
+            "action_name": "A",
+            "action_type": "filter",
+            "source_worksheets": ["Sheet 1"],
+            "target_worksheets": ["Sheet 2"],
+            "field_mappings": {"Region": "Region"},
+        },
+        xpath=(
+            "//actions/action[@caption='A'][link[starts-with(@expression, 'tsl:')]]"
+            "/command/param[@name='field-captions'][@value='Region']"
+        ),
+        setup=(_SHEET_2_ON_DASH,),
+    ),
+    Case(
+        "add_action-highlight_on_hover",
+        actions.tableau_add_action,
+        actions.AddActionInput,
+        {
+            "dashboard_name": "Dash",
+            "action_name": "H",
+            "action_type": "highlight",
+            "source_worksheets": ["Sheet 1", "Sheet 2"],
+            "target_worksheets": ["Sheet 1", "Sheet 2"],
+            "activation": "on-hover",
+        },
+        xpath="//actions/action[@caption='H']/command[@command='tsc:brush']",
+        setup=(_SHEET_2_ON_DASH,),
+    ),
+    Case(
+        "add_action-url_on_menu",
+        actions.tableau_add_action,
+        actions.AddActionInput,
+        {
+            "dashboard_name": "Dash",
+            "action_name": "U",
+            "action_type": "url",
+            "source_worksheets": ["Sheet 1"],
+            "url": "https://example.com/<Region>",
+            "activation": "on-menu",
+        },
+        xpath=(
+            "//actions/action[@caption='U'][not(command)]"
+            "/link[@expression='https://example.com/<Region>']"
+        ),
+    ),
+    Case(
+        "remove_action-filter",
+        actions.tableau_remove_action,
+        actions.RemoveActionInput,
+        {"action_name": "A"},
+        xpath="/workbook[not(.//action[@caption='A'])]",
+        setup=(_SHEET_2_ON_DASH, _FILTER_ACTION),
+    ),
+]
+
+CASES = [*_DASHBOARD_CASES, *_OBJECT_CASES, *_ACTION_CASES]

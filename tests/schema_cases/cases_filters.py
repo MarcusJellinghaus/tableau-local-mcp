@@ -15,6 +15,78 @@ _EAST = (
     "//worksheet[@name='Sheet 1']/table/view/filter//groupfilter[@member='\"East\"']"
 )
 
+_SHEET_1_VIEW = "//worksheet[@name='Sheet 1']/table/view"
+
+_REGION_FILTER = (
+    filters_worksheet.tableau_add_worksheet_filter,
+    filters_worksheet.AddWorksheetFilterInput,
+    {"worksheet_name": "Sheet 1", "field_name": "Region", "values": ["East"]},
+)
+
+_RATIO_FILTER = (
+    filters_worksheet.tableau_add_worksheet_filter,
+    filters_worksheet.AddWorksheetFilterInput,
+    {
+        "worksheet_name": "Sheet 1",
+        "field_name": "Profit Ratio",
+        "filter_type": "quantitative",
+        "mode": "min",
+        "min_value": "0",
+    },
+)
+
+_REGION_SORT = (
+    sorts.tableau_add_sort,
+    sorts.AddSortInput,
+    {"worksheet_name": "Sheet 1", "field_name": "Region", "direction": "DESC"},
+)
+
+_AMOUNT_SORT = (
+    sorts.tableau_add_sort,
+    sorts.AddSortInput,
+    {
+        "worksheet_name": "Sheet 1",
+        "field_name": "Region",
+        "sort_type": "field",
+        "sort_by_field": "Amount",
+    },
+)
+
+_REMOVE_CASES = [
+    Case(
+        "remove_worksheet_filter-one_field",
+        filters_worksheet.tableau_remove_worksheet_filter,
+        filters_worksheet.RemoveWorksheetFilterInput,
+        {"worksheet_name": "Sheet 1", "field_name": "Region"},
+        xpath=f"{_SHEET_1_VIEW}[count(filter)=1]/filter[contains(@column, 'Calculation_1')]",
+        setup=(_REGION_FILTER, _RATIO_FILTER),
+    ),
+    Case(
+        "remove_worksheet_filter-all",
+        filters_worksheet.tableau_remove_worksheet_filter,
+        filters_worksheet.RemoveWorksheetFilterInput,
+        {"worksheet_name": "Sheet 1"},
+        xpath=f"{_SHEET_1_VIEW}[not(filter)]",
+        setup=(_REGION_FILTER, _RATIO_FILTER),
+    ),
+    Case(
+        "remove_sort-one_field",
+        sorts.tableau_remove_sort,
+        sorts.RemoveSortInput,
+        {"worksheet_name": "Sheet 1", "field_name": "Region"},
+        xpath=f"{_SHEET_1_VIEW}[not(*[@column='[federated.sales].[none:Region:nk]'])]",
+        setup=(_REGION_SORT,),
+    ),
+    Case(
+        "remove_sort-all",
+        sorts.tableau_remove_sort,
+        sorts.RemoveSortInput,
+        {"worksheet_name": "Sheet 1"},
+        xpath=f"{_SHEET_1_VIEW}[not(*[contains(local-name(), 'sort')])]",
+        setup=(_AMOUNT_SORT,),
+    ),
+]
+
 CASES = [
     Case(
         "add_worksheet_filter-include_one",
@@ -104,4 +176,5 @@ CASES = [
             "/column-instance[@name='[avg:Amount:qk]'][@derivation='Avg']"
         ),
     ),
+    *_REMOVE_CASES,
 ]
