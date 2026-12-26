@@ -44,6 +44,17 @@ _TWB = """<?xml version='1.0' encoding='utf-8'?>
 </workbook>
 """
 
+# Every secret or user folder in it holds the text "marker"; no reply may show it.
+_SECRET_CONNECTION = (
+    "<connection class='federated'><named-connections>"
+    "<named-connection caption='Orders' name='textscan.1'>"
+    "<connection class='textscan' username='marker' password='marker' "
+    "token='marker' oauth-config-id='marker' odbc-connect-string-extras='marker' "
+    "one-time-sql='marker' directory='marker' schema='marker' warehouse='marker' "
+    "filename='C:\\Users\\marker\\a.csv' />"
+    "</named-connection></named-connections></connection>"
+)
+
 
 def _structure(write_twb: Callable[[str], Path], run_tool: Callable[..., str]) -> str:
     path = write_twb(_TWB)
@@ -356,3 +367,59 @@ def test_rename_with_uncaptioned_other_datasource(
 
     assert not reply.startswith("Error"), reply
     assert _captions(path, "federated.demo") == ["Sales"] * 6
+
+
+def _modify(
+    write_twb: Callable[[str], Path],
+    run_tool: Callable[..., str],
+    connection: str,
+    **changes: str,
+) -> str:
+    twb = _TWB.replace("<connection class='federated' />", connection)
+    assert connection in twb
+    path = write_twb(twb)
+    return run_tool(
+        wb.tableau_modify_connection,
+        wb.ModifyConnectionInput,
+        filepath=str(path),
+        datasource_name="Sales",
+        **changes,
+    )
+
+
+def test_modify_connection_reply_hides_user_name_and_folders(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    reply = _modify(
+        write_twb,
+        run_tool,
+        _SECRET_CONNECTION,
+        username="marker2",
+        filename="D:\\marker2\\b.csv",
+    )
+
+    assert reply.startswith("Modified connection for datasource 'Sales':"), reply
+    assert "- username changed" in reply, reply
+    assert "- filename: `a.csv` → `b.csv`" in reply, reply
+    assert "marker" not in reply, reply
+
+
+def test_modify_connection_path_that_cuts_to_nothing_is_only_named(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    connection = "<connection class='textscan' filename='C:\\Users\\folder\\' />"
+
+    reply = _modify(write_twb, run_tool, connection, filename="b.csv")
+
+    assert "- filename changed" in reply, reply
+    assert "folder" not in reply, reply
+
+
+def test_modify_connection_empty_old_value_is_not_set(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    connection = "<connection class='postgres' server='db' port='' />"
+
+    reply = _modify(write_twb, run_tool, connection, port="5432")
+
+    assert "- port: `(not set)` → `5432`" in reply, reply

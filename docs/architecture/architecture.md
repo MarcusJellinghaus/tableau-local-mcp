@@ -34,6 +34,8 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 - `worksheet_xml.py`: worksheet helpers shared by the worksheet tools: dependencies, window, uuid,
   mark types, table / pane child order, first pane, colour field and its palette encoding
 - `models_common.py`: input models and path types shared by several tools
+- `datasource_info.py`: what a datasource reads from: its real connections, and which connection
+  values a reply may show (user name hidden, paths cut to the file name)
 
 `schemas/` holds Tableau's published XSD files for the `.twb` format; only the tests use them so far
 (source, license and limits: `schemas/README.md`).
@@ -108,6 +110,8 @@ the free text of the docstring.
 - The server reads and writes only inside `--project-dir`; temp folders and the `--log-file` file
   are the exceptions.
 - Paths that are only written into workbook XML (e.g. a connection's `filename`) are not checked.
+- Connection attributes reach a reply only through the allow list of `datasource_info.py`; user
+  names, passwords, tokens and connect strings never do.
 - Only `tableau_save_workbook` writes a user's workbook.
 - Children of a datasource, workbook, dashboard, a worksheet's `<table>` (`_TABLE_ORDER`) or
   `<pane>` (`_PANE_ORDER`) follow Tableau's element order: insert through `_insert_in_order`.

@@ -184,7 +184,7 @@ def test_save_description_names_changed_or_removed_file() -> None:
 # client with the SQL query tool enabled; names, annotations and output schemas don't count.
 # The limit is the measured size plus 5%. An issue that adds text on purpose raises it in
 # the same PR.
-TOOL_LIST_LIMIT = 84_550
+TOOL_LIST_LIMIT = 84_750
 
 
 def _tool_list_size(tools: list[Tool]) -> int:
@@ -295,7 +295,7 @@ def test_log_file_holds_no_tool_parameters(
     assert 'table "marker_missing_table" does not exist' in _text(failed)
     assert not modified.isError
     assert _text(modified).startswith("Modified connection")
-    assert "marker_user" in _text(modified)
+    assert "username changed" in _text(modified)
 
     log = log_file.read_text(encoding="utf-8")
     assert "Starting tableau-local-mcp" in log

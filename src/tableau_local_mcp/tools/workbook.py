@@ -7,6 +7,7 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
+from tableau_local_mcp.datasource_info import _real_connections, _shown_value
 from tableau_local_mcp.models_common import (
     DatasourceSelector,
     ReadWorkbookInput,
@@ -228,17 +229,17 @@ def _target_connection(ds: etree._Element) -> etree._Element:
     conn = ds.find("connection")
     if conn is None:
         raise ValueError(f"No connection element found in datasource '{ds_caption}'.")
-    if conn.get("class") != "federated":
-        return conn
-    named = conn.findall("named-connections/named-connection")
-    if len(named) > 1:
-        labels = ", ".join(n.get("caption") or n.get("name", "?") for n in named)
+    real = _real_connections(ds)
+    if len(real) > 1:
+        named = [r.getparent() for r in real]
+        labels = ", ".join(
+            n.get("caption") or n.get("name", "?") for n in named if n is not None
+        )
         raise ValueError(
             f"Datasource '{ds_caption}' has several connections: {labels}. "
             "Only a datasource with one connection can be modified."
         )
-    inner = named[0].find("connection") if named else None
-    return inner if inner is not None else conn
+    return real[0] if real else conn
 
 
 @mcp.tool(
@@ -257,6 +258,8 @@ async def tableau_modify_connection(params: ModifyConnectionInput) -> str:
     Only the attributes you provide will be changed; others remain untouched.
     On a federated datasource the connection inside its only named connection is
     changed; a federated datasource with several named connections is refused.
+    The reply names each changed attribute; the user name is never shown, and of an
+    absolute path only the file name.
     Call tableau_save_workbook afterwards to persist.
 
     Args:
@@ -283,9 +286,17 @@ async def tableau_modify_connection(params: ModifyConnectionInput) -> str:
             ("filename", params.filename),
         ]:
             if value is not None:
-                old = conn.get(attr, "(not set)")
+                old, new = (
+                    _shown_value(attr, v) if v else "(not set)"
+                    for v in (conn.get(attr), value)
+                )
                 conn.set(attr, value)
-                changes.append(f"- **{attr}:** `{old}` → `{value}`")
+                # The user name, and a path that cuts to nothing, are only named.
+                changes.append(
+                    f"- {attr}: `{old}` → `{new}`"
+                    if old and new
+                    else f"- {attr} changed"
+                )
 
         if not changes:
             return "No changes specified. Provide at least one of: server, port, dbname, username, filename."

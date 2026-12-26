@@ -16,7 +16,7 @@ layers =
     hyper_engine
     action_describe
     workbook_io | dashboard_xml | action_xml | worksheet_xml
-    app | state | xml_helpers | models_common | twb_writer
+    app | state | xml_helpers | models_common | twb_writer | datasource_info
 exhaustive = True
 
 [importlinter:contract:tools-independent]
