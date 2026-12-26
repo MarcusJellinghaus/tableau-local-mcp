@@ -136,14 +136,15 @@ def _rename_dashboard_refs(root: etree._Element, old: str, new: str) -> int:
     Only the workbook's own actions change (``_workbook_actions``).
 
     Returns:
-        The number of changed references.
+        The number of actions in which a reference or the ``tsl:`` link changed.
     """
     count = 0
     for action in _workbook_actions(root):
+        changed = False
         for elem, attr in _name_refs(action, "dashboard"):
             if elem.get(attr) == old:
                 elem.set(attr, new)
-                count += 1
+                changed = True
         link = action.find("link")
         if link is not None and _link_dashboard(action) == old:
             expression = link.get("expression", "")
@@ -151,6 +152,8 @@ def _rename_dashboard_refs(root: etree._Element, old: str, new: str) -> int:
                 "expression",
                 "tsl:" + quote(new, safe="") + expression[expression.index("?") :],
             )
+            changed = True
+        if changed:
             count += 1
     return count
 

@@ -88,8 +88,12 @@ def test_dashboard_tools_strip_outer_spaces(
     run_tool: Callable[..., str], clash_workbook: Path, tool_id: str
 ) -> None:
     reply = _dashboard_tool(run_tool, tool_id, clash_workbook, " New ")
-    assert reply.startswith("✅"), reply
-    assert "**New**" in reply
+    if tool_id == "create":
+        assert reply.startswith("✅"), reply
+        assert "**New**" in reply
+    else:
+        assert reply.startswith("Renamed dashboard"), reply
+        assert "'New'" in reply
     assert " New " not in reply
 
     assert "New" in _dashboard_names(clash_workbook)
@@ -119,6 +123,6 @@ def test_rename_dashboard_to_own_name_in_another_case(
     run_tool: Callable[..., str], clash_workbook: Path
 ) -> None:
     reply = _dashboard_tool(run_tool, "rename", clash_workbook, "DASH")
-    assert reply.startswith("✅"), reply
+    assert reply.startswith("Renamed dashboard"), reply
 
     assert _dashboard_names(clash_workbook) == ["Sheet 1", "DASH", "Story 1"]

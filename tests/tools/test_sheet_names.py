@@ -462,7 +462,7 @@ def test_remove_dashboard_leaves_the_worksheet_window_alone(
     )
 
     reply = _remove_dashboard(run_tool, clash_workbook, "Sheet 1")
-    assert reply.startswith("✅"), reply
+    assert reply.startswith("Removed dashboard"), reply
 
     assert (
         etree.tostring(only_window(clash_workbook, "worksheet", "Sheet 1"))
@@ -483,7 +483,7 @@ def test_rename_dashboard_leaves_the_worksheet_window_alone(
     ]
 
     reply = _rename_dashboard(run_tool, clash_workbook, "Sheet 1", "Board")
-    assert reply.startswith("✅"), reply
+    assert reply.startswith("Renamed dashboard"), reply
 
     assert window_list(clash_workbook) == expected
     assert ("worksheet", "Sheet 1") in window_list(clash_workbook)
@@ -513,7 +513,7 @@ def test_rename_dashboard_leaves_a_window_without_class_alone(
     path = _unclassed_dash_workbook(write_twb)
 
     reply = _rename_dashboard(run_tool, path, "Dash", "Renamed")
-    assert reply.startswith("✅"), reply
+    assert reply.startswith("Renamed dashboard"), reply
 
     assert (None, "Dash") in window_list(path)
     assert ("dashboard", "Renamed") in window_list(path)
@@ -526,7 +526,7 @@ def test_remove_dashboard_leaves_a_window_without_class_alone(
     path = _unclassed_dash_workbook(write_twb)
 
     reply = _remove_dashboard(run_tool, path, "Dash")
-    assert reply.startswith("✅"), reply
+    assert reply.startswith("Removed dashboard"), reply
 
     assert (None, "Dash") in window_list(path)
     assert ("dashboard", "Dash") not in window_list(path)
@@ -540,7 +540,7 @@ def test_rename_dashboard_renames_an_action_target(
     path = target_action_workbook(write_twb, order)
 
     reply = _rename_dashboard(run_tool, path, "Sheet 1", "Board")
-    assert reply.startswith("✅"), reply
+    assert reply.startswith("Renamed dashboard"), reply
 
     action = cached_root(path).find("./actions/action")
     assert action is not None
@@ -561,7 +561,7 @@ def test_remove_dashboard_removes_an_action_with_its_target(
     path = target_action_workbook(write_twb, order)
 
     reply = _remove_dashboard(run_tool, path, "Sheet 1")
-    assert reply.startswith("✅"), reply
+    assert reply.startswith("Removed dashboard"), reply
 
     assert cached_root(path).find("./actions/action") is None
     assert ("worksheet", "Sheet 1") in window_list(path)

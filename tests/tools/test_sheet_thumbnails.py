@@ -1,4 +1,4 @@
-"""Renaming and removing a worksheet keep the preview images (``<thumbnails>``) consistent.
+"""Renaming and removing a sheet keep the preview images (``<thumbnails>``) consistent.
 
 The tools edit a copy of the cached tree, so each test reads the previews again
 after a tool call.
@@ -14,6 +14,12 @@ from lxml import etree
 
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.actions import AddActionInput, tableau_add_action
+from tableau_local_mcp.tools.dashboards import (
+    RemoveDashboardInput,
+    RenameDashboardInput,
+    tableau_remove_dashboard,
+    tableau_rename_dashboard,
+)
 from tableau_local_mcp.tools.worksheets_create import (
     DuplicateWorksheetInput,
     tableau_duplicate_worksheet,
@@ -320,3 +326,111 @@ def test_remove_reply_names_everything_removed(action_workbook: Path) -> None:
 def test_remove_reply_names_only_the_window(action_workbook: Path) -> None:
     reply = _remove(action_workbook, "Sheet 4")
     assert reply == "Removed worksheet 'Sheet 4'. Also removed: window. Not saved yet."
+
+
+def _rename_dash(path: Path, old: str, new: str) -> str:
+    params = RenameDashboardInput.model_validate(
+        {"filepath": str(path), "old_name": old, "new_name": new}
+    )
+    reply: str = asyncio.run(tableau_rename_dashboard(params))
+    assert reply.startswith("Renamed dashboard"), reply
+    return reply
+
+
+def _remove_dash(path: Path, name: str) -> str:
+    params = RemoveDashboardInput.model_validate(
+        {"filepath": str(path), "dashboard_name": name}
+    )
+    reply: str = asyncio.run(tableau_remove_dashboard(params))
+    assert reply.startswith("Removed dashboard"), reply
+    return reply
+
+
+def _name_dash_sheet_4(path: Path) -> None:
+    """Give the dashboard Dash and its window the name of the worksheet Sheet 4."""
+    root = _root(path)
+    dashboard = root.find("./dashboards/dashboard[@name='Dash']")
+    window = root.find("./windows/window[@class='dashboard'][@name='Dash']")
+    assert dashboard is not None
+    assert window is not None
+    dashboard.set("name", "Sheet 4")
+    window.set("name", "Sheet 4")
+
+
+def test_rename_dashboard_renames_preview(
+    action_workbook: Path, schema_errors: Errors
+) -> None:
+    _add_thumbnails(action_workbook, "Dash", "Sheet 1")
+    _rename_dash(action_workbook, "Dash", "Board")
+    assert _thumbnails(action_workbook) == ["Board", "Sheet 1"]
+    assert schema_errors(action_workbook) == []
+
+
+def test_remove_dashboard_deletes_preview(action_workbook: Path) -> None:
+    _add_thumbnails(action_workbook, "Dash", "Sheet 1")
+    reply = _remove_dash(action_workbook, "Dash")
+    assert _thumbnails(action_workbook) == ["Sheet 1"]
+    assert reply == (
+        "Removed dashboard 'Dash'. Also removed: window, preview image. Not saved yet."
+    )
+
+
+def test_rename_dashboard_to_same_name_changes_nothing(action_workbook: Path) -> None:
+    _add_thumbnails(action_workbook, "Dash")
+    reply = _rename_dash(action_workbook, "Dash", "Dash")
+    assert reply == "Renamed dashboard 'Dash' → 'Dash'. Not saved yet."
+    assert _thumbnails(action_workbook) == ["Dash"]
+
+
+def test_rename_dashboard_deletes_leftover_preview_of_new_name(
+    action_workbook: Path,
+) -> None:
+    _add_thumbnails(action_workbook, "Dash", "Board")
+    _thumbnail_elems(action_workbook)[1].set("height", "2")
+    _rename_dash(action_workbook, "Dash", "Board")
+    assert _thumbnails(action_workbook) == ["Board"]
+    assert _thumbnail_elems(action_workbook)[0].get("height") == "1"
+
+
+def test_rename_dashboard_keeps_preview_a_worksheet_shares(
+    action_workbook: Path,
+) -> None:
+    _name_dash_sheet_4(action_workbook)
+    _add_thumbnails(action_workbook, "Sheet 4", "Sheet 1")
+    _rename_dash(action_workbook, "Sheet 4", "Board")
+    assert _thumbnails(action_workbook) == ["Sheet 4", "Sheet 1"]
+
+
+def test_remove_dashboard_deletes_preview_a_worksheet_shares(
+    action_workbook: Path,
+) -> None:
+    _name_dash_sheet_4(action_workbook)
+    _add_thumbnails(action_workbook, "Sheet 4", "Sheet 1")
+    _remove_dash(action_workbook, "Sheet 4")
+    assert _thumbnails(action_workbook) == ["Sheet 1"]
+
+
+def test_dashboard_tools_without_thumbnails_create_none(action_workbook: Path) -> None:
+    _rename_dash(action_workbook, "Dash", "Board")
+    assert _root(action_workbook).find("thumbnails") is None
+    _remove_dash(action_workbook, "Board")
+    assert _root(action_workbook).find("thumbnails") is None
+
+
+def test_remove_dashboard_only_thumbnail_removes_thumbnails(
+    action_workbook: Path, schema_errors: Errors
+) -> None:
+    _add_thumbnails(action_workbook, "Dash")
+    _remove_dash(action_workbook, "Dash")
+    assert _root(action_workbook).find("thumbnails") is None
+    assert schema_errors(action_workbook) == []
+
+
+def test_rename_dashboard_reply_counts_actions(action_workbook: Path) -> None:
+    _add_filter(action_workbook, field_mappings={"Region": "Order Date"})
+    _add_thumbnails(action_workbook, "Dash")
+    reply = _rename_dash(action_workbook, "Dash", "Board")
+    assert reply == (
+        "Renamed dashboard 'Dash' → 'Board'. Also updated: window, preview image,"
+        " 1 action. Not saved yet."
+    )

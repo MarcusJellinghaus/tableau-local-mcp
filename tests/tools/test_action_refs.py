@@ -103,7 +103,7 @@ def _rename(path: Path, old: str, new: str) -> str:
         {"filepath": str(path), "old_name": old, "new_name": new}
     )
     reply: str = asyncio.run(tableau_rename_dashboard(params))
-    assert reply.startswith("✅"), reply
+    assert reply.startswith("Renamed dashboard"), reply
     return reply
 
 
@@ -112,7 +112,7 @@ def _remove(path: Path, name: str) -> str:
         {"filepath": str(path), "dashboard_name": name}
     )
     reply: str = asyncio.run(tableau_remove_dashboard(params))
-    assert reply.startswith("✅"), reply
+    assert reply.startswith("Removed dashboard"), reply
     return reply
 
 
@@ -174,11 +174,11 @@ def test_rename_updates_tsl_link(action_workbook: Path, schema_errors: Errors) -
     assert schema_errors(action_workbook) == []
 
 
-def test_rename_counts_action_references(action_workbook: Path) -> None:
+def test_rename_counts_changed_actions(action_workbook: Path) -> None:
     _add(action_workbook, field_mappings={"Region": "Order Date"})
     reply = _rename(action_workbook, "Dash", "Board")
-    # dashboard, window, source, target param, link
-    assert "**Updated 5 references.**" in reply
+    # source, target param and link change in one action
+    assert "1 action." in reply
 
 
 def test_rename_to_new_keeps_navigate_target(action_workbook: Path) -> None:
@@ -217,7 +217,7 @@ def test_remove_drops_action_with_dashboard_source(
     _insert(action_workbook, tag, source={"dashboard": "Dash"})
     reply = _remove(action_workbook, "Dash")
     assert _actions(action_workbook) == []
-    assert "**Removed 1 action(s).**" in reply
+    assert "1 action" in reply
     assert schema_errors(action_workbook) == []
 
 
@@ -228,7 +228,7 @@ def test_remove_drops_action_with_only_target_param(
     _insert(action_workbook, tag, target="Dash")
     reply = _remove(action_workbook, "Dash")
     assert _actions(action_workbook) == []
-    assert "**Removed 1 action(s).**" in reply
+    assert "1 action" in reply
     assert schema_errors(action_workbook) == []
 
 
@@ -238,12 +238,12 @@ def test_remove_counts_all_removed_actions(action_workbook: Path) -> None:
     _insert(action_workbook, "nav-action", target="Dash")
     reply = _remove(action_workbook, "Dash")
     assert _actions(action_workbook) == []
-    assert "**Removed 3 action(s).**" in reply
+    assert "3 actions" in reply
 
 
 def test_remove_without_actions_reports_none(action_workbook: Path) -> None:
     reply = _remove(action_workbook, "Dash")
-    assert "action(s)" not in reply
+    assert "action" not in reply
 
 
 def test_remove_new_keeps_navigate_action(
@@ -259,7 +259,7 @@ def test_remove_new_keeps_navigate_action(
     )
     reply = _remove(action_workbook, "new")
     assert _param_values(_hand(action_workbook)) == ["new"]
-    assert "action(s)" not in reply
+    assert "action" not in reply
     assert schema_errors(action_workbook) == []
 
 
@@ -285,7 +285,7 @@ def test_datasource_actions_are_untouched(action_workbook: Path) -> None:
     _rename(action_workbook, "Board", "Dash")
     reply = _remove(action_workbook, "Dash")
     assert _datasource_action(action_workbook) is not None
-    assert "action(s)" not in reply
+    assert "action" not in reply
 
 
 def _rename_ws(path: Path, old: str, new: str) -> str:

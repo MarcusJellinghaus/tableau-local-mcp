@@ -122,8 +122,8 @@ This MCP Server provides an extensive set of 79 tools, plus `tableau_query_hyper
 
 ### Dashboards & Layouts
 - `tableau_create_dashboard`: Create a new dashboard.
-- `tableau_rename_dashboard`: Rename a dashboard and update references.
-- `tableau_remove_dashboard`: Remove a dashboard from the workbook.
+- `tableau_rename_dashboard`: Rename a dashboard and update its window, preview image and actions.
+- `tableau_remove_dashboard`: Remove a dashboard with its window, device layouts, preview image and the actions that name it.
 - `tableau_modify_dashboard`: Edit dashboard layout configuration.
 - `tableau_add_dashboard_object`: Add objects (text, image, web page) to a dashboard.
 - `tableau_add_dashboard_container`: Add horizontal/vertical layout containers.

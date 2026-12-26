@@ -80,7 +80,7 @@ def test_name_of_other_dashboard_is_refused(workbook: Path) -> None:
 
 def test_own_name_is_allowed(workbook: Path) -> None:
     reply = _rename(workbook, "A", "A")
-    assert reply.startswith("✅ Renamed dashboard **A** → **A**")
+    assert reply == "Renamed dashboard 'A' → 'A'. Not saved yet."
     assert _names(workbook) == ["A", "B"]
 
 
@@ -99,7 +99,7 @@ def test_removing_last_dashboard_removes_dashboards_element(
 ) -> None:
     path = sheet_workbook(["Amount"], ["Region"])
     _create(path, "D")
-    assert _remove(path, "D").startswith("✅")
+    assert _remove(path, "D").startswith("Removed dashboard")
     assert _root(path).find("dashboards") is None
     assert schema_errors(path) == []
 
@@ -107,7 +107,7 @@ def test_removing_last_dashboard_removes_dashboards_element(
 def test_removing_one_of_two_dashboards_keeps_dashboards_element(
     workbook: Path,
 ) -> None:
-    assert _remove(workbook, "A").startswith("✅")
+    assert _remove(workbook, "A").startswith("Removed dashboard")
     assert _root(workbook).find("dashboards") is not None
     assert _names(workbook) == ["B"]
 
