@@ -52,7 +52,7 @@ def _unpack(filepath: str, stamp: FileStamp, entry: str) -> str: ...
 
 ```
 names = _extract_names(filepath); path = _check_path(filepath)
-if not names: (a .hyper file) error if extract_name is not None, else return path
+if not names: (a .hyper file) if extract_name is not None: raise ValueError(f"extract_name applies only to a .twbx; '{base}' is a .hyper file"); else return path
 if extract_name is None and len(names) > 1: raise ValueError(f"'{base}' holds {n} extracts; set extract_name to one of: " + labels of all names)
 if extract_name is not None and extract_name not in names: raise ValueError(f"No extract named '{extract_name}' in '{base}'. Available: " + labels of all names)
 return _unpack(path, _file_stamp(path), extract_name or names[0])
@@ -89,12 +89,8 @@ This replaces "A replaced extract is deleted at once".
 
 ## TESTS
 
-`tests/conftest.py`: add two factory fixtures.
+`tests/conftest.py`: add a factory fixture.
 
-- `make_hyper(name, table, column, values) -> Path` writes `tmp_path/hypers/<name>` with the
-  table `"Extract".<table>` and one INTEGER column holding `values`. With `table=None`, the file
-  has no table. The column is created with `CREATE SCHEMA "Extract"` and `CREATE TABLE`. Step 1
-  does not use `make_hyper` yet; it is added here so that steps 2 and 3 share one builder.
 - `make_twbx(path, entries: dict[str, bytes], twb: str | None = "<workbook />") -> Path` writes a
   zip that holds `<stem>.twb` with `twb` (no `.twb` entry when `twb is None`), followed by the
   entries in order.
@@ -108,10 +104,14 @@ This replaces "A replaced extract is deleted at once".
   entries such as `b"A"`, and start no Hyper:
   - a `.twbx` with two entries and no name: the `ValueError` lists both names with their
     captions. The `.twb` maps `Data\Extracts\a.hyper` (backslash) to "Orders", and maps
-    `Data/Extracts/b.hyper` to "People" and to "People copy";
-  - each name chosen: the returned file holds that entry's bytes;
+    `Data/Extracts/b.hyper` to "People" and to "People copy". Nothing was unpacked: the
+    workbook has no entry in `context.hyper_extracts`, or its entry map is empty;
+  - each name chosen: the returned file holds that entry's bytes. After resolving one name,
+    the other entry is not in `context.hyper_extracts[key][2]`, and the workbook folder holds
+    no file of it;
   - an unknown name, both with two extracts and with one: the error lists the available names;
-  - a `.hyper` file with `extract_name`: error;
+  - a `.hyper` file with `extract_name`: the `ValueError` above ("extract_name applies only to
+    a .twbx; …");
   - the `.twb` is unreadable (`"<workbook"`) or missing (`twb=None`): `_datasource_labels`
     returns `{}`, and the error lists names without captions;
   - names that clean to the same file, parametrized over `("../a.hyper", "a.hyper")` and

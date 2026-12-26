@@ -4,12 +4,14 @@
 
 > Read `pr_info/steps/summary.md`, then implement `pr_info/steps/step_2.md`. Step 1 is done:
 > `_extract_names`, `_datasource_labels`, `_extract_label` and
-> `_resolve_hyper_path(filepath, extract_name)` exist in `hyper_engine.py`. Write the tests
+> `_resolve_hyper_path(filepath, extract_name)` exist in `hyper_engine.py`, and `make_twbx` in
+> `tests/conftest.py`. Write the tests
 > first, then the code, and make all checks pass. Produce one commit.
 
 ## WHERE
 
 - `src/tableau_local_mcp/tools/hyper.py`
+- `tests/conftest.py`
 - `tests/tools/test_hyper.py`
 - `tests/test_mcp_client.py`, only if the size test fails
 
@@ -49,6 +51,11 @@ with _get_hyper_process() as hyper: for heading, path in files:
 total == 0 -> "No tables found in this Hyper file."; otherwise today's "**Total:**" line and hint
 ```
 
+Before writing the "names that entry" test, confirm with a scratch probe
+(`.scratch/test_probe_114.py`) that opening non-Hyper bytes with `Connection` raises
+`HyperException`. If it raises another exception type, catch that type too, so the error still
+names the entry. Delete the probe afterwards.
+
 ## DATA
 
 Reply with two extracts (the last line is the hint, as today):
@@ -73,7 +80,13 @@ lines, not on the blank lines.
 
 ## TESTS
 
-`tests/tools/test_hyper.py`, built with `make_hyper` and `make_twbx` from step 1:
+`tests/conftest.py`: add a factory fixture, shared with step 3.
+
+- `make_hyper(name, table, column, values) -> Path` writes `tmp_path/hypers/<name>` with the
+  table `"Extract".<table>` and one INTEGER column holding `values`. With `table=None`, the file
+  has no table. The column is created with `CREATE SCHEMA "Extract"` and `CREATE TABLE`.
+
+`tests/tools/test_hyper.py`, built with `make_hyper` and `make_twbx` (step 1):
 
 - One extract, reply unchanged: run the list on `rich_twbx_path` and on `credit_limit_hyper`
   and compare each reply with a literal. Capture both literals on the unchanged code, before
