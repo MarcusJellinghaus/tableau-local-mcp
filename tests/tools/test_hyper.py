@@ -1,8 +1,11 @@
 """tableau_query_hyper refuses SQL that could reach files other than the queried one.
 
 The other Hyper tools name tableau_query_hyper in their replies only while it is registered.
+The query reply takes its header names from the query result, not from the SQL text.
+Its cells show numbers without thousands separators and booleans as true / false.
 """
 
+import shutil
 from collections.abc import Callable
 from pathlib import Path
 
@@ -14,6 +17,7 @@ from tableau_local_mcp.tools.hyper import (
     HyperFileInput,
     HyperQueryInput,
     HyperTableInput,
+    _format_cell,
     tableau_describe_hyper_table,
     tableau_list_hyper_tables,
     tableau_query_hyper,
@@ -24,6 +28,8 @@ COPY_TO = "COPY (SELECT 1 AS a) TO '{dir}/c.csv' WITH (FORMAT => 'csv')"
 NOT_SELECT = "SELECT or WITH"
 EXTERNAL = "'external'"
 ESCAPE = "Unicode escape"
+SAMPLE = Path(__file__).parents[1] / "sample_workbooks" / "basic" / "demo.twbx"
+TABLE = '"Extract"."Extract"'
 
 
 @pytest.fixture
@@ -172,7 +178,65 @@ def test_large_sort_still_works(
         sql="SELECT x FROM generate_series(1, 100000) AS s(x) ORDER BY x DESC",
         limit=1,
     )
-    assert "100,000" in reply, reply
+    assert "| 100000 |" in reply, reply
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        (2025, "2025"),
+        (1234567, "1234567"),
+        (2025.0, "2025.00"),
+        (True, "true"),
+        (False, "false"),
+        (None, "NULL"),
+        ("x" * 60, "x" * 50 + "..."),
+    ],
+)
+def test_format_cell(value: object, expected: str) -> None:
+    """Numbers have no thousands separators, so a year or an id reads as written."""
+    assert _format_cell(value) == expected
+
+
+@pytest.mark.parametrize(
+    ("sql", "header"),
+    [
+        (
+            'WITH t AS (SELECT "Region", SUM("Amount") AS total FROM {table} '
+            'GROUP BY "Region") SELECT "Region" AS r, total AS s FROM t',
+            "| r | s |",
+        ),
+        (
+            'WITH t AS (SELECT "Region", "Amount" FROM {table}) SELECT COUNT(*) AS n FROM t',
+            "| n |",
+        ),
+        (
+            'SELECT EXTRACT(YEAR FROM "Order Date") AS yr, SUM("Amount") AS total '
+            "FROM {table} GROUP BY 1",
+            "| yr | total |",
+        ),
+        (
+            'SELECT "Region" AS from_region, "Amount" AS a FROM {table}',
+            "| from_region | a |",
+        ),
+        ('SELECT DISTINCT "Region", "Product" FROM {table}', "| Region | Product |"),
+        ('SELECT "Region" r, "Amount" amt FROM {table}', "| r | amt |"),
+        ("SELECT * FROM {table}", "| Order Date | Region | Product | Amount |"),
+    ],
+)
+def test_header_names_come_from_the_result(
+    sql: str, header: str, tmp_path: Path, run_tool: Callable[..., str]
+) -> None:
+    """The header line holds the names Hyper reports for the result columns."""
+    workbook = tmp_path / "demo.twbx"
+    shutil.copyfile(SAMPLE, workbook)
+    reply = run_tool(
+        tableau_query_hyper,
+        HyperQueryInput,
+        filepath=str(workbook),
+        sql=sql.format(table=TABLE),
+    )
+    assert header in reply.splitlines(), reply
 
 
 def test_failed_hyper_start_returns_error(
