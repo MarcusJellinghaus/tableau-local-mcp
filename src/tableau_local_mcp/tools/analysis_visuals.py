@@ -491,10 +491,11 @@ async def tableau_analyze_visuals(params: AnalyzeVisualsInput) -> str:
 
     if not ws_name and not db_name:
         analysis["worksheets"] = [_analyze_worksheet(ws) for ws in sel_ws]
-        analysis["dashboards"] = [
-            _format_dashboard_overview(_read_dashboard(root, db)) for db in sel_db
-        ]
-        analysis["overview"] = bool(sel_db)
+        if sel_db:
+            analysis["dashboards"] = [
+                _format_dashboard_overview(_read_dashboard(root, db)) for db in sel_db
+            ]
+            analysis["overview"] = True
         analysis["actions"] = _analyze_actions(root)
     else:
         if ws_name:

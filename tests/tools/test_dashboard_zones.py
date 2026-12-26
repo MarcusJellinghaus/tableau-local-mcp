@@ -293,6 +293,19 @@ def test_no_name_shows_overview_lines_and_actions(
     assert "zones id kind name" not in reply
 
 
+def test_no_name_without_dashboards_has_no_dashboards_section(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    no_dashboards = re.sub(r"\s*<dashboards>.*</dashboards>", "", _TWB, flags=re.S)
+    path = write_twb(no_dashboards)
+
+    reply = _analyze(run_tool, path)
+
+    assert "## Worksheets (1)" in reply, reply
+    assert "## Dashboards" not in reply
+    assert "dashboard_name" not in reply
+
+
 def test_story_name_shows_its_own_zone_block(
     zones_workbook: Path, run_tool: Callable[..., str]
 ) -> None:
