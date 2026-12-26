@@ -26,10 +26,17 @@ from tableau_local_mcp.tools.annotations import (
     tableau_add_reference_line,
 )
 from tableau_local_mcp.tools.encodings import AddEncodingInput, tableau_add_encoding
+from tableau_local_mcp.tools.filters_datasource import (
+    AddDatasourceFilterInput,
+    tableau_add_datasource_filter,
+)
 from tableau_local_mcp.tools.filters_worksheet import (
+    AddRelativeDateFilterInput,
     AddWorksheetFilterInput,
+    tableau_add_relative_date_filter,
     tableau_add_worksheet_filter,
 )
+from tableau_local_mcp.tools.sorts import AddSortInput, tableau_add_sort
 from tableau_local_mcp.tools.worksheets_combo import (
     CreateComboChartInput,
     tableau_create_combo_chart,
@@ -435,4 +442,92 @@ def test_refused_action_mapping_changes_nothing(
     before = etree.tostring(_parse_workbook(str(path)))
     with pytest.raises(ToolFailure, match=message):
         _add_action(path, mappings)
+    assert etree.tostring(_cached(path)) == before
+
+
+def _sheet_1_view(path: Path) -> etree._Element:
+    view = _sheet(_cached(path), "Sheet 1").find("table/view")
+    assert view is not None
+    return view
+
+
+def _add_sort(path: Path, **fields: Any) -> None:
+    params = AddSortInput.model_validate(
+        {"filepath": str(path), "worksheet_name": "Sheet 1", **fields}
+    )
+    asyncio.run(tableau_add_sort(params))
+
+
+def _add_relative_date_filter(path: Path, field_name: str) -> None:
+    params = AddRelativeDateFilterInput.model_validate(
+        {
+            "filepath": str(path),
+            "worksheet_name": "Sheet 1",
+            "field_name": field_name,
+            "period_type": "months",
+            "range_type": "current",
+        }
+    )
+    asyncio.run(tableau_add_relative_date_filter(params))
+
+
+def _add_datasource_filter(path: Path, field_name: str) -> None:
+    params = AddDatasourceFilterInput.model_validate(
+        {
+            "filepath": str(path),
+            "datasource_name": "federated.a",
+            "field_name": field_name,
+            "min_value": "1",
+        }
+    )
+    asyncio.run(tableau_add_datasource_filter(params))
+
+
+def test_natural_sort_on_name_with_bracket(tmp_path: Path) -> None:
+    path = _workbook(tmp_path, "wb")
+    _add_sort(path, field_name="Size [cm]", sort_type="natural")
+    view = _sheet_1_view(path)
+    sort = view.find("natural-sort")
+    assert sort is not None
+    assert sort.get("column") == "[federated.a].[sum:Size [cm]]:qk]"
+    assert "[sum:Size [cm]]:qk]" in _instances(_sheet(_cached(path), "Sheet 1"))
+
+
+def test_field_sort_by_name_with_bracket(tmp_path: Path) -> None:
+    path = _workbook(tmp_path, "wb")
+    _add_sort(path, field_name="Region", sort_type="field", sort_by_field="Size [cm]")
+    sort = _sheet_1_view(path).find("computed-sort")
+    assert sort is not None
+    assert sort.get("using") == "[federated.a].[sum:Size [cm]]:qk]"
+    assert "[sum:Size [cm]]:qk]" in _instances(_sheet(_cached(path), "Sheet 1"))
+
+
+def test_relative_date_filter_on_name_with_bracket(tmp_path: Path) -> None:
+    path = _workbook(tmp_path, "wb")
+    _add_relative_date_filter(path, "Due [x]")
+    filt = _sheet_1_view(path).find("filter[@class='relative-date']")
+    assert filt is not None
+    assert filt.get("column") == "[federated.a].[none:Due [x]]:qk]"
+    assert "[none:Due [x]]:qk]" in _instances(_sheet(_cached(path), "Sheet 1"))
+
+
+@pytest.mark.parametrize(
+    "add",
+    [
+        lambda path, text: _add_sort(path, field_name=text),
+        _add_relative_date_filter,
+        _add_datasource_filter,
+    ],
+    ids=["sort", "relative-date-filter", "datasource-filter"],
+)
+def test_long_form_is_not_found_where_refused(
+    tmp_path: Path, add: Callable[[Path, str], None]
+) -> None:
+    """These tools look up a plain field only, so the long form is their not-found error."""
+    path = _workbook(tmp_path, "wb")
+    before = etree.tostring(_parse_workbook(str(path)))
+    with pytest.raises(
+        ToolFailure, match=r"^Field '\[federated\.a\]\.\[Amount\]' not found"
+    ):
+        add(path, "[federated.a].[Amount]")
     assert etree.tostring(_cached(path)) == before

@@ -17,10 +17,10 @@ from tableau_local_mcp.worksheet_xml import (
     _show_filter_box,
 )
 from tableau_local_mcp.xml_helpers import (
+    _field_info,
     _find_column_in_ds,
     _find_ws_datasource,
     _ref_matches_field,
-    _resolve_field_full,
 )
 from tableau_local_mcp.xml_order import (
     _VIEW_PRECEDING,
@@ -551,10 +551,7 @@ async def tableau_add_relative_date_filter(params: AddRelativeDateFilterInput) -
             f"Field '{params.field_name}' is not a date or datetime field."
         )
 
-    col_name = col.get("name", "").strip("[]")
-    info = _resolve_field_full(f"none:{col_name}:qk", ds, ds_name)
-    if info is None:
-        raise ToolFailure(f"Field '{params.field_name}' not found.")
+    info = _field_info(col, ds_name, ("none",), "qk")
     qualified = str(info["qualified_ref"])
 
     # Offsets relative to the current period (0)
