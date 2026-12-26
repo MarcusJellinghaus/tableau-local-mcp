@@ -2,6 +2,7 @@
 
 ``[federated.a].[sum:Amount:qk]`` writes what ``sum:Amount:qk`` writes when it names the
 tool's datasource; another or an unknown datasource is an error that changes nothing.
+An action's field mappings follow the same rule, with one datasource per side.
 """
 
 import asyncio
@@ -10,6 +11,7 @@ from collections.abc import Callable, Coroutine
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 import pytest
 from lxml import etree
@@ -18,6 +20,7 @@ from pydantic import BaseModel
 from two_datasources import TWO_DATASOURCES_TWB
 
 from tableau_local_mcp import state
+from tableau_local_mcp.tools.actions import AddActionInput, tableau_add_action
 from tableau_local_mcp.tools.annotations import (
     AddReferenceLineInput,
     tableau_add_reference_line,
@@ -343,3 +346,93 @@ def test_create_worksheet_with_object_id_column(tmp_path: Path, form: str) -> No
     assert _rows(ws) == f"[{ds_name}].{instance}"
     names = {str(ci.get("name")) for ci in ws.iter("column-instance")}
     assert instance in names
+
+
+def _add_action(path: Path, mappings: dict[str, str]) -> etree._Element:
+    """Add a filter action from Sheet 1 (Sales) to Sheet 2 (Plan) on ``Dash``.
+
+    Returns:
+        The new ``<action>``.
+    """
+    params = AddActionInput.model_validate(
+        {
+            "filepath": str(path),
+            "dashboard_name": "Dash",
+            "action_name": "A",
+            "action_type": "filter",
+            "source_worksheets": ["Sheet 1"],
+            "target_worksheets": ["Sheet 2"],
+            "field_mappings": mappings,
+        }
+    )
+    asyncio.run(tableau_add_action(params))
+    action = _cached(path).find("actions/action")
+    assert action is not None
+    return action
+
+
+def _field_captions(action: etree._Element) -> str:
+    param = action.find("command/param[@name='field-captions']")
+    assert param is not None
+    return str(param.get("value"))
+
+
+def test_action_mapping_writes_each_side_with_its_datasource(tmp_path: Path) -> None:
+    path = _workbook(tmp_path, "wb")
+    action = _add_action(
+        path, {"[federated.a].[none:Region:nk]": "[federated.b].[Amount]"}
+    )
+    link = action.find("link")
+    assert link is not None
+    target = quote("[federated.b].[sum:Amount:qk]", safe="")
+    assert link.get("expression") == (
+        f"tsl:Dash?{target}~s0=<[federated.a].[none:Region:nk]~na>"
+    )
+
+
+def test_action_field_captions_are_the_source_captions(tmp_path: Path) -> None:
+    path = _workbook(tmp_path, "wb")
+    action = _add_action(
+        path,
+        {"[federated.a].[none:Region:nk]": "Amount", "[Calculation_9]": "Amount"},
+    )
+    assert _field_captions(action) == "Region,Cost"
+
+
+@pytest.mark.parametrize(
+    ("mappings", "message"),
+    [
+        (
+            {"[federated.b].[Amount]": "Amount"},
+            r"^\[federated\.b\]\.\[Amount\] belongs to 'Plan', not 'Sales'\.$",
+        ),
+        (
+            {"Region": "[federated.a].[Amount]"},
+            r"^\[federated\.a\]\.\[Amount\] belongs to 'Sales', not 'Plan'\.$",
+        ),
+        (
+            {"[nope].[Region]": "Amount"},
+            r"^Unknown datasource \[nope\] in \[nope\]\.\[Region\]\.$",
+        ),
+        (
+            {"Region": "[nope].[Amount]"},
+            r"^Unknown datasource \[nope\] in \[nope\]\.\[Amount\]\.$",
+        ),
+        (
+            {"foo:Amount:qk": "Amount"},
+            r"^Field 'foo:Amount:qk' has the unknown prefix 'foo'\.",
+        ),
+        (
+            {"Region": "foo:Amount:qk"},
+            r"^Field 'foo:Amount:qk' has the unknown prefix 'foo'\.",
+        ),
+    ],
+)
+def test_refused_action_mapping_changes_nothing(
+    tmp_path: Path, mappings: dict[str, str], message: str
+) -> None:
+    path = _workbook(tmp_path, "wb")
+    before = etree.tostring(_parse_workbook(str(path)))
+    with pytest.raises(ToolFailure, match=message):
+        _add_action(path, mappings)
+    assert etree.tostring(_cached(path)) == before

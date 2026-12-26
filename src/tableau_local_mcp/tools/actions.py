@@ -21,13 +21,13 @@ from tableau_local_mcp.action_xml import (
     _workbook_actions,
 )
 from tableau_local_mcp.app import mcp
+from tableau_local_mcp.field_refs import _resolve_sheet_field
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.workbook_io import (
     _parse_workbook,
     _parse_workbook_for_edit,
     _store_workbook,
 )
-from tableau_local_mcp.xml_helpers import _resolve_field_full
 
 
 class AddActionInput(BaseModel):
@@ -170,19 +170,22 @@ def _mapping_pairs(
     field_mappings: dict[Any, Any],
     sources: list[str],
     targets: list[str],
-) -> list[tuple[str, str]]:
+) -> tuple[list[tuple[str, str]], list[str]]:
     """Resolve field mappings to (source, target) qualified refs.
 
     Source fields are looked up in the datasource of the source sheets, target
-    fields in that of the target sheets.
+    fields in that of the target sheets. A field may name its datasource, as in
+    ``[federated.a].[none:Region:nk]``; it must be the one of its side.
 
     Returns:
-        The pairs in input order.
+        (the pairs, the source fields' captions — their name when they have none),
+        both in input order.
 
     Raises:
-        ToolFailure: If a key or value is no string or a field is unknown; the
-            message says why. `_side_datasource` raises it for sheets of one side
-            on different datasources.
+        ToolFailure: If a key or value is no string, a field is unknown, names an
+            unknown or the other datasource, or has an unknown prefix; the message
+            says why. `_side_datasource` raises it for sheets of one side on
+            different datasources.
     """
     for key, value in field_mappings.items():
         if not isinstance(key, str) or not isinstance(value, str):
@@ -193,19 +196,21 @@ def _mapping_pairs(
     src_ds, src_name = _side_datasource(root, sources)
     tgt_ds, tgt_name = _side_datasource(root, targets)
     pairs: list[tuple[str, str]] = []
+    captions: list[str] = []
     for source_field, target_field in field_mappings.items():
-        source = _resolve_field_full(source_field, src_ds, src_name)
+        source = _resolve_sheet_field(root, source_field, src_ds, ds_param=False)
         if source is None:
             raise ToolFailure(
                 f"Field '{source_field}' not found in datasource '{src_name}'."
             )
-        target = _resolve_field_full(target_field, tgt_ds, tgt_name)
+        target = _resolve_sheet_field(root, target_field, tgt_ds, ds_param=False)
         if target is None:
             raise ToolFailure(
                 f"Field '{target_field}' not found in datasource '{tgt_name}'."
             )
         pairs.append((source["qualified_ref"], target["qualified_ref"]))
-    return pairs
+        captions.append(source["column_elem"].get("caption") or source["internal_name"])
+    return pairs, captions
 
 
 @mcp.tool(
@@ -298,8 +303,9 @@ async def tableau_add_action(params: AddActionInput) -> str:
         raise ToolFailure(f"An action named '{params.action_name}' already exists.")
 
     pairs: list[tuple[str, str]] = []
+    captions: list[str] = []
     if params.field_mappings:
-        pairs = _mapping_pairs(
+        pairs, captions = _mapping_pairs(
             root, params.field_mappings, source_ws_actual, target_ws_actual
         )
 
@@ -322,7 +328,7 @@ async def tableau_add_action(params: AddActionInput) -> str:
             "tsc:tsl-filter" if params.action_type == "filter" else "tsc:brush",
             db_name_actual,
             exclude,
-            list(params.field_mappings or {}) or None,
+            captions or None,
         )
     internal_name = action.get("name", "")
 
