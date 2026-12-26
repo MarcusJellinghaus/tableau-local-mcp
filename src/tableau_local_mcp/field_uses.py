@@ -24,6 +24,7 @@ from tableau_local_mcp.field_reading import (
     _chains,
     _field_names,
     _instance_columns,
+    _is_relation,
     _resolve_chain,
 )
 from tableau_local_mcp.field_refs import _stored_parts
@@ -64,9 +65,9 @@ _PLACEHOLDER_RE = re.compile(r"<([^<>\[\]]+)>")
 _MULTIPLE_VALUES = "[Multiple Values]"
 _MEASURE_NAMES = "[:Measure Names]"
 
-# Subtrees that hold no use: table details, preview images, window state; of a
-# <connection> only the parameters in its custom SQL are read
-_SKIPPED = frozenset({"relation", "metadata-records", "thumbnails", "windows"})
+# Subtrees that hold no use: metadata records, preview images, window state. Of a
+# <connection> or a relation only the parameters in custom SQL are read
+_SKIPPED = frozenset({"metadata-records", "thumbnails", "windows"})
 
 # Owner kinds whose element's own name attribute is no reference
 _NAMED_OWNERS = frozenset(
@@ -258,7 +259,7 @@ class _Scanner:
             return
         if elem in self.members:
             return
-        if elem.tag == "connection":
+        if elem.tag == "connection" or _is_relation(elem.tag):
             self._custom_sql(elem, ctx)
             return
         parent = elem.getparent()
@@ -450,13 +451,17 @@ class _Scanner:
             if caption:
                 self.refs.append(_Ref(None, caption, "both", use, ctx.field))
 
-    def _custom_sql(self, connection: etree._Element, ctx: _Ctx) -> None:
-        """Record the parameters a connection's custom SQL names.
+    def _custom_sql(self, subtree: etree._Element, ctx: _Ctx) -> None:
+        """Record the parameters the custom SQL of a connection or relation names.
 
-        Every other chain of the SQL names a database table or column, no field.
+        Custom SQL is the text of a ``type='text'`` relation, plain or prefixed, in a
+        ``<connection>`` or in the object graph. Every other chain of the SQL names a
+        database table or column, no field.
         """
         use = _Use("use", ctx.kind, ctx.name, "custom SQL")
-        for relation in connection.iter("relation"):
+        for relation in subtree.iter():
+            if not isinstance(relation.tag, str) or not _is_relation(relation.tag):
+                continue
             if relation.get("type") == "text" and relation.text:
                 chains = _chains(relation.text, formula=False)
                 params = [c for c in chains if c.startswith(f"[{_PARAMETERS}].")]
@@ -526,12 +531,18 @@ def _indirect(
 
     The walk follows the scanned references from each field that uses the target to the
     fields that use it in turn, each field once, so a cycle ends. A place outside the
-    datasource fields that uses a reached field is an indirect use of the target.
+    datasource fields that uses a reached field is an indirect use of the target. A
+    parameter is not followed: it takes only its list of values from the field it is
+    bound to (``source-field``), so the places that show it don't use that field.
 
     Returns:
         The indirect uses in walk order, ``via`` the caption of the reached field.
     """
-    queue = [r.field for r in start if r.use.role == "use" and r.field is not None]
+
+    def passes_on(ref: _Ref) -> bool:
+        return ref.use.role == "use" and ref.use.kind != "parameter"
+
+    queue = [r.field for r in start if r.field is not None and passes_on(r)]
     seen = {target, *queue}
     found: list[_Use] = []
     while queue:
@@ -547,7 +558,7 @@ def _indirect(
                 continue
             if ref.field is None:
                 found.append(replace(ref.use, direct=False, via=field.caption))
-            elif ref.field not in seen:
+            elif passes_on(ref) and ref.field not in seen:
                 seen.add(ref.field)
                 queue.append(ref.field)
     return found

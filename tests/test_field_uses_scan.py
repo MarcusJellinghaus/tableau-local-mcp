@@ -4,6 +4,7 @@ import html
 import shutil
 from pathlib import Path
 
+import pytest
 from llm_test_setups import SAMPLE, _edit
 from lxml import etree
 from workbook_check import read_twb
@@ -445,15 +446,25 @@ def test_caption_references_in_actions() -> None:
     assert _uses(root) == [("use", "action", "Mark", "highlight action")]
 
 
-def test_custom_sql_keeps_only_parameters() -> None:
-    root = _book(
-        ds=(
-            "<connection class='federated'>"
-            "<relation name='Custom SQL Query' type='text'>SELECT [Amount] FROM "
-            "[dbo].[Orders] WHERE [Region] = &lt;[Parameters].[Parameter 1]&gt;"
-            "</relation></connection>"
-        )
-    )
+_SQL = (
+    "name='Custom SQL Query' type='text'>SELECT [Amount] FROM "
+    "[dbo].[Orders] WHERE [Region] = &lt;[Parameters].[Parameter 1]&gt;"
+)
+_PREFIXED = "_.fcp.ObjectModelEncapsulateLegacy.true...relation"
+
+
+@pytest.mark.parametrize(
+    "ds",
+    [
+        f"<connection class='federated'><relation {_SQL}</relation></connection>",
+        f"<connection class='federated'><{_PREFIXED} {_SQL}</{_PREFIXED}></connection>",
+        "<object-graph><objects><object caption='Q' id='Q_1'><properties context=''>"
+        f"<relation {_SQL}</relation></properties></object></objects></object-graph>",
+    ],
+    ids=["connection", "prefixed_tag", "object_graph"],
+)
+def test_custom_sql_keeps_only_parameters(ds: str) -> None:
+    root = _book(ds=ds)
     assert _uses(root, "[Parameter 1]", "Parameters") == [
         ("use", "datasource", "Sales", "custom SQL")
     ]

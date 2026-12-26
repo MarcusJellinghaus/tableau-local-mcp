@@ -24,10 +24,11 @@ def _sheet(name: str, rows: str) -> str:
     )
 
 
-def _book(ds: str, sheets: str) -> etree._Element:
+def _book(ds: str, sheets: str, params: str = "") -> etree._Element:
     xml = f"""
 <workbook xmlns:user='http://www.tableausoftware.com/xml/user'>
   <datasources>
+    <datasource name='Parameters'>{params}</datasource>
     <datasource caption='Sales' name='federated.x'>
       <column datatype='real' name='[Amount]' role='measure' type='quantitative' />
       <column datatype='string' name='[Category]' role='dimension' type='nominal' />
@@ -117,3 +118,25 @@ def test_direct_and_indirect_use_kept() -> None:
         ("sheet", "S", "rows", False, "Net"),
         ("sheet", "T", "rows", False, "Net"),
     ]
+
+
+def test_parameter_bound_to_field_is_not_followed() -> None:
+    root = _book(
+        _formula("Net", "[Amount] * 0.8"),
+        _sheet("P", "[Parameters].[Parameter 1]")
+        + _sheet("Q", "[Parameters].[Parameter 2]")
+        + _sheet("N", "[federated.x].[sum:Net:qk]"),
+        params=(
+            "<column caption='Pick' datatype='string' name='[Parameter 1]' "
+            "param-domain-type='list' role='measure' "
+            "source-field='[federated.x].[Category]' type='nominal' "
+            "value='&quot;A&quot;' />"
+            "<column caption='Pick Net' datatype='real' name='[Parameter 2]' "
+            "param-domain-type='list' role='measure' "
+            "source-field='[federated.x].[Net]' type='quantitative' value='1.0' />"
+        ),
+    )
+    assert _uses(root, "[Category]") == [
+        ("parameter", "Pick", "parameter values", True, ""),
+    ]
+    assert _indirect(root) == [("sheet N", "Net")]

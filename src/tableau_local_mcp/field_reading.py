@@ -25,6 +25,15 @@ from tableau_local_mcp.formula_text import (
 from tableau_local_mcp.xml_order import _SORT_TAGS
 
 
+def _is_relation(tag: str) -> bool:
+    """Tell whether a tag is a relation, plain or prefixed (``_.fcp.X.true...relation``).
+
+    Returns:
+        True for ``relation`` and any tag ending in ``.relation``.
+    """
+    return tag == "relation" or tag.endswith(".relation")
+
+
 def _chains(text: str, *, formula: bool) -> list[str]:
     """Return the reference chains a text holds, as written.
 
