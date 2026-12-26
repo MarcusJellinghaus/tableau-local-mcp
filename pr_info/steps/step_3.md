@@ -17,6 +17,8 @@
 - `src/tableau_local_mcp/tools/filters_worksheet.py`: three call sites.
 - `tests/tools/test_filter_box.py`: more tests.
 - `tests/schema_cases/cases_filters.py`: one more case.
+- `docs/architecture/architecture.md`: the `worksheet_xml.py` bullet also names showing and
+  removing a filter's filter box (card and `<slices>` entry).
 
 ## WHAT
 
@@ -56,7 +58,10 @@ _remove_filter_box(root, params.worksheet_name, parent, filt.get("column", ""))
 ## ALGORITHM
 
 ```
-win = _worksheet_window(root, ws_name); cards = win.find("cards")
+# lookup only, never creates a window (not _worksheet_window)
+win = next((w for w in root.findall("./windows/window[@class='worksheet']")
+            if w.get("name") == ws_name), None)
+cards = win.find("cards") if win is not None else None
 if cards is not None: _remove_cards(_find_cards(cards, "filter", column))
 slices = view.find("slices")
 if slices is not None:
@@ -65,6 +70,11 @@ if slices is not None:
 ```
 
 ## DATA
+
+`_remove_filter_box` matches the window by class and name and never creates one: creating a
+window is allowed only on the add path (issue Decision 9). Without a window it skips the card
+cleanup and still cleans `<slices>`. This covers removing include, exclude and range filters and a
+relative date filter replacing an `:ok` filter on a sheet without a window.
 
 `_remove_same_field_filters` returns the removed filters' `column` values, possibly with
 duplicates and possibly empty. `_remove_filter_box` returns `None`; it doesn't fail when nothing
@@ -89,6 +99,9 @@ Where a test needs a second filter box, put `all` on Region and on Order Date of
 5. `all` on Order Date (reference `...[none:Order Date:ok]`), then `tableau_add_relative_date_filter`
    on Order Date (`...[none:Order Date:qk]`): the `:ok` card and slice entry are gone, `<slices>`
    is removed, and no card for `:qk` is written.
+6. A sheet without a window (remove Sheet 1's `<window>` from the text): add an `include` filter
+   on Region, then `tableau_remove_worksheet_filter` on Region. Afterwards the workbook has no
+   `window[@class='worksheet'][@name='Sheet 1']`, so no new window or tab.
 
 Schema case in `tests/schema_cases/cases_filters.py`:
 
@@ -98,7 +111,7 @@ Schema case in `tests/schema_cases/cases_filters.py`:
   that an empty `<slices>` is not left behind.
 
 Also check that `tests/tools/test_filters_worksheet.py` and
-`tests/tools/test_filters_worksheet_failures.py` still pass. The remove tool now creates a
-missing window through `_worksheet_window`, and their fixtures have no windows.
+`tests/tools/test_filters_worksheet_failures.py` still pass; their fixtures have no windows, and
+removing or replacing a filter must not add one.
 
 Slow or integration tests: none.

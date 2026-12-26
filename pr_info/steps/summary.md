@@ -65,9 +65,10 @@ Design decisions (KISS):
 - **`<slices>` placement:** directly before `<aggregation>`, else appended at the end of the
   view. The schema requires `<aggregation>`, so no new order tuple is needed. `_VIEW_PRECEDING`
   is not used for it, because it stops before `single-value-per-nest-shelf-sorts`.
-- **Window:** both helpers get the window through `_worksheet_window`. It matches by class and
-  name and creates a missing window, as `tableau_set_legend` does. A window without `<cards>`
-  gets a `<cards>` as its first child.
+- **Window:** `_show_filter_box` gets the window through `_worksheet_window`. It matches by
+  class and name and creates a missing window, as `tableau_set_legend` does. A window without
+  `<cards>` gets a `<cards>` as its first child. `_remove_filter_box` only looks the window up
+  by class and name and never creates one; without a window it skips the card cleanup.
 - **Which filters:** only `mode: "all"` shows a box. Include, exclude, quantitative and relative
   date filters never do. There is no new parameter.
 - **Replacing:** the same reference keeps its card and slice entry, also when `include` or
@@ -89,7 +90,7 @@ Design decisions (KISS):
 | `src/tableau_local_mcp/worksheet_xml.py` | gets the card helpers, `_remove_same_field_filters` and the filter box helpers |
 | `src/tableau_local_mcp/tools/encodings.py` | drops the three legend helpers; imports the shared ones |
 | `src/tableau_local_mcp/tools/filters_worksheet.py` | drops `_remove_same_field_filters`; shows or removes the filter box; wording |
-| `docs/architecture/architecture.md` | `worksheet_xml.py` entry lists card and filter box helpers |
+| `docs/architecture/architecture.md` | `worksheet_xml.py` entry lists card helpers (step 1) and filter box helpers (step 3) |
 | `tests/schema_cases/cases_filters.py` | schema cases for `mode: "all"`, `all` next to a shelf sort, and removing that filter |
 
 ### Created

@@ -52,9 +52,13 @@ Wording in `filters_worksheet.py`:
 
 ```
 win = _worksheet_window(root, ws_name)            # creates a missing window
-cards = win.find("cards") or new <cards> inserted at index 0 of win
+cards = win.find("cards")
+if cards is None: cards = new <cards> inserted at index 0 of win
 if not _find_cards(cards, "filter", column): _add_right_card(cards, "filter", column)
-slices = view.find("slices") or new <slices>: before <aggregation> if present, else appended to view
+slices = view.find("slices")
+if slices is None: slices = new <slices>, before <aggregation> if present, else appended to view
+# explicit `is None`: an lxml element without children is falsy, so `or` would duplicate
+# an existing empty <cards/> or <slices/>
 if column not in [c.text for c in slices.findall("column")]: append <column>column</column>
 ```
 
