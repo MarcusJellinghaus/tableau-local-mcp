@@ -55,6 +55,35 @@ class AddDatasourceFilterInput(BaseModel):
         return v
 
 
+def _check_unused_inputs(params: AddDatasourceFilterInput) -> str | None:
+    """Reject criteria of more than one kind: include, exclude, or a range.
+
+    An empty list or text counts as not given.
+
+    Returns:
+        An ``Error …`` reply naming every given criterion, or None.
+    """
+    given = {
+        "include_values": params.include_values,
+        "exclude_values": params.exclude_values,
+        "min_value": params.min_value,
+        "max_value": params.max_value,
+    }
+    names = [name for name, value in given.items() if value]
+    kinds = sum(
+        bool(kind)
+        for kind in (
+            params.include_values,
+            params.exclude_values,
+            params.min_value or params.max_value,
+        )
+    )
+    if kinds > 1:
+        listed = f"{', '.join(names[:-1])} and {names[-1]}"
+        return f"Error: {listed} can't be combined; give only one kind."
+    return None
+
+
 @mcp.tool(
     name="tableau_add_datasource_filter",
     annotations=ToolAnnotations(
@@ -69,7 +98,8 @@ async def tableau_add_datasource_filter(params: AddDatasourceFilterInput) -> str
     """Add a pre-filter at the datasource level.
 
     Datasource filters apply to ALL worksheets using this datasource. Supports
-    categorical include/exclude and range filters.
+    categorical include/exclude and range filters. Criteria of different kinds
+    (include, exclude, range) are an error.
     Call tableau_save_workbook afterwards to persist.
 
     Args:
@@ -80,6 +110,9 @@ async def tableau_add_datasource_filter(params: AddDatasourceFilterInput) -> str
     """
     try:
         tree = _parse_workbook_for_edit(params.filepath)
+        error = _check_unused_inputs(params)
+        if error:
+            return error
         ds, ds_caption = _find_datasource(tree, params.datasource_name)
 
         # Validate everything before the tree changes

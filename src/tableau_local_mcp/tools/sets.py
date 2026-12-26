@@ -67,6 +67,28 @@ class AddSetInput(BaseModel):
         return v
 
 
+def _check_unused_inputs(params: AddSetInput) -> str | None:
+    """Reject members together with any Top N input.
+
+    top_direction counts as given only as "bottom": "top" is the default.
+    An empty list or text counts as not given.
+
+    Returns:
+        An ``Error …`` reply naming every given input, or None.
+    """
+    top_n_inputs = {
+        "top_n": params.top_n,
+        "top_by_field": params.top_by_field,
+        "top_direction": params.top_direction == "bottom",
+    }
+    names = [name for name, value in top_n_inputs.items() if value]
+    if params.members and names:
+        names = ["members", *names]
+        listed = f"{', '.join(names[:-1])} and {names[-1]}"
+        return f"Error: {listed} can't be combined; give only one kind."
+    return None
+
+
 @mcp.tool(
     name="tableau_add_set",
     annotations=ToolAnnotations(
@@ -83,6 +105,7 @@ async def tableau_add_set(params: AddSetInput) -> str:
     Supports manual sets (explicit member list) and Top N sets (top/bottom N
     by a measure). field_name and top_by_field are matched by caption or name,
     ignoring case; a calculated measure ranks as it is, any other measure by its SUM.
+    members together with Top N inputs are an error.
     Call tableau_save_workbook afterwards to persist.
 
     Args:
@@ -94,13 +117,18 @@ async def tableau_add_set(params: AddSetInput) -> str:
     """
     try:
         tree = _parse_workbook_for_edit(params.filepath)
+        error = _check_unused_inputs(params)
+        if error:
+            return error
         ds, ds_caption = _find_datasource(tree, params.datasource_name)
 
         for grp in ds.findall("group"):
             if grp.get("caption", "").lower() == params.set_name.lower():
                 return f"Error: A set named '{params.set_name}' already exists in '{ds_caption}'."
 
-        if params.top_direction not in ("top", "bottom"):
+        if params.top_direction not in ("top", "bottom") and not (
+            params.members and not params.top_direction
+        ):
             return (
                 f"Error: top_direction must be 'top' or 'bottom', "
                 f"not '{params.top_direction}'."

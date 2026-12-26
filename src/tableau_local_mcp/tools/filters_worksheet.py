@@ -113,6 +113,47 @@ class AddWorksheetFilterInput(BaseModel):
     )
 
 
+# (filter_type, mode) -> the inputs that kind of filter uses
+_USED_INPUTS: dict[tuple[str, str], set[str]] = {
+    ("categorical", "include"): {"values"},
+    ("categorical", "exclude"): {"values"},
+    ("categorical", "all"): set(),
+    ("quantitative", "range"): {"min_value", "max_value"},
+    ("quantitative", "min"): {"min_value"},
+    ("quantitative", "max"): {"max_value"},
+}
+
+
+def _check_unused_inputs(params: AddWorksheetFilterInput) -> str | None:
+    """Reject an unknown filter_type or mode, then inputs that kind of filter doesn't use.
+
+    filter_type and mode are compared in lower case; an empty list or text counts
+    as not given.
+
+    Returns:
+        An ``Error …`` reply, or None when the inputs fit the filter.
+    """
+    filter_type, mode = params.filter_type.lower(), params.mode.lower()
+    modes = [m for t, m in _USED_INPUTS if t == filter_type]
+    if not modes:
+        return f"Error: Unknown filter_type '{filter_type}'. Use 'categorical' or 'quantitative'."
+    if mode not in modes:
+        return f"Error: Unknown mode '{mode}' for {filter_type} filter. Use: {', '.join(modes)}"
+    given = {
+        "values": params.values,
+        "min_value": params.min_value,
+        "max_value": params.max_value,
+    }
+    used = _USED_INPUTS[(filter_type, mode)]
+    unused = [name for name, value in given.items() if value and name not in used]
+    if not unused:
+        return None
+    if len(unused) == 1:
+        return f"Error: {unused[0]} is not used by {filter_type} filters with mode '{mode}'; omit it."
+    listed = f"{', '.join(unused[:-1])} and {unused[-1]}"
+    return f"Error: {listed} are not used by {filter_type} filters with mode '{mode}'; omit them."
+
+
 @mcp.tool(
     name="tableau_add_worksheet_filter",
     annotations=ToolAnnotations(
@@ -129,6 +170,7 @@ async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
     - Quantitative range: filter by min/max numeric or date range
     - Quantitative min/max: filter by single bound
 
+    Inputs the chosen filter_type and mode don't use are an error.
     Call tableau_save_workbook afterwards to persist.
 
     Returns:
@@ -136,6 +178,9 @@ async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
     """
     try:
         tree = _parse_workbook_for_edit(params.filepath)
+        error = _check_unused_inputs(params)
+        if error:
+            return error
         root = tree.getroot()
         nsmap = {"user": "http://www.tableausoftware.com/xml/user"}
 
