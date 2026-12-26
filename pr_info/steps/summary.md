@@ -56,6 +56,7 @@ no column, because tools edit a deep copy and store it only on success.
 Created:
 
 - `src/tableau_local_mcp/field_columns.py`
+- `tests/test_field_columns.py`
 
 Modified:
 
@@ -74,6 +75,8 @@ Modified:
 
 ## Steps
 
-1. [step_1.md](./step_1.md): `_unbracket`, `_dimension_type`, `field_columns._editable_column`,
-   the seven tools, role conversion type, import rules and architecture text.
-2. [step_2.md](./step_2.md): `tableau_list_fields` lists each field once, with role and type.
+1. [step_1.md](./step_1.md): `_dimension_type`; `tableau_convert_field_role` sets the type from the
+   datatype (fields that already have their own column).
+2. [step_2.md](./step_2.md): `_unbracket`, `field_columns._editable_column`, the seven tools,
+   import rules and architecture text.
+3. [step_3.md](./step_3.md): `tableau_list_fields` lists each field once, with role and type.
