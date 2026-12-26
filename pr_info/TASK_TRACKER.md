@@ -23,6 +23,23 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ## Tasks
 
-<!-- Tasks populated from pr_info/steps/ by prepare_task_tracker -->
+### Step 1: Note when a title is set on a dashboard without a title zone
+
+See [step_1.md](./steps/step_1.md)
+
+- [ ] Implementation: `_has_title_zone` in `dashboard_xml.py`, note in `tableau_modify_dashboard`, tests in `tests/tools/test_dashboard_title.py`
+- [ ] Quality checks — fix all issues
+- [ ] Commit message prepared
+
+### Step 2: Adding the title zone keeps the title text
+
+See [step_2.md](./steps/step_2.md)
+
+- [ ] Implementation: `tableau_add_dashboard_object` keeps existing title text and uses `_has_title_zone`, tests in `tests/tools/test_dashboard_title.py`
+- [ ] Quality checks — fix all issues
+- [ ] Commit message prepared
 
 ## Pull Request
+
+- [ ] PR review: review the full branch diff against the base branch
+- [ ] PR summary prepared
