@@ -3,6 +3,7 @@
 import contextlib
 import copy
 import hashlib
+import io
 import os
 import shutil
 import tempfile
@@ -14,6 +15,7 @@ from lxml import etree
 from mcp_coder_utils.fs import normalize_path
 
 from tableau_local_mcp.state import FileStamp, context
+from tableau_local_mcp.twb_writer import xml_parser
 
 
 def _check_path(filepath: str) -> str:
@@ -54,23 +56,20 @@ def _twb_entry_name(archive: zipfile.ZipFile) -> str:
     raise ValueError(f"No .twb file found inside {archive.filename}")
 
 
-def _resolve_twb_path(filepath: str) -> tuple[str, str | None]:
-    """Resolve an existing .twb or .twbx path, already checked by `_check_path`, to the XML file path.
+def _read_twb_bytes(filepath: str) -> bytes:
+    """Return the XML bytes of a .twb, or of the first .twb entry of a .twbx (any letter case of the extension).
 
-    For .twbx files (extension in any letter case), extracts the .twb XML to a temp
-    directory; a .twbx without a .twb entry raises ValueError (from `_twb_entry_name`).
+    The entry is read in memory, so nothing is extracted to disk. A .twbx without a .twb
+    entry raises ValueError (from `_twb_entry_name`).
 
     Returns:
-        (twb_path, twbx_original_path_or_none).
+        The bytes of the workbook XML.
     """
     if filepath.lower().endswith(".twbx"):
-        # Extract the .twb from inside the .twbx zip
-        tmpdir = tempfile.mkdtemp(prefix="tableau_mcp_")
-        with zipfile.ZipFile(filepath, "r") as z:
-            # extract() cleans "..", drive letters and a leading "/" from the entry name,
-            # so its returned path stays inside tmpdir; a raw join of the name would not.
-            return z.extract(_twb_entry_name(z), tmpdir), filepath
-    return filepath, None
+        with zipfile.ZipFile(filepath) as z:
+            return z.read(_twb_entry_name(z))
+    with open(filepath, "rb") as f:
+        return f.read()
 
 
 def _file_stamp(path: str) -> FileStamp | None:
@@ -122,14 +121,7 @@ def _parse_workbook(filepath: str) -> etree._ElementTree:
     if stamp is None:
         raise FileNotFoundError(f"File not found: {filepath}")
 
-    twb_path, _ = _resolve_twb_path(filepath)
-    parser = etree.XMLParser(
-        remove_blank_text=False,
-        strip_cdata=False,
-        resolve_entities=False,
-        no_network=True,
-    )
-    tree = etree.parse(twb_path, parser)
+    tree = etree.parse(io.BytesIO(_read_twb_bytes(filepath)), xml_parser())
     context.workbooks[filepath] = tree
     context.disk_state[filepath] = (stamp, _tree_hash(tree))
     return tree

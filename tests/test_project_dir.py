@@ -23,11 +23,7 @@ from tableau_local_mcp import app, server, state  # noqa: F401
 from tableau_local_mcp.hyper_engine import _resolve_hyper_path
 from tableau_local_mcp.models_common import DatasourceSelector
 from tableau_local_mcp.tools import calc_fields, hyper, workbook
-from tableau_local_mcp.workbook_io import (
-    _check_path,
-    _parse_workbook,
-    _resolve_twb_path,
-)
+from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 
 Tool = Callable[[Any], Coroutine[Any, Any, str]]
 
@@ -218,19 +214,18 @@ def _crafted_archive(
     return archive, extract
 
 
-@pytest.mark.parametrize("which", ["dotdot", "absolute"])
-def test_resolve_twb_path_keeps_crafted_entry_inside(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, which: str
+def test_reading_twbx_leaves_no_temp_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, twbx_path: Path
 ) -> None:
-    archive, extract = _crafted_archive(
-        tmp_path, monkeypatch, ".twb", which, MINIMAL_TWB.encode("utf-8")
-    )
+    """The .twb of a .twbx is read from the zip in memory, so nothing lands in the temp folder."""
+    temp = tmp_path / "temp"
+    temp.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(temp))
 
-    twb_path, original = _resolve_twb_path(str(archive))
+    reply = _list_fields(str(twbx_path))
 
-    assert original == str(archive)
-    assert Path(twb_path).resolve().is_relative_to(extract.resolve())
-    assert Path(twb_path).read_text(encoding="utf-8") == MINIMAL_TWB
+    assert "Amount" in reply, reply
+    assert not list(temp.iterdir())
 
 
 @pytest.mark.parametrize("which", ["dotdot", "absolute"])
