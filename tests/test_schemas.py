@@ -40,20 +40,30 @@ def test_misplaced_element_is_reported(
     assert any("'datasources'" in error for error in schema_errors(workbook_with_sheet))
 
 
+@pytest.mark.parametrize(
+    "calls",
+    [
+        pytest.param([{"East": "E"}], id="single"),
+        pytest.param([{"East": "E"}, {"West": "W"}], id="merge"),
+        pytest.param([{"East": "E", "West": "W"}, {"West": "West"}], id="removal"),
+    ],
+)
 def test_alias_is_valid(
     workbook_with_sheet: Path,
     schema_errors: SchemaErrors,
     run_tool: Callable[..., str],
+    calls: list[dict[str, str]],
 ) -> None:
-    reply = run_tool(
-        fo.tableau_add_alias,
-        fo.AddAliasInput,
-        filepath=str(workbook_with_sheet),
-        field_name="Region",
-        aliases={"East": "E"},
-    )
-    assert not reply.startswith("Error"), reply
-    assert schema_errors(workbook_with_sheet) == []
+    for aliases in calls:
+        reply = run_tool(
+            fo.tableau_add_alias,
+            fo.AddAliasInput,
+            filepath=str(workbook_with_sheet),
+            field_name="Region",
+            aliases=aliases,
+        )
+        assert not reply.startswith("Error"), reply
+        assert schema_errors(workbook_with_sheet) == []
 
 
 @pytest.mark.parametrize("addressing", ["Region", "Region,Amount"])

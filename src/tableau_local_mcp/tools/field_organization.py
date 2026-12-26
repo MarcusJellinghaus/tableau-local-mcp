@@ -53,6 +53,30 @@ class AddAliasInput(BaseModel):
         return v
 
 
+def _alias_key(value: str, datatype: str) -> str:
+    """Write an alias key the way Tableau does for the field's datatype.
+
+    Returns:
+        ``"value"`` for strings, ``#value#`` for dates, else the value as is.
+    """
+    if datatype == "string":
+        return f'"{value}"'
+    if datatype in ("date", "datetime"):
+        return f"#{value}#"
+    return value
+
+
+def _bare_key(key: str) -> str:
+    """Remove one surrounding pair of '"' or '#' so keys compare by value.
+
+    Returns:
+        The key without its surrounding pair, or unchanged if it has none.
+    """
+    if len(key) >= 2 and key[0] == key[-1] and key[0] in '"#':
+        return key[1:-1]
+    return key
+
+
 @mcp.tool(
     name="tableau_add_alias",
     annotations=ToolAnnotations(
@@ -64,7 +88,11 @@ class AddAliasInput(BaseModel):
     ),
 )
 async def tableau_add_alias(params: AddAliasInput) -> str:
-    """Add aliases (renamed display values) to a dimension field.
+    """Add, change or remove aliases (display names for values) of a field.
+
+    Existing aliases are kept; only the values given change. Giving a value
+    itself as its alias (North → North) removes that alias. Values are
+    matched exactly, so North → north sets an alias.
 
     Example: Rename 'Standard Class' to 'Standard', 'First Class' to 'Express'.
     Call tableau_save_workbook afterwards to persist.
@@ -86,25 +114,62 @@ async def tableau_add_alias(params: AddAliasInput) -> str:
                 f"'{ds_caption}'."
             )
 
-        old_aliases = target_col.find("aliases")
-        if old_aliases is not None:
-            target_col.remove(old_aliases)
+        if not params.aliases:
+            return "Error: No aliases given."
+        not_text = [str(k) for k, v in params.aliases.items() if not isinstance(v, str)]
+        if not_text:
+            return f"Error: Alias values must be text: {', '.join(not_text)}"
 
-        # The schema allows no 'enabled' attribute on a column's <aliases>
-        aliases_elem = etree.Element("aliases")
-        for original, alias in params.aliases.items():
-            alias_elem = etree.SubElement(aliases_elem, "alias")
-            alias_elem.set("key", f'"{original}"')
+        dtype = target_col.get("datatype", "string")
+        # An lxml element without children is falsy, so compare with None
+        aliases_elem = target_col.find("aliases")
+        if aliases_elem is None:
+            # The schema allows no 'enabled' attribute on a column's <aliases>
+            aliases_elem = _insert_after_last(
+                target_col, etree.Element("aliases"), _ALIASES_PRECEDING
+            )
+
+        set_: list[str] = []
+        removed: list[str] = []
+        absent: list[str] = []
+        for original, alias in ((str(k), v) for k, v in params.aliases.items()):
+            # Remove every entry of the value; the new one takes the first's place
+            matches = [
+                a
+                for a in aliases_elem.findall("alias")
+                if _bare_key(a.get("key", "")) == original
+            ]
+            pos = aliases_elem.index(matches[0]) if matches else len(aliases_elem)
+            for match in matches:
+                aliases_elem.remove(match)
+            if alias == original:
+                (removed if matches else absent).append(f"'{original}'")
+                continue
+            alias_elem = etree.Element("alias")
+            # Tableau writes key before value
+            alias_elem.set("key", _alias_key(original, dtype))
             alias_elem.set("value", alias)
-        _insert_after_last(target_col, aliases_elem, _ALIASES_PRECEDING)
+            aliases_elem.insert(pos, alias_elem)
+            set_.append(f"'{original}' → '{alias}'")
 
-        summary = ", ".join(f"'{k}' → '{v}'" for k, v in params.aliases.items())
+        if not aliases_elem.findall("alias"):
+            target_col.remove(aliases_elem)
+
         _store_workbook(params.filepath, tree)
+        lines = [
+            f"- **{label}:** {', '.join(items)}\n"
+            for label, items in (
+                ("Set", set_),
+                ("Removed", removed),
+                ("No alias to remove", absent),
+            )
+            if items
+        ]
         return (
-            f"Successfully added aliases to field in datasource '{ds_caption}':\n\n"
+            f"Successfully updated aliases in datasource '{ds_caption}':\n\n"
             f"- **Field:** {params.field_name}\n"
-            f"- **Aliases:** {summary}\n\n"
-            f"**Important:** Call `tableau_save_workbook` to persist."
+            + "".join(lines)
+            + "\n**Important:** Call `tableau_save_workbook` to persist."
         )
 
     except Exception as e:
