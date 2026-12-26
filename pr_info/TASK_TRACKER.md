@@ -25,4 +25,19 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 <!-- Tasks populated from pr_info/steps/ by prepare_task_tracker -->
 
+### Step 1: `tableau_add_alias` merges, removes and writes keys by datatype — [step_1.md](./steps/step_1.md)
+
+- [ ] Implementation (tests + production code)
+- [ ] Quality checks — fix all issues
+- [ ] Commit message prepared
+
+### Step 2: `tableau_organize_folders` keeps hierarchies, moves fields and reports what left — [step_2.md](./steps/step_2.md)
+
+- [ ] Implementation (tests + production code)
+- [ ] Quality checks — fix all issues
+- [ ] Commit message prepared
+
 ## Pull Request
+
+- [ ] PR review: review the full branch diff against the summary and step files
+- [ ] PR summary prepared
