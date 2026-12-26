@@ -1,7 +1,9 @@
 """Dashboard zones as the dashboard tools read them: kinds, ids and positions."""
 
+import re
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -13,9 +15,17 @@ from tableau_local_mcp.tools.dashboard_layout import (
     SetDashboardLayoutInput,
     tableau_set_dashboard_layout,
 )
+from tableau_local_mcp.tools.dashboard_tree import (
+    BuildLayoutTreeInput,
+    tableau_build_layout_tree,
+)
 from tableau_local_mcp.tools.dashboards import (
+    CreateDashboardInput,
     ListDashboardsInput,
+    ModifyDashboardInput,
+    tableau_create_dashboard,
     tableau_list_dashboards,
+    tableau_modify_dashboard,
 )
 
 _DS = "federated.region_data"
@@ -335,3 +345,140 @@ def test_unknown_name_lists_the_available_ones(
     reply = _analyze(run_tool, zones_workbook, **{field: "Nope"})
 
     assert reply.startswith(message), reply
+
+
+def _create(run_tool: Callable[..., str], path: Path, **fields: Any) -> str:
+    """Run tableau_create_dashboard for dashboard "New" with Sheet 1 on it.
+
+    Returns:
+        The tool's reply.
+    """
+    sheet = {"worksheet_name": "Sheet 1", "x": 0, "y": 6000, "w": 50000, "h": 94000}
+    return run_tool(
+        tableau_create_dashboard,
+        CreateDashboardInput,
+        filepath=str(path),
+        dashboard_name="New",
+        worksheets=[sheet],
+        **fields,
+    )
+
+
+def _sheet_zone_id(reply: str) -> str:
+    """Read the id of Sheet 1's worksheet zone from a reply's zone lines.
+
+    Returns:
+        The zone id.
+    """
+    found = re.search(r"^ *(\d+) worksheet Sheet 1 ", reply, re.MULTILINE)
+    assert found is not None, reply
+    return found.group(1)
+
+
+_HEADER = "New 1200×900, zones id kind name x,y w×h (100000 = full width/height):"
+
+
+@pytest.mark.parametrize("layout", ["vertical", "custom"])
+def test_create_dashboard_reply_lists_the_zones(
+    sheet_workbook: Callable[..., Path], run_tool: Callable[..., str], layout: str
+) -> None:
+    path = sheet_workbook(["Amount"], ["Region"])
+
+    reply = _create(run_tool, path, layout=layout)
+
+    assert reply.startswith("✅ Created dashboard **New**"), reply
+    assert "**Zones created:**" not in reply
+    lines = reply.splitlines()
+    assert _HEADER in lines
+    assert any(
+        re.fullmatch(r" *\d+ title \(dashboard name\) 0,0 100000×6000", ln)
+        for ln in lines
+    ), reply
+    assert re.search(r"^2 container 0,0 100000×100000$", reply, re.MULTILINE), reply
+    assert reply.endswith(
+        "**Important:** Call `tableau_save_workbook` to persist this change."
+    )
+
+
+def test_create_dashboard_reply_shows_the_title_text(
+    sheet_workbook: Callable[..., Path], run_tool: Callable[..., str]
+) -> None:
+    path = sheet_workbook(["Amount"], ["Region"])
+
+    reply = _create(run_tool, path, title="My heading")
+
+    assert re.search(
+        r'^ *\d+ title "My heading" 0,0 100000×6000$', reply, re.MULTILINE
+    ), reply
+
+
+@pytest.mark.parametrize("layout", ["vertical", "custom"])
+def test_zone_id_of_the_create_reply_works_in_other_tools(
+    sheet_workbook: Callable[..., Path], run_tool: Callable[..., str], layout: str
+) -> None:
+    path = sheet_workbook(["Amount"], ["Region"])
+    zone_id = _sheet_zone_id(_create(run_tool, path, layout=layout))
+
+    moved = run_tool(
+        tableau_set_dashboard_layout,
+        SetDashboardLayoutInput,
+        filepath=str(path),
+        dashboard_name="New",
+        zone_id=zone_id,
+        x=1000,
+    )
+    assert moved.startswith("✅"), moved
+    removed = run_tool(
+        tableau_modify_dashboard,
+        ModifyDashboardInput,
+        filepath=str(path),
+        dashboard_name="New",
+        remove_zone_id=zone_id,
+    )
+    assert f"- Removed zone {zone_id}" in removed, removed
+
+
+def test_build_layout_tree_reply_lists_the_new_zones(
+    dashboard_workbook: Path, run_tool: Callable[..., str]
+) -> None:
+    layout = {
+        "type": "horz",
+        "children": [{"type": "worksheet", "name": "Sheet 1"}, {"type": "blank"}],
+    }
+
+    reply = run_tool(
+        tableau_build_layout_tree,
+        BuildLayoutTreeInput,
+        filepath=str(dashboard_workbook),
+        dashboard_name="D",
+        layout_tree=layout,
+    )
+
+    assert reply.startswith(
+        "Successfully built layout tree for dashboard 'D'.\n\nD 1200×900,"
+    ), reply
+    lines = reply.splitlines()
+    assert re.fullmatch(r"\d+ horz 0,0 100000×100000", lines[3]), reply
+    assert re.fullmatch(r"  \d+ worksheet Sheet 1 0,0 50000×100000", lines[4]), reply
+    assert re.fullmatch(r"  \d+ blank 50000,0 50000×100000", lines[5]), reply
+    assert lines[6] == ""
+    assert reply.endswith("**Important:** Call `tableau_save_workbook` to persist.")
+    zone_id = _sheet_zone_id(reply)
+
+    moved = run_tool(
+        tableau_set_dashboard_layout,
+        SetDashboardLayoutInput,
+        filepath=str(dashboard_workbook),
+        dashboard_name="D",
+        zone_id=zone_id,
+        y=1000,
+    )
+    assert moved.startswith("✅"), moved
+    removed = run_tool(
+        tableau_modify_dashboard,
+        ModifyDashboardInput,
+        filepath=str(dashboard_workbook),
+        dashboard_name="D",
+        remove_zone_id=zone_id,
+    )
+    assert f"- Removed zone {zone_id}" in removed, removed

@@ -18,7 +18,9 @@ from tableau_local_mcp.dashboard_xml import (
     _dashboard_zones,
     _edge_notes,
     _find_dashboard,
+    _format_zone_block,
     _has_title_zone,
+    _read_dashboard,
     _set_fixed_size,
     _set_layout_title,
 )
@@ -277,13 +279,14 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
     notes = _edge_notes(zones.iter("zone"))
     if params.title and not params.show_title:
         notes = "Title saved, but not shown (show_title=false).\n\n" + notes
+    zone_block = _format_zone_block(_read_dashboard(root, dash))
     _store_workbook(params.filepath, tree)
     return (
         f"✅ Created dashboard **{name}**\n\n"
         f"**Size:** {params.width} × {params.height}\n"
         f"**Layout:** {layout}\n"
         f"**Worksheets:** {ws_list}\n"
-        f"**Zones created:** {zone_id_counter - 2}\n\n"
+        f"{zone_block}\n\n"
         f"{notes}"
         f"**Important:** Call `tableau_save_workbook` to persist this change."
     )

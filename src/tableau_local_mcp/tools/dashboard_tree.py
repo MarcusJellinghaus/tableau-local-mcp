@@ -17,8 +17,10 @@ from tableau_local_mcp.dashboard_xml import (
     _dashboard_zones,
     _edge_notes,
     _find_dashboard,
+    _format_zone_block,
     _has_text,
     _quick_filter_param,
+    _read_dashboard,
 )
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
@@ -231,10 +233,12 @@ async def tableau_build_layout_tree(params: BuildLayoutTreeInput) -> str:
     )
     _apply_hidden_titles(root, zones.iter("zone"))
     notes = _edge_notes(zones.iter("zone"))
+    zone_block = _format_zone_block(_read_dashboard(root, dash))
 
     _store_workbook(params.filepath, tree)
     return (
         f"Successfully built layout tree for dashboard '{params.dashboard_name}'.\n\n"
+        f"{zone_block}\n\n"
         f"{notes}"
         f"**Important:** Call `tableau_save_workbook` to persist."
     )
