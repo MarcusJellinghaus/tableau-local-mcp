@@ -95,6 +95,41 @@ def _own_columns(ds: etree._Element) -> list[etree._Element]:
     ]
 
 
+def _check_sheet_name(
+    root: etree._Element, name: str, own: etree._Element | None = None
+) -> str:
+    """Check a new worksheet, dashboard or story name against all sheets, ignoring case.
+
+    Only direct children of <worksheets> and <dashboards> count: stories hold nested
+    <worksheet> and <dashboard> elements. ``own`` (the sheet being renamed) is skipped,
+    so a sheet keeps its own name in another case.
+
+    Returns:
+        The name without outer whitespace.
+
+    Raises:
+        ValueError: If the name is blank or another sheet has it.
+    """
+    clean = name.strip()
+    if not clean:
+        raise ValueError("A name can't be blank.")
+    sheets = root.findall("./worksheets/worksheet") + root.findall(
+        "./dashboards/dashboard"
+    )
+    for elem in sheets:
+        existing = elem.get("name", "")
+        if elem is own or not existing or existing.lower() != clean.lower():
+            continue
+        if elem.tag == "worksheet":
+            kind = "worksheet"
+        elif elem.get("type") == "storyboard":
+            kind = "story"
+        else:
+            kind = "dashboard"
+        raise ValueError(f"A {kind} named '{existing}' already exists.")
+    return clean
+
+
 def _sanitize_field_name(name: str) -> str:
     """Convert a display name to a Tableau internal column name.
 

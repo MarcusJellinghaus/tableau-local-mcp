@@ -1,8 +1,8 @@
-"""tableau_set_worksheet_title, tableau_set_worksheet_size and tableau_remove_worksheet.
+"""tableau_set_worksheet_title, _size, tableau_remove_worksheet and _rename_worksheet.
 
 Title: font checks, and hiding and showing the title again. Size: what has no form in
 the workbook is refused, and the mode never goes to ``<view>``. Remove: the only
-worksheet stays.
+worksheet stays. Rename: the filepath loses its outer spaces, the sheet names don't.
 """
 
 import asyncio
@@ -15,9 +15,11 @@ from lxml import etree
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.worksheets_manage import (
     RemoveWorksheetInput,
+    RenameWorksheetInput,
     SetWorksheetSizeInput,
     SetWorksheetTitleInput,
     tableau_remove_worksheet,
+    tableau_rename_worksheet,
     tableau_set_worksheet_size,
     tableau_set_worksheet_title,
 )
@@ -123,3 +125,16 @@ def test_removing_the_only_worksheet_is_an_error(
         " a workbook keeps at least one."
     ), reply
     assert etree.tostring(_root(path)) == before
+
+
+def test_rename_strips_the_filepath(sheet_workbook: Callable[..., Path]) -> None:
+    path = sheet_workbook(["Amount"], ["Region"])
+    params = RenameWorksheetInput.model_validate(
+        {"filepath": f" {path} ", "old_name": "Sheet 1", "new_name": "Renamed"}
+    )
+    assert params.filepath == str(path)
+
+    reply = asyncio.run(tableau_rename_worksheet(params))
+    assert reply.startswith("Successfully"), reply
+    names = [w.get("name") for w in _root(path).findall("./worksheets/worksheet")]
+    assert names == ["Renamed"]

@@ -25,8 +25,8 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 - `twb_writer.py`: write a workbook tree in Tableau's XML style and check the content is unchanged
 - `hyper_engine.py`: the Hyper process and `.hyper` extract paths
 - `xml_helpers.py`: shared XML lookups, `_own_columns` (a datasource's columns without the copies in
-  `<datasource-dependencies>`), the field matcher `_ref_matches_field`, `_insert_in_ds_order` and
-  `_insert_after_last`
+  `<datasource-dependencies>`), the field matcher `_ref_matches_field`, the sheet name check
+  `_check_sheet_name`, `_insert_in_ds_order` and `_insert_after_last`
 - `dashboard_xml.py`: dashboard lookups and zone, size, title and filter helpers, and the range
   checks for sizes and zones
 - `action_xml.py`: building workbook actions and reading what they refer to

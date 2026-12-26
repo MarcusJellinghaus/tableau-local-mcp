@@ -73,7 +73,7 @@ def _names(path: Path) -> list[str | None]:
 def test_name_of_other_dashboard_is_refused(workbook: Path) -> None:
     before = etree.tostring(_root(workbook))
     reply = _rename(workbook, "A", "b")
-    assert reply == "Error: A dashboard named 'b' already exists."
+    assert reply == "Error: A dashboard named 'B' already exists."
     assert _names(workbook) == ["A", "B"]
     assert etree.tostring(_root(workbook)) == before
 

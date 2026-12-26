@@ -18,6 +18,7 @@ from tableau_local_mcp.tools import (
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 from tableau_local_mcp.xml_helpers import (
     _VIEW_PRECEDING,
+    _check_sheet_name,
     _find_column_in_ds,
     _find_datasource,
     _find_ws_datasource,
@@ -271,3 +272,65 @@ def test_reorder_shelves_keeps_parameter_ref(
     assert root.findtext("./worksheets/worksheet[@name='Sheet 1']/table/rows") == (
         "[Parameters].[Parameter 1]"
     )
+
+
+_SHEETS_WB = """
+<workbook>
+  <worksheets>
+    <worksheet name='Sheet 1'/>
+    <worksheet/>
+  </worksheets>
+  <dashboards>
+    <dashboard name='Dash'/>
+    <dashboard name='Story 1' type='storyboard'>
+      <worksheet name='Nested'/>
+    </dashboard>
+  </dashboards>
+</workbook>
+"""
+
+
+def test_check_sheet_name_returns_stripped_name() -> None:
+    root = etree.fromstring(_SHEETS_WB)
+    assert _check_sheet_name(root, " New ") == "New"
+
+
+@pytest.mark.parametrize("name", ["", "   "])
+def test_check_sheet_name_refuses_blank(name: str) -> None:
+    root = etree.fromstring(_SHEETS_WB)
+    with pytest.raises(ValueError, match="^A name can't be blank\\.$"):
+        _check_sheet_name(root, name)
+
+
+@pytest.mark.parametrize(
+    ("name", "message"),
+    [
+        ("SHEET 1", "A worksheet named 'Sheet 1' already exists."),
+        ("dash", "A dashboard named 'Dash' already exists."),
+        (" story 1 ", "A story named 'Story 1' already exists."),
+    ],
+)
+def test_check_sheet_name_refuses_existing_name_ignoring_case(
+    name: str, message: str
+) -> None:
+    root = etree.fromstring(_SHEETS_WB)
+    with pytest.raises(ValueError) as exc:
+        _check_sheet_name(root, name)
+    assert str(exc.value) == message
+
+
+def test_check_sheet_name_skips_own_sheet() -> None:
+    root = etree.fromstring(_SHEETS_WB)
+    own = root.find("./worksheets/worksheet[@name='Sheet 1']")
+    assert own is not None
+    assert _check_sheet_name(root, "SHEET 1", own) == "SHEET 1"
+
+
+def test_check_sheet_name_ignores_nested_story_elements() -> None:
+    root = etree.fromstring(_SHEETS_WB)
+    assert _check_sheet_name(root, "Nested") == "Nested"
+
+
+def test_check_sheet_name_ignores_nameless_sheet() -> None:
+    root = etree.fromstring(_SHEETS_WB)
+    assert _check_sheet_name(root, "Other") == "Other"
