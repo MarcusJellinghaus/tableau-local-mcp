@@ -13,8 +13,9 @@ from mcp.shared.memory import create_connected_server_and_client_session
 from mcp.types import CallToolResult, ListToolsResult, TextContent
 
 from tableau_local_mcp import app, server  # noqa: F401
+from tableau_local_mcp.tools import hyper
 
-EXPECTED_TOOL_COUNT = 80
+EXPECTED_TOOL_COUNT = 79
 
 
 def _call(name: str, args: dict[str, Any]) -> CallToolResult:
@@ -34,13 +35,25 @@ def _text(result: CallToolResult) -> str:
     )
 
 
-def test_list_tools() -> None:
+def _list_tools() -> ListToolsResult:
+    """List the tools through an in-memory client session."""
+
     async def run() -> ListToolsResult:
         async with create_connected_server_and_client_session(app.mcp) as session:
             return await session.list_tools()
 
-    result = asyncio.run(run())
-    assert len(result.tools) == EXPECTED_TOOL_COUNT
+    return asyncio.run(run())
+
+
+def test_list_tools() -> None:
+    assert len(_list_tools().tools) == EXPECTED_TOOL_COUNT
+
+
+def test_list_tools_with_sql_queries() -> None:
+    hyper.enable_query_tool()
+    tools = _list_tools().tools
+    assert len(tools) == EXPECTED_TOOL_COUNT + 1
+    assert "tableau_query_hyper" in [tool.name for tool in tools]
 
 
 def test_read_through_client(twb_path: Path) -> None:

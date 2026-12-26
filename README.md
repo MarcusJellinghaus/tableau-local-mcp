@@ -5,7 +5,7 @@ A [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server that e
 ![Python](https://img.shields.io/badge/Python-3.11+-blue?logo=python&logoColor=white)
 ![MCP](https://img.shields.io/badge/MCP-1.0+-green)
 ![License](https://img.shields.io/badge/License-MIT-yellow)
-![Tools](https://img.shields.io/badge/Tools-80-purple)
+![Tools](https://img.shields.io/badge/Tools-79%20(%2B1%20opt--in)-purple)
 
 ---
 
@@ -16,16 +16,16 @@ This MCP server gives AI assistants direct access to Tableau workbook internals.
 - **Inspect** workbook structure, fields, calculated fields, parameters, sets, worksheets, and dashboards.
 - **Create** worksheets, dashboards, calculated fields, parameters, sets, groups, bins, aliases, and folders.
 - **Modify** connections, parameter values, field formatting, worksheet encodings, dashboard layouts, and filters.
-- **Query** embedded Hyper extract data using SQL.
+- **Query** embedded Hyper extract data using SQL, when the server is started with `--allow-sql-queries`.
 - **Save** atomically, with automatic backup creation.
 
-All 80 tools work on both `.twb` (plain XML) and `.twbx` (packaged ZIP) formats.
+All 79 tools, plus `tableau_query_hyper` with `--allow-sql-queries`, work on both `.twb` (plain XML) and `.twbx` (packaged ZIP) formats.
 
 ---
 
 ## Tools Overview
 
-This MCP Server provides an extensive set of 80 tools categorized by their function:
+This MCP Server provides an extensive set of 79 tools, plus `tableau_query_hyper` with `--allow-sql-queries`, categorized by their function:
 
 | Category | Description |
 |----------|-------------|
@@ -37,10 +37,10 @@ This MCP Server provides an extensive set of 80 tools categorized by their funct
 | **Worksheets & Dashboards** | Create, rename, duplicate, modify, and remove sheets/dashboards. |
 | **Visual Encodings & Axes** | Manage shelves, rows/cols, reference lines, annotations, tooltip texts, axes ranges. |
 | **Filters & Actions** | Add/remove datasource, worksheet, or dashboard filters and interactive actions. |
-| **Hyper Data Query** | Run SQL against extracts, list tables, and describe schema data types. |
+| **Hyper Data Query** | List tables and describe schema data types of extracts; run SQL against them with `--allow-sql-queries`. |
 
 <details>
-<summary><strong>Full Tool List (80 tools)</strong></summary>
+<summary><strong>Full Tool List (79 tools, plus <code>tableau_query_hyper</code> with <code>--allow-sql-queries</code>)</strong></summary>
 
 ### Metadata & Inspection Tools
 - `tableau_read_workbook_structure`: Parse and display the full structure of a Tableau Workbook (.twb or .twbx) file.
@@ -140,7 +140,7 @@ This MCP Server provides an extensive set of 80 tools categorized by their funct
 ### Hyper Data Query Tools
 - `tableau_list_hyper_tables`: List all tables and schemas in a .hyper extract file.
 - `tableau_describe_hyper_table`: Show column names, data types, and nullability for a table.
-- `tableau_query_hyper`: Run a SQL query against a Tableau Hyper extract file.
+- `tableau_query_hyper`: Run a SQL query against a Tableau Hyper extract file. Registered only with `--allow-sql-queries`.
 
 </details>
 
@@ -230,6 +230,16 @@ The server opens and writes files only inside the `--project-dir` folder. `--pro
 
 After saving, **restart Claude Desktop** to pick up the new server.
 
+### SQL queries on extracts
+
+`tableau_query_hyper` is off by default. Add `--allow-sql-queries` to turn it on:
+
+```json
+"args": ["--project-dir", "<folder with your workbooks>", "--allow-sql-queries"]
+```
+
+With the flag, a query must be one SELECT or WITH statement. A query that contains the word `external` or a `U&` escape is refused. Hyper itself also blocks files outside the folder of the query's temporary copy. The SQL check is not a complete sandbox: leave the flag off unless you need SQL.
+
 ---
 
 ## Usage Examples
@@ -251,6 +261,8 @@ Once configured, you can interact with Tableau workbooks through natural languag
 ### Query extract data
 > "How many orders are there per category? Query the Hyper extract in Superstore.twbx"
 
+Needs a server started with `--allow-sql-queries`.
+
 ### Batch modifications
 > "Add a Region Groups group that maps states to Northeast, Southeast, West Coast, and Midwest — then add a Sales bin at $500 intervals — then format Profit as currency — then save"
 
@@ -268,11 +280,12 @@ Claude Desktop ←→ MCP Protocol (stdio) ←→ src/tableau_local_mcp/
                                                │         │       stdlib
                                          .twb/.twbx   .hyper    zipfile
                                          XML editing  SQL query  archive
+                                                      (opt-in)
 ```
 
 - **XML Modification**: Uses `lxml` to parse and modify Tableau's XML structure inside `.twb` files. Handles the specific XML schema requirements for each element type.
 - **TWBX Support**: Automatically extracts `.twb` from `.twbx` ZIP archives for editing, and properly re-zips when saving.
-- **Hyper Queries**: Uses the official Tableau Hyper API to run SQL queries against embedded `.hyper` extract files.
+- **Hyper Queries**: Uses the official Tableau Hyper API to list and describe tables in embedded `.hyper` extract files and, with `--allow-sql-queries`, to run SQL queries against them.
 - **Backup Safety**: A save writes a complete temp file next to the workbook and replaces the workbook with it, so the file is either the old or the new version. A timestamped `.bak` is made first, and an existing backup is never overwritten.
 
 ---
@@ -303,7 +316,7 @@ tableau-local-mcp/
 │   ├── hyper_engine.py    # Hyper process and .hyper extract paths
 │   ├── xml_helpers.py     # Shared XML lookups
 │   ├── models_common.py   # Input models shared by several tools
-│   └── tools/             # 80 tools, one module per topic
+│   └── tools/             # 79 tools (+ tableau_query_hyper with --allow-sql-queries), one module per topic
 ├── tests/              # pytest suite
 ├── tools/              # read_github_deps.py: GitHub install specs for CI
 ├── docs/               # Architecture notes
@@ -320,7 +333,7 @@ tableau-local-mcp/
 - **Python 3.11+** — server runtime
 - **[MCP SDK](https://github.com/modelcontextprotocol/python-sdk)** (`mcp`) — Model Context Protocol framework
 - **[lxml](https://lxml.de/)** — fast XML parsing and manipulation
-- **[Tableau Hyper API](https://help.tableau.com/current/api/hyper_api/en-us/index.html)** — SQL queries on `.hyper` extract files
+- **[Tableau Hyper API](https://help.tableau.com/current/api/hyper_api/en-us/index.html)** — reads `.hyper` extract files; SQL queries on them with `--allow-sql-queries`
 - **[Pydantic](https://docs.pydantic.dev/)** — input validation and schema definitions
 
 ---

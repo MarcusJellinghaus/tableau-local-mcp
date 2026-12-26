@@ -1,7 +1,9 @@
 """Guard test: every MCP tool's input schema and annotations match a fixed snapshot.
 
 `description` and `title` keys are stripped from input schemas; tool descriptions and
-output schemas are not part of the snapshot. Regenerate `tool_snapshot.json` with
+output schemas are not part of the snapshot. The snapshot holds every tool, including
+`tableau_query_hyper`, so it is generated with SQL queries enabled, as
+`test_tools_match_snapshot` does. Regenerate `tool_snapshot.json` with
 `UPDATE_TOOL_SNAPSHOT=1`, review the diff, then rerun without the variable.
 """
 
@@ -15,6 +17,7 @@ from typing import Any
 import pytest
 
 from tableau_local_mcp import app, server  # noqa: F401
+from tableau_local_mcp.tools import hyper
 
 SNAPSHOT = Path(__file__).with_name("tool_snapshot.json")
 
@@ -51,7 +54,13 @@ def _current() -> dict[str, Any]:
     }
 
 
+def _snapshot() -> dict[str, Any]:
+    snapshot: dict[str, Any] = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
+    return snapshot
+
+
 def test_tools_match_snapshot() -> None:
+    hyper.enable_query_tool()
     current = _current()
     if os.environ.get("UPDATE_TOOL_SNAPSHOT") == "1":
         SNAPSHOT.write_text(
@@ -62,7 +71,13 @@ def test_tools_match_snapshot() -> None:
         pytest.fail(
             "Wrote tests/tool_snapshot.json: review the diff, then rerun without UPDATE_TOOL_SNAPSHOT."
         )
-    assert current == json.loads(SNAPSHOT.read_text(encoding="utf-8"))
+    assert current == _snapshot()
+
+
+def test_tools_match_snapshot_without_sql_queries() -> None:
+    expected = _snapshot()
+    del expected["tableau_query_hyper"]
+    assert _current() == expected
 
 
 def test_strip_keeps_parameter_named_title() -> None:

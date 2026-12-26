@@ -34,6 +34,7 @@ Tool = Callable[[Any], Coroutine[Any, Any, str]]
 # Real inputs for tools that answer before touching the path.
 EXTRA_ARGS: dict[str, dict[str, Any]] = {
     "tableau_set_axis": {"worksheet_name": "Sheet 1", "title": "T"},
+    "tableau_query_hyper": {"sql": "SELECT 1"},
 }
 
 
@@ -176,6 +177,7 @@ def _filepath_tools() -> list[tuple[str, str, Tool, type[BaseModel]]]:
 def test_all_tools_with_a_filepath_refuse_outside_paths(
     outside_twb: Path, session_credit_hyper: Path
 ) -> None:
+    hyper.enable_query_tool()
     tools = _filepath_tools()
     registered = asyncio.run(app.mcp.list_tools())
     assert len(tools) == sum(

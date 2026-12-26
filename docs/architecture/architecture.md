@@ -5,16 +5,20 @@
 An MCP server (stdio) that lets an AI assistant read, modify and query Tableau workbooks on the local
 disk.
 
-The server has 80 tools. All of them live in `src/tableau_local_mcp/tools/<topic>.py`, one module
-per topic, each with its input models and the helpers only it uses.
-`src/tableau_local_mcp/server.py` holds only the registration import and `main()`.
+The server has 79 tools, plus `tableau_query_hyper` with `--allow-sql-queries`. All of them live in
+`src/tableau_local_mcp/tools/<topic>.py`, one module per topic, each with its input models and the
+helpers only it uses. `src/tableau_local_mcp/server.py` holds the registration import and `main()`,
+which also registers `tableau_query_hyper` when the flag is set.
 
 A tool registers on the `FastMCP` instance when its module is imported; `server.py` imports all
-tool modules. The shared core sits in flat modules beside `server.py`:
+tool modules. The exception is `tableau_query_hyper`: it has no `@mcp.tool` decorator, and `main()`
+adds it through `enable_query_tool()` (`tools/hyper.py`) only with `--allow-sql-queries`. Anything
+that imports the server without `main()` gets SQL off. The shared core sits in flat modules beside
+`server.py`:
 
 - `app.py`: the `FastMCP` instance the tools register on
-- `state.py`: the server context (`context`): project folder and caches, cleared in place, never
-  rebound
+- `state.py`: the server context (`context`): project folder, whether SQL queries are enabled
+  (`allow_sql_queries`), and caches; cleared in place, never rebound
 - `workbook_io.py`: check paths against the project folder; locate, parse and cache workbooks
 - `hyper_engine.py`: the Hyper process and `.hyper` extract paths
 - `xml_helpers.py`: shared XML lookups, the field matcher `_ref_matches_field`, `_insert_in_ds_order`
@@ -50,7 +54,9 @@ import-linter enforces these rules (`.importlinter`).
 - Only a failed disk check discards the edits; every other failure keeps them.
 - For a `.twbx` (a ZIP) it rebuilds the archive from the source workbook, replaces the `.twb` entry
   it read and copies all other entries unchanged.
-- Hyper tools run SQL on `.hyper` extracts through the Tableau Hyper API, a local process.
+- Hyper tools read `.hyper` extracts through the Tableau Hyper API, a local process. A
+  `tableau_query_hyper` query is checked by `_check_sql` first, then runs on a temp copy in a Hyper
+  process started with `external_file_blacklist="*"` and `database_dir_whitelist=<copy's folder>`.
 
 ## Rules
 

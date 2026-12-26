@@ -1,6 +1,7 @@
 """Shared fixtures: minimal workbooks, built per test because *.twb(x) is gitignored."""
 
 import asyncio
+import contextlib
 import zipfile
 from collections.abc import Callable, Coroutine, Iterator
 from functools import cache
@@ -9,11 +10,12 @@ from typing import Any
 
 import pytest
 from lxml import etree
+from mcp.server.fastmcp.exceptions import ToolError
 from pydantic import BaseModel
 from tableauhyperapi import Connection, CreateMode
 
 import tableau_local_mcp
-from tableau_local_mcp import hyper_engine, state
+from tableau_local_mcp import app, hyper_engine, state
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
     tableau_create_worksheet,
@@ -113,12 +115,19 @@ def _write_credit_hyper(path: Path) -> None:
 
 @pytest.fixture(autouse=True)
 def fresh_context(tmp_path: Path) -> Iterator[None]:
-    """Empty the shared context's caches and make tmp_path the project folder."""
+    """Empty the shared context's caches, make tmp_path the project folder and turn SQL off.
+
+    A test that called enable_query_tool() gets tableau_query_hyper removed again afterwards.
+    """
     state.context.clear()
     state.context.project_dir = tmp_path.resolve()
+    state.context.allow_sql_queries = False
     yield
     state.context.clear()
     state.context.project_dir = None
+    state.context.allow_sql_queries = False
+    with contextlib.suppress(ToolError):
+        app.mcp.remove_tool("tableau_query_hyper")
 
 
 @pytest.fixture
