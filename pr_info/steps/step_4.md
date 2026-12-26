@@ -39,8 +39,13 @@ Reply unchanged: the action's caption under `## Referenced in Actions`.
 
 - On `four_actions`, `tableau_get_field_dependencies` for `Region` lists `- **SetP**` under
   `## Referenced in Actions`.
-- With the datasource action of step 2 added (`_ds_action`, whose param names
-  `[federated.sales].[none:Amount:qk]`), the search for `Amount` lists `- **DsAct**`.
+- A datasource action with a tag other than `action`: after `_ds_action`, insert into the same
+  datasource `<actions>` (`_insert_in_order(ds_actions, "edit-parameter-action",
+  _ACTIONS_ORDER)`) an `edit-parameter-action` caption "DsParam", `name="[Action8_DS]"`, with
+  `<activation type="on-select"/>` and `<params><param name="source-field"
+  value="[federated.sales].[none:Amount:qk]"/></params>`. The search for `Amount` lists
+  `- **DsParam**`. Today's `.//action` misses this tag, so the test fails before the change and
+  shows that `root.iter(*_ACTION_TAGS)` covers datasource actions of every type.
 - Only presence is asserted, never absence: the search matches parts of words (#100).
 
 Slow or integration tests: none.

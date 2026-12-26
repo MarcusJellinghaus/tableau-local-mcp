@@ -115,7 +115,9 @@ line formats needed):
 - "Go" has Source `Sheet 1` and Target `Sheet 4`.
 - "SetP" shows Parameter `` `Rate` `` and Field `` `[federated.sales].[none:Region:nk]` ``.
   "SetS" shows Set `` `Top` ``.
-- The unknown param shows as `` extra-thing: `42` ``.
+- The unknown param shows as `tool.detail.format("extra-thing", "42")`. `Tool` gains a field
+  `detail`: ``"**{}:** `{}`"`` (list) and ``"  - {}: `{}`"`` (analyse), matching the line
+  formats in HOW. The Parameter, Field and Set checks use the same format.
 - A `nav-action` whose target is `Nowhere` shows Target `Nowhere`.
 - A reference that is not found (`target-parameter=[Parameters].[Parameter 9]`) is shown as
   written.

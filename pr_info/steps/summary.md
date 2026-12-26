@@ -17,7 +17,7 @@ doesn't know their type.
 
 - **New core module `action_describe.py`.** `_COMMAND_TYPES`, `_action_info`, `_link_mappings`
   and `_describe_action` move here from `action_xml.py`, which is at the 600-line CI limit. It
-  imports `action_xml` and `xml_helpers` and gets its own import-linter layer between
+  imports only `action_xml` (of the project's modules) and gets its own import-linter layer between
   `hyper_engine` and `action_xml`.
 - **Type from the tag.** `_TAG_TYPES = {"nav-action": "go-to-sheet", "edit-parameter-action":
   "parameter", "edit-group-action": "set"}` is checked first in `_action_info`. `<action>` keeps
