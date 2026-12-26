@@ -24,6 +24,7 @@ from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
     tableau_create_worksheet,
 )
+from tableau_local_mcp.workbook_io import _check_path
 
 
 def _create(path: Path, name: str) -> None:

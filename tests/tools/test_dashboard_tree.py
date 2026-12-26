@@ -24,6 +24,7 @@ from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
     tableau_create_worksheet,
 )
+from tableau_local_mcp.workbook_io import _check_path
 
 DOC_EXAMPLE: dict[str, Any] = {
     "type": "vert",
@@ -35,7 +36,7 @@ DOC_EXAMPLE: dict[str, Any] = {
 
 
 def _root(path: Path) -> etree._Element:
-    return state._workbook_cache[str(path)].getroot()
+    return state.context.workbooks[_check_path(str(path))].getroot()
 
 
 def _dashboard(path: Path) -> etree._Element:
@@ -183,11 +184,16 @@ def test_invalid_node_is_an_error(
     message: str,
 ) -> None:
     _add_region_filter(dashboard_workbook, run_tool)
-    before = etree.tostring(state._workbook_cache[str(dashboard_workbook)])
+    before = etree.tostring(
+        state.context.workbooks[_check_path(str(dashboard_workbook))]
+    )
     reply = _build(dashboard_workbook, run_tool, {"type": "vert", "children": [node]})
     assert reply.startswith("Error: "), reply
     assert message in reply
-    assert etree.tostring(state._workbook_cache[str(dashboard_workbook)]) == before
+    assert (
+        etree.tostring(state.context.workbooks[_check_path(str(dashboard_workbook))])
+        == before
+    )
 
 
 def test_second_worksheet_gets_a_viewpoint(

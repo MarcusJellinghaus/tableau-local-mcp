@@ -1,6 +1,5 @@
 """MCP tool that rebuilds a dashboard's zones from a nested layout tree."""
 
-import os
 from typing import Any
 
 from lxml import etree
@@ -16,8 +15,7 @@ from tableau_local_mcp.dashboard_xml import (
     _find_dashboard,
     _quick_filter_param,
 )
-from tableau_local_mcp.state import _workbook_cache
-from tableau_local_mcp.workbook_io import _parse_workbook_for_edit
+from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 
 
 class BuildLayoutTreeInput(BaseModel):
@@ -154,7 +152,7 @@ async def tableau_build_layout_tree(params: BuildLayoutTreeInput) -> str:
             params.layout_tree, zones, zones, root, params.dashboard_name, _ROOT_BOX
         )
 
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
         return (
             f"Successfully built layout tree for dashboard '{params.dashboard_name}'.\n\n"
             f"**Important:** Call `tableau_save_workbook` to persist."

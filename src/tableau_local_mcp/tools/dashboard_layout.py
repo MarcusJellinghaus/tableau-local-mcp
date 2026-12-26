@@ -1,7 +1,5 @@
 """MCP tools that place, size and arrange zones on dashboards."""
 
-import os
-
 from lxml import etree
 from pydantic import BaseModel, Field
 
@@ -17,8 +15,7 @@ from tableau_local_mcp.dashboard_xml import (
     _set_dashboard_title,
     _set_fixed_size,
 )
-from tableau_local_mcp.state import _workbook_cache
-from tableau_local_mcp.workbook_io import _parse_workbook_for_edit
+from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 
 
 class AddDashboardObjectInput(BaseModel):
@@ -350,7 +347,7 @@ async def tableau_set_dashboard_layout(params: SetDashboardLayoutInput) -> str:
         if not changes:
             return "No layout changes specified."
 
-        _workbook_cache[os.path.expanduser(params.filepath)] = tree
+        _store_workbook(params.filepath, tree)
         return (
             f"✅ Updated layout for zone **{identifier}** in **{params.dashboard_name}**\n\n"
             + "\n".join(f"- {c}" for c in changes)

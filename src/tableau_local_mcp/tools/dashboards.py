@@ -13,8 +13,11 @@ from tableau_local_mcp.dashboard_xml import (
     _set_dashboard_title,
     _set_fixed_size,
 )
-from tableau_local_mcp.state import _workbook_cache
-from tableau_local_mcp.workbook_io import _parse_workbook, _parse_workbook_for_edit
+from tableau_local_mcp.workbook_io import (
+    _parse_workbook,
+    _parse_workbook_for_edit,
+    _store_workbook,
+)
 from tableau_local_mcp.xml_helpers import _WORKBOOK_ORDER, _insert_in_order
 
 

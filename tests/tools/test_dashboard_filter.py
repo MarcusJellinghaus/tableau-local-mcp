@@ -15,6 +15,7 @@ from tableau_local_mcp.tools.filters_worksheet import (
     AddWorksheetFilterInput,
     tableau_add_worksheet_filter,
 )
+from tableau_local_mcp.workbook_io import _check_path
 
 CATEGORICAL_ALL = {"filter_type": "categorical", "mode": "all"}
 QUANTITATIVE_MIN = {"filter_type": "quantitative", "mode": "min", "min_value": "0"}
@@ -33,7 +34,7 @@ def _add_ws_filter(
         **filter_fields,
     )
     assert reply.startswith("✅"), reply
-    root = state._workbook_cache[str(path)].getroot()
+    root = state.context.workbooks[_check_path(str(path))].getroot()
     filters = root.findall("./worksheets/worksheet/table/view/filter")
     assert filters, reply
     return str(filters[-1].get("column"))
@@ -52,14 +53,18 @@ def _add_db_filter(path: Path, run_tool: Callable[..., str], field: str) -> str:
 
 def _new_zone(path: Path, reply: str) -> etree._Element:
     zone_id = reply.split("**Zone ID:** ")[1].split("\n")[0]
-    root = state._workbook_cache[str(path)].getroot()
+    root = state.context.workbooks[_check_path(str(path))].getroot()
     zones = root.find("./dashboards/dashboard/zones")
     assert zones is not None
     return next(z for z in zones.iter("zone") if z.get("id") == zone_id)
 
 
 def _add_ds_column(path: Path, column_xml: str) -> None:
-    ds = state._workbook_cache[str(path)].getroot().find("./datasources/datasource")
+    ds = (
+        state.context.workbooks[_check_path(str(path))]
+        .getroot()
+        .find("./datasources/datasource")
+    )
     assert ds is not None
     ds.findall("column")[-1].addnext(etree.fromstring(column_xml))
 
@@ -137,8 +142,13 @@ def test_dashboard_filter_param_keeps_derivation_and_type(
 def test_dashboard_filter_without_worksheet_filter_is_an_error(
     dashboard_workbook: Path, run_tool: Callable[..., str]
 ) -> None:
-    before = etree.tostring(state._workbook_cache[str(dashboard_workbook)])
+    before = etree.tostring(
+        state.context.workbooks[_check_path(str(dashboard_workbook))]
+    )
     reply = _add_db_filter(dashboard_workbook, run_tool, "Region")
     assert reply.startswith("Error"), reply
     assert "tableau_add_worksheet_filter" in reply
-    assert etree.tostring(state._workbook_cache[str(dashboard_workbook)]) == before
+    assert (
+        etree.tostring(state.context.workbooks[_check_path(str(dashboard_workbook))])
+        == before
+    )
