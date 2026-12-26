@@ -1,0 +1,190 @@
+"""Range checks on dashboard sizes and zone positions, and the edge notes in replies."""
+
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import pytest
+from lxml import etree
+from pydantic import BaseModel
+
+from tableau_local_mcp import state
+from tableau_local_mcp.tools.dashboard_layout import (
+    AddDashboardContainerInput,
+    AddDashboardFilterInput,
+    AddDashboardObjectInput,
+    tableau_add_dashboard_container,
+    tableau_add_dashboard_filter,
+    tableau_add_dashboard_object,
+)
+from tableau_local_mcp.tools.filters_worksheet import (
+    AddWorksheetFilterInput,
+    tableau_add_worksheet_filter,
+)
+from tableau_local_mcp.workbook_io import _check_path
+
+RunTool = Callable[..., str]
+
+
+def _xml(path: Path) -> bytes:
+    return etree.tostring(state.context.workbooks[_check_path(str(path))])
+
+
+def _newest_zone(path: Path) -> etree._Element:
+    root = state.context.workbooks[_check_path(str(path))].getroot()
+    zones = root.find("./dashboards/dashboard[@name='D']/zones")
+    assert zones is not None
+    return max(zones.iter("zone"), key=lambda z: int(z.get("id", "0")))
+
+
+def _no_setup(path: Path, run_tool: RunTool) -> None:
+    del path, run_tool
+
+
+def _region_filter(path: Path, run_tool: RunTool) -> None:
+    reply = run_tool(
+        tableau_add_worksheet_filter,
+        AddWorksheetFilterInput,
+        filepath=str(path),
+        worksheet_name="Sheet 1",
+        field_name="Region",
+        filter_type="categorical",
+        mode="all",
+    )
+    assert reply.startswith("✅"), reply
+
+
+ZONE_TOOLS = [
+    pytest.param(
+        tableau_add_dashboard_object,
+        AddDashboardObjectInput,
+        {"object_type": "blank"},
+        _no_setup,
+        id="object",
+    ),
+    pytest.param(
+        tableau_add_dashboard_container,
+        AddDashboardContainerInput,
+        {"container_type": "vertical"},
+        _no_setup,
+        id="container",
+    ),
+    pytest.param(
+        tableau_add_dashboard_filter,
+        AddDashboardFilterInput,
+        {"worksheet_name": "Sheet 1", "field_name": "Region"},
+        _region_filter,
+        id="filter",
+    ),
+]
+
+Setup = Callable[[Path, RunTool], None]
+
+
+def _add(
+    path: Path,
+    run_tool: RunTool,
+    tool: Any,
+    model: type[BaseModel],
+    extra: dict[str, Any],
+    **box: int,
+) -> str:
+    return run_tool(tool, model, filepath=str(path), dashboard_name="D", **extra, **box)
+
+
+@pytest.mark.parametrize(("tool", "model", "extra", "setup"), ZONE_TOOLS)
+@pytest.mark.parametrize(
+    ("name", "value", "low"),
+    [("x", -1, 0), ("w", 0, 1), ("y", 100001, 0), ("h", 100001, 1)],
+)
+def test_zone_value_out_of_range_is_refused(
+    dashboard_workbook: Path,
+    run_tool: RunTool,
+    tool: Any,
+    model: type[BaseModel],
+    extra: dict[str, Any],
+    setup: Setup,
+    name: str,
+    value: int,
+    low: int,
+) -> None:
+    setup(dashboard_workbook, run_tool)
+    before = _xml(dashboard_workbook)
+
+    reply = _add(dashboard_workbook, run_tool, tool, model, extra, **{name: value})
+
+    assert reply == f"Error: {name} is {value}; it must be {low} to 100000."
+    assert _xml(dashboard_workbook) == before
+
+
+@pytest.mark.parametrize(("tool", "model", "extra", "setup"), ZONE_TOOLS)
+@pytest.mark.parametrize("box", [(0, 0, 1, 1), (100000, 100000, 100000, 100000)])
+def test_zone_values_at_the_limits_are_written(
+    dashboard_workbook: Path,
+    run_tool: RunTool,
+    tool: Any,
+    model: type[BaseModel],
+    extra: dict[str, Any],
+    setup: Setup,
+    box: tuple[int, int, int, int],
+) -> None:
+    setup(dashboard_workbook, run_tool)
+    x, y, w, h = box
+
+    reply = _add(dashboard_workbook, run_tool, tool, model, extra, x=x, y=y, w=w, h=h)
+
+    assert reply.startswith("✅"), reply
+    zone = _newest_zone(dashboard_workbook)
+    assert tuple(zone.get(k) for k in "xywh") == tuple(str(v) for v in box)
+
+
+@pytest.mark.parametrize(("tool", "model", "extra", "setup"), ZONE_TOOLS)
+@pytest.mark.parametrize(
+    ("box", "note"),
+    [
+        (
+            {"x": 50000, "w": 60000},
+            "reaches over the right edge (x + w = 110000 > 100000)",
+        ),
+        (
+            {"y": 95000, "h": 10000},
+            "bottom edge (y + h = 105000 > 100000)",
+        ),
+    ],
+)
+def test_zone_over_the_edge_gets_a_note(
+    dashboard_workbook: Path,
+    run_tool: RunTool,
+    tool: Any,
+    model: type[BaseModel],
+    extra: dict[str, Any],
+    setup: Setup,
+    box: dict[str, int],
+    note: str,
+) -> None:
+    setup(dashboard_workbook, run_tool)
+
+    reply = _add(dashboard_workbook, run_tool, tool, model, extra, **box)
+
+    assert reply.startswith("✅"), reply
+    zone_id = _newest_zone(dashboard_workbook).get("id")
+    assert f"Zone {zone_id} " in reply
+    assert note in reply
+    assert reply.index(note) < reply.index("**Important:**")
+
+
+@pytest.mark.parametrize(("tool", "model", "extra", "setup"), ZONE_TOOLS)
+def test_zone_with_default_values_gets_no_note(
+    dashboard_workbook: Path,
+    run_tool: RunTool,
+    tool: Any,
+    model: type[BaseModel],
+    extra: dict[str, Any],
+    setup: Setup,
+) -> None:
+    setup(dashboard_workbook, run_tool)
+
+    reply = _add(dashboard_workbook, run_tool, tool, model, extra)
+
+    assert reply.startswith("✅"), reply
+    assert "reaches over" not in reply

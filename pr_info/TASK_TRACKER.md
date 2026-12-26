@@ -25,9 +25,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 1: Zone helpers, used by the object, filter and container tools — [step_1.md](./steps/step_1.md)
 
-- [ ] Implementation: `_check_zone` and `_edge_notes` in `dashboard_xml.py`, used by `tableau_add_dashboard_object`, `tableau_add_dashboard_filter` and `tableau_add_dashboard_container`; architecture doc line; tests in `tests/tools/test_dashboard_bounds.py`
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation: `_check_zone` and `_edge_notes` in `dashboard_xml.py`, used by `tableau_add_dashboard_object`, `tableau_add_dashboard_filter` and `tableau_add_dashboard_container`; architecture doc line; tests in `tests/tools/test_dashboard_bounds.py`
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 2: `tableau_set_dashboard_layout` checks the values it gets — [step_2.md](./steps/step_2.md)
 

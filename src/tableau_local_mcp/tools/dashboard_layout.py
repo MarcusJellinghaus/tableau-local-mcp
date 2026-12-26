@@ -9,8 +9,10 @@ from tableau_local_mcp.dashboard_xml import (
     _add_zone,
     _check_color,
     _check_font,
+    _check_zone,
     _dashboard_size,
     _dashboard_zones,
+    _edge_notes,
     _find_dashboard,
     _quick_filter_param,
     _set_fixed_size,
@@ -92,6 +94,7 @@ async def tableau_add_dashboard_object(params: AddDashboardObjectInput) -> str:
         if params.background_color is not None:
             _check_color(params.background_color)
         _check_font(params.font_size, params.font_color)
+        _check_zone(params.x, params.y, params.w, params.h)
 
         zone = _add_zone(
             zones,
@@ -103,6 +106,7 @@ async def tableau_add_dashboard_object(params: AddDashboardObjectInput) -> str:
             attrs_by_type[obj_type],
         )
         new_id = zone.get("id")
+        notes = _edge_notes([zone])
 
         if obj_type == "text" and params.text_content:
             _add_formatted_text(
@@ -130,6 +134,7 @@ async def tableau_add_dashboard_object(params: AddDashboardObjectInput) -> str:
             f"✅ Added **{obj_type}** object to dashboard **{params.dashboard_name}**\n\n"
             f"**Zone ID:** {new_id}\n"
             f"**Position:** ({params.x}, {params.y}) {params.w}×{params.h}\n\n"
+            f"{notes}"
             f"**Important:** Call `tableau_save_workbook` to persist this change."
         )
     except ValueError as e:
@@ -183,6 +188,7 @@ async def tableau_add_dashboard_filter(params: AddDashboardFilterInput) -> str:
             return f"Error: Worksheet '{params.worksheet_name}' not found."
 
         param = _quick_filter_param(root, ws, params.field_name)
+        _check_zone(params.x, params.y, params.w, params.h)
 
         zones = _dashboard_zones(db)
         zone = _add_zone(
@@ -195,12 +201,14 @@ async def tableau_add_dashboard_filter(params: AddDashboardFilterInput) -> str:
             {"name": params.worksheet_name, "type-v2": "filter", "param": param},
         )
         new_id = zone.get("id")
+        notes = _edge_notes([zone])
 
         _store_workbook(params.filepath, tree)
         return (
             f"✅ Added quick filter **{params.field_name}** to dashboard **{params.dashboard_name}**\n\n"
             f"**Source:** {params.worksheet_name}\n"
             f"**Zone ID:** {new_id}\n\n"
+            f"{notes}"
             f"**Important:** Call `tableau_save_workbook` to persist."
         )
     except ValueError as e:
@@ -246,6 +254,7 @@ async def tableau_add_dashboard_container(params: AddDashboardContainerInput) ->
         ct = params.container_type.lower()
         if ct not in ("horizontal", "vertical"):
             return "Error: container_type must be 'horizontal' or 'vertical'."
+        _check_zone(params.x, params.y, params.w, params.h)
 
         zones = _dashboard_zones(db)
         zone = _add_zone(
@@ -262,13 +271,17 @@ async def tableau_add_dashboard_container(params: AddDashboardContainerInput) ->
             },
         )
         new_id = zone.get("id")
+        notes = _edge_notes([zone])
 
         _store_workbook(params.filepath, tree)
         return (
             f"✅ Added **{ct}** container to **{params.dashboard_name}**\n\n"
             f"**Zone ID:** {new_id}\n\n"
+            f"{notes}"
             f"**Important:** Call `tableau_save_workbook` to persist."
         )
+    except ValueError as e:
+        return f"Error: {e}"
     except Exception as e:
         return f"Error: {type(e).__name__}: {e}"
 
