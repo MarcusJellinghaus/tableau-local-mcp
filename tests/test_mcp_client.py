@@ -142,6 +142,29 @@ def test_descriptions_have_no_cut_sections() -> None:
     assert not found
 
 
+# Characters of all tool descriptions plus input schemas as compact JSON, as listed to a
+# client with the SQL query tool enabled; names, annotations and output schemas don't count.
+# The limit is the measured size plus 5%. An issue that adds text on purpose raises it in
+# the same PR.
+TOOL_LIST_LIMIT = 80_400
+
+
+def _tool_list_size(tools: list[Tool]) -> int:
+    """Characters of all descriptions plus input schemas as compact JSON."""
+    return sum(
+        len(tool.description or "")
+        + len(json.dumps(tool.inputSchema, separators=(",", ":")))
+        for tool in tools
+    )
+
+
+def test_tool_list_size_budget() -> None:
+    hyper.enable_query_tool()
+    tools = _list_tools().tools
+    assert len(tools) == EXPECTED_TOOL_COUNT + 1
+    assert _tool_list_size(tools) <= TOOL_LIST_LIMIT
+
+
 def test_explicit_null_still_works(twb_path: Path) -> None:
     result = _call(
         "tableau_list_fields", {"filepath": str(twb_path), "datasource_name": None}
