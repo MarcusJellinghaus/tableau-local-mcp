@@ -35,3 +35,27 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-26
+
+**Findings**:
+
+`pr_info/steps/step_4.md:59` — low — The issue asks for one case at each limit for every tool. The custom-layout sheet is tested only at the lower zone limit (`x=0, y=0, w=1, h=1`). Add a sheet at `x=100000, y=100000, w=100000, h=100000` that succeeds, as step 6 now does.
+`pr_info/steps/step_5.md:55` — low — `add_ws_*` is tested only at the lower limit (`0/0/1/1`). Add `add_ws_x=100000, add_ws_y=100000, add_ws_w=100000, add_ws_h=100000` that succeeds, so the upper zone limit is covered for this tool too.
+`pr_info/steps/step_6.md:46` — low — The second `zip("xywh", (x, y, w, h))` has no `strict=True`, unlike line 44. Ruff `B` is selected, so B905 fires on it. Add `strict=True` in the algorithm.
+`pr_info/steps/step_1.md:15` — low — The `architecture.md` line written in step 1 already mentions range checks for sizes, but `_check_dashboard_size` only arrives in step 3. Update that line in step 3, or word step 1's text for zones only.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_4.md (around line 59), add a custom-layout test case at the upper zone limit: a sheet at `x=100000, y=100000, w=100000, h=100000` that succeeds, next to the existing lower-limit case.
+- In pr_info/steps/step_5.md (around line 55), add a test case at the upper zone limit for `add_ws_*`: `add_ws_x=100000, add_ws_y=100000, add_ws_w=100000, add_ws_h=100000` that succeeds, next to the existing `0/0/1/1` case.
+- In pr_info/steps/step_6.md (around line 46), add `strict=True` to the second `zip("xywh", (x, y, w, h))` call in the algorithm, matching line 44, so ruff B905 doesn't fire.
+
+**Changes**:
+
+applied
+applied
+applied
+applied
