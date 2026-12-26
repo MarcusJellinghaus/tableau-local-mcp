@@ -8,11 +8,14 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
+from tableau_local_mcp.dashboard_xml import _check_font
 from tableau_local_mcp.workbook_io import (
     _parse_workbook,
     _parse_workbook_for_edit,
     _store_workbook,
 )
+from tableau_local_mcp.worksheet_xml import _PANE_ORDER, _first_pane
+from tableau_local_mcp.xml_helpers import _insert_in_order
 
 
 class SetTooltipInput(BaseModel):
@@ -30,7 +33,8 @@ class SetTooltipInput(BaseModel):
         description=(
             "List of tooltip line objects. Each line is a dict with 'segments' (list of text segments). "
             "Each segment is a dict with 'text' (string) and optional formatting: "
-            "'bold' (bool), 'fontcolor' ('#hex'), 'fontname' (string), 'fontsize' (string). "
+            "'bold' (bool), 'fontcolor' ('#RRGGBB'), 'fontname' (string), "
+            "'fontsize' (whole number of points, such as '9'). "
             "Use field references like '<[datasource].[field]>' or simple '<FieldName>' which will be auto-resolved. "
             "Example: [{'segments': [{'text': 'Sales: ', 'bold': true, 'fontcolor': '#787878'}, {'text': '<[Sales]>', 'fontname': 'Tableau Bold'}]}]"
         ),
@@ -133,9 +137,21 @@ def _build_tooltip_xml(
         fontname: str — Font name like 'Tableau Bold'
         fontsize: str — Font size like '9'
 
+    The fonts of all segments are checked with ``_check_font`` before anything is
+    built; a fontsize that is not a whole number or a fontcolor that is not #RRGGBB
+    raises its ValueError.
+
     Returns:
         The new `<customized-tooltip>` element, not yet attached to a worksheet.
     """
+    for line in tooltip_lines:
+        for seg in line.get("segments", []):
+            fontsize = seg.get("fontsize")
+            _check_font(
+                str(fontsize) if fontsize is not None else None,
+                seg.get("fontcolor") or None,
+            )
+
     nsmap = {"user": "http://www.tableausoftware.com/xml/user"}
     ct = etree.Element("customized-tooltip", nsmap=nsmap)
     ft = etree.SubElement(ct, "formatted-text")
@@ -197,6 +213,10 @@ async def tableau_set_tooltip(params: SetTooltipInput) -> str:
     Field references can be simple ('<FieldName>') which will be auto-resolved
     to fully-qualified form, or already fully-qualified ('<[datasource].[field]>').
 
+    The tooltip goes into the worksheet's first pane (created when the worksheet has
+    none) and replaces the one already there. A fontcolor other than '#RRGGBB' or a
+    fontsize other than a whole number of points is an error and changes nothing.
+
     Call tableau_save_workbook afterwards to persist.
 
     Example tooltip_lines:
@@ -235,39 +255,26 @@ async def tableau_set_tooltip(params: SetTooltipInput) -> str:
                 f"Available worksheets: {', '.join(available)}"
             )
 
-        # Build the new tooltip element
-        new_tooltip = _build_tooltip_xml(params.tooltip_lines, root)
+        table = ws.find("table")
+        if table is None:
+            return f"Error: Worksheet '{params.worksheet_name}' has no table element."
 
-        # Find existing customized-tooltip and replace, or insert new one
-        existing = ws.find(".//customized-tooltip")
-        if existing is not None:
-            parent = existing.getparent()
-            if parent is not None:
-                idx = list(parent).index(existing)
-                parent.remove(existing)
-                parent.insert(idx, new_tooltip)
+        try:
+            new_tooltip = _build_tooltip_xml(params.tooltip_lines, root)
+        except ValueError as e:
+            return f"Error: {e}"
+
+        # The tooltip lives in the first pane, at its place in the pane's child order;
+        # an existing one is replaced where it stands.
+        pane = _first_pane(table)
+        slot = pane.find("customized-tooltip")
+        if slot is not None:
             action = "Replaced existing"
         else:
-            # Insert into the first <pane> element under <table>
-            table = ws.find(".//table")
-            if table is not None:
-                pane = table.find(".//pane")
-                if pane is not None:
-                    pane.append(new_tooltip)
-                    action = "Added new"
-                else:
-                    # Add directly to table view
-                    view = table.find("view")
-                    if view is not None:
-                        view.append(new_tooltip)
-                        action = "Added new (to view)"
-                    else:
-                        table.append(new_tooltip)
-                        action = "Added new (to table)"
-            else:
-                return (
-                    f"Error: Worksheet '{params.worksheet_name}' has no table element."
-                )
+            slot = _insert_in_order(pane, "customized-tooltip", _PANE_ORDER)
+            action = "Added new"
+        slot.addnext(new_tooltip)
+        pane.remove(slot)
 
         # Count segments for summary
         total_segments = sum(
