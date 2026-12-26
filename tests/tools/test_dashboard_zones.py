@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp.tools.analysis_visuals import (
     AnalyzeVisualsInput,
@@ -344,20 +345,21 @@ def test_dashboard_name_matching(
     [
         (
             "worksheet_name",
-            "Error: Worksheet 'Nope' not found. Available: Sheet 1, Sheet 2",
+            "Worksheet 'Nope' not found. Available: Sheet 1, Sheet 2",
         ),
         (
             "dashboard_name",
-            "Error: Dashboard 'Nope' not found. Available: D, Auto, Range, Story 1,",
+            "Dashboard 'Nope' not found. Available: D, Auto, Range, Story 1,",
         ),
     ],
 )
 def test_unknown_name_lists_the_available_ones(
     zones_workbook: Path, run_tool: Callable[..., str], field: str, message: str
 ) -> None:
-    reply = _analyze(run_tool, zones_workbook, **{field: "Nope"})
+    with pytest.raises(ToolFailure) as info:
+        _analyze(run_tool, zones_workbook, **{field: "Nope"})
 
-    assert reply.startswith(message), reply
+    assert str(info.value).startswith(message)
 
 
 def _create(run_tool: Callable[..., str], path: Path, **fields: Any) -> str:
