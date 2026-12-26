@@ -222,7 +222,11 @@ _PREFIX_TO_DERIVATION = {
     "yr": "Year",
     "tyr": "Year-Trunc",
     "qr": "Quarter",
+    "tqr": "Quarter-Trunc",
+    "wk": "Week",
     "twk": "Week-Trunc",
+    "dy": "Day",
+    "tdy": "Day-Trunc",
 }
 
 

@@ -12,6 +12,10 @@ from pydantic import BaseModel
 from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp import state
+from tableau_local_mcp.tools.worksheets_manage import (
+    SetWorksheetTitleInput,
+    tableau_set_worksheet_title,
+)
 from tableau_local_mcp.tools.worksheets_modify import (
     ModifyWorksheetInput,
     ReorderShelvesInput,
@@ -20,7 +24,7 @@ from tableau_local_mcp.tools.worksheets_modify import (
     tableau_reorder_shelves,
     tableau_set_mark_type,
 )
-from tableau_local_mcp.workbook_io import _check_path
+from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 
 REGION = "[federated.sales].[none:Region:nk]"
 AMOUNT = "[federated.sales].[sum:Amount:qk]"
@@ -196,3 +200,97 @@ def test_set_mark_type_unknown_type_is_an_error_and_changes_nothing(
     reply = asyncio.run(tableau_set_mark_type(params))
     assert reply.startswith("Error: Invalid mark type 'Blob'"), reply
     assert etree.tostring(state.context.workbooks[_check_path(str(workbook))]) == before
+
+
+def _sheet_1(path: Path) -> etree._Element:
+    root = state.context.workbooks[_check_path(str(path))].getroot()
+    sheet = root.find("worksheets/worksheet[@name='Sheet 1']")
+    assert sheet is not None
+    return sheet
+
+
+@pytest.mark.parametrize(
+    ("ref", "column", "derivation", "ci_type"),
+    [
+        ("[federated.sales].[pcto:sum:Amount:qk]", "[Amount]", "Sum", "quantitative"),
+        (
+            "[federated.sales].[tqr:Order Date:qk]",
+            "[Order Date]",
+            "Quarter-Trunc",
+            "quantitative",
+        ),
+        ("[federated.sales].[wk:Order Date:ok]", "[Order Date]", "Week", "ordinal"),
+    ],
+    ids=["table_calc", "quarter_trunc", "week"],
+)
+def test_prefixed_ref_gets_its_own_dependency(
+    write_twb: Callable[[str], Path],
+    schema_errors: Callable[[Path], list[str]],
+    ref: str,
+    column: str,
+    derivation: str,
+    ci_type: str,
+) -> None:
+    """The column-instance is named as the shelf names the field, with its derivation."""
+    path = write_twb(BASE_TWB)
+    reply = _reorder(path, cols=[ref])
+
+    assert "Reordered shelves" in reply, reply
+    assert _shelf_text(path, "cols") == ref
+    instance = "[" + ref.rsplit("].[", 1)[1]
+    matches = [
+        ci
+        for ci in _sheet_1(path).iter("column-instance")
+        if ci.get("name") == instance
+    ]
+    assert [
+        (ci.get("column"), ci.get("derivation"), ci.get("type")) for ci in matches
+    ] == [(column, derivation, ci_type)]
+    assert schema_errors(path) == []
+
+
+@pytest.mark.parametrize(
+    "field", ["[federated.sales].[foo:Order Date:ok]", "foo:Order Date:ok"]
+)
+def test_unknown_prefix_is_an_error_and_changes_nothing(
+    write_twb: Callable[[str], Path], field: str
+) -> None:
+    path = write_twb(BASE_TWB)
+    before = etree.tostring(_parse_workbook(str(path)))
+    reply = _reorder(path, cols=[field])
+
+    assert reply.startswith(f"Error: Field '{field}' has the unknown prefix 'foo'"), (
+        reply
+    )
+    assert etree.tostring(state.context.workbooks[_check_path(str(path))]) == before
+
+
+def test_modify_title_shows_a_hidden_title(write_twb: Callable[[str], Path]) -> None:
+    """A title set here undoes hide_title, as tableau_set_worksheet_title does."""
+    path = write_twb(BASE_TWB)
+    hide = SetWorksheetTitleInput.model_validate(
+        {
+            "filepath": str(path),
+            "worksheet_name": "Sheet 1",
+            "title_text": "x",
+            "hide_title": True,
+        }
+    )
+    assert not asyncio.run(tableau_set_worksheet_title(hide)).startswith("Error")
+    root = state.context.workbooks[_check_path(str(path))].getroot()
+    assert root.xpath("//zone[@name='Sheet 1']/@show-title") == ["false"]
+
+    params = ModifyWorksheetInput.model_validate(
+        {"filepath": str(path), "worksheet_name": "Sheet 1", "title": "Sales"}
+    )
+    reply = asyncio.run(tableau_modify_worksheet(params))
+
+    assert not reply.startswith("Error"), reply
+    root = state.context.workbooks[_check_path(str(path))].getroot()
+    window = root.find("windows/window[@name='Sheet 1']")
+    assert window is not None
+    assert [c.get("type") for c in window.iter("card")].count("title") == 1
+    zone = root.find(".//zone[@name='Sheet 1']")
+    assert zone is not None
+    assert zone.get("show-title") is None
+    assert _sheet_1(path).xpath("layout-options/title//run/text()") == ["Sales"]

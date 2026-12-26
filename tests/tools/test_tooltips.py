@@ -57,3 +57,38 @@ def test_setting_twice_leaves_one_tooltip(
     root = state.context.workbooks[_check_path(str(path))].getroot()
     runs = root.xpath("//worksheet[@name='Sheet 1']//customized-tooltip//run/text()")
     assert runs == ["second"]
+
+
+# Sheet 1 with a second pane that holds the sheet's tooltip
+_TOOLTIP_IN_SECOND_PANE = BASE_TWB.replace(
+    "          </pane>\n        </panes>",
+    "          </pane>\n"
+    "          <pane id='1' selection-relaxation-option='selection-relaxation-allow'>\n"
+    "            <view>\n              <breakdown value='auto' />\n            </view>\n"
+    "            <mark class='Bar' />\n"
+    "            <customized-tooltip>\n"
+    "              <formatted-text><run>old</run></formatted-text>\n"
+    "            </customized-tooltip>\n"
+    "          </pane>\n        </panes>",
+    1,
+)
+
+
+def test_tooltip_in_second_pane_is_replaced_there(
+    write_twb: Callable[[str], Path],
+    run_tool: RunTool,
+    schema_errors: Callable[[Path], list[str]],
+) -> None:
+    """A sheet's tooltip in any pane is replaced where it is, not added to pane 0."""
+    assert _TOOLTIP_IN_SECOND_PANE != BASE_TWB
+    path = write_twb(_TOOLTIP_IN_SECOND_PANE)
+
+    reply = _set(run_tool, path, {"text": "new"})
+
+    assert reply.startswith("✅ Replaced existing"), reply
+    root = state.context.workbooks[_check_path(str(path))].getroot()
+    panes = root.findall(".//worksheet[@name='Sheet 1']/table/panes/pane")
+    assert [p.find("customized-tooltip") is not None for p in panes] == [False, True]
+    runs = root.xpath("//worksheet[@name='Sheet 1']//customized-tooltip//run/text()")
+    assert runs == ["new"]
+    assert schema_errors(path) == []

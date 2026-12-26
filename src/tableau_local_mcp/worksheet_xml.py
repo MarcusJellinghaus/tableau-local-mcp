@@ -283,3 +283,47 @@ def _palette_encoding(table: etree._Element, field: str) -> etree._Element:
     enc.set("field", field)
     enc.set("type", "interpolated" if field.endswith(":qk]") else "palette")
     return enc
+
+
+def _hide_title(root: etree._Element, ws_name: str) -> None:
+    """Drop the title card from the sheet's window and hide the title on dashboards.
+
+    A strip left without cards goes too; every dashboard zone showing the sheet gets
+    ``show-title='false'``.
+    """
+    win = _worksheet_window(root, ws_name)
+    for card in [c for c in win.iter("card") if c.get("type") == "title"]:
+        strip = card.getparent()
+        if strip is None:
+            continue
+        strip.remove(card)
+        edge = strip.getparent()
+        if len(strip) == 0 and edge is not None:
+            edge.remove(strip)
+    for zone in root.iter("zone"):
+        if zone.get("name") == ws_name:
+            zone.set("show-title", "false")
+
+
+def _show_title(root: etree._Element, ws_name: str) -> None:
+    """Undo ``_hide_title``: the title card back on the window's top edge, zones shown.
+
+    The card goes into a new ``<strip size='0'>`` at the end of the top edge, as a new
+    window holds it, only when the window has no title card.
+    """
+    win = _worksheet_window(root, ws_name)
+    if not any(c.get("type") == "title" for c in win.iter("card")):
+        cards = win.find("cards")
+        if cards is not None:
+            top = next(
+                (e for e in cards.findall("edge") if e.get("name") == "top"), None
+            )
+            if top is None:
+                top = etree.SubElement(cards, "edge")
+                top.set("name", "top")
+            strip = etree.SubElement(top, "strip")
+            strip.set("size", "0")
+            etree.SubElement(strip, "card").set("type", "title")
+    for zone in root.iter("zone"):
+        if zone.get("name") == ws_name and zone.get("show-title") == "false":
+            del zone.attrib["show-title"]

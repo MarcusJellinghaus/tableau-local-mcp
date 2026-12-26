@@ -213,9 +213,10 @@ async def tableau_set_tooltip(params: SetTooltipInput) -> str:
     Field references can be simple ('<FieldName>') which will be auto-resolved
     to fully-qualified form, or already fully-qualified ('<[datasource].[field]>').
 
-    The tooltip goes into the worksheet's first pane (created when the worksheet has
-    none) and replaces the one already there. A fontcolor other than '#RRGGBB' or a
-    fontsize other than a whole number of points is an error and changes nothing.
+    An existing tooltip is replaced in the pane that holds it; otherwise the tooltip
+    goes into the worksheet's first pane (created when the worksheet has none). A
+    fontcolor other than '#RRGGBB' or a fontsize other than a whole number of points
+    is an error and changes nothing.
 
     Call tableau_save_workbook afterwards to persist.
 
@@ -264,17 +265,20 @@ async def tableau_set_tooltip(params: SetTooltipInput) -> str:
         except ValueError as e:
             return f"Error: {e}"
 
-        # The tooltip lives in the first pane, at its place in the pane's child order;
-        # an existing one is replaced where it stands.
-        pane = _first_pane(table)
-        slot = pane.find("customized-tooltip")
+        # An existing tooltip is replaced where it stands, in whichever pane; a new one
+        # goes into the first pane, at its place in the pane's child order.
+        slot = table.find("panes/pane/customized-tooltip")
         if slot is not None:
             action = "Replaced existing"
         else:
-            slot = _insert_in_order(pane, "customized-tooltip", _PANE_ORDER)
+            slot = _insert_in_order(
+                _first_pane(table), "customized-tooltip", _PANE_ORDER
+            )
             action = "Added new"
         slot.addnext(new_tooltip)
-        pane.remove(slot)
+        pane = slot.getparent()
+        if pane is not None:
+            pane.remove(slot)
 
         # Count segments for summary
         total_segments = sum(

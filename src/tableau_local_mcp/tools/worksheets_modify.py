@@ -14,8 +14,10 @@ from tableau_local_mcp.worksheet_xml import (
     _add_dependencies,
     _first_pane,
     _mark_class,
+    _show_title,
 )
 from tableau_local_mcp.xml_helpers import (
+    _PREFIX_TO_DERIVATION,
     _build_shelf,
     _find_ws_datasource,
     _insert_after_last,
@@ -49,7 +51,11 @@ class ModifyWorksheetInput(BaseModel):
         description="New mark type: Automatic, Bar, Line, Area, Circle, Square, Shape, Pie, Gantt Bar, Text, Map, Polygon, Density",
     )
     title: str | None = Field(
-        default=None, description="New worksheet title text (use '' to clear title)"
+        default=None,
+        description=(
+            "New worksheet title text, which also shows a hidden title"
+            " (use '' to clear title)"
+        ),
     )
     add_rows: list[str] | None = Field(
         default=None, description="Field names to ADD to Rows shelf"
@@ -120,6 +126,8 @@ async def tableau_modify_worksheet(params: ModifyWorksheetInput) -> str:
                 changes.append("Title cleared")
             else:
                 _set_layout_title(ws, params.title)
+                # A title hidden by tableau_set_worksheet_title shows again
+                _show_title(root, params.worksheet_name)
                 changes.append(f"Title → '{params.title}'")
 
         # 3. Handle Rows/Cols modifications
@@ -197,14 +205,33 @@ class ReorderShelvesInput(BaseModel):
 _QUALIFIED_REF = re.compile(r"\[([^\]]+)\]\.\[([^\]]+)\]")
 
 
+def _check_prefix(field: str, info: dict[str, Any]) -> None:
+    """Check that the field's prefix has a known derivation.
+
+    Without one, the dependency would be a column-instance whose name says e.g.
+    'Hour' while its derivation says 'None'.
+
+    Raises:
+        ValueError: For a prefix not in _PREFIX_TO_DERIVATION.
+    """
+    if info["prefix"] not in _PREFIX_TO_DERIVATION:
+        raise ValueError(
+            f"Field '{field}' has the unknown prefix '{info['prefix']}'. "
+            f"Use: {', '.join(_PREFIX_TO_DERIVATION)}"
+        )
+
+
 def _shelf_ref(
     root: etree._Element, field: str, ds: etree._Element, ds_name: str
 ) -> tuple[str, dict[str, Any], etree._Element] | None:
     """Resolve a shelf entry: a qualified [ds].[field] ref is kept if its field exists.
 
-    Anything else, bracketed or not, is resolved in the worksheet's datasource. For a
-    qualified ref with a table-calc prefix, the info is that of the base field
-    (``prefix:name:suffix``, the last three parts).
+    Anything else, bracketed or not, is resolved in the worksheet's datasource. The
+    info of a qualified ``prefix:name:suffix`` ref names the instance as the shelf
+    does, so its dependency matches the ref; a table-calc ref (e.g.
+    ``pcto:sum:Amount:qk``) takes derivation and type of its base field, the last
+    three parts. A prefix without a known derivation raises _check_prefix's
+    ValueError.
 
     Returns:
         (ref to write, info of _resolve_field_full, datasource element), or None when
@@ -213,7 +240,10 @@ def _shelf_ref(
     match = _QUALIFIED_REF.fullmatch(field)
     if match is None:
         info = _resolve_field_full(field, ds, ds_name)
-        return None if info is None else (str(info["qualified_ref"]), info, ds)
+        if info is None:
+            return None
+        _check_prefix(field, info)
+        return str(info["qualified_ref"]), info, ds
     ref_ds, ref_field = match.groups()
     # prefix:name:suffix, possibly with a table-calc prefix in front
     parts = ref_field.split(":")
@@ -221,7 +251,13 @@ def _shelf_ref(
     for candidate in root.findall("datasources/datasource"):
         if candidate.get("name") == ref_ds:
             found = _resolve_field_full(base, candidate, ref_ds)
-            return None if found is None else (field, found, candidate)
+            if found is None:
+                return None
+            if len(parts) < 3:
+                return field, found, candidate
+            _check_prefix(field, found)
+            info = {**found, "qualified_name": f"[{ref_field}]", "qualified_ref": field}
+            return field, info, candidate
     return None
 
 
@@ -269,7 +305,10 @@ async def tableau_reorder_shelves(params: ReorderShelvesInput) -> str:
                 continue
             refs = []
             for f in fields:
-                resolved = _shelf_ref(root, f, ds, ds_name)
+                try:
+                    resolved = _shelf_ref(root, f, ds, ds_name)
+                except ValueError as e:
+                    return f"Error: {e}"
                 if resolved is None:
                     return f"Error: Field '{f}' not found in datasource."
                 ref, info, ref_ds = resolved

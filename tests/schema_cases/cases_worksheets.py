@@ -170,7 +170,8 @@ CASES = [
         xpath=(
             "//worksheet[@name='Sheet 1']/table/view/datasource-dependencies"
             "[column[@name='[Calculation_1]']]"
-            "/column-instance[@name='[usr:Calculation_1:qk]']"
+            "/column-instance[@name='[pcto:usr:Calculation_1:qk]']"
+            "[@column='[Calculation_1]'][@derivation='User']"
         ),
     ),
     Case(

@@ -94,12 +94,9 @@ async def tableau_add_sort(params: AddSortInput) -> str:
             ]
             return f"Error: Field '{params.field_name}' not found in datasource '{ds.get('caption', ds_name)}'.\nAvailable: {', '.join(avail[:20])}"
 
-        col_name = field_col.get("name", "").strip("[]")
-        role = field_col.get("role", "dimension")
-
-        # Qualified column reference of the field being sorted
-        form = "none:{}:nk" if role == "dimension" else "sum:{}:qk"
-        info = _resolve_field_full(form.format(col_name), ds, ds_name)
+        # The field's ref as the shelves write it (usr: for a calculated measure,
+        # :ok for an ordinal field), so the sort applies to the field on the shelf
+        info = _resolve_field_full(params.field_name, ds, ds_name)
         if info is None:
             return f"Error: Field '{params.field_name}' not found in datasource."
         qualified = str(info["qualified_ref"])
