@@ -81,6 +81,16 @@ rebuilt.
 - New tool `tableau_modify_set` in `tools/sets.py`, with the labels `destructiveHint=True`
   and `idempotentHint=True`. The tool count goes from 79 to 80.
 - `sets.py` stays below 600 lines. The new tests go into a new file.
+- **File-size fallback (step 3).** Before the tool code lands, step 3 estimates the final
+  size of `sets.py`. If it would pass 600 lines, step 3 first moves the shared set helpers
+  (the step 2 helpers and `_find_set`) with `move_symbol` into a new core module
+  `src/tableau_local_mcp/set_xml.py`:
+  - It imports from `xml_helpers` and `value_keys`, so it joins the layer
+    `workbook_io | dashboard_xml | action_xml | worksheet_xml | set_xml` in `.importlinter`,
+    not the bottom layer.
+  - `docs/architecture/architecture.md` gets one line for it in the module list.
+  - `tools/sets.py` imports the helpers from it; `tableau_add_set` and `tableau_list_sets`
+    behave as before.
 
 ## Files
 
@@ -105,6 +115,8 @@ Created:
 
 - `src/tableau_local_mcp/value_keys.py`
 - `tests/tools/test_set_modify.py`
+- Only with the file-size fallback: `src/tableau_local_mcp/set_xml.py` (plus the
+  `.importlinter` and `architecture.md` lines for it)
 
 ## Steps
 

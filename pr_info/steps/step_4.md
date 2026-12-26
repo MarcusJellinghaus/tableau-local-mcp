@@ -33,9 +33,11 @@ The docstring gets half a sentence about Top N: number, direction and ranking fi
 - `given` in `tableau_modify_set` now covers all six change inputs.
 - Before the workbook is parsed, `new_top_direction` must be `top` or `bottom`, otherwise:
   `Error: new_top_direction must be 'top' or 'bottom', not '…'.`
-- The wrong-kind check works both ways:
-  - A manual form with Top N inputs is an error that names all of them.
-  - A "top" form with member inputs is the error that step 3 already has.
+- The wrong-kind check works both ways. The error names only the given inputs of the other
+  kind, never inputs that are valid for that set:
+  - A manual form with Top N inputs is an error that names all given Top N inputs.
+  - A "top" form with member inputs is the error that step 3 already has; it names only the
+    given member inputs (`add_members`, `remove_members`, `new_members`), not the Top N ones.
 - Form "top" → `_change_top_n`. The manual forms → `_change_members`, as before.
 
 ## ALGORITHM
@@ -88,6 +90,8 @@ In `tests/tools/test_set_modify.py`:
   - unknown `new_top_by_field`
   - `new_top_direction='up'`
   - a manual set given `new_top_n` and `new_top_by_field`: both are named
+  - a Top N set given `add_members` and `new_top_n`: the error names `add_members` and not
+    `new_top_n`
   - a Top N set without `order`
   - a Top N set with `units='percent'`
 

@@ -104,6 +104,9 @@ datasource:
 
 - `tableau_add_set` writes `member='1'` on an integer field and `member='#2025-01-31#'` on
   `Order Date` (date). Text stays `'"East"'`, so the existing test keeps passing.
+  - `BASE_TWB`'s Sales datasource has no integer column, so this test first adds a
+    handwritten one to the test workbook, e.g.
+    `<column caption='Store' datatype='integer' name='[Store]' role='dimension' type='ordinal' />`.
 - `members=["East", "East", "West"]` writes two members.
 - A name clash with an existing set names `tableau_modify_set`. A clash with a group that
   isn't a set doesn't.

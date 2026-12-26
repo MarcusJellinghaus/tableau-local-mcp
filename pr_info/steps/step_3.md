@@ -5,7 +5,8 @@
 > Read `pr_info/steps/summary.md`, then implement `pr_info/steps/step_3.md` only.
 > Write the tests first in `tests/tools/test_set_modify.py`, then add the input model and
 > the tool `tableau_modify_set` to `tools/sets.py`, for manual sets only. Top N inputs come
-> in step 4. Do the tool bookkeeping listed below in the same commit. Run the project's
+> in step 4. Apply the file-size fallback below first if it is needed. Do the tool
+> bookkeeping listed below in the same commit. Run the project's
 > checks and make one commit.
 
 ## WHERE
@@ -15,6 +16,25 @@
 - `tests/schema_cases/cases_datasource.py`, `tests/test_failed_calls.py`
 - `tests/test_server.py`, `tests/test_mcp_client.py`, `tests/tool_snapshot.json`
 - `README.md`, `docs/architecture/architecture.md`
+- Only with the file-size fallback: `src/tableau_local_mcp/set_xml.py` (new), `.importlinter`
+
+## File-size fallback (first, before the tool code)
+
+- Estimate the size of `sets.py` with this step and step 4 (the Top N inputs and
+  `_change_top_n`). If it would pass 600 lines:
+  - Move `_sets`, `_set_form`, `_member_elems`, `_member_value`, `_member_datatype`,
+    `_write_member`, `_ranking_expression`, `_names`, `_listed` and the `_USER` constant
+    with `move_symbol` into the new core module `src/tableau_local_mcp/set_xml.py`.
+    `_find_set` is written there as well.
+  - `.importlinter`: `set_xml` joins the layer
+    `workbook_io | dashboard_xml | action_xml | worksheet_xml | set_xml`. It imports
+    `xml_helpers` and `value_keys`, so it can't go into the bottom layer.
+  - `docs/architecture/architecture.md`: one line,
+    `` - `set_xml.py`: find sets, tell their form, read and write their members ``
+  - `tools/sets.py` imports the helpers from `tableau_local_mcp.set_xml`.
+  - The existing tests of `tableau_add_set` and `tableau_list_sets` pass unchanged;
+    `_set_form` tests import it from its new module.
+- Otherwise the helpers stay in `sets.py`.
 
 ## WHAT
 
@@ -63,7 +83,9 @@ Checks, in this order:
 ```
 given = [n for n in ("add_members", "remove_members", "new_members") if getattr(params, n)]
 none given → "Error: No change given. …"
-new_members with add/remove, or a value in both add and remove → Error
+new_members with add/remove → Error
+add, remove = [_member_value(v) for v in each list]
+a value in both add and remove (after _member_value) → Error
 group = _find_set(ds, set_name); None → "Error: Set '…' not found in '<ds>'. Sets: <_names>"
 form = _set_form(group): "other" → Error (form can't be changed); "top" → Error naming
   all given inputs (_listed): they don't apply to a Top N set
@@ -153,6 +175,7 @@ each error case also asserts that the cached workbook is unchanged.
   - removing the last member
   - no change given
   - `new_members` with add, and the same value in add and remove
+  - `add_members=['"South"']` with `remove_members=['South']`: refused as the same value
   - unknown set: the error names the existing sets
   - a hidden action group `[Action (Region)]` without `filter-group`: not found
   - a Top N set given `add_members`: the error names all given inputs
