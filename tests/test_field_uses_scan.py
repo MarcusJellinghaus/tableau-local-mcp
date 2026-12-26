@@ -455,7 +455,7 @@ def test_custom_sql_keeps_only_parameters() -> None:
         )
     )
     assert _uses(root, "[Parameter 1]", "Parameters") == [
-        ("use", "datasource", "Sales", "other: relation")
+        ("use", "datasource", "Sales", "custom SQL")
     ]
     assert _uses(root) == []
     assert _uses(root, "[Region]") == []

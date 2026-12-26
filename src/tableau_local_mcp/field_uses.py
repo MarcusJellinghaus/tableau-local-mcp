@@ -73,6 +73,7 @@ _FIELD_PLACES: dict[str, str] = {
     "bin": "bin",
     "group": "group",
     "set": "set definition",
+    "parameter": "parameter values",
 }
 
 # Calculation class of a datasource's direct column -> owner kind
@@ -470,10 +471,9 @@ class _Scanner:
 
         Every other chain of the SQL names a database table or column, no field.
         """
+        use = _Use("use", ctx.kind, ctx.name, "custom SQL")
         for relation in connection.iter("relation"):
             if relation.get("type") == "text" and relation.text:
-                place, role = self._attr_place(relation, ctx, "")
-                use = _Use(role, ctx.kind, ctx.name, place)
                 chains = _chains(relation.text, formula=False)
                 params = [c for c in chains if c.startswith(f"[{_PARAMETERS}].")]
                 self._add(params, ctx, use)
