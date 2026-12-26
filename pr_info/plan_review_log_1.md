@@ -36,3 +36,26 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-27
+
+**Findings**:
+
+pr_info/steps/step_10.md:54 — medium — When both `worksheet_name` and `dashboard_name` are given, today's reply shows the worksheet details and the dashboard zone blocks. The new algorithm returns only `_fit(blocks)` of the worksheets, so the zone blocks are silently dropped. The plan doesn't specify this combined case and no test covers it.
+pr_info/steps/step_9.md:82 — medium — The detail lines `rows:` and `columns:` are built from chains found by `_chains`, and the plan doesn't say how the shelf structure is kept. Today the raw shelf text shows nesting `/`, crossing `*` and the parentheses of blended axes. The issue requires that whatever is readable today stays readable, so this structure would be lost. No test uses a shelf with several nested or crossed fields.
+pr_info/steps/step_9.md:72 — medium — The overview line joins several shelf, encoding and filter fields with ", " but doesn't pass them through `_quoted`. This breaks the issue's rule "A name with a comma stands in quotes". Step_15.md:47 has the same gap for action sources and targets. Neither step tests a name that holds a comma.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_10.md (~line 54), specify the combined case where both `worksheet_name` and `dashboard_name` are given so the reply keeps both the worksheet details and the dashboard zone blocks (as today), and add a test for this combined call.
+- In pr_info/steps/step_9.md (~line 82), specify how the `rows:` and `columns:` detail lines keep the shelf structure (nesting `/`, crossing `*`, parentheses of blended axes) instead of only listing chains from `_chains`, and add a test using a shelf with several nested and crossed fields.
+- In pr_info/steps/step_9.md (~line 72) and pr_info/steps/step_15.md (~line 47), pass each joined name (shelf, encoding and filter fields; action sources and targets) through `_quoted` so names holding a comma stand in quotes, and add a test in each step with a name that contains a comma.
+
+**Changes**:
+
+applied
+applied
+applied
+applied
