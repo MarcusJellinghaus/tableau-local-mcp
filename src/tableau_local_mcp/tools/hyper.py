@@ -8,10 +8,16 @@ import tempfile
 
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-from tableauhyperapi import Connection, TableName
+from tableauhyperapi import Connection, HyperException, HyperProcess, TableName
 
 from tableau_local_mcp.app import mcp
-from tableau_local_mcp.hyper_engine import _get_hyper_process, _resolve_hyper_path
+from tableau_local_mcp.hyper_engine import (
+    _datasource_labels,
+    _extract_label,
+    _extract_names,
+    _get_hyper_process,
+    _resolve_hyper_path,
+)
 from tableau_local_mcp.state import context
 
 # Possessive and atomic groups: Hyper's block comments don't nest and its line comments end
@@ -30,7 +36,7 @@ class HyperFileInput(BaseModel):
     filepath: str = Field(
         ...,
         description=(
-            "Path to a .hyper file directly, OR a .twbx file (the .hyper inside will be found automatically). "
+            "Path to a .hyper file directly, OR a .twbx file (every .hyper extract inside is listed). "
             "Example: '/Users/you/Documents/My Tableau Repository/Workbooks/Superstore.twbx'"
         ),
         min_length=1,
@@ -65,8 +71,9 @@ class HyperFileInput(BaseModel):
 async def tableau_list_hyper_tables(params: HyperFileInput) -> str:
     """List all tables and schemas in a .hyper extract file.
 
-    Works with both .hyper files directly and .twbx files (automatically
-    extracts the .hyper from inside the archive).
+    Works with both .hyper files directly and .twbx files. For a .twbx with
+    several extracts, the tables are grouped by file; each heading shows the
+    entry name to pass as extract_name and the datasources that use it.
 
     This is the first tool to call when exploring data in a Tableau extract.
     It shows you which tables are available so you can then use
@@ -79,51 +86,93 @@ async def tableau_list_hyper_tables(params: HyperFileInput) -> str:
         str: Markdown list of all schemas and tables found in the extract.
     """
     try:
-        hyper_path = _resolve_hyper_path(params.filepath)
+        names = _extract_names(params.filepath)
+        files: list[tuple[str | None, str]]
+        if len(names) > 1:
+            labels = _datasource_labels(params.filepath)
+            files = [
+                (_extract_label(n, labels), _resolve_hyper_path(params.filepath, n))
+                for n in names
+            ]
+        else:
+            files = [(None, _resolve_hyper_path(params.filepath))]
 
-        with (
-            _get_hyper_process() as hyper,
-            Connection(endpoint=hyper.endpoint, database=hyper_path) as conn,
-        ):
-            catalog = conn.catalog
+        lines = [f"# Tables in '{os.path.basename(params.filepath)}'\n"]
+        total_tables = 0
+        with _get_hyper_process() as hyper:
+            for heading, hyper_path in files:
+                if heading:
+                    lines.append(f"## Extract: {heading}\n")
+                file_lines, count = _file_table_lines(hyper, heading, hyper_path)
+                lines += file_lines
+                if heading and count == 0:
+                    lines.append("_no tables_\n")
+                total_tables += count
 
-            # Get all schemas
-            schemas = catalog.get_schema_names()
-            lines = [f"# Tables in '{os.path.basename(params.filepath)}'\n"]
+        if total_tables == 0:
+            return "No tables found in this Hyper file."
 
-            total_tables = 0
-            for schema in schemas:
-                tables = catalog.get_table_names(schema)
-                if tables:
-                    lines.append(f"## Schema: `{schema}`\n")
-                    for table in tables:
-                        table_def = catalog.get_table_definition(table)
-                        col_count = len(table_def.columns)
-                        # Get row count
-                        row_count_result = conn.execute_scalar_query(
-                            f"SELECT COUNT(*) FROM {table}"  # noqa: S608  # TableName escapes the name
-                        )
-                        lines.append(
-                            f"- **{table.name}** — {col_count} columns, "
-                            f"{row_count_result:,} rows"
-                        )
-                        total_tables += 1
-
-            if total_tables == 0:
-                return "No tables found in this Hyper file."
-
-            lines.append(f"\n**Total:** {total_tables} table(s)")
-            if context.allow_sql_queries:
-                lines.append(
-                    "\n_Use `tableau_describe_hyper_table` to see columns, "
-                    "or `tableau_query_hyper` to run SQL queries._"
-                )
-            else:
-                lines.append("\n_Use `tableau_describe_hyper_table` to see columns._")
-            return "\n".join(lines)
+        lines.append(f"\n**Total:** {total_tables} table(s)")
+        if context.allow_sql_queries:
+            lines.append(
+                "\n_Use `tableau_describe_hyper_table` to see columns, "
+                "or `tableau_query_hyper` to run SQL queries._"
+            )
+        else:
+            lines.append("\n_Use `tableau_describe_hyper_table` to see columns._")
+        return "\n".join(lines)
 
     except Exception as e:
         return f"Error listing Hyper tables: {type(e).__name__}: {e}"
+
+
+def _file_table_lines(
+    hyper: HyperProcess, heading: str | None, hyper_path: str
+) -> tuple[list[str], int]:
+    """Open one Hyper file and return its `_table_lines`.
+
+    Returns:
+        The lines, and the number of tables they list.
+
+    Raises:
+        ValueError: If the file cannot be opened and has a `heading`, which the
+            message names, so the caller sees which of several extracts failed.
+        HyperException: If the file cannot be opened and has no heading.
+    """
+    try:
+        with Connection(endpoint=hyper.endpoint, database=hyper_path) as conn:
+            return _table_lines(conn)
+    except HyperException as e:
+        if heading:
+            raise ValueError(f"Could not open extract {heading}: {e}") from e
+        raise
+
+
+def _table_lines(conn: Connection) -> tuple[list[str], int]:
+    """The "## Schema" and table lines of one Hyper file, and its table count.
+
+    Returns:
+        The lines, and the number of tables they list.
+    """
+    catalog = conn.catalog
+    lines: list[str] = []
+    total_tables = 0
+    for schema in catalog.get_schema_names():
+        tables = catalog.get_table_names(schema)
+        if tables:
+            lines.append(f"## Schema: `{schema}`\n")
+            for table in tables:
+                table_def = catalog.get_table_definition(table)
+                col_count = len(table_def.columns)
+                row_count_result = conn.execute_scalar_query(
+                    f"SELECT COUNT(*) FROM {table}"  # noqa: S608  # TableName escapes the name
+                )
+                lines.append(
+                    f"- **{table.name}** — {col_count} columns, "
+                    f"{row_count_result:,} rows"
+                )
+                total_tables += 1
+    return lines, total_tables
 
 
 class HyperTableInput(BaseModel):

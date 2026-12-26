@@ -10,7 +10,7 @@ import inspect
 import logging
 import pkgutil
 import zipfile
-from collections.abc import Callable, Coroutine, Iterator
+from collections.abc import Callable, Coroutine, Iterator, Sequence
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -19,7 +19,7 @@ import pytest
 from lxml import etree
 from mcp.server.fastmcp.exceptions import ToolError
 from pydantic import BaseModel
-from tableauhyperapi import Connection, CreateMode
+from tableauhyperapi import Connection, CreateMode, Name, TableName
 
 import tableau_local_mcp
 import tableau_local_mcp.tools
@@ -251,6 +251,42 @@ def make_twbx() -> Callable[..., Path]:
                 archive.writestr(f"{path.stem}.twb", twb)
             for name, data in entries.items():
                 archive.writestr(name, data)
+        return path
+
+    return _make
+
+
+@pytest.fixture
+def make_hyper(tmp_path: Path) -> Callable[..., Path]:
+    """Factory: make_hyper(name, table, column, values) writes tmp_path / "hypers" / name.
+
+    The file holds the table "Extract".<table> with one INTEGER column `column` holding
+    `values`; with `table` None it holds no table.
+    """
+
+    def _make(
+        name: str,
+        table: str | None,
+        column: str = "Value",
+        values: Sequence[int] = (),
+    ) -> Path:
+        path = tmp_path / "hypers" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with (
+            hyper_engine._get_hyper_process() as hyper,
+            Connection(hyper.endpoint, str(path), CreateMode.CREATE) as connection,
+        ):
+            if table is not None:
+                target = TableName("Extract", table)
+                connection.execute_command('CREATE SCHEMA "Extract"')
+                connection.execute_command(
+                    f"CREATE TABLE {target} ({Name(column)} INTEGER)"
+                )
+                if values:
+                    rows = ", ".join(f"({int(v)})" for v in values)
+                    connection.execute_command(
+                        f"INSERT INTO {target} VALUES {rows}"  # noqa: S608  # TableName escapes the name
+                    )
         return path
 
     return _make
