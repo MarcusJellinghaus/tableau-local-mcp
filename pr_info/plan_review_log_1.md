@@ -39,3 +39,17 @@ tasks
 applied
 applied
 applied
+
+## Round 3 — 2026-12-26
+
+**Findings**:
+
+`pr_info/steps/step_5.md:43` — medium — The test with a classless window doesn't say where that window sits. If it comes after the worksheet's window, the old code still passes, because the loop stops at the first window with the name. Place it before the worksheet's window, as step 7 does, so the test fails without the `class == "worksheet"` condition.
+
+**Decisions**:
+
+dismiss
+
+**Changes**:
+
+dismiss
