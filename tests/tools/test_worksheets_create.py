@@ -21,6 +21,10 @@ from tableau_local_mcp.tools.worksheets_create import (
     tableau_create_worksheet,
     tableau_duplicate_worksheet,
 )
+from tableau_local_mcp.tools.worksheets_manage import (
+    ListWorksheetsInput,
+    tableau_list_worksheets,
+)
 from tableau_local_mcp.workbook_io import _check_path
 
 
@@ -237,3 +241,29 @@ def test_duplicate_hidden_says_so(sheet_workbook: Callable[..., Path]) -> None:
     assert reply.startswith("✅"), reply
     assert "**Hidden:**" in reply
     assert _sheet_window(path, "Copy").get("hidden") == "true"
+
+
+def _list_line(path: Path, name: str) -> str:
+    params = ListWorksheetsInput.model_validate({"filepath": str(path)})
+    reply: str = asyncio.run(tableau_list_worksheets(params))
+    return next(line for line in reply.splitlines() if f"**{name}**" in line)
+
+
+def test_created_sheets_are_listed_hidden_or_visible(
+    sheet_workbook: Callable[..., Path],
+) -> None:
+    path = sheet_workbook(["Amount"], ["Region"])
+    _create(path, hidden=True)
+    assert "(hidden, mark:" in _list_line(path, "New")
+    _create(path, worksheet_name="Shown")
+    assert "(mark:" in _list_line(path, "Shown")
+
+
+def test_duplicated_sheets_are_listed_hidden_or_visible(
+    sheet_workbook: Callable[..., Path],
+) -> None:
+    path = sheet_workbook(["Amount"], ["Region"])
+    _duplicate(path, hidden=True)
+    assert "(hidden, mark:" in _list_line(path, "Copy")
+    _duplicate(path, new_name="Shown")
+    assert "(mark:" in _list_line(path, "Shown")

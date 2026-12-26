@@ -1,8 +1,9 @@
-"""tableau_set_worksheet_title, _size, tableau_remove_worksheet and _rename_worksheet.
+"""The tools that list, title, size, remove and rename worksheets.
 
-Title: font checks, and hiding and showing the title again. Size: what has no form in
-the workbook is refused, and the mode never goes to ``<view>``. Remove: the only
-worksheet stays. Rename: the filepath loses its outer spaces, the sheet names don't.
+List: hidden sheets are marked. Title: font checks, and hiding and showing the title
+again. Size: what has no form in the workbook is refused, and the mode never goes to
+``<view>``. Remove: the only worksheet stays. Rename: the filepath loses its outer
+spaces, the sheet names don't.
 """
 
 import asyncio
@@ -17,10 +18,12 @@ from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.worksheets_manage import (
+    ListWorksheetsInput,
     RemoveWorksheetInput,
     RenameWorksheetInput,
     SetWorksheetSizeInput,
     SetWorksheetTitleInput,
+    tableau_list_worksheets,
     tableau_remove_worksheet,
     tableau_rename_worksheet,
     tableau_set_worksheet_size,
@@ -230,3 +233,32 @@ def test_new_window_is_visible(
     ]
     assert len(windows) == 1
     assert windows[0].get("hidden") is None
+
+
+def _list(path: Path) -> str:
+    params = ListWorksheetsInput.model_validate({"filepath": str(path)})
+    reply: str = asyncio.run(tableau_list_worksheets(params))
+    return reply
+
+
+def test_list_marks_a_hidden_sheet(write_twb: Callable[[str], Path]) -> None:
+    twb = BASE_TWB.replace(
+        "<window class='worksheet' hidden='true' name='Sheet 1'>",
+        "<window class='worksheet' name='Sheet 1'>",
+    ).replace(
+        "<window class='worksheet' hidden='true' name='Sheet 2'>",
+        "<window class='worksheet' hidden='1' name='Sheet 2'>",
+    )
+    reply = _list(write_twb(twb))
+    assert "- **Sheet 1** (mark: Automatic, ds: federated.sales)" in reply, reply
+    assert "- **Sheet 2** (hidden, mark: Automatic, ds: federated.sales)" in reply
+
+
+def test_list_does_not_mark_hidden_false(write_twb: Callable[[str], Path]) -> None:
+    twb = BASE_TWB.replace(
+        "<window class='worksheet' hidden='true' name='Sheet 1'>",
+        "<window class='worksheet' hidden='false' name='Sheet 1'>",
+    )
+    reply = _list(write_twb(twb))
+    assert "- **Sheet 1** (mark: Automatic, ds: federated.sales)" in reply, reply
+    assert "- **Sheet 2** (hidden, mark:" in reply

@@ -45,7 +45,7 @@ This MCP Server provides an extensive set of 80 tools, plus `tableau_query_hyper
 ### Metadata & Inspection Tools
 - `tableau_read_workbook_structure`: Parse and display the full structure of a Tableau Workbook (.twb or .twbx) file.
 - `tableau_list_fields`: List all fields (columns) in a specific datasource of a Tableau workbook.
-- `tableau_list_worksheets`: List all worksheets in a workbook with basic info (name, mark type, datasource).
+- `tableau_list_worksheets`: List all worksheets in a workbook with basic info (name, hidden, mark type, datasource).
 - `tableau_list_dashboards`: List all dashboards in a workbook with size and zone info.
 - `tableau_analyze_visuals`: Analyze the visual configuration of worksheets and dashboards in a Tableau workbook.
 - `tableau_get_field_dependencies`: Analyze where a specific field is used across the entire workbook.

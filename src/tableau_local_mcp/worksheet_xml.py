@@ -196,6 +196,15 @@ def _worksheet_window(
     return win
 
 
+def _is_hidden(win: etree._Element) -> bool:
+    """Whether a <window> is hidden: the schema's boolean, so "true" or "1".
+
+    Returns:
+        True for ``hidden='true'`` or ``hidden='1'``; False otherwise or without it.
+    """
+    return win.get("hidden") in ("true", "1")
+
+
 def _mark_class(name: str) -> str:
     """Return the schema's mark class for a mark-type name, ignoring case.
 

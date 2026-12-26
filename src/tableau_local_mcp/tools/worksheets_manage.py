@@ -26,7 +26,12 @@ from tableau_local_mcp.workbook_io import (
     _parse_workbook_for_edit,
     _store_workbook,
 )
-from tableau_local_mcp.worksheet_xml import _hide_title, _show_title, _worksheet_window
+from tableau_local_mcp.worksheet_xml import (
+    _hide_title,
+    _is_hidden,
+    _show_title,
+    _worksheet_window,
+)
 from tableau_local_mcp.xml_helpers import _check_sheet_name
 
 
@@ -38,10 +43,14 @@ class ListWorksheetsInput(BaseModel):
 
 @mcp.tool(
     name="tableau_list_worksheets",
-    description="List all worksheets in a workbook with basic info (name, mark type, datasource).",
+    description="List all worksheets in a workbook with basic info (name, hidden, mark type, datasource).",
 )
 async def tableau_list_worksheets(params: ListWorksheetsInput) -> str:
-    """List the worksheets with their mark type and datasource.
+    """List the worksheets with their mark type and datasource, marking hidden ones.
+
+    A sheet is hidden when its ``<window class='worksheet'>`` is; windows are matched
+    by ``get("name")`` because a dashboard can share the name and names can hold
+    apostrophes, which an XPath literal can't.
 
     Returns:
         Markdown result.
@@ -53,6 +62,11 @@ async def tableau_list_worksheets(params: ListWorksheetsInput) -> str:
     if not worksheets:
         return "No worksheets found."
 
+    hidden = {
+        w.get("name")
+        for w in root.findall("./windows/window[@class='worksheet']")
+        if _is_hidden(w)
+    }
     lines = [f"**Worksheets ({len(worksheets)}):**\n"]
     for ws in worksheets:
         name = ws.get("name", "?")
@@ -64,7 +78,8 @@ async def tableau_list_worksheets(params: ListWorksheetsInput) -> str:
                 break
         ds_deps = ws.findall(".//datasource-dependencies")
         ds_name = ds_deps[0].get("datasource", "?") if ds_deps else "?"
-        lines.append(f"- **{name}** (mark: {mark}, ds: {ds_name})")
+        state = "hidden, " if name in hidden else ""
+        lines.append(f"- **{name}** ({state}mark: {mark}, ds: {ds_name})")
 
     return "\n".join(lines)
 
