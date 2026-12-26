@@ -159,22 +159,19 @@ def _check_unchanged(filepath: str) -> None:
         )
 
 
-def _write_twbx(filepath: str, tree: etree._ElementTree, out: BinaryIO) -> None:
-    """Write the .twbx archive into `out`: all entries from `filepath` in order, only the .twb that was read replaced."""
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmpdir:
-        # Added with ZipFile.write from a real file, so the entry gets that file's permissions.
-        tmp_twb = os.path.join(tmpdir, "workbook.twb")
-        tree.write(tmp_twb, xml_declaration=True, encoding="utf-8", pretty_print=True)
-        with (
-            zipfile.ZipFile(filepath, "r") as zin,
-            zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zout,
-        ):
-            twb_name = _twb_entry_name(zin)
-            for item in zin.infolist():
-                if item.filename == twb_name:
-                    zout.write(tmp_twb, twb_name)
-                else:
-                    zout.writestr(item, zin.read(item.filename))
+def _write_twbx(filepath: str, twb_data: bytes, out: BinaryIO) -> None:
+    """Write the .twbx archive into `out`: all entries of `filepath` in order, with their metadata and the archive comment; only the .twb that was read gets `twb_data`.
+
+    Each entry is written from a copy of its source `ZipInfo`, so it keeps its timestamp,
+    compression, attributes, extra field and comment: the same content gives the same bytes.
+    """
+    with zipfile.ZipFile(filepath, "r") as zin, zipfile.ZipFile(out, "w") as zout:
+        zout.comment = zin.comment
+        twb_name = _twb_entry_name(zin)
+        for item in zin.infolist():
+            data = twb_data if item.filename == twb_name else zin.read(item)
+            # A copy: writestr changes the ZipInfo it gets (sizes, CRC, offset, flags).
+            zout.writestr(copy.copy(item), data)
 
 
 def _make_backup(filepath: str) -> str:
@@ -243,7 +240,13 @@ def _save_workbook_to_disk(filepath: str, create_backup: bool) -> str | None:
         # since Windows refuses both on an open file (WinError 32).
         with os.fdopen(fd, "wb") as f:
             if filepath.lower().endswith(".twbx"):
-                _write_twbx(filepath, tree, f)
+                _write_twbx(
+                    filepath,
+                    etree.tostring(
+                        tree, xml_declaration=True, encoding="utf-8", pretty_print=True
+                    ),
+                    f,
+                )
             else:
                 tree.write(f, xml_declaration=True, encoding="utf-8", pretty_print=True)
             f.flush()

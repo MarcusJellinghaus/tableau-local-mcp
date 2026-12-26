@@ -5,7 +5,7 @@ import os
 import shutil
 import stat
 import sys
-import tempfile
+import time
 import zipfile
 from datetime import datetime, tzinfo
 from pathlib import Path
@@ -84,6 +84,62 @@ def test_twbx_save_keeps_every_twb_entry(tmp_path: Path) -> None:
         assert archive.read("b.twb") == MINIMAL_TWB.encode()
 
 
+def _entry_metadata(path: Path) -> tuple[bytes, list[tuple[object, ...]]]:
+    """The archive comment, and per entry: name, date_time, compress_type, external_attr, comment."""
+    with zipfile.ZipFile(path) as archive:
+        return archive.comment, [
+            (
+                info.filename,
+                info.date_time,
+                info.compress_type,
+                info.external_attr,
+                info.comment,
+            )
+            for info in archive.infolist()
+        ]
+
+
+def test_twbx_save_keeps_entry_metadata_and_comment(tmp_path: Path) -> None:
+    path = tmp_path / "sales.twbx"
+    twb_info = zipfile.ZipInfo("sales.twb", date_time=(2020, 1, 2, 3, 4, 6))
+    twb_info.compress_type = zipfile.ZIP_DEFLATED
+    twb_info.external_attr = 0o100640 << 16
+    twb_info.comment = b"the workbook"
+    other_info = zipfile.ZipInfo("Image/logo.txt", date_time=(2019, 5, 6, 7, 8, 10))
+    other_info.compress_type = zipfile.ZIP_STORED
+    other_info.comment = b"an image"
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.comment = b"archive comment"
+        archive.writestr(twb_info, MINIMAL_TWB)
+        archive.writestr(other_info, "keep me")
+    before = _entry_metadata(path)
+    _add_field(path, "Double", "[Amount] * 2")
+
+    assert _save(path).startswith("Workbook saved")
+    assert _entry_metadata(path) == before
+    assert _disk_formulas(path) == ["[Amount] * 2"]
+
+
+def test_same_content_gives_same_twbx_bytes(
+    tmp_path: Path, twbx_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    copy_path = tmp_path / "copy.twbx"
+    shutil.copyfile(twbx_path, copy_path)
+    _add_field(twbx_path, "Double", "[Amount] * 2")
+    _add_field(copy_path, "Double", "[Amount] * 2")
+    assert _save(twbx_path).startswith("Workbook saved")
+    real_localtime = time.localtime
+
+    def _localtime_one_hour_later(secs: float | None = None) -> time.struct_time:
+        return real_localtime((time.time() if secs is None else secs) + 3600)
+
+    # zipfile stamps an entry it builds from a file with time.localtime of its mtime.
+    monkeypatch.setattr(time, "localtime", _localtime_one_hour_later)
+
+    assert _save(copy_path).startswith("Workbook saved")
+    assert copy_path.read_bytes() == twbx_path.read_bytes()
+
+
 def test_twbx_save_without_backup_keeps_users_tmp_save_file(
     tmp_path: Path, twbx_path: Path
 ) -> None:
@@ -114,18 +170,15 @@ def test_failed_save_keeps_original_and_edits(
 ) -> None:
     path: Path = request.getfixturevalue(fixture)
     original = path.read_bytes()
-    # Edit first: reading a .twbx extracts it into tempfile's folder.
     _add_field(path, "Double", "[Amount] * 2")
-    expected = [path.name]
-    if trigger == "build":
-        monkeypatch.setattr(tempfile, "tempdir", str(tmp_path / "no_such_dir"))
-    else:
-        temp = tmp_path / "temp"
-        temp.mkdir()
-        expected.append("temp")
-        monkeypatch.setattr(tempfile, "tempdir", str(temp))
 
-    if trigger == "fsync":
+    if trigger == "build":
+
+        def _fail_writestr(*_args: object, **_kwargs: object) -> None:
+            raise OSError("write failed")
+
+        monkeypatch.setattr(zipfile.ZipFile, "writestr", _fail_writestr)
+    elif trigger == "fsync":
 
         def _fail_fsync(_fd: int) -> None:
             raise OSError("fsync failed")
@@ -142,9 +195,7 @@ def test_failed_save_keeps_original_and_edits(
     assert _save(path).startswith("Error")
     assert path.read_bytes() == original
     assert not list(tmp_path.glob("*.bak"))
-    assert sorted(p.name for p in tmp_path.iterdir()) == sorted(expected)
-    if trigger != "build":
-        assert list((tmp_path / "temp").iterdir()) == []
+    assert [p.name for p in tmp_path.iterdir()] == [path.name]
     assert _cached_formulas(path) == ["[Amount] * 2"]
 
 
