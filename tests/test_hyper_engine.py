@@ -285,7 +285,7 @@ def test_hyper_file_resolves_to_itself_without_entry(tmp_path: Path) -> None:
     path.write_bytes(b"H")
 
     assert hyper_engine._resolve_hyper_path("plain.hyper") == (
-        _check_path(str(path)),
+        _check_path(str(path), hyper_engine._HYPER_TYPES),
         None,
     )
 

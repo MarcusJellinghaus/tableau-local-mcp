@@ -209,6 +209,55 @@ def test_all_tools_with_a_filepath_refuse_outside_paths(
             asyncio.run(fn(params))
 
 
+BACKUP = "demo.twbx.20261224_190500.bak"
+
+
+@pytest.mark.parametrize(
+    "case", ["existing_csv", "missing_csv", "outside_csv", "upper_twbx", "backup"]
+)
+def test_all_tools_with_a_filepath_check_the_file_type(
+    tmp_path: Path, tmp_path_factory: pytest.TempPathFactory, case: str
+) -> None:
+    """Path first, then type, then existence: in every tool, with one message per case."""
+    hyper.enable_query_tool()
+    (tmp_path / "demo.csv").write_text("a,b", encoding="utf-8")
+    (tmp_path / BACKUP).write_bytes(b"backup")
+    outside_csv = tmp_path_factory.mktemp("outside") / "outside.csv"
+    outside_csv.write_text("a,b", encoding="utf-8")
+    filepath = {
+        "existing_csv": "demo.csv",
+        "missing_csv": "missing.csv",
+        "outside_csv": str(outside_csv),
+        "upper_twbx": "missing.TWBX",
+        "backup": BACKUP,
+    }[case]
+
+    for module_name, name, fn, model in _filepath_tools():
+        if module_name == "hyper":
+            noun, types = "an extract", ".hyper or .twbx"
+        else:
+            noun, types = "a workbook", ".twb or .twbx"
+        params = model.model_construct(filepath=filepath, **EXTRA_ARGS.get(name, {}))
+        with pytest.raises(ToolFailure) as info:
+            asyncio.run(fn(params))
+        message = str(info.value)
+
+        if case in ("existing_csv", "missing_csv"):
+            expected = f"'{filepath}' is not {noun}: a {types} file is needed"
+            assert message == expected, name
+        elif case == "outside_csv":
+            assert "refused" in message, name
+            assert str(state.context.project_dir) in message, name
+        elif case == "upper_twbx":
+            assert "is not a" not in message, (name, message)
+            assert "is a backup" not in message, (name, message)
+        else:
+            assert message == (
+                f"'{BACKUP}' is a backup: copy it to a new name with its original "
+                "extension (.twb or .twbx) first"
+            ), name
+
+
 def _crafted_archive(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

@@ -40,6 +40,9 @@ _UNREADABLE_ARCHIVE: tuple[type[Exception], ...] = (
     NotImplementedError,  # unsupported compression
 )
 
+# The file types of the workbook tools, lower case
+_WORKBOOK_TYPES = (".twb", ".twbx")
+
 
 def _unreadable(given: str, exc: Exception) -> ToolFailure:
     """The failure for a file that can't be read, naming the path as the caller gave it.
@@ -72,10 +75,12 @@ def _reading_archive(given: str) -> Iterator[None]:
         raise failure from e
 
 
-def _check_path(filepath: str) -> str:
-    """Resolve a path from the caller to its one cache key, inside the project folder.
+def _check_path(filepath: str, types: tuple[str, ...] = _WORKBOOK_TYPES) -> str:
+    """Resolve a path from the caller to its one cache key, inside the project folder, and check its file type.
 
-    Relative paths count from the project folder.
+    Relative paths count from the project folder. The type is the extension of the
+    resolved path, in any letter case; it must be one of `types`. Whether the file
+    exists is left to the caller, so a wrong type is reported before a missing file.
 
     Returns:
         The str of the resolved path.
@@ -83,7 +88,9 @@ def _check_path(filepath: str) -> str:
     Raises:
         ToolFailure: If no project folder is set, or the path is refused (`..`, outside or
             a link leading outside, or it can't be resolved); the message names the path,
-            the reason and the project folder once each.
+            the reason and the project folder once each. Also if the path is a `.bak`
+            backup, or its type is not in `types` (another extension, none, a folder);
+            the message names the path as the caller gave it.
     """
     project_dir = context.project_dir
     if project_dir is None:
@@ -91,7 +98,7 @@ def _check_path(filepath: str) -> str:
             "No project folder is set: start the server with --project-dir <folder>."
         )
     try:
-        return str(normalize_path(os.path.expanduser(filepath), project_dir))
+        resolved = str(normalize_path(os.path.expanduser(filepath), project_dir))
     except (ValueError, OSError) as e:
         # normalize_path stays the only check; the reason is read from how it failed.
         # Its own message is left out: it repeats the path, and shows an expanded home
@@ -106,6 +113,19 @@ def _check_path(filepath: str) -> str:
             f"Path '{filepath}' refused: {reason}. "
             f"Use a path relative to the project folder '{project_dir}'."
         ) from e
+    # The resolved path: Windows drops trailing dots and spaces, so `a.twb.` is `a.twb`.
+    suffix = Path(resolved).suffix.lower()
+    if suffix == ".bak":
+        raise ToolFailure(
+            f"'{filepath}' is a backup: copy it to a new name with its original "
+            "extension (.twb or .twbx) first"
+        )
+    if suffix not in types:
+        noun = "an extract" if ".hyper" in types else "a workbook"
+        raise ToolFailure(
+            f"'{filepath}' is not {noun}: a {' or '.join(types)} file is needed"
+        )
+    return resolved
 
 
 def _twb_entry_name(archive: zipfile.ZipFile) -> str:

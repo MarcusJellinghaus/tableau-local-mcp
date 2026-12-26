@@ -22,6 +22,8 @@ from tableau_local_mcp.workbook_io import (
 _temp_dir: str | None = None
 # How often _get_hyper_process tries to start Hyper before it gives up
 _HYPER_START_ATTEMPTS = 3
+# The file types of the Hyper tools, lower case, for `_check_path`
+_HYPER_TYPES = (".hyper", ".twbx")
 
 
 def _server_temp_dir() -> str:
@@ -117,7 +119,7 @@ def _extract_names(filepath: str) -> list[str]:
             message says why.
     """
     given = filepath
-    filepath = _check_path(filepath)
+    filepath = _check_path(filepath, _HYPER_TYPES)
     if _file_stamp(filepath) is None:
         raise ToolFailure(f"File not found: {given}")
     if filepath.lower().endswith(".hyper"):
@@ -189,7 +191,7 @@ def _resolve_hyper_path(
             is given for a .hyper file; the message says why.
     """
     names = _extract_names(filepath)
-    path = _check_path(filepath)
+    path = _check_path(filepath, _HYPER_TYPES)
     base = os.path.basename(path)
     if not names:
         if extract_name is not None:
