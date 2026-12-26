@@ -31,3 +31,29 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-26
+
+**Findings**:
+
+pr_info/steps/step_2.md:108 — high — `_find_uses` builds its key from "elem name", but `_known_fields` (which step 5 `_targets` and step 6 `_check_place` use to find `elem`) also returns raw connection columns, whose stored name comes from `_field_column`, and metadata-records, which have no `name` attribute. The key then becomes `(ds, None)` or the wrong name, so a field without its own `<column>` (likely Amount in the sample) gets no uses, and the step 3 and step 5 sample tests can't pass as planned. Say how the stored name and caption come from `elem`, e.g. through the `_Field` whose `elem is elem`, and add a TESTS case for a field known only from a metadata-record.
+pr_info/steps/step_2.md:91 — medium — The rule that skips the owner's own `name` covers only sheets, dashboards, stories and actions. Every other attribute is read, so the `name='[Region]'` of the field's `<column>` counts as an owner-`both` reference of the set `[Region]`, and the set's own `<group name='[Region]'>` counts as a use of the field. The set search then also reports "field Region", which contradicts the expected result in this step's own TESTS item (rows B, filter C, formula InRegion). Extend the skip to the `name` of datasource children (column, group).
+pr_info/steps/step_2.md:55 — medium — Step 2 packs owners, context datasources, the place table, skip rules, roles, the set/field rule, caption references, custom SQL, the Measure Names filter, `slices` and nested worksheets into one commit, with 13 test bullets. That is likely to take several fix-and-commit rounds. Split it into (a) owners, places, skip rules and roles, and (b) the special references: set/field owner, captions and placeholders, custom SQL, Measure Names members.
+pr_info/steps/step_4.md:26 — low — "r.owner != 'set' unless field is a group" accepts every owner for a queued set, including `field`-owner instances of a field with the same name. A set's indirect uses then pick up the field's uses. For a group, accept only `set` and `both`.
+
+**Decisions**:
+
+tasks
+
+- pr_info/steps/step_2.md:108 — State that `_find_uses` takes the stored name and caption from the `_Field` whose `elem is elem`, not from `elem.get('name')`. That way raw connection columns (name from `_field_column`) and metadata-records (no `name` attribute) get the right key, not `(ds, None)`. Add a TESTS case for a field known only from a metadata-record, and expect its uses to be reported.
+- pr_info/steps/step_2.md:91 — Extend the skip of the owner's own `name` attribute to datasource children (`<column>`, `<group>`). Then a field's `<column name='[Region]'>` is not a reference to the set `[Region]`, and the set's `<group name='[Region]'>` is not a use of the field. Make sure this step's TESTS item for the set search still expects only rows B, filter C and formula InRegion.
+- pr_info/steps/step_2.md:55 — Split step 2 into two TDD steps, each with its own commit and test bullets: (a) owners, context datasources, the place table, skip rules and roles; (b) the special references: the set/field owner rule, captions and placeholders, custom SQL, Measure Names members, `slices` and nested worksheets. Renumber the following steps and update references to them.
+- pr_info/steps/step_4.md:26 — Replace "r.owner != 'set' unless field is a group" with explicit owner matching: for a queued group or set, accept only references whose owner is `set` or `both`, so that `field`-owner instances of a field with the same name are not counted. Add a test where a set and a field share a name and the set's indirect uses exclude the field's uses.
+
+**Changes**:
+
+applied
+applied
+applied
+applied
+applied
