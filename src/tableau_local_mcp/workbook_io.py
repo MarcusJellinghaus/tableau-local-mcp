@@ -9,6 +9,7 @@ import shutil
 import tempfile
 import zipfile
 from datetime import datetime
+from pathlib import Path
 from typing import BinaryIO
 
 from lxml import etree
@@ -27,8 +28,9 @@ def _check_path(filepath: str) -> str:
         The str of the resolved path.
 
     Raises:
-        ValueError: If no project folder is set, or the path is refused (outside, `..`,
-            a link leading outside); the message names the project folder.
+        ValueError: If no project folder is set, or the path is refused (`..`, outside or a
+            link leading outside, or it can't be resolved); the message names the path, the
+            reason and the project folder once each.
     """
     project_dir = context.project_dir
     if project_dir is None:
@@ -38,9 +40,18 @@ def _check_path(filepath: str) -> str:
     try:
         return str(normalize_path(os.path.expanduser(filepath), project_dir))
     except (ValueError, OSError) as e:
+        # normalize_path stays the only check; the reason is read from how it failed.
+        # Its own message is left out: it repeats the path, and shows an expanded home
+        # folder or the target of a link loop.
+        if ".." in Path(filepath).parts:
+            reason = "'..' is not allowed"
+        elif isinstance(e, OSError) or "\0" in filepath:
+            reason = "it can't be resolved"
+        else:
+            reason = "it lies outside, or a link leads outside"
         raise ValueError(
-            f"Path '{filepath}' refused: files must lie inside the project folder "
-            f"'{project_dir}' (relative paths count from it, no '..'). {e}"
+            f"Path '{filepath}' refused: {reason}. "
+            f"Use a path relative to the project folder '{project_dir}'."
         ) from e
 
 
