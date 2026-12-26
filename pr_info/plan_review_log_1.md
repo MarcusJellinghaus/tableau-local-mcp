@@ -71,3 +71,19 @@ tasks
 
 applied
 applied
+
+## Round 4 — 2026-12-27
+
+**Findings**:
+
+pr_info/steps/step_1.md:69 — medium — The step 1 test expects `("use", "story", "Story", "story point value")`, but `_STORY` in `tests/tools/test_parameters.py` is written as `<dashboard name='Story' type-v2='storyboard'>`. `_Scanner._owner` treats a dashboard as a story only when `type='storyboard'`, so this fixture's use comes out with kind `dashboard`. Build the case on the places workbook's own `_STORY` (which uses `type='storyboard'`, name `Story 1`) and expect that name, or expect kind `dashboard`.
+pr_info/steps/step_1.md:26 — medium — The `_attr_place` override and the "filter with a condition in a story point" test may cover something the scan never reaches. `_Scanner.walk` skips every `<worksheet>` that isn't a direct child of `<worksheets>`, and a story point's saved filters normally sit inside `<currentDeltas><worksheet>`. Find out where a delta filter can sit outside a nested worksheet. If it can't, drop the override and the filter case; if it can, name that layout in the test.
+pr_info/steps/step_3.md:45 — medium — The `own` rule picks the nearest datasource ancestor, else the sheet's main datasource. For a `<column-instance>` inside a sheet's `<datasource-dependencies datasource='Parameters'>` (or a blended datasource), the sheet's main datasource is the wrong one: `_instance_columns` keys instances by the `datasource-dependencies` datasource, so `[none:Parameter 1:qk]` doesn't resolve and the parameter's instances stay behind. State that an instance resolves against the datasource of its `<datasource-dependencies>`. Add an assertion that a parameter's instances in a sheet are gone, at step 3 line 94 and step 5 line 47.
+
+**Decisions**:
+
+dismiss
+
+**Changes**:
+
+dismiss
