@@ -1,10 +1,12 @@
 """The fields a formula may use, how a reference finds its field, and resolving a formula.
 
 A reference is matched by caption or internal name and written with the field's stored
-internal name, so the formula Tableau reads never depends on a caption.
+internal name, so the formula Tableau reads never depends on a caption. New fields get a
+unique internal name and a display name no other field uses.
 """
 
 import difflib
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -273,3 +275,86 @@ def _resolve_formula(
             "They are written as given."
         )
     return "".join(texts), warnings
+
+
+def _sanitize_field_name(name: str) -> str:
+    """Convert a display name to a Tableau internal column name.
+
+    Returns:
+        The internal column name, like [Calculation_XXX].
+    """
+    safe = re.sub(r"[^a-zA-Z0-9_]", "_", name)
+    return f"[Calculation_{safe}]"
+
+
+def _unique_internal_name(ds: etree._Element, display: str) -> str:
+    """Return ``[Calculation_<name>]`` for a new field, numbered ``_2``, ``_3`` when taken.
+
+    Taken are the stored names of all known fields of ``ds``, compared ignoring case.
+    A removed field no longer counts, so adding it again gives it its old name back.
+
+    Returns:
+        The bracketed internal name.
+    """
+    base = _sanitize_field_name(display)[1:-1]
+    taken = {f.name.lower() for f in _known_fields(ds)}
+    candidate, n = f"[{base}]", 2
+    while candidate.lower() in taken:
+        candidate = f"[{base}_{n}]"
+        n += 1
+    return candidate
+
+
+def _check_new_field_name(ds: etree._Element, name: str, ds_caption: str) -> str:
+    """Return the name without outer spaces; ToolFailure if blank or already used.
+
+    A name is used when a known field of ``ds`` has it as caption or as internal name
+    without its brackets, ignoring case.
+
+    Returns:
+        The name to store as caption.
+
+    Raises:
+        ToolFailure: If the name is blank or already used.
+    """
+    clean = name.strip()
+    if not clean:
+        raise ToolFailure("A field name can't be blank.")
+    wanted = clean.lower()
+    if any(
+        wanted in (f.caption.lower(), _unbracket(f.name).lower())
+        for f in _known_fields(ds)
+    ):
+        raise ToolFailure(
+            f"A field named '{clean}' already exists in datasource '{ds_caption}'. "
+            "Use a different name or remove the existing field first with "
+            "tableau_remove_calculated_field."
+        )
+    return clean
+
+
+@dataclass(frozen=True)
+class _NewField:
+    """What an add tool writes for a new field."""
+
+    caption: str
+    internal_name: str
+    formula: str
+    warnings: list[str]
+
+
+def _prepare_new_field(
+    root: etree._Element, ds: etree._Element, ds_caption: str, name: str, formula: str
+) -> _NewField:
+    """Check the name, resolve the formula and pick the internal name of a new field.
+
+    Runs before the column is inserted, so the field can't refer to itself and the
+    ``ToolFailure`` of a blank or used name or an unresolvable formula leaves the
+    workbook unchanged.
+
+    Returns:
+        The caption, internal name, resolved formula and warnings.
+    """
+    caption = _check_new_field_name(ds, name, ds_caption)
+    resolved, warnings = _resolve_formula(root, ds, formula)
+    return _NewField(caption, _unique_internal_name(ds, caption), resolved, warnings)

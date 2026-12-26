@@ -1,13 +1,12 @@
 """MCP tools that list, add and remove calculated fields in a datasource."""
 
-import re
-
 from lxml import etree
 from mcp.types import ToolAnnotations
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
+from tableau_local_mcp.formula_fields import _sanitize_field_name
 from tableau_local_mcp.models_common import DatasourceSelector, WorkbookPath
 from tableau_local_mcp.workbook_io import (
     _parse_workbook,
@@ -20,16 +19,6 @@ from tableau_local_mcp.xml_helpers import (
     _own_columns,
 )
 from tableau_local_mcp.xml_order import _insert_in_ds_order
-
-
-def _sanitize_field_name(name: str) -> str:
-    """Convert a display name to a Tableau internal column name.
-
-    Returns:
-        The internal column name, like [Calculation_XXX].
-    """
-    safe = re.sub(r"[^a-zA-Z0-9_]", "_", name)
-    return f"[Calculation_{safe}]"
 
 
 def _field_label(col: etree._Element) -> str:

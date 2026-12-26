@@ -5,10 +5,14 @@ from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp.formula_fields import (
+    _check_new_field_name,
     _has_physical_fields,
     _known_fields,
     _match,
+    _NewField,
+    _prepare_new_field,
     _resolve_formula,
+    _unique_internal_name,
 )
 
 _USER_NS = "xmlns:user='http://www.tableausoftware.com/xml/user'"
@@ -346,3 +350,155 @@ def test_unclosed_bracket_is_an_error() -> None:
     assert _error("SUM([Amount") == (
         f"Unclosed bracket at position 5 of the formula. {_HINT}"
     )
+
+
+def _add_column(ds: etree._Element, caption: str, name: str) -> None:
+    ds.append(etree.fromstring(_calc(caption, name)))
+
+
+def test_unique_internal_name_numbers_taken_names() -> None:
+    _, sales = _sales_with("")
+    names = []
+    for display in ("Größe", "Grüße", "Gräße"):
+        name = _unique_internal_name(sales, display)
+        _add_column(sales, display, name)
+        names.append(name)
+    assert names == [
+        "[Calculation_Gr__e]",
+        "[Calculation_Gr__e_2]",
+        "[Calculation_Gr__e_3]",
+    ]
+
+
+def test_unique_internal_name_after_a_name_with_other_signs() -> None:
+    _, sales = _sales_with(_calc("A+B", "[Calculation_A_B]"))
+    assert _unique_internal_name(sales, "A-B") == "[Calculation_A_B_2]"
+
+
+def test_unique_internal_name_ignores_case() -> None:
+    _, sales = _sales_with(_calc("x", "[calculation_x]"))
+    assert _unique_internal_name(sales, "x") == "[Calculation_x_2]"
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        _set("S", "[Calculation_S]"),
+        "<group caption='G' name='[Calculation_S]' />",
+        "<metadata-records><metadata-record class='column'>"
+        "<local-name>[Calculation_S]</local-name></metadata-record></metadata-records>",
+    ],
+)
+def test_unique_internal_name_counts_groups_sets_and_local_names(extra: str) -> None:
+    _, sales = _sales_with(extra)
+    assert _unique_internal_name(sales, "S") == "[Calculation_S_2]"
+
+
+def test_removed_field_name_is_free_again() -> None:
+    _, sales = _sales_with(_calc("A", "[Calculation_A]"))
+    assert _unique_internal_name(sales, "A") == "[Calculation_A_2]"
+    column = sales.find("column[@name='[Calculation_A]']")
+    assert column is not None
+    sales.remove(column)
+    assert _unique_internal_name(sales, "A") == "[Calculation_A]"
+
+
+def _name_error(name: str, extra: str = "") -> str:
+    _, sales = _sales_with(extra)
+    with pytest.raises(ToolFailure) as exc:
+        _check_new_field_name(sales, name, "Sales")
+    return str(exc.value)
+
+
+def _used(name: str) -> str:
+    return (
+        f"A field named '{name}' already exists in datasource 'Sales'. Use a "
+        "different name or remove the existing field first with "
+        "tableau_remove_calculated_field."
+    )
+
+
+@pytest.mark.parametrize("name", ["", "   "])
+def test_blank_name_is_refused(name: str) -> None:
+    assert _name_error(name) == "A field name can't be blank."
+
+
+def test_outer_spaces_are_removed() -> None:
+    _, sales = _sales_with("")
+    assert _check_new_field_name(sales, "  Margin  ", "Sales") == "Margin"
+
+
+@pytest.mark.parametrize(
+    ("name", "extra"),
+    [
+        ("Amount", ""),
+        ("region", ""),
+        ("Amount incl. VAT", ""),
+        ("AMOUNT INCL. VAT", ""),
+        ("Calculation_Amount_incl__VAT", ""),
+        (" Top East ", _set("Top East", "[Set 1]")),
+        ("Set 1", _set("Top East", "[Set 1]")),
+        ("Regions", "<group caption='Regions' name='[Region (group)]' />"),
+        ("region (group)", "<group caption='Regions' name='[Region (group)]' />"),
+    ],
+)
+def test_used_name_is_refused(name: str, extra: str) -> None:
+    assert _name_error(name, extra) == _used(name.strip())
+
+
+@pytest.mark.parametrize("name", ["Copy", "Copy Only"])
+def test_name_only_copied_in_datasource_dependencies_is_free(name: str) -> None:
+    _, sales = _sales_with("")
+    assert _check_new_field_name(sales, name, "Sales") == name
+
+
+def test_prepare_new_field() -> None:
+    root, sales = _sales_with(_calc("Margin", "[Calculation_Margin]"))
+    new = _prepare_new_field(
+        root, sales, "Sales", " margin 2 ", "[margin] * [Parameters].[Rate]"
+    )
+    assert new == _NewField(
+        caption="margin 2",
+        internal_name="[Calculation_margin_2]",
+        formula="[Calculation_Margin] * [Parameters].[Parameter 1]",
+        warnings=[],
+    )
+
+
+def test_prepare_new_field_returns_warnings() -> None:
+    root = _workbook()
+    new = _prepare_new_field(
+        root, _ds(root, "sqlproxy.pub"), "Published", "Twice", "[Profit Ratio] * [X]"
+    )
+    assert new == _NewField(
+        caption="Twice",
+        internal_name="[Calculation_Twice]",
+        formula="[Calculation_9] * [X]",
+        warnings=[
+            "Not checked, because their datasource lists no fields: [X]. "
+            "They are written as given."
+        ],
+    )
+
+
+@pytest.mark.parametrize(
+    ("name", "formula", "message"),
+    [
+        ("Amount", "1", _used("Amount")),
+        ("New", "[Revenue] * 2", "Unknown field [Revenue] in datasource 'Sales'."),
+        (
+            "New",
+            "SUM([Amount",
+            f"Unclosed bracket at position 5 of the formula. {_HINT}",
+        ),
+    ],
+)
+def test_prepare_new_field_raises_before_any_change(
+    name: str, formula: str, message: str
+) -> None:
+    root = _workbook()
+    before = etree.tostring(root)
+    with pytest.raises(ToolFailure) as exc:
+        _prepare_new_field(root, _ds(root, "federated.sales"), "Sales", name, formula)
+    assert str(exc.value) == message
+    assert etree.tostring(root) == before
