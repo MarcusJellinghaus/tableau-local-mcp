@@ -26,6 +26,8 @@ def _instance_label(root: etree._Element, ds_name: str, instance: str) -> str: .
 `_scan` calls `_measure_values` for each direct child of `<worksheets>` and records one
 `_Ref` per measure: resolved with `_resolve_chain`, kind sheet, place
 `Measure Values (<aggregation>)`, the derivation in lower case, `None` as `as is`.
+On a sheet where `_measure_values` returns measures, the members of its Measure Names
+filter are no longer reported as `filter` (step 2); they appear as Measure Values only.
 
 ## ALGORITHM
 
@@ -54,7 +56,9 @@ _measure_values(root, ws):
 - With a Measure Names filter listing `sum:Amount:qk`: only that measure; Amount gets
   `Measure Values (sum)` on the sheet; the filter member is not also reported as filter.
 - Without a filter: the quantitative instances no shelf, encoding, filter or sort uses.
-- The sample (`sample` fixture, 26.3 copy of `demo.twbx`): `_measure_values` of
+- The sample (a 26.3 copy of `demo.twbx` built in the test from
+  `llm_test_setups.SAMPLE` and `_edit`, as the `sample` fixture of
+  `tests/tools/conftest.py` does; that fixture isn't reachable from `tests/`): `_measure_values` of
   "Sheet 1" labels as `SUM(Amount)` and `row count`; `_find_uses` for Amount is not empty.
 - A sheet without `[Multiple Values]` gives [].
 

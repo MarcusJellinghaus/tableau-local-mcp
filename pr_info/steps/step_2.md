@@ -72,7 +72,7 @@ datasource of its `column` (`_stored_parts`); in `<datasource-dependencies>` the
 
 Place and role: the first entered tag found in `_PLACES` sets them (child of
 `<encodings>` through `_ENCODINGS`: `text` → label, `lod` → detail, `wedge-size` → angle,
-others by tag). Initial table, step 6 confirms each label: rows, cols → columns, pages,
+others by tag). Initial table, steps 6 to 8 confirm each label: rows, cols → columns, pages,
 filter (under `<extract>` → extract filter), slices → filter, `_SORT_TAGS` → sort,
 default-sorts → (default sort, describes), reference-line / reference-band /
 distribution-band → reference line, title / subtitle → title, customized-tooltip →
@@ -87,11 +87,17 @@ overrides: `expression` of a `groupfilter` → Top N; `using` → role use. No e
 Skipped: `<connection>` (only the text of its `relation[@type='text']` is read, and only
 chains whose first name is `[Parameters]`), every other `<relation>`,
 `<metadata-records>`, `<thumbnails>`, `<windows>`; in `<datasource-dependencies>` only
-`<table-calc>` subtrees are read; a `column-instance`'s own attributes; the member
-groupfilters of a filter on `[:Measure Names]` (step 3 reports them).
+`<table-calc>` subtrees are read; a `column-instance`'s own attributes; every
+`caption` attribute; the `name` attribute of the owner element itself (sheet,
+dashboard, story, action).
 
-Read per element: every attribute (`formula` and `expression` as formulas) and the
-element text. Exceptions by caption: `param name='field-captions'` (split at `,`) and
+Member groupfilters of a filter on `[:Measure Names]`: the quotes are stripped and each
+member is reported as a `filter` use of the sheet. Step 3 changes this: when
+`_measure_values` returns measures for the sheet, they are reported as Measure Values
+instead.
+
+Read per element: every other attribute (`formula` and `expression` as formulas) and the
+element text. Captions are no references, with two exceptions: `param name='field-captions'` (split at `,`) and
 plain `<Caption>` placeholders (`<([^<>\[\]]+)>`) in an action's `link` → caption
 references. `param name='target-group'` → owner `set`.
 
@@ -118,7 +124,10 @@ _find_uses(root, ds, elem):
   `[io:Region:nk]` on rows, C filter on bare `[Region]`, formula InRegion `[Region]`,
   set level `[Region]`. Field → rows A, filter C, formula InRegion, set Region; set →
   rows B, filter C, formula InRegion.
-- False matches: a comment, a string, an action caption, `[Parameter 10]`.
+- False matches: a comment, a string, an action caption, `[Parameter 10]`, a calculated
+  field captioned "Share of [Amount]" (no use of Amount).
+- A Measure Names filter on a sheet without `[Multiple Values]` reports its member
+  fields as `filter`.
 - Custom SQL: `[Parameters].[Parameter 1]` found; `[dbo].[Orders]` no use.
 - Broken stored formula: the scan finishes and finds the names in it.
 - Percent-encoded action link; plain `<Region>` placeholder in a URL action; highlight

@@ -56,7 +56,7 @@ ds, rest = _stored_parts(root, own if own is not None else root, chain)
 if ds is root: return None                      # bare chain without a context datasource
 if rest in names[ds]: return ds, rest, "both"
 if (ds, rest) in instances: col, der = ...; return ds, col, "set" if der == "InOut" else "field"
-for r in _qualifier_readings(rest): name = r.name if chain else _escape_name(r.name)
+for r in _qualifier_readings(rest): name = r.name if _is_name_chain(r.name) else _escape_name(r.name)
     if name in names[ds]: return ds, name, "set" if r.prefixes[0] == "io" else "field"
 return None
 ```

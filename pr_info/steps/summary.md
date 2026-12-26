@@ -26,7 +26,7 @@ only uses of that exact element. `tableau_analyze_visuals` lists the measures be
   - Measure Values: `_measure_values(root, ws)` and `_instance_label(...)`, shared with
     `tableau_analyze_visuals`.
   - Split rule: only if the module passes 600 lines, the place table and owner rules move
-    to a module of plain XML rules in the lowest layer.
+    to a module of plain XML rules in the lowest layer (checked in step 8).
 - **Result type** `_Use(role, kind, name, place, direct, via)`; roles `use`,
   `describes`, `organised in`.
 - **Field / set with the same internal name**: every reference carries an owner flag:
@@ -57,7 +57,7 @@ Created:
 
 - `src/tableau_local_mcp/field_uses.py`
 - `tests/test_field_uses.py`
-- `tests/tools/test_field_uses_places.py`
+- `tests/test_field_uses_places.py`
 
 Modified:
 
@@ -79,5 +79,8 @@ Modified:
 3. Measure Values in the search.
 4. Indirect uses.
 5. Tool rewrite: input, lookup, errors, reply.
-6. One parametrised test per place.
-7. `tableau_analyze_visuals` lists the measures behind `[Multiple Values]`.
+6. One parametrised test per place: sheet places.
+7. One parametrised test per place: datasource places.
+8. One parametrised test per place: dashboard, story and workbook places (and the
+   module split, if `field_uses.py` passes 600 lines).
+9. `tableau_analyze_visuals` lists the measures behind `[Multiple Values]`.

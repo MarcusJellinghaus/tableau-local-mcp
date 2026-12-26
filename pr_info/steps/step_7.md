@@ -1,47 +1,55 @@
-# Step 7: Measures behind Multiple Values in tableau_analyze_visuals
+# Step 7: One test per place — datasource places
 
 ## LLM prompt
 
-Read `pr_info/steps/summary.md` and this file. Implement step 7 only: in
-`src/tableau_local_mcp/tools/analysis_visuals.py`, add the measures behind
-`[Multiple Values]` to its encoding entry. Nothing else in the reply changes. Write the
-tests first, then the code. One commit.
+Read `pr_info/steps/summary.md`, `pr_info/steps/step_6.md` and this file. Implement
+step 7 only: add a parametrised test with one field in each datasource place below to
+`tests/test_field_uses_places.py`, each workbook valid against the schema, and the
+fixes to `_PLACES` / the owner rules in `src/tableau_local_mcp/field_uses.py` that the
+cases show. Write the tests first, then the fixes. One commit.
 
 ## WHERE
 
-- `src/tableau_local_mcp/tools/analysis_visuals.py`
-- `tests/tools/test_analysis_visuals.py`
+- `tests/test_field_uses_places.py`
+- `src/tableau_local_mcp/field_uses.py` (labels and rules only)
 
 ## WHAT
 
-- `_analyze_worksheet(ws)` sets `info["measure_values"]: list[str]` from
-  `_measure_values(root, ws)` and `_instance_label`, with `root = ws.getroottree().getroot()`.
-- `_format_visual_analysis`: an encoding entry that ends with `[Multiple Values]` is
-  followed by ` (SUM(Amount), row count)`.
+```python
+DATASOURCE_PLACES: list[_Place]
+
+@pytest.mark.parametrize("case", DATASOURCE_PLACES, ids=lambda c: c.id)
+def test_datasource_place_is_found(write_twb, schema_errors, case: _Place) -> None: ...
+```
+
+Reuses `_Place` and `_check_place` from step 6.
 
 ## HOW
 
-Import `_measure_values`, `_instance_label` from `tableau_local_mcp.field_uses`.
+As step 6: `BASE_TWB`, `_replace_once`, snippets from `twb_2026.3.0.xsd`. If the XSD
+has no element for one of the places below, write one line to `pr_info/.blocked.txt`
+and stop.
+
+## Places (hand-built workbooks, one each)
+
+calculated field, bin, bin size parameter, group, set, datasource filter, extract
+filter, relationship, default sort (describes), default sort `using` (use), default
+colours (describes), parameter bound to a field, hierarchy (organised in), folder
+(organised in), custom SQL parameter, datasource action.
+
+Fixes these cases may need: owner kinds of datasource children (bin, group, set,
+parameter), `<extract>` filter label, default-sort and default-colour roles, the
+custom SQL rule.
 
 ## ALGORITHM
 
-```
-labels = [_instance_label(root, ds, inst) for ds, inst in _measure_values(root, ws)]
-if labels: info["measure_values"] = labels
-in the encodings loop: text = f"`{f}`"; if f ends with "[Multiple Values]" and labels:
-    text += f" ({', '.join(labels)})"
-```
+`test_datasource_place_is_found` calls `_check_place(write_twb, schema_errors, case)`.
 
 ## DATA
 
-Encoding line, e.g. ``- **text:** `[federated.x].[Multiple Values]` (SUM(Amount), row count)``.
+None beyond the test cases.
 
 ## TESTS
 
-`tests/tools/test_analysis_visuals.py`:
-
-- The sample (`sample` fixture): "Sheet 1" shows `(SUM(Amount), row count)`.
-- A sheet with a Measure Names filter listing one measure shows only that one.
-- A sheet without Measure Values is unchanged.
-
+`tests/test_field_uses_places.py`: `test_datasource_place_is_found` (about 16 cases).
 Slow or integration tests: none.
