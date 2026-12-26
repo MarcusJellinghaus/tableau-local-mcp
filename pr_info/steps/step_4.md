@@ -69,6 +69,9 @@ return "Error: Field '<field>' not found in datasource '<ds>'."
   column `Profit Ratio` is still there.
 - `test_remove_connection_only_column_is_not_a_calculated_field`: removing `Segment` answers
   `Error: 'Segment' is not a calculated field and cannot be removed.`
+- `test_remove_column_without_caption_is_not_a_calculated_field`: removing `Quantity` (direct
+  physical column `[Quantity]`, no caption) answers `Error: 'Quantity' is not a calculated field
+  and cannot be removed.` (name compared without brackets; today's code answers "not found").
 
 Existing tests: `tests/tools/test_calc_fields.py`; the schema cases
 `remove_calculated_field-profit_ratio` and `add_calculated_field-*` in
