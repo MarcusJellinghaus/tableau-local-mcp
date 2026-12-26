@@ -16,7 +16,8 @@ adds it through `enable_query_tool()` (`tools/hyper.py`) only with `--allow-sql-
 that imports the server without `main()` gets SQL off. The shared core sits in flat modules beside
 `server.py`:
 
-- `app.py`: the `FastMCP` instance the tools register on
+- `app.py`: the `FastMCP` subclass and instance the tools register on. Its `add_tool` registers
+  every tool without structured output, so a reply is sent once, as text.
 - `state.py`: the server context (`context`): project folder, whether SQL queries are enabled
   (`allow_sql_queries`), and caches; cleared in place, never rebound
 - `workbook_io.py`: check paths against the project folder; locate, parse and cache workbooks

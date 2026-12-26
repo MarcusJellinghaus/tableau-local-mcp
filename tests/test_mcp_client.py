@@ -57,6 +57,18 @@ def test_list_tools_with_sql_queries() -> None:
     assert "tableau_query_hyper" in [tool.name for tool in tools]
 
 
+def test_tools_have_no_output_schema() -> None:
+    hyper.enable_query_tool()
+    assert all(tool.outputSchema is None for tool in _list_tools().tools)
+
+
+def test_reply_has_no_structured_copy(twb_path: Path) -> None:
+    result = _call("tableau_list_fields", {"filepath": str(twb_path)})
+    assert not result.isError
+    assert "Amount" in _text(result)
+    assert result.structuredContent is None
+
+
 def test_read_through_client(twb_path: Path) -> None:
     result = _call("tableau_list_fields", {"filepath": str(twb_path)})
     assert not result.isError

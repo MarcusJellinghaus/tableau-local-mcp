@@ -21,7 +21,7 @@ classifiers = [
 ]
 
 dependencies = [
-    "mcp>=1.0.0,<2",
+    "mcp>=1.21.1,<2",
     "lxml>=5.0.0",
     "pydantic>=2.0.0",
     "tableauhyperapi>=0.0.27579",
