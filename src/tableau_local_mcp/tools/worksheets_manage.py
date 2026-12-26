@@ -237,9 +237,12 @@ async def tableau_remove_worksheet(params: RemoveWorksheetInput) -> str:
             ws_parent.remove(ws_elem)
             removed_refs.append("worksheet element")
 
-        # 2. Remove window entry
+        # 2. Remove window entry; a dashboard of the same name has class "dashboard"
         for win in root.findall(".//window"):
-            if win.get("name") == params.worksheet_name:
+            if (
+                win.get("class") == "worksheet"
+                and win.get("name") == params.worksheet_name
+            ):
                 parent = win.getparent()
                 if parent is not None:
                     parent.remove(win)

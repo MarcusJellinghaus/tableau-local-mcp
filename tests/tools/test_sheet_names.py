@@ -28,7 +28,9 @@ from tableau_local_mcp.tools.worksheets_create import (
     tableau_duplicate_worksheet,
 )
 from tableau_local_mcp.tools.worksheets_manage import (
+    RemoveWorksheetInput,
     RenameWorksheetInput,
+    tableau_remove_worksheet,
     tableau_rename_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
@@ -497,3 +499,47 @@ def test_rename_ignores_a_story_nested_worksheet(
     assert reply.startswith("Successfully"), reply
 
     assert _worksheet_names(path) == ["SHEET 1", "Sheet 2"]
+
+
+def _remove(run_tool: Callable[..., str], path: Path, name: str) -> str:
+    """Run tableau_remove_worksheet."""
+    return run_tool(
+        tableau_remove_worksheet,
+        RemoveWorksheetInput,
+        filepath=str(path),
+        worksheet_name=name,
+    )
+
+
+def test_remove_leaves_the_dashboard_window_alone(
+    run_tool: Callable[..., str], clash_workbook: Path
+) -> None:
+    reply = _remove(run_tool, clash_workbook, "Sheet 1")
+    assert reply.startswith("✅"), reply
+
+    assert ("worksheet", "Sheet 1") not in _windows(clash_workbook)
+    assert ("dashboard", "Sheet 1") in _windows(clash_workbook)
+    names = [d.get("name") for d in _root(clash_workbook).iter("dashboard")]
+    assert "Sheet 1" in names
+
+
+def test_remove_leaves_a_window_without_class_alone(
+    run_tool: Callable[..., str], write_twb: Callable[[str], Path]
+) -> None:
+    # Before the worksheet's window, so a match by name alone would take it
+    unclassed = (
+        "\n    <window name='Sheet 1'>"
+        "\n      <simple-id uuid='{A0000000-0000-4000-8000-000000000009}' />"
+        "\n    </window>"
+    )
+    path = write_twb(
+        PLAIN_TWB.replace(
+            _WORKSHEET_WINDOW_SHEET_1, unclassed + _WORKSHEET_WINDOW_SHEET_1
+        )
+    )
+
+    reply = _remove(run_tool, path, "Sheet 1")
+    assert reply.startswith("✅"), reply
+
+    assert ("worksheet", "Sheet 1") not in _windows(path)
+    assert (None, "Sheet 1") in _windows(path)
