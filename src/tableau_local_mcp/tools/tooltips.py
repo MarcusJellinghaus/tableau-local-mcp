@@ -10,6 +10,18 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.dashboard_xml import _check_font
+from tableau_local_mcp.field_refs import _split_field_input
+from tableau_local_mcp.formula_fields import (
+    _has_physical_fields,
+    _known_fields,
+    _match,
+)
+from tableau_local_mcp.formula_text import (
+    _chain_names,
+    _escape_name,
+    _is_name_chain,
+    _qualifier_readings,
+)
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.workbook_io import (
     _parse_workbook,
@@ -17,7 +29,11 @@ from tableau_local_mcp.workbook_io import (
     _store_workbook,
 )
 from tableau_local_mcp.worksheet_xml import _PANE_ORDER, _first_pane
-from tableau_local_mcp.xml_helpers import _resolve_field_full
+from tableau_local_mcp.xml_helpers import (
+    _ds_label,
+    _find_ws_datasource,
+    _resolve_field_full,
+)
 from tableau_local_mcp.xml_order import _insert_in_order
 
 
@@ -42,14 +58,24 @@ class SetTooltipInput(BaseModel):
     )
 
 
-def _resolve_field_ref(simple_name: str, root: etree._Element) -> str:
-    """Resolve a simple field name like '<FieldName>' to fully-qualified Tableau reference.
+def _resolve_field_ref(
+    simple_name: str, root: etree._Element, own: etree._Element | None
+) -> str:
+    """Resolve a field reference like '<FieldName>' to a fully-qualified Tableau reference.
 
-    Each top-level datasource except Parameters is searched in document order with
-    ``_resolve_field_full``: columns with a role first, then the raw connection
-    columns, captions before internal names, never the copies of other
-    datasources' fields. An unknown name is returned
-    unchanged.
+    A reference without a datasource is searched with ``_resolve_field_full`` in
+    ``own``, the sheet's datasource, first, then in every other top-level datasource
+    except Parameters in document order: columns with a role first, then the raw
+    connection columns, captions before internal names, never the copies of other
+    datasources' fields. A name no datasource has is returned unchanged, as it may be
+    a Tableau placeholder.
+
+    A reference that names its datasource, ``<[Sales].[sum:Amount:qk]>``, is checked
+    against that datasource and written with its internal name. A field without a
+    prefix there resolves as without the datasource. Otherwise the field part stays as
+    given, without a prefix check, so sets and ``<local-name>`` fields pass; it must be
+    a known field of the datasource, unless the datasource lists no physical field (a
+    published one, say). A Parameters reference keeps its field part as written.
 
     Qualifier key:
       none = no aggregation (dimension)
@@ -64,24 +90,51 @@ def _resolve_field_ref(simple_name: str, root: etree._Element) -> str:
           '<[datasource].[sum:FIELD:qk]>'   for measures
           '<[datasource].[usr:FIELD:qk]>'   for calculated measures
         or ``simple_name`` unchanged when no datasource has the field.
+
+    Raises:
+        ToolFailure: If the reference names an unknown datasource, or a field the
+            datasource it names doesn't have.
     """
-    # Already fully qualified with qualifier?
-    if simple_name.startswith("<[") and "].[" in simple_name:
+    inner = simple_name[1:-1].strip()
+    named, part = (
+        _split_field_input(root, inner, own) if own is not None else (None, inner)
+    )
+    if named is None:
+        others = [
+            ds
+            for ds in root.findall("datasources/datasource")
+            if ds.get("name", "") != "Parameters" and ds is not own
+        ]
+        for ds in ([own] if own is not None else []) + others:
+            info = _resolve_field_full(inner, ds, ds.get("name", ""))
+            if info:
+                return f"<{info['qualified_ref']}>"
         return simple_name
 
-    clean = simple_name.strip("<>").strip()
-    for ds in root.findall("datasources/datasource"):
-        ds_name = ds.get("name", "")
-        if ds_name == "Parameters":
-            continue
-        info = _resolve_field_full(clean, ds, ds_name)
-        if info:
-            return f"<{info['qualified_ref']}>"
-    return simple_name
+    ds_name = named.get("name", "")
+    is_params = ds_name == "Parameters"
+    info = _resolve_field_full(part, named, ds_name)
+    # A Parameters field keeps its text: its qualified_ref would add a derivation.
+    if info is not None and not info["explicit"] and not is_params:
+        return f"<{info['qualified_ref']}>"
+    if is_params or _has_physical_fields(named):
+        chained = _is_name_chain(part) and len(_chain_names(part)) > 1
+        candidates = [part] + [
+            q.name if chained else _escape_name(q.name)
+            for q in _qualifier_readings(part)
+        ]
+        fields = _known_fields(named)
+        if not any(_match(fields, c) for c in candidates):
+            raise ToolFailure(
+                f"Unknown field {part} in datasource '{_ds_label(named)}'."
+            )
+    return f"<{_escape_name(ds_name)}.{part}>"
 
 
 def _build_tooltip_xml(
-    tooltip_lines: list[dict[Any, Any]], root: etree._Element
+    tooltip_lines: list[dict[Any, Any]],
+    root: etree._Element,
+    own: etree._Element | None,
 ) -> etree._Element:
     """Build a <customized-tooltip> element from structured tooltip_lines.
 
@@ -125,7 +178,7 @@ def _build_tooltip_xml(
             resolved_parts = []
             for part in parts:
                 if part.startswith("<") and part.endswith(">"):
-                    resolved_parts.append(_resolve_field_ref(part, root))
+                    resolved_parts.append(_resolve_field_ref(part, root, own))
                 else:
                     resolved_parts.append(part)
             run.text = "".join(resolved_parts)
@@ -218,7 +271,14 @@ async def tableau_set_tooltip(params: SetTooltipInput) -> str:
     if table is None:
         raise ToolFailure(f"Worksheet '{params.worksheet_name}' has no table element.")
 
-    new_tooltip = _build_tooltip_xml(params.tooltip_lines, root)
+    # Field references search the sheet's own datasource first; without any
+    # datasource besides Parameters the workbook-order search is all there is.
+    has_datasource = any(
+        ds.get("name", "") != "Parameters"
+        for ds in root.findall("./datasources/datasource")
+    )
+    own = _find_ws_datasource(root, ws)[0] if has_datasource else None
+    new_tooltip = _build_tooltip_xml(params.tooltip_lines, root, own)
 
     # An existing tooltip is replaced where it stands, in whichever pane; a new one
     # goes into the first pane, at its place in the pane's child order.
