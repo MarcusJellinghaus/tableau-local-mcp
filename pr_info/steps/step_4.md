@@ -18,7 +18,10 @@
 
 - Modified: `src/tableau_local_mcp/models_common.py`
 - Modified: `src/tableau_local_mcp/tools/workbook.py`
-- Modified: `src/tableau_local_mcp/datasource_info.py` (`_field_labels`)
+- Modified: `src/tableau_local_mcp/field_columns.py` (`_datasource_fields`, `_field_labels`;
+  module docstring widened to say it also collects a datasource's fields)
+- Modified: `tests/test_field_columns.py` (or a new `tests/test_field_columns_labels.py` if
+  it would pass 600 lines): `_field_labels` with equal captions
 - New: `tests/compact_workbook.py`, `tests/tools/test_reply_sizes.py`,
   `tests/tools/test_list_fields_compact.py`
 - Modified: the tests asserting today's list_fields table (`tests/tools/test_workbook.py`,
@@ -39,21 +42,26 @@ class DatasourceSelector(BaseModel):
 
 `tools/workbook.py`:
 ```python
-def _datasource_fields(ds: etree._Element) -> dict[str, etree._Element]: ...   # today's collection loop, unchanged
 def _format_of(col: etree._Element) -> str: ...      # "" or the format, without the leading '*'
 def _is_calculated(col: etree._Element) -> bool: ...
 def _field_details(key: str, col: etree._Element, label: str) -> str: ...
 ```
 
-`datasource_info.py` (core, so that step 5's `tools/calc_fields.py` can use it too; tool
-modules may not import each other):
+`field_columns.py` (core, so that step 5's `tools/calc_fields.py` can use both too; tool
+modules may not import each other). Not `datasource_info.py`: it sits in the same
+import-linter layer as `xml_helpers`, and siblings of a layer may not import each other,
+while `field_columns` sits one layer above `xml_helpers` and `formula_text`:
 ```python
+def _datasource_fields(ds: etree._Element) -> dict[str, etree._Element]: ...   # today's collection loop of tableau_list_fields, moved unchanged (_field_candidates, _field_column, _unbracket)
 def _field_labels(fields: dict[str, etree._Element]) -> dict[str, str]: ...  # caption, "caption [key]" when captions are equal
 ```
+Remove the `_field_candidates` / `_field_column` imports from `tools/workbook.py` if
+nothing else there uses them.
 
 ## HOW
 
-- Import `_fit`, `_fit_groups` and `_matches` from `reply_stop`.
+- Import `_fit`, `_fit_groups` and `_matches` from `reply_stop`, and
+  `_datasource_fields`, `_field_labels` from `field_columns`.
 - The docstring says:
   - without `name`: names grouped by role and type, calculated fields in their own groups,
     one number-format line;

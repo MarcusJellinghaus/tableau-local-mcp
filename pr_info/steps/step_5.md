@@ -38,9 +38,10 @@ def _calc_details(root, ds, col) -> str: ...
   Both go through `_unbracket(_shown_formula(root, ds, ref))`, so the caption is shown
   where it leads back to the field.
 - `_fit_groups` / `_fit` / `_matches` come from `reply_stop`.
-- Equal captions: `_field_labels` from `datasource_info.py` (step 4), over all the
-  datasource's fields, so a calculated field that shares its caption with any field is
-  told apart.
+- Equal captions: `_field_labels(_datasource_fields(ds))`, both imported from the core
+  module `field_columns.py` (step 4), never from `tools/workbook.py`. They run over all
+  the datasource's fields, so a calculated field that shares its caption with any field
+  is told apart.
 
 ## ALGORITHM
 

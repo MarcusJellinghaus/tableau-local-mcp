@@ -112,7 +112,7 @@ Layer in `.importlinter`: the `app | state | xml_helpers | …` layer.
 |---|---|
 | `src/tableau_local_mcp/models_common.py` | `name` on `DatasourceSelector`, shorter `datasource_name` text |
 | `src/tableau_local_mcp/tools/workbook.py` | `tableau_list_fields` |
-| `src/tableau_local_mcp/datasource_info.py` | `_field_labels`, shared by `tableau_list_fields` and `tableau_list_calculated_fields` |
+| `src/tableau_local_mcp/field_columns.py` | `_datasource_fields` and `_field_labels`, shared by `tableau_list_fields` and `tableau_list_calculated_fields` |
 | `src/tableau_local_mcp/tools/calc_fields.py` | `tableau_list_calculated_fields` |
 | `src/tableau_local_mcp/tools/sets.py` | `tableau_list_sets` |
 | `src/tableau_local_mcp/tools/parameters.py` | `ListParametersInput`, `tableau_list_parameters` |
