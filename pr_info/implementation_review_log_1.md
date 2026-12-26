@@ -19,3 +19,29 @@ tasks
 applied
 applied
 applied
+
+## Round 2 — 2026-12-26
+
+**Findings**:
+
+`src/tableau_local_mcp/field_uses.py:339` — low — An aggregated calculated measure has derivation `User`, so the label reads `Measure Values (user)`. The issue's example reply shows `Measure Values (as is)` for such a calc, so treat `User` like `None` here.
+`src/tableau_local_mcp/field_uses.py:236` — low — `_instance_label` turns a `User` instance into `USER(Net)` in the `tableau_analyze_visuals` measure list. It should give the plain caption, as it already does for derivation `None`.
+`src/tableau_local_mcp/field_reading.py:177` — low — `"format"` maps every sheet `<format field=…>` to "number format". Column widths (`attr='width'`) and hidden headers (`attr='display'`) then show up as `number format on <sheet>` in the "Also stored for it" line.
+`src/tableau_local_mcp/tools/analysis_visuals.py:38` — low — `_instance_label` runs `_instance_columns(root)`, a walk of the whole workbook, once per measure of every sheet that uses Measure Values. Build the map once per call to `tableau_analyze_visuals`.
+
+**Decisions**:
+
+tasks
+
+- In src/tableau_local_mcp/field_uses.py around line 339, treat derivation `User` the same as `None` when building the Measure Values label, so an aggregated calculated measure reads `Measure Values (as is)` as in the issue's example reply. Add or extend a test that asserts this label for an aggregated calc on Measure Values.
+- In src/tableau_local_mcp/field_uses.py `_instance_label` (around line 236), return the plain caption for a `User` derivation instance, as it already does for `None`, so tableau_analyze_visuals lists `Net` rather than `USER(Net)`. Add a test assertion for a User-derivation measure in the measure list.
+- In src/tableau_local_mcp/field_reading.py around line 177, stop mapping every sheet `<format field=…>` to "number format". Base the label on the `attr` value: only number-format attributes become "number format". Width (`attr='width'`), display/hidden-header (`attr='display'`) and other attributes get their own accurate labels or are left out. Add a test with a width or display format entry and assert it is not reported as a number format.
+- In src/tableau_local_mcp/tools/analysis_visuals.py around line 38, build the `_instance_columns(root)` map once per tableau_analyze_visuals call and pass it into `_instance_label`, rather than walking the whole workbook again for each measure.
+
+**Changes**:
+
+applied
+applied
+applied
+applied
+applied
