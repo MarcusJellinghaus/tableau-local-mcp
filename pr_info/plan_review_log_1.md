@@ -16,3 +16,20 @@ tasks
 
 applied
 applied
+
+## Round 2 — 2026-12-26
+
+**Findings**:
+
+pr_info/steps/step_3.md:95 — medium — The planned docs sentence says "so tools treat 'omitted' and `null` alike". The issue's constraint and summary.md say otherwise: `tableau_create_worksheet` still refuses an explicit `null` for `datasource_name`, `color`, `size`, `label` and `title`. Reword it as the accepted trade-off: leaving a parameter out always works, and an explicit `null` works only where it works today.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_3.md:95, reword the docs sentence "so tools treat 'omitted' and `null` alike" to describe the accepted trade-off, matching the issue's constraint and summary.md: leaving a parameter out always works, and an explicit `null` works only where it already works today. For example, `tableau_create_worksheet` still refuses an explicit `null` for `datasource_name`, `color`, `size`, `label` and `title`.
+
+**Changes**:
+
+applied
+applied
