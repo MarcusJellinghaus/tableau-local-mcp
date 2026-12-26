@@ -29,7 +29,7 @@ KISS choices:
 - `mcp` ships no `py.typed`, so mypy sees `FastMCP` as `Any`. If strict mypy refuses the subclass
   (`disallow_subclassing_any`), the class line gets
   `# type: ignore[misc]  # mcp ships no type information`, as `worksheets_create.py` does for its
-  `title` field. The overrides then take `**kwargs: Any`, with no copy of the library's signature.
+  `title` field. The overrides then take `*args: Any, **kwargs: Any`, with no copy of the library's signature.
 
 Server-side behaviour doesn't change: an explicit `null` keeps working where it works today,
 and `tableau_create_worksheet` still refuses it for `datasource_name`, `color`, `size`, `label`

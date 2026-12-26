@@ -18,7 +18,7 @@ issue #105. Write the tests first, then the code. One commit: tests, implementat
 class TableauFastMCP(FastMCP):
     """FastMCP that registers every tool without structured output."""
 
-    def add_tool(self, fn: Callable[..., Any], **kwargs: Any) -> None:
+    def add_tool(self, fn: Callable[..., Any], *args: Any, **kwargs: Any) -> None:
         """Register fn as a tool whose reply is sent once, as text only."""
 
 mcp = TableauFastMCP("tableau_local_mcp")
@@ -28,7 +28,8 @@ mcp = TableauFastMCP("tableau_local_mcp")
 
 - `FastMCP.tool()` (the `@mcp.tool` decorator) calls `self.add_tool(fn, name=..., ...)` with
   keyword arguments only; `tools/hyper.py` calls `mcp.add_tool(fn, name=..., annotations=...)`.
-  So `add_tool(self, fn, **kwargs)` covers both ways. No tool module changes.
+  So `add_tool(self, fn, *args, **kwargs)` covers both ways; `*args` also forwards positional
+  arguments and keeps pylint's `arguments-differ` (W0221) quiet. No tool module changes.
 - The existing `NullHandler` line stays before the instance is created.
 - If strict mypy refuses the subclass because `FastMCP` is `Any` (mcp ships no `py.typed`), put
   `# type: ignore[misc]  # mcp ships no type information` on the class line. No pyproject
@@ -38,9 +39,9 @@ mcp = TableauFastMCP("tableau_local_mcp")
 ## ALGORITHM
 
 ```
-add_tool(fn, **kwargs):
+add_tool(fn, *args, **kwargs):
     kwargs["structured_output"] = False
-    super().add_tool(fn, **kwargs)
+    super().add_tool(fn, *args, **kwargs)
 ```
 
 ## DATA
