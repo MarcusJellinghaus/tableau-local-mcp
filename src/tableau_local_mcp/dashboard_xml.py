@@ -4,7 +4,11 @@ import re
 
 from lxml import etree
 
-from tableau_local_mcp.xml_helpers import _DASHBOARD_ORDER, _insert_in_order
+from tableau_local_mcp.xml_helpers import (
+    _DASHBOARD_ORDER,
+    _insert_in_order,
+    _ref_matches_field,
+)
 
 
 def _find_dashboard(root: etree._Element, name: str) -> etree._Element | None:
@@ -130,19 +134,8 @@ def _check_color(value: str) -> str:
     return value
 
 
-def _add_formatted_text(
-    parent: etree._Element,
-    text: str,
-    font_size: str | None = None,
-    font_color: str | None = None,
-) -> etree._Element:
-    """Append ``<formatted-text>`` with one ``<run>`` per ``<b>``/``<i>`` segment.
-
-    ``<b>`` and ``<i>`` tags become ``bold="true"`` / ``italic="true"`` on the runs
-    they enclose; they never appear in the run text.
-
-    Returns:
-        The new ``<formatted-text>`` element.
+def _check_font(font_size: str | None, font_color: str | None) -> None:
+    """Check the font size and colour of a text run; None means not given.
 
     Raises:
         ValueError: If font_size is not a whole number above 0 or font_color is not
@@ -154,6 +147,24 @@ def _add_formatted_text(
         )
     if font_color is not None:
         _check_color(font_color)
+
+
+def _add_formatted_text(
+    parent: etree._Element,
+    text: str,
+    font_size: str | None = None,
+    font_color: str | None = None,
+) -> etree._Element:
+    """Append ``<formatted-text>`` with one ``<run>`` per ``<b>``/``<i>`` segment.
+
+    ``<b>`` and ``<i>`` tags become ``bold="true"`` / ``italic="true"`` on the runs
+    they enclose; they never appear in the run text. ``_check_font`` checks the
+    font size and colour first.
+
+    Returns:
+        The new ``<formatted-text>`` element.
+    """
+    _check_font(font_size, font_color)
     ft = etree.SubElement(parent, "formatted-text")
     bold = italic = False
     for part in _STYLE_TAG.split(text):
@@ -228,24 +239,6 @@ def _add_viewpoint(root: etree._Element, dashboard_name: str, sheet: str) -> Non
     etree.SubElement(vps, "viewpoint", name=sheet)
 
 
-_FILTER_COLUMN = re.compile(r"\[(.+)\]\.\[[^:\]]+:(.+):[^:\]]+\]")
-
-
-def _column_caption(root: etree._Element, ds_name: str, internal: str) -> str | None:
-    """Read the caption of column ``[internal]`` in datasource ``ds_name``.
-
-    Returns:
-        The caption, or None when the datasource or column is missing or has none.
-    """
-    for ds in root.findall("./datasources/datasource"):
-        if ds.get("name") != ds_name:
-            continue
-        for col in ds.iter("column"):
-            if col.get("name") == f"[{internal}]" and col.get("caption") is not None:
-                return col.get("caption")
-    return None
-
-
 def _quick_filter_param(
     root: etree._Element, ws: etree._Element, field_name: str
 ) -> str:
@@ -253,7 +246,8 @@ def _quick_filter_param(
 
     A quick filter must reference exactly the column the worksheet filters on, so
     its derivation (``none``, ``sum``, ``usr`` ...) and type (``nk``, ``ok``,
-    ``qk``) are taken from that filter rather than guessed.
+    ``qk``) are taken from that filter rather than guessed. The field is matched
+    with ``_ref_matches_field`` in the datasource the filter's column names.
 
     Returns:
         The filter's ``column``, such as ``[federated.sales].[none:Region:nk]``.
@@ -261,16 +255,13 @@ def _quick_filter_param(
     Raises:
         ValueError: If the worksheet doesn't filter on the field.
     """
+    datasources = {
+        ds.get("name"): ds for ds in root.findall("./datasources/datasource")
+    }
     for filt in ws.findall("table/view/filter"):
         column = filt.get("column", "")
-        match = _FILTER_COLUMN.fullmatch(column)
-        if not match:
-            continue
-        ds_name, internal = match.groups()
-        if (
-            internal == field_name
-            or _column_caption(root, ds_name, internal) == field_name
-        ):
+        ds = datasources.get(column.split("].[", 1)[0].removeprefix("["))
+        if ds is not None and _ref_matches_field(ds, column, field_name):
             return column
     raise ValueError(
         f"Worksheet '{ws.get('name', '')}' has no filter on '{field_name}'."

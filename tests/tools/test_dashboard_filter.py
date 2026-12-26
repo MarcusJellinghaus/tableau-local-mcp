@@ -1,4 +1,9 @@
-"""Dashboard quick filters reference the exact column of the worksheet's filter."""
+"""Tests for ``tableau_add_dashboard_filter`` from ``tools/dashboard_layout.py``.
+
+Dashboard quick filters reference the exact column of the worksheet's filter. These
+tests are split out of ``test_dashboard_layout.py`` to keep it under the 600-line
+file-size limit.
+"""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -152,3 +157,18 @@ def test_dashboard_filter_without_worksheet_filter_is_an_error(
         etree.tostring(state.context.workbooks[_check_path(str(dashboard_workbook))])
         == before
     )
+
+
+def test_dashboard_filter_matches_multi_prefix_column(
+    dashboard_workbook: Path, run_tool: Callable[..., str]
+) -> None:
+    root = state.context.workbooks[_check_path(str(dashboard_workbook))].getroot()
+    ds = root.find("./datasources/datasource")
+    view = root.find("./worksheets/worksheet/table/view")
+    assert ds is not None
+    assert view is not None
+    column = f"[{ds.get('name')}].[pcto:sum:Amount:qk]"
+    etree.SubElement(view, "filter", {"class": "quantitative", "column": column})
+    reply = _add_db_filter(dashboard_workbook, run_tool, "amount")
+    assert reply.startswith("✅"), reply
+    assert _new_zone(dashboard_workbook, reply).get("param") == column

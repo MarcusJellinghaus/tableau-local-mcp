@@ -8,6 +8,7 @@ from tableau_local_mcp.dashboard_xml import (
     _add_formatted_text,
     _add_zone,
     _check_color,
+    _check_font,
     _dashboard_size,
     _dashboard_zones,
     _find_dashboard,
@@ -90,6 +91,7 @@ async def tableau_add_dashboard_object(params: AddDashboardObjectInput) -> str:
             )
         if params.background_color is not None:
             _check_color(params.background_color)
+        _check_font(params.font_size, params.font_color)
 
         zone = _add_zone(
             zones,

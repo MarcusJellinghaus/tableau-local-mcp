@@ -344,8 +344,13 @@ def test_text_bold_and_italic_tags_become_runs(
 
 @pytest.mark.parametrize(
     "fields",
-    [{"font_size": "12pt"}, {"font_color": "red"}],
-    ids=["font_size_with_unit", "named_color"],
+    [
+        {"text_content": "Hi", "font_size": "12pt"},
+        {"text_content": "Hi", "font_color": "red"},
+        {"font_size": "12pt"},
+        {"font_color": "red"},
+    ],
+    ids=["font_size_with_unit", "named_color", "size_no_text", "color_no_text"],
 )
 def test_text_invalid_font_is_an_error(
     dashboard_workbook: Path, run_tool: Callable[..., str], fields: dict[str, str]
@@ -353,7 +358,7 @@ def test_text_invalid_font_is_an_error(
     before = etree.tostring(
         state.context.workbooks[_check_path(str(dashboard_workbook))]
     )
-    reply = _add_text(dashboard_workbook, run_tool, text_content="Hi", **fields)
+    reply = _add_text(dashboard_workbook, run_tool, **fields)
     assert reply.startswith("Error"), reply
     assert (
         etree.tostring(state.context.workbooks[_check_path(str(dashboard_workbook))])
