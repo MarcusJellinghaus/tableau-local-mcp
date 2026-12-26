@@ -5,6 +5,8 @@ The tools are async; each test drives them with asyncio.run, so no pytest plugin
 
 import asyncio
 import os
+import subprocess  # nosec B404  # runs the server itself, see _run_server
+import sys
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -101,6 +103,28 @@ def _query(path: Path, sql: str, limit: int = 100) -> str:
 
 def _tool_names() -> list[str]:
     return [tool.name for tool in asyncio.run(app.mcp.list_tools())]
+
+
+def _run_server(project_dir: Path, *extra_args: str) -> str:
+    """Start the server in a subprocess with stdin closed, so it exits at once; return stderr."""
+    result = subprocess.run(  # noqa: S603  # nosec B603  # fixed command, no untrusted input
+        [
+            sys.executable,
+            "-m",
+            "tableau_local_mcp",
+            "--project-dir",
+            str(project_dir),
+            *extra_args,
+        ],
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+        # A wide console keeps Rich from wrapping the start line.
+        env={**os.environ, "COLUMNS": "200"},
+    )
+    return result.stderr
 
 
 def test_all_tools_are_registered_with_prefix_and_description() -> None:
@@ -392,3 +416,15 @@ def test_main_with_allow_sql_queries_registers_query_tool(
     assert calls == [{"transport": "stdio"}]
     assert QUERY_TOOL in _tool_names()
     assert state.context.allow_sql_queries
+
+
+def test_server_logs_each_record_once_to_stderr(tmp_path: Path) -> None:
+    assert _run_server(tmp_path).count("Starting tableau-local-mcp") == 1
+
+
+def test_server_with_log_file_logs_nothing_to_stderr(tmp_path: Path) -> None:
+    log_file = tmp_path / "server.log"
+    assert "Starting tableau-local-mcp" not in _run_server(
+        tmp_path, "--log-file", str(log_file)
+    )
+    assert "Starting tableau-local-mcp" in log_file.read_text(encoding="utf-8")
