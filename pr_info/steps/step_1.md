@@ -63,7 +63,9 @@ async def tableau_modify_calculated_field(params: ModifyCalculatedFieldInput) ->
   and, if given, the datatype change; internal name, caption and all other settings stay; the
   formula is checked like in the add tool (references by caption or internal name); a change
   of the aggregation level is not detected; aliases, filter values and colours naming old
-  results aren't adjusted; call `tableau_save_workbook` afterwards.
+  results aren't adjusted; extract values aren't touched; new fields referenced in the formula
+  may be missing from a sheet's dependencies; call `tableau_save_workbook` afterwards. This
+  matches the "Known limits" list in `summary.md`.
 
 ## ALGORITHM
 

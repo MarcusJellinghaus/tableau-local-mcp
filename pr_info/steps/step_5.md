@@ -42,4 +42,8 @@ no count is missed and no unrelated number changes.
 
 ## TESTS
 
-None (documentation only). Slow or integration tests: none.
+`tests/test_llm_test_run.py`: `tests/LLM_TEST_PLAN.md` is read by this test file. Clearing
+CALC-05's "waits for" cell makes the case runnable, so
+`test_setups_belong_to_cases_that_ask_for_one` must pass for it (its setup
+`_net_amount_on_sheet` already exists in `tests/llm_test_setups.py`). This step runs that test
+file as its check. Slow or integration tests: none.
