@@ -93,8 +93,8 @@ This MCP Server provides an extensive set of 79 tools, plus `tableau_query_hyper
 ### Worksheets & Encodings
 - `tableau_create_worksheet`: Create a new worksheet in a Tableau workbook.
 - `tableau_duplicate_worksheet`: Clone an existing worksheet to create a copy.
-- `tableau_rename_worksheet`: Rename a worksheet and update all references throughout the workbook.
-- `tableau_remove_worksheet`: Remove a worksheet and clean up all references.
+- `tableau_rename_worksheet`: Rename a worksheet and update its window, preview image, dashboard zones and actions.
+- `tableau_remove_worksheet`: Remove a worksheet with its window, dashboard zones and preview image, the previews of the dashboards that showed it, and the actions left without sheets. The workbook's only worksheet can't be removed.
 - `tableau_modify_worksheet`: Edit worksheet marks and visual configurations.
 - `tableau_add_encoding`: Assign fields to visual shelves (Color, Size, Label, Detail, Tooltip).
 - `tableau_remove_encoding`: Remove a field from a worksheet encoding shelf.
@@ -122,8 +122,8 @@ This MCP Server provides an extensive set of 79 tools, plus `tableau_query_hyper
 
 ### Dashboards & Layouts
 - `tableau_create_dashboard`: Create a new dashboard.
-- `tableau_rename_dashboard`: Rename a dashboard and update references.
-- `tableau_remove_dashboard`: Remove a dashboard from the workbook.
+- `tableau_rename_dashboard`: Rename a dashboard and update its window, preview image and actions.
+- `tableau_remove_dashboard`: Remove a dashboard with its window, device layouts, preview image and the actions that name it.
 - `tableau_modify_dashboard`: Edit dashboard layout configuration.
 - `tableau_add_dashboard_object`: Add objects (text, image, web page) to a dashboard.
 - `tableau_add_dashboard_container`: Add horizontal/vertical layout containers.
@@ -314,6 +314,7 @@ Claude Desktop ←→ MCP Protocol (stdio) ←→ src/tableau_local_mcp/
 - **Backup by default**: `tableau_save_workbook` creates a `.bak` backup before the workbook is replaced. If the replace fails, that backup is deleted again. Disable with `create_backup: false`. No backup is made when nothing changed, because nothing is written.
 - **Windows: workbook open elsewhere**: A save can fail while another program has the workbook open, depending on how that program opens the file. The edits stay in memory: close the program and save again.
 - **Windows: file permissions**: Permissions set on a single workbook are reset on save to the ones inherited from its folder.
+- **Preview images**: previews show the state of the last save in Tableau, including data removed since.
 
 ---
 

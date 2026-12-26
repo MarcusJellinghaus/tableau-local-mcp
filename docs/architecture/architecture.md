@@ -48,6 +48,8 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 - `datasource_info.py`: what a datasource reads from: its real connections, and which connection
   values a reply may show (user name hidden, paths cut to the file name); extract state; number
   of calculated fields
+- `sheet_refs.py`: the preview images in `<thumbnails>` that renaming and removing a worksheet
+  or dashboard update, and the one-line reply of those tools
 
 `schemas/` holds Tableau's published XSD files for the `.twb` format; only the tests use them so far
 (source, license and limits: `schemas/README.md`).

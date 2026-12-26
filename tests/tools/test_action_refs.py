@@ -103,7 +103,7 @@ def _rename(path: Path, old: str, new: str) -> str:
         {"filepath": str(path), "old_name": old, "new_name": new}
     )
     reply: str = asyncio.run(tableau_rename_dashboard(params))
-    assert reply.startswith("✅"), reply
+    assert reply.startswith("Renamed dashboard"), reply
     return reply
 
 
@@ -112,7 +112,7 @@ def _remove(path: Path, name: str) -> str:
         {"filepath": str(path), "dashboard_name": name}
     )
     reply: str = asyncio.run(tableau_remove_dashboard(params))
-    assert reply.startswith("✅"), reply
+    assert reply.startswith("Removed dashboard"), reply
     return reply
 
 
@@ -174,11 +174,11 @@ def test_rename_updates_tsl_link(action_workbook: Path, schema_errors: Errors) -
     assert schema_errors(action_workbook) == []
 
 
-def test_rename_counts_action_references(action_workbook: Path) -> None:
+def test_rename_counts_changed_actions(action_workbook: Path) -> None:
     _add(action_workbook, field_mappings={"Region": "Order Date"})
     reply = _rename(action_workbook, "Dash", "Board")
-    # dashboard, window, source, target param, link
-    assert "**Updated 5 references.**" in reply
+    # source, target param and link change in one action
+    assert "1 action." in reply
 
 
 def test_rename_to_new_keeps_navigate_target(action_workbook: Path) -> None:
@@ -217,7 +217,7 @@ def test_remove_drops_action_with_dashboard_source(
     _insert(action_workbook, tag, source={"dashboard": "Dash"})
     reply = _remove(action_workbook, "Dash")
     assert _actions(action_workbook) == []
-    assert "**Removed 1 action(s).**" in reply
+    assert "1 action" in reply
     assert schema_errors(action_workbook) == []
 
 
@@ -228,7 +228,7 @@ def test_remove_drops_action_with_only_target_param(
     _insert(action_workbook, tag, target="Dash")
     reply = _remove(action_workbook, "Dash")
     assert _actions(action_workbook) == []
-    assert "**Removed 1 action(s).**" in reply
+    assert "1 action" in reply
     assert schema_errors(action_workbook) == []
 
 
@@ -238,12 +238,12 @@ def test_remove_counts_all_removed_actions(action_workbook: Path) -> None:
     _insert(action_workbook, "nav-action", target="Dash")
     reply = _remove(action_workbook, "Dash")
     assert _actions(action_workbook) == []
-    assert "**Removed 3 action(s).**" in reply
+    assert "3 actions" in reply
 
 
 def test_remove_without_actions_reports_none(action_workbook: Path) -> None:
     reply = _remove(action_workbook, "Dash")
-    assert "action(s)" not in reply
+    assert "action" not in reply
 
 
 def test_remove_new_keeps_navigate_action(
@@ -259,7 +259,7 @@ def test_remove_new_keeps_navigate_action(
     )
     reply = _remove(action_workbook, "new")
     assert _param_values(_hand(action_workbook)) == ["new"]
-    assert "action(s)" not in reply
+    assert "action" not in reply
     assert schema_errors(action_workbook) == []
 
 
@@ -285,7 +285,7 @@ def test_datasource_actions_are_untouched(action_workbook: Path) -> None:
     _rename(action_workbook, "Board", "Dash")
     reply = _remove(action_workbook, "Dash")
     assert _datasource_action(action_workbook) is not None
-    assert "action(s)" not in reply
+    assert "action" not in reply
 
 
 def _rename_ws(path: Path, old: str, new: str) -> str:
@@ -301,7 +301,7 @@ def _remove_ws(path: Path, name: str) -> str:
         {"filepath": str(path), "worksheet_name": name}
     )
     reply: str = asyncio.run(tableau_remove_worksheet(params))
-    assert reply.startswith("✅"), reply
+    assert reply.startswith("Removed worksheet"), reply
     return reply
 
 
@@ -321,7 +321,9 @@ def test_rename_ws_updates_source_worksheet(
     action_workbook: Path, schema_errors: Errors, tag: str
 ) -> None:
     _insert(action_workbook, tag, source={"dashboard": "Dash", "worksheet": "Sheet 1"})
-    assert _rename_ws(action_workbook, "Sheet 1", "First").startswith("Successfully")
+    assert _rename_ws(action_workbook, "Sheet 1", "First").startswith(
+        "Renamed worksheet"
+    )
     assert _source(_hand(action_workbook)).get("worksheet") == "First"
     assert schema_errors(action_workbook) == []
 
@@ -372,7 +374,7 @@ def test_rename_ws_to_comma_name_in_exclude_fails(action_workbook: Path) -> None
     reply = _rename_ws(action_workbook, "Sheet 3", "A,B")
     assert reply.startswith("Error"), reply
     assert etree.tostring(_root(action_workbook)) == before
-    assert _rename_ws(action_workbook, "Sheet 4", "A,B").startswith("Successfully")
+    assert _rename_ws(action_workbook, "Sheet 4", "A,B").startswith("Renamed worksheet")
 
 
 def test_rename_unknown_ws_is_error(action_workbook: Path) -> None:
@@ -399,7 +401,7 @@ def test_remove_ws_drops_action_with_that_source(
     _insert(action_workbook, tag, source={"worksheet": "Sheet 4"})
     reply = _remove_ws(action_workbook, "Sheet 4")
     assert _actions(action_workbook) == []
-    assert "1 action(s)" in reply
+    assert "1 action" in reply
     assert schema_errors(action_workbook) == []
 
 
@@ -410,7 +412,7 @@ def test_remove_ws_drops_action_with_that_target(
     _insert(action_workbook, tag, source={"worksheet": "Sheet 1"}, target="Sheet 4")
     reply = _remove_ws(action_workbook, "Sheet 4")
     assert _actions(action_workbook) == []
-    assert "1 action(s)" in reply
+    assert "1 action" in reply
     assert schema_errors(action_workbook) == []
 
 
@@ -422,7 +424,7 @@ def test_remove_ws_drops_exclude_refs_of_surviving_action(
     action = _actions(action_workbook)[0]
     assert list(_source(action)) == []
     assert _exclude(action) == "Sheet 1"
-    assert "action(s)" not in reply
+    assert "action" not in reply
     assert schema_errors(action_workbook) == []
 
 
@@ -450,7 +452,7 @@ def test_remove_ws_drops_dashboard_source_with_rest_excluded(
         etree.SubElement(source, "exclude-sheet", name=name)
     reply = _remove_ws(action_workbook, "Sheet 1")
     assert _actions(action_workbook) == []
-    assert "1 action(s)" in reply
+    assert "1 action" in reply
 
 
 def test_remove_ws_drops_action_whose_exclude_covers_rest(
@@ -459,7 +461,7 @@ def test_remove_ws_drops_action_whose_exclude_covers_rest(
     _add(action_workbook, source_worksheets=["Sheet 1"], target_worksheets=["Sheet 2"])
     reply = _remove_ws(action_workbook, "Sheet 2")
     assert _actions(action_workbook) == []
-    assert "1 action(s)" in reply
+    assert "1 action" in reply
 
 
 def test_remove_ws_counts_all_removed_and_keeps_url(
@@ -479,7 +481,7 @@ def test_remove_ws_counts_all_removed_and_keeps_url(
     )
     reply = _remove_ws(action_workbook, "Sheet 1")
     assert [a.get("caption") for a in _actions(action_workbook)] == ["U"]
-    assert "2 action(s)" in reply
+    assert "2 actions" in reply
     assert schema_errors(action_workbook) == []
 
 
@@ -494,7 +496,7 @@ def test_remove_unrelated_ws_keeps_nav_to_empty_dashboard(
     )
     reply = _remove_ws(action_workbook, "Sheet 4")
     assert _param_values(_hand(action_workbook)) == ["Empty"]
-    assert "action(s)" not in reply
+    assert "action" not in reply
 
 
 def test_remove_last_sheet_of_dashboard_keeps_nav_to_it(
@@ -511,4 +513,4 @@ def test_remove_last_sheet_of_dashboard_keeps_nav_to_it(
     _insert(action_workbook, "nav-action", source={"worksheet": "Sheet 1"}, target="D2")
     reply = _remove_ws(action_workbook, "Sheet 4")
     assert _param_values(_hand(action_workbook)) == ["D2"]
-    assert "action(s)" not in reply
+    assert "action" not in reply

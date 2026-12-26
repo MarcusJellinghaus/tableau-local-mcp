@@ -22,6 +22,12 @@ from tableau_local_mcp.dashboard_xml import (
     _set_layout_title,
 )
 from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.sheet_refs import (
+    _count,
+    _remove_thumbnails,
+    _rename_thumbnails,
+    _reply,
+)
 from tableau_local_mcp.workbook_io import (
     _parse_workbook,
     _parse_workbook_for_edit,
@@ -432,13 +438,13 @@ class RenameDashboardInput(BaseModel):
 
 @mcp.tool(
     name="tableau_rename_dashboard",
-    description="Rename a dashboard and update all references (windows, actions).",
+    description="Rename a dashboard and update its window, preview image and actions.",
 )
 async def tableau_rename_dashboard(params: RenameDashboardInput) -> str:
-    """Rename a dashboard and the windows and actions that refer to it.
+    """Rename a dashboard and its window, preview image and actions.
 
     Returns:
-        Markdown confirmation with the reference count, or an error message.
+        One line naming what was updated besides the dashboard, or an error.
     """
     try:
         tree = _parse_workbook_for_edit(params.filepath)
@@ -447,6 +453,7 @@ async def tableau_rename_dashboard(params: RenameDashboardInput) -> str:
         target = _find_dashboard(root, params.old_name)
         if target is None:
             return f"Error: Dashboard '{params.old_name}' not found."
+        old = params.old_name
 
         # The target is skipped, so a case variant of its own name stays allowed.
         try:
@@ -454,23 +461,27 @@ async def tableau_rename_dashboard(params: RenameDashboardInput) -> str:
         except ValueError as e:
             return f"Error: {e}"
 
+        head = f"Renamed dashboard '{old}' → '{new_name}'"
+        if new_name == old:
+            return _reply(head, "updated", [])
+
+        # While the dashboard still has its old name: a worksheet of that name
+        # keeps the old previews
+        preview = _rename_thumbnails(root, old, new_name)
         target.set("name", new_name)
-        updated = 1
 
         # A worksheet may share the name; its window has class "worksheet".
+        window = False
         for win in root.findall(".//window"):
-            if win.get("class") == "dashboard" and win.get("name") == params.old_name:
+            if win.get("class") == "dashboard" and win.get("name") == old:
                 win.set("name", new_name)
-                updated += 1
+                window = True
 
-        updated += _rename_dashboard_refs(root, params.old_name, new_name)
+        actions = _rename_dashboard_refs(root, old, new_name)
 
         _store_workbook(params.filepath, tree)
-        return (
-            f"✅ Renamed dashboard **{params.old_name}** → **{new_name}**\n\n"
-            f"**Updated {updated} references.**\n\n"
-            f"**Important:** Call `tableau_save_workbook` to persist this change."
-        )
+        items = ["window" if window else "", "preview image" if preview else ""]
+        return _reply(head, "updated", [*items, _count(actions, "action")])
     except Exception as e:
         return f"Error: {type(e).__name__}: {e}"
 
@@ -484,13 +495,16 @@ class RemoveDashboardInput(BaseModel):
 
 @mcp.tool(
     name="tableau_remove_dashboard",
-    description="Remove a dashboard from the workbook, including its window entry and device layouts.",
+    description=(
+        "Remove a dashboard with its window, device layouts, preview image"
+        " and the actions that name it."
+    ),
 )
 async def tableau_remove_dashboard(params: RemoveDashboardInput) -> str:
-    """Remove a dashboard and its window entry.
+    """Remove a dashboard with its window, preview image and actions.
 
     Returns:
-        Markdown confirmation, or an error message.
+        One line naming what was removed besides the dashboard, or an error.
     """
     try:
         tree = _parse_workbook_for_edit(params.filepath)
@@ -515,6 +529,7 @@ async def tableau_remove_dashboard(params: RemoveDashboardInput) -> str:
             root.remove(dashboards)
 
         # A worksheet may share the name; its window has class "worksheet".
+        window = False
         windows = root.find("windows")
         if windows is not None:
             for win in windows.findall("window"):
@@ -523,17 +538,16 @@ async def tableau_remove_dashboard(params: RemoveDashboardInput) -> str:
                     and win.get("name") == params.dashboard_name
                 ):
                     windows.remove(win)
+                    window = True
                     break
 
-        count = _remove_dashboard_actions(root, params.dashboard_name)
-        removed_actions = f"**Removed {count} action(s).**\n\n" if count else ""
+        actions = _remove_dashboard_actions(root, params.dashboard_name)
+        preview = bool(_remove_thumbnails(root, [params.dashboard_name]))
 
         _store_workbook(params.filepath, tree)
-        return (
-            f"✅ Removed dashboard **{params.dashboard_name}**\n\n"
-            f"{removed_actions}"
-            f"**Important:** Call `tableau_save_workbook` to persist this change."
-        )
+        head = f"Removed dashboard '{params.dashboard_name}'"
+        items = ["window" if window else "", _count(actions, "action")]
+        return _reply(head, "removed", [*items, "preview image" if preview else ""])
     except Exception as e:
         return f"Error: {type(e).__name__}: {e}"
 
