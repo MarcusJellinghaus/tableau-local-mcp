@@ -84,11 +84,20 @@ def test_validation_error_reaches_client(tmp_path: Path) -> None:
 
 def test_log_file_holds_no_tool_parameters(
     tmp_path: Path,
-    twb_path: Path,
     credit_limit_hyper: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(app.mcp, "run", lambda **kwargs: None)
+    # A <connection> is needed so the username reaches the tool's write path.
+    twb_path = tmp_path / "connection.twb"
+    twb_path.write_text(
+        "<?xml version='1.0' encoding='utf-8'?>\n"
+        "<workbook version='18.1'><datasources>"
+        "<datasource caption='Sales' name='federated.sales'>"
+        "<connection class='federated' />"
+        "</datasource></datasources></workbook>",
+        encoding="utf-8",
+    )
     log_file = tmp_path / "server.log"
     server.main(
         [
@@ -102,21 +111,30 @@ def test_log_file_holds_no_tool_parameters(
         ]
     )
 
-    _call(
+    ok = _call(
         "tableau_query_hyper",
         {"filepath": str(credit_limit_hyper), "sql": 'SELECT 1 AS "marker_sql_ok"'},
     )
-    _call(
+    failed = _call(
         "tableau_query_hyper",
         {
             "filepath": str(credit_limit_hyper),
             "sql": 'SELECT * FROM "marker_missing_table"',
         },
     )
-    _call(
+    modified = _call(
         "tableau_modify_connection",
         {"filepath": str(twb_path), "username": "marker_user"},
     )
+
+    # Each call must reach its tool code, or the log check below proves nothing.
+    assert not ok.isError
+    assert "marker_sql_ok" in _text(ok)
+    assert not failed.isError
+    assert 'table "marker_missing_table" does not exist' in _text(failed)
+    assert not modified.isError
+    assert _text(modified).startswith("Modified connection")
+    assert "marker_user" in _text(modified)
 
     log = log_file.read_text(encoding="utf-8")
     assert "Starting tableau-local-mcp" in log
