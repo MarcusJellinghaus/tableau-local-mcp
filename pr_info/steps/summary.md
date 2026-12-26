@@ -77,6 +77,7 @@ No new dependencies, no new tool, no change to save, I/O or the input models.
 Created:
 
 - `src/tableau_local_mcp/sheet_refs.py`
+- `tests/test_sheet_refs.py`: unit tests of the new core module
 - `tests/tools/test_sheet_thumbnails.py`: the new tests, kept out of the files close to 600 lines
 
 Modified:

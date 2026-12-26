@@ -52,7 +52,8 @@ def _and_join(items: list[str]) -> str: ...   # "a", "a and b", "a, b and c"
 
 ```
 boards = {}                                           # name -> "dashboard" | "story", document order
-for zone named worksheet_name in root.iter("zone"):   # as today
+matches = [z for z in root.findall(".//zone") if z.get("name") == worksheet_name]
+for zone in matches:                                  # a list: never remove while iter() runs
     db = next(zone.iterancestors("dashboard"), None)  # before removing the zone
     if db is not None: boards[db.get("name")] = "story" if db.get("type") == "storyboard" else "dashboard"
     remove zone; zones += 1
@@ -105,7 +106,10 @@ Each case keeps a second thumbnail that must stay, unless the case is about the 
 
 Adapt existing tests on the worksheet remove reply:
 
-- `tests/tools/test_action_refs.py`, callers of `_remove_ws`:
+- `tests/tools/test_action_refs.py`:
+  - the `_remove_ws` helper itself: change its assertion `reply.startswith("✅")` to
+    `reply.startswith("Removed worksheet")`. A search for `✅ Removed worksheet` won't find it;
+  - callers of `_remove_ws`:
   - `"1 action(s)"` / `"2 action(s)"` → `"1 action"` / `"2 actions"`;
   - `"action(s)" not in reply` → `"action" not in reply`, which would otherwise always pass.
 - Search `tests/` for other assertions on the old text: `✅ Removed worksheet`, `Cleaned up`,

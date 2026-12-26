@@ -13,6 +13,7 @@
 ## WHERE
 
 - New: `src/tableau_local_mcp/sheet_refs.py`
+- New: `tests/test_sheet_refs.py`
 - New: `tests/tools/test_sheet_thumbnails.py`
 - Modified:
   - `src/tableau_local_mcp/tools/worksheets_manage.py` (`tableau_rename_worksheet`)
@@ -97,6 +98,17 @@ set; add 1 per action with `changed`.
 
 ## TESTS
 
+New `tests/test_sheet_refs.py`, mirroring `sheet_refs.py`; small unit tests on hand-built
+`etree.fromstring` workbooks:
+
+- `_count`: `(0, "action") → ""`, `(1, "action") → "1 action"`,
+  `(2, "dashboard zone") → "2 dashboard zones"` (parametrized)
+- `_reply`: no items → `"H. Not saved yet."`; only empty items → the same; items
+  `["window", "", "1 action"]` with label `"updated"` → `"H. Also updated: window, 1 action. Not saved yet."`
+- `_rename_thumbnails` and `<thumbnails>`: a call that deletes the only thumbnail (named `new`)
+  removes `<thumbnails>`; an empty `<thumbnails/>` that the call didn't empty stays; no
+  `<thumbnails>` → returns False and creates none
+
 New `tests/tools/test_sheet_thumbnails.py`.
 
 Helpers in the file:
@@ -127,6 +139,13 @@ Cases (each with a second thumbnail that must stay):
   expected text.
 - reply with dashboard, action and preview (`action_workbook` + a filter action Sheet 1 → Sheet 2 on
   Dash via `tableau_add_action`): `Renamed worksheet 'Sheet 1' → 'Sales'. Also updated: window, preview image, 1 dashboard zone, 1 action. Not saved yet.`
+- one action naming the renamed sheet in two places: hand-insert into `<actions>` one action
+  whose `source@worksheet` and target param are both "Sheet 4" (as `_insert` in
+  `test_action_refs.py` does); rename "Sheet 4" → "Fourth" → both places hold "Fourth" and the
+  reply reports `1 action` (actions are counted, not references)
+- `tableau_duplicate_worksheet` (unchanged tool, row of the issue's table): previews
+  `Sheet 1, Sheet 3`, duplicate "Sheet 1" as "Copy" → previews stay `Sheet 1, Sheet 3`; the copy
+  gets no thumbnail
 
 Adapt existing tests that check the old worksheet rename reply (`startswith("Successfully")` on
 `tableau_rename_worksheet`) to `startswith("Renamed worksheet")`:

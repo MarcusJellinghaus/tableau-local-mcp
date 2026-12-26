@@ -97,6 +97,9 @@ Adapt existing tests on the dashboard replies:
   `startswith("Removed dashboard")`.
 - `tests/tools/test_sheet_names_dashboards.py` and `tests/tools/test_sheet_names.py`: assertions
   on these two replies (`startswith("✅")`, `"**New**" in reply`) → the new form, e.g. `"'New'"`.
+  `test_dashboard_tools_strip_outer_spaces` runs over `DASHBOARD_TOOLS` (create and rename): the
+  expected text depends on the tool. Only the rename case changes to `"'New'"`; the create case
+  keeps `startswith("✅")` and `"**New**" in reply`.
 - Search `tests/` for other assertions on the old dashboard rename or remove text.
 
 Slow / integration tests: none.
