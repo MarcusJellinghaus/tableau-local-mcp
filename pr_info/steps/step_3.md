@@ -35,9 +35,13 @@ def _remove_unused(root: etree._Element, ds: etree._Element, elem: etree._Elemen
 
 - Matching: `_resolve_chain(root, chain, own, _field_names(root), _instance_columns(root))`
   from `field_reading`. A hit counts when `(ds name, stored name)` is the field's and the
-  owner is in `_accepted_owners(ds, field)` from `field_uses`. That one rule gives the
-  set/field split the issue asks for: a set takes only `InOut` instances when a field shares
-  the name, and all instances otherwise; a field leaves `InOut` alone.
+  owner is in `_accepted_owners(ds, field)` from `field_uses`, with one exception for bare
+  names. For column instances that rule gives the set/field split the issue asks for: a set
+  takes only `InOut` instances when a field shares the name, and all instances otherwise; a
+  field leaves `InOut` alone. Folder items, hierarchy fields and default sorts store the
+  bare name (e.g. `[Name]`), which resolves to owner `both`. So when a set is removed and a
+  field shares its name, only hits with owner `set` count; `both` hits are skipped, and the
+  field's folder, hierarchy and default-sort entries stay.
 - `own` (the datasource of a bare chain): the nearest top-level `<datasource>` ancestor, else
   `_sheet_datasource(root, sheet)` of the `<worksheet>` ancestor, else None.
 - Skip every element below `<currentDeltas>` or `<capturedDeltas>` (story-point values stay)
@@ -51,7 +55,9 @@ def _remove_unused(root: etree._Element, ds: etree._Element, elem: etree._Elemen
 field = _field_of(ds, elem); accepted = _accepted_owners(ds, field)
 instances = column-instance under every <datasource-dependencies datasource=ds_name> and
             directly under ds, whose own name resolves to the field with an accepted owner
-targets  = [e for xpath, attr in _CLEANUP for e in root.xpath(xpath) if names the field]
+shared   = elem.tag == "group" and accepted == {"set", "both"}   # a field shares the name
+targets  = [e for xpath, attr in _CLEANUP for e in root.xpath(xpath) if names the field
+            and not (shared and owner == "both")]
 copies   = [] if elem.tag == "group" else _dependency_copies(root, ds_name, field.name)
 remove every element of instances + targets + copies (skipping deltas and elem's subtree)
 remove each <default-sorts> left without children
@@ -86,8 +92,9 @@ after, against an expected text):
   another field stays
 - a field in a folder and a hierarchy: entries gone, empty folder stays, the note line
 - a parameter with only a leftover copy in a sheet: copy gone, Parameters datasource stays
-- a set and a field with the same internal name: removing the set leaves the field's copy
-  and its non-`InOut` instances; removing the field leaves the set's `InOut` instance
+- a set and a field with the same internal name, the field in a folder and with a default
+  sort: removing the set leaves the field's copy, its non-`InOut` instances, its folder
+  entry and its default sort; removing the field leaves the set's `InOut` instance
 - values in a story point's `<currentDeltas>` stay
 - completeness: one workbook puts the field in every `describes` and `organised in` place of
   `_PLACES` (default sort, colours, folder, hierarchy) and in a `<format>` for each attribute

@@ -49,8 +49,9 @@ Reply unchanged apart from the optional note line.
   - a hidden group `[Action (Region)]` without `ui-builder='filter-group'`: "not found",
     the group stays
   - an unused set on no sheet: removed; its `InOut` instance gone
-  - a set and a field with the same internal name, the field on a sheet, the set unused: the
-    set is removed, the field's copy and instances stay
+  - a set and a field with the same internal name, the field on a sheet, in a folder and
+    with a default sort, the set unused: the set is removed; the field's copy, instances,
+    folder entry and default sort stay
 - `tests/schema_cases/cases_removal.py`: remove an unused manual set that has an `InOut`
   instance in a sheet's dependencies; the schema accepts it
 - The existing `remove_set-manual` case still passes
