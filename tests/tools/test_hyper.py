@@ -342,7 +342,7 @@ def _list(run_tool: Callable[..., str], path: Path) -> str:
 def test_list_one_extract_reply_unchanged(
     fixture: str, request: pytest.FixtureRequest, run_tool: Callable[..., str]
 ) -> None:
-    """With one extract the reply has no file heading, as before several were listed."""
+    """A .hyper or a single-extract .twbx lists its tables without a file heading."""
     path: Path = request.getfixturevalue(fixture)
     reply = _list(run_tool, path)
     assert reply == CREDIT_REPLY.format(name=path.name)
@@ -585,7 +585,7 @@ def test_extract_name_for_hyper_file_is_an_error(
 def test_one_extract_replies_unchanged(
     rich_twbx_path: Path, run_tool: Callable[..., str]
 ) -> None:
-    """Without extract_name, one extract gives the replies from before extract_name existed."""
+    """A single-extract .twbx works without extract_name, with no extract named in the reply."""
     assert _describe(run_tool, rich_twbx_path, schema_name="public") == DESCRIBE_REPLY
     assert (
         _query(run_tool, rich_twbx_path, 'SELECT COUNT(*) AS n FROM "public"."t"')
