@@ -4,6 +4,7 @@ CLASH_TWB holds the clash the tools refuse to make: worksheet and dashboard "She
 Tools that work on one of them must leave the other kind alone.
 """
 
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -124,6 +125,30 @@ PLAIN_TWB = CLASH_TWB.replace(
     "{sheet_1_windows}",
     WORKSHEET_WINDOW_SHEET_1 + DASHBOARD_WINDOW_SHEET_1.replace("'Sheet 1'", "'Board'"),
 ).replace("<dashboard name='Sheet 1'>", "<dashboard name='Board'>")
+
+# A filter action from dashboard "Dash" whose only reference to "Sheet 1" is its target
+_TARGET_ACTIONS = """
+  <actions>
+    <action caption='Filter 1' name='[Action1]'>
+      <activation auto-clear='true' type='on-select' />
+      <source dashboard='Dash' type='sheet' worksheet='Sheet 2' />
+      <command command='tsc:tsl-filter'>
+        <param name='target' value='Sheet 1' />
+      </command>
+    </action>
+  </actions>
+  <worksheets>"""
+
+
+def target_action_workbook(write_twb: Callable[[str], Path], order: str) -> Path:
+    """CLASH_TWB in window order ``order`` with the action of _TARGET_ACTIONS.
+
+    Returns:
+        The path ``write_twb`` wrote the workbook to.
+    """
+    xml = CLASH_TWB.replace("{sheet_1_windows}", WINDOW_ORDERS[order])
+    return write_twb(xml.replace("\n  <worksheets>", _TARGET_ACTIONS, 1))
+
 
 # Stands for the new sheet name in a tool's fields; see fill_name.
 NAME = object()

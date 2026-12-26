@@ -21,6 +21,7 @@ from sheet_name_clash import (
     cached_root,
     fill_name,
     only_window,
+    target_action_workbook,
     window_list,
 )
 
@@ -532,31 +533,11 @@ def test_remove_dashboard_leaves_a_window_without_class_alone(
     _assert_own_windows(path)
 
 
-# A filter action from dashboard "Dash" whose only reference to "Sheet 1" is its target
-_TARGET_ACTIONS = """
-  <actions>
-    <action caption='Filter 1' name='[Action1]'>
-      <activation auto-clear='true' type='on-select' />
-      <source dashboard='Dash' type='sheet' worksheet='Sheet 2' />
-      <command command='tsc:tsl-filter'>
-        <param name='target' value='Sheet 1' />
-      </command>
-    </action>
-  </actions>
-  <worksheets>"""
-
-
-def _target_action_workbook(write_twb: Callable[[str], Path], order: str) -> Path:
-    """CLASH_TWB in window order ``order`` with the action of _TARGET_ACTIONS."""
-    xml = CLASH_TWB.replace("{sheet_1_windows}", WINDOW_ORDERS[order])
-    return write_twb(xml.replace("\n  <worksheets>", _TARGET_ACTIONS, 1))
-
-
 @pytest.mark.parametrize("order", list(WINDOW_ORDERS))
 def test_rename_dashboard_renames_an_action_target(
     run_tool: Callable[..., str], write_twb: Callable[[str], Path], order: str
 ) -> None:
-    path = _target_action_workbook(write_twb, order)
+    path = target_action_workbook(write_twb, order)
 
     reply = _rename_dashboard(run_tool, path, "Sheet 1", "Board")
     assert reply.startswith("✅"), reply
@@ -577,7 +558,7 @@ def test_rename_dashboard_renames_an_action_target(
 def test_remove_dashboard_removes_an_action_with_its_target(
     run_tool: Callable[..., str], write_twb: Callable[[str], Path], order: str
 ) -> None:
-    path = _target_action_workbook(write_twb, order)
+    path = target_action_workbook(write_twb, order)
 
     reply = _remove_dashboard(run_tool, path, "Sheet 1")
     assert reply.startswith("✅"), reply
@@ -585,3 +566,21 @@ def test_remove_dashboard_removes_an_action_with_its_target(
     assert cached_root(path).find("./actions/action") is None
     assert ("worksheet", "Sheet 1") in window_list(path)
     _assert_own_windows(path)
+
+
+@pytest.mark.parametrize("order", list(WINDOW_ORDERS))
+def test_remove_leaves_an_action_target_of_the_dashboard_alone(
+    run_tool: Callable[..., str], write_twb: Callable[[str], Path], order: str
+) -> None:
+    path = target_action_workbook(write_twb, order)
+    action = _parse_workbook(str(path)).getroot().find("./actions/action")
+    assert action is not None
+    before = etree.tostring(action)
+
+    reply = _remove(run_tool, path, "Sheet 1")
+    assert reply.startswith("✅"), reply
+
+    after = cached_root(path).find("./actions/action")
+    assert after is not None
+    assert etree.tostring(after) == before
+    assert ("dashboard", "Sheet 1") in window_list(path)

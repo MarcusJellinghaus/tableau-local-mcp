@@ -80,14 +80,17 @@ class RenameWorksheetInput(BaseModel):
     @field_validator("filepath")
     @classmethod
     def validate_filepath(cls, v: str) -> str:
-        """Check that the path names a .twb or .twbx file.
+        """Strip the path and check that it names a .twb or .twbx file.
+
+        The model strips no strings itself: sheet names keep their outer spaces.
 
         Returns:
-            The unchanged path.
+            The path without outer whitespace.
 
         Raises:
             ValueError: If the path has another extension.
         """
+        v = v.strip()
         if not v.endswith((".twb", ".twbx")):
             raise ValueError("File must be a .twb or .twbx file")
         return v
