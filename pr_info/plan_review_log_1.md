@@ -77,3 +77,20 @@ tasks
 applied
 applied
 applied
+
+## Round 4 — 2026-12-26
+
+**Findings**:
+
+pr_info/steps/step_2.md:103 — high — The scan reads every `expression` attribute as a formula. That includes the URL action's `<link expression='https://…'>`, where `_split_formula` treats the `//` of `https://` as a line comment (`formula_text.py:25`). Every bracketed reference after it is dropped, for example `<[federated.x].[none:Region:nk]>`, the placeholder form Tableau writes. So a field used only in a URL action is reported as "No use found", and #108 would remove it. The issue says "Use `_split_formula` only for formulas" and "Every use is reported". Read the `formula` attribute of `<calculation>` and the `expression` of `<groupfilter>` as formulas, and read link expressions as plain text with `_CHAIN_RE`. No test covers this case (analytical, not probed): add a TESTS case for a URL action whose link holds a bracketed field reference.
+
+**Decisions**:
+
+tasks
+
+- pr_info/steps/step_2.md:103 — Run `_split_formula` only on real formulas: the `formula` attribute of `<calculation>` and the `expression` attribute of `<groupfilter>`. Read other `expression` attributes, such as a URL action's `<link expression='https://…'>`, as plain text and match bracketed chains with `_CHAIN_RE`, so the `//` in `https://` is not read as a comment. Add a TESTS case: a field referenced only through a URL action link placeholder (e.g. `<[federated.x].[none:Region:nk]>`) is reported as an action use.
+
+**Changes**:
+
+applied
+applied
