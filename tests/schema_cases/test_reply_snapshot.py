@@ -10,6 +10,7 @@ import json
 import os
 import re
 from pathlib import Path
+from statistics import mean
 
 import pytest
 from schema_cases.all_cases import CASES
@@ -24,6 +25,13 @@ from schema_cases.reply_cases_worksheets import REPLY_CASES_WORKSHEETS
 from schema_cases.schema_case import ReplyCase, run_call, start_case
 
 SNAPSHOT = Path(__file__).parents[1] / "reply_snapshot.json"
+
+ZONE_LIST_TOOLS = {"tableau_create_dashboard", "tableau_build_layout_tree"}
+# Measured size plus 10%. An issue that adds reply text on purpose raises the limits in its PR.
+AVERAGE_LIMIT = 40  # replies of all other tools
+LONGEST_LIMIT = 95
+ZONE_AVERAGE_LIMIT = 275  # replies of the zone-list tools
+ZONE_LONGEST_LIMIT = 394
 
 REPLY_CASES: list[ReplyCase] = [
     *REPLY_CASES_SHEETS,
@@ -66,6 +74,36 @@ def test_replies_match_snapshot(tmp_path: Path) -> None:
             "Wrote tests/reply_snapshot.json: review the diff, then rerun without UPDATE_REPLY_SNAPSHOT."
         )
     assert replies == json.loads(SNAPSHOT.read_text(encoding="utf-8"))
+
+
+def _snapshot() -> dict[str, str]:
+    """The stored replies, keyed by case id."""
+    snapshot: dict[str, str] = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
+    return snapshot
+
+
+def test_reply_size_budget() -> None:
+    """The CASES replies stay short; the zone-list tools have their own, larger budget."""
+    snapshot = _snapshot()
+    groups = {
+        zone: [
+            len(snapshot[case.id])
+            for case in CASES
+            if (case.tool.__name__ in ZONE_LIST_TOOLS) == zone
+        ]
+        for zone in (False, True)
+    }
+    assert mean(groups[False]) <= AVERAGE_LIMIT
+    assert max(groups[False]) <= LONGEST_LIMIT
+    assert mean(groups[True]) <= ZONE_AVERAGE_LIMIT
+    assert max(groups[True]) <= ZONE_LONGEST_LIMIT
+
+
+def test_no_reply_mentions_saving() -> None:
+    """The save reminder lives in the server instructions, never in a reply."""
+    for case_id, reply in _snapshot().items():
+        for text in ("tableau_save_workbook", "Not saved", "persist"):
+            assert text not in reply, (case_id, reply)
 
 
 def test_case_ids_are_unique() -> None:
