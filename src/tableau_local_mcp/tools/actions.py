@@ -483,10 +483,12 @@ class ListActionsInput(BaseModel):
 async def tableau_list_actions(params: ListActionsInput) -> str:
     """List all actions in a Tableau workbook with full details.
 
-    Shows filter actions, highlight actions, URL actions, go-to-sheet actions,
-    and parameter actions. For each action displays: name, type, activation
-    (hover/select/menu), source and target worksheets/dashboards, and field
-    mappings or URL templates.
+    Lists the filter, highlight, URL, go-to-sheet, change-parameter and
+    change-set-values actions of the workbook, not those of a datasource. For
+    each action displays: name, type, activation (hover/select/menu), source and
+    target worksheets/dashboards, and field mappings or URL templates. A
+    parameter action shows its parameter and source field, a set action its
+    set; any other param is shown as ``name: value``.
 
     Args:
         params: Contains filepath to the workbook.
@@ -499,7 +501,7 @@ async def tableau_list_actions(params: ListActionsInput) -> str:
         root = tree.getroot()
         lines = [f"# Actions in `{os.path.basename(params.filepath)}`\n"]
 
-        all_actions = root.findall(".//action")
+        all_actions = _workbook_actions(root)
         if not all_actions:
             return "No actions found in this workbook."
 
@@ -507,8 +509,9 @@ async def tableau_list_actions(params: ListActionsInput) -> str:
             "filter": "Filter",
             "highlight": "Highlight",
             "url": "URL",
-            "viz": "Go to Sheet",
+            "go-to-sheet": "Go to Sheet",
             "parameter": "Change Parameter",
+            "set": "Change Set Values",
         }
         act_map = {
             "on-select": "On Select",
@@ -530,6 +533,8 @@ async def tableau_list_actions(params: ListActionsInput) -> str:
                 lines.append(f"**Source:** {', '.join(desc['sources'])}")
             if desc["targets"]:
                 lines.append(f"**Target:** {', '.join(desc['targets'])}")
+            for label, value in desc["details"]:
+                lines.append(f"**{label}:** `{value}`")
             if desc["mappings"]:
                 lines.append("**Field Mappings:**")
                 for src_field, dst_field in desc["mappings"]:

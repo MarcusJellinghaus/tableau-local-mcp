@@ -8,6 +8,7 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.action_describe import _describe_action
+from tableau_local_mcp.action_xml import _workbook_actions
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.workbook_io import _parse_workbook
 from tableau_local_mcp.xml_helpers import _SORT_TAGS
@@ -285,14 +286,16 @@ def _analyze_dashboard(db: etree._Element) -> dict[str, Any]:
 
 
 def _analyze_actions(root: etree._Element) -> list[dict[str, Any]]:
-    """Extract actions (filter, highlight, URL, etc.) from the workbook.
+    """Extract the workbook's actions.
+
+    Covers filter, highlight, URL, go-to-sheet, parameter and set actions of the
+    workbook, not those of a datasource.
 
     Returns:
         One dict per action.
     """
     actions = []
-    # Actions can be under <actions> at workbook level or dashboard level
-    for action in root.findall(".//action"):
+    for action in _workbook_actions(root):
         a_info = _describe_action(root, action)
         a_info["name"] = a_info["name"] or "unnamed"
         actions.append(a_info)
@@ -450,6 +453,8 @@ def _format_visual_analysis(analysis: dict[str, Any]) -> str:
                 lines.append(f"  - Sources: {', '.join(a['sources'])}")
             if a.get("targets"):
                 lines.append(f"  - Targets: {', '.join(a['targets'])}")
+            for label, value in a.get("details", []):
+                lines.append(f"  - {label}: `{value}`")
             if a.get("url"):
                 lines.append(f"  - URL: `{a['url']}`")
             if a.get("mappings"):
@@ -510,7 +515,8 @@ async def tableau_analyze_visuals(params: AnalyzeVisualsInput) -> str:
     mark types, visual encodings (color, size, shape, label, detail, tooltip),
     filters, sorts, and datasource dependencies. For dashboards, shows layout
     dimensions, worksheet placements with positions/sizes, and zone types.
-    Also lists all workbook actions (filter, highlight, URL).
+    Also lists the workbook's actions (filter, highlight, URL, go-to-sheet,
+    parameter, set).
 
     This is a read-only analysis tool — it does not modify the workbook.
 

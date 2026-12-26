@@ -20,7 +20,18 @@ from tableau_local_mcp.tools.analysis_visuals import (
     AnalyzeVisualsInput,
     tableau_analyze_visuals,
 )
+from tableau_local_mcp.tools.parameters import (
+    AddParameterInput,
+    tableau_add_parameter,
+)
+from tableau_local_mcp.tools.sets import AddSetInput, tableau_add_set
 from tableau_local_mcp.workbook_io import _check_path
+from tableau_local_mcp.xml_helpers import (
+    _ACTIONS_ORDER,
+    _WORKBOOK_ORDER,
+    _insert_in_ds_order,
+    _insert_in_order,
+)
 
 
 @dataclass(frozen=True)
@@ -35,6 +46,11 @@ class Tool:
     url_type: str
     url: str
     mappings: str
+    go_type: str
+    parameter_type: str
+    set_type: str
+    detail: str
+    total: str
 
 
 def _list(path: Path) -> str:
@@ -58,6 +74,11 @@ LIST = Tool(
     url_type="**Type:** URL",
     url="**URL:** `{}`",
     mappings="**Field Mappings:**\n  - `{}` → `{}`",
+    go_type="**Type:** Go to Sheet",
+    parameter_type="**Type:** Change Parameter",
+    set_type="**Type:** Change Set Values",
+    detail="**{}:** `{}`",
+    total="**Total actions:** {}",
 )
 ANALYZE = Tool(
     run=_analyze,
@@ -68,6 +89,11 @@ ANALYZE = Tool(
     url_type="(type: url)",
     url="  - URL: `{}`",
     mappings="  - Field mappings: `{}` → `{}`",
+    go_type="(type: go-to-sheet)",
+    parameter_type="(type: parameter)",
+    set_type="(type: set)",
+    detail="  - {}: `{}`",
+    total="## Actions ({})",
 )
 TOOLS = pytest.mark.parametrize("tool", [LIST, ANALYZE], ids=["list", "analyze"])
 
@@ -93,6 +119,185 @@ def _add(path: Path, **kwargs: Any) -> None:
     }
     reply = asyncio.run(tableau_add_action(AddActionInput.model_validate(fields)))
     assert reply.startswith("Successfully"), reply
+
+
+def _datasource(path: Path, name: str) -> etree._Element:
+    ds = _root(path).find(f"./datasources/datasource[@name='{name}']")
+    assert ds is not None
+    return ds
+
+
+def _hand_action(
+    path: Path, tag: str, caption: str, name: str, params: list[tuple[str, str]]
+) -> None:
+    """Insert a hand-written action with a sheet source and ``<params>``."""
+    root = _root(path)
+    actions = root.find("actions")
+    if actions is None:
+        actions = _insert_in_order(root, "actions", _WORKBOOK_ORDER)
+    action = _insert_in_order(actions, tag, _ACTIONS_ORDER)
+    action.set("caption", caption)
+    action.set("name", name)
+    etree.SubElement(action, "activation", type="on-select")
+    etree.SubElement(
+        action, "source", dashboard="Dash", type="sheet", worksheet="Sheet 1"
+    )
+    params_elem = etree.SubElement(action, "params")
+    for param_name, value in params:
+        etree.SubElement(params_elem, "param", name=param_name, value=value)
+
+
+def _ds_action(path: Path) -> None:
+    """Add filter action "DsAct" to the ``<actions>`` of datasource ``federated.sales``."""
+    actions = _insert_in_ds_order(_datasource(path, "federated.sales"), "actions")
+    action = etree.SubElement(actions, "action", caption="DsAct", name="[Action9_DS]")
+    etree.SubElement(action, "activation", type="on-select")
+    command = etree.SubElement(action, "command", command="tsc:tsl-filter")
+    etree.SubElement(
+        command,
+        "param",
+        name="field-captions",
+        value="[federated.sales].[none:Amount:qk]",
+    )
+
+
+@pytest.fixture
+def four_actions(action_workbook: Path) -> Path:
+    """The action workbook with filter "Filt", go-to-sheet "Go", parameter "SetP", set "SetS".
+
+    Parameter "Rate" is ``[Parameter 1]``; set "Top" on Region is ``[Set 1]``, so
+    caption and name differ for both.
+    """
+    path = action_workbook
+    _add(path, action_name="Filt")
+    reply = asyncio.run(
+        tableau_add_parameter(
+            AddParameterInput.model_validate(
+                {"filepath": str(path), "param_name": "Rate", "current_value": "1"}
+            )
+        )
+    )
+    assert reply.startswith("Successfully"), reply
+    reply = asyncio.run(
+        tableau_add_set(
+            AddSetInput.model_validate(
+                {
+                    "filepath": str(path),
+                    "set_name": "Top",
+                    "field_name": "Region",
+                    "members": ["East"],
+                }
+            )
+        )
+    )
+    assert reply.startswith("Successfully"), reply
+    group = _datasource(path, "federated.sales").find("group[@caption='Top']")
+    assert group is not None
+    group.set("name", "[Set 1]")
+    _hand_action(path, "nav-action", "Go", "[Action2_GO]", [("target", "Sheet 4")])
+    _hand_action(
+        path,
+        "edit-parameter-action",
+        "SetP",
+        "[Action3_P]",
+        [
+            ("source-field", "[federated.sales].[none:Region:nk]"),
+            ("target-parameter", "[Parameters].[Parameter 1]"),
+            ("extra-thing", "42"),
+        ],
+    )
+    _hand_action(
+        path,
+        "edit-group-action",
+        "SetS",
+        "[Action4_S]",
+        [("target-group", "[federated.sales].[Set 1]")],
+    )
+    return path
+
+
+def _section(reply: str, name: str) -> str:
+    """Return the part of ``reply`` from the line naming action ``name`` to the next action."""
+    lines = reply.split("\n")
+    start = next(
+        i
+        for i, line in enumerate(lines)
+        if line.endswith(f". {name}") or line.startswith(f"- **{name}** ")
+    )
+    end = next(
+        (
+            i
+            for i in range(start + 1, len(lines))
+            if lines[i].startswith(("## ", "- **", "**Total actions:**"))
+        ),
+        len(lines),
+    )
+    return "\n".join(lines[start:end])
+
+
+@TOOLS
+def test_all_four_types_are_listed(four_actions: Path, tool: Tool) -> None:
+    reply = tool.run(four_actions)
+    assert tool.filter_type in _section(reply, "Filt")
+    assert tool.go_type in _section(reply, "Go")
+    assert tool.parameter_type in _section(reply, "SetP")
+    assert tool.set_type in _section(reply, "SetS")
+
+
+@TOOLS
+def test_go_to_sheet_shows_source_and_target(four_actions: Path, tool: Tool) -> None:
+    section = _section(tool.run(four_actions), "Go")
+    assert _has_line(section, tool.sources.format("Sheet 1"))
+    assert _has_line(section, tool.targets.format("Sheet 4"))
+
+
+@TOOLS
+def test_parameter_and_set_actions_show_their_details(
+    four_actions: Path, tool: Tool
+) -> None:
+    reply = tool.run(four_actions)
+    parameter = _section(reply, "SetP")
+    assert _has_line(parameter, tool.detail.format("Parameter", "Rate"))
+    assert _has_line(
+        parameter,
+        tool.detail.format("Field", "[federated.sales].[none:Region:nk]"),
+    )
+    assert _has_line(parameter, tool.detail.format("extra-thing", "42"))
+    assert _has_line(_section(reply, "SetS"), tool.detail.format("Set", "Top"))
+
+
+@TOOLS
+def test_unknown_nav_target_is_shown_as_written(
+    action_workbook: Path, tool: Tool
+) -> None:
+    _hand_action(
+        action_workbook, "nav-action", "Go", "[Action1_GO]", [("target", "Nowhere")]
+    )
+    reply = tool.run(action_workbook)
+    assert _has_line(reply, tool.targets.format("Nowhere"))
+
+
+@TOOLS
+def test_unknown_reference_is_shown_as_written(four_actions: Path, tool: Tool) -> None:
+    _hand_action(
+        four_actions,
+        "edit-parameter-action",
+        "Missing",
+        "[Action5_M]",
+        [("target-parameter", "[Parameters].[Parameter 9]")],
+    )
+    section = _section(tool.run(four_actions), "Missing")
+    assert _has_line(
+        section, tool.detail.format("Parameter", "[Parameters].[Parameter 9]")
+    )
+
+
+@TOOLS
+def test_datasource_action_is_not_listed(four_actions: Path, tool: Tool) -> None:
+    _ds_action(four_actions)
+    reply = tool.run(four_actions)
+    assert "DsAct" not in reply
+    assert _has_line(reply, tool.total.format(4))
 
 
 @TOOLS
