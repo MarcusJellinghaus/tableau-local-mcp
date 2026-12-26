@@ -20,7 +20,6 @@ New helpers in `sets.py`:
 _USER = "{http://www.tableausoftware.com/xml/user}"
 
 def _sets(ds: etree._Element) -> list[etree._Element]: ...
-def _find_set(ds: etree._Element, name: str) -> etree._Element | None: ...
 def _set_form(group: etree._Element) -> str: ...      # "members"|"single"|"mixed"|"top"|"other"
 def _member_elems(group: etree._Element) -> list[etree._Element]: ...
 def _member_value(raw: str) -> str: ...
@@ -31,36 +30,47 @@ def _names(items: list[str]) -> str: ...
 def _listed(names: list[str]) -> str: ...
 ```
 
-`step_3` and `step_4` use `_find_set`, `_member_elems` and `_listed`. Until then the
-project's unused-code check may report them. If it does, add them in the step that first
-uses them instead.
+Every helper is used in this step: `_member_elems` by `tableau_list_sets`, `_listed` by
+`_check_unused_inputs`. `_find_set` is not part of this step; step 3 adds it, where
+`tableau_modify_set` first uses it.
 
 ## HOW
 
 - `_check_unused_inputs` builds its "a, b and c" text with `_listed`.
 - `_ranking_expression` replaces the inline "calculated alone, else `SUM(…)`" code of
   `tableau_add_set`.
-- `_value_key` and `_bare_key` are imported from `tableau_local_mcp.xml_helpers`.
+- `_value_key` and `_bare_key` are imported from `tableau_local_mcp.value_keys`.
 - `_resolve_field_full` is imported from `tableau_local_mcp.xml_helpers`.
 
 ## ALGORITHM
 
 ```
 _sets: [g for g in ds.findall("group") if g.get(_USER+"ui-builder") == "filter-group"]
-_find_set: first g in _sets(ds) whose caption or name.strip("[]") equals name, ignoring case
 _set_form: gf = group.find("groupfilter"); none → "other"
   gf member → "single"
-  gf union: kids = gf children; all member on one level → "members";
-            only member/range kids, at least one member → "mixed"
-  gf end with child order and units == "records" → "top"; else "other"
+  gf union: kids = gf children; levels = {k.get("level") for k in kids}
+            no kids → "other"
+            len(levels) != 1 → "other"
+            all kids member → "members"
+            all kids member or range, at least one member → "mixed"
+            anything else → "other"
+  gf end with child order and units == "records" → "top"
+  anything else → "other"
 _member_value: _bare_key(raw.strip()).strip().replace('\\"', '"')
 _member_datatype: info = _resolve_field_full(level, ds, ds.get("name", ""))
   info → column_elem datatype (default "string"); else keys[0] starts with '"' → "string",
   with '#' → "date", other → "real"; no keys → "string"
 ```
 
+- `_set_form` forms:
+  - "members": a non-empty union whose children are all `member` on one level.
+  - "mixed": a union of `member` and `range` children, at least one `member`, all on one
+    level.
+  - An empty union, a union on several levels, and every other form are "other".
+  - So `_member_elems` is never empty for "single", "members" and "mixed", and
+    `_member_datatype` and step 3 can read `_member_elems(group)[0]` safely.
 - `_member_elems`: `[gf]` for "single". For "members" and "mixed", the `member` children
-  of the union.
+  of the union. Only called for these three forms.
 - `_names(items)`: the first 10 joined by ", ", plus " and N more" when there are more.
 
 `tableau_add_set` changes:
@@ -102,6 +112,19 @@ datasource:
     shows `Manual set` and `Members (1): East`.
   - A member `"5\" pipe"` is listed as `5" pipe`, and `'"5" pipe"'` as `5" pipe`.
   - A set with 12 members lists 10 and "and 2 more".
+- `_set_form`, parametrized over handwritten groups:
+  - union of members on one level → "members"
+  - one `member` directly under `<group>` → "single"
+  - union of `member` and `range` on one level → "mixed"
+  - empty union → "other"
+  - union of members on two levels → "other"
+  - union of `member` and `range` on two levels → "other"
+  - union with an `except` child → "other"
+  - `end` with `order` and `units='records'` → "top"; `end` without `order`, or with
+    `units='percent'` → "other"
 - The workbook stays unchanged after each error, as in the existing tests.
+
+The tool-level refusal of an empty union ("form can't be changed") is tested in step 3,
+where `tableau_modify_set` exists.
 
 Slow or integration tests: none.

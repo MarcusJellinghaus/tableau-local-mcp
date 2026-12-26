@@ -41,7 +41,11 @@ rebuilt.
   key is then written with the same `_value_key`.
 - **Comparing members.** `_member_value(raw)` removes outer blanks, one outer pair of `"`
   or `#` (`_bare_key`), outer blanks again, and reads `\"` as `"`. Stored members and
-  inputs both go through it. The comparison is exact: upper and lower case matter.
+  inputs both go through it, and an added member is written from its normalised value.
+  The comparison is exact: upper and lower case matter.
+- **Forms.** `members` is a non-empty union of `member` children on one level; `mixed` a
+  union of `member` and `range` children on one level. An empty union, a union on several
+  levels and every other form are `other` and refused.
 
 ### Decisions on the two open questions
 
@@ -52,18 +56,20 @@ rebuilt.
 
 ## Architectural changes
 
-- `xml_helpers.py` gets the key helpers of #109, moved from `tools/field_organization.py`:
+- A new core module `value_keys.py` gets the key helpers of #109, moved from
+  `tools/field_organization.py`:
   - `_alias_key` is renamed `_value_key`, because it now serves alias keys and set members.
   - `_bare_key` keeps its name.
   - The behaviour doesn't change.
-  - No new module and no new import-linter layer.
+  - Not in `xml_helpers.py`: it has 582 lines and would pass the 600-line limit.
+  - `value_keys` joins the bottom layer in `.importlinter`, next to `xml_helpers`.
 - `tools/sets.py` gets small shared helpers. Tool modules can't import each other, so they
   stay in this module:
 
   | Helper | Purpose |
   |---|---|
   | `_sets(ds)` | The `filter-group` groups of a datasource |
-  | `_find_set(ds, name)` | A set by caption or internal name, ignoring case |
+  | `_find_set(ds, name)` | A set by caption or internal name, ignoring case (step 3) |
   | `_set_form(group)` | `"members"`, `"single"`, `"mixed"`, `"top"` or `"other"` |
   | `_member_elems(group)` | The `member` groupfilters of a manual set |
   | `_member_value(raw)` | A member without quotes, `#` and blanks, for comparing and listing |
@@ -80,8 +86,9 @@ rebuilt.
 
 Modified:
 
-- `src/tableau_local_mcp/xml_helpers.py`: gets `_value_key` and `_bare_key`
-- `src/tableau_local_mcp/tools/field_organization.py`: imports them
+- `src/tableau_local_mcp/tools/field_organization.py`: imports `_value_key` and `_bare_key`
+  from `value_keys.py`
+- `.importlinter`: `value_keys` in the bottom layer
 - `src/tableau_local_mcp/tools/sets.py`: the helpers, the fixes of the two existing tools,
   the new tool
 - `tests/tools/test_sets.py`: `tableau_add_set` and `tableau_list_sets` fixes
@@ -91,15 +98,17 @@ Modified:
   `TOOL_LIST_LIMIT`
 - `tests/tool_snapshot.json`: regenerated
 - `tests/llm_test_setups.py`, `tests/LLM_TEST_PLAN.md`: case SET-07
-- `README.md`, `docs/architecture/architecture.md`: tool counts and tool list
+- `README.md`, `docs/architecture/architecture.md`: tool counts and tool list;
+  `architecture.md` also lists `value_keys.py`
 
 Created:
 
+- `src/tableau_local_mcp/value_keys.py`
 - `tests/tools/test_set_modify.py`
 
 ## Steps
 
-1. Move the key helpers to `xml_helpers.py`.
+1. Move the key helpers to the new core module `value_keys.py`.
 2. Shared set helpers, and the fixes of `tableau_add_set` and `tableau_list_sets`.
 3. `tableau_modify_set` for manual sets, with registration and the tool bookkeeping.
 4. `tableau_modify_set` for Top N sets.

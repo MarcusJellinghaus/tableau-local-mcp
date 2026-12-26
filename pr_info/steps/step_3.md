@@ -34,6 +34,9 @@ class ModifySetInput(BaseModel):
     idempotentHint=True, openWorldHint=False))
 async def tableau_modify_set(params: ModifySetInput) -> str: ...
 
+def _find_set(ds: etree._Element, name: str) -> etree._Element | None: ...
+    # first g in _sets(ds) whose caption or name.strip("[]") equals name, ignoring case
+
 def _change_members(ds, group, params, set_name) -> list[str] | str: ...
     # reply lines, or an "Error: …" text; changes the tree only when every check passed
 ```
@@ -71,20 +74,28 @@ form "mixed" and add/remove → Error: only new_members can change this set
 
 ```
 old = [_member_value(m.get("member","")) for m in _member_elems(group)]
+add, remove, new = [_member_value(v) for v in each given input list]
 new_members → add = new − old, remove = old − new (and all range children for "mixed")
-missing removes → "Error: '<x>' is not in set '…'. Members: <_names(old)>"
+missing = [r for r in remove if r not in old]
+missing → "Error: <_listed(quoted missing)> not in set '…'. Members: <_names(old)>"
+          (one message naming every missing member; nothing is changed)
 skipped = adds already in old; adds = the rest, deduplicated
 no member left and no add → "Error: … the set would be empty"
 nothing to add or remove → ["nothing changed", skipped…]  (not stored)
 "single" → wrap the member in a union that takes its user: attributes, in place
-remove every member/range child that matches; _write_member for each add at the end
+remove every member child whose _member_value is in remove (and the range children, see
+above); _write_member for each add at the end
 ```
 
 Notes:
 
-- The level is `_member_elems(group)[0].get("level")`.
+- The level is `_member_elems(group)[0].get("level")`. `_set_form` returns "single",
+  "members" or "mixed" only when there is at least one member (step 2), so the list is
+  never empty here.
 - The datatype is `_member_datatype(ds, level, [m.get("member", "") for m in members])`.
-- Inputs also go through `_member_value` before they are compared.
+- Every input value (add, remove, new) goes through `_member_value` first. Matching uses
+  the normalised value, and `_write_member` writes it: `'"South"'` or `' South '` as input
+  is written as `_value_key("South", datatype)`. The reply names the normalised values.
 
 ## DATA
 
@@ -134,8 +145,11 @@ each error case also asserts that the cached workbook is unchanged.
   - already in the set: the reply says so, the XML has no duplicate
   - add with a duplicate in the input: written once
   - "nothing changed": the tree is not stored
+- Inputs are normalised: `add_members=['"South"']` and `[' South ']` write one member
+  `'"South"'` and the reply says `Added: South`; `remove_members=['"East"']` removes `East`.
 - Errors:
   - not in the set: the error lists up to 10 members
+  - several members to remove not in the set (`["Nope", "Nada"]`): one error names both
   - removing the last member
   - no change given
   - `new_members` with add, and the same value in add and remove
@@ -144,9 +158,13 @@ each error case also asserts that the cached workbook is unchanged.
   - a Top N set given `add_members`: the error names all given inputs
 - Forms:
   - "members"
-  - "single": becomes a union with the `user:` attributes, stays before `<desc>`
+  - "single": becomes a union with the `user:` attributes, stays before an existing
+    `<desc>`. The changed workbook passes the schema check: assert that the
+    `schema_errors` fixture of `tests/conftest.py` returns `[]` for the workbook.
   - "mixed": `new_members` works; add or remove is refused
-  - refused: `except`, a condition, a union on two levels
+  - refused with the "form can't be changed" error, called with `new_members` so the test
+    can't pass through the "only new_members" error of "mixed": `except`, a condition, an
+    empty union, a union of members on two levels
 - Text, integer and date members. A member written wrongly by an earlier version
   (`'"1"'` on an integer field, `'" South "'`) matches. A value with `\"` inside matches.
 - A field stored only in the connection: the datatype comes from the connection column. No
