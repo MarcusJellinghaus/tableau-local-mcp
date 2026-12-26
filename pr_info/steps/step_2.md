@@ -47,8 +47,9 @@ for zone in root.iter("zone"):
 - `_show_title`: removes `show-title='false'` only from the zones showing the sheet
   itself; a filter card or legend whose title is hidden stays hidden.
 - `tableau_set_worksheet_title`: "…sets `show-title='false'` on the dashboard zones
-  showing the sheet itself (not its filter cards or legends); setting a title restores
-  both."
+  showing the sheet itself (not its filter cards or legends); setting a title shows the
+  title card and those sheet zones again (filter cards and legends keep their own
+  setting)."
 
 ## ALGORITHM
 
@@ -111,6 +112,25 @@ def test_title_changes_only_the_sheet_zone(card_workbook, run_tool, schema_error
     assert dict(card.attrib) == card_before     # still show-title='false'
     assert schema_errors(path) == []
 ```
+
+Device layouts (second test, parametrized over `set_title` as above): `_hide_title` and
+`_show_title` keep `root.iter("zone")`, so zones in `<devicelayouts>` stay covered; this
+test pins that.
+
+```python
+def test_title_reaches_the_device_layout_zone(card_workbook, run_tool, schema_errors, set_title):
+    # In the cache: give D's "Phone" <devicelayout> (written by tableau_create_dashboard,
+    # without zones) a <zones> holding a deep copy of the sheet zone with a new unused id
+    tableau_set_worksheet_title(worksheet_name="Sheet 1", title_text="", hide_title=True)
+    assert the device-layout zone show-title == "false"
+    set a title (as above)
+    assert the device-layout zone has no show-title
+    assert schema_errors(path) == []
+```
+
+Look the device-layout zone up again by id under
+`./dashboards/dashboard[@name='D']/devicelayouts` after every tool call (`_zone` only
+searches D's own `<zones>`).
 
 Existing tests `tests/tools/test_worksheets_manage.py::test_hide_then_set_restores_card_and_zone`
 and `tests/tools/test_worksheets_modify.py::test_modify_title_shows_a_hidden_title` stay
