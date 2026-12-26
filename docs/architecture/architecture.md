@@ -113,7 +113,8 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 - `field_uses.py`: where a field, parameter or set is used. `_scan` walks the workbook once
   and records every reference with
   its use (`_Use`: role `use`, `describes` or `organised in`; the owning sheet, dashboard,
-  story, action, datasource, field, folder or hierarchy; the place from the flat table
+  story, action (also one of a datasource), datasource, field, folder or hierarchy; the
+  place from the flat table
   `_PLACES`, `other: <tag>` for an element not in it). `_measure_values` gives the measures
   a sheet shows through `[Multiple Values]` (the members of its Measure Names filter, else the
   quantitative column instances of its datasource dependencies no shelf, encoding, filter or

@@ -1665,6 +1665,9 @@
         "FieldDependenciesInput": {
           "additionalProperties": false,
           "properties": {
+            "datasource_name": {
+              "type": "string"
+            },
             "field_name": {
               "minLength": 1,
               "type": "string"

@@ -300,15 +300,19 @@ class _Scanner:
         """
         parent = elem.getparent()
         container = parent.tag if parent is not None else ""
-        top = parent is not None and parent.getparent() is self.root
+        grand = parent.getparent() if parent is not None else None
+        top = grand is self.root
         name = elem.get("name", "")
         if top and container == "worksheets":
             return _Ctx(ds=_sheet_datasource(self.root, elem), kind="sheet", name=name)
         if top and container == "dashboards":
             story = elem.get("type") == "storyboard"
             return _Ctx(kind="story" if story else "dashboard", name=name)
-        if top and container == "actions" and elem.tag in _ACTION_TAGS:
-            return _Ctx(kind="action", name=elem.get("caption", "") or name)
+        # A workbook or datasource action; its bare chains name the datasource's fields
+        action = container == "actions" and elem.tag in _ACTION_TAGS
+        if action and (top or grand is ctx.ds):
+            caption = elem.get("caption", "") or name
+            return _Ctx(ds=ctx.ds, kind="action", name=caption)
         if top and container == "datasources":
             return _Ctx(ds=elem, kind="datasource", name=_ds_label(elem))
         if (

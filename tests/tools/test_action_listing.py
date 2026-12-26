@@ -1,6 +1,7 @@
 """Listing actions: both listing tools show the sheets, activation, URL and mappings."""
 
 import asyncio
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -360,15 +361,15 @@ def _dependencies(path: Path, field: str) -> str:
 
 
 def _action_refs(reply: str) -> list[str]:
-    """Lines of the ``## Referenced in Actions`` section of ``reply``."""
-    assert "## Referenced in Actions\n\n" in reply, reply
-    section = reply.split("## Referenced in Actions\n\n", 1)[1]
-    return section.split("\n\n", 1)[0].split("\n")
+    """Names of the actions ``reply`` lists, from its ``<places> (N actions): A, B`` lines."""
+    found = re.findall(r"^.* \(\d+ actions?\): (.*)$", reply, flags=re.MULTILINE)
+    assert found, reply
+    return [name for names in found for name in names.split(", ")]
 
 
 def test_field_search_finds_parameter_action(four_actions: Path) -> None:
     refs = _action_refs(_dependencies(four_actions, "Region"))
-    assert "- **SetP**" in refs
+    assert "SetP" in refs
 
 
 def test_field_search_finds_datasource_action_of_any_tag(four_actions: Path) -> None:
@@ -387,7 +388,7 @@ def test_field_search_finds_datasource_action_of_any_tag(four_actions: Path) -> 
         value="[federated.sales].[none:Amount:qk]",
     )
     refs = _action_refs(_dependencies(four_actions, "Amount"))
-    assert "- **DsParam**" in refs
+    assert "DsParam" in refs
 
 
 @TOOLS
