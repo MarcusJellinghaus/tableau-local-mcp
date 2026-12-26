@@ -19,3 +19,22 @@ tasks
 applied
 applied
 applied
+
+## Round 2 — 2026-12-26
+
+**Findings**:
+
+pr_info/steps/step_1.md:80 — medium — The modify reply prints `- <attr> changed` whenever the old value is an empty string, because `"(not set)"` is used only when the value is `None` and the check is `old and new`. Tableau often writes empty attributes such as `server=''` and `port=''`, so changing `server` from `''` to `db.example.com` would hide a value the issue says to show: only the user name and paths that cut to nothing should be hidden. Fix: use `"(not set)" if not v` for the old value, and add a TESTS case (old `port=''`, new `5432` → ``- port: `(not set)` → `5432` ``).
+pr_info/summary.md:50 — low — The summary says "Every attribute read passes `_shown_value`", but step_2.md:85 reads `<repository-location site>` directly without it. Fix: reword the summary to "every connection attribute", or pass `site` through `_shown_value`.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_1.md (around line 80), treat an empty old or new value like a missing one in the modify reply. Use `"(not set)" if not v` instead of checking only for `None`, so a change from `''` shows both values and is not cut to `- <attr> changed`. Hide only the user name and paths that cut to nothing. Add a TESTS case: old `port=''`, new `5432` → ``- port: `(not set)` → `5432` ``.
+- In pr_info/summary.md (around line 50), change "Every attribute read passes `_shown_value`" to "every connection attribute read passes `_shown_value`". This matches step_2.md:85, which reads `<repository-location site>` directly.
+
+**Changes**:
+
+applied
+applied
