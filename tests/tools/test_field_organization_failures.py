@@ -87,7 +87,7 @@ def _table_calc(**kwargs: Any) -> tuple[Callable[..., Any], type[Any], dict[str,
         ),
         pytest.param(
             _table_calc(field_name="Running"),
-            "^Field 'Running' already exists.$",
+            "^A field named 'Running' already exists in datasource 'Sales'\\.",
             id="table-calc-used-name",
         ),
         pytest.param(
