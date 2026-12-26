@@ -1,12 +1,10 @@
 """Field lookups on a copy of the sample workbook, whose CSV fields live only in <connection>."""
 
-import shutil
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import pytest
-from llm_test_setups import SAMPLE, _edit
 from lxml import etree
 
 from tableau_local_mcp.tools import (
@@ -26,19 +24,6 @@ from tableau_local_mcp.workbook_io import _parse_workbook
 DS = "federated.07fu49913oy1311csguh715cu05l"
 Errors = Callable[[Path], list[str]]
 Run = Callable[..., str]
-
-
-@pytest.fixture
-def sample(tmp_path: Path) -> Callable[..., Path]:
-    """Factory: a 26.3 copy of the sample .twbx, with more (old, new) replacements."""
-
-    def _make(*replacements: tuple[str, str]) -> Path:
-        path = tmp_path / "demo.twbx"
-        shutil.copyfile(SAMPLE, path)
-        _edit(path, ("version='18.1'", "version='26.3'"), *replacements)
-        return path
-
-    return _make
 
 
 def _root(path: Path) -> etree._Element:

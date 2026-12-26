@@ -1,6 +1,5 @@
 """Shared helpers for finding and inserting elements in workbook XML."""
 
-import re
 from typing import Any
 
 from lxml import etree
@@ -181,16 +180,6 @@ def _dependency_copies(
             continue
         copies += [c for c in deps.findall("column") if c.get("name") == column_name]
     return copies
-
-
-def _sanitize_field_name(name: str) -> str:
-    """Convert a display name to a Tableau internal column name.
-
-    Returns:
-        The internal column name, like [Calculation_XXX].
-    """
-    safe = re.sub(r"[^a-zA-Z0-9_]", "_", name)
-    return f"[Calculation_{safe}]"
 
 
 # Mapping from qualifier prefix to column-instance derivation attribute
@@ -383,24 +372,41 @@ def _find_column_in_ds(
 ) -> etree._Element | None:
     """Find a column element in a datasource by caption or name.
 
-    Direct columns are searched before the other nested ones, never the copies
-    of other datasources' fields in <datasource-dependencies>; only columns
-    with a role count, which skips the raw columns of the connection.
+    Columns with a role are searched first (direct before nested), then the raw
+    columns of the connection, matched by their name as it stands; never the
+    copies of other datasources' fields in <datasource-dependencies>.
 
     Returns:
-        The column element, or None when no column matches.
+        The column element; for a raw match a new, detached column with role and
+        type (see ``_field_column``). None when no column matches or the name is blank.
     """
     wanted = field_name.lower() if ignore_case else field_name
-    for col in ds.findall("column") + _own_columns(ds):
-        if not col.get("role", ""):
-            continue
+    if not wanted:
+        return None
+    for col in _field_candidates(ds):
         cap = col.get("caption", "")
-        name = col.get("name", "").strip("[]")
+        name = col.get("name", "")
+        if col.get("role"):
+            name = name.strip("[]")
         if ignore_case:
             cap, name = cap.lower(), name.lower()
         if wanted in (cap, name):
-            return col
+            return col if col.get("role") else _field_column(col)
     return None
+
+
+def _find_own_column(
+    ds: etree._Element, field_name: str, *, ignore_case: bool = False
+) -> etree._Element | None:
+    """Find the column a tool may write a field property on: only one that is part of the tree.
+
+    A field stored only in the connection has no such column, so it counts as not found.
+
+    Returns:
+        The column element of the workbook tree, or None.
+    """
+    col = _find_column_in_ds(ds, field_name, ignore_case=ignore_case)
+    return col if col is not None and col.getparent() is not None else None
 
 
 def _ref_matches_field(ds: etree._Element, column_ref: str, field_name: str) -> bool:

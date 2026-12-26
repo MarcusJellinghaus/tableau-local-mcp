@@ -22,6 +22,7 @@ from tableau_local_mcp.xml_helpers import (
     _field_column,
     _find_column_in_ds,
     _find_datasource,
+    _find_own_column,
     _find_ws_datasource,
     _ref_matches_field,
     _resolve_field_full,
@@ -239,6 +240,63 @@ def test_find_column_in_ds_ignore_case() -> None:
     assert col is not None
     assert col.get("name") == "[Region]"
     assert _find_column_in_ds(ds, "region") is None
+
+
+@pytest.mark.parametrize(
+    ("field_name", "ignore_case"), [("Amount", False), ("amount", True)]
+)
+def test_find_column_in_ds_raw_only_field(field_name: str, ignore_case: bool) -> None:
+    ds = etree.fromstring(_RAW_AMOUNT_DS)
+    before = etree.tostring(ds)
+
+    col = _find_column_in_ds(ds, field_name, ignore_case=ignore_case)
+
+    assert col is not None
+    assert col.get("name") == "[Amount]"
+    assert col.get("role") == "measure"
+    assert col.getparent() is None
+    assert etree.tostring(ds) == before
+
+
+def test_find_column_in_ds_raw_name_needs_exact_case_without_ignore_case() -> None:
+    ds = etree.fromstring(_RAW_AMOUNT_DS)
+    assert _find_column_in_ds(ds, "amount") is None
+
+
+def test_find_column_in_ds_prefers_nested_column_with_role_over_raw() -> None:
+    ds = etree.fromstring(
+        "<datasource name='d'>"
+        "<connection><relation><columns>"
+        "<column datatype='string' name='Amount' ordinal='0'/>"
+        "</columns></relation></connection>"
+        "<object-graph><column datatype='real' name='[Amount]' role='measure'"
+        " type='quantitative'/></object-graph>"
+        "</datasource>"
+    )
+    nested = ds.find("object-graph/column")
+
+    assert _find_column_in_ds(ds, "Amount") is nested
+
+
+@pytest.mark.parametrize("ignore_case", [False, True])
+def test_find_column_in_ds_blank_name_is_none(ignore_case: bool) -> None:
+    ds = etree.fromstring(_RAW_AMOUNT_DS)
+    assert _find_column_in_ds(ds, "", ignore_case=ignore_case) is None
+
+
+def test_find_own_column_raw_only_field_is_none() -> None:
+    ds = etree.fromstring(_RAW_AMOUNT_DS)
+    assert _find_own_column(ds, "Amount") is None
+    assert _find_own_column(ds, "amount", ignore_case=True) is None
+
+
+def test_find_own_column_returns_direct_column() -> None:
+    ds = etree.fromstring(
+        "<datasource name='d'><column name='[Region]' role='dimension'/></datasource>"
+    )
+    direct = ds.find("column")
+    assert _find_own_column(ds, "Region") is direct
+    assert _find_own_column(ds, "region", ignore_case=True) is direct
 
 
 _MATCH_DS = etree.fromstring(

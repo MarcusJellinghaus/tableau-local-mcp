@@ -31,9 +31,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 2: `_find_column_in_ds` finds fields stored only in the connection; property tools stay "not found" — [step_2.md](./steps/step_2.md)
 
-- [ ] Implementation (tests + production code): `_find_column_in_ds` on `_field_candidates`, new `_find_own_column` used by the seven #95 tools, architecture doc
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (tests + production code): `_find_column_in_ds` on `_field_candidates`, new `_find_own_column` used by the seven #95 tools, architecture doc
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 3: The window of a duplicated worksheet is not maximized — [step_3.md](./steps/step_3.md)
 

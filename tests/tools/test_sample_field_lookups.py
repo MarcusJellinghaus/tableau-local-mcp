@@ -1,0 +1,325 @@
+"""Lookup-only tools and the field property tools on fields stored only in the connection."""
+
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import pytest
+from lxml import etree
+from pydantic import BaseModel
+
+from tableau_local_mcp import state
+from tableau_local_mcp.tools import (
+    field_organization,
+    field_properties,
+    filters_datasource,
+    filters_worksheet,
+    formatting,
+    groups_bins,
+    sets,
+    sorts,
+)
+from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
+
+DS = "federated.07fu49913oy1311csguh715cu05l"
+Errors = Callable[[Path], list[str]]
+Run = Callable[..., str]
+
+
+def _ds(path: Path) -> etree._Element:
+    ds = (
+        _parse_workbook(str(path))
+        .getroot()
+        .find(f"datasources/datasource[@name='{DS}']")
+    )
+    assert ds is not None
+    return ds
+
+
+def _connection(path: Path) -> bytes:
+    """The datasource's <connection>, which holds the raw columns."""
+    connection = _ds(path).find("connection")
+    assert connection is not None
+    return etree.tostring(connection)
+
+
+def _view(path: Path) -> etree._Element:
+    root = _parse_workbook(str(path)).getroot()
+    view = root.find("worksheets/worksheet[@name='Sheet 1']/table/view")
+    assert view is not None
+    return view
+
+
+def _run_ok(
+    run_tool: Run,
+    schema_errors: Errors,
+    path: Path,
+    tool: Callable[..., Any],
+    model: type[BaseModel],
+    **fields: Any,
+) -> None:
+    """Run a tool that must succeed, keep the workbook schema valid and the raw columns."""
+    before = _connection(path)
+    reply = run_tool(tool, model, filepath=str(path), **fields)
+    assert not reply.startswith("Error"), reply
+    assert schema_errors(path) == []
+    assert _connection(path) == before
+
+
+def test_add_relative_date_filter(
+    sample: Callable[..., Path], run_tool: Run, schema_errors: Errors
+) -> None:
+    path = sample()
+    _run_ok(
+        run_tool,
+        schema_errors,
+        path,
+        filters_worksheet.tableau_add_relative_date_filter,
+        filters_worksheet.AddRelativeDateFilterInput,
+        worksheet_name="Sheet 1",
+        field_name="Order Date",
+        period_type="months",
+        range_type="current",
+    )
+
+    filt = _view(path).find("filter[@class='relative-date']")
+    assert filt is not None
+    assert filt.get("column") == f"[{DS}].[none:Order Date:qk]"
+
+
+def test_add_datasource_filter(
+    sample: Callable[..., Path], run_tool: Run, schema_errors: Errors
+) -> None:
+    path = sample()
+    _run_ok(
+        run_tool,
+        schema_errors,
+        path,
+        filters_datasource.tableau_add_datasource_filter,
+        filters_datasource.AddDatasourceFilterInput,
+        field_name="Region",
+        include_values=["North"],
+    )
+
+    filt = _ds(path).find("filter")
+    assert filt is not None
+    assert filt.get("column") == "[Region]"
+
+
+def test_add_sort_natural(
+    sample: Callable[..., Path], run_tool: Run, schema_errors: Errors
+) -> None:
+    path = sample()
+    _run_ok(
+        run_tool,
+        schema_errors,
+        path,
+        sorts.tableau_add_sort,
+        sorts.AddSortInput,
+        worksheet_name="Sheet 1",
+        field_name="Product",
+    )
+
+    sort = _view(path).find("natural-sort")
+    assert sort is not None
+    assert sort.get("column") == f"[{DS}].[none:Product:nk]"
+
+
+def test_add_sort_by_field(
+    sample: Callable[..., Path], run_tool: Run, schema_errors: Errors
+) -> None:
+    path = sample()
+    _run_ok(
+        run_tool,
+        schema_errors,
+        path,
+        sorts.tableau_add_sort,
+        sorts.AddSortInput,
+        worksheet_name="Sheet 1",
+        field_name="Product",
+        sort_type="field",
+        sort_by_field="Amount",
+    )
+
+    sort = _view(path).find("computed-sort")
+    assert sort is not None
+    assert sort.get("column") == f"[{DS}].[none:Product:nk]"
+    assert sort.get("using") == f"[{DS}].[sum:Amount:qk]"
+
+
+def test_organize_folders(
+    sample: Callable[..., Path], run_tool: Run, schema_errors: Errors
+) -> None:
+    path = sample()
+    _run_ok(
+        run_tool,
+        schema_errors,
+        path,
+        field_organization.tableau_organize_folders,
+        field_organization.OrganizeFoldersInput,
+        folder_name="Main",
+        field_names=["Amount", "Region"],
+    )
+
+    items = _ds(path).findall("folders-common/folder[@name='Main']/folder-item")
+    assert [i.get("name") for i in items] == ["[Amount]", "[Region]"]
+
+
+def test_add_table_calculation_with_addressing(
+    sample: Callable[..., Path], run_tool: Run, schema_errors: Errors
+) -> None:
+    path = sample()
+    _run_ok(
+        run_tool,
+        schema_errors,
+        path,
+        field_organization.tableau_add_table_calculation,
+        field_organization.AddTableCalculationInput,
+        field_name="Running Amount",
+        formula="RUNNING_SUM(SUM([Amount]))",
+        addressing="Region",
+    )
+
+    table_calc = next(_ds(path).iter("table-calc"))
+    assert table_calc.get("ordering-field") == f"[{DS}].[Region]"
+
+
+def test_add_group(
+    sample: Callable[..., Path], run_tool: Run, schema_errors: Errors
+) -> None:
+    path = sample()
+    _run_ok(
+        run_tool,
+        schema_errors,
+        path,
+        groups_bins.tableau_add_group,
+        groups_bins.AddGroupInput,
+        group_name="Product Groups",
+        field_name="Product",
+        groups={"Some": ["A", "B"]},
+    )
+
+    calc = _ds(path).find("column[@caption='Product Groups']/calculation")
+    assert calc is not None
+    assert calc.get("column") == "[Product]"
+
+
+def test_add_bin(
+    sample: Callable[..., Path], run_tool: Run, schema_errors: Errors
+) -> None:
+    path = sample()
+    _run_ok(
+        run_tool,
+        schema_errors,
+        path,
+        groups_bins.tableau_add_bin,
+        groups_bins.AddBinInput,
+        field_name="Amount",
+        bin_size=100,
+    )
+
+    calc = _ds(path).find("column[@caption='Amount (bin)']/calculation")
+    assert calc is not None
+    assert calc.get("formula") == "[Amount]"
+
+
+def test_add_set_with_members(
+    sample: Callable[..., Path], run_tool: Run, schema_errors: Errors
+) -> None:
+    path = sample()
+    _run_ok(
+        run_tool,
+        schema_errors,
+        path,
+        sets.tableau_add_set,
+        sets.AddSetInput,
+        set_name="Some Products",
+        field_name="Product",
+        members=["A"],
+    )
+
+    group = _ds(path).find("group[@caption='Some Products']")
+    assert group is not None
+    levels = {g.get("level") for g in group.iter("groupfilter") if g.get("level")}
+    assert levels == {"[Product]"}
+
+
+def test_add_set_top_n(
+    sample: Callable[..., Path], run_tool: Run, schema_errors: Errors
+) -> None:
+    path = sample()
+    _run_ok(
+        run_tool,
+        schema_errors,
+        path,
+        sets.tableau_add_set,
+        sets.AddSetInput,
+        set_name="Top Products",
+        field_name="Product",
+        top_n=3,
+        top_by_field="Amount",
+    )
+
+    group = _ds(path).find("group[@caption='Top Products']")
+    assert group is not None
+    order = next(g for g in group.iter("groupfilter") if g.get("function") == "order")
+    assert order.get("expression") == "SUM([Amount])"
+
+
+@pytest.mark.parametrize(
+    ("tool", "model", "args"),
+    [
+        (
+            field_properties.tableau_hide_field,
+            field_properties.HideFieldInput,
+            {"field_name": "Product"},
+        ),
+        (
+            field_properties.tableau_set_field_description,
+            field_properties.SetFieldDescriptionInput,
+            {"field_name": "Product", "description": "x"},
+        ),
+        (
+            field_properties.tableau_set_default_aggregation,
+            field_properties.SetDefaultAggregationInput,
+            {"field_name": "Amount", "aggregation": "avg"},
+        ),
+        (
+            field_properties.tableau_convert_field_role,
+            field_properties.ConvertFieldRoleInput,
+            {"field_name": "Amount", "new_role": "dimension"},
+        ),
+        (
+            field_properties.tableau_set_geo_role,
+            field_properties.SetGeoRoleInput,
+            {"field_name": "Region", "geo_role": "State"},
+        ),
+        (
+            field_organization.tableau_add_alias,
+            field_organization.AddAliasInput,
+            {"field_name": "Region", "aliases": {"North": "N"}},
+        ),
+        (
+            formatting.tableau_format_field,
+            formatting.FormatFieldInput,
+            {"field_name": "Amount", "format_string": "#,##0"},
+        ),
+    ],
+)
+def test_field_property_tools_do_not_find_raw_fields(
+    sample: Callable[..., Path],
+    run_tool: Run,
+    tool: Callable[..., Any],
+    model: type[BaseModel],
+    args: dict[str, Any],
+) -> None:
+    """These tools write on the field's column, which a field stored only in the connection lacks."""
+    path = sample()
+    before = etree.tostring(_parse_workbook(str(path)))
+
+    reply = run_tool(tool, model, filepath=str(path), **args)
+
+    assert reply.startswith("Error"), reply
+    assert "not found" in reply
+    cached = state.context.workbooks.get(_check_path(str(path)))
+    assert cached is None or etree.tostring(cached) == before
