@@ -46,7 +46,7 @@ Sales (federated.x): with extract, 2 calculated fields
   - **Allow list by construction:** only `class`, `filename`, `server`, `port`, `dbname`,
     `server-ds-friendly-name` and `<repository-location site>` are ever read. User names,
     passwords, tokens, `oauth*`, connect strings and initial SQL are never touched;
-    `directory`, schema and warehouse aren't read either. Every attribute read passes
+    `directory`, schema and warehouse aren't read either. Every connection attribute read passes
     `_shown_value`, so every user of the module gets safe values.
   - Connection kind is a property derived from the stored attributes: `sqlproxy` →
     published; `filename` set → file; `server` or `dbname` set → database; else class only.

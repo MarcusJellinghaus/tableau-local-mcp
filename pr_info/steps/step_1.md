@@ -75,9 +75,10 @@ _shown_value(attr, value):                         # what a reply may show of on
     return _safe_path(value) if attr in _PATH_ATTRS else value
 
 tableau_modify_connection, per given attribute:
-    old, new = ("(not set)" if v is None else _shown_value(attr, v)
+    old, new = ("(not set)" if not v else _shown_value(attr, v)   # missing or ''
                 for v in (conn.get(attr), value))
     line = f"- {attr}: `{old}` → `{new}`" if old and new else f"- {attr} changed"
+    # "changed" only for the user name and a path that cuts to nothing
 ```
 
 ## DATA
@@ -115,6 +116,7 @@ tableau_modify_connection, per given attribute:
   `filename="D:\marker2\b.csv"` → reply has `- username changed` and
   ``- filename: `a.csv` → `b.csv` ``, and no `marker` anywhere.
 - New: old `filename` ending in `\` → `- filename changed`.
+- New: old `port=''`, new `5432` → ``- port: `(not set)` → `5432` ``.
 - `test_modify_connection_refuses_several_named_connections` stays unchanged and passes.
 
 `tests/test_mcp_client.py`:
