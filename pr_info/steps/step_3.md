@@ -90,6 +90,7 @@ Slow or integration tests: none beyond the in-memory client sessions in this fil
 ## Docs
 
 `docs/architecture/architecture.md`, section "Tool list sent to clients": optional parameters
-are listed without the `null` alternative and the `null` default; an explicit `null` still
-works on the server, but a client that checks arguments against the listed schema refuses it,
-so tools treat "omitted" and `null` alike.
+are listed without the `null` alternative and the `null` default. Leaving a parameter out
+always works. An explicit `null` works on the server only where it works today
+(`tableau_create_worksheet` still refuses it for `datasource_name`, `color`, `size`, `label`
+and `title`), and a client that checks arguments against the listed schema refuses it.
