@@ -4,7 +4,7 @@
 
 `src/tableau_local_mcp/server.py` is the entry point; the tools live in `src/tableau_local_mcp/tools/<topic>.py`, one module per topic.
 
-Never commit workbooks or extracts: they may hold customer data and credentials.
+Never commit workbooks or extracts: they may hold customer data and credentials. Exception: samples with dummy data under `tests/sample_workbooks/`.
 
 ## MCP Tools — mandatory
 

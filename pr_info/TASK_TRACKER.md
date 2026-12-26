@@ -75,9 +75,9 @@ See [step_6.md](./steps/step_6.md)
 
 See [step_7.md](./steps/step_7.md)
 
-- [ ] Implementation (docs only, no new tests)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (docs only, no new tests)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ## Pull Request
 

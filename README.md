@@ -299,9 +299,9 @@ Claude Desktop ←→ MCP Protocol (stdio) ←→ src/tableau_local_mcp/
 ```
 
 - **XML Modification**: Uses `lxml` to parse and modify Tableau's XML structure inside `.twb` files. Handles the specific XML schema requirements for each element type.
-- **TWBX Support**: Automatically extracts `.twb` from `.twbx` ZIP archives for editing, and properly re-zips when saving.
+- **TWBX Support**: Reads the `.twb` straight from the `.twbx` ZIP archive, without extracting it. On save only the `.twb` entry is replaced; every entry keeps its order, timestamp, compression and attributes.
 - **Hyper Queries**: Uses the official Tableau Hyper API to list and describe tables in embedded `.hyper` extract files and, with `--allow-sql-queries`, to run SQL queries against them.
-- **Backup Safety**: A save writes a complete temp file next to the workbook and replaces the workbook with it, so the file is either the old or the new version. A timestamped `.bak` is made first, and an existing backup is never overwritten.
+- **Backup Safety**: A save writes a complete temp file next to the workbook and replaces the workbook with it, so the file is either the old or the new version. A timestamped `.bak` is made first, and an existing backup is never overwritten. A save with nothing changed since the read writes nothing and makes no backup.
 
 ---
 
@@ -311,7 +311,7 @@ Claude Desktop ←→ MCP Protocol (stdio) ←→ src/tableau_local_mcp/
 - **Datasource auto-selection**: If a workbook has only one datasource, it's automatically selected. Otherwise, the tool prompts you to specify which one.
 - **Paths inside the project folder**: Workbook and extract paths must lie inside the `--project-dir` folder. Relative paths count from it; `..` and links leading outside it are refused.
 - **Close the workbook in Tableau first**: Before Claude edits a workbook, close it in Tableau. Tableau doesn't see the saved changes, and its own save would overwrite them.
-- **Backup by default**: `tableau_save_workbook` creates a `.bak` backup before the workbook is replaced. If the replace fails, that backup is deleted again. Disable with `create_backup: false`.
+- **Backup by default**: `tableau_save_workbook` creates a `.bak` backup before the workbook is replaced. If the replace fails, that backup is deleted again. Disable with `create_backup: false`. No backup is made when nothing changed, because nothing is written.
 - **Windows: workbook open elsewhere**: A save can fail while another program has the workbook open, depending on how that program opens the file. The edits stay in memory: close the program and save again.
 - **Windows: file permissions**: Permissions set on a single workbook are reset on save to the ones inherited from its folder.
 
@@ -328,6 +328,7 @@ tableau-local-mcp/
 │   ├── app.py             # FastMCP instance the tools register on
 │   ├── state.py           # Server context: project folder and caches
 │   ├── workbook_io.py     # Locate, parse and cache workbooks
+│   ├── twb_writer.py      # Writes workbook XML in Tableau's style
 │   ├── hyper_engine.py    # Hyper process and .hyper extract paths
 │   ├── xml_helpers.py     # Shared XML lookups
 │   ├── models_common.py   # Input models shared by several tools

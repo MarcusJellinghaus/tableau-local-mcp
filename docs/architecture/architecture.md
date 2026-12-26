@@ -41,24 +41,37 @@ import-linter enforces these rules (`.importlinter`).
 - Every file path from a caller passes `_check_path`, which uses `mcp-coder-utils`. It returns the
   one resolved path that is the key in all caches, whatever spelling the caller used. A refused path
   returns `Error ...` text naming the project folder.
-- A tool call parses the workbook into an `lxml` tree and caches it in `context.workbooks`.
+- A tool call parses the workbook into an `lxml` tree and caches it in `context.workbooks`. The
+  `.twb` of a `.twbx` is read with `ZipFile.read` and parsed from memory, never extracted.
 - Modifying tools change a deep copy of the cached tree and store it through `_store_workbook` only
   on success, so a call that fails or changes nothing leaves the cached workbook as it was. Nothing
   is written to disk.
 - The changed-on-disk check compares the file's mtime and size (`_file_stamp`).
-- Archive entries are extracted only through the path `ZipFile.extract` returns, never by joining the
+- Hyper extracts are extracted only through the path `ZipFile.extract` returns, never by joining the
   raw entry name.
-- `tableau_save_workbook` writes through `_save_workbook_to_disk` (`workbook_io.py`), atomically. It
-  checks that the file is unchanged on disk and writable, then builds the complete file as a temp
-  file in the workbook's folder (`fsync`, original file mode). It checks the disk again, makes the
-  optional `.bak` (never overwriting one), then calls `os.replace`, and only then drops the cache
-  entry.
+- `tableau_save_workbook` writes through `_save_workbook_to_disk` (`workbook_io.py`), atomically, in
+  this order:
+  1. the file changed on disk → refused;
+  2. nothing changed since the read (`_tree_hash` equals the hash stored at parse time) → no write,
+     no backup, a reply that is not an error;
+  3. the file is read-only → refused;
+  4. `workbook_bytes` (`twb_writer.py`) indents a copy of the tree, writes it in Tableau's style
+     with the source file's line endings, and checks its output against the copy (c14n2); a
+     difference raises before anything is written;
+  5. the complete file is written as a temp file in the workbook's folder (`fsync`, original file
+     mode);
+  6. the disk is checked again;
+  7. the optional `.bak` is made (never overwriting one);
+  8. `os.replace`, and only then the cache entry is dropped.
 - Only a failed disk check discards the edits; every other failure keeps them.
-- For a `.twbx` (a ZIP) it rebuilds the archive from the source workbook, replaces the `.twb` entry
-  it read and copies all other entries unchanged.
+- For a `.twbx` (a ZIP) it rebuilds the archive from the source workbook: every entry is written with
+  a copy of its source `ZipInfo`, the archive comment is copied, and only the `.twb` entry it read
+  gets new data.
 - Hyper tools read `.hyper` extracts through the Tableau Hyper API, a local process. A
   `tableau_query_hyper` query is checked by `_check_sql` first, then runs on a temp copy in a Hyper
   process started with `external_file_blacklist="*"` and `database_dir_whitelist=<copy's folder>`.
+- Hyper logs and extracts live in one temp folder per server, created on first use and deleted on
+  exit (`atexit`). A replaced extract is deleted at once.
 
 ## Rules
 

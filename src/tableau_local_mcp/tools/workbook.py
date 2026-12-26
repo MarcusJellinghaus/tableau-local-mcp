@@ -308,8 +308,13 @@ async def tableau_save_workbook(params: SaveWorkbookInput) -> str:
     The complete new file is written to a temp file next to the workbook, which then
     replaces it, so the workbook is always either the old or the new version. By default
     a timestamped .bak backup of the original is made first. A failed save leaves the
-    file unchanged and keeps the edits in memory, so the save can be repeated. A workbook
-    unchanged since it was read is not written and gets no backup.
+    file unchanged and keeps the edits in memory, so the save can be repeated.
+
+    The XML is written in Tableau's own style, with the line endings of the source file.
+    Its content is checked against the edited tree before the file is replaced. In a
+    .twbx, every entry keeps its order, timestamp, compression and attributes, and the
+    archive comment is kept. A save with nothing changed since the read writes nothing
+    and makes no backup.
 
     Args:
         params (SaveWorkbookInput): Contains filepath and create_backup flag.
