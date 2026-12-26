@@ -85,9 +85,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 11: Filters and sorts — [step_11.md](./steps/step_11.md)
 
-- [ ] Implementation (tests + production code)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (tests + production code)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 12: Encodings, formatting, themes, tooltips — [step_12.md](./steps/step_12.md)
 

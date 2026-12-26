@@ -2,6 +2,7 @@
 
 from lxml import etree
 from mcp.types import ToolAnnotations
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
@@ -55,13 +56,14 @@ class AddDatasourceFilterInput(BaseModel):
         return v
 
 
-def _check_unused_inputs(params: AddDatasourceFilterInput) -> str | None:
+def _check_unused_inputs(params: AddDatasourceFilterInput) -> None:
     """Reject criteria of more than one kind: include, exclude, or a range.
 
     An empty list or text counts as not given.
 
-    Returns:
-        An ``Error …`` reply naming every given criterion, or None.
+    Raises:
+        ToolFailure: If criteria of more than one kind are given; the message
+            names every given criterion.
     """
     given = {
         "include_values": params.include_values,
@@ -80,8 +82,7 @@ def _check_unused_inputs(params: AddDatasourceFilterInput) -> str | None:
     )
     if kinds > 1:
         listed = f"{', '.join(names[:-1])} and {names[-1]}"
-        return f"Error: {listed} can't be combined; give only one kind."
-    return None
+        raise ToolFailure(f"{listed} can't be combined; give only one kind.")
 
 
 @mcp.tool(
@@ -107,94 +108,89 @@ async def tableau_add_datasource_filter(params: AddDatasourceFilterInput) -> str
 
     Returns:
         str: Confirmation with filter details.
+
+    Raises:
+        ToolFailure: If the criteria are missing or don't fit, or the field is not
+            found; the message says why.
     """
-    try:
-        tree = _parse_workbook_for_edit(params.filepath)
-        error = _check_unused_inputs(params)
-        if error:
-            return error
-        ds, ds_caption = _find_datasource(tree, params.datasource_name)
+    tree = _parse_workbook_for_edit(params.filepath)
+    _check_unused_inputs(params)
+    ds, ds_caption = _find_datasource(tree, params.datasource_name)
 
-        # Validate everything before the tree changes
-        if not (
-            params.include_values
-            or params.exclude_values
-            or params.min_value
-            or params.max_value
-        ):
-            return (
-                "Error: Provide include_values, exclude_values, or min_value/max_value."
-            )
-        col = _find_column_in_ds(ds, params.field_name, ignore_case=True)
-        if col is None:
-            return (
-                f"Error: Field '{params.field_name}' not found in datasource "
-                f"'{ds_caption}'."
-            )
-        field_ref = col.get("name", "")
+    # Validate everything before the tree changes
+    if not (
+        params.include_values
+        or params.exclude_values
+        or params.min_value
+        or params.max_value
+    ):
+        raise ToolFailure(
+            "Provide include_values, exclude_values, or min_value/max_value."
+        )
+    col = _find_column_in_ds(ds, params.field_name, ignore_case=True)
+    if col is None:
+        raise ToolFailure(
+            f"Field '{params.field_name}' not found in datasource '{ds_caption}'."
+        )
+    field_ref = col.get("name", "")
 
-        # A field has at most one datasource filter: the new one replaces the old
-        for old in ds.findall("filter"):
-            if old.get("column") == field_ref:
-                ds.remove(old)
+    # A field has at most one datasource filter: the new one replaces the old
+    for old in ds.findall("filter"):
+        if old.get("column") == field_ref:
+            ds.remove(old)
 
-        filter_elem = _insert_in_ds_order(ds, "filter")
-        values = params.include_values or params.exclude_values
+    filter_elem = _insert_in_ds_order(ds, "filter")
+    values = params.include_values or params.exclude_values
 
-        if values:
-            filter_elem.set("class", "categorical")
-            filter_elem.set("column", field_ref)
-            if params.include_values:
-                enumeration = "inclusive"
-                detail = f"Include: {', '.join(values)}"
-            else:
-                enumeration = "exclusive"
-                detail = f"Exclude: {', '.join(values)}"
-
-            groupfilter = etree.SubElement(filter_elem, "groupfilter")
-            groupfilter.set("function", "union")
-            groupfilter.set(
-                "{http://www.tableausoftware.com/xml/user}ui-domain", "relevant"
-            )
-            groupfilter.set(
-                "{http://www.tableausoftware.com/xml/user}ui-enumeration", enumeration
-            )
-            groupfilter.set(
-                "{http://www.tableausoftware.com/xml/user}ui-marker", "enumerate"
-            )
-
-            for val in values:
-                gf = etree.SubElement(groupfilter, "groupfilter")
-                gf.set("function", "member")
-                gf.set("level", field_ref)
-                gf.set("member", f'"{val}"')
-
+    if values:
+        filter_elem.set("class", "categorical")
+        filter_elem.set("column", field_ref)
+        if params.include_values:
+            enumeration = "inclusive"
+            detail = f"Include: {', '.join(values)}"
         else:
-            filter_elem.set("class", "quantitative")
-            filter_elem.set("column", field_ref)
-            filter_elem.set("included-values", "in-range")
+            enumeration = "exclusive"
+            detail = f"Exclude: {', '.join(values)}"
 
-            # The schema allows the bounds only as child elements
-            if params.min_value:
-                etree.SubElement(filter_elem, "min").text = params.min_value
-            if params.max_value:
-                etree.SubElement(filter_elem, "max").text = params.max_value
-
-            detail = (
-                f"Range: {params.min_value or '...'} to {params.max_value or '...'}"
-            )
-
-        _store_workbook(params.filepath, tree)
-        return (
-            f"Successfully added datasource filter to '{ds_caption}':\n\n"
-            f"- **Field:** {params.field_name}\n"
-            f"- **Filter:** {detail}\n\n"
-            f"This filter applies to ALL worksheets using this datasource.\n\n"
-            f"**Important:** Call `tableau_save_workbook` to persist."
+        groupfilter = etree.SubElement(filter_elem, "groupfilter")
+        groupfilter.set("function", "union")
+        groupfilter.set(
+            "{http://www.tableausoftware.com/xml/user}ui-domain", "relevant"
+        )
+        groupfilter.set(
+            "{http://www.tableausoftware.com/xml/user}ui-enumeration", enumeration
+        )
+        groupfilter.set(
+            "{http://www.tableausoftware.com/xml/user}ui-marker", "enumerate"
         )
 
-    except Exception as e:
-        return f"Error adding datasource filter: {type(e).__name__}: {e}"
+        for val in values:
+            gf = etree.SubElement(groupfilter, "groupfilter")
+            gf.set("function", "member")
+            gf.set("level", field_ref)
+            gf.set("member", f'"{val}"')
+
+    else:
+        filter_elem.set("class", "quantitative")
+        filter_elem.set("column", field_ref)
+        filter_elem.set("included-values", "in-range")
+
+        # The schema allows the bounds only as child elements
+        if params.min_value:
+            etree.SubElement(filter_elem, "min").text = params.min_value
+        if params.max_value:
+            etree.SubElement(filter_elem, "max").text = params.max_value
+
+        detail = f"Range: {params.min_value or '...'} to {params.max_value or '...'}"
+
+    _store_workbook(params.filepath, tree)
+    return (
+        f"Successfully added datasource filter to '{ds_caption}':\n\n"
+        f"- **Field:** {params.field_name}\n"
+        f"- **Filter:** {detail}\n\n"
+        f"This filter applies to ALL worksheets using this datasource.\n\n"
+        f"**Important:** Call `tableau_save_workbook` to persist."
+    )
 
 
 class RemoveDatasourceFilterInput(BaseModel):
@@ -218,27 +214,28 @@ async def tableau_remove_datasource_filter(params: RemoveDatasourceFilterInput) 
     """Remove datasource filters.
 
     Returns:
-        Markdown confirmation, or a one-line message when nothing matched or on error.
+        Markdown confirmation.
+
+    Raises:
+        ToolFailure: If the datasource is not found or no filter matches; the
+            message says why.
     """
-    try:
-        tree = _parse_workbook_for_edit(params.filepath)
-        ds, _ = _find_datasource(tree, params.datasource_name)
+    tree = _parse_workbook_for_edit(params.filepath)
+    ds, _ = _find_datasource(tree, params.datasource_name)
 
-        removed = 0
-        for filt in ds.findall("filter"):
-            if params.field_name is None or _ref_matches_field(
-                ds, filt.get("column", ""), params.field_name
-            ):
-                ds.remove(filt)
-                removed += 1
+    removed = 0
+    for filt in ds.findall("filter"):
+        if params.field_name is None or _ref_matches_field(
+            ds, filt.get("column", ""), params.field_name
+        ):
+            ds.remove(filt)
+            removed += 1
 
-        if removed == 0:
-            return "No matching datasource filters found."
+    if removed == 0:
+        raise ToolFailure("No matching datasource filters found.")
 
-        _store_workbook(params.filepath, tree)
-        return (
-            f"✅ Removed {removed} datasource filter(s)\n\n"
-            f"**Important:** Call `tableau_save_workbook` to persist."
-        )
-    except Exception as e:
-        return f"Error: {type(e).__name__}: {e}"
+    _store_workbook(params.filepath, tree)
+    return (
+        f"✅ Removed {removed} datasource filter(s)\n\n"
+        f"**Important:** Call `tableau_save_workbook` to persist."
+    )

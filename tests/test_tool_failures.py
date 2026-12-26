@@ -27,11 +27,7 @@ _NOT_CONVERTED: set[str] = {
     "analysis_visuals",
     "annotations",
     "encodings",
-    "filters",
-    "filters_datasource",
-    "filters_worksheet",
     "formatting",
-    "sorts",
     "themes",
     "tooltips",
 }
@@ -150,6 +146,30 @@ CLIENT_CASES: list[tuple[str, str, dict[str, Any], str]] = [
         "tableau_list_custom_sql",
         {"filepath": "missing.twb"},
         "File not found",
+    ),
+    (
+        "filters",
+        "tableau_list_filters",
+        {"worksheet_name": "Nope"},
+        "not found",
+    ),
+    (
+        "filters_datasource",
+        "tableau_add_datasource_filter",
+        {"field_name": "Nope", "include_values": ["East"]},
+        "not found",
+    ),
+    (
+        "filters_worksheet",
+        "tableau_remove_worksheet_filter",
+        {"worksheet_name": "Nope"},
+        "not found",
+    ),
+    (
+        "sorts",
+        "tableau_add_sort",
+        {"worksheet_name": "Nope", "field_name": "Region"},
+        "not found",
     ),
 ]
 

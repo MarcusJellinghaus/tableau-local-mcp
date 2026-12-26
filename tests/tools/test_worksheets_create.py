@@ -128,6 +128,29 @@ def test_reply_shows_the_schema_mark_class(
     assert "**Mark type:** GanttBar" in reply, reply
 
 
+def test_measure_filter_notes_are_a_normal_reply(
+    sheet_workbook: Callable[..., Path],
+) -> None:
+    path = sheet_workbook(["Amount"], ["Region"])
+    params = CreateWorksheetInput.model_validate(
+        {
+            "filepath": str(path),
+            "worksheet_name": "Grid",
+            "measure_filter": ["Amount"],
+            "label": "Region",
+            "mark_type": "Bar",
+        }
+    )
+    reply = asyncio.run(tableau_create_worksheet(params))
+
+    assert "Created worksheet" in reply, reply
+    assert "**Note:** measure_filter replaced mark type 'Bar' with Square" in reply
+    assert (
+        "**Note:** measure_filter replaced label 'Region' with [Multiple Values]"
+        in reply
+    )
+
+
 def test_duplicate_gets_its_own_uuids(sheet_workbook: Callable[..., Path]) -> None:
     path = sheet_workbook(["Amount"], ["Region"])
     params = DuplicateWorksheetInput.model_validate(

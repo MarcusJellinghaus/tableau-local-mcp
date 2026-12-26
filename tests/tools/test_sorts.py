@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp import state
@@ -87,7 +88,7 @@ def test_add_natural_sort(
     path = write_twb(_twb(""))
     reply = _add(run_tool, path, direction="ASC")
 
-    assert not reply.startswith("Error"), reply
+    assert reply.startswith("✅ Added sort"), reply
     (elem,) = _sort_elems(path)
     assert elem.tag == "natural-sort"
     assert elem.get("column") == f"[{_DS}].[none:Region:nk]"
@@ -113,7 +114,7 @@ def test_add_field_sort(
         sort_aggregation=aggregation,
     )
 
-    assert not reply.startswith("Error"), reply
+    assert reply.startswith("✅ Added sort"), reply
     (elem,) = _sort_elems(path)
     assert elem.tag == "computed-sort"
     assert elem.get("column") == f"[{_DS}].[none:Region:nk]"
@@ -126,15 +127,16 @@ def test_add_field_sort_unknown_aggregation_is_an_error(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     path = write_twb(_twb(""))
-    reply = _add(
-        run_tool,
-        path,
-        sort_type="field",
-        sort_by_field="Sales",
-        sort_aggregation="median",
-    )
 
-    assert reply.startswith("Error"), reply
+    with pytest.raises(ToolFailure, match="^Unknown sort_aggregation 'median'"):
+        _add(
+            run_tool,
+            path,
+            sort_type="field",
+            sort_by_field="Sales",
+            sort_aggregation="median",
+        )
+
     assert _sort_elems(path) == []
 
 
@@ -144,7 +146,7 @@ def test_add_manual_sort(
     path = write_twb(_twb(""))
     reply = _add(run_tool, path, sort_type="manual", manual_order=["b", "a", "c"])
 
-    assert not reply.startswith("Error"), reply
+    assert reply.startswith("✅ Added sort"), reply
     (elem,) = _sort_elems(path)
     assert elem.tag == "manual-sort"
     assert elem.get("column") == f"[{_DS}].[none:Region:nk]"
@@ -168,7 +170,7 @@ def test_add_computed_sort_replaces_natural_sort(
     )
     reply = _add(run_tool, path, sort_type="field", sort_by_field="Sales")
 
-    assert not reply.startswith("Error"), reply
+    assert reply.startswith("✅ Added sort"), reply
     assert [(e.tag, e.get("column")) for e in _sort_elems(path)] == [
         ("natural-sort", f"[{_DS}].[none:Category:nk]"),
         ("computed-sort", f"[{_DS}].[none:Region:nk]"),
@@ -181,7 +183,7 @@ def test_add_sort_goes_before_aggregation(
     path = write_twb(_twb("          <aggregation value='true' />"))
     reply = _add(run_tool, path)
 
-    assert not reply.startswith("Error"), reply
+    assert reply.startswith("✅ Added sort"), reply
     assert [child.tag for child in _view(path)] == [
         "datasources",
         "datasource-dependencies",
@@ -196,7 +198,7 @@ def test_add_sort_adds_each_dependency_once(
     path = write_twb(_twb(""))
     for _ in range(2):
         reply = _add(run_tool, path, sort_type="field", sort_by_field="Sales")
-        assert not reply.startswith("Error"), reply
+        assert reply.startswith("✅ Added sort"), reply
 
     (deps,) = _view(path).findall("datasource-dependencies")
     assert deps.get("datasource") == _DS
@@ -226,16 +228,15 @@ def test_sort_column_is_the_shelf_ref(
 ) -> None:
     """The sort names the field as the shelf holds it, and its dependency matches."""
     path = write_twb(BASE_TWB)
-    reply = run_tool(
+    run_tool(
         worksheets_modify.tableau_reorder_shelves,
         worksheets_modify.ReorderShelvesInput,
         filepath=str(path),
         worksheet_name="Sheet 2",
         **{shelf: [field]},
     )
-    assert not reply.startswith("Error"), reply
     reply = _add(run_tool, path, worksheet_name="Sheet 2", field_name=field)
-    assert not reply.startswith("Error"), reply
+    assert reply.startswith("✅ Added sort"), reply
 
     sheet = (
         state.context.workbooks[_check_path(str(path))]
@@ -302,10 +303,37 @@ def test_remove_does_not_touch_similar_names(
             f"          <sort class='natural' column='[{_DS}].[sum:Sales Target:qk]' direction='ASC' />"
         )
     )
-    reply = _remove(run_tool, path, "Sales")
+    with pytest.raises(ToolFailure, match=r"^No matching sorts found\.$"):
+        _remove(run_tool, path, "Sales")
 
-    assert reply == "No matching sorts found."
     assert len(_sort_elems(path)) == 2
+
+
+def test_remove_from_worksheet_without_view_is_an_error(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    path = write_twb(_twb("").replace("<view>", "<!--").replace("</view>", "-->"))
+
+    with pytest.raises(ToolFailure, match=r"^No matching sorts found\.$"):
+        _remove(run_tool, path, None)
+
+
+@pytest.mark.parametrize("remove", [False, True], ids=["add_sort", "remove_sort"])
+def test_unknown_worksheet_is_an_error(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str], remove: bool
+) -> None:
+    path = write_twb(_twb(""))
+
+    with pytest.raises(ToolFailure, match=r"^Worksheet 'Nope' not found\.$"):
+        if remove:
+            run_tool(
+                sorts.tableau_remove_sort,
+                sorts.RemoveSortInput,
+                filepath=str(path),
+                worksheet_name="Nope",
+            )
+        else:
+            _add(run_tool, path, worksheet_name="Nope")
 
 
 def test_remove_by_fully_qualified_reference(

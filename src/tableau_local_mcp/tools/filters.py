@@ -4,6 +4,7 @@ import os
 
 from lxml import etree
 from mcp.types import ToolAnnotations
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
@@ -133,70 +134,72 @@ async def tableau_list_filters(params: ListFiltersInput) -> str:
 
     Returns:
         str: Markdown-formatted list of all filters with their configurations.
+
+    Raises:
+        ToolFailure: If the named worksheet is not found; the message says why.
     """
-    try:
-        tree = _parse_workbook(params.filepath)
-        root = tree.getroot()
-        lines = [f"# Filters in `{os.path.basename(params.filepath)}`\n"]
+    tree = _parse_workbook(params.filepath)
+    root = tree.getroot()
+    lines = [f"# Filters in `{os.path.basename(params.filepath)}`\n"]
 
-        # --- Datasource-level filters ---
-        ds_filters = []
-        for ds in root.findall(".//datasource"):
-            ds_name = ds.get("name", "")
-            if ds_name == "Parameters":
-                continue
-            ds_caption = ds.get("caption", ds_name)
-            for filt in ds.findall("./filter"):
-                ds_filters.append((ds_caption, filt))
+    # --- Datasource-level filters ---
+    ds_filters = []
+    for ds in root.findall(".//datasource"):
+        ds_name = ds.get("name", "")
+        if ds_name == "Parameters":
+            continue
+        ds_caption = ds.get("caption", ds_name)
+        for filt in ds.findall("./filter"):
+            ds_filters.append((ds_caption, filt))
 
-        if ds_filters:
-            lines.append("## Datasource-Level Filters\n")
-            for ds_cap, filt in ds_filters:
-                f_info = _parse_filter_element(filt)
-                lines.append(f"- **{f_info['column']}** ({ds_cap})")
-                lines.append(f"  - Type: {f_info['class']}")
-                if f_info.get("details"):
-                    lines.append(f"  - {f_info['details']}")
+    if ds_filters:
+        lines.append("## Datasource-Level Filters\n")
+        for ds_cap, filt in ds_filters:
+            f_info = _parse_filter_element(filt)
+            lines.append(f"- **{f_info['column']}** ({ds_cap})")
+            lines.append(f"  - Type: {f_info['class']}")
+            if f_info.get("details"):
+                lines.append(f"  - {f_info['details']}")
+        lines.append("")
+
+    # --- Worksheet-level filters ---
+    worksheets = root.findall(".//worksheet")
+    if params.worksheet_name:
+        worksheets = [
+            ws
+            for ws in worksheets
+            if ws.get("name", "").lower() == params.worksheet_name.lower()
+        ]
+        if not worksheets:
+            available = [ws.get("name", "?") for ws in root.findall(".//worksheet")]
+            raise ToolFailure(
+                f"Worksheet '{params.worksheet_name}' not found. "
+                f"Available: {', '.join(available)}"
+            )
+
+    ws_with_filters = False
+    for ws in worksheets:
+        ws_name = ws.get("name", "unnamed")
+        table = ws.find(".//table")
+        if table is None:
+            continue
+
+        filters = table.findall(".//filter")
+        if not filters:
+            continue
+
+        ws_with_filters = True
+        lines.append(f"## Worksheet: {ws_name} ({len(filters)} filters)\n")
+
+        for filt in filters:
+            f_info = _parse_filter_element(filt)
+            lines.append(f"### `{f_info['column']}`")
+            lines.append(f"- **Type:** {f_info['class']}")
+            if f_info.get("details"):
+                lines.append(f"- {f_info['details']}")
             lines.append("")
 
-        # --- Worksheet-level filters ---
-        worksheets = root.findall(".//worksheet")
-        if params.worksheet_name:
-            worksheets = [
-                ws
-                for ws in worksheets
-                if ws.get("name", "").lower() == params.worksheet_name.lower()
-            ]
-            if not worksheets:
-                available = [ws.get("name", "?") for ws in root.findall(".//worksheet")]
-                return f"Worksheet '{params.worksheet_name}' not found. Available: {', '.join(available)}"
+    if not ws_with_filters and not ds_filters:
+        lines.append("_No filters found in this workbook._")
 
-        ws_with_filters = False
-        for ws in worksheets:
-            ws_name = ws.get("name", "unnamed")
-            table = ws.find(".//table")
-            if table is None:
-                continue
-
-            filters = table.findall(".//filter")
-            if not filters:
-                continue
-
-            ws_with_filters = True
-            lines.append(f"## Worksheet: {ws_name} ({len(filters)} filters)\n")
-
-            for filt in filters:
-                f_info = _parse_filter_element(filt)
-                lines.append(f"### `{f_info['column']}`")
-                lines.append(f"- **Type:** {f_info['class']}")
-                if f_info.get("details"):
-                    lines.append(f"- {f_info['details']}")
-                lines.append("")
-
-        if not ws_with_filters and not ds_filters:
-            lines.append("_No filters found in this workbook._")
-
-        return "\n".join(lines)
-
-    except Exception as e:
-        return f"Error listing filters: {type(e).__name__}: {e}"
+    return "\n".join(lines)
