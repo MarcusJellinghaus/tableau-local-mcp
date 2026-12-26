@@ -41,8 +41,8 @@ changes anything, and runs before `_hide_title` / `_show_title`.
 ## ALGORITHM
 
 ```
-if title_text is None and hide_title is None: return "Error: Give title_text, hide_title or both."
 if any font option is not None and not title_text: return "Error: font_name, font_size and font_color need title_text."
+if title_text is None and hide_title is None: return "Error: Give title_text, hide_title or both."
 find worksheet (error as today)
 write = bool(title_text) or (title_text == "" and hide_title is None)
 if write: _set_layout_title(ws, title_text, fonts...)   # ValueError → "Error: ..."
@@ -75,8 +75,9 @@ is unchanged (`etree.tostring` of the cached tree before and after).
   - Neither given: error.
   - `title_text=""` without `hide_title`: `layout-options/title/formatted-text` exists with no runs.
 - Font options without text: `font_name`, `font_size`, `font_color` each with (omitted,
-  `hide_title=True`), (omitted, `hide_title=False`), (`""`, no `hide_title`): error naming
-  `title_text`, unchanged.
+  `hide_title=True`), (omitted, `hide_title=False`), (omitted, no `hide_title`), (`""`, no
+  `hide_title`): the error saying font options need `title_text` (never "Give title_text,
+  hide_title or both."), unchanged.
 - Invalid font with `hide_title=True` and a text (`font_size="9pt"`): error, unchanged.
 - `show-title="0"` set by hand on the sheet zone, then `hide_title=False`: the attribute is gone.
 
