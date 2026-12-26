@@ -3,7 +3,7 @@
 ## LLM prompt
 
 > Read `pr_info/steps/summary.md`, then implement `pr_info/steps/step_2.md` only. Step 1
-> is done: `datasource_info.py` has `_safe_path` and `_real_connections`. Write the tests
+> is done: `datasource_info.py` has `_safe_path`, `_shown_value` and `_real_connections`. Write the tests
 > first, see them fail, then the code. Keep it minimal; one commit with tests, code and
 > passing checks.
 
@@ -21,6 +21,8 @@ hold, write one line to `pr_info/.blocked.txt` and stop.
   `_read_datasource`
 - Change: `src/tableau_local_mcp/tools/workbook.py` — rewrite
   `tableau_read_workbook_structure` and its docstring; add formatting helpers
+- Change: `docs/architecture/architecture.md` — extend the `datasource_info.py` line from
+  step 1 with ``; extract state; number of calculated fields``
 - Change: `tests/test_datasource_info.py`, `tests/tools/test_workbook.py`
 - Change, only if needed: `TOOL_LIST_LIMIT` in `tests/test_mcp_client.py`
 
@@ -30,7 +32,7 @@ hold, write one line to `pr_info/.blocked.txt` and stop.
 # datasource_info.py
 @dataclass(frozen=True)
 class ConnectionInfo:
-    """Allow-listed attributes of one real connection; paths already passed _safe_path."""
+    """Allow-listed attributes of one real connection, as _shown_value lets a reply show them."""
     cls: str
     filename: str = ""
     server: str = ""
@@ -81,8 +83,10 @@ kind:  "published" if cls == "sqlproxy" else "file" if filename
 
 _read_datasource(ds):
     repo = ds.find("repository-location"); site = repo.get("site", "") if repo is not None else ""
-    conns = ConnectionInfo(cls, _safe_path(filename), _safe_path(server), port,
-                           _safe_path(dbname), friendly_name, site) for c in _real_connections(ds)
+    per c in _real_connections(ds), with shown(a) = _shown_value(a, c.get(a, "")):
+        ConnectionInfo(shown("class"), shown("filename"), shown("server"), shown("port"),
+                       shown("dbname"), shown("server-ds-friendly-name"), site)
+    # no attribute list here: _shown_value holds the only path-attribute list
     ext = ds.find("extract"); extract = None if ext is None
           else ext.get("enabled", "true").lower() not in ("false", "0")
     calcs = direct <column> children with a <calculation> child or a calculation attribute

@@ -33,6 +33,10 @@ Sales (federated.x): with extract, 2 calculated fields
     absolute one (drive letter, leading `/` or `\`, or containing `://`) is cut to the part
     after its last `/` or `\`. A trailing slash therefore gives `""`, which is skipped like
     any empty value. Same result on every OS: a regex, no `os.path` / `ntpath`.
+  - `_shown_value(attr, value)`: what a reply may show of one connection value. `username`
+    → `""`; `server`, `dbname`, `filename` (the only path-attribute list) pass `_safe_path`;
+    anything else unchanged. Used by the modify reply and by `_read_datasource`, so
+    connection attributes reach a reply only through this module.
   - `_real_connections(ds)`: the inner `<connection>` of every named connection of a
     federated datasource, else the datasource's own `<connection>`; direct children only,
     so an extract's connection never counts as the source. A bare federated connection
@@ -42,8 +46,8 @@ Sales (federated.x): with extract, 2 calculated fields
   - **Allow list by construction:** only `class`, `filename`, `server`, `port`, `dbname`,
     `server-ds-friendly-name` and `<repository-location site>` are ever read. User names,
     passwords, tokens, `oauth*`, connect strings and initial SQL are never touched;
-    `directory`, schema and warehouse aren't read either. `filename`, `dbname` and `server`
-    pass `_safe_path` while being read, so every user of the module gets safe values.
+    `directory`, schema and warehouse aren't read either. Every attribute read passes
+    `_shown_value`, so every user of the module gets safe values.
   - Connection kind is a property derived from the stored attributes: `sqlproxy` →
     published; `filename` set → file; `server` or `dbname` set → database; else class only.
 - **Layering:** `datasource_info` goes into the bottom layer of `.importlinter` (it imports
@@ -53,8 +57,8 @@ Sales (federated.x): with extract, 2 calculated fields
   into lines; the tool assembles the version line and the lists.
 - **`_target_connection`** uses `_real_connections`; its errors and its fallback to a bare
   federated connection stay as they are.
-- **`tableau_modify_connection` reply:** one rule for every attribute: if the old or the
-  new value can't be shown (always the case for `username`; a path that cuts to nothing),
+- **`tableau_modify_connection` reply:** one rule for every attribute: if `_shown_value`
+  gives `""` for the old or the new value (always for `username`; a path that cuts to nothing),
   the line is `- <attr> changed`, else ``- <attr>: `old` → `new` ``.
 
 ## Behaviour decisions not spelled out in the issue
@@ -87,7 +91,7 @@ Modified:
 
 ## Steps
 
-1. [step_1.md](./step_1.md) — core module with the path rule and the real connections;
+1. [step_1.md](./step_1.md) — core module with the path rule, `_shown_value` and the real connections;
    `_target_connection` and `tableau_modify_connection` use it.
 2. [step_2.md](./step_2.md) — `_read_datasource` and the new
    `tableau_read_workbook_structure` reply.

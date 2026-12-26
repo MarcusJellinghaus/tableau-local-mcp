@@ -16,8 +16,8 @@
   `app | state | xml_helpers | models_common | twb_writer | datasource_info`
 - Change: `docs/architecture/architecture.md`
   - in the core module list: ``- `datasource_info.py`: what a datasource reads from: its
-    real connections, with allow-listed attributes and paths cut to the file name; extract
-    state; number of calculated fields``
+    real connections, and which connection values a reply may show (user name hidden,
+    paths cut to the file name)``
   - under Rules: ``- Connection attributes reach a reply only through the allow list of
     `datasource_info.py`; user names, passwords, tokens and connect strings never do.``
 - Change: `tests/tools/test_workbook.py`, `tests/test_mcp_client.py`
@@ -29,22 +29,19 @@
 """Read what a datasource gets its data from, without secrets or user folders."""
 
 _ABSOLUTE = re.compile(r"[A-Za-z]:|[/\\]")
+_PATH_ATTRS = frozenset({"server", "dbname", "filename"})   # the only path-attribute list
+_HIDDEN_ATTRS = frozenset({"username"})
 
 def _safe_path(value: str) -> str: ...
+def _shown_value(attr: str, value: str) -> str: ...   # "" = show nothing
 def _real_connections(ds: etree._Element) -> list[etree._Element]: ...
-```
-
-```python
-# tools/workbook.py
-_PATH_ATTRS = ("server", "dbname", "filename")
-
-def _shown(attr: str, value: str | None) -> str | None: ...
 ```
 
 ## HOW
 
-- `tools/workbook.py` imports `_real_connections` and `_safe_path` from
-  `tableau_local_mcp.datasource_info`.
+- `tools/workbook.py` imports `_real_connections` and `_shown_value` from
+  `tableau_local_mcp.datasource_info`. It holds no list of path or hidden attributes:
+  which connection values a reply may show is decided only in `datasource_info.py`.
 - `_target_connection(ds)` keeps its signature, errors and message texts:
 
   ```
@@ -73,19 +70,20 @@ _real_connections(ds):
     if conn.get("class") != "federated": return [conn]
     return conn.findall("named-connections/named-connection/connection")
 
-_shown(attr, value):                               # text of one side of a change, None = hide
-    if attr == "username": return None
-    if value is None: return "(not set)"
-    return (_safe_path(value) if attr in _PATH_ATTRS else value) or None
+_shown_value(attr, value):                         # what a reply may show of one value
+    if attr in _HIDDEN_ATTRS: return ""
+    return _safe_path(value) if attr in _PATH_ATTRS else value
 
 tableau_modify_connection, per given attribute:
-    old, new = _shown(attr, conn.get(attr)), _shown(attr, value)
+    old, new = ("(not set)" if v is None else _shown_value(attr, v)
+                for v in (conn.get(attr), value))
     line = f"- {attr}: `{old}` → `{new}`" if old and new else f"- {attr} changed"
 ```
 
 ## DATA
 
 - `_safe_path` → `str`, possibly `""`.
+- `_shown_value` → `str`; `""` for a hidden attribute or a path that cuts to nothing.
 - `_real_connections` → list of `<connection>` elements, possibly empty.
 - Modify reply: unchanged frame (`Modified connection for datasource '…':`, the lines, the
   save reminder); only the change lines differ.
@@ -99,6 +97,9 @@ tableau_modify_connection, per given attribute:
   `C:\Users\marker\demo.csv` → `demo.csv`; `/home/marker/demo.csv` → `demo.csv`;
   `\\server\marker\demo.csv` → `demo.csv`; `file://host/marker/demo.csv` → `demo.csv`;
   `C:\Users\marker\` → `""`; `db.example.com` → unchanged.
+- `_shown_value`, parametrised: `username` → `""` for any value; `filename`, `dbname` and
+  `server` with an absolute path → the file name; `port` `5432` → unchanged;
+  `filename` with a relative path → unchanged.
 - `_real_connections`: federated with two named connections → both inner connections in
   order; direct `sqlproxy` connection → `[it]`; no `<connection>` → `[]`; bare federated →
   `[]`; a datasource with only `<extract><connection class='hyper'/></extract>` → `[]`.
