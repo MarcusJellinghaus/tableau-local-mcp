@@ -17,6 +17,7 @@ from tableau_local_mcp.dashboard_xml import (
     _dashboard_zones,
     _edge_notes,
     _find_dashboard,
+    _has_title_zone,
     _set_fixed_size,
     _set_layout_title,
 )
@@ -279,6 +280,13 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
         return f"Error: {type(e).__name__}: {e}"
 
 
+_TITLE_NOT_SHOWN = (
+    "Title set, but not shown: the dashboard has no title zone. Add one with"
+    ' tableau_add_dashboard_object (object_type "title") and give x/y/w/h where'
+    " there is room."
+)
+
+
 class ModifyDashboardInput(BaseModel):
     """Input for changing a dashboard's size, title or zones."""
 
@@ -395,7 +403,10 @@ async def tableau_modify_dashboard(params: ModifyDashboardInput) -> str:
         # Title
         if params.title is not None:
             _set_layout_title(db, params.title)
-            changes.append(f"Title → '{params.title}'")
+            if params.title and not _has_title_zone(db):
+                changes.append(_TITLE_NOT_SHOWN)
+            else:
+                changes.append(f"Title → '{params.title}'")
 
         if not changes:
             return "No changes specified."

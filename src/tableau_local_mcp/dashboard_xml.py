@@ -36,6 +36,21 @@ def _dashboard_zones(db: etree._Element) -> etree._Element:
     return _insert_in_order(db, "zones", _DASHBOARD_ORDER)
 
 
+def _has_title_zone(db: etree._Element) -> bool:
+    """Tell whether the dashboard's own zones include a title zone.
+
+    Hidden title zones count. Zones of phone and tablet layouts (``devicelayouts``)
+    don't: they don't show the dashboard's title.
+
+    Returns:
+        True when a zone under the dashboard's own ``<zones>`` has ``type-v2="title"``.
+    """
+    zones = db.find("zones")
+    return zones is not None and any(
+        z.get("type-v2") == "title" for z in zones.iter("zone")
+    )
+
+
 def _dashboard_size(db: etree._Element) -> etree._Element:
     """Get or create the dashboard's own ``<size>``.
 

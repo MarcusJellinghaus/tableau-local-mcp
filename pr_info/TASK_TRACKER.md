@@ -27,9 +27,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 See [step_1.md](./steps/step_1.md)
 
-- [ ] Implementation: `_has_title_zone` in `dashboard_xml.py`, note in `tableau_modify_dashboard`, tests in `tests/tools/test_dashboard_title.py`
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation: `_has_title_zone` in `dashboard_xml.py`, note in `tableau_modify_dashboard`, tests in `tests/tools/test_dashboard_title.py`
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 2: Adding the title zone keeps the title text
 
