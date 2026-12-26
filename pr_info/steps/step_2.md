@@ -69,6 +69,12 @@ No new return values.
 - `test_large_sort_still_works` —
   `SELECT x FROM generate_series(1, 100000) AS s(x) ORDER BY x DESC` with `limit=1`; the reply
   contains `100,000`.
+- `test_failed_hyper_start_returns_error` — Hyper does not start with the settings, so the query
+  must not run. `monkeypatch.setattr(hyper_tools, "_get_hyper_process", lambda parameters=None:
+  real({**(parameters or {}), "no_such_setting": "1"}))`, where `real` is
+  `hyper_engine._get_hyper_process` (an unknown setting stops Hyper from starting). Run
+  `SELECT 42 AS answer` against `credit_limit_hyper`. Assert the reply starts with `"Error"` and
+  does not contain `"# Query Results"` or `"| 42 |"`.
 
 Existing query tests in `tests/test_server.py` and `tests/test_round_trips.py` keep passing (normal
 SELECT through the settings).
