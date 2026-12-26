@@ -102,6 +102,14 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   formula leads back to a field, through calculated fields, bins, groups, sets and other
   datasources; one name table per datasource, visited fields remembered). It reads `<group>`
   children directly, because it sits beside `set_xml` and can't import it
+- `field_uses.py`: where a field, parameter or set is used. So far the reference reading:
+  `_chains` (the bracketed chains of a text, raw and percent-decoded; a formula through
+  `_split_formula`, so strings and comments hold none, a broken formula and any other text
+  through `_CHAIN_RE`), `_all_fields` (`_known_fields` plus the sets named like a field, which
+  it leaves out), `_field_names` and `_instance_columns` (the stored names and column
+  instances of the workbook) and `_resolve_chain` (a chain to its datasource, stored name and
+  owner: `field`, `set` or `both`, through `_stored_parts`, the column instances, then
+  `_qualifier_readings`)
 - `models_common.py`: input models and path types shared by several tools
 - `datasource_info.py`: what a datasource reads from: its real connections, and which connection
   values a reply may show (user name hidden, paths cut to the file name); extract state; number
@@ -117,7 +125,8 @@ Imports run one way: `server` → `tools` → core modules, `hyper_engine` → `
 `xml_helpers`, `action_xml` → `xml_helpers`, `action_describe` → `action_xml`, `worksheet_xml` →
 `xml_helpers`, `set_xml` → `xml_helpers` and `value_keys`, `field_columns` → `xml_helpers`,
 `dashboard_xml`, `dashboard_layout_xml`, `action_xml`, `worksheet_xml` and `field_columns` →
-`xml_order`, `formula_fields` → `xml_helpers` and `formula_text`, `dashboard_xml` and
+`xml_order`, `formula_fields` → `xml_helpers` and `formula_text`, `field_uses` → `formula_fields`,
+`field_refs`, `xml_helpers` and `formula_text`, `dashboard_xml` and
 `formula_fields` may import `field_refs`, `field_refs` → `xml_helpers` and `formula_text`,
 `xml_helpers` → `formula_text`.
 Tool modules don't import `server` or each other. No core module imports `server` or `tools`.
