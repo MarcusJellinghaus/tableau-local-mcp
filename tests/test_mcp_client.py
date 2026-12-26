@@ -171,6 +171,15 @@ def test_describe_hyper_table_does_not_mention_sql() -> None:
     assert "SQL" not in (tools["tableau_describe_hyper_table"].description or "")
 
 
+def test_save_description_names_changed_or_removed_file() -> None:
+    tools = {tool.name: tool for tool in _list_tools().tools}
+    text = " ".join((tools["tableau_save_workbook"].description or "").split())
+    assert (
+        "If the file was changed or removed on disk since it was read, "
+        "the save is refused and the edits are discarded."
+    ) in text
+
+
 # Characters of all tool descriptions plus input schemas as compact JSON, as listed to a
 # client with the SQL query tool enabled; names, annotations and output schemas don't count.
 # The limit is the measured size plus 5%. An issue that adds text on purpose raises it in
