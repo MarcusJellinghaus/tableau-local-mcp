@@ -93,10 +93,15 @@ Delete `_dependency_column`; drop the now-unused import if any.
   `quantitative`, column-instance `[sum:Amount:qk]` with type `quantitative`.
 
 New `tests/tools/test_sample_fields.py` (shared by steps 1–3):
-- Fixture factory `sample(*replacements: tuple[bytes, bytes]) -> Path`: writes `tmp_path / "demo.twbx"`
-  from `tests/sample_workbooks/basic/demo.twbx`, copying every entry with its `ZipInfo`, and in the
-  `.twb` entry replaces the workbook's `version='18.1'` with `version='26.3'` plus the given
-  replacements. Constants: datasource `federated.07fu49913oy1311csguh715cu05l`.
+- Fixture factory `sample(*replacements: tuple[str, str]) -> Path`: copies
+  `tests/sample_workbooks/basic/demo.twbx` to `tmp_path / "demo.twbx"` with `shutil.copyfile`, then
+  calls the existing `_edit(path, ("version='18.1'", "version='26.3'"), *replacements)` from
+  `tests/llm_test_setups.py`. No zip routine of its own. `_edit` raises `ValueError` when a
+  replacement matches nothing, so a version swap or rename that misses fails the test instead of
+  leaving the copy unchanged. If importing the private `_edit` from `llm_test_setups.py` is awkward
+  (lint or import rules), move `_rewrite` and `_edit` with `move_symbol` into a shared test helper
+  module (e.g. `tests/twbx_edit.py`) and import them from there in both files.
+  Constants: datasource `federated.07fu49913oy1311csguh715cu05l`.
 - Precondition test: the untouched copy (parsed once so it is cached) has `schema_errors(path) == []`.
   If no version replacement makes the untouched sample schema-valid, write one line to
   `pr_info/.blocked.txt` and stop.
@@ -114,7 +119,7 @@ New `tests/tools/test_sample_fields.py` (shared by steps 1–3):
 - Explicit prefix `avg:Amount:qk` on a new sheet: the dependency column has role `measure`.
 - `tableau_set_axis`: first put `Amount` on a shelf of a sheet (on `Sheet 1` it is on neither shelf),
   then `field_name="Amount"` and `field_name="sum:Amount:qk"` both succeed.
-- Name with `]`: `sample((b"name='Amount'", b"name='Size [cm]'"))` (renames only the raw columns);
+- Name with `]`: `sample(("name='Amount'", "name='Size [cm]'"))` (renames only the raw columns);
   `tableau_add_encoding` with `sum:Size [cm]:qk` twice (detail, then color) on one sheet → exactly one
   dependency column `[Size [cm]]]`, schema valid.
 - In every changing case: the raw columns in `<connection>` are unchanged.
