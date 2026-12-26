@@ -326,7 +326,10 @@ _FIELD_CASES = [
         workbook.tableau_set_datasource_caption,
         workbook.SetDatasourceCaptionInput,
         {"datasource_name": "Sales", "new_caption": "Revenue"},
-        xpath=f"{_SALES}[@caption='Revenue']",
+        xpath=(
+            "/workbook/datasources/datasource[@name='federated.sales'][@caption='Revenue']"
+            "[not(//datasources/datasource[@name='federated.sales'][not(@caption='Revenue')])]"
+        ),
     ),
 ]
 
