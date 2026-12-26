@@ -22,3 +22,20 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-26
+
+**Findings**:
+
+`pr_info/steps/step_3.md:67` — low — The test that `WorkbookPath` strips the path checks `models_common.py`, but the plan puts it in `tests/tools/test_workbook.py`. The knowledge base wants tests to mirror the source layout, so it belongs in `tests/test_models_common.py`.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_3.md, move the planned test that checks `WorkbookPath` strips the path from `tests/tools/test_workbook.py` to `tests/test_models_common.py`, so it mirrors `models_common.py`. Update any reference to its location in pr_info/steps/summary.md.
+
+**Changes**:
+
+applied
+applied
