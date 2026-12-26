@@ -7,12 +7,12 @@ from lxml import etree
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from tableau_local_mcp.action_describe import _describe_action
 from tableau_local_mcp.action_xml import (
     _add_command,
     _add_link,
     _add_source,
     _dashboard_sheets,
-    _describe_action,
     _join_exclude,
     _mapping_expression,
     _new_action,

@@ -7,7 +7,7 @@ from lxml import etree
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from tableau_local_mcp.action_xml import _describe_action
+from tableau_local_mcp.action_describe import _describe_action
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.workbook_io import _parse_workbook
 from tableau_local_mcp.xml_helpers import _SORT_TAGS
