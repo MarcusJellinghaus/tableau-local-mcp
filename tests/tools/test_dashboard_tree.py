@@ -65,7 +65,7 @@ def _build(path: Path, run_tool: Callable[..., str], layout: dict[str, Any]) -> 
 
 def _add_region_filter(path: Path, run_tool: Callable[..., str]) -> str:
     """Add a categorical worksheet filter on Region to Sheet 1 and return its column."""
-    reply = run_tool(
+    run_tool(
         tableau_add_worksheet_filter,
         AddWorksheetFilterInput,
         filepath=str(path),
@@ -74,7 +74,6 @@ def _add_region_filter(path: Path, run_tool: Callable[..., str]) -> str:
         filter_type="categorical",
         mode="all",
     )
-    assert reply.startswith("✅"), reply
     filt = _root(path).find("./worksheets/worksheet/table/view/filter")
     assert filt is not None
     return str(filt.get("column"))

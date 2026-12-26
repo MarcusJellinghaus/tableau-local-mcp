@@ -54,7 +54,7 @@ def _no_setup(path: Path, run_tool: RunTool) -> None:
 
 
 def _region_filter(path: Path, run_tool: RunTool) -> None:
-    reply = run_tool(
+    run_tool(
         tableau_add_worksheet_filter,
         AddWorksheetFilterInput,
         filepath=str(path),
@@ -63,7 +63,6 @@ def _region_filter(path: Path, run_tool: RunTool) -> None:
         filter_type="categorical",
         mode="all",
     )
-    assert reply.startswith("✅"), reply
 
 
 ZONE_TOOLS = [

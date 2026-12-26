@@ -86,9 +86,8 @@ def test_add_natural_sort(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     path = write_twb(_twb(""))
-    reply = _add(run_tool, path, direction="ASC")
+    _add(run_tool, path, direction="ASC")
 
-    assert reply.startswith("✅ Added sort"), reply
     (elem,) = _sort_elems(path)
     assert elem.tag == "natural-sort"
     assert elem.get("column") == f"[{_DS}].[none:Region:nk]"
@@ -106,7 +105,7 @@ def test_add_field_sort(
     prefix: str,
 ) -> None:
     path = write_twb(_twb(""))
-    reply = _add(
+    _add(
         run_tool,
         path,
         sort_type="field",
@@ -114,7 +113,6 @@ def test_add_field_sort(
         sort_aggregation=aggregation,
     )
 
-    assert reply.startswith("✅ Added sort"), reply
     (elem,) = _sort_elems(path)
     assert elem.tag == "computed-sort"
     assert elem.get("column") == f"[{_DS}].[none:Region:nk]"
@@ -144,9 +142,8 @@ def test_add_manual_sort(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     path = write_twb(_twb(""))
-    reply = _add(run_tool, path, sort_type="manual", manual_order=["b", "a", "c"])
+    _add(run_tool, path, sort_type="manual", manual_order=["b", "a", "c"])
 
-    assert reply.startswith("✅ Added sort"), reply
     (elem,) = _sort_elems(path)
     assert elem.tag == "manual-sort"
     assert elem.get("column") == f"[{_DS}].[none:Region:nk]"
@@ -168,9 +165,8 @@ def test_add_computed_sort_replaces_natural_sort(
             f"          <natural-sort column='[{_DS}].[none:Category:nk]' direction='ASC' />"
         )
     )
-    reply = _add(run_tool, path, sort_type="field", sort_by_field="Sales")
+    _add(run_tool, path, sort_type="field", sort_by_field="Sales")
 
-    assert reply.startswith("✅ Added sort"), reply
     assert [(e.tag, e.get("column")) for e in _sort_elems(path)] == [
         ("natural-sort", f"[{_DS}].[none:Category:nk]"),
         ("computed-sort", f"[{_DS}].[none:Region:nk]"),
@@ -181,9 +177,8 @@ def test_add_sort_goes_before_aggregation(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     path = write_twb(_twb("          <aggregation value='true' />"))
-    reply = _add(run_tool, path)
+    _add(run_tool, path)
 
-    assert reply.startswith("✅ Added sort"), reply
     assert [child.tag for child in _view(path)] == [
         "datasources",
         "datasource-dependencies",
@@ -197,8 +192,7 @@ def test_add_sort_adds_each_dependency_once(
 ) -> None:
     path = write_twb(_twb(""))
     for _ in range(2):
-        reply = _add(run_tool, path, sort_type="field", sort_by_field="Sales")
-        assert reply.startswith("✅ Added sort"), reply
+        _add(run_tool, path, sort_type="field", sort_by_field="Sales")
 
     (deps,) = _view(path).findall("datasource-dependencies")
     assert deps.get("datasource") == _DS
@@ -235,8 +229,7 @@ def test_sort_column_is_the_shelf_ref(
         worksheet_name="Sheet 2",
         **{shelf: [field]},
     )
-    reply = _add(run_tool, path, worksheet_name="Sheet 2", field_name=field)
-    assert reply.startswith("✅ Added sort"), reply
+    _add(run_tool, path, worksheet_name="Sheet 2", field_name=field)
 
     sheet = (
         state.context.workbooks[_check_path(str(path))]
@@ -275,7 +268,7 @@ def test_remove_manual_and_shelf_sort_by_field(
     path = write_twb(_twb(_MIXED_SORTS))
     reply = _remove(run_tool, path, "Region")
 
-    assert reply.startswith("✅ Removed 2 sort(s)"), reply
+    assert reply.startswith("Removed 2 sorts from"), reply
     view = _view(path)
     assert [(e.tag, e.get("column")) for e in _sort_elems(path)] == [
         ("natural-sort", f"[{_DS}].[none:Category:nk]")
@@ -289,7 +282,7 @@ def test_remove_natural_sort_by_field(
     path = write_twb(_twb(_MIXED_SORTS))
     reply = _remove(run_tool, path, "Category")
 
-    assert reply.startswith("✅ Removed 1 sort(s)"), reply
+    assert reply.startswith("Removed 1 sort from"), reply
     assert [e.tag for e in _sort_elems(path)] == ["manual-sort"]
     assert len(_view(path).findall("shelf-sorts/shelf-sort-v2")) == 1
 
@@ -342,7 +335,7 @@ def test_remove_by_fully_qualified_reference(
     path = write_twb(_twb(_MIXED_SORTS))
     reply = _remove(run_tool, path, f"[{_DS}].[none:Category:nk]")
 
-    assert reply.startswith("✅ Removed 1 sort(s)"), reply
+    assert reply.startswith("Removed 1 sort from"), reply
     assert [e.tag for e in _sort_elems(path)] == ["manual-sort"]
 
 
@@ -357,7 +350,7 @@ def test_remove_by_name_removes_quick_table_calc_sort(
     )
     reply = _remove(run_tool, path, "Sales")
 
-    assert reply.startswith("✅ Removed 1 sort(s)"), reply
+    assert reply.startswith("Removed 1 sort from"), reply
     assert [e.get("column") for e in _sort_elems(path)] == [
         f"[{_DS}].[pcto:sum:Sales Target:qk]"
     ]
@@ -380,6 +373,6 @@ def test_remove_all_keeps_sort_inside_table_calc(
     )
     reply = _remove(run_tool, path, None)
 
-    assert reply.startswith("✅ Removed 1 sort(s)"), reply
+    assert reply.startswith("Removed 1 sort from"), reply
     assert _sort_elems(path) == []
     assert len(_view(path).findall("datasource-dependencies//table-calc/sort")) == 1

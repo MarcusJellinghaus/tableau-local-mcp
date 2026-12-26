@@ -15,6 +15,7 @@ import pytest
 from schema_cases.all_cases import CASES
 from schema_cases.reply_cases_calcs import REPLY_CASES_CALCS
 from schema_cases.reply_cases_fields import REPLY_CASES_FIELDS
+from schema_cases.reply_cases_filters import REPLY_CASES_FILTERS
 from schema_cases.reply_cases_format import REPLY_CASES_FORMAT
 from schema_cases.reply_cases_marks import REPLY_CASES_MARKS
 from schema_cases.reply_cases_sheets import REPLY_CASES_SHEETS
@@ -30,6 +31,7 @@ REPLY_CASES: list[ReplyCase] = [
     *REPLY_CASES_WORKSHEETS,
     *REPLY_CASES_MARKS,
     *REPLY_CASES_FORMAT,
+    *REPLY_CASES_FILTERS,
 ]
 
 _GUID = re.compile(r"[0-9A-Fa-f]{32}")

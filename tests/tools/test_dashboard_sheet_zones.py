@@ -69,7 +69,7 @@ def card_workbook(dashboard_workbook: Path, run_tool: RunTool) -> tuple[Path, st
         (path, sheet zone id, card zone id).
     """
     path = dashboard_workbook
-    reply = run_tool(
+    run_tool(
         tableau_add_worksheet_filter,
         AddWorksheetFilterInput,
         filepath=str(path),
@@ -78,7 +78,6 @@ def card_workbook(dashboard_workbook: Path, run_tool: RunTool) -> tuple[Path, st
         filter_type="categorical",
         mode="all",
     )
-    assert reply.startswith("✅"), reply
     reply = run_tool(
         tableau_add_dashboard_filter,
         AddDashboardFilterInput,

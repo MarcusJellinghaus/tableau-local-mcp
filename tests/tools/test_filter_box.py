@@ -347,16 +347,6 @@ def test_duplicate_copies_card_and_slice(
     ]
 
 
-def test_reply_names_the_filter_box(
-    write_twb: Callable[[str], Path], run_tool: RunTool
-) -> None:
-    path = write_twb(BASE_TWB)
-    reply = _add_all(run_tool, path)
-
-    assert "**Filter:** all values, filter box shown on the sheet" in reply
-    assert "quick filter" not in reply.lower()
-
-
 def test_remove_one_keeps_other_boxes_and_cards(
     write_twb: Callable[[str], Path], run_tool: RunTool
 ) -> None:

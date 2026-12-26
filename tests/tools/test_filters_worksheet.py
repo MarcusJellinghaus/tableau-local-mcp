@@ -126,9 +126,8 @@ def test_remove_does_not_touch_similar_names(
     path = write_twb(
         _twb(_filter("sum:Sales:qk") + "\n" + _filter("sum:Sales Target:qk"))
     )
-    reply = _remove(run_tool, path, "Sales")
+    _remove(run_tool, path, "Sales")
 
-    assert reply.startswith("✅"), reply
     assert _columns(path) == [f"[{_DS}].[sum:Sales Target:qk]"]
 
 
@@ -153,9 +152,8 @@ def test_remove_by_caption_of_calculated_field(
     path = write_twb(
         _twb(_filter("sum:Sales:qk") + "\n" + _filter("usr:Calculation_1:qk"))
     )
-    reply = _remove(run_tool, path, "Profit Ratio")
+    _remove(run_tool, path, "Profit Ratio")
 
-    assert reply.startswith("✅"), reply
     assert _columns(path) == [f"[{_DS}].[sum:Sales:qk]"]
 
 
@@ -171,9 +169,8 @@ def test_remove_by_name_removes_all_date_parts(
             + _filter("none:Region:nk")
         )
     )
-    reply = _remove(run_tool, path, "Order Date")
+    _remove(run_tool, path, "Order Date")
 
-    assert reply.startswith("✅"), reply
     assert _columns(path) == [f"[{_DS}].[none:Region:nk]"]
 
 
@@ -183,9 +180,8 @@ def test_remove_by_full_form_removes_only_that_one(
     path = write_twb(
         _twb(_filter("yr:Order Date:ok") + "\n" + _filter("mn:Order Date:ok"))
     )
-    reply = _remove(run_tool, path, "yr:Order Date:ok")
+    _remove(run_tool, path, "yr:Order Date:ok")
 
-    assert reply.startswith("✅"), reply
     assert _columns(path) == [f"[{_DS}].[mn:Order Date:ok]"]
 
 
@@ -195,9 +191,8 @@ def test_remove_by_fully_qualified_reference(
     path = write_twb(
         _twb(_filter("yr:Order Date:ok") + "\n" + _filter("mn:Order Date:ok"))
     )
-    reply = _remove(run_tool, path, f"[{_DS}].[yr:Order Date:ok]")
+    _remove(run_tool, path, f"[{_DS}].[yr:Order Date:ok]")
 
-    assert reply.startswith("✅"), reply
     assert _columns(path) == [f"[{_DS}].[mn:Order Date:ok]"]
 
 
@@ -207,9 +202,8 @@ def test_remove_by_name_removes_quick_table_calc_filter(
     path = write_twb(
         _twb(_filter("pcto:sum:Sales:qk") + "\n" + _filter("pcto:sum:Sales Target:qk"))
     )
-    reply = _remove(run_tool, path, "Sales")
+    _remove(run_tool, path, "Sales")
 
-    assert reply.startswith("✅"), reply
     assert _columns(path) == [f"[{_DS}].[pcto:sum:Sales Target:qk]"]
 
 
@@ -222,9 +216,8 @@ def test_remove_measure_names_filter(
             + _filter("none:Region:nk")
         )
     )
-    reply = _remove(run_tool, path, "Measure Names")
+    _remove(run_tool, path, "Measure Names")
 
-    assert reply.startswith("✅"), reply
     assert _columns(path) == [f"[{_DS}].[none:Region:nk]"]
 
 
@@ -232,14 +225,14 @@ def test_remove_measure_names_filter(
 
 
 @pytest.mark.parametrize(
-    ("range_type", "range_n", "first", "last", "future", "text"),
+    ("range_type", "range_n", "first", "last", "future"),
     [
-        ("last", 3, "-2", "0", "true", "last 3 months"),
-        ("lastn", 3, "-2", "0", "true", "last 3 months"),
-        ("next", 3, "1", "3", "true", "next 3 months"),
-        ("nextn", 3, "1", "3", "true", "next 3 months"),
-        ("current", None, "0", "0", "true", "current month"),
-        ("todate", None, "0", "0", "false", "month to date"),
+        ("last", 3, "-2", "0", "true"),
+        ("lastn", 3, "-2", "0", "true"),
+        ("next", 3, "1", "3", "true"),
+        ("nextn", 3, "1", "3", "true"),
+        ("current", None, "0", "0", "true"),
+        ("todate", None, "0", "0", "false"),
     ],
 )
 def test_relative_date_writes_offsets(
@@ -250,14 +243,10 @@ def test_relative_date_writes_offsets(
     first: str,
     last: str,
     future: str,
-    text: str,
 ) -> None:
     path = write_twb(_twb(""))
-    reply = _add_relative(run_tool, path, range_type=range_type, range_n=range_n)
+    _add_relative(run_tool, path, range_type=range_type, range_n=range_n)
 
-    assert reply.startswith(
-        f"✅ Added relative date filter on **Order Date**: **{text}**"
-    ), reply
     (filt,) = _view(path).findall("filter")
     assert filt.get("class") == "relative-date"
     assert filt.get("column") == f"[{_DS}].[none:Order Date:qk]"
@@ -310,9 +299,8 @@ def test_relative_date_honours_datasource_name(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     path = write_twb(_TWO_DS_TWB)
-    reply = _add_relative(run_tool, path, datasource_name="Second")
+    _add_relative(run_tool, path, datasource_name="Second")
 
-    assert reply.startswith("✅"), reply
     assert _columns(path) == ["[federated.b].[none:Order Date:qk]"]
 
 
@@ -323,8 +311,7 @@ def test_relative_date_replaces_none_filter_and_keeps_date_parts(
         _twb(_filter("none:Order Date:nk") + "\n" + _filter("yr:Order Date:ok"))
     )
     for _ in range(2):
-        reply = _add_relative(run_tool, path)
-        assert reply.startswith("✅"), reply
+        _add_relative(run_tool, path)
 
     columns = _columns(path)
     assert columns.count(f"[{_DS}].[yr:Order Date:ok]") == 1
@@ -336,9 +323,8 @@ def test_relative_date_goes_before_aggregation(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     path = write_twb(_twb("          <aggregation value='true' />"))
-    reply = _add_relative(run_tool, path)
+    _add_relative(run_tool, path)
 
-    assert reply.startswith("✅"), reply
     assert [child.tag for child in _view(path)] == [
         "datasources",
         "datasource-dependencies",
@@ -365,9 +351,8 @@ def test_add_replaces_filter_with_other_suffix(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     path = write_twb(_twb(_filter("none:Region:ok")))
-    reply = _add_region(run_tool, path)
+    _add_region(run_tool, path)
 
-    assert reply.startswith("✅"), reply
     assert _columns(path) == [f"[{_DS}].[none:Region:nk]"]
 
 
@@ -375,9 +360,8 @@ def test_add_goes_before_aggregation(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     path = write_twb(_twb("          <aggregation value='true' />"))
-    reply = _add_region(run_tool, path)
+    _add_region(run_tool, path)
 
-    assert reply.startswith("✅"), reply
     assert [child.tag for child in _view(path)] == [
         "datasources",
         "datasource-dependencies",
@@ -403,8 +387,7 @@ def test_add_adds_the_dependency_once(
 ) -> None:
     path = write_twb(_twb(""))
     for _ in range(2):
-        reply = add(run_tool, path)
-        assert reply.startswith("✅"), reply
+        add(run_tool, path)
 
     (deps,) = _view(path).findall("datasource-dependencies")
     assert [(e.tag, e.get("name")) for e in deps] == [
@@ -439,7 +422,7 @@ def test_add_quotes_string_members_only(
     members: list[str],
 ) -> None:
     path = write_twb(_twb(""))
-    reply = run_tool(
+    run_tool(
         fw.tableau_add_worksheet_filter,
         fw.AddWorksheetFilterInput,
         filepath=str(path),
@@ -449,7 +432,6 @@ def test_add_quotes_string_members_only(
         values=values,
     )
 
-    assert reply.startswith("✅"), reply
     written = [gf.get("member") for gf in _view(path).iter("groupfilter")]
     assert [m for m in written if m is not None] == members
 
@@ -581,6 +563,4 @@ def test_add_empty_inputs_count_as_not_given(
     args: dict[str, Any],
 ) -> None:
     path = write_twb(_twb(_filter("none:Region:ok")))
-    reply = _add(run_tool, path, **args)
-
-    assert reply.startswith("✅"), reply
+    _add(run_tool, path, **args)

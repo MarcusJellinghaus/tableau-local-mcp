@@ -7,8 +7,13 @@ from pydantic import BaseModel, Field
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.field_refs import _field_matcher
 from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.replies import _count, _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
-from tableau_local_mcp.worksheet_xml import _TABLE_ORDER, _add_dependencies
+from tableau_local_mcp.worksheet_xml import (
+    _TABLE_ORDER,
+    _add_dependencies,
+    _datasource_note,
+)
 from tableau_local_mcp.xml_helpers import (
     _field_info,
     _find_column_in_ds,
@@ -83,7 +88,8 @@ async def tableau_add_sort(params: AddSortInput) -> str:
     The new sort replaces every sort of the view on the same column.
 
     Returns:
-        Markdown confirmation.
+        One line: added or replaced, the field and the worksheet, plus the datasource
+        the tool picked among several.
 
     Raises:
         ToolFailure: If the inputs don't fit, or the worksheet or a field is not
@@ -134,7 +140,6 @@ async def tableau_add_sort(params: AddSortInput) -> str:
         sort_elem = etree.Element("natural-sort")
         sort_elem.set("column", qualified)
         sort_elem.set("direction", direction)
-        desc = f"natural {direction}"
 
     elif params.sort_type == "field":
         if not params.sort_by_field:
@@ -162,7 +167,6 @@ async def tableau_add_sort(params: AddSortInput) -> str:
         sort_elem.set("column", qualified)
         sort_elem.set("direction", direction)
         sort_elem.set("using", str(using["qualified_ref"]))
-        desc = f"by {params.sort_by_field} ({params.sort_aggregation}) {direction}"
 
     elif params.sort_type == "manual":
         if not params.manual_order:
@@ -175,7 +179,6 @@ async def tableau_add_sort(params: AddSortInput) -> str:
         for val in params.manual_order:
             bucket = etree.SubElement(dictionary, "bucket")
             bucket.text = f'"{val}"'
-        desc = f"manual order ({len(params.manual_order)} values) {direction}"
     else:
         raise ToolFailure(
             f"Unknown sort_type '{params.sort_type}'. "
@@ -186,19 +189,20 @@ async def tableau_add_sort(params: AddSortInput) -> str:
     if view is None:
         view = _insert_in_order(table, "view", _TABLE_ORDER)
     # Replace any existing sort on this column, whatever its form
+    replaced = False
     for existing in list(view):
         if existing.tag in _SORT_TAGS and existing.get("column") == qualified:
             view.remove(existing)
+            replaced = True
     _insert_after_last(view, sort_elem, _VIEW_PRECEDING)
     _add_dependencies(view, ds, infos)
 
     _store_workbook(params.filepath, tree)
 
-    return (
-        f"✅ Added sort to worksheet **{params.worksheet_name}**\n\n"
-        f"**Field:** {params.field_name}\n"
-        f"**Sort:** {desc}\n\n"
-        f"**Important:** Call `tableau_save_workbook` to persist this change."
+    verb = "Replaced" if replaced else "Added"
+    return _reply(
+        f"{verb} sort of '{params.field_name}' on '{params.worksheet_name}'.",
+        _datasource_note(root, params.datasource_name, ds),
     )
 
 
@@ -225,7 +229,7 @@ async def tableau_remove_sort(params: RemoveSortInput) -> str:
     table calculation are left alone.
 
     Returns:
-        Markdown confirmation.
+        One line: the number of removed sorts and the worksheet.
 
     Raises:
         ToolFailure: If the worksheet is not found or no sort matches; the message
@@ -263,7 +267,6 @@ async def tableau_remove_sort(params: RemoveSortInput) -> str:
             view.remove(shelf_sorts)
 
     _store_workbook(params.filepath, tree)
-    return (
-        f"✅ Removed {len(candidates)} sort(s) from **{params.worksheet_name}**\n\n"
-        f"**Important:** Call `tableau_save_workbook` to persist."
+    return _reply(
+        f"Removed {_count(len(candidates), 'sort')} from '{params.worksheet_name}'."
     )

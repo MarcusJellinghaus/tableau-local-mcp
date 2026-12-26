@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.dashboard_xml import _check_color
 from tableau_local_mcp.field_refs import _resolve_sheet_field
-from tableau_local_mcp.formula_text import _split_chain, _unbracket
+from tableau_local_mcp.formula_text import _short_ref
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.replies import _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
@@ -54,17 +54,6 @@ _AGG_PREFIX = {
     "median": "med",
     "none": "none",
 }
-
-
-def _short_ref(ref: str) -> str:
-    """Write a qualified column-instance ref without datasource and brackets.
-
-    Returns:
-        ``[federated.sales].[sum:Amount:qk]`` as ``sum:Amount:qk``; a ref that is no
-        chain of two names without its outer brackets.
-    """
-    split = _split_chain(ref)
-    return _unbracket(split[1] if split is not None else ref)
 
 
 def _find_worksheet(root: etree._Element, name: str) -> etree._Element:

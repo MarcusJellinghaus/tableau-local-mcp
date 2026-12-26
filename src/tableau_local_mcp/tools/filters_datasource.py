@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.field_refs import _field_matcher
 from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.replies import _count, _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.xml_helpers import _find_column_in_ds, _find_datasource
 from tableau_local_mcp.xml_order import _insert_in_ds_order
@@ -88,7 +89,8 @@ async def tableau_add_datasource_filter(params: AddDatasourceFilterInput) -> str
         params: Contains filepath, datasource_name, field_name, and filter criteria.
 
     Returns:
-        str: Confirmation with filter details.
+        One line: added or replaced, the field, and that the filter applies to all
+        worksheets of the datasource.
 
     Raises:
         ToolFailure: If the criteria are missing or don't fit, or the field is not
@@ -116,9 +118,11 @@ async def tableau_add_datasource_filter(params: AddDatasourceFilterInput) -> str
     field_ref = col.get("name", "")
 
     # A field has at most one datasource filter: the new one replaces the old
+    replaced = False
     for old in ds.findall("filter"):
         if old.get("column") == field_ref:
             ds.remove(old)
+            replaced = True
 
     filter_elem = _insert_in_ds_order(ds, "filter")
     values = params.include_values or params.exclude_values
@@ -126,12 +130,7 @@ async def tableau_add_datasource_filter(params: AddDatasourceFilterInput) -> str
     if values:
         filter_elem.set("class", "categorical")
         filter_elem.set("column", field_ref)
-        if params.include_values:
-            enumeration = "inclusive"
-            detail = f"Include: {', '.join(values)}"
-        else:
-            enumeration = "exclusive"
-            detail = f"Exclude: {', '.join(values)}"
+        enumeration = "inclusive" if params.include_values else "exclusive"
 
         groupfilter = etree.SubElement(filter_elem, "groupfilter")
         groupfilter.set("function", "union")
@@ -162,15 +161,11 @@ async def tableau_add_datasource_filter(params: AddDatasourceFilterInput) -> str
         if params.max_value:
             etree.SubElement(filter_elem, "max").text = params.max_value
 
-        detail = f"Range: {params.min_value or '...'} to {params.max_value or '...'}"
-
     _store_workbook(params.filepath, tree)
-    return (
-        f"Successfully added datasource filter to '{ds_caption}':\n\n"
-        f"- **Field:** {params.field_name}\n"
-        f"- **Filter:** {detail}\n\n"
-        f"This filter applies to ALL worksheets using this datasource.\n\n"
-        f"**Important:** Call `tableau_save_workbook` to persist."
+    verb = "Replaced" if replaced else "Added"
+    return _reply(
+        f"{verb} datasource filter on '{params.field_name}'; applies to all "
+        f"worksheets of '{ds_caption}'."
     )
 
 
@@ -195,14 +190,14 @@ async def tableau_remove_datasource_filter(params: RemoveDatasourceFilterInput) 
     """Remove datasource filters.
 
     Returns:
-        Markdown confirmation.
+        One line: the number of removed filters and the datasource.
 
     Raises:
         ToolFailure: If the datasource is not found or no filter matches; the
             message says why.
     """
     tree = _parse_workbook_for_edit(params.filepath)
-    ds, _ = _find_datasource(tree, params.datasource_name)
+    ds, ds_caption = _find_datasource(tree, params.datasource_name)
     matches = _field_matcher(tree.getroot(), ds, params.field_name or "", own_only=True)
 
     removed = 0
@@ -215,7 +210,6 @@ async def tableau_remove_datasource_filter(params: RemoveDatasourceFilterInput) 
         raise ToolFailure("No matching datasource filters found.")
 
     _store_workbook(params.filepath, tree)
-    return (
-        f"✅ Removed {removed} datasource filter(s)\n\n"
-        f"**Important:** Call `tableau_save_workbook` to persist."
+    return _reply(
+        f"Removed {_count(removed, 'datasource filter')} from '{ds_caption}'."
     )

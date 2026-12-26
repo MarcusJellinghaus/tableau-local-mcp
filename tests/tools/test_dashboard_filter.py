@@ -39,7 +39,6 @@ def _add_ws_filter(
         field_name=field,
         **filter_fields,
     )
-    assert reply.startswith("✅"), reply
     root = state.context.workbooks[_check_path(str(path))].getroot()
     filters = root.findall("./worksheets/worksheet/table/view/filter")
     assert filters, reply

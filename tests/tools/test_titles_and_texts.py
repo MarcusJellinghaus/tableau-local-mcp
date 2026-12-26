@@ -143,7 +143,7 @@ def test_layout_tree_hides_the_sheet_zone_not_the_filter_card(
     dashboard_workbook: Path, run_tool: RunTool, schema_errors: SchemaErrors
 ) -> None:
     path = dashboard_workbook
-    reply = run_tool(
+    run_tool(
         tableau_add_worksheet_filter,
         AddWorksheetFilterInput,
         filepath=str(path),
@@ -152,7 +152,6 @@ def test_layout_tree_hides_the_sheet_zone_not_the_filter_card(
         filter_type="categorical",
         mode="all",
     )
-    assert reply.startswith("✅"), reply
     _hide(path, run_tool)
 
     reply = run_tool(

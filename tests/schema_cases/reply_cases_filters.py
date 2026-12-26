@@ -1,0 +1,200 @@
+"""Reply cases of the worksheet filter, datasource filter and sort tools."""
+
+import re
+from typing import Any
+
+from schema_cases.reply_cases_worksheets import _with_targets
+from schema_cases.schema_case import Call, ReplyCase
+
+from tableau_local_mcp.tools import filters_datasource, filters_worksheet, sorts
+
+_REGION_FILTER: dict[str, Any] = {
+    "worksheet_name": "Sheet 1",
+    "field_name": "Region",
+    "values": ["East"],
+}
+
+_REGION_FILTER_CALL: Call = (
+    filters_worksheet.tableau_add_worksheet_filter,
+    filters_worksheet.AddWorksheetFilterInput,
+    _REGION_FILTER,
+)
+
+_AMOUNT_FILTER_CALL: Call = (
+    filters_worksheet.tableau_add_worksheet_filter,
+    filters_worksheet.AddWorksheetFilterInput,
+    {
+        "worksheet_name": "Sheet 1",
+        "field_name": "Amount",
+        "filter_type": "quantitative",
+        "mode": "min",
+        "min_value": "0",
+    },
+)
+
+_LAST_3_MONTHS: dict[str, Any] = {
+    "worksheet_name": "Sheet 1",
+    "field_name": "Order Date",
+    "period_type": "months",
+    "range_type": "last",
+    "range_n": 3,
+}
+
+_DATASOURCE_FILTER: dict[str, Any] = {
+    "field_name": "Region",
+    "include_values": ["East"],
+}
+
+_REGION_SORT: dict[str, Any] = {"worksheet_name": "Sheet 1", "field_name": "Region"}
+
+_REGION_SORT_CALL: Call = (sorts.tableau_add_sort, sorts.AddSortInput, _REGION_SORT)
+
+
+def _remove_filter_of_short_field(reply: str) -> Call:
+    """Return a call that removes the filter of the short field the reply names."""
+    match = re.search(r"\bfilter (\w+:[^:\s]+:\w+) on\b", reply)
+    assert match, reply
+    return (
+        filters_worksheet.tableau_remove_worksheet_filter,
+        filters_worksheet.RemoveWorksheetFilterInput,
+        {"worksheet_name": "Sheet 1", "field_name": match[1]},
+    )
+
+
+REPLY_CASES_FILTERS = [
+    ReplyCase(
+        "add_worksheet_filter-added_short_field",
+        *_REGION_FILTER_CALL,
+        expect=("Added filter none:Region:nk on 'Sheet 1'.",),
+        absent=("federated", "East", "saved"),
+        then=_remove_filter_of_short_field,
+    ),
+    ReplyCase(
+        "add_worksheet_filter-replaced",
+        filters_worksheet.tableau_add_worksheet_filter,
+        filters_worksheet.AddWorksheetFilterInput,
+        {**_REGION_FILTER, "values": ["West"]},
+        setup=(_REGION_FILTER_CALL,),
+        expect=("Replaced filter none:Region:nk on 'Sheet 1'.",),
+    ),
+    ReplyCase(
+        "remove_worksheet_filter-count",
+        filters_worksheet.tableau_remove_worksheet_filter,
+        filters_worksheet.RemoveWorksheetFilterInput,
+        {"worksheet_name": "Sheet 1"},
+        setup=(_REGION_FILTER_CALL, _AMOUNT_FILTER_CALL),
+        expect=("Removed 2 filters from 'Sheet 1'.",),
+    ),
+    ReplyCase(
+        "add_relative_date_filter-added",
+        filters_worksheet.tableau_add_relative_date_filter,
+        filters_worksheet.AddRelativeDateFilterInput,
+        _LAST_3_MONTHS,
+        expect=("Added relative date filter of 'Order Date' on 'Sheet 1'.",),
+        absent=("months", "Datasource:", "saved"),
+    ),
+    ReplyCase(
+        "add_relative_date_filter-replaced",
+        filters_worksheet.tableau_add_relative_date_filter,
+        filters_worksheet.AddRelativeDateFilterInput,
+        {**_LAST_3_MONTHS, "range_n": 6},
+        setup=(
+            (
+                filters_worksheet.tableau_add_relative_date_filter,
+                filters_worksheet.AddRelativeDateFilterInput,
+                _LAST_3_MONTHS,
+            ),
+        ),
+        expect=("Replaced relative date filter of 'Order Date' on 'Sheet 1'.",),
+    ),
+    ReplyCase(
+        "add_relative_date_filter-datasource_note",
+        filters_worksheet.tableau_add_relative_date_filter,
+        filters_worksheet.AddRelativeDateFilterInput,
+        _LAST_3_MONTHS,
+        prepare=_with_targets,
+        expect=(
+            "Added relative date filter of 'Order Date' on 'Sheet 1'."
+            " Datasource: 'Sales'.",
+        ),
+    ),
+    ReplyCase(
+        "add_datasource_filter-all_worksheets",
+        filters_datasource.tableau_add_datasource_filter,
+        filters_datasource.AddDatasourceFilterInput,
+        _DATASOURCE_FILTER,
+        expect=(
+            "Added datasource filter on 'Region'; applies to all worksheets of"
+            " 'Sales'.",
+        ),
+        absent=("East", "saved"),
+    ),
+    ReplyCase(
+        "add_datasource_filter-replaced",
+        filters_datasource.tableau_add_datasource_filter,
+        filters_datasource.AddDatasourceFilterInput,
+        {**_DATASOURCE_FILTER, "include_values": ["West"]},
+        setup=(
+            (
+                filters_datasource.tableau_add_datasource_filter,
+                filters_datasource.AddDatasourceFilterInput,
+                _DATASOURCE_FILTER,
+            ),
+        ),
+        expect=(
+            "Replaced datasource filter on 'Region'; applies to all worksheets of"
+            " 'Sales'.",
+        ),
+    ),
+    ReplyCase(
+        "remove_datasource_filter-count",
+        filters_datasource.tableau_remove_datasource_filter,
+        filters_datasource.RemoveDatasourceFilterInput,
+        {},
+        setup=(
+            (
+                filters_datasource.tableau_add_datasource_filter,
+                filters_datasource.AddDatasourceFilterInput,
+                _DATASOURCE_FILTER,
+            ),
+        ),
+        expect=("Removed 1 datasource filter from 'Sales'.",),
+    ),
+    ReplyCase(
+        "add_sort-added",
+        *_REGION_SORT_CALL,
+        expect=("Added sort of 'Region' on 'Sheet 1'.",),
+        absent=("DESC", "natural", "Datasource:", "saved"),
+    ),
+    ReplyCase(
+        "add_sort-replaced",
+        sorts.tableau_add_sort,
+        sorts.AddSortInput,
+        {**_REGION_SORT, "direction": "ASC"},
+        setup=(_REGION_SORT_CALL,),
+        expect=("Replaced sort of 'Region' on 'Sheet 1'.",),
+    ),
+    ReplyCase(
+        "add_sort-datasource_note",
+        *_REGION_SORT_CALL,
+        prepare=_with_targets,
+        expect=("Added sort of 'Region' on 'Sheet 1'. Datasource: 'Sales'.",),
+    ),
+    ReplyCase(
+        "add_sort-datasource_given",
+        sorts.tableau_add_sort,
+        sorts.AddSortInput,
+        {**_REGION_SORT, "datasource_name": "Sales"},
+        prepare=_with_targets,
+        expect=("Added sort of 'Region' on 'Sheet 1'.",),
+        absent=("Datasource:",),
+    ),
+    ReplyCase(
+        "remove_sort-count",
+        sorts.tableau_remove_sort,
+        sorts.RemoveSortInput,
+        {"worksheet_name": "Sheet 1"},
+        setup=(_REGION_SORT_CALL,),
+        expect=("Removed 1 sort from 'Sheet 1'.",),
+    ),
+]

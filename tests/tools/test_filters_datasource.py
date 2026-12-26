@@ -71,7 +71,7 @@ def test_add_uses_internal_name_of_captioned_field(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     path = write_twb(_TWB)
-    reply = run_tool(
+    run_tool(
         fd.tableau_add_datasource_filter,
         fd.AddDatasourceFilterInput,
         filepath=str(path),
@@ -79,7 +79,6 @@ def test_add_uses_internal_name_of_captioned_field(
         include_values=["1"],
     )
 
-    assert reply.startswith("Successfully added datasource filter"), reply
     filters = _ds(path).findall("filter")
     assert [f.get("column") for f in filters] == ["[Amount_1]"]
 
@@ -107,14 +106,13 @@ def test_add_twice_on_same_field_keeps_one_filter(
 ) -> None:
     path = write_twb(_TWB)
     for values in (["East"], ["West"]):
-        reply = run_tool(
+        run_tool(
             fd.tableau_add_datasource_filter,
             fd.AddDatasourceFilterInput,
             filepath=str(path),
             field_name="Region",
             include_values=values,
         )
-        assert reply.startswith("Successfully added datasource filter"), reply
 
     filters = _ds(path).findall("filter")
     assert len(filters) == 1
@@ -127,7 +125,7 @@ def test_add_range_writes_min_and_max_children(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     path = write_twb(_TWB)
-    reply = run_tool(
+    run_tool(
         fd.tableau_add_datasource_filter,
         fd.AddDatasourceFilterInput,
         filepath=str(path),
@@ -136,7 +134,6 @@ def test_add_range_writes_min_and_max_children(
         max_value="9",
     )
 
-    assert reply.startswith("Successfully added datasource filter"), reply
     (filt,) = _ds(path).findall("filter")
     assert filt.get("min") is None
     assert filt.get("max") is None
@@ -197,7 +194,7 @@ def test_add_empty_criteria_count_as_not_given(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     path = write_twb(_TWB)
-    reply = run_tool(
+    run_tool(
         fd.tableau_add_datasource_filter,
         fd.AddDatasourceFilterInput,
         filepath=str(path),
@@ -207,7 +204,6 @@ def test_add_empty_criteria_count_as_not_given(
         min_value="",
     )
 
-    assert reply.startswith("Successfully added datasource filter"), reply
     (filt,) = _ds(path).findall("filter")
     assert filt.get("class") == "categorical"
     (outer,) = filt.findall("groupfilter")
@@ -244,7 +240,7 @@ def test_remove_by_field_does_not_touch_similar_names(
         field_name="Sales",
     )
 
-    assert reply.startswith("✅ Removed 1 datasource filter(s)"), reply
+    assert reply.startswith("Removed 1 datasource filter from"), reply
     columns = [f.get("column") for f in _ds(path).findall("filter")]
     assert columns == ["[Sales Target]", "[Calculation_1]"]
 
@@ -260,7 +256,7 @@ def test_remove_by_caption_of_calculated_field(
         field_name="Profit Ratio",
     )
 
-    assert reply.startswith("✅ Removed 1 datasource filter(s)"), reply
+    assert reply.startswith("Removed 1 datasource filter from"), reply
     columns = [f.get("column") for f in _ds(path).findall("filter")]
     assert columns == ["[Sales]", "[Sales Target]"]
 
