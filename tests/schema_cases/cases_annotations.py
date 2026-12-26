@@ -165,6 +165,37 @@ CASES = [
         prepare=_subtotals_and_mark_labels_in_sheet_1,
     ),
     Case(
+        "add_totals-row",
+        annotations.tableau_add_totals,
+        annotations.AddTotalsInput,
+        {"worksheet_name": "Sheet 1", "row_totals": True},
+        xpath="//worksheet[@name='Sheet 1']/table/cols[@total='true']",
+    ),
+    Case(
+        "add_totals-col",
+        annotations.tableau_add_totals,
+        annotations.AddTotalsInput,
+        {"worksheet_name": "Sheet 1", "col_totals": True},
+        xpath="//worksheet[@name='Sheet 1']/table/rows[@total='true']",
+    ),
+    Case(
+        "add_totals-both_false",
+        annotations.tableau_add_totals,
+        annotations.AddTotalsInput,
+        {"worksheet_name": "Sheet 1"},
+        xpath=(
+            "//worksheet[@name='Sheet 1']/table[rows][cols]"
+            "[not(rows/@total)][not(cols/@total)][not(subtotals)]"
+        ),
+        setup=(
+            (
+                annotations.tableau_add_totals,
+                annotations.AddTotalsInput,
+                {"worksheet_name": "Sheet 1", "row_totals": True, "col_totals": True},
+            ),
+        ),
+    ),
+    Case(
         "remove_annotation-only",
         annotations.tableau_remove_annotation,
         annotations.RemoveAnnotationInput,

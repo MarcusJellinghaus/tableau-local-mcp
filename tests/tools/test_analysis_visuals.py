@@ -10,6 +10,7 @@ from tableau_local_mcp.tools.analysis_visuals import (
     AnalyzeVisualsInput,
     tableau_analyze_visuals,
 )
+from tableau_local_mcp.tools.annotations import AddTotalsInput, tableau_add_totals
 from tableau_local_mcp.tools.dashboard_layout import (
     AddDashboardObjectInput,
     tableau_add_dashboard_object,
@@ -183,6 +184,30 @@ def test_combo_chart_is_a_dual_axis(
 
     assert "**Dual Axis Detected**" in reply, reply
     assert "Multiple panes" not in reply
+
+
+def test_reports_both_grand_totals(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    path = write_twb(BASE_TWB)
+    reply = run_tool(
+        tableau_add_totals,
+        AddTotalsInput,
+        filepath=str(path),
+        worksheet_name="Sheet 1",
+        row_totals=True,
+        col_totals=True,
+    )
+    assert not reply.startswith("Error"), reply
+
+    reply = run_tool(
+        tableau_analyze_visuals,
+        AnalyzeVisualsInput,
+        filepath=str(path),
+        worksheet_name="Sheet 1",
+    )
+
+    assert "**Totals:** Grand Total (Row), Grand Total (Column)" in reply, reply
 
 
 def test_two_panes_without_fold_are_separate_axes(

@@ -468,11 +468,11 @@ class AddTotalsInput(BaseModel):
     ),
 )
 async def tableau_add_totals(params: AddTotalsInput) -> str:
-    """Safely inject Grand Totals into a worksheet's layout schema.
+    """Set or clear the grand totals of a worksheet.
 
-    This command parses the DTD order required by Tableau for the
-    <table> block and injects <subtotals> and <grand-total> elements
-    to ensure the XML does not become corrupt.
+    Sets the ``total`` attribute of the Columns shelf (row totals) and of the Rows
+    shelf (column totals); an option that is False removes its attribute. A missing
+    shelf is created at its place in the table only to set a total.
 
     Returns:
         Markdown summary of the row and column totals, or a one-line error message.
@@ -493,19 +493,21 @@ async def tableau_add_totals(params: AddTotalsInput) -> str:
         if table is None:
             return f"Error: Worksheet '{params.worksheet_name}' has no <table> object."
 
-        # Add <subtotals> block if one doesn't exist
-        subtotals = table.find("subtotals")
-        if subtotals is None:
-            subtotals = _insert_in_order(table, "subtotals", _TABLE_ORDER)
+        removed = False
+        for tag, on in (("cols", params.row_totals), ("rows", params.col_totals)):
+            shelf = table.find(tag)
+            if shelf is None:
+                if not on:
+                    continue
+                shelf = _insert_in_order(table, tag, _TABLE_ORDER)
+            if on:
+                shelf.set("total", "true")
+            elif shelf.get("total") is not None:
+                del shelf.attrib["total"]
+                removed = True
 
-        # Clean current grand totals first to avoid duplicates
-        for gt in subtotals.findall("grand-total"):
-            subtotals.remove(gt)
-
-        if params.row_totals:
-            etree.SubElement(subtotals, "grand-total", row="true")
-        if params.col_totals:
-            etree.SubElement(subtotals, "grand-total", col="true")
+        if not (params.row_totals or params.col_totals or removed):
+            return f"No grand totals to remove on '{params.worksheet_name}'."
 
         _store_workbook(params.filepath, tree)
         return (

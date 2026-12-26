@@ -42,13 +42,11 @@ def _analyze_worksheet(ws: etree._Element) -> dict[str, Any]:
     totals = []
     if table.find(".//subtotals") is not None:
         totals.append("Subtotals")
-    for gt in table.findall("grand-total"):
-        gt_type = []
-        if gt.get("row") == "true":
-            gt_type.append("Row")
-        if gt.get("col") == "true":
-            gt_type.append("Column")
-        totals.append(f"Grand Total ({', '.join(gt_type)})")
+    # Row totals are the Columns shelf's total attribute, column totals the Rows shelf's.
+    for tag, kind in (("cols", "Row"), ("rows", "Column")):
+        shelf = table.find(tag)
+        if shelf is not None and shelf.get("total") == "true":
+            totals.append(f"Grand Total ({kind})")
     if totals:
         info["totals"] = totals
 

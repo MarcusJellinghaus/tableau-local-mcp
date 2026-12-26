@@ -1,4 +1,4 @@
-"""Reference lines and annotations: schema-valid, with unique ids, or an error and no change."""
+"""Reference lines, annotations, totals: schema-valid, unique ids, or an error and no change."""
 
 import asyncio
 from collections.abc import Callable
@@ -12,9 +12,11 @@ from tableau_local_mcp import state
 from tableau_local_mcp.tools.annotations import (
     AddAnnotationInput,
     AddReferenceLineInput,
+    AddTotalsInput,
     RemoveReferenceLineInput,
     tableau_add_annotation,
     tableau_add_reference_line,
+    tableau_add_totals,
     tableau_remove_reference_line,
 )
 from tableau_local_mcp.workbook_io import _check_path
@@ -304,3 +306,31 @@ def test_point_annotation_error_names_area(workbook: Path) -> None:
         "Error: Annotation type 'point' needs a target mark, which this tool can't "
         "set; use 'area'."
     )
+
+
+def _totals(path: Path, **kwargs: Any) -> str:
+    params = AddTotalsInput.model_validate(
+        {"filepath": str(path), "worksheet_name": "Sheet 1", **kwargs}
+    )
+    reply: str = asyncio.run(tableau_add_totals(params))
+    return reply
+
+
+def test_both_totals_false_leaves_no_subtotals(workbook: Path) -> None:
+    assert not _totals(workbook, row_totals=True, col_totals=True).startswith("Error")
+    reply = _totals(workbook)
+    assert reply.startswith("Successfully added Grand Totals"), reply
+    table = _table(workbook)
+    assert table.find("subtotals") is None
+    for tag in ("rows", "cols"):
+        shelf = table.find(tag)
+        assert shelf is not None
+        assert shelf.get("total") is None
+
+
+def test_both_totals_false_without_totals_changes_nothing(workbook: Path) -> None:
+    _totals(workbook, row_totals=True)
+    _totals(workbook)
+    before = _dump(workbook)
+    assert _totals(workbook) == "No grand totals to remove on 'Sheet 1'."
+    assert _dump(workbook) == before
