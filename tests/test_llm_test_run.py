@@ -72,7 +72,7 @@ def test_refusals() -> None:
 
 
 def test_select(plan: dict[str, Case]) -> None:
-    cases, refused = select(plan, ["WS-01", "READ-02", "CLEAR-01"], core=False)
+    cases, refused = select(plan, ["WS-03", "READ-02", "CLEAR-01"], core=False)
     assert [case.id for case in cases] == ["CLEAR-01"]
     assert len(refused) == 2
     with pytest.raises(ValueError, match="NONE-01"):

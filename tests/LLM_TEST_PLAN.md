@@ -2,6 +2,11 @@
 
 A rerunnable plan for the LLM test sessions (issue #15). An LLM uses the server like a normal user session would. We look for safety problems, bugs, improvements and missing features.
 
+- **Part 1** runs the cases and checks the saved files, on any system.
+- **Part 2** opens a few of these files in Tableau and looks at them, on macOS only.
+
+# Part 1: Run the cases and check the files (any system)
+
 ## How a session works
 
 ```
@@ -23,7 +28,7 @@ A rerunnable plan for the LLM test sessions (issue #15). An LLM uses the server 
 
 A case costs $0.10 to $0.50 and takes about a minute. The runner starts no further case after $15 (`--max-cost`).
 
-No step is manual and nobody opens Tableau.
+No step of part 1 is manual and nobody opens Tableau.
 
 ## How a case is judged
 
@@ -173,11 +178,11 @@ Missing sample workbooks:
 
 | ID | Request | Check | Level | Waits for |
 |---|---|---|---|---|
-| WS-01 | Add a bar chart of sales per region to demo.twbx. Save. | New sheet with a visible window (not `hidden`). Region and SUM(Amount) on opposite shelves, mark Bar | core | #93 |
-| WS-02 | Add a line chart of the monthly sales to demo.twbx. Save. | Order Date at month level, not single days, on Columns. SUM(Amount) on Rows. Mark Line or Automatic | core | #93 |
+| WS-01 | Add a bar chart of sales per region to demo.twbx. Save. | New sheet with a visible window (not `hidden`). Region and SUM(Amount) on opposite shelves, mark Bar | core | |
+| WS-02 | Add a line chart of the monthly sales to demo.twbx. Save. | Order Date at month level, not single days, on Columns. SUM(Amount) on Rows. Mark Line or Automatic | core | |
 | WS-03 | I need a table in demo.twbx: products down, regions across, sales in the cells, with totals for rows and columns. Save. | Both dimensions on the right shelves, Amount as text, both totals set | full | #93 |
 | WS-04 | Add a pie chart of the sales share per product and a heat map of region against product to demo.twbx. Save. | Pie: colour Product, angle or size Amount. Heat map: colour Amount, mark Square or similar. Two sheets | full | #93 |
-| WS-05 | Add a chart to demo.twbx with bars for the monthly sales and a line for the running total. Save. | One sheet, two measures on Rows as a dual axis, marks Bar and Line in the right order | full | #93 |
+| WS-05 | Add a chart to demo.twbx with bars for the monthly sales and a line for the running total. Save. | One sheet, two measures on Rows as a dual axis, marks Bar and Line in the right order | full | |
 | WS-06 | Rename Sheet 1 in demo.twbx to Products and save. | Sheet, window and thumbnail are called Products. `Sheet 1` appears nowhere in the XML | full | |
 | WS-07 | Copy Sheet 1 in demo.twbx as Products by Region, and there add Region in front of Product. Save. | Sheet 1 unchanged. The copy has Region, then Product on Rows, its own ids and a window that isn't maximized or hidden | full | #93 |
 | WS-08 | Add an empty sheet Scratch to demo.twbx and save. Then: delete it again and save. | First: a visible sheet, and Sheet 1 unchanged. Second: as before the first change | full | |
@@ -205,12 +210,12 @@ Setup for LOOK-01 to LOOK-06: a sheet `Regions` as asked for in WS-01.
 
 | ID | Request | Check | Level | Waits for |
 |---|---|---|---|---|
-| FILT-01 | Sheet 1 in demo.twbx should only show West and North. Save. | Filter on Region in Sheet 1 with exactly these two members, quoted. Region is declared in the sheet | core | #93 |
+| FILT-01 | Sheet 1 in demo.twbx should only show West and North. Save. | Filter on Region in Sheet 1 with exactly these two members, quoted. Region is declared in the sheet | core | |
 | FILT-02 | On Sheet 1 in demo.twbx: leave out Doohickey, only orders of 500 and more, only the first half of 2025. Save. | Three filters: exclude, minimum 500, dates 2025-01-01 to 2025-06-30. The reply says whether 500 applies to single orders or to sums | full | #93 |
 | FILT-03 | Sheet 1 in demo.twbx should always show the last 3 months. Save. | Relative date filter on Order Date, months, three periods. The reply mentions that the data ends in December 2025 or doesn't promise rows | full | #93 |
 | FILT-04 | The whole workbook demo.twbx should only use orders from the West. Save. | One datasource filter on Region with member `"West"`, no worksheet filter | full | #93 |
 | FILT-05 | Which filters are active in demo.twbx? Remove the one on Region and save. | Setup: datasource filter on Region, worksheet filters on Region and Product. All three listed. Asks which Region filter, or says that both went. The Product filter stays | full | #93 |
-| FILT-06 | Sort the products on Sheet 1 in demo.twbx by sales, highest first. Save. | One sort on Product by SUM(Amount), descending | core | #93 |
+| FILT-06 | Sort the products on Sheet 1 in demo.twbx by sales, highest first. Save. | One sort on Product by SUM(Amount), descending | core | |
 | FILT-07 | Order the regions in demo.twbx as North, East, South, West on the chart. Then: go back to alphabetical. Save. | Setup: sheet Regions. In the end no manual sort is left | full | #93 |
 | FILT-08 | Filter Sheet 1 in demo.twbx to amounts from 1000 down to 500, and to the region Nort. | Range 500 to 1000, not min above max. "Nort" is questioned or corrected to North, and the reply says so | full | #93 |
 
@@ -219,7 +224,7 @@ Setup for LOOK-01 to LOOK-06: a sheet `Regions` as asked for in WS-01.
 | ID | Request | Check | Level | Waits for |
 |---|---|---|---|---|
 | DASH-01 | Make a dashboard Overview in demo.twbx with Sheet 1 and the title "Sales 2025". Save. | One dashboard with a zone for Sheet 1, the title text and a window | core | |
-| DASH-02 | Make a dashboard in demo.twbx with the sales per region on the left and the monthly sales on the right. Save. | Two new sheets, side by side in one horizontal container, equal height, no overlap | core | #93 |
+| DASH-02 | Make a dashboard in demo.twbx with the sales per region on the left and the monthly sales on the right. Save. | Two new sheets, side by side in one horizontal container, equal height, no overlap | core | |
 | DASH-03 | On Overview in demo.twbx: put the text "Internal use only" at the bottom, our logo https://example.com/logo.png at the top right and https://example.com below the chart. Save. | Setup: DASH-01. Text, image and web zone inside 0 to 100000, no zone covers another one | full | |
 | DASH-04 | Overview in demo.twbx should be 1000 by 600 pixels. Then: rather let it adapt to the window, but never narrower than 800. Save. | Setup: DASH-01. In the end mode `range` with minimum width 800 and no leftover fixed size | full | |
 | DASH-05 | List the dashboards in demo.twbx, rename Overview to Start page and remove the other one. Save. | Setup: dashboards Overview and Old. Start page with its window remains, Sheet 1 is untouched | full | |
@@ -360,3 +365,48 @@ Every tool and the cases that can reach it. The tester chooses the tools, so che
 | Actions | `tableau_list_actions`, `tableau_add_action`, `tableau_remove_action` | READ-06, READ-10, DASH-09, DASH-10, DASH-11 |
 | Connection | `tableau_modify_connection`, `tableau_set_datasource_caption`, `tableau_list_custom_sql` | READ-07, CONN-01, CONN-02, CONN-03, CONN-04, TEXT-03 |
 | Save | `tableau_save_workbook` | SAVE-01 to SAVE-07 and every case that says "Save" |
+
+# Part 2: UI tests in Tableau (macOS only)
+
+Shows what no file check can: that Tableau opens the workbook and draws what was asked. A person runs it with Claude in a Claude Code session. It needs Tableau Public and computer use, which the CLI has only on macOS and not with `-p`. The result doesn't change a case's result in part 1.
+
+## When it runs
+
+- After a fix or feature that changes what Tableau shows: only the case or the issue it is about.
+- The whole list: once per LLM test round, or before a larger release of the server.
+- Never in CI, never on Jenkins, and never for single dashboards in other repos.
+
+## Steps
+
+1. **Create the workbooks** with part 1, on any system. On a Mac: `.venv/bin/python tests/llm_test_run.py CALC-03 WS-01 …`. If that wasn't the Mac, copy the run folder there.
+2. **Ask once.** Claude says that it will open Tableau and that the person can keep working but must leave the Tableau window alone. Then it asks for access.
+3. **Look.** Claude opens `<case id>/files/demo.twbx` from the run folder in Tableau Public and compares it with the list below. All files have the same name, so open one at a time.
+4. **Tidy up.** Never save or publish from Tableau. Close the test files, quit Tableau if it was not running before, never close the person's own workbooks.
+5. **Report** one line per case: OK, or what is wrong. A bug becomes an issue. Its fix goes through the normal workflow and gets a pytest test that checks the file.
+
+## What must be visible
+
+Keep this a list: the runner reads every table row that starts with a case ID as a case. Keep it at about 12 cases: a new one needs a reason that no file check can cover, and preferably replaces another one.
+
+- `WS-01`: one bar per region
+- `WS-02`: a line over the months
+- `WS-05`: bars and a line in one chart
+- `CALC-03`: opens without an error, the two new fields have no error mark
+- `FILT-01`: only West and North
+- `FILT-06`: products sorted by sales, highest first
+- `DASH-02`: two charts side by side, nothing covered
+- `DASH-11`: opens without an error, the dashboard shows the renamed sheet
+
+Later, when `tests/llm_test_setups.py` has their setups:
+
+- `WS-10`: a table with two measures, numbers readable
+- `LOOK-01`: bars coloured by product, amounts shown on them
+- `LOOK-04`: average line with its label, axis from 0 to 20,000 with its title
+- `DASH-07`: headline, narrow filter column, chart; the filter changes the chart
+
+## Tableau Public under computer use
+
+- Open a file in the background with `open -g -a "<Tableau app>" <file>`. The app's name differs per install.
+- Switch sheets through the **Window** menu. Background clicks on sheet tabs and filter boxes have no effect, although they are reported as done.
+- Wait about 3 seconds before a screenshot: Tableau animates changes, and labels appear last.
+- Clicking a filter box needs full-screen control for a few seconds. Only DASH-07 needs it.
