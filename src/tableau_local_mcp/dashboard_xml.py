@@ -1,6 +1,7 @@
 """Dashboard lookups and zone and size helpers shared by the dashboard tools."""
 
 import re
+from collections.abc import Iterable
 
 from lxml import etree
 
@@ -75,6 +76,69 @@ def _add_zone(
     for key, value in attrs.items():
         zone.set(key, value)
     return zone
+
+
+_ZONE_MAX = 100_000
+
+
+def _check_zone(
+    x: int | None, y: int | None, w: int | None, h: int | None, prefix: str = ""
+) -> None:
+    """Check zone values: x and y 0 to 100000, w and h 1 to 100000; None is skipped.
+
+    The message names the value ``prefix`` + letter, so each caller reports its own
+    parameter name (``w``, ``add_ws_w``, ``worksheets[1].w``).
+
+    Raises:
+        ValueError: For the first value outside its range.
+    """
+    for letter, value, low in (("x", x, 0), ("y", y, 0), ("w", w, 1), ("h", h, 1)):
+        if value is not None and not low <= value <= _ZONE_MAX:
+            raise ValueError(
+                f"{prefix}{letter} is {value}; it must be {low} to {_ZONE_MAX}."
+            )
+
+
+_DASHBOARD_SIZE_MAX = 2_147_483_647
+
+
+def _check_dashboard_size(name: str, value: int | None) -> None:
+    """Check a dashboard width, height or range bound: 1 to 2147483647; skip None.
+
+    Raises:
+        ValueError: If ``value`` is outside the range; the message names ``name``.
+    """
+    if value is not None and not 1 <= value <= _DASHBOARD_SIZE_MAX:
+        raise ValueError(f"{name} is {value}; it must be 1 to {_DASHBOARD_SIZE_MAX}.")
+
+
+def _edge_notes(zones: Iterable[etree._Element]) -> str:
+    """Describe the zones that reach over the right or bottom edge of the dashboard.
+
+    A zone whose x, y, w or h is missing or not a digit string gets no note.
+
+    Returns:
+        One line per zone whose x + w or y + h is above 100000, followed by a blank
+        line; "" when no zone reaches over an edge.
+    """
+    lines = []
+    for zone in zones:
+        values = [zone.get(k, "") for k in "xywh"]
+        if not all(v.isdigit() for v in values):
+            continue
+        x, y, w, h = (int(v) for v in values)
+        parts = []
+        if x + w > _ZONE_MAX:
+            parts.append(f"right edge (x + w = {x + w} > {_ZONE_MAX})")
+        if y + h > _ZONE_MAX:
+            parts.append(f"bottom edge (y + h = {y + h} > {_ZONE_MAX})")
+        if parts:
+            lines.append(
+                f"Zone {zone.get('id')} reaches over the "
+                + " and the ".join(parts)
+                + "."
+            )
+    return "\n".join(lines) + "\n\n" if lines else ""
 
 
 def _fixed_dimension(size: etree._Element, dim: str) -> int | None:

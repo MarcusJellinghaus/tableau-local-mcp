@@ -1,8 +1,20 @@
-"""Shared text helpers of dashboard_xml: the one hex colour check."""
+"""Shared helpers of dashboard_xml: the hex colour check and the size check."""
 
 import pytest
 
-from tableau_local_mcp.dashboard_xml import _check_color
+from tableau_local_mcp.dashboard_xml import _check_color, _check_dashboard_size
+
+
+@pytest.mark.parametrize("value", [None, 1, 2147483647])
+def test_dashboard_size_none_and_limits_pass(value: int | None) -> None:
+    _check_dashboard_size("width", value)
+
+
+@pytest.mark.parametrize("value", [0, 2147483648])
+def test_dashboard_size_outside_the_range_fails(value: int) -> None:
+    with pytest.raises(ValueError) as info:
+        _check_dashboard_size("width", value)
+    assert str(info.value) == f"width is {value}; it must be 1 to 2147483647."
 
 
 @pytest.mark.parametrize("value", ["#FF0000", "#ff00aa"])

@@ -26,7 +26,8 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 - `hyper_engine.py`: the Hyper process and `.hyper` extract paths
 - `xml_helpers.py`: shared XML lookups, the field matcher `_ref_matches_field`, `_insert_in_ds_order`
   and `_insert_after_last`
-- `dashboard_xml.py`: dashboard lookups and zone, size, title and filter helpers
+- `dashboard_xml.py`: dashboard lookups and zone, size, title and filter helpers, and the range
+  checks for sizes and zones
 - `action_xml.py`: building workbook actions and reading what they refer to
 - `action_describe.py`: what an action does (type, activation, sheets, URL, field mappings), for
   the listing tools
