@@ -166,9 +166,7 @@ async def tableau_modify_worksheet(params: ModifyWorksheetInput) -> str:
     name = params.worksheet_name
     # Checked before any change, so a refused call changes nothing
     if params.hidden and not _other_visible_tab(root, name):
-        raise ToolFailure(
-            f"Hiding '{name}' would leave no visible sheet or dashboard."
-        )
+        raise ToolFailure(f"Hiding '{name}' would leave no visible sheet or dashboard.")
 
     changes = []
 
