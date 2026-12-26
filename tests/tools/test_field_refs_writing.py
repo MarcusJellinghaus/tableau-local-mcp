@@ -502,6 +502,31 @@ def test_field_sort_by_name_with_bracket(tmp_path: Path) -> None:
     assert "[sum:Size [cm]]:qk]" in _instances(_sheet(_cached(path), "Sheet 1"))
 
 
+def test_sort_takes_the_caption_before_another_fields_internal_name(
+    tmp_path: Path,
+) -> None:
+    """``Cost`` is the caption of [Calculation_9]; [Cost] listed first must not win."""
+    path = _workbook(tmp_path, "wb")
+    tree = etree.parse(str(path))
+    ds = tree.find("datasources/datasource[@name='federated.a']")
+    assert ds is not None
+    cost = ds.find("column[@name='[Cost]']")
+    calc = ds.find("column[@name='[Calculation_9]']")
+    assert cost is not None
+    assert calc is not None
+    calc.addprevious(cost)
+    tree.write(str(path), encoding="utf-8", xml_declaration=True)
+
+    _add_sort(path, field_name="Cost", sort_type="natural")
+    _run(_CASES["create-rows"], path, "Cost")
+
+    sort = _sheet_1_view(path).find("natural-sort")
+    assert sort is not None
+    assert sort.get("column") == "[federated.a].[usr:Calculation_9:qk]"
+    assert sort.get("column") == _rows(_sheet(_cached(path), "New"))
+    assert "[usr:Calculation_9:qk]" in _instances(_sheet(_cached(path), "Sheet 1"))
+
+
 def test_relative_date_filter_on_name_with_bracket(tmp_path: Path) -> None:
     path = _workbook(tmp_path, "wb")
     _add_relative_date_filter(path, "Due [x]")

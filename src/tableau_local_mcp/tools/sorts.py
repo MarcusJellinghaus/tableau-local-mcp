@@ -13,6 +13,7 @@ from tableau_local_mcp.xml_helpers import (
     _field_info,
     _find_column_in_ds,
     _find_ws_datasource,
+    _resolve_field_full,
 )
 from tableau_local_mcp.xml_order import (
     _SORT_TAGS,
@@ -110,8 +111,12 @@ async def tableau_add_sort(params: AddSortInput) -> str:
         )
 
     # The field's ref as the shelves write it (usr: for a calculated measure,
-    # :ok for an ordinal field), so the sort applies to the field on the shelf
-    info = _field_info(field_col, ds_name)
+    # :ok for an ordinal field), so the sort applies to the field on the shelf.
+    # Looked up like the shelves, captions first: another field's internal name may
+    # equal this caption.
+    info = _resolve_field_full(params.field_name, ds, ds_name) or _field_info(
+        field_col, ds_name
+    )
     qualified = str(info["qualified_ref"])
     infos = [info]
 
