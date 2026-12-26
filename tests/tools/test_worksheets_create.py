@@ -195,6 +195,58 @@ def _create(path: Path, **args: Any) -> str:
     return reply
 
 
+def _new_pane(path: Path) -> etree._Element:
+    root = state.context.workbooks[_check_path(str(path))].getroot()
+    ws = next(w for w in root.iter("worksheet") if w.get("name") == "New")
+    pane = ws.find("table/panes/pane")
+    assert pane is not None
+    return pane
+
+
+def _mark_formats(pane: etree._Element) -> list[tuple[str | None, str | None]]:
+    return [
+        (f.get("attr"), f.get("value"))
+        for f in pane.findall("style/style-rule[@element='mark']/format")
+    ]
+
+
+@pytest.mark.parametrize("mark_type", ["Bar", "Line"])
+def test_create_with_label_shows_mark_labels(
+    sheet_workbook: Callable[..., Path], mark_type: str
+) -> None:
+    path = sheet_workbook(["Amount"], ["Region"])
+    reply = _create(path, mark_type=mark_type, label="Amount")
+    assert "Created worksheet" in reply, reply
+
+    pane = _new_pane(path)
+    assert pane[-1].tag == "style"
+    assert _mark_formats(pane) == [("mark-labels-show", "true")]
+
+
+def test_create_without_label_writes_no_pane_style(
+    sheet_workbook: Callable[..., Path],
+) -> None:
+    path = sheet_workbook(["Amount"], ["Region"])
+    reply = _create(path, mark_type="Bar")
+    assert "Created worksheet" in reply, reply
+
+    assert _new_pane(path).find("style") is None
+
+
+def test_create_with_measure_filter_shows_mark_labels(
+    sheet_workbook: Callable[..., Path],
+) -> None:
+    path = sheet_workbook(["Amount"], ["Region"])
+    reply = _create(path, rows=[], measure_filter=["Amount"])
+    assert "Created worksheet" in reply, reply
+
+    pane = _new_pane(path)
+    texts = pane.findall("encodings/text")
+    assert len(texts) == 1
+    assert texts[0].get("column", "").endswith("[Multiple Values]")
+    assert _mark_formats(pane) == [("mark-labels-show", "true")]
+
+
 def _duplicate(path: Path, **args: Any) -> str:
     params = DuplicateWorksheetInput.model_validate(
         {

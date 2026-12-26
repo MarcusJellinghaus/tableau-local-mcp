@@ -58,9 +58,9 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 - `action_describe.py`: what an action does (type, activation, sheets, URL, field mappings), for
   the listing tools
 - `worksheet_xml.py`: worksheet helpers shared by the worksheet tools: dependencies, window, uuid,
-  mark types, table / pane child order, first pane, colour field and its palette encoding, title
-  hiding, cards on the window's edges, replacing same-field filters, showing and removing a
-  filter's filter box (card and `<slices>` entry)
+  mark types, table / pane child order, first pane, mark labels, colour field and its palette
+  encoding, title hiding, cards on the window's edges, replacing same-field filters, showing and
+  removing a filter's filter box (card and `<slices>` entry)
 - `set_xml.py`: find sets, tell their form, read and write their members. It also holds
   `_change_members`, `_values`, `_line` and `_wrap_in_union`, which only `tableau_modify_set`
   uses: `tools/sets.py` is at the 600-line file-size limit

@@ -70,6 +70,137 @@ def test_add_encoding_writes_reference_and_instance(
     assert instances[0].get("derivation") == derivation
 
 
+def _mark_formats(path: Path) -> list[tuple[str | None, str | None]]:
+    """Return the (attr, value) pairs of the "Sheet 2" pane's mark style rule."""
+    pane = _sheet_2(path).find("table/panes/pane")
+    assert pane is not None
+    return [
+        (f.get("attr"), f.get("value"))
+        for f in pane.findall("style/style-rule[@element='mark']/format")
+    ]
+
+
+def _add_amount(path: Path, run_tool: RunTool, encoding_type: str) -> str:
+    return run_tool(
+        tableau_add_encoding,
+        AddEncodingInput,
+        filepath=str(path),
+        worksheet_name="Sheet 2",
+        encoding_type=encoding_type,
+        field_name="Amount",
+    )
+
+
+@pytest.mark.parametrize("encoding_type", ["label", "text"])
+def test_label_encoding_shows_mark_labels(
+    write_twb: Callable[[str], Path], run_tool: RunTool, encoding_type: str
+) -> None:
+    """Tableau draws the label values only when the pane also shows mark labels."""
+    path = write_twb(BASE_TWB)
+    reply = _add_amount(path, run_tool, encoding_type)
+    assert reply.startswith(f"✅ Added **{encoding_type}** encoding"), reply
+
+    pane = _sheet_2(path).find("table/panes/pane")
+    assert pane is not None
+    assert pane[-1].tag == "style"
+    assert _mark_formats(path) == [("mark-labels-show", "true")]
+
+
+def test_label_added_twice_shows_mark_labels_once(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(BASE_TWB)
+    for _ in range(2):
+        _add_amount(path, run_tool, "label")
+
+    assert _mark_formats(path) == [("mark-labels-show", "true")]
+
+
+@pytest.mark.parametrize(
+    ("format_xml", "expected"),
+    [
+        (
+            "<format attr='mark-color' value='#FF0000' />",
+            [("mark-color", "#FF0000"), ("mark-labels-show", "true")],
+        ),
+        (
+            "<format attr='mark-labels-show' value='false' />",
+            [("mark-labels-show", "true")],
+        ),
+    ],
+    ids=["mark_color", "labels_off"],
+)
+def test_label_joins_existing_pane_style(
+    write_twb: Callable[[str], Path],
+    run_tool: RunTool,
+    schema_errors: Callable[[Path], list[str]],
+    format_xml: str,
+    expected: list[tuple[str, str]],
+) -> None:
+    """The pane's own style rule gets the setting; its other formats stay."""
+    assert BASE_TWB.count("<encodings />") == 1
+    path = write_twb(
+        BASE_TWB.replace(
+            "<encodings />",
+            f"<encodings /><style><style-rule element='mark'>{format_xml}"
+            "</style-rule></style>",
+        )
+    )
+    _add_amount(path, run_tool, "label")
+
+    pane = _sheet_2(path).find("table/panes/pane")
+    assert pane is not None
+    assert len(pane.findall("style")) == 1
+    assert _mark_formats(path) == expected
+    assert schema_errors(path) == []
+
+
+def _remove(path: Path, run_tool: RunTool, encoding_type: str) -> str:
+    return run_tool(
+        tableau_remove_encoding,
+        RemoveEncodingInput,
+        filepath=str(path),
+        worksheet_name="Sheet 2",
+        encoding_type=encoding_type,
+    )
+
+
+@pytest.mark.parametrize("encoding_type", ["label", "text"])
+def test_removed_label_switches_mark_labels_off(
+    write_twb: Callable[[str], Path], run_tool: RunTool, encoding_type: str
+) -> None:
+    """Without a label the pane keeps no mark-label setting and no empty style."""
+    path = write_twb(BASE_TWB)
+    _add_amount(path, run_tool, encoding_type)
+    reply = _remove(path, run_tool, encoding_type)
+    assert reply.startswith(f"✅ Removed **{encoding_type}** encoding"), reply
+
+    pane = _sheet_2(path).find("table/panes/pane")
+    assert pane is not None
+    assert pane.find("encodings/text") is None
+    assert pane.find("style") is None
+
+
+def test_removed_label_keeps_other_pane_formats(
+    write_twb: Callable[[str], Path],
+    run_tool: RunTool,
+    schema_errors: Callable[[Path], list[str]],
+) -> None:
+    assert BASE_TWB.count("<encodings />") == 1
+    path = write_twb(
+        BASE_TWB.replace(
+            "<encodings />",
+            "<encodings /><style><style-rule element='mark'>"
+            "<format attr='mark-color' value='#FF0000' /></style-rule></style>",
+        )
+    )
+    _add_amount(path, run_tool, "label")
+    _remove(path, run_tool, "label")
+
+    assert _mark_formats(path) == [("mark-color", "#FF0000")]
+    assert schema_errors(path) == []
+
+
 def test_unknown_aggregation_is_an_error(
     write_twb: Callable[[str], Path], run_tool: RunTool
 ) -> None:

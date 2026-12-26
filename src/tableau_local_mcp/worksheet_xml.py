@@ -397,6 +397,39 @@ def _first_pane(table: etree._Element) -> etree._Element:
     return pane
 
 
+def _set_mark_labels(pane: etree._Element, show: bool) -> None:
+    """Show or clear the mark labels of a pane: <format attr='mark-labels-show'>.
+
+    Show: exactly one <format attr='mark-labels-show' value='true'> in the pane's
+    <style>/<style-rule element='mark'>, created when missing; the pane's <style> is
+    its last child, as Tableau writes it. Clear: that format goes, then a style-rule
+    and a pane <style> left empty. Other formats stay.
+    """
+    style = pane.find("style")
+    if style is None:
+        if not show:
+            return
+        style = _insert_in_order(pane, "style", _PANE_ORDER)
+    # Explicit None check: an lxml element without children is falsy
+    rule = next(
+        (r for r in style.findall("style-rule") if r.get("element") == "mark"), None
+    )
+    if rule is None:
+        if not show:
+            return
+        rule = etree.SubElement(style, "style-rule", element="mark")
+    for fmt in rule.findall("format"):
+        if fmt.get("attr") == "mark-labels-show":
+            rule.remove(fmt)
+    if show:
+        etree.SubElement(rule, "format", attr="mark-labels-show", value="true")
+        return
+    if len(rule) == 0:
+        style.remove(rule)
+    if len(style) == 0:
+        pane.remove(style)
+
+
 def _color_field(table: etree._Element) -> str | None:
     """Return the column of the first <encodings>/<color> in the table's panes, or None.
 
