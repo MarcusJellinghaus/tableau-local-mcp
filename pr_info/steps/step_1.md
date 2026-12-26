@@ -28,6 +28,7 @@ def start_case(case: Case, path: Path) -> dict[str, str]:
 class ReplyCase(Case):
     """A call whose reply is checked: notes that must stay, and identifiers that must work."""
     expect: tuple[str, ...] = ()                     # texts the reply must contain
+    absent: tuple[str, ...] = ()                     # texts the reply must not contain
     then: Callable[[str], Call] | None = None        # a call built from the reply; must succeed
 ```
 
@@ -66,7 +67,9 @@ if UPDATE_REPLY_SNAPSHOT == "1": write SNAPSHOT, fail("review the diff")
 assert replies == json.loads(SNAPSHOT)
 ```
 
-`test_reply_case`: `start_case`, `run_call`, assert each `expect` text is in the reply; if `then`
+`test_reply_case`: `start_case`, `run_call`, assert each `expect` text is in the reply and no
+`absent` text is in it (used for e.g. the user name of `modify_connection`, the mark type note on
+Bar, the hidden note on `hidden=true`); if `then`
 is set, run `run_call(*case.then(reply))` with the filepath added to its args; it must not raise.
 
 ## DATA

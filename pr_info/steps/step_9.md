@@ -32,8 +32,9 @@ only: the new replies of the worksheet filter, datasource filter and sort tools.
 ## HOW
 
 - "Replaced": probe how each add tool removes an existing filter or sort of the same field today
-  (`worksheet_xml` "replacing same-field filters"). Use what it removed (count > 0) for the verb.
-  Where the helper doesn't return that, let it return the count; don't search twice.
+  (`worksheet_xml` "replacing same-field filters"). Use what it removed for the verb:
+  `worksheet_xml._remove_same_field_filters` already returns the removed refs as `list[str]`;
+  don't search twice.
 - Short form of the field as in step 7 (`_split_chain`, `_unbracket`).
 - The datasource note: `_datasource_note(root, params.datasource_name, ds)` for
   `add_relative_date_filter` and `add_sort`. Probe that both pick a datasource themselves when
@@ -44,8 +45,8 @@ only: the new replies of the worksheet filter, datasource filter and sort tools.
 
 ```
 add_worksheet_filter:
-  replaced = _replace_same_field_filters(...)   # number removed
-  verb = "Replaced" if replaced else "Added"
+  removed = _remove_same_field_filters(view, column_ref)   # list[str] of removed refs
+  verb = "Replaced" if removed else "Added"
   return _reply(f"{verb} filter {short} on '{sheet}'.")
 ```
 

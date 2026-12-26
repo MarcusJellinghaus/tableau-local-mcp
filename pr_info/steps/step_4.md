@@ -53,8 +53,12 @@ other inputs.
 ```
 modify_connection:
   for attr, value in given attributes:
-      old, new = shown(old), shown(new)
-      changes.append(f"{attr} '{old}' → '{new}'" if old and new else f"{attr} changed")
+      if attr == "username":
+          changes.append("username changed")          # the value is never shown
+          continue
+      old, new = shown(old), shown(new)               # path cut to its file name (#104)
+      old_text = f"'{old}'" if old else "(not set)"
+      changes.append(f"{attr} {old_text} → '{new}'")
   return _reply(f"Modified connection of '{ds_caption}': {', '.join(changes)}.")
 ```
 
