@@ -87,3 +87,17 @@ tasks
 
 applied
 applied
+
+## Round 5 — 2026-12-26
+
+**Findings**:
+
+pr_info/steps/step_9.md:24 — medium — The plan contradicts itself about the tooltip's datasource. It says `own = _find_ws_datasource(root, ws)[0]` is None when the workbook has no datasource besides Parameters. That function never returns None: in that case it raises `No datasources found in this workbook.` (`xml_helpers.py:367`). As written, `tableau_set_tooltip` would fail on such workbooks, where it works today. The step should say to catch that error and set `own = None`. Round 3 raised this and it is still unaddressed.
+
+**Decisions**:
+
+dismiss
+
+**Changes**:
+
+dismiss
