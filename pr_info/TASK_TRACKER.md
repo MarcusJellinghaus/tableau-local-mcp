@@ -31,9 +31,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 2: `tableau_set_dashboard_layout` checks the values it gets — [step_2.md](./steps/step_2.md)
 
-- [ ] Implementation: `_check_zone` on given `x`/`y`/`w`/`h`, edge note for the moved zone, `except ValueError`; tests in `tests/tools/test_dashboard_bounds.py`
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation: `_check_zone` on given `x`/`y`/`w`/`h`, edge note for the moved zone, `except ValueError`; tests in `tests/tools/test_dashboard_bounds.py`
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 3: `tableau_set_dashboard_size` checks fixed and range sizes — [step_3.md](./steps/step_3.md)
 

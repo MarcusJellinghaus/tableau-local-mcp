@@ -13,9 +13,11 @@ from tableau_local_mcp.tools.dashboard_layout import (
     AddDashboardContainerInput,
     AddDashboardFilterInput,
     AddDashboardObjectInput,
+    SetDashboardLayoutInput,
     tableau_add_dashboard_container,
     tableau_add_dashboard_filter,
     tableau_add_dashboard_object,
+    tableau_set_dashboard_layout,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
     AddWorksheetFilterInput,
@@ -185,6 +187,74 @@ def test_zone_with_default_values_gets_no_note(
     setup(dashboard_workbook, run_tool)
 
     reply = _add(dashboard_workbook, run_tool, tool, model, extra)
+
+    assert reply.startswith("✅"), reply
+    assert "reaches over" not in reply
+
+
+def _move(path: Path, run_tool: RunTool, **box: int) -> str:
+    return run_tool(
+        tableau_set_dashboard_layout,
+        SetDashboardLayoutInput,
+        filepath=str(path),
+        dashboard_name="D",
+        zone_name="Sheet 1",
+        **box,
+    )
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [("w", -100), ("h", 999999), ("w", 0), ("x", -1), ("y", 100001)],
+)
+def test_layout_value_out_of_range_is_refused(
+    dashboard_workbook: Path, run_tool: RunTool, name: str, value: int
+) -> None:
+    before = _xml(dashboard_workbook)
+
+    reply = _move(dashboard_workbook, run_tool, **{name: value})
+
+    low = 0 if name in "xy" else 1
+    assert reply == f"Error: {name} is {value}; it must be {low} to 100000."
+    assert _xml(dashboard_workbook) == before
+
+
+@pytest.mark.parametrize("box", [(0, 0, 1, 1), (100000, 100000, 100000, 100000)])
+def test_layout_values_at_the_limits_are_written(
+    dashboard_workbook: Path, run_tool: RunTool, box: tuple[int, int, int, int]
+) -> None:
+    x, y, w, h = box
+
+    reply = _move(dashboard_workbook, run_tool, x=x, y=y, w=w, h=h)
+
+    assert reply.startswith("✅"), reply
+    root = state.context.workbooks[_check_path(str(dashboard_workbook))].getroot()
+    zone = root.find("./dashboards/dashboard[@name='D']/zones//zone[@name='Sheet 1']")
+    assert zone is not None
+    assert tuple(zone.get(k) for k in "xywh") == tuple(str(v) for v in box)
+
+
+@pytest.mark.parametrize(
+    ("box", "note"),
+    [
+        ({"x": 1000}, "right edge (x + w = 101000 > 100000)"),
+        ({"y": 10000}, "bottom edge (y + h = 104000 > 100000)"),
+    ],
+)
+def test_layout_note_uses_the_zone_values_in_the_file(
+    dashboard_workbook: Path, run_tool: RunTool, box: dict[str, int], note: str
+) -> None:
+    reply = _move(dashboard_workbook, run_tool, **box)
+
+    assert reply.startswith("✅"), reply
+    assert note in reply
+    assert reply.index(note) < reply.index("**Important:**")
+
+
+def test_layout_inside_the_dashboard_gets_no_note(
+    dashboard_workbook: Path, run_tool: RunTool
+) -> None:
+    reply = _move(dashboard_workbook, run_tool, x=0, y=0, w=50000, h=50000)
 
     assert reply.startswith("✅"), reply
     assert "reaches over" not in reply

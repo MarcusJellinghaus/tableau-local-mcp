@@ -327,6 +327,7 @@ async def tableau_set_dashboard_layout(params: SetDashboardLayoutInput) -> str:
 
         if (params.zone_id is None) == (params.zone_name is None):
             return "Error: Give either zone_id or zone_name."
+        _check_zone(params.x, params.y, params.w, params.h)
         key, identifier = (
             ("id", params.zone_id)
             if params.zone_id is not None
@@ -361,14 +362,18 @@ async def tableau_set_dashboard_layout(params: SetDashboardLayoutInput) -> str:
 
         if not changes:
             return "No layout changes specified."
+        notes = _edge_notes([target_zone])
 
         _store_workbook(params.filepath, tree)
         return (
             f"✅ Updated layout for zone **{identifier}** in **{params.dashboard_name}**\n\n"
             + "\n".join(f"- {c}" for c in changes)
             + "\n\n"
-            "**Important:** Call `tableau_save_workbook` to persist."
+            + notes
+            + "**Important:** Call `tableau_save_workbook` to persist."
         )
+    except ValueError as e:
+        return f"Error: {e}"
     except Exception as e:
         return f"Error: {type(e).__name__}: {e}"
 
