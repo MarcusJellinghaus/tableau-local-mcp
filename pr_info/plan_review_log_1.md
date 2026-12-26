@@ -31,3 +31,20 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-26
+
+**Findings**:
+
+pr_info/steps/step_2.md:92 — low — The three-item branch of `_and_join` ("a, b and c") is never tested: each reply case has at most two preview labels. Add one case where the removed sheet is on both "Dash" and the hand-built story "Story", and expect `preview images of 'Sheet 4', dashboard 'Dash' and story 'Story'`, or drop that branch from the WHAT section.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_2.md (around line 92), add a test case that removes a sheet shown on both dashboard "Dash" and the hand-built story "Story". It must expect `preview images of 'Sheet 4', dashboard 'Dash' and story 'Story'`, which tests the three-item "a, b and c" branch of `_and_join`.
+
+**Changes**:
+
+applied
+applied
