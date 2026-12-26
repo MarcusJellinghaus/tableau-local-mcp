@@ -62,3 +62,17 @@ applied
 applied
 applied
 applied
+
+## Round 3 — 2026-12-26
+
+**Findings**:
+
+pr_info/steps/step_3.md:100 — medium — For the `member` + `range` form, `new_members` is supposed to replace the whole list, but the plan doesn't say that removing the `range` children counts as a change. If `new_members` equals the current `member` values, line 106 ("nothing to add or remove → nothing changed", not stored) can return early and leave the ranges in place. The set would then not match the full list given. The "mixed: `new_members` works" test at line 187 should include this case and assert that the ranges are gone.
+
+**Decisions**:
+
+dismiss
+
+**Changes**:
+
+dismiss
