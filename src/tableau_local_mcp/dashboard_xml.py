@@ -99,6 +99,19 @@ def _check_zone(
             )
 
 
+_DASHBOARD_SIZE_MAX = 2_147_483_647
+
+
+def _check_dashboard_size(name: str, value: int) -> None:
+    """Check a dashboard width, height or range bound: 1 to 2147483647.
+
+    Raises:
+        ValueError: If ``value`` is outside the range; the message names ``name``.
+    """
+    if not 1 <= value <= _DASHBOARD_SIZE_MAX:
+        raise ValueError(f"{name} is {value}; it must be 1 to {_DASHBOARD_SIZE_MAX}.")
+
+
 def _edge_notes(zones: Iterable[etree._Element]) -> str:
     """Describe the zones that reach over the right or bottom edge of the dashboard.
 

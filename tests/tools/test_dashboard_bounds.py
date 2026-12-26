@@ -13,11 +13,13 @@ from tableau_local_mcp.tools.dashboard_layout import (
     AddDashboardContainerInput,
     AddDashboardFilterInput,
     AddDashboardObjectInput,
+    SetDashboardDeviceInput,
     SetDashboardLayoutInput,
     tableau_add_dashboard_container,
     tableau_add_dashboard_filter,
     tableau_add_dashboard_object,
     tableau_set_dashboard_layout,
+    tableau_set_dashboard_size,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
     AddWorksheetFilterInput,
@@ -258,3 +260,84 @@ def test_layout_inside_the_dashboard_gets_no_note(
 
     assert reply.startswith("✅"), reply
     assert "reaches over" not in reply
+
+
+def _resize(path: Path, run_tool: RunTool, size_type: str, **sizes: int) -> str:
+    return run_tool(
+        tableau_set_dashboard_size,
+        SetDashboardDeviceInput,
+        filepath=str(path),
+        dashboard_name="D",
+        size_type=size_type,
+        **sizes,
+    )
+
+
+def _size_attrs(path: Path) -> dict[str, str | None]:
+    root = state.context.workbooks[_check_path(str(path))].getroot()
+    size = root.find("./dashboards/dashboard[@name='D']/size")
+    assert size is not None
+    keys = ("minwidth", "maxwidth", "minheight", "maxheight", "sizing-mode")
+    return {key: size.get(key) for key in keys}
+
+
+@pytest.mark.parametrize(
+    ("size_type", "sizes", "name", "value"),
+    [
+        ("fixed", {"width": -1, "height": -2}, "width", -1),
+        ("fixed", {"width": 0}, "width", 0),
+        ("fixed", {"height": 0}, "height", 0),
+        ("fixed", {"width": 2147483648}, "width", 2147483648),
+        ("range", {"min_width": -10, "max_width": -5}, "min_width", -10),
+        ("range", {"min_width": 0}, "min_width", 0),
+        ("range", {"max_width": 0}, "max_width", 0),
+        ("range", {"max_height": 0}, "max_height", 0),
+    ],
+)
+def test_dashboard_size_out_of_range_is_refused(
+    dashboard_workbook: Path,
+    run_tool: RunTool,
+    size_type: str,
+    sizes: dict[str, int],
+    name: str,
+    value: int,
+) -> None:
+    before = _xml(dashboard_workbook)
+
+    reply = _resize(dashboard_workbook, run_tool, size_type, **sizes)
+
+    assert reply == f"Error: {name} is {value}; it must be 1 to 2147483647."
+    assert _xml(dashboard_workbook) == before
+
+
+def test_fixed_size_at_the_limits_is_written(
+    dashboard_workbook: Path, run_tool: RunTool
+) -> None:
+    reply = _resize(dashboard_workbook, run_tool, "fixed", width=1, height=2147483647)
+
+    assert reply.startswith("✅"), reply
+    attrs = _size_attrs(dashboard_workbook)
+    assert attrs["minwidth"] == attrs["maxwidth"] == "1"
+    assert attrs["minheight"] == attrs["maxheight"] == "2147483647"
+
+
+def test_range_size_at_the_limits_is_written(
+    dashboard_workbook: Path, run_tool: RunTool
+) -> None:
+    reply = _resize(
+        dashboard_workbook, run_tool, "range", min_width=1, max_width=2147483647
+    )
+
+    assert reply.startswith("✅"), reply
+    attrs = _size_attrs(dashboard_workbook)
+    assert attrs["minwidth"] == "1"
+    assert attrs["maxwidth"] == "2147483647"
+
+
+def test_automatic_size_ignores_the_width(
+    dashboard_workbook: Path, run_tool: RunTool
+) -> None:
+    reply = _resize(dashboard_workbook, run_tool, "automatic", width=-1)
+
+    assert reply.startswith("✅"), reply
+    assert _size_attrs(dashboard_workbook)["sizing-mode"] == "automatic"

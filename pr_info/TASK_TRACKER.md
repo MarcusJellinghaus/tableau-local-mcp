@@ -37,9 +37,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 3: `tableau_set_dashboard_size` checks fixed and range sizes — [step_3.md](./steps/step_3.md)
 
-- [ ] Implementation: `_DASHBOARD_SIZE_MAX` and `_check_dashboard_size` in `dashboard_xml.py`, used for fixed width/height and range bounds; tests in `tests/tools/test_dashboard_bounds.py`
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation: `_DASHBOARD_SIZE_MAX` and `_check_dashboard_size` in `dashboard_xml.py`, used for fixed width/height and range bounds; tests in `tests/tools/test_dashboard_bounds.py`
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 4: `tableau_create_dashboard` checks its size and custom placements — [step_4.md](./steps/step_4.md)
 

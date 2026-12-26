@@ -8,6 +8,7 @@ from tableau_local_mcp.dashboard_xml import (
     _add_formatted_text,
     _add_zone,
     _check_color,
+    _check_dashboard_size,
     _check_font,
     _check_zone,
     _dashboard_size,
@@ -416,6 +417,9 @@ async def tableau_set_dashboard_size(params: SetDashboardDeviceInput) -> str:
 
         st = params.size_type.lower()
         if st == "fixed":
+            for name, value in (("width", params.width), ("height", params.height)):
+                if value is not None:
+                    _check_dashboard_size(name, value)
             w, h = _set_fixed_size(size, params.width, params.height)
             desc = f"Fixed {w}×{h}"
         elif st == "automatic":
@@ -426,6 +430,14 @@ async def tableau_set_dashboard_size(params: SetDashboardDeviceInput) -> str:
             size.set("sizing-mode", "automatic")
             desc = "Automatic"
         elif st == "range":
+            for name, value in (
+                ("min_width", params.min_width),
+                ("max_width", params.max_width),
+                ("min_height", params.min_height),
+                ("max_height", params.max_height),
+            ):
+                if value is not None:
+                    _check_dashboard_size(name, value)
             bounds = {
                 "minwidth": params.min_width,
                 "maxwidth": params.max_width,
