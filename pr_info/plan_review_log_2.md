@@ -31,3 +31,29 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-26
+
+**Findings**:
+
+pr_info/steps/step_2.md:94 — medium — The plan never defines a place for references inside a datasource's own fields: a calculated field's or bin's `<calculation formula>`, a group's `column`, a set's groupfilter `level`. Under the "no entry" rule these become `other: calculation` or `other: groupfilter`. That labels known places as unknown and weakens the `other: <tag>` signal that the issue and #108 rely on. Add entries such as formula, bin, group and set definition to `_PLACES`, or give the place from the owner kind.
+pr_info/steps/step_2.md:57 — medium — "`_known_fields` plus the direct `<group>` children" is built four times: `_field_names` (step_1.md:46), `_field_of` (here), the field/set name check in `_accepted_owners` (step_3.md:48) and `_targets` in the tool (step_6.md:46). #108 needs the same list too (issue: "#108 depends on it"). Plan one helper `_all_fields(ds) -> list[_Field]` in `field_uses.py` in step 1 and reuse it in all four places (DRY/KISS).
+pr_info/steps/step_3.md:29 — low — Step 3 says the plain `<Caption>` placeholder regex also runs on the percent-decoded link text (`%3CRegion%3E`). No TESTS item covers that case: step_3.md:81 only tests a plain `<Region>`. Add a percent-encoded placeholder case.
+pr_info/steps/step_3.md:35 — low — Step 2 already reads every non-formula attribute with `_CHAIN_RE`, so it already finds a Measure Names member such as `"[federated.x].[sum:Amount:qk]"` as a filter use (step_1.md:79 tests that `_chains` finds it). Step 3's separate member rule repeats this. Step 4 (step_4.md:29) must also suppress this generic read on Measure Values sheets, and the plan doesn't say so. Without that, the member is reported as both filter and Measure Values.
+
+**Decisions**:
+
+tasks
+
+- pr_info/steps/step_2.md:94 — Give references inside a datasource's own fields a known place instead of `other: <tag>`: a calculated field's formula, a bin's formula, a group's `column` and a set's groupfilter `level`. Take the place from the owner kind (formula, bin, group, set definition), and add a TESTS case for each so none of them ends up as `other: calculation` or `other: groupfilter`.
+- pr_info/steps/step_1.md:46 — Plan one helper `_all_fields(ds) -> list[_Field]` in `field_uses.py` that returns `_known_fields` plus the direct `<group>` children. Then change `_field_names` (step_1.md:46), `_field_of` (step_2.md:57), the field/set name check in `_accepted_owners` (step_3.md:48) and `_targets` (step_6.md:46) to call it instead of building the list again.
+- pr_info/steps/step_3.md:81 — Add a TESTS case for a percent-encoded placeholder (`%3CRegion%3E`) in link text, and check that it is found as a use of `Region`.
+- pr_info/steps/step_3.md:35 / step_4.md:29 — Report each Measure Names member once. Either drop step 3's separate member rule and relabel the generic `_CHAIN_RE` read, or have step 4 say that the generic filter read is skipped for members on Measure Values sheets. Add a TESTS case: a member on a Measure Values sheet gives one Measure Values use and no filter use.
+
+**Changes**:
+
+applied
+applied
+applied
+applied
+applied
