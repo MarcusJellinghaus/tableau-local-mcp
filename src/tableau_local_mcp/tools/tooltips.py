@@ -16,7 +16,8 @@ from tableau_local_mcp.workbook_io import (
     _store_workbook,
 )
 from tableau_local_mcp.worksheet_xml import _PANE_ORDER, _first_pane
-from tableau_local_mcp.xml_helpers import _insert_in_order, _resolve_field_full
+from tableau_local_mcp.xml_helpers import _resolve_field_full
+from tableau_local_mcp.xml_order import _insert_in_order
 
 
 class SetTooltipInput(BaseModel):

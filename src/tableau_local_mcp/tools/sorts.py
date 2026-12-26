@@ -8,14 +8,16 @@ from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import _TABLE_ORDER, _add_dependencies
 from tableau_local_mcp.xml_helpers import (
-    _SORT_TAGS,
-    _VIEW_PRECEDING,
     _find_column_in_ds,
     _find_ws_datasource,
-    _insert_after_last,
-    _insert_in_order,
     _ref_matches_field,
     _resolve_field_full,
+)
+from tableau_local_mcp.xml_order import (
+    _SORT_TAGS,
+    _VIEW_PRECEDING,
+    _insert_after_last,
+    _insert_in_order,
 )
 
 # Aggregation of a sort-by field → derivation prefix of its column reference

@@ -13,10 +13,10 @@ from tableau_local_mcp.workbook_io import (
 )
 from tableau_local_mcp.xml_helpers import (
     _find_datasource,
-    _insert_in_ds_order,
     _own_columns,
     _sanitize_field_name,
 )
+from tableau_local_mcp.xml_order import _insert_in_ds_order
 
 
 def _field_label(col: etree._Element) -> str:

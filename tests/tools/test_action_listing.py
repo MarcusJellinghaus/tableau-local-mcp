@@ -34,7 +34,7 @@ from tableau_local_mcp.tools.parameters import (
 )
 from tableau_local_mcp.tools.sets import AddSetInput, tableau_add_set
 from tableau_local_mcp.workbook_io import _check_path
-from tableau_local_mcp.xml_helpers import (
+from tableau_local_mcp.xml_order import (
     _ACTIONS_ORDER,
     _WORKBOOK_ORDER,
     _insert_in_ds_order,

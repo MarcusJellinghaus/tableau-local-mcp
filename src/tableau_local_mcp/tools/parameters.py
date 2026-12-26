@@ -14,7 +14,8 @@ from tableau_local_mcp.workbook_io import (
     _parse_workbook_for_edit,
     _store_workbook,
 )
-from tableau_local_mcp.xml_helpers import _dependency_copies, _insert_in_ds_order
+from tableau_local_mcp.xml_helpers import _dependency_copies
+from tableau_local_mcp.xml_order import _insert_in_ds_order
 
 # domain_type input -> param-domain-type in the XML; the schema calls "all" "any"
 _DOMAIN = {"range": "range", "list": "list", "all": "any"}

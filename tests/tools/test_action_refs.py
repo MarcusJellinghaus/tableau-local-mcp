@@ -34,7 +34,7 @@ from tableau_local_mcp.tools.worksheets_manage import (
     tableau_rename_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path
-from tableau_local_mcp.xml_helpers import (
+from tableau_local_mcp.xml_order import (
     _ACTIONS_ORDER,
     _WORKBOOK_ORDER,
     _insert_in_order,

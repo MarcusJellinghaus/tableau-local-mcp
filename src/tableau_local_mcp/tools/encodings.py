@@ -16,12 +16,11 @@ from tableau_local_mcp.worksheet_xml import (
     _worksheet_window,
 )
 from tableau_local_mcp.xml_helpers import (
-    _WORKBOOK_ORDER,
     _find_ws_datasource,
-    _insert_in_order,
     _resolve_field_full,
     _table_style_rule,
 )
+from tableau_local_mcp.xml_order import _WORKBOOK_ORDER, _insert_in_order
 
 # Encoding type -> its element in a pane's <encodings>
 _ENCODING_TAGS = {
