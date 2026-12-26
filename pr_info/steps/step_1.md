@@ -156,7 +156,10 @@ Tests:
 6. **Same name again repairs:** "demo" → "demo" succeeds. All captions of
    `federated.demo` are `demo`, including Sheet 2's former `Old` and the shared view's
    missing one.
-7. **Case change:** "demo" → "Demo" succeeds.
+7. **Case change:** "demo" → "Demo" succeeds. `_captions(…, "federated.demo")` is all
+   `Demo` (6 entries).
+8. **New caption is stripped:** "demo" → `"  Sales  "` succeeds.
+   `_captions(…, "federated.demo")` is all exactly `Sales` (6 entries), without the spaces.
 
 `tests/schema_cases/cases_datasource.py`, case `set_datasource_caption-sales`, new XPath.
 It must fail with the old code, where sheet references keep `Sales`:
