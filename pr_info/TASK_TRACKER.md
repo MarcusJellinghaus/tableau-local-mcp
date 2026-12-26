@@ -43,9 +43,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 4: `tableau_analyze_visuals` — lookups, name matching, routing, texts — [step_4.md](./steps/step_4.md)
 
-- [ ] Implementation (tests + production code)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (tests + production code)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 5: Zone lines in the replies of `tableau_create_dashboard` and `tableau_build_layout_tree` — [step_5.md](./steps/step_5.md)
 
