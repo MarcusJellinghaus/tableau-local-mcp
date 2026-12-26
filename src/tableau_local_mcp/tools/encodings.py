@@ -17,6 +17,7 @@ from tableau_local_mcp.worksheet_xml import (
     _first_pane,
     _palette_encoding,
     _remove_cards,
+    _set_mark_labels,
     _worksheet_window,
 )
 from tableau_local_mcp.xml_helpers import (
@@ -167,6 +168,9 @@ async def tableau_add_encoding(params: AddEncodingInput) -> str:
             encodings.remove(existing)
 
     etree.SubElement(encodings, tag, column=ref)
+    if tag == "text":
+        # Tableau draws the label values only when the pane shows mark labels
+        _set_mark_labels(pane, True)
     _add_dependencies(view, ds, [info])
 
     _store_workbook(params.filepath, tree)
