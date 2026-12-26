@@ -343,17 +343,16 @@ def test_list_fields_skips_copies_and_keeps_connection_columns(
     rows = [line for line in reply.splitlines() if line.startswith("| ")]
     names = [row.split(" | ")[1] for row in rows[1:]]  # rows[0] is the header
     assert names == [
-        "Profit Ratio",
-        "Units",
-        "Segment",
         "Amount",
         "Region",
         "Order Date",
         "Profit Ratio",
-        "[Units]",
-        "[Quantity]",
+        "Units",
+        "Quantity",
+        "Profit Ratio",
+        "Segment",
     ], reply
-    assert reply.endswith("**Total fields:** 9"), reply
+    assert reply.endswith("**Total fields:** 8"), reply
     assert "Threshold" not in reply, reply
     assert "Goal" not in reply, reply
 

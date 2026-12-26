@@ -7,15 +7,18 @@ from typing import Any
 import pytest
 from lxml import etree
 
+from tableau_local_mcp.models_common import DatasourceSelector
 from tableau_local_mcp.tools import (
     actions,
     annotations,
     dashboards,
     encodings,
+    field_organization,
     field_properties,
     filters_worksheet,
     formatting,
     tooltips,
+    workbook,
     worksheets_combo,
     worksheets_create,
     worksheets_modify,
@@ -424,6 +427,68 @@ def test_role_change_shows_in_references(
     assert _shelf(path, "Sheet 1", "cols") == ref
     runs = [r.text for r in _sheet(path, "Sheet 1").iter("run")]
     assert runs == [f"<{ref}>"]
+
+
+def _field_rows(run_tool: Run, path: Path) -> list[tuple[str, str]]:
+    """The (name, role) of each row of tableau_list_fields."""
+    reply = run_tool(
+        workbook.tableau_list_fields, DatasourceSelector, filepath=str(path)
+    )
+    _ok(reply)
+    rows = [line.split(" | ") for line in reply.splitlines() if line.startswith("| ")]
+    return [(row[1], row[3]) for row in rows[1:]]  # rows[0] is the header
+
+
+def test_list_fields_lists_each_field_once(
+    sample: Callable[..., Path], run_tool: Run
+) -> None:
+    path = sample()
+    expected = {
+        ("Amount", "measure"),
+        ("Product", "dimension"),
+        ("Region", "dimension"),
+        ("Order Date", "dimension"),
+    }
+
+    before = _field_rows(run_tool, path)
+
+    assert len(before) == 4, before
+    assert set(before) == expected
+
+    _ok(
+        run_tool(
+            field_properties.tableau_hide_field,
+            field_properties.HideFieldInput,
+            filepath=str(path),
+            field_name="Product",
+        )
+    )
+
+    after = _field_rows(run_tool, path)
+
+    assert len(after) == 4, after
+    assert set(after) == expected
+    assert after[0] == ("Product", "dimension")
+
+
+def test_list_fields_keeps_calculated_field_with_same_shown_name(
+    sample: Callable[..., Path], run_tool: Run
+) -> None:
+    path = sample()
+    _ok(
+        run_tool(
+            field_organization.tableau_add_table_calculation,
+            field_organization.AddTableCalculationInput,
+            filepath=str(path),
+            field_name="Amount",
+            formula="RUNNING_SUM(SUM([Amount]))",
+        )
+    )
+
+    names = [name for name, _ in _field_rows(run_tool, path)]
+
+    assert len(names) == 5, names
+    assert names.count("Amount") == 2, names
 
 
 def _windows(path: Path) -> list[etree._Element]:
