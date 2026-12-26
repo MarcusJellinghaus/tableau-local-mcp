@@ -2,7 +2,7 @@
 
 The query reply takes its header names from the query result, not from the SQL text.
 Its cells show numbers without thousands separators and booleans as true / false.
-A Hyper process that fails to start returns an error instead of results.
+A Hyper process that fails to start raises a failure instead of returning results.
 The other Hyper tools name tableau_query_hyper in their replies only while it is registered.
 """
 
@@ -11,6 +11,8 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from mcp_coder_utils.tool_wrapper import ToolFailure
+from tableauhyperapi import Connection, TableName
 
 from tableau_local_mcp import hyper_engine
 from tableau_local_mcp.tools import hyper as hyper_tools
@@ -79,14 +81,14 @@ def test_refused(
         copy=COPY_TO.format(dir=folder),
         dir=folder,
     )
-    reply = run_tool(
-        tableau_query_hyper,
-        HyperQueryInput,
-        filepath=str(tmp_path / "data.hyper"),
-        sql=query,
-    )
-    assert reply.startswith("Error: query refused"), reply
-    assert fragment in reply, reply
+    with pytest.raises(ToolFailure, match="^Query refused: ") as raised:
+        run_tool(
+            tableau_query_hyper,
+            HyperQueryInput,
+            filepath=str(tmp_path / "data.hyper"),
+            sql=query,
+        )
+    assert fragment in str(raised.value), raised.value
     assert [p.name for p in outside_dir.iterdir()] == ["data.csv"]
 
 
@@ -119,7 +121,6 @@ def test_accepted(
         filepath=str(credit_limit_hyper),
         sql=sql,
     )
-    assert not reply.startswith(("Error", "SQL Syntax Error")), reply
     if expected is not None:
         assert reply == expected
 
@@ -154,13 +155,14 @@ def test_engine_refuses_outside_files(
         dir=folder,
         other=session_credit_hyper.as_posix(),
     )
-    reply = run_tool(
-        tableau_query_hyper,
-        HyperQueryInput,
-        filepath=str(credit_limit_hyper),
-        sql=query,
-    )
-    assert "Error" in reply, reply
+    with pytest.raises(ToolFailure) as raised:
+        run_tool(
+            tableau_query_hyper,
+            HyperQueryInput,
+            filepath=str(credit_limit_hyper),
+            sql=query,
+        )
+    reply = str(raised.value)
     assert "secret" not in reply, reply
     assert [p.name for p in outside_dir.iterdir()] == ["data.csv"]
     if sql.startswith('COPY "public"'):
@@ -240,7 +242,7 @@ def test_header_names_come_from_the_result(
     assert header in reply.splitlines(), reply
 
 
-def test_failed_hyper_start_returns_error(
+def test_failed_hyper_start_raises(
     credit_limit_hyper: Path,
     monkeypatch: pytest.MonkeyPatch,
     run_tool: Callable[..., str],
@@ -252,15 +254,109 @@ def test_failed_hyper_start_returns_error(
         "_get_hyper_process",
         lambda parameters=None: real({**(parameters or {}), "no_such_setting": "1"}),
     )
+    with pytest.raises(ToolFailure) as raised:
+        run_tool(
+            tableau_query_hyper,
+            HyperQueryInput,
+            filepath=str(credit_limit_hyper),
+            sql="SELECT 42 AS answer",
+        )
+    reply = str(raised.value)
+    assert reply.startswith(f"Hyper could not read '{credit_limit_hyper}': "), reply
+    assert "| 42 |" not in reply, reply
+
+
+def test_query_without_rows_is_a_normal_reply(
+    credit_limit_hyper: Path, run_tool: Callable[..., str]
+) -> None:
     reply = run_tool(
         tableau_query_hyper,
         HyperQueryInput,
         filepath=str(credit_limit_hyper),
-        sql="SELECT 42 AS answer",
+        sql='SELECT * FROM "public"."t" WHERE "Credit Limit" > 1000',
     )
-    assert reply.startswith("Error"), reply
-    assert "# Query Results" not in reply, reply
-    assert "| 42 |" not in reply, reply
+    assert reply == "Query returned 0 rows."
+
+
+@pytest.mark.parametrize(
+    ("sql", "start", "hint"),
+    [
+        ('SELECT * FROM "public"."nope"', "Hyper could not read", "tableau_list_hyper"),
+        (
+            "SELECT 1 FROM WHERE",
+            "SQL Syntax Error: Hyper could not read",
+            "double-quoted",
+        ),
+    ],
+    ids=["missing_table", "syntax_error"],
+)
+def test_query_failure_keeps_hint_and_hides_temp_copy(
+    sql: str,
+    start: str,
+    hint: str,
+    credit_limit_hyper: Path,
+    run_tool: Callable[..., str],
+) -> None:
+    with pytest.raises(ToolFailure) as raised:
+        run_tool(
+            tableau_query_hyper,
+            HyperQueryInput,
+            filepath="credit.hyper",
+            sql=sql,
+        )
+    message = str(raised.value)
+    assert message.startswith(f"{start} 'credit.hyper': "), message
+    assert "**Hint:** " in message, message
+    assert hint in message, message
+    assert str(credit_limit_hyper) not in message, message
+
+
+def _describe(run_tool: Callable[..., str], path: Path, **fields: str) -> str:
+    return run_tool(
+        tableau_describe_hyper_table, HyperTableInput, filepath=str(path), **fields
+    )
+
+
+def test_describe_schema_without_tables(
+    credit_limit_hyper: Path, run_tool: Callable[..., str]
+) -> None:
+    with pytest.raises(ToolFailure, match="^No tables found in schema 'Extract'.$"):
+        _describe(run_tool, credit_limit_hyper)
+
+
+def test_describe_several_tables_without_name(
+    make_hyper: Callable[..., Path], run_tool: Callable[..., str]
+) -> None:
+    path = make_hyper("two.hyper", "Orders", "Amount", [1])
+    _add_table(path, "People")
+
+    with pytest.raises(ToolFailure, match="^Multiple tables found") as raised:
+        _describe(run_tool, path)
+    message = str(raised.value)
+    assert "Please specify table_name. Available: " in message, message
+    assert '"Extract"."Orders"' in message, message
+    assert '"Extract"."People"' in message, message
+
+
+def test_describe_unknown_table(
+    credit_limit_hyper: Path, run_tool: Callable[..., str]
+) -> None:
+    with pytest.raises(ToolFailure) as raised:
+        _describe(run_tool, credit_limit_hyper, schema_name="public", table_name="x")
+    assert str(raised.value) == (
+        "Table 'x' not found in schema 'public'. Available: \"public\".\"t\""
+    )
+
+
+def _add_table(path: Path, table: str) -> None:
+    """Add an empty table "Extract".<table> with one INTEGER column to the file."""
+    with (
+        hyper_engine._get_hyper_process() as hyper,
+        Connection(hyper.endpoint, str(path)) as connection,
+    ):
+        connection.execute_command(
+            f'CREATE TABLE {TableName("Extract", table)} ("Value" INTEGER)'
+        )
 
 
 def test_hints_name_query_tool_only_when_enabled(
@@ -284,7 +380,6 @@ def test_hints_name_query_tool_only_when_enabled(
         ]
 
     before = replies()
-    assert not any(reply.startswith("Error") for reply in before), before
     assert all("tableau_query_hyper" not in reply for reply in before), before
 
     hyper_tools.enable_query_tool()

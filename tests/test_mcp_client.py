@@ -291,7 +291,7 @@ def test_log_file_holds_no_tool_parameters(
     # Each call must reach its tool code, or the log check below proves nothing.
     assert not ok.isError
     assert "marker_sql_ok" in _text(ok)
-    assert not failed.isError
+    assert failed.isError
     assert 'table "marker_missing_table" does not exist' in _text(failed)
     assert not modified.isError
     assert _text(modified).startswith("Modified connection")

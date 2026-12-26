@@ -85,22 +85,21 @@ def _query(path: str) -> str:
     return reply
 
 
-# (call, kind of file, whether the refusal is raised as ToolFailure or replied as text)
+# (call, kind of file)
 TOOLS = [
-    pytest.param(_list_fields, "twb", True, id="list_fields"),
-    pytest.param(_save, "twb", True, id="save_workbook"),
-    pytest.param(_query, "hyper", False, id="query_hyper"),
+    pytest.param(_list_fields, "twb", id="list_fields"),
+    pytest.param(_save, "twb", id="save_workbook"),
+    pytest.param(_query, "hyper", id="query_hyper"),
 ]
 
 
-@pytest.mark.parametrize(("call", "kind", "raises"), TOOLS)
+@pytest.mark.parametrize(("call", "kind"), TOOLS)
 @pytest.mark.parametrize("which", ["absolute", "dotdot", "link", "nul"])
 def test_refusals(
     request: pytest.FixtureRequest,
     tmp_path: Path,
     call: Callable[[str], str],
     kind: str,
-    raises: bool,
     which: str,
 ) -> None:
     """An outside path, a `..` path, a link leading outside and a NUL path are refused with their reason."""
@@ -122,13 +121,9 @@ def test_refusals(
     else:
         path, reason = f"bad\0{ext}", "it can't be resolved"
 
-    if raises:
-        with pytest.raises(ToolFailure) as info:
-            call(path)
-        reply = str(info.value)
-    else:
-        reply = call(path)
-    _assert_refused(reply, path, reason)
+    with pytest.raises(ToolFailure) as info:
+        call(path)
+    _assert_refused(str(info.value), path, reason)
 
 
 def test_one_cache_entry_per_file(twb_path: Path) -> None:
@@ -255,8 +250,12 @@ def test_resolve_hyper_path_keeps_crafted_entry_inside(
     content = session_credit_hyper.read_bytes()
     archive, extract = _crafted_archive(tmp_path, monkeypatch, which, content)
 
-    hyper_path = _resolve_hyper_path(str(archive))
+    with zipfile.ZipFile(archive) as z:
+        crafted = z.namelist()[0]
 
+    hyper_path, entry = _resolve_hyper_path(str(archive))
+
+    assert entry == crafted
     assert Path(hyper_path).resolve().is_relative_to(extract.resolve())
     assert Path(hyper_path).read_bytes() == content
 

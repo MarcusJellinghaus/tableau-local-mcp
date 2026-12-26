@@ -10,8 +10,9 @@ import pytest
 from conftest import MINIMAL_TWB
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
+from tableau_local_mcp import hyper_engine
 from tableau_local_mcp.models_common import DatasourceSelector
-from tableau_local_mcp.tools import workbook
+from tableau_local_mcp.tools import hyper, workbook
 
 # Each level repeats the one below ten times: lxml refuses the document as a whole.
 _ENTITY_BOMB = (
@@ -88,3 +89,26 @@ def test_twbx_with_corrupt_twb_entry(tmp_path: Path) -> None:
 
     failure = _assert_unreadable("damaged.twbx", "")
     assert isinstance(failure.__cause__, (zlib.error, zipfile.BadZipFile))
+
+
+def test_twbx_with_damaged_extract(
+    tmp_path: Path, make_twbx: Callable[..., Path]
+) -> None:
+    """Hyper's message names the .twbx and the entry as given, not the unpacked copy."""
+    entry = "Data/Extracts/damaged.hyper"
+    make_twbx(tmp_path / "damaged.twbx", {entry: b"not a hyper file" * 20})
+
+    with pytest.raises(ToolFailure) as info:
+        asyncio.run(
+            hyper.tableau_describe_hyper_table(
+                hyper.HyperTableInput(filepath="damaged.twbx")
+            )
+        )
+
+    message = str(info.value)
+    assert message.startswith(
+        f"Hyper could not read 'damaged.twbx', extract '{entry}': "
+    ), message
+    temp = hyper_engine._server_temp_dir()
+    assert temp not in message, message
+    assert temp.replace("\\", "/") not in message, message

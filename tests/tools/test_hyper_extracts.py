@@ -10,6 +10,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp import hyper_engine
 from tableau_local_mcp.tools import hyper as hyper_tools
@@ -152,6 +153,7 @@ def test_list_entry_that_is_not_hyper_is_named(
     make_twbx: Callable[..., Path],
     run_tool: Callable[..., str],
 ) -> None:
+    """The whole listing fails, naming the given file and the extract that can't be opened."""
     orders = make_hyper("a.hyper", "Orders", "Amount", [1, 2, 3])
     path = make_twbx(
         tmp_path / "two.twbx",
@@ -159,11 +161,15 @@ def test_list_entry_that_is_not_hyper_is_named(
         twb=LABELLED_TWB,
     )
 
-    reply = _list(run_tool, path)
+    with pytest.raises(ToolFailure) as raised:
+        _list(run_tool, path)
 
-    assert reply.startswith("Error"), reply
-    assert f"'{B}'" in reply, reply
-    assert f"'{A}'" not in reply, reply
+    message = str(raised.value)
+    assert message.startswith(f"Hyper could not read '{path}', extract '{B}': "), (
+        message
+    )
+    assert f"'{A}'" not in message, message
+    assert hyper_engine._server_temp_dir() not in message, message
 
 
 @pytest.mark.parametrize("twb", ["<workbook", None])
@@ -193,8 +199,10 @@ def test_list_survives_workbook_change_mid_listing(
     """A change on disk after the first entry is unpacked keeps that entry's extract."""
     unpack = hyper_engine._unpack
 
-    def _unpack_then_touch(path: str, stamp: tuple[int, int], entry: str) -> str:
-        unpacked = unpack(path, stamp, entry)
+    def _unpack_then_touch(
+        path: str, stamp: tuple[int, int], entry: str, given: str
+    ) -> str:
+        unpacked = unpack(path, stamp, entry, given)
         stat = two_tables_twbx.stat()
         os.utime(two_tables_twbx, ns=(stat.st_atime_ns, stat.st_mtime_ns + 10**9))
         return unpacked
@@ -271,15 +279,17 @@ def test_query_each_extract_by_name(
 def test_several_extracts_without_name_list_them(
     two_tables_twbx: Path, run_tool: Callable[..., str]
 ) -> None:
-    names = f"'{A}' (Orders), '{B}' (People)"
-    describe = _describe(run_tool, two_tables_twbx)
-    query = _query(run_tool, two_tables_twbx, "SELECT 1 AS one")
+    expected = (
+        f"'two.twbx' holds 2 extracts; set extract_name to one of: "
+        f"'{A}' (Orders), '{B}' (People)"
+    )
+    with pytest.raises(ToolFailure) as describe:
+        _describe(run_tool, two_tables_twbx)
+    with pytest.raises(ToolFailure) as query:
+        _query(run_tool, two_tables_twbx, "SELECT 1 AS one")
 
-    assert describe.startswith("Error describing table: ValueError:"), describe
-    assert names in describe, describe
-    assert query.startswith("Error executing query: ValueError:"), query
-    assert names in query, query
-    assert "**Hint:**" not in query, query
+    assert str(describe.value) == expected
+    assert str(query.value) == expected
 
 
 def test_same_table_in_both_extracts_reads_the_chosen_one(
@@ -313,26 +323,27 @@ def test_unknown_extract_name_lists_available(
         if fixture == "two_tables_twbx"
         else "'Data/Extracts/rich.hyper'"
     )
-    describe = _describe(run_tool, path, extract_name="nope.hyper")
-    query = _query(run_tool, path, "SELECT 1 AS one", extract_name="nope.hyper")
+    expected = f"No extract named 'nope.hyper' in '{path.name}'. Available: {available}"
+    with pytest.raises(ToolFailure) as describe:
+        _describe(run_tool, path, extract_name="nope.hyper")
+    with pytest.raises(ToolFailure) as query:
+        _query(run_tool, path, "SELECT 1 AS one", extract_name="nope.hyper")
 
-    for reply in (describe, query):
-        assert reply.startswith("Error"), reply
-        assert "'nope.hyper'" in reply, reply
-        assert f"Available: {available}" in reply, reply
+    assert str(describe.value) == expected
+    assert str(query.value) == expected
 
 
 def test_extract_name_for_hyper_file_is_an_error(
     credit_limit_hyper: Path, run_tool: Callable[..., str]
 ) -> None:
-    describe = _describe(
-        run_tool, credit_limit_hyper, schema_name="public", extract_name=A
-    )
-    query = _query(run_tool, credit_limit_hyper, "SELECT 1 AS one", extract_name=A)
+    expected = "extract_name applies only to a .twbx; 'credit.hyper' is a .hyper file"
+    with pytest.raises(ToolFailure) as describe:
+        _describe(run_tool, credit_limit_hyper, schema_name="public", extract_name=A)
+    with pytest.raises(ToolFailure) as query:
+        _query(run_tool, credit_limit_hyper, "SELECT 1 AS one", extract_name=A)
 
-    for reply in (describe, query):
-        assert reply.startswith("Error"), reply
-        assert "extract_name applies only to a .twbx" in reply, reply
+    assert str(describe.value) == expected
+    assert str(query.value) == expected
 
 
 def test_one_extract_replies_unchanged(

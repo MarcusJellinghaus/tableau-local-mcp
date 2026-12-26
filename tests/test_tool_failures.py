@@ -41,7 +41,6 @@ _NOT_CONVERTED: set[str] = {
     "filters_worksheet",
     "formatting",
     "groups_bins",
-    "hyper",
     "parameters",
     "sets",
     "sorts",
@@ -60,6 +59,12 @@ CLIENT_CASES: list[tuple[str, str, dict[str, Any], str]] = [
         "tableau_set_datasource_caption",
         {"datasource_name": "Nope", "new_caption": "X"},
         "not found",
+    ),
+    (
+        "hyper",
+        "tableau_list_hyper_tables",
+        {"filepath": "missing.hyper"},
+        "File not found",
     ),
 ]
 
