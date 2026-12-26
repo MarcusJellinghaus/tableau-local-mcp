@@ -224,6 +224,48 @@ _DASHBOARD_ORDER = [
 ]
 
 
+# Raw zone kinds -> the word the dashboard tools take
+_ZONE_KINDS: dict[str, str] = {
+    "visual": "worksheet",
+    "layout-basic": "container",
+    "empty": "blank",
+    "bitmap": "image",
+    "paramctrl": "parameter",
+    "color": "color-legend",
+    "size": "size-legend",
+    "shape": "shape-legend",
+}
+
+
+def _zone_kind(zone: etree._Element) -> str:
+    """Tell the kind of a dashboard zone in the words the dashboard tools take.
+
+    The kind is read from ``type-v2``, then ``type`` (older files), then an
+    attribute whose name ends in ``.type-v2`` or ``.type`` (prefixed forms such as
+    ``_.fcp.X.true...type-v2``). A zone without a kind but with a name is a
+    worksheet; a ``layout-flow`` with ``param`` ``vert`` or ``horz`` is that
+    container. Kinds not in ``_ZONE_KINDS`` are returned unchanged.
+
+    Returns:
+        The tool word, the raw kind, or ``"?"`` for a zone with neither kind nor name.
+    """
+    raw = zone.get("type-v2") or zone.get("type")
+    if not raw:
+        raw = next(
+            (
+                str(value)
+                for key, value in zone.attrib.items()
+                if str(key).endswith((".type-v2", ".type")) and value
+            ),
+            None,
+        )
+    if not raw:
+        return "worksheet" if zone.get("name") else "?"
+    if raw == "layout-flow" and zone.get("param") in ("vert", "horz"):
+        return str(zone.get("param"))
+    return _ZONE_KINDS.get(raw, raw)
+
+
 def _insert_in_order(
     parent: etree._Element, tag: str, order: list[str]
 ) -> etree._Element:
