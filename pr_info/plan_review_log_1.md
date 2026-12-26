@@ -63,3 +63,20 @@ applied
 applied
 applied
 applied
+
+## Round 3 — 2026-12-26
+
+**Findings**:
+
+pr_info/steps/step_4.md:110 — high — The planned save test can't reach the code it targets. The test reads and edits a `.twbx`, then overwrites the file on disk with non-zip bytes (or a zip without a `.twb` entry) and expects `Could not read`. `_save_workbook_to_disk` calls `_check_unchanged` first (workbook_io.py:236), and the new bytes change the file's mtime and size. So the save fails with "changed on disk", the edits are discarded, and the new `_UNREADABLE_ARCHIVE` clause (step_4.md:47-55) never runs. Fix: the TESTS item must keep the stored stamp (write bytes of the same size, then `os.utime(ns=...)` back to the stored mtime) or monkeypatch `_read_twb_bytes`/`_write_twbx` to raise. It should also say that this path only runs when the stamp is unchanged.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_4.md TESTS (around line 110), rewrite the damaged-`.twbx` save test so it reaches the `_UNREADABLE_ARCHIVE` clause. `_check_unchanged` runs first, so the test must either keep the stored stamp (overwrite with bytes of the same size, then `os.utime(ns=...)` back to the stored mtime) or monkeypatch `_read_twb_bytes`/`_write_twbx` to raise. Also state that this path runs only when the file's stamp is unchanged.
+
+**Changes**:
+
+applied
+applied
