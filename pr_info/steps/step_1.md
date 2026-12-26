@@ -138,6 +138,8 @@ unchanged (`etree.tostring` before/after) and the message has no `Error:` prefix
   the current datatype is accepted; `real` → `string` is refused; without `new_datatype` the
   reply shows the stored type.
 - Same formula as before: success.
+- A new formula that references a field of a datasource that lists no physical fields: the
+  reply contains the `**Warning:**` line from `_resolve_formula`.
 
 Bookkeeping tests touched: `tests/test_server.py`, `tests/test_mcp_client.py`,
 `tests/test_tool_snapshot.py` (snapshot), `tests/test_failed_calls.py`,
