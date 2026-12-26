@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from set_samples import (
     EAST_WEST,
     MIXED,
@@ -201,7 +202,9 @@ def test_top_n_error_changes_nothing(
     tree = _parse_workbook(str(path))
     before = etree.tostring(tree)
 
-    reply = modify(run_tool, path, **args)
+    with pytest.raises(ToolFailure) as info:
+        modify(run_tool, path, **args)
+    reply = f"Error: {info.value}"
 
     assert reply.startswith(error), reply
     assert "new_top_n" not in reply or "manual set" in reply, reply

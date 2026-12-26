@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from schema_cases.schema_case import BASE_TWB
 from set_samples import (
     EAST,
@@ -248,7 +249,9 @@ def test_error_changes_nothing(
     tree = _parse_workbook(str(path))
     before = etree.tostring(tree)
 
-    reply = modify(run_tool, path, **args)
+    with pytest.raises(ToolFailure) as info:
+        modify(run_tool, path, **args)
+    reply = f"Error: {info.value}"
 
     assert reply.startswith(error), reply
     if "is neither" in error:

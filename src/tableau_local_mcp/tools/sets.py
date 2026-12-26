@@ -427,38 +427,40 @@ _MEMBER_INPUTS = ("add_members", "remove_members", "new_members")
 _TOP_N_INPUTS = ("new_top_n", "new_top_direction", "new_top_by_field")
 
 
-def _check_modify_inputs(params: ModifySetInput) -> str | None:
+def _check_modify_inputs(params: ModifySetInput) -> None:
     """Check the change inputs against each other, before the workbook is read.
 
-    Returns:
-        An ``Error: …`` text, or None.
+    Raises:
+        ToolFailure: If no change is given, the direction is unknown or the inputs
+            contradict each other; the message says why.
     """
     if not any(getattr(params, n) for n in (*_MEMBER_INPUTS, *_TOP_N_INPUTS)):
-        return (
-            "Error: No change given. Give add_members, remove_members or "
+        raise ToolFailure(
+            "No change given. Give add_members, remove_members or "
             "new_members for a manual set, or new_top_n, new_top_direction or "
             "new_top_by_field for a Top N set."
         )
     if params.new_top_direction and params.new_top_direction not in ("top", "bottom"):
-        return (
-            "Error: new_top_direction must be 'top' or 'bottom', "
+        raise ToolFailure(
+            "new_top_direction must be 'top' or 'bottom', "
             f"not '{params.new_top_direction}'."
         )
     if params.new_members and (params.add_members or params.remove_members):
-        return (
-            "Error: new_members can't be combined with add_members or remove_members."
+        raise ToolFailure(
+            "new_members can't be combined with add_members or remove_members."
         )
     remove = _values(params.remove_members)
     both = [v for v in _values(params.add_members) if v in remove]
     if both:
         quoted = [f"'{v}'" for v in both]
-        return f"Error: add_members and remove_members both name {_listed(quoted)}."
-    return None
+        raise ToolFailure(
+            f"add_members and remove_members both name {_listed(quoted)}."
+        )
 
 
 def _change_top_n(
     ds: etree._Element, group: etree._Element, params: ModifySetInput, ds_caption: str
-) -> list[str] | str:
+) -> list[str]:
     """Change the count, direction and ranking field of a "top" set.
 
     Only ``count`` and ``end`` of the end groupfilter and ``expression`` of the
@@ -466,12 +468,16 @@ def _change_top_n(
 
     Returns:
         The reply lines, ``["nothing changed"]`` when every value is the current
-        one, or an ``Error: …`` text.
+        one.
+
+    Raises:
+        ToolFailure: If the set is not a Top N set or the ranking field is not
+            found; the message says why.
     """
     end = group.find("groupfilter")
     order = end.find("groupfilter[@function='order']") if end is not None else None
     if end is None or order is None:
-        return "Error: The set is not a Top N set."
+        raise ToolFailure("The set is not a Top N set.")
     changes: list[tuple[etree._Element, str, str, str]] = []
     if params.new_top_n:
         changes.append((end, "count", str(params.new_top_n), "Count"))
@@ -480,8 +486,8 @@ def _change_top_n(
     if params.new_top_by_field:
         col = _find_column_in_ds(ds, params.new_top_by_field, ignore_case=True)
         if col is None:
-            return (
-                f"Error: Field '{params.new_top_by_field}' not found in datasource "
+            raise ToolFailure(
+                f"Field '{params.new_top_by_field}' not found in datasource "
                 f"'{ds_caption}'."
             )
         changes.append((order, "expression", _ranking_expression(col), "Ranked by"))
@@ -519,75 +525,69 @@ async def tableau_modify_set(params: ModifySetInput) -> str:
             new_top_n, new_top_direction and/or new_top_by_field (Top N sets).
 
     Returns:
-        str: The changes made, or an error message.
+        str: The changes made.
+
+    Raises:
+        ToolFailure: If the inputs don't fit each other or the set, or the set is
+            not found; the message says why.
     """
-    try:
-        error = _check_modify_inputs(params)
-        if error:
-            return error
-        tree = _parse_workbook_for_edit(params.filepath)
-        ds, ds_caption = _find_datasource(tree, params.datasource_name)
-        group = _find_set(ds, params.set_name)
-        if group is None:
-            sets = [
-                s.get("caption") or s.get("name", "").strip("[]") for s in _sets(ds)
-            ]
-            return (
-                f"Error: Set '{params.set_name}' not found in '{ds_caption}'. "
-                f"Sets: {_names(sets) or 'none'}"
-            )
-        set_name = group.get("caption") or group.get("name", "").strip("[]")
+    _check_modify_inputs(params)
+    tree = _parse_workbook_for_edit(params.filepath)
+    ds, ds_caption = _find_datasource(tree, params.datasource_name)
+    group = _find_set(ds, params.set_name)
+    if group is None:
+        sets = [s.get("caption") or s.get("name", "").strip("[]") for s in _sets(ds)]
+        raise ToolFailure(
+            f"Set '{params.set_name}' not found in '{ds_caption}'. "
+            f"Sets: {_names(sets) or 'none'}"
+        )
+    set_name = group.get("caption") or group.get("name", "").strip("[]")
 
-        form = _set_form(group)
-        given_members = [n for n in _MEMBER_INPUTS if getattr(params, n)]
-        given_top_n = [n for n in _TOP_N_INPUTS if getattr(params, n)]
-        if form == "other":
-            return (
-                f"Error: Set '{set_name}' is neither a list of members nor a Top N set; "
-                "its form can't be changed with this tool."
-            )
-        if form == "top" and given_members:
-            return (
-                f"Error: Set '{set_name}' is a Top N set. {_listed(given_members)} "
-                "only apply to manual sets."
-            )
-        if form != "top" and given_top_n:
-            return (
-                f"Error: Set '{set_name}' is a manual set. {_listed(given_top_n)} "
-                "only apply to Top N sets."
-            )
-        if form == "mixed" and not params.new_members:
-            return (
-                f"Error: Set '{set_name}' holds ranges as well as members; only "
-                "new_members can change this set."
-            )
-
-        if form == "top":
-            lines = _change_top_n(ds, group, params, ds_caption)
-        else:
-            lines = _change_members(
-                ds,
-                group,
-                set_name,
-                add_members=params.add_members,
-                remove_members=params.remove_members,
-                new_members=params.new_members,
-            )
-        if isinstance(lines, str):
-            return lines
-        if lines[0] == "nothing changed":
-            return "\n".join(
-                [f"Set '{set_name}' in '{ds_caption}': nothing changed.", *lines[1:]]
-            )
-        _store_workbook(params.filepath, tree)
-        return "\n".join(
-            [
-                f"Changed set '{set_name}' in '{ds_caption}':",
-                *lines,
-                "",
-                "**Important:** Call `tableau_save_workbook` to persist.",
-            ]
+    form = _set_form(group)
+    given_members = [n for n in _MEMBER_INPUTS if getattr(params, n)]
+    given_top_n = [n for n in _TOP_N_INPUTS if getattr(params, n)]
+    if form == "other":
+        raise ToolFailure(
+            f"Set '{set_name}' is neither a list of members nor a Top N set; "
+            "its form can't be changed with this tool."
+        )
+    if form == "top" and given_members:
+        raise ToolFailure(
+            f"Set '{set_name}' is a Top N set. {_listed(given_members)} "
+            "only apply to manual sets."
+        )
+    if form != "top" and given_top_n:
+        raise ToolFailure(
+            f"Set '{set_name}' is a manual set. {_listed(given_top_n)} "
+            "only apply to Top N sets."
+        )
+    if form == "mixed" and not params.new_members:
+        raise ToolFailure(
+            f"Set '{set_name}' holds ranges as well as members; only "
+            "new_members can change this set."
         )
 
-    except Exception as e:
-        return f"Error modifying set: {type(e).__name__}: {e}"
+    if form == "top":
+        lines = _change_top_n(ds, group, params, ds_caption)
+    else:
+        lines = _change_members(
+            ds,
+            group,
+            set_name,
+            add_members=params.add_members,
+            remove_members=params.remove_members,
+            new_members=params.new_members,
+        )
+    if lines[0] == "nothing changed":
+        return "\n".join(
+            [f"Set '{set_name}' in '{ds_caption}': nothing changed.", *lines[1:]]
+        )
+    _store_workbook(params.filepath, tree)
+    return "\n".join(
+        [
+            f"Changed set '{set_name}' in '{ds_caption}':",
+            *lines,
+            "",
+            "**Important:** Call `tableau_save_workbook` to persist.",
+        ]
+    )

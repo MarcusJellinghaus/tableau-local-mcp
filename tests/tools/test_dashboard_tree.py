@@ -430,8 +430,8 @@ def test_unknown_node_key_is_an_error(
 ) -> None:
     _add_region_filter(dashboard_workbook, run_tool)
     before = _workbook_bytes(dashboard_workbook)
-    reply = _build(dashboard_workbook, run_tool, layout)
-    assert reply == f"Error: {message}"
+    with pytest.raises(ToolFailure, match=f"^{re.escape(message)}$"):
+        _build(dashboard_workbook, run_tool, layout)
     assert _workbook_bytes(dashboard_workbook) == before
 
 
@@ -450,11 +450,12 @@ def test_text_node_without_visible_text_is_an_error(
     if text is not _MISSING:
         node["text"] = text
     before = _workbook_bytes(dashboard_workbook)
-    reply = _build(dashboard_workbook, run_tool, {"type": "vert", "children": [node]})
-    assert reply == (
-        "Error: A text node needs 'text', a string or number;"
+    message = (
+        "A text node needs 'text', a string or number;"
         " for an empty area use type 'blank'."
     )
+    with pytest.raises(ToolFailure, match=f"^{re.escape(message)}$"):
+        _build(dashboard_workbook, run_tool, {"type": "vert", "children": [node]})
     assert _workbook_bytes(dashboard_workbook) == before
 
 

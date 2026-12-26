@@ -1,6 +1,7 @@
 """Find the sets of a datasource, tell their form, read and write their members."""
 
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp.value_keys import _bare_key, _value_key
 from tableau_local_mcp.xml_helpers import _field_candidates, _resolve_field_full
@@ -218,15 +219,18 @@ def _change_members(
     add_members: list[str] | None,
     remove_members: list[str] | None,
     new_members: list[str] | None,
-) -> list[str] | str:
+) -> list[str]:
     """Add, remove or replace the members of a "single", "members" or "mixed" set.
 
     new_members replaces the members and, in a "mixed" set, drops every range. The
     tree changes only when every check passed.
 
     Returns:
-        The reply lines, starting with "nothing changed" when there is nothing to do,
-        or an ``Error: …`` text.
+        The reply lines, starting with "nothing changed" when there is nothing to do.
+
+    Raises:
+        ToolFailure: If a member to remove is not in the set, or the set would be
+            left empty; the message says why.
     """
     members = _member_elems(group)
     level = members[0].get("level", "")
@@ -243,15 +247,15 @@ def _change_members(
     missing = [r for r in remove if r not in old]
     if missing:
         quoted = [f"'{m}'" for m in missing]
-        return (
-            f"Error: {_listed(quoted)} not in set '{set_name}'. Members: {_names(old)}"
+        raise ToolFailure(
+            f"{_listed(quoted)} not in set '{set_name}'. Members: {_names(old)}"
         )
     skipped = [a for a in add if a in old]
     adds = [a for a in add if a not in old]
     kept = [o for o in old if o not in remove]
     if not kept and not adds:
-        return (
-            f"Error: Set '{set_name}' would be empty; a set needs at least one member. "
+        raise ToolFailure(
+            f"Set '{set_name}' would be empty; a set needs at least one member. "
             "To delete it, use tableau_remove_set."
         )
     if not adds and not remove and not drop_ranges:

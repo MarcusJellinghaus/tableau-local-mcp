@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel
 
 from tableau_local_mcp import state
@@ -400,15 +401,15 @@ def test_failed_call_leaves_no_column(
     path = sample()
     before = etree.tostring(_parse_workbook(str(path)))
 
-    reply = run_tool(
-        field_properties.tableau_set_default_aggregation,
-        field_properties.SetDefaultAggregationInput,
-        filepath=str(path),
-        field_name="Amount",
-        aggregation="bogus",
-    )
+    with pytest.raises(ToolFailure, match="Invalid aggregation"):
+        run_tool(
+            field_properties.tableau_set_default_aggregation,
+            field_properties.SetDefaultAggregationInput,
+            filepath=str(path),
+            field_name="Amount",
+            aggregation="bogus",
+        )
 
-    assert reply.startswith("Error"), reply
     cached = state.context.workbooks.get(_check_path(str(path)))
     assert cached is None or etree.tostring(cached) == before
 

@@ -267,11 +267,11 @@ def test_add_set_name_clash_is_an_error_and_changes_nothing(
     path = write_twb(with_sales(group))
     before = etree.tostring(_parse_workbook(str(path)))
 
-    reply = run_tool(
-        sets.tableau_add_set, sets.AddSetInput, filepath=str(path), **_MEMBERS
-    )
+    with pytest.raises(ToolFailure) as info:
+        run_tool(sets.tableau_add_set, sets.AddSetInput, filepath=str(path), **_MEMBERS)
+    reply = str(info.value)
 
-    assert reply.startswith("Error: A set named 'S' already exists in 'Sales'."), reply
+    assert reply.startswith("A set named 'S' already exists in 'Sales'."), reply
     assert ("tableau_modify_set" in reply) is names_modify, reply
     assert etree.tostring(state.context.workbooks[_check_path(str(path))]) == before
 
