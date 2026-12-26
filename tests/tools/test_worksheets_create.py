@@ -1,15 +1,18 @@
 """tableau_create_worksheet: the title helper, the mark-type and datasource checks.
 
 tableau_duplicate_worksheet: the copy gets its own uuid; an unknown source fails.
+Both: the new sheet is visible unless ``hidden`` is given.
 """
 
 import asyncio
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
+from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from schema_cases.schema_case import COPIES_TWB
+from schema_cases.schema_case import BASE_TWB, COPIES_TWB
 
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.worksheets_create import (
@@ -169,3 +172,68 @@ def test_duplicate_gets_its_own_uuids(sheet_workbook: Callable[..., Path]) -> No
         }
         assert uuids["Sheet 1"] and uuids["Copy"], (tag, uuids)
         assert uuids["Sheet 1"] != uuids["Copy"], tag
+
+
+def _sheet_window(path: Path, name: str) -> etree._Element:
+    root = state.context.workbooks[_check_path(str(path))].getroot()
+    return next(
+        w
+        for w in root.findall("./windows/window[@class='worksheet']")
+        if w.get("name") == name
+    )
+
+
+def _create(path: Path, **args: Any) -> str:
+    params = CreateWorksheetInput.model_validate(
+        {"filepath": str(path), "worksheet_name": "New", "rows": ["Amount"], **args}
+    )
+    reply: str = asyncio.run(tableau_create_worksheet(params))
+    return reply
+
+
+def _duplicate(path: Path, **args: Any) -> str:
+    params = DuplicateWorksheetInput.model_validate(
+        {
+            "filepath": str(path),
+            "source_worksheet": "Sheet 1",
+            "new_name": "Copy",
+            **args,
+        }
+    )
+    reply: str = asyncio.run(tableau_duplicate_worksheet(params))
+    return reply
+
+
+def test_create_is_visible_by_default(sheet_workbook: Callable[..., Path]) -> None:
+    path = sheet_workbook(["Amount"], ["Region"])
+    reply = _create(path)
+    assert "Created worksheet" in reply, reply
+    assert "Hidden" not in reply
+    assert _sheet_window(path, "New").get("hidden") is None
+
+
+def test_create_hidden_says_so(sheet_workbook: Callable[..., Path]) -> None:
+    path = sheet_workbook(["Amount"], ["Region"])
+    reply = _create(path, hidden=True)
+    assert "Created worksheet" in reply, reply
+    assert "**Hidden:**" in reply
+    assert _sheet_window(path, "New").get("hidden") == "true"
+
+
+def test_duplicate_of_hidden_source_is_visible(
+    write_twb: Callable[[str], Path],
+) -> None:
+    path = write_twb(BASE_TWB)
+    reply = _duplicate(path)
+    assert reply.startswith("✅"), reply
+    assert "Hidden" not in reply
+    assert _sheet_window(path, "Sheet 1").get("hidden") == "true"
+    assert _sheet_window(path, "Copy").get("hidden") is None
+
+
+def test_duplicate_hidden_says_so(sheet_workbook: Callable[..., Path]) -> None:
+    path = sheet_workbook(["Amount"], ["Region"])
+    reply = _duplicate(path, hidden=True)
+    assert reply.startswith("✅"), reply
+    assert "**Hidden:**" in reply
+    assert _sheet_window(path, "Copy").get("hidden") == "true"

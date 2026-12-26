@@ -13,6 +13,7 @@ from typing import Any
 import pytest
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
+from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.worksheets_manage import (
@@ -187,3 +188,45 @@ def test_rename_strips_the_filepath(sheet_workbook: Callable[..., Path]) -> None
     assert reply.startswith("Renamed worksheet"), reply
     names = [w.get("name") for w in _root(path).findall("./worksheets/worksheet")]
     assert names == ["Renamed"]
+
+
+def _no_sheet_2_window(twb: str) -> str:
+    start = twb.index("<window class='worksheet' hidden='true' name='Sheet 2'>")
+    end = twb.index("</window>", start) + len("</window>")
+    return twb[:start] + twb[end:]
+
+
+@pytest.mark.parametrize(
+    ("tool", "model", "args"),
+    [
+        pytest.param(
+            tableau_set_worksheet_size,
+            SetWorksheetSizeInput,
+            {"fit": "entire-view"},
+            id="size",
+        ),
+        pytest.param(
+            tableau_set_worksheet_title,
+            SetWorksheetTitleInput,
+            {"title_text": "T"},
+            id="title",
+        ),
+    ],
+)
+def test_new_window_is_visible(
+    write_twb: Callable[[str], Path],
+    run_tool: Callable[..., str],
+    tool: Any,
+    model: Any,
+    args: dict[str, Any],
+) -> None:
+    path = write_twb(_no_sheet_2_window(BASE_TWB))
+    reply = run_tool(tool, model, filepath=str(path), worksheet_name="Sheet 2", **args)
+    assert not reply.startswith("Error"), reply
+    windows = [
+        w
+        for w in _root(path).findall("./windows/window[@class='worksheet']")
+        if w.get("name") == "Sheet 2"
+    ]
+    assert len(windows) == 1
+    assert windows[0].get("hidden") is None

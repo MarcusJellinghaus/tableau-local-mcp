@@ -24,6 +24,9 @@ from tableau_local_mcp.xml_helpers import (
 )
 from tableau_local_mcp.xml_order import _WORKBOOK_ORDER, _insert_in_order
 
+# Reply line of create and duplicate when the new sheet is hidden
+_HIDDEN_LINE = "**Hidden:** the sheet has no tab of its own.\n"
+
 
 class CreateWorksheetInput(BaseModel):
     """Input for creating a new worksheet."""
@@ -67,8 +70,8 @@ class CreateWorksheetInput(BaseModel):
     )
     title: str = Field(None, description="Worksheet title text")  # type: ignore[assignment]  # str | None would change the input schema
     hidden: bool = Field(
-        True,
-        description="Whether the window is hidden (used in dashboards). Default True.",
+        False,
+        description="True: no tab of its own, e.g. for a sheet shown only on a dashboard",
     )
 
     @field_validator("filepath")
@@ -373,6 +376,7 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
         f"**Encodings:** {'; '.join(enc_info) if enc_info else 'none'}\n"
         f"**Fields resolved:** {len(resolved)}\n"
         + "".join(f"**Note:** {n}\n" for n in notes)
+        + (_HIDDEN_LINE if params.hidden else "")
         + "\n"
         "**Important:** Call `tableau_save_workbook` to persist this change."
     )
@@ -387,8 +391,8 @@ class DuplicateWorksheetInput(BaseModel):
         ..., description="Name for the duplicated worksheet", min_length=1
     )
     hidden: bool = Field(
-        default=True,
-        description="Whether the new worksheet window is hidden (used in dashboards)",
+        default=False,
+        description="True: no tab of its own, e.g. for a sheet shown only on a dashboard",
     )
 
 
@@ -464,6 +468,7 @@ async def tableau_duplicate_worksheet(params: DuplicateWorksheetInput) -> str:
     return (
         f"✅ Duplicated worksheet **{params.source_worksheet}** → **{name}**\n\n"
         f"The new worksheet is an exact copy with all shelves, encodings, and filters.\n"
-        f"You can now modify it using other tools.\n\n"
-        f"**Important:** Call `tableau_save_workbook` to persist this change."
+        f"You can now modify it using other tools.\n"
+        + (_HIDDEN_LINE if params.hidden else "")
+        + "\n**Important:** Call `tableau_save_workbook` to persist this change."
     )

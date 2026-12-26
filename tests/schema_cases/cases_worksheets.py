@@ -105,7 +105,7 @@ CASES = [
         {"source_worksheet": "Sheet 1", "new_name": "Copy"},
         xpath=(
             "/workbook/windows/window[@name='Sheet 1']"
-            "/following-sibling::*[1][self::window[@name='Copy'][@hidden='true']]"
+            "/following-sibling::*[1][self::window[@name='Copy'][not(@hidden)]]"
             "/simple-id[@uuid!='{8CE90A70-9CAB-44A5-BB0C-41CD427BD326}']"
         ),
     ),

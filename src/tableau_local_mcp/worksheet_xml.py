@@ -147,14 +147,15 @@ def _add_dependencies(
 
 
 def _worksheet_window(
-    root: etree._Element, name: str, hidden: bool = True
+    root: etree._Element, name: str, hidden: bool = False
 ) -> etree._Element:
     """Return the sheet's <window class='worksheet'>, creating the full one when missing.
 
     A new window holds <cards> (left: pages, filters, marks; top: columns, rows, title)
-    and a <simple-id>, as tableau_create_worksheet always wrote it. ``hidden`` applies
-    only to a new window. A missing <windows> is created at its place in the workbook,
-    before <thumbnails>.
+    and a <simple-id>, as tableau_create_worksheet always wrote it. A new window is
+    visible, so the sheet has a tab, unless ``hidden``; an existing window keeps its
+    state. A missing <windows> is created at its place in the workbook, before
+    <thumbnails>.
 
     Returns:
         The existing or new ``<window>`` element.

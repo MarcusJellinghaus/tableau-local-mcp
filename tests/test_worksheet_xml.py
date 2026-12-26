@@ -163,7 +163,7 @@ def test_worksheet_window_returns_existing_window_unchanged() -> None:
 
 
 def test_worksheet_window_creates_full_window() -> None:
-    """A sheet without a window gets one with cards and a simple-id, hidden by default."""
+    """A sheet without a window gets one with cards and a simple-id, visible by default."""
     root = etree.fromstring("<workbook><windows/></workbook>")
 
     win = _worksheet_window(root, "Sheet 1")
@@ -171,7 +171,7 @@ def test_worksheet_window_creates_full_window() -> None:
     assert win.getparent() is root.find("windows")
     assert win.get("class") == "worksheet"
     assert win.get("name") == "Sheet 1"
-    assert win.get("hidden") == "true"
+    assert win.get("hidden") is None
     assert [c.get("type") for c in win.iterfind("cards/edge[@name='left']//card")] == [
         "pages",
         "filters",
@@ -187,13 +187,13 @@ def test_worksheet_window_creates_full_window() -> None:
     assert re.fullmatch(r"\{[0-9A-F-]{36}\}", sid.get("uuid", ""))
 
 
-def test_worksheet_window_visible_and_creates_windows() -> None:
-    """hidden=False leaves out the attribute; a missing <windows> is created."""
+def test_worksheet_window_hidden_and_creates_windows() -> None:
+    """hidden=True writes hidden='true'; a missing <windows> is created."""
     root = etree.fromstring("<workbook/>")
 
-    win = _worksheet_window(root, "Sheet 1", hidden=False)
+    win = _worksheet_window(root, "Sheet 1", hidden=True)
 
-    assert win.get("hidden") is None
+    assert win.get("hidden") == "true"
     assert win.getparent() is root.find("windows")
 
 
