@@ -20,8 +20,9 @@ repeated here.
     per place: the issue's example error names none, and a set can't drift out of sync with
     the tool list.
   - `_refuse_if_used(root, ds, elem)`: the one function that writes the refusal for all
-    three tools. It calls `_find_uses`, keeps the direct uses with role `use`, and picks the
-    hint from the element itself, so the tools pass no hint text.
+    three tools. It calls `_find_uses`, keeps the direct uses with role `use` except those
+    with the place `story point value`, and picks the hint from the element itself, so the
+    tools pass no hint text.
   - `_remove_with_copies(root, ds, elem)`: the one function that cleans up. A small data table
     of `(xpath, attribute or text)` places feeds one loop that matches through
     `_resolve_chain`, plus three special cases: the `<column>` copies (`_dependency_copies`),
@@ -32,8 +33,10 @@ repeated here.
 - **`field_uses.py`: one small change (decision from the plan review).** A dashboard zone
   inside `<devicelayout>` gets its own place text, e.g. `parameter control in the phone
   layout`. The search can't tell these zones apart today, and the issue wants their own
-  place text. `tableau_get_field_dependencies` shows the new text too. Nothing else in the
-  search changes.
+  place text. References inside a story point's `<currentDeltas>` / `<capturedDeltas>` get
+  the place `story point value` instead of `other: …`; the refusal leaves that place out, as
+  the issue's "Leave" decision requires. `tableau_get_field_dependencies` shows both new
+  texts too. Nothing else in the search changes.
 - **Tools:** each of the three remove tools finds its element as before (the set with
   `_find_set`), then calls `_remove_unused`. `tableau_remove_set` now removes only sets.
 - **`_next_parameter_name(root)`** serialises the workbook once, percent-decodes it, and takes
@@ -91,7 +94,7 @@ Modified:
 
 ## Steps
 
-1. Device-layout zones get their own place text in the use search.
+1. Device-layout zones and story-point values get their own place text in the use search.
 2. `field_removal.py`: the refusal (`_CHANGEABLE`, `_refuse_if_used`), layer, docs.
 3. `field_removal.py`: the clean-up (`_remove_with_copies`) and the entry point
    `_remove_unused`.

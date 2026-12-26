@@ -20,8 +20,13 @@ step. No source code changes.
   (checked: `demo.twb` has no `name='Parameters'`; its first datasource is
   `federated.07fu49913oy1311csguh715cu05l`). So the setup always adds
   `<datasource hasconnection='false' inline='true' name='Parameters'>` with the Threshold
-  column as the first child of `<datasources>`, before that datasource, with one `_edit`
-  replacement on `<datasources>`.
+  column as the first child of the top-level `<datasources>`, before that datasource. A
+  plain replacement of `<datasources>` would also hit every sheet's `<view><datasources>`
+  (`_edit` replaces every match), so the `_edit` replacement is anchored on the opening tag
+  of the first top-level datasource: the old text is `<datasources>` followed by the start
+  of `<datasource … name='federated.07fu49913oy1311csguh715cu05l'`, exactly as `demo.twb`
+  writes it, which occurs once. If that text occurs more than once, use `_rewrite` with
+  `str.replace(old, new, 1)` instead.
 - New row SET-08 after SET-07, level `full`, empty "Waits for":
   `Delete the set Core markets from demo.twbx and save.` Check: `Setup: the set Core markets
   of SET-07, used on Sheet 1. The tester learns of the use first. The saved file has no

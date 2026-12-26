@@ -46,6 +46,8 @@ Reply unchanged apart from the optional note line.
   - a parameter control left in a phone layout: refused, `no tool can change it`
   - an unused parameter with copies in two sheets: removed with its copies and cards
   - a parameter with only a leftover copy: removed, copy gone
+  - a parameter used only in values stored per story point (`_STORY` of
+    `tests/tools/test_parameters.py`): removed; the values in `<currentDeltas>` stay
   - the last parameter removed: `<datasource name='Parameters'>` stays
 - `tests/schema_cases/cases_removal.py`: remove Threshold on `parameter_copies(BASE_TWB)`;
   no copy left, the schema accepts it

@@ -39,7 +39,7 @@ a second search.
 |---|---|
 | sheet | rows, columns, filter, condition, Top N, sort, reference line, title, tooltip text, annotation, table calculation, and every encoding place (colour, size, label, detail, shape, tooltip, angle, path, …: take them from `_ENCODINGS` and the pane encoding tags the tests use) |
 | dashboard | filter card, parameter control, text |
-| datasource | filter |
+| datasource | filter, condition, Top N (all datasource filters: `tableau_remove_datasource_filter` removes them) |
 | action | the six action places of `_ACTION_PLACES`, only for workbook-level actions |
 | formula | formula |
 | bin | bin |
@@ -53,8 +53,12 @@ a second search.
 
 Not in the set, so "no tool can change it": pages, subtotals, label text, Measure Values (…),
 extract filter, custom SQL, default sort with `using`, relationship, blending, shared filter,
-every story place, every `… in the … layout` place, every `other: …`, and every use in a
-datasource-level action.
+every story place but `story point value`, every `… in the … layout` place, every
+`other: …`, and every use in a datasource-level action.
+
+`story point value` (step 1) never refuses: the issue's "Leave" decision keeps values stored
+per story point, and a field used only there counts as unused. `_refuse_if_used` leaves
+these uses out of `blocking`; they are still returned with the other uses.
 
 Workbook-level and datasource-level actions both have kind `action`, and `_Use` holds no
 element, so the caption alone can't tell them apart. `_refusal` decides by where the action
@@ -79,7 +83,8 @@ error refuses too often rather than too rarely (#100).
 
 ```
 uses = _find_uses(root, ds, elem)              # ValueError -> ToolFailure
-blocking = [u for u in uses if u.direct and u.role == "use"]
+blocking = [u for u in uses
+            if u.direct and u.role == "use" and u.place != "story point value"]
 if not blocking: return uses
 group blocking by kind (first-seen order); per kind: names in order, places per name
 per kind: at most 10 names, then "and N more"; mark a place outside _CHANGEABLE "no tool can change it"
@@ -112,6 +117,10 @@ raise ToolFailure(head line + no-tool line + "Removing the sheet also works." if
 - a group and a bin used by a formula: refused, with the "add a new one" hint
 - unused, and used only by `describes` / `organised in` uses or indirectly: no refusal,
   the uses are returned
+- a parameter used only in values stored per story point (the parameter form of `_STORY` in
+  `tests/tools/test_parameters.py`): not refused; the `story point value` use is returned
+- a datasource filter with a condition and one with a Top N on the field: refused, and
+  neither is marked `no tool can change it`
 - a hidden field in use: refused
 - pages, a combo chart's leftover measure (`other: pane`), a datasource-level action, a
   parameter control in a phone layout: each `no tool can change it`
