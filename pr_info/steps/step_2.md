@@ -51,7 +51,7 @@ def test_every_converted_module_has_a_client_case() -> None: ...
 - `tests/test_failed_calls.py`: `test_failed_call_leaves_cache_unchanged` runs the call
   through a helper `_outcome(tool, model, args, path) -> str | None`: the reply, or None
   when the tool raised `ToolFailure`. For `expected is None` assert
-  `reply is None or reply.startswith("Error")` (the `Error` alternative goes in step 13);
+  `reply is None or reply.startswith("Error")` (the `Error` alternative goes in step 14);
   otherwise `reply == expected`. The cache check stays as it is. The setup calls stay as
   they are.
 

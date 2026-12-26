@@ -19,7 +19,9 @@ the routine in the summary. Write the tests first. One commit.
 - `parameters.py`: "No parameters found in this workbook." from
   `tableau_remove_parameter` and `tableau_modify_parameter` → raise; the same text from
   `tableau_list_parameters` stays a normal reply. "No changes specified. Provide at least
-  one of: new_value…" → raise. Values out of range → raise.
+  one of: new_value…" → raise. "Parameter '…' not found. Available: …" from
+  `tableau_remove_parameter` (~379) and `tableau_modify_parameter` (~480) → raise (keep
+  the list). Values out of range → raise.
 - Normal replies stay: "No sets found in datasource…".
 - pydantic validators keep `ValueError`.
 
@@ -40,7 +42,9 @@ Unchanged replies on success.
 - Routine for the tool test files.
 - Explicit tests: remove and modify parameter on a workbook without parameters raise
   `ToolFailure` matching `No parameters found`; list parameters on it returns the text;
-  modify parameter without changes raises matching `No changes specified`.
+  modify parameter without changes raises matching `No changes specified`; remove and
+  modify parameter with an unknown name raise `ToolFailure` matching `not found` and
+  `Available`.
 - `tests/test_tool_failures.py`: remove the four modules; one row each (e.g.
   `tableau_remove_set` with an unknown set → `not found`).
 

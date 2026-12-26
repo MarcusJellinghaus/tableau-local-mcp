@@ -20,7 +20,8 @@ the routine in the summary. Write the tests first. One commit.
 - Failures worded differently → raise: `encodings` "No '<type>' encoding found on
   worksheet…" (remove can't find it) and "No changes specified. Provide mark_color…";
   `formatting` "No axis changes specified." and "No format changes specified.";
-  `themes` "No theme properties were provided.".
+  `themes` "No theme properties were provided."; `tooltips` "Worksheet '…' not
+  found.\n\n…" (~221) and "Worksheet '…' not found. Available: …" (~355).
 - Normal replies stay: legend already shown / already hidden; field already on the
   shelf; themes that skip sheets without a colour encoding (a note).
 
@@ -39,7 +40,8 @@ Unchanged replies on success.
 ## TESTS
 
 - Routine for the four tool test files.
-- Explicit tests for the five replies worded differently; tests that "already shown",
+- Explicit tests for the seven replies worded differently (incl. both `tooltips`
+  "Worksheet '…' not found" replies); tests that "already shown",
   "already hidden" and "already on the … shelf" are normal replies.
 - `tests/test_failed_calls.py`: rows `theme_no_settings`, `axis_no_changes` and
   `format_no_changes` now raise → set their `expected` to `None`.

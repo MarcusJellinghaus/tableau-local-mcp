@@ -18,8 +18,9 @@ convert `tools/filters.py`, `filters_datasource.py`, `filters_worksheet.py` and
 ## WHAT
 
 - Routine in all four modules.
-- Failures worded differently → raise: `filters_worksheet` "Multiple datasources. Please
-  specify datasource_name…" and "No matching filters found.";
+- Failures worded differently → raise: `filters` "Worksheet '…' not found. Available: …"
+  (~172); `filters_worksheet` "Datasource not found. Available: …" (~225), "Multiple
+  datasources. Please specify datasource_name…" and "No matching filters found.";
   `filters_datasource` "No matching datasource filters found."; `sorts` "No matching
   sorts found." (both places, same rule as filters).
 - Normal replies stay: the `measure_filter` notes; the notes of #134 and #138 where these
@@ -40,7 +41,8 @@ Unchanged replies on success.
 ## TESTS
 
 - Routine for the four tool test files.
-- Explicit tests for "Multiple datasources", "No matching filters found.",
+- Explicit tests for "Worksheet '…' not found" (`filters`), "Datasource not found"
+  (`filters_worksheet`), "Multiple datasources", "No matching filters found.",
   "No matching datasource filters found." and "No matching sorts found."; a test that a
   `measure_filter` note reply is not an error.
 - `tests/test_tool_failures.py`: remove the four modules; one row each (e.g.

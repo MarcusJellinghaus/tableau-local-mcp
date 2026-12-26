@@ -123,8 +123,9 @@ widen it to `except (ValueError, ToolFailure)`; the module's own step deletes th
 
 1. Wrapper at registration
 2. Guard tests
-3. Reading and saving workbooks (`workbook_io`, `twb_writer`, `tools/workbook.py`)
-4. Shared XML helpers (`xml_helpers`, `worksheet_xml`, `dashboard_xml`, `action_xml`)
+3. Shared XML helpers (`xml_helpers`, `worksheet_xml`, `dashboard_xml`, `action_xml`)
+4. Reading and saving workbooks (`workbook_io`, `twb_writer`, `tools/workbook.py`); after
+   step 3, because `tools/workbook.py` relies on `_find_datasource` raising `ToolFailure`
 5. Hyper (`hyper_engine`, `tools/hyper.py`)
 6. Dashboards (`dashboards`, `dashboard_layout`, `dashboard_tree`)
 7. Actions (`actions`)
@@ -140,7 +141,7 @@ widen it to `except (ValueError, ToolFailure)`; the module's own step deletes th
 15. LLM test run judges failures by `isError` (`_ERROR_TEXT`, `LLM_TEST_PLAN.md`)
 16. Architecture and README
 
-## Routine for every tool module (steps 3 and 5–13)
+## Routine for every tool module (steps 4–13)
 
 1. Each `return "Error…"` / `return f"Error…"` → `raise ToolFailure("<message>")`, without
    the `Error:` / `Error <doing x>:` prefix. Keep "Available: …" lists and hints.
