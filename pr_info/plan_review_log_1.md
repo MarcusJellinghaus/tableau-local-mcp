@@ -57,3 +57,23 @@ applied
 applied
 applied
 applied
+
+## Round 3 — 2026-12-26
+
+**Findings**:
+
+pr_info/steps/step_3.md:46 — high — The owner filter `accepted = {"set", "both"} if elem.tag == "group"` applies to every `<group>`, not only when a set and a field share a name. Two cases break: a direct `<group>` that is not a set (a combined field or an action group; step 2 itself names "group" as a kind, and `_sets` keeps only `ui-builder='filter-group'`) and a set whose name no field shares. Their shelf instances, such as `[none:Combined:nk]`, resolve through `column-instance` to owner `field` and are dropped. The tool then answers "No use found", and #108 would remove a field that is still in use, which breaks "Every use is reported". The fix: apply the `io`/`field` split only when a `<column>` and a `<group>` of the datasource share the stored name, and otherwise accept every owner. Add a TESTS case: a combined-field `<group>` on rows is found.
+pr_info/steps/step_5.md:26 — high — The indirect walk copies the same rule (`accepted = {"set", "both"} if field.tag == "group"`). A formula or sheet reached through a non-set group, or through a set without a same-named field, via a `none:` instance is therefore never reported as an indirect use. Use the same shared-name condition as step 3, and add a TESTS case for indirect use through a combined-field group.
+
+**Decisions**:
+
+tasks
+
+- pr_info/steps/step_3.md:46 — Restrict the owner filter to name collisions. Accept only `set`/`both` owners when a `<column>` and a `<group>` in the same datasource share the stored name. Otherwise, including non-set groups (combined fields, action groups) and sets that no field shares a name with, accept every owner, so that `column-instance` references with owner `field` (e.g. `[none:Combined:nk]`) are kept. Add a TESTS case where a combined-field `<group>` on rows is reported as a use.
+- pr_info/steps/step_5.md:26 — In the indirect walk, replace `accepted = {"set", "both"} if field.tag == "group"` with the same shared-name condition as step 3, ideally one shared helper so the two can't drift apart. Add a TESTS case where a formula that references a combined-field group through a `none:` instance is reported as an indirect use.
+
+**Changes**:
+
+applied
+applied
+applied
