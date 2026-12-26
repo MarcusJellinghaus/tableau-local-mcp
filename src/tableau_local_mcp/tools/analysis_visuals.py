@@ -16,6 +16,11 @@ from tableau_local_mcp.dashboard_layout_xml import (
     _format_zone_block,
     _read_dashboard,
 )
+from tableau_local_mcp.field_uses import (
+    _MULTIPLE_VALUES,
+    _instance_label,
+    _measure_values,
+)
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.workbook_io import _parse_workbook
 from tableau_local_mcp.xml_order import _SORT_TAGS
@@ -28,6 +33,15 @@ def _analyze_worksheet(ws: etree._Element) -> dict[str, Any]:
         The worksheet's visual configuration.
     """
     info: dict[str, Any] = {"name": ws.get("name", "unnamed")}
+
+    # --- Measures behind [Multiple Values] ---
+    root = ws.getroottree().getroot()
+    labels = [
+        _instance_label(root, ds_name, instance)
+        for ds_name, instance in _measure_values(root, ws)
+    ]
+    if labels:
+        info["measure_values"] = labels
 
     # --- Titles and Subtitles ---
     title_runs = ws.findall(".//layout-options/title/formatted-text/run")
@@ -270,6 +284,19 @@ def _analyze_actions(root: etree._Element) -> list[dict[str, Any]]:
     return actions
 
 
+def _shown(text: str, measures: list[str]) -> str:
+    """Quote a shelf or encoding entry; one holding Measure Values names its measures.
+
+    Returns:
+        ``text`` in backticks, followed by ``(SUM(Amount), row count)`` when it holds
+        ``[Multiple Values]`` and the sheet shows measures through it.
+    """
+    shown = f"`{text}`"
+    if measures and _MULTIPLE_VALUES in text:
+        shown += f" ({', '.join(measures)})"
+    return shown
+
+
 def _format_visual_analysis(analysis: dict[str, Any]) -> str:
     """Format the visual analysis dict into readable Markdown.
 
@@ -291,10 +318,11 @@ def _format_visual_analysis(analysis: dict[str, Any]) -> str:
             lines.append(f"_Note: {ws['note']}_\n")
             continue
 
+        measures = ws.get("measure_values", [])
         if ws.get("rows_shelf"):
-            lines.append(f"**Rows:** `{ws['rows_shelf']}`")
+            lines.append(f"**Rows:** {_shown(ws['rows_shelf'], measures)}")
         if ws.get("cols_shelf"):
-            lines.append(f"**Columns:** `{ws['cols_shelf']}`")
+            lines.append(f"**Columns:** {_shown(ws['cols_shelf'], measures)}")
         if ws.get("pages_shelf"):
             lines.append(f"**Pages:** `{ws['pages_shelf']}`")
 
@@ -326,9 +354,8 @@ def _format_visual_analysis(analysis: dict[str, Any]) -> str:
                     ]
                     lines.append(f"- **{enc_name}:** {', '.join(palette_map)}")
                 elif isinstance(fields, list):
-                    lines.append(
-                        f"- **{enc_name}:** {', '.join(f'`{f}`' for f in fields)}"
-                    )
+                    shown = ", ".join(_shown(f, measures) for f in fields)
+                    lines.append(f"- **{enc_name}:** {shown}")
 
         ref_lines = ws.get("reference_lines", [])
         if ref_lines:
