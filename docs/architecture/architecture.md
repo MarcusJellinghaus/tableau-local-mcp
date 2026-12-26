@@ -18,7 +18,10 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 
 - `app.py`: the `FastMCP` subclass and instance the tools register on. Its `add_tool` registers
   every tool without structured output, so a reply is sent once, as text; its `list_tools` sends
-  the compact tool list (see "Tool list sent to clients").
+  the compact tool list (see "Tool list sent to clients"). `add_tool` also wraps every tool with
+  `wrap_tool` (`mcp-coder-utils`): a `ToolFailure` becomes FastMCP's `ToolError`, so the client
+  gets `isError: true`, and each call gets one log line. `app.py` is the only module that imports
+  `ToolError`.
 - `state.py`: the server context (`context`): project folder, whether SQL queries are enabled
   (`allow_sql_queries`), and caches; cleared in place, never rebound
 - `workbook_io.py`: check paths against the project folder; locate, parse and cache workbooks
@@ -76,9 +79,13 @@ import-linter enforces these rules (`.importlinter`).
 
 - Every file path from a caller passes `_check_path`, which uses `mcp-coder-utils`. It returns the
   one resolved path that is the key in all caches, whatever spelling the caller used. A refused path
-  returns `Error ...` text naming the project folder.
+  raises `ToolFailure` naming the project folder.
 - A tool call parses the workbook into an `lxml` tree and caches it in `context.workbooks`. The
   `.twb` of a `.twbx` is read with `ZipFile.read` and parsed from memory, never extracted.
+- A file that can't be read (broken XML, entity expansion, a broken or encrypted `.twbx`, an I/O
+  error) raises `ToolFailure` naming the path as the caller gave it (`_UNREADABLE`,
+  `_unreadable` in `workbook_io.py`). Hyper errors name the given file and the extract, never the
+  temp path (`_hyper_failure` in `hyper_engine.py`).
 - Modifying tools change a deep copy of the cached tree and store it through `_store_workbook` only
   on success, so a call that fails or changes nothing leaves the cached workbook as it was. Nothing
   is written to disk.
@@ -99,7 +106,8 @@ import-linter enforces these rules (`.importlinter`).
   6. the disk is checked again;
   7. the optional `.bak` is made (never overwriting one);
   8. `os.replace`, and only then the cache entry is dropped.
-- Only a failed disk check discards the edits; every other failure keeps them.
+- A save error raises `ToolFailure`. Only a failed disk check discards the edits; every other
+  failure keeps them.
 - For a `.twbx` (a ZIP) it rebuilds the archive from the source workbook: every entry is written with
   a copy of its source `ZipInfo`, the archive comment is copied, and only the `.twb` entry it read
   gets new data.
@@ -132,7 +140,10 @@ the free text of the docstring.
 
 - Every tool is `async`, takes one pydantic model, is named `tableau_<verb>_<object>` and sets the MCP
   annotations truthfully.
-- Tools return text. Errors are returned as `Error ...` text, not raised.
+- Tools return text on success. Every expected failure raises `ToolFailure` with a message
+  without an `Error:` prefix; no `except Exception` turns exceptions into text. Unexpected
+  exceptions propagate and are logged by the wrapper. A reply that reports the requested state
+  already in place, a note, or an empty list is not an error.
 - The server reads and writes only inside `--project-dir`; temp folders and the `--log-file` file
   are the exceptions.
 - Paths that are only written into workbook XML (e.g. a connection's `filename`) are not checked.
@@ -147,4 +158,6 @@ the free text of the docstring.
 - Tool parameters are never logged: no `log_function_call` on the tools. Known limit: the `mcp`
   library logs the content of malformed requests (non-object `arguments` at WARNING, a broken
   JSON line at ERROR). Hyper's own `hyperd.log` in its temp folder is outside this rule.
+- The wrapper logs one line per tool call: name, duration, outcome and exception type name; never
+  parameters or the message. Argument validation errors get no line.
 - Nothing is printed or logged to stdout: it carries the MCP protocol.
