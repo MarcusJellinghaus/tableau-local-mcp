@@ -35,7 +35,9 @@
         "--reference-project",
         "name=mcp-tools-py,path=${HOME}/Documents/GitHub/mcp-tools-py,url=https://github.com/MarcusJellinghaus/mcp-tools-py",
         "--reference-project",
-        "name=mcp-tools-sql,path=${HOME}/Documents/GitHub/mcp-tools-sql,url=https://github.com/MarcusJellinghaus/mcp-tools-sql"
+        "name=mcp-tools-sql,path=${HOME}/Documents/GitHub/mcp-tools-sql,url=https://github.com/MarcusJellinghaus/mcp-tools-sql",
+        "--reference-project",
+        "name=mcp-coder-utils,path=${HOME}/Documents/GitHub/mcp-coder-utils,url=https://github.com/MarcusJellinghaus/mcp-coder-utils"
       ],
       "env": {
         "PYTHONPATH": "${MCP_CODER_VENV_DIR}/lib"
