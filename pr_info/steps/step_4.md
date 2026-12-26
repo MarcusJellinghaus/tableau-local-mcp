@@ -84,7 +84,8 @@ The refusal, as `ValueError` text that the tools put into their `Error ...` repl
 After the implementation, a scratch probe `.scratch/test_probe_103_paths.py` checks two inputs that
 get no permanent test. It sets `state.context.project_dir` to its `tmp_path` and calls `_check_path`:
 
-- `~/x.twb` → the "outside" reason, and the expanded home folder is not in the message;
+- `~/x.twb` → the "outside" reason, and the expanded path `os.path.expanduser("~/x.twb")` is not
+  in the message (the home folder itself may be: on Windows `tmp_path` lies under it);
 - on Windows, `<unused drive letter>:/x.twb` (a letter where `os.path.exists(f"{letter}:\\")` is
   false) → the "outside" reason.
 
