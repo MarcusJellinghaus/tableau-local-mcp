@@ -24,6 +24,10 @@ from tableau_local_mcp.formula_text import (
 )
 from tableau_local_mcp.xml_order import _SORT_TAGS
 
+# Derivations of an instance that shows the field as it is: none, or a formula that
+# aggregates itself
+_AS_IS = frozenset({"", "None", "User"})
+
 
 def _is_relation(tag: str) -> bool:
     """Tell whether a tag is a relation, plain or prefixed (``_.fcp.X.true...relation``).
@@ -118,6 +122,41 @@ def _instance_columns(root: etree._Element) -> dict[tuple[str, str], tuple[str, 
     return instances
 
 
+def _instance_label(
+    root: etree._Element,
+    ds_name: str,
+    instance: str,
+    instances: dict[tuple[str, str], tuple[str, str]],
+) -> str:
+    """Return a readable name of a column instance, e.g. ``SUM(Amount)``.
+
+    An instance of the table column (``datatype='table'``) counts rows; an instance
+    without derivation, or of a formula that aggregates itself (``User``), is the
+    field's caption.
+
+    Args:
+        root: The workbook.
+        ds_name: The datasource of the instance.
+        instance: The bracketed instance name.
+        instances: The map of ``_instance_columns(root)``.
+
+    Returns:
+        ``row count``, the caption, or ``DERIVATION(caption)``.
+    """
+    column, derivation = instances.get((ds_name, instance), ("", ""))
+    if not column:
+        return _unbracket(instance)
+    tops = root.findall("./datasources/datasource")
+    ds = next((d for d in tops if d.get("name") == ds_name), None)
+    fields = [f for f in _all_fields(ds) if f.name == column] if ds is not None else []
+    if fields and fields[0].elem.get("datatype") == "table":
+        return "row count"
+    caption = fields[0].caption if fields else _unbracket(column)
+    if derivation in _AS_IS:
+        return caption
+    return f"{derivation.upper()}({caption})"
+
+
 def _resolve_chain(
     root: etree._Element,
     chain: str,
@@ -174,7 +213,6 @@ _PLACES: dict[str, tuple[str, str]] = {
     "annotation": ("annotation", "use"),
     "table-calc": ("table calculation", "use"),
     "encoding": ("colours", "describes"),
-    "format": ("number format", "describes"),
     "folder": ("folder", "organised in"),
     "drill-path": ("hierarchy", "organised in"),
     "relationship": ("relationship", "use"),
@@ -182,6 +220,25 @@ _PLACES: dict[str, tuple[str, str]] = {
     "slices": ("filter", "use"),
     "shared-view": ("shared filter", "use"),
 }
+
+# The attr a <format> sets -> place; any other attr is "format: <attr>"
+_FORMATS: dict[str, str] = {
+    "text-format": "number format",
+    "width": "column width",
+    "height": "row height",
+    "display": "header display",
+}
+
+
+def _format_place(elem: etree._Element) -> tuple[str, str]:
+    """Return the place and role of a ``<format>``, by the attribute it sets.
+
+    Returns:
+        (``number format``, ``column width``, ... or ``format: <attr>``, ``describes``).
+    """
+    attr = elem.get("attr", "")
+    return _FORMATS.get(attr, f"format: {attr}"), "describes"
+
 
 # Child tag of <encodings> -> place; any other child is its own place
 _ENCODINGS: dict[str, str] = {"text": "label", "lod": "detail", "wedge-size": "angle"}

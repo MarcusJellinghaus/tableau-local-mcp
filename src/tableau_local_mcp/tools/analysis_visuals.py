@@ -16,18 +16,21 @@ from tableau_local_mcp.dashboard_layout_xml import (
     _format_zone_block,
     _read_dashboard,
 )
-from tableau_local_mcp.field_uses import (
-    _MULTIPLE_VALUES,
-    _instance_label,
-    _measure_values,
-)
+from tableau_local_mcp.field_reading import _instance_columns, _instance_label
+from tableau_local_mcp.field_uses import _MULTIPLE_VALUES, _measure_values
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.workbook_io import _parse_workbook
 from tableau_local_mcp.xml_order import _SORT_TAGS
 
 
-def _analyze_worksheet(ws: etree._Element) -> dict[str, Any]:
+def _analyze_worksheet(
+    ws: etree._Element, instances: dict[tuple[str, str], tuple[str, str]]
+) -> dict[str, Any]:
     """Extract visual configuration from a single worksheet element.
+
+    Args:
+        ws: The worksheet.
+        instances: The workbook's column instances, from ``_instance_columns``.
 
     Returns:
         The worksheet's visual configuration.
@@ -37,7 +40,7 @@ def _analyze_worksheet(ws: etree._Element) -> dict[str, Any]:
     # --- Measures behind [Multiple Values] ---
     root = ws.getroottree().getroot()
     labels = [
-        _instance_label(root, ds_name, instance)
+        _instance_label(root, ds_name, instance, instances)
         for ds_name, instance in _measure_values(root, ws)
     ]
     if labels:
@@ -501,8 +504,9 @@ async def tableau_analyze_visuals(params: AnalyzeVisualsInput) -> str:
         available = ", ".join(db.get("name", "?") for db in dashboards)
         raise ToolFailure(f"Dashboard '{db_name}' not found. Available: {available}")
 
+    instances = _instance_columns(root)
     if not ws_name and not db_name:
-        analysis["worksheets"] = [_analyze_worksheet(ws) for ws in sel_ws]
+        analysis["worksheets"] = [_analyze_worksheet(ws, instances) for ws in sel_ws]
         if sel_db:
             analysis["dashboards"] = [
                 _format_dashboard_overview(_read_dashboard(root, db)) for db in sel_db
@@ -511,7 +515,9 @@ async def tableau_analyze_visuals(params: AnalyzeVisualsInput) -> str:
         analysis["actions"] = _analyze_actions(root)
     else:
         if ws_name:
-            analysis["worksheets"] = [_analyze_worksheet(ws) for ws in sel_ws]
+            analysis["worksheets"] = [
+                _analyze_worksheet(ws, instances) for ws in sel_ws
+            ]
         if db_name:
             analysis["dashboards"] = [
                 _format_zone_block(_read_dashboard(root, db)) for db in sel_db

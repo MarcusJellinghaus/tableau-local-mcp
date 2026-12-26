@@ -9,8 +9,12 @@ from llm_test_setups import SAMPLE, _edit
 from lxml import etree
 from workbook_check import read_twb
 
-from tableau_local_mcp.field_reading import _all_fields
-from tableau_local_mcp.field_uses import _find_uses, _instance_label, _measure_values
+from tableau_local_mcp.field_reading import (
+    _all_fields,
+    _instance_columns,
+    _instance_label,
+)
+from tableau_local_mcp.field_uses import _find_uses, _measure_values
 
 
 def _ds(root: etree._Element, name: str) -> etree._Element:
@@ -534,7 +538,10 @@ def test_measure_values_listed_by_measure_names_filter() -> None:
         table=_panes(_MULTIPLE_TEXT),
     )
     assert _measure_values(root, _sheet_1(root)) == [("federated.x", "[sum:Amount:qk]")]
-    assert _instance_label(root, "federated.x", "[sum:Amount:qk]") == "SUM(Amount)"
+    label = _instance_label(
+        root, "federated.x", "[sum:Amount:qk]", _instance_columns(root)
+    )
+    assert label == "SUM(Amount)"
     assert _uses(root) == [("use", "sheet", "Sheet 1", "Measure Values (sum)")]
 
 
@@ -570,7 +577,7 @@ def test_measure_values_of_the_sample(tmp_path: Path) -> None:
     _edit(path, ("version='18.1'", "version='26.3'"))
     root = etree.fromstring(read_twb(path))
     labels = [
-        _instance_label(root, ds_name, instance)
+        _instance_label(root, ds_name, instance, _instance_columns(root))
         for ds_name, instance in _measure_values(root, _sheet_1(root))
     ]
     assert labels == ["row count", "SUM(Amount)"]

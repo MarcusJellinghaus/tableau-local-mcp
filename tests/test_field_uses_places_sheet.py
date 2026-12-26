@@ -5,7 +5,11 @@ from pathlib import Path
 
 import pytest
 from field_uses_place_case import _check_place, _edits, _in_sheet_1, _Place
-from schema_cases.schema_case import _replace_once
+from schema_cases.schema_case import BASE_TWB, _replace_once
+
+from tableau_local_mcp.field_reading import _all_fields
+from tableau_local_mcp.field_uses import _find_uses
+from tableau_local_mcp.workbook_io import _parse_workbook
 
 _SALES = "federated.sales"
 _TARGETS = "federated.targets"
@@ -75,6 +79,19 @@ _MEASURE_NAMES_FILTER = (
 _AVG_AMOUNT = (
     "<column-instance column='[Amount]' derivation='Avg' name='[avg:Amount:qk]' "
     "pivot='key' type='quantitative' />"
+)
+
+_PROFIT_RATIO = (_SALES, "[Calculation_1]")
+
+# Profit Ratio aggregates in its formula, so its instance has derivation User
+_USR_PROFIT_RATIO = (
+    "<column-instance column='[Calculation_1]' derivation='User' "
+    "name='[usr:Calculation_1:qk]' pivot='key' type='quantitative' />"
+)
+
+_COLUMN_WIDTH = _in_style(
+    "<style-rule element='cell'><format attr='width' "
+    f"field='{_REGION_KEY}' value='120' /></style-rule>"
 )
 
 _COMPUTED_SORT = (
@@ -183,6 +200,12 @@ SHEET_PLACES: list[_Place] = [
         _AMOUNT,
         _SHEET_1("Measure Values (avg)"),
     ),
+    _Place(
+        "measure_values_aggregated_calc",
+        _edits(_in_sheet_1(_DEPS_END, _USR_PROFIT_RATIO + _DEPS_END), _MULTIPLE_VALUES),
+        _PROFIT_RATIO,
+        _SHEET_1("Measure Values (as is)"),
+    ),
     _Place("sort_column", _in_view(_COMPUTED_SORT), _REGION, _SHEET_1("sort")),
     _Place("sort_using", _in_view(_COMPUTED_SORT), _AMOUNT, _SHEET_1("sort")),
     _Place(
@@ -274,6 +297,7 @@ SHEET_PLACES: list[_Place] = [
         _AMOUNT,
         _DESCRIBES("number format"),
     ),
+    _Place("column_width", _COLUMN_WIDTH, _REGION, _DESCRIBES("column width")),
     _Place(
         "table_calculation_addressing",
         _in_sheet_1(
@@ -308,6 +332,15 @@ SHEET_PLACES: list[_Place] = [
         _SHEET_1("filter"),
     ),
 ]
+
+
+def test_column_width_is_no_number_format(write_twb: Callable[[str], Path]) -> None:
+    root = _parse_workbook(str(write_twb(_COLUMN_WIDTH(BASE_TWB)))).getroot()
+    ds = root.find(f"./datasources/datasource[@name='{_SALES}']")
+    assert ds is not None
+    region = next(f.elem for f in _all_fields(ds) if f.name == "[Region]")
+    places = [u.place for u in _find_uses(root, ds, region) if u.role == "describes"]
+    assert places == ["column width"]
 
 
 @pytest.mark.parametrize("case", SHEET_PLACES, ids=lambda c: c.id)

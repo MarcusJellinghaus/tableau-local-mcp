@@ -334,6 +334,32 @@ def test_shelf_with_multiple_values_lists_the_measures(
     assert plain in lines, lines
 
 
+def test_aggregated_calc_is_listed_by_its_caption(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    twb = (
+        _mv_twb(_REGION, "", panes=_MV_TEXT)
+        .replace(
+            "    </datasource>\n",
+            "      <column caption='Margin' datatype='real' name='[Calculation_1]' "
+            "role='measure' type='quantitative'><calculation class='tableau' "
+            "formula='SUM([Profit]) / SUM([Sales])' /></column>\n    </datasource>\n",
+            1,
+        )
+        .replace(
+            "          </datasource-dependencies>",
+            "            <column-instance column='[Calculation_1]' derivation='User' "
+            "name='[usr:Calculation_1:qk]' pivot='key' type='quantitative' />\n"
+            "          </datasource-dependencies>",
+            1,
+        )
+    )
+
+    lines = _analyze(run_tool, write_twb(twb), "MV")
+
+    assert f"- **text:** `{_MV}` (SUM(Sales), SUM(Profit), Margin)" in lines, lines
+
+
 def test_sheet_without_measure_values_lists_no_measures(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:

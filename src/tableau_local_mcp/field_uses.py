@@ -14,6 +14,7 @@ from lxml import etree
 
 from tableau_local_mcp.action_xml import _ACTION_TAGS
 from tableau_local_mcp.field_reading import (
+    _AS_IS,
     _CALC_KINDS,
     _ENCODINGS,
     _FIELD_PLACES,
@@ -23,6 +24,7 @@ from tableau_local_mcp.field_reading import (
     _all_fields,
     _chains,
     _field_names,
+    _format_place,
     _instance_columns,
     _is_relation,
     _resolve_chain,
@@ -215,29 +217,6 @@ def _measure_values(root: etree._Element, ws: etree._Element) -> list[tuple[str,
     return [c for c in dict.fromkeys(candidates) if c not in used]
 
 
-def _instance_label(root: etree._Element, ds_name: str, instance: str) -> str:
-    """Return a readable name of a column instance, e.g. ``SUM(Amount)``.
-
-    An instance of the table column (``datatype='table'``) counts rows; an instance
-    without derivation is the field's caption.
-
-    Returns:
-        ``row count``, the caption, or ``DERIVATION(caption)``.
-    """
-    column, derivation = _instance_columns(root).get((ds_name, instance), ("", ""))
-    if not column:
-        return _unbracket(instance)
-    tops = root.findall("./datasources/datasource")
-    ds = next((d for d in tops if d.get("name") == ds_name), None)
-    fields = [f for f in _all_fields(ds) if f.name == column] if ds is not None else []
-    if fields and fields[0].elem.get("datatype") == "table":
-        return "row count"
-    caption = fields[0].caption if fields else _unbracket(column)
-    if derivation in ("", "None"):
-        return caption
-    return f"{derivation.upper()}({caption})"
-
-
 class _Scanner:
     """Walk a workbook once and record every reference with the use it makes."""
 
@@ -336,7 +315,7 @@ class _Scanner:
             if found is None:
                 continue
             derivation = self.instances.get((ds_name, instance), ("", ""))[1]
-            how = derivation.lower() if derivation not in ("", "None") else "as is"
+            how = derivation.lower() if derivation not in _AS_IS else "as is"
             use = _Use("use", "sheet", ctx.name, f"Measure Values ({how})")
             self.refs.append(_Ref((found[0], found[1]), "", found[2], use, None))
 
@@ -399,6 +378,8 @@ class _Scanner:
             return "extract filter", "use"
         if tag == "encoding" and ctx.kind == "datasource":
             return "default colours", "describes"
+        if tag == "format":
+            return _format_place(elem)
         return _PLACES.get(tag)
 
     def _read(self, elem: etree._Element, ctx: _Ctx, *, skip_name: bool) -> None:
