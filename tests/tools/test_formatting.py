@@ -372,8 +372,8 @@ def test_format_lands_on_top_level_column_not_connection_column(
     root = state.context.workbooks[_check_path(str(path))].getroot()
     top = root.find("./datasources/datasource/column")
     assert top is not None
-    formats = top.findall("format")
-    assert [(f.get("attr"), f.get("value")) for f in formats] == [
-        ("format-string", "$#,##0")
-    ]
+    assert top.get("default-format") == "*$#,##0"
+    assert top.findall("format") == []
+    connection_columns = root.findall("./datasources/datasource/connection//column")
+    assert all(c.get("default-format") is None for c in connection_columns)
     assert root.findall("./datasources/datasource/connection//format") == []

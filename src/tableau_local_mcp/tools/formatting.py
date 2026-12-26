@@ -62,8 +62,10 @@ class FormatFieldInput(BaseModel):
     ),
 )
 async def tableau_format_field(params: FormatFieldInput) -> str:
-    """Set the number or date format on a field in a datasource.
+    """Set the default number or date format of a field in a datasource.
 
+    Writes the field's default format, which every worksheet showing the
+    field uses unless it sets its own format.
     Common format strings: '$#,##0', '0.0%', '#,##0.00', 'MM/DD/YYYY',
     '$#,##0.00', '0.0', '#,##0'.
     Call tableau_save_workbook afterwards to persist.
@@ -85,13 +87,9 @@ async def tableau_format_field(params: FormatFieldInput) -> str:
                 f"'{ds_caption}'."
             )
 
-        for fmt in target_col.findall("format"):
-            if fmt.get("attr") == "format-string":
-                target_col.remove(fmt)
-
-        fmt_elem = etree.SubElement(target_col, "format")
-        fmt_elem.set("attr", "format-string")
-        fmt_elem.set("value", params.format_string)
+        # Tableau stores a field's default format as the column's
+        # default-format attribute, the format string behind a leading '*'.
+        target_col.set("default-format", f"*{params.format_string}")
 
         _store_workbook(params.filepath, tree)
         return (

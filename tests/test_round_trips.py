@@ -20,9 +20,7 @@ from tableau_local_mcp.tools import (
 from tableau_local_mcp.tools import hyper as hyper_tools
 
 COUNT_SQL = 'SELECT COUNT(*) FROM "public"."t"'
-FORMAT_XPATH = (
-    ".//column[@name='[Amount]']/format[@attr='format-string'][@value='$#,##0']"
-)
+FORMAT_XPATH = ".//column[@name='[Amount]'][@default-format='*$#,##0']"
 
 
 def _save(path: Path, original: bytes) -> None:

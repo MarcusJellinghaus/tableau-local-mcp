@@ -8,7 +8,13 @@ from typing import Any
 import pytest
 from lxml import etree
 from pydantic import BaseModel
-from schema_cases import cases_annotations, cases_look, cases_marks, cases_worksheets
+from schema_cases import (
+    cases_annotations,
+    cases_datasource,
+    cases_look,
+    cases_marks,
+    cases_worksheets,
+)
 from schema_cases.schema_case import BASE_TWB, Case, Tool
 
 from tableau_local_mcp import state
@@ -21,6 +27,7 @@ CASES = [
     *cases_look.CASES,
     *cases_marks.CASES,
     *cases_annotations.CASES,
+    *cases_datasource.CASES,
 ]
 
 

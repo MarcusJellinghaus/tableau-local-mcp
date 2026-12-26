@@ -152,13 +152,18 @@ async def tableau_list_fields(params: DatasourceSelector) -> str:
                 else "No"
             )
 
-            # Detect default formatting
+            # Tableau writes the default-format attribute with a leading '*';
+            # older workbooks may hold <format> children instead.
             default_format = "-"
-            format_elem = col.find(".//format[@attr='numbers']")
-            if format_elem is None:
-                format_elem = col.find(".//format[@attr='format-string']")
-            if format_elem is not None:
-                default_format = f"`{format_elem.get('value')}`"
+            fmt = col.get("default-format")
+            if fmt:
+                default_format = f"`{fmt.removeprefix('*')}`"
+            else:
+                format_elem = col.find(".//format[@attr='numbers']")
+                if format_elem is None:
+                    format_elem = col.find(".//format[@attr='format-string']")
+                if format_elem is not None:
+                    default_format = f"`{format_elem.get('value')}`"
 
             lines.append(
                 f"| {i} | {name} | {dtype} | {role} | {has_calc} | {default_format} |"
