@@ -424,7 +424,7 @@ def test_lists_group_of_the_field(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     path = write_twb(BASE_TWB)
-    added = run_tool(
+    run_tool(
         groups_bins.tableau_add_group,
         groups_bins.AddGroupInput,
         filepath=str(path),
@@ -432,7 +432,6 @@ def test_lists_group_of_the_field(
         group_name="Areas",
         groups={"North": ["East"]},
     )
-    assert added.startswith("Successfully"), added
 
     reply = _run(run_tool, path, "Region")
 

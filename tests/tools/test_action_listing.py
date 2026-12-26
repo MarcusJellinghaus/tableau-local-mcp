@@ -180,15 +180,14 @@ def four_actions(action_workbook: Path) -> Path:
     """
     path = action_workbook
     _add(path, action_name="Filt")
-    reply = asyncio.run(
+    asyncio.run(
         tableau_add_parameter(
             AddParameterInput.model_validate(
                 {"filepath": str(path), "param_name": "Rate", "current_value": "1"}
             )
         )
     )
-    assert reply.startswith("Successfully"), reply
-    reply = asyncio.run(
+    asyncio.run(
         tableau_add_set(
             AddSetInput.model_validate(
                 {
@@ -200,7 +199,6 @@ def four_actions(action_workbook: Path) -> Path:
             )
         )
     )
-    assert reply.startswith("Successfully"), reply
     group = _datasource(path, "federated.sales").find("group[@caption='Top']")
     assert group is not None
     group.set("name", "[Set 1]")

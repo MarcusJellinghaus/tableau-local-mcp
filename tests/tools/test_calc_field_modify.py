@@ -20,7 +20,6 @@ from tableau_local_mcp.workbook_io import _parse_workbook
 DS = "federated.07fu49913oy1311csguh715cu05l"
 _NET = "[Calculation_0000000000000000001]"
 _HINT = "A ] inside a name is written ]], e.g. [Size [cm]]]."
-_SAVE = "**Important:** Call `tableau_save_workbook` to persist this change to disk."
 _SET = (
     "<group caption='{caption}' name='[Core markets]' name-style='unqualified' "
     "user:ui-builder='filter-group'>"
@@ -171,13 +170,8 @@ def test_used_field_gets_the_new_formula_and_keeps_its_name(
     assert _column(path, "Net Amount").get("name") == name
     assert _formula(path, "Net Amount") == "[Amount] / 1.07"
     assert _formula(path, "Commission") == f"{name} * 0.05"
-    assert reply == (
-        "Changed calculated field 'Net Amount' in datasource 'demo':\n\n"
-        f"- **Internal:** `{name}`\n"
-        "- **Old formula:** `[Amount] / 1.19`\n"
-        "- **New formula:** `[Amount] / 1.07`\n"
-        "- **Type:** real\n\n"
-        f"{_SAVE}"
+    assert (
+        reply == "Changed calculated field 'Net Amount'. Old formula: [Amount] / 1.19."
     )
     _save(path)
     assert check_workbook(path, SAMPLE) == []
@@ -281,8 +275,7 @@ def test_references_by_caption_are_written_by_internal_name(
     reply = _modify(run_tool, path, "Commission", "[Net Amount] * 0.1")
 
     assert _formula(path, "Commission") == f"{_NET} * 0.1"
-    assert "- **New formula:** `[Net Amount] * 0.1`\n" in reply, reply
-    assert "- **Old formula:** `[Net Amount] * 0.05`\n" in reply, reply
+    assert "Old formula: [Net Amount] * 0.05." in reply, reply
 
 
 @pytest.mark.parametrize(
@@ -330,11 +323,11 @@ def test_datatype_changes_between_integer_and_real(
     column = _column(path, "Count")
     assert column.get("datatype") == new
     assert (column.get("role"), column.get("type")) == ("measure", "quantitative")
-    assert f"- **Type:** {current} → {new}\n" in reply, reply
+    assert f"Type: {current} → {new}." in reply, reply
 
 
 @pytest.mark.parametrize("new_datatype", ["real", None])
-def test_unchanged_datatype_is_shown_as_stored(
+def test_unchanged_datatype_is_not_shown(
     sample: Callable[..., Path], run_tool: Run, new_datatype: str | None
 ) -> None:
     path = sample(_fields(_calc(_NET, "Net Amount", "[Amount] / 1.19")))
@@ -342,7 +335,7 @@ def test_unchanged_datatype_is_shown_as_stored(
         run_tool, path, "Net Amount", "[Amount] / 1.07", new_datatype=new_datatype
     )
     assert _column(path, "Net Amount").get("datatype") == "real"
-    assert "- **Type:** real\n" in reply, reply
+    assert "Type" not in reply, reply
 
 
 def test_other_datatype_change_is_refused(
@@ -363,9 +356,8 @@ def test_same_formula_as_before_is_accepted(
     sample: Callable[..., Path], run_tool: Run
 ) -> None:
     path = sample(_fields(_calc(_NET, "Net Amount", "[Amount] / 1.19")))
-    reply = _modify(run_tool, path, "Net Amount", "[Amount] / 1.19")
+    _modify(run_tool, path, "Net Amount", "[Amount] / 1.19")
     assert _formula(path, "Net Amount") == "[Amount] / 1.19"
-    assert "- **New formula:** `[Amount] / 1.19`\n" in reply, reply
 
 
 def test_datasource_without_physical_fields_gives_a_warning(
@@ -377,12 +369,7 @@ def test_datasource_without_physical_fields_gives_a_warning(
 
     assert _formula(path, "Profit Ratio", "sqlproxy.pub") == "[Sales] * 2"
     assert reply == (
-        "Changed calculated field 'Profit Ratio' in datasource 'Published':\n\n"
-        "- **Internal:** `[Calculation_9]`\n"
-        "- **Old formula:** `1`\n"
-        "- **New formula:** `[Sales] * 2`\n"
-        "- **Type:** real\n"
-        "- **Warning:** Not checked, because their datasource lists no fields: "
-        "[Sales]. They are written as given.\n\n"
-        f"{_SAVE}"
+        "Changed calculated field 'Profit Ratio'. Old formula: 1. Warning: Not "
+        "checked, because their datasource lists no fields: [Sales]. They are "
+        "written as given."
     )

@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.models_common import ReadWorkbookInput, WorkbookPath
+from tableau_local_mcp.replies import _reply
 from tableau_local_mcp.workbook_io import (
     _parse_workbook,
     _parse_workbook_for_edit,
@@ -214,7 +215,7 @@ async def tableau_add_parameter(params: AddParameterInput) -> str:
             domain_type, and optional range/list constraints.
 
     Returns:
-        str: Confirmation message with parameter details.
+        str: One line with the parameter's name and internal name.
 
     Raises:
         ToolFailure: If a parameter of that name exists; the message says why.
@@ -274,24 +275,8 @@ async def tableau_add_parameter(params: AddParameterInput) -> str:
             member = etree.SubElement(members_elem, "member")
             member.set("value", _format_param_value(val, params.datatype))
 
-    result = (
-        f"Successfully added parameter:\n\n"
-        f"- **Name:** {params.param_name}\n"
-        f"- **Internal:** `{internal_name}`\n"
-        f"- **Type:** {params.datatype}\n"
-        f"- **Default Value:** {params.current_value}\n"
-        f"- **Domain:** {params.domain_type}\n"
-    )
-    if params.domain_type == "range" and params.min_value:
-        result += f"- **Range:** {params.min_value} to {params.max_value}"
-        if params.step_size:
-            result += f" (step: {params.step_size})"
-        result += "\n"
-    if params.domain_type == "list" and params.allowed_values:
-        result += f"- **Allowed Values:** {', '.join(params.allowed_values)}\n"
-    result += "\n**Important:** Call `tableau_save_workbook` to persist this change."
     _store_workbook(params.filepath, tree)
-    return result
+    return _reply(f"Added parameter '{params.param_name}' ({internal_name}).")
 
 
 def _parameter_column(
@@ -347,17 +332,14 @@ async def tableau_remove_parameter(params: RemoveParameterInput) -> str:
         params: Contains filepath and param_name.
 
     Returns:
-        str: Confirmation.
+        str: One line naming the removed parameter.
     """
     tree = _parse_workbook_for_edit(params.filepath)
     params_ds, col = _parameter_column(tree.getroot(), params.param_name)
     caption = col.get("caption", col.get("name", ""))
     params_ds.remove(col)
     _store_workbook(params.filepath, tree)
-    return (
-        f"Successfully removed parameter '{caption}'.\n\n"
-        f"**Important:** Call `tableau_save_workbook` to persist this change."
-    )
+    return _reply(f"Removed parameter '{caption}'.")
 
 
 class ModifyParameterInput(BaseModel):
@@ -440,7 +422,7 @@ async def tableau_modify_parameter(params: ModifyParameterInput) -> str:
         params: Contains filepath, param_name, and optional new values.
 
     Returns:
-        str: Summary of changes made.
+        str: One line naming the modified parameter.
 
     Raises:
         ToolFailure: If the inputs don't fit, nothing is to change or the parameter
@@ -456,8 +438,12 @@ async def tableau_modify_parameter(params: ModifyParameterInput) -> str:
     tree = _parse_workbook_for_edit(params.filepath)
     root = tree.getroot()
     _, target_col = _parameter_column(root, params.param_name)
+    if params.new_value is None and not new_range and params.new_allowed_values is None:
+        raise ToolFailure(
+            "No changes specified. Provide at least one of: new_value, new_min, "
+            "new_max, new_step, new_allowed_values."
+        )
 
-    changes = []
     datatype = target_col.get("datatype", "string")
 
     if params.new_value is not None:
@@ -466,7 +452,6 @@ async def tableau_modify_parameter(params: ModifyParameterInput) -> str:
         calc = target_col.find("calculation")
         if calc is not None:
             calc.set("formula", formatted)
-        changes.append(f"Value → {params.new_value}")
 
     # <members> and <range> exclude each other; both are the column's last child
     if new_range:
@@ -479,13 +464,10 @@ async def tableau_modify_parameter(params: ModifyParameterInput) -> str:
         target_col.set("param-domain-type", "range")
         if params.new_min is not None:
             range_elem.set("min", params.new_min)
-            changes.append(f"Min → {params.new_min}")
         if params.new_max is not None:
             range_elem.set("max", params.new_max)
-            changes.append(f"Max → {params.new_max}")
         if params.new_step is not None:
             range_elem.set("granularity", params.new_step)
-            changes.append(f"Step → {params.new_step}")
 
     if params.new_allowed_values is not None:
         for old in (target_col.find("members"), target_col.find("range")):
@@ -496,18 +478,8 @@ async def tableau_modify_parameter(params: ModifyParameterInput) -> str:
         for val in params.new_allowed_values:
             member = etree.SubElement(members_elem, "member")
             member.set("value", _format_param_value(val, datatype))
-        changes.append(f"Allowed values → {', '.join(params.new_allowed_values)}")
-
-    if not changes:
-        raise ToolFailure(
-            "No changes specified. Provide at least one of: new_value, new_min, "
-            "new_max, new_step, new_allowed_values."
-        )
 
     _update_copies(root, target_col)
     _store_workbook(params.filepath, tree)
-    return (
-        f"Modified parameter '{params.param_name}':\n\n"
-        + "\n".join(f"- {c}" for c in changes)
-        + "\n\n**Important:** Call `tableau_save_workbook` to persist."
-    )
+    caption = target_col.get("caption", target_col.get("name", ""))
+    return _reply(f"Modified parameter '{caption}'.")

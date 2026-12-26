@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.replies import _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.xml_helpers import _find_column_in_ds, _find_datasource
 from tableau_local_mcp.xml_order import _insert_in_ds_order
@@ -67,7 +68,7 @@ async def tableau_add_group(params: AddGroupInput) -> str:
             and groups dict mapping group labels to member lists.
 
     Returns:
-        str: Confirmation with group details.
+        str: One line naming the new group.
 
     Raises:
         ToolFailure: If the members, the field or the name don't fit; the message
@@ -116,17 +117,8 @@ async def tableau_add_group(params: AddGroupInput) -> str:
         for member_val in members:
             etree.SubElement(bin_elem, "value").text = f'"{member_val}"'
 
-    summary = ", ".join(
-        f"{label} ({len(members)})" for label, members in params.groups.items()
-    )
     _store_workbook(params.filepath, tree)
-    return (
-        f"Successfully added group to datasource '{ds_caption}':\n\n"
-        f"- **Name:** {params.group_name}\n"
-        f"- **Field:** {_caption(src_col)}\n"
-        f"- **Groups:** {summary}\n\n"
-        f"**Important:** Call `tableau_save_workbook` to persist."
-    )
+    return _reply(f"Added group '{params.group_name}'.")
 
 
 class AddBinInput(BaseModel):
@@ -168,7 +160,7 @@ async def tableau_add_bin(params: AddBinInput) -> str:
             and optional bin_name.
 
     Returns:
-        str: Confirmation with bin details.
+        str: One line naming the new bin; its name may be generated.
 
     Raises:
         ToolFailure: If the bin size, the field or the name don't fit; the message
@@ -223,10 +215,4 @@ async def tableau_add_bin(params: AddBinInput) -> str:
     )
 
     _store_workbook(params.filepath, tree)
-    return (
-        f"Successfully added bin to datasource '{ds_caption}':\n\n"
-        f"- **Name:** {display_name}\n"
-        f"- **Field:** {field_caption}\n"
-        f"- **Bin Size:** {params.bin_size}\n\n"
-        f"**Important:** Call `tableau_save_workbook` to persist."
-    )
+    return _reply(f"Added bin '{display_name}'.")

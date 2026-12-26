@@ -38,20 +38,20 @@ _ORDER = {"direction": "DESC", "expression": "SUM([Amount])", "function": "order
 
 
 @pytest.mark.parametrize(
-    ("args", "end", "order", "line"),
+    ("args", "end", "order", "fact"),
     [
-        ({"new_top_n": 10}, {**_END, "count": "10"}, _ORDER, "- Count: 5 → 10"),
+        ({"new_top_n": 10}, {**_END, "count": "10"}, _ORDER, "count 5 → 10"),
         (
             {"new_top_direction": "bottom"},
             {**_END, "end": "bottom"},
             _ORDER,
-            "- Direction: top → bottom",
+            "direction top → bottom",
         ),
         (
             {"new_top_by_field": "profit ratio"},
             _END,
             {**_ORDER, "expression": "[Calculation_1]"},
-            "- Ranked by: SUM([Amount]) → [Calculation_1]",
+            "ranked by SUM([Amount]) → [Calculation_1]",
         ),
     ],
     ids=["count", "direction", "calculated_field"],
@@ -62,16 +62,13 @@ def test_change_top_n(
     args: dict[str, Any],
     end: dict[str, str],
     order: dict[str, str],
-    line: str,
+    fact: str,
 ) -> None:
     path = write_twb(with_sales(TOP))
 
     reply = modify(run_tool, path, set_name="Top", **args)
 
-    assert reply == (
-        f"Changed set 'Top' in 'Sales':\n{line}\n\n"
-        "**Important:** Call `tableau_save_workbook` to persist."
-    )
+    assert reply == f"Modified set 'Top': {fact}."
     assert _top_attributes(path) == (end, order)
     levels = cached_group(path, "Top")[0][0][0]
     assert _attributes(levels) == {"function": "level-members", "level": "[Region]"}
@@ -84,7 +81,7 @@ def test_measure_ranks_by_its_sum(
 
     reply = modify(run_tool, path, set_name="Top", new_top_by_field="Amount")
 
-    assert "- Ranked by: [Calculation_1] → SUM([Amount])" in reply, reply
+    assert "ranked by [Calculation_1] → SUM([Amount])" in reply, reply
     assert _top_attributes(path) == (_END, _ORDER)
 
 
@@ -102,10 +99,10 @@ def test_all_top_n_values_in_one_call(
         new_top_by_field="Profit Ratio",
     )
 
-    assert reply.startswith(
-        "Changed set 'Top' in 'Sales':\n- Count: 5 → 10\n- Direction: top → bottom\n"
-        "- Ranked by: SUM([Amount]) → [Calculation_1]\n"
-    ), reply
+    assert reply == (
+        "Modified set 'Top': count 5 → 10; direction top → bottom; "
+        "ranked by SUM([Amount]) → [Calculation_1]."
+    )
 
 
 def test_bottom_set_stays_bottom(
@@ -115,8 +112,7 @@ def test_bottom_set_stays_bottom(
 
     reply = modify(run_tool, path, set_name="Top", new_top_n=3)
 
-    assert "- Count: 5 → 3" in reply, reply
-    assert "Direction" not in reply
+    assert reply == "Modified set 'Top': count 5 → 3."
     assert _top_attributes(path) == ({**_END, "count": "3", "end": "bottom"}, _ORDER)
 
 
@@ -136,7 +132,7 @@ def test_top_n_equal_values_are_not_stored(
         new_top_by_field="Amount",
     )
 
-    assert reply == "Set 'Top' in 'Sales': nothing changed."
+    assert reply == "No change: set 'Top' already has these values."
     assert cached(path) is tree
     assert etree.tostring(tree) == before
 

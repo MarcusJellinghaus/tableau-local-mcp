@@ -3,6 +3,7 @@
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
+from tableau_local_mcp.replies import _count
 from tableau_local_mcp.value_keys import _bare_key, _value_key
 from tableau_local_mcp.xml_helpers import _field_candidates, _resolve_field_full
 
@@ -184,13 +185,13 @@ def _values(items: list[str] | None) -> list[str]:
     return list(dict.fromkeys(_member_value(v) for v in items or []))
 
 
-def _line(label: str, items: list[str]) -> list[str]:
-    """Return one reply line naming at most 10 items, or none for no items.
+def _fact(label: str, items: list[str]) -> list[str]:
+    """Return one reply fact naming at most 10 items, or none for no items.
 
     Returns:
-        ``["- <label>: a, b"]`` or ``[]``.
+        ``["<label> a, b"]`` or ``[]``.
     """
-    return [f"- {label}: {_names(items)}"] if items else []
+    return [f"{label} {_names(items)}"] if items else []
 
 
 def _wrap_in_union(member: etree._Element) -> etree._Element:
@@ -219,14 +220,15 @@ def _change_members(
     add_members: list[str] | None,
     remove_members: list[str] | None,
     new_members: list[str] | None,
-) -> list[str]:
+) -> tuple[bool, list[str]]:
     """Add, remove or replace the members of a "single", "members" or "mixed" set.
 
     new_members replaces the members and, in a "mixed" set, drops every range. The
     tree changes only when every check passed.
 
     Returns:
-        The reply lines, starting with "nothing changed" when there is nothing to do.
+        Whether the set changed, and the short facts of the reply: the change, or
+        why there is nothing to do.
 
     Raises:
         ToolFailure: If a member to remove is not in the set, or the set would be
@@ -259,7 +261,7 @@ def _change_members(
             "To delete it, use tableau_remove_set."
         )
     if not adds and not remove and not drop_ranges:
-        return ["nothing changed", *_line("Already in the set", skipped)]
+        return False, _fact("already holds", skipped) or ["already has these members"]
 
     datatype = _member_datatype(ds, level, raw)
     union = members[0].getparent()
@@ -274,10 +276,10 @@ def _change_members(
     for value in adds:
         _write_member(union, level, value, datatype)
 
-    return [
-        *_line("Added", adds),
-        *_line("Removed", remove),
-        *(["- Removed: all ranges"] if drop_ranges else []),
-        *_line("Already in the set", skipped),
-        f"- Members now: {len(dict.fromkeys(kept)) + len(adds)}",
+    return True, [
+        *_fact("added", adds),
+        *_fact("removed", remove),
+        *(["removed all ranges"] if drop_ranges else []),
+        *_fact("already held", skipped),
+        f"now {_count(len(dict.fromkeys(kept)) + len(adds), 'member')}",
     ]
