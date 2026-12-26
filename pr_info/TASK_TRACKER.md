@@ -27,9 +27,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 See [step_1.md](./steps/step_1.md)
 
-- [ ] Implementation (tests + production code): header names from `result.schema.columns`, delete `_extract_column_names_from_sql`, add `test_header_names_come_from_the_result`
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (tests + production code): header names from `result.schema.columns`, delete `_extract_column_names_from_sql`, add `test_header_names_come_from_the_result`
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 2: Cell formatting without thousands separators
 

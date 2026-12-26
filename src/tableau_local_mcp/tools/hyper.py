@@ -361,15 +361,13 @@ async def tableau_query_hyper(params: HyperQueryInput) -> str:
             with Connection(endpoint=hyper.endpoint, database=query_path) as conn:
                 # Execute the query and read at most `limit` rows
                 with conn.execute_query(sql) as result:
+                    col_names = [
+                        column.name.unescaped for column in result.schema.columns
+                    ]
                     rows = list(itertools.islice(result, params.limit))
 
                 if not rows:
                     return "Query returned 0 rows."
-
-                # Try to get column names from the query result schema
-                # The Hyper API returns raw tuples, so we'll infer column names
-                # from the SQL SELECT clause
-                col_names = _extract_column_names_from_sql(params.sql, len(rows[0]))
 
                 # Format as Markdown table
                 lines = ["# Query Results\n"]
@@ -445,66 +443,3 @@ def _check_sql(sql: str) -> str | None:
     if _UNICODE_ESCAPE.search(sql):
         return "it contains a Unicode escape (U& followed by a quote)."
     return None
-
-
-def _extract_column_names_from_sql(sql: str, num_cols: int) -> list[str]:
-    """Best-effort extraction of column names/aliases from a SELECT statement.
-
-    Falls back to generic Col_1, Col_2, etc.
-
-    Returns:
-        One name per result column.
-    """
-    try:
-        # Find the SELECT ... FROM portion
-        sql_upper = sql.upper().strip()
-        select_idx = sql_upper.index("SELECT") + 6
-        from_idx = sql_upper.index("FROM")
-        select_part = sql.strip()[select_idx:from_idx].strip()
-
-        if select_part.strip() == "*":
-            return [f"Col_{i + 1}" for i in range(num_cols)]
-
-        # Split by commas (rough — doesn't handle nested functions perfectly)
-        parts = []
-        depth = 0
-        current = ""
-        for char in select_part:
-            if char == "(":
-                depth += 1
-            elif char == ")":
-                depth -= 1
-            elif char == "," and depth == 0:
-                parts.append(current.strip())
-                current = ""
-                continue
-            current += char
-        parts.append(current.strip())
-
-        names = []
-        for part in parts:
-            # Check for AS alias
-            upper_part = part.upper()
-            as_idx = upper_part.rfind(" AS ")
-            if as_idx != -1:
-                alias = part[as_idx + 4 :].strip().strip('"').strip("'")
-                names.append(alias)
-            else:
-                # Use the last identifier
-                clean = part.strip().strip('"')
-                # For functions like SUM("Sales"), extract "Sales"
-                if "(" in clean:
-                    inner = clean.split("(")[-1].rstrip(")").strip().strip('"')
-                    func = clean.split("(")[0].strip()
-                    names.append(f"{func}({inner})")
-                else:
-                    # For "Schema"."Table"."Column", take last part
-                    names.append(clean.split(".")[-1].strip('"'))
-
-        # Pad or truncate to match actual column count
-        while len(names) < num_cols:
-            names.append(f"Col_{len(names) + 1}")
-        return names[:num_cols]
-
-    except Exception:
-        return [f"Col_{i + 1}" for i in range(num_cols)]
