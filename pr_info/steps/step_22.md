@@ -38,6 +38,13 @@ windows = root.find("windows") or _insert_in_order(root, "windows", _WORKBOOK_OR
 
 Reply as today.
 
+## Size
+
+`worksheets_create.py` (542 lines on main; smaller after steps 1 and 3) is at risk (summary,
+"600-line limit"). If the step would push it past 600, `tableau_duplicate_worksheet` with its
+input model moves to a new `tools/worksheets_duplicate.py` (registered in `server.py`), and the
+step says so.
+
 ## TESTS
 
 - Cases: create with `measure_filter=['Amount']` (xpath

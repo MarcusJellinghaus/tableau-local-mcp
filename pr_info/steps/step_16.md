@@ -50,6 +50,13 @@ if nothing changed: return no-change reply
 
 Reply as today: `Successfully added Grand Totals to '…'.` with Rows / Cols lines.
 
+## Size
+
+`analysis_visuals.py` is at risk (summary, "600-line limit"). If the totals reader would push
+it past 600, the reader goes as a helper (e.g. `_grand_totals(table)`) into `worksheet_xml.py`,
+as in step 10, and the step says so. `annotations.py` (490 lines) shrinks in step 15 and stays
+below 600; if not, `tableau_add_totals` moves to a new `tools/totals.py`.
+
 ## TESTS
 
 - Cases: `row_totals=True` (xpath `//worksheet[@name='Sheet 1']/table/cols[@total='true']`);

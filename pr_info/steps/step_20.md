@@ -40,6 +40,12 @@ if allowed: drop col.find("range"); replace members; domain "list"
 
 Replies as today.
 
+## Size
+
+`parameters.py` (518 lines) is at risk (summary, "600-line limit"). If the step would push it
+past 600, `tableau_modify_parameter` with its input model and private helpers moves to a new
+`tools/parameters_modify.py` (registered in `server.py`), and the step says so.
+
 ## TESTS
 
 - Cases: add with `domain_type='all'` (xpath `@param-domain-type='any'`); add when the

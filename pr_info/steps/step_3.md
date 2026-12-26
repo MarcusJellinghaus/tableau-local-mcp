@@ -8,11 +8,14 @@ then the code, until they and all project checks pass. Make exactly one commit.
 ## WHERE
 
 - `src/tableau_local_mcp/dashboard_xml.py` (title helper, font name)
-- `src/tableau_local_mcp/tools/dashboards.py` (callers of the renamed helper)
+- `src/tableau_local_mcp/tools/dashboards.py` and `src/tableau_local_mcp/tools/dashboard_layout.py`
+  (import at line 16, call at line 112): callers of the renamed helper
 - `src/tableau_local_mcp/tools/worksheets_manage.py` (`tableau_set_worksheet_title`)
 - `src/tableau_local_mcp/tools/worksheets_modify.py` (`tableau_modify_worksheet` `title`)
+- `src/tableau_local_mcp/tools/worksheets_create.py` (`tableau_create_worksheet` `title`: the
+  hand-built `<layout-options><title>` block, around lines 175-180)
 - Tests: `tests/schema_cases/cases_look.py` (new, added to `CASES`),
-  `tests/tools/test_worksheets_manage.py` (new)
+  `tests/tools/test_worksheets_manage.py` (new), `tests/tools/test_worksheets_create.py` (new)
 
 ## WHAT
 
@@ -46,6 +49,11 @@ inserted at index 0.
 `tableau_modify_worksheet` `title`: `''` → `_remove_layout_title(ws)`; else
 `_set_layout_title(ws, title)`. No `<layout>` element any more.
 
+`tableau_create_worksheet` `title`: the hand-built `<layout-options><title><formatted-text><run>`
+block is replaced by `_set_layout_title(ws, params.title)`, called right after `ws` is created,
+so all worksheet and dashboard titles come from the one helper (including its `<b>` / `<i>`
+handling).
+
 ## ALGORITHM (hide)
 
 ```
@@ -68,6 +76,10 @@ worksheet and on dashboards; setting a title shows it again.
   hide); `tableau_modify_worksheet` with `title='T'` and with `title=''` (setup: a title).
 - `test_worksheets_manage.py`: `font_size='9pt'` returns `Error`; hide then set restores the
   card and removes `show-title`.
+- `test_worksheets_create.py` (new): `tableau_create_worksheet` with `title='<b>T</b>'` writes
+  `<layout-options>` as the worksheet's first child with
+  `title/formatted-text/run[@bold='true']` holding `T` (the form `_set_layout_title` writes;
+  the old hand-built block wrote the tags into the run text).
 - Existing dashboard title tests still pass.
 - Slow / integration tests: none.
 

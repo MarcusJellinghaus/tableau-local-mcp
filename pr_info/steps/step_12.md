@@ -68,6 +68,12 @@ rows / cols text; simple-id; _worksheet_window(root, name, hidden=False)
 
 Reply as today.
 
+## Size
+
+`analysis_visuals.py` is at risk (summary, "600-line limit"). If the dual-axis reader would
+push it past 600, the reader goes as a helper (e.g. `_is_dual_axis(table)`) into
+`worksheet_xml.py`, as in step 10, and the step says so. `worksheets_combo.py` is small.
+
 ## TESTS
 
 - Cases: combo with dimensions `['Order Date']`, Amount (Bar, `#4e79a7`) and Profit Ratio

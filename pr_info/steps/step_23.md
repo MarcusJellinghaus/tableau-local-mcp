@@ -41,6 +41,13 @@ else: _worksheet_window(root, new_name, params.hidden)
 
 Replies as today.
 
+## Size
+
+`worksheets_create.py` is at risk (summary, "600-line limit"). If the step would push it past
+600, `tableau_duplicate_worksheet` moves to a new `tools/worksheets_duplicate.py` (registered in
+`server.py`), unless step 22 already moved it; the step says so. `worksheets_manage.py` stays
+below 600.
+
 ## TESTS
 
 - Cases: duplicate "Sheet 1" (xpath: copy's simple-id differs — check in the unit test;

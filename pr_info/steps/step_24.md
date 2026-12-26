@@ -57,11 +57,21 @@ _add_dependencies(view, ds, infos)
 
 Replies as today.
 
+## Size
+
+`worksheets_modify.py` (535 lines) and `filters_worksheet.py` (534) are at risk (summary,
+"600-line limit"); removing the `field_map` lookup shrinks the first. If either would pass
+600: `tableau_reorder_shelves` and `tableau_swap_rows_cols` move to a new
+`tools/worksheets_shelves.py`, and `tableau_add_relative_date_filter` moves to a new
+`tools/filters_relative_date.py` (each registered in `server.py`); the step says so.
+
 ## TESTS
 
 - Cases: modify with `add_rows=['Order Date']` on Sheet 1 (xpath: shelf text
   `([federated.sales].[none:Region:nk] / [federated.sales].[none:Order Date:ok])` and the
-  column-instance); `add_cols` on a nested shelf (setup: reorder to two fields); reorder
+  column-instance); `add_cols` on a nested shelf (setup: `tableau_modify_worksheet` with
+  `add_cols=['Region']` on Sheet 1, giving cols `(Amount / Region)`; the case then adds
+  `Order Date`, xpath on `((… / …) / …)` — `tableau_reorder_shelves` can't add fields); reorder
   shelves with a new field; worksheet filter, relative date filter, natural / computed sort
   on a field not yet in the view (xpath on its `column-instance`).
 - `test_worksheets_modify.py`: nested shelf `(a / b)` plus `c` gives `((a / b) / c)`.

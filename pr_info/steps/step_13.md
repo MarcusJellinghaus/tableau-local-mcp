@@ -32,7 +32,7 @@ then the code, until they and all project checks pass. Make exactly one commit.
 ## ALGORITHM
 
 ```
-for line in tooltip_lines: for seg in line["segments"]: _check_font(str(fontsize) or None, fontcolor or None)
+for line in tooltip_lines: for seg in line["segments"]: _check_font(str(fontsize) if fontsize is not None else None, fontcolor or None)
 pane = _first_pane(table)
 old = pane.find("customized-tooltip")
 new = built tooltip

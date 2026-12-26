@@ -10,7 +10,7 @@ code, until they and all project checks pass. Make exactly one commit.
 - `src/tableau_local_mcp/dashboard_xml.py` (`_check_color` option)
 - `src/tableau_local_mcp/tools/formatting.py` (`tableau_set_axis`)
 - `src/tableau_local_mcp/tools/themes.py` (`tableau_apply_theme`)
-- Tests: `tests/test_xml_helpers.py` or the existing dashboard_xml tests,
+- Tests: `tests/test_dashboard_xml.py` (new, for `_check_color`; mirrors `dashboard_xml.py`),
   `tests/tools/test_formatting.py`, `tests/tools/test_themes.py`,
   `tests/schema_cases/cases_look.py`
 
@@ -49,7 +49,7 @@ Error replies: `Error: Color 'red' must be #RRGGBB or #AARRGGBB, such as '#FF000
 
 ## TESTS
 
-- `_check_color`: `#00000000` passes only with `alpha=True`; `zz`, `red` fail.
+- `tests/test_dashboard_xml.py`, `_check_color`: `#00000000` passes only with `alpha=True`; `zz`, `red` fail.
 - `test_themes.py`: `row_band_color='red'` and `mark_color='zz'` return `Error` and leave the
   cache unchanged; `border_color='#00000000'` still works.
 - `test_formatting.py`: `tick_color='blue'` returns `Error`.

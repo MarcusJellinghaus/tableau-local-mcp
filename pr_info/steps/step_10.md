@@ -76,6 +76,13 @@ Reply lists the changes as today.
 `table/style/style-rule[@element='mark']/encoding[@attr='color']` (`palette`, else the nested
 `color-palette/@name`), keeping the old pane-encoding read for older workbooks.
 
+## Size
+
+`analysis_visuals.py` (547 lines) is at risk (summary, "600-line limit"). It holds only
+`tableau_analyze_visuals`, so no tool can move out: if the palette reader would push it past 600,
+put the reader as a helper (e.g. `_palette_names(table)`) into `worksheet_xml.py` next to
+`_palette_encoding`, and say so here and in the commit. `encodings.py` stays well below 600.
+
 ## TESTS
 
 - Cases: `mark_color`; `palette_name` on Sheet 1 (dimension Region); `custom_colors` on a

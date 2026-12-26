@@ -101,7 +101,7 @@ its names with the cases' tool names by equality.
 ### Created
 
 - `src/tableau_local_mcp/worksheet_xml.py`
-- `tests/test_worksheet_xml.py`
+- `tests/test_worksheet_xml.py`, `tests/test_dashboard_xml.py`
 - `tests/schema_cases/schema_case.py`
 - `tests/schema_cases/test_schema_cases.py`
 - `tests/schema_cases/cases_worksheets.py`, `cases_look.py`, `cases_marks.py`,
@@ -121,6 +121,19 @@ its names with the cases' tool names by equality.
 - `.importlinter`, `docs/architecture/architecture.md`
 - `tests/conftest.py`, `tests/test_failed_calls.py`, `tests/test_round_trips.py`,
   `tests/tools/test_formatting.py` and other existing tests that assert an old form
+
+### 600-line limit
+
+CI fails for a file above 600 lines. Files at risk (lines on main): `analysis_visuals.py` (547),
+`worksheets_create.py` (542), `worksheets_modify.py` (535), `filters_worksheet.py` (534),
+`parameters.py` (518), all under `src/tableau_local_mcp/tools/`.
+
+Rule: a step that would push one of them past 600 lines moves the new or touched code into a
+sibling module under `tools/`, and says so in that step's commit and in a line in the step file.
+Tool modules can't import each other (`tools-independent` contract), so what moves is whole
+tools (with their input models and private helpers), into a new module registered in the
+`server.py` tool import list; a helper that both modules need goes into a core module instead.
+The move uses `move_symbol`; the moved tool's tests move to the matching test file. Steps 10, 12, 16, 20 and 22-25 carry a note on this rule.
 
 ## Steps
 

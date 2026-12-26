@@ -12,7 +12,7 @@ then the code, until they and all project checks pass. Make exactly one commit.
   (`tableau_modify_worksheet`, `tableau_set_mark_type`)
 - `docs/architecture/architecture.md` (element-order rule)
 - Tests: `tests/test_worksheet_xml.py`, `tests/schema_cases/cases_marks.py` (new),
-  `tests/tools/test_worksheets_create.py` (new), `tests/tools/test_worksheets_modify.py`
+  `tests/tools/test_worksheets_create.py` (from step 3), `tests/tools/test_worksheets_modify.py`
 
 ## WHAT
 
@@ -76,7 +76,7 @@ Replies show the schema value (`→ **GanttBar**`).
 - Cases (`cases_marks.py`, added to `CASES`): create with `Gantt Bar`, `Map`; modify with
   `Gantt Bar`; set_mark_type with `Density`, `Map`, and on a sheet with an empty `<panes>`
   (`prepare` empties the panes of "Sheet 2").
-- `tests/tools/test_worksheets_create.py` (new): `tableau_create_worksheet` with
+- `tests/tools/test_worksheets_create.py`: `tableau_create_worksheet` with
   `mark_type='Blob'` returns `Error` (was success).
 - `test_worksheets_modify.py`: `tableau_set_mark_type` with `Blob` returns `Error`.
 - Slow / integration tests: none.

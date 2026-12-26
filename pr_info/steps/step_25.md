@@ -39,6 +39,12 @@ member = f'"{v}"' if quote and not v.startswith('"') else v
 
 Reply as today (shows the unquoted values).
 
+## Size
+
+`filters_worksheet.py` is at risk (summary, "600-line limit"). If `_member` would push it past
+600, `tableau_add_relative_date_filter` moves to a new `tools/filters_relative_date.py`
+(registered in `server.py`), unless step 24 already moved it; the step says so.
+
 ## TESTS
 
 - Cases: include one value, include two values, exclude (xpath
