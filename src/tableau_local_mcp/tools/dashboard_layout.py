@@ -37,10 +37,10 @@ class AddDashboardObjectInput(BaseModel):
         description="For 'text'/'title': the text content (supports <b>, <i> tags)",
     )
     url: str | None = Field(default=None, description="For 'web'/'image': the URL")
-    x: int = Field(default=0, description="X position (Tableau units, 0-100000)")
-    y: int = Field(default=0, description="Y position")
-    w: int = Field(default=100000, description="Width")
-    h: int = Field(default=10000, description="Height")
+    x: int = Field(default=0, description="X position, 0-100000")
+    y: int = Field(default=0, description="Y position, 0-100000")
+    w: int = Field(default=100000, description="Width, 1-100000")
+    h: int = Field(default=10000, description="Height, 1-100000")
     background_color: str | None = Field(
         default=None, description="Background color (hex)"
     )
@@ -156,10 +156,10 @@ class AddDashboardFilterInput(BaseModel):
         ...,
         description="Field name to show as quick filter (e.g., 'Region', 'Category')",
     )
-    x: int = Field(default=0, description="X position for the filter card")
-    y: int = Field(default=0, description="Y position")
-    w: int = Field(default=20000, description="Width")
-    h: int = Field(default=50000, description="Height")
+    x: int = Field(default=0, description="X position, 0-100000")
+    y: int = Field(default=0, description="Y position, 0-100000")
+    w: int = Field(default=20000, description="Width, 1-100000")
+    h: int = Field(default=50000, description="Height, 1-100000")
 
 
 @mcp.tool(
@@ -228,10 +228,10 @@ class AddDashboardContainerInput(BaseModel):
     container_type: str = Field(
         ..., description="Container type: 'horizontal' or 'vertical'"
     )
-    x: int = Field(default=0, description="X position")
-    y: int = Field(default=0, description="Y position")
-    w: int = Field(default=80000, description="Width")
-    h: int = Field(default=80000, description="Height")
+    x: int = Field(default=0, description="X position, 0-100000")
+    y: int = Field(default=0, description="Y position, 0-100000")
+    w: int = Field(default=80000, description="Width, 1-100000")
+    h: int = Field(default=80000, description="Height, 1-100000")
 
 
 @mcp.tool(
@@ -302,10 +302,10 @@ class SetDashboardLayoutInput(BaseModel):
         default=None,
         description="Or (not both): worksheet/object name to find the zone",
     )
-    x: int | None = Field(default=None, description="New X position")
-    y: int | None = Field(default=None, description="New Y position")
-    w: int | None = Field(default=None, description="New width")
-    h: int | None = Field(default=None, description="New height")
+    x: int | None = Field(default=None, description="New X, 0-100000")
+    y: int | None = Field(default=None, description="New Y, 0-100000")
+    w: int | None = Field(default=None, description="New width, 1-100000")
+    h: int | None = Field(default=None, description="New height, 1-100000")
 
 
 @mcp.tool(
@@ -387,12 +387,24 @@ class SetDashboardDeviceInput(BaseModel):
     )
     dashboard_name: str = Field(..., description="Name of the dashboard")
     size_type: str = Field(default="fixed", description="'fixed', 'automatic', 'range'")
-    width: int | None = Field(default=None, description="Width in pixels (for fixed)")
-    height: int | None = Field(default=None, description="Height in pixels (for fixed)")
-    min_width: int | None = Field(default=None, description="Min width (for range)")
-    max_width: int | None = Field(default=None, description="Max width (for range)")
-    min_height: int | None = Field(default=None, description="Min height (for range)")
-    max_height: int | None = Field(default=None, description="Max height (for range)")
+    width: int | None = Field(
+        default=None, description="Width in pixels, 1-2147483647 (fixed)"
+    )
+    height: int | None = Field(
+        default=None, description="Height in pixels, 1-2147483647 (fixed)"
+    )
+    min_width: int | None = Field(
+        default=None, description="Min width, 1-2147483647 (range)"
+    )
+    max_width: int | None = Field(
+        default=None, description="Max width, 1-2147483647 (range)"
+    )
+    min_height: int | None = Field(
+        default=None, description="Min height, 1-2147483647 (range)"
+    )
+    max_height: int | None = Field(
+        default=None, description="Max height, 1-2147483647 (range)"
+    )
 
 
 @mcp.tool(

@@ -32,10 +32,10 @@ class DashboardZoneInput(BaseModel):
     """Placement of one worksheet on the new dashboard."""
 
     worksheet_name: str = Field(..., description="Name of existing worksheet to place")
-    x: int = Field(default=0, description="X position (0-100000 range, Tableau units)")
-    y: int = Field(default=0, description="Y position (0-100000 range)")
-    w: int = Field(default=100000, description="Width (0-100000 range)")
-    h: int = Field(default=100000, description="Height (0-100000 range)")
+    x: int = Field(default=0, description="X position, 0-100000")
+    y: int = Field(default=0, description="Y position, 0-100000")
+    w: int = Field(default=100000, description="Width, 1-100000")
+    h: int = Field(default=100000, description="Height, 1-100000")
 
 
 class CreateDashboardInput(BaseModel):
@@ -47,8 +47,8 @@ class CreateDashboardInput(BaseModel):
     dashboard_name: str = Field(
         ..., description="Name for the new dashboard", min_length=1
     )
-    width: int = Field(default=1200, description="Dashboard width in pixels")
-    height: int = Field(default=900, description="Dashboard height in pixels")
+    width: int = Field(default=1200, description="Width in pixels, 1-2147483647")
+    height: int = Field(default=900, description="Height in pixels, 1-2147483647")
     worksheets: list[DashboardZoneInput] = Field(
         default=[],
         description="List of worksheets to place on dashboard with positions",
@@ -284,18 +284,22 @@ class ModifyDashboardInput(BaseModel):
     )
     dashboard_name: str = Field(..., description="Name of the dashboard")
     new_width: int | None = Field(
-        default=None, description="New dashboard width in pixels"
+        default=None, description="New fixed width in pixels, 1-2147483647"
     )
     new_height: int | None = Field(
-        default=None, description="New dashboard height in pixels"
+        default=None, description="New fixed height in pixels, 1-2147483647"
     )
     add_worksheet: str | None = Field(
         default=None, description="Worksheet name to add to the dashboard"
     )
-    add_ws_x: int = Field(default=0, description="X position for added worksheet")
-    add_ws_y: int = Field(default=0, description="Y position for added worksheet")
-    add_ws_w: int = Field(default=100000, description="Width for added worksheet")
-    add_ws_h: int = Field(default=50000, description="Height for added worksheet")
+    add_ws_x: int = Field(default=0, description="X of added worksheet, 0-100000")
+    add_ws_y: int = Field(default=0, description="Y of added worksheet, 0-100000")
+    add_ws_w: int = Field(
+        default=100000, description="Width of added worksheet, 1-100000"
+    )
+    add_ws_h: int = Field(
+        default=50000, description="Height of added worksheet, 1-100000"
+    )
     remove_zone_id: str | None = Field(
         default=None, description="Zone ID to remove from dashboard"
     )

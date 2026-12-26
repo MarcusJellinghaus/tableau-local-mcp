@@ -35,11 +35,11 @@ class BuildLayoutTreeInput(BaseModel):
         description=(
             "Root container as a dict. Node types: 'vert' / 'horz' (with 'children'),"
             " 'worksheet' ('name'), 'filter' ('worksheet' and 'field'; the worksheet"
-            " must filter on the field), 'text' ('text'), 'blank'. Optional x/y/w/h"
-            " (0–100000): without them the root fills the dashboard and children"
-            " split their parent evenly. Example: {'type': 'vert', 'children':"
-            " [{'type': 'worksheet', 'name': 'Sales'}, {'type': 'filter',"
-            " 'worksheet': 'Sales', 'field': 'Region'}]}"
+            " must filter on the field), 'text' ('text'), 'blank'. Optional x/y"
+            " (0–100000) and w/h (1–100000): without them the root fills the"
+            " dashboard and children split their parent evenly. Example: {'type':"
+            " 'vert', 'children': [{'type': 'worksheet', 'name': 'Sales'},"
+            " {'type': 'filter', 'worksheet': 'Sales', 'field': 'Region'}]}"
         ),
     )
 
