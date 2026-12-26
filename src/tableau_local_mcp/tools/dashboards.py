@@ -14,8 +14,8 @@ from tableau_local_mcp.dashboard_xml import (
     _dashboard_size,
     _dashboard_zones,
     _find_dashboard,
-    _set_dashboard_title,
     _set_fixed_size,
+    _set_layout_title,
 )
 from tableau_local_mcp.workbook_io import (
     _parse_workbook,
@@ -103,7 +103,7 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
 
         # Layout options (title)
         if params.title and params.show_title:
-            _set_dashboard_title(dash, params.title)
+            _set_layout_title(dash, params.title)
 
         # Style
         etree.SubElement(dash, "style")
@@ -366,7 +366,7 @@ async def tableau_modify_dashboard(params: ModifyDashboardInput) -> str:
 
         # Title
         if params.title is not None:
-            _set_dashboard_title(db, params.title)
+            _set_layout_title(db, params.title)
             changes.append(f"Title → '{params.title}'")
 
         if not changes:

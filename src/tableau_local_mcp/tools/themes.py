@@ -5,7 +5,9 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
+from tableau_local_mcp.dashboard_xml import _check_color
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
+from tableau_local_mcp.worksheet_xml import _color_field, _palette_encoding
 
 
 class ApplyThemeInput(BaseModel):
@@ -37,19 +39,19 @@ class ApplyThemeInput(BaseModel):
     # -- Colours --
     background_color: str | None = Field(
         default=None,
-        description="Worksheet/pane/cell background (#hex, e.g. '#0B0D17'). Use #AARRGGBB for transparency.",
+        description="Worksheet/pane/cell background, #RRGGBB or #AARRGGBB (e.g. '#0B0D17'). Use #AARRGGBB for transparency.",
     )
     text_color: str | None = Field(
         default=None,
-        description="Default text colour for data cells/labels (#hex, e.g. '#CCCCCC').",
+        description="Default text colour for data cells/labels, #RRGGBB or #AARRGGBB (e.g. '#CCCCCC').",
     )
     header_font_color: str | None = Field(
         default=None,
-        description="Header text colour (#hex, e.g. '#FFFFFF').",
+        description="Header text colour, #RRGGBB or #AARRGGBB (e.g. '#FFFFFF').",
     )
     dashboard_background_color: str | None = Field(
         default=None,
-        description="Dashboard outer background (#hex, e.g. '#15151A').",
+        description="Dashboard outer background, #RRGGBB or #AARRGGBB (e.g. '#15151A').",
     )
 
     # -- Fonts --
@@ -65,7 +67,7 @@ class ApplyThemeInput(BaseModel):
     # -- Borders & gridlines --
     border_color: str | None = Field(
         default=None,
-        description="Border/gridline colour, or '#00000000' to hide (#hex).",
+        description="Border/gridline colour, #RRGGBB or #AARRGGBB; '#00000000' hides it.",
     )
     hide_gridlines: bool = Field(
         default=False,
@@ -75,17 +77,20 @@ class ApplyThemeInput(BaseModel):
     # -- Row banding --
     row_band_color: str | None = Field(
         default=None,
-        description="Alternating row band colour for crosstabs (#hex, e.g. '#151828').",
+        description="Alternating row band colour for crosstabs, #RRGGBB or #AARRGGBB (e.g. '#151828').",
     )
 
     # -- Mark colours --
     mark_color: str | None = Field(
         default=None,
-        description="Default mark colour (#hex, e.g. '#00D2D3').",
+        description="Default mark colour, #RRGGBB or #AARRGGBB (e.g. '#00D2D3').",
     )
     mark_palette: str | None = Field(
         default=None,
-        description="Categorical colour palette name to assign to colour encodings.",
+        description=(
+            "Colour palette name (e.g. 'tableau10_0'), applied to every targeted "
+            "worksheet that has a colour encoding."
+        ),
     )
 
 
@@ -171,6 +176,42 @@ async def tableau_apply_theme(params: ApplyThemeInput) -> str:
         )
         if not any(settings) and not params.hide_gridlines:
             return "No theme properties were provided."
+
+        colors = (
+            params.background_color,
+            params.text_color,
+            params.header_font_color,
+            params.dashboard_background_color,
+            params.border_color,
+            params.row_band_color,
+            params.mark_color,
+        )
+        try:
+            for color in colors:
+                if color:
+                    _check_color(color, alpha=True)
+        except ValueError as e:
+            return f"Error: {e}"
+
+        palette_targets: list[tuple[etree._Element, str]] = []
+        no_color_sheets: list[str] = []
+        if params.mark_palette:
+            for ws in target_ws:
+                table = ws.find("table")
+                field = _color_field(table) if table is not None else None
+                if table is None or field is None:
+                    no_color_sheets.append(ws.get("name", "?"))
+                else:
+                    palette_targets.append((table, field))
+            if (
+                not palette_targets
+                and not any(settings[:-1])  # every setting but mark_palette
+                and not params.hide_gridlines
+            ):
+                return (
+                    "Error: No targeted worksheet has a color encoding for "
+                    "mark_palette."
+                )
 
         ws_names_str = ", ".join(ws.get("name", "?") for ws in target_ws)
 
@@ -271,12 +312,15 @@ async def tableau_apply_theme(params: ApplyThemeInput) -> str:
             if params.mark_color:
                 _set_fmt(_get_rule("mark"), "mark-color", params.mark_color)
 
-        # ── Mark palette (workbook-wide on colour encodings) ─────────
+        # ── Mark palette (table mark style rule of colour-encoded sheets) ──
         if params.mark_palette:
-            for enc in root.findall(".//encoding[@attr='color']"):
-                if "palette" in enc.attrib:
-                    enc.set("palette", params.mark_palette)
+            for table, field in palette_targets:
+                _palette_encoding(table, field).set("palette", params.mark_palette)
             changes.append(f"Mark Palette → {params.mark_palette}")
+            if no_color_sheets:
+                changes.append(
+                    "Sheets without a color encoding: " + ", ".join(no_color_sheets)
+                )
 
         # ── Dashboard background ─────────────────────────────────────
         if params.dashboard_background_color and dash is not None:

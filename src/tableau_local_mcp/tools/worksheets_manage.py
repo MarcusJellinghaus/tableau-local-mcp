@@ -12,11 +12,13 @@ from tableau_local_mcp.action_xml import (
     _workbook_actions,
 )
 from tableau_local_mcp.app import mcp
+from tableau_local_mcp.dashboard_xml import _set_layout_title
 from tableau_local_mcp.workbook_io import (
     _parse_workbook,
     _parse_workbook_for_edit,
     _store_workbook,
 )
+from tableau_local_mcp.worksheet_xml import _hide_title, _show_title, _worksheet_window
 
 
 class ListWorksheetsInput(BaseModel):
@@ -201,10 +203,13 @@ class RemoveWorksheetInput(BaseModel):
 
 @mcp.tool(
     name="tableau_remove_worksheet",
-    description="Remove a worksheet and clean up all references (dashboard zones, actions, windows).",
+    description=(
+        "Remove a worksheet and clean up all references (dashboard zones, actions,"
+        " windows). The workbook's only worksheet can't be removed."
+    ),
 )
 async def tableau_remove_worksheet(params: RemoveWorksheetInput) -> str:
-    """Remove a worksheet and the references to it.
+    """Remove a worksheet and the references to it; the only worksheet stays.
 
     Returns:
         Markdown result, or an error message.
@@ -223,6 +228,13 @@ async def tableau_remove_worksheet(params: RemoveWorksheetInput) -> str:
         if ws_elem is None:
             avail = [ws.get("name", "?") for ws in root.findall(".//worksheet")]
             return f"Error: Worksheet '{params.worksheet_name}' not found.\nAvailable: {', '.join(avail)}"
+
+        # Tableau doesn't open a workbook without a worksheet
+        if len(root.findall("./worksheets/worksheet")) <= 1:
+            return (
+                f"Error: '{params.worksheet_name}' is the workbook's only worksheet;"
+                " a workbook keeps at least one."
+            )
 
         removed_refs = []
         before = {a: _action_sheets(root, a) for a in _workbook_actions(root)}
@@ -299,16 +311,29 @@ class SetWorksheetTitleInput(BaseModel):
         default=None, description="Font color hex (e.g., '#333333')"
     )
     hide_title: bool | None = Field(
-        default=None, description="Set True to hide the title entirely"
+        default=None,
+        description=(
+            "Set True to hide the title in the worksheet and on dashboards;"
+            " setting a title shows it again"
+        ),
     )
 
 
 @mcp.tool(
     name="tableau_set_worksheet_title",
-    description="Set or hide a worksheet title with formatted text, font, size, and color.",
+    description=(
+        "Set or hide a worksheet title with formatted text, font, size, and color."
+        " hide_title hides it in the worksheet and on dashboards; setting a title"
+        " shows it again."
+    ),
 )
 async def tableau_set_worksheet_title(params: SetWorksheetTitleInput) -> str:
     """Set or hide a worksheet title.
+
+    The title goes to ``<layout-options><title>``, the worksheet's first child.
+    Hiding removes the title card from the sheet's window and sets
+    ``show-title='false'`` on the dashboard zones showing the sheet; setting a title
+    restores both.
 
     Returns:
         Markdown result, or an error message.
@@ -325,63 +350,25 @@ async def tableau_set_worksheet_title(params: SetWorksheetTitleInput) -> str:
         if ws is None:
             return f"Error: Worksheet '{params.worksheet_name}' not found."
 
-        table = ws.find(".//table")
-        if table is None:
-            return "Error: No table element."
-
-        view = table.find("view")
-        if view is None:
-            view = etree.SubElement(table, "view")
-
         if params.hide_title:
-            # Set title to hidden
-            title_el = ws.find("title")
-            if title_el is not None:
-                ws.remove(title_el)
-            # Use style-rule to hide
-            style = ws.find("style")
-            if style is None:
-                style = etree.SubElement(ws, "style")
-            for rule in style.findall("style-rule"):
-                if rule.get("element") == "title":
-                    style.remove(rule)
-            rule = etree.SubElement(style, "style-rule")
-            rule.set("element", "title")
-            fmt = etree.SubElement(rule, "format")
-            fmt.set("attr", "display")
-            fmt.set("value", "false")
+            _hide_title(root, params.worksheet_name)
             _store_workbook(params.filepath, tree)
             return (
                 f"✅ Hidden title on **{params.worksheet_name}**\n\n"
                 f"**Important:** Call `tableau_save_workbook` to persist."
             )
 
-        # Set title
-        title_el = ws.find("title")
-        if title_el is None:
-            title_el = etree.SubElement(ws, "title")
-        # Clear existing content
-        for child in list(title_el):
-            title_el.remove(child)
-
-        ft = etree.SubElement(title_el, "formatted-text")
-        run = etree.SubElement(ft, "run")
-        if params.font_name:
-            run.set("fontname", params.font_name)
-        if params.font_size:
-            run.set("fontsize", params.font_size)
-        if params.font_color:
-            run.set("fontcolor", params.font_color)
-        run.text = params.title_text
-
-        # Make sure title is visible
-        style = ws.find("style")
-        if style is not None:
-            for rule in style.findall("style-rule"):
-                if rule.get("element") == "title":
-                    for fmt in rule.findall("format"):
-                        if fmt.get("attr") == "display" and fmt.get("value") == "false":
-                            rule.remove(fmt)
+        try:
+            _set_layout_title(
+                ws,
+                params.title_text,
+                params.font_size,
+                params.font_color,
+                params.font_name,
+            )
+        except ValueError as e:
+            return f"Error: {e}"
+        _show_title(root, params.worksheet_name)
 
         _store_workbook(params.filepath, tree)
         return (
@@ -401,59 +388,104 @@ class SetWorksheetSizeInput(BaseModel):
     worksheet_name: str = Field(..., description="Name of the worksheet")
     fit: str = Field(
         default="standard",
-        description="Size mode: 'standard', 'fit-width', 'fit-height', 'entire-view', 'fixed'",
+        description="Size mode: 'standard', 'fit-width', 'fit-height' or 'entire-view'",
     )
-    width: int | None = Field(default=None, description="Width in pixels (for fixed)")
-    height: int | None = Field(default=None, description="Height in pixels (for fixed)")
+    width: int | None = Field(
+        default=None,
+        description="Not supported: a worksheet has no fixed size; use a dashboard size",
+    )
+    height: int | None = Field(
+        default=None,
+        description="Not supported: a worksheet has no fixed size; use a dashboard size",
+    )
+
+
+# Size mode → <zoom type>; standard has no <zoom>
+_ZOOM: dict[str, str | None] = {
+    "standard": None,
+    "fit-width": "fit-width",
+    "fit-height": "fit-height",
+    "entire-view": "entire-view",
+}
+
+
+def _set_zoom(win: etree._Element, zoom_type: str | None) -> bool:
+    """Write ``<viewpoint><zoom type=…/></viewpoint>`` in a worksheet window.
+
+    ``<viewpoint>`` goes between ``<cards>`` and ``<simple-id>``; ``<zoom>`` after an
+    optional ``<current-page>``. ``None`` removes ``<zoom>``, and ``<viewpoint>`` when
+    left empty.
+
+    Returns:
+        Whether the window changed.
+    """
+    vp = win.find("viewpoint")
+    zoom = vp.find("zoom") if vp is not None else None
+    if zoom_type is None:
+        if vp is None or zoom is None:
+            return False
+        vp.remove(zoom)
+        if len(vp) == 0 and not vp.attrib:
+            win.remove(vp)
+        return True
+    if vp is None:
+        vp = etree.Element("viewpoint")
+        simple_id = win.find("simple-id")
+        if simple_id is not None:
+            simple_id.addprevious(vp)
+        else:
+            win.append(vp)
+    if zoom is None:
+        zoom = etree.Element("zoom")
+        page = vp.find("current-page")
+        if page is not None:
+            page.addnext(zoom)
+        else:
+            vp.insert(0, zoom)
+    zoom.set("type", zoom_type)
+    return True
 
 
 @mcp.tool(
     name="tableau_set_worksheet_size",
-    description="Set the worksheet size/fit mode: standard, fit-width, fit-height, entire-view, or fixed dimensions.",
+    description=(
+        "Set the worksheet size mode: standard, fit-width, fit-height or entire-view."
+        " A fixed size is a dashboard setting."
+    ),
 )
 async def tableau_set_worksheet_size(params: SetWorksheetSizeInput) -> str:
     """Set a worksheet's size mode.
+
+    The mode goes to ``<viewpoint><zoom type=…/>`` in the sheet's window (created when
+    missing); ``standard`` removes the zoom.
 
     Returns:
         Markdown result, or an error message.
     """
     try:
+        fit = params.fit.lower()
+        if fit == "fixed":
+            return (
+                "Error: A fixed worksheet size has no form in the workbook;"
+                " use a dashboard size."
+            )
+        if fit not in _ZOOM:
+            return f"Error: Invalid fit. Use: {', '.join(_ZOOM)}"
+
         tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
-        ws = None
-        for w in root.findall(".//worksheet"):
-            if w.get("name") == params.worksheet_name:
-                ws = w
-                break
-        if ws is None:
+        if not any(
+            w.get("name") == params.worksheet_name for w in root.iter("worksheet")
+        ):
             return f"Error: Worksheet '{params.worksheet_name}' not found."
 
-        table = ws.find(".//table")
-        if table is None:
-            return "Error: No table element."
-
-        view = table.find("view")
-        if view is None:
-            view = etree.SubElement(table, "view")
-
-        fit_map = {
-            "standard": "normal",
-            "fit-width": "fit-width",
-            "fit-height": "fit-height",
-            "entire-view": "entire-view",
-            "fixed": "fixed",
-        }
-        fit_val = fit_map.get(params.fit.lower())
-        if not fit_val:
-            return f"Error: Invalid fit. Use: {', '.join(fit_map.keys())}"
-
-        view.set("fit", fit_val)
-        if params.fit.lower() == "fixed":
-            if params.width:
-                view.set("width", str(params.width))
-            if params.height:
-                view.set("height", str(params.height))
+        win = _worksheet_window(root, params.worksheet_name)
+        if not _set_zoom(win, _ZOOM[fit]):
+            return (
+                f"**{params.worksheet_name}** already has the standard size;"
+                " nothing changed."
+            )
 
         _store_workbook(params.filepath, tree)
         return (

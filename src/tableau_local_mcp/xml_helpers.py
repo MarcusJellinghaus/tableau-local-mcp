@@ -216,12 +216,17 @@ _PREFIX_TO_DERIVATION = {
     "ctd": "CountD",
     "min": "Min",
     "max": "Max",
+    "med": "Median",
     "mn": "Month",
     "tmn": "Month-Trunc",
     "yr": "Year",
     "tyr": "Year-Trunc",
     "qr": "Quarter",
+    "tqr": "Quarter-Trunc",
+    "wk": "Week",
     "twk": "Week-Trunc",
+    "dy": "Day",
+    "tdy": "Day-Trunc",
 }
 
 

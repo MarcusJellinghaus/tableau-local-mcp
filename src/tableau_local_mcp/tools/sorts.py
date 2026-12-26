@@ -5,13 +5,16 @@ from pydantic import BaseModel, Field
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
+from tableau_local_mcp.worksheet_xml import _TABLE_ORDER, _add_dependencies
 from tableau_local_mcp.xml_helpers import (
     _SORT_TAGS,
     _VIEW_PRECEDING,
     _find_column_in_ds,
     _find_ws_datasource,
     _insert_after_last,
+    _insert_in_order,
     _ref_matches_field,
+    _resolve_field_full,
 )
 
 # Aggregation of a sort-by field → derivation prefix of its column reference
@@ -91,23 +94,18 @@ async def tableau_add_sort(params: AddSortInput) -> str:
             ]
             return f"Error: Field '{params.field_name}' not found in datasource '{ds.get('caption', ds_name)}'.\nAvailable: {', '.join(avail[:20])}"
 
-        col_name = field_col.get("name", "").strip("[]")
-        role = field_col.get("role", "dimension")
+        # The field's ref as the shelves write it (usr: for a calculated measure,
+        # :ok for an ordinal field), so the sort applies to the field on the shelf
+        info = _resolve_field_full(params.field_name, ds, ds_name)
+        if info is None:
+            return f"Error: Field '{params.field_name}' not found in datasource."
+        qualified = str(info["qualified_ref"])
+        infos = [info]
 
-        # Build qualified column reference for the field being sorted
-        if role == "dimension":
-            qualified = f"[{ds_name}].[none:{col_name}:nk]"
-        else:
-            qualified = f"[{ds_name}].[sum:{col_name}:qk]"
-
-        # Find the table/view inside worksheet
+        # Find the table inside worksheet
         table = ws.find(".//table")
         if table is None:
             return f"Error: Worksheet '{params.worksheet_name}' has no table element."
-
-        view = table.find("view")
-        if view is None:
-            return "Error: Worksheet has no view element."
 
         direction = params.direction.upper()
         if direction not in ("ASC", "DESC"):
@@ -138,11 +136,15 @@ async def tableau_add_sort(params: AddSortInput) -> str:
                 return f"Error: Sort-by field '{params.sort_by_field}' not found in datasource."
 
             sort_col_name = sort_col.get("name", "").strip("[]")
+            using = _resolve_field_full(f"{prefix}:{sort_col_name}:qk", ds, ds_name)
+            if using is None:
+                return f"Error: Sort-by field '{params.sort_by_field}' not found in datasource."
+            infos.append(using)
 
             sort_elem = etree.Element("computed-sort")
             sort_elem.set("column", qualified)
             sort_elem.set("direction", direction)
-            sort_elem.set("using", f"[{ds_name}].[{prefix}:{sort_col_name}:qk]")
+            sort_elem.set("using", str(using["qualified_ref"]))
             desc = f"by {params.sort_by_field} ({params.sort_aggregation}) {direction}"
 
         elif params.sort_type == "manual":
@@ -160,11 +162,15 @@ async def tableau_add_sort(params: AddSortInput) -> str:
         else:
             return f"Error: Unknown sort_type '{params.sort_type}'. Use 'natural', 'field', or 'manual'."
 
+        view = table.find("view")
+        if view is None:
+            view = _insert_in_order(table, "view", _TABLE_ORDER)
         # Replace any existing sort on this column, whatever its form
         for existing in list(view):
             if existing.tag in _SORT_TAGS and existing.get("column") == qualified:
                 view.remove(existing)
         _insert_after_last(view, sort_elem, _VIEW_PRECEDING)
+        _add_dependencies(view, ds, infos)
 
         _store_workbook(params.filepath, tree)
 

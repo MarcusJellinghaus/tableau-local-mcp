@@ -20,9 +20,7 @@ from tableau_local_mcp.tools import (
 from tableau_local_mcp.tools import hyper as hyper_tools
 
 COUNT_SQL = 'SELECT COUNT(*) FROM "public"."t"'
-FORMAT_XPATH = (
-    ".//column[@name='[Amount]']/format[@attr='format-string'][@value='$#,##0']"
-)
+FORMAT_XPATH = ".//column[@name='[Amount]'][@default-format='*$#,##0']"
 
 
 def _save(path: Path, original: bytes) -> None:
@@ -73,7 +71,7 @@ CASES = [
         encodings.tableau_set_color_palette,
         encodings.SetColorPaletteInput,
         {"worksheet_name": "Sheet 1", "mark_color": "#4e79a7"},
-        ".//worksheet[@name='Sheet 1']/style/style-rule[@element='mark']"
+        ".//worksheet[@name='Sheet 1']/table/style/style-rule[@element='mark']"
         "/format[@attr='mark-color'][@value='#4e79a7']",
         id="color",
     ),

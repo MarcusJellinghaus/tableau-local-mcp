@@ -1,0 +1,282 @@
+"""Tests for the worksheet helpers in worksheet_xml."""
+
+import re
+
+import pytest
+from lxml import etree
+
+from tableau_local_mcp.worksheet_xml import (
+    _add_dependencies,
+    _color_field,
+    _first_pane,
+    _mark_class,
+    _new_uuid,
+    _palette_encoding,
+    _worksheet_window,
+)
+from tableau_local_mcp.xml_helpers import _resolve_field_full
+
+_DS = (
+    "<datasource caption='Sales Data' name='federated.1'>"
+    "<column datatype='real' name='[Amount]' role='measure' type='quantitative'/>"
+    "</datasource>"
+)
+
+
+def test_add_dependencies_writes_everything_once() -> None:
+    """An empty view gets datasources, dependencies, column and column-instance, once."""
+    ds = etree.fromstring(_DS)
+    info = _resolve_field_full("Amount", ds, "federated.1")
+    assert info is not None
+    view = etree.Element("view")
+
+    _add_dependencies(view, ds, [info])
+    first = etree.tostring(view)
+    _add_dependencies(view, ds, [info])
+
+    assert etree.tostring(view) == first
+    assert [c.tag for c in view] == ["datasources", "datasource-dependencies"]
+    ref = view.find("datasources/datasource")
+    assert ref is not None
+    assert (ref.get("caption"), ref.get("name")) == ("Sales Data", "federated.1")
+    deps = view.find("datasource-dependencies")
+    assert deps is not None
+    assert deps.get("datasource") == "federated.1"
+    assert [c.tag for c in deps] == ["column", "column-instance"]
+    assert deps[0].get("name") == "[Amount]"
+    assert {str(k): str(v) for k, v in deps[1].attrib.items()} == {
+        "column": "[Amount]",
+        "derivation": "Sum",
+        "name": "[sum:Amount:qk]",
+        "pivot": "key",
+        "type": "quantitative",
+    }
+
+
+def test_add_dependencies_goes_before_other_view_children() -> None:
+    """Datasources and dependencies go before a filter already in the view."""
+    ds = etree.fromstring(_DS)
+    info = _resolve_field_full("Amount", ds, "federated.1")
+    assert info is not None
+    view = etree.fromstring("<view><filter class='categorical'/></view>")
+
+    _add_dependencies(view, ds, [info])
+
+    assert [c.tag for c in view] == [
+        "datasources",
+        "datasource-dependencies",
+        "filter",
+    ]
+
+
+def _deps_after_two_calls(ds_xml: str, field: str) -> etree._Element:
+    ds = etree.fromstring(ds_xml)
+    info = _resolve_field_full(field, ds, "federated.1")
+    assert info is not None
+    view = etree.Element("view")
+    _add_dependencies(view, ds, [info])
+    _add_dependencies(view, ds, [info])
+    deps = view.find("datasource-dependencies")
+    assert deps is not None
+    return deps
+
+
+def test_add_dependencies_keeps_custom_sql_column_name() -> None:
+    """A '(Custom SQL Query)' column is added once, and its instance names it in full."""
+    deps = _deps_after_two_calls(
+        "<datasource name='federated.1'>"
+        "<column datatype='string' name='[Region (Custom SQL Query)]' role='dimension'"
+        " type='nominal'/></datasource>",
+        "Region",
+    )
+
+    columns = deps.findall("column")
+    assert [c.get("name") for c in columns] == ["[Region (Custom SQL Query)]"]
+    instances = deps.findall("column-instance")
+    assert len(instances) == 1
+    assert instances[0].get("column") == "[Region (Custom SQL Query)]"
+
+
+def test_add_dependencies_writes_clean_column_for_raw_connection_column() -> None:
+    """A field only in the connection gets one bracketed column with role and type."""
+    deps = _deps_after_two_calls(
+        "<datasource name='federated.1'><connection class='textscan'>"
+        "<relation name='a.csv' table='[a#csv]' type='table'><columns>"
+        "<column datatype='string' name='Segment' ordinal='0'/>"
+        "</columns></relation></connection></datasource>",
+        "Segment",
+    )
+
+    columns = deps.findall("column")
+    assert len(columns) == 1
+    assert {str(k): str(v) for k, v in columns[0].attrib.items()} == {
+        "datatype": "string",
+        "name": "[Segment]",
+        "role": "dimension",
+        "type": "nominal",
+    }
+    instances = deps.findall("column-instance")
+    assert len(instances) == 1
+    assert instances[0].get("column") == "[Segment]"
+    assert instances[0].get("name") == "[none:Segment:nk]"
+
+
+def test_worksheet_window_returns_existing_window_unchanged() -> None:
+    """A sheet that has a window gets that window back, untouched."""
+    root = etree.fromstring(
+        "<workbook><windows>"
+        "<window class='worksheet' name=\"Bob's Sheet\"/>"
+        "</windows></workbook>"
+    )
+    before = etree.tostring(root)
+
+    win = _worksheet_window(root, "Bob's Sheet")
+
+    assert win is root.find("windows/window")
+    assert etree.tostring(root) == before
+
+
+def test_worksheet_window_creates_full_window() -> None:
+    """A sheet without a window gets one with cards and a simple-id, hidden by default."""
+    root = etree.fromstring("<workbook><windows/></workbook>")
+
+    win = _worksheet_window(root, "Sheet 1")
+
+    assert win.getparent() is root.find("windows")
+    assert win.get("class") == "worksheet"
+    assert win.get("name") == "Sheet 1"
+    assert win.get("hidden") == "true"
+    assert [c.get("type") for c in win.iterfind("cards/edge[@name='left']//card")] == [
+        "pages",
+        "filters",
+        "marks",
+    ]
+    assert [c.get("type") for c in win.iterfind("cards/edge[@name='top']//card")] == [
+        "columns",
+        "rows",
+        "title",
+    ]
+    sid = win.find("simple-id")
+    assert sid is not None
+    assert re.fullmatch(r"\{[0-9A-F-]{36}\}", sid.get("uuid", ""))
+
+
+def test_worksheet_window_visible_and_creates_windows() -> None:
+    """hidden=False leaves out the attribute; a missing <windows> is created."""
+    root = etree.fromstring("<workbook/>")
+
+    win = _worksheet_window(root, "Sheet 1", hidden=False)
+
+    assert win.get("hidden") is None
+    assert win.getparent() is root.find("windows")
+
+
+def test_worksheet_window_creates_windows_before_thumbnails() -> None:
+    """A missing <windows> goes at its schema place, before <thumbnails>."""
+    root = etree.fromstring("<workbook><worksheets/><thumbnails/></workbook>")
+
+    _worksheet_window(root, "Sheet 1")
+
+    assert [child.tag for child in root] == ["worksheets", "windows", "thumbnails"]
+
+
+def test_new_uuid_form() -> None:
+    """The uuid is upper case and in braces, as Tableau writes it."""
+    assert re.fullmatch(r"\{[0-9A-F-]{36}\}", _new_uuid())
+    assert _new_uuid() != _new_uuid()
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        ("gantt bar", "GanttBar"),
+        ("MAP", "Multipolygon"),
+        ("Density", "Heatmap"),
+        ("Bar", "Bar"),
+    ],
+)
+def test_mark_class_maps_input_names_ignoring_case(name: str, expected: str) -> None:
+    """Input names map to the schema's mark class, whatever their case."""
+    assert _mark_class(name) == expected
+
+
+def test_mark_class_unknown_name_raises() -> None:
+    """An unknown name raises, listing the input names."""
+    with pytest.raises(
+        ValueError, match=r"Invalid mark type 'Blob'\. Use: .*Gantt Bar"
+    ):
+        _mark_class("Blob")
+
+
+def test_first_pane_returns_existing_pane() -> None:
+    """A table with a pane gets that pane back, untouched."""
+    table = etree.fromstring("<table><panes><pane id='1'/><pane/></panes></table>")
+    before = etree.tostring(table)
+
+    pane = _first_pane(table)
+
+    assert pane.get("id") == "1"
+    assert etree.tostring(table) == before
+
+
+def test_first_pane_creates_pane_inside_empty_panes() -> None:
+    """An empty <panes> gets one pane holding view and mark, and no second <panes>."""
+    table = etree.fromstring("<table><view/><style/><panes/><rows/></table>")
+
+    pane = _first_pane(table)
+
+    assert [c.tag for c in table] == ["view", "style", "panes", "rows"]
+    assert pane.getparent() is table.find("panes")
+    assert [c.tag for c in pane] == ["view", "mark"]
+    assert pane.xpath("view/breakdown[@value='auto'] and mark[@class='Automatic']")
+
+
+def test_first_pane_creates_missing_panes_in_table_order() -> None:
+    """A table without <panes> gets it after <style> and before <rows>."""
+    table = etree.fromstring("<table><view/><style/><rows/><cols/></table>")
+
+    _first_pane(table)
+
+    assert [c.tag for c in table] == ["view", "style", "panes", "rows", "cols"]
+
+
+def test_color_field_is_none_without_color_encoding() -> None:
+    """A pane with other encodings but no <color> has no colour field."""
+    table = etree.fromstring(
+        "<table><panes><pane><encodings><size column='[ds].[sum:A:qk]'/>"
+        "</encodings></pane></panes></table>"
+    )
+
+    assert _color_field(table) is None
+
+
+def test_color_field_returns_first_color_column() -> None:
+    """The column of the first pane's <color> is the colour field."""
+    table = etree.fromstring(
+        "<table><panes><pane><encodings><color column='[ds].[none:R:nk]'/>"
+        "</encodings></pane></panes></table>"
+    )
+
+    assert _color_field(table) == "[ds].[none:R:nk]"
+
+
+def test_palette_encoding_twice_leaves_one_encoding() -> None:
+    """A second call for the same field replaces the first encoding, in table/style."""
+    table = etree.fromstring("<table><view/><panes/></table>")
+
+    first = _palette_encoding(table, "[ds].[none:R:nk]")
+    first.set("palette", "old")
+    second = _palette_encoding(table, "[ds].[none:R:nk]")
+
+    encodings = table.findall("style/style-rule[@element='mark']/encoding")
+    assert encodings == [second]
+    assert second.get("palette") is None
+    assert (second.get("attr"), second.get("type")) == ("color", "palette")
+    assert [c.tag for c in table] == ["view", "style", "panes"]
+
+
+def test_palette_encoding_of_measure_is_interpolated() -> None:
+    """A measure (ref ending in ':qk]') gets type 'interpolated'."""
+    table = etree.fromstring("<table><view/></table>")
+
+    assert _palette_encoding(table, "[ds].[sum:A:qk]").get("type") == "interpolated"

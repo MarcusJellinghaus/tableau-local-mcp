@@ -1,0 +1,190 @@
+"""The base workbook and the case type of the schema check of every modifying tool."""
+
+from collections.abc import Callable, Coroutine
+from dataclasses import dataclass
+from typing import Any
+
+from pydantic import BaseModel
+
+Tool = Callable[[Any], Coroutine[Any, Any, str]]
+Call = tuple[Tool, type[BaseModel], dict[str, Any]]
+
+# A static 26.3 workbook the schema accepts. The worksheets, the dashboard and the windows
+# were written by tableau_create_worksheet and tableau_create_dashboard, so a case starts
+# from what the tools produce; kept static so that a tool change can't change the base.
+BASE_TWB = """<?xml version='1.0' encoding='utf-8'?>
+<workbook original-version='26.3' source-build='0.0.0 (0000.0.0.0)' source-platform='win' version='26.3' xmlns:user='http://www.tableausoftware.com/xml/user'>
+  <document-format-change-manifest>
+    <ManifestByVersion />
+  </document-format-change-manifest>
+  <datasources>
+    <datasource hasconnection='false' inline='true' name='Parameters' version='26.3'>
+      <aliases enabled='yes' />
+      <column caption='Threshold' datatype='integer' name='[Parameter 1]' param-domain-type='range' role='measure' type='quantitative' value='10'>
+        <calculation class='tableau' formula='10' />
+        <range granularity='1' max='100' min='0' />
+      </column>
+    </datasource>
+    <datasource caption='Sales' inline='true' name='federated.sales' version='26.3'>
+      <column caption='Amount' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+      <column caption='Region' datatype='string' name='[Region]' role='dimension' type='nominal' />
+      <column caption='Order Date' datatype='date' name='[Order Date]' role='dimension' type='ordinal' />
+      <column caption='Profit Ratio' datatype='real' name='[Calculation_1]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='SUM([Amount])' />
+      </column>
+    </datasource>
+  </datasources>
+  <worksheets>
+    <worksheet name='Sheet 1'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Sales' name='federated.sales' />
+          </datasources>
+          <datasource-dependencies datasource='federated.sales'>
+            <column caption='Region' datatype='string' name='[Region]' role='dimension' type='nominal' />
+            <column-instance column='[Region]' derivation='None' name='[none:Region:nk]' pivot='key' type='nominal' />
+            <column caption='Amount' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-disallow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Automatic' />
+            <encodings>
+              <color column='[federated.sales].[none:Region:nk]' />
+            </encodings>
+          </pane>
+        </panes>
+        <rows>[federated.sales].[none:Region:nk]</rows>
+        <cols>[federated.sales].[sum:Amount:qk]</cols>
+      </table>
+      <simple-id uuid='{DD38AC73-3892-4B5F-8546-8B7F52DBA722}' />
+    </worksheet>
+    <worksheet name='Sheet 2'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Sales' name='federated.sales' />
+          </datasources>
+          <datasource-dependencies datasource='federated.sales'>
+            <column caption='Order Date' datatype='date' name='[Order Date]' role='dimension' type='ordinal' />
+            <column-instance column='[Order Date]' derivation='None' name='[none:Order Date:ok]' pivot='key' type='ordinal' />
+            <column caption='Amount' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+            <column-instance column='[Amount]' derivation='Sum' name='[sum:Amount:qk]' pivot='key' type='quantitative' />
+          </datasource-dependencies>
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-disallow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Automatic' />
+            <encodings />
+          </pane>
+        </panes>
+        <rows>[federated.sales].[none:Order Date:ok]</rows>
+        <cols>[federated.sales].[sum:Amount:qk]</cols>
+      </table>
+      <simple-id uuid='{F4B9534B-5B29-4D7B-A033-0D395938730D}' />
+    </worksheet>
+  </worksheets>
+  <dashboards>
+    <dashboard enable-sort-zone-taborder='true' name='Dash'>
+      <style />
+      <size maxheight='900' maxwidth='1200' minheight='900' minwidth='1200' sizing-mode='fixed' />
+      <datasources />
+      <zones>
+        <zone h='100000' id='2' type-v2='layout-basic' w='100000' x='0' y='0'>
+          <zone h='100000' id='3' param='vert' type-v2='layout-flow' w='100000' x='0' y='0'>
+            <zone h='6000' id='4' type-v2='title' w='100000' x='0' y='0' />
+            <zone h='94000' id='5' name='Sheet 1' w='100000' x='0' y='6000' />
+          </zone>
+        </zone>
+      </zones>
+      <devicelayouts>
+        <devicelayout name='Phone'>
+          <size sizing-mode='vscroll' />
+        </devicelayout>
+      </devicelayouts>
+      <simple-id uuid='{C843F1C6-2BEF-4F76-A998-BC982F7B666F}' />
+    </dashboard>
+  </dashboards>
+  <windows>
+    <window class='worksheet' hidden='true' name='Sheet 1'>
+      <cards>
+        <edge name='left'>
+          <strip size='234'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+          </strip>
+        </edge>
+        <edge name='top'>
+          <strip size='2147483647'>
+            <card type='columns' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='rows' />
+          </strip>
+          <strip size='0'>
+            <card type='title' />
+          </strip>
+        </edge>
+      </cards>
+      <simple-id uuid='{8CE90A70-9CAB-44A5-BB0C-41CD427BD326}' />
+    </window>
+    <window class='worksheet' hidden='true' name='Sheet 2'>
+      <cards>
+        <edge name='left'>
+          <strip size='234'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+          </strip>
+        </edge>
+        <edge name='top'>
+          <strip size='2147483647'>
+            <card type='columns' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='rows' />
+          </strip>
+          <strip size='0'>
+            <card type='title' />
+          </strip>
+        </edge>
+      </cards>
+      <simple-id uuid='{100BA534-B2CB-464D-B8EA-AB6C8A095C23}' />
+    </window>
+    <window class='dashboard' name='Dash'>
+      <viewpoints>
+        <viewpoint name='Sheet 1' />
+      </viewpoints>
+      <active id='-1' />
+      <device-preview />
+      <simple-id uuid='{462EC1CE-8024-4A43-8AC9-6A71FF558FFC}' />
+    </window>
+  </windows>
+</workbook>
+"""
+
+
+@dataclass(frozen=True)
+class Case:
+    """One call of a modifying tool on BASE_TWB, whose result the schema must accept."""
+
+    id: str  # pytest id, "<tool>-<option>"
+    tool: Tool
+    model: type[BaseModel]
+    args: dict[str, Any]  # without filepath
+    xpath: str | None = None  # must match after the call: the value check
+    setup: tuple[Call, ...] = ()  # (tool, model, args) run first, must not fail
+    prepare: Callable[[str], str] | None = None  # edits BASE_TWB text for a variant

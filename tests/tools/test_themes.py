@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 from lxml import etree
+from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.dashboards import (
@@ -114,6 +115,39 @@ def test_errors_change_nothing(workbook: Path, kwargs: dict[str, Any]) -> None:
     assert _dump(workbook) == before
 
 
+@pytest.mark.parametrize(
+    ("kwargs", "value"),
+    [
+        pytest.param({"row_band_color": "red"}, "red", id="row-band-named"),
+        pytest.param({"mark_color": "zz"}, "zz", id="mark-not-hex"),
+    ],
+)
+def test_invalid_colour_is_an_error_and_purges_nothing(
+    workbook: Path, kwargs: dict[str, Any], value: str
+) -> None:
+    _apply(workbook, background_color="#111111")
+    before = _dump(workbook)
+    reply = _apply(workbook, background_color="#333333", **kwargs)
+    assert reply == (
+        f"Error: Color '{value}' must be #RRGGBB or #AARRGGBB, such as '#FF0000'."
+    )
+    assert _dump(workbook) == before
+
+
+def test_transparent_border_is_accepted(workbook: Path) -> None:
+    reply = _apply(workbook, border_color="#00000000")
+    assert "Borders → #00000000" in reply
+    ws = _root(workbook).find(".//worksheet[@name='Sheet 1']")
+    assert ws is not None
+    assert (
+        ws.find(
+            "table/style/style-rule[@element='cell']/format[@attr='border-color']"
+            "[@value='#00000000']"
+        )
+        is not None
+    )
+
+
 def test_dashboard_name_without_colour_is_ignored(workbook: Path) -> None:
     _dashboard(workbook, "Dash")
     before = _dump(workbook)
@@ -172,3 +206,35 @@ def test_new_dashboard_style_goes_after_repository_location(workbook: Path) -> N
     assert new_style is not None
     assert new_style.tag == "style"
     assert _dashboard_colour(dash) == "#222222"
+
+
+def test_mark_palette_names_sheets_without_color_encoding(
+    write_twb: Callable[[str], Path],
+) -> None:
+    path = write_twb(BASE_TWB)
+    reply = _apply(path, mark_palette="tableau10_0")
+    assert "- Mark Palette → tableau10_0" in reply
+    assert "Sheets without a color encoding: Sheet 2" in reply
+    root = _root(path)
+    assert (
+        root.find(
+            ".//worksheet[@name='Sheet 1']/table/style/style-rule[@element='mark']"
+            "/encoding[@attr='color'][@field='[federated.sales].[none:Region:nk]']"
+            "[@palette='tableau10_0'][@type='palette']"
+        )
+        is not None
+    )
+    assert root.find(".//worksheet[@name='Sheet 2']//encoding") is None
+
+
+def test_mark_palette_alone_without_color_encoding_is_an_error(
+    write_twb: Callable[[str], Path],
+) -> None:
+    path = write_twb(BASE_TWB)
+    _apply(path, background_color="#111111")
+    before = _dump(path)
+    reply = _apply(path, mark_palette="tableau10_0", worksheet_names=["Sheet 2"])
+    assert reply == (
+        "Error: No targeted worksheet has a color encoding for mark_palette."
+    )
+    assert _dump(path) == before

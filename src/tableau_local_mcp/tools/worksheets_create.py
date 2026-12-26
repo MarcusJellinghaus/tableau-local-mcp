@@ -1,15 +1,26 @@
 """MCP tools that create and duplicate worksheets."""
 
 import copy
-import uuid
 
 from lxml import etree
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
+from tableau_local_mcp.dashboard_xml import _set_layout_title
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
-from tableau_local_mcp.xml_helpers import _build_shelf, _resolve_field_full
+from tableau_local_mcp.worksheet_xml import (
+    _add_dependencies,
+    _mark_class,
+    _new_uuid,
+    _worksheet_window,
+)
+from tableau_local_mcp.xml_helpers import (
+    _WORKBOOK_ORDER,
+    _build_shelf,
+    _insert_in_order,
+    _resolve_field_full,
+)
 
 
 class CreateWorksheetInput(BaseModel):
@@ -39,7 +50,7 @@ class CreateWorksheetInput(BaseModel):
     )
     mark_type: str = Field(
         "Automatic",
-        description="Mark type: Automatic, Bar, Line, Area, Circle, Square, Shape, Pie, Gantt Bar, Text, Map",
+        description="Mark type: Automatic, Bar, Line, Area, Circle, Square, Shape, Pie, Gantt Bar, Text, Map, Polygon, Density",
     )
     color: str = Field(  # type: ignore[assignment]  # str | None would change the input schema
         None, description="Field name for Color encoding (e.g., 'Profit Ratio')"
@@ -101,6 +112,11 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
         existing_names = [w.get("name", "") for w in root.findall(".//worksheet")]
         if params.worksheet_name in existing_names:
             return f"Error: Worksheet '{params.worksheet_name}' already exists."
+
+        try:
+            mark_class = _mark_class(params.mark_type)
+        except ValueError as e:
+            return f"Error: {e}"
 
         # Select datasource
         datasources = [
@@ -171,29 +187,14 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
         ws = etree.Element("worksheet", nsmap=nsmap)
         ws.set("name", params.worksheet_name)
 
-        # Optional title
         if params.title:
-            lo = etree.SubElement(ws, "layout-options")
-            title_el = etree.SubElement(lo, "title")
-            ft = etree.SubElement(title_el, "formatted-text")
-            run = etree.SubElement(ft, "run")
-            run.text = params.title
+            _set_layout_title(ws, params.title)
 
         # <table>
         table = etree.SubElement(ws, "table")
 
         # <view>
         view = etree.SubElement(table, "view")
-
-        # <datasources>
-        dss = etree.SubElement(view, "datasources")
-        ds_ref = etree.SubElement(dss, "datasource")
-        ds_ref.set("caption", ds_caption)
-        ds_ref.set("name", ds_name)
-
-        # <datasource-dependencies>
-        deps = etree.SubElement(view, "datasource-dependencies")
-        deps.set("datasource", ds_name)
 
         # Determine if we need to auto-configure Measure Names/Values
         measure_filter_refs = [
@@ -205,14 +206,11 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
         mark_type_passed = "mark_type" in params.model_fields_set
         if measure_filter_refs:
             # Force Mark Type to Square for a grid
-            if mark_type_passed and params.mark_type.lower() not in (
-                "automatic",
-                "square",
-            ):
+            if mark_type_passed and mark_class not in ("Automatic", "Square"):
                 notes.append(
                     f"measure_filter replaced mark type '{params.mark_type}' with Square"
                 )
-            params.mark_type = "Square"
+            mark_class = "Square"
             # Add Measure Names to cols if not already in cols or rows
             if (
                 "[:Measure Names]" not in params.cols
@@ -231,6 +229,7 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
                     "column_elem": etree.Element(
                         "column",
                         {
+                            "datatype": "string",
                             "name": "[:Measure Names]",
                             "role": "dimension",
                             "type": "nominal",
@@ -247,6 +246,7 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
                     "column_elem": etree.Element(
                         "column",
                         {
+                            "datatype": "real",
                             "name": "[Multiple Values]",
                             "role": "measure",
                             "type": "quantitative",
@@ -260,9 +260,9 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
                 )
             params.label = "[Multiple Values]"
 
-            # Measure Names filter: <view> holds only <datasources> and
-            # <datasource-dependencies> here and <aggregation> is appended later,
-            # so the filter lands before <aggregation> as Tableau orders them.
+            # Measure Names filter: <view> is empty here; <datasources> and
+            # <datasource-dependencies> go in before it and <aggregation> after it,
+            # as Tableau orders them.
             NS_USER = "http://www.tableausoftware.com/xml/user"
             mn = resolved["[:Measure Names]"]
             filter_elem = etree.SubElement(view, "filter")
@@ -278,26 +278,8 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
                 # lxml escapes the quotes on write; pre-escaped &quot; would be doubled
                 sub_gf.set("member", f'"{ref}"')
 
-        # Add column definitions and column-instances for all resolved fields
-        added_columns = set()
-        added_instances = set()
-        for info in resolved.values():
-            internal = info["internal_name"]
-            if internal not in added_columns:
-                # Deep copy the column element from the datasource
-                col_copy = copy.deepcopy(info["column_elem"])
-                deps.append(col_copy)
-                added_columns.add(internal)
-
-            qname = info["qualified_name"]
-            if qname not in added_instances:
-                ci = etree.SubElement(deps, "column-instance")
-                ci.set("column", f"[{internal}]")
-                ci.set("derivation", info["derivation"])
-                ci.set("name", qname)
-                ci.set("pivot", "key")
-                ci.set("type", info["ci_type"])
-                added_instances.add(qname)
+        # <datasources>, <datasource-dependencies> with columns and column-instances
+        _add_dependencies(view, ds_elem, resolved.values())
 
         # <aggregation>
         agg = etree.SubElement(view, "aggregation")
@@ -316,7 +298,7 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
 
         # <mark>
         mark = etree.SubElement(pane, "mark")
-        mark.set("class", params.mark_type)
+        mark.set("class", mark_class)
 
         # <encodings>
         encodings = etree.SubElement(pane, "encodings")
@@ -354,51 +336,16 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
 
         # <simple-id>
         sid = etree.SubElement(ws, "simple-id")
-        sid.set("uuid", "{" + str(uuid.uuid4()).upper() + "}")
+        sid.set("uuid", _new_uuid())
 
-        # Insert worksheet into <worksheets> section
-        worksheets_parent = root.find(".//worksheets")
+        # Insert worksheet into <worksheets>, created before <windows> when missing
+        worksheets_parent = root.find("worksheets")
         if worksheets_parent is None:
-            worksheets_parent = etree.SubElement(root, "worksheets")
+            worksheets_parent = _insert_in_order(root, "worksheets", _WORKBOOK_ORDER)
         worksheets_parent.append(ws)
 
-        # Build and insert <window> entry
-        win = etree.Element("window", nsmap=nsmap)
-        win.set("class", "worksheet")
-        if params.hidden:
-            win.set("hidden", "true")
-        win.set("name", params.worksheet_name)
-
-        cards = etree.SubElement(win, "cards")
-        # Left edge
-        left = etree.SubElement(cards, "edge")
-        left.set("name", "left")
-        left_strip = etree.SubElement(left, "strip")
-        left_strip.set("size", "234")
-        for card_type in ["pages", "filters", "marks"]:
-            c = etree.SubElement(left_strip, "card")
-            c.set("type", card_type)
-        # Top edge
-        top = etree.SubElement(cards, "edge")
-        top.set("name", "top")
-        for card_type in ["columns", "rows"]:
-            s = etree.SubElement(top, "strip")
-            s.set("size", "2147483647")
-            c = etree.SubElement(s, "card")
-            c.set("type", card_type)
-        title_strip = etree.SubElement(top, "strip")
-        title_strip.set("size", "0")
-        tc = etree.SubElement(title_strip, "card")
-        tc.set("type", "title")
-
-        win_sid = etree.SubElement(win, "simple-id")
-        win_sid.set("uuid", "{" + str(uuid.uuid4()).upper() + "}")
-
-        # Insert window into <windows> section
-        windows_parent = root.find(".//windows")
-        if windows_parent is None:
-            windows_parent = etree.SubElement(root, "windows")
-        windows_parent.append(win)
+        # <window> entry
+        _worksheet_window(root, params.worksheet_name, params.hidden)
 
         # Build summary
         shelf_info = []
@@ -421,7 +368,7 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
         return (
             f"✅ Created worksheet **{params.worksheet_name}**\n\n"
             f"**Datasource:** {ds_caption}\n"
-            f"**Mark type:** {params.mark_type}\n"
+            f"**Mark type:** {mark_class}\n"
             f"**Shelves:** {'; '.join(shelf_info) if shelf_info else 'empty'}\n"
             f"**Encodings:** {'; '.join(enc_info) if enc_info else 'none'}\n"
             f"**Fields resolved:** {len(resolved)}\n"
@@ -480,55 +427,37 @@ async def tableau_duplicate_worksheet(params: DuplicateWorksheetInput) -> str:
             avail = [ws.get("name", "?") for ws in root.findall(".//worksheet")]
             return f"Error: Worksheet '{params.source_worksheet}' not found.\nAvailable: {', '.join(avail)}"
 
-        # Deep copy the worksheet
-        import copy
-
+        # The copy goes right after its source and gets its own uuid
         new_ws = copy.deepcopy(source_ws)
         new_ws.set("name", params.new_name)
+        ws_sid = new_ws.find("simple-id")
+        if ws_sid is not None:
+            ws_sid.set("uuid", _new_uuid())
+        source_ws.addnext(new_ws)
 
-        # Insert after source worksheet
-        parent = source_ws.getparent()
-        if parent is not None:
-            idx = list(parent).index(source_ws)
-            parent.insert(idx + 1, new_ws)
-
-        # Create window entry for the new worksheet
-        windows = root.find(".//windows")
-        if windows is not None:
-            # Find source window for reference
-            source_win = None
-            for win in windows.findall("window"):
-                if win.get("name") == params.source_worksheet:
-                    source_win = win
-                    break
-
-            if source_win is not None:
-                new_win = copy.deepcopy(source_win)
-            else:
-                new_win = etree.SubElement(windows, "window")
-                new_win.set("class", "worksheet")
-
+        # The source's window is copied likewise; a source without one gets a full window
+        source_win = next(
+            (
+                w
+                for w in root.findall("./windows/window[@class='worksheet']")
+                if w.get("name") == params.source_worksheet
+            ),
+            None,
+        )
+        if source_win is None:
+            _worksheet_window(root, params.new_name, params.hidden)
+        else:
+            new_win = copy.deepcopy(source_win)
             new_win.set("name", params.new_name)
             if params.hidden:
                 new_win.set("hidden", "true")
             elif "hidden" in new_win.attrib:
                 del new_win.attrib["hidden"]
-
-            # Generate new UUID for simple-id
-            import uuid
-
-            simple_id = new_win.find("simple-id")
-            if simple_id is not None:
-                simple_id.set("uuid", "{" + str(uuid.uuid4()).upper() + "}")
-            else:
-                simple_id = etree.SubElement(new_win, "simple-id")
-                simple_id.set("uuid", "{" + str(uuid.uuid4()).upper() + "}")
-
-            if source_win is not None:
-                idx = list(windows).index(source_win)
-                windows.insert(idx + 1, new_win)
-            else:
-                windows.append(new_win)
+            win_sid = new_win.find("simple-id")
+            if win_sid is None:
+                win_sid = etree.SubElement(new_win, "simple-id")
+            win_sid.set("uuid", _new_uuid())
+            source_win.addnext(new_win)
 
         _store_workbook(params.filepath, tree)
 

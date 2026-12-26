@@ -1,17 +1,42 @@
 """MCP tools that change a worksheet's shelves and mark type."""
 
 import re
+from typing import Any
 
 from lxml import etree
 from pydantic import BaseModel, Field
 
 from tableau_local_mcp.app import mcp
+from tableau_local_mcp.dashboard_xml import _remove_layout_title, _set_layout_title
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
+from tableau_local_mcp.worksheet_xml import (
+    _TABLE_ORDER,
+    _add_dependencies,
+    _first_pane,
+    _mark_class,
+    _show_title,
+)
 from tableau_local_mcp.xml_helpers import (
+    _PREFIX_TO_DERIVATION,
     _build_shelf,
     _find_ws_datasource,
+    _insert_after_last,
+    _insert_in_order,
     _resolve_field_full,
 )
+
+
+def _set_mark_class(table: etree._Element, mark_class: str) -> None:
+    """Set the mark class of every pane; a table without a pane gets one in its <panes>.
+
+    A pane without <mark> gets one right after its <view>, where the schema has it.
+    """
+    _first_pane(table)
+    for pane in table.findall("panes/pane"):
+        mark = pane.find("mark")
+        if mark is None:
+            mark = _insert_after_last(pane, etree.Element("mark"), ("view",))
+        mark.set("class", mark_class)
 
 
 class ModifyWorksheetInput(BaseModel):
@@ -23,10 +48,14 @@ class ModifyWorksheetInput(BaseModel):
     worksheet_name: str = Field(..., description="Name of the worksheet to modify")
     mark_type: str | None = Field(
         default=None,
-        description="New mark type: Automatic, Bar, Line, Area, Circle, Square, Shape, Pie, Gantt Bar, Text, Map",
+        description="New mark type: Automatic, Bar, Line, Area, Circle, Square, Shape, Pie, Gantt Bar, Text, Map, Polygon, Density",
     )
     title: str | None = Field(
-        default=None, description="New worksheet title text (use '' to clear title)"
+        default=None,
+        description=(
+            "New worksheet title text, which also shows a hidden title"
+            " (use '' to clear title)"
+        ),
     )
     add_rows: list[str] | None = Field(
         default=None, description="Field names to ADD to Rows shelf"
@@ -78,188 +107,69 @@ async def tableau_modify_worksheet(params: ModifyWorksheetInput) -> str:
         if table is None:
             return "Error: No table element in worksheet."
 
-        view = table.find("view")
-        if view is None:
-            return "Error: No view element in worksheet."
-
         changes = []
 
         # 1. Change mark type
         if params.mark_type:
-            valid_marks = {
-                "Automatic": "Automatic",
-                "Bar": "Bar",
-                "Line": "Line",
-                "Area": "Area",
-                "Circle": "Circle",
-                "Square": "Square",
-                "Shape": "Shape",
-                "Pie": "Pie",
-                "Gantt Bar": "Gantt Bar",
-                "Text": "Text",
-                "Map": "Map",
-            }
-            if params.mark_type not in valid_marks:
-                return f"Error: Invalid mark type '{params.mark_type}'. Valid: {', '.join(valid_marks)}"
+            try:
+                mark_class = _mark_class(params.mark_type)
+            except ValueError as e:
+                return f"Error: {e}"
 
-            mark = table.find(".//mark")
-            if mark is None:
-                # Find pane and add mark
-                panes = table.findall(".//pane")
-                if panes:
-                    mark = etree.SubElement(panes[0], "mark")
-
-            if mark is not None:
-                mark.set("class", valid_marks[params.mark_type])
-                changes.append(f"Mark type → {params.mark_type}")
+            _set_mark_class(table, mark_class)
+            changes.append(f"Mark type → {mark_class}")
 
         # 2. Change title
         if params.title is not None:
-            # Find or create title element in layout
-            layout = ws.find(".//layout")
-            if layout is None:
-                layout = etree.SubElement(ws, "layout")
-
-            # Update title
-            title_elem = layout.find("title")
             if params.title == "":
-                # Clear title
-                if title_elem is not None:
-                    layout.remove(title_elem)
+                _remove_layout_title(ws)
                 changes.append("Title cleared")
             else:
-                if title_elem is None:
-                    title_elem = etree.SubElement(layout, "title")
-
-                # Clear existing content
-                for child in list(title_elem):
-                    title_elem.remove(child)
-
-                ft = etree.SubElement(title_elem, "formatted-text")
-                run = etree.SubElement(ft, "run")
-                run.text = params.title
+                _set_layout_title(ws, params.title)
+                # A title hidden by tableau_set_worksheet_title shows again
+                _show_title(root, params.worksheet_name)
                 changes.append(f"Title → '{params.title}'")
 
         # 3. Handle Rows/Cols modifications
         if params.add_rows or params.add_cols or params.clear_rows or params.clear_cols:
-            # Find datasource for field resolution
-            datasources = root.findall(".//datasource[@caption]")
-            if not datasources:
-                datasources = [
-                    d
-                    for d in root.findall(".//datasource")
-                    if d.get("name", "").startswith("federated.")
-                ]
+            ds, ds_name = _find_ws_datasource(root, ws, params.datasource_name)
 
-            ds = None
-            if params.datasource_name:
-                for d in datasources:
-                    if (
-                        d.get("caption") == params.datasource_name
-                        or d.get("name") == params.datasource_name
-                    ):
-                        ds = d
-                        break
-            elif len(datasources) >= 1:
-                ds = datasources[0]
-
-            if ds is None:
-                return "Error: Could not find datasource."
-
-            ds_name = ds.get("name")
-
-            # Build field lookup
-            field_map = {}
-            for col in ds.findall(".//column"):
-                caption = col.get("caption", "")
-                name = col.get("name", "").strip("[]")
-                datatype = col.get("datatype", "string")
-                role = col.get("role", "dimension")
-                is_calc = col.find("calculation") is not None
-
-                key = caption if caption else name
-                field_map[key] = {
-                    "name": name,
-                    "datatype": datatype,
-                    "role": role,
-                    "is_calc": is_calc,
-                }
-
-            def _resolve_field_ref(field_name: str) -> str | None:
-                """Resolve field name to qualified shelf reference.
-
-                Returns:
-                    The qualified reference, or None if the field is unknown.
-                """
-                info = field_map.get(field_name)
-                if not info:
-                    return None
-
-                col_name = info["name"]
-                role = info["role"]
-                is_calc = info["is_calc"]
-                datatype = info["datatype"]
-
-                if role == "measure" or datatype in ("real", "integer"):
-                    if is_calc:
-                        return f"[{ds_name}].[usr:{col_name}:qk]"
-                    else:
-                        return f"[{ds_name}].[sum:{col_name}:qk]"
-                else:
-                    return f"[{ds_name}].[none:{col_name}:nk]"
-
-            # Modify Rows
-            # Rows is actually at table level as direct child or rows text
-            rows_elem = table.find("rows")
-            cols_elem = table.find("cols")
-
-            if params.clear_rows and rows_elem is not None:
-                rows_elem.text = ""
-                changes.append("Rows cleared")
-
-            if params.clear_cols and cols_elem is not None:
-                cols_elem.text = ""
-                changes.append("Columns cleared")
-
-            if params.add_rows:
-                if rows_elem is None:
-                    rows_elem = etree.SubElement(table, "rows")
-                    rows_elem.text = ""
-
-                current = rows_elem.text.strip() if rows_elem.text else ""
-                new_refs = []
-                for f in params.add_rows:
-                    ref = _resolve_field_ref(f)
-                    if ref:
-                        new_refs.append(ref)
-                    else:
+            # Resolve every field before touching a shelf
+            shelves: list[tuple[str, str, bool, list[str], list[dict[str, Any]]]] = []
+            for tag, label, clear, fields in (
+                ("rows", "Rows", params.clear_rows, params.add_rows or []),
+                ("cols", "Columns", params.clear_cols, params.add_cols or []),
+            ):
+                infos = []
+                for f in fields:
+                    info = _resolve_field_full(f, ds, ds_name)
+                    if info is None:
                         return f"Error: Field '{f}' not found in datasource."
+                    infos.append(info)
+                shelves.append((tag, label, clear, fields, infos))
 
-                if current:
-                    rows_elem.text = current + " " + " ".join(new_refs)
-                else:
-                    rows_elem.text = " ".join(new_refs)
-                changes.append(f"Added to Rows: {', '.join(params.add_rows)}")
+            added: list[dict[str, Any]] = []
+            for tag, label, clear, fields, infos in shelves:
+                shelf_el = table.find(tag)
+                if clear and shelf_el is not None:
+                    shelf_el.text = None
+                    changes.append(f"{label} cleared")
+                if not infos:
+                    continue
+                if shelf_el is None:
+                    shelf_el = _insert_in_order(table, tag, _TABLE_ORDER)
+                refs = [str(i["qualified_ref"]) for i in infos]
+                current = shelf_el.text.strip() if shelf_el.text else ""
+                # A nested shelf (a / b) becomes ((a / b) / c)
+                shelf_el.text = _build_shelf([current, *refs] if current else refs)
+                added.extend(infos)
+                changes.append(f"Added to {label}: {', '.join(fields)}")
 
-            if params.add_cols:
-                if cols_elem is None:
-                    cols_elem = etree.SubElement(table, "cols")
-                    cols_elem.text = ""
-
-                current = cols_elem.text.strip() if cols_elem.text else ""
-                new_refs = []
-                for f in params.add_cols:
-                    ref = _resolve_field_ref(f)
-                    if ref:
-                        new_refs.append(ref)
-                    else:
-                        return f"Error: Field '{f}' not found in datasource."
-
-                if current:
-                    cols_elem.text = current + " " + " ".join(new_refs)
-                else:
-                    cols_elem.text = " ".join(new_refs)
-                changes.append(f"Added to Columns: {', '.join(params.add_cols)}")
+            if added:
+                view = table.find("view")
+                if view is None:
+                    view = _insert_in_order(table, "view", _TABLE_ORDER)
+                _add_dependencies(view, ds, added)
 
         if not changes:
             return "No changes specified. Provide mark_type, title, add_rows, add_cols, clear_rows, or clear_cols."
@@ -295,28 +205,59 @@ class ReorderShelvesInput(BaseModel):
 _QUALIFIED_REF = re.compile(r"\[([^\]]+)\]\.\[([^\]]+)\]")
 
 
+def _check_prefix(field: str, info: dict[str, Any]) -> None:
+    """Check that the field's prefix has a known derivation.
+
+    Without one, the dependency would be a column-instance whose name says e.g.
+    'Hour' while its derivation says 'None'.
+
+    Raises:
+        ValueError: For a prefix not in _PREFIX_TO_DERIVATION.
+    """
+    if info["prefix"] not in _PREFIX_TO_DERIVATION:
+        raise ValueError(
+            f"Field '{field}' has the unknown prefix '{info['prefix']}'. "
+            f"Use: {', '.join(_PREFIX_TO_DERIVATION)}"
+        )
+
+
 def _shelf_ref(
     root: etree._Element, field: str, ds: etree._Element, ds_name: str
-) -> str | None:
+) -> tuple[str, dict[str, Any], etree._Element] | None:
     """Resolve a shelf entry: a qualified [ds].[field] ref is kept if its field exists.
 
-    Anything else, bracketed or not, is resolved in the worksheet's datasource.
+    Anything else, bracketed or not, is resolved in the worksheet's datasource. The
+    info of a qualified ``prefix:name:suffix`` ref names the instance as the shelf
+    does, so its dependency matches the ref; a table-calc ref (e.g.
+    ``pcto:sum:Amount:qk``) takes derivation and type of its base field, the last
+    three parts. A prefix without a known derivation raises _check_prefix's
+    ValueError.
 
     Returns:
-        The qualified ref to write, or None when the field doesn't exist.
+        (ref to write, info of _resolve_field_full, datasource element), or None when
+        the field doesn't exist.
     """
     match = _QUALIFIED_REF.fullmatch(field)
     if match is None:
         info = _resolve_field_full(field, ds, ds_name)
-        return None if info is None else str(info["qualified_ref"])
+        if info is None:
+            return None
+        _check_prefix(field, info)
+        return str(info["qualified_ref"]), info, ds
     ref_ds, ref_field = match.groups()
     # prefix:name:suffix, possibly with a table-calc prefix in front
     parts = ref_field.split(":")
-    name = parts[-2] if len(parts) >= 3 else parts[0]
+    base = ":".join(parts[-3:]) if len(parts) >= 3 else parts[0]
     for candidate in root.findall("datasources/datasource"):
         if candidate.get("name") == ref_ds:
-            found = _resolve_field_full(name, candidate, ref_ds) is not None
-            return field if found else None
+            found = _resolve_field_full(base, candidate, ref_ds)
+            if found is None:
+                return None
+            if len(parts) < 3:
+                return field, found, candidate
+            _check_prefix(field, found)
+            info = {**found, "qualified_name": f"[{ref_field}]", "qualified_ref": field}
+            return field, info, candidate
     return None
 
 
@@ -354,6 +295,8 @@ async def tableau_reorder_shelves(params: ReorderShelvesInput) -> str:
         # Resolve every field before touching the tree, so an unknown field
         # fails the call without changing either shelf.
         shelves: list[tuple[str, str, list[str], list[str]]] = []
+        # Datasource name -> (datasource, infos of its fields), for the dependencies
+        used: dict[str, tuple[etree._Element, list[dict[str, Any]]]] = {}
         for tag, label, fields in (
             ("rows", "Rows", params.rows),
             ("cols", "Cols", params.cols),
@@ -362,10 +305,15 @@ async def tableau_reorder_shelves(params: ReorderShelvesInput) -> str:
                 continue
             refs = []
             for f in fields:
-                ref = _shelf_ref(root, f, ds, ds_name)
-                if ref is None:
+                try:
+                    resolved = _shelf_ref(root, f, ds, ds_name)
+                except ValueError as e:
+                    return f"Error: {e}"
+                if resolved is None:
                     return f"Error: Field '{f}' not found in datasource."
+                ref, info, ref_ds = resolved
                 refs.append(ref)
+                used.setdefault(ref_ds.get("name", ""), (ref_ds, []))[1].append(info)
             shelves.append((tag, label, fields, refs))
 
         if not shelves:
@@ -375,9 +323,16 @@ async def tableau_reorder_shelves(params: ReorderShelvesInput) -> str:
         for tag, label, fields, refs in shelves:
             shelf_el = table.find(tag)
             if shelf_el is None:
-                shelf_el = etree.SubElement(table, tag)
+                shelf_el = _insert_in_order(table, tag, _TABLE_ORDER)
             shelf_el.text = _build_shelf(refs) or None
             changes.append(f"{label} → {' / '.join(fields)}")
+
+        if used:
+            view = table.find("view")
+            if view is None:
+                view = _insert_in_order(table, "view", _TABLE_ORDER)
+            for ref_ds, infos in used.values():
+                _add_dependencies(view, ref_ds, infos)
 
         _store_workbook(params.filepath, tree)
         return (
@@ -487,44 +442,12 @@ async def tableau_set_mark_type(params: SetMarkTypeInput) -> str:
         if table is None:
             return "Error: No table element."
 
-        valid_types = {
-            "automatic": "Automatic",
-            "bar": "Bar",
-            "line": "Line",
-            "area": "Area",
-            "circle": "Circle",
-            "square": "Square",
-            "shape": "Shape",
-            "pie": "Pie",
-            "gantt bar": "Gantt Bar",
-            "text": "Text",
-            "map": "Map",
-            "polygon": "Polygon",
-            "density": "Density",
-        }
-        mt = valid_types.get(params.mark_type.lower())
-        if not mt:
-            return f"Error: Invalid mark type. Use: {', '.join(valid_types.values())}"
+        try:
+            mt = _mark_class(params.mark_type)
+        except ValueError as e:
+            return f"Error: {e}"
 
-        # Find or create pane > mark
-        for pane in table.findall(".//pane"):
-            mark_el = pane.find("mark")
-            if mark_el is None:
-                mark_el = etree.SubElement(pane, "mark")
-            mark_el.set("class", mt)
-
-        # If no panes, create one
-        panes = table.findall(".//pane")
-        if not panes:
-            view = table.find("view")
-            if view is None:
-                view = etree.SubElement(table, "view")
-            panes_el = view.find("panes")
-            if panes_el is None:
-                panes_el = etree.SubElement(view, "panes")
-            pane = etree.SubElement(panes_el, "pane")
-            mark_el = etree.SubElement(pane, "mark")
-            mark_el.set("class", mt)
+        _set_mark_class(table, mt)
 
         _store_workbook(params.filepath, tree)
         return (

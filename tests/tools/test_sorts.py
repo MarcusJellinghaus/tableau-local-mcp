@@ -5,9 +5,10 @@ from pathlib import Path
 
 import pytest
 from lxml import etree
+from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp import state
-from tableau_local_mcp.tools import sorts
+from tableau_local_mcp.tools import sorts, worksheets_modify
 from tableau_local_mcp.workbook_io import _check_path
 from tableau_local_mcp.xml_helpers import _SORT_TAGS
 
@@ -183,9 +184,74 @@ def test_add_sort_goes_before_aggregation(
     assert not reply.startswith("Error"), reply
     assert [child.tag for child in _view(path)] == [
         "datasources",
+        "datasource-dependencies",
         "natural-sort",
         "aggregation",
     ]
+
+
+def test_add_sort_adds_each_dependency_once(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    path = write_twb(_twb(""))
+    for _ in range(2):
+        reply = _add(run_tool, path, sort_type="field", sort_by_field="Sales")
+        assert not reply.startswith("Error"), reply
+
+    (deps,) = _view(path).findall("datasource-dependencies")
+    assert deps.get("datasource") == _DS
+    assert [(e.tag, e.get("name")) for e in deps] == [
+        ("column", "[Region]"),
+        ("column-instance", "[none:Region:nk]"),
+        ("column", "[Sales]"),
+        ("column-instance", "[sum:Sales:qk]"),
+    ]
+    assert len(_view(path).findall("datasources/datasource")) == 1
+
+
+@pytest.mark.parametrize(
+    ("field", "shelf", "ref"),
+    [
+        ("Order Date", "rows", "[federated.sales].[none:Order Date:ok]"),
+        ("Profit Ratio", "cols", "[federated.sales].[usr:Calculation_1:qk]"),
+    ],
+    ids=["ordinal_date", "calculated_measure"],
+)
+def test_sort_column_is_the_shelf_ref(
+    write_twb: Callable[[str], Path],
+    run_tool: Callable[..., str],
+    field: str,
+    shelf: str,
+    ref: str,
+) -> None:
+    """The sort names the field as the shelf holds it, and its dependency matches."""
+    path = write_twb(BASE_TWB)
+    reply = run_tool(
+        worksheets_modify.tableau_reorder_shelves,
+        worksheets_modify.ReorderShelvesInput,
+        filepath=str(path),
+        worksheet_name="Sheet 2",
+        **{shelf: [field]},
+    )
+    assert not reply.startswith("Error"), reply
+    reply = _add(run_tool, path, worksheet_name="Sheet 2", field_name=field)
+    assert not reply.startswith("Error"), reply
+
+    sheet = (
+        state.context.workbooks[_check_path(str(path))]
+        .getroot()
+        .find("worksheets/worksheet[@name='Sheet 2']")
+    )
+    assert sheet is not None
+    assert sheet.findtext(f"table/{shelf}") == ref
+    (sort,) = sheet.findall("table/view/natural-sort")
+    assert sort.get("column") == ref
+    instance = "[" + ref.rsplit("].[", 1)[1]
+    assert [
+        ci.get("name")
+        for ci in sheet.findall("table/view/datasource-dependencies/column-instance")
+        if ci.get("name") == instance
+    ] == [instance]
 
 
 # --- tableau_remove_sort ----------------------------------------------------

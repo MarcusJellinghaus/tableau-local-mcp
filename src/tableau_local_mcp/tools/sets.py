@@ -11,7 +11,11 @@ from tableau_local_mcp.workbook_io import (
     _parse_workbook_for_edit,
     _store_workbook,
 )
-from tableau_local_mcp.xml_helpers import _find_datasource, _insert_in_ds_order
+from tableau_local_mcp.xml_helpers import (
+    _find_column_in_ds,
+    _find_datasource,
+    _insert_in_ds_order,
+)
 
 
 class AddSetInput(BaseModel):
@@ -79,7 +83,9 @@ async def tableau_add_set(params: AddSetInput) -> str:
     """Add a set to a datasource in a Tableau workbook.
 
     Supports manual sets (explicit member list) and Top N sets (top/bottom N
-    by a measure). Call tableau_save_workbook afterwards to persist.
+    by a measure). field_name and top_by_field are matched by caption or name,
+    ignoring case; a calculated measure ranks as it is, any other measure by its SUM.
+    Call tableau_save_workbook afterwards to persist.
 
     Args:
         params: Contains filepath, datasource_name, set_name, field_name,
@@ -95,6 +101,29 @@ async def tableau_add_set(params: AddSetInput) -> str:
         for grp in ds.findall("group"):
             if grp.get("caption", "").lower() == params.set_name.lower():
                 return f"Error: A set named '{params.set_name}' already exists in '{ds_caption}'."
+
+        if params.top_direction not in ("top", "bottom"):
+            return (
+                f"Error: top_direction must be 'top' or 'bottom', "
+                f"not '{params.top_direction}'."
+            )
+
+        field_col = _find_column_in_ds(ds, params.field_name, ignore_case=True)
+        if field_col is None:
+            return (
+                f"Error: Field '{params.field_name}' not found in datasource "
+                f"'{ds_caption}'."
+            )
+        level = field_col.get("name", "")
+
+        by_col = None
+        if params.top_n and params.top_by_field:
+            by_col = _find_column_in_ds(ds, params.top_by_field, ignore_case=True)
+            if by_col is None:
+                return (
+                    f"Error: Field '{params.top_by_field}' not found in datasource "
+                    f"'{ds_caption}'."
+                )
 
         internal_name = f"[{params.set_name}]"
 
@@ -116,25 +145,36 @@ async def tableau_add_set(params: AddSetInput) -> str:
             for member_val in params.members:
                 gf_member = etree.SubElement(gf_union, "groupfilter")
                 gf_member.set("function", "member")
-                gf_member.set("level", f"[{params.field_name}]")
+                gf_member.set("level", level)
                 gf_member.set("member", f'"{member_val}"')
 
             set_type = "manual"
             detail = f"Members: {', '.join(params.members)}"
 
-        elif params.top_n and params.top_by_field:
-            gf_top = etree.SubElement(group_elem, "groupfilter")
-            gf_top.set("count", str(params.top_n))
-            gf_top.set("end", params.top_direction)
-            gf_top.set("field", f"[{params.field_name}]")
-            gf_top.set("function", "end")
-            gf_top.set("units", "count")
-            gf_top.set(
-                "{http://www.tableausoftware.com/xml/user}ui-marker", "filter-group"
+        elif params.top_n and by_col is not None:
+            # A calculated measure is already aggregated, so it ranks alone.
+            by_name = by_col.get("name", "")
+            if by_col.find("calculation") is not None:
+                expression = by_name
+            else:
+                expression = f"SUM({by_name})"
+            gf_end = etree.SubElement(
+                group_elem,
+                "groupfilter",
+                count=str(params.top_n),
+                end=params.top_direction,
+                function="end",
+                units="records",
             )
-            gf_top.set(
-                "{http://www.tableausoftware.com/xml/user}ui-filter-by-field",
-                f"[none:{params.top_by_field}:qk]",
+            gf_order = etree.SubElement(
+                gf_end,
+                "groupfilter",
+                direction="DESC",
+                expression=expression,
+                function="order",
+            )
+            etree.SubElement(
+                gf_order, "groupfilter", function="level-members", level=level
             )
 
             set_type = (
@@ -217,10 +257,21 @@ async def tableau_list_sets(params: DatasourceSelector) -> str:
                 elif func == "end":
                     count = gf.get("count", "?")
                     direction = gf.get("end", "top")
-                    field = gf.get("field", "?")
-                    by_field = gf.get(
-                        "{http://www.tableausoftware.com/xml/user}ui-filter-by-field",
-                        "?",
+                    # Older workbooks of this tool kept field and ranking as attributes.
+                    levels = gf.find(".//groupfilter[@function='level-members']")
+                    order = gf.find(".//groupfilter[@function='order']")
+                    field = (
+                        levels.get("level", "?")
+                        if levels is not None
+                        else gf.get("field", "?")
+                    )
+                    by_field = (
+                        order.get("expression", "?")
+                        if order is not None
+                        else gf.get(
+                            "{http://www.tableausoftware.com/xml/user}ui-filter-by-field",
+                            "?",
+                        )
                     )
                     lines.append(
                         f"- **Type:** {'Top' if direction == 'top' else 'Bottom'} {count}"

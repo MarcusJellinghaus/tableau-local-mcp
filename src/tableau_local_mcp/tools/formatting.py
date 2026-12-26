@@ -5,6 +5,7 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
+from tableau_local_mcp.dashboard_xml import _check_color, _check_font
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.xml_helpers import (
     _find_column_in_ds,
@@ -61,8 +62,10 @@ class FormatFieldInput(BaseModel):
     ),
 )
 async def tableau_format_field(params: FormatFieldInput) -> str:
-    """Set the number or date format on a field in a datasource.
+    """Set the default number or date format of a field in a datasource.
 
+    Writes the field's default format, which every worksheet showing the
+    field uses unless it sets its own format.
     Common format strings: '$#,##0', '0.0%', '#,##0.00', 'MM/DD/YYYY',
     '$#,##0.00', '0.0', '#,##0'.
     Call tableau_save_workbook afterwards to persist.
@@ -84,13 +87,9 @@ async def tableau_format_field(params: FormatFieldInput) -> str:
                 f"'{ds_caption}'."
             )
 
-        for fmt in target_col.findall("format"):
-            if fmt.get("attr") == "format-string":
-                target_col.remove(fmt)
-
-        fmt_elem = etree.SubElement(target_col, "format")
-        fmt_elem.set("attr", "format-string")
-        fmt_elem.set("value", params.format_string)
+        # Tableau stores a field's default format as the column's
+        # default-format attribute, the format string behind a leading '*'.
+        target_col.set("default-format", f"*{params.format_string}")
 
         _store_workbook(params.filepath, tree)
         return (
@@ -131,7 +130,9 @@ class SetAxisInput(BaseModel):
     )
     hide_axis: bool | None = Field(default=None, description="Hide the entire axis")
     hide_gridlines: bool | None = Field(default=None, description="Hide gridlines")
-    tick_color: str | None = Field(default=None, description="Tick mark color (hex)")
+    tick_color: str | None = Field(
+        default=None, description="Tick mark color (#RRGGBB)"
+    )
 
 
 def _set_format(
@@ -218,6 +219,11 @@ async def tableau_set_axis(params: SetAxisInput) -> str:
         Markdown list of the changes, or a one-line message when nothing changed or on error.
     """
     try:
+        if params.tick_color:
+            try:
+                _check_color(params.tick_color)
+            except ValueError as e:
+                return f"Error: {e}"
         formats: list[tuple[str, str]] = []
         changes: list[str] = []
         if params.title is not None:
@@ -389,11 +395,104 @@ class SetWorksheetFormatInput(BaseModel):
     )
 
 
+_Format = tuple[str, str, str, str | None]  # (style-rule element, attr, value, scope)
+
+_BORDER_WIDTHS = {"thin": "1", "medium": "2"}
+
+
+def _worksheet_formats(
+    params: SetWorksheetFormatInput,
+) -> tuple[list[_Format], list[str]]:
+    """Check the given options and turn them into <table><style> formats.
+
+    An empty option counts as not given.
+
+    Returns:
+        The formats to write and one reply line per option.
+
+    Raises:
+        ValueError: If a colour is not #RRGGBB, a font size is not a whole number above 0,
+            border_style is not none / thin / medium or mark_transparency is outside 0-255.
+    """
+    formats: list[_Format] = []
+    changes: list[str] = []
+    if params.background_color:
+        formats.append(
+            (
+                "worksheet",
+                "background-color",
+                _check_color(params.background_color),
+                None,
+            )
+        )
+        changes.append(f"Background → {params.background_color}")
+    if params.font_name:
+        formats.append(("cell", "font-family", params.font_name, None))
+        changes.append(f"Font → {params.font_name}")
+    if params.font_size:
+        _check_font(params.font_size, None)
+        formats.append(("cell", "font-size", params.font_size, None))
+        changes.append(f"Font size → {params.font_size}")
+    if params.font_color:
+        formats.append(("cell", "color", _check_color(params.font_color), None))
+        changes.append(f"Font color → {params.font_color}")
+    if params.border_color:
+        formats.append(
+            ("cell", "border-color", _check_color(params.border_color), None)
+        )
+        changes.append(f"Border color → {params.border_color}")
+    if params.border_style:
+        if params.border_style == "none":
+            formats.append(("cell", "border-style", "none", None))
+        elif params.border_style in _BORDER_WIDTHS:
+            formats.append(("cell", "border-style", "solid", None))
+            formats.append(
+                ("cell", "border-width", _BORDER_WIDTHS[params.border_style], None)
+            )
+        else:
+            raise ValueError(
+                f"Border style '{params.border_style}' must be 'none', 'thin' or 'medium'."
+            )
+        changes.append(f"Border style → {params.border_style}")
+    if params.header_font_size:
+        _check_font(params.header_font_size, None)
+        formats.append(("header", "font-size", params.header_font_size, None))
+        changes.append(f"Header font size → {params.header_font_size}")
+    if params.header_font_color:
+        formats.append(
+            ("header", "color", _check_color(params.header_font_color), None)
+        )
+        changes.append(f"Header font color → {params.header_font_color}")
+    if params.mark_transparency is not None:
+        if not 0 <= params.mark_transparency <= 255:
+            raise ValueError(
+                f"Mark transparency {params.mark_transparency} must be between 0 and 255."
+            )
+        formats.append(
+            ("mark", "mark-transparency", str(params.mark_transparency), None)
+        )
+        changes.append(f"Mark transparency → {params.mark_transparency}")
+    if params.mark_border_color:
+        formats.append(
+            ("mark", "stroke-color", _check_color(params.mark_border_color), None)
+        )
+        changes.append(f"Mark border → {params.mark_border_color}")
+    if params.row_band_color:
+        color = _check_color(params.row_band_color)
+        formats.extend(
+            (element, "band-color", color, "rows")
+            for element in ("pane", "header", "cell")
+        )
+        formats.append(("table", "band-size", "1", "rows"))
+        changes.append(f"Row band color → {params.row_band_color}")
+    return formats, changes
+
+
 @mcp.tool(
     name="tableau_set_worksheet_format",
     description=(
         "Set worksheet visual formatting: background color, fonts, mark transparency, "
-        "borders, row banding. Applies to the worksheet's style rules."
+        "borders, row banding. Colors are #RRGGBB. Applies to the worksheet's table style."
     ),
 )
 async def tableau_set_worksheet_format(params: SetWorksheetFormatInput) -> str:
@@ -403,91 +502,27 @@ async def tableau_set_worksheet_format(params: SetWorksheetFormatInput) -> str:
         Markdown list of the changes, or a one-line message when nothing changed or on error.
     """
     try:
-        tree = _parse_workbook_for_edit(params.filepath)
-        root = tree.getroot()
+        try:
+            formats, changes = _worksheet_formats(params)
+        except ValueError as e:
+            return f"Error: {e}"
+        if not formats:
+            return "No format changes specified."
 
+        tree = _parse_workbook_for_edit(params.filepath)
         ws = None
-        for w in root.findall(".//worksheet"):
+        for w in tree.getroot().findall(".//worksheet"):
             if w.get("name") == params.worksheet_name:
                 ws = w
                 break
         if ws is None:
             return f"Error: Worksheet '{params.worksheet_name}' not found."
+        table = ws.find("table")
+        if table is None:
+            return f"Error: Worksheet '{params.worksheet_name}' has no table."
 
-        style = ws.find("style")
-        if style is None:
-            style = etree.SubElement(ws, "style")
-
-        def get_or_create_rule(element_name: str) -> etree._Element:
-            for rule in style.findall("style-rule"):
-                if rule.get("element") == element_name:
-                    return rule
-            rule = etree.SubElement(style, "style-rule")
-            rule.set("element", element_name)
-            return rule
-
-        def set_fmt(rule: etree._Element, attr: str, value: str) -> None:
-            for fmt in rule.findall("format"):
-                if fmt.get("attr") == attr:
-                    fmt.set("value", str(value))
-                    return
-            fmt = etree.SubElement(rule, "format")
-            fmt.set("attr", attr)
-            fmt.set("value", str(value))
-
-        changes = []
-
-        # Worksheet-level
-        ws_rule = get_or_create_rule("worksheet")
-        if params.background_color:
-            set_fmt(ws_rule, "background-color", params.background_color)
-            changes.append(f"Background → {params.background_color}")
-
-        # Cell-level
-        cell_rule = get_or_create_rule("cell")
-        if params.font_name:
-            set_fmt(cell_rule, "font-family", params.font_name)
-            changes.append(f"Font → {params.font_name}")
-        if params.font_size:
-            set_fmt(cell_rule, "font-size", params.font_size)
-            changes.append(f"Font size → {params.font_size}")
-        if params.font_color:
-            set_fmt(cell_rule, "font-color", params.font_color)
-            changes.append(f"Font color → {params.font_color}")
-        if params.border_color:
-            set_fmt(cell_rule, "border-color", params.border_color)
-            changes.append(f"Border color → {params.border_color}")
-        if params.border_style:
-            set_fmt(cell_rule, "border-style", params.border_style)
-            changes.append(f"Border style → {params.border_style}")
-
-        # Header
-        header_rule = get_or_create_rule("header")
-        if params.header_font_size:
-            set_fmt(header_rule, "font-size", params.header_font_size)
-            changes.append(f"Header font size → {params.header_font_size}")
-        if params.header_font_color:
-            set_fmt(header_rule, "font-color", params.header_font_color)
-            changes.append(f"Header font color → {params.header_font_color}")
-
-        # Mark styles
-        mark_rule = get_or_create_rule("mark")
-        if params.mark_transparency is not None:
-            set_fmt(mark_rule, "mark-transparency", str(params.mark_transparency))
-            changes.append(f"Mark transparency → {params.mark_transparency}")
-        if params.mark_border_color:
-            set_fmt(mark_rule, "stroke-color", params.mark_border_color)
-            changes.append(f"Mark border → {params.mark_border_color}")
-
-        # Row banding
-        if params.row_band_color:
-            band_rule = get_or_create_rule("table")
-            set_fmt(band_rule, "band-color", params.row_band_color)
-            set_fmt(band_rule, "band-size", "1")
-            changes.append(f"Row band color → {params.row_band_color}")
-
-        if not changes:
-            return "No format changes specified."
+        for element, attr, value, scope in formats:
+            _set_format(_table_style_rule(table, element), attr, value, scope=scope)
 
         _store_workbook(params.filepath, tree)
         return (

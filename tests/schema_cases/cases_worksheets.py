@@ -1,0 +1,184 @@
+"""Schema cases of the tools that create, rename and rearrange worksheets."""
+
+from schema_cases.schema_case import Case
+
+from tableau_local_mcp.tools import (
+    worksheets_create,
+    worksheets_manage,
+    worksheets_modify,
+)
+
+
+def _cut(twb: str, tag: str, replacement: str = "") -> str:
+    """Return the workbook text with the element ``<tag>…</tag>`` replaced."""
+    start = twb.index(f"<{tag}>")
+    end = twb.index(f"</{tag}>", start) + len(f"</{tag}>")
+    return twb[:start] + replacement + twb[end:]
+
+
+def _no_worksheets(twb: str) -> str:
+    """Return the base workbook without worksheets and dashboard, with an empty <windows>."""
+    return _cut(_cut(_cut(twb, "worksheets"), "dashboards"), "windows", "<windows />")
+
+
+def _thumbnails_instead_of_windows(twb: str) -> str:
+    """Return the base workbook whose <windows> is replaced by an empty <thumbnails>."""
+    return _cut(twb, "windows", "<thumbnails />")
+
+
+def _no_sheet_2_window(twb: str) -> str:
+    """Return the base workbook without the window of "Sheet 2"."""
+    start = twb.index("<window class='worksheet' hidden='true' name='Sheet 2'>")
+    end = twb.index("</window>", start) + len("</window>")
+    return twb[:start] + twb[end:]
+
+
+CASES = [
+    Case(
+        "create_worksheet-shelves",
+        worksheets_create.tableau_create_worksheet,
+        worksheets_create.CreateWorksheetInput,
+        {"worksheet_name": "New", "rows": ["Region"], "cols": ["Amount"]},
+        xpath="//worksheet[@name='New']//rows[.='[federated.sales].[none:Region:nk]']",
+    ),
+    Case(
+        "create_worksheet-encodings",
+        worksheets_create.tableau_create_worksheet,
+        worksheets_create.CreateWorksheetInput,
+        {
+            "worksheet_name": "New",
+            "rows": ["Region"],
+            "cols": ["Amount"],
+            "color": "Region",
+            "size": "Amount",
+            "label": "Profit Ratio",
+            "detail": ["Order Date"],
+        },
+        xpath="//worksheet[@name='New']//encodings/lod",
+    ),
+    Case(
+        "create_worksheet-measure_filter",
+        worksheets_create.tableau_create_worksheet,
+        worksheets_create.CreateWorksheetInput,
+        {"worksheet_name": "Grid", "measure_filter": ["Amount"]},
+        xpath=(
+            "//worksheet[@name='Grid']"
+            "//column[@name='[:Measure Names]'][@datatype='string']"
+        ),
+    ),
+    Case(
+        "create_worksheet-no_worksheets",
+        worksheets_create.tableau_create_worksheet,
+        worksheets_create.CreateWorksheetInput,
+        {"worksheet_name": "New", "rows": ["Region"]},
+        xpath=(
+            "/workbook/worksheets[worksheet[@name='New']]"
+            "[following-sibling::*[1][self::windows]]"
+        ),
+        prepare=_no_worksheets,
+    ),
+    Case(
+        "create_worksheet-no_windows",
+        worksheets_create.tableau_create_worksheet,
+        worksheets_create.CreateWorksheetInput,
+        {"worksheet_name": "New", "rows": ["Region"]},
+        xpath=(
+            "/workbook/windows[window[@name='New']]"
+            "[following-sibling::*[1][self::thumbnails]]"
+        ),
+        prepare=_thumbnails_instead_of_windows,
+    ),
+    Case(
+        "rename_worksheet",
+        worksheets_manage.tableau_rename_worksheet,
+        worksheets_manage.RenameWorksheetInput,
+        {"old_name": "Sheet 1", "new_name": "Renamed"},
+        xpath=(
+            "/workbook[.//worksheet[@name='Renamed']][.//zone[@name='Renamed']]"
+            "[.//window[@name='Renamed']][not(.//*[@name='Sheet 1'])]"
+        ),
+    ),
+    Case(
+        "duplicate_worksheet",
+        worksheets_create.tableau_duplicate_worksheet,
+        worksheets_create.DuplicateWorksheetInput,
+        {"source_worksheet": "Sheet 1", "new_name": "Copy"},
+        xpath=(
+            "/workbook/windows/window[@name='Sheet 1']"
+            "/following-sibling::*[1][self::window[@name='Copy'][@hidden='true']]"
+            "/simple-id[@uuid!='{8CE90A70-9CAB-44A5-BB0C-41CD427BD326}']"
+        ),
+    ),
+    Case(
+        "duplicate_worksheet-no_window",
+        worksheets_create.tableau_duplicate_worksheet,
+        worksheets_create.DuplicateWorksheetInput,
+        {"source_worksheet": "Sheet 2", "new_name": "Copy"},
+        xpath=(
+            "/workbook/windows/window[@class='worksheet'][@name='Copy']"
+            "[cards/edge[@name='left']][simple-id]"
+        ),
+        prepare=_no_sheet_2_window,
+    ),
+    Case(
+        "remove_worksheet",
+        worksheets_manage.tableau_remove_worksheet,
+        worksheets_manage.RemoveWorksheetInput,
+        {"worksheet_name": "Sheet 2"},
+        xpath="/workbook[not(.//*[@name='Sheet 2'])][.//worksheet[@name='Sheet 1']]",
+    ),
+    Case(
+        "modify_worksheet-add_rows",
+        worksheets_modify.tableau_modify_worksheet,
+        worksheets_modify.ModifyWorksheetInput,
+        {"worksheet_name": "Sheet 1", "add_rows": ["Order Date"]},
+        xpath=(
+            "//worksheet[@name='Sheet 1']/table"
+            "[rows='([federated.sales].[none:Region:nk]"
+            " / [federated.sales].[none:Order Date:ok])']"
+            "/view/datasource-dependencies/column-instance[@name='[none:Order Date:ok]']"
+        ),
+    ),
+    Case(
+        "modify_worksheet-add_cols_nested",
+        worksheets_modify.tableau_modify_worksheet,
+        worksheets_modify.ModifyWorksheetInput,
+        {"worksheet_name": "Sheet 1", "add_cols": ["Order Date"]},
+        xpath=(
+            "//worksheet[@name='Sheet 1']/table"
+            "[cols='(([federated.sales].[sum:Amount:qk]"
+            " / [federated.sales].[none:Region:nk])"
+            " / [federated.sales].[none:Order Date:ok])']"
+            "/view/datasource-dependencies/column-instance[@name='[none:Order Date:ok]']"
+        ),
+        setup=(
+            (
+                worksheets_modify.tableau_modify_worksheet,
+                worksheets_modify.ModifyWorksheetInput,
+                {"worksheet_name": "Sheet 1", "add_cols": ["Region"]},
+            ),
+        ),
+    ),
+    Case(
+        "reorder_shelves-new_field",
+        worksheets_modify.tableau_reorder_shelves,
+        worksheets_modify.ReorderShelvesInput,
+        {
+            "worksheet_name": "Sheet 1",
+            "rows": ["Region", "[federated.sales].[pcto:usr:Calculation_1:qk]"],
+        },
+        xpath=(
+            "//worksheet[@name='Sheet 1']/table/view/datasource-dependencies"
+            "[column[@name='[Calculation_1]']]"
+            "/column-instance[@name='[pcto:usr:Calculation_1:qk]']"
+            "[@column='[Calculation_1]'][@derivation='User']"
+        ),
+    ),
+    Case(
+        "swap_rows_cols",
+        worksheets_modify.tableau_swap_rows_cols,
+        worksheets_modify.SwapRowsColsInput,
+        {"worksheet_name": "Sheet 1"},
+        xpath="//worksheet[@name='Sheet 1']//cols[.='[federated.sales].[none:Region:nk]']",
+    ),
+]

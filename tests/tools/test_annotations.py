@@ -1,4 +1,4 @@
-"""Reference lines: in the pane, schema-valid, with unique ids, or an error and no change."""
+"""Reference lines, annotations, totals: schema-valid, unique ids, or an error and no change."""
 
 import asyncio
 from collections.abc import Callable
@@ -10,9 +10,13 @@ from lxml import etree
 
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.annotations import (
+    AddAnnotationInput,
     AddReferenceLineInput,
+    AddTotalsInput,
     RemoveReferenceLineInput,
+    tableau_add_annotation,
     tableau_add_reference_line,
+    tableau_add_totals,
     tableau_remove_reference_line,
 )
 from tableau_local_mcp.workbook_io import _check_path
@@ -153,6 +157,11 @@ def _remove_panes(path: Path) -> None:
         pytest.param(None, {"formula": "custom"}, id="custom-without-value"),
         pytest.param(None, {"axis_field": "X"}, id="unknown-field"),
         pytest.param(_remove_panes, {}, id="no-pane"),
+        pytest.param(None, {"scope": "table"}, id="unknown-scope"),
+        pytest.param(None, {"label_type": "label"}, id="unknown-label-type"),
+        pytest.param(None, {"line_color": "red"}, id="named-line-colour"),
+        pytest.param(None, {"fill_above": "#ff00"}, id="short-fill-above"),
+        pytest.param(None, {"fill_below": "blue"}, id="named-fill-below"),
     ],
 )
 def test_errors_change_nothing(
@@ -163,9 +172,46 @@ def test_errors_change_nothing(
     if prepare is not None:
         prepare(workbook)
     before = _dump(workbook)
-    reply = _add(workbook, line_color="#ff0000", **kwargs)
+    reply = _add(workbook, **{"line_color": "#ff0000", **kwargs})
     assert reply.startswith("Error: ")
     assert _dump(workbook) == before
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "message"),
+    [
+        pytest.param(
+            {"scope": "table"},
+            "Error: Unknown scope 'table'. Use one of: per-cell, per-pane, per-table.",
+            id="scope",
+        ),
+        pytest.param(
+            {"label_type": "label"},
+            "Error: Unknown label_type 'label'. "
+            "Use one of: automatic, computation, custom, none, value.",
+            id="label-type",
+        ),
+        pytest.param(
+            {"line_color": "red"},
+            "Error: Color 'red' must be #RRGGBB or #AARRGGBB, such as '#FF0000'.",
+            id="colour",
+        ),
+    ],
+)
+def test_error_names_the_accepted_values(
+    workbook: Path, kwargs: dict[str, Any], message: str
+) -> None:
+    assert _add(workbook, **kwargs) == message
+
+
+def test_transparent_fill_is_accepted(
+    workbook: Path, schema_errors: Callable[[Path], list[str]]
+) -> None:
+    reply = _add(workbook, fill_above="#00000000")
+    assert not reply.startswith("Error"), reply
+    formats = [(f.get("attr"), f.get("value")) for f in _refline_formats(workbook)]
+    assert formats == [("fill-above", "#00000000")]
+    assert schema_errors(workbook) == []
 
 
 def test_removed_id_is_reused_and_ids_stay_unique(workbook: Path) -> None:
@@ -220,3 +266,71 @@ def test_line_goes_into_the_pane_of_its_axis(workbook: Path) -> None:
     pane = line.getparent()
     assert pane is not None
     assert pane.get("id") == "1"
+
+
+def _annotate(path: Path, **kwargs: Any) -> str:
+    params = AddAnnotationInput.model_validate(
+        {"filepath": str(path), "worksheet_name": "Sheet 1", "text": "Peak", **kwargs}
+    )
+    reply: str = asyncio.run(tableau_add_annotation(params))
+    return reply
+
+
+def test_annotations_get_distinct_ids(workbook: Path) -> None:
+    _annotate(workbook)
+    _annotate(workbook)
+    ids = [a.get("id") for a in _table(workbook).findall("annotations/annotation")]
+    assert ids == ["0", "1"]
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        pytest.param({"annotation_type": "point"}, id="point"),
+        pytest.param({"annotation_type": "mark"}, id="mark"),
+        pytest.param({"font_color": "red"}, id="named-font-colour"),
+    ],
+)
+def test_annotation_errors_change_nothing(
+    workbook: Path, kwargs: dict[str, Any]
+) -> None:
+    _annotate(workbook)
+    before = _dump(workbook)
+    reply = _annotate(workbook, **kwargs)
+    assert reply.startswith("Error: ")
+    assert _dump(workbook) == before
+
+
+def test_point_annotation_error_names_area(workbook: Path) -> None:
+    assert _annotate(workbook, annotation_type="point") == (
+        "Error: Annotation type 'point' needs a target mark, which this tool can't "
+        "set; use 'area'."
+    )
+
+
+def _totals(path: Path, **kwargs: Any) -> str:
+    params = AddTotalsInput.model_validate(
+        {"filepath": str(path), "worksheet_name": "Sheet 1", **kwargs}
+    )
+    reply: str = asyncio.run(tableau_add_totals(params))
+    return reply
+
+
+def test_both_totals_false_leaves_no_subtotals(workbook: Path) -> None:
+    assert not _totals(workbook, row_totals=True, col_totals=True).startswith("Error")
+    reply = _totals(workbook)
+    assert reply.startswith("Successfully added Grand Totals"), reply
+    table = _table(workbook)
+    assert table.find("subtotals") is None
+    for tag in ("rows", "cols"):
+        shelf = table.find(tag)
+        assert shelf is not None
+        assert shelf.get("total") is None
+
+
+def test_both_totals_false_without_totals_changes_nothing(workbook: Path) -> None:
+    _totals(workbook, row_totals=True)
+    _totals(workbook)
+    before = _dump(workbook)
+    assert _totals(workbook) == "No grand totals to remove on 'Sheet 1'."
+    assert _dump(workbook) == before

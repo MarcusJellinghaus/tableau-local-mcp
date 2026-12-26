@@ -20,6 +20,7 @@ _COLUMNS = """
       </column>
       <column caption='Region' datatype='string' name='[Region]' role='dimension' type='nominal' />
       <column caption='Order Date' datatype='date' name='[Order Date]' role='dimension' type='ordinal' />
+      <column caption='Year' datatype='integer' name='[Year]' role='dimension' type='ordinal' />
 """
 
 
@@ -378,6 +379,33 @@ def test_add_goes_before_aggregation(
     ]
 
 
+@pytest.mark.parametrize(
+    ("add", "column", "instance"),
+    [
+        (_add_region, "[Region]", "[none:Region:nk]"),
+        (_add_relative, "[Order Date]", "[none:Order Date:qk]"),
+    ],
+    ids=["worksheet_filter", "relative_date"],
+)
+def test_add_adds_the_dependency_once(
+    write_twb: Callable[[str], Path],
+    run_tool: Callable[..., str],
+    add: Callable[[Callable[..., str], Path], str],
+    column: str,
+    instance: str,
+) -> None:
+    path = write_twb(_twb(""))
+    for _ in range(2):
+        reply = add(run_tool, path)
+        assert not reply.startswith("Error"), reply
+
+    (deps,) = _view(path).findall("datasource-dependencies")
+    assert [(e.tag, e.get("name")) for e in deps] == [
+        ("column", column),
+        ("column-instance", instance),
+    ]
+
+
 def test_add_invalid_mode_leaves_view_unchanged(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
@@ -393,3 +421,44 @@ def test_add_invalid_mode_leaves_view_unchanged(
 
     assert reply.startswith("Error"), reply
     assert _columns(path) == [f"[{_DS}].[none:Region:ok]"]
+
+
+@pytest.mark.parametrize(
+    ("field", "mode", "values", "members"),
+    [
+        ("Region", "include", ["East"], ['"East"']),
+        ("Region", "include", ["East", '"West"'], ['"East"', '"West"']),
+        ("Region", "exclude", ["East", "West"], ['"East"', '"West"']),
+        ("Year", "include", ["2024"], ["2024"]),
+        ("Year", "exclude", ["2023", "2024"], ["2023", "2024"]),
+    ],
+    ids=[
+        "string_one",
+        "string_already_quoted",
+        "string_exclude",
+        "integer",
+        "integer_exclude",
+    ],
+)
+def test_add_quotes_string_members_only(
+    write_twb: Callable[[str], Path],
+    run_tool: Callable[..., str],
+    field: str,
+    mode: str,
+    values: list[str],
+    members: list[str],
+) -> None:
+    path = write_twb(_twb(""))
+    reply = run_tool(
+        fw.tableau_add_worksheet_filter,
+        fw.AddWorksheetFilterInput,
+        filepath=str(path),
+        worksheet_name="Sheet 1",
+        field_name=field,
+        mode=mode,
+        values=values,
+    )
+
+    assert not reply.startswith("Error"), reply
+    written = [gf.get("member") for gf in _view(path).iter("groupfilter")]
+    assert [m for m in written if m is not None] == members

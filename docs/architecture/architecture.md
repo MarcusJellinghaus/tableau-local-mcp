@@ -28,13 +28,16 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   and `_insert_after_last`
 - `dashboard_xml.py`: dashboard lookups and zone, size, title and filter helpers
 - `action_xml.py`: building workbook actions and reading what they refer to
+- `worksheet_xml.py`: worksheet helpers shared by the worksheet tools: dependencies, window, uuid,
+  mark types, table / pane child order, first pane, colour field and its palette encoding
 - `models_common.py`: input models shared by several tools
 
 `schemas/` holds Tableau's published XSD files for the `.twb` format; only the tests use them so far
 (source, license and limits: `schemas/README.md`).
 
 Imports run one way: `server` → `tools` → core modules, `hyper_engine` → `workbook_io` → `state`,
-`workbook_io` → `twb_writer`, `dashboard_xml` → `xml_helpers`, `action_xml` → `xml_helpers`.
+`workbook_io` → `twb_writer`, `dashboard_xml` → `xml_helpers`, `action_xml` → `xml_helpers`,
+`worksheet_xml` → `xml_helpers`.
 Tool modules don't import `server` or each other. No core module imports `server` or `tools`.
 import-linter enforces these rules (`.importlinter`).
 
@@ -102,8 +105,8 @@ the free text of the docstring.
   are the exceptions.
 - Paths that are only written into workbook XML (e.g. a connection's `filename`) are not checked.
 - Only `tableau_save_workbook` writes a user's workbook.
-- Children of a datasource, workbook or dashboard follow Tableau's element order: insert through
-  `_insert_in_order`.
+- Children of a datasource, workbook, dashboard, a worksheet's `<table>` (`_TABLE_ORDER`) or
+  `<pane>` (`_PANE_ORDER`) follow Tableau's element order: insert through `_insert_in_order`.
 - Filters and sorts in a worksheet's `<view>` go in through `_insert_after_last(view, elem, _VIEW_PRECEDING)`.
 - Logging: `--log-level` (DEBUG, INFO, WARNING, ERROR, CRITICAL; default INFO) and `--log-file`.
   Without `--log-file` the log is plain text on stderr; with it, JSON lines go to the file only.

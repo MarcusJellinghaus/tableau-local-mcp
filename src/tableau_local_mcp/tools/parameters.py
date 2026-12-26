@@ -13,6 +13,10 @@ from tableau_local_mcp.workbook_io import (
     _parse_workbook_for_edit,
     _store_workbook,
 )
+from tableau_local_mcp.xml_helpers import _insert_in_ds_order
+
+# domain_type input -> param-domain-type in the XML; the schema calls "all" "any"
+_DOMAIN = {"range": "range", "list": "list", "all": "any"}
 
 
 @mcp.tool(
@@ -251,11 +255,11 @@ async def tableau_add_parameter(params: AddParameterInput) -> str:
         internal_name = _next_parameter_name(params_ds)
         value = _format_param_value(params.current_value, params.datatype)
 
-        col_elem = etree.SubElement(params_ds, "column")
+        col_elem = _insert_in_ds_order(params_ds, "column")
         col_elem.set("caption", params.param_name)
         col_elem.set("datatype", params.datatype)
         col_elem.set("name", internal_name)
-        col_elem.set("param-domain-type", params.domain_type)
+        col_elem.set("param-domain-type", _DOMAIN[params.domain_type])
         col_elem.set("value", value)
 
         if params.datatype in ("integer", "real"):
@@ -394,16 +398,23 @@ class ModifyParameterInput(BaseModel):
     )
     new_value: str | None = Field(default=None, description="New current/default value")
     new_min: str | None = Field(
-        default=None, description="New minimum value (range parameters)"
+        default=None,
+        description="New minimum value; makes the parameter a range parameter",
     )
     new_max: str | None = Field(
-        default=None, description="New maximum value (range parameters)"
+        default=None,
+        description="New maximum value; makes the parameter a range parameter",
     )
     new_step: str | None = Field(
-        default=None, description="New step size (range parameters)"
+        default=None,
+        description="New step size; makes the parameter a range parameter",
     )
     new_allowed_values: list[str] | None = Field(
-        default=None, description="New list of allowed values (list parameters)"
+        default=None,
+        description=(
+            "New list of allowed values; makes the parameter a list parameter."
+            " Not together with new_min, new_max or new_step"
+        ),
     )
 
     @field_validator("filepath")
@@ -436,6 +447,8 @@ async def tableau_modify_parameter(params: ModifyParameterInput) -> str:
     """Modify an existing parameter's value, range, or allowed values.
 
     Only the attributes you provide will be changed; others remain untouched.
+    New range bounds turn a list parameter into a range parameter, new allowed
+    values turn a range parameter into a list parameter; one call can't do both.
     Call tableau_save_workbook afterwards to persist.
 
     Args:
@@ -444,6 +457,13 @@ async def tableau_modify_parameter(params: ModifyParameterInput) -> str:
     Returns:
         str: Summary of changes made.
     """
+    new_range = (
+        params.new_min is not None
+        or params.new_max is not None
+        or params.new_step is not None
+    )
+    if new_range and params.new_allowed_values is not None:
+        return "Error: Give either list values or range bounds, not both."
     try:
         tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
@@ -476,14 +496,15 @@ async def tableau_modify_parameter(params: ModifyParameterInput) -> str:
                 calc.set("formula", formatted)
             changes.append(f"Value → {params.new_value}")
 
-        range_elem = target_col.find("range")
-        if (
-            params.new_min is not None
-            or params.new_max is not None
-            or params.new_step is not None
-        ):
+        # <members> and <range> exclude each other; both are the column's last child
+        if new_range:
+            old_members = target_col.find("members")
+            if old_members is not None:
+                target_col.remove(old_members)
+            range_elem = target_col.find("range")
             if range_elem is None:
                 range_elem = etree.SubElement(target_col, "range")
+            target_col.set("param-domain-type", "range")
             if params.new_min is not None:
                 range_elem.set("min", params.new_min)
                 changes.append(f"Min → {params.new_min}")
@@ -495,9 +516,10 @@ async def tableau_modify_parameter(params: ModifyParameterInput) -> str:
                 changes.append(f"Step → {params.new_step}")
 
         if params.new_allowed_values is not None:
-            old_members = target_col.find("members")
-            if old_members is not None:
-                target_col.remove(old_members)
+            for old in (target_col.find("members"), target_col.find("range")):
+                if old is not None:
+                    target_col.remove(old)
+            target_col.set("param-domain-type", "list")
             members_elem = etree.SubElement(target_col, "members")
             for val in params.new_allowed_values:
                 member = etree.SubElement(members_elem, "member")

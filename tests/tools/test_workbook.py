@@ -3,8 +3,12 @@
 from collections.abc import Callable
 from pathlib import Path
 
-from tableau_local_mcp.models_common import ReadWorkbookInput
+from lxml import etree
+
+from tableau_local_mcp.models_common import DatasourceSelector, ReadWorkbookInput
+from tableau_local_mcp.tools import formatting
 from tableau_local_mcp.tools import workbook as wb
+from tableau_local_mcp.workbook_io import _parse_workbook
 
 _TWB = """<?xml version='1.0' encoding='utf-8'?>
 <workbook version='18.1'>
@@ -62,3 +66,85 @@ def test_calculated_fields_are_counted_except_for_parameters(
 
     assert reply.count("Calculated fields:") == 1, reply
     assert "Calculated fields: 2" in reply, reply
+
+
+def _amount_row(reply: str) -> str:
+    return next(line for line in reply.splitlines() if "| Amount |" in line)
+
+
+def test_list_fields_shows_the_format_written_by_format_field(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    path = write_twb(_TWB)
+    reply = run_tool(
+        formatting.tableau_format_field,
+        formatting.FormatFieldInput,
+        filepath=str(path),
+        datasource_name="Sales",
+        field_name="Amount",
+        format_string="$#,##0",
+    )
+    assert not reply.startswith("Error"), reply
+
+    reply = run_tool(
+        wb.tableau_list_fields,
+        DatasourceSelector,
+        filepath=str(path),
+        datasource_name="Sales",
+    )
+
+    assert _amount_row(reply).endswith("| `$#,##0` |"), reply
+
+
+def test_list_fields_reads_the_format_child_of_older_workbooks(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    old_column = (
+        "<column caption='Amount' datatype='real' name='[Amount]' role='measure' "
+        "type='quantitative'><format attr='format-string' value='0.0%' /></column>"
+    )
+    twb = _TWB.replace(
+        "<column caption='Amount' datatype='real' name='[Amount]' role='measure' "
+        "type='quantitative' />",
+        old_column,
+    )
+    assert old_column in twb
+    path = write_twb(twb)
+
+    reply = run_tool(
+        wb.tableau_list_fields,
+        DatasourceSelector,
+        filepath=str(path),
+        datasource_name="Sales",
+    )
+
+    assert _amount_row(reply).endswith("| `0.0%` |"), reply
+
+
+def test_modify_connection_refuses_several_named_connections(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    federated = (
+        "<connection class='federated'><named-connections>"
+        "<named-connection caption='Orders' name='textscan.1'>"
+        "<connection class='textscan' filename='a.csv' /></named-connection>"
+        "<named-connection name='excel.2'>"
+        "<connection class='excel-direct' filename='b.xlsx' /></named-connection>"
+        "</named-connections></connection>"
+    )
+    twb = _TWB.replace("<connection class='federated' />", federated)
+    assert federated in twb
+    path = write_twb(twb)
+    before = etree.tostring(_parse_workbook(str(path)))
+
+    reply = run_tool(
+        wb.tableau_modify_connection,
+        wb.ModifyConnectionInput,
+        filepath=str(path),
+        datasource_name="Sales",
+        filename="c.csv",
+    )
+
+    assert reply.startswith("Error"), reply
+    assert "Orders, excel.2" in reply, reply
+    assert etree.tostring(_parse_workbook(str(path))) == before
