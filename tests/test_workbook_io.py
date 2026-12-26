@@ -1,12 +1,17 @@
 """`_check_path` refuses a wrong file type, read from the resolved path in any letter case."""
 
+import asyncio
 import sys
+import zipfile
 from pathlib import Path
 
 import pytest
+from conftest import MINIMAL_TWB
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp.hyper_engine import _HYPER_TYPES
+from tableau_local_mcp.models_common import DatasourceSelector
+from tableau_local_mcp.tools.workbook import tableau_list_fields
 from tableau_local_mcp.workbook_io import _check_path
 
 NOT_A_WORKBOOK = "'{}' is not a workbook: a .twb or .twbx file is needed"
@@ -56,3 +61,14 @@ def test_type_is_read_from_the_resolved_path(tmp_path: Path) -> None:
         _check_path("ok.CSV.")
 
     assert str(info.value) == NOT_A_WORKBOOK.format("ok.CSV.")
+
+
+def test_twb_entry_in_any_letter_case_is_read(tmp_path: Path) -> None:
+    """A .twbx whose workbook entry is `DEMO.TWB` is read like one with `demo.twb`."""
+    path = tmp_path / "demo.twbx"
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("DEMO.TWB", MINIMAL_TWB)
+
+    reply = asyncio.run(tableau_list_fields(DatasourceSelector(filepath=str(path))))
+
+    assert "Amount" in reply

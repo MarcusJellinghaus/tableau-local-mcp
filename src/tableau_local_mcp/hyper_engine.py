@@ -130,7 +130,7 @@ def _extract_names(filepath: str) -> list[str]:
     except _UNREADABLE as e:
         failure = _unreadable(given, e)
         raise failure from e
-    hyper_names = [n for n in names if n.endswith(".hyper")]
+    hyper_names = [n for n in names if n.lower().endswith(".hyper")]
     if not hyper_names:
         raise ToolFailure(
             f"No .hyper extract found inside '{os.path.basename(filepath)}'. "

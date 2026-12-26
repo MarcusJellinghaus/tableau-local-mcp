@@ -131,12 +131,15 @@ def _check_path(filepath: str, types: tuple[str, ...] = _WORKBOOK_TYPES) -> str:
 def _twb_entry_name(archive: zipfile.ZipFile) -> str:
     """Return the name of the archive's first .twb entry: the one read and the one a save replaces.
 
+    The extension matches in any letter case; the name comes back as stored, so reading
+    and saving use the exact entry name of the archive.
+
     Raises:
         zipfile.BadZipFile: If the archive contains no .twb entry: a broken package,
             reported like any other unreadable archive.
     """
     for name in archive.namelist():
-        if name.endswith(".twb"):
+        if name.lower().endswith(".twb"):
             return name
     raise zipfile.BadZipFile("it holds no .twb file")
 
