@@ -133,7 +133,7 @@ This MCP Server provides an extensive set of 79 tools, plus `tableau_query_hyper
 
 ### Connection & Save Tools
 - `tableau_modify_connection`: Modify the connection details of a datasource.
-- `tableau_set_datasource_caption`: Set or update the display name of a datasource.
+- `tableau_set_datasource_caption`: Rename a datasource (its caption) and update the references to it in sheets, dashboards and actions.
 - `tableau_list_custom_sql`: Extract and display all Custom SQL queries.
 - `tableau_save_workbook`: Save a modified workbook back to disk.
 
