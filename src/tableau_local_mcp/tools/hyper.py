@@ -37,6 +37,18 @@ HyperPath = Annotated[
     ),
 ]
 
+# The extract_name field of the describe and query inputs
+ExtractName = Annotated[
+    str | None,
+    Field(
+        description=(
+            "Exact name of the .hyper inside a .twbx, as tableau_list_hyper_tables shows it. "
+            "If omitted, the only extract is used; with several, the reply is an error "
+            "listing their names."
+        ),
+    ),
+]
+
 
 class HyperFileInput(BaseModel):
     """Input for Hyper file operations."""
@@ -190,13 +202,7 @@ class HyperTableInput(BaseModel):
         default="Extract",
         description="Schema name (default: 'Extract', which is Tableau's default schema for extracts).",
     )
-    extract_name: str | None = Field(
-        default=None,
-        description=(
-            "Exact name of the .hyper inside a .twbx, as tableau_list_hyper_tables shows it. "
-            "If omitted, the only extract is used."
-        ),
-    )
+    extract_name: ExtractName = None
 
     @field_validator("filepath")
     @classmethod
@@ -340,13 +346,7 @@ class HyperQueryInput(BaseModel):
         ge=1,
         le=10000,
     )
-    extract_name: str | None = Field(
-        default=None,
-        description=(
-            "Exact name of the .hyper inside a .twbx, as tableau_list_hyper_tables shows it. "
-            "If omitted, the only extract is used."
-        ),
-    )
+    extract_name: ExtractName = None
 
     @field_validator("filepath")
     @classmethod
