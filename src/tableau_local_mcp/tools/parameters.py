@@ -7,7 +7,7 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
-from tableau_local_mcp.models_common import ReadWorkbookInput
+from tableau_local_mcp.models_common import ReadWorkbookInput, WorkbookPath
 from tableau_local_mcp.workbook_io import (
     _parse_workbook,
     _parse_workbook_for_edit,
@@ -122,9 +122,7 @@ class AddParameterInput(BaseModel):
     """Input for adding a parameter to a workbook."""
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     param_name: str = Field(
         ...,
         description="Display name for the parameter (e.g., 'Discount Threshold')",
@@ -317,9 +315,7 @@ class RemoveParameterInput(BaseModel):
     """Input for removing a parameter from a workbook."""
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     param_name: str = Field(
         ..., description="Name of the parameter to remove", min_length=1
     )
@@ -390,9 +386,7 @@ class ModifyParameterInput(BaseModel):
     """Input for modifying an existing parameter."""
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     param_name: str = Field(
         ..., description="Name of the parameter to modify", min_length=1
     )

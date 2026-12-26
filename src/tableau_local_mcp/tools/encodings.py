@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.dashboard_xml import _check_color
+from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import (
     _PANE_ORDER,
@@ -50,9 +51,7 @@ _AGG_PREFIX = {
 class AddEncodingInput(BaseModel):
     """Input for placing a field on an encoding shelf of a worksheet."""
 
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
     encoding_type: str = Field(
         ...,
@@ -168,9 +167,7 @@ async def tableau_add_encoding(params: AddEncodingInput) -> str:
 class RemoveEncodingInput(BaseModel):
     """Input for clearing an encoding shelf of a worksheet."""
 
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
     encoding_type: str = Field(
         ...,
@@ -234,9 +231,7 @@ async def tableau_remove_encoding(params: RemoveEncodingInput) -> str:
 class SetColorPaletteInput(BaseModel):
     """Input for setting a worksheet's mark color or color palette."""
 
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
     palette_name: str | None = Field(
         default=None,
@@ -413,9 +408,7 @@ async def tableau_set_color_palette(params: SetColorPaletteInput) -> str:
 class SetLegendInput(BaseModel):
     """Input for showing or hiding a worksheet legend."""
 
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
     legend_type: str = Field(
         default="color", description="Legend type: 'color', 'size', 'shape'"

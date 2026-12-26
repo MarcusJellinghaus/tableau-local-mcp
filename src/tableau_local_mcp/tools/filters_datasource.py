@@ -5,6 +5,7 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
+from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.xml_helpers import (
     _find_column_in_ds,
@@ -18,9 +19,7 @@ class AddDatasourceFilterInput(BaseModel):
     """Input for adding a datasource-level filter."""
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     datasource_name: str | None = Field(
         default=None, description="Datasource name (auto-selected if only one)"
     )
@@ -168,9 +167,7 @@ async def tableau_add_datasource_filter(params: AddDatasourceFilterInput) -> str
 class RemoveDatasourceFilterInput(BaseModel):
     """Input for removing datasource filters."""
 
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     field_name: str | None = Field(
         default=None,
         description="Field name to remove filter for. If omitted, removes all.",

@@ -20,6 +20,7 @@ from tableau_local_mcp.action_xml import (
     _workbook_actions,
 )
 from tableau_local_mcp.app import mcp
+from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.workbook_io import (
     _parse_workbook,
     _parse_workbook_for_edit,
@@ -32,9 +33,7 @@ class AddActionInput(BaseModel):
     """Input for adding a dashboard action."""
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     dashboard_name: str = Field(
         ..., description="Dashboard to add the action to", min_length=1
     )
@@ -374,9 +373,7 @@ class RemoveActionInput(BaseModel):
     """Input for removing an action."""
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     action_name: str = Field(
         ..., description="Name (caption) of the action to remove", min_length=1
     )
@@ -447,9 +444,7 @@ class ListActionsInput(BaseModel):
     """Input for listing all workbook actions."""
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
 
     @field_validator("filepath")
     @classmethod

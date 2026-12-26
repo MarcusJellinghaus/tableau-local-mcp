@@ -331,7 +331,7 @@ tableau-local-mcp/
 │   ├── twb_writer.py      # Writes workbook XML in Tableau's style
 │   ├── hyper_engine.py    # Hyper process and .hyper extract paths
 │   ├── xml_helpers.py     # Shared XML lookups
-│   ├── models_common.py   # Input models shared by several tools
+│   ├── models_common.py   # Input models and path types shared by several tools
 │   └── tools/             # 79 tools (+ tableau_query_hyper with --allow-sql-queries), one module per topic
 ├── tests/              # pytest suite
 ├── tools/              # read_github_deps.py: GitHub install specs for CI

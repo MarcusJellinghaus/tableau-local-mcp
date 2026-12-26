@@ -142,6 +142,30 @@ def test_descriptions_have_no_cut_sections() -> None:
     assert not found
 
 
+WORKBOOK_PATH_TEXT = "Workbook path, relative to the project folder"
+HYPER_PATH_TEXT = "Path to a .hyper or .twbx file, relative to the project folder"
+HYPER_TOOLS = {
+    "tableau_list_hyper_tables",
+    "tableau_describe_hyper_table",
+    "tableau_query_hyper",
+}
+
+
+def test_filepath_descriptions() -> None:
+    hyper.enable_query_tool()
+    found = {
+        tool.name: props["filepath"].get("description")
+        for tool in _list_tools().tools
+        if "filepath" in (props := _input_properties(tool))
+    }
+    expected = {
+        name: HYPER_PATH_TEXT if name in HYPER_TOOLS else WORKBOOK_PATH_TEXT
+        for name in found
+    }
+    assert found == expected
+    assert found.keys() >= HYPER_TOOLS
+
+
 # Characters of all tool descriptions plus input schemas as compact JSON, as listed to a
 # client with the SQL query tool enabled; names, annotations and output schemas don't count.
 # The limit is the measured size plus 5%. An issue that adds text on purpose raises it in

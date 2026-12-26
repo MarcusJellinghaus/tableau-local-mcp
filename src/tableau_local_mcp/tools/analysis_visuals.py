@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from tableau_local_mcp.action_describe import _describe_action
 from tableau_local_mcp.action_xml import _workbook_actions
 from tableau_local_mcp.app import mcp
+from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.workbook_io import _parse_workbook
 from tableau_local_mcp.xml_helpers import _SORT_TAGS
 
@@ -468,11 +469,7 @@ class AnalyzeVisualsInput(BaseModel):
     """Input for analyzing visual configuration of worksheets and dashboards."""
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-    filepath: str = Field(
-        ...,
-        description="Absolute path to a .twb or .twbx file",
-        min_length=1,
-    )
+    filepath: WorkbookPath
     worksheet_name: str | None = Field(
         default=None,
         description="Specific worksheet name to analyze. If omitted, analyzes all worksheets.",

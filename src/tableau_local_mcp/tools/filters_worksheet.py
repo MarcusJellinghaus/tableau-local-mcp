@@ -5,6 +5,7 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
+from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import _TABLE_ORDER, _add_dependencies
 from tableau_local_mcp.xml_helpers import (
@@ -73,9 +74,7 @@ class AddWorksheetFilterInput(BaseModel):
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    filepath: str = Field(
-        ..., min_length=1, description="Absolute path to a .twb or .twbx file"
-    )
+    filepath: WorkbookPath
     worksheet_name: str = Field(
         ..., min_length=1, description="Name of the worksheet to add the filter to"
     )
@@ -368,9 +367,7 @@ async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
 class RemoveWorksheetFilterInput(BaseModel):
     """Input for removing filters from a worksheet."""
 
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
     field_name: str | None = Field(
         default=None,
@@ -431,9 +428,7 @@ async def tableau_remove_worksheet_filter(params: RemoveWorksheetFilterInput) ->
 class AddRelativeDateFilterInput(BaseModel):
     """Input for adding a relative date filter to a worksheet."""
 
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
     field_name: str = Field(..., description="Date field name (e.g., 'Order Date')")
     period_type: str = Field(

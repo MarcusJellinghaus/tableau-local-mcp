@@ -32,7 +32,7 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   the listing tools
 - `worksheet_xml.py`: worksheet helpers shared by the worksheet tools: dependencies, window, uuid,
   mark types, table / pane child order, first pane, colour field and its palette encoding
-- `models_common.py`: input models shared by several tools
+- `models_common.py`: input models and path types shared by several tools
 
 `schemas/` holds Tableau's published XSD files for the `.twb` format; only the tests use them so far
 (source, license and limits: `schemas/README.md`).

@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.dashboard_xml import _set_layout_title
+from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import (
     _add_dependencies,
@@ -27,9 +28,7 @@ class CreateWorksheetInput(BaseModel):
     """Input for creating a new worksheet."""
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     worksheet_name: str = Field(
         ..., description="Name for the new worksheet", min_length=1
     )
@@ -384,9 +383,7 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
 class DuplicateWorksheetInput(BaseModel):
     """Input for duplicating a worksheet."""
 
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     source_worksheet: str = Field(..., description="Name of the worksheet to clone")
     new_name: str = Field(
         ..., description="Name for the duplicated worksheet", min_length=1

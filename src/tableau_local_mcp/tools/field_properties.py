@@ -4,6 +4,7 @@ from lxml import etree
 from pydantic import BaseModel, Field
 
 from tableau_local_mcp.app import mcp
+from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.xml_helpers import _find_column_in_ds, _find_datasource
 
@@ -11,9 +12,7 @@ from tableau_local_mcp.xml_helpers import _find_column_in_ds, _find_datasource
 class HideFieldInput(BaseModel):
     """Input for hiding or unhiding a field."""
 
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     field_name: str = Field(..., description="Field name to hide/unhide")
     hidden: bool = Field(default=True, description="True to hide, False to unhide")
     datasource_name: str | None = Field(
@@ -58,9 +57,7 @@ async def tableau_hide_field(params: HideFieldInput) -> str:
 class SetFieldDescriptionInput(BaseModel):
     """Input for setting a field's description."""
 
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     field_name: str = Field(..., description="Field name to add description to")
     description: str = Field(..., description="Description text for the field")
     datasource_name: str | None = Field(
@@ -110,9 +107,7 @@ async def tableau_set_field_description(params: SetFieldDescriptionInput) -> str
 class SetDefaultAggregationInput(BaseModel):
     """Input for setting a field's default aggregation."""
 
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     field_name: str = Field(..., description="Field name")
     aggregation: str = Field(
         ...,
@@ -170,9 +165,7 @@ async def tableau_set_default_aggregation(params: SetDefaultAggregationInput) ->
 class ConvertFieldRoleInput(BaseModel):
     """Input for converting a field to a dimension or measure."""
 
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     field_name: str = Field(..., description="Field name to convert")
     new_role: str = Field(..., description="New role: 'dimension' or 'measure'")
     datasource_name: str | None = Field(
@@ -222,9 +215,7 @@ async def tableau_convert_field_role(params: ConvertFieldRoleInput) -> str:
 class SetGeoRoleInput(BaseModel):
     """Input for setting or removing a field's geographic role."""
 
-    filepath: str = Field(
-        ..., description="Absolute path to a .twb or .twbx file", min_length=1
-    )
+    filepath: WorkbookPath
     field_name: str = Field(..., description="Field name to set geographic role on")
     geo_role: str = Field(
         ...,
