@@ -54,8 +54,10 @@ def _datasource_note(root: etree._Element, given: str | None, ds: etree._Element
 - The mark type note: `_mark_note(given, written)` from `replies.py`, where `given` is the mark
   type the caller sent and `written` the `<mark class>` the tool wrote. Today's note is replaced.
 - The datasource note: `_datasource_note(root, params.datasource_name, ds)` with the datasource
-  the tool used; label through `xml_helpers._ds_label`. Probe first that `modify_worksheet`
-  picks a datasource itself when `datasource_name` is left out and the workbook has several.
+  the tool used; label through `xml_helpers._ds_label`. `modify_worksheet` passes it into its
+  reply only when the call adds fields; a call that adds none gets no datasource note. Probe
+  first that `modify_worksheet` picks a datasource itself when `datasource_name` is left out and
+  the workbook has several.
 - Notes stay full sentences.
 
 ## ALGORITHM
@@ -89,6 +91,8 @@ _datasource_note:
   - the "visible nowhere" note;
   - a hidden-title note;
   - the datasource note of `modify_worksheet` in a workbook with two datasources (`prepare`);
+  - no datasource note (`absent=("Datasource:",)`) for a `modify_worksheet` call on a workbook
+    with two datasources that adds no fields;
   - the `set_worksheet_size` no-change call;
   - a created worksheet's name, with a `then` that uses it (e.g. `tableau_set_mark_type`).
 - Rewrite or delete old assertions as in the recipe.

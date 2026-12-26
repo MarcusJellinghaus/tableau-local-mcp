@@ -56,8 +56,13 @@ modify_connection:
       if attr == "username":
           changes.append("username changed")          # the value is never shown
           continue
-      old, new = shown(old), shown(new)               # path cut to its file name (#104)
-      old_text = f"'{old}'" if old else "(not set)"
+      raw_old = conn.get(attr)                        # checked before _shown_value
+      old = None if raw_old is None else _shown_value(attr, raw_old)
+      new = _shown_value(attr, value)                 # path cut to its file name (#104)
+      if old == "" or new == "":                      # a path that cuts to nothing
+          changes.append(f"{attr} changed")
+          continue
+      old_text = "(not set)" if old is None else f"'{old}'"
       changes.append(f"{attr} {old_text} → '{new}'")
   return _reply(f"Modified connection of '{ds_caption}': {', '.join(changes)}.")
 ```
