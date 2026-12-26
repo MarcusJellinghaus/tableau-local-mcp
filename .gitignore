@@ -35,6 +35,8 @@ Thumbs.db
 *.tde
 *.tdsx
 *.bak
+# Sample workbooks for tests are tracked
+!tests/sample_workbooks/**/*.twbx
 
 # Environment / secrets
 .env
