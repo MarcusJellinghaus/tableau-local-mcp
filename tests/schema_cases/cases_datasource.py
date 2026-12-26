@@ -514,6 +514,29 @@ CASES = [
         ),
     ),
     Case(
+        "modify_set-top_n",
+        sets.tableau_modify_set,
+        sets.ModifySetInput,
+        {"set_name": "Top", "new_top_n": 10, "new_top_by_field": "Profit Ratio"},
+        xpath=(
+            "//group[@caption='Top']"
+            "/groupfilter[@function='end'][@count='10'][@end='top']"
+            "/groupfilter[@function='order'][@expression='[Calculation_1]']"
+        ),
+        setup=(
+            (
+                sets.tableau_add_set,
+                sets.AddSetInput,
+                {
+                    "set_name": "Top",
+                    "field_name": "Region",
+                    "top_n": 5,
+                    "top_by_field": "Amount",
+                },
+            ),
+        ),
+    ),
+    Case(
         "add_set-bottom_3_by_calculation",
         sets.tableau_add_set,
         sets.AddSetInput,

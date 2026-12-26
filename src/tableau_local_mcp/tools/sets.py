@@ -402,6 +402,15 @@ class ModifySetInput(BaseModel):
             "remove_members"
         ),
     )
+    new_top_n: int | None = Field(
+        default=None, ge=1, description="New number of members of a Top N set"
+    )
+    new_top_direction: str | None = Field(
+        default=None, description="'top' or 'bottom' (Top N sets)"
+    )
+    new_top_by_field: str | None = Field(
+        default=None, description="New field to rank by (Top N sets)"
+    )
 
     @field_validator("filepath")
     @classmethod
@@ -420,6 +429,7 @@ class ModifySetInput(BaseModel):
 
 
 _MEMBER_INPUTS = ("add_members", "remove_members", "new_members")
+_TOP_N_INPUTS = ("new_top_n", "new_top_direction", "new_top_by_field")
 
 
 def _check_modify_inputs(params: ModifySetInput) -> str | None:
@@ -428,9 +438,16 @@ def _check_modify_inputs(params: ModifySetInput) -> str | None:
     Returns:
         An ``Error: …`` text, or None.
     """
-    if not any(getattr(params, n) for n in _MEMBER_INPUTS):
+    if not any(getattr(params, n) for n in (*_MEMBER_INPUTS, *_TOP_N_INPUTS)):
         return (
-            "Error: No change given. Give add_members, remove_members or new_members."
+            "Error: No change given. Give add_members, remove_members or "
+            "new_members for a manual set, or new_top_n, new_top_direction or "
+            "new_top_by_field for a Top N set."
+        )
+    if params.new_top_direction and params.new_top_direction not in ("top", "bottom"):
+        return (
+            "Error: new_top_direction must be 'top' or 'bottom', "
+            f"not '{params.new_top_direction}'."
         )
     if params.new_members and (params.add_members or params.remove_members):
         return (
@@ -444,6 +461,45 @@ def _check_modify_inputs(params: ModifySetInput) -> str | None:
     return None
 
 
+def _change_top_n(
+    ds: etree._Element, group: etree._Element, params: ModifySetInput, ds_caption: str
+) -> list[str] | str:
+    """Change the count, direction and ranking field of a "top" set.
+
+    Only ``count`` and ``end`` of the end groupfilter and ``expression`` of the
+    order groupfilter change; the tree changes only when every check passed.
+
+    Returns:
+        The reply lines, ``["nothing changed"]`` when every value is the current
+        one, or an ``Error: …`` text.
+    """
+    end = group.find("groupfilter")
+    order = end.find("groupfilter[@function='order']") if end is not None else None
+    if end is None or order is None:
+        return "Error: The set is not a Top N set."
+    changes: list[tuple[etree._Element, str, str, str]] = []
+    if params.new_top_n:
+        changes.append((end, "count", str(params.new_top_n), "Count"))
+    if params.new_top_direction:
+        changes.append((end, "end", params.new_top_direction, "Direction"))
+    if params.new_top_by_field:
+        col = _find_column_in_ds(ds, params.new_top_by_field, ignore_case=True)
+        if col is None:
+            return (
+                f"Error: Field '{params.new_top_by_field}' not found in datasource "
+                f"'{ds_caption}'."
+            )
+        changes.append((order, "expression", _ranking_expression(col), "Ranked by"))
+
+    lines = []
+    for elem, attr, new, label in changes:
+        old = elem.get(attr, "")
+        if old != new:
+            elem.set(attr, new)
+            lines.append(f"- {label}: {old} → {new}")
+    return lines or ["nothing changed"]
+
+
 @mcp.tool(
     name="tableau_modify_set",
     annotations=ToolAnnotations(
@@ -455,15 +511,17 @@ def _check_modify_inputs(params: ModifySetInput) -> str | None:
     ),
 )
 async def tableau_modify_set(params: ModifySetInput) -> str:
-    """Change the members of an existing set in place.
+    """Change an existing set in place.
 
     The internal name stays, so sheets and formulas that use the set keep working.
-    Kind and field can't be changed. Members are compared exactly and aren't
-    checked against the data. Call tableau_save_workbook afterwards to persist.
+    Kind and field can't be changed, but a Top N set's number, direction and
+    ranking field can. Members are compared exactly and aren't checked against the
+    data. Call tableau_save_workbook afterwards to persist.
 
     Args:
         params: Contains filepath, datasource_name, set_name and the change:
-            add_members and/or remove_members, or new_members.
+            add_members and/or remove_members, or new_members (manual sets);
+            new_top_n, new_top_direction and/or new_top_by_field (Top N sets).
 
     Returns:
         str: The changes made, or an error message.
@@ -486,16 +544,22 @@ async def tableau_modify_set(params: ModifySetInput) -> str:
         set_name = group.get("caption") or group.get("name", "").strip("[]")
 
         form = _set_form(group)
-        given = [n for n in _MEMBER_INPUTS if getattr(params, n)]
+        given_members = [n for n in _MEMBER_INPUTS if getattr(params, n)]
+        given_top_n = [n for n in _TOP_N_INPUTS if getattr(params, n)]
         if form == "other":
             return (
                 f"Error: Set '{set_name}' is neither a list of members nor a Top N set; "
                 "its form can't be changed with this tool."
             )
-        if form == "top":
+        if form == "top" and given_members:
             return (
-                f"Error: Set '{set_name}' is a Top N set. {_listed(given)} only apply "
-                "to manual sets."
+                f"Error: Set '{set_name}' is a Top N set. {_listed(given_members)} "
+                "only apply to manual sets."
+            )
+        if form != "top" and given_top_n:
+            return (
+                f"Error: Set '{set_name}' is a manual set. {_listed(given_top_n)} "
+                "only apply to Top N sets."
             )
         if form == "mixed" and not params.new_members:
             return (
@@ -503,14 +567,17 @@ async def tableau_modify_set(params: ModifySetInput) -> str:
                 "new_members can change this set."
             )
 
-        lines = _change_members(
-            ds,
-            group,
-            set_name,
-            add_members=params.add_members,
-            remove_members=params.remove_members,
-            new_members=params.new_members,
-        )
+        if form == "top":
+            lines = _change_top_n(ds, group, params, ds_caption)
+        else:
+            lines = _change_members(
+                ds,
+                group,
+                set_name,
+                add_members=params.add_members,
+                remove_members=params.remove_members,
+                new_members=params.new_members,
+            )
         if isinstance(lines, str):
             return lines
         if lines[0] == "nothing changed":

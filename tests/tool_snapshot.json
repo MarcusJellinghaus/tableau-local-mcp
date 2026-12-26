@@ -2323,6 +2323,16 @@
               },
               "type": "array"
             },
+            "new_top_by_field": {
+              "type": "string"
+            },
+            "new_top_direction": {
+              "type": "string"
+            },
+            "new_top_n": {
+              "minimum": 1,
+              "type": "integer"
+            },
             "remove_members": {
               "items": {
                 "type": "string"
