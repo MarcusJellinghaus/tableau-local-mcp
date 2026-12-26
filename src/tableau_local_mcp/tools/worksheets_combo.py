@@ -19,6 +19,7 @@ from tableau_local_mcp.worksheet_xml import (
 from tableau_local_mcp.xml_helpers import (
     _WORKBOOK_ORDER,
     _build_shelf,
+    _check_sheet_name,
     _find_datasource,
     _insert_in_order,
     _resolve_field_full,
@@ -101,9 +102,10 @@ async def tableau_create_combo_chart(params: CreateComboChartInput) -> str:
         ds, _ = _find_datasource(tree, params.datasource_name)
         ds_name = ds.get("name", "")
 
-        existing_names = [w.get("name", "") for w in root.findall(".//worksheet")]
-        if params.worksheet_name in existing_names:
-            return f"Error: Worksheet '{params.worksheet_name}' already exists."
+        try:
+            name = _check_sheet_name(root, params.worksheet_name)
+        except ValueError as e:
+            return f"Error: {e}"
 
         dims: list[dict[str, Any]] = []
         for dim in params.dimensions:
@@ -136,7 +138,7 @@ async def tableau_create_combo_chart(params: CreateComboChartInput) -> str:
             "worksheet",
             nsmap={"user": "http://www.tableausoftware.com/xml/user"},
         )
-        ws.set("name", params.worksheet_name)
+        ws.set("name", name)
         table = etree.SubElement(ws, "table")
         view = etree.SubElement(table, "view")
         _add_dependencies(view, ds, [*dims, m1, m2])
@@ -171,11 +173,11 @@ async def tableau_create_combo_chart(params: CreateComboChartInput) -> str:
         )
 
         etree.SubElement(ws, "simple-id").set("uuid", _new_uuid())
-        _worksheet_window(root, params.worksheet_name, hidden=False)
+        _worksheet_window(root, name, hidden=False)
 
         _store_workbook(params.filepath, tree)
         return (
-            f"Successfully created combo chart '{params.worksheet_name}'.\n\n"
+            f"Successfully created combo chart '{name}'.\n\n"
             f"- **Primary Measure:** {params.measure_1} ({params.measure_1_mark})\n"
             f"- **Secondary Measure:** {params.measure_2} ({params.measure_2_mark})\n"
             f"- **Synchronized:** {params.synchronize_axes}\n\n"

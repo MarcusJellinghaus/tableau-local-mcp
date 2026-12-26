@@ -19,6 +19,7 @@ from tableau_local_mcp.worksheet_xml import (
 from tableau_local_mcp.xml_helpers import (
     _WORKBOOK_ORDER,
     _build_shelf,
+    _check_sheet_name,
     _insert_in_order,
     _resolve_field_full,
 )
@@ -107,10 +108,10 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
         tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
-        # Check worksheet name doesn't already exist
-        existing_names = [w.get("name", "") for w in root.findall(".//worksheet")]
-        if params.worksheet_name in existing_names:
-            return f"Error: Worksheet '{params.worksheet_name}' already exists."
+        try:
+            name = _check_sheet_name(root, params.worksheet_name)
+        except ValueError as e:
+            return f"Error: {e}"
 
         try:
             mark_class = _mark_class(params.mark_type)
@@ -184,7 +185,7 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
         # Build the worksheet XML
         nsmap = {"user": "http://www.tableausoftware.com/xml/user"}
         ws = etree.Element("worksheet", nsmap=nsmap)
-        ws.set("name", params.worksheet_name)
+        ws.set("name", name)
 
         if params.title:
             _set_layout_title(ws, params.title)
@@ -344,7 +345,7 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
         worksheets_parent.append(ws)
 
         # <window> entry
-        _worksheet_window(root, params.worksheet_name, params.hidden)
+        _worksheet_window(root, name, params.hidden)
 
         # Build summary
         shelf_info = []
@@ -365,7 +366,7 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
         # Cache modified tree
         _store_workbook(params.filepath, tree)
         return (
-            f"✅ Created worksheet **{params.worksheet_name}**\n\n"
+            f"✅ Created worksheet **{name}**\n\n"
             f"**Datasource:** {ds_caption}\n"
             f"**Mark type:** {mark_class}\n"
             f"**Shelves:** {'; '.join(shelf_info) if shelf_info else 'empty'}\n"
@@ -408,10 +409,10 @@ async def tableau_duplicate_worksheet(params: DuplicateWorksheetInput) -> str:
         tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
-        # Check new name doesn't exist
-        for ws in root.findall(".//worksheet"):
-            if ws.get("name") == params.new_name:
-                return f"Error: Worksheet '{params.new_name}' already exists."
+        try:
+            name = _check_sheet_name(root, params.new_name)
+        except ValueError as e:
+            return f"Error: {e}"
 
         # Find source worksheet
         source_ws = None
@@ -426,7 +427,7 @@ async def tableau_duplicate_worksheet(params: DuplicateWorksheetInput) -> str:
 
         # The copy goes right after its source and gets its own uuid
         new_ws = copy.deepcopy(source_ws)
-        new_ws.set("name", params.new_name)
+        new_ws.set("name", name)
         ws_sid = new_ws.find("simple-id")
         if ws_sid is not None:
             ws_sid.set("uuid", _new_uuid())
@@ -442,10 +443,10 @@ async def tableau_duplicate_worksheet(params: DuplicateWorksheetInput) -> str:
             None,
         )
         if source_win is None:
-            _worksheet_window(root, params.new_name, params.hidden)
+            _worksheet_window(root, name, params.hidden)
         else:
             new_win = copy.deepcopy(source_win)
-            new_win.set("name", params.new_name)
+            new_win.set("name", name)
             if params.hidden:
                 new_win.set("hidden", "true")
             elif "hidden" in new_win.attrib:
@@ -459,7 +460,7 @@ async def tableau_duplicate_worksheet(params: DuplicateWorksheetInput) -> str:
         _store_workbook(params.filepath, tree)
 
         return (
-            f"✅ Duplicated worksheet **{params.source_worksheet}** → **{params.new_name}**\n\n"
+            f"✅ Duplicated worksheet **{params.source_worksheet}** → **{name}**\n\n"
             f"The new worksheet is an exact copy with all shelves, encodings, and filters.\n"
             f"You can now modify it using other tools.\n\n"
             f"**Important:** Call `tableau_save_workbook` to persist this change."
