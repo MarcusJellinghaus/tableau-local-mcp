@@ -35,9 +35,12 @@ if named is None:                                       # <Amount>, <[Amount]>, 
         info = _resolve_field_full(inner, ds, name(ds));  if info: return f"<{info['qualified_ref']}>"
     return simple_name                                   # may be a Tableau placeholder
 info = _resolve_field_full(part, named, named.get("name", ""))
-if info is not None and not info["explicit"]:           # <[ds].[Amount]>: the same as <Amount>
+is_params = named.get("name") == "Parameters"
+if info is not None and not info["explicit"] and not is_params:   # <[ds].[Amount]>: the same as <Amount>
     return f"<{info['qualified_ref']}>"
-if named.get("name") == "Parameters" or _has_physical_fields(named):
+# Parameters skip that branch: <[Parameters].[Parameter 1]> stays as written, as today
+# (a qualified_ref would add a derivation, e.g. [Parameters].[usr:Parameter 1:qk])
+if is_params or _has_physical_fields(named):
     candidates = [part] + [q.name if chain reading else _escape_name(q.name) for q in _qualifier_readings(part)]
     # part is e.g. "[sum:Amount:qk]": its reading name is plain "Amount" -> "[Amount]"
     if no _match(_known_fields(named), c) for any c: raise ToolFailure(f"Unknown field {part} in datasource '{label}'.")
@@ -75,7 +78,8 @@ The `run.text` of each segment, with every `<…>` replaced by the returned text
 - The set, the `<local-name>` field and the datasource without physical fields are added
   to a local copy of the shared workbook XML in this test file (string replace), so
   the other steps' tests stay unaffected.
-- `<[Parameters].[Parameter 1]>` is accepted.
+- `<[Parameters].[Parameter 1]>` is written exactly as `<[Parameters].[Parameter 1]>`,
+  without a derivation prefix.
 
 Existing tests in `tests/tools/test_tooltips.py` keep passing.
 
