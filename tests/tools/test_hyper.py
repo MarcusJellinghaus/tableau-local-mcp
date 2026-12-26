@@ -30,6 +30,27 @@ EXTERNAL = "'external'"
 ESCAPE = "Unicode escape"
 SAMPLE = Path(__file__).parents[1] / "sample_workbooks" / "basic" / "demo.twbx"
 TABLE = '"Extract"."Extract"'
+A = "Data/Extracts/a.hyper"
+B = "Data/Extracts/b.hyper"
+LABELLED_TWB = """<?xml version='1.0' encoding='utf-8'?>
+<workbook version='18.1'>
+  <datasources>
+    <datasource caption='Orders' name='federated.orders'>
+      <connection class='hyper' dbname='Data\\Extracts\\a.hyper' />
+    </datasource>
+    <datasource caption='People' name='federated.people'>
+      <connection class='hyper' dbname='Data/Extracts/b.hyper' />
+    </datasource>
+  </datasources>
+</workbook>
+"""
+CREDIT_REPLY = (
+    "# Tables in '{name}'\n\n"
+    '## Schema: `"public"`\n\n'
+    '- **"t"** — 1 columns, 50 rows\n\n'
+    "**Total:** 1 table(s)\n\n"
+    "_Use `tableau_describe_hyper_table` to see columns._"
+)
 
 
 @pytest.fixture
@@ -290,3 +311,122 @@ def test_hints_name_query_tool_only_when_enabled(
 
     after = replies()
     assert all("tableau_query_hyper" in reply for reply in after), after
+
+
+def _list(run_tool: Callable[..., str], path: Path) -> str:
+    return run_tool(tableau_list_hyper_tables, HyperFileInput, filepath=str(path))
+
+
+@pytest.mark.parametrize("fixture", ["rich_twbx_path", "credit_limit_hyper"])
+def test_list_one_extract_reply_unchanged(
+    fixture: str, request: pytest.FixtureRequest, run_tool: Callable[..., str]
+) -> None:
+    """With one extract the reply has no file heading, as before several were listed."""
+    path: Path = request.getfixturevalue(fixture)
+    reply = _list(run_tool, path)
+    assert reply == CREDIT_REPLY.format(name=path.name)
+    assert "## Extract:" not in reply
+
+
+def test_list_two_extracts_grouped_by_file(
+    tmp_path: Path,
+    make_hyper: Callable[..., Path],
+    make_twbx: Callable[..., Path],
+    run_tool: Callable[..., str],
+) -> None:
+    orders = make_hyper("a.hyper", "Orders", "Amount", [1, 2, 3])
+    people = make_hyper("b.hyper", "People", "Age", [40, 50])
+    path = make_twbx(
+        tmp_path / "two.twbx",
+        {A: orders.read_bytes(), B: people.read_bytes()},
+        twb=LABELLED_TWB,
+    )
+
+    lines = _list(run_tool, path).splitlines()
+
+    assert lines.index(f"## Extract: '{A}' (Orders)") < lines.index(
+        '- **"Orders"** — 1 columns, 3 rows'
+    )
+    assert lines.index('- **"Orders"** — 1 columns, 3 rows') < lines.index(
+        f"## Extract: '{B}' (People)"
+    )
+    assert lines.index(f"## Extract: '{B}' (People)") < lines.index(
+        '- **"People"** — 1 columns, 2 rows'
+    )
+    assert lines.count('## Schema: `"Extract"`') == 2
+    assert "**Total:** 2 table(s)" in lines
+    assert "_no tables_" not in lines
+
+
+def test_list_extract_without_tables(
+    tmp_path: Path,
+    make_hyper: Callable[..., Path],
+    make_twbx: Callable[..., Path],
+    run_tool: Callable[..., str],
+) -> None:
+    """An empty file says so under its heading; the total counts the other file."""
+    orders = make_hyper("a.hyper", "Orders", "Amount", [1, 2, 3])
+    empty = make_hyper("b.hyper", None)
+    path = make_twbx(
+        tmp_path / "two.twbx",
+        {A: orders.read_bytes(), B: empty.read_bytes()},
+        twb=LABELLED_TWB,
+    )
+
+    lines = _list(run_tool, path).splitlines()
+
+    heading = lines.index(f"## Extract: '{B}' (People)")
+    assert "_no tables_" in lines[heading:]
+    assert "_no tables_" not in lines[:heading]
+    assert "**Total:** 1 table(s)" in lines
+
+
+def test_list_extracts_all_without_tables(
+    tmp_path: Path,
+    make_hyper: Callable[..., Path],
+    make_twbx: Callable[..., Path],
+    run_tool: Callable[..., str],
+) -> None:
+    empty = make_hyper("empty.hyper", None).read_bytes()
+    path = make_twbx(tmp_path / "two.twbx", {A: empty, B: empty})
+
+    assert _list(run_tool, path) == "No tables found in this Hyper file."
+
+
+def test_list_entry_that_is_not_hyper_is_named(
+    tmp_path: Path,
+    make_hyper: Callable[..., Path],
+    make_twbx: Callable[..., Path],
+    run_tool: Callable[..., str],
+) -> None:
+    orders = make_hyper("a.hyper", "Orders", "Amount", [1, 2, 3])
+    path = make_twbx(
+        tmp_path / "two.twbx",
+        {A: orders.read_bytes(), B: b"not a hyper file"},
+        twb=LABELLED_TWB,
+    )
+
+    reply = _list(run_tool, path)
+
+    assert reply.startswith("Error"), reply
+    assert f"'{B}'" in reply, reply
+    assert f"'{A}'" not in reply, reply
+
+
+@pytest.mark.parametrize("twb", ["<workbook", None])
+def test_list_headings_without_workbook_captions(
+    twb: str | None,
+    tmp_path: Path,
+    make_hyper: Callable[..., Path],
+    make_twbx: Callable[..., Path],
+    run_tool: Callable[..., str],
+) -> None:
+    """An unreadable or missing .twb leaves the headings without datasource captions."""
+    orders = make_hyper("a.hyper", "Orders", "Amount", [1, 2, 3]).read_bytes()
+    path = make_twbx(tmp_path / "two.twbx", {A: orders, B: orders}, twb=twb)
+
+    lines = _list(run_tool, path).splitlines()
+
+    assert f"## Extract: '{A}'" in lines, lines
+    assert f"## Extract: '{B}'" in lines, lines
+    assert "**Total:** 2 table(s)" in lines
