@@ -12,6 +12,7 @@ from tableau_local_mcp.xml_helpers import (
     _insert_after_last,
     _insert_in_order,
     _table_style_rule,
+    _zone_kind,
 )
 
 _NS_USER = "http://www.tableausoftware.com/xml/user"
@@ -288,8 +289,9 @@ def _palette_encoding(table: etree._Element, field: str) -> etree._Element:
 def _hide_title(root: etree._Element, ws_name: str) -> None:
     """Drop the title card from the sheet's window and hide the title on dashboards.
 
-    A strip left without cards goes too; every dashboard zone showing the sheet gets
-    ``show-title='false'``.
+    A strip left without cards goes too. Every dashboard zone showing the sheet itself
+    (its name is the sheet and its kind is ``worksheet`` per ``_zone_kind``) gets
+    ``show-title='false'``; filter cards and legends of the sheet keep their own setting.
     """
     win = _worksheet_window(root, ws_name)
     for card in [c for c in win.iter("card") if c.get("type") == "title"]:
@@ -301,7 +303,7 @@ def _hide_title(root: etree._Element, ws_name: str) -> None:
         if len(strip) == 0 and edge is not None:
             edge.remove(strip)
     for zone in root.iter("zone"):
-        if zone.get("name") == ws_name:
+        if zone.get("name") == ws_name and _zone_kind(zone) == "worksheet":
             zone.set("show-title", "false")
 
 
@@ -309,7 +311,9 @@ def _show_title(root: etree._Element, ws_name: str) -> None:
     """Undo ``_hide_title``: the title card back on the window's top edge, zones shown.
 
     The card goes into a new ``<strip size='0'>`` at the end of the top edge, as a new
-    window holds it, only when the window has no title card.
+    window holds it, only when the window has no title card. ``show-title='false'`` is
+    removed only from the zones showing the sheet itself; a filter card or legend whose
+    title is hidden stays hidden.
     """
     win = _worksheet_window(root, ws_name)
     if not any(c.get("type") == "title" for c in win.iter("card")):
@@ -325,5 +329,9 @@ def _show_title(root: etree._Element, ws_name: str) -> None:
             strip.set("size", "0")
             etree.SubElement(strip, "card").set("type", "title")
     for zone in root.iter("zone"):
-        if zone.get("name") == ws_name and zone.get("show-title") == "false":
+        if (
+            zone.get("name") == ws_name
+            and _zone_kind(zone) == "worksheet"
+            and zone.get("show-title") == "false"
+        ):
             del zone.attrib["show-title"]

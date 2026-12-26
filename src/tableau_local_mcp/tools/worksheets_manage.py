@@ -328,8 +328,9 @@ async def tableau_set_worksheet_title(params: SetWorksheetTitleInput) -> str:
 
     The title goes to ``<layout-options><title>``, the worksheet's first child.
     Hiding removes the title card from the sheet's window and sets
-    ``show-title='false'`` on the dashboard zones showing the sheet; setting a title
-    restores both.
+    ``show-title='false'`` on the dashboard zones showing the sheet itself (not its
+    filter cards or legends); setting a title shows the title card and those sheet
+    zones again (filter cards and legends keep their own setting).
 
     Returns:
         Markdown result, or an error message.
