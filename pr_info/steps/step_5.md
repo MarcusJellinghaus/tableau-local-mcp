@@ -25,6 +25,8 @@ No new functions. Uses `_check_dashboard_size`, `_check_zone` and `_edge_notes`.
 - After `_add_zone`: `notes = _edge_notes([zone])`; `notes = ""` when no worksheet is added.
 - The reply inserts `{notes}` before its `**Important:**` line.
 - The tool already has `except ValueError`.
+- After the change, run `check_file_size`. If `dashboards.py` exceeds 600 lines, write one
+  line to `pr_info/.blocked.txt` and stop.
 
 ## ALGORITHM
 
@@ -45,10 +47,11 @@ Error reply: `Error: add_ws_w is -5; it must be 1 to 100000.`
 
 `tests/tools/test_dashboard_bounds.py` (fixture `dashboard_workbook`):
 
-- `new_width=-1` → error naming `new_width`; `new_height=0` → error naming `new_height`;
-  `new_width=2147483648` → error. The workbook is unchanged after each.
+- `new_width=-1` → error naming `new_width`; `new_width=0` → error naming `new_width`;
+  `new_height=0` → error naming `new_height`; `new_width=2147483648` → error. The workbook
+  is unchanged after each.
 - `add_worksheet="Sheet 1"` with `add_ws_w=-5` → `Error: add_ws_w is -5; it must be 1 to 100000.`;
-  `add_ws_x=-1` and `add_ws_h=100001` → errors naming them.
+  `add_ws_w=0`, `add_ws_x=-1` and `add_ws_h=100001` → errors naming them.
 - Limits: `new_width=1, new_height=2147483647` succeeds; `add_ws_x=0, add_ws_y=0,
   add_ws_w=1, add_ws_h=1` succeeds.
 - Edge note: `add_ws_x=10000` (default `add_ws_w` 100000) → the reply contains

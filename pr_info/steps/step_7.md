@@ -43,6 +43,8 @@ form shown.
 ## HOW
 
 - `tests/tool_snapshot.json` strips descriptions, so it doesn't change.
+- After the change, run `check_file_size`. If `dashboards.py` exceeds 600 lines, write one
+  line to `pr_info/.blocked.txt` and stop.
 - Run `tests/test_mcp_client.py::test_tool_list_size_budget`. If it fails, measure the size
   with a scratch probe that calls `_tool_list_size` as the test does, and set
   `TOOL_LIST_LIMIT` to the measured size plus 5%, rounded up to a hundred, as its comment

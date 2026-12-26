@@ -14,8 +14,8 @@
 
 ## WHAT
 
-No new functions. Uses `_check_dashboard_size`, `_check_zone` and `_edge_notes` from
-step 1.
+No new functions. Uses `_check_zone` and `_edge_notes` from step 1 and
+`_check_dashboard_size` from step 3.
 
 ## HOW
 

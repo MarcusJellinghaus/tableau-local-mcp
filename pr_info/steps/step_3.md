@@ -4,17 +4,27 @@
 
 > Read `pr_info/steps/summary.md`, then implement `pr_info/steps/step_3.md`: make
 > `tableau_set_dashboard_size` check the given fixed width and height and the given range
-> bounds with `_check_dashboard_size`. Write the tests in
+> bounds with a new `_check_dashboard_size` in `dashboard_xml.py`. Write the tests in
 > `tests/tools/test_dashboard_bounds.py` first, then the code. One commit.
 
 ## WHERE
 
+- `src/tableau_local_mcp/dashboard_xml.py`: `_DASHBOARD_SIZE_MAX` and
+  `_check_dashboard_size`, next to `_check_zone`
 - `src/tableau_local_mcp/tools/dashboard_layout.py`: `tableau_set_dashboard_size`
 - `tests/tools/test_dashboard_bounds.py`
 
 ## WHAT
 
-No new functions. Uses `_check_dashboard_size(name, value)` from step 1.
+```python
+_DASHBOARD_SIZE_MAX = 2_147_483_647
+
+
+def _check_dashboard_size(name: str, value: int) -> None:
+    """Raises ValueError: "<name> is <value>; it must be 1 to 2147483647." """
+```
+
+Its first caller is `tableau_set_dashboard_size`; steps 4 and 5 reuse it.
 
 ## HOW
 
@@ -46,9 +56,11 @@ Error reply: `Error: width is -1; it must be 1 to 2147483647.`
 
 `tests/tools/test_dashboard_bounds.py`:
 
-- Fixed `width=-1, height=-2` → error naming `width`; `height=0` → error naming `height`;
-  `width=2147483648` → error. The workbook is unchanged after each.
-- Range `min_width=-10, max_width=-5` → error naming `min_width`; `max_height=0` → error
+- Fixed `width=-1, height=-2` → error naming `width`; `width=0` → error naming `width`;
+  `height=0` → error naming `height`; `width=2147483648` → error. The workbook is
+  unchanged after each.
+- Range `min_width=-10, max_width=-5` → error naming `min_width`; `min_width=0` → error
+  naming `min_width`; `max_width=0` → error naming `max_width`; `max_height=0` → error
   naming `max_height`.
 - Limits: fixed `width=1, height=2147483647` and range `min_width=1, max_width=2147483647`
   succeed, with those values written to `<size>`.

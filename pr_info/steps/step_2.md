@@ -51,6 +51,7 @@ Reply as today, plus the note line when the zone reaches over an edge.
 - Only `x`: on the dashboard of `dashboard_workbook`, move the worksheet zone (`w` 100000 in
   the file) with only `x=1000` → success, and the reply contains
   `right edge (x + w = 101000 > 100000)`.
-- Only `y` on the same zone → the reply contains `bottom edge`.
+- Only `y=10000` on the same zone (`h` 94000 in the file) → the reply contains
+  `bottom edge (y + h = 104000 > 100000)`.
 
 Slow or integration tests: none.

@@ -68,7 +68,8 @@ arguments if mypy refuses the starred generators.
   child's computed `x` is 140000 → error naming `layout_tree.children[1]: computed x`.
 - The workbook is unchanged after each error (compare `etree.tostring` before and after, as
   `test_invalid_node_is_an_error` does).
-- Limits: root `x=0, y=0, w=1, h=1` with no children succeeds.
+- Limits: root `x=0, y=0, w=1, h=1` with no children succeeds; root `x=100000, y=100000,
+  w=100000, h=100000` with no children succeeds.
 - Edge note: a `blank` child with `x=50000` in a root that keeps the default `w` →
   the reply contains `right edge`; with `y=50000` → `bottom edge`.
 - The existing tests still pass unchanged.

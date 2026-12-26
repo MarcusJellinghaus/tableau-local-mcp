@@ -15,11 +15,12 @@ report success. After this change:
 
 ## Design
 
-Three small helpers in `dashboard_xml.py`, called by each tool where it uses a value:
+Three small helpers in `dashboard_xml.py`, called by each tool where it uses a value
+(`_check_zone` and `_edge_notes` come with step 1, `_check_dashboard_size` with step 3):
 
 | Helper | What it does |
 |---|---|
-| `_check_dashboard_size(name, value) -> int` | Raises `ValueError("<name> is <value>; it must be 1 to 2147483647.")` outside the range. |
+| `_check_dashboard_size(name, value) -> None` | Raises `ValueError("<name> is <value>; it must be 1 to 2147483647.")` outside the range. |
 | `_check_zone(x, y, w, h, prefix="") -> None` | Checks each value that isn't `None`: `x`, `y` 0–100000, `w`, `h` 1–100000. The message names the value `prefix + letter`, so the caller gets its own parameter name: `""` → `w`, `"add_ws_"` → `add_ws_w`, `"worksheets[1]."` → `worksheets[1].w`. |
 | `_edge_notes(zones) -> str` | Reads `x`/`y`/`w`/`h` from written `<zone>` elements; one line per zone over the edge, e.g. `Zone 7 reaches over the right edge (x + w = 150000 > 100000).`, followed by a blank line; `""` when none. |
 
@@ -73,9 +74,9 @@ Created:
 
 ## Steps
 
-1. Helpers, used by the zone tools: object, filter, container
+1. Zone helpers, used by the zone tools: object, filter, container
 2. `tableau_set_dashboard_layout`
-3. `tableau_set_dashboard_size`
+3. Size helper, used by `tableau_set_dashboard_size`
 4. `tableau_create_dashboard`
 5. `tableau_modify_dashboard`
 6. `tableau_build_layout_tree`

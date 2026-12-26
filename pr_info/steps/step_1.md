@@ -3,7 +3,7 @@
 ## LLM prompt
 
 > Read `pr_info/steps/summary.md`, then implement `pr_info/steps/step_1.md`: add
-> `_check_dashboard_size`, `_check_zone` and `_edge_notes` to `dashboard_xml.py` and use the
+> `_check_zone` and `_edge_notes` to `dashboard_xml.py` and use the
 > zone check and the edge note in `tableau_add_dashboard_object`,
 > `tableau_add_dashboard_filter` and `tableau_add_dashboard_container`. Write the tests in
 > `tests/tools/test_dashboard_bounds.py` first, then the code. One commit.
@@ -20,11 +20,6 @@
 
 ```python
 _ZONE_MAX = 100_000
-_DASHBOARD_SIZE_MAX = 2_147_483_647
-
-
-def _check_dashboard_size(name: str, value: int) -> int:
-    """Raises ValueError: "<name> is <value>; it must be 1 to 2147483647." Returns value."""
 
 
 def _check_zone(
@@ -37,8 +32,8 @@ def _edge_notes(zones: Iterable[etree._Element]) -> str:
     """Return one line per zone whose x + w or y + h is above 100000, plus "\n\n"; or ""."""
 ```
 
-`_check_dashboard_size` gets its first caller in step 3; it is added here so all range
-checks land together. Its test cases come with step 3.
+`_check_dashboard_size` and `_DASHBOARD_SIZE_MAX` come with step 3, together with their
+first caller and their tests.
 
 ## HOW
 
@@ -84,9 +79,10 @@ conftest files):
   unchanged.
 - At the limits: `x=0, y=0, w=1, h=1` and `x=100000, y=100000, w=100000, h=100000` succeed,
   with the values written to the new zone.
-- Edge note: object with `x=50000` (default `w` 100000) → the reply contains
-  `reaches over the right edge (x + w = 150000 > 100000)`. Object with `y=95000, h=10000`
-  → `bottom edge (y + h = 105000 > 100000)`. Default values → no `reaches over` in the
+- Edge note, parametrized over `ZONE_TOOLS`, so the `{notes}` insertion of every zone tool
+  is covered: `x=50000, w=60000` → the reply contains
+  `reaches over the right edge (x + w = 110000 > 100000)`; `y=95000, h=10000` →
+  `bottom edge (y + h = 105000 > 100000)`. Default values → no `reaches over` in the
   reply.
 
 Slow or integration tests: none.
