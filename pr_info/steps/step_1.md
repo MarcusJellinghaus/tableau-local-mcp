@@ -22,8 +22,10 @@ def _apply_hidden_titles(root: etree._Element, zones: Iterable[etree._Element]) 
     """Set show-title='false' on the zones that show a sheet whose title is hidden."""
 ```
 
-Docstring says: a title counts as hidden when the sheet's worksheet window exists and has no
-title card, which is how `_hide_title` stores it; only zones of the sheet itself
+Docstring says: a title counts as hidden when the sheet's worksheet window exists, has a
+`<cards>` element and no title card in it, which is how `_hide_title` stores it and the only
+state `_show_title` can undo; a window without `<cards>` does not count as hidden. Only zones
+of the sheet itself
 (`_zone_kind(zone) == "worksheet"`) change; filter cards and legends keep their setting.
 
 ## HOW
@@ -46,7 +48,8 @@ for zone in zones:
     name = zone.get("name")
     if not name or _zone_kind(zone) != "worksheet": continue
     win = first ./windows/window with get("class") == "worksheet" and get("name") == name
-    if win is not None and no card in win.iter("card") has type "title":
+    cards = win.find("cards") if win is not None else None
+    if cards is not None and no card in cards.iter("card") has type "title":
         zone.set("show-title", "false")
 ```
 
@@ -72,5 +75,9 @@ of the title, dashboard and layout tools). Use the fixtures `dashboard_workbook`
 - `tableau_duplicate_worksheet` of hidden Sheet 1 → "Copy", placed by `tableau_create_dashboard`:
   the Copy zone has `show-title="false"`.
 - A sheet named `Bob's` created, hidden and placed: its zone has `show-title="false"`.
+- Sheet 1's window with its `<cards>` element removed by hand: placed by
+  `tableau_create_dashboard`, its zone has no `show-title`; after `tableau_set_worksheet_title`
+  with `hide_title=False` (`title_text="Back"`, which works before and after step 2), placing it
+  again by `tableau_create_dashboard` also gives a zone without `show-title`.
 
 Slow or integration tests: none.

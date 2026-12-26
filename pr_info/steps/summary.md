@@ -14,7 +14,8 @@ workbook unchanged (the tools already edit a copy that is stored only on success
 ## Architectural / design changes
 
 1. **Hidden title is read where hiding writes it.** `_hide_title` stores "hidden" as a worksheet
-   window without a title card. A new helper `_apply_hidden_titles(root, zones)` in
+   window whose `<cards>` hold no title card (a window without `<cards>` is not hidden: `_show_title`
+   could not undo it). A new helper `_apply_hidden_titles(root, zones)` in
    `worksheet_xml.py` (next to `_hide_title` / `_show_title`) reads exactly that and sets
    `show-title="false"` on the given zones that show a hidden sheet itself (`_zone_kind ==
    "worksheet"`, so filter cards and legends are skipped). The window is found by class and name
