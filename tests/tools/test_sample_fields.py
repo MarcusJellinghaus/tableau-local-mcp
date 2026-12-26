@@ -381,3 +381,35 @@ def test_name_with_bracket_gets_one_dependency_column(
     assert (column["role"], column["type"]) == ("measure", "quantitative")
     assert schema_errors(path) == []
     assert _connection(path) == before
+
+
+def _windows(path: Path) -> list[etree._Element]:
+    return _root(path).findall("windows/window[@class='worksheet']")
+
+
+@pytest.mark.parametrize("hidden", [True, False])
+def test_duplicate_worksheet_window_is_not_maximized(
+    sample: Callable[..., Path], run_tool: Run, schema_errors: Errors, hidden: bool
+) -> None:
+    path = sample()
+    source = next(w for w in _windows(path) if w.get("name") == "Sheet 1")
+    assert source.get("maximized") == "true"
+
+    _ok(
+        run_tool(
+            worksheets_create.tableau_duplicate_worksheet,
+            worksheets_create.DuplicateWorksheetInput,
+            filepath=str(path),
+            source_worksheet="Sheet 1",
+            new_name="Copy",
+            hidden=hidden,
+        )
+    )
+
+    windows = _windows(path)
+    maximized = [w.get("name") for w in windows if w.get("maximized") == "true"]
+    assert maximized == ["Sheet 1"]
+    copy_win = next(w for w in windows if w.get("name") == "Copy")
+    assert "maximized" not in copy_win.attrib
+    assert (copy_win.get("hidden") == "true") is hidden
+    assert schema_errors(path) == []

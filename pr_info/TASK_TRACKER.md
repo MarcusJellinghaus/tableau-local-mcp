@@ -37,9 +37,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 3: The window of a duplicated worksheet is not maximized — [step_3.md](./steps/step_3.md)
 
-- [ ] Implementation (tests + production code): `tableau_duplicate_worksheet` drops `maximized` from the copied window
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (tests + production code): `tableau_duplicate_worksheet` drops `maximized` from the copied window
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ## Pull Request
 
