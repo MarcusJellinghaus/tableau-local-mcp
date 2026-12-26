@@ -13,7 +13,7 @@ from compact_workbook import build_compact_workbook
 from pydantic import BaseModel
 
 from tableau_local_mcp.models_common import DatasourceSelector
-from tableau_local_mcp.tools import workbook
+from tableau_local_mcp.tools import calc_fields, workbook
 
 Tool = Callable[[Any], Coroutine[Any, Any, str]]
 
@@ -24,6 +24,12 @@ BUDGETS: dict[str, tuple[Tool, type[BaseModel], dict[str, Any], int]] = {
         DatasourceSelector,
         {},
         4_500,
+    ),
+    "tableau_list_calculated_fields": (
+        calc_fields.tableau_list_calculated_fields,
+        DatasourceSelector,
+        {},
+        550,
     ),
 }
 

@@ -52,7 +52,7 @@ This MCP Server provides an extensive set of 81 tools, plus `tableau_query_hyper
 - `tableau_list_tooltips`: Extract and display tooltip configurations for all worksheets.
 
 ### Calculated Fields & Parameters
-- `tableau_list_calculated_fields`: List all calculated fields and their formulas in a datasource.
+- `tableau_list_calculated_fields`: List the names of a datasource's calculated fields, bins and groups; with `name`, the internal name, type and full formula of each match.
 - `tableau_add_calculated_field`: Add a new calculated field to a datasource in a Tableau workbook.
 - `tableau_modify_calculated_field`: Change the formula of an existing calculated field; its name, settings and uses stay.
 - `tableau_remove_calculated_field`: Remove a calculated field from a datasource.

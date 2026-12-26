@@ -269,9 +269,12 @@ def test_datasource_without_physical_fields_writes_unknown_references_with_warni
     )
 
 
-def _listed(run_tool: Run, path: Path) -> str:
+def _listed(run_tool: Run, path: Path, name: str) -> str:
     return run_tool(
-        cf.tableau_list_calculated_fields, DatasourceSelector, filepath=str(path)
+        cf.tableau_list_calculated_fields,
+        DatasourceSelector,
+        filepath=str(path),
+        name=name,
     )
 
 
@@ -289,8 +292,11 @@ def test_listed_formula_uses_captions_and_works_as_input(
     )
 
     shown = 'IF [Amount incl. VAT] > 1000 THEN "large" ELSE "small" END'
-    listed = _listed(run_tool, path)
-    assert f"### Large order\n- **Type:** string\n- **Formula:** `{shown}`" in listed
+    listed = _listed(run_tool, path, "Large order")
+    assert listed.splitlines()[1:] == [
+        "Large order: internal [Calculation_Large_order], string",
+        f"formula: {shown}",
+    ], listed
 
     _add(run_tool, path, "Large order again", shown, datatype="string")
     assert _formula(path, "Large order again") == _formula(path, "Large order")
@@ -310,9 +316,9 @@ def test_listed_bin_formula_uses_the_caption(
     )
     assert _formula(path, "Amount incl. VAT (bin)") == "[Calculation_Amount_incl__VAT]"
 
-    listed = _listed(run_tool, path)
-    assert (
-        "### Amount incl. VAT (bin)\n- **Type:** integer\n"
-        "- **Formula:** `[Amount incl. VAT]`"
-    ) in listed
+    listed = _listed(run_tool, path, "(bin)")
+    assert listed.splitlines()[1:] == [
+        "Amount incl. VAT (bin): internal [Amount incl. VAT (bin)], integer, "
+        "bin of Amount incl. VAT, size 100"
+    ], listed
     assert "[Calculation_Amount_incl__VAT]" not in listed
