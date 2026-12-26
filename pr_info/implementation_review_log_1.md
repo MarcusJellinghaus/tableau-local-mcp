@@ -31,3 +31,29 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-26
+
+**Findings**:
+
+tests/tools/test_set_modify.py:254 — low — The test puts `"Error: "` back in front of the `ToolFailure` message so it can keep comparing against the old `Error: …` reply strings. The expected values describe a reply format that no longer exists. Compare `str(info.value)` against the message without the prefix.
+tests/tools/test_set_modify_top_n.py:207 — low — Same `f"Error: {info.value}"` workaround as in `test_set_modify.py`: the expected strings still carry the removed `Error:` prefix.
+tests/tools/test_sets.py:243 — low — An `assert not reply.startswith("Error")` check is still there. The issue says these checks become pointless and go. The same check remains at `tests/tools/test_sample_field_lookups.py:65`, `tests/tools/test_titles_and_texts.py:192`, `tests/tools/test_sample_fields.py:68` and `tests/tools/test_sheet_thumbnails.py:222`.
+src/tableau_local_mcp/tools/hyper.py:141 — low — A `HyperException` raised by `_get_hyper_process()` (Hyper fails to start) goes through `_hyper_failure` and reads "Hyper could not read '<file>'", which wrongly blames the file. The same applies at `hyper.py:330` and at `hyper.py:483`, where `opened` is still False.
+
+**Decisions**:
+
+tasks
+
+- In tests/tools/test_set_modify.py (~line 254), drop the `f"Error: {info.value}"` wrapping. Compare `str(info.value)` against the expected messages with the `Error: ` prefix removed.
+- In tests/tools/test_set_modify_top_n.py (~line 207), make the same fix: compare `str(info.value)` directly and remove the `Error: ` prefix from the expected strings.
+- Remove the leftover `assert not reply.startswith("Error")` checks from tests/tools/test_sets.py:243, tests/tools/test_sample_field_lookups.py:65, tests/tools/test_titles_and_texts.py:192, tests/tools/test_sample_fields.py:68 and tests/tools/test_sheet_thumbnails.py:222.
+- In src/tableau_local_mcp/tools/hyper.py (~lines 141, 330 and 483), a `HyperException` raised while starting Hyper (`_get_hyper_process()`, or any failure while `opened` is still False because the process is not up) should produce a ToolFailure saying Hyper failed to start, not "Hyper could not read '<file>'". Keep the "could not read" wording for failures to open or attach the file. Add a test for the start-failure message.
+
+**Changes**:
+
+applied
+applied
+applied
+applied
+applied
