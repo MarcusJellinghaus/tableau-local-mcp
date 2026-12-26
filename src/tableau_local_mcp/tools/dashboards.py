@@ -9,6 +9,7 @@ from tableau_local_mcp.action_xml import (
     _rename_dashboard_refs,
 )
 from tableau_local_mcp.app import mcp
+from tableau_local_mcp.dashboard_layout_xml import _format_zone_block, _read_dashboard
 from tableau_local_mcp.dashboard_xml import (
     _add_viewpoint,
     _add_zone,
@@ -18,9 +19,7 @@ from tableau_local_mcp.dashboard_xml import (
     _dashboard_zones,
     _edge_notes,
     _find_dashboard,
-    _format_zone_block,
     _has_title_zone,
-    _read_dashboard,
     _set_fixed_size,
     _set_layout_title,
 )

@@ -9,6 +9,7 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
+from tableau_local_mcp.dashboard_layout_xml import _format_zone_block, _read_dashboard
 from tableau_local_mcp.dashboard_xml import (
     _add_formatted_text,
     _add_viewpoint,
@@ -17,10 +18,8 @@ from tableau_local_mcp.dashboard_xml import (
     _dashboard_zones,
     _edge_notes,
     _find_dashboard,
-    _format_zone_block,
     _has_text,
     _quick_filter_param,
-    _read_dashboard,
 )
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook

@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from tableau_local_mcp.action_describe import _describe_action
 from tableau_local_mcp.action_xml import _workbook_actions
 from tableau_local_mcp.app import mcp
-from tableau_local_mcp.dashboard_xml import (
+from tableau_local_mcp.dashboard_layout_xml import (
     _format_dashboard_overview,
     _format_zone_block,
     _read_dashboard,
