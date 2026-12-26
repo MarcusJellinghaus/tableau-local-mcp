@@ -58,7 +58,7 @@ Add one bullet under "## Limits", next to the "Version" bullet:
 ## HOW
 
 - The test runs the tool through the `run_tool` fixture (`tests/conftest.py`), like the other tests in the file.
-- `_parse_workbook` caches the tree that the tool then edits in place. So serialize the manifest to bytes **before** running the tool.
+- The tool does not edit the cached `_parse_workbook` tree in place: it edits a deep copy from `_parse_workbook_for_edit` and then replaces the cached tree with it via `_store_workbook`. After the run, `_root(path)` returns that new tree. So serialize the manifest to bytes **before** running the tool: that snapshot is the "before" state, and comparing bytes works across the two tree objects.
 
 ## ALGORITHM (test)
 
