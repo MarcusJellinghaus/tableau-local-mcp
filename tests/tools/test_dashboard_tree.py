@@ -196,6 +196,89 @@ def test_invalid_node_is_an_error(
     )
 
 
+def _workbook_bytes(path: Path) -> bytes:
+    return etree.tostring(state.context.workbooks[_check_path(str(path))])
+
+
+@pytest.mark.parametrize(
+    ("layout", "message"),
+    [
+        (
+            {"type": "vert", "x": -5, "w": -7},
+            "Error: layout_tree.x is -5; it must be 0 to 100000.",
+        ),
+        (
+            {"type": "vert", "children": [{"type": "blank", "h": 300000}]},
+            "Error: layout_tree.children[0].h is 300000; it must be 1 to 100000.",
+        ),
+        (
+            {"type": "vert", "children": [{"type": "blank", "w": 0.9}]},
+            "Error: layout_tree.children[0].w is 0; it must be 1 to 100000.",
+        ),
+        (
+            {"type": "vert", "h": 3, "children": [{"type": "blank"}] * 4},
+            "Error: layout_tree.children[0]: computed h is 0; it must be 1 to 100000.",
+        ),
+        (
+            {
+                "type": "horz",
+                "x": 90000,
+                "w": 100000,
+                "children": [{"type": "blank"}, {"type": "blank"}],
+            },
+            "Error: layout_tree.children[1]: computed x is 140000;"
+            " it must be 0 to 100000.",
+        ),
+    ],
+    ids=[
+        "given_root_x",
+        "given_child_h",
+        "given_child_w_truncated",
+        "computed_h",
+        "computed_x",
+    ],
+)
+def test_zone_value_out_of_range_is_an_error(
+    dashboard_workbook: Path,
+    run_tool: Callable[..., str],
+    layout: dict[str, Any],
+    message: str,
+) -> None:
+    before = _workbook_bytes(dashboard_workbook)
+    reply = _build(dashboard_workbook, run_tool, layout)
+    assert reply == message
+    assert _workbook_bytes(dashboard_workbook) == before
+
+
+@pytest.mark.parametrize(
+    "box",
+    [(0, 0, 1, 1), (100000, 100000, 100000, 100000)],
+    ids=["lowest", "highest"],
+)
+def test_zone_value_limits_are_accepted(
+    dashboard_workbook: Path,
+    run_tool: Callable[..., str],
+    box: tuple[int, int, int, int],
+) -> None:
+    layout: dict[str, Any] = {"type": "vert", **dict(zip("xywh", box, strict=True))}
+    reply = _build(dashboard_workbook, run_tool, layout)
+    assert reply.startswith("Successfully"), reply
+    assert _box(_zones(dashboard_workbook)[0]) == tuple(str(v) for v in box)
+
+
+@pytest.mark.parametrize(
+    ("key", "edge"), [("x", "right edge"), ("y", "bottom edge")], ids=["x", "y"]
+)
+def test_zone_over_the_edge_is_noted(
+    dashboard_workbook: Path, run_tool: Callable[..., str], key: str, edge: str
+) -> None:
+    layout = {"type": "vert", "children": [{"type": "blank", key: 50000}]}
+    reply = _build(dashboard_workbook, run_tool, layout)
+    assert reply.startswith("Successfully"), reply
+    assert edge in reply
+    assert reply.index(edge) < reply.index("**Important:**")
+
+
 def test_second_worksheet_gets_a_viewpoint(
     dashboard_workbook: Path, run_tool: Callable[..., str]
 ) -> None:

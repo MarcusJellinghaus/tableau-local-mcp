@@ -11,7 +11,9 @@ from tableau_local_mcp.dashboard_xml import (
     _add_formatted_text,
     _add_viewpoint,
     _add_zone,
+    _check_zone,
     _dashboard_zones,
+    _edge_notes,
     _find_dashboard,
     _quick_filter_param,
 )
@@ -69,16 +71,34 @@ def _build_zone(
     root: etree._Element,
     dashboard_name: str,
     box: tuple[int, int, int, int],
+    path: str,
 ) -> None:
     """Add the zone for node and its children inside box (x, y, w, h); given x/y/w/h win.
 
+    ``path`` names the node in error messages (``layout_tree.children[1]``). Given
+    values are checked after ``int()``; values taken from box are reported as
+    ``computed``.
+
     Raises:
-        ValueError: For a node that isn't a dict, an unknown type, an unknown worksheet,
-            or a filter without worksheet/field or without a matching worksheet filter.
+        ValueError: For a node that isn't a dict, an x/y/w/h outside its range, an
+            unknown type, an unknown worksheet, or a filter without worksheet/field or
+            without a matching worksheet filter.
     """
     if not isinstance(node, dict):
         raise ValueError(f"Each layout node must be a dict, got {node!r}.")
-    x, y, w, h = (int(node.get(k, d)) for k, d in zip("xywh", box, strict=True))
+    given = {k: int(node[k]) for k in "xywh" if k in node}
+    x, y, w, h = (given.get(k, d) for k, d in zip("xywh", box, strict=True))
+    computed = {k: v for k, v in zip("xywh", box, strict=True) if k not in given}
+    _check_zone(
+        given.get("x"), given.get("y"), given.get("w"), given.get("h"), f"{path}."
+    )
+    _check_zone(
+        computed.get("x"),
+        computed.get("y"),
+        computed.get("w"),
+        computed.get("h"),
+        f"{path}: computed ",
+    )
     kind = node.get("type", "vert")
     if kind in ("vert", "horz"):
         zone = _add_zone(
@@ -94,7 +114,9 @@ def _build_zone(
                 if kind == "vert"
                 else (x + i * w // n, y, w // n, h)
             )
-            _build_zone(kid, zone, zones, root, dashboard_name, kid_box)
+            _build_zone(
+                kid, zone, zones, root, dashboard_name, kid_box, f"{path}.children[{i}]"
+            )
     elif kind == "worksheet":
         name = _tree_worksheet(root, node.get("name")).get("name", "")
         _add_zone(parent, zones, x, y, w, h, {"name": name})
@@ -149,12 +171,20 @@ async def tableau_build_layout_tree(params: BuildLayoutTreeInput) -> str:
             dash.remove(old_zones)
         zones = _dashboard_zones(dash)
         _build_zone(
-            params.layout_tree, zones, zones, root, params.dashboard_name, _ROOT_BOX
+            params.layout_tree,
+            zones,
+            zones,
+            root,
+            params.dashboard_name,
+            _ROOT_BOX,
+            "layout_tree",
         )
+        notes = _edge_notes(zones.iter("zone"))
 
         _store_workbook(params.filepath, tree)
         return (
             f"Successfully built layout tree for dashboard '{params.dashboard_name}'.\n\n"
+            f"{notes}"
             f"**Important:** Call `tableau_save_workbook` to persist."
         )
     except ValueError as e:

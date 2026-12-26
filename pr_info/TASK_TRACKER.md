@@ -55,9 +55,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 6: `tableau_build_layout_tree` checks given and computed values — [step_6.md](./steps/step_6.md)
 
-- [ ] Implementation: `_build_zone` gets the node path; check given and computed `x`/`y`/`w`/`h`; edge notes in the reply; tests in `tests/tools/test_dashboard_tree.py`
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation: `_build_zone` gets the node path; check given and computed `x`/`y`/`w`/`h`; edge notes in the reply; tests in `tests/tools/test_dashboard_tree.py`
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 7: Parameter descriptions give the ranges — [step_7.md](./steps/step_7.md)
 
