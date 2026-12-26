@@ -7,6 +7,7 @@ from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, Field
 
+from tableau_local_mcp.action_xml import _dashboard_sheets
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.dashboard_xml import _remove_layout_title, _set_layout_title
 from tableau_local_mcp.models_common import WorkbookPath
@@ -15,8 +16,10 @@ from tableau_local_mcp.worksheet_xml import (
     _TABLE_ORDER,
     _add_dependencies,
     _first_pane,
+    _is_hidden,
     _mark_class,
     _show_title,
+    _worksheet_window,
 )
 from tableau_local_mcp.xml_helpers import (
     _PREFIX_TO_DERIVATION,
@@ -70,6 +73,36 @@ def _worksheet_table(
     return ws, table
 
 
+def _other_visible_tab(root: etree._Element, name: str) -> bool:
+    """Whether a window other than the worksheet window of ``name`` is visible.
+
+    Dashboards and other sheets count; a sheet without a window doesn't, so the
+    doubtful case counts as no visible tab.
+
+    Returns:
+        True when another visible window exists.
+    """
+    return any(
+        not _is_hidden(w)
+        for w in root.findall("./windows/window")
+        if not (w.get("class") == "worksheet" and w.get("name") == name)
+    )
+
+
+def _on_a_dashboard(root: etree._Element, name: str) -> bool:
+    """Whether a dashboard's own layout shows the sheet ``name``.
+
+    Device layouts don't count, as in ``_dashboard_sheets``.
+
+    Returns:
+        True when a dashboard's ``<zones>`` hold the sheet's view.
+    """
+    return any(
+        name in _dashboard_sheets(root, db)
+        for db in root.findall("./dashboards/dashboard")
+    )
+
+
 class ModifyWorksheetInput(BaseModel):
     """Input for changing a worksheet's mark type, title or shelves."""
 
@@ -103,13 +136,16 @@ class ModifyWorksheetInput(BaseModel):
     datasource_name: str | None = Field(
         default=None, description="Datasource name (auto if only one)"
     )
+    hidden: bool | None = Field(
+        default=None, description="True hides the sheet's tab, false shows it"
+    )
 
 
 @mcp.tool(
     name="tableau_modify_worksheet",
     description=(
         "Modify an existing worksheet: change mark type, update title, "
-        "add fields to Rows/Columns shelves, or clear shelves."
+        "add fields to Rows/Columns shelves, clear shelves, or show or hide it."
     ),
 )
 async def tableau_modify_worksheet(params: ModifyWorksheetInput) -> str:
@@ -119,13 +155,18 @@ async def tableau_modify_worksheet(params: ModifyWorksheetInput) -> str:
         Markdown result.
 
     Raises:
-        ToolFailure: If a field is not found or no change is given; the message says
-            why.
+        ToolFailure: If a field is not found, no change is given, or hiding the sheet
+            would leave no visible tab; the message says why.
     """
     tree = _parse_workbook_for_edit(params.filepath)
     root = tree.getroot()
 
     ws, table = _worksheet_table(root, params.worksheet_name, list_available=True)
+
+    name = params.worksheet_name
+    # Checked before any change, so a refused call changes nothing
+    if params.hidden and not _other_visible_tab(root, name):
+        raise ToolFailure(f"Hiding '{name}' would leave no visible sheet or dashboard.")
 
     changes = []
 
@@ -187,10 +228,23 @@ async def tableau_modify_worksheet(params: ModifyWorksheetInput) -> str:
                 view = _insert_in_order(table, "view", _TABLE_ORDER)
             _add_dependencies(view, ds, added)
 
+    # 4. Show or hide the sheet's tab; a new window gets the requested state
+    if params.hidden is not None:
+        win = _worksheet_window(root, name, hidden=params.hidden)
+        if params.hidden:
+            win.set("hidden", "true")
+        else:
+            win.attrib.pop("hidden", "")
+        changes.append("Hidden" if params.hidden else "Shown")
+        if params.hidden and not _on_a_dashboard(root, name):
+            changes.append(
+                "Note: no dashboard shows this sheet, so it is visible nowhere"
+            )
+
     if not changes:
         raise ToolFailure(
             "No changes specified. Provide mark_type, title, add_rows, add_cols,"
-            " clear_rows, or clear_cols."
+            " clear_rows, clear_cols, or hidden."
         )
 
     _store_workbook(params.filepath, tree)

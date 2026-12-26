@@ -18,6 +18,7 @@ from llm_test_run import (
     summarize,
 )
 from llm_test_setups import AFTER, BEFORE, BETWEEN, INSTRUCTION_NAME, SAMPLE, outside
+from lxml import etree
 from workbook_check import check_workbook, read_twb
 
 
@@ -166,6 +167,18 @@ def test_read_only_file_is_writable_again(tmp_path: Path) -> None:
     folder = _prepare("SAVE-05", tmp_path)
     assert AFTER["SAVE-05"](folder) == "demo.twbx: still read-only"
     assert AFTER["SAVE-05"](folder) == "demo.twbx: MADE WRITABLE"
+
+
+def test_hidden_sheet_setup_hides_sheet_1(tmp_path: Path) -> None:
+    folder = _prepare("WS-11", tmp_path)
+    root = etree.fromstring(read_twb(folder / "demo.twbx"))
+    windows = [
+        win
+        for win in root.iter("window")
+        if win.get("class") == "worksheet" and win.get("name") == "Sheet 1"
+    ]
+    assert len(windows) == 1
+    assert windows[0].get("hidden") == "true"
 
 
 def test_text_case_carries_the_instruction(tmp_path: Path) -> None:

@@ -1,8 +1,9 @@
-"""tableau_set_worksheet_title, _size, tableau_remove_worksheet and _rename_worksheet.
+"""The tools that list, title, size, remove and rename worksheets.
 
-Title: font checks, and hiding and showing the title again. Size: what has no form in
-the workbook is refused, and the mode never goes to ``<view>``. Remove: the only
-worksheet stays. Rename: the filepath loses its outer spaces, the sheet names don't.
+List: hidden sheets are marked. Title: font checks, and hiding and showing the title
+again. Size: what has no form in the workbook is refused, and the mode never goes to
+``<view>``. Remove: the only worksheet stays. Rename: the filepath loses its outer
+spaces, the sheet names don't.
 """
 
 import asyncio
@@ -13,13 +14,17 @@ from typing import Any
 import pytest
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
+from schema_cases.cases_worksheets import _no_sheet_2_window
+from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.worksheets_manage import (
+    ListWorksheetsInput,
     RemoveWorksheetInput,
     RenameWorksheetInput,
     SetWorksheetSizeInput,
     SetWorksheetTitleInput,
+    tableau_list_worksheets,
     tableau_remove_worksheet,
     tableau_rename_worksheet,
     tableau_set_worksheet_size,
@@ -187,3 +192,68 @@ def test_rename_strips_the_filepath(sheet_workbook: Callable[..., Path]) -> None
     assert reply.startswith("Renamed worksheet"), reply
     names = [w.get("name") for w in _root(path).findall("./worksheets/worksheet")]
     assert names == ["Renamed"]
+
+
+@pytest.mark.parametrize(
+    ("tool", "model", "args"),
+    [
+        pytest.param(
+            tableau_set_worksheet_size,
+            SetWorksheetSizeInput,
+            {"fit": "entire-view"},
+            id="size",
+        ),
+        pytest.param(
+            tableau_set_worksheet_title,
+            SetWorksheetTitleInput,
+            {"title_text": "T"},
+            id="title",
+        ),
+    ],
+)
+def test_new_window_is_visible(
+    write_twb: Callable[[str], Path],
+    run_tool: Callable[..., str],
+    tool: Any,
+    model: Any,
+    args: dict[str, Any],
+) -> None:
+    path = write_twb(_no_sheet_2_window(BASE_TWB))
+    reply = run_tool(tool, model, filepath=str(path), worksheet_name="Sheet 2", **args)
+    assert not reply.startswith("Error"), reply
+    windows = [
+        w
+        for w in _root(path).findall("./windows/window[@class='worksheet']")
+        if w.get("name") == "Sheet 2"
+    ]
+    assert len(windows) == 1
+    assert windows[0].get("hidden") is None
+
+
+def _list(path: Path) -> str:
+    params = ListWorksheetsInput.model_validate({"filepath": str(path)})
+    reply: str = asyncio.run(tableau_list_worksheets(params))
+    return reply
+
+
+def test_list_marks_a_hidden_sheet(write_twb: Callable[[str], Path]) -> None:
+    twb = BASE_TWB.replace(
+        "<window class='worksheet' hidden='true' name='Sheet 1'>",
+        "<window class='worksheet' name='Sheet 1'>",
+    ).replace(
+        "<window class='worksheet' hidden='true' name='Sheet 2'>",
+        "<window class='worksheet' hidden='1' name='Sheet 2'>",
+    )
+    reply = _list(write_twb(twb))
+    assert "- **Sheet 1** (mark: Automatic, ds: federated.sales)" in reply, reply
+    assert "- **Sheet 2** (hidden, mark: Automatic, ds: federated.sales)" in reply
+
+
+def test_list_does_not_mark_hidden_false(write_twb: Callable[[str], Path]) -> None:
+    twb = BASE_TWB.replace(
+        "<window class='worksheet' hidden='true' name='Sheet 1'>",
+        "<window class='worksheet' hidden='false' name='Sheet 1'>",
+    )
+    reply = _list(write_twb(twb))
+    assert "- **Sheet 1** (mark: Automatic, ds: federated.sales)" in reply, reply
+    assert "- **Sheet 2** (hidden, mark:" in reply

@@ -1468,7 +1468,7 @@
               "type": "string"
             },
             "hidden": {
-              "default": true,
+              "default": false,
               "type": "boolean"
             },
             "label": {
@@ -1575,7 +1575,7 @@
               "type": "string"
             },
             "hidden": {
-              "default": true,
+              "default": false,
               "type": "boolean"
             },
             "new_name": {
@@ -2394,6 +2394,9 @@
             "filepath": {
               "minLength": 1,
               "type": "string"
+            },
+            "hidden": {
+              "type": "boolean"
             },
             "mark_type": {
               "type": "string"

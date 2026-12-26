@@ -105,7 +105,7 @@ CASES = [
         {"source_worksheet": "Sheet 1", "new_name": "Copy"},
         xpath=(
             "/workbook/windows/window[@name='Sheet 1']"
-            "/following-sibling::*[1][self::window[@name='Copy'][@hidden='true']]"
+            "/following-sibling::*[1][self::window[@name='Copy'][not(@hidden)]]"
             "/simple-id[@uuid!='{8CE90A70-9CAB-44A5-BB0C-41CD427BD326}']"
         ),
     ),
@@ -156,6 +156,30 @@ CASES = [
                 worksheets_modify.tableau_modify_worksheet,
                 worksheets_modify.ModifyWorksheetInput,
                 {"worksheet_name": "Sheet 1", "add_cols": ["Region"]},
+            ),
+        ),
+    ),
+    Case(
+        "modify_worksheet-show",
+        worksheets_modify.tableau_modify_worksheet,
+        worksheets_modify.ModifyWorksheetInput,
+        {"worksheet_name": "Sheet 2", "hidden": False},
+        xpath="/workbook/windows/window[@class='worksheet'][@name='Sheet 2'][not(@hidden)]",
+    ),
+    Case(
+        "modify_worksheet-hide",
+        worksheets_modify.tableau_modify_worksheet,
+        worksheets_modify.ModifyWorksheetInput,
+        {"worksheet_name": "Sheet 2", "hidden": True},
+        xpath=(
+            "/workbook/windows/window[@class='worksheet'][@name='Sheet 2']"
+            "[@hidden='true']"
+        ),
+        setup=(
+            (
+                worksheets_modify.tableau_modify_worksheet,
+                worksheets_modify.ModifyWorksheetInput,
+                {"worksheet_name": "Sheet 2", "hidden": False},
             ),
         ),
     ),
