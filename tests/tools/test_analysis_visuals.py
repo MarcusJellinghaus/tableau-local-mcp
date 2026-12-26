@@ -225,6 +225,151 @@ def test_two_panes_without_fold_are_separate_axes(
     assert "Dual Axis" not in reply
 
 
+def _analyze(run_tool: Callable[..., str], path: Path, sheet: str) -> list[str]:
+    reply = run_tool(
+        tableau_analyze_visuals,
+        AnalyzeVisualsInput,
+        filepath=str(path),
+        worksheet_name=sheet,
+    )
+    return reply.split("\n")
+
+
+_MV = f"[{_DS}].[Multiple Values]"
+_REGION = f"[{_DS}].[none:Region:nk]"
+
+
+def _mv_twb(rows: str, cols: str, panes: str = "", view: str = "") -> str:
+    return f"""<?xml version='1.0' encoding='utf-8'?>
+<workbook version='18.1'>
+  <datasources>
+    <datasource caption='Orders' name='{_DS}'>
+      <column caption='Sales' datatype='real' name='[Sales]' role='measure' type='quantitative' />
+      <column caption='Profit' datatype='real' name='[Profit]' role='measure' type='quantitative' />
+      <column caption='Region' datatype='string' name='[Region]' role='dimension' type='nominal' />
+    </datasource>
+  </datasources>
+  <worksheets>
+    <worksheet name='MV'>
+      <table>
+        <view>
+          <datasources>
+            <datasource caption='Orders' name='{_DS}' />
+          </datasources>
+          <datasource-dependencies datasource='{_DS}'>
+            <column-instance column='[Sales]' derivation='Sum' name='[sum:Sales:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Profit]' derivation='Sum' name='[sum:Profit:qk]' pivot='key' type='quantitative' />
+            <column-instance column='[Region]' derivation='None' name='[none:Region:nk]' pivot='key' type='nominal' />
+          </datasource-dependencies>
+          {view}
+        </view>
+        {panes}
+        <rows>{rows}</rows>
+        <cols>{cols}</cols>
+      </table>
+    </worksheet>
+  </worksheets>
+</workbook>
+"""
+
+
+_MV_TEXT = f"<panes><pane><encodings><text column='{_MV}' /></encodings></pane></panes>"
+
+
+def test_sample_lists_the_measures_behind_multiple_values(
+    sample: Callable[..., Path], run_tool: Callable[..., str]
+) -> None:
+    lines = _analyze(run_tool, sample(), "Sheet 1")
+
+    shown = [line for line in lines if "[Multiple Values]" in line]
+    assert shown, lines
+    assert all(line.endswith("` (row count, SUM(Amount))") for line in shown), lines
+
+
+def test_measure_names_filter_limits_the_listed_measures(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    measure_filter = (
+        f"<filter class='categorical' column='[{_DS}].[:Measure Names]'>"
+        "<groupfilter function='member' level='[:Measure Names]' "
+        f"member='&quot;[{_DS}].[sum:Sales:qk]&quot;' /></filter>"
+    )
+    path = write_twb(_mv_twb(_REGION, "", panes=_MV_TEXT, view=measure_filter))
+
+    lines = _analyze(run_tool, path, "MV")
+
+    assert f"- **text:** `{_MV}` (SUM(Sales))" in lines, lines
+
+
+@pytest.mark.parametrize(
+    ("rows", "cols", "listed", "plain"),
+    [
+        pytest.param(
+            f"({_REGION} / {_MV})",
+            _REGION,
+            f"**Rows:** `({_REGION} / {_MV})` (SUM(Sales), SUM(Profit))",
+            f"**Columns:** `{_REGION}`",
+            id="rows",
+        ),
+        pytest.param(
+            _REGION,
+            _MV,
+            f"**Columns:** `{_MV}` (SUM(Sales), SUM(Profit))",
+            f"**Rows:** `{_REGION}`",
+            id="cols",
+        ),
+    ],
+)
+def test_shelf_with_multiple_values_lists_the_measures(
+    write_twb: Callable[[str], Path],
+    run_tool: Callable[..., str],
+    rows: str,
+    cols: str,
+    listed: str,
+    plain: str,
+) -> None:
+    lines = _analyze(run_tool, write_twb(_mv_twb(rows, cols)), "MV")
+
+    assert listed in lines, lines
+    assert plain in lines, lines
+
+
+def test_aggregated_calc_is_listed_by_its_caption(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    twb = (
+        _mv_twb(_REGION, "", panes=_MV_TEXT)
+        .replace(
+            "    </datasource>\n",
+            "      <column caption='Margin' datatype='real' name='[Calculation_1]' "
+            "role='measure' type='quantitative'><calculation class='tableau' "
+            "formula='SUM([Profit]) / SUM([Sales])' /></column>\n    </datasource>\n",
+            1,
+        )
+        .replace(
+            "          </datasource-dependencies>",
+            "            <column-instance column='[Calculation_1]' derivation='User' "
+            "name='[usr:Calculation_1:qk]' pivot='key' type='quantitative' />\n"
+            "          </datasource-dependencies>",
+            1,
+        )
+    )
+
+    lines = _analyze(run_tool, write_twb(twb), "MV")
+
+    assert f"- **text:** `{_MV}` (SUM(Sales), SUM(Profit), Margin)" in lines, lines
+
+
+def test_sheet_without_measure_values_lists_no_measures(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    lines = _analyze(run_tool, write_twb(_TWB), "Sheet 1")
+
+    assert f"**Rows:** `{_REGION}`" in lines, lines
+    assert f"**Columns:** `[{_DS}].[sum:Sales:qk]`" in lines, lines
+    assert not any("SUM(" in line for line in lines), lines
+
+
 @pytest.mark.parametrize(
     ("kwargs", "message"),
     [

@@ -102,6 +102,36 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   formula leads back to a field, through calculated fields, bins, groups, sets and other
   datasources; one name table per datasource, visited fields remembered). It reads `<group>`
   children directly, because it sits beside `set_xml` and can't import it
+- `field_reading.py`: the reference reading for `field_uses`: `_chains` (the bracketed
+  chains of a text, raw and percent-decoded; a formula through `_split_formula`, so strings
+  and comments hold none, a broken formula and any other text through `_CHAIN_RE`),
+  `_all_fields` (`_known_fields` plus the sets named like a field, which it leaves out),
+  `_field_names` and `_instance_columns` (the stored names and column instances of the
+  workbook), `_resolve_chain` (a chain to its datasource, stored name and owner: `field`,
+  `set` or `both`, through `_stored_parts`, the column instances, then
+  `_qualifier_readings`) and the place tables `_PLACES` and `_ENCODINGS`
+- `field_uses.py`: where a field, parameter or set is used. `_scan` walks the workbook once
+  and records every reference with
+  its use (`_Use`: role `use`, `describes` or `organised in`; the owning sheet, dashboard,
+  story, action (also one of a datasource), datasource, field, folder or hierarchy; the
+  place from the flat table
+  `_PLACES`, `other: <tag>` for an element not in it). `_measure_values` gives the measures
+  a sheet shows through `[Multiple Values]` (the members of its Measure Names filter, else the
+  quantitative column instances of its datasource dependencies no shelf, encoding, filter or
+  sort uses) and `_instance_label` their readable names (`SUM(Amount)`, `row count` for the
+  table column); the scan records each as one `Measure Values (<derivation>)` use and does
+  not read those members again. It skips connection details (but the
+  parameters of custom SQL), `<relation>`, metadata records, thumbnails, window state, the
+  copies in `<datasource-dependencies>` (but their `<table-calc>`), worksheets nested in a
+  story, captions and the owner's own name. A set action's `target-group` has owner `set`;
+  highlight `field-captions` and `<Caption>` placeholders in a URL action's link are caption
+  references. `_find_uses` filters the scan for one field by datasource, stored name and
+  owner (`_accepted_owners`: a field and a set of the same stored name each take their own
+  owner and the bare name), plus the caption references in any datasource; a reference
+  inside the field's own element is no use of it. `_indirect` adds the indirect uses from
+  the same scan: it follows the formulas, bins, groups and sets that use the field, each
+  once (so a cycle ends), and returns the places outside them that use a reached field,
+  with `direct=False` and `via` the caption of that field
 - `models_common.py`: input models and path types shared by several tools
 - `datasource_info.py`: what a datasource reads from: its real connections, and which connection
   values a reply may show (user name hidden, paths cut to the file name); extract state; number
@@ -117,7 +147,10 @@ Imports run one way: `server` → `tools` → core modules, `hyper_engine` → `
 `xml_helpers`, `action_xml` → `xml_helpers`, `action_describe` → `action_xml`, `worksheet_xml` →
 `xml_helpers`, `set_xml` → `xml_helpers` and `value_keys`, `field_columns` → `xml_helpers`,
 `dashboard_xml`, `dashboard_layout_xml`, `action_xml`, `worksheet_xml` and `field_columns` →
-`xml_order`, `formula_fields` → `xml_helpers` and `formula_text`, `dashboard_xml` and
+`xml_order`, `formula_fields` → `xml_helpers` and `formula_text`, `field_uses` → `field_reading`,
+`action_xml`, `set_xml`, `formula_fields`, `field_refs`, `xml_helpers`, `xml_order` and
+`formula_text`, `field_reading` → `formula_fields`, `field_refs`, `xml_order` and
+`formula_text`, `dashboard_xml` and
 `formula_fields` may import `field_refs`, `field_refs` → `xml_helpers` and `formula_text`,
 `xml_helpers` → `formula_text`.
 Tool modules don't import `server` or each other. No core module imports `server` or `tools`.

@@ -1,29 +1,233 @@
-"""MCP tool that traces where a field is used across a workbook."""
+"""MCP tool that lists where a field, parameter or set is used across a workbook."""
 
-import os
-from urllib.parse import unquote
+import difflib
 
+from lxml import etree
 from mcp.types import ToolAnnotations
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field
 
-from tableau_local_mcp.action_xml import _ACTION_TAGS
 from tableau_local_mcp.app import mcp
+from tableau_local_mcp.field_reading import _all_fields
+from tableau_local_mcp.field_uses import _find_uses, _Use
+from tableau_local_mcp.formula_fields import _PARAMETERS, _Field, _match
+from tableau_local_mcp.formula_text import _escape_name, _unbracket
 from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.set_xml import _sets
 from tableau_local_mcp.workbook_io import _parse_workbook
-from tableau_local_mcp.xml_helpers import _own_columns
-from tableau_local_mcp.xml_order import _SORT_TAGS
+from tableau_local_mcp.xml_helpers import _ds_label
+
+# Kinds whose uses are listed with their places and a count; then the datasource fields
+# that use the target, by name only; then the workbook itself
+_PLACE_KINDS = ("sheet", "dashboard", "story", "datasource", "action")
+_FIELD_KINDS = ("formula", "bin", "group", "set", "parameter", "field")
+
+_PLURALS = {"story": "stories"}
+
+# Places listed before the others of a sheet, which follow in file order
+_SHELVES = ("rows", "columns", "pages")
 
 
 class FieldDependenciesInput(BaseModel):
-    """Input for analyzing field dependencies."""
+    """Input for listing the uses of a field."""
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
     filepath: WorkbookPath
     field_name: str = Field(
         ...,
-        description="Field name to trace dependencies for (e.g., 'Sales', 'Profit Ratio'). Matches against caption or internal name.",
+        description="Field, parameter or set; caption or internal name.",
         min_length=1,
     )
+    datasource_name: str | None = Field(
+        default=None,
+        description="Datasource of the field. If omitted, every datasource that has it.",
+    )
+
+
+def _plural(kind: str, count: int = 2) -> str:
+    """Return a kind in the singular for one, else in the plural.
+
+    Returns:
+        ``sheet``, ``sheets``, ``stories``, ...
+    """
+    if count == 1:
+        return kind
+    return _PLURALS.get(kind, kind + "s")
+
+
+def _datasources(
+    root: etree._Element, datasource_name: str | None
+) -> list[etree._Element]:
+    """Return the top-level datasources to search, Parameters included.
+
+    Returns:
+        Every top-level datasource, or the one ``datasource_name`` names by internal
+        name or caption, ignoring case.
+
+    Raises:
+        ToolFailure: If no datasource has that name.
+    """
+    tops = root.findall("./datasources/datasource")
+    if datasource_name is None:
+        return tops
+    wanted = datasource_name.lower()
+    kept = [
+        ds
+        for ds in tops
+        if wanted in (ds.get("name", "").lower(), ds.get("caption", "").lower())
+    ]
+    if not kept:
+        names = ", ".join(_ds_label(ds) for ds in tops)
+        raise ToolFailure(
+            f"Datasource '{datasource_name}' not found. Available: {names}"
+        )
+    return kept
+
+
+def _is_field_and_set(hits: list[_Field]) -> bool:
+    """Tell whether two hits are a field and a group that share the internal name.
+
+    Returns:
+        True for one column and one group of the same internal name.
+    """
+    tags = sorted(hit.elem.tag == "group" for hit in hits)
+    return tags == [False, True] and hits[0].name == hits[1].name
+
+
+def _targets(
+    root: etree._Element, field_name: str, datasource_name: str | None
+) -> list[tuple[etree._Element, etree._Element]]:
+    """Return the fields, parameters and sets a name stands for.
+
+    The name is matched as given, then bracketed, in each datasource; a datasource may
+    hold one hit, or one field and one set of the same internal name.
+
+    Returns:
+        (datasource, element) per hit, in file order.
+
+    Raises:
+        ToolFailure: If the datasource is unknown, the name is ambiguous within one
+            datasource, or no datasource has it.
+    """
+    targets: list[tuple[etree._Element, etree._Element]] = []
+    captions: list[str] = []
+    for ds in _datasources(root, datasource_name):
+        fields = _all_fields(ds)
+        captions.extend(f.caption for f in fields)
+        hits = _match(fields, field_name) or _match(fields, _escape_name(field_name))
+        if len(hits) > 1 and not (len(hits) == 2 and _is_field_and_set(hits)):
+            names = ", ".join(hit.name for hit in hits)
+            raise ToolFailure(
+                f"Several fields of datasource '{_ds_label(ds)}' are named "
+                f"'{field_name}': {names}. Pass the internal name."
+            )
+        targets.extend((ds, hit.elem) for hit in hits)
+    if not targets:
+        message = f"Unknown field '{field_name}'."
+        similar = difflib.get_close_matches(
+            _unbracket(field_name), list(dict.fromkeys(captions))
+        )
+        if similar:
+            message += f" Similar fields: {', '.join(similar)}."
+        raise ToolFailure(message)
+    return targets
+
+
+def _use_lines(direct: list[_Use]) -> list[str]:
+    """Return the lines of the direct uses: per kind, the names that share their places.
+
+    Returns:
+        ``rows, filter (2 sheets): P, Q``, ``formulas: Net2``, ``filter (workbook)``.
+    """
+    places: dict[tuple[str, str], list[str]] = {}
+    for use in direct:
+        found = places.setdefault((use.kind, use.name), [])
+        if use.place not in found:
+            found.append(use.place)
+    for found in places.values():
+        found.sort(key=lambda place: place not in _SHELVES)
+    kinds = list(dict.fromkeys(use.kind for use in direct))
+    order = [k for k in (*_PLACE_KINDS, *_FIELD_KINDS) if k in kinds]
+    order += [k for k in kinds if k not in order]
+    lines: list[str] = []
+    for kind in order:
+        groups: dict[tuple[str, ...], list[str]] = {}
+        for (use_kind, name), use_places in places.items():
+            if use_kind == kind:
+                groups.setdefault(tuple(use_places), []).append(name)
+        for group_places, names in groups.items():
+            where = ", ".join(group_places)
+            if kind in _FIELD_KINDS:
+                lines.append(f"{_plural(kind)}: {', '.join(names)}")
+            elif kind == "workbook":
+                lines.append(f"{where} (workbook)")
+            else:
+                count = f"{len(names)} {_plural(kind, len(names))}"
+                lines.append(f"{where} ({count}): {', '.join(names)}")
+    return lines
+
+
+def _indirect_line(uses: list[_Use]) -> str | None:
+    """Return the line of the places reached through other fields only.
+
+    A sheet, dashboard or other place the field is used in directly is left out.
+
+    Returns:
+        ``Also reached through formulas: sheet N2 (Net2)``, or None.
+    """
+    direct = {(u.kind, u.name) for u in uses if u.direct and u.role == "use"}
+    reached: dict[tuple[str, str], list[str]] = {}
+    for use in uses:
+        if use.direct or (use.kind, use.name) in direct:
+            continue
+        vias = reached.setdefault((use.kind, use.name), [])
+        if use.via not in vias:
+            vias.append(use.via)
+    if not reached:
+        return None
+    parts = [
+        f"{kind} {name} ({', '.join(vias)})" if name else f"{kind} ({', '.join(vias)})"
+        for (kind, name), vias in reached.items()
+    ]
+    return f"Also reached through formulas: {', '.join(parts)}"
+
+
+def _format_block(ds: etree._Element, elem: etree._Element, uses: list[_Use]) -> str:
+    """Return the reply part of one field, parameter or set.
+
+    Returns:
+        The count of the direct uses, their grouped lines, the places reached through
+        other fields, what is stored for the field, and the folders it is in.
+    """
+    field = next(f for f in _all_fields(ds) if f.elem is elem)
+    if ds.get("name") == _PARAMETERS:
+        label = "Parameter "
+    elif elem in _sets(ds):
+        label = "Set "
+    else:
+        label = ""
+    head = f"{label}{field.caption} {field.name} in {_ds_label(ds)}"
+    direct = [u for u in uses if u.direct and u.role == "use"]
+    if direct:
+        count = len(direct)
+        lines = [f"{head}: used in {count} {'place' if count == 1 else 'places'}"]
+    else:
+        lines = [f"No use found for {head}."]
+    lines.extend(_use_lines(direct))
+    indirect = _indirect_line(uses)
+    if indirect is not None:
+        lines.append(indirect)
+    describes = [
+        f"{u.place} on {u.name}" if u.kind == "sheet" else u.place
+        for u in uses
+        if u.role == "describes"
+    ]
+    if describes:
+        lines.append(f"Also stored for it: {', '.join(dict.fromkeys(describes))}")
+    organised = [f"{u.kind} {u.name}" for u in uses if u.role == "organised in"]
+    if organised:
+        lines.append(f"Organised in: {', '.join(dict.fromkeys(organised))}")
+    return "\n".join(lines)
 
 
 @mcp.tool(
@@ -37,202 +241,23 @@ class FieldDependenciesInput(BaseModel):
     ),
 )
 async def tableau_get_field_dependencies(params: FieldDependenciesInput) -> str:
-    """Analyze where a specific field is used across the entire workbook.
+    """List every place a field, parameter or set is used in a workbook.
 
-    Traces a field through: worksheet shelves (rows, columns), encodings
-    (color, size, label, detail, tooltip), filters, sorts, calculated field
-    formulas (fields that reference this field), sets, parameters, and
-    actions (filter, highlight, URL, go-to-sheet, parameter and set actions,
-    also those of a datasource).
-
-    Useful for impact analysis before renaming or removing a field.
+    Finds shelves, encodings, filters, sorts, Measure Values, titles and texts,
+    formulas, bins, groups, sets, parameters, actions and dashboards, also the
+    places reached through formulas that use it; only uses of that exact field.
+    Not found: fields named in custom SQL (parameters there are found), other
+    workbooks on a published datasource.
 
     Args:
-        params: Contains filepath and field_name to trace.
+        params: Workbook, field name and optional datasource.
 
     Returns:
-        str: Markdown report showing everywhere the field appears.
+        str: Per datasource that has the field, the places it is used in.
     """
-    tree = _parse_workbook(params.filepath)
-    root = tree.getroot()
-    field = params.field_name
-    field_lower = field.lower()
-
-    lines = [f"# Field Dependencies: `{field}`\n"]
-    lines.append(f"**Workbook:** `{os.path.basename(params.filepath)}`\n")
-
-    # Build a map of internal name <-> caption for matching
-    field_variants = set()
-    field_variants.add(field)
-    field_variants.add(field_lower)
-
-    for ds in root.findall(".//datasource"):
-        for col in ds.findall(".//column"):
-            caption = col.get("caption", "")
-            name = col.get("name", "")
-            if (
-                caption.lower() == field_lower
-                or name.lower() == field_lower
-                or field_lower in name.lower()
-                or field_lower in caption.lower()
-            ):
-                field_variants.add(name)
-                field_variants.add(name.lower())
-                if caption:
-                    field_variants.add(caption)
-                    field_variants.add(caption.lower())
-                if name.startswith("[") and name.endswith("]"):
-                    field_variants.add(name[1:-1])
-                    field_variants.add(name[1:-1].lower())
-
-    def _text_contains_field(text: str) -> bool:
-        if not text:
-            return False
-        text_lower = text.lower()
-        return any(v.lower() in text_lower for v in field_variants)
-
-    # --- Worksheets ---
-    ws_refs = []
-    for ws in root.findall(".//worksheet"):
-        ws_name = ws.get("name", "unnamed")
-        usages = []
-
-        table = ws.find(".//table")
-        if table is None:
-            continue
-
-        rows = table.find("rows")
-        if rows is not None and rows.text and _text_contains_field(rows.text):
-            usages.append("Rows shelf")
-        cols = table.find("cols")
-        if cols is not None and cols.text and _text_contains_field(cols.text):
-            usages.append("Columns shelf")
-        pages = table.find("pages")
-        if pages is not None and pages.text and _text_contains_field(pages.text):
-            usages.append("Pages shelf")
-
-        # Encoding element -> shelf name: <text> is the Label shelf, <lod> Detail;
-        # both only inside <encodings>, as <text> is also a common tag elsewhere
-        for enc_path, shelf in (
-            ("color", "Color"),
-            ("size", "Size"),
-            ("shape", "Shape"),
-            ("label", "Label"),
-            ("encodings/text", "Label"),
-            ("detail", "Detail"),
-            ("encodings/lod", "Detail"),
-            ("tooltip", "Tooltip"),
-            ("path", "Path"),
-        ):
-            for enc in table.findall(f".//{enc_path}"):
-                col_attr = enc.get("column", "")
-                if _text_contains_field(col_attr):
-                    usages.append(f"{shelf} encoding")
-                    break
-                for child in enc.iter():
-                    for attr_val in child.attrib.values():
-                        if _text_contains_field(str(attr_val)):
-                            usages.append(f"{shelf} encoding")
-                            break
-
-        for filt in table.findall(".//filter"):
-            col_attr = filt.get("column", "")
-            if _text_contains_field(col_attr):
-                usages.append("Filter")
-
-        for sort in table.iter(*_SORT_TAGS):
-            if _text_contains_field(sort.get("column", "")) or _text_contains_field(
-                sort.get("using", "")
-            ):
-                usages.append("Sort")
-
-        if usages:
-            usages = list(dict.fromkeys(usages))
-            ws_refs.append((ws_name, usages))
-
-    if ws_refs:
-        lines.append("## Worksheet Usage\n")
-        for ws_name, usages in ws_refs:
-            lines.append(f"- **{ws_name}:** {', '.join(usages)}")
-        lines.append("")
-
-    # --- Calculated fields that reference this field ---
-    calc_refs = []
-    for ds in root.findall(".//datasource"):
-        ds_caption = ds.get("caption", ds.get("name", ""))
-        if ds.get("name") == "Parameters":
-            continue
-        for col in _own_columns(ds):
-            calc = col.find("calculation")
-            formula = ""
-            if calc is not None:
-                # A group's categorical-bin calculation has no formula;
-                # its column attribute names the grouped field.
-                formula = calc.get("formula") or calc.get("column", "")
-            elif col.get("calculation"):
-                formula = col.get("calculation", "")
-            if formula and _text_contains_field(formula):
-                calc_name = col.get("caption", col.get("name", "?"))
-                if calc_name.lower() != field_lower:
-                    calc_refs.append((ds_caption, calc_name, formula.strip()))
-
-    if calc_refs:
-        lines.append("## Referenced in Calculated Fields\n")
-        for ds_cap, calc_name, formula in calc_refs:
-            lines.append(f"- **{calc_name}** ({ds_cap})")
-            lines.append(f"  `{formula[:200]}{'...' if len(formula) > 200 else ''}`")
-        lines.append("")
-
-    # --- Sets referencing this field ---
-    set_refs = []
-    for ds in root.findall(".//datasource"):
-        ds_caption = ds.get("caption", ds.get("name", ""))
-        for group in ds.findall(".//group"):
-            for gf in group.iter():
-                for attr_val in gf.attrib.values():
-                    if _text_contains_field(str(attr_val)):
-                        set_refs.append(
-                            (
-                                ds_caption,
-                                group.get("caption", group.get("name", "?")),
-                            )
-                        )
-                        break
-
-    if set_refs:
-        lines.append("## Referenced in Sets/Groups\n")
-        for ds_cap, set_name in set_refs:
-            lines.append(f"- **{set_name}** ({ds_cap})")
-        lines.append("")
-
-    # --- Actions referencing this field ---
-    # Field mappings name their target field percent-encoded in the
-    # <link> expression (Order%20Date), so attribute text is decoded first.
-    # root.iter, not _workbook_actions: actions inside a datasource count too,
-    # so a field only they use isn't reported as unused.
-    action_refs = []
-    for action in root.iter(*_ACTION_TAGS):
-        for elem in action.iter():
-            for attr_val in elem.attrib.values():
-                if _text_contains_field(unquote(str(attr_val))):
-                    action_refs.append(action.get("caption", action.get("name", "?")))
-                    break
-
-    if action_refs:
-        lines.append("## Referenced in Actions\n")
-        for a_name in dict.fromkeys(action_refs):
-            lines.append(f"- **{a_name}**")
-        lines.append("")
-
-    total = len(ws_refs) + len(calc_refs) + len(set_refs) + len(action_refs)
-    if total == 0:
-        lines.append(
-            "_No references found for this field. It may be unused, or the name may not match exactly._\n"
-        )
-        lines.append(
-            "**Tip:** Try using the internal Tableau name (e.g., `[Field Name]`) or check spelling."
-        )
-    else:
-        lines.append(f"---\n**Total references:** {total} locations")
-
-    return "\n".join(lines)
+    root = _parse_workbook(params.filepath).getroot()
+    targets = _targets(root, params.field_name, params.datasource_name)
+    blocks = [
+        _format_block(ds, elem, _find_uses(root, ds, elem)) for ds, elem in targets
+    ]
+    return "\n\n".join(blocks)
