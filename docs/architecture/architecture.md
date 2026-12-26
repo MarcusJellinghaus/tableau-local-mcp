@@ -25,8 +25,13 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 - `twb_writer.py`: write a workbook tree in Tableau's XML style and check the content is unchanged
 - `hyper_engine.py`: the Hyper process and `.hyper` extract paths
 - `xml_helpers.py`: shared XML lookups, `_own_columns` (a datasource's columns without the copies in
-  `<datasource-dependencies>`), the field matcher `_ref_matches_field`, the sheet name check
-  `_check_sheet_name`, `_insert_in_ds_order` and `_insert_after_last`
+  `<datasource-dependencies>`), `_dependency_copies` (the copies of a field in every
+  `<datasource-dependencies>`, without story-point deltas), the field matcher `_ref_matches_field`
+  and the sheet name check `_check_sheet_name`
+- `xml_order.py`: Tableau's child element order of a datasource, workbook, `<actions>` and
+  dashboard, the tags before a filter or sort in a `<view>` (`_VIEW_PRECEDING`, `_SORT_TAGS`), the
+  insert helpers `_insert_in_order`, `_insert_in_ds_order` and `_insert_after_last`, and the
+  dashboard zone kinds (`_zone_kind`)
 - `dashboard_xml.py`: dashboard lookups and zone, size, title and filter helpers, and the range
   checks for sizes and zones
 - `action_xml.py`: building workbook actions and reading what they refer to
@@ -44,7 +49,8 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 
 Imports run one way: `server` → `tools` → core modules, `hyper_engine` → `workbook_io` → `state`,
 `workbook_io` → `twb_writer`, `dashboard_xml` → `xml_helpers`, `action_xml` → `xml_helpers`,
-`action_describe` → `action_xml`, `worksheet_xml` → `xml_helpers`.
+`action_describe` → `action_xml`, `worksheet_xml` → `xml_helpers`, `dashboard_xml`, `action_xml`
+and `worksheet_xml` → `xml_order`.
 Tool modules don't import `server` or each other. No core module imports `server` or `tools`.
 import-linter enforces these rules (`.importlinter`).
 

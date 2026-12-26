@@ -21,10 +21,9 @@ from tableau_local_mcp.xml_helpers import (
     _PREFIX_TO_DERIVATION,
     _build_shelf,
     _find_ws_datasource,
-    _insert_after_last,
-    _insert_in_order,
     _resolve_field_full,
 )
+from tableau_local_mcp.xml_order import _insert_after_last, _insert_in_order
 
 
 def _set_mark_class(table: etree._Element, mark_class: str) -> None:

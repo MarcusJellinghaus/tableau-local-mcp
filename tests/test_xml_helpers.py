@@ -17,37 +17,14 @@ from tableau_local_mcp.tools import (
 )
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 from tableau_local_mcp.xml_helpers import (
-    _VIEW_PRECEDING,
-    _ZONE_KINDS,
     _check_sheet_name,
+    _dependency_copies,
     _find_column_in_ds,
     _find_datasource,
     _find_ws_datasource,
-    _insert_after_last,
     _ref_matches_field,
     _resolve_field_full,
-    _zone_kind,
 )
-
-
-@pytest.mark.parametrize(
-    ("attrib", "kind"),
-    [
-        *(({"type-v2": raw}, word) for raw, word in _ZONE_KINDS.items()),
-        *(({"type-v2": raw}, raw) for raw in ("filter", "title", "text", "web")),
-        ({"type-v2": "layout-flow", "param": "vert"}, "vert"),
-        ({"type-v2": "layout-flow", "param": "horz"}, "horz"),
-        ({"type-v2": "layout-flow"}, "layout-flow"),
-        ({"name": "Sheet 1"}, "worksheet"),
-        ({}, "?"),
-        ({"type": "filter", "name": "Sheet 1"}, "filter"),
-        ({"_.fcp.SetMembershipControl.true...type-v2": "filter"}, "filter"),
-        ({"type-v2": "title", "type": "filter"}, "title"),
-        ({"type-v2": "highlighter"}, "highlighter"),
-    ],
-)
-def test_zone_kind(attrib: dict[str, str], kind: str) -> None:
-    assert _zone_kind(etree.Element("zone", attrib)) == kind
 
 
 def _tree(xml: str) -> etree._ElementTree:
@@ -59,6 +36,50 @@ def _workbook(datasources: str, worksheet: str) -> etree._Element:
         f"<workbook><datasources>{datasources}</datasources>"
         f"<worksheets>{worksheet}</worksheets></workbook>"
     )
+
+
+def test_dependency_copies_finds_every_copy_of_a_field() -> None:
+    root = etree.fromstring(
+        """<workbook>
+  <datasources>
+    <datasource name='Parameters'><column caption='Own' name="[P's]" /></datasource>
+    <datasource name='ds1'>
+      <datasource-dependencies datasource='Parameters'>
+        <column caption='In ds1' name="[P's]" />
+        <column caption='Other' name='[Q]' />
+      </datasource-dependencies>
+      <datasource-dependencies datasource='ds2'>
+        <column caption='Decoy' name="[P's]" />
+      </datasource-dependencies>
+    </datasource>
+  </datasources>
+  <worksheets>
+    <worksheet name='S'><table><view>
+      <datasource-dependencies datasource='Parameters'>
+        <column caption='In sheet' name="[P's]" />
+      </datasource-dependencies>
+    </view></table></worksheet>
+  </worksheets>
+  <dashboards>
+    <dashboard name='D'>
+      <datasource-dependencies datasource='Parameters'>
+        <column caption='In dashboard' name="[P's]" />
+      </datasource-dependencies>
+    </dashboard>
+    <dashboard name='Story' type-v2='storyboard'>
+      <story-points><story-point><currentDeltas><worksheet name='S'>
+        <datasource-dependencies datasource='Parameters'>
+          <column caption='In story point' name="[P's]" />
+        </datasource-dependencies>
+      </worksheet></currentDeltas></story-point></story-points>
+    </dashboard>
+  </dashboards>
+</workbook>"""
+    )
+
+    copies = _dependency_copies(root, "Parameters", "[P's]")
+
+    assert [c.get("caption") for c in copies] == ["In ds1", "In sheet", "In dashboard"]
 
 
 _ALPHA_WB = """
@@ -220,22 +241,6 @@ def test_ref_matches_field_unknown_name() -> None:
 
 def test_ref_matches_field_datasource_filter_form() -> None:
     assert _ref_matches_field(_MATCH_DS, "[Region]", "Region")
-
-
-def test_insert_after_last_goes_after_preceding_tags() -> None:
-    view = etree.fromstring(
-        "<view><datasources/><datasource-dependencies/><filter/><aggregation/></view>"
-    )
-    new = etree.Element("filter")
-    assert _insert_after_last(view, new, _VIEW_PRECEDING) is new
-    assert view.index(new) == 3
-    assert [c.tag for c in view] == [
-        "datasources",
-        "datasource-dependencies",
-        "filter",
-        "filter",
-        "aggregation",
-    ]
 
 
 @pytest.mark.parametrize(

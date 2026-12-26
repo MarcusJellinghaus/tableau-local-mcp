@@ -22,7 +22,7 @@ from tableau_local_mcp.dashboard_xml import (
 )
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
-from tableau_local_mcp.xml_helpers import _zone_kind
+from tableau_local_mcp.xml_order import _zone_kind
 
 
 class AddDashboardObjectInput(BaseModel):

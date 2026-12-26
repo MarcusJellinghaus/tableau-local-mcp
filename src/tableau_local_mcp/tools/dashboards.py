@@ -27,11 +27,8 @@ from tableau_local_mcp.workbook_io import (
     _parse_workbook_for_edit,
     _store_workbook,
 )
-from tableau_local_mcp.xml_helpers import (
-    _WORKBOOK_ORDER,
-    _check_sheet_name,
-    _insert_in_order,
-)
+from tableau_local_mcp.xml_helpers import _check_sheet_name
+from tableau_local_mcp.xml_order import _WORKBOOK_ORDER, _insert_in_order
 
 
 class DashboardZoneInput(BaseModel):

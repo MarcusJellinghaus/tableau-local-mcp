@@ -1,14 +1,17 @@
-"""tableau_modify_parameter: switching between list and range parameters."""
+"""tableau_modify_parameter: switching between list and range, and updating the copies."""
 
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
+import pytest
 from lxml import etree
-from schema_cases.schema_case import BASE_TWB
+from schema_cases.schema_case import BASE_TWB, parameter_copies
 
 from tableau_local_mcp import state
 from tableau_local_mcp.tools import parameters
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
+from tableau_local_mcp.xml_helpers import _dependency_copies
 
 RunTool = Callable[..., str]
 
@@ -81,3 +84,189 @@ def test_list_values_and_range_bounds_at_once_are_an_error(
 
     assert reply == "Error: Give either list values or range bounds, not both."
     assert etree.tostring(_parse_workbook(str(path))) == before
+
+
+def _modify(run_tool: RunTool, path: Path, **args: Any) -> str:
+    reply = run_tool(
+        parameters.tableau_modify_parameter,
+        parameters.ModifyParameterInput,
+        filepath=str(path),
+        param_name="Threshold",
+        **args,
+    )
+    assert not reply.startswith("Error"), reply
+    return reply
+
+
+def _copies(path: Path) -> list[etree._Element]:
+    """Return the cached copies of [Parameter 1]: Sales, Sheet 1, Sheet 2, Dash."""
+    tree = state.context.workbooks[_check_path(str(path))]
+    return _dependency_copies(tree.getroot(), "Parameters", "[Parameter 1]")
+
+
+def _domain(col: etree._Element) -> list[etree._Element]:
+    return col.findall("range") + col.findall("members")
+
+
+def _matches(copy: etree._Element, param: etree._Element) -> bool:
+    """Tell whether the copy holds the parameter's value, formula and domain."""
+    if copy.get("value") is not None and copy.get("value") != param.get("value"):
+        return False
+    calc = copy.find("calculation")
+    param_calc = param.find("calculation")
+    if (
+        calc is not None
+        and param_calc is not None
+        and calc.get("formula") != param_calc.get("formula")
+    ):
+        return False
+    return copy.get("param-domain-type") == param.get("param-domain-type") and [
+        etree.tostring(e, with_tail=False) for e in _domain(copy)
+    ] == [etree.tostring(e, with_tail=False) for e in _domain(param)]
+
+
+@pytest.mark.parametrize(
+    "calls",
+    [
+        [{"new_value": "42"}],
+        [{"new_min": "5", "new_max": "50", "new_step": "5"}],
+        [{"new_allowed_values": ["10", "20"]}],
+        [{"new_allowed_values": ["10", "20"]}, {"new_min": "5", "new_max": "50"}],
+    ],
+    ids=["value", "range", "list", "range-list-range"],
+)
+def test_copies_follow_each_change(
+    calls: list[dict[str, Any]], write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(parameter_copies(BASE_TWB))
+
+    for args in calls:
+        _modify(run_tool, path, **args)
+
+    param = _threshold(path)
+    copies = _copies(path)
+    assert len(copies) == 4
+    for copy in copies:
+        assert _matches(copy, param), etree.tostring(copy)
+        domain = _domain(copy)
+        assert len(domain) <= 1
+        if domain:
+            assert copy[-1] is domain[0]
+
+
+def test_outdated_copy_is_repaired(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(parameter_copies(BASE_TWB))
+
+    _modify(run_tool, path, new_step="2")
+
+    dash = _copies(path)[3]
+    calc = dash.find("calculation")
+    rng = dash.find("range")
+    assert dash.get("value") == "10"
+    assert calc is not None and calc.get("formula") == "10"
+    assert rng is not None and rng.get("max") == "100"
+
+
+def test_copy_without_value_or_calculation_stays_without(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(parameter_copies(BASE_TWB))
+
+    _modify(run_tool, path, new_value="42")
+
+    sheet_2 = _copies(path)[2]
+    assert sheet_2.get("value") is None
+    assert sheet_2.find("calculation") is None
+    assert _matches(sheet_2, _threshold(path))
+
+
+def test_copy_keeps_its_other_settings(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(parameter_copies(BASE_TWB))
+
+    _modify(run_tool, path, new_allowed_values=["10", "20"])
+
+    sheet_1 = _copies(path)[1]
+    assert sheet_1.get("caption") == "Threshold"
+    assert sheet_1.get("datatype") == "integer"
+    assert sheet_1.get("default-format") == "n#,##0"
+    instance = sheet_1.getnext()
+    assert instance is not None and instance.tag == "column-instance"
+    assert instance.get("column") == "[Parameter 1]"
+
+
+_STORY = """    <dashboard name='Story' type-v2='storyboard'>
+      <story-points>
+        <story-point captured-sheet='Sheet 1' id='1'>
+          <currentDeltas>
+            <worksheet name='Sheet 1'>
+              <datasource-dependencies datasource='Parameters'>
+                <column caption='Threshold' datatype='integer' name='[Parameter 1]' param-domain-type='range' role='measure' type='quantitative' value='10'>
+                  <calculation class='tableau' formula='10' />
+                  <range granularity='1' max='100' min='0' />
+                </column>
+              </datasource-dependencies>
+            </worksheet>
+            <datasource name='Parameters'>
+              <column name='[Parameters].[Parameter 1]' value='10' />
+            </datasource>
+          </currentDeltas>
+        </story-point>
+      </story-points>
+    </dashboard>
+  </dashboards>"""
+
+
+def test_story_point_values_stay(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    twb = parameter_copies(BASE_TWB)
+    assert twb.count("</dashboards>") == 1
+    path = write_twb(twb.replace("  </dashboards>", _STORY))
+
+    def story_point() -> bytes:
+        tree = state.context.workbooks[_check_path(str(path))]
+        point = tree.find(".//story-point")
+        assert point is not None
+        return etree.tostring(point)
+
+    _parse_workbook(str(path))
+    before = story_point()
+
+    _modify(run_tool, path, new_value="42")
+
+    assert story_point() == before
+
+
+def test_same_name_in_other_datasource_stays(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(parameter_copies(BASE_TWB))
+
+    _modify(run_tool, path, new_value="42")
+
+    tree = state.context.workbooks[_check_path(str(path))]
+    decoy = tree.find(
+        ".//worksheet[@name='Sheet 1']//datasource-dependencies"
+        "[@datasource='federated.sales']/column[@caption='Decoy']"
+    )
+    assert decoy is not None
+    calc = decoy.find("calculation")
+    assert decoy.get("value") == "10"
+    assert calc is not None and calc.get("formula") == "10"
+
+
+def test_unused_parameter_works_as_today(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(BASE_TWB)
+
+    _modify(run_tool, path, new_value="42")
+
+    col = _threshold(path)
+    calc = col.find("calculation")
+    assert col.get("value") == "42"
+    assert calc is not None and calc.get("formula") == "42"

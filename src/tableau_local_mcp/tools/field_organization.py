@@ -9,12 +9,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
-from tableau_local_mcp.xml_helpers import (
-    _find_column_in_ds,
-    _find_datasource,
-    _insert_after_last,
-    _insert_in_ds_order,
-)
+from tableau_local_mcp.xml_helpers import _find_column_in_ds, _find_datasource
+from tableau_local_mcp.xml_order import _insert_after_last, _insert_in_ds_order
 
 # Children of a <column> that come before its <aliases>
 _ALIASES_PRECEDING = ("server-captions", "calculation", "utility-members")

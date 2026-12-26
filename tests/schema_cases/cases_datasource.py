@@ -1,6 +1,6 @@
 """Schema cases of the tools that change a datasource's fields."""
 
-from schema_cases.schema_case import Case
+from schema_cases.schema_case import Case, parameter_copies
 
 from tableau_local_mcp.tools import (
     calc_fields,
@@ -15,6 +15,11 @@ from tableau_local_mcp.tools import (
 )
 
 _PARAMETER_1 = "//datasource[@name='Parameters']/column[@caption='Threshold']"
+
+# The copies of Threshold that parameter_copies adds
+_COPIES = (
+    "//datasource-dependencies[@datasource='Parameters']/column[@name='[Parameter 1]']"
+)
 
 _SALES = "//datasources/datasource[@name='federated.sales']"
 
@@ -112,6 +117,28 @@ _PARAMETER_CASES = [
         parameters.ModifyParameterInput,
         {"param_name": "Threshold", "new_value": "42"},
         xpath=f"{_PARAMETER_1}[@value='42'][calculation[@formula='42']]",
+    ),
+    Case(
+        "modify_parameter-copies_value",
+        parameters.tableau_modify_parameter,
+        parameters.ModifyParameterInput,
+        {"param_name": "Threshold", "new_value": "42"},
+        xpath=(
+            f"/workbook[count({_COPIES})=4][not({_COPIES}[@value and @value!='42'])]"
+            f"[not({_COPIES}/calculation[@formula!='42'])]"
+        ),
+        prepare=parameter_copies,
+    ),
+    Case(
+        "modify_parameter-copies_range_to_list",
+        parameters.tableau_modify_parameter,
+        parameters.ModifyParameterInput,
+        {"param_name": "Threshold", "new_allowed_values": ["10", "20"]},
+        xpath=(
+            f"/workbook[count({_COPIES})=4][not({_COPIES}/range)]"
+            f"[count({_COPIES}[@param-domain-type='list']/members[member[@value='20']])=4]"
+        ),
+        prepare=parameter_copies,
     ),
     Case(
         "remove_parameter-only_one",

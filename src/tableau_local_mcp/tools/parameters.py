@@ -1,6 +1,7 @@
 """MCP tools that list, add, remove and modify workbook parameters."""
 
 import re
+from copy import deepcopy
 
 from lxml import etree
 from mcp.types import ToolAnnotations
@@ -13,7 +14,8 @@ from tableau_local_mcp.workbook_io import (
     _parse_workbook_for_edit,
     _store_workbook,
 )
-from tableau_local_mcp.xml_helpers import _insert_in_ds_order
+from tableau_local_mcp.xml_helpers import _dependency_copies
+from tableau_local_mcp.xml_order import _insert_in_ds_order
 
 # domain_type input -> param-domain-type in the XML; the schema calls "all" "any"
 _DOMAIN = {"range": "range", "list": "list", "all": "any"}
@@ -427,6 +429,35 @@ class ModifyParameterInput(BaseModel):
         return v
 
 
+def _update_copies(root: etree._Element, param_col: etree._Element) -> None:
+    """Write the parameter's value, formula, domain type and range or list into its copies.
+
+    A copy gets a setting only if it already holds it: ``value`` if it has a value,
+    the formula if it has a <calculation>, the domain if it has ``param-domain-type``,
+    <range> or <members>. Its old <range> or <members> is replaced by a deep copy of the
+    parameter's, as the last child; everything else in the copy stays.
+    """
+    calc = param_col.find("calculation")
+    own = param_col.findall("range") + param_col.findall("members")
+    domain = param_col.get("param-domain-type")
+    for col in _dependency_copies(root, "Parameters", param_col.get("name", "")):
+        if col.get("value") is not None:
+            col.set("value", param_col.get("value", ""))
+        col_calc = col.find("calculation")
+        if col_calc is not None and calc is not None:
+            col_calc.set("formula", calc.get("formula", ""))
+        old = col.findall("range") + col.findall("members")
+        if col.get("param-domain-type") is not None or old:
+            for elem in old:
+                col.remove(elem)
+            if domain is None:
+                col.attrib.pop("param-domain-type", "")
+            else:
+                col.set("param-domain-type", domain)
+            for elem in own:
+                col.append(deepcopy(elem))
+
+
 @mcp.tool(
     name="tableau_modify_parameter",
     annotations=ToolAnnotations(
@@ -523,6 +554,7 @@ async def tableau_modify_parameter(params: ModifyParameterInput) -> str:
         if not changes:
             return "No changes specified. Provide at least one of: new_value, new_min, new_max, new_step, new_allowed_values."
 
+        _update_copies(root, target_col)
         _store_workbook(params.filepath, tree)
         return (
             f"Modified parameter '{params.param_name}':\n\n"

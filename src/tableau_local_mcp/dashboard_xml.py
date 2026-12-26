@@ -5,11 +5,8 @@ from collections.abc import Iterable
 
 from lxml import etree
 
-from tableau_local_mcp.xml_helpers import (
-    _DASHBOARD_ORDER,
-    _insert_in_order,
-    _ref_matches_field,
-)
+from tableau_local_mcp.xml_helpers import _ref_matches_field
+from tableau_local_mcp.xml_order import _DASHBOARD_ORDER, _insert_in_order
 
 
 def _find_dashboard(root: etree._Element, name: str) -> etree._Element | None:

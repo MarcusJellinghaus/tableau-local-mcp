@@ -15,10 +15,10 @@ from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workb
 from tableau_local_mcp.worksheet_xml import _TABLE_ORDER
 from tableau_local_mcp.xml_helpers import (
     _find_ws_datasource,
-    _insert_in_order,
     _resolve_field_full,
     _table_style_rule,
 )
+from tableau_local_mcp.xml_order import _insert_in_order
 
 _FORMULAS = {"average", "median", "min", "max", "sum", "total", "custom"}
 _SCOPES = {"per-table", "per-pane", "per-cell"}

@@ -6,10 +6,10 @@ from urllib.parse import quote, unquote
 
 from lxml import etree
 
-from tableau_local_mcp.xml_helpers import (
+from tableau_local_mcp.xml_helpers import _find_ws_datasource
+from tableau_local_mcp.xml_order import (
     _ACTIONS_ORDER,
     _WORKBOOK_ORDER,
-    _find_ws_datasource,
     _insert_in_order,
 )
 

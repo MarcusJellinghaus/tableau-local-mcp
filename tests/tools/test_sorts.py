@@ -10,7 +10,7 @@ from schema_cases.schema_case import BASE_TWB
 from tableau_local_mcp import state
 from tableau_local_mcp.tools import sorts, worksheets_modify
 from tableau_local_mcp.workbook_io import _check_path
-from tableau_local_mcp.xml_helpers import _SORT_TAGS
+from tableau_local_mcp.xml_order import _SORT_TAGS
 
 _DS = "federated.region_data"
 

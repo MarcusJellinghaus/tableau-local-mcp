@@ -7,11 +7,11 @@ from typing import Any
 
 from lxml import etree
 
-from tableau_local_mcp.xml_helpers import (
+from tableau_local_mcp.xml_helpers import _table_style_rule
+from tableau_local_mcp.xml_order import (
     _WORKBOOK_ORDER,
     _insert_after_last,
     _insert_in_order,
-    _table_style_rule,
     _zone_kind,
 )
 
