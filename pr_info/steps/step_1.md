@@ -37,7 +37,8 @@ def _set_mark_labels(pane: etree._Element, show: bool) -> None:
 ```
 style = pane.find("style")
 if style is None: if not show: return; style = _insert_in_order(pane, "style", _PANE_ORDER)
-rule = first style-rule of style with element == "mark"; if None: SubElement(style, "style-rule", element="mark")
+rule = first style-rule of style with element == "mark"
+if rule is None: if not show: return; rule = SubElement(style, "style-rule", element="mark")
 remove every format of rule with attr == "mark-labels-show"
 if show: SubElement(rule, "format", attr="mark-labels-show", value="true")
 else: if rule is empty, remove it; then if style is empty, remove it from pane
@@ -57,8 +58,12 @@ Returns None; changes `pane` in place.
 - Show on a pane whose `<style>` has a mark rule with `mark-color` and two
   `mark-labels-show='false'` formats → that rule's formats as `(attr, value)` are
   `[("mark-color", "#FF0000"), ("mark-labels-show", "true")]`; still one `<style>` and one rule.
+- Show on a pane whose `<style>` holds an empty `<style-rule element='mark'/>` → exactly one mark
+  rule, with formats `[("mark-labels-show", "true")]`.
 - Clear on a pane whose only style content is the setting → the pane has no `<style>`.
 - Clear on a pane with `mark-color` too → only `[("mark-color", "#FF0000")]` is left.
 - Clear on a pane without `<style>` → the pane is unchanged (compare `etree.tostring`).
+- Clear on a pane whose `<style>` has no mark rule (an empty `<style/>`) → the pane is unchanged
+  (compare `etree.tostring`).
 
 Slow or integration tests: none.

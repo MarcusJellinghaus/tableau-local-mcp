@@ -46,8 +46,8 @@ Reply text unchanged; the "No '…' encoding found" error stays as it is.
 
 `tests/tools/test_encodings.py`, on "Sheet 2" of `BASE_TWB`, reusing step 3's format helper:
 
-- Add a label, then remove it with `encoding_type="label"` → no `encodings/text`, and the pane
-  has no `style` child.
+- Parametrized over `encoding_type` `"label"` and `"text"`: add the encoding, then remove it
+  with the same `encoding_type` → no `encodings/text`, and the pane has no `style` child.
 - Pane prepared with a mark rule holding `mark-color` `#FF0000`; add a label, remove it →
   the pairs are exactly `[("mark-color", "#FF0000")]`; `schema_errors(path) == []`.
 
