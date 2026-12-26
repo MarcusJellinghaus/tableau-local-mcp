@@ -13,6 +13,7 @@ from tableau_local_mcp.worksheet_xml import (
     _mark_class,
     _new_uuid,
     _palette_encoding,
+    _set_mark_labels,
     _worksheet_window,
 )
 from tableau_local_mcp.xml_helpers import _resolve_field_full
@@ -306,3 +307,109 @@ def test_palette_encoding_of_measure_is_interpolated() -> None:
     table = etree.fromstring("<table><view/></table>")
 
     assert _palette_encoding(table, "[ds].[sum:A:qk]").get("type") == "interpolated"
+
+
+def _mark_formats(pane: etree._Element) -> list[tuple[str | None, str | None]]:
+    """The (attr, value) pairs of the formats in the pane's mark style rules."""
+    return [
+        (f.get("attr"), f.get("value"))
+        for f in pane.findall("style/style-rule[@element='mark']/format")
+    ]
+
+
+def test_set_mark_labels_show_appends_style_as_last_pane_child() -> None:
+    """Showing on a pane without <style> creates it last, holding only the setting."""
+    pane = etree.fromstring(
+        "<pane><view/><mark class='Bar'/><encodings><text column='[x]'/></encodings>"
+        "</pane>"
+    )
+
+    _set_mark_labels(pane, True)
+
+    assert [c.tag for c in pane] == ["view", "mark", "encodings", "style"]
+    style = pane.find("style")
+    assert style is not None
+    assert etree.tostring(style) == (
+        b'<style><style-rule element="mark">'
+        b'<format attr="mark-labels-show" value="true"/></style-rule></style>'
+    )
+
+
+def test_set_mark_labels_show_replaces_false_and_keeps_other_formats() -> None:
+    """Every existing mark-labels-show goes; one 'true' is appended after other formats."""
+    pane = etree.fromstring(
+        "<pane><view/><mark class='Bar'/><style><style-rule element='mark'>"
+        "<format attr='mark-labels-show' value='false'/>"
+        "<format attr='mark-color' value='#FF0000'/>"
+        "<format attr='mark-labels-show' value='false'/>"
+        "</style-rule></style></pane>"
+    )
+
+    _set_mark_labels(pane, True)
+
+    assert _mark_formats(pane) == [
+        ("mark-color", "#FF0000"),
+        ("mark-labels-show", "true"),
+    ]
+    assert len(pane.findall("style")) == 1
+    assert len(pane.findall("style/style-rule")) == 1
+
+
+def test_set_mark_labels_show_uses_existing_empty_rule() -> None:
+    """An empty mark rule is used, not duplicated (an lxml element without children is falsy)."""
+    pane = etree.fromstring(
+        "<pane><view/><mark class='Bar'/><style><style-rule element='mark'/></style>"
+        "</pane>"
+    )
+
+    _set_mark_labels(pane, True)
+
+    assert len(pane.findall("style/style-rule[@element='mark']")) == 1
+    assert _mark_formats(pane) == [("mark-labels-show", "true")]
+
+
+def test_set_mark_labels_clear_removes_style_left_empty() -> None:
+    """Clearing the only style content removes the rule and the pane's <style>."""
+    pane = etree.fromstring(
+        "<pane><view/><mark class='Bar'/><style><style-rule element='mark'>"
+        "<format attr='mark-labels-show' value='true'/></style-rule></style></pane>"
+    )
+
+    _set_mark_labels(pane, False)
+
+    assert pane.find("style") is None
+    assert [c.tag for c in pane] == ["view", "mark"]
+
+
+def test_set_mark_labels_clear_keeps_other_formats() -> None:
+    """Clearing leaves the other formats of the mark rule."""
+    pane = etree.fromstring(
+        "<pane><view/><mark class='Bar'/><style><style-rule element='mark'>"
+        "<format attr='mark-color' value='#FF0000'/>"
+        "<format attr='mark-labels-show' value='true'/>"
+        "</style-rule></style></pane>"
+    )
+
+    _set_mark_labels(pane, False)
+
+    assert _mark_formats(pane) == [("mark-color", "#FF0000")]
+
+
+def test_set_mark_labels_clear_without_style_changes_nothing() -> None:
+    """Clearing on a pane without <style> leaves it as it was."""
+    pane = etree.fromstring("<pane><view/><mark class='Bar'/></pane>")
+    before = etree.tostring(pane)
+
+    _set_mark_labels(pane, False)
+
+    assert etree.tostring(pane) == before
+
+
+def test_set_mark_labels_clear_without_mark_rule_changes_nothing() -> None:
+    """Clearing on a pane whose <style> has no mark rule leaves it as it was."""
+    pane = etree.fromstring("<pane><view/><mark class='Bar'/><style/></pane>")
+    before = etree.tostring(pane)
+
+    _set_mark_labels(pane, False)
+
+    assert etree.tostring(pane) == before
