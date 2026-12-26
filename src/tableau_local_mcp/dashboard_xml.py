@@ -154,12 +154,13 @@ def _add_formatted_text(
     text: str,
     font_size: str | None = None,
     font_color: str | None = None,
+    font_name: str | None = None,
 ) -> etree._Element:
     """Append ``<formatted-text>`` with one ``<run>`` per ``<b>``/``<i>`` segment.
 
     ``<b>`` and ``<i>`` tags become ``bold="true"`` / ``italic="true"`` on the runs
     they enclose; they never appear in the run text. ``_check_font`` checks the
-    font size and colour first.
+    font size and colour first; ``font_name`` goes on every run as ``fontname``.
 
     Returns:
         The new ``<formatted-text>`` element.
@@ -181,6 +182,8 @@ def _add_formatted_text(
             run.set("bold", "true")
         if italic:
             run.set("italic", "true")
+        if font_name:
+            run.set("fontname", font_name)
         if font_size is not None:
             run.set("fontsize", font_size)
         if font_color is not None:
@@ -189,29 +192,45 @@ def _add_formatted_text(
     return ft
 
 
-def _set_dashboard_title(
-    db: etree._Element,
+def _set_layout_title(
+    parent: etree._Element,
     text: str,
     font_size: str | None = None,
     font_color: str | None = None,
+    font_name: str | None = None,
 ) -> None:
-    """Write the title to ``layout-options/title``, the dashboard's first child.
+    """Write <layout-options><title> as the first child of a dashboard or worksheet.
 
-    The schema has no ``<title>`` directly under ``<dashboard>``; a stray one is
-    removed so the dashboard keeps a single title. ``_add_formatted_text`` checks
-    the font size and colour.
+    ``<layout-options>`` comes first in the child order of both, so a missing one is
+    inserted at index 0. The schema has no ``<title>`` directly under the parent; a
+    stray one is removed so the sheet keeps a single title. ``_check_font`` runs
+    before anything changes, so a bad font size or colour raises its ValueError
+    with the parent left as it was.
     """
-    for stray in db.findall("title"):
-        db.remove(stray)
-    lo = db.find("layout-options")
+    _check_font(font_size, font_color)
+    for stray in parent.findall("title"):
+        parent.remove(stray)
+    lo = parent.find("layout-options")
     if lo is None:
-        lo = _insert_in_order(db, "layout-options", _DASHBOARD_ORDER)
+        lo = etree.Element("layout-options")
+        parent.insert(0, lo)
     old = lo.find("title")
     if old is not None:
         lo.remove(old)
     title = etree.Element("title")
     lo.insert(0, title)
-    _add_formatted_text(title, text, font_size, font_color)
+    _add_formatted_text(title, text, font_size, font_color, font_name)
+
+
+def _remove_layout_title(parent: etree._Element) -> None:
+    """Remove <layout-options><title>, and <layout-options> when it is left empty."""
+    lo = parent.find("layout-options")
+    if lo is None:
+        return
+    for title in lo.findall("title"):
+        lo.remove(title)
+    if len(lo) == 0:
+        parent.remove(lo)
 
 
 def _add_viewpoint(root: etree._Element, dashboard_name: str, sheet: str) -> None:

@@ -6,6 +6,7 @@ from lxml import etree
 from pydantic import BaseModel, Field
 
 from tableau_local_mcp.app import mcp
+from tableau_local_mcp.dashboard_xml import _remove_layout_title, _set_layout_title
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.xml_helpers import (
     _build_shelf,
@@ -115,29 +116,11 @@ async def tableau_modify_worksheet(params: ModifyWorksheetInput) -> str:
 
         # 2. Change title
         if params.title is not None:
-            # Find or create title element in layout
-            layout = ws.find(".//layout")
-            if layout is None:
-                layout = etree.SubElement(ws, "layout")
-
-            # Update title
-            title_elem = layout.find("title")
             if params.title == "":
-                # Clear title
-                if title_elem is not None:
-                    layout.remove(title_elem)
+                _remove_layout_title(ws)
                 changes.append("Title cleared")
             else:
-                if title_elem is None:
-                    title_elem = etree.SubElement(layout, "title")
-
-                # Clear existing content
-                for child in list(title_elem):
-                    title_elem.remove(child)
-
-                ft = etree.SubElement(title_elem, "formatted-text")
-                run = etree.SubElement(ft, "run")
-                run.text = params.title
+                _set_layout_title(ws, params.title)
                 changes.append(f"Title → '{params.title}'")
 
         # 3. Handle Rows/Cols modifications

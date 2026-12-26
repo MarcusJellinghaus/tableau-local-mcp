@@ -12,11 +12,13 @@ from tableau_local_mcp.action_xml import (
     _workbook_actions,
 )
 from tableau_local_mcp.app import mcp
+from tableau_local_mcp.dashboard_xml import _set_layout_title
 from tableau_local_mcp.workbook_io import (
     _parse_workbook,
     _parse_workbook_for_edit,
     _store_workbook,
 )
+from tableau_local_mcp.worksheet_xml import _worksheet_window
 
 
 class ListWorksheetsInput(BaseModel):
@@ -299,16 +301,73 @@ class SetWorksheetTitleInput(BaseModel):
         default=None, description="Font color hex (e.g., '#333333')"
     )
     hide_title: bool | None = Field(
-        default=None, description="Set True to hide the title entirely"
+        default=None,
+        description=(
+            "Set True to hide the title in the worksheet and on dashboards;"
+            " setting a title shows it again"
+        ),
     )
+
+
+def _hide_title(root: etree._Element, ws_name: str) -> None:
+    """Drop the title card from the sheet's window and hide the title on dashboards.
+
+    A strip left without cards goes too; every dashboard zone showing the sheet gets
+    ``show-title='false'``.
+    """
+    win = _worksheet_window(root, ws_name)
+    for card in [c for c in win.iter("card") if c.get("type") == "title"]:
+        strip = card.getparent()
+        if strip is None:
+            continue
+        strip.remove(card)
+        edge = strip.getparent()
+        if len(strip) == 0 and edge is not None:
+            edge.remove(strip)
+    for zone in root.iter("zone"):
+        if zone.get("name") == ws_name:
+            zone.set("show-title", "false")
+
+
+def _show_title(root: etree._Element, ws_name: str) -> None:
+    """Undo ``_hide_title``: the title card back on the window's top edge, zones shown.
+
+    The card goes into a new ``<strip size='0'>`` at the end of the top edge, as a new
+    window holds it, only when the window has no title card.
+    """
+    win = _worksheet_window(root, ws_name)
+    if not any(c.get("type") == "title" for c in win.iter("card")):
+        cards = win.find("cards")
+        if cards is not None:
+            top = next(
+                (e for e in cards.findall("edge") if e.get("name") == "top"), None
+            )
+            if top is None:
+                top = etree.SubElement(cards, "edge")
+                top.set("name", "top")
+            strip = etree.SubElement(top, "strip")
+            strip.set("size", "0")
+            etree.SubElement(strip, "card").set("type", "title")
+    for zone in root.iter("zone"):
+        if zone.get("name") == ws_name and zone.get("show-title") == "false":
+            del zone.attrib["show-title"]
 
 
 @mcp.tool(
     name="tableau_set_worksheet_title",
-    description="Set or hide a worksheet title with formatted text, font, size, and color.",
+    description=(
+        "Set or hide a worksheet title with formatted text, font, size, and color."
+        " hide_title hides it in the worksheet and on dashboards; setting a title"
+        " shows it again."
+    ),
 )
 async def tableau_set_worksheet_title(params: SetWorksheetTitleInput) -> str:
     """Set or hide a worksheet title.
+
+    The title goes to ``<layout-options><title>``, the worksheet's first child.
+    Hiding removes the title card from the sheet's window and sets
+    ``show-title='false'`` on the dashboard zones showing the sheet; setting a title
+    restores both.
 
     Returns:
         Markdown result, or an error message.
@@ -325,63 +384,25 @@ async def tableau_set_worksheet_title(params: SetWorksheetTitleInput) -> str:
         if ws is None:
             return f"Error: Worksheet '{params.worksheet_name}' not found."
 
-        table = ws.find(".//table")
-        if table is None:
-            return "Error: No table element."
-
-        view = table.find("view")
-        if view is None:
-            view = etree.SubElement(table, "view")
-
         if params.hide_title:
-            # Set title to hidden
-            title_el = ws.find("title")
-            if title_el is not None:
-                ws.remove(title_el)
-            # Use style-rule to hide
-            style = ws.find("style")
-            if style is None:
-                style = etree.SubElement(ws, "style")
-            for rule in style.findall("style-rule"):
-                if rule.get("element") == "title":
-                    style.remove(rule)
-            rule = etree.SubElement(style, "style-rule")
-            rule.set("element", "title")
-            fmt = etree.SubElement(rule, "format")
-            fmt.set("attr", "display")
-            fmt.set("value", "false")
+            _hide_title(root, params.worksheet_name)
             _store_workbook(params.filepath, tree)
             return (
                 f"✅ Hidden title on **{params.worksheet_name}**\n\n"
                 f"**Important:** Call `tableau_save_workbook` to persist."
             )
 
-        # Set title
-        title_el = ws.find("title")
-        if title_el is None:
-            title_el = etree.SubElement(ws, "title")
-        # Clear existing content
-        for child in list(title_el):
-            title_el.remove(child)
-
-        ft = etree.SubElement(title_el, "formatted-text")
-        run = etree.SubElement(ft, "run")
-        if params.font_name:
-            run.set("fontname", params.font_name)
-        if params.font_size:
-            run.set("fontsize", params.font_size)
-        if params.font_color:
-            run.set("fontcolor", params.font_color)
-        run.text = params.title_text
-
-        # Make sure title is visible
-        style = ws.find("style")
-        if style is not None:
-            for rule in style.findall("style-rule"):
-                if rule.get("element") == "title":
-                    for fmt in rule.findall("format"):
-                        if fmt.get("attr") == "display" and fmt.get("value") == "false":
-                            rule.remove(fmt)
+        try:
+            _set_layout_title(
+                ws,
+                params.title_text,
+                params.font_size,
+                params.font_color,
+                params.font_name,
+            )
+        except ValueError as e:
+            return f"Error: {e}"
+        _show_title(root, params.worksheet_name)
 
         _store_workbook(params.filepath, tree)
         return (

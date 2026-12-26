@@ -5,6 +5,7 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
+from tableau_local_mcp.dashboard_xml import _set_layout_title
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import (
     _add_dependencies,
@@ -173,13 +174,8 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
         ws = etree.Element("worksheet", nsmap=nsmap)
         ws.set("name", params.worksheet_name)
 
-        # Optional title
         if params.title:
-            lo = etree.SubElement(ws, "layout-options")
-            title_el = etree.SubElement(lo, "title")
-            ft = etree.SubElement(title_el, "formatted-text")
-            run = etree.SubElement(ft, "run")
-            run.text = params.title
+            _set_layout_title(ws, params.title)
 
         # <table>
         table = etree.SubElement(ws, "table")

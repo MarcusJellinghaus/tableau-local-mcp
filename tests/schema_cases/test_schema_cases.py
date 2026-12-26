@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 from lxml import etree
 from pydantic import BaseModel
-from schema_cases import cases_worksheets
+from schema_cases import cases_look, cases_worksheets
 from schema_cases.schema_case import BASE_TWB, Case, Tool
 
 from tableau_local_mcp import state
@@ -16,7 +16,7 @@ from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 
 SchemaErrors = Callable[[Path], list[str]]
 
-CASES = [*cases_worksheets.CASES]
+CASES = [*cases_worksheets.CASES, *cases_look.CASES]
 
 
 def _run(tool: Tool, model: type[BaseModel], args: dict[str, Any]) -> str:

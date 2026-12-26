@@ -13,8 +13,8 @@ from tableau_local_mcp.dashboard_xml import (
     _dashboard_zones,
     _find_dashboard,
     _quick_filter_param,
-    _set_dashboard_title,
     _set_fixed_size,
+    _set_layout_title,
 )
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 
@@ -109,7 +109,7 @@ async def tableau_add_dashboard_object(params: AddDashboardObjectInput) -> str:
                 zone, params.text_content, params.font_size, params.font_color
             )
         elif obj_type == "title":
-            _set_dashboard_title(
+            _set_layout_title(
                 db,
                 params.text_content or params.dashboard_name,
                 params.font_size,
