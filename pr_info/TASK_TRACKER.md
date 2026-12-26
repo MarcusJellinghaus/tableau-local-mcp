@@ -43,9 +43,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 4: `tableau_create_dashboard` checks its size and custom placements — [step_4.md](./steps/step_4.md)
 
-- [ ] Implementation: check `width`/`height` and, for `layout='custom'`, each sheet's `x`/`y`/`w`/`h`; edge notes; `except ValueError`; tests in `tests/tools/test_dashboard_bounds.py`
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation: check `width`/`height` and, for `layout='custom'`, each sheet's `x`/`y`/`w`/`h`; edge notes; `except ValueError`; tests in `tests/tools/test_dashboard_bounds.py`
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 5: `tableau_modify_dashboard` checks a new size and an added worksheet — [step_5.md](./steps/step_5.md)
 

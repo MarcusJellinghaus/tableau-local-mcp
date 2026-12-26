@@ -21,6 +21,10 @@ from tableau_local_mcp.tools.dashboard_layout import (
     tableau_set_dashboard_layout,
     tableau_set_dashboard_size,
 )
+from tableau_local_mcp.tools.dashboards import (
+    CreateDashboardInput,
+    tableau_create_dashboard,
+)
 from tableau_local_mcp.tools.filters_worksheet import (
     AddWorksheetFilterInput,
     tableau_add_worksheet_filter,
@@ -341,3 +345,125 @@ def test_automatic_size_ignores_the_width(
 
     assert reply.startswith("✅"), reply
     assert _size_attrs(dashboard_workbook)["sizing-mode"] == "automatic"
+
+
+def _create(path: Path, run_tool: RunTool, **fields: Any) -> str:
+    """Create dashboard "New" with Sheet 1; ``sheet`` adds to its placement.
+
+    The layout is "custom" unless ``layout`` is given.
+    """
+    sheet: dict[str, Any] = {"worksheet_name": "Sheet 1", **fields.pop("sheet", {})}
+    fields.setdefault("layout", "custom")
+    return run_tool(
+        tableau_create_dashboard,
+        CreateDashboardInput,
+        filepath=str(path),
+        dashboard_name="New",
+        worksheets=[sheet],
+        **fields,
+    )
+
+
+@pytest.mark.parametrize(
+    ("sizes", "name", "value"),
+    [
+        ({"width": -500}, "width", -500),
+        ({"height": 0}, "height", 0),
+        ({"width": 3000000000}, "width", 3000000000),
+    ],
+)
+def test_create_size_out_of_range_is_refused(
+    sheet_workbook: Callable[..., Path],
+    run_tool: RunTool,
+    sizes: dict[str, int],
+    name: str,
+    value: int,
+) -> None:
+    path = sheet_workbook(["Amount"], ["Region"])
+    before = _xml(path)
+
+    reply = _create(path, run_tool, **sizes)
+
+    assert reply == f"Error: {name} is {value}; it must be 1 to 2147483647."
+    assert _xml(path) == before
+
+
+@pytest.mark.parametrize(
+    ("name", "value", "low"), [("x", -10, 0), ("w", 0, 1), ("h", 200000, 1)]
+)
+def test_create_custom_sheet_out_of_range_is_refused(
+    sheet_workbook: Callable[..., Path],
+    run_tool: RunTool,
+    name: str,
+    value: int,
+    low: int,
+) -> None:
+    path = sheet_workbook(["Amount"], ["Region"])
+    before = _xml(path)
+
+    reply = _create(path, run_tool, sheet={name: value})
+
+    assert reply == (
+        f"Error: worksheets[0].{name} is {value}; it must be {low} to 100000."
+    )
+    assert _xml(path) == before
+
+
+def test_create_size_at_the_limits_succeeds(
+    sheet_workbook: Callable[..., Path], run_tool: RunTool
+) -> None:
+    path = sheet_workbook(["Amount"], ["Region"])
+
+    reply = _create(path, run_tool, width=1, height=2147483647)
+
+    assert reply.startswith("✅"), reply
+
+
+@pytest.mark.parametrize(
+    "box",
+    [
+        {"x": 0, "y": 0, "w": 1, "h": 1},
+        {"x": 100000, "y": 100000, "w": 100000, "h": 100000},
+    ],
+)
+def test_create_custom_sheet_at_the_limits_succeeds(
+    sheet_workbook: Callable[..., Path], run_tool: RunTool, box: dict[str, int]
+) -> None:
+    path = sheet_workbook(["Amount"], ["Region"])
+
+    reply = _create(path, run_tool, sheet=box)
+
+    assert reply.startswith("✅"), reply
+
+
+@pytest.mark.parametrize(
+    ("box", "note"),
+    [
+        ({"x": 50000, "w": 60000}, "right edge"),
+        ({"y": 50000, "h": 60000}, "bottom edge"),
+    ],
+)
+def test_create_custom_sheet_over_the_edge_gets_a_note(
+    sheet_workbook: Callable[..., Path],
+    run_tool: RunTool,
+    box: dict[str, int],
+    note: str,
+) -> None:
+    path = sheet_workbook(["Amount"], ["Region"])
+
+    reply = _create(path, run_tool, sheet=box)
+
+    assert reply.startswith("✅"), reply
+    assert note in reply
+    assert reply.index(note) < reply.index("**Important:**")
+
+
+def test_create_vertical_layout_ignores_sheet_positions(
+    sheet_workbook: Callable[..., Path], run_tool: RunTool
+) -> None:
+    path = sheet_workbook(["Amount"], ["Region"])
+
+    reply = _create(path, run_tool, layout="vertical", sheet={"x": -10})
+
+    assert reply.startswith("✅"), reply
+    assert "reaches over" not in reply

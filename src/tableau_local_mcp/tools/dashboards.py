@@ -11,8 +11,11 @@ from tableau_local_mcp.app import mcp
 from tableau_local_mcp.dashboard_xml import (
     _add_viewpoint,
     _add_zone,
+    _check_dashboard_size,
+    _check_zone,
     _dashboard_size,
     _dashboard_zones,
+    _edge_notes,
     _find_dashboard,
     _set_fixed_size,
     _set_layout_title,
@@ -76,6 +79,11 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
     if layout not in ("vertical", "horizontal", "custom"):
         return "Error: layout must be 'vertical', 'horizontal' or 'custom'."
     try:
+        _check_dashboard_size("width", params.width)
+        _check_dashboard_size("height", params.height)
+        if layout == "custom":
+            for i, wz in enumerate(params.worksheets):
+                _check_zone(wz.x, wz.y, wz.w, wz.h, prefix=f"worksheets[{i}].")
         tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
         nsmap = {"user": "http://www.tableausoftware.com/xml/user"}
@@ -251,6 +259,7 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
             simple_id.set("uuid", "{" + str(uuid.uuid4()).upper() + "}")
 
         ws_list = ", ".join(wz.worksheet_name for wz in params.worksheets) or "none"
+        notes = _edge_notes(zones.iter("zone"))
         _store_workbook(params.filepath, tree)
         return (
             f"✅ Created dashboard **{params.dashboard_name}**\n\n"
@@ -258,8 +267,11 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
             f"**Layout:** {layout}\n"
             f"**Worksheets:** {ws_list}\n"
             f"**Zones created:** {zone_id_counter - 2}\n\n"
+            f"{notes}"
             f"**Important:** Call `tableau_save_workbook` to persist this change."
         )
+    except ValueError as e:
+        return f"Error: {e}"
     except Exception as e:
         return f"Error: {type(e).__name__}: {e}"
 
