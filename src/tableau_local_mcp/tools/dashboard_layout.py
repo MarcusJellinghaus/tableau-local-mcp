@@ -15,6 +15,7 @@ from tableau_local_mcp.dashboard_xml import (
     _dashboard_zones,
     _edge_notes,
     _find_dashboard,
+    _has_title_zone,
     _quick_filter_param,
     _set_fixed_size,
     _set_layout_title,
@@ -85,9 +86,7 @@ async def tableau_add_dashboard_object(params: AddDashboardObjectInput) -> str:
             return f"Error: Unknown object type '{obj_type}'. Use: text, title, blank, image, web"
         if obj_type in ("image", "web") and not params.url:
             return f"Error: object_type '{obj_type}' needs url."
-        if obj_type == "title" and any(
-            z.get("type-v2") == "title" for z in zones.iter("zone")
-        ):
+        if obj_type == "title" and _has_title_zone(db):
             return (
                 f"Error: Dashboard '{params.dashboard_name}' already has a title;"
                 " change its text with tableau_modify_dashboard."
@@ -114,12 +113,22 @@ async def tableau_add_dashboard_object(params: AddDashboardObjectInput) -> str:
                 zone, params.text_content, params.font_size, params.font_color
             )
         elif obj_type == "title":
-            _set_layout_title(
-                db,
-                params.text_content or params.dashboard_name,
-                params.font_size,
-                params.font_color,
-            )
+            runs = db.findall("layout-options/title/formatted-text/run")
+            if not params.text_content and any(r.text for r in runs):
+                # The title text set before the zone existed is what the zone shows;
+                # bold, italic and font name stay, the font values were checked above.
+                for run in runs:
+                    if params.font_size is not None:
+                        run.set("fontsize", params.font_size)
+                    if params.font_color is not None:
+                        run.set("fontcolor", params.font_color)
+            else:
+                _set_layout_title(
+                    db,
+                    params.text_content or params.dashboard_name,
+                    params.font_size,
+                    params.font_color,
+                )
 
         if params.background_color is not None:
             style = etree.SubElement(zone, "zone-style")
