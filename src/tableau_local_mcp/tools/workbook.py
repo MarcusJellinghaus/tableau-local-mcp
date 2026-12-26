@@ -2,6 +2,7 @@
 
 import os
 
+from lxml import etree
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -211,6 +212,33 @@ class ModifyConnectionInput(BaseModel):
         return v
 
 
+def _target_connection(ds: etree._Element) -> etree._Element:
+    """Return the connection that tableau_modify_connection edits.
+
+    That is the connection inside the only named connection of a federated datasource,
+    else the datasource's own <connection>.
+
+    Raises:
+        ValueError: No connection; or several named connections, listing their captions
+            (or names).
+    """
+    ds_caption = ds.get("caption") or ds.get("name", "?")
+    conn = ds.find("connection")
+    if conn is None:
+        raise ValueError(f"No connection element found in datasource '{ds_caption}'.")
+    if conn.get("class") != "federated":
+        return conn
+    named = conn.findall("named-connections/named-connection")
+    if len(named) > 1:
+        labels = ", ".join(n.get("caption") or n.get("name", "?") for n in named)
+        raise ValueError(
+            f"Datasource '{ds_caption}' has several connections: {labels}. "
+            "Only a datasource with one connection can be modified."
+        )
+    inner = named[0].find("connection") if named else None
+    return inner if inner is not None else conn
+
+
 @mcp.tool(
     name="tableau_modify_connection",
     annotations=ToolAnnotations(
@@ -225,6 +253,8 @@ async def tableau_modify_connection(params: ModifyConnectionInput) -> str:
     """Modify the connection details (server, database, file path, etc.) of a datasource.
 
     Only the attributes you provide will be changed; others remain untouched.
+    On a federated datasource the connection inside its only named connection is
+    changed; a federated datasource with several named connections is refused.
     Call tableau_save_workbook afterwards to persist.
 
     Args:
@@ -237,10 +267,10 @@ async def tableau_modify_connection(params: ModifyConnectionInput) -> str:
     try:
         tree = _parse_workbook_for_edit(params.filepath)
         ds, ds_caption = _find_datasource(tree, params.datasource_name)
-        conn = ds.find(".//connection")
-
-        if conn is None:
-            return f"Error: No connection element found in datasource '{ds_caption}'."
+        try:
+            conn = _target_connection(ds)
+        except ValueError as e:
+            return f"Error: {e}"
 
         changes = []
         for attr, value in [

@@ -2,9 +2,25 @@
 
 from schema_cases.schema_case import Case
 
-from tableau_local_mcp.tools import formatting, groups_bins, parameters, sets
+from tableau_local_mcp.tools import formatting, groups_bins, parameters, sets, workbook
 
 _PARAMETER_1 = "//datasource[@name='Parameters']/column[@caption='Threshold']"
+
+_SALES_OPEN = (
+    "<datasource caption='Sales' inline='true' name='federated.sales' version='26.3'>"
+)
+
+
+def _federated_sales(twb: str) -> str:
+    """Return the base workbook whose Sales datasource has one named textscan connection."""
+    assert _SALES_OPEN in twb
+    return twb.replace(
+        _SALES_OPEN,
+        _SALES_OPEN + "<connection class='federated'><named-connections>"
+        "<named-connection caption='a' name='textscan.a'>"
+        "<connection class='textscan' directory='.' filename='a.csv' />"
+        "</named-connection></named-connections></connection>",
+    )
 
 
 def _folders_in_parameters(twb: str) -> str:
@@ -160,4 +176,16 @@ CASES = [
         ),
     ),
     *_PARAMETER_CASES,
+    Case(
+        "modify_connection-federated_filename",
+        workbook.tableau_modify_connection,
+        workbook.ModifyConnectionInput,
+        {"datasource_name": "Sales", "filename": "b.csv"},
+        xpath=(
+            "//datasource[@name='federated.sales']/connection[@class='federated']"
+            "[not(@filename)]/named-connections/named-connection"
+            "/connection[@filename='b.csv']"
+        ),
+        prepare=_federated_sales,
+    ),
 ]

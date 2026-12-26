@@ -145,9 +145,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 21: connection — [step_21.md](./steps/step_21.md)
 
-- [ ] Implementation (tests + production code)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (tests + production code)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 22: `tableau_create_worksheet` fixes — [step_22.md](./steps/step_22.md)
 
