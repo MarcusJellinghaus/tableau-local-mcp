@@ -4,8 +4,9 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from schema_cases.schema_case import BASE_TWB
 
-from tableau_local_mcp.tools import actions, field_dependencies
+from tableau_local_mcp.tools import actions, field_dependencies, groups_bins
 
 _DS = "federated.region_data"
 
@@ -120,3 +121,28 @@ def test_lists_action_whose_link_names_the_field_percent_encoded(
 
     assert "## Referenced in Actions" in reply, reply
     assert "- **Region to Date**" in reply, reply
+
+
+def test_lists_group_of_the_field(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    path = write_twb(BASE_TWB)
+    added = run_tool(
+        groups_bins.tableau_add_group,
+        groups_bins.AddGroupInput,
+        filepath=str(path),
+        field_name="Region",
+        group_name="Areas",
+        groups={"North": ["East"]},
+    )
+    assert added.startswith("Successfully"), added
+
+    reply = run_tool(
+        field_dependencies.tableau_get_field_dependencies,
+        field_dependencies.FieldDependenciesInput,
+        filepath=str(path),
+        field_name="Region",
+    )
+
+    assert "## Referenced in Calculated Fields" in reply, reply
+    assert "- **Areas** (Sales)" in reply, reply

@@ -180,7 +180,9 @@ async def tableau_get_field_dependencies(params: FieldDependenciesInput) -> str:
                 calc = col.find("calculation")
                 formula = ""
                 if calc is not None:
-                    formula = calc.get("formula", "")
+                    # A group's categorical-bin calculation has no formula;
+                    # its column attribute names the grouped field.
+                    formula = calc.get("formula") or calc.get("column", "")
                 elif col.get("calculation"):
                     formula = col.get("calculation", "")
                 if formula and _text_contains_field(formula):

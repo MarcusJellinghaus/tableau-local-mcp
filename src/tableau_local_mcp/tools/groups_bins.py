@@ -8,7 +8,20 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
-from tableau_local_mcp.xml_helpers import _find_datasource, _insert_in_ds_order
+from tableau_local_mcp.xml_helpers import (
+    _find_column_in_ds,
+    _find_datasource,
+    _insert_in_ds_order,
+)
+
+
+def _caption(col: etree._Element) -> str:
+    """Return a column's caption, or its internal name without brackets.
+
+    Returns:
+        The name to show for the column.
+    """
+    return col.get("caption") or col.get("name", "").strip("[]")
 
 
 class AddGroupInput(BaseModel):
@@ -78,58 +91,35 @@ async def tableau_add_group(params: AddGroupInput) -> str:
         tree = _parse_workbook_for_edit(params.filepath)
         ds, ds_caption = _find_datasource(tree, params.datasource_name)
 
-        for grp in ds.findall("group"):
-            if grp.get("caption", "").lower() == params.group_name.lower():
+        src_col = _find_column_in_ds(ds, params.field_name, ignore_case=True)
+        if src_col is None:
+            return (
+                f"Error: Field '{params.field_name}' not found in datasource "
+                f"'{ds_caption}'."
+            )
+
+        for col in ds.findall("column"):
+            if col.get("caption", "").lower() == params.group_name.lower():
                 return f"Error: A group named '{params.group_name}' already exists in '{ds_caption}'."
 
-        internal_name = f"[{params.group_name}]"
-
-        # 1. Add the Column definition (Tableau needs this for groups as dimensions)
+        # A group is a <column> whose categorical-bin calculation maps each
+        # member of the source field to its group label; no <group> element.
         col_elem = _insert_in_ds_order(ds, "column")
         col_elem.set("caption", params.group_name)
         col_elem.set("datatype", "string")
-        col_elem.set("name", internal_name)
+        col_elem.set("name", f"[{params.group_name}]")
         col_elem.set("role", "dimension")
         col_elem.set("type", "nominal")
 
         calc_elem = etree.SubElement(col_elem, "calculation")
         calc_elem.set("class", "categorical-bin")
-        calc_elem.set("column", f"[{params.field_name}]")
+        calc_elem.set("column", src_col.get("name", ""))
         calc_elem.set("new-bin", "true")
 
-        # 2. Add the Group definition
-        group_elem = _insert_in_ds_order(ds, "group")
-        group_elem.set("caption", params.group_name)
-        group_elem.set("name", internal_name)
-        group_elem.set("name-style", "unqualified")
-        group_elem.set(
-            "{http://www.tableausoftware.com/xml/user}ui-builder", "group-filter"
-        )
-
-        # Tableau requires exactly ONE root <groupfilter> inside <group>
-        root_gf = etree.SubElement(group_elem, "groupfilter")
-        root_gf.set("function", "union")
-        root_gf.set("{http://www.tableausoftware.com/xml/user}ui-domain", "relevant")
-        root_gf.set(
-            "{http://www.tableausoftware.com/xml/user}ui-enumeration", "inclusive"
-        )
-        root_gf.set("{http://www.tableausoftware.com/xml/user}ui-marker", "enumerate")
-
         for group_label, members in params.groups.items():
-            gf_group = etree.SubElement(root_gf, "groupfilter")
-            gf_group.set("function", "union")
-            gf_group.set(
-                "{http://www.tableausoftware.com/xml/user}ui-marker", "group-member"
-            )
-            gf_group.set(
-                "{http://www.tableausoftware.com/xml/user}ui-group-name", group_label
-            )
-
+            bin_elem = etree.SubElement(calc_elem, "bin", value=f'"{group_label}"')
             for member_val in members:
-                gf_member = etree.SubElement(gf_group, "groupfilter")
-                gf_member.set("function", "member")
-                gf_member.set("level", f"[{params.field_name}]")
-                gf_member.set("member", f'"{member_val}"')
+                etree.SubElement(bin_elem, "value").text = f'"{member_val}"'
 
         summary = ", ".join(
             f"{label} ({len(members)})" for label, members in params.groups.items()
@@ -138,7 +128,7 @@ async def tableau_add_group(params: AddGroupInput) -> str:
         return (
             f"Successfully added group to datasource '{ds_caption}':\n\n"
             f"- **Name:** {params.group_name}\n"
-            f"- **Field:** {params.field_name}\n"
+            f"- **Field:** {_caption(src_col)}\n"
             f"- **Groups:** {summary}\n\n"
             f"**Important:** Call `tableau_save_workbook` to persist."
         )
@@ -210,7 +200,15 @@ async def tableau_add_bin(params: AddBinInput) -> str:
         tree = _parse_workbook_for_edit(params.filepath)
         ds, ds_caption = _find_datasource(tree, params.datasource_name)
 
-        display_name = params.bin_name or f"{params.field_name} (bin)"
+        src_col = _find_column_in_ds(ds, params.field_name, ignore_case=True)
+        if src_col is None:
+            return (
+                f"Error: Field '{params.field_name}' not found in datasource "
+                f"'{ds_caption}'."
+            )
+        field_caption = _caption(src_col)
+
+        display_name = params.bin_name or f"{field_caption} (bin)"
         internal_name = f"[{display_name}]"
 
         # Check for duplicate
@@ -235,7 +233,7 @@ async def tableau_add_bin(params: AddBinInput) -> str:
         calc_elem = etree.SubElement(col_elem, "calculation")
         calc_elem.set("class", "bin")
         calc_elem.set("decimals", "0")
-        calc_elem.set("formula", f"[{params.field_name}]")
+        calc_elem.set("formula", src_col.get("name", ""))
         calc_elem.set("peg", "0")
         calc_elem.set(
             "size",
@@ -248,7 +246,7 @@ async def tableau_add_bin(params: AddBinInput) -> str:
         return (
             f"Successfully added bin to datasource '{ds_caption}':\n\n"
             f"- **Name:** {display_name}\n"
-            f"- **Field:** {params.field_name}\n"
+            f"- **Field:** {field_caption}\n"
             f"- **Bin Size:** {params.bin_size}\n\n"
             f"**Important:** Call `tableau_save_workbook` to persist."
         )
