@@ -124,6 +124,17 @@ def _analyze_worksheet(ws: etree._Element) -> dict[str, Any]:
                 if tag == "color" and palette:
                     encodings.setdefault("color_palettes", [])
                     encodings["color_palettes"].append({col: palette})
+    # Palettes in the sheet's mark style rule, as tableau_set_color_palette writes them
+    for enc in table.findall(
+        "style/style-rule[@element='mark']/encoding[@attr='color']"
+    ):
+        nested = enc.find("color-palette")
+        palette = enc.get("palette") or (
+            nested.get("name") if nested is not None else None
+        )
+        if palette:
+            encodings.setdefault("color_palettes", [])
+            encodings["color_palettes"].append({enc.get("field", "?"): palette})
 
     # Global explicit mark colors (from style-rule)
     mark_colors = []

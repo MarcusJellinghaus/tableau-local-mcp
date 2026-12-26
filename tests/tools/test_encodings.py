@@ -10,8 +10,10 @@ from schema_cases.schema_case import BASE_TWB
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.encodings import (
     AddEncodingInput,
+    SetColorPaletteInput,
     SetLegendInput,
     tableau_add_encoding,
+    tableau_set_color_palette,
     tableau_set_legend,
 )
 from tableau_local_mcp.workbook_io import _check_path
@@ -122,3 +124,69 @@ def test_showing_twice_adds_one_card(
         )
         assert not reply.startswith("Error"), reply
     assert len(_legend_cards(path, "color")) == 1
+
+
+def test_palette_without_color_encoding_is_an_error(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(BASE_TWB)
+    reply = run_tool(
+        tableau_set_color_palette,
+        SetColorPaletteInput,
+        filepath=str(path),
+        worksheet_name="Sheet 2",
+        palette_name="tableau10_0",
+    )
+    assert reply.startswith("Error: Worksheet 'Sheet 2' has no color encoding"), reply
+    assert not _sheet_2(path).findall(".//style-rule")
+
+
+@pytest.mark.parametrize(
+    ("args", "message"),
+    [
+        ({"mark_color": "blue"}, "Error: Color 'blue'"),
+        ({"custom_colors": ["#FF0000", "red"]}, "Error: Color 'red'"),
+        ({"palette_type": "sequential"}, "Error: Invalid palette type"),
+    ],
+    ids=["mark_color", "custom_color", "palette_type"],
+)
+def test_invalid_color_input_is_an_error(
+    write_twb: Callable[[str], Path],
+    run_tool: RunTool,
+    args: dict[str, object],
+    message: str,
+) -> None:
+    path = write_twb(BASE_TWB)
+    reply = run_tool(
+        tableau_set_color_palette,
+        SetColorPaletteInput,
+        filepath=str(path),
+        worksheet_name="Sheet 1",
+        **args,
+    )
+    assert reply.startswith(message), reply
+
+
+def test_custom_dimension_colors_twice_leave_one_palette(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(BASE_TWB)
+    for colors in (["#FF0000", "#00FF00"], ["#0000FF", "#FFFF00", "#00FFFF"]):
+        reply = run_tool(
+            tableau_set_color_palette,
+            SetColorPaletteInput,
+            filepath=str(path),
+            worksheet_name="Sheet 1",
+            custom_colors=colors,
+        )
+        assert not reply.startswith("Error"), reply
+
+    root = state.context.workbooks[_check_path(str(path))].getroot()
+    palettes = [
+        p
+        for p in root.findall("preferences/color-palette")
+        if p.get("name") == "Sheet 1 Region"
+    ]
+    assert len(palettes) == 1
+    assert [c.text for c in palettes[0]] == ["#0000FF", "#FFFF00", "#00FFFF"]
+    assert len(root.findall(".//style-rule[@element='mark']/encoding")) == 1

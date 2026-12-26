@@ -3,6 +3,9 @@
 from collections.abc import Callable
 from pathlib import Path
 
+import pytest
+from schema_cases.schema_case import BASE_TWB
+
 from tableau_local_mcp.tools.analysis_visuals import (
     AnalyzeVisualsInput,
     tableau_analyze_visuals,
@@ -10,6 +13,12 @@ from tableau_local_mcp.tools.analysis_visuals import (
 from tableau_local_mcp.tools.dashboard_layout import (
     AddDashboardObjectInput,
     tableau_add_dashboard_object,
+)
+from tableau_local_mcp.tools.encodings import (
+    AddEncodingInput,
+    SetColorPaletteInput,
+    tableau_add_encoding,
+    tableau_set_color_palette,
 )
 
 IMAGE_URL = "https://example.com/logo.png"
@@ -90,3 +99,57 @@ def test_image_and_web_zones_show_their_urls(
     placements = reply.split("**Worksheet placements")[1].split("**Other elements")[0]
     assert IMAGE_URL not in placements
     assert WEB_URL not in placements
+
+
+@pytest.mark.parametrize(
+    ("sheet", "colors", "palette_name", "reported"),
+    [
+        ("Sheet 1", None, "tableau10_0", "[none:Region:nk]` -> tableau10_0"),
+        (
+            "Sheet 1",
+            ["#FF0000", "#0000FF"],
+            None,
+            "[none:Region:nk]` -> Sheet 1 Region",
+        ),
+        ("Sheet 2", ["#FF0000", "#0000FF"], None, "[sum:Amount:qk]` -> Custom"),
+    ],
+    ids=["palette_name", "custom_dimension", "custom_measure"],
+)
+def test_reports_palette_of_set_color_palette(
+    write_twb: Callable[[str], Path],
+    run_tool: Callable[..., str],
+    sheet: str,
+    colors: list[str] | None,
+    palette_name: str | None,
+    reported: str,
+) -> None:
+    path = write_twb(BASE_TWB)
+    if sheet == "Sheet 2":
+        reply = run_tool(
+            tableau_add_encoding,
+            AddEncodingInput,
+            filepath=str(path),
+            worksheet_name=sheet,
+            encoding_type="color",
+            field_name="Amount",
+        )
+        assert not reply.startswith("Error"), reply
+    reply = run_tool(
+        tableau_set_color_palette,
+        SetColorPaletteInput,
+        filepath=str(path),
+        worksheet_name=sheet,
+        palette_name=palette_name,
+        custom_colors=colors,
+    )
+    assert not reply.startswith("Error"), reply
+
+    reply = run_tool(
+        tableau_analyze_visuals,
+        AnalyzeVisualsInput,
+        filepath=str(path),
+        worksheet_name=sheet,
+    )
+
+    assert "**color_palettes:**" in reply, reply
+    assert reported in reply.split("**color_palettes:**", 1)[1], reply

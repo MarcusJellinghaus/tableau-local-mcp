@@ -4,17 +4,22 @@ from lxml import etree
 from pydantic import BaseModel, Field
 
 from tableau_local_mcp.app import mcp
+from tableau_local_mcp.dashboard_xml import _check_color
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import (
     _PANE_ORDER,
     _add_dependencies,
+    _color_field,
     _first_pane,
+    _palette_encoding,
     _worksheet_window,
 )
 from tableau_local_mcp.xml_helpers import (
+    _WORKBOOK_ORDER,
     _find_ws_datasource,
     _insert_in_order,
     _resolve_field_full,
+    _table_style_rule,
 )
 
 # Encoding type -> its element in a pane's <encodings>
@@ -239,17 +244,64 @@ class SetColorPaletteInput(BaseModel):
     )
     palette_type: str = Field(
         default="ordered-sequential",
-        description="Palette type: 'ordered-sequential', 'ordered-diverging'",
+        description=(
+            "Palette type of custom_colors on a measure: 'regular', "
+            "'ordered-sequential', 'ordered-diverging'"
+        ),
     )
     custom_colors: list[str] | None = Field(
         default=None,
-        description="List of hex colors (e.g., ['#1f77b4', '#ff7f0e']). First color also sets default mark color.",
+        description=(
+            "List of #RRGGBB colors (e.g., ['#1f77b4', '#ff7f0e']). Without mark_color, "
+            "the first color also sets the default mark color; two or more need a field "
+            "on Color."
+        ),
     )
     mark_color: str | None = Field(
         default=None,
-        description="Set the default mark color (hex, e.g., '#4e79a7'). Works even without a color encoding field.",
+        description="Set the default mark color (#RRGGBB, e.g., '#4e79a7'). Works even without a color encoding field.",
     )
     reverse: bool = Field(default=False, description="Reverse the color palette")
+
+
+_PALETTE_TYPES = ("regular", "ordered-sequential", "ordered-diverging")
+
+
+def _workbook_palette(root: etree._Element, name: str, colors: list[str]) -> None:
+    """Write <color-palette name=… type='regular'> into <preferences>, once per name."""
+    prefs = root.find("preferences")
+    if prefs is None:
+        prefs = _insert_in_order(root, "preferences", _WORKBOOK_ORDER)
+    for old in prefs.findall("color-palette"):
+        if old.get("name") == name:
+            prefs.remove(old)
+    palette = etree.SubElement(prefs, "color-palette", name=name, type="regular")
+    for color in colors:
+        etree.SubElement(palette, "color").text = color
+
+
+def _field_caption(table: etree._Element, ref: str) -> str:
+    """Return the caption of the column behind a qualified ref such as [ds].[none:Region:nk].
+
+    Returns:
+        The column's caption, else its name without brackets, else the ref's field part.
+    """
+    instance = "[" + ref.rsplit("].[", 1)[-1].lstrip("[")
+    for deps in table.findall("view/datasource-dependencies"):
+        ci = next(
+            (c for c in deps.findall("column-instance") if c.get("name") == instance),
+            None,
+        )
+        if ci is None:
+            continue
+        column = next(
+            (c for c in deps.findall("column") if c.get("name") == ci.get("column")),
+            None,
+        )
+        if column is not None:
+            return column.get("caption") or column.get("name", "").strip("[]")
+    parts = instance.strip("[]").split(":")
+    return parts[1] if len(parts) == 3 else instance.strip("[]")
 
 
 @mcp.tool(
@@ -260,16 +312,32 @@ class SetColorPaletteInput(BaseModel):
     ),
 )
 async def tableau_set_color_palette(params: SetColorPaletteInput) -> str:
-    """Set a worksheet's mark color or color palette.
+    """Set a worksheet's mark color or color palette in the sheet's mark style rule.
+
+    Custom colours of a dimension become a workbook palette in <preferences>, named
+    '<sheet> <field caption>'; those of a measure a nested custom palette.
 
     Returns:
         Markdown list of the changes, or a one-line message when nothing changed or on error.
     """
     try:
+        custom = params.custom_colors or []
+        try:
+            if params.mark_color:
+                _check_color(params.mark_color)
+            for color in custom:
+                _check_color(color)
+        except ValueError as e:
+            return f"Error: {e}"
+        if params.palette_type not in _PALETTE_TYPES:
+            return (
+                f"Error: Invalid palette type '{params.palette_type}'. "
+                f"Use: {', '.join(_PALETTE_TYPES)}"
+            )
+
         tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
-        # Find worksheet
         ws = None
         for w in root.findall(".//worksheet"):
             if w.get("name") == params.worksheet_name:
@@ -278,97 +346,52 @@ async def tableau_set_color_palette(params: SetColorPaletteInput) -> str:
         if ws is None:
             return f"Error: Worksheet '{params.worksheet_name}' not found."
 
-        table = ws.find(".//table")
+        table = ws.find("table")
         if table is None:
             return "Error: No table element in worksheet."
 
+        wants_palette = bool(params.palette_name) or len(custom) > 1
+        field = _color_field(table) if wants_palette else None
+        if wants_palette and field is None:
+            return (
+                f"Error: Worksheet '{params.worksheet_name}' has no color encoding; "
+                "add a field to Color first."
+            )
+
         changes = []
+        mark_color = params.mark_color or (custom[0] if custom else None)
+        if mark_color:
+            rule = _table_style_rule(table, "mark")
+            fmt = next(
+                (f for f in rule.findall("format") if f.get("attr") == "mark-color"),
+                None,
+            )
+            if fmt is None:
+                fmt = etree.SubElement(rule, "format", attr="mark-color")
+            fmt.set("value", mark_color)
+            changes.append(f"Mark color → {mark_color}")
 
-        # 1. Set mark color in style-rule (works for any worksheet)
-        color_to_set = params.mark_color
-        if not color_to_set and params.custom_colors and len(params.custom_colors) > 0:
-            color_to_set = params.custom_colors[0]
-
-        if color_to_set:
-            # Find or create style > style-rule[element='mark']
-            style = ws.find("style")
-            if style is None:
-                style = etree.SubElement(ws, "style")
-
-            mark_rule = None
-            for rule in style.findall("style-rule"):
-                if rule.get("element") == "mark":
-                    mark_rule = rule
-                    break
-
-            if mark_rule is None:
-                mark_rule = etree.SubElement(style, "style-rule")
-                mark_rule.set("element", "mark")
-
-            # Find or create the mark-color format
-            color_fmt = None
-            for fmt in mark_rule.findall("format"):
-                if fmt.get("attr") == "mark-color":
-                    color_fmt = fmt
-                    break
-
-            if color_fmt is None:
-                color_fmt = etree.SubElement(mark_rule, "format")
-                color_fmt.set("attr", "mark-color")
-
-            color_fmt.set("value", color_to_set)
-            changes.append(f"Mark color → {color_to_set}")
-
-        # 2. Set palette on color encoding (if a field is on Color shelf)
-        if params.palette_name or (
-            params.custom_colors and len(params.custom_colors) > 1
-        ):
-            encoding_found = False
-            for pane in table.findall(".//pane"):
-                encodings = pane.find("encodings")
-                if encodings is None:
-                    continue
-
-                for enc in encodings.findall("encoding"):
-                    if enc.get("attr") == "color":
-                        encoding_found = True
-
-                        if params.palette_name:
-                            enc.set("palette", params.palette_name)
-                            changes.append(f"Palette → {params.palette_name}")
-
-                        if params.reverse:
-                            enc.set("reverse", "true")
-                            changes.append("Reversed")
-                        elif "reverse" in enc.attrib:
-                            del enc.attrib["reverse"]
-
-                        if params.palette_type:
-                            enc.set("type", params.palette_type)
-
-                        if params.custom_colors:
-                            # Remove existing map entries
-                            for mp in enc.findall("map"):
-                                enc.remove(mp)
-                            for color in params.custom_colors:
-                                mp = etree.SubElement(enc, "map")
-                                mp.set("to", color)
-                            changes.append(
-                                f"Custom colors ({len(params.custom_colors)})"
-                            )
-                        break
-                if encoding_found:
-                    break
-
-            if not encoding_found:
-                if params.palette_name:
-                    changes.append(
-                        f"⚠️ No color encoding field found — palette '{params.palette_name}' not applied. Add a field to Color first."
-                    )
-                if params.custom_colors and len(params.custom_colors) > 1:
-                    changes.append(
-                        "⚠️ Custom color map not applied — no color encoding field. Add a field to Color first."
-                    )
+        if field is not None:
+            enc = _palette_encoding(table, field)
+            if params.palette_name:
+                enc.set("palette", params.palette_name)
+                changes.append(f"Palette → {params.palette_name}")
+            elif field.endswith(":qk]"):
+                enc.set("type", "custom-interpolated")
+                palette = etree.SubElement(
+                    enc, "color-palette", name="Custom", type=params.palette_type
+                )
+                for color in custom:
+                    etree.SubElement(palette, "color").text = color
+                changes.append(f"Custom colors ({len(custom)})")
+            else:
+                name = f"{params.worksheet_name} {_field_caption(table, field)}"
+                _workbook_palette(root, name, custom)
+                enc.set("palette", name)
+                changes.append(f"Custom colors ({len(custom)}) → palette '{name}'")
+            if params.reverse:
+                enc.set("reverse", "true")
+                changes.append("Reversed")
 
         if not changes:
             return "No changes specified. Provide mark_color, palette_name, or custom_colors."

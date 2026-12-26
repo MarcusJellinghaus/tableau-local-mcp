@@ -73,7 +73,7 @@ CASES = [
         encodings.tableau_set_color_palette,
         encodings.SetColorPaletteInput,
         {"worksheet_name": "Sheet 1", "mark_color": "#4e79a7"},
-        ".//worksheet[@name='Sheet 1']/style/style-rule[@element='mark']"
+        ".//worksheet[@name='Sheet 1']/table/style/style-rule[@element='mark']"
         "/format[@attr='mark-color'][@value='#4e79a7']",
         id="color",
     ),

@@ -107,6 +107,60 @@ _ENCODING_CASES = [
 ]
 
 
+_SHEET_MARK_RULE = "//worksheet[@name='{}']/table/style/style-rule[@element='mark']"
+
+_PALETTE_CASES = [
+    Case(
+        "set_color_palette-mark_color",
+        encodings.tableau_set_color_palette,
+        encodings.SetColorPaletteInput,
+        {"worksheet_name": "Sheet 2", "mark_color": "#4e79a7"},
+        xpath=_SHEET_MARK_RULE.format("Sheet 2")
+        + "/format[@attr='mark-color'][@value='#4e79a7']",
+    ),
+    Case(
+        "set_color_palette-palette_name",
+        encodings.tableau_set_color_palette,
+        encodings.SetColorPaletteInput,
+        {"worksheet_name": "Sheet 1", "palette_name": "tableau10_0", "reverse": True},
+        xpath=_SHEET_MARK_RULE.format("Sheet 1")
+        + "/encoding[@attr='color'][@field='[federated.sales].[none:Region:nk]']"
+        "[@palette='tableau10_0'][@type='palette'][@reverse='true']",
+    ),
+    Case(
+        "set_color_palette-custom_measure",
+        encodings.tableau_set_color_palette,
+        encodings.SetColorPaletteInput,
+        {"worksheet_name": "Sheet 2", "custom_colors": ["#FF0000", "#0000FF"]},
+        xpath=_SHEET_MARK_RULE.format("Sheet 2")
+        + "/encoding[@attr='color'][@field='[federated.sales].[sum:Amount:qk]']"
+        "[@type='custom-interpolated']/color-palette[@name='Custom']"
+        "[@type='ordered-sequential'][count(color)=2]",
+        setup=(
+            (
+                encodings.tableau_add_encoding,
+                encodings.AddEncodingInput,
+                {
+                    "worksheet_name": "Sheet 2",
+                    "encoding_type": "color",
+                    "field_name": "Amount",
+                },
+            ),
+        ),
+    ),
+    Case(
+        "set_color_palette-custom_dimension",
+        encodings.tableau_set_color_palette,
+        encodings.SetColorPaletteInput,
+        {"worksheet_name": "Sheet 1", "custom_colors": ["#FF0000", "#0000FF"]},
+        xpath="//preferences/color-palette[@name='Sheet 1 Region'][@type='regular']"
+        "[count(color)=2] and "
+        + _SHEET_MARK_RULE.format("Sheet 1")
+        + "/encoding[@attr='color'][@palette='Sheet 1 Region'][@type='palette']",
+    ),
+]
+
+
 CASES = [
     Case(
         "create_worksheet-mark_gantt_bar",
@@ -155,4 +209,5 @@ CASES = [
         prepare=_empty_panes_of_sheet_2,
     ),
     *_ENCODING_CASES,
+    *_PALETTE_CASES,
 ]
