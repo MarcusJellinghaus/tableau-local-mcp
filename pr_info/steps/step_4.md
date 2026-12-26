@@ -10,6 +10,7 @@ its setup. Run the project's checks. Make one commit for this step.
 
 - `tests/LLM_TEST_PLAN.md`
 - `tests/llm_test_setups.py`
+- `tests/test_llm_test_run.py`
 
 ## WHAT
 
@@ -53,6 +54,12 @@ _rewrite(folder / "demo.twbx", change)
 
 ## TESTS
 
+Write first:
+
+- `tests/test_llm_test_run.py`, new test `test_hidden_sheet_setup_hides_sheet_1(tmp_path)`:
+  `folder = _prepare("WS-11", tmp_path)`, parse `read_twb(folder / "demo.twbx")` with
+  `etree.fromstring`, find the window by `class='worksheet'` and `get("name") == "Sheet 1"`,
+  and assert `win.get("hidden") == "true"`.
 - Existing tests in `tests/test_llm_test_run.py` pick up the new case:
   - `test_setups_belong_to_cases_that_ask_for_one`: the check text contains "Setup:".
   - `test_prepared_workbook_is_valid[WS-11]`: the prepared workbook passes `check_workbook`.

@@ -62,6 +62,7 @@ Write first:
     sheet is listed with `(hidden, mark:`, and the visible one with `(mark:`.
   - A window with `hidden='false'` is not marked.
 - `tests/tools/test_worksheets_create.py`: a sheet created with `hidden=true` is listed as
-  hidden. A sheet created without `hidden` is not.
+  hidden. A sheet created without `hidden` is not. Likewise, a sheet duplicated with
+  `hidden=true` is listed as hidden, and one duplicated without `hidden` is not.
 
 Slow or integration tests: `tests/test_mcp_client.py` (tool list size).

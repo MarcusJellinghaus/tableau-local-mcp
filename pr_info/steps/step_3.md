@@ -56,7 +56,10 @@ if params.hidden is not None:
     if params.hidden: win.set("hidden", "true")
     else: win.attrib.pop("hidden", None)
     changes.append("Hidden" if params.hidden else "Shown")
-    if params.hidden and not any(z.get("name") == name for z in root.iter("zone")):
+    # only the sheet's view zone counts: filter and legend zones carry its name too
+    if params.hidden and not any(
+        z.get("name") == name and z.get("type-v2") is None for z in root.iter("zone")
+    ):
         changes.append("Note: no dashboard shows this sheet, so it is visible nowhere")
 ```
 
@@ -84,6 +87,10 @@ Write first:
   - Hiding is allowed when a dashboard is visible: in `BASE_TWB` (dashboard `Dash` visible),
     hiding `Sheet 2`, which no dashboard shows, succeeds and the reply has the "no dashboard"
     note. Hiding `Sheet 1` (on `Dash`) has no note.
+  - A dashboard that holds only a filter card of the sheet still gives the note: `BASE_TWB`
+    with `type-v2='filter'` added to the `Sheet 1` zone of `Dash` (and a `param` naming a
+    field, as a filter zone has); hiding `Sheet 1` succeeds and the reply has the
+    "no dashboard" note.
   - A sheet without a window: `BASE_TWB` without the `Sheet 2` window, `hidden=false` creates a
     window without `hidden`.
   - No arguments: the "No changes specified" reply mentions `hidden`.
