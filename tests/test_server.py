@@ -19,7 +19,7 @@ from tableau_local_mcp.tools import hyper as hyper_tools
 from tableau_local_mcp.workbook_io import _check_path
 
 EXPECTED_TOOL_COUNT = 80
-DELETE_SQL = 'DELETE FROM "public"."t" WHERE "Credit Limit" > 10'
+DELETE_SQL = 'WITH x AS (SELECT 1) DELETE FROM "public"."t" WHERE "Credit Limit" > 10'
 COUNT_SQL = 'SELECT COUNT(*) FROM "public"."t"'
 PROFIT_COLUMN = (
     b"<column caption='Profit' datatype='real' name='[Profit]' role='measure'"
@@ -240,7 +240,7 @@ def test_query_hyper_does_not_change_the_twbx_extract(
     twbx = tmp_path / "credit.twbx"
     with zipfile.ZipFile(twbx, "w") as archive:
         archive.write(credit_limit_hyper, "Data/Extracts/credit.hyper")
-    _query(twbx, DELETE_SQL)
+    assert _query(twbx, DELETE_SQL) == "Query returned 0 rows."
     assert "| 50 |" in _query(twbx, COUNT_SQL)
 
 

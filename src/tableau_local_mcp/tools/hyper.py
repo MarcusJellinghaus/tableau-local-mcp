@@ -2,6 +2,7 @@
 
 import itertools
 import os
+import re
 import shutil
 import tempfile
 
@@ -11,6 +12,14 @@ from tableauhyperapi import Connection, TableName
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.hyper_engine import _get_hyper_process, _resolve_hyper_path
+
+# Possessive and atomic groups: Hyper's block comments don't nest and its line comments end
+# only at \r or \n, so a backtracking match could skip a statement hidden inside a "comment".
+_FIRST_KEYWORD = re.compile(
+    r"(?:\s++|--[^\r\n]*+|(?>/\*.*?\*/))*+(?:select|with)\b", re.IGNORECASE | re.DOTALL
+)
+_EXTERNAL = re.compile(r"\bexternal\b", re.IGNORECASE)
+_UNICODE_ESCAPE = re.compile(r"u&[\"']", re.IGNORECASE)
 
 
 class HyperFileInput(BaseModel):
@@ -255,6 +264,8 @@ class HyperQueryInput(BaseModel):
         ...,
         description=(
             "SQL query to execute against the Hyper file. "
+            "Must be one SELECT or WITH query; refused if it contains the word 'external' "
+            "or a Unicode escape (U& followed by a quote). "
             "Use double-quoted identifiers for table/column names. "
             'Example: SELECT "Category", SUM("Sales") FROM "Extract"."Extract" GROUP BY "Category" ORDER BY SUM("Sales") DESC'
         ),
@@ -296,8 +307,9 @@ class HyperQueryInput(BaseModel):
 async def tableau_query_hyper(params: HyperQueryInput) -> str:
     """Run a SQL query against a Tableau Hyper extract file and return results.
 
-    Supports full SQL including SELECT, WHERE, GROUP BY, ORDER BY, JOINs,
-    aggregations (SUM, COUNT, AVG, MIN, MAX), and subqueries.
+    The query must be one SELECT or WITH query. It is refused if it contains
+    the word `external` (which reads files) or a Unicode escape (`U&` followed
+    by a quote).
 
     Use double-quoted identifiers for table and column names. The default
     table in Tableau extracts is usually "Extract"."Extract".
@@ -318,9 +330,12 @@ async def tableau_query_hyper(params: HyperQueryInput) -> str:
         str: Query results as a Markdown table, plus row count and query info.
     """
     try:
-        hyper_path = _resolve_hyper_path(params.filepath)
-
         sql = params.sql.strip().rstrip(";")
+        reason = _check_sql(sql)
+        if reason:
+            return f"Error: query refused: {reason}"
+
+        hyper_path = _resolve_hyper_path(params.filepath)
 
         with tempfile.TemporaryDirectory() as tmpdir, _get_hyper_process() as hyper:
             query_path = shutil.copy(hyper_path, tmpdir)
@@ -386,6 +401,31 @@ async def tableau_query_hyper(params: HyperQueryInput) -> str:
             )
             return f"SQL Syntax Error: {error_msg}\n\n" + syntax_hint
         return f"Error executing query: {type(e).__name__}: {e}"
+
+
+def _check_sql(sql: str) -> str | None:
+    """Return why the query is refused, or None if it may run.
+
+    Hyper's SQL can read and write files elsewhere on disk. Three rules close the
+    known ways:
+
+    - The first keyword after whitespace and comments must be SELECT or WITH, so
+      COPY, CREATE DATABASE and ATTACH DATABASE are refused.
+    - The whole word `external` is refused anywhere, quoted or not: the table
+      function `external(...)` reads any file.
+    - A Unicode escape (`u&` directly followed by a quote) is refused anywhere:
+      it can spell `external` without the word appearing in the text.
+
+    Returns:
+        The reason, without an "Error:" prefix, or None.
+    """
+    if not _FIRST_KEYWORD.match(sql):
+        return "it must start with SELECT or WITH."
+    if _EXTERNAL.search(sql):
+        return "it contains the word 'external', which reads files."
+    if _UNICODE_ESCAPE.search(sql):
+        return "it contains a Unicode escape (U& followed by a quote)."
+    return None
 
 
 def _extract_column_names_from_sql(sql: str, num_cols: int) -> list[str]:

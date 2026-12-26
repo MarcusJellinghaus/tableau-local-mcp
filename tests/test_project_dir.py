@@ -34,6 +34,7 @@ Tool = Callable[[Any], Coroutine[Any, Any, str]]
 # Real inputs for tools that answer before touching the path.
 EXTRA_ARGS: dict[str, dict[str, Any]] = {
     "tableau_set_axis": {"worksheet_name": "Sheet 1", "title": "T"},
+    "tableau_query_hyper": {"sql": "SELECT 1"},
 }
 
 
