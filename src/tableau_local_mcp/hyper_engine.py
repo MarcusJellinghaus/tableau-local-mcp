@@ -4,13 +4,15 @@ import os
 import tempfile
 import zipfile
 
-from tableauhyperapi import HyperProcess, Telemetry
+from tableauhyperapi import HyperException, HyperProcess, Telemetry
 
 from tableau_local_mcp.state import context
 from tableau_local_mcp.workbook_io import _check_path, _file_stamp
 
 # Writable temp directory for Hyper engine logs
 _hyper_log_dir: str | None = None
+# How often _get_hyper_process tries to start Hyper before it gives up
+_HYPER_START_ATTEMPTS = 3
 
 
 def _get_hyper_process(parameters: dict[str, str] | None = None) -> HyperProcess:
@@ -19,15 +21,27 @@ def _get_hyper_process(parameters: dict[str, str] | None = None) -> HyperProcess
     The Hyper engine needs to write log files, so we point it to a temp dir.
     `parameters` are extra Hyper settings, added to `log_dir`.
 
+    On Windows, hyperd now and then exits during startup (exit code 0xC0000409)
+    for no reason in our control, so a failed start is tried up to
+    `_HYPER_START_ATTEMPTS` times; the last attempt's HyperException propagates.
+
     Returns:
         The started HyperProcess.
     """
     global _hyper_log_dir  # noqa: PLW0603  # created on first use, then shared by every Hyper start
     if _hyper_log_dir is None or not os.path.exists(_hyper_log_dir):
         _hyper_log_dir = tempfile.mkdtemp(prefix="hyper_logs_")
+    settings = {"log_dir": _hyper_log_dir, **(parameters or {})}
+    for _ in range(_HYPER_START_ATTEMPTS - 1):
+        try:
+            return HyperProcess(
+                telemetry=Telemetry.DO_NOT_SEND_USAGE_DATA_TO_TABLEAU,
+                parameters=settings,
+            )
+        except HyperException:
+            continue
     return HyperProcess(
-        telemetry=Telemetry.DO_NOT_SEND_USAGE_DATA_TO_TABLEAU,
-        parameters={"log_dir": _hyper_log_dir, **(parameters or {})},
+        telemetry=Telemetry.DO_NOT_SEND_USAGE_DATA_TO_TABLEAU, parameters=settings
     )
 
 
