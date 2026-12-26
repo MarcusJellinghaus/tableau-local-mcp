@@ -72,7 +72,9 @@ return col if col is not None and col.getparent() is not None else None
 - `_find_own_column`: None for a raw-only field, the tree's own column for a direct column.
 - The existing `test_find_column_in_ds_ignore_case` and `_ref_matches_field` tests keep passing.
 
-`tests/tools/test_sample_fields.py` (fixture from step 1):
+`tests/tools/test_sample_fields.py` (fixture from step 1). Size rule from step 1: if the file gets close
+to 600 lines, put these cases (lookup-only tools and the #95 tools) into a second test file and share
+the `sample` fixture through `tests/tools/conftest.py` or a shared helper module:
 - Lookup-only tools succeed on sample fields, are schema valid and leave the raw columns unchanged
   (read each tool's input model for the smallest valid call):
   - `tableau_add_relative_date_filter` on `Order Date`

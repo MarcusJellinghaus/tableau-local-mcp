@@ -93,6 +93,10 @@ Delete `_dependency_column`; drop the now-unused import if any.
   `quantitative`, column-instance `[sum:Amount:qk]` with type `quantitative`.
 
 New `tests/tools/test_sample_fields.py` (shared by steps 1–3):
+- Size rule: keep the file under the 600-line limit. If it gets close while doing steps 2–3, move the
+  step 2 lookup-only cases and the #95 parametrized tool cases into a second test file (e.g.
+  `tests/tools/test_sample_lookups.py`), and share the `sample` fixture between the two files through
+  `tests/tools/conftest.py` or a shared helper module.
 - Fixture factory `sample(*replacements: tuple[str, str]) -> Path`: copies
   `tests/sample_workbooks/basic/demo.twbx` to `tmp_path / "demo.twbx"` with `shutil.copyfile`, then
   calls the existing `_edit(path, ("version='18.1'", "version='26.3'"), *replacements)` from

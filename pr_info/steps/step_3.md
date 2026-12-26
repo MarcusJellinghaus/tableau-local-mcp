@@ -31,7 +31,9 @@ window has no `maximized` attribute; exactly one worksheet window carries `maxim
 
 ## TESTS
 
-`tests/tools/test_sample_fields.py` (fixture from step 1):
+`tests/tools/test_sample_fields.py` (fixture from step 1). Size rule from step 1: if the file gets close
+to 600 lines, move the step 2 lookup-only and #95 cases into a second test file first, sharing the
+`sample` fixture through `tests/tools/conftest.py` or a shared helper module:
 - Precondition: the sample's `Sheet 1` window has `maximized='true'`. If it does not, write one line
   to `pr_info/.blocked.txt` and stop.
 - Parametrized over `hidden=True` and `hidden=False`: duplicate `Sheet 1`; assert exactly one window
