@@ -25,3 +25,23 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-26
+
+**Findings**:
+
+src/tableau_local_mcp/set_xml.py:270 — low — "Members now" counts every member element. An earlier version of `tableau_add_set` wrote duplicate members twice; on such a set the reply overcounts (`"East"` twice plus West, add South → "Members now: 4" where the set holds 3). Count distinct values (`len(dict.fromkeys(kept)) + len(adds)`).
+src/tableau_local_mcp/set_xml.py:104 — low — `_member_datatype` passes the internal level name (e.g. `[Region]`) to `_resolve_field_full`, which tries captions before internal names. If another column has the caption "Region", that column's datatype decides how new members are written: the same hazard round 1 fixed in `tableau_add_set`. Match the level by internal name first (e.g. try `_find_column_in_ds` on the internal name), and fall back to `_resolve_field_full` only for fields stored only in the connection.
+
+**Decisions**:
+
+tasks
+
+- In src/tableau_local_mcp/set_xml.py around line 104, make _member_datatype match the level by its internal name first (for example with _find_column_in_ds on the internal name). Fall back to _resolve_field_full only for fields that exist only in the connection, so a column whose caption matches the level name can't decide the datatype. Add a test where another column's caption equals the level's internal name.
+- In src/tableau_local_mcp/set_xml.py around line 270, compute the 'Members now' count from distinct values (e.g. len(dict.fromkeys(kept)) + len(adds)), so a set that already holds duplicate member elements isn't overcounted. Add a test with a duplicated existing member.
+
+**Changes**:
+
+applied
+applied
+applied
