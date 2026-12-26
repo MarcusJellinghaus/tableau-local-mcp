@@ -95,7 +95,7 @@ async def tableau_create_combo_chart(params: CreateComboChartInput) -> str:
 
     Returns:
         One line with the new worksheet's name, and a note per mark class written
-        under another name.
+        under another name, naming its measure input (measure_1 or measure_2).
 
     Raises:
         ToolFailure: If a dimension or measure cannot be resolved; the message says
@@ -176,6 +176,6 @@ async def tableau_create_combo_chart(params: CreateComboChartInput) -> str:
     _store_workbook(params.filepath, tree)
     return _reply(
         f"Created worksheet '{name}'.",
-        _mark_note(params.measure_1_mark, mark_1),
-        _mark_note(params.measure_2_mark, mark_2),
+        _mark_note(params.measure_1_mark, mark_1, of="measure_1"),
+        _mark_note(params.measure_2_mark, mark_2, of="measure_2"),
     )

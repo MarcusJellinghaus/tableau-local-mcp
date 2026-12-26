@@ -51,6 +51,12 @@ def test_mark_note_when_names_differ(given: str, written: str) -> None:
     assert _mark_note(given, written) == f"Mark type: {given} (written as {written})."
 
 
+def test_mark_note_names_its_input() -> None:
+    assert _mark_note("Density", "Heatmap", of="measure_2") == (
+        "Mark type of measure_2: Density (written as Heatmap)."
+    )
+
+
 @pytest.mark.parametrize(
     ("given", "written"),
     [("circle", "Circle"), ("Gantt Bar", "GanttBar"), ("BAR", "Bar")],

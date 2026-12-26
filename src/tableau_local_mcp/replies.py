@@ -27,17 +27,20 @@ def _also(label: str, items: list[str]) -> str:
     return f"Also {label}: {', '.join(shown)}." if shown else ""
 
 
-def _mark_note(given: str, written: str) -> str:
+def _mark_note(given: str, written: str, of: str = "") -> str:
     """Name the mark class written for a mark type when the names differ.
 
-    The tools refuse the written name as input, so the note shows both.
+    The tools refuse the written name as input, so the note shows both. ``of`` names
+    the input the mark type belongs to, for a tool that takes several.
 
     Returns:
-        ``"Mark type: <given> (written as <written>)."`` when the names differ by more
-        than spaces and case; ``""`` otherwise.
+        ``"Mark type: <given> (written as <written>)."``, with ``"Mark type of <of>:"``
+        when ``of`` is given, when the names differ by more than spaces and case;
+        ``""`` otherwise.
     """
     same = given.replace(" ", "").casefold() == written.replace(" ", "").casefold()
-    return "" if same else f"Mark type: {given.strip()} (written as {written})."
+    label = f"Mark type of {of}" if of else "Mark type"
+    return "" if same else f"{label}: {given.strip()} (written as {written})."
 
 
 def _reply(head: str, *notes: str) -> str:

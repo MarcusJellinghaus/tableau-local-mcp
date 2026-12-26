@@ -106,9 +106,29 @@ REPLY_CASES_WORKSHEETS = [
             "measure_1_mark": "Density",
             "measure_2": "Profit Ratio",
         },
-        expect=("Created worksheet 'Combo'. Mark type: Density (written as Heatmap).",),
+        expect=(
+            "Created worksheet 'Combo'. Mark type of measure_1: Density"
+            " (written as Heatmap).",
+        ),
         absent=("Line", "Amount", "saved"),
         then=_set_mark_type_of_named,
+    ),
+    ReplyCase(
+        "create_combo_chart-two_mark_notes",
+        worksheets_combo.tableau_create_combo_chart,
+        worksheets_combo.CreateComboChartInput,
+        {
+            "worksheet_name": "Combo",
+            "dimensions": ["Region"],
+            "measure_1": "Amount",
+            "measure_1_mark": "Density",
+            "measure_2": "Profit Ratio",
+            "measure_2_mark": "Density",
+        },
+        expect=(
+            "Created worksheet 'Combo'. Mark type of measure_1: Density (written as"
+            " Heatmap). Mark type of measure_2: Density (written as Heatmap).",
+        ),
     ),
     ReplyCase(
         "modify_worksheet-visible_nowhere",

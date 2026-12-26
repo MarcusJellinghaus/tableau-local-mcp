@@ -59,7 +59,8 @@ REPLY_CASES_DASHBOARDS = [
         dashboards.tableau_create_dashboard,
         dashboards.CreateDashboardInput,
         {"dashboard_name": "D2", "title": "Overview", "show_title": False},
-        expect=("\nTitle saved, but not shown (show_title=false).",),
+        expect=("\nTitle set, but not shown (show_title=false).",),
+        absent=("saved",),
     ),
     ReplyCase(
         "add_dashboard_object-zone_id",
@@ -104,6 +105,26 @@ REPLY_CASES_DASHBOARDS = [
         dashboard_layout.SetDashboardDeviceInput,
         {"dashboard_name": "Dash", "width": 1000},
         expect=("Set size of 'Dash' to fixed 1000×900.",),
+    ),
+    ReplyCase(
+        "set_dashboard_size-range_final_bounds",
+        dashboard_layout.tableau_set_dashboard_size,
+        dashboard_layout.SetDashboardDeviceInput,
+        {"dashboard_name": "Dash", "size_type": "range", "max_height": 1000},
+        setup=(
+            (
+                dashboard_layout.tableau_set_dashboard_size,
+                dashboard_layout.SetDashboardDeviceInput,
+                {
+                    "dashboard_name": "Dash",
+                    "size_type": "range",
+                    "min_width": 800,
+                    "max_width": 1600,
+                },
+            ),
+        ),
+        expect=("Set size of 'Dash' to range: max_height 1000.",),
+        absent=("min_width", "max_width"),
     ),
     ReplyCase(
         "modify_dashboard-new_zone_id",

@@ -443,7 +443,7 @@ def test_show_title_clears_show_title_zero(
     assert zone.get("show-title") is None
 
 
-_TITLE_NOTE = "Title saved, but not shown (show_title=false)."
+_TITLE_NOTE = "Title set, but not shown (show_title=false)."
 
 
 def _create(path: Path, run_tool: RunTool, **fields: object) -> str:

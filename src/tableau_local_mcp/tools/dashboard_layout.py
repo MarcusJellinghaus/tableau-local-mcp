@@ -415,7 +415,8 @@ async def tableau_set_dashboard_size(params: SetDashboardDeviceInput) -> str:
 
     Returns:
         One line with the resulting size mode; a fixed size with both sides, since a
-        side not given keeps its value.
+        side not given keeps its value; a range with every bound it has afterwards,
+        since a bound not given is dropped.
 
     Raises:
         ToolFailure: If the dashboard is not found, the size type is unknown, or a
@@ -470,7 +471,12 @@ async def tableau_set_dashboard_size(params: SetDashboardDeviceInput) -> str:
         for key, value in given.items():
             size.set(key, str(value))
         size.set("sizing-mode", "range")
-        desc = "range"
+        final = (
+            f"{key[:3]}_{key[3:]} {size.get(key)}"
+            for key in bounds
+            if size.get(key) is not None
+        )
+        desc = f"range: {', '.join(final)}"
     else:
         raise ToolFailure("size_type must be 'fixed', 'automatic', or 'range'.")
 

@@ -271,7 +271,7 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
 
     _apply_hidden_titles(root, zones.iter("zone"))
     title_note = (
-        "Title saved, but not shown (show_title=false)."
+        "Title set, but not shown (show_title=false)."
         if params.title and not params.show_title
         else ""
     )
