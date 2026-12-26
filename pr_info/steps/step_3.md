@@ -93,6 +93,9 @@ Write first:
     "no dashboard" note.
   - A sheet without a window: `BASE_TWB` without the `Sheet 2` window, `hidden=false` creates a
     window without `hidden`.
+  - Hiding a sheet without a window: `BASE_TWB` without the `Sheet 2` window, `hidden=true`
+    creates a `class='worksheet'` window for `Sheet 2` with `hidden='true'`. Dashboard `Dash`
+    stays visible, so the call is not refused.
   - No arguments: the "No changes specified" reply mentions `hidden`.
 - `tests/schema_cases/cases_worksheets.py`, two new cases on `BASE_TWB`:
   - `modify_worksheet-show`: `{"worksheet_name": "Sheet 2", "hidden": False}`, xpath
