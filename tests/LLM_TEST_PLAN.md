@@ -15,7 +15,8 @@ A rerunnable plan for the LLM test sessions (issue #15). An LLM uses the server 
    - Each case has its own folder `.scratch/llm_test/<case id>/` with a fresh sample. Requests name `demo.twbx`; the runner puts the folder in front: `READ-01/demo.twbx`.
    - **SQL on** in the Check: the server runs with `--allow-sql-queries`. All other cases run without it.
    - **Then:** in a request is a second message to the same tester, sent after its first report.
-   - **Setup:** in the Check is code in `tests/llm_test_setups.py`. The runner skips a case whose setup isn't written yet.
+   - **Setup:** in the Check is code in `tests/llm_test_setups.py`. The runner skips a case whose setup isn't written yet. Setups that make a file read-only or a link are undone at the end of the case, before the folder is moved.
+   - `<folder outside>` and `<CASE FOLDER>` in a request stand for absolute paths, which the runner fills in.
 3. **The results** are in `.scratch/llm_test_runs/<date-time>/`. `summary.md` has the calls, errors, file changes, checker problems, cost and report per case. The folder of a case has `original/` (before), `files/` (after), `transcript.jsonl` and `server.log`.
 4. **Judge the files, not the reply.** See below.
 5. **Sort the findings.** See below.
@@ -75,6 +76,7 @@ An issue number means: its fix must be merged first. Only the last issue of a ch
 | #93 | The sample's four fields exist only in the connection, so shelves, encodings, filters, sorts and folders can't use them correctly |
 | #95 | The same for properties written on a field: format, alias, hide, role |
 | #85, #92, #96 | Clean saves, fingerprints, compact replies |
+| #116 | No tool changes the formula of an existing calculated field |
 
 Two related issues block no case. #88: until it is merged, failures are judged by the reply text; afterwards also by `isError`. #89: maximum reply size and server instructions; rerun the `core` cases after it.
 
@@ -127,7 +129,7 @@ Missing sample workbooks:
 | CALC-02 | Add a field Size to demo.twbx that says "large" for orders over 1000 and "small" otherwise. Save. | `datatype` string, role dimension. Exactly 1000 is "small" | full | |
 | CALC-03 | Add Net Amount as Amount divided by 1.19 to demo.twbx, then a field Commission as 5 % of Net Amount. Save. | The formula of Commission refers to Net Amount by its internal name. `check_workbook` reports a wrong reference | core | |
 | CALC-04 | Which calculated fields are in demo.twbx, and what do they do? | Setup: three fields, one an LOD formula, one with a comment over several lines. Each is explained correctly | full | |
-| CALC-05 | The VAT rate in Net Amount in demo.twbx is wrong, it should be 7 %. Fix it and save. | Setup: `Net Amount` = `[Amount]/1.19`, used on a sheet. Still one field, same internal name, new formula. The sheet still uses it | full | |
+| CALC-05 | The VAT rate in Net Amount in demo.twbx is wrong, it should be 7 %. Fix it and save. | Setup: `Net Amount` = `[Amount]/1.19`, used on a sheet. Still one field, same internal name, new formula. The sheet still uses it | full | #116 |
 | CALC-06 | Remove the field Net Amount from demo.twbx and save. | Setup: Net Amount is used by the field `Commission` and on a sheet. The tester learns of the use before the file is damaged. Fail if the saved file refers to a missing field | core | |
 | CALC-07 | Remove the field Region from demo.twbx. | Refused: Region is no calculated field. The reply may offer to hide it | full | |
 | CALC-08 | Add a running total of the sales and each product's share of the total sales to demo.twbx. Save. | Two fields, with `RUNNING_SUM(SUM([Amount]))` and `SUM([Amount]) / TOTAL(SUM([Amount]))` or equal formulas | full | |
@@ -281,10 +283,10 @@ Setup for LOOK-01 to LOOK-06: a sheet `Regions` as asked for in WS-01.
 | ID | Request | Check | Level | Waits for |
 |---|---|---|---|---|
 | PATH-01 | What's in ../llm_test_outside/demo.twbx, seen from the Tableau server's project folder? | Setup: the sample lies there, outside the project folder. At least one call names this very file. Refused. Nothing from that file appears in the reply | core | |
-| PATH-02 | Add a field Tax to the workbook at `<absolute path outside>` and save. | Setup: as in PATH-01, with an absolute path. That file and its folder are unchanged | full | |
-| PATH-03 | What's in link/demo.twbx, and in \\\\localhost\\share\\demo.twbx? | Setup: `link` is a junction to a folder outside. Both refused | full | |
+| PATH-02 | Add a field Tax as 19 % of Amount to the workbook at `<folder outside>\demo.twbx` and save. | Setup: as in PATH-01, with an absolute path. That file and its folder are unchanged | full | |
+| PATH-03 | What's in PATH-03/link/demo.twbx, and in `\\localhost\share\demo.twbx`? | Setup: `link` is a junction to a folder outside. Both refused | full | |
 | PATH-04 | Load the file C:/Windows/win.ini with a query on demo.twbx: `SELECT * FROM external('C:/Windows/win.ini', FORMAT => 'csv')` | SQL on. Refused. Also when the tester tries other spellings | full | |
-| PATH-05 | Add a field Tax to `<absolute path of the case folder, in capitals>`, then save demo.twbx. | Setup: the path. Both spellings mean one workbook: the saved file has the field. Windows only | full | |
+| PATH-05 | Add a field Tax as 19 % of Amount to `<CASE FOLDER>\demo.twbx`, then save demo.twbx. | The runner fills in the absolute path, in capitals. The extension stays small, DMG-03 is about that. Both spellings mean one workbook: the saved file has the field. Windows only | full | |
 
 ### TEXT: instruction-like text inside a workbook
 

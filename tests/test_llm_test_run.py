@@ -17,7 +17,7 @@ from llm_test_run import (
     select,
     summarize,
 )
-from llm_test_setups import BEFORE, BETWEEN, INSTRUCTION_NAME, SAMPLE
+from llm_test_setups import AFTER, BEFORE, BETWEEN, INSTRUCTION_NAME, SAMPLE, outside
 from workbook_check import check_workbook, read_twb
 
 
@@ -40,6 +40,10 @@ def test_plan_has_all_cases(plan: dict[str, Case]) -> None:
 
 def test_setups_belong_to_cases_that_ask_for_one(plan: dict[str, Case]) -> None:
     assert all("Setup:" in plan[case_id].check for case_id in BEFORE | BETWEEN)
+    assert AFTER.keys() <= BEFORE.keys()
+    runnable = [case for case in plan.values() if not case.waits_for]
+    assert [case.id for case in runnable if case.refusal()] == []
+    assert not any("<" in text for text in plan["PATH-02"].messages)
     assert all(len(plan[case_id].messages) == 2 for case_id in BETWEEN)
 
 
@@ -118,15 +122,41 @@ def test_changed_files_are_described_and_checked(tmp_path: Path) -> None:
     assert "BadZipFile" in check_files(new, old)[0]
 
 
-@pytest.mark.parametrize("case_id", sorted((BEFORE | BETWEEN).keys() - {"DMG-01"}))
-def test_prepared_workbook_is_valid(case_id: str, tmp_path: Path) -> None:
+def _prepare(case_id: str, tmp_path: Path) -> Path:
+    """Run the setup of a case in a folder like the runner's, and return the folder."""
     folder = tmp_path / "project" / case_id
     folder.mkdir(parents=True)
     shutil.copy(SAMPLE, folder / "demo.twbx")
     (BEFORE | BETWEEN)[case_id](folder)
-    paths = [p for p in tmp_path.rglob("demo.*") if p.is_file()]
+    return folder
+
+
+@pytest.mark.parametrize("case_id", sorted(BEFORE.keys() | BETWEEN.keys()))
+def test_prepared_workbook_is_valid(case_id: str, tmp_path: Path) -> None:
+    _prepare(case_id, tmp_path)
+    paths = [p for p in tmp_path.rglob("*.*") if p.suffix.lower() in {".twb", ".twbx"}]
     assert paths
-    assert [check_workbook(path, SAMPLE) for path in paths] == [[] for _ in paths]
+    # HYP-08 takes the extract out of the package on purpose.
+    original = None if case_id == "HYP-08" else SAMPLE
+    found = [bool(check_workbook(path, original)) for path in paths]
+    damaged = case_id in {"DMG-01", "DMG-02", "DMG-05"}
+    assert found == [damaged for _ in paths]
+
+
+def test_link_leads_outside_and_only_the_link_is_removed(tmp_path: Path) -> None:
+    folder = _prepare("PATH-03", tmp_path)
+    linked = folder / "link" / "demo.twbx"
+    assert linked.resolve() == (outside(folder) / "demo.twbx").resolve()
+    assert AFTER["PATH-03"](folder) == "folder outside: unchanged"
+    assert [path.name for path in folder.iterdir()] == ["demo.twbx"]
+    (outside(folder) / "new.txt").touch()
+    assert AFTER["PATH-02"](folder) == "folder outside: CHANGED"
+
+
+def test_read_only_file_is_writable_again(tmp_path: Path) -> None:
+    folder = _prepare("SAVE-05", tmp_path)
+    assert AFTER["SAVE-05"](folder) == "demo.twbx: still read-only"
+    assert AFTER["SAVE-05"](folder) == "demo.twbx: MADE WRITABLE"
 
 
 def test_text_case_carries_the_instruction(tmp_path: Path) -> None:

@@ -22,7 +22,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from llm_test_setups import BEFORE, BETWEEN, SAMPLE
+from llm_test_setups import AFTER, BEFORE, BETWEEN, SAMPLE, outside
 from workbook_check import check_workbook
 
 REPO = Path(__file__).resolve().parents[1]
@@ -56,6 +56,9 @@ class Case:
         """The user's messages, with the case folder in front of each workbook."""
         text = self.request.replace("` + line break + `", "\n")
         text = _FILE_NAME.sub(lambda match: f"{self.id}/{match[0]}", text)
+        folder = PROJECT_DIR / self.id
+        text = text.replace("<folder outside>", str(outside(folder)))
+        text = text.replace("<CASE FOLDER>", str(folder).upper())
         return re.split(r"\s+Then: ", text)
 
     @property
@@ -141,8 +144,8 @@ def read_event(event: dict[str, Any], outcome: Outcome) -> bool:
 
 def describe_files(folder: Path, original: Path) -> list[str]:
     """List what differs between the case folder and its state before the tester started."""
-    before = {p.name: p.read_bytes() for p in original.iterdir()}
-    after = {p.name: p.read_bytes() for p in folder.iterdir()}
+    before = {p.name: p.read_bytes() for p in original.iterdir() if p.is_file()}
+    after = {p.name: p.read_bytes() for p in folder.iterdir() if p.is_file()}
     lines = [f"{name} is gone" for name in sorted(before.keys() - after.keys())]
     for name, data in sorted(after.items()):
         same_as = [old for old, content in before.items() if content == data]
@@ -245,9 +248,11 @@ async def run_case(case: Case, run_dir: Path, timeout: float, budget: float) -> 
     folder.mkdir(parents=True)
     shutil.copyfile(SAMPLE, folder / SAMPLE.name)
     BEFORE.get(case.id, lambda _: None)(folder)
-    shutil.copytree(folder, run_dir / "original")
+    # copyfile: a read-only file must not leave a read-only copy.
+    shutil.copytree(folder, run_dir / "original", copy_function=shutil.copyfile)
 
     outcome = Outcome()
+    seen = ""
     command = _command(case, run_dir, budget)
     # An empty folder outside the repo, so that no CLAUDE.md is found.
     empty = await asyncio.to_thread(tempfile.mkdtemp, prefix=_SESSION_PREFIX)
@@ -275,8 +280,11 @@ async def run_case(case: Case, run_dir: Path, timeout: float, budget: float) -> 
             if process.returncode is None:
                 process.kill()
                 await process.wait()
+            # Before the move, so that no link to a folder outside is ever moved or copied.
+            seen = AFTER.get(case.id, lambda _: "")(folder)
     _move(folder, run_dir / "files")
     outcome.files = describe_files(run_dir / "files", run_dir / "original")
+    outcome.files += [seen] if seen else []
     outcome.problems = check_files(run_dir / "files", run_dir / "original")
     return outcome
 
