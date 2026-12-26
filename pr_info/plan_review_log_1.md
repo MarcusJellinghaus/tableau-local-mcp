@@ -19,3 +19,17 @@ tasks
 applied
 applied — all five unit tests were added, but in two files: the three _editable_column tests are in tests/test_field_columns.py (step 2). The _unbracket test (step 2) and the _dimension_type test (step 1) are in tests/test_xml_helpers.py, because those helpers live in xml_helpers.py.
 applied
+
+## Round 2 — 2026-12-26
+
+**Findings**:
+
+pr_info/steps/step_2.md:117 — low — The plan never mentions the issue's #88 constraint ("whichever comes second adapts"). This test and `_run_ok` decide failure by checking whether the reply starts with `Error`. If #88 merges first, the tools raise `ToolFailure` instead, so this assertion and the tool changes have to be adapted. Add one line naming that adaptation.
+
+**Decisions**:
+
+dismiss
+
+**Changes**:
+
+dismiss
