@@ -4,7 +4,6 @@ import asyncio
 import atexit
 import os
 import tempfile
-import zipfile
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -73,15 +72,6 @@ def server_temp(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return temp
 
 
-def _write_twbx(path: Path, hyper: Path) -> Path:
-    """Write a .twbx with `hyper` as Data/Extracts/rich.hyper; the Hyper tools never read its .twb."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(path, "w") as archive:
-        archive.writestr("rich.twb", "<workbook />")
-        archive.write(hyper, "Data/Extracts/rich.hyper")
-    return path
-
-
 def _list_tables(path: Path) -> str:
     reply: str = asyncio.run(
         tableau_list_hyper_tables(HyperFileInput(filepath=str(path)))
@@ -90,7 +80,8 @@ def _list_tables(path: Path) -> str:
 
 
 def _extract_of(path: Path) -> Path:
-    return Path(state.context.hyper_extracts[_check_path(str(path))][0])
+    entries = state.context.hyper_extracts[_check_path(str(path))][2]
+    return Path(entries["Data/Extracts/rich.hyper"])
 
 
 def test_temp_folder_is_deleted_on_exit(
@@ -109,7 +100,7 @@ def test_temp_folder_is_deleted_on_exit(
     folders = list(server_temp.iterdir())
     assert len(folders) == 1
     assert (folders[0] / "logs").is_dir()
-    assert len(list(folders[0].iterdir())) == 2  # logs and the extract's subfolder
+    assert len(list(folders[0].iterdir())) == 2  # logs and the workbook's folder
     extract = _extract_of(rich_twbx_path)
     assert extract.is_file()
     assert extract.is_relative_to(folders[0])
@@ -121,16 +112,26 @@ def test_temp_folder_is_deleted_on_exit(
     assert not list(server_temp.iterdir())
 
 
+def _bump_mtime(path: Path) -> None:
+    stat = path.stat()
+    os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns + 10**9))
+
+
 def test_replaced_extract_is_deleted(
-    rich_twbx_path: Path, session_credit_hyper: Path, server_temp: Path
+    rich_twbx_path: Path,
+    session_credit_hyper: Path,
+    server_temp: Path,
+    make_twbx: Callable[..., Path],
 ) -> None:
     del server_temp  # used for its setup only
     _list_tables(rich_twbx_path)
     first = _extract_of(rich_twbx_path)
 
-    _write_twbx(rich_twbx_path, session_credit_hyper)
-    stat = rich_twbx_path.stat()
-    os.utime(rich_twbx_path, ns=(stat.st_atime_ns, stat.st_mtime_ns + 10**9))
+    make_twbx(
+        rich_twbx_path,
+        {"Data/Extracts/rich.hyper": session_credit_hyper.read_bytes()},
+    )
+    _bump_mtime(rich_twbx_path)
     _list_tables(rich_twbx_path)
     second = _extract_of(rich_twbx_path)
 
@@ -140,11 +141,15 @@ def test_replaced_extract_is_deleted(
 
 
 def test_extracts_of_two_workbooks_get_own_folders(
-    tmp_path: Path, session_credit_hyper: Path, server_temp: Path
+    tmp_path: Path,
+    session_credit_hyper: Path,
+    server_temp: Path,
+    make_twbx: Callable[..., Path],
 ) -> None:
     del server_temp  # used for its setup only
-    first = _write_twbx(tmp_path / "a" / "rich.twbx", session_credit_hyper)
-    second = _write_twbx(tmp_path / "b" / "rich.twbx", session_credit_hyper)
+    entries = {"Data/Extracts/rich.hyper": session_credit_hyper.read_bytes()}
+    first = make_twbx(tmp_path / "a" / "rich.twbx", entries)
+    second = make_twbx(tmp_path / "b" / "rich.twbx", entries)
 
     first_extract = Path(hyper_engine._resolve_hyper_path(str(first)))
     second_extract = Path(hyper_engine._resolve_hyper_path(str(second)))
@@ -152,3 +157,175 @@ def test_extracts_of_two_workbooks_get_own_folders(
     assert first_extract != second_extract
     assert first_extract.is_file()
     assert second_extract.is_file()
+
+
+A = "Data/Extracts/a.hyper"
+B = "Data/Extracts/b.hyper"
+
+# Orders uses a.hyper (backslash path, nested connection); b.hyper is used by People
+# and by a datasource that has only a name.
+LABELLED_TWB = r"""<workbook>
+  <datasources>
+    <datasource caption='Orders' name='federated.orders'>
+      <connection class='federated'>
+        <named-connections>
+          <named-connection name='x'>
+            <connection class='hyper' dbname='Data\Extracts\a.hyper' />
+          </named-connection>
+        </named-connections>
+      </connection>
+    </datasource>
+    <datasource caption='People' name='federated.people'>
+      <connection class='hyper' dbname='Data/Extracts/b.hyper' />
+    </datasource>
+    <datasource name='People copy'>
+      <connection class='hyper' dbname='Data/Extracts/b.hyper' />
+    </datasource>
+  </datasources>
+</workbook>
+"""
+
+
+def _entries_of(path: Path) -> dict[str, str]:
+    cached = state.context.hyper_extracts.get(_check_path(str(path)))
+    return {} if cached is None else cached[2]
+
+
+def _assert_no_sql_hint_phrases(message: str) -> None:
+    """tableau_query_hyper turns these phrases into SQL hints, so engine errors must avoid them."""
+    assert "does not exist" not in message
+    assert "syntax error" not in message
+
+
+def test_several_extracts_without_name_list_them_with_captions(
+    tmp_path: Path, server_temp: Path, make_twbx: Callable[..., Path]
+) -> None:
+    del server_temp  # used for its setup only
+    path = make_twbx(tmp_path / "two.twbx", {A: b"A", B: b"B"}, twb=LABELLED_TWB)
+
+    with pytest.raises(ValueError) as raised:
+        hyper_engine._resolve_hyper_path(str(path))
+
+    assert str(raised.value) == (
+        "'two.twbx' holds 2 extracts; set extract_name to one of: "
+        "'Data/Extracts/a.hyper' (Orders), "
+        "'Data/Extracts/b.hyper' (People, People copy)"
+    )
+    _assert_no_sql_hint_phrases(str(raised.value))
+    assert not _entries_of(path)
+
+
+@pytest.mark.parametrize(("chosen", "other"), [(A, B), (B, A)])
+def test_chosen_extract_alone_is_unpacked(
+    tmp_path: Path,
+    server_temp: Path,
+    make_twbx: Callable[..., Path],
+    chosen: str,
+    other: str,
+) -> None:
+    del server_temp  # used for its setup only
+    data = {A: b"A", B: b"B"}
+    path = make_twbx(tmp_path / "two.twbx", data)
+
+    hyper_path = Path(hyper_engine._resolve_hyper_path(str(path), chosen))
+
+    assert hyper_path.read_bytes() == data[chosen]
+    entries = _entries_of(path)
+    assert other not in entries
+    folder = Path(state.context.hyper_extracts[_check_path(str(path))][1])
+    files = [p for p in folder.rglob("*") if p.is_file()]
+    assert files == [hyper_path]
+
+
+@pytest.mark.parametrize("entries", [{A: b"A", B: b"B"}, {A: b"A"}])
+def test_unknown_name_lists_available_extracts(
+    tmp_path: Path,
+    server_temp: Path,
+    make_twbx: Callable[..., Path],
+    entries: dict[str, bytes],
+) -> None:
+    del server_temp  # used for its setup only
+    path = make_twbx(tmp_path / "wb.twbx", entries, twb=LABELLED_TWB)
+
+    with pytest.raises(ValueError) as raised:
+        hyper_engine._resolve_hyper_path(str(path), "Data/Extracts/c.hyper")
+
+    labels = {A: "'Data/Extracts/a.hyper' (Orders)"}
+    labels[B] = "'Data/Extracts/b.hyper' (People, People copy)"
+    assert str(raised.value) == (
+        "No extract named 'Data/Extracts/c.hyper' in 'wb.twbx'. Available: "
+        + ", ".join(labels[name] for name in entries)
+    )
+    _assert_no_sql_hint_phrases(str(raised.value))
+
+
+def test_extract_name_for_hyper_file_is_refused(tmp_path: Path) -> None:
+    path = tmp_path / "plain.hyper"
+    path.write_bytes(b"H")
+
+    with pytest.raises(ValueError) as raised:
+        hyper_engine._resolve_hyper_path(str(path), A)
+
+    assert str(raised.value) == (
+        "extract_name applies only to a .twbx; 'plain.hyper' is a .hyper file"
+    )
+    _assert_no_sql_hint_phrases(str(raised.value))
+
+
+@pytest.mark.parametrize("twb", ["<workbook", None], ids=["unreadable", "missing"])
+def test_no_readable_twb_lists_names_without_captions(
+    tmp_path: Path,
+    server_temp: Path,
+    make_twbx: Callable[..., Path],
+    twb: str | None,
+) -> None:
+    del server_temp  # used for its setup only
+    path = make_twbx(tmp_path / "two.twbx", {A: b"A", B: b"B"}, twb=twb)
+
+    assert hyper_engine._datasource_labels(str(path)) == {}
+    with pytest.raises(ValueError) as raised:
+        hyper_engine._resolve_hyper_path(str(path))
+
+    assert str(raised.value).endswith(
+        "set extract_name to one of: 'Data/Extracts/a.hyper', 'Data/Extracts/b.hyper'"
+    )
+
+
+@pytest.mark.parametrize(
+    "names", [("../a.hyper", "a.hyper"), ("a.hyper", "A.hyper")], ids=str
+)
+def test_names_that_clean_to_one_file_stay_apart(
+    tmp_path: Path,
+    server_temp: Path,
+    make_twbx: Callable[..., Path],
+    names: tuple[str, str],
+) -> None:
+    del server_temp  # used for its setup only
+    first, second = names
+    path = make_twbx(tmp_path / "two.twbx", {first: b"first", second: b"second"})
+
+    first_path = Path(hyper_engine._resolve_hyper_path(str(path), first))
+    second_path = Path(hyper_engine._resolve_hyper_path(str(path), second))
+
+    assert first_path != second_path
+    assert first_path.read_bytes() == b"first"
+    assert second_path.read_bytes() == b"second"
+
+
+def test_changed_workbook_drops_its_whole_folder(
+    tmp_path: Path, server_temp: Path, make_twbx: Callable[..., Path]
+) -> None:
+    del server_temp  # used for its setup only
+    path = make_twbx(tmp_path / "two.twbx", {A: b"A", B: b"B"})
+    old_a = Path(hyper_engine._resolve_hyper_path(str(path), A))
+    old_b = Path(hyper_engine._resolve_hyper_path(str(path), B))
+    old_folder = Path(state.context.hyper_extracts[_check_path(str(path))][1])
+
+    make_twbx(path, {A: b"new A"})
+    _bump_mtime(path)
+    new_a = Path(hyper_engine._resolve_hyper_path(str(path)))
+
+    assert not old_a.exists()
+    assert not old_b.exists()
+    assert not old_folder.exists()
+    assert new_a.read_bytes() == b"new A"

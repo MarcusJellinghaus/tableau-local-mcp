@@ -1,16 +1,16 @@
 """Start the Hyper engine and resolve .hyper extracts."""
 
 import atexit
-import contextlib
 import os
 import shutil
 import tempfile
 import zipfile
 
+from lxml import etree
 from tableauhyperapi import HyperException, HyperProcess, Telemetry
 
-from tableau_local_mcp.state import context
-from tableau_local_mcp.workbook_io import _check_path, _file_stamp
+from tableau_local_mcp.state import FileStamp, context
+from tableau_local_mcp.workbook_io import _check_path, _file_stamp, _parse_workbook
 
 # The server's temp folder for Hyper logs and extracts; created on first use
 _temp_dir: str | None = None
@@ -62,16 +62,11 @@ def _get_hyper_process(parameters: dict[str, str] | None = None) -> HyperProcess
     )
 
 
-def _resolve_hyper_path(filepath: str) -> str:
-    """Resolve a .hyper or .twbx path to the actual .hyper file path.
-
-    For .twbx files, extracts the .hyper file into its own subfolder of the
-    server's temp folder (cached), because entry names can repeat across
-    workbooks. The extract is taken again when the .twbx changed on disk, and
-    the old extract file is deleted first.
+def _extract_names(filepath: str) -> list[str]:
+    """The .hyper entry names of a .twbx, in zip order; `[]` for a .hyper file.
 
     Returns:
-        The path of the .hyper file.
+        The entry names, or `[]` for a .hyper file.
 
     Raises:
         FileNotFoundError: If the file does not exist.
@@ -79,32 +74,119 @@ def _resolve_hyper_path(filepath: str) -> str:
             no .hyper extract.
     """
     filepath = _check_path(filepath)
-    stamp = _file_stamp(filepath)
-    if stamp is None:
+    if _file_stamp(filepath) is None:
         raise FileNotFoundError(f"File not found: {filepath}")
-
     if filepath.lower().endswith(".hyper"):
-        return filepath
-
-    # .twbx — extract the .hyper file
-    cached = context.hyper_extracts.get(filepath)
-    if cached is not None:
-        if cached[1] == stamp and os.path.exists(cached[0]):
-            return cached[0]
-        with contextlib.suppress(OSError):
-            os.remove(cached[0])
-
+        return []
     with zipfile.ZipFile(filepath, "r") as z:
-        hyper_names = [n for n in z.namelist() if n.endswith(".hyper")]
-        if not hyper_names:
+        names = z.namelist()
+    hyper_names = [n for n in names if n.endswith(".hyper")]
+    if not hyper_names:
+        raise ValueError(
+            f"No .hyper extract found inside '{os.path.basename(filepath)}'. "
+            f"This workbook may use a live connection instead of an extract. "
+            f"Contents: {', '.join(names[:10])}"
+        )
+    return hyper_names
+
+
+def _datasource_labels(filepath: str) -> dict[str, list[str]]:
+    """Map each connection `dbname`, backslashes made forward slashes, to the captions of the top-level datasources using it.
+
+    Returns:
+        The map; `{}` when the workbook has no .twb entry or it cannot be parsed.
+    """
+    try:
+        root = _parse_workbook(filepath).getroot()
+    except (ValueError, etree.XMLSyntaxError):
+        return {}
+    labels: dict[str, list[str]] = {}
+    for ds in root.findall("./datasources/datasource"):
+        caption = ds.get("caption") or ds.get("name", "")
+        dbnames = {
+            c.get("dbname", "").replace("\\", "/") for c in ds.iter("connection")
+        }
+        for dbname in sorted(dbnames - {""}):
+            labels.setdefault(dbname, []).append(caption)
+    return labels
+
+
+def _extract_label(entry: str, labels: dict[str, list[str]]) -> str:
+    """The entry name in quotes, followed by the datasources that use it when known.
+
+    Returns:
+        E.g. `'Data/Extracts/a.hyper' (Orders, People)` or `'Data/Extracts/a.hyper'`.
+    """
+    captions = labels.get(entry)
+    if captions:
+        return f"'{entry}' ({', '.join(captions)})"
+    return f"'{entry}'"
+
+
+def _resolve_hyper_path(filepath: str, extract_name: str | None = None) -> str:
+    """Resolve a .hyper or .twbx path to the actual .hyper file path.
+
+    For a .twbx, unpacks only the chosen entry: `extract_name`, or the only extract
+    when there is one (see `_unpack`).
+
+    Returns:
+        The path of the .hyper file.
+
+    Raises:
+        FileNotFoundError: If the file does not exist.
+        ValueError: If the path is refused (see `_check_path`), the .twbx contains
+            no .hyper extract, holds several and no `extract_name` is given, holds none
+            of that name, or `extract_name` is given for a .hyper file.
+    """
+    names = _extract_names(filepath)
+    path = _check_path(filepath)
+    base = os.path.basename(path)
+    if not names:
+        if extract_name is not None:
             raise ValueError(
-                f"No .hyper extract found inside '{os.path.basename(filepath)}'. "
-                f"This workbook may use a live connection instead of an extract. "
-                f"Contents: {', '.join(z.namelist()[:10])}"
+                f"extract_name applies only to a .twbx; '{base}' is a .hyper file"
             )
-        tmpdir = tempfile.mkdtemp(dir=_server_temp_dir())
-        # extract() cleans "..", drive letters and a leading "/" from the entry name,
-        # so its returned path stays inside tmpdir; a raw join of the name would not.
-        hyper_path = z.extract(hyper_names[0], tmpdir)
-        context.hyper_extracts[filepath] = (hyper_path, stamp)
-        return hyper_path
+        return path
+    if extract_name is None and len(names) > 1:
+        labels = _datasource_labels(path)
+        raise ValueError(
+            f"'{base}' holds {len(names)} extracts; set extract_name to one of: "
+            + ", ".join(_extract_label(n, labels) for n in names)
+        )
+    if extract_name is not None and extract_name not in names:
+        labels = _datasource_labels(path)
+        raise ValueError(
+            f"No extract named '{extract_name}' in '{base}'. Available: "
+            + ", ".join(_extract_label(n, labels) for n in names)
+        )
+    stamp = _file_stamp(path)
+    if stamp is None:
+        raise FileNotFoundError(f"File not found: {path}")
+    return _unpack(path, stamp, extract_name or names[0])
+
+
+def _unpack(filepath: str, stamp: FileStamp, entry: str) -> str:
+    """Unpack one .hyper entry of a .twbx, cached, into its own subfolder of the workbook's folder.
+
+    Each workbook gets one folder in the server's temp folder, because entry names
+    repeat across workbooks; each entry gets its own subfolder in it, because
+    `ZipFile.extract` cleans names, so `../a.hyper` and `a.hyper` would land on one
+    file. When the .twbx changed on disk, or its folder is gone, the whole folder
+    is deleted and the cache entry starts empty.
+
+    Returns:
+        The path of the unpacked .hyper file.
+    """
+    cached = context.hyper_extracts.get(filepath)
+    if cached is None or cached[0] != stamp or not os.path.isdir(cached[1]):
+        if cached is not None:
+            shutil.rmtree(cached[1], ignore_errors=True)
+        cached = (stamp, tempfile.mkdtemp(dir=_server_temp_dir()), {})
+        context.hyper_extracts[filepath] = cached
+    paths = cached[2]
+    if entry not in paths or not os.path.isfile(paths[entry]):
+        with zipfile.ZipFile(filepath, "r") as z:
+            # extract() cleans "..", drive letters and a leading "/" from the entry
+            # name, so its returned path stays inside the folder; a raw join would not.
+            paths[entry] = z.extract(entry, tempfile.mkdtemp(dir=cached[1]))
+    return paths[entry]
