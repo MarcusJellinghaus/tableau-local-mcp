@@ -217,7 +217,7 @@ Add the server to your Claude Desktop configuration file:
 }
 ```
 
-The server opens and writes files only inside the `--project-dir` folder. `--project-dir` is required: an existing client configuration without it stops working until you add it.
+The server opens and writes files only inside the `--project-dir` folder; the one exception is the log file from `--log-file` (see [Logging](#logging)). `--project-dir` is required: an existing client configuration without it stops working until you add it.
 
 > **Tip**: Claude Desktop doesn't see an activated virtual environment, so point `command` to the full, absolute path of the command. On macOS/Linux:
 > ```json
@@ -239,6 +239,21 @@ After saving, **restart Claude Desktop** to pick up the new server.
 ```
 
 With the flag, a query must be one SELECT or WITH statement. A query that contains the word `external` or a `U&` escape is refused. Hyper itself also blocks files outside the folder of the query's temporary copy. The SQL check is not a complete sandbox: leave the flag off unless you need SQL.
+
+### Logging
+
+`--log-level` sets how much is logged: `DEBUG`, `INFO`, `WARNING`, `ERROR` or `CRITICAL`. The default is `INFO`; lower case works too.
+
+By default the log is plain text on stderr and no file is written. `--log-file <path>` writes the log as JSON lines to that file instead; nothing then goes to stderr. The file is appended to and never rotated. A relative path counts from the current folder, not from `--project-dir`, and the file may lie outside `--project-dir`.
+
+```json
+"args": ["--project-dir", "<folder with your workbooks>", "--log-level", "DEBUG", "--log-file", "<path to log file>"]
+```
+
+The log never holds the parameters of a well-formed tool call, at any level: they can contain SQL, usernames, server names and formulas. Known limits:
+
+- The `mcp` library logs the content of malformed requests: `arguments` that are not an object at WARNING, a line that is not valid JSON at ERROR.
+- Hyper writes its own `hyperd.log` in its temp folder; it can contain SQL.
 
 ---
 

@@ -8,6 +8,7 @@ import asyncio
 from pathlib import Path
 from typing import Any
 
+import pytest
 from lxml import etree
 from mcp.shared.memory import create_connected_server_and_client_session
 from mcp.types import CallToolResult, ListToolsResult, TextContent
@@ -79,3 +80,64 @@ def test_write_and_save_through_client(twb_path: Path) -> None:
 def test_validation_error_reaches_client(tmp_path: Path) -> None:
     result = _call("tableau_list_fields", {"filepath": str(tmp_path / "sales.txt")})
     assert result.isError
+
+
+def test_log_file_holds_no_tool_parameters(
+    tmp_path: Path,
+    credit_limit_hyper: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(app.mcp, "run", lambda **kwargs: None)
+    # A <connection> is needed so the username reaches the tool's write path.
+    twb_path = tmp_path / "connection.twb"
+    twb_path.write_text(
+        "<?xml version='1.0' encoding='utf-8'?>\n"
+        "<workbook version='18.1'><datasources>"
+        "<datasource caption='Sales' name='federated.sales'>"
+        "<connection class='federated' />"
+        "</datasource></datasources></workbook>",
+        encoding="utf-8",
+    )
+    log_file = tmp_path / "server.log"
+    server.main(
+        [
+            "--project-dir",
+            str(tmp_path),
+            "--allow-sql-queries",
+            "--log-level",
+            "debug",
+            "--log-file",
+            str(log_file),
+        ]
+    )
+
+    ok = _call(
+        "tableau_query_hyper",
+        {"filepath": str(credit_limit_hyper), "sql": 'SELECT 1 AS "marker_sql_ok"'},
+    )
+    failed = _call(
+        "tableau_query_hyper",
+        {
+            "filepath": str(credit_limit_hyper),
+            "sql": 'SELECT * FROM "marker_missing_table"',
+        },
+    )
+    modified = _call(
+        "tableau_modify_connection",
+        {"filepath": str(twb_path), "username": "marker_user"},
+    )
+
+    # Each call must reach its tool code, or the log check below proves nothing.
+    assert not ok.isError
+    assert "marker_sql_ok" in _text(ok)
+    assert not failed.isError
+    assert 'table "marker_missing_table" does not exist' in _text(failed)
+    assert not modified.isError
+    assert _text(modified).startswith("Modified connection")
+    assert "marker_user" in _text(modified)
+
+    log = log_file.read_text(encoding="utf-8")
+    assert "Starting tableau-local-mcp" in log
+    assert "CallToolRequest" in log
+    for marker in ("marker_sql_ok", "marker_missing_table", "marker_user"):
+        assert marker not in log
