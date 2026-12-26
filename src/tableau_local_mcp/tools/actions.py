@@ -14,7 +14,9 @@ from tableau_local_mcp.action_xml import (
     _add_source,
     _dashboard_sheets,
     _join_exclude,
+    _mapping_expression,
     _new_action,
+    _side_datasource,
     _workbook_actions,
 )
 from tableau_local_mcp.app import mcp
@@ -23,6 +25,7 @@ from tableau_local_mcp.workbook_io import (
     _parse_workbook_for_edit,
     _store_workbook,
 )
+from tableau_local_mcp.xml_helpers import _resolve_field_full
 
 
 class AddActionInput(BaseModel):
@@ -173,6 +176,48 @@ def _resolve_sheets(
     return list(dict.fromkeys(actual))
 
 
+def _mapping_pairs(
+    root: etree._Element,
+    field_mappings: dict[Any, Any],
+    sources: list[str],
+    targets: list[str],
+) -> list[tuple[str, str]] | str:
+    """Resolve field mappings to (source, target) qualified refs.
+
+    Source fields are looked up in the datasource of the source sheets, target
+    fields in that of the target sheets.
+
+    Returns:
+        The pairs in input order, or an ``Error …`` reply for a non-string key or
+        value, sheets of one side on different datasources, or an unknown field.
+    """
+    for key, value in field_mappings.items():
+        if not isinstance(key, str) or not isinstance(value, str):
+            return (
+                f"Error: field_mappings must map field names to field names;"
+                f" got {key!r}: {value!r}."
+            )
+    try:
+        src_ds, src_name = _side_datasource(root, sources)
+        tgt_ds, tgt_name = _side_datasource(root, targets)
+    except ValueError as e:
+        return f"Error: {e}"
+    pairs: list[tuple[str, str]] = []
+    for source_field, target_field in field_mappings.items():
+        source = _resolve_field_full(source_field, src_ds, src_name)
+        if source is None:
+            return (
+                f"Error: Field '{source_field}' not found in datasource '{src_name}'."
+            )
+        target = _resolve_field_full(target_field, tgt_ds, tgt_name)
+        if target is None:
+            return (
+                f"Error: Field '{target_field}' not found in datasource '{tgt_name}'."
+            )
+        pairs.append((source["qualified_ref"], target["qualified_ref"]))
+    return pairs
+
+
 @mcp.tool(
     name="tableau_add_action",
     annotations=ToolAnnotations(
@@ -193,6 +238,7 @@ async def tableau_add_action(params: AddActionInput) -> str:
         <source dashboard="..." type="sheet">                   (several)
           <exclude-sheet name="..."/>  (each dashboard sheet not a source)
         </source>
+        <link caption="..." expression="tsl:..."/>  (filter field mappings)
         <command command="tsc:tsl-filter|tsc:brush">  (filter, highlight)
           <param name="exclude" value="..."/>  (dashboard sheets not targets)
           <param name="special-fields" value="all"/>  (or field-captions)
@@ -202,6 +248,9 @@ async def tableau_add_action(params: AddActionInput) -> str:
       </action>
 
     A URL is written unchanged, placeholders such as ``<Category>`` included.
+    Field mappings go into one ``<link>`` before ``<command>``: source fields are
+    looked up in the source sheets' datasource, target fields in the target
+    sheets' one; the sheets of one side must share a datasource.
 
     Every source and target must be a worksheet on the dashboard. All inputs
     are checked before the workbook changes. Call tableau_save_workbook
@@ -261,6 +310,15 @@ async def tableau_add_action(params: AddActionInput) -> str:
         ):
             return f"Error: An action named '{params.action_name}' already exists."
 
+        pairs: list[tuple[str, str]] = []
+        if params.field_mappings:
+            resolved = _mapping_pairs(
+                root, params.field_mappings, source_ws_actual, target_ws_actual
+            )
+            if isinstance(resolved, str):
+                return resolved
+            pairs = resolved
+
         if params.action_type == "url":
             action = _new_action(root, params.action_name, params.activation)
             _add_source(action, db_name_actual, dashboard_sheets, source_ws_actual)
@@ -271,14 +329,18 @@ async def tableau_add_action(params: AddActionInput) -> str:
             )
             action = _new_action(root, params.action_name, params.activation)
             _add_source(action, db_name_actual, dashboard_sheets, source_ws_actual)
+            if pairs:
+                _add_link(
+                    action,
+                    params.action_name,
+                    _mapping_expression(db_name_actual, pairs),
+                )
             _add_command(
                 action,
                 "tsc:tsl-filter" if params.action_type == "filter" else "tsc:brush",
                 db_name_actual,
                 exclude,
-                [str(key) for key in params.field_mappings]
-                if params.field_mappings
-                else None,
+                list(params.field_mappings or {}) or None,
             )
         internal_name = action.get("name", "")
 

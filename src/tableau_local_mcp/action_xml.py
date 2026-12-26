@@ -2,12 +2,14 @@
 
 import contextlib
 import uuid
+from urllib.parse import quote
 
 from lxml import etree
 
 from tableau_local_mcp.xml_helpers import (
     _ACTIONS_ORDER,
     _WORKBOOK_ORDER,
+    _find_ws_datasource,
     _insert_in_order,
 )
 
@@ -117,6 +119,55 @@ def _join_exclude(names: list[str]) -> str:
                 " leave it out. Rename the worksheet or make it a target."
             )
     return ",".join(names)
+
+
+def _side_datasource(
+    root: etree._Element, sheets: list[str]
+) -> tuple[etree._Element, str]:
+    """Find the one datasource the worksheets of one side of an action use.
+
+    Field mappings name each field once per side, so all sheets of a side must
+    use the same datasource (``_find_ws_datasource`` per sheet).
+
+    Returns:
+        (datasource_element, ds_internal_name).
+
+    Raises:
+        ValueError: If the sheets use different datasources, or the workbook has
+            no datasources.
+    """
+    worksheets = {
+        ws.get("name", ""): ws for ws in root.findall("./worksheets/worksheet")
+    }
+    found: dict[str, etree._Element] = {}
+    for name in sheets:
+        if name in worksheets:
+            ds, ds_name = _find_ws_datasource(root, worksheets[name])
+            found.setdefault(ds_name, ds)
+    if len(found) > 1:
+        raise ValueError(
+            f"Worksheets {', '.join(sheets)} use different datasources"
+            f" ({', '.join(found)}), so their fields cannot be mapped."
+        )
+    if not found:
+        raise ValueError("No worksheets given to map fields on.")
+    ds_name, ds = next(iter(found.items()))
+    return ds, ds_name
+
+
+def _mapping_expression(dashboard: str, pairs: list[tuple[str, str]]) -> str:
+    """Build the ``tsl:`` expression of a filter's field mappings.
+
+    ``pairs`` are (source qualified ref, target qualified ref). The dashboard and
+    each target ref are percent-encoded; the source ref is written as is.
+
+    Returns:
+        ``tsl:<dashboard>?<target>~s0=<<source>~na>``, pairs joined with ``&``.
+    """
+    mappings = "&".join(
+        f"{quote(target, safe='')}~s0=<{source}~na>" for source, target in pairs
+    )
+    return f"tsl:{quote(dashboard, safe='')}?{mappings}"
 
 
 def _new_action(root: etree._Element, caption: str, activation: str) -> etree._Element:

@@ -1,6 +1,7 @@
 """Adding, removing and listing actions: schema-valid XML, checked inputs, readable listings."""
 
 import asyncio
+import copy
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -26,6 +27,10 @@ from tableau_local_mcp.tools.analysis_visuals import (
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
     tableau_create_dashboard,
+)
+from tableau_local_mcp.tools.worksheets_create import (
+    CreateWorksheetInput,
+    tableau_create_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -468,3 +473,124 @@ def test_remove_unknown_action_is_an_error(action_workbook: Path) -> None:
     )
     reply = asyncio.run(tableau_remove_action(params))
     assert reply.startswith("Error"), reply
+
+
+_REGION_TO_ORDER_DATE = (
+    "tsl:Dash?%5Bfederated.sales%5D.%5Bnone%3AOrder%20Date%3Aok%5D"
+    "~s0=<[federated.sales].[none:Region:nk]~na>"
+)
+
+
+def test_one_field_mapping_writes_link_before_command(
+    action_workbook: Path, schema_errors: Errors
+) -> None:
+    action = _added(action_workbook, field_mappings={"Region": "Order Date"})
+    tags = [child.tag for child in action]
+    assert tags.index("link") < tags.index("command")
+    links = action.findall("link")
+    assert len(links) == 1
+    assert links[0].get("caption") == "A"
+    assert links[0].get("expression") == _REGION_TO_ORDER_DATE
+    params = _params(action)
+    assert params["field-captions"] == "Region"
+    assert "special-fields" not in params
+    assert schema_errors(action_workbook) == []
+
+
+def test_two_field_mappings_share_one_link(
+    action_workbook: Path, schema_errors: Errors
+) -> None:
+    action = _added(
+        action_workbook,
+        field_mappings={"Region": "Order Date", "Order Date": "Region"},
+    )
+    links = action.findall("link")
+    assert len(links) == 1
+    assert links[0].get("expression") == (
+        "tsl:Dash?%5Bfederated.sales%5D.%5Bnone%3AOrder%20Date%3Aok%5D"
+        "~s0=<[federated.sales].[none:Region:nk]~na>"
+        "&%5Bfederated.sales%5D.%5Bnone%3ARegion%3Ank%5D"
+        "~s0=<[federated.sales].[none:Order Date:ok]~na>"
+    )
+    assert _params(action)["field-captions"] == "Region,Order Date"
+    assert schema_errors(action_workbook) == []
+
+
+def test_field_mapping_encodes_dashboard_name(
+    action_workbook: Path, schema_errors: Errors
+) -> None:
+    db = _root(action_workbook).find("./dashboards/dashboard[@name='Dash']")
+    assert db is not None
+    db.set("name", "My Dash")
+    action = _added(
+        action_workbook,
+        dashboard_name="My Dash",
+        field_mappings={"Region": "Region"},
+    )
+    link = action.find("link")
+    assert link is not None
+    assert link.get("expression", "").startswith("tsl:My%20Dash?")
+    assert schema_errors(action_workbook) == []
+
+
+@pytest.mark.parametrize(
+    "mappings",
+    [{"Nope": "Region"}, {"Region": "Nope"}, {"Region": 1}, {1: "Region"}],
+)
+def test_bad_field_mapping_is_an_error(
+    action_workbook: Path, mappings: dict[Any, Any]
+) -> None:
+    before = _snapshot(action_workbook)
+    reply = _try_add(action_workbook, field_mappings=mappings)
+    assert reply.startswith("Error: "), reply
+    assert _snapshot(action_workbook) == before
+
+
+def test_unknown_mapped_field_is_named(action_workbook: Path) -> None:
+    reply = _try_add(action_workbook, field_mappings={"Region": "Nope"})
+    assert "Field 'Nope' not found" in reply
+
+
+def test_targets_on_different_datasources_are_an_error(
+    action_workbook: Path,
+) -> None:
+    sales = _root(action_workbook).find("./datasources/datasource")
+    assert sales is not None
+    other = copy.deepcopy(sales)
+    other.set("name", "federated.other")
+    sales.addnext(other)
+    params = CreateWorksheetInput.model_validate(
+        {
+            "filepath": str(action_workbook),
+            "worksheet_name": "Other",
+            "rows": [],
+            "cols": ["Region"],
+            "datasource_name": "federated.other",
+        }
+    )
+    reply = asyncio.run(tableau_create_worksheet(params))
+    assert "Created worksheet" in reply, reply
+    db = _root(action_workbook).find("./dashboards/dashboard[@name='Dash']")
+    assert db is not None
+    zones = db.find("zones")
+    assert zones is not None
+    _add_zone(zones[0], zones, 0, 0, 100, 100, {"name": "Other"})
+    before = _snapshot(action_workbook)
+    reply = _try_add(
+        action_workbook,
+        target_worksheets=["Sheet 2", "Other"],
+        field_mappings={"Region": "Region"},
+    )
+    assert reply.startswith("Error: "), reply
+    assert "different datasources" in reply
+    assert _snapshot(action_workbook) == before
+
+
+def test_empty_field_mappings_filter_all_fields(
+    action_workbook: Path, schema_errors: Errors
+) -> None:
+    action = _added(action_workbook, field_mappings={})
+    assert action.find("link") is None
+    assert _params(action)["special-fields"] == "all"
+    assert "field-captions" not in _params(action)
+    assert schema_errors(action_workbook) == []
