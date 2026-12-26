@@ -139,7 +139,7 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 20: parameters — [step_20.md](./steps/step_20.md)
 
-- [ ] Implementation (tests + production code)
+- [x] Implementation (tests + production code)
 - [ ] Quality checks — fix all issues
 - [ ] Commit message prepared
 

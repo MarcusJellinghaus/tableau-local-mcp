@@ -2,7 +2,90 @@
 
 from schema_cases.schema_case import Case
 
-from tableau_local_mcp.tools import formatting, groups_bins, sets
+from tableau_local_mcp.tools import formatting, groups_bins, parameters, sets
+
+_PARAMETER_1 = "//datasource[@name='Parameters']/column[@caption='Threshold']"
+
+
+def _folders_in_parameters(twb: str) -> str:
+    """Return the base workbook whose Parameters datasource ends in <folders-common>."""
+    end = twb.index("</column>", twb.index("<datasource hasconnection='false'"))
+    at = end + len("</column>")
+    return (
+        twb[:at] + "<folders-common><folder name='Inputs'>"
+        "<folder-item name='[Parameter 1]' type='field' /></folder></folders-common>"
+        + twb[at:]
+    )
+
+
+_LIST_PARAMETER = (
+    parameters.tableau_add_parameter,
+    parameters.AddParameterInput,
+    {
+        "param_name": "Pick",
+        "datatype": "integer",
+        "current_value": "1",
+        "domain_type": "list",
+        "allowed_values": ["1", "2"],
+    },
+)
+
+_PARAMETER_CASES = [
+    Case(
+        "add_parameter-domain_all",
+        parameters.tableau_add_parameter,
+        parameters.AddParameterInput,
+        {
+            "param_name": "Free",
+            "datatype": "string",
+            "current_value": "x",
+            "domain_type": "all",
+        },
+        xpath="//column[@caption='Free'][@param-domain-type='any'][@value='\"x\"']",
+    ),
+    Case(
+        "add_parameter-before_folders",
+        parameters.tableau_add_parameter,
+        parameters.AddParameterInput,
+        {
+            "param_name": "Limit",
+            "datatype": "integer",
+            "current_value": "5",
+            "min_value": "0",
+            "max_value": "10",
+        },
+        xpath=(
+            "//datasource[@name='Parameters']/column[@caption='Limit']"
+            "[range[@min='0'][@max='10']][following-sibling::folders-common]"
+        ),
+        prepare=_folders_in_parameters,
+    ),
+    Case(
+        "modify_parameter-range_to_list",
+        parameters.tableau_modify_parameter,
+        parameters.ModifyParameterInput,
+        {"param_name": "Threshold", "new_allowed_values": ["10", "20"]},
+        xpath=f"{_PARAMETER_1}[@param-domain-type='list']/members/member[@value='20']",
+    ),
+    Case(
+        "modify_parameter-list_to_range",
+        parameters.tableau_modify_parameter,
+        parameters.ModifyParameterInput,
+        {"param_name": "Pick", "new_min": "0", "new_max": "10"},
+        xpath=(
+            "//column[@caption='Pick'][@param-domain-type='range']"
+            "/range[@min='0'][@max='10']"
+        ),
+        setup=(_LIST_PARAMETER,),
+    ),
+    Case(
+        "modify_parameter-value",
+        parameters.tableau_modify_parameter,
+        parameters.ModifyParameterInput,
+        {"param_name": "Threshold", "new_value": "42"},
+        xpath=f"{_PARAMETER_1}[@value='42'][calculation[@formula='42']]",
+    ),
+]
 
 CASES = [
     Case(
@@ -76,4 +159,5 @@ CASES = [
             "/groupfilter[@expression='[Calculation_1]']"
         ),
     ),
+    *_PARAMETER_CASES,
 ]
