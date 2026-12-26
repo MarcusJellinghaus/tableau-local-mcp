@@ -33,6 +33,7 @@ Set the `schemaLocation` of the two imports in memory before loading. The `schem
 - **Syntax only.** A valid workbook can still fail to open in Tableau. Formulas, connection attributes and references to names, e.g. of a worksheet, are not checked.
 - **Unknown attributes** can pass: some elements, e.g. dashboard zones, accept any.
 - **Version:** the `version` of the workbook must match the schema: `26.1` belongs to `twb_2026.1.0.xsd`. There are no schemas for versions before 2026.1.
+- **Format 18.1:** the schemas don't show which attributes an 18.1 workbook accepts. An attribute the 26.x schema declares can still make Tableau refuse an 18.1 file, probably when `<document-format-change-manifest>` doesn't list the matching feature.
 - **Workbooks saved by Tableau** can contain names with a `_.fcp.<Feature>.<true|false>...` prefix, which fail validation. Remove everything marked `false` and strip the prefix from everything marked `true` first; Tableau's README describes the steps.
 - **No `.twbx`:** validate the `.twb` inside it.
 

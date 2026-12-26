@@ -2,10 +2,12 @@
 
 import asyncio
 import re
+import shutil
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from llm_test_setups import SAMPLE
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
@@ -26,7 +28,7 @@ from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
     tableau_create_worksheet,
 )
-from tableau_local_mcp.workbook_io import _check_path
+from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 
 
 def _create(path: Path, name: str) -> None:
@@ -316,6 +318,28 @@ def test_create_unknown_layout_is_an_error(
     with pytest.raises(ToolFailure, match=re.escape(message)):
         _create_with_layout(path, "diagonal", run_tool)
     assert _root(path).find(".//dashboard") is None
+
+
+def test_create_on_18_1_sample_writes_no_tab_order_attribute(
+    tmp_path: Path, run_tool: Callable[..., str]
+) -> None:
+    # Tableau refuses an 18.1 workbook whose <dashboard> carries
+    # enable-sort-zone-taborder, although the 26.x schemas declare it.
+    path = tmp_path / "demo.twbx"
+    shutil.copyfile(SAMPLE, path)
+    manifest = (
+        _parse_workbook(str(path)).getroot().find("document-format-change-manifest")
+    )
+    assert manifest is not None
+    before = etree.tostring(manifest)
+    reply = _create_with_layout(path, "vertical", run_tool)
+    assert reply.startswith("✅"), reply
+    dashboard = _root(path).find("./dashboards/dashboard[@name='D']")
+    assert dashboard is not None
+    assert dashboard.get("enable-sort-zone-taborder") is None
+    after = _root(path).find("document-format-change-manifest")
+    assert after is not None
+    assert etree.tostring(after) == before
 
 
 def test_list_dashboards_ignores_devicelayout_zones(
