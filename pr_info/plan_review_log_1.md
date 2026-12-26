@@ -19,3 +19,20 @@ tasks
 applied
 applied
 applied
+
+## Round 2 — 2026-12-26
+
+**Findings**:
+
+pr_info/steps/step_1.md:140 — low — The issue's Decisions table requires the reply to show the warnings from `_resolve_formula`, and the step 1 reply format includes them (line 111), but no TESTS item covers this. Add one case: a formula that references a datasource with no physical fields, and assert that the reply contains the `**Warning:**` line.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_1.md, add an item to the TESTS section (~line 140): call the tool with a formula that references a datasource with no physical fields, and assert that the reply contains the `**Warning:**` line produced by `_resolve_formula`. This covers the issue's Decisions-table requirement that the reply shows resolver warnings.
+
+**Changes**:
+
+applied
+applied
