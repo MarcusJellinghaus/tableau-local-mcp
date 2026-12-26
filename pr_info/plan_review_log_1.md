@@ -36,3 +36,29 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-26
+
+**Findings**:
+
+pr_info/steps/summary.md:83 — medium — The plan says `sets.py` stays below 600 lines but gives no way to keep it there. The file has 388 lines today. Steps 2–4 add ten helpers, `_find_set`, `ModifySetInput` with six change inputs, the tool, `_change_members` and `_change_top_n`. My estimate, from reading the code and not measured, is that this ends well over 600, so step 3 or step 4 could fail the file-size check halfway through. Name the fallback now, e.g. move the shared set helpers into a core module with its own `.importlinter` layer, and say which step does it.
+pr_info/steps/step_4.md:43 — medium — After step 4, `given` covers all six inputs. Step 3's wrong-kind error "names all given inputs", so a Top N set called with `add_members` and `new_top_n` would also name `new_top_n`, which is valid for that set. The plan should say the error names only the inputs of the other kind, and step 4's TESTS should include a Top N set given both a member input and a Top N input.
+pr_info/steps/step_3.md:68 — low — The check "same value in add and remove" runs on the raw inputs, before `_member_value` normalises them. So `add_members=['"South"']` with `remove_members=['South']` passes the check and then removes South, with a contradictory reply. Normalise first, then compare.
+pr_info/steps/step_2.md:103 — low — The test "`tableau_add_set` writes `member='1'` on an integer field" has nothing to use: the Sales datasource in `BASE_TWB` has no integer column. The plan only mentions handwritten groups, so it should also say to add a handwritten integer column for this test.
+
+**Decisions**:
+
+tasks
+
+- pr_info/steps/summary.md:83 — Add a file-size fallback to the plan. If sets.py would pass 600 lines, move the shared set helpers (the step 2 helpers and _find_set) into a new small core module, add it to the matching layer in .importlinter, and do this in step 3 before the tool code lands. Update summary.md and step_3.md to match.
+- pr_info/steps/step_4.md:43 — State that the wrong-kind error names only the given inputs of the other kind, never valid inputs for that set. Add a step 4 test: a Top N set given both add_members and new_top_n gets an error that names add_members and not new_top_n.
+- pr_info/steps/step_3.md:68 — Normalise add_members and remove_members through _member_value before the 'same value in add and remove' check. Add a test where add_members=['"South"'] and remove_members=['South'] is refused.
+- pr_info/steps/step_2.md:103 — Say that the test for writing member='1' adds a handwritten integer column to the test workbook, since BASE_TWB's Sales datasource has none.
+
+**Changes**:
+
+applied
+applied
+applied
+applied
+applied
