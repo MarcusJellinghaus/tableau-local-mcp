@@ -101,7 +101,11 @@ Where a test needs a second filter box, put `all` on Region and on Order Date of
    is removed, and no card for `:qk` is written.
 6. A sheet without a window (remove Sheet 1's `<window>` from the text): add an `include` filter
    on Region, then `tableau_remove_worksheet_filter` on Region. Afterwards the workbook has no
-   `window[@class='worksheet'][@name='Sheet 1']`, so no new window or tab.
+   `window[@class='worksheet'][@name='Sheet 1']`, so no new window or tab. Second case on the
+   same windowless text: an `include` filter on Order Date (`...[none:Order Date:ok]`, e.g.
+   `values=["#2024-01-01#"]`), then `tableau_add_relative_date_filter` on Order Date
+   (`...[none:Order Date:qk]`): the `:ok` filter is replaced, and the workbook still has no
+   `window[@class='worksheet'][@name='Sheet 1']`.
 
 Schema case in `tests/schema_cases/cases_filters.py`:
 
