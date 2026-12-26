@@ -94,7 +94,7 @@ This MCP Server provides an extensive set of 79 tools, plus `tableau_query_hyper
 - `tableau_create_worksheet`: Create a new worksheet in a Tableau workbook.
 - `tableau_duplicate_worksheet`: Clone an existing worksheet to create a copy.
 - `tableau_rename_worksheet`: Rename a worksheet and update its window, preview image, dashboard zones and actions.
-- `tableau_remove_worksheet`: Remove a worksheet and clean up all references.
+- `tableau_remove_worksheet`: Remove a worksheet with its window, dashboard zones and preview image, the previews of the dashboards that showed it, and the actions left without sheets. The workbook's only worksheet can't be removed.
 - `tableau_modify_worksheet`: Edit worksheet marks and visual configurations.
 - `tableau_add_encoding`: Assign fields to visual shelves (Color, Size, Label, Detail, Tooltip).
 - `tableau_remove_encoding`: Remove a field from a worksheet encoding shelf.

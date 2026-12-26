@@ -5,7 +5,32 @@ A workbook saved by Tableau holds one preview per sheet in
 workbook's own spelling, never in XPath.
 """
 
+from collections.abc import Iterable
+
 from lxml import etree
+
+
+def _remove_thumbnails(root: etree._Element, names: Iterable[str]) -> set[str]:
+    """Delete every preview whose name is exactly one of ``names``.
+
+    ``<thumbnails>`` goes when this call emptied it.
+
+    Returns:
+        The names of the deleted previews; empty without ``<thumbnails>``.
+    """
+    thumbnails = root.find("thumbnails")
+    if thumbnails is None:
+        return set()
+    wanted = set(names)
+    removed: set[str] = set()
+    for thumb in thumbnails.findall("thumbnail"):
+        name = thumb.get("name")
+        if name is not None and name in wanted:
+            thumbnails.remove(thumb)
+            removed.add(name)
+    if removed and len(thumbnails) == 0:
+        root.remove(thumbnails)
+    return removed
 
 
 def _rename_thumbnails(root: etree._Element, old: str, new: str) -> bool:

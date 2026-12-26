@@ -1,4 +1,4 @@
-"""Renaming a worksheet keeps its preview image (``<thumbnails>``) consistent.
+"""Renaming and removing a worksheet keep the preview images (``<thumbnails>``) consistent.
 
 The tools edit a copy of the cached tree, so each test reads the previews again
 after a tool call.
@@ -19,7 +19,9 @@ from tableau_local_mcp.tools.worksheets_create import (
     tableau_duplicate_worksheet,
 )
 from tableau_local_mcp.tools.worksheets_manage import (
+    RemoveWorksheetInput,
     RenameWorksheetInput,
+    tableau_remove_worksheet,
     tableau_rename_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
@@ -63,6 +65,27 @@ def _rename(path: Path, old: str, new: str) -> str:
     reply: str = asyncio.run(tableau_rename_worksheet(params))
     assert reply.startswith("Renamed worksheet"), reply
     return reply
+
+
+def _remove(path: Path, name: str) -> str:
+    params = RemoveWorksheetInput.model_validate(
+        {"filepath": str(path), "worksheet_name": name}
+    )
+    reply: str = asyncio.run(tableau_remove_worksheet(params))
+    assert reply.startswith("Removed worksheet"), reply
+    return reply
+
+
+def _add_story(path: Path) -> None:
+    """Add a story with one zone showing Sheet 4 after the dashboard Dash."""
+    dashboards = _root(path).find("dashboards")
+    assert dashboards is not None
+    dashboards.append(
+        etree.fromstring(
+            "<dashboard name='Story' type='storyboard'>"
+            "<zones><zone id='1' name='Sheet 4'/></zones></dashboard>"
+        )
+    )
 
 
 def _add_filter(path: Path, **kwargs: Any) -> None:
@@ -192,3 +215,108 @@ def test_duplicate_gives_copy_no_preview(action_workbook: Path) -> None:
     reply = asyncio.run(tableau_duplicate_worksheet(params))
     assert not reply.startswith("Error"), reply
     assert _thumbnails(action_workbook) == ["Sheet 1", "Sheet 3"]
+
+
+def test_remove_deletes_preview(action_workbook: Path, schema_errors: Errors) -> None:
+    _add_thumbnails(action_workbook, "Sheet 4", "Sheet 3")
+    _remove(action_workbook, "Sheet 4")
+    assert _thumbnails(action_workbook) == ["Sheet 3"]
+    assert schema_errors(action_workbook) == []
+
+
+def test_remove_deletes_preview_of_dashboard_with_the_sheet(
+    action_workbook: Path,
+) -> None:
+    _add_thumbnails(action_workbook, "Sheet 1", "Dash", "Sheet 3")
+    reply = _remove(action_workbook, "Sheet 1")
+    assert _thumbnails(action_workbook) == ["Sheet 3"]
+    assert reply.endswith(
+        "preview images of 'Sheet 1' and dashboard 'Dash'. Not saved yet."
+    ), reply
+
+
+def test_remove_deletes_only_the_dashboard_preview(action_workbook: Path) -> None:
+    _add_thumbnails(action_workbook, "Dash", "Sheet 3")
+    reply = _remove(action_workbook, "Sheet 2")
+    assert _thumbnails(action_workbook) == ["Sheet 3"]
+    assert "preview image of dashboard 'Dash'" in reply
+
+
+def test_remove_only_thumbnail_removes_thumbnails(
+    action_workbook: Path, schema_errors: Errors
+) -> None:
+    _add_thumbnails(action_workbook, "Sheet 4")
+    _remove(action_workbook, "Sheet 4")
+    assert _root(action_workbook).find("thumbnails") is None
+    assert schema_errors(action_workbook) == []
+
+
+def test_remove_deletes_preview_a_dashboard_shares(action_workbook: Path) -> None:
+    root = _root(action_workbook)
+    dashboard = root.find("./dashboards/dashboard[@name='Dash']")
+    window = root.find("./windows/window[@class='dashboard'][@name='Dash']")
+    assert dashboard is not None
+    assert window is not None
+    dashboard.set("name", "Sheet 4")
+    window.set("name", "Sheet 4")
+    _add_thumbnails(action_workbook, "Sheet 4", "Sheet 3")
+    _remove(action_workbook, "Sheet 4")
+    assert _thumbnails(action_workbook) == ["Sheet 3"]
+
+
+def test_remove_deletes_preview_of_story_with_the_sheet(action_workbook: Path) -> None:
+    _add_story(action_workbook)
+    _add_thumbnails(action_workbook, "Story", "Sheet 3")
+    reply = _remove(action_workbook, "Sheet 4")
+    assert _thumbnails(action_workbook) == ["Sheet 3"]
+    assert "preview image of story 'Story'" in reply
+
+
+def test_remove_names_three_previews(action_workbook: Path) -> None:
+    _add_story(action_workbook)
+    zones = _root(action_workbook).find("./dashboards/dashboard[@name='Dash']/zones")
+    assert zones is not None
+    etree.SubElement(zones, "zone", id="99", name="Sheet 4")
+    _add_thumbnails(action_workbook, "Sheet 4", "Dash", "Story", "Sheet 3")
+    reply = _remove(action_workbook, "Sheet 4")
+    assert _thumbnails(action_workbook) == ["Sheet 3"]
+    assert "preview images of 'Sheet 4', dashboard 'Dash' and story 'Story'" in reply, (
+        reply
+    )
+
+
+def test_remove_then_rename_keeps_the_renamed_preview(action_workbook: Path) -> None:
+    _add_thumbnails(action_workbook, "Sheet 1", "Sheet 2")
+    _thumbnail_elems(action_workbook)[1].set("height", "2")
+    _remove(action_workbook, "Sheet 1")
+    _rename(action_workbook, "Sheet 2", "Sheet 1")
+    assert _thumbnails(action_workbook) == ["Sheet 1"]
+    assert _thumbnail_elems(action_workbook)[0].get("height") == "2"
+
+
+def test_rename_onto_leftover_keeps_the_renamed_preview(action_workbook: Path) -> None:
+    _add_thumbnails(action_workbook, "Gone", "Sheet 2")
+    _thumbnail_elems(action_workbook)[1].set("height", "2")
+    _rename(action_workbook, "Sheet 2", "Gone")
+    assert _thumbnails(action_workbook) == ["Gone"]
+    assert _thumbnail_elems(action_workbook)[0].get("height") == "2"
+
+
+def test_remove_without_thumbnails_creates_none(action_workbook: Path) -> None:
+    _remove(action_workbook, "Sheet 1")
+    assert _root(action_workbook).find("thumbnails") is None
+
+
+def test_remove_reply_names_everything_removed(action_workbook: Path) -> None:
+    _add_filter(action_workbook)
+    _add_thumbnails(action_workbook, "Sheet 1", "Dash", "Sheet 3")
+    reply = _remove(action_workbook, "Sheet 1")
+    assert reply == (
+        "Removed worksheet 'Sheet 1'. Also removed: window, 1 dashboard zone,"
+        " 1 action, preview images of 'Sheet 1' and dashboard 'Dash'. Not saved yet."
+    )
+
+
+def test_remove_reply_names_only_the_window(action_workbook: Path) -> None:
+    reply = _remove(action_workbook, "Sheet 4")
+    assert reply == "Removed worksheet 'Sheet 4'. Also removed: window. Not saved yet."

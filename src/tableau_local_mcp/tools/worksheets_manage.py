@@ -14,7 +14,12 @@ from tableau_local_mcp.action_xml import (
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.dashboard_xml import _set_layout_title
 from tableau_local_mcp.models_common import WorkbookPath
-from tableau_local_mcp.sheet_refs import _count, _rename_thumbnails, _reply
+from tableau_local_mcp.sheet_refs import (
+    _count,
+    _remove_thumbnails,
+    _rename_thumbnails,
+    _reply,
+)
 from tableau_local_mcp.workbook_io import (
     _parse_workbook,
     _parse_workbook_for_edit,
@@ -202,18 +207,33 @@ class RemoveWorksheetInput(BaseModel):
     )
 
 
+def _and_join(items: list[str]) -> str:
+    """Join items as ``"a"``, ``"a and b"`` or ``"a, b and c"``.
+
+    Returns:
+        The joined items; ``""`` without items.
+    """
+    if len(items) <= 1:
+        return "".join(items)
+    return f"{', '.join(items[:-1])} and {items[-1]}"
+
+
 @mcp.tool(
     name="tableau_remove_worksheet",
     description=(
-        "Remove a worksheet and clean up all references (dashboard zones, actions,"
-        " windows). The workbook's only worksheet can't be removed."
+        "Remove a worksheet with its window, dashboard zones and preview image, the"
+        " previews of the dashboards that showed it, and the actions left without"
+        " sheets. The workbook's only worksheet can't be removed."
     ),
 )
 async def tableau_remove_worksheet(params: RemoveWorksheetInput) -> str:
     """Remove a worksheet and the references to it; the only worksheet stays.
 
+    The previews of the worksheet and of every dashboard or story that lost a
+    zone are deleted: they would show the removed sheet.
+
     Returns:
-        Markdown result, or an error message.
+        One line naming what was removed besides the worksheet, or an error.
     """
     try:
         tree = _parse_workbook_for_edit(params.filepath)
@@ -237,60 +257,71 @@ async def tableau_remove_worksheet(params: RemoveWorksheetInput) -> str:
                 " a workbook keeps at least one."
             )
 
-        removed_refs = []
+        name = params.worksheet_name
         before = {a: _action_sheets(root, a) for a in _workbook_actions(root)}
 
-        # 1. Remove the worksheet element itself
         ws_parent = ws_elem.getparent()
         if ws_parent is not None:
             ws_parent.remove(ws_elem)
-            removed_refs.append("worksheet element")
 
-        # 2. Remove window entry; a dashboard of the same name has class "dashboard"
+        # A dashboard of the same name has a window of class "dashboard"
+        window_removed = False
         for win in root.findall(".//window"):
-            if (
-                win.get("class") == "worksheet"
-                and win.get("name") == params.worksheet_name
-            ):
+            if win.get("class") == "worksheet" and win.get("name") == name:
                 parent = win.getparent()
                 if parent is not None:
                     parent.remove(win)
-                removed_refs.append("window entry")
+                window_removed = True
                 break
 
-        # 3. Remove dashboard zones referencing this worksheet
-        zone_count = 0
-        for zone in root.findall(".//zone"):
-            if zone.get("name") == params.worksheet_name:
-                parent = zone.getparent()
-                if parent is not None:
-                    parent.remove(zone)
-                    zone_count += 1
-        if zone_count:
-            removed_refs.append(f"{zone_count} dashboard zone(s)")
+        # Dashboards and stories that lost a zone, in document order
+        boards: dict[str, str] = {}
+        zones = 0
+        for zone in [z for z in root.findall(".//zone") if z.get("name") == name]:
+            board = next(zone.iterancestors("dashboard"), None)
+            if board is not None:
+                kind = "story" if board.get("type") == "storyboard" else "dashboard"
+                boards[board.get("name", "")] = kind
+            parent = zone.getparent()
+            if parent is not None:
+                parent.remove(zone)
+                zones += 1
 
-        # 4. Remove viewpoints referencing this worksheet
-        vp_count = 0
         for vp in root.findall(".//viewpoint"):
-            if vp.get("name") == params.worksheet_name:
+            if vp.get("name") == name:
                 parent = vp.getparent()
                 if parent is not None:
                     parent.remove(vp)
-                vp_count += 1
-        if vp_count:
-            removed_refs.append(f"{vp_count} viewpoint(s)")
 
-        # 5. Drop the worksheet from actions; remove actions left without sheets
-        action_count = _remove_sheet_refs(root, params.worksheet_name, before)
-        if action_count:
-            removed_refs.append(f"{action_count} action(s)")
+        # Drop the worksheet from actions; remove actions left without sheets
+        actions = _remove_sheet_refs(root, name, before)
+
+        removed = _remove_thumbnails(root, [name, *boards])
+        labels = [f"'{name}'"] if name in removed else []
+        labels += [
+            f"{kind} '{board_name}'"
+            for board_name, kind in boards.items()
+            if board_name in removed and board_name != name
+        ]
+        if not labels:
+            preview = ""
+        elif labels == [f"'{name}'"]:
+            preview = "preview image"
+        else:
+            noun = "preview images of " if len(labels) > 1 else "preview image of "
+            preview = noun + _and_join(labels)
 
         _store_workbook(params.filepath, tree)
 
-        return (
-            f"✅ Removed worksheet **{params.worksheet_name}**\n\n"
-            f"**Cleaned up:** {', '.join(removed_refs)}\n\n"
-            f"**Important:** Call `tableau_save_workbook` to persist this change."
+        return _reply(
+            f"Removed worksheet '{name}'",
+            "removed",
+            [
+                "window" if window_removed else "",
+                _count(zones, "dashboard zone"),
+                _count(actions, "action"),
+                preview,
+            ],
         )
     except Exception as e:
         return f"Error: {type(e).__name__}: {e}"

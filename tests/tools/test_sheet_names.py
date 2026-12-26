@@ -386,7 +386,7 @@ def test_remove_leaves_the_dashboard_window_alone(
     run_tool: Callable[..., str], clash_workbook: Path
 ) -> None:
     reply = _remove(run_tool, clash_workbook, "Sheet 1")
-    assert reply.startswith("✅"), reply
+    assert reply.startswith("Removed worksheet"), reply
 
     assert ("worksheet", "Sheet 1") not in window_list(clash_workbook)
     assert ("dashboard", "Sheet 1") in window_list(clash_workbook)
@@ -410,7 +410,7 @@ def test_remove_leaves_a_window_without_class_alone(
     )
 
     reply = _remove(run_tool, path, "Sheet 1")
-    assert reply.startswith("✅"), reply
+    assert reply.startswith("Removed worksheet"), reply
 
     assert ("worksheet", "Sheet 1") not in window_list(path)
     assert (None, "Sheet 1") in window_list(path)
@@ -578,7 +578,7 @@ def test_remove_leaves_an_action_target_of_the_dashboard_alone(
     before = etree.tostring(action)
 
     reply = _remove(run_tool, path, "Sheet 1")
-    assert reply.startswith("✅"), reply
+    assert reply.startswith("Removed worksheet"), reply
 
     after = cached_root(path).find("./actions/action")
     assert after is not None
