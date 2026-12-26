@@ -5,6 +5,7 @@ from collections.abc import Callable
 from typing import Any
 
 from mcp.server.fastmcp import FastMCP
+from mcp.types import Tool
 
 # FastMCP(...) calls logging.basicConfig, which adds a RichHandler to the root logger unless
 # the root logger has a handler already. Without this NullHandler every record appears twice
@@ -23,6 +24,49 @@ class TableauFastMCP(FastMCP):
         """
         kwargs["structured_output"] = False
         super().add_tool(fn, *args, **kwargs)
+
+    async def list_tools(self) -> list[Tool]:
+        """List the tools with the compact schema the client gets.
+
+        The listed tools are copies: the registered tools keep their full schema, and each
+        tool's pydantic model still checks the arguments.
+
+        Returns:
+            The registered tools, each with its input schema passed through
+            `_compact_schema`.
+        """
+        return [
+            tool.model_copy(update={"inputSchema": _compact_schema(tool.inputSchema)})
+            for tool in await super().list_tools()
+        ]
+
+
+def _compact_schema(node: Any, is_def: bool = False) -> Any:
+    """Return a copy of a JSON schema node without generated entries.
+
+    Drops every `title` and, on a `$defs` entry, its `description` (the input model's
+    docstring). Keys under `properties` and `$defs` are names and always stay; `default`
+    values are data and are kept as they are. New dicts and lists are built throughout, so
+    the node passed in is never changed.
+    """
+    if isinstance(node, list):
+        return [_compact_schema(item) for item in node]
+    if not isinstance(node, dict):
+        return node
+    compact: dict[str, Any] = {}
+    for key, value in node.items():
+        if key in ("properties", "$defs"):
+            compact[key] = {
+                name: _compact_schema(schema, is_def=key == "$defs")
+                for name, schema in value.items()
+            }
+        elif key == "title" or (key == "description" and is_def):
+            continue
+        elif key == "default":
+            compact[key] = value
+        else:
+            compact[key] = _compact_schema(value)
+    return compact
 
 
 mcp = TableauFastMCP("tableau_local_mcp")

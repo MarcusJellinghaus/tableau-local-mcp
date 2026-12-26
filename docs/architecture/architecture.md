@@ -17,7 +17,8 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 `server.py`:
 
 - `app.py`: the `FastMCP` subclass and instance the tools register on. Its `add_tool` registers
-  every tool without structured output, so a reply is sent once, as text.
+  every tool without structured output, so a reply is sent once, as text; its `list_tools` sends
+  the compact tool list (see "Tool list sent to clients").
 - `state.py`: the server context (`context`): project folder, whether SQL queries are enabled
   (`allow_sql_queries`), and caches; cleared in place, never rebound
 - `workbook_io.py`: check paths against the project folder; locate, parse and cache workbooks
@@ -73,6 +74,13 @@ import-linter enforces these rules (`.importlinter`).
   process started with `external_file_blacklist="*"` and `database_dir_whitelist=<copy's folder>`.
 - Hyper logs and extracts live in one temp folder per server, created on first use and deleted on
   exit (`atexit`). A replaced extract is deleted at once.
+
+## Tool list sent to clients
+
+`TableauFastMCP.list_tools` (`app.py`) sends copies of the registered tools. Their input schemas
+lose the generated `title` entries and the descriptions of the input models (`_compact_schema`);
+parameter names and descriptions, `default` values and the annotations stay. The registered tools
+stay unchanged, and each tool's pydantic model, not the listed schema, checks the arguments.
 
 ## Rules
 
