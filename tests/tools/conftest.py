@@ -5,6 +5,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from sheet_name_clash import CLASH_TWB, WINDOW_ORDERS
 
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
@@ -59,3 +60,12 @@ def dashboard_workbook(sheet_workbook: Callable[..., Path]) -> Path:
     reply = asyncio.run(tableau_create_dashboard(params))
     assert not reply.startswith("Error"), reply
     return path
+
+
+@pytest.fixture(params=list(WINDOW_ORDERS))
+def clash_workbook(
+    request: pytest.FixtureRequest, write_twb: Callable[[str], Path]
+) -> Path:
+    """CLASH_TWB with the two "Sheet 1" windows in either order."""
+    windows = WINDOW_ORDERS[request.param]
+    return write_twb(CLASH_TWB.replace("{sheet_1_windows}", windows))

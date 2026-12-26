@@ -26,7 +26,11 @@ from tableau_local_mcp.workbook_io import (
     _parse_workbook_for_edit,
     _store_workbook,
 )
-from tableau_local_mcp.xml_helpers import _WORKBOOK_ORDER, _insert_in_order
+from tableau_local_mcp.xml_helpers import (
+    _WORKBOOK_ORDER,
+    _check_sheet_name,
+    _insert_in_order,
+)
 
 
 class DashboardZoneInput(BaseModel):
@@ -87,10 +91,10 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
         root = tree.getroot()
         nsmap = {"user": "http://www.tableausoftware.com/xml/user"}
 
-        # Check if dashboard name already exists
-        for d in root.findall(".//dashboard"):
-            if d.get("name") == params.dashboard_name:
-                return f"Error: Dashboard '{params.dashboard_name}' already exists."
+        try:
+            name = _check_sheet_name(root, params.dashboard_name)
+        except ValueError as e:
+            return f"Error: {e}"
 
         # Validate worksheets exist
         existing_ws = {ws.get("name") for ws in root.findall(".//worksheet")}
@@ -105,7 +109,7 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
 
         # Create dashboard element
         dash = etree.SubElement(dashboards_container, "dashboard", nsmap=nsmap)
-        dash.set("name", params.dashboard_name)
+        dash.set("name", name)
         dash.set("enable-sort-zone-taborder", "true")
 
         # Layout options (title)
@@ -236,12 +240,12 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
         if windows is not None:
             win = etree.SubElement(windows, "window")
             win.set("class", "dashboard")
-            win.set("name", params.dashboard_name)
+            win.set("name", name)
 
             # Add viewpoints (always required by DTD sequence)
             etree.SubElement(win, "viewpoints")
             for wz in params.worksheets:
-                _add_viewpoint(root, params.dashboard_name, wz.worksheet_name)
+                _add_viewpoint(root, name, wz.worksheet_name)
 
             # DTD requires: (viewpoints, active, device-preview, simple-id)
             active = etree.SubElement(win, "active")
@@ -261,7 +265,7 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
         notes = _edge_notes(zones.iter("zone"))
         _store_workbook(params.filepath, tree)
         return (
-            f"✅ Created dashboard **{params.dashboard_name}**\n\n"
+            f"✅ Created dashboard **{name}**\n\n"
             f"**Size:** {params.width} × {params.height}\n"
             f"**Layout:** {layout}\n"
             f"**Worksheets:** {ws_list}\n"
@@ -432,36 +436,30 @@ async def tableau_rename_dashboard(params: RenameDashboardInput) -> str:
         tree = _parse_workbook_for_edit(params.filepath)
         root = tree.getroot()
 
-        dashboards = root.findall(".//dashboard")
-        target = next(
-            (db for db in dashboards if db.get("name") == params.old_name), None
-        )
+        target = _find_dashboard(root, params.old_name)
         if target is None:
             return f"Error: Dashboard '{params.old_name}' not found."
 
-        # Tableau treats names case-insensitively; the target itself is skipped
-        # so renaming to its own name or a case variant of it stays allowed.
-        for db in dashboards:
-            if (
-                db is not target
-                and db.get("name", "").lower() == params.new_name.lower()
-            ):
-                return f"Error: A dashboard named '{params.new_name}' already exists."
+        # The target is skipped, so a case variant of its own name stays allowed.
+        try:
+            new_name = _check_sheet_name(root, params.new_name, own=target)
+        except ValueError as e:
+            return f"Error: {e}"
 
-        target.set("name", params.new_name)
+        target.set("name", new_name)
         updated = 1
 
         # Update window reference
         for win in root.findall(".//window"):
             if win.get("name") == params.old_name:
-                win.set("name", params.new_name)
+                win.set("name", new_name)
                 updated += 1
 
-        updated += _rename_dashboard_refs(root, params.old_name, params.new_name)
+        updated += _rename_dashboard_refs(root, params.old_name, new_name)
 
         _store_workbook(params.filepath, tree)
         return (
-            f"✅ Renamed dashboard **{params.old_name}** → **{params.new_name}**\n\n"
+            f"✅ Renamed dashboard **{params.old_name}** → **{new_name}**\n\n"
             f"**Updated {updated} references.**\n\n"
             f"**Important:** Call `tableau_save_workbook` to persist this change."
         )
