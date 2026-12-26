@@ -34,3 +34,33 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-26
+
+**Findings**:
+
+`pr_info/steps/step_2.md:72` — high — Parameter columns always hold a `<calculation>` (see `tools/parameters.py:275`), so under this definition the `Parameters` datasource has no physical fields. An unknown `[Parameters].[Nope]` would then be kept with a warning instead of raising the unknown-field error the issue requires. Exclude `Parameters` from the no-physical-fields rule, so an unknown parameter is always an error.
+`pr_info/steps/step_2.md:102` — high — TESTS has no case for an unknown parameter (`[Parameters].[Nope]` → error naming it, similar parameters listed). This is the case the previous finding gets wrong, so the step can't catch it.
+`pr_info/steps/step_4.md:38` — medium — DATA defines a `- **Warning:** <text>` reply line, but no step 4 TESTS item adds a field to a datasource without physical fields and checks that the formula is written and the warning shows in the reply.
+`pr_info/steps/step_5.md:39` — medium — The table-calculation reply gains `**Internal:**` and `**Warning:**` lines. The step 5 TESTS check the internal name but nothing checks the warning line.
+`pr_info/steps/step_2.md:22` — low — No step reads `_Field.elem` (matching, resolving, naming and `_shown_formula` use only `name` and `caption`). Drop it (YAGNI), or name the step that needs it.
+`pr_info/steps/step_6.md:55` — low — Passing the listed "Large order" formula back to `tableau_add_calculated_field` under the same name is refused by the duplicate check. The test must use a new field name and compare the stored formulas.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_2.md (around line 72), exclude the `Parameters` datasource from the no-physical-fields rule. Parameter columns always hold a `<calculation>`, so under the current definition `Parameters` would count as having no physical fields. Say explicitly that an unknown parameter reference such as `[Parameters].[Nope]` always raises the unknown-field error and is never written with a warning.
+- In pr_info/steps/step_2.md TESTS (around line 102), add a case for an unknown parameter: `[Parameters].[Nope]` raises an error that names it and lists similar parameters.
+- In pr_info/steps/step_4.md TESTS, add a case that adds a calculated field to a datasource with no physical fields. Check that the formula is written and that the reply contains the `- **Warning:** <text>` line.
+- In pr_info/steps/step_5.md TESTS, add a case that checks the `**Warning:**` line in the table-calculation reply, for the no-physical-fields situation, next to the existing `**Internal:**` check.
+- In pr_info/steps/step_6.md (around line 55), change the round-trip test so the listed 'Large order' formula is passed to `tableau_add_calculated_field` under a new field name, not the same name, which the duplicate check refuses. Then compare the stored formula of the new field with the original's.
+
+**Changes**:
+
+applied
+applied
+applied
+applied
+applied
+applied
