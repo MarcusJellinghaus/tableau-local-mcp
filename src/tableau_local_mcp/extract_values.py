@@ -4,19 +4,51 @@ A field is found through the metadata records of the extract's own hyper connect
 records' ``local-name`` is the field, ``remote-name`` the extract column and ``parent-name``
 the ``<relation>`` whose ``table`` attribute names the extract table. The federated
 connection's records describe the original source and are not read.
+
+A column's values come in one of two kinds: a list (text and yes/no columns), at most
+``PAGE_SIZE`` values per page, most rows first; or a range (number, date and time
+columns), the smallest and the largest value.
 """
 
 from dataclasses import dataclass
 
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from tableauhyperapi import TableName
+from tableauhyperapi import (
+    Connection,
+    Name,
+    SqlType,
+    TableName,
+    TypeTag,
+    escape_string_literal,
+)
 
 from tableau_local_mcp.formula_fields import _PARAMETERS, _Field, _known_fields
 from tableau_local_mcp.formula_text import _split_chain, _unbracket
 
+PAGE_SIZE = 20  # values per page
+VALUE_CHARS = 100  # longest value before it is cut
+
 # (table, extract column) of a field; table None when no relation names it.
 _Column = tuple[TableName | None, str]
+
+_TEXT_TAGS = frozenset({TypeTag.TEXT, TypeTag.VARCHAR, TypeTag.CHAR})
+_RANGE_TAGS = frozenset(
+    {
+        TypeTag.SMALL_INT,
+        TypeTag.INT,
+        TypeTag.BIG_INT,
+        TypeTag.NUMERIC,
+        TypeTag.FLOAT,
+        TypeTag.DOUBLE,
+        TypeTag.DATE,
+        TypeTag.TIME,
+        TypeTag.TIMESTAMP,
+        TypeTag.TIMESTAMP_TZ,
+    }
+)
+_NULL_NOTE = "some rows have no value (NULL)"
+_CUT_NOTE = f"values longer than {VALUE_CHARS} characters are cut, marked with …"
 
 
 @dataclass(frozen=True)
@@ -194,3 +226,195 @@ def _extract_column(
     raise ToolFailure(
         f"No field '{field}' in extract '{entry}'. Available: {', '.join(captions)}"
     )
+
+
+def _kind(sql_type: SqlType) -> str:
+    """Pick how a column's values are shown.
+
+    Returns:
+        ``"list"`` for text and yes/no columns, ``"range"`` for number, date and time
+        columns.
+
+    Raises:
+        ToolFailure: Any other type (bytes, JSON, interval, spatial), named in the message.
+    """
+    if sql_type.tag in _TEXT_TAGS or sql_type.tag == TypeTag.BOOL:
+        return "list"
+    if sql_type.tag in _RANGE_TAGS:
+        return "range"
+    raise ToolFailure(
+        f"The values of a {sql_type} column can't be shown; only text, yes/no, number, "
+        "date and time columns are supported."
+    )
+
+
+def _value_text(value: object) -> tuple[str, bool]:
+    r"""Write one value as a line that can be copied into a filter.
+
+    Empty text is ``""``; yes/no values are ``true`` and ``false``; text longer than
+    ``VALUE_CHARS`` is cut and marked with ``…``; ``\r`` and ``\n`` are written as
+    backslash escapes so the value stays on one line. ``|`` is left as it is. Numbers,
+    dates and times are written with ``str()``: no separators, no rounding.
+
+    Returns:
+        The line, and whether the value was cut.
+    """
+    if isinstance(value, bool):
+        return ("true" if value else "false"), False
+    if isinstance(value, str):
+        if not value:
+            return '""', False
+        cut = len(value) > VALUE_CHARS
+        text = value[:VALUE_CHARS].replace("\r", "\\r").replace("\n", "\\n")
+        return (text + "…" if cut else text), cut
+    return str(value), False
+
+
+def _counted(count: int, noun: str) -> str:
+    """Write a count with its noun, plural unless the count is 1.
+
+    Returns:
+        E.g. ``1 page``, ``2 pages``, ``3 matches``.
+    """
+    if count == 1:
+        return f"{count} {noun}"
+    return f"{count} {noun}{'es' if noun.endswith('ch') else 's'}"
+
+
+def _range_reply(conn: Connection, label: str, table: TableName, column: Name) -> str:
+    """The reply for a number, date or time column: its smallest and largest value.
+
+    NaN is the largest number, as Hyper's ``MAX`` sorts it.
+
+    Returns:
+        The heading line, and the NULL note when the column has NULLs.
+    """
+    smallest, largest, different, nulls = conn.execute_list_query(
+        f"SELECT MIN({column}), MAX({column}), COUNT(DISTINCT {column}), "  # noqa: S608  # Name and TableName escape the names
+        f"COUNT(*) - COUNT({column}) FROM {table}"
+    )[0]
+    if different == 0:
+        lines = [f"{label}: no values"]
+    else:
+        lines = [
+            f"{label}: {_value_text(smallest)[0]} to {_value_text(largest)[0]}, "
+            + _counted(different, "different value")
+        ]
+    if nulls:
+        lines.append(_NULL_NOTE)
+    return "\n".join(lines)
+
+
+def _list_reply(
+    conn: Connection,
+    label: str,
+    table: TableName,
+    column: Name,
+    text: bool,
+    page: int,
+    search: str | None,
+) -> str:
+    """The reply for a text or yes/no column: one page of its values, most rows first.
+
+    Values are grouped by the column, so a case-insensitive collation gives one line per
+    value; text is shown as its binary-smallest spelling, the same in every call. Hyper
+    writes any expression of a grouped column as the group's first row, so the spellings
+    are grouped first (``"b"``, binary) and those groups then by the column's own
+    collation (``"g"``). Ties are sorted by the shown value, so pages neither repeat nor
+    skip values. With ``search``, only values containing it, ignoring case, count, and a
+    value equal to it comes first. ``POSITION`` takes the search text as plain
+    characters.
+
+    Returns:
+        The heading line, one value per line, and the closing notes.
+    """
+    c = column
+    cond = "TRUE"
+    exact = ""
+    if search is not None:
+        lit = escape_string_literal(search)
+        cond = f"POSITION(LOWER({lit}) IN LOWER({c})) > 0"
+        exact = f'MAX(CASE WHEN LOWER("b") = LOWER({lit}) THEN 1 ELSE 0 END) DESC, '
+    total, nulls = conn.execute_list_query(
+        f"SELECT COUNT(DISTINCT CASE WHEN {cond} THEN {c} END), "  # noqa: S608  # names escaped, search through escape_string_literal
+        f"COUNT(*) - COUNT({c}) FROM {table}"
+    )[0]
+    key = f'{c} COLLATE "binary"' if text else str(c)
+    rows = conn.execute_list_query(
+        f'SELECT MIN("b") AS "v" FROM (SELECT {key} AS "b", MIN({c}) AS "g", '  # noqa: S608  # names escaped, search through escape_string_literal
+        f'COUNT(*) AS "n" FROM {table} WHERE {c} IS NOT NULL AND {cond} '
+        f'GROUP BY {key}) AS "s" GROUP BY "g" ORDER BY {exact}SUM("n") DESC, "v" '
+        f"LIMIT {PAGE_SIZE} OFFSET {(page - 1) * PAGE_SIZE}"
+    )
+    found = f' for "{search}"' if search is not None else ""
+    if total == 0:
+        heading = (
+            f'{label}: no value contains "{search}"'
+            if search is not None
+            else f"{label}: no values"
+        )
+    elif not rows:
+        what = _counted(total, "match") + found if search else _counted(total, "value")
+        pages = -(-total // PAGE_SIZE)
+        heading = (
+            f"{label}: page {page} is past the end; {what}, {_counted(pages, 'page')}"
+        )
+    else:
+        first = (page - 1) * PAGE_SIZE + 1
+        last = first + len(rows) - 1
+        noun = "matches" if search is not None else "values"
+        heading = f"{label}: {noun} {first}-{last} of {total}{found}, most rows first"
+        if last < total:
+            heading += f"; next: page {page + 1}"
+    texts = [_value_text(row[0]) for row in rows]
+    lines = [heading, *(line for line, _ in texts)]
+    if nulls and search is None:
+        lines.append(_NULL_NOTE)
+    if any(cut for _, cut in texts):
+        lines.append(_CUT_NOTE)
+    return "\n".join(lines)
+
+
+def _values_reply(
+    conn: Connection,
+    label: str,
+    table: TableName,
+    column: str,
+    page: int,
+    search: str | None,
+) -> str:
+    """The reply for one field: the heading line, one value per line, closing notes.
+
+    The column type decides the kind (see ``_kind``). The values come from the whole
+    table: no filter of the workbook is applied.
+
+    Returns:
+        The reply text.
+
+    Raises:
+        ToolFailure: The table has no such column, the column type is not supported,
+            ``page`` above 1 or ``search`` on a number or date column, or ``search``
+            on a yes/no column.
+    """
+    definition = conn.catalog.get_table_definition(table)
+    col = definition.get_column_by_name(column)
+    if col is None:
+        raise ToolFailure(f"Table {table} has no column '{column}'.")
+    kind = _kind(col.type)
+    if kind == "range":
+        if search is not None:
+            raise ToolFailure(
+                f"'{label}' is a number or date field: search applies to text fields only."
+            )
+        if page > 1:
+            raise ToolFailure(
+                f"'{label}' is a number or date field: its smallest and largest value fit "
+                "on one page; page applies to text and yes/no fields only."
+            )
+        return _range_reply(conn, label, table, Name(column))
+    if search is not None and col.type.tag == TypeTag.BOOL:
+        raise ToolFailure(
+            f"'{label}' is a yes/no field: search applies to text fields only."
+        )
+    text = col.type.tag in _TEXT_TAGS
+    return _list_reply(conn, label, table, Name(column), text, page, search)

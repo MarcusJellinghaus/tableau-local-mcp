@@ -33,9 +33,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 2: The values of a column ([step_2.md](./steps/step_2.md))
 
-- [ ] Implementation (tests + production code): `_values_reply`, `_kind`, `_value_text` in `extract_values.py` after the Hyper probe; architecture entry extended
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (tests + production code): `_values_reply`, `_kind`, `_value_text` in `extract_values.py` after the Hyper probe; architecture entry extended
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 3: The options of `tableau_describe_hyper_table` ([step_3.md](./steps/step_3.md))
 

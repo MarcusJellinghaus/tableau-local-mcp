@@ -41,7 +41,13 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   column, `parent-name` the `<relation>` whose `table` gives the table, else no table and a
   refusal for that field only. The field is matched by caption, internal name or extract
   column; calculated fields, bins, groups, sets, parameters, unknown names, a name of several
-  columns and a column without a table are refused
+  columns and a column without a table are refused. `_values_reply` reads the column type from
+  the open connection and picks one of two kinds (`_kind`): a list for text and yes/no (at
+  most 20 values per page, most rows first, ties by value), a range for numbers, dates and
+  times (smallest, largest, number of values); other types are refused by name. At most two
+  queries per reply. Text is grouped by its binary spelling first, then by the column's own
+  collation, so a case-insensitive column shows one stable spelling. The search uses
+  `POSITION(LOWER(..) IN LOWER(..))`, so `%` and `_` are plain characters
 - `xml_helpers.py`: shared XML lookups, `_own_columns` (a datasource's columns without the copies in
   `<datasource-dependencies>`), `_dependency_copies` (the copies of a field in every
   `<datasource-dependencies>`, without story-point deltas), `_field_candidates` (the search order
