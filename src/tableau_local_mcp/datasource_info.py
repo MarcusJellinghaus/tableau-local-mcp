@@ -15,10 +15,12 @@ _ABSOLUTE = re.compile(r"[A-Za-z]:|[/\\]")
 # The only list of connection attributes that may hold a path.
 _PATH_ATTRS = frozenset({"server", "dbname", "filename"})
 _HIDDEN_ATTRS = frozenset({"username"})
-# A secret or user key followed by "=": hides the whole value.
+# A secret or user key followed by "=": hides the whole value. A secret key also counts
+# at the end of a longer key ("ClientSecret", "AccessToken"); the short user keys and
+# "sig" only as a whole key, so "design=2.csv" and "guid=1.csv" stay shown.
 _SECRET_KEY = re.compile(
-    r"(?<![a-z0-9])(?:password|pwd|passwd|user(?: ?name| ?id|_id)?|uid|token|secret|accountkey"
-    r"|sig|apikey)\s*=",
+    r"(?:password|passwd|pwd|token|secret|apikey|accountkey"
+    r"|(?<![a-z0-9])(?:user(?: ?name| ?id|_id)?|uid|sig))\s*=",
     re.IGNORECASE,
 )
 # Hidden on "@" only with a ":" before it (outside a drive path); all others on any "@".

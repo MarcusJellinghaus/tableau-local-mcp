@@ -53,6 +53,10 @@ _PATH_ATTR_CASES = [
     ("uid =me", ""),
     ("Server=h;client_secret=SECRET", ""),
     ("Server=h;db_password=SECRET", ""),
+    ("Server=h;ClientSecret=SECRET", ""),
+    ("AccessToken=SECRET", ""),
+    ("Server=h;SessionToken=SECRET", ""),
+    ("Server=h;ProxyPassword=SECRET", ""),
 ]
 
 # Value and expected result, the same for each attribute that is not a path.

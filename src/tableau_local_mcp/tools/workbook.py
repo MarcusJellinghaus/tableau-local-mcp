@@ -378,8 +378,8 @@ async def tableau_modify_connection(params: ModifyConnectionInput) -> str:
 def _connection_change(attr: str, raw_old: str | None, value: str) -> str:
     """Describe the change of one connection attribute as a reply may show it.
 
-    Values reach the reply only through ``_shown_value``. The user name, and a path
-    that cuts to nothing, are only named.
+    Values reach the reply only through ``_shown_value``. The user name, a value with
+    an embedded secret, and a path that cuts to nothing are only named.
 
     Returns:
         ``"<attr> '<old>' → '<new>'"``, with ``(not set)`` for a missing or empty
