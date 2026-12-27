@@ -34,3 +34,23 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-27
+
+**Findings**:
+
+pr_info/steps/step_2.md:31 — medium — `_measure_sort` copies the `<manual-sort>`/`<dictionary>`/`<bucket>` builder that already sits inline in `tools/sorts.py` (`tableau_add_sort`, manual branch). Issue #216 says to reuse #194's `<manual-sort>` helper if #194 merges first, and #194 (now being implemented) edits that same manual-sort code in `tableau_add_sort`. Make one generic helper, e.g. `_manual_sort(column, values, direction="ASC")`, and use it in `sorts.py` as well, or tell step 2 to check whether #194 has merged and reuse its helper.
+pr_info/steps/step_3.md:107 — low — The test makes `measure_filter` silently ignore a `datasource_name` that names another datasource than the Measure Names filter's. Every other input of `tableau_modify_worksheet` follows `datasource_name`, so a conflicting value should be refused with the reason, not ignored.
+
+**Decisions**:
+
+tasks
+
+- pr_info/steps/step_2.md:31 — Don't copy the `<manual-sort>`/`<dictionary>`/`<bucket>` builder into `_measure_sort`. Tell step 2 to check first whether #194 has merged. If it has, reuse #194's manual-sort helper. If it hasn't, extract one generic helper (e.g. `_manual_sort(column, values, direction="ASC")`) from the manual branch of `tableau_add_sort` in `tools/sorts.py`, then use it in both `tableau_add_sort` and `_measure_sort`. Add `tools/sorts.py` to WHERE.
+- pr_info/steps/step_3.md:107 — Don't silently ignore a `datasource_name` that names a different datasource than the Measure Names filter's column. Refuse it with a reason that names both datasources. Change the test to expect that refusal.
+
+**Changes**:
+
+applied
+applied
+applied
