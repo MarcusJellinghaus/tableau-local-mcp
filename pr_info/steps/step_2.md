@@ -79,7 +79,8 @@ unchanged.
   | `header-before-text` | `text_color='#cccccc', header_font_color='#ffffff'` | same, `#ffffff` |
 
 - `test_second_call_without_text_colour_removes_title_colour`: first call with
-  `text_color`, second call with only `dashboard_background_color` → `_title_rule` is None.
+  `text_color`, second call with `dashboard_name='Dash'` and `dashboard_background_color`,
+  no text colour (without `dashboard_name` the tool refuses the call) → `_title_rule` is None.
 - `test_without_dashboard_background_title_is_untouched`: first call with
   `dashboard_name`, `dashboard_background_color` and `text_color='#ffffff'`; second call
   with `dashboard_name`, `background_color` and `text_color='#000000'`, without
