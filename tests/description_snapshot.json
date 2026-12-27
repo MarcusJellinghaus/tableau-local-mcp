@@ -95,6 +95,7 @@
         "AddDashboardObjectInput.font_size": "Font size in points, a whole number such as '12'",
         "AddDashboardObjectInput.h": "Height, 1-100000",
         "AddDashboardObjectInput.object_type": "Object type: 'text', 'blank', 'image', 'web', 'title'",
+        "AddDashboardObjectInput.parent_zone_id": "Id of a horz/vert container; the zone goes to its end, sized along it by w or h",
         "AddDashboardObjectInput.text_content": "For 'text'/'title': the text content (supports <b>, <i> tags)",
         "AddDashboardObjectInput.url": "For 'web'/'image': the URL",
         "AddDashboardObjectInput.w": "Width, 1-100000",

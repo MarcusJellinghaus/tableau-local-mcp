@@ -16,6 +16,7 @@ from tableau_local_mcp.dashboard_xml import (
     _find_dashboard,
     _has_text,
     _has_title_zone,
+    _place_zone,
     _quick_filter_param,
     _set_layout_title,
 )
@@ -43,6 +44,10 @@ class AddDashboardObjectInput(BaseModel):
     y: int = Field(default=0, description="Y position, 0-100000")
     w: int = Field(default=100000, description="Width, 1-100000")
     h: int = Field(default=10000, description="Height, 1-100000")
+    parent_zone_id: str | None = Field(
+        default=None,
+        description="Id of a horz/vert container; the zone goes to its end, sized along it by w or h",
+    )
     background_color: str | None = Field(
         default=None, description="Background color (hex)"
     )
@@ -63,13 +68,17 @@ class AddDashboardObjectInput(BaseModel):
 async def tableau_add_dashboard_object(params: AddDashboardObjectInput) -> str:
     """Add a text, title, blank, image or web zone to a dashboard.
 
+    With ``parent_zone_id`` the zone goes to the end of that container, placed and
+    sized by ``_place_zone``.
+
     Returns:
-        One line with the new zone's id, plus a note on a zone over the edge.
+        One line with the new zone's id, plus the notes of ``_place_zone``.
 
     Raises:
         ToolFailure: If the dashboard is not found, the object type is unknown or
-            lacks its url, a text object has no text or another object has text, or
-            the dashboard already has a title; the message says why.
+            lacks its url, a text object has no text or another object has text, the
+            dashboard already has a title, or ``_place_zone`` refuses the parent or
+            finds no room in it; the message says why.
     """
     tree = _parse_workbook_for_edit(params.filepath)
     root = tree.getroot()
@@ -78,7 +87,6 @@ async def tableau_add_dashboard_object(params: AddDashboardObjectInput) -> str:
     if db is None:
         raise ToolFailure(f"Dashboard '{params.dashboard_name}' not found.")
 
-    zones = _dashboard_zones(db)
     obj_type = params.object_type.lower()
     url = params.url or ""
     attrs_by_type = {
@@ -115,17 +123,15 @@ async def tableau_add_dashboard_object(params: AddDashboardObjectInput) -> str:
     _check_font(params.font_size, params.font_color)
     _check_zone(params.x, params.y, params.w, params.h)
 
-    zone = _add_zone(
-        zones,
-        zones,
-        params.x,
-        params.y,
-        params.w,
-        params.h,
+    zone, notes = _place_zone(
+        root,
+        db,
         attrs_by_type[obj_type],
+        (params.x, params.y, params.w, params.h),
+        params.parent_zone_id,
+        params.model_fields_set & {"x", "y", "w", "h"},
     )
     new_id = zone.get("id")
-    notes = _edge_notes([zone])
 
     if obj_type == "text":
         _add_formatted_text(zone, text, params.font_size, params.font_color)
@@ -159,7 +165,7 @@ async def tableau_add_dashboard_object(params: AddDashboardObjectInput) -> str:
     _store_workbook(params.filepath, tree)
     return _reply(
         f"Added {obj_type} zone {new_id} to '{db.get('name', params.dashboard_name)}'.",
-        notes,
+        *notes,
     )
 
 

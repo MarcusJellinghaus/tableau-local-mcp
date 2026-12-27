@@ -468,6 +468,9 @@
             "object_type": {
               "type": "string"
             },
+            "parent_zone_id": {
+              "type": "string"
+            },
             "text_content": {
               "type": "string"
             },

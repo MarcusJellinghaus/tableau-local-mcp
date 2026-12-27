@@ -7,7 +7,18 @@ from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp.dashboard_reference import _fixed_value
-from tableau_local_mcp.dashboard_sizing import _remove_zones
+from tableau_local_mcp.dashboard_sizing import (
+    _DIMENSION,
+    _EVEN,
+    _TRUE,
+    Child,
+    _fixed_px,
+    _is_content,
+    _is_hidden,
+    _remove_zones,
+    _set_child_size,
+    _sheets_in,
+)
 from tableau_local_mcp.field_refs import _field_matcher
 from tableau_local_mcp.xml_helpers import _find_ws_datasource
 from tableau_local_mcp.xml_order import _DASHBOARD_ORDER, _insert_in_order, _zone_kind
@@ -155,6 +166,134 @@ def _edge_notes(zones: Iterable[etree._Element]) -> str:
                 + "."
             )
     return " ".join(lines)
+
+
+def _ignored_note(ignored: list[str], direction: str) -> str:
+    """Name the given values that Tableau ignores for a child of a flow container.
+
+    Returns:
+        ``"x and y have no effect in a vert container."``; ``""`` without keys.
+    """
+    if not ignored:
+        return ""
+    names = ", ".join(ignored[:-1]) + " and " if len(ignored) > 1 else ""
+    verb = "has" if len(ignored) == 1 else "have"
+    return f"{names}{ignored[-1]} {verb} no effect in a {direction} container."
+
+
+def _keeps_height(direction: str, zone: etree._Element) -> bool:
+    return _is_content(direction, Child(_zone_kind(zone), None, False))
+
+
+def _flow_parent(db: etree._Element, parent_zone_id: str) -> etree._Element:
+    """Find the ``horz``/``vert`` container of the dashboard's own zones by id.
+
+    Returns:
+        The container zone.
+
+    Raises:
+        ToolFailure: If no own zone has the id (also when only a device layout has
+            it), the zone isn't a ``horz`` or ``vert`` container, or it lies under
+            ``<zones is-pixels='true'>``.
+    """
+    zones = db.find("zones")
+    own = list(zones.iter("zone")) if zones is not None else []
+    parent = next((z for z in own if z.get("id") == parent_zone_id), None)
+    if parent is None:
+        if any(
+            z.get("id") == parent_zone_id for z in db.iterfind("devicelayouts//zone")
+        ):
+            raise ToolFailure(
+                f"Zone {parent_zone_id} is only in a device layout;"
+                " give a zone of the dashboard itself."
+            )
+        raise ToolFailure(
+            f"Zone '{parent_zone_id}' not found on '{db.get('name', '')}'."
+        )
+    kind = _zone_kind(parent)
+    if kind not in _DIMENSION:
+        raise ToolFailure(
+            f"Zone {parent_zone_id} is a {kind}, not a horz or vert container."
+        )
+    if any(z.get("is-pixels") in _TRUE for z in parent.iterancestors("zones")):
+        raise ToolFailure(
+            f"Zone {parent_zone_id} lies in a layout with pixel positions;"
+            " give another container."
+        )
+    return parent
+
+
+def _place_zone(
+    root: etree._Element,
+    db: etree._Element,
+    attrs: dict[str, str],
+    box: tuple[int, int, int, int],
+    parent_zone_id: str | None,
+    given: set[str],
+) -> tuple[etree._Element, list[str]]:
+    """Add a zone on top of the layout, or at the end of a horz/vert container.
+
+    Without a parent the zone goes to the dashboard's own ``<zones>`` at ``box``.
+    In a container only the size along it counts, and only when the caller gave
+    it (``given`` holds the keys of ``x/y/w/h`` the caller set): it fixes the
+    zone at that share. Without it the zone goes in without a size and is sized by
+    ``_set_child_size``. A text, title, filter, parameter control or legend
+    without a size in a column is never refused for a full container.
+
+    Returns:
+        The new zone and the notes for the reply.
+
+    Raises:
+        ToolFailure: If the parent is refused by ``_flow_parent``, or the container
+            has no room left on a fixed-size dashboard.
+    """
+    zones = _dashboard_zones(db)
+    if parent_zone_id is None:
+        zone = _add_zone(zones, zones, *box, attrs)
+        return zone, [_edge_notes([zone])]
+    parent = _flow_parent(db, parent_zone_id)
+    direction = _zone_kind(parent)
+    before = [child for child in parent.findall("zone") if not _is_hidden(child)]
+    was_even = parent.get("layout-strategy-id") == _EVEN or not any(
+        _fixed_px(child) is not None for child in before
+    )
+    free_sheet = any(
+        _sheets_in(child) and not _keeps_height(direction, child) for child in before
+    )
+    zone = _add_zone(parent, zones, *box, attrs)
+    axis = "w" if direction == "horz" else "h"
+    share = box["xywh".index(axis)] if axis in given else None
+    refuse = not (share is None and _keeps_height(direction, zone))
+    try:
+        notes = _set_child_size(root, db, zone, share, refuse)
+    except ToolFailure:
+        fix = "make a child smaller with tableau_set_dashboard_layout"
+        if share is not None:
+            fix += ", or give a smaller size"
+        raise ToolFailure(
+            f"Container {parent_zone_id} has no room left for the new zone; {fix}."
+        ) from None
+    notes.insert(
+        0, _ignored_note([k for k in "xywh" if k in given - {axis}], direction)
+    )
+    if _is_hidden(parent):
+        notes.insert(1, f"Container {parent_zone_id} is hidden.")
+    if (
+        share is None
+        and was_even
+        and free_sheet
+        and parent.get("layout-strategy-id") != _EVEN
+    ):
+        notes.append(
+            f"Container {parent_zone_id} is no longer even: its children are fixed"
+            " at their share and the last chart fills the rest."
+        )
+    if _fixed_px(zone) == 1:
+        notes.append(
+            f"Zone {zone.get('id')} gets 1 px: the container is full,"
+            " so it is practically invisible."
+        )
+    return zone, notes
 
 
 def _set_fixed_size(
