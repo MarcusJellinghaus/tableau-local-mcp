@@ -146,13 +146,19 @@ def _affected_actions(
 def _captions_re(old: str) -> re.Pattern[str]:
     """Return the pattern of a ``field-captions`` entry naming ``old``.
 
-    An entry is the caption, optionally inside ``FUNC(...)``, between commas or the
-    ends of the list, so a caption that holds a comma matches as a whole.
+    Entries are joined by a comma without a space after it, as ``_add_command`` writes
+    them and Tableau keeps them; a comma followed by a space belongs to a caption such
+    as ``Area, sales``. An entry is the caption, optionally inside ``FUNC(...)``, from
+    the start of the list or a separator to the next separator or the end, so a
+    caption that holds a comma matches as a whole and a part of such a caption
+    (``Area`` or ``sales``) does not match.
 
     Returns:
         The compiled pattern; group 1 is the text before the caption, group 2 after it.
     """
-    return re.compile(rf"(?<![^,])(\s*(?:\w+\()?){re.escape(old)}(\)?\s*)(?![^,])")
+    start = r"(?:\A|(?<=,)(?!\s))"
+    end = r"(?=\Z|,(?!\s))"
+    return re.compile(rf"{start}(\s*(?:\w+\()?){re.escape(old)}(\)?\s*){end}")
 
 
 def _rename_captions(value: str, old: str, new: str, keep: bool) -> str:

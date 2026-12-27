@@ -234,6 +234,19 @@ def test_field_captions_renamed(
     assert result.actions == ["Mark"]
 
 
+@pytest.mark.parametrize("old", ["Area", "sales"])
+def test_part_of_a_caption_with_a_comma_is_no_entry(old: str) -> None:
+    other = _col("[as]", "Area, sales", datatype="real")
+    root = _workbook(
+        datasources=(_sales(old, extra=other),),
+        actions=(_action("Mark", captions="Amount,Area, sales"),),
+    )
+    # A name with a comma is refused when an action names the field: it isn't here
+    result = _rename(root, "Zone, west")
+    assert _param(root, "Mark") == "Amount,Area, sales"
+    assert result.actions == []
+
+
 @pytest.mark.parametrize(
     ("before", "after"),
     [
