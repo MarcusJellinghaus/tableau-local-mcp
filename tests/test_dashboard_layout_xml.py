@@ -336,6 +336,59 @@ def test_device_layout_note_in_the_header() -> None:
     )
 
 
+_SIZED = (
+    "<dashboard name='D'><zones>"
+    "<zone id='1' type-v2='layout-flow' param='horz' x='0' y='0' w='100000'"
+    " h='100000' {outer}>"
+    "<zone id='2' name='Sales' x='0' y='0' w='16667' h='100000' {child}/>"
+    "</zone></zones></dashboard>"
+)
+
+
+def _sized(outer: str = "", child: str = "") -> list[str]:
+    """Read a horz container with one sheet child and format its zone lines."""
+    block = _format_zone_block(_layout(_SIZED.format(outer=outer, child=child)))
+    return block.split("\n")[1:]
+
+
+def test_even_container_line() -> None:
+    assert _sized(outer="layout-strategy-id='distribute-evenly'") == [
+        "1 horz 0,0 100000×100000 even",
+        "  2 worksheet Sales 0,0 16667×100000",
+    ]
+
+
+@pytest.mark.parametrize("flag", ["true", "1"])
+def test_fixed_child_line(flag: str) -> None:
+    lines = _sized(child=f"is-fixed='{flag}' fixed-size='200'")
+    assert lines == [
+        "1 horz 0,0 100000×100000",
+        "  2 worksheet Sales 0,0 16667×100000 fixed 200px",
+    ]
+
+
+def test_no_fixed_inside_an_even_container() -> None:
+    lines = _sized(
+        outer="layout-strategy-id='distribute-evenly'",
+        child="is-fixed='true' fixed-size='200'",
+    )
+    assert lines[1] == "  2 worksheet Sales 0,0 16667×100000"
+
+
+@pytest.mark.parametrize(
+    "child",
+    ["is-fixed='false' fixed-size='200'", "is-fixed='true' fixed-size='abc'"],
+)
+def test_not_fixed_shows_nothing(child: str) -> None:
+    assert _sized(child=child)[1] == "  2 worksheet Sales 0,0 16667×100000"
+
+
+def test_fixed_goes_before_hidden() -> None:
+    zone = Zone(0, "4", "worksheet", "S", "0", "0", "1", "1", True, fixed="200")
+    block = _format_zone_block(_dashboard([zone]))
+    assert block.split("\n")[1] == "4 worksheet S 0,0 1×1 fixed 200px hidden"
+
+
 def test_story_marker_in_block() -> None:
     layout = _dashboard([], name="S", is_story=True)
     assert _format_zone_block(layout).startswith("S (story) 1200×900, zones")

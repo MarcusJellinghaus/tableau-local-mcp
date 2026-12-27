@@ -128,7 +128,7 @@ This MCP Server provides an extensive set of 80 tools, plus `tableau_query_hyper
 - `tableau_modify_dashboard`: Edit dashboard layout configuration.
 - `tableau_add_dashboard_object`: Add objects (text, image, web page) to a dashboard.
 - `tableau_add_dashboard_container`: Add horizontal/vertical layout containers.
-- `tableau_build_layout_tree`: Rebuild a dashboard's layout using a hierarchical tree.
+- `tableau_build_layout_tree`: Rebuild a dashboard's layout using a hierarchical tree. Children of a container share it evenly; a child's `size` changes that: `'200px'` stays fixed, `'20%'` is converted to pixels, children without a size take the rest. Only the root takes `x`/`y`/`w`/`h`. In a column, a text or filter without a size keeps its own height. Example, a 200 px filter column beside two charts of equal width: `{'type': 'horz', 'children': [{'type': 'filter', 'worksheet': 'Sales', 'field': 'Region', 'size': '200px'}, {'type': 'worksheet', 'name': 'Sales'}, {'type': 'worksheet', 'name': 'Profit'}]}`
 - `tableau_set_dashboard_layout`: Reposition or resize a zone in a dashboard.
 - `tableau_set_dashboard_size`: Set the dashboard size constraints.
 

@@ -1,24 +1,18 @@
 """MCP tool that rebuilds a dashboard's zones from a nested layout tree."""
 
-from contextlib import suppress
 from typing import Any
 
-from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
+from tableau_local_mcp.dashboard_build import _build_layout
+from tableau_local_mcp.dashboard_fits import _apply_fits
 from tableau_local_mcp.dashboard_layout_xml import _format_zone_block, _read_dashboard
 from tableau_local_mcp.dashboard_xml import (
-    _add_formatted_text,
-    _add_viewpoint,
-    _add_zone,
-    _check_zone,
     _dashboard_zones,
     _edge_notes,
     _find_dashboard,
-    _has_text,
-    _quick_filter_param,
 )
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.replies import _reply
@@ -39,157 +33,17 @@ class BuildLayoutTreeInput(BaseModel):
         description=(
             "Root container as a dict. Node types: 'vert' / 'horz' (with 'children'),"
             " 'worksheet' ('name'), 'filter' ('worksheet' and 'field'; the worksheet"
-            " must filter on the field), 'text' ('text'), 'blank'. Optional x/y"
-            " (0–100000) and w/h (1–100000): without them the root fills the"
-            " dashboard and children split their parent evenly. Example: {'type':"
-            " 'vert', 'children': [{'type': 'worksheet', 'name': 'Sales'},"
-            " {'type': 'filter', 'worksheet': 'Sales', 'field': 'Region'}]}"
+            " must filter on the field), 'text' ('text'), 'blank'. Only the root"
+            " takes x/y (0–100000) and w/h (1–100000); without them it fills the"
+            " dashboard. Children of a container share it evenly. To change that,"
+            " give a child a 'size': '200px' keeps it fixed, '20%' is converted to"
+            " pixels. Children without a size take the rest. In a column, a text or"
+            " filter without a size keeps its own height; give a row of filters"
+            " between a headline and charts a 'size'. Example: {'type': 'vert',"
+            " 'children': [{'type': 'worksheet', 'name': 'Sales'}, {'type':"
+            " 'filter', 'worksheet': 'Sales', 'field': 'Region', 'size': '20%'}]}"
         ),
     )
-
-
-# Node type -> its own keys; every node also takes type, x, y, w, h
-_NODE_KEYS: dict[str, tuple[str, ...]] = {
-    "vert": ("children",),
-    "horz": ("children",),
-    "worksheet": ("name",),
-    "filter": ("worksheet", "field"),
-    "text": ("text",),
-    "blank": (),
-}
-_NODE_TYPES = ", ".join(_NODE_KEYS)
-_ROOT_BOX = (0, 0, 100000, 100000)
-
-
-def _tree_worksheet(root: etree._Element, name: Any) -> etree._Element:
-    """Find the worksheet a layout node names.
-
-    Returns:
-        The ``<worksheet>`` element.
-
-    Raises:
-        ToolFailure: If name is not a non-empty string or no worksheet has that name.
-    """
-    if isinstance(name, str) and name:
-        for ws in root.findall("./worksheets/worksheet"):
-            if ws.get("name") == name:
-                return ws
-    raise ToolFailure(f"Worksheet '{name}' not found.")
-
-
-def _zone_value(node: dict[str, Any], key: str, path: str) -> int:
-    """Return node[key] as an int; numbers, floats and digit strings are accepted.
-
-    Returns:
-        The value after ``int()``.
-
-    Raises:
-        ToolFailure: If the value is None, a bool, or not convertible by ``int()``;
-            the message names ``f"{path}.{key}"``.
-    """
-    value = node[key]
-    number: int | None = None
-    if value is not None and not isinstance(value, bool):
-        with suppress(TypeError, ValueError, OverflowError):
-            number = int(value)
-    if number is None:
-        raise ToolFailure(f"{path}.{key} is {value!r}; it must be a number.")
-    return number
-
-
-def _build_zone(
-    node: Any,
-    parent: etree._Element,
-    zones: etree._Element,
-    root: etree._Element,
-    dashboard_name: str,
-    box: tuple[int, int, int, int],
-    path: str,
-) -> None:
-    """Add the zone for node and its children inside box (x, y, w, h); given x/y/w/h win.
-
-    ``path`` names the node in error messages (``layout_tree.children[1]``). Given
-    values are checked after ``int()``; values taken from box are reported as
-    ``computed``.
-
-    Raises:
-        ToolFailure: For a node that isn't a dict, an unknown type, a key its type
-            doesn't take (checked before x/y/w/h), an x/y/w/h that isn't a number or
-            is outside its range, an unknown worksheet, a filter without
-            worksheet/field or without a matching worksheet filter, or a text node
-            whose text is not a string or number or shows nothing.
-    """
-    if not isinstance(node, dict):
-        raise ToolFailure(f"Each layout node must be a dict, got {node!r}.")
-    kind = node.get("type", "vert")
-    if not isinstance(kind, str) or kind not in _NODE_KEYS:
-        raise ToolFailure(f"Unknown node type '{kind}'. Use: {_NODE_TYPES}")
-    valid = ("type", *_NODE_KEYS[kind], "x", "y", "w", "h")
-    for key in node:
-        if key not in valid:
-            raise ToolFailure(
-                f"Unknown key '{key}' in a {kind} node. Use: {', '.join(valid)}."
-            )
-    given = {k: _zone_value(node, k, path) for k in "xywh" if k in node}
-    x, y, w, h = (given.get(k, d) for k, d in zip("xywh", box, strict=True))
-    computed = {k: v for k, v in zip("xywh", box, strict=True) if k not in given}
-    _check_zone(
-        given.get("x"), given.get("y"), given.get("w"), given.get("h"), f"{path}."
-    )
-    _check_zone(
-        computed.get("x"),
-        computed.get("y"),
-        computed.get("w"),
-        computed.get("h"),
-        f"{path}: computed ",
-    )
-    if kind in ("vert", "horz"):
-        zone = _add_zone(
-            parent, zones, x, y, w, h, {"type-v2": "layout-flow", "param": kind}
-        )
-        kids = node.get("children", [])
-        if not isinstance(kids, list):
-            raise ToolFailure("'children' must be a list of layout nodes.")
-        n = len(kids)
-        for i, kid in enumerate(kids):
-            kid_box = (
-                (x, y + i * h // n, w, h // n)
-                if kind == "vert"
-                else (x + i * w // n, y, w // n, h)
-            )
-            _build_zone(
-                kid, zone, zones, root, dashboard_name, kid_box, f"{path}.children[{i}]"
-            )
-    elif kind == "worksheet":
-        name = _tree_worksheet(root, node.get("name")).get("name", "")
-        _add_zone(parent, zones, x, y, w, h, {"name": name})
-        _add_viewpoint(root, dashboard_name, name)
-    elif kind == "filter":
-        ws_name, field = node.get("worksheet"), node.get("field")
-        if not ws_name or not field or not isinstance(field, str):
-            raise ToolFailure("A filter node needs 'worksheet' and 'field'.")
-        ws = _tree_worksheet(root, ws_name)
-        attrs = {
-            "name": ws.get("name", ""),
-            "type-v2": "filter",
-            "param": _quick_filter_param(root, ws, field),
-        }
-        _add_zone(parent, zones, x, y, w, h, attrs)
-    elif kind == "text":
-        text = node.get("text")
-        if (
-            isinstance(text, bool)
-            or not isinstance(text, (str, int, float))
-            or not _has_text(str(text))
-        ):
-            raise ToolFailure(
-                "A text node needs 'text', a string or number;"
-                " for an empty area use type 'blank'."
-            )
-        zone = _add_zone(parent, zones, x, y, w, h, {"type-v2": "text"})
-        _add_formatted_text(zone, str(text))
-    else:
-        _add_zone(parent, zones, x, y, w, h, {"type-v2": "empty"})
 
 
 @mcp.tool(
@@ -206,13 +60,18 @@ async def tableau_build_layout_tree(params: BuildLayoutTreeInput) -> str:
 
     Replaces the entire <zones> structure of an existing dashboard with
     a nested tree of 'vert' and 'horz' containers, worksheets, and filters.
+    Writes the sizes Tableau respects inside containers: even containers, fixed
+    pixels, and the fit that lets the child filling the rest stretch.
 
     Returns:
         A confirmation line, the zone lines of the new layout (as
-        tableau_describe_workbook shows them), then a line of notes, if any.
+        tableau_describe_workbook shows them), then a line of notes, if any:
+        inner even containers added, converted percentages, the reference size,
+        fits set and zones over an edge.
 
     Raises:
-        ToolFailure: If the dashboard is not found; the message says why.
+        ToolFailure: If the dashboard is not found or the tree is invalid; the
+            message says why.
     """
     tree = _parse_workbook_for_edit(params.filepath)
     root = tree.getroot()
@@ -225,19 +84,17 @@ async def tableau_build_layout_tree(params: BuildLayoutTreeInput) -> str:
     if old_zones is not None:
         dash.remove(old_zones)
     zones = _dashboard_zones(dash)
-    _build_zone(
-        params.layout_tree,
-        zones,
-        zones,
-        root,
-        params.dashboard_name,
-        _ROOT_BOX,
-        "layout_tree",
-    )
+    name = dash.get("name", params.dashboard_name)
+    built = _build_layout(root, dash, params.layout_tree, zones)
+    fit_note = _apply_fits(root, name, built.fits)
     _apply_hidden_titles(root, zones.iter("zone"))
-    notes = _edge_notes(zones.iter("zone"))
+    notes = " ".join(
+        note
+        for note in (*built.notes, fit_note, _edge_notes(zones.iter("zone")))
+        if note
+    )
     zone_block = _format_zone_block(_read_dashboard(root, dash))
 
     _store_workbook(params.filepath, tree)
-    head = _reply(f"Built layout of '{dash.get('name', params.dashboard_name)}'.")
+    head = _reply(f"Built layout of '{name}'.")
     return "\n".join(part for part in (head, zone_block, notes) if part)

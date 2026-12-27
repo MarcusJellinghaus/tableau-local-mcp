@@ -367,9 +367,13 @@ def _sheet_zone_id(reply: str) -> str:
 _HEADER = "New 1200×900, zones id kind name x,y w×h (100000 = full width/height):"
 
 
-@pytest.mark.parametrize("layout", ["vertical", "custom"])
+# In a column the title keeps one nominal height, 50 of the dashboard's 900 px
+@pytest.mark.parametrize(("layout", "title_h"), [("vertical", 5555), ("custom", 6000)])
 def test_create_dashboard_reply_lists_the_zones(
-    sheet_workbook: Callable[..., Path], run_tool: Callable[..., str], layout: str
+    sheet_workbook: Callable[..., Path],
+    run_tool: Callable[..., str],
+    layout: str,
+    title_h: int,
 ) -> None:
     path = sheet_workbook(["Amount"], ["Region"])
 
@@ -382,7 +386,7 @@ def test_create_dashboard_reply_lists_the_zones(
         "2 container 0,0 100000×100000",
     ], reply
     assert any(
-        re.fullmatch(r" *\d+ title \(dashboard name\) 0,0 100000×6000", ln)
+        re.fullmatch(rf" *\d+ title \(dashboard name\) 0,0 100000×{title_h}", ln)
         for ln in lines
     ), reply
 
@@ -395,7 +399,7 @@ def test_create_dashboard_reply_shows_the_title_text(
     reply = _create(run_tool, path, title="My heading")
 
     assert re.search(
-        r'^ *\d+ title "My heading" 0,0 100000×6000$', reply, re.MULTILINE
+        r'^ *\d+ title "My heading" 0,0 100000×5555$', reply, re.MULTILINE
     ), reply
 
 
@@ -412,7 +416,7 @@ def test_zone_id_of_the_create_reply_works_in_other_tools(
         filepath=str(path),
         dashboard_name="New",
         zone_id=zone_id,
-        x=1000,
+        h=50000,
     )
     assert moved.startswith(f"Changed zone {zone_id} on 'New'."), moved
     removed = run_tool(
@@ -444,7 +448,7 @@ def test_build_layout_tree_reply_lists_the_new_zones(
     assert reply.startswith("Built layout of 'D'.\nD 1200×900,"), reply
     lines = reply.splitlines()
     assert len(lines) == 5, reply
-    assert re.fullmatch(r"\d+ horz 0,0 100000×100000", lines[2]), reply
+    assert re.fullmatch(r"\d+ horz 0,0 100000×100000 even", lines[2]), reply
     assert re.fullmatch(r"  \d+ worksheet Sheet 1 0,0 50000×100000", lines[3]), reply
     assert re.fullmatch(r"  \d+ blank 50000,0 50000×100000", lines[4]), reply
     zone_id = _sheet_zone_id(reply)
@@ -455,7 +459,7 @@ def test_build_layout_tree_reply_lists_the_new_zones(
         filepath=str(dashboard_workbook),
         dashboard_name="D",
         zone_id=zone_id,
-        y=1000,
+        w=50000,
     )
     assert moved.startswith(f"Changed zone {zone_id} on 'D'."), moved
     removed = run_tool(

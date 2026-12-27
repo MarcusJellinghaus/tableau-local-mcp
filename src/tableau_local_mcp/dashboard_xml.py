@@ -6,6 +6,8 @@ from collections.abc import Iterable
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
+from tableau_local_mcp.dashboard_reference import _fixed_value
+from tableau_local_mcp.dashboard_sizing import _remove_zones
 from tableau_local_mcp.field_refs import _field_matcher
 from tableau_local_mcp.xml_helpers import _find_ws_datasource
 from tableau_local_mcp.xml_order import _DASHBOARD_ORDER, _insert_in_order, _zone_kind
@@ -155,20 +157,6 @@ def _edge_notes(zones: Iterable[etree._Element]) -> str:
     return " ".join(lines)
 
 
-def _fixed_dimension(size: etree._Element, dim: str) -> int | None:
-    """Read the current fixed value of ``dim`` ("width" or "height").
-
-    Returns:
-        The value when the size is fixed in that dimension (min equals max), else None.
-    """
-    if size.get("sizing-mode") in ("automatic", "range"):
-        return None
-    lo, hi = size.get("min" + dim), size.get("max" + dim)
-    if hi is None or lo != hi or not hi.isdigit():
-        return None
-    return int(hi)
-
-
 def _set_fixed_size(
     size: etree._Element, width: int | None, height: int | None
 ) -> tuple[int, int]:
@@ -180,8 +168,8 @@ def _set_fixed_size(
     Raises:
         ToolFailure: If a dimension is missing and the dashboard has no fixed value for it.
     """
-    w = width if width is not None else _fixed_dimension(size, "width")
-    h = height if height is not None else _fixed_dimension(size, "height")
+    w = width if width is not None else _fixed_value(size, "width")
+    h = height if height is not None else _fixed_value(size, "height")
     if w is None or h is None:
         raise ToolFailure(
             "The dashboard has no fixed size to keep; give both width and height."
@@ -328,31 +316,6 @@ def _remove_layout_title(parent: etree._Element) -> None:
         parent.remove(lo)
 
 
-def _add_viewpoint(root: etree._Element, dashboard_name: str, sheet: str) -> None:
-    """Add ``<viewpoint name=sheet>`` to the dashboard's window, once.
-
-    A dashboard without a window gets nothing; ``<viewpoints>`` is created as the
-    window's first child when missing, as the schema orders it.
-    """
-    win = next(
-        (
-            w
-            for w in root.findall("./windows/window")
-            if w.get("class") == "dashboard" and w.get("name") == dashboard_name
-        ),
-        None,
-    )
-    if win is None:
-        return
-    vps = win.find("viewpoints")
-    if vps is None:
-        vps = etree.Element("viewpoints")
-        win.insert(0, vps)
-    if any(vp.get("name") == sheet for vp in vps.findall("viewpoint")):
-        return
-    etree.SubElement(vps, "viewpoint", name=sheet)
-
-
 def _quick_filter_param(
     root: etree._Element, ws: etree._Element, field_name: str
 ) -> str:
@@ -385,19 +348,23 @@ def _quick_filter_param(
 _MAX_BOARDS = 10  # boards the reply names before "N more"
 
 
-def _remove_filter_zones(root: etree._Element, ws_name: str, column: str) -> list[str]:
+def _remove_filter_zones(
+    root: etree._Element, ws_name: str, column: str
+) -> tuple[list[str], list[str]]:
     """Remove the filter zones of ``ws_name`` whose ``param`` is exactly ``column``.
 
     Every dashboard and story is searched, device layouts and nested containers
     included. A zone goes only when its kind is ``filter``, so a worksheet's other
     zones and other sheets' filter cards on the same field stay. Containers left
-    empty stay as they are.
+    empty stay as they are; one that lost its free child is repaired by
+    ``_remove_zones``.
 
     Returns:
         One label per removed zone, in document order: ``"dashboard '<name>'"`` or
-        ``"story '<name>'"``.
+        ``"story '<name>'"``; and the repairs' notes for the reply.
     """
     labels = []
+    removed = []
     for zone in list(root.iter("zone")):
         if (
             zone.get("name") != ws_name
@@ -411,8 +378,8 @@ def _remove_filter_zones(root: etree._Element, ws_name: str, column: str) -> lis
             continue
         story = "storyboard" in (board.get("type"), board.get("type-v2"))
         labels.append(f"{'story' if story else 'dashboard'} '{board.get('name', '')}'")
-        parent.remove(zone)
-    return labels
+        removed.append(zone)
+    return labels, _remove_zones(removed)
 
 
 def _filter_zones_note(labels: list[str]) -> str:
