@@ -234,8 +234,9 @@ def _sheet_settings(
     Returns:
         One pair per axis with a title or fixed range, in file order: ``axes`` for
         all axes, ``axis <field>`` for one; then ``legends`` when the sheet has a
-        colour, size or shape encoding; [] for a sheet without a table or without
-        such settings.
+        colour, size or shape encoding; then ``compute using <field>`` per table
+        calculation the sheet holds a copy of with a direction; [] for a sheet
+        without a table or without such settings.
     """
     table = ws.find("table")
     if table is None:
@@ -257,6 +258,16 @@ def _sheet_settings(
     ]
     if legends := _legends(root, ws, ref):
         settings.append(("legends", legends))
+    # Only the copy of a calculation placed on the sheet; quick table calculations
+    # stored as <column-instance> with their own <table-calc> are not read.
+    for deps in ws.iterfind(".//datasource-dependencies"):
+        ds_name = deps.get("datasource", "")
+        for col in deps.iterfind("column"):
+            if using := _compute_using(col.find("calculation/table-calc")):
+                chain = f"[{ds_name}].{col.get('name', '')}"
+                settings.append(
+                    (f"compute using {ref(chain)}", ", ".join(ref(f) for f in using))
+                )
     return settings
 
 

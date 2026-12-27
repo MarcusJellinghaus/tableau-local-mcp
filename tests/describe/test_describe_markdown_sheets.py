@@ -202,6 +202,25 @@ def test_legends_shown_and_hidden() -> None:
     assert "- legends: color Category shown, size SUM(Sales) hidden" in lines, lines
 
 
+def test_compute_using_of_a_table_calculation() -> None:
+    calc = (
+        "<column caption='Running Total' datatype='real' name='[Calculation_1]'"
+        " role='measure' type='quantitative'>"
+        "<calculation class='tableau' formula='RUNNING_SUM(SUM([Sales]))'>"
+        "<table-calc ordering-type='Field'>"
+        f"<order field='[{_DS}].[Category]' /><order field='[{_DS}].[Region]' />"
+        "</table-calc></calculation></column>"
+    )
+    orders = _ORDERS.replace("</datasource>", f"{calc}</datasource>")
+    view = (
+        f"<datasource-dependencies datasource='{_DS}'>{calc}</datasource-dependencies>"
+    )
+    text = _markdown(_workbook(_sheet("Regions", view), datasources=orders))
+
+    lines = _section(text, "## Worksheet Regions")
+    assert "- compute using Running Total: Category, Region" in lines, lines
+
+
 def test_hidden_flag_and_datasource_line() -> None:
     sheets = _sheet("Shown") + _sheet("Gone")
     windows = (

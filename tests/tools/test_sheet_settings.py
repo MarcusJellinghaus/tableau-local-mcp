@@ -3,6 +3,8 @@
 from collections.abc import Callable
 from pathlib import Path
 
+import pytest
+
 from tableau_local_mcp.reply_stop import LINE_CHARS
 from tableau_local_mcp.tools.annotations import (
     AddReferenceLineInput,
@@ -18,18 +20,28 @@ from tableau_local_mcp.tools.encodings import (
     tableau_add_encoding,
     tableau_set_legend,
 )
+from tableau_local_mcp.tools.field_organization import (
+    AddTableCalculationInput,
+    tableau_add_table_calculation,
+)
 from tableau_local_mcp.tools.formatting import SetAxisInput, tableau_set_axis
 from tableau_local_mcp.tools.sorts import AddSortInput, tableau_add_sort
+from tableau_local_mcp.tools.worksheets_create import (
+    CreateWorksheetInput,
+    tableau_create_worksheet,
+)
 
 _REGIONS = ["West", "East", "North", "South"]
 
 
-def _lines(run_tool: Callable[..., str], path: Path) -> list[str]:
+def _lines(
+    run_tool: Callable[..., str], path: Path, sheet: str = "Sheet 1"
+) -> list[str]:
     reply = run_tool(
         tableau_describe_workbook,
         DescribeWorkbookInput,
         filepath=str(path),
-        name="Sheet 1",
+        name=sheet,
     )
     return reply.split("\n")
 
@@ -209,3 +221,38 @@ def test_legend_hidden_then_shown_is_read_back(
 
     assert "legends: color none:Region:nk hidden" in hidden, hidden
     assert "legends: color none:Region:nk shown" in shown, shown
+
+
+@pytest.mark.parametrize(
+    ("addressing", "using"),
+    [("Region", "Region"), ("Region, Order Date", "Region, Order Date")],
+)
+def test_table_calculation_on_a_sheet_shows_its_compute_using(
+    sheet_workbook: Callable[..., Path],
+    run_tool: Callable[..., str],
+    addressing: str,
+    using: str,
+) -> None:
+    path = sheet_workbook(["Region"], ["Amount"])
+    added = run_tool(
+        tableau_add_table_calculation,
+        AddTableCalculationInput,
+        filepath=str(path),
+        field_name="Running Total",
+        formula="RUNNING_SUM(SUM([Amount]))",
+        addressing=addressing,
+    )
+    internal = added.split("(", 1)[1].split(")", 1)[0].strip("[]")
+    created = run_tool(
+        tableau_create_worksheet,
+        CreateWorksheetInput,
+        filepath=str(path),
+        worksheet_name="Sheet 2",
+        rows=["Region"],
+        cols=["Running Total"],
+    )
+    assert "Created worksheet" in created, created
+
+    lines = _lines(run_tool, path, "Sheet 2")
+
+    assert f"compute using {internal}: {using}" in lines, lines

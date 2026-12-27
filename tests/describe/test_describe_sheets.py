@@ -300,3 +300,41 @@ def test_sheet_without_a_legend_encoding_has_no_legends() -> None:
     assert ws is not None
 
     assert not _sheet_settings(root, ws, str)
+
+
+def _calc_settings(*columns: str) -> list[tuple[str, str]]:
+    """Read the settings of sheet S whose view holds these column copies."""
+    ws = etree.fromstring(
+        "<worksheet name='S'><table><view>"
+        f"<datasource-dependencies datasource='federated.a'>{''.join(columns)}"
+        "</datasource-dependencies></view></table></worksheet>"
+    )
+    return _sheet_settings(etree.Element("workbook"), ws, lambda chain: f"<{chain}>")
+
+
+def _calc(name: str, table_calc: str) -> str:
+    return (
+        f"<column name='[{name}]' role='measure'>"
+        f"<calculation class='tableau' formula='RUNNING_SUM(SUM([Amount]))'>"
+        f"{table_calc}</calculation></column>"
+    )
+
+
+def test_sheet_settings_name_the_compute_using_of_each_table_calculation() -> None:
+    settings = _calc_settings(
+        _calc("C1", f"<table-calc ordering-field='{_COL}' ordering-type='Field' />"),
+        _calc(
+            "C2",
+            "<table-calc ordering-type='Field'>"
+            f"<order field='{_COL}' /><order field='{_AMOUNT}' /></table-calc>",
+        ),
+        _calc("C3", "<table-calc ordering-type='Rows' />"),
+        _calc("C4", ""),
+        "<column name='[Region]' role='dimension' />",
+    )
+
+    assert settings == [
+        ("compute using <[federated.a].[C1]>", f"<{_COL}>"),
+        ("compute using <[federated.a].[C2]>", f"<{_COL}>, <{_AMOUNT}>"),
+        ("compute using <[federated.a].[C3]>", "<Rows>"),
+    ]
