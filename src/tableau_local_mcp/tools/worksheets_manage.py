@@ -1,5 +1,7 @@
 """MCP tools that list, rename, remove, title and size worksheets."""
 
+from collections import Counter
+
 from lxml import etree
 from mcp.types import ToolAnnotations
 from mcp_coder_utils.tool_wrapper import ToolFailure
@@ -14,8 +16,10 @@ from tableau_local_mcp.action_xml import (
 )
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.dashboard_xml import _set_layout_title
+from tableau_local_mcp.field_uses import _sheet_datasource
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.replies import _also, _count, _reply
+from tableau_local_mcp.reply_stop import _fit
 from tableau_local_mcp.sheet_refs import _remove_thumbnails, _rename_thumbnails
 from tableau_local_mcp.workbook_io import (
     _parse_workbook,
@@ -28,7 +32,7 @@ from tableau_local_mcp.worksheet_xml import (
     _show_title,
     _worksheet_window,
 )
-from tableau_local_mcp.xml_helpers import _check_sheet_name
+from tableau_local_mcp.xml_helpers import _check_sheet_name, _ds_label
 
 
 class ListWorksheetsInput(BaseModel):
@@ -37,47 +41,86 @@ class ListWorksheetsInput(BaseModel):
     filepath: WorkbookPath
 
 
+def _datasource_names(root: etree._Element) -> dict[str, str]:
+    """Name each top-level datasource as the user sees it.
+
+    Returns:
+        Internal name -> caption; a caption that several datasources share gets
+        the internal name added, ``caption (internal name)``.
+    """
+    labels = {
+        ds.get("name", ""): _ds_label(ds)
+        for ds in root.findall("./datasources/datasource")
+    }
+    counts = Counter(labels.values())
+    return {
+        name: f"{label} ({name})" if counts[label] > 1 else label
+        for name, label in labels.items()
+    }
+
+
+def _sheet_line(
+    root: etree._Element,
+    ws: etree._Element,
+    hidden: set[str],
+    labels: dict[str, str],
+) -> str:
+    """Write one worksheet as ``name: hidden, mark, datasource``.
+
+    The mark is the class of the first pane that has one; the datasource is the
+    sheet's first one but Parameters. A part the sheet lacks is left out.
+
+    Returns:
+        The line, e.g. ``Sheet 2: hidden, Automatic, Sales``.
+    """
+    name = ws.get("name", "?")
+    parts = ["hidden"] if name in hidden else []
+    mark = next(
+        (m for pane in ws.iter("pane") if (m := pane.find("mark")) is not None), None
+    )
+    if mark is not None:
+        parts.append(mark.get("class", "Automatic"))
+    ds = _sheet_datasource(root, ws)
+    if ds is not None:
+        parts.append(labels.get(ds.get("name", ""), _ds_label(ds)))
+    return f"{name}: {', '.join(parts)}" if parts else name
+
+
 @mcp.tool(
     name="tableau_list_worksheets",
-    description="List all worksheets in a workbook with basic info (name, hidden, mark type, datasource).",
+    description=(
+        "List the worksheets, one line each: name, hidden, mark type and the"
+        " datasource caption."
+    ),
 )
 async def tableau_list_worksheets(params: ListWorksheetsInput) -> str:
     """List the worksheets with their mark type and datasource, marking hidden ones.
 
-    A sheet is hidden when its ``<window class='worksheet'>`` is; windows are matched
-    by ``get("name")`` because a dashboard can share the name and names can hold
-    apostrophes, which an XPath literal can't.
+    Only the direct children of ``<worksheets>`` are listed: a story holds nested
+    copies. A sheet is hidden when its ``<window class='worksheet'>`` is; windows are
+    matched by ``get("name")`` because a dashboard can share the name and names can
+    hold apostrophes, which an XPath literal can't.
 
     Returns:
-        Markdown result.
+        A count line, then one line per worksheet, ending in ``N of M shown`` when
+        the stopping point is reached.
     """
-    tree = _parse_workbook(params.filepath)
-    root = tree.getroot()
+    root = _parse_workbook(params.filepath).getroot()
 
-    worksheets = root.findall(".//worksheet")
+    worksheets = root.findall("./worksheets/worksheet")
     if not worksheets:
         return "No worksheets found."
 
     hidden = {
-        w.get("name")
+        w.get("name", "")
         for w in root.findall("./windows/window[@class='worksheet']")
         if _is_hidden(w)
     }
-    lines = [f"**Worksheets ({len(worksheets)}):**\n"]
-    for ws in worksheets:
-        name = ws.get("name", "?")
-        mark = "?"
-        for pane in ws.findall(".//pane"):
-            mark_el = pane.find("mark")
-            if mark_el is not None:
-                mark = mark_el.get("class", "Automatic")
-                break
-        ds_deps = ws.findall(".//datasource-dependencies")
-        ds_name = ds_deps[0].get("datasource", "?") if ds_deps else "?"
-        state = "hidden, " if name in hidden else ""
-        lines.append(f"- **{name}** ({state}mark: {mark}, ds: {ds_name})")
-
-    return "\n".join(lines)
+    labels = _datasource_names(root)
+    return _fit(
+        [_sheet_line(root, ws, hidden, labels) for ws in worksheets],
+        head=f"{len(worksheets)} worksheets",
+    )
 
 
 class RenameWorksheetInput(BaseModel):

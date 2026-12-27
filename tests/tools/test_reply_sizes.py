@@ -21,6 +21,7 @@ from tableau_local_mcp.tools import (
     sets,
     tooltips,
     workbook,
+    worksheets_manage,
 )
 
 Tool = Callable[[Any], Coroutine[Any, Any, str]]
@@ -68,6 +69,12 @@ BUDGETS: dict[str, tuple[Tool, type[BaseModel], dict[str, Any], int]] = {
         tooltips.ListTooltipsInput,
         {},
         48,
+    ),
+    "tableau_list_worksheets": (
+        worksheets_manage.tableau_list_worksheets,
+        worksheets_manage.ListWorksheetsInput,
+        {},
+        300,
     ),
 }
 

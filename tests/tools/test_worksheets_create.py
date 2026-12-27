@@ -325,7 +325,7 @@ def test_duplicate_hidden(sheet_workbook: Callable[..., Path]) -> None:
 def _list_line(path: Path, name: str) -> str:
     params = ListWorksheetsInput.model_validate({"filepath": str(path)})
     reply: str = asyncio.run(tableau_list_worksheets(params))
-    return next(line for line in reply.splitlines() if f"**{name}**" in line)
+    return next(line for line in reply.splitlines() if line.startswith(f"{name}:"))
 
 
 def test_created_sheets_are_listed_hidden_or_visible(
@@ -333,9 +333,9 @@ def test_created_sheets_are_listed_hidden_or_visible(
 ) -> None:
     path = sheet_workbook(["Amount"], ["Region"])
     _create(path, hidden=True)
-    assert "(hidden, mark:" in _list_line(path, "New")
+    assert _list_line(path, "New").startswith("New: hidden, ")
     _create(path, worksheet_name="Shown")
-    assert "(mark:" in _list_line(path, "Shown")
+    assert "hidden" not in _list_line(path, "Shown")
 
 
 def test_duplicated_sheets_are_listed_hidden_or_visible(
@@ -343,6 +343,6 @@ def test_duplicated_sheets_are_listed_hidden_or_visible(
 ) -> None:
     path = sheet_workbook(["Amount"], ["Region"])
     _duplicate(path, hidden=True)
-    assert "(hidden, mark:" in _list_line(path, "Copy")
+    assert _list_line(path, "Copy").startswith("Copy: hidden, ")
     _duplicate(path, new_name="Shown")
-    assert "(mark:" in _list_line(path, "Shown")
+    assert "hidden" not in _list_line(path, "Shown")

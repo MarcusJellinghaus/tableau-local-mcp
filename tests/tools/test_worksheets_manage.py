@@ -242,8 +242,8 @@ def test_list_marks_a_hidden_sheet(write_twb: Callable[[str], Path]) -> None:
         "<window class='worksheet' hidden='1' name='Sheet 2'>",
     )
     reply = _list(write_twb(twb))
-    assert "- **Sheet 1** (mark: Automatic, ds: federated.sales)" in reply, reply
-    assert "- **Sheet 2** (hidden, mark: Automatic, ds: federated.sales)" in reply
+    assert "Sheet 1: Automatic, Sales" in reply.splitlines(), reply
+    assert "Sheet 2: hidden, Automatic, Sales" in reply.splitlines()
 
 
 def test_list_does_not_mark_hidden_false(write_twb: Callable[[str], Path]) -> None:
@@ -252,5 +252,5 @@ def test_list_does_not_mark_hidden_false(write_twb: Callable[[str], Path]) -> No
         "<window class='worksheet' hidden='false' name='Sheet 1'>",
     )
     reply = _list(write_twb(twb))
-    assert "- **Sheet 1** (mark: Automatic, ds: federated.sales)" in reply, reply
-    assert "- **Sheet 2** (hidden, mark:" in reply
+    assert "Sheet 1: Automatic, Sales" in reply.splitlines(), reply
+    assert "Sheet 2: hidden, Automatic, Sales" in reply.splitlines()
