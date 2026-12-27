@@ -23,6 +23,19 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ## Tasks
 
-<!-- Tasks populated from pr_info/steps/ by prepare_task_tracker -->
+### Step 1: a measure the sheet uses stays in Measure Values — [step_1.md](./steps/step_1.md)
+
+- [ ] Implementation: unit tests in `tests/test_field_uses_scan.py`, repair pass in `_measure_values`, docstring and architecture doc
+- [ ] Quality checks — fix all issues
+- [ ] Commit message prepared
+
+### Step 2: the sample keeps both measures when Sheet 1 also sorts, filters or colours by Amount — [step_2.md](./steps/step_2.md)
+
+- [ ] Implementation: tool tests for describe, field dependencies and the calculated-field removal refusal on `demo.twbx`
+- [ ] Quality checks — fix all issues
+- [ ] Commit message prepared
 
 ## Pull Request
+
+- [ ] PR review: review the full branch diff against the base branch and address findings
+- [ ] PR summary prepared
