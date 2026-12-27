@@ -12,6 +12,7 @@ from lxml import etree
 
 from tableau_local_mcp.datasource_info import _read_datasource
 from tableau_local_mcp.describe.datasources import (
+    _PARAMETERS,
     CalcInfo,
     FieldInfo,
     ParameterInfo,
@@ -22,6 +23,7 @@ from tableau_local_mcp.describe.datasources import (
     _read_calcs,
     _read_custom_sql,
     _read_fields,
+    _read_head,
     _read_parameters,
     _read_sets,
 )
@@ -47,7 +49,17 @@ from tableau_local_mcp.field_reading import _instance_columns
 from tableau_local_mcp.formula_fields import _shown_formula
 from tableau_local_mcp.formula_text import _unbracket
 
-_PARAMETERS = "Parameters"
+
+def _lf(text: str) -> str:
+    """Give a stored multi-line text LF line breaks.
+
+    Tableau stores line breaks in formulas and SQL as ``&#13;&#10;``, which the
+    parser keeps as CR LF; the description is written with LF only.
+
+    Returns:
+        The text with each CR LF and each lone CR as LF.
+    """
+    return text.replace("\r\n", "\n").replace("\r", "\n")
 
 
 def _labels(
@@ -147,7 +159,7 @@ def _calc_lines(
         parts.append(_shown_formula(root, ds, calc.bin_size))
     lines = [f"#### {calc.label}", f"- {', '.join(parts)}"]
     if calc.kind == "calculated":
-        lines += ["```", calc.formula, "```"]
+        lines += ["```", _lf(calc.formula), "```"]
     for group, members in groups:
         lines += [f"- {group}", *(f"  - {m}" for m in members)]
     return lines
@@ -200,7 +212,7 @@ def _custom_sql_lines(ds: etree._Element) -> list[str]:
     lines: list[str] = []
     for query in sorted(queries, key=lambda q: (q.name, q.label, q.sql)):
         label = f" ({query.label})" if query.label else ""
-        lines += [f"#### {query.name}{label}", "```sql", query.sql, "```"]
+        lines += [f"#### {query.name}{label}", "```sql", _lf(query.sql), "```"]
     for sql in sorted(initial, key=lambda i: i.label):
         label = f" ({sql.label})" if sql.label else ""
         lines.append(f"- Initial SQL{label}: set, text not shown")
@@ -308,20 +320,15 @@ def _describe_markdown(root: etree._Element, title: str) -> str:
     Returns:
         The lines joined by newlines, ending in one newline.
     """
-    build = (root.get("source-build") or "").partition(" ")[0]
-    fmt = root.get("version") or "unknown"
+    head = _read_head(root)
     saved = (
-        f"Saved by Tableau {build}, file format {fmt}"
-        if build
-        else f"File format {fmt}"
+        f"Saved by Tableau {head.build}, file format {head.file_format}"
+        if head.build
+        else f"File format {head.file_format}"
     )
     lines = [f"# {title}", "", saved]
     names = _datasource_names(root)
-    own = [
-        ds
-        for ds in root.findall("./datasources/datasource")
-        if ds.get("name") != _PARAMETERS
-    ]
+    own = head.datasources
     instances = _instance_columns(root)
     for ds in _sorted_by_name(
         own, lambda d: names.get(d.get("name", ""), ""), lambda d: d.get("name", "")

@@ -25,6 +25,41 @@ from tableau_local_mcp.set_xml import (
 )
 from tableau_local_mcp.xml_helpers import _ds_label
 
+# The datasource that holds the workbook's parameters, not a datasource of data
+_PARAMETERS = "Parameters"
+
+
+@dataclass(frozen=True)
+class WorkbookHead:
+    """What saved a workbook, and its datasources of data."""
+
+    # The Tableau build that saved the file, "" when the file doesn't name one
+    build: str
+    # The file format version, "unknown" when missing
+    file_format: str
+    # The top-level datasources but Parameters, in file order
+    datasources: list[etree._Element]
+
+
+def _read_head(root: etree._Element) -> WorkbookHead:
+    """Read the Tableau build and file format of a workbook, and its datasources.
+
+    Only top-level datasources count: worksheets repeat each datasource they use as
+    a reference.
+
+    Returns:
+        The build, the file format and the datasources but Parameters.
+    """
+    return WorkbookHead(
+        build=(root.get("source-build") or "").partition(" ")[0],
+        file_format=root.get("version") or "unknown",
+        datasources=[
+            ds
+            for ds in root.findall("./datasources/datasource")
+            if ds.get("name") != _PARAMETERS
+        ],
+    )
+
 
 def _connection_text(conn: ConnectionInfo) -> str:
     """Return where one connection reads its data from, in a few words.

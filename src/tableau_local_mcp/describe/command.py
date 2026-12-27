@@ -18,6 +18,9 @@ from tableau_local_mcp.workbook_io import _UNREADABLE, _read_twb_bytes, _unreada
 
 SUFFIXES = (".twb", ".twbx")
 
+# What describing a parsed tree can raise for a structure no saved workbook has
+_DAMAGED = (AttributeError, IndexError, KeyError, TypeError, ValueError)
+
 
 class _Parser(argparse.ArgumentParser):
     """An argument parser whose usage error is one line on stderr."""
@@ -52,7 +55,8 @@ def run(argv: list[str]) -> int:
 
     Returns:
         0 when the description is written; 2 when the file is missing, a folder, not a
-        .twb or .twbx, or can't be read, with one line on stderr and nothing on stdout.
+        .twb or .twbx, can't be read or has a structure that can't be described, with
+        one line on stderr and nothing on stdout.
     """
     parser = _Parser(
         prog="tableau-local-mcp describe",
@@ -76,8 +80,16 @@ def run(argv: list[str]) -> int:
     except _UNREADABLE as error:
         print(str(_unreadable(given, error)), file=sys.stderr)
         return 2
-    # Built in full first, so that a failure leaves stdout empty.
-    text = _describe_markdown(root, path.name)
+    # Built in full first, so that a failure leaves stdout empty. A damaged file
+    # exits 2 with one line, not with a traceback and exit code 1.
+    try:
+        text = _describe_markdown(root, path.name)
+    except _DAMAGED as error:
+        print(
+            f"{given}: unexpected workbook structure ({type(error).__name__})",
+            file=sys.stderr,
+        )
+        return 2
     # UTF-8 with LF on every OS: names may hold any character, and a diff of two
     # descriptions must not depend on where they were written.
     if isinstance(sys.stdout, io.TextIOWrapper):

@@ -145,6 +145,62 @@ def test_output_is_utf8_with_lf(tmp_path: Path) -> None:
     assert b"\r" not in result.stdout
 
 
+MULTI_LINE = """<?xml version='1.0' encoding='utf-8' ?>
+<workbook version='18.1'>
+  <datasources>
+    <datasource caption='demo' inline='true' name='federated.1' version='18.1'>
+      <connection class='federated'>
+        <named-connections>
+          <named-connection caption='demo' name='textscan.1'>
+            <connection class='textscan' filename='demo.csv' />
+          </named-connection>
+        </named-connections>
+        <relation connection='textscan.1' name='Custom SQL Query' type='text'>SELECT *&#13;&#10;FROM demo&#13;WHERE 1 = 1</relation>
+      </connection>
+      <column caption='Band' datatype='string' name='[Calculation_1]' role='dimension' type='nominal'>
+        <calculation class='tableau' formula='IF 1 &gt; 0&#13;&#10;THEN &quot;High&quot;&#13;&#10;END' />
+      </column>
+    </datasource>
+  </datasources>
+</workbook>
+"""
+
+
+def test_multi_line_formula_and_sql_are_written_with_lf(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = tmp_path / "multi.twb"
+    path.write_bytes(MULTI_LINE.encode("utf-8"))
+    assert run([str(path)]) == 0
+    out = capsys.readouterr().out
+    assert "\r" not in out
+    assert '```\nIF 1 > 0\nTHEN "High"\nEND\n```\n' in out
+    assert "```sql\nSELECT *\nFROM demo\nWHERE 1 = 1\n```\n" in out
+
+
+def test_structure_that_cannot_be_described_exits_2(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The describer tolerates every damaged structure tried so far, so the failure
+    # of an unforeseen one is raised by a stand-in.
+    def damaged(*_: object) -> str:
+        raise AttributeError("'NoneType' object has no attribute 'get'")
+
+    monkeypatch.setattr(
+        "tableau_local_mcp.describe.command._describe_markdown", damaged
+    )
+    path = tmp_path / "odd.twb"
+    path.write_text("<workbook><worksheets><worksheet/></worksheets></workbook>")
+    assert run([str(path)]) == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err.splitlines() == [
+        f"{path}: unexpected workbook structure (AttributeError)"
+    ]
+
+
 def test_describe_loads_neither_server_nor_hyper_api() -> None:
     modules = (
         "tableau_local_mcp.server",

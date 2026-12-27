@@ -18,10 +18,12 @@ from tableau_local_mcp.dashboard_layout_xml import (
 from tableau_local_mcp.dashboard_xml import _has_title_zone
 from tableau_local_mcp.datasource_info import DatasourceInfo, _read_datasource
 from tableau_local_mcp.describe.datasources import (
+    _PARAMETERS,
     _calc_columns,
     _connection_text,
     _datasource_names,
     _read_fields,
+    _read_head,
 )
 from tableau_local_mcp.field_reading import _instance_columns
 from tableau_local_mcp.field_uses import _sheet_datasource
@@ -38,8 +40,6 @@ from tableau_local_mcp.worksheet_view import (
 from tableau_local_mcp.worksheet_xml import _is_hidden
 from tableau_local_mcp.xml_helpers import _ds_label
 from tableau_local_mcp.xml_order import _zone_kind
-
-_PARAMETERS = "Parameters"
 
 # _describe_action's activation -> the word of an action phrase
 _ACTIVATIONS = {"on-select": "click", "on-hover": "hover", "menu": "menu"}
@@ -150,17 +150,14 @@ def _head_lines(root: etree._Element) -> list[str]:
         ``Saved by Tableau <build> (file format <version>)``, or ``File format
         <version>`` without a build, then the datasource lines.
     """
-    build = (root.get("source-build") or "").partition(" ")[0]
-    fmt = root.get("version") or "unknown"
+    head = _read_head(root)
     lines = [
-        f"Saved by Tableau {build} (file format {fmt})"
-        if build
-        else f"File format {fmt}"
+        f"Saved by Tableau {head.build} (file format {head.file_format})"
+        if head.build
+        else f"File format {head.file_format}"
     ]
-    # Top level only: worksheets repeat each datasource they use as a reference.
-    for ds in root.findall("./datasources/datasource"):
-        if ds.get("name") != _PARAMETERS:
-            lines += _datasource_lines(_read_datasource(ds))
+    for ds in head.datasources:
+        lines += _datasource_lines(_read_datasource(ds))
     return lines
 
 
@@ -280,15 +277,16 @@ def _count_line(root: etree._Element) -> str:
         ``N fields, K of them calculated; P parameters``; the calculated and the
         parameter part are left out when 0.
     """
-    datasources = root.findall("./datasources/datasource")
-    own = [ds for ds in datasources if ds.get("name") != _PARAMETERS]
+    own = _read_head(root).datasources
     fields = sum(len(_read_fields(ds)) for ds in own)
     text = f"{fields} field" + ("" if fields == 1 else "s")
     # Counted as the datasource lines count them, also for a column without a role
     if calculated := sum(len(_calc_columns(ds)) for ds in own):
         text += f", {calculated} of them calculated"
     params = sum(
-        len(ds.findall("column")) for ds in datasources if ds.get("name") == _PARAMETERS
+        len(ds.findall("column"))
+        for ds in root.findall("./datasources/datasource")
+        if ds.get("name") == _PARAMETERS
     )
     if params:
         text += f"; {_count(params, 'parameter')}"
@@ -312,11 +310,7 @@ def _overview(root: etree._Element) -> str:
         for w in root.findall("./windows/window[@class='worksheet']")
         if _is_hidden(w)
     }
-    own = [
-        ds
-        for ds in root.findall("./datasources/datasource")
-        if ds.get("name") != _PARAMETERS
-    ]
+    own = _read_head(root).datasources
     labels = _datasource_names(root) if len(own) > 1 else {}
     groups = [
         [_dashboard_line(root, db, descs) for db in dashboards],
