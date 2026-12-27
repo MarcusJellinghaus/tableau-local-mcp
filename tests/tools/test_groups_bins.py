@@ -91,7 +91,9 @@ def test_used_group_name_is_an_error(
     args = {"filepath": str(path), "field_name": "Region", **_GROUP}
     run_tool(groups_bins.tableau_add_group, groups_bins.AddGroupInput, **args)
 
-    with pytest.raises(ToolFailure, match="A group named 'G' already exists"):
+    with pytest.raises(
+        ToolFailure, match="^A field named 'G' already exists in datasource 'Sales'."
+    ):
         run_tool(groups_bins.tableau_add_group, groups_bins.AddGroupInput, **args)
 
 

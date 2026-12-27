@@ -8,6 +8,8 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
+from tableau_local_mcp.formula_fields import _check_new_field_name
+from tableau_local_mcp.formula_text import _escape_name
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.replies import _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
@@ -87,18 +89,14 @@ async def tableau_add_group(params: AddGroupInput) -> str:
             f"Field '{params.field_name}' not found in datasource '{ds_caption}'."
         )
 
-    for col in ds.findall("column"):
-        if col.get("caption", "").lower() == params.group_name.lower():
-            raise ToolFailure(
-                f"A group named '{params.group_name}' already exists in '{ds_caption}'."
-            )
+    caption = _check_new_field_name(ds, params.group_name, ds_caption)
 
     # A group is a <column> whose categorical-bin calculation maps each
     # member of the source field to its group label; no <group> element.
     col_elem = _insert_in_ds_order(ds, "column")
-    col_elem.set("caption", params.group_name)
+    col_elem.set("caption", caption)
     col_elem.set("datatype", "string")
-    col_elem.set("name", f"[{params.group_name}]")
+    col_elem.set("name", _escape_name(caption))
     col_elem.set("role", "dimension")
     col_elem.set("type", "nominal")
 
@@ -113,7 +111,7 @@ async def tableau_add_group(params: AddGroupInput) -> str:
             etree.SubElement(bin_elem, "value").text = f'"{member_val}"'
 
     _store_workbook(params.filepath, tree)
-    return _reply(f"Added group '{params.group_name}'.")
+    return _reply(f"Added group '{caption}'.")
 
 
 class AddBinInput(BaseModel):
@@ -170,14 +168,9 @@ async def tableau_add_bin(params: AddBinInput) -> str:
         )
     field_caption = _caption(src_col)
 
-    display_name = params.bin_name or f"{field_caption} (bin)"
-    internal_name = f"[{display_name}]"
-
-    for col in ds.findall("column"):
-        if col.get("caption", "").lower() == display_name.lower():
-            raise ToolFailure(
-                f"A bin named '{display_name}' already exists in '{ds_caption}'."
-            )
+    display_name = _check_new_field_name(
+        ds, params.bin_name or f"{field_caption} (bin)", ds_caption
+    )
 
     # Bins in Tableau are <column> elements with a <calculation class="bin"> child.
     # Real Tableau XML structure:
@@ -189,7 +182,7 @@ async def tableau_add_bin(params: AddBinInput) -> str:
     col_elem.set("aggregation", "None")
     col_elem.set("caption", display_name)
     col_elem.set("datatype", "integer")
-    col_elem.set("name", internal_name)
+    col_elem.set("name", _escape_name(display_name))
     col_elem.set("role", "dimension")
     col_elem.set("type", "ordinal")
 

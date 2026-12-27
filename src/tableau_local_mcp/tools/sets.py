@@ -8,6 +8,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.describe.datasources import SetInfo, _read_sets
 from tableau_local_mcp.field_removal import _remove_unused
+from tableau_local_mcp.formula_fields import _check_new_field_name
+from tableau_local_mcp.formula_text import _escape_name
 from tableau_local_mcp.models_common import DatasourceSelector, WorkbookPath
 from tableau_local_mcp.replies import _reply
 from tableau_local_mcp.reply_stop import _fit, _matches, _wrap
@@ -118,17 +120,12 @@ async def tableau_add_set(params: AddSetInput) -> str:
     _check_unused_inputs(params)
     ds, ds_caption = _find_datasource(tree, params.datasource_name)
 
-    existing_sets = _sets(ds)
-    for grp in ds.findall("group"):
-        if grp.get("caption", "").lower() == params.set_name.lower():
-            if grp in existing_sets:
-                raise ToolFailure(
-                    f"A set named '{params.set_name}' already exists in "
-                    f"'{ds_caption}'. To change it, use tableau_modify_set."
-                )
-            raise ToolFailure(
-                f"A set named '{params.set_name}' already exists in '{ds_caption}'."
-            )
+    if _find_set(ds, params.set_name) is not None:
+        raise ToolFailure(
+            f"A set named '{params.set_name}' already exists in "
+            f"'{ds_caption}'. To change it, use tableau_modify_set."
+        )
+    caption = _check_new_field_name(ds, params.set_name, ds_caption)
 
     if params.top_direction not in ("top", "bottom") and not (
         params.members and not params.top_direction
@@ -152,11 +149,9 @@ async def tableau_add_set(params: AddSetInput) -> str:
                 f"Field '{params.top_by_field}' not found in datasource '{ds_caption}'."
             )
 
-    internal_name = f"[{params.set_name}]"
-
     group_elem = _insert_in_ds_order(ds, "group")
-    group_elem.set("caption", params.set_name)
-    group_elem.set("name", internal_name)
+    group_elem.set("caption", caption)
+    group_elem.set("name", _escape_name(caption))
     group_elem.set("name-style", "unqualified")
     group_elem.set(_USER + "ui-builder", "filter-group")
 
@@ -196,7 +191,7 @@ async def tableau_add_set(params: AddSetInput) -> str:
         )
 
     _store_workbook(params.filepath, tree)
-    return _reply(f"Added set '{params.set_name}'.")
+    return _reply(f"Added set '{caption}'.")
 
 
 @mcp.tool(
