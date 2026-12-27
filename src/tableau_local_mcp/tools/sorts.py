@@ -97,7 +97,8 @@ class AddSortInput(BaseModel):
         ..., description="Field to sort on (e.g., 'Sales', 'Category')"
     )
     direction: str = Field(
-        default="DESC", description="Sort direction: 'ASC' or 'DESC'"
+        default="DESC",
+        description="Sort direction: 'ASC' or 'DESC'. It has no effect on a manual order.",
     )
     sort_type: str = Field(
         default="natural",
@@ -175,6 +176,10 @@ async def tableau_add_sort(params: AddSortInput) -> str:
     direction = params.direction.upper()
     if direction not in ("ASC", "DESC"):
         raise ToolFailure("direction must be 'ASC' or 'DESC'")
+    # The default DESC applies to natural and field sorts only: a manual order
+    # without a given direction is stored with ASC
+    if params.sort_type == "manual" and "direction" not in params.model_fields_set:
+        direction = "ASC"
 
     # Built detached: the view changes only once every check has passed
     if params.sort_type == "natural":

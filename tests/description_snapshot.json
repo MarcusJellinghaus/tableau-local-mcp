@@ -193,7 +193,7 @@
       "description": "Add sorting to a worksheet field. Supports natural (alphabetic), field-based (by measure), and manual ordering.",
       "parameters": {
         "AddSortInput.datasource_name": "Datasource name (auto-detects from worksheet if omitted)",
-        "AddSortInput.direction": "Sort direction: 'ASC' or 'DESC'",
+        "AddSortInput.direction": "Sort direction: 'ASC' or 'DESC'. It has no effect on a manual order.",
         "AddSortInput.field_name": "Field to sort on (e.g., 'Sales', 'Category')",
         "AddSortInput.filepath": "Workbook path, relative to the project folder",
         "AddSortInput.manual_order": "For 'manual' sort: ordered list of values",
