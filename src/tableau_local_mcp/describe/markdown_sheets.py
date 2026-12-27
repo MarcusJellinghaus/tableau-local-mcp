@@ -317,7 +317,7 @@ def _worksheet_section(
         shared = _shared_sheets(root, ws, filt)
         lines += _filter_lines(f"filter {field}", filt, _read_filter(filt), shared)
     lines += _analysis_lines(info, ref)
-    lines += [f"- {label}: {value}" for label, value in _sheet_settings(ws, ref)]
+    lines += [f"- {label}: {value}" for label, value in _sheet_settings(root, ws, ref)]
     lines += [
         f'- annotation {kind}: "{_readable_text(root, text, instances)}"'
         for kind, text in _annotations(ws)

@@ -192,7 +192,7 @@ def _settings(rules: str) -> list[tuple[str, str]]:
     ws = etree.fromstring(
         f"<worksheet name='S'><table><style>{rules}</style></table></worksheet>"
     )
-    return _sheet_settings(ws, lambda chain: f"<{chain}>")
+    return _sheet_settings(etree.Element("workbook"), ws, lambda chain: f"<{chain}>")
 
 
 def _space(field: str, rest: str) -> str:
@@ -244,4 +244,59 @@ def test_sheet_settings_leave_out_a_dual_axis_without_range() -> None:
 def test_sheet_settings_of_a_sheet_without_a_table_are_empty() -> None:
     ws = etree.fromstring("<worksheet name='S' />")
 
-    assert not _sheet_settings(ws, str)
+    assert not _sheet_settings(etree.Element("workbook"), ws, str)
+
+
+def _legend_settings(cards: str | None) -> list[tuple[str, str]]:
+    """Read the settings of sheet S, encoded by colour and size, with these cards."""
+    window = (
+        "" if cards is None else f"<window class='worksheet' name='S'>{cards}</window>"
+    )
+    root = etree.fromstring(
+        "<workbook><worksheets><worksheet name='S'><table><panes><pane><encodings>"
+        f"<color column='{_COL}' /><size column='{_AMOUNT}' />"
+        f"<color column='{_COL}' />"
+        "</encodings></pane></panes></table></worksheet></worksheets>"
+        # A dashboard window of the same name holds no legend of the sheet
+        "<windows><window class='dashboard' name='S'><cards><edge name='right'>"
+        f"<strip size='160'><card param='{_AMOUNT}' type='size' /></strip>"
+        f"</edge></cards></window>{window}</windows></workbook>"
+    )
+    ws = root.find("worksheets/worksheet")
+    assert ws is not None
+    return _sheet_settings(root, ws, lambda chain: f"<{chain}>")
+
+
+def test_legend_with_a_card_is_shown_and_without_one_hidden() -> None:
+    settings = _legend_settings(
+        "<cards><edge name='right'><strip size='160'>"
+        f"<card pane-specification-id='0' param='{_COL}' type='color' />"
+        "</strip></edge></cards>"
+    )
+
+    assert settings == [
+        ("legends", f"color <{_COL}> shown, size <{_AMOUNT}> hidden"),
+    ]
+
+
+@pytest.mark.parametrize("cards", [None, "", "<cards />"])
+def test_legends_of_a_sheet_without_window_cards_are_hidden(cards: str | None) -> None:
+    settings = _legend_settings(cards)
+
+    assert settings == [
+        ("legends", f"color <{_COL}> hidden, size <{_AMOUNT}> hidden"),
+    ]
+
+
+def test_sheet_without_a_legend_encoding_has_no_legends() -> None:
+    root = etree.fromstring(
+        "<workbook><worksheets><worksheet name='S'><table><panes><pane><encodings>"
+        f"<text column='{_AMOUNT}' />"
+        "</encodings></pane></panes></table></worksheet></worksheets>"
+        "<windows><window class='worksheet' name='S'><cards /></window></windows>"
+        "</workbook>"
+    )
+    ws = root.find("worksheets/worksheet")
+    assert ws is not None
+
+    assert not _sheet_settings(root, ws, str)

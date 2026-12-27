@@ -344,7 +344,9 @@ def _shared_line(root: etree._Element, ws: etree._Element) -> str:
     return f"shared filters: {'; '.join(parts)}" if parts else ""
 
 
-def _settings_lines(ws: etree._Element, info: dict[str, Any]) -> list[str]:
+def _settings_lines(
+    root: etree._Element, ws: etree._Element, info: dict[str, Any]
+) -> list[str]:
     """Write the settings of a worksheet that the details block does not show.
 
     Returns:
@@ -359,7 +361,7 @@ def _settings_lines(ws: etree._Element, info: dict[str, Any]) -> list[str]:
     def short(chain: str) -> str:
         return _short_ref(own, chain, measures)
 
-    return [f"{label}: {value}" for label, value in _sheet_settings(ws, short)]
+    return [f"{label}: {value}" for label, value in _sheet_settings(root, ws, short)]
 
 
 def _details(
@@ -377,7 +379,7 @@ def _details(
     for ws in worksheets:
         info = _analyze_worksheet(ws, instances)
         lines = [_detail_block(root, info, info.get("measure_values", []))]
-        lines += _settings_lines(ws, info)
+        lines += _settings_lines(root, ws, info)
         if shared := _shared_line(root, ws):
             lines.append(shared)
         blocks.append("\n".join(lines))
@@ -417,10 +419,11 @@ async def tableau_describe_workbook(params: DescribeWorkbookInput) -> str:
     its datasource when there are several), and the number of fields, calculated
     fields and parameters. With name: a worksheet's details, fields in short form
     (``sum:Amount:qk``) that other tools take, manual sort orders, reference line
-    ids and labels, axis titles and fixed ranges, shared filters; a dashboard's
-    zones as ``id kind name x,y w×h`` (the ids work in tableau_set_dashboard_layout
-    and tableau_modify_dashboard) and its actions. A worksheet and a dashboard of
-    one name are both shown. Secrets of connections are never shown.
+    ids and labels, axis titles and fixed ranges, legends, shared filters; a
+    dashboard's zones as ``id kind name x,y w×h`` (the ids work in
+    tableau_set_dashboard_layout and tableau_modify_dashboard) and its actions. A
+    worksheet and a dashboard of one name are both shown. Secrets of connections
+    are never shown.
 
     Returns:
         The overview lines, or the details of the named sheets.

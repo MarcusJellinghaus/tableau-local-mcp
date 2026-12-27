@@ -118,6 +118,7 @@ def test_worksheet_section_in_file_order() -> None:
         "- size: SUM(Sales)",
         "- sort Region descending by SUM(Sales)",
         "- reference line on SUM(Sales), label automatic, value average",
+        "- legends: color Category hidden, size SUM(Sales) hidden",
         "- tooltip: default",
     ]
     assert "refline0" not in text
@@ -181,11 +182,24 @@ def test_axis_title_and_fixed_range() -> None:
     text = _markdown(_workbook(_sheet("Regions", table=_PANE + style)))
 
     lines = _section(text, "## Worksheet Regions")
-    assert lines[-3:] == [
+    assert lines[-4:] == [
         '- axis SUM(Sales): title "Revenue", range 0.0 to 1000.0',
         "- axes: title hidden",
+        "- legends: color Category hidden, size SUM(Sales) hidden",
         "- tooltip: default",
     ], lines
+
+
+def test_legends_shown_and_hidden() -> None:
+    windows = (
+        "<window class='worksheet' name='Regions'><cards><edge name='right'>"
+        f"<strip size='160'><card param='{_CATEGORY}' type='color' /></strip>"
+        "</edge></cards></window>"
+    )
+    text = _markdown(_workbook(_sheet("Regions", table=_PANE), windows=windows))
+
+    lines = _section(text, "## Worksheet Regions")
+    assert "- legends: color Category shown, size SUM(Sales) hidden" in lines, lines
 
 
 def test_hidden_flag_and_datasource_line() -> None:

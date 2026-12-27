@@ -1,4 +1,4 @@
-"""Readers of a worksheet's filters, tooltip, annotations, axes and table calculations, as data for both users.
+"""Readers of a worksheet's filters, tooltip, annotations, axes, legends and table calculations, as data for both users.
 
 The tools and the command ``describe`` format what these readers return.
 """
@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from lxml import etree
 
 from tableau_local_mcp.dashboard_layout_xml import _runs_text
+from tableau_local_mcp.worksheet_xml import _find_cards, _find_worksheet_window
 
 
 @dataclass(frozen=True)
@@ -193,19 +194,48 @@ def _axis_range(enc: etree._Element) -> str:
     return ""
 
 
+def _legends(
+    root: etree._Element, ws: etree._Element, ref: Callable[[str], str]
+) -> str:
+    """Say which legends of a sheet's colour, size and shape encodings are shown.
+
+    A legend is shown when the sheet's window has its card, as ``tableau_set_legend``
+    writes it; a sheet without a window or without cards shows none.
+
+    Returns:
+        ``<kind> <field> shown|hidden`` per encoded field, joined by ``, ``; "" for a
+        sheet without such an encoding.
+    """
+    win = _find_worksheet_window(root, ws.get("name", ""))
+    cards = win.find("cards") if win is not None else None
+    items = []
+    for kind in ("color", "size", "shape"):
+        columns = [
+            column
+            for enc in ws.iterfind(f".//pane/encodings/{kind}")
+            if (column := enc.get("column"))
+        ]
+        for column in dict.fromkeys(columns):
+            shown = cards is not None and bool(_find_cards(cards, kind, column))
+            items.append(f"{kind} {ref(column)} {'shown' if shown else 'hidden'}")
+    return ", ".join(items)
+
+
 def _sheet_settings(
-    ws: etree._Element, ref: Callable[[str], str]
+    root: etree._Element, ws: etree._Element, ref: Callable[[str], str]
 ) -> list[tuple[str, str]]:
     """The settings of a sheet that can only be written elsewhere, as (label, value).
 
     Args:
+        root: The workbook, whose windows hold the legend cards.
         ws: The worksheet.
         ref: Writes a stored field chain as the caller names fields.
 
     Returns:
         One pair per axis with a title or fixed range, in file order: ``axes`` for
-        all axes, ``axis <field>`` for one; [] for a sheet without a table or
-        without such settings.
+        all axes, ``axis <field>`` for one; then ``legends`` when the sheet has a
+        colour, size or shape encoding; [] for a sheet without a table or without
+        such settings.
     """
     table = ws.find("table")
     if table is None:
@@ -221,10 +251,13 @@ def _sheet_settings(
                 text = _axis_range(item)
             if text:
                 parts.setdefault(item.get("field", ""), []).append(text)
-    return [
+    settings = [
         ("axes" if not field else f"axis {ref(field)}", ", ".join(texts))
         for field, texts in parts.items()
     ]
+    if legends := _legends(root, ws, ref):
+        settings.append(("legends", legends))
+    return settings
 
 
 def _annotations(ws: etree._Element) -> list[tuple[str, str]]:

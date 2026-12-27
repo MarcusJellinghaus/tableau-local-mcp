@@ -12,6 +12,12 @@ from tableau_local_mcp.tools.describe_workbook import (
     DescribeWorkbookInput,
     tableau_describe_workbook,
 )
+from tableau_local_mcp.tools.encodings import (
+    AddEncodingInput,
+    SetLegendInput,
+    tableau_add_encoding,
+    tableau_set_legend,
+)
 from tableau_local_mcp.tools.formatting import SetAxisInput, tableau_set_axis
 from tableau_local_mcp.tools.sorts import AddSortInput, tableau_add_sort
 
@@ -168,3 +174,38 @@ def test_axis_without_title_or_range_keeps_the_details(
     _axis(run_tool, path, field_name="Amount", hide_gridlines=True)
 
     assert not any(line.startswith("axis") for line in _lines(run_tool, path))
+
+
+def _legend(run_tool: Callable[..., str], path: Path, visible: bool) -> None:
+    reply = run_tool(
+        tableau_set_legend,
+        SetLegendInput,
+        filepath=str(path),
+        worksheet_name="Sheet 1",
+        legend_type="color",
+        visible=visible,
+    )
+    assert reply.startswith(("Set legend", "No change")), reply
+
+
+def test_legend_hidden_then_shown_is_read_back(
+    sheet_workbook: Callable[..., Path], run_tool: Callable[..., str]
+) -> None:
+    path = sheet_workbook(["Region"], ["Amount"])
+    added = run_tool(
+        tableau_add_encoding,
+        AddEncodingInput,
+        filepath=str(path),
+        worksheet_name="Sheet 1",
+        encoding_type="color",
+        field_name="Region",
+    )
+    assert added.startswith("Added"), added
+
+    _legend(run_tool, path, visible=False)
+    hidden = _lines(run_tool, path)
+    _legend(run_tool, path, visible=True)
+    shown = _lines(run_tool, path)
+
+    assert "legends: color none:Region:nk hidden" in hidden, hidden
+    assert "legends: color none:Region:nk shown" in shown, shown
