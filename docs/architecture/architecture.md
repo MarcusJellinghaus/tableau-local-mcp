@@ -95,8 +95,9 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   tools and the command `tableau-local-mcp describe <file>` both format. `describe/sheets.py`
   reads a worksheet's filters (`_read_filter` into `_FilterValues`), its tooltip
   (`_read_tooltip` into `_Tooltip`), the fields a table calculation computes along
-  (`_compute_using`) and the settings of a sheet the details show below its view, axis titles
-  and fixed ranges (`_sheet_settings`, fields named through the caller's `ref`).
+  (`_compute_using`) and the settings of a sheet the details show below its view: axis titles
+  and fixed ranges, legends shown or hidden, and the compute using of the sheet's table
+  calculations (`_sheet_settings`, fields named through the caller's `ref`).
   `describe/datasources.py` reads fields,
   calculated fields, parameters, sets and custom SQL into dataclasses, and names connections
   (`_connection_text`) and datasources (`_datasource_names`). `describe/field_parts.py` reads
