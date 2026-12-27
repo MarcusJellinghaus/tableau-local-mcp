@@ -17,8 +17,10 @@ from removal_samples import (
     in_sales,
     in_window_1,
     on_phone,
+    replace_once,
     sheet_1_parameter_deps,
     threshold_in_story,
+    without_threshold,
 )
 from schema_cases.schema_case import BASE_TWB, parameter_copies
 
@@ -151,3 +153,42 @@ def test_last_parameter_leaves_the_parameters_datasource(
     params_ds = _root(path).find("./datasources/datasource[@name='Parameters']")
     assert params_ds is not None
     assert params_ds.find("column") is None
+
+
+# Net of Sales that uses [Parameter 1]
+_NET_BY_PARAMETER_1 = calc("Net", "[Net]", f"[Amount] * {PARAMETER}")
+
+
+def test_new_parameter_does_not_take_over_a_formula_of_a_removed_one(
+    write_twb: WriteTwb, run_tool: RunTool, tmp_path: Path
+) -> None:
+    rate = replace_once("<column caption='Threshold'", "<column caption='Rate'")
+    used = write_twb(edits(rate, in_sales(_NET_BY_PARAMETER_1))(BASE_TWB))
+
+    # Rate, [Parameter 1], is in Net's formula: removing it is refused
+    assert _refusal(run_tool, used, "Rate").startswith(
+        "Can't remove 'Rate': first remove it from formula 'Net'."
+    )
+
+    # A workbook whose formula still names [Parameter 1], but no parameter is left
+    orphan = tmp_path / "orphan.twb"
+    orphan.write_text(
+        edits(without_threshold, in_sales(_NET_BY_PARAMETER_1))(BASE_TWB),
+        encoding="utf-8",
+    )
+    reply = run_tool(
+        parameters.tableau_add_parameter,
+        parameters.AddParameterInput,
+        filepath=str(orphan),
+        param_name="Threshold",
+        current_value="5",
+    )
+
+    assert "- **Internal:** `[Parameter 2]`" in reply, reply
+    root = _root(orphan)
+    added = root.find(".//datasource[@name='Parameters']/column[@caption='Threshold']")
+    assert added is not None and added.get("name") == "[Parameter 2]"
+    net = root.find(".//datasource[@name='federated.sales']/column[@name='[Net]']")
+    assert net is not None
+    formula = net.find("calculation")
+    assert formula is not None and formula.get("formula") == f"[Amount] * {PARAMETER}"

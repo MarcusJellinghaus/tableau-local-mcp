@@ -396,6 +396,15 @@ THRESHOLD_COPY = (
 )
 
 
+# BASE_TWB without its only parameter, Threshold; the Parameters datasource stays
+THRESHOLD_COLUMN = """      <column caption='Threshold' datatype='integer' name='[Parameter 1]' param-domain-type='range' role='measure' type='quantitative' value='10'>
+        <calculation class='tableau' formula='10' />
+        <range granularity='1' max='100' min='0' />
+      </column>
+"""
+without_threshold = replace_once(THRESHOLD_COLUMN, "")
+
+
 def sheet_1_parameter_deps(xml: str) -> Edit:
     """Return an edit that adds Parameters dependencies holding ``xml`` to "Sheet 1"."""
     return in_sheet_1(

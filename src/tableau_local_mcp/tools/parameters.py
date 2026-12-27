@@ -2,6 +2,7 @@
 
 import re
 from copy import deepcopy
+from urllib.parse import unquote
 
 from lxml import etree
 from mcp.types import ToolAnnotations
@@ -93,20 +94,20 @@ async def tableau_list_parameters(params: ReadWorkbookInput) -> str:
     return "\n".join(lines)
 
 
-def _next_parameter_name(params_ds: etree._Element) -> str:
-    """Find the next available [Parameter N] internal name.
+def _next_parameter_name(root: etree._Element) -> str:
+    """Return the lowest [Parameter N] that occurs nowhere in the workbook.
+
+    The search covers every attribute and text, percent-decoded and ignoring case, so
+    a new parameter never takes over a formula, link or copy that still names a
+    removed one. The existing parameters' own names are part of the text.
 
     Returns:
         The internal name, e.g. "[Parameter 3]".
     """
-    existing = set()
-    for col in params_ds.findall("column"):
-        name = col.get("name", "")
-        m = re.match(r"\[Parameter (\d+)\]", name)
-        if m:
-            existing.add(int(m.group(1)))
+    text = unquote(etree.tostring(root, encoding="unicode"))
+    used = {int(n) for n in re.findall(r"\[parameter (\d+)\]", text, re.IGNORECASE)}
     n = 1
-    while n in existing:
+    while n in used:
         n += 1
     return f"[Parameter {n}]"
 
@@ -240,7 +241,7 @@ async def tableau_add_parameter(params: AddParameterInput) -> str:
         if existing.lower() == params.param_name.lower():
             raise ToolFailure(f"Parameter '{params.param_name}' already exists.")
 
-    internal_name = _next_parameter_name(params_ds)
+    internal_name = _next_parameter_name(root)
     value = _format_param_value(params.current_value, params.datatype)
 
     col_elem = _insert_in_ds_order(params_ds, "column")
