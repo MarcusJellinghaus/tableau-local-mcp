@@ -167,6 +167,9 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   `_matches` (the `name` filter: case-insensitive substring, brackets removed). `STOP_CHARS =
   20_000` and `STOP_LINES = 900`, closing line included, sit below the hard reply limits
   (24,000 characters, 1,000 lines) so that cut stays a rarely reached safety net
+- `worksheet_view.py`: `_analyze_worksheet` reads a worksheet's visual configuration (shelves,
+  marks, encodings, filters, sorts, reference lines, the measures behind Measure Values) into a
+  dict, kept apart from the formatters of the reply
 
 `schemas/` holds Tableau's published XSD files for the `.twb` format; only the tests use them so far
 (source, license and limits: `schemas/README.md`).
@@ -181,7 +184,8 @@ Imports run one way: `server` → `tools` → core modules, `hyper_engine` → `
 `formula_text`, `field_removal` → `field_uses`, `field_reading`, `formula_fields`, `set_xml`
 and `xml_helpers`, `field_reading` → `formula_fields`, `field_refs`, `xml_order` and
 `formula_text`, `dashboard_xml` and
-`formula_fields` may import `field_refs`, `field_refs` → `xml_helpers` and `formula_text`,
+`formula_fields` may import `field_refs`, `worksheet_view` → `field_reading`, `field_uses` and
+`xml_order`, `field_refs` → `xml_helpers` and `formula_text`,
 `xml_helpers` → `formula_text`.
 Tool modules don't import `server` or each other. No core module imports `server` or `tools`.
 import-linter enforces these rules (`.importlinter`).
