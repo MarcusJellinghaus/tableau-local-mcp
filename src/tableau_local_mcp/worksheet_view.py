@@ -19,12 +19,22 @@ from tableau_local_mcp.field_uses import (
     _sheet_datasource,
 )
 from tableau_local_mcp.formula_text import _split_chain, _unbracket
-from tableau_local_mcp.reply_stop import _quoted
+from tableau_local_mcp.reply_stop import _quoted, _wrap
+from tableau_local_mcp.value_keys import _bare_key
 from tableau_local_mcp.xml_helpers import _ds_label
 from tableau_local_mcp.xml_order import _SORT_TAGS
 
 # Stored sort direction -> the word a reply shows
 _DIRECTIONS = {"ASC": "ascending", "DESC": "descending"}
+
+
+def _ref_line_label(line: dict[str, str]) -> str:
+    """Write a reference line's label: its own text, else its label type.
+
+    Returns:
+        ``"Target"`` in double quotes, ``automatic`` or ``""`` for no label setting.
+    """
+    return f'"{line["label"]}"' if line.get("label") else line["label-type"]
 
 
 def _analyze_worksheet(
@@ -210,6 +220,12 @@ def _analyze_worksheet(
                 "column": sort.get("column", "?"),
                 "direction": sort.get("direction", "?"),
                 "using": sort.get("using", ""),
+                # The values of a manual order, in their order, without their quotes
+                "order": [
+                    _bare_key(b.text or "") for b in sort.iterfind("dictionary/bucket")
+                ]
+                if sort.tag == "manual-sort"
+                else [],
             }
         )
     info["sorts"] = sorts
@@ -226,6 +242,7 @@ def _analyze_worksheet(
             "id": rl.get("id", ""),
             "axis-column": rl.get("axis-column", ""),
             "label-type": rl.get("label-type", ""),
+            "label": rl.get("label", ""),
             "value": rl.get("value") or rl.get("formula", ""),
         }
         for rl in ws.findall(".//reference-line")
@@ -507,8 +524,12 @@ def _detail_block(
     filters = [f"{short(f['column'])} ({f['class']})" for f in info.get("filters", [])]
     if filters:
         lines.append(f"filters: {', '.join(filters)}")
-    sorts = []
+    sorts, manual = [], []
     for sort in info.get("sorts", []):
+        # A manual order has no direction a reader can see: only its values
+        if sort.get("order"):
+            manual += _wrap(f"manual sort {short(sort['column'])}", sort["order"])
+            continue
         text = short(sort["column"])
         direction = _DIRECTIONS.get(sort["direction"], sort["direction"])
         if direction and direction != "?":
@@ -518,11 +539,12 @@ def _detail_block(
         sorts.append(text)
     if sorts:
         lines.append(f"sorts: {', '.join(sorts)}")
+    lines += manual
     ref_lines = []
     for line in info.get("ref_lines", []):
         text = " ".join(p for p in (line["id"], "on", short(line["axis-column"])) if p)
-        if line["label-type"]:
-            text += f", label {line['label-type']}"
+        if label := _ref_line_label(line):
+            text += f", label {label}"
         if line["value"]:
             text += f", value {line['value']}"
         ref_lines.append(text)

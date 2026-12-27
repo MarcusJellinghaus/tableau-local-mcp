@@ -378,7 +378,7 @@ def test_set_title_without_text_or_hide_title_is_an_error(
     before = _snapshot(path)
     with pytest.raises(ToolFailure) as info:
         _set_title(path, run_tool)
-    assert str(info.value) == "Give title_text, hide_title or both."
+    assert str(info.value) == "Give title_text, hide_title or a font option."
     assert _snapshot(path) == before
 
 
@@ -398,16 +398,13 @@ def test_empty_title_text_alone_writes_an_empty_title(
 @pytest.mark.parametrize(
     "fields",
     [
-        {"hide_title": True},
-        {"hide_title": False},
-        {},
         {"title_text": ""},
         {"title_text": "  ", "hide_title": True},
         {"title_text": "  ", "hide_title": False},
     ],
-    ids=["hide", "show", "nothing", "empty-text", "blank-hide", "blank-show"],
+    ids=["empty-text", "blank-hide", "blank-show"],
 )
-def test_font_options_without_text_are_an_error(
+def test_font_options_with_an_empty_text_are_an_error(
     old_title: Path,
     run_tool: RunTool,
     font: str,
@@ -418,7 +415,10 @@ def test_font_options_without_text_are_an_error(
     before = _snapshot(path)
     with pytest.raises(ToolFailure) as info:
         _set_title(path, run_tool, **fields, **{font: value})
-    assert str(info.value) == "font_name, font_size and font_color need title_text."
+    assert str(info.value) == (
+        "title_text must not be empty with font_name, font_size or font_color;"
+        " leave title_text out to keep the current text."
+    )
     assert _snapshot(path) == before
 
 

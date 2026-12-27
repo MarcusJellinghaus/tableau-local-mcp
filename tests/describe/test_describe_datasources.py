@@ -250,7 +250,7 @@ def _manual(caption: str, members: list[str], mixed: bool = False) -> SetInfo:
         members=members,
         mixed=mixed,
         count="",
-        field="",
+        field="[Region]",
         by_field="",
         size="",
     )

@@ -118,9 +118,107 @@ def test_worksheet_section_in_file_order() -> None:
         "- size: SUM(Sales)",
         "- sort Region descending by SUM(Sales)",
         "- reference line on SUM(Sales), label automatic, value average",
+        "- legends: color Category hidden, size SUM(Sales) hidden",
         "- tooltip: default",
     ]
     assert "refline0" not in text
+
+
+def _bucket(value: str) -> str:
+    return f"<bucket>&quot;{value}&quot;</bucket>"
+
+
+def _manual_sort(*values: str) -> str:
+    buckets = "".join(_bucket(v) for v in values)
+    return (
+        f"<manual-sort column='{_REGION}' direction='ASC'>"
+        f"<dictionary>{buckets}</dictionary></manual-sort>"
+    )
+
+
+def test_manual_sort_and_reference_line_label_text() -> None:
+    view = _manual_sort("West", "East", "North", "South") + (
+        f"<reference-line axis-column='{_SALES}' id='refline0' label='Target'"
+        " label-type='custom' value='100' />"
+    )
+    text = _markdown(_workbook(_sheet("Regions", view)))
+
+    lines = _section(text, "## Worksheet Regions")
+    assert "- sort Region (4): West, East, North, South" in lines, lines
+    assert '- reference line on SUM(Sales), label "Target", value 100' in lines, lines
+    assert not any("ascending" in line for line in lines), lines
+
+
+def test_natural_sort_keeps_its_direction() -> None:
+    view = f"<natural-sort column='{_REGION}' direction='ASC' />"
+    text = _markdown(_workbook(_sheet("Regions", view)))
+
+    assert "- sort Region ascending" in _section(text, "## Worksheet Regions")
+
+
+def test_long_manual_order_wraps() -> None:
+    order = [f"Region number {i:03}" for i in range(200)]
+    text = _markdown(_workbook(_sheet("Regions", _manual_sort(*order))))
+
+    lines = _section(text, "## Worksheet Regions")
+    wrapped = [line for line in lines if line.startswith(("- sort ", "  "))]
+    assert wrapped[0].startswith("- sort Region (200): Region number 000"), lines
+    assert len(wrapped) > 1, lines
+    assert all(len(line) <= 1_000 for line in wrapped), lines
+    shown = " ".join(line.strip() for line in wrapped).split(": ", 1)[1]
+    assert shown.split(", ") == order
+
+
+def test_axis_title_and_fixed_range() -> None:
+    style = (
+        "<style><style-rule element='axis'>"
+        f"<format attr='title' class='0' field='{_SALES}' scope='cols'"
+        " value='Revenue' />"
+        f"<encoding attr='space' class='0' field='{_SALES}' field-type='quantitative'"
+        " max='1000.0' min='0.0' range-type='fixed' scope='cols' type='space' />"
+        "<format attr='title' value='' />"
+        "</style-rule></style>"
+    )
+    text = _markdown(_workbook(_sheet("Regions", table=_PANE + style)))
+
+    lines = _section(text, "## Worksheet Regions")
+    assert lines[-4:] == [
+        '- axis SUM(Sales): title "Revenue", range 0.0 to 1000.0',
+        "- axes: title hidden",
+        "- legends: color Category hidden, size SUM(Sales) hidden",
+        "- tooltip: default",
+    ], lines
+
+
+def test_legends_shown_and_hidden() -> None:
+    windows = (
+        "<window class='worksheet' name='Regions'><cards><edge name='right'>"
+        f"<strip size='160'><card param='{_CATEGORY}' type='color' /></strip>"
+        "</edge></cards></window>"
+    )
+    text = _markdown(_workbook(_sheet("Regions", table=_PANE), windows=windows))
+
+    lines = _section(text, "## Worksheet Regions")
+    assert "- legends: color Category shown, size SUM(Sales) hidden" in lines, lines
+
+
+def test_compute_using_of_a_table_calculation() -> None:
+    calc = (
+        "<column caption='Running Total' datatype='real' name='[Calculation_1]'"
+        " role='measure' type='quantitative'>"
+        "<calculation class='tableau' formula='RUNNING_SUM(SUM([Sales]))'>"
+        "<table-calc ordering-type='Field'>"
+        f"<order field='[{_DS}].[Category]' /><order field='[{_DS}].[Region]' />"
+        "</table-calc></calculation></column>"
+    )
+    orders = _ORDERS.replace("</datasource>", f"{calc}</datasource>")
+    view = (
+        f"<datasource-dependencies datasource='{_DS}'>{calc}</datasource-dependencies>"
+    )
+    text = _markdown(_workbook(_sheet("Regions", view), datasources=orders))
+
+    lines = _section(text, "## Worksheet Regions")
+    assert "- compute using Running Total: Category, Region" in lines, lines
 
 
 def test_hidden_flag_and_datasource_line() -> None:

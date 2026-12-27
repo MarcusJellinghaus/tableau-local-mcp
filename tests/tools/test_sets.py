@@ -288,7 +288,11 @@ def test_list_sets_shows_one_member_form_as_manual_set(
 
     listing = _list(run_tool, path, name="One")
 
-    assert listing.splitlines()[1:] == ["One: manual, 1 member", "members (1): East"]
+    assert listing.splitlines()[1:] == [
+        "One: manual, 1 member",
+        "field: [Region]",
+        "members (1): East",
+    ]
 
 
 @pytest.mark.parametrize(
@@ -315,6 +319,7 @@ def test_list_sets_marks_a_set_that_also_holds_ranges(
     assert overview.splitlines()[1] == "Mix: manual, 1 member, also holds ranges"
     assert details.splitlines()[1:] == [
         "Mix: manual, 1 member, also holds ranges",
+        "field: [Region]",
         "members (1): East",
         "change it with new_members",
     ], details

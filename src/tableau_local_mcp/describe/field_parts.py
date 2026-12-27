@@ -1,8 +1,9 @@
-"""Readers of the field parts only the command shows: hidden flag, description, aliases, folder, group members.
+"""Readers of the field parts beside name and type, for the tools and the command.
 
-They read the top-level datasource's own columns, never the copies in
-<datasource-dependencies>, which can differ. Every list is sorted by value, so that
-the order in the file doesn't change the description.
+The parts are the hidden flag, description, aliases, folder, group members and the
+fields a table calculation computes along. They read the top-level datasource's own
+columns, never the copies in <datasource-dependencies>, which can differ. Every list
+is sorted by value, so that the order in the file doesn't change the description.
 """
 
 from dataclasses import dataclass
@@ -10,9 +11,13 @@ from dataclasses import dataclass
 from lxml import etree
 
 from tableau_local_mcp.dashboard_layout_xml import _runs_text
-from tableau_local_mcp.describe.datasources import FieldInfo
+from tableau_local_mcp.describe.datasources import FieldInfo, _read_fields
+from tableau_local_mcp.describe.markdown_sheets import _readable_text
+from tableau_local_mcp.describe.sheets import _compute_using
 from tableau_local_mcp.field_columns import _datasource_fields
-from tableau_local_mcp.formula_text import _unbracket
+from tableau_local_mcp.field_reading import _instance_columns
+from tableau_local_mcp.formula_text import _split_chain, _unbracket
+from tableau_local_mcp.reply_stop import _quoted, _wrap
 from tableau_local_mcp.value_keys import _bare_key
 
 # The XSD's xs:boolean: Tableau writes "true", "1" is valid too
@@ -142,3 +147,44 @@ def _parameter_aliases(col: etree._Element) -> list[tuple[str, str]]:
         if alias is not None:
             aliases.setdefault(_bare_key(member.get("value", "")), alias)
     return sorted(aliases.items())
+
+
+def _detail_lines(root: etree._Element, ds: etree._Element, key: str) -> list[str]:
+    """The details of one field that are set, the lines below its details line.
+
+    tableau_list_fields and tableau_list_calculated_fields both show these lines, so
+    a field reads the same in both. The description is the run text only, never a
+    link, with field references by caption; compute using names each field by its
+    label in ``ds``, else without brackets. Long alias and member lists wrap at
+    ``LINE_CHARS``.
+
+    Returns:
+        In this order, the lines that apply: ``hidden``, ``folder: F``,
+        ``description: "D"``, ``aliases (N): v → a, …``, one ``group G (N): m, …``
+        per group, ``compute using: F, …``; [] when none is set or the field has
+        no column.
+    """
+    col = _datasource_fields(ds).get(key)
+    if col is None:
+        return []
+    lines: list[str] = []
+    if col.get("hidden") in _TRUE:
+        lines.append("hidden")
+    if folder := _folders(ds).get(key, ""):
+        lines.append(f"folder: {folder}")
+    if desc := _runs_text(col.find("desc")):
+        desc = _readable_text(root, desc, _instance_columns(root))
+        lines.append(f'description: "{desc}"')
+    if aliases := _aliases(col):
+        lines += _wrap("aliases", [f"{value} → {alias}" for value, alias in aliases])
+    for group, members in _group_members(col):
+        lines += _wrap(f"group {group}", members)
+    if using := _compute_using(col.find("calculation/table-calc")):
+        labels = {f.key: f.label for f in _read_fields(ds)}
+        names = []
+        for chain in using:
+            split = _split_chain(chain)
+            name = _unbracket(split[1] if split is not None else chain)
+            names.append(_quoted(labels.get(name, name)))
+        lines.append(f"compute using: {', '.join(names)}")
+    return lines

@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.describe.datasources import CalcInfo, _field_label, _read_calcs
+from tableau_local_mcp.describe.field_parts import _detail_lines
 from tableau_local_mcp.field_removal import _remove_unused
 from tableau_local_mcp.formula_fields import (
     _Field,
@@ -20,7 +21,7 @@ from tableau_local_mcp.formula_fields import (
     _self_reference_chain,
     _shown_formula,
 )
-from tableau_local_mcp.formula_text import _escape_name, _is_name_chain
+from tableau_local_mcp.formula_text import _escape_name, _is_name_chain, _unbracket
 from tableau_local_mcp.models_common import DatasourceSelector, WorkbookPath
 from tableau_local_mcp.replies import _reply
 from tableau_local_mcp.reply_stop import _fit, _fit_groups, _matches, _quoted
@@ -55,7 +56,8 @@ async def tableau_list_calculated_fields(params: DatasourceSelector) -> str:
     Without `name`: the names in three groups, calculated fields, bins (`<name> (bin of
     <field>)`) and groups (`<name> (group of <field>)`). With `name`: each field whose
     caption or internal name contains it, with its internal name and data type; a
-    calculated field adds its full formula, a bin its size or size parameter. Formulas
+    calculated field adds its full formula, a bin its size or size parameter, and, when
+    set, hidden, folder, description, aliases, group members and compute using. Formulas
     show fields by caption where the caption leads back to the field, so they work as
     input again. Fields with equal captions show their internal names.
 
@@ -80,7 +82,12 @@ async def tableau_list_calculated_fields(params: DatasourceSelector) -> str:
         if not hits:
             return f"No calculated field in '{ds_caption}' matches '{needle}'."
         return _fit(
-            [_calc_details(c) for c in hits],
+            [
+                "\n".join(
+                    [_calc_details(c), *_detail_lines(root, ds, _unbracket(c.internal))]
+                )
+                for c in hits
+            ],
             head=(
                 f"{ds_caption}: {len(hits)} of {len(calcs)} calculated fields "
                 f"match '{needle}'"

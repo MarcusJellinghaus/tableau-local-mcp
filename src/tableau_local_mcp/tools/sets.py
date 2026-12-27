@@ -210,7 +210,8 @@ async def tableau_list_sets(params: DatasourceSelector) -> str:
     A line names the set by the caption tableau_modify_set and tableau_remove_set
     take, and says what it is: a manual set with its member count, a Top N set
     with its field and ranking, or a bin. With name, each matching set (by part of
-    its caption or internal name, ignoring case and brackets) shows every member.
+    its caption or internal name, ignoring case and brackets) shows every member
+    and the field of a manual set.
     A long reply ends after a complete set and says how many are shown.
 
     Args:
@@ -267,13 +268,15 @@ def _set_line(s: SetInfo) -> str:
 
 
 def _set_details(s: SetInfo) -> str:
-    """Write ``_set_line`` and, for a manual set, every member.
+    """Write ``_set_line`` and, for a manual set, its field and every member.
 
     Returns:
         The lines of the set, joined by newlines.
     """
     lines = [_set_line(s)]
     if s.members is not None:
+        if s.field:
+            lines.append(f"field: {s.field}")
         lines += _wrap("members", s.members)
         if s.mixed:
             lines.append("change it with new_members")

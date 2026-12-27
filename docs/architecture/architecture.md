@@ -93,12 +93,18 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   `tableau-local-mcp check <files>`
 - `describe/`: the readers of what a workbook shows and how it is built, as data the reading
   tools and the command `tableau-local-mcp describe <file>` both format. `describe/sheets.py`
-  reads a worksheet's filters (`_read_filter` into `_FilterValues`) and its tooltip
-  (`_read_tooltip` into `_Tooltip`). `describe/datasources.py` reads fields,
+  reads a worksheet's filters (`_read_filter` into `_FilterValues`), its tooltip
+  (`_read_tooltip` into `_Tooltip`), the fields a table calculation computes along
+  (`_compute_using`) and the settings of a sheet the details show below its view: axis titles
+  and fixed ranges, legends shown or hidden, and the compute using of the sheet's table
+  calculations (`_sheet_settings`, fields named through the caller's `ref`).
+  `describe/datasources.py` reads fields,
   calculated fields, parameters, sets and custom SQL into dataclasses, and names connections
   (`_connection_text`) and datasources (`_datasource_names`). `describe/field_parts.py` reads
-  what only the command shows of a field: hidden flag, description, aliases (also of parameter
-  values), folder, group members, and hierarchies in a folder. `describe/markdown.py` writes the
+  the parts of a field beside name and type: hidden flag, description, aliases (also of
+  parameter values), folder, group members, and hierarchies in a folder, for the command;
+  `_detail_lines` writes the lines `tableau_list_fields` and `tableau_list_calculated_fields`
+  show below the details of a field named, compute using included. `describe/markdown.py` writes the
   command's Markdown (`_describe_markdown`): one item per line, never cut, in file order where
   the order is part of the design, else by name; `describe/markdown_sheets.py` writes its
   worksheet, dashboard and action sections, fields by caption and zones without ids.
@@ -285,13 +291,14 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   20_000` and `STOP_LINES = 900`, closing line included, sit below the hard reply limits
   (24,000 characters, 1,000 lines) so that cut stays a rarely reached safety net
 - `worksheet_view.py`: `_analyze_worksheet` reads a worksheet's visual configuration (shelves,
-  marks, encodings, filters, sorts, reference lines, the measures behind Measure Values) into a
-  dict, kept apart from the formatters of the reply: `_overview_line` (one readable line per
-  sheet, `SUM(Amount)`), `_detail_block` (one `label: value` line each, fields in short form
-  `sum:Amount:qk`; the header names every datasource the sheet depends on by caption, its own
-  first), `_short_ref` (the short form; table calculations and fields of another datasource keep
-  the long form `[ds].[…]`) and `_readable_ref` (the readable name, Measure Values with its
-  measures). Shelves keep their stored nesting ` / `, crossing ` * ` and parentheses
+  marks, encodings, filters, sorts with the values of a manual order, reference lines with their
+  label text, the measures behind Measure Values) into a dict, kept apart from the formatters of
+  the reply: `_overview_line` (one readable line per sheet, `SUM(Amount)`), `_detail_block` (one
+  `label: value` line each, fields in short form `sum:Amount:qk`; the header names every
+  datasource the sheet depends on by caption, its own first), `_short_ref` (the short form; table
+  calculations and fields of another datasource keep the long form `[ds].[…]`) and
+  `_readable_ref` (the readable name, Measure Values with its measures). Shelves keep their
+  stored nesting ` / `, crossing ` * ` and parentheses
 
 `schemas/` holds Tableau's published XSD files for the `.twb` format; `checks/` and the tests
 use them (source, license and limits: `schemas/README.md`).
@@ -315,8 +322,8 @@ Imports run one way: `server` → `tools` → `describe` → core modules, `hype
 `formula_text`, `dashboard_xml` and
 `formula_fields` may import `field_refs`, `extract_values` → `formula_fields` and
 `formula_text`, `worksheet_view` → `field_reading`, `field_uses`,
-`field_refs`, `xml_helpers`, `xml_order`, `reply_stop` and `formula_text`, `field_refs` →
-`field_lookup`, `xml_helpers` and `formula_text`, `set_xml` and `worksheet_xml` →
+`field_refs`, `xml_helpers`, `xml_order`, `reply_stop`, `value_keys` and `formula_text`,
+`field_refs` → `field_lookup`, `xml_helpers` and `formula_text`, `set_xml` and `worksheet_xml` →
 `field_lookup`, `field_lookup` → `xml_helpers`, `xml_order` and `formula_text`,
 `xml_helpers` → `formula_text`.
 `checks` sits in the lowest layer beside `formula_text`: it imports nothing else from the

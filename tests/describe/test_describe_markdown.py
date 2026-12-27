@@ -16,7 +16,7 @@ from describe_samples import (
     organize_folder,
 )
 from lxml import etree
-from set_samples import set_group, union_filter
+from set_samples import MIXED, set_group, union_filter
 
 from tableau_local_mcp.describe.command import run
 from tableau_local_mcp.describe.markdown import _describe_markdown
@@ -269,7 +269,7 @@ def test_sets_bins_and_parameters() -> None:
 
     assert "#### Net (bin)\n- integer, bin of Net Amount, size 10\n" in text
     assert text.split("### Sets\n")[1].split("\n\n")[0].splitlines() == [
-        "- East Coast: manual",
+        "- East Coast: manual, field Region",
         "  - East",
         "  - North",
         "  - West",
@@ -284,6 +284,12 @@ def test_sets_bins_and_parameters() -> None:
         "\n## Worksheet Sheet 1\n"
     ) in text
     assert "Calculation_1" not in text
+
+
+def test_a_set_that_also_holds_ranges_names_its_field() -> None:
+    xml = _with((EXTRACT, set_group("Mix", MIXED) + EXTRACT))
+
+    assert "- Mix: manual, field Region, also holds ranges\n" in _markdown(xml)
 
 
 def _block(text: str, heading: str) -> list[str]:

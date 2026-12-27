@@ -193,13 +193,19 @@ def _hint(ds: etree._Element, elem: etree._Element, uses: list[_Use]) -> str | N
 
     Returns:
         The line for a calculated field, a set ``tableau_modify_set`` can change, or a
-        group, bin or parameter only formulas use; None otherwise.
+        group, bin or parameter only formulas use; None otherwise. A removed parameter
+        is meant to be gone, not renamed, so its line points to a fixed value instead.
     """
     if ds.get("name") != _PARAMETERS and _is_calculated_field(ds, elem):
         return "To change only the formula, use tableau_modify_calculated_field."
     if elem in _sets(ds) and _set_form(elem) != "other":
         return "To change the set in place, use tableau_modify_set."
     if all(u.kind == "formula" for u in uses) and _is_group_bin_or_parameter(ds, elem):
+        if ds.get("name") == _PARAMETERS:
+            return (
+                "Replace it in the formulas with a fixed value through "
+                "tableau_modify_calculated_field, or remove the fields that use it."
+            )
         return (
             "Add a new one under another name, change the formulas with "
             "tableau_modify_calculated_field, then remove the old one."
@@ -214,8 +220,8 @@ def _refusal(
 
     Returns:
         The head line with the places a tool can change, the places no tool can change,
-        the pointers to removing the sheet and to ``tableau_get_field_dependencies``,
-        and the hint, each part only when it applies.
+        the pointers to removing the sheet (only when another worksheet stays) and to
+        ``tableau_get_field_dependencies``, and the hint, each part only when it applies.
     """
     caption = next(f.caption for f in _all_fields(ds) if f.elem is elem)
     workbook_actions = _workbook_actions(root)
@@ -231,7 +237,10 @@ def _refusal(
     if fixed_items:
         text = _join(fixed_items)
         notes.append(f"{text[0].upper()}{text[1:]}: no tool can change it.")
-    if any(u.kind == "sheet" for u in uses):
+    # Removing every sheet is no way out; a story's nested worksheet copies don't count
+    sheets = {u.name for u in uses if u.kind == "sheet"}
+    every_sheet = {w.get("name", "") for w in root.findall("./worksheets/worksheet")}
+    if sheets and not sheets >= every_sheet:
         notes.append("Removing the sheet also works.")
     if cut or fixed_cut:
         notes.append("See every use with tableau_get_field_dependencies.")

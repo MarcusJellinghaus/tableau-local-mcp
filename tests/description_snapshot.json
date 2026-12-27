@@ -193,7 +193,7 @@
       "description": "Add sorting to a worksheet field. Supports natural (alphabetic), field-based (by measure), and manual ordering.",
       "parameters": {
         "AddSortInput.datasource_name": "Datasource name (auto-detects from worksheet if omitted)",
-        "AddSortInput.direction": "Sort direction: 'ASC' or 'DESC'",
+        "AddSortInput.direction": "Sort direction: 'ASC' or 'DESC'. It has no effect on a manual order.",
         "AddSortInput.field_name": "Field to sort on (e.g., 'Sales', 'Category')",
         "AddSortInput.filepath": "Workbook path, relative to the project folder",
         "AddSortInput.manual_order": "For 'manual' sort: ordered list of values",
@@ -351,7 +351,7 @@
       }
     },
     "tableau_describe_workbook": {
-      "description": "Describe a .twb or .twbx workbook: an overview, or the details of one sheet.\n\nWithout name: the Tableau release, each datasource with its connections and\nextract, one line per dashboard or story (title, size, sheets, filter cards,\nactions), one line per worksheet (fields, mark, encodings, filters; hidden, and\nits datasource when there are several), and the number of fields, calculated\nfields and parameters. With name: a worksheet's details, fields in short form\n(``sum:Amount:qk``) that other tools take, reference line ids and shared\nfilters; a dashboard's zones as ``id kind name x,y w\u00d7h`` (the ids work in\ntableau_set_dashboard_layout and tableau_modify_dashboard) and its actions. A\nworksheet and a dashboard of one name are both shown. Secrets of connections\nare never shown.",
+      "description": "Describe a .twb or .twbx workbook: an overview, or the details of one sheet.\n\nWithout name: the Tableau release, each datasource with its connections and\nextract, one line per dashboard or story (title, size, sheets, filter cards,\nactions), one line per worksheet (fields, mark, encodings, filters; hidden, and\nits datasource when there are several), and the number of fields, calculated\nfields and parameters. With name: a worksheet's details, fields in short form\n(``sum:Amount:qk``) that other tools take, manual sort orders, reference line\nids and labels, axis titles and fixed ranges, legends, compute using, shared\nfilters; a dashboard's zones as ``id kind name x,y w\u00d7h`` (the ids work in\ntableau_set_dashboard_layout and tableau_modify_dashboard) and its actions. A\nworksheet and a dashboard of one name are both shown. Secrets of connections\nare never shown.",
       "parameters": {
         "DescribeWorkbookInput.filepath": "Workbook path, relative to the project folder",
         "DescribeWorkbookInput.name": "A worksheet, dashboard or story to show in detail. If omitted, an overview."
@@ -399,7 +399,7 @@
       }
     },
     "tableau_list_calculated_fields": {
-      "description": "List the calculated fields of a datasource: an overview, or the details of the fields named.\n\nBins and groups count as calculated fields, as in tableau_describe_workbook.\nWithout `name`: the names in three groups, calculated fields, bins (`<name> (bin of\n<field>)`) and groups (`<name> (group of <field>)`). With `name`: each field whose\ncaption or internal name contains it, with its internal name and data type; a\ncalculated field adds its full formula, a bin its size or size parameter. Formulas\nshow fields by caption where the caption leads back to the field, so they work as\ninput again. Fields with equal captions show their internal names.",
+      "description": "List the calculated fields of a datasource: an overview, or the details of the fields named.\n\nBins and groups count as calculated fields, as in tableau_describe_workbook.\nWithout `name`: the names in three groups, calculated fields, bins (`<name> (bin of\n<field>)`) and groups (`<name> (group of <field>)`). With `name`: each field whose\ncaption or internal name contains it, with its internal name and data type; a\ncalculated field adds its full formula, a bin its size or size parameter, and, when\nset, hidden, folder, description, aliases, group members and compute using. Formulas\nshow fields by caption where the caption leads back to the field, so they work as\ninput again. Fields with equal captions show their internal names.",
       "parameters": {
         "DatasourceSelector.datasource_name": "Datasource name (auto-selected if only one)",
         "DatasourceSelector.filepath": "Workbook path, relative to the project folder",
@@ -414,7 +414,7 @@
       }
     },
     "tableau_list_fields": {
-      "description": "List the fields of a datasource: an overview, or the details of the fields named.\n\nWithout `name`: the field names grouped by role and data type, calculated fields in\ngroups of their own, and one line counting the fields per number format. With `name`:\neach field whose caption or internal name contains it, with its internal name, role,\ndata type, whether it is calculated, and its number format. Fields with equal captions\nshow their internal names. Each field appears once; a field stored only as a raw\nconnection column has the role and type Tableau gives it by default. Formulas are\nlisted by tableau_list_calculated_fields.",
+      "description": "List the fields of a datasource: an overview, or the details of the fields named.\n\nWithout `name`: the field names grouped by role and data type, calculated fields in\ngroups of their own, and one line counting the fields per number format. With `name`:\neach field whose caption or internal name contains it, with its internal name, role,\ndata type, whether it is calculated, its number format and, when set, hidden, folder,\ndescription, aliases, group members and compute using. Fields with equal captions\nshow their internal names. Each field appears once; a field stored only as a raw\nconnection column has the role and type Tableau gives it by default. Formulas are\nlisted by tableau_list_calculated_fields.",
       "parameters": {
         "DatasourceSelector.datasource_name": "Datasource name (auto-selected if only one)",
         "DatasourceSelector.filepath": "Workbook path, relative to the project folder",
@@ -442,7 +442,7 @@
       }
     },
     "tableau_list_sets": {
-      "description": "List the sets of a datasource, one line each.\n\nA line names the set by the caption tableau_modify_set and tableau_remove_set\ntake, and says what it is: a manual set with its member count, a Top N set\nwith its field and ranking, or a bin. With name, each matching set (by part of\nits caption or internal name, ignoring case and brackets) shows every member.\nA long reply ends after a complete set and says how many are shown.",
+      "description": "List the sets of a datasource, one line each.\n\nA line names the set by the caption tableau_modify_set and tableau_remove_set\ntake, and says what it is: a manual set with its member count, a Top N set\nwith its field and ranking, or a bin. With name, each matching set (by part of\nits caption or internal name, ignoring case and brackets) shows every member\nand the field of a manual set.\nA long reply ends after a complete set and says how many are shown.",
       "parameters": {
         "DatasourceSelector.datasource_name": "Datasource name (auto-selected if only one)",
         "DatasourceSelector.filepath": "Workbook path, relative to the project folder",
@@ -821,7 +821,7 @@
       }
     },
     "tableau_set_worksheet_title": {
-      "description": "Set, hide or show a worksheet title with font, size and color. Without title_text the current text is kept.",
+      "description": "Set, hide or show a worksheet title with font, size and color. Without title_text the current text is kept; font options alone change the font and keep the text.",
       "parameters": {
         "SetWorksheetTitleInput.filepath": "Workbook path, relative to the project folder",
         "SetWorksheetTitleInput.font_color": "Font color hex (e.g., '#333333')",

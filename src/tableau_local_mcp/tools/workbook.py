@@ -14,6 +14,7 @@ from tableau_local_mcp.datasource_info import (
     _shown_value,
 )
 from tableau_local_mcp.describe.datasources import FieldInfo, _read_fields
+from tableau_local_mcp.describe.field_parts import _detail_lines
 from tableau_local_mcp.models_common import DatasourceSelector, WorkbookPath
 from tableau_local_mcp.replies import _count, _reply
 from tableau_local_mcp.reply_stop import _fit, _fit_groups, _matches, _quoted
@@ -43,7 +44,8 @@ async def tableau_list_fields(params: DatasourceSelector) -> str:
     Without `name`: the field names grouped by role and data type, calculated fields in
     groups of their own, and one line counting the fields per number format. With `name`:
     each field whose caption or internal name contains it, with its internal name, role,
-    data type, whether it is calculated, and its number format. Fields with equal captions
+    data type, whether it is calculated, its number format and, when set, hidden, folder,
+    description, aliases, group members and compute using. Fields with equal captions
     show their internal names. Each field appears once; a field stored only as a raw
     connection column has the role and type Tableau gives it by default. Formulas are
     listed by tableau_list_calculated_fields.
@@ -67,8 +69,12 @@ async def tableau_list_fields(params: DatasourceSelector) -> str:
         matches = [f for f in fields if _matches(needle, f.caption, f.key)]
         if not matches:
             return f"No field in '{ds_caption}' matches '{needle}'."
+        root = tree.getroot()
         return _fit(
-            [_field_details(f) for f in matches],
+            [
+                "\n".join([_field_details(f), *_detail_lines(root, ds, f.key)])
+                for f in matches
+            ],
             head=f"{ds_caption}: {len(matches)} of {len(fields)} fields match '{needle}'",
             hint="name",
         )
