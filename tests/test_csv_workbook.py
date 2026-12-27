@@ -3,6 +3,7 @@
 import csv
 import zipfile
 from collections.abc import Callable
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -18,6 +19,7 @@ from tableau_local_mcp.csv_workbook import (
     _package_name,
     _read_csv,
     _separator,
+    _typed_rows,
 )
 from tableau_local_mcp.models_common import DatasourceSelector
 from tableau_local_mcp.tools import describe_workbook, workbook
@@ -210,6 +212,54 @@ def test_types_of_read_csv() -> None:
     _, header, rows = _read_csv("a.csv", data.encode())
 
     assert _column_types(header, rows) == (["date", "real", "string"], ["Price"])
+
+
+def test_blank_lines_are_skipped() -> None:
+    _, header, rows = _read_csv("a.csv", b"a,b\n1,2\n\n3,4\n\n")
+
+    assert header == ["a", "b"]
+    assert rows == [["1", "2"], ["3", "4"]]
+
+
+def test_value_too_large_for_a_number_stays_text() -> None:
+    """`9` repeated 400 times becomes `inf` as a float, which the extract can't hold."""
+    assert _type_of("12", "9" * 400) == ("string", [])
+
+
+def test_typed_rows_give_the_values_of_each_type() -> None:
+    rows = _typed_rows(
+        ["date", "real", "string"],
+        [["2025-01-14", "1846.50", "North"], ["2024-02-29", "-3", "x y"]],
+    )
+
+    assert rows == [
+        (date(2025, 1, 14), 1846.5, "North"),
+        (date(2024, 2, 29), -3.0, "x y"),
+    ]
+    assert isinstance(rows[1][1], float)
+
+
+def test_typed_rows_empty_and_missing_cells_are_null() -> None:
+    rows = _typed_rows(["date", "real", "string"], [["", "", ""], [], [""]])
+
+    assert rows == [(None, None, None)] * 3
+
+
+def test_typed_rows_cells_of_only_spaces() -> None:
+    rows = _typed_rows(["date", "real", "string"], [["  ", "  ", "  "]])
+
+    assert rows == [(None, None, "  ")]
+
+
+def test_typed_rows_drop_extra_cells() -> None:
+    rows = _typed_rows(["real", "string"], [["1", "a", "x", "y"], ["2"]])
+
+    assert rows == [(1.0, "a"), (2.0, None)]
+    assert all(len(row) == 2 for row in rows)
+
+
+def test_typed_rows_of_no_rows() -> None:
+    assert not _typed_rows(["real"], [])
 
 
 @pytest.mark.parametrize(

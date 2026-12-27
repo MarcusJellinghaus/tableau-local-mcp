@@ -3,6 +3,7 @@
 import copy
 import csv
 import io
+import math
 import re
 import secrets
 import string
@@ -212,7 +213,7 @@ def _read_csv(given: str, data: bytes) -> tuple[str, list[str], list[list[str]]]
     `given` is the path as the caller wrote it; every refusal names it.
 
     Returns:
-        The separator, the header row and the data rows.
+        The separator, the header row and the data rows; blank lines are skipped.
 
     Raises:
         ToolFailure: If the bytes are not UTF-8 or not readable as CSV, or the header row
@@ -246,7 +247,8 @@ def _read_csv(given: str, data: bytes) -> tuple[str, list[str], list[list[str]]]
                 f"'{name}': column names must be unique, ignoring letter case"
             )
         seen[key] = name
-    return separator, header, rows[1:]
+    # csv.reader gives an empty list for a blank line; it holds no data row.
+    return separator, header, [row for row in rows[1:] if row]
 
 
 def _is_date(value: str) -> bool:
@@ -264,9 +266,10 @@ def _column_types(
     """Return one datatype per column and the columns whose format isn't recognised.
 
     A column is `date` or `real` only if every non-empty value fits; otherwise `string`.
-    A missing cell of a short row counts as empty; extra cells are ignored. A text column
-    is named as unrecognised when all its values look like numbers or dates, unless all
-    are integers: then leading zeros keep it text on purpose.
+    A number too large for a float, which would become `inf`, keeps the column `string`:
+    the extract can't hold it. A missing cell of a short row counts as empty; extra cells
+    are ignored. A text column is named as unrecognised when all its values look like
+    numbers or dates, unless all are integers: then leading zeros keep it text on purpose.
     """
     types: list[str] = []
     unrecognised: list[str] = []
@@ -275,7 +278,9 @@ def _column_types(
         filled = [v for v in values if v.strip()]
         if filled and all(_DATE.fullmatch(v) and _is_date(v) for v in filled):
             types.append("date")
-        elif filled and all(_REAL.fullmatch(v) for v in filled):
+        elif filled and all(
+            _REAL.fullmatch(v) and math.isfinite(float(v)) for v in filled
+        ):
             types.append("real")
         else:
             types.append("string")
@@ -286,6 +291,35 @@ def _column_types(
             ):
                 unrecognised.append(name)
     return types, unrecognised
+
+
+def _typed_value(datatype: str, cell: str) -> str | float | date | None:
+    """Return one cell as the extract stores it in a column of `datatype`."""
+    if cell == "" or (datatype != "string" and not cell.strip()):
+        return None
+    if datatype == "date":
+        return date.fromisoformat(cell)
+    if datatype == "real":
+        return float(cell)
+    return cell
+
+
+def _typed_rows(
+    types: list[str], rows: list[list[str]]
+) -> list[tuple[str | float | date | None, ...]]:
+    """Return each row with one value per column, as the extract stores it.
+
+    Empty and missing cells are null in every column; cells of only spaces are null in
+    `date` and `real` columns and kept as they are in `string` columns. Extra cells are
+    dropped.
+    """
+    return [
+        tuple(
+            _typed_value(datatype, row[i] if i < len(row) else "")
+            for i, datatype in enumerate(types)
+        )
+        for row in rows
+    ]
 
 
 def _package_name(csv_path: str) -> str:
