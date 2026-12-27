@@ -1,16 +1,27 @@
-"""Reading a CSV file's bytes: separator, encoding, header, column types, package name."""
+"""Reading a CSV file's bytes and building a workbook package from it."""
 
 import csv
+import zipfile
+from collections.abc import Callable
+from pathlib import Path
 
 import pytest
+from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
+from workbook_check import check_workbook
 
 from tableau_local_mcp.csv_workbook import (
+    _build_workbook,
     _column_types,
+    _new_id,
+    _package_bytes,
     _package_name,
     _read_csv,
     _separator,
 )
+from tableau_local_mcp.models_common import DatasourceSelector, ReadWorkbookInput
+from tableau_local_mcp.tools import workbook
+from tableau_local_mcp.twb_writer import workbook_bytes
 
 
 @pytest.mark.parametrize("sep", [",", ";", "\t", "|"])
@@ -186,3 +197,133 @@ def test_types_of_read_csv() -> None:
 )
 def test_package_name(path: str, expected: str) -> None:
     assert _package_name(path) == expected
+
+
+_SALES_CSV = (
+    b"Order Date,Region,Amount\n2025-01-14,North,1846.50\n2025-01-15,South,12\n"
+)
+
+
+def _write_package(
+    path: Path,
+    header: list[str],
+    types: list[str],
+    separator: str = ",",
+    csv_data: bytes = _SALES_CSV,
+) -> Path:
+    """Build a package from a CSV file `sales.csv` and write it to `path`."""
+    tree = _build_workbook("sales", "sales.csv", header, types, separator)
+    twb = workbook_bytes(tree, b"")
+    path.write_bytes(
+        _package_bytes(f"{path.stem}.twb", twb, "Data/sales.csv", csv_data)
+    )
+    return path
+
+
+def _tree(path: Path) -> etree._Element:
+    with zipfile.ZipFile(path) as archive:
+        return etree.fromstring(archive.read(f"{path.stem}.twb"))
+
+
+def test_built_package_passes_the_check_and_lists_its_fields(
+    tmp_path: Path, run_tool: Callable[..., str]
+) -> None:
+    path = _write_package(
+        tmp_path / "sales.twbx",
+        ["Order Date", "Region", "Amount"],
+        ["date", "string", "real"],
+    )
+
+    assert check_workbook(path) == []
+    fields = run_tool(
+        workbook.tableau_list_fields, DatasourceSelector, filepath=str(path)
+    )
+    structure = run_tool(
+        workbook.tableau_read_workbook_structure, ReadWorkbookInput, filepath=str(path)
+    )
+
+    assert fields == (
+        "sales: 3 fields\n"
+        "dimensions, date (1): Order Date\n"
+        "dimensions, string (1): Region\n"
+        "measures, real (1): Amount"
+    ), fields
+    assert "Datasources (1):\nsales (federated." in structure, structure
+    assert "textscan sales.csv" in structure, structure
+
+
+def test_special_names_come_back_unchanged(
+    tmp_path: Path, run_tool: Callable[..., str]
+) -> None:
+    names = ["Größe €", "Size [cm]", "a,b", "R&D 'x' \"y\""]
+    path = _write_package(tmp_path / "special.twbx", names, ["real"] * 4)
+
+    assert check_workbook(path) == []
+    fields = run_tool(
+        workbook.tableau_list_fields, DatasourceSelector, filepath=str(path)
+    )
+
+    assert fields == (
+        'sales: 4 fields\nmeasures, real (4): Größe €, Size [cm], "a,b", R&D \'x\' "y"'
+    ), fields
+
+
+def test_separator_is_written(tmp_path: Path) -> None:
+    path = _write_package(
+        tmp_path / "semi.twbx", ["Region", "Amount"], ["string", "real"], ";"
+    )
+
+    root = _tree(path)
+
+    # The connection's relation and its copy in the object graph
+    assert [c.get("separator") for c in root.iter("columns")] == [";", ";"]
+    delimiter = root.find(
+        ".//metadata-record[@class='capability']/attributes/"
+        "attribute[@name='field-delimiter']"
+    )
+    assert delimiter is not None and delimiter.text == '";"'
+    assert check_workbook(path) == []
+
+
+def _ids(tree: etree._ElementTree) -> list[str | None]:
+    root = tree.getroot()
+    ds = root.find("datasources/datasource")
+    assert ds is not None
+    values = [ds.get("name")]
+    values += [c.get("name") for c in ds.iter("named-connection")]
+    values += [o.get("id") for o in ds.iter("object")]
+    values += [s.get("uuid") for s in root.iter("simple-id")]
+    return values
+
+
+def test_two_builds_have_different_ids() -> None:
+    first = _ids(_build_workbook("a", "a.csv", ["x"], ["real"], ","))
+    second = _ids(_build_workbook("a", "a.csv", ["x"], ["real"], ","))
+
+    assert len(first) == 5
+    assert all(a != b for a, b in zip(first, second, strict=True))
+    assert len(set(first)) == len(first)
+
+
+def test_new_id_has_the_form_of_tableau_ids() -> None:
+    value = _new_id()
+
+    assert len(value) == 28
+    assert value.isascii() and value.isalnum() and value == value.lower()
+
+
+def test_tree_has_no_extract_and_no_thumbnails() -> None:
+    root = _build_workbook("a", "a.csv", ["x"], ["real"], ",").getroot()
+
+    assert root.find(".//extract") is None
+    assert root.find(".//thumbnails") is None
+    assert root.find(".//properties[@context='extract']") is None
+
+
+def test_package_holds_the_workbook_and_the_csv(tmp_path: Path) -> None:
+    data = "Größe\r\n1\r\n".encode()
+    path = _write_package(tmp_path / "sales.twbx", ["Größe"], ["real"], csv_data=data)
+
+    with zipfile.ZipFile(path) as archive:
+        assert archive.namelist() == ["sales.twb", "Data/sales.csv"]
+        assert archive.read("Data/sales.csv") == data

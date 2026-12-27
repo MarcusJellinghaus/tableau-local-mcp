@@ -1,12 +1,149 @@
 """Read a CSV file and build a new workbook package from it."""
 
+import copy
 import csv
 import io
 import re
+import secrets
+import string
+import zipfile
 from datetime import date
 from pathlib import Path
+from uuid import uuid4
 
+from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
+
+from tableau_local_mcp.formula_text import _escape_name
+from tableau_local_mcp.twb_writer import xml_parser
+
+# The sample workbook's structure without its extract and thumbnails. Version 18.1 with these
+# manifest entries and this source-build is the only combination known to open in Tableau.
+# The values that change per workbook are set by _build_workbook.
+_TEMPLATE = """<?xml version='1.0' encoding='utf-8' ?>
+
+<!-- build 20263.26.1214.1327                               -->
+<workbook original-version='18.1' source-build='2026.3.3 (20263.26.1214.1327)' source-platform='mac' version='18.1' xmlns:user='http://www.tableausoftware.com/xml/user'>
+  <document-format-change-manifest>
+    <AnimationOnByDefault />
+    <MarkAnimation />
+    <ObjectModelEncapsulateLegacy />
+    <ObjectModelExtractV2 />
+    <ObjectModelTableType />
+    <SchemaViewerObjectModel />
+    <SheetIdentifierTracking />
+    <VConnDownstreamExtractsWithWarnings />
+    <WindowsPersistSimpleIdentifiers />
+  </document-format-change-manifest>
+  <preferences>
+    <preference name='ui.encoding.shelf.height' value='24' />
+    <preference name='ui.shelf.height' value='26' />
+  </preferences>
+  <datasources>
+    <datasource inline='true' version='18.1'>
+      <connection class='federated'>
+        <named-connections>
+          <named-connection>
+            <connection class='textscan' directory='Data' password='' server='' />
+          </named-connection>
+        </named-connections>
+        <relation type='table'>
+          <columns character-set='UTF-8' header='yes' locale='en' />
+        </relation>
+        <metadata-records>
+          <metadata-record class='capability'>
+            <remote-name />
+            <remote-type>0</remote-type>
+            <parent-name />
+            <remote-alias />
+            <aggregation>Count</aggregation>
+            <contains-null>true</contains-null>
+            <attributes>
+              <attribute datatype='string' name='character-set'>&quot;UTF-8&quot;</attribute>
+              <attribute datatype='string' name='collation'>&quot;en_GB&quot;</attribute>
+              <attribute datatype='string' name='currency'>&quot;¤&quot;</attribute>
+              <attribute datatype='string' name='field-delimiter' />
+              <attribute datatype='string' name='header-row'>&quot;true&quot;</attribute>
+              <attribute datatype='string' name='locale'>&quot;en&quot;</attribute>
+              <attribute datatype='string' name='single-char'>&quot;&quot;</attribute>
+            </attributes>
+          </metadata-record>
+        </metadata-records>
+      </connection>
+      <aliases enabled='yes' />
+      <column datatype='table' role='measure' type='quantitative' />
+      <layout dim-ordering='alphabetic' measure-ordering='alphabetic' show-structure='true' />
+      <semantic-values>
+        <semantic-value key='[Country].[Name]' value='&quot;United States&quot;' />
+      </semantic-values>
+      <date-options start-of-week='monday' />
+      <object-graph>
+        <objects>
+          <object>
+            <properties context='' />
+          </object>
+        </objects>
+      </object-graph>
+    </datasource>
+  </datasources>
+  <worksheets>
+    <worksheet name='Sheet 1'>
+      <table>
+        <view>
+          <datasources />
+          <aggregation value='true' />
+        </view>
+        <style />
+        <panes>
+          <pane selection-relaxation-option='selection-relaxation-allow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Automatic' />
+          </pane>
+        </panes>
+        <rows />
+        <cols />
+      </table>
+      <simple-id />
+    </worksheet>
+  </worksheets>
+  <windows source-height='30'>
+    <window class='worksheet' maximized='true' name='Sheet 1'>
+      <cards>
+        <edge name='left'>
+          <strip size='160'>
+            <card type='pages' />
+            <card type='filters' />
+            <card type='marks' />
+            <card type='measures' />
+          </strip>
+        </edge>
+        <edge name='top'>
+          <strip size='2147483647'>
+            <card type='columns' />
+          </strip>
+          <strip size='2147483647'>
+            <card type='rows' />
+          </strip>
+          <strip size='31'>
+            <card type='title' />
+          </strip>
+        </edge>
+      </cards>
+      <simple-id />
+    </window>
+  </windows>
+</workbook>
+"""
+
+# Per datatype: the remote type and default aggregation of the sample's metadata records.
+_RECORD_VALUES = {
+    "date": ("133", "Year"),
+    "string": ("129", "Count"),
+    "real": ("5", "Sum"),
+}
+_ID_CHARACTERS = string.digits + string.ascii_lowercase
 
 _SEPARATORS = (",", ";", "\t", "|")
 # ASCII digits only, so values written with other digits stay text.
@@ -119,3 +256,117 @@ def _package_name(csv_path: str) -> str:
     stem = Path(csv_path).stem
     safe = "".join(c if c.isalnum() or c in " _-" else "_" for c in stem)
     return f"{safe}.csv"
+
+
+def _new_id() -> str:
+    """Return a random id of 28 digits and lower-case letters, the form of Tableau's ids."""
+    return "".join(secrets.choice(_ID_CHARACTERS) for _ in range(28))
+
+
+def _sub(parent: etree._Element, tag: str, text: str) -> None:
+    """Append a child element holding `text` to `parent`."""
+    etree.SubElement(parent, tag).text = text
+
+
+def _column_record(
+    parent: etree._Element,
+    name: str,
+    datatype: str,
+    ordinal: int,
+    package_name: str,
+    object_id: str,
+) -> None:
+    """Append the connection's metadata record of one CSV column to `parent`."""
+    remote_type, aggregation = _RECORD_VALUES[datatype]
+    record = etree.SubElement(parent, "metadata-record", {"class": "column"})
+    _sub(record, "remote-name", name)
+    _sub(record, "remote-type", remote_type)
+    _sub(record, "local-name", _escape_name(name))
+    _sub(record, "parent-name", f"[{package_name}]")
+    _sub(record, "remote-alias", name)
+    _sub(record, "ordinal", str(ordinal))
+    _sub(record, "local-type", datatype)
+    _sub(record, "aggregation", aggregation)
+    _sub(record, "contains-null", "true")
+    if datatype == "string":
+        etree.SubElement(record, "collation", {"flag": "0", "name": "LEN_RGB"})
+    _sub(record, "object-id", f"[{object_id}]")
+
+
+def _one(root: etree._Element, path: str) -> etree._Element:
+    """Return the template's element at `path`.
+
+    Raises:
+        ValueError: If the template has no such element.
+    """
+    found = root.find(path)
+    if found is None:
+        raise ValueError(f"The workbook template has no {path}")
+    return found
+
+
+def _build_workbook(
+    caption: str, package_name: str, header: list[str], types: list[str], separator: str
+) -> etree._ElementTree:
+    """Build the tree of a new workbook with one datasource on the packed CSV file.
+
+    Args:
+        caption: The datasource's caption.
+        package_name: The CSV file's name inside the package, under `Data/`.
+        header: The column names.
+        types: The datatype of each column: `date`, `real` or `string`.
+        separator: The CSV file's field separator.
+
+    Returns:
+        A new tree; nothing is written to disk.
+    """
+    tree = etree.parse(io.BytesIO(_TEMPLATE.encode("utf-8")), xml_parser())
+    root = tree.getroot()
+    ds_name, conn_name = f"federated.{_new_id()}", f"textscan.{_new_id()}"
+    object_id = f"{package_name}_{uuid4().hex.upper()}"
+    stem = package_name.removesuffix(".csv")
+    ds = _one(root, "datasources/datasource")
+    ds.set("caption", caption)
+    ds.set("name", ds_name)
+    named = _one(ds, "connection/named-connections/named-connection")
+    named.set("caption", caption)
+    named.set("name", conn_name)
+    _one(named, "connection").set("filename", package_name)
+    relation = _one(ds, "connection/relation")
+    relation.set("connection", conn_name)
+    relation.set("name", package_name)
+    relation.set("table", f"[{stem}#csv]")
+    columns = _one(relation, "columns")
+    columns.set("separator", separator)
+    records = _one(ds, "connection/metadata-records")
+    capability = _one(records, "metadata-record")
+    _one(capability, "parent-name").text = f"[{package_name}]"
+    _one(
+        capability, "attributes/attribute[@name='field-delimiter']"
+    ).text = f'"{separator}"'
+    table = _one(ds, "column")
+    table.set("caption", package_name)
+    table.set("name", f"[__tableau_internal_object_id__].[{object_id}]")
+    obj = _one(ds, "object-graph/objects/object")
+    obj.set("caption", package_name)
+    obj.set("id", object_id)
+    for simple_id in root.iter("simple-id"):
+        simple_id.set("uuid", "{" + str(uuid4()).upper() + "}")
+    for ordinal, (name, datatype) in enumerate(zip(header, types, strict=True)):
+        etree.SubElement(
+            columns,
+            "column",
+            {"datatype": datatype, "name": name, "ordinal": str(ordinal)},
+        )
+        _column_record(records, name, datatype, ordinal, package_name, object_id)
+    _one(obj, "properties").append(copy.deepcopy(relation))
+    return tree
+
+
+def _package_bytes(twb_name: str, twb: bytes, csv_entry: str, csv_data: bytes) -> bytes:
+    """Return the bytes of a `.twbx` holding the workbook first, then the CSV file."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr(twb_name, twb)
+        archive.writestr(csv_entry, csv_data)
+    return buffer.getvalue()
