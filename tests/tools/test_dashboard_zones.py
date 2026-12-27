@@ -71,7 +71,7 @@ def test_list_dashboards_counts_visual_zones_not_old_filter_zones(
 ) -> None:
     path = write_twb(_TWB)
     reply = run_tool(tableau_list_dashboards, ListDashboardsInput, filepath=str(path))
-    assert "- **D** (1200×900, 1 worksheet zones, 3 total zones)" in reply, reply
+    assert reply == "1 dashboards\nD 1200×900, 3 zones, 1 sheets", reply
 
 
 _ZONES_TWB = f"""<?xml version='1.0' encoding='utf-8'?>

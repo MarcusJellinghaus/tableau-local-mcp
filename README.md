@@ -46,7 +46,7 @@ This MCP Server provides an extensive set of 81 tools, plus `tableau_query_hyper
 - `tableau_read_workbook_structure`: Parse and display the full structure of a Tableau Workbook (.twb or .twbx) file.
 - `tableau_list_fields`: List a datasource's field names, grouped by role and data type, with a count per number format; `name` shows each matching field's internal name, role, type and format.
 - `tableau_list_worksheets`: One line per worksheet: name, hidden, mark type and the datasource caption (the internal name added where captions repeat).
-- `tableau_list_dashboards`: List all dashboards in a workbook with size and zone info.
+- `tableau_list_dashboards`: List the dashboards and stories, one line each: name, size, number of zones and of worksheet zones.
 - `tableau_analyze_visuals`: One readable line per worksheet (shelves, marks, encodings, filters) and per dashboard, plus the action count; with `worksheet_name`, that sheet's details with fields in short form and reference line ids; with `dashboard_name`, its zones with ids and positions.
 - `tableau_get_field_dependencies`: List every place a field, parameter or set is used, also through formulas; an unknown name is an error.
 - `tableau_list_tooltips`: One line with how many worksheets use the default tooltip, plus the names of those with a custom tooltip or no view; with `worksheet_name`, that sheet's tooltip text and Viz in Tooltip sheets.

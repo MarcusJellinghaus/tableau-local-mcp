@@ -9,7 +9,11 @@ from tableau_local_mcp.action_xml import (
     _rename_dashboard_refs,
 )
 from tableau_local_mcp.app import mcp
-from tableau_local_mcp.dashboard_layout_xml import _format_zone_block, _read_dashboard
+from tableau_local_mcp.dashboard_layout_xml import (
+    _format_dashboard_overview,
+    _format_zone_block,
+    _read_dashboard,
+)
 from tableau_local_mcp.dashboard_xml import (
     _add_viewpoint,
     _add_zone,
@@ -25,6 +29,7 @@ from tableau_local_mcp.dashboard_xml import (
 )
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.replies import _also, _count, _reply
+from tableau_local_mcp.reply_stop import _fit
 from tableau_local_mcp.sheet_refs import _remove_thumbnails, _rename_thumbnails
 from tableau_local_mcp.workbook_io import (
     _parse_workbook,
@@ -33,11 +38,7 @@ from tableau_local_mcp.workbook_io import (
 )
 from tableau_local_mcp.worksheet_xml import _apply_hidden_titles
 from tableau_local_mcp.xml_helpers import _check_sheet_name
-from tableau_local_mcp.xml_order import (
-    _WORKBOOK_ORDER,
-    _insert_in_order,
-    _zone_kind,
-)
+from tableau_local_mcp.xml_order import _WORKBOOK_ORDER, _insert_in_order
 
 
 class DashboardZoneInput(BaseModel):
@@ -565,32 +566,28 @@ class ListDashboardsInput(BaseModel):
 
 @mcp.tool(
     name="tableau_list_dashboards",
-    description="List all dashboards in a workbook with size and zone info.",
+    description=(
+        "List the dashboards and stories, one line each: name, size, number of zones"
+        " and of worksheet zones."
+    ),
 )
 async def tableau_list_dashboards(params: ListDashboardsInput) -> str:
-    """List the workbook's dashboards with size and zone counts.
+    """List the dashboards and stories with their size and zone counts.
+
+    Only the direct children of ``<dashboards>`` are listed: a story holds nested
+    copies.
 
     Returns:
-        Markdown list of dashboards, or a message that there are none.
+        A count line, then one line per dashboard, ending in ``N of M shown`` when
+        the stopping point is reached.
     """
-    tree = _parse_workbook(params.filepath)
-    root = tree.getroot()
+    root = _parse_workbook(params.filepath).getroot()
 
-    dashboards = root.findall(".//dashboard")
+    dashboards = root.findall("./dashboards/dashboard")
     if not dashboards:
         return "No dashboards found."
 
-    lines = [f"**Dashboards ({len(dashboards)}):**\n"]
-    for db in dashboards:
-        name = db.get("name", "?")
-        size = db.find("size")
-        w = size.get("maxwidth", "?") if size is not None else "?"
-        h = size.get("maxheight", "?") if size is not None else "?"
-        own_zones = db.find("zones")
-        zones = list(own_zones.iter("zone")) if own_zones is not None else []
-        ws_zones = [z for z in zones if _zone_kind(z) == "worksheet"]
-        lines.append(
-            f"- **{name}** ({w}×{h}, {len(ws_zones)} worksheet zones, {len(zones)} total zones)"
-        )
-
-    return "\n".join(lines)
+    return _fit(
+        [_format_dashboard_overview(_read_dashboard(root, db)) for db in dashboards],
+        head=f"{len(dashboards)} dashboards",
+    )

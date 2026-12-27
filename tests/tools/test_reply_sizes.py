@@ -16,6 +16,7 @@ from tableau_local_mcp.models_common import DatasourceSelector
 from tableau_local_mcp.tools import (
     analysis_visuals,
     calc_fields,
+    dashboards,
     filters,
     parameters,
     sets,
@@ -75,6 +76,12 @@ BUDGETS: dict[str, tuple[Tool, type[BaseModel], dict[str, Any], int]] = {
         worksheets_manage.ListWorksheetsInput,
         {},
         300,
+    ),
+    "tableau_list_dashboards": (
+        dashboards.tableau_list_dashboards,
+        dashboards.ListDashboardsInput,
+        {},
+        22,
     ),
 }
 

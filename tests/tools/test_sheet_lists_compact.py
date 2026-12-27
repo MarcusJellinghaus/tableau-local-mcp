@@ -4,6 +4,10 @@ import re
 from collections.abc import Callable
 from pathlib import Path
 
+from tableau_local_mcp.tools.dashboards import (
+    ListDashboardsInput,
+    tableau_list_dashboards,
+)
 from tableau_local_mcp.tools.worksheets_manage import (
     ListWorksheetsInput,
     tableau_list_worksheets,
@@ -113,3 +117,55 @@ def test_many_sheets_stop_after_a_complete_line_without_a_hint(
     assert re.fullmatch(r"\d+ of 1000 shown", lines[-1]), lines[-1]
     shown = int(lines[-1].split()[0])
     assert lines[1:-1] == [f"{name}: Bar, Sales" for name in names[:shown]]
+
+
+def _dashboard(name: str, sheets: int = 1) -> str:
+    zones = "".join(
+        f"<zone h='100' id='{i + 3}' name='Sheet 1' w='100' x='0' y='0' />"
+        for i in range(sheets)
+    )
+    return (
+        f"<dashboard name='{name}'><size maxheight='800' maxwidth='1300'"
+        " minheight='800' minwidth='1300' /><zones><zone h='100000' id='2'"
+        f" type-v2='layout-basic' w='100000' x='0' y='0'>{zones}</zone></zones>"
+        "</dashboard>"
+    )
+
+
+def _dashboards(run_tool: Callable[..., str], path: Path) -> str:
+    return run_tool(tableau_list_dashboards, ListDashboardsInput, filepath=str(path))
+
+
+def test_every_dashboard_and_story_is_a_line_without_nested_copies(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    story = (
+        "<dashboard name='Story 1' type='storyboard'><zones><zone id='1'>"
+        "<flipboard><story-points><story-point captured-sheet='Overview' id='1'>"
+        f"{_dashboard('Story Copy')}"
+        "</story-point></story-points></flipboard></zone></zones></dashboard>"
+    )
+    twb = _workbook(_sheet("Sheet 1"), story=_dashboard("Overview", 2) + story)
+
+    reply = _dashboards(run_tool, write_twb(twb))
+
+    assert reply.splitlines() == [
+        "2 dashboards",
+        "Overview 1300×800, 3 zones, 2 sheets",
+        "Story 1 (story) automatic, 1 zones, 0 sheets",
+    ], reply
+
+
+def test_many_dashboards_stop_after_a_complete_line_without_a_hint(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    names = [f"Dashboard {i:04d}" for i in range(1_000)]
+    twb = _workbook(_sheet("Sheet 1"), story="".join(_dashboard(n) for n in names))
+
+    reply = _dashboards(run_tool, write_twb(twb))
+
+    lines = reply.splitlines()
+    assert lines[0] == "1000 dashboards", lines[0]
+    assert re.fullmatch(r"\d+ of 1000 shown", lines[-1]), lines[-1]
+    shown = int(lines[-1].split()[0])
+    assert lines[1:-1] == [f"{n} 1300×800, 2 zones, 1 sheets" for n in names[:shown]]

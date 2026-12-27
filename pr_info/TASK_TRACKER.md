@@ -103,9 +103,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 14: `tableau_list_dashboards`: the overview line from #99 — [step_14.md](./steps/step_14.md)
 
-- [ ] Implementation (tests + production code)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (tests + production code)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 15: `tableau_list_actions`: one line per action — [step_15.md](./steps/step_15.md)
 
