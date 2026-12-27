@@ -74,6 +74,25 @@ def _shown_value(attr: str, value: str) -> str:
     return _safe_path(value) if attr in _PATH_ATTRS else value
 
 
+def _shown_link(link: str) -> str:
+    """Return what a description may show of a web zone, image zone or URL action link.
+
+    A link that can hold a secret, a secret or user key in its query or an ``@``
+    anywhere, is hidden. An http(s) link is shown in full, so a design change such as
+    ``?region=<Region>`` stays visible; any other link is a path and goes through
+    ``_safe_path``.
+
+    Returns:
+        "" for a link that may hold a secret; the http(s) link unchanged; else the
+        path as ``_safe_path`` shows it.
+    """
+    if "@" in link or _SECRET_KEY.search(link.partition("?")[2]):
+        return ""
+    if re.match(r"https?://", link, re.IGNORECASE):
+        return link
+    return _safe_path(link)
+
+
 def _connection_label(named: etree._Element) -> str:
     """Return how a reply may name a <named-connection>: its caption, else its name.
 

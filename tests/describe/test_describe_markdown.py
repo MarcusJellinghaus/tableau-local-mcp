@@ -40,6 +40,12 @@ Saved by Tableau 2026.3.3, file format 18.1
 - Order Date: dimension, date
 - Product: dimension, string
 - Region: dimension, string
+
+## Worksheet Sheet 1
+- rows: Product
+- marks: Automatic
+- label: Measure Values (row count, SUM(Amount))
+- tooltip: default
 """
 
 
@@ -105,7 +111,7 @@ def test_order_by_name_and_repeated_captions() -> None:
     )
     text = _markdown(xml)
 
-    headings = [line for line in text.splitlines() if line.startswith("## ")]
+    headings = [line for line in text.splitlines() if line.startswith("## Data")]
     assert headings == [
         "## Datasource alpha",
         "## Datasource demo (federated.000)",
@@ -120,7 +126,8 @@ def test_order_by_name_and_repeated_captions() -> None:
         "- Region: dimension, string",
         "- Zeta: calculated measure, real",
     ]
-    assert own.split("### Calculated fields\n")[1].splitlines() == [
+    calcs = own.split("### Calculated fields\n")[1].split("\n\n")[0]
+    assert calcs.splitlines() == [
         "#### Amount [Calculation_1]",
         "- real",
         "```",
@@ -260,11 +267,12 @@ def test_sets_bins_and_parameters() -> None:
         "  - West",
         "- Top Regions: top 10 of Region by SUM([Net Amount])",
     ]
-    assert text.endswith(
+    assert (
         "\n\n## Parameters\n"
         '- Level: string, value "Low", list\n'
         "  - Low\n"
         "  - High\n"
         "- Target: real, value 10, range 0 to 100, step 5\n"
-    )
+        "\n## Worksheet Sheet 1\n"
+    ) in text
     assert "Calculation_1" not in text

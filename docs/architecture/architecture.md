@@ -97,12 +97,13 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   calculated fields, parameters, sets and custom SQL into dataclasses, and names connections
   (`_connection_text`) and datasources (`_datasource_names`). `describe/markdown.py` writes the
   command's Markdown (`_describe_markdown`): one item per line, never cut, in file order where
-  the order is part of the design, else by name. `describe/command.py` is the command; it
-  reads the file with `workbook_io._read_twb_bytes` and `twb_writer.xml_parser`, as the server
-  does, and writes UTF-8 with LF line ends. Its modules import each other
-  freely; it sits between `tools` and the core modules and imports neither `app`,
-  `extract_values` nor `hyper_engine`, so the command starts without the MCP app and never
-  loads the Hyper API
+  the order is part of the design, else by name; `describe/markdown_sheets.py` writes its
+  worksheet, dashboard and action sections, fields by caption and zones without ids.
+  `describe/command.py` is the command; it reads the file with `workbook_io._read_twb_bytes`
+  and `twb_writer.xml_parser`, as the server does, and writes UTF-8 with LF line ends. Its
+  modules import each other freely; it sits between `tools` and the core modules and imports
+  neither `app`, `extract_values` nor `hyper_engine`, so the command starts without the MCP
+  app and never loads the Hyper API
 - `field_refs.py`: field references given as tool input: `_split_field_input` (the whole text
   as a field of the sheet's datasource first, else the first name of a chain as a datasource;
   an unknown one raises), `_resolve_any_field` (lookup in the datasource the input names, for

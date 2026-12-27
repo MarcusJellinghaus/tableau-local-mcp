@@ -6,8 +6,7 @@ real changes.
 """
 
 from collections import Counter
-from collections.abc import Callable, Iterable
-from typing import TypeVar
+from collections.abc import Callable
 
 from lxml import etree
 
@@ -25,25 +24,21 @@ from tableau_local_mcp.describe.datasources import (
     _read_parameters,
     _read_sets,
 )
+from tableau_local_mcp.describe.markdown_sheets import (
+    Instances,
+    T,
+    _actions_section,
+    _dashboard_section,
+    _datasource_filter_lines,
+    _sorted_by_name,
+    _unquoted,
+    _worksheet_section,
+)
+from tableau_local_mcp.field_reading import _instance_columns
 from tableau_local_mcp.formula_fields import _shown_formula
 from tableau_local_mcp.formula_text import _unbracket
 
 _PARAMETERS = "Parameters"
-
-T = TypeVar("T")
-
-
-def _sorted_by_name(
-    items: Iterable[T], name: Callable[[T], str], internal: Callable[[T], str]
-) -> list[T]:
-    """Sort items by name ignoring case, equal names by internal name.
-
-    Returns:
-        The items in that order; names that differ only in case keep a fixed order.
-    """
-    return sorted(
-        items, key=lambda item: (name(item).casefold(), name(item), internal(item))
-    )
 
 
 def _labels(
@@ -157,8 +152,10 @@ def _custom_sql_lines(ds: etree._Element) -> list[str]:
     return lines
 
 
-def _datasource_section(root: etree._Element, ds: etree._Element) -> list[str]:
-    """Write one datasource: connections, extract, fields, calculations, sets, SQL.
+def _datasource_section(
+    root: etree._Element, ds: etree._Element, instances: Instances
+) -> list[str]:
+    """Write one datasource: connections, extract, fields, calculations, sets, filters, SQL.
 
     Returns:
         The lines of the datasource, starting with a blank line and its heading.
@@ -179,19 +176,9 @@ def _datasource_section(root: etree._Element, ds: etree._Element) -> list[str]:
     calc_lines = [line for calc in calcs for line in _calc_lines(root, ds, calc)]
     lines += _section("### Calculated fields", calc_lines)
     lines += _section("### Sets", _set_lines(root, ds))
+    lines += _section("### Filters", _datasource_filter_lines(root, ds, instances))
     lines += _section("### Custom SQL", _custom_sql_lines(ds))
     return lines
-
-
-def _unquoted(value: str) -> str:
-    """Return a list value without the double quotes of a string value.
-
-    Returns:
-        The value without one outer pair of ``"``; other values unchanged.
-    """
-    if len(value) >= 2 and value[0] == value[-1] == '"':
-        return value[1:-1]
-    return value
 
 
 def _parameter_lines(param: ParameterInfo, label: str) -> list[str]:
@@ -236,6 +223,15 @@ def _parameters_section(root: etree._Element) -> list[str]:
     return _section("## Parameters", lines)
 
 
+def _name(elem: etree._Element) -> str:
+    """Return the name of a sheet or dashboard.
+
+    Returns:
+        Its ``name`` attribute, "" without one.
+    """
+    return elem.get("name", "")
+
+
 def _describe_markdown(root: etree._Element, title: str) -> str:
     """Describe the workbook as Markdown.
 
@@ -260,9 +256,17 @@ def _describe_markdown(root: etree._Element, title: str) -> str:
         for ds in root.findall("./datasources/datasource")
         if ds.get("name") != _PARAMETERS
     ]
+    instances = _instance_columns(root)
     for ds in _sorted_by_name(
         own, lambda d: names.get(d.get("name", ""), ""), lambda d: d.get("name", "")
     ):
-        lines += _datasource_section(root, ds)
+        lines += _datasource_section(root, ds, instances)
     lines += _parameters_section(root)
+    # Direct children only: a story holds nested copies of sheets and dashboards.
+    labels = names if len(own) > 1 else {}
+    for ws in _sorted_by_name(root.findall("./worksheets/worksheet"), _name, _name):
+        lines += _worksheet_section(root, ws, instances, labels)
+    for db in _sorted_by_name(root.findall("./dashboards/dashboard"), _name, _name):
+        lines += _dashboard_section(root, db, instances)
+    lines += _actions_section(root, instances)
     return "\n".join(lines) + "\n"
