@@ -36,7 +36,7 @@ def test_pair_leaves_no_findings(case: Case, refused: bool, tmp_path: Path) -> N
 Imports: `ToolFailure` from `mcp_coder_utils.tool_wrapper`; `Case`, `run_call`, `start_case`
 from `schema_cases.schema_case`; `_FILTER_ACTION`, `_SHEET_2_ON_DASH` from
 `schema_cases.cases_dashboards`; `check_root` from `tableau_local_mcp.checks.run`; `state`;
-`_check_path`; the tool modules `actions, calc_fields, dashboard_layout, dashboards, encodings,
+`_check_path`; the tool modules `calc_fields, dashboard_layout, dashboards, encodings,
 filters_worksheet, parameters, sets, worksheets_create, worksheets_manage`.
 
 ## The pairs
