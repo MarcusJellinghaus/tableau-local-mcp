@@ -5,7 +5,7 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
-from tableau_local_mcp.datasource_info import _real_connections
+from tableau_local_mcp.datasource_info import _connection_label, _real_connections
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.reply_stop import _fit
 from tableau_local_mcp.workbook_io import _parse_workbook
@@ -32,7 +32,7 @@ def _datasource_section(ds: etree._Element, show_initial_sql: bool) -> list[str]
         The lines; [] when the datasource has no Custom SQL and no Initial SQL.
     """
     labels = {
-        nc.get("name", ""): nc.get("caption") or nc.get("name", "")
+        nc.get("name", ""): _connection_label(nc)
         for nc in ds.findall("connection/named-connections/named-connection")
     }
     conns = _real_connections(ds)

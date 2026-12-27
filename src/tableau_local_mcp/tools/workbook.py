@@ -11,6 +11,7 @@ from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.datasource_info import (
     ConnectionInfo,
     DatasourceInfo,
+    _connection_label,
     _read_datasource,
     _real_connections,
     _shown_value,
@@ -310,9 +311,7 @@ def _target_connection(ds: etree._Element) -> etree._Element:
     real = _real_connections(ds)
     if len(real) > 1:
         named = [r.getparent() for r in real]
-        labels = ", ".join(
-            n.get("caption") or n.get("name", "?") for n in named if n is not None
-        )
+        labels = ", ".join(_connection_label(n) or "?" for n in named if n is not None)
         raise ToolFailure(
             f"Datasource '{ds_caption}' has several connections: {labels}. "
             "Only a datasource with one connection can be modified."
@@ -379,8 +378,8 @@ async def tableau_modify_connection(params: ModifyConnectionInput) -> str:
 def _connection_change(attr: str, raw_old: str | None, value: str) -> str:
     """Describe the change of one connection attribute as a reply may show it.
 
-    Values reach the reply only through ``_shown_value``. The user name, and a path
-    that cuts to nothing, are only named.
+    Values reach the reply only through ``_shown_value``. The user name, a value with
+    an embedded secret, and a path that cuts to nothing are only named.
 
     Returns:
         ``"<attr> '<old>' → '<new>'"``, with ``(not set)`` for a missing or empty

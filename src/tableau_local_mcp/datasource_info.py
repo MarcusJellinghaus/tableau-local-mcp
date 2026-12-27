@@ -1,7 +1,8 @@
 """Read what a datasource gets its data from, without secrets or user folders.
 
 Which connection values a reply may show is decided here only: user names are never
-shown, and of an absolute path only the file name.
+shown, nor a value that embeds a password, user name or access token (hidden when in
+doubt); of an absolute path only the file name.
 """
 
 import re
@@ -14,6 +15,17 @@ _ABSOLUTE = re.compile(r"[A-Za-z]:|[/\\]")
 # The only list of connection attributes that may hold a path.
 _PATH_ATTRS = frozenset({"server", "dbname", "filename"})
 _HIDDEN_ATTRS = frozenset({"username"})
+# A secret or user key followed by "=": hides the whole value. A secret key also counts
+# at the end of a longer key ("ClientSecret", "AccessToken"); the short user keys and
+# "sig" only as a whole key, so "design=2.csv" and "guid=1.csv" stay shown.
+_SECRET_KEY = re.compile(
+    r"(?:password|passwd|pwd|token|secret|apikey|accountkey"
+    r"|(?<![a-z0-9])(?:user(?: ?name| ?id|_id)?|uid|sig))\s*=",
+    re.IGNORECASE,
+)
+# Hidden on "@" only with a ":" before it (outside a drive path); all others on any "@".
+_AT_NEEDS_COLON = frozenset({"filename", "caption"})
+_DRIVE_PATH = re.compile(r"[A-Za-z]:[/\\]")
 
 
 def _safe_path(value: str) -> str:
@@ -34,13 +46,42 @@ def _safe_path(value: str) -> str:
 def _shown_value(attr: str, value: str) -> str:
     """Return what a reply may show of one connection attribute value.
 
+    The checks run on the complete raw value, before the folder cut. A value that may
+    embed a password, user name or token is hidden when in doubt: a secret or user key
+    followed by "=", a URL with both a query and an "@", or an "@" outside a URL. A
+    file name or caption is hidden on an "@" only with a ":" before it, and not in a
+    drive path, so "report@2024.csv" stays shown. Of any other URL the query and
+    everything up to the last "@" are dropped.
+
     Returns:
-        "" for a hidden attribute (the user name) or a path that cuts to nothing; the
-        safe path for a path attribute; else the value unchanged.
+        "" for a hidden attribute (the user name), a value that may embed a secret or
+        a path that cuts to nothing; the safe path for a path attribute; else the
+        value unchanged.
     """
-    if attr in _HIDDEN_ATTRS:
+    if attr in _HIDDEN_ATTRS or _SECRET_KEY.search(value):
+        return ""
+    if "://" in value:
+        if "?" in value and "@" in value:
+            return ""
+        rest = value.split("?")[0].rsplit("@", 1)[-1]
+        return re.split(r"[/\\]", rest)[-1] if attr in _PATH_ATTRS else rest
+    before_at, at, _ = value.rpartition("@")
+    if at and (
+        attr not in _AT_NEEDS_COLON
+        or (":" in before_at and not _DRIVE_PATH.match(value))
+    ):
         return ""
     return _safe_path(value) if attr in _PATH_ATTRS else value
+
+
+def _connection_label(named: etree._Element) -> str:
+    """Return how a reply may name a <named-connection>: its caption, else its name.
+
+    Returns:
+        The caption as _shown_value shows it; the name when that is ""; "" when there
+        is neither.
+    """
+    return _shown_value("caption", named.get("caption", "")) or named.get("name", "")
 
 
 def _real_connections(ds: etree._Element) -> list[etree._Element]:
@@ -114,7 +155,7 @@ def _read_datasource(ds: etree._Element) -> DatasourceInfo:
         of its own columns that hold a calculation.
     """
     repo = ds.find("repository-location")
-    site = repo.get("site", "") if repo is not None else ""
+    site = _shown_value("site", repo.get("site", "")) if repo is not None else ""
     connections = tuple(
         ConnectionInfo(
             _shown_attr(conn, "class"),

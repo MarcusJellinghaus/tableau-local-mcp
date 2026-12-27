@@ -2,8 +2,9 @@
 
 `/implementation_review` checks changes against this file.
 
-An MCP server (stdio) that lets an AI assistant read, modify and query Tableau workbooks on the local
-disk.
+An MCP server (stdio). Design and improve Tableau dashboards in local workbook files, the way a
+person does in Tableau. Look at data only as far as the design needs it. What belongs in it:
+[Scope](../scope.md).
 
 The server has 81 tools, plus `tableau_query_hyper` with `--allow-sql-queries`. All of them live in
 `src/tableau_local_mcp/tools/<topic>.py`, one module per topic, each with its input models and the
@@ -73,8 +74,8 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   (`_insert_in_ds_order`)
 - `xml_order.py`: Tableau's child element order of a datasource, workbook, `<actions>` and
   dashboard, the tags before a filter or sort in a `<view>` (`_VIEW_PRECEDING`, `_SORT_TAGS`), the
-  insert helpers `_insert_in_order`, `_insert_in_ds_order` and `_insert_after_last`, and the
-  dashboard zone kinds (`_zone_kind`)
+  insert helpers `_insert_in_order`, `_insert_in_ds_order` and `_insert_after_last`, the manifest
+  helpers `_manifest_has` and `_add_manifest_entry`, and the dashboard zone kinds (`_zone_kind`)
 - `dashboard_xml.py`: dashboard lookups and zone, size, title and filter helpers, and the range
   checks for sizes and zones
 - `dashboard_layout_xml.py`: the zone reader and formatter: a dashboard's zones with ids, kinds,
@@ -156,8 +157,9 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   reply line names the folders and hierarchies the field was removed from
 - `models_common.py`: input models and path types shared by several tools
 - `datasource_info.py`: what a datasource reads from: its real connections, and which connection
-  values a reply may show (user name hidden, paths cut to the file name); extract state; number
-  of calculated fields
+  values a reply may show (user name hidden, as is any value or named-connection caption with an
+  embedded password, user name or token; paths cut to the file name); extract state; number of
+  calculated fields
 - `sheet_refs.py`: the preview images in `<thumbnails>` that renaming and removing a worksheet
   or dashboard update
 - `replies.py`: the reply of a changing tool: `_reply` (head sentence and notes on one line),
@@ -287,6 +289,9 @@ the free text of the docstring.
 - Children of a datasource, workbook, dashboard, a worksheet's `<table>` (`_TABLE_ORDER`) or
   `<pane>` (`_PANE_ORDER`) follow Tableau's element order: insert through `_insert_in_order`.
 - Filters and sorts in a worksheet's `<view>` go in through `_insert_after_last(view, elem, _VIEW_PRECEDING)`.
+- A feature entry in the workbook's `<document-format-change-manifest>` goes in through
+  `_add_manifest_entry`: once, in alphabetical order, and not at all when the manifest has
+  `<ManifestByVersion />`.
 - Logging: `--log-level` (DEBUG, INFO, WARNING, ERROR, CRITICAL; default INFO) and `--log-file`.
   Without `--log-file` the log is plain text on stderr; with it, JSON lines go to the file only.
 - Tool parameters are never logged: no `log_function_call` on the tools. Known limit: the `mcp`

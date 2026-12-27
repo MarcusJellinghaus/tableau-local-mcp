@@ -163,6 +163,44 @@ def _insert_in_ds_order(ds: etree._Element, tag: str) -> etree._Element:
     return _insert_in_order(ds, tag, _DS_ELEMENT_ORDER)
 
 
+_MANIFEST = "document-format-change-manifest"
+
+
+def _manifest_has(root: etree._Element, name: str) -> bool:
+    """Tell whether the workbook's manifest declares the feature ``name``.
+
+    Only the manifest that is a direct child of the root counts, and only the plain
+    name, not a prefixed ``_.fcp.`` form. ``<ManifestByVersion />`` declares every
+    feature.
+
+    Returns:
+        True if the manifest has ``<name />`` or ``<ManifestByVersion />``.
+    """
+    manifest = root.find(_MANIFEST)
+    return manifest is not None and any(
+        child.tag in (name, "ManifestByVersion") for child in manifest
+    )
+
+
+def _add_manifest_entry(root: etree._Element, name: str) -> None:
+    """Add ``<name />`` to the workbook's manifest, once, in alphabetical position.
+
+    A workbook without a manifest gets one at its place in ``_WORKBOOK_ORDER``.
+    Nothing changes when ``_manifest_has`` is already true.
+    """
+    if _manifest_has(root, name):
+        return
+    manifest = root.find(_MANIFEST)
+    if manifest is None:
+        manifest = _insert_in_order(root, _MANIFEST, _WORKBOOK_ORDER)
+    later = [
+        i
+        for i, child in enumerate(manifest)
+        if isinstance(child.tag, str) and child.tag > name
+    ]
+    manifest.insert(later[0] if later else len(manifest), etree.Element(name))
+
+
 # Tags of all sort elements in a worksheet's <view>
 _SORT_TAGS: tuple[str, ...] = (
     "computed-sort",
