@@ -172,6 +172,7 @@
   "remove_annotation-one": "Removed 1 annotation from 'Sheet 1'.",
   "remove_annotation-only": "Removed 1 annotation from 'Sheet 1'.",
   "remove_calculated_field-profit_ratio": "Removed calculated field 'Profit Ratio'.",
+  "remove_calculated_field-with_entries": "Removed calculated field 'Spare'. Also removed from folder 'Extra'.",
   "remove_dashboard-last": "Removed dashboard 'Dash'. Also removed: window.",
   "remove_dashboard-reply": "Removed dashboard 'Dash'. Also removed: window, 1 action.",
   "remove_dashboard-with_action": "Removed dashboard 'Dash'. Also removed: window, 1 action.",

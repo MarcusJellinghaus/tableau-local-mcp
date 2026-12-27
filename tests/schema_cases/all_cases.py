@@ -7,6 +7,7 @@ from schema_cases import (
     cases_filters,
     cases_look,
     cases_marks,
+    cases_removal,
     cases_worksheets,
 )
 
@@ -18,4 +19,5 @@ CASES = [
     *cases_datasource.CASES,
     *cases_filters.CASES,
     *cases_dashboards.CASES,
+    *cases_removal.CASES,
 ]
