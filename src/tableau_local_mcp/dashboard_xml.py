@@ -328,31 +328,6 @@ def _remove_layout_title(parent: etree._Element) -> None:
         parent.remove(lo)
 
 
-def _add_viewpoint(root: etree._Element, dashboard_name: str, sheet: str) -> None:
-    """Add ``<viewpoint name=sheet>`` to the dashboard's window, once.
-
-    A dashboard without a window gets nothing; ``<viewpoints>`` is created as the
-    window's first child when missing, as the schema orders it.
-    """
-    win = next(
-        (
-            w
-            for w in root.findall("./windows/window")
-            if w.get("class") == "dashboard" and w.get("name") == dashboard_name
-        ),
-        None,
-    )
-    if win is None:
-        return
-    vps = win.find("viewpoints")
-    if vps is None:
-        vps = etree.Element("viewpoints")
-        win.insert(0, vps)
-    if any(vp.get("name") == sheet for vp in vps.findall("viewpoint")):
-        return
-    etree.SubElement(vps, "viewpoint", name=sheet)
-
-
 def _quick_filter_param(
     root: etree._Element, ws: etree._Element, field_name: str
 ) -> str:

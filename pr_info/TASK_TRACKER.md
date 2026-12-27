@@ -31,9 +31,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 2: XML writers and dashboard fits in `dashboard_sizing.py`; `_add_viewpoint` and the zoom writer move there — [step_2.md](./steps/step_2.md)
 
-- [ ] Implementation (tests + production code)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (tests + production code)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 3: Replies and the workbook description show `even` and `fixed 200px` — [step_3.md](./steps/step_3.md)
 

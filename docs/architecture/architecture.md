@@ -164,7 +164,11 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   planner deciding per container between `distribute-evenly`, fixed pixels and the child that
   fills the rest with its fit (`_plan`, `_free_runs`), the pixel size computed values refer to
   (`_reference_size`) and the children's `x/y/w/h` shares of the whole dashboard
-  (`_child_boxes`)
+  (`_child_boxes`); the writers setting and clearing `layout-strategy-id`, `is-fixed` and
+  `fixed-size` (`_write_sizes`) and moving a zone with its descendants (`_move_zone`); the
+  sheets a zone shows (`_sheets_in`); the fits: a sheet's viewpoint on a dashboard
+  (`_add_viewpoint`), its `<zoom>` (`_write_zoom`, also used for worksheet windows) and the
+  fits a layout needs, merged with the sheet's own (`_apply_fits`)
 - `dashboard_layout_xml.py`: the zone reader and formatter: a dashboard's zones with ids, kinds,
   names and positions, as zone lines for the dashboard and analysis tools
 - `action_xml.py`: building workbook actions and reading what they refer to

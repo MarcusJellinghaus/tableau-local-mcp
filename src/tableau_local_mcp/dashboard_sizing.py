@@ -15,6 +15,8 @@ from typing import Any
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
+from tableau_local_mcp.xml_order import _zone_kind
+
 _TEXT_LIKE = ("text", "title", "filter")
 _CONTENT_PX = 50  # nominal height of a content child, only for its w/h share
 _FALLBACK = (1200, 900)  # reference size when the dashboard gives none
@@ -331,3 +333,209 @@ def _child_boxes(
         pos, size = edges[i], max(1, edges[i + 1] - edges[i])
         boxes.append((pos, y, size, h) if direction == "horz" else (x, pos, w, size))
     return boxes
+
+
+_TRUE = ("true", "1")
+_EVEN = "distribute-evenly"
+
+
+def _is_hidden(zone: etree._Element) -> bool:
+    return zone.get("hidden") in _TRUE or zone.get("hidden-by-user") in _TRUE
+
+
+def _drop(zone: etree._Element, *keys: str) -> None:
+    for key in keys:
+        if key in zone.attrib:
+            del zone.attrib[key]
+
+
+def _clear_fixed(zone: etree._Element) -> None:
+    _drop(zone, "is-fixed", "fixed-size")
+
+
+def _write_sizes(
+    container: etree._Element, plan: Plan, children: list[etree._Element]
+) -> None:
+    """Write a plan's sizes: ``distribute-evenly`` on the container or fixed pixels.
+
+    Attributes the plan doesn't call for are removed, so an earlier state never
+    stays behind. Hidden children are left as they are.
+    """
+    if plan.even:
+        container.set("layout-strategy-id", _EVEN)
+    else:
+        _drop(container, "layout-strategy-id")
+    for child, fixed in zip(children, plan.fixed, strict=True):
+        if _is_hidden(child):
+            continue
+        if plan.even or fixed is None:
+            _clear_fixed(child)
+        else:
+            child.set("is-fixed", "true")
+            child.set("fixed-size", str(fixed))
+
+
+def _digits(zone: etree._Element) -> tuple[int, int, int, int] | None:
+    values = [zone.get(k, "") for k in ("x", "y", "w", "h")]
+    if not all(v.isdigit() for v in values):
+        return None
+    x, y, w, h = (int(v) for v in values)
+    return x, y, w, h
+
+
+def _scale(value: int, old_start: int, old_len: int, start: int, length: int) -> int:
+    if old_len <= 0:
+        return start
+    return start + round((value - old_start) * length / old_len)
+
+
+def _move_zone(zone: etree._Element, box: tuple[int, int, int, int]) -> None:
+    """Give a zone a new ``x/y/w/h`` and scale its descendants along with it.
+
+    Each descendant's digit ``x/y/w/h`` is mapped linearly from the zone's old box
+    to the new one; values that aren't digits stay as they are.
+    """
+    old = _digits(zone)
+    x, y, w, h = box
+    if old is not None:
+        ox, oy, ow, oh = old
+        for inner in zone.iterdescendants("zone"):
+            values = {k: inner.get(k, "") for k in ("x", "y", "w", "h")}
+            if values["x"].isdigit():
+                inner.set("x", str(_scale(int(values["x"]), ox, ow, x, w)))
+            if values["y"].isdigit():
+                inner.set("y", str(_scale(int(values["y"]), oy, oh, y, h)))
+            if values["w"].isdigit():
+                inner.set("w", str(_scale(int(values["w"]), 0, ow, 0, w)))
+            if values["h"].isdigit():
+                inner.set("h", str(_scale(int(values["h"]), 0, oh, 0, h)))
+    for key, value in zip(("x", "y", "w", "h"), box, strict=True):
+        zone.set(key, str(value))
+
+
+def _sheets_in(zone: etree._Element) -> list[str]:
+    """List the worksheets a zone shows, itself included.
+
+    Filter cards and legends carry their sheet's name too; only zones of kind
+    ``worksheet`` count.
+
+    Returns:
+        Each sheet name once, in document order.
+    """
+    names: list[str] = []
+    for inner in zone.iter("zone"):
+        name = inner.get("name")
+        if name and _zone_kind(inner) == "worksheet" and name not in names:
+            names.append(name)
+    return names
+
+
+def _add_viewpoint(
+    root: etree._Element, dashboard_name: str, sheet: str
+) -> etree._Element | None:
+    """Add ``<viewpoint name=sheet>`` to the dashboard's window, once.
+
+    ``<viewpoints>`` is created as the window's first child when missing, as the
+    schema orders it.
+
+    Returns:
+        The sheet's viewpoint, existing or new; None when the dashboard has no window.
+    """
+    win = next(
+        (
+            w
+            for w in root.findall("./windows/window")
+            if w.get("class") == "dashboard" and w.get("name") == dashboard_name
+        ),
+        None,
+    )
+    if win is None:
+        return None
+    vps = win.find("viewpoints")
+    if vps is None:
+        vps = etree.Element("viewpoints")
+        win.insert(0, vps)
+    for vp in vps.findall("viewpoint"):
+        if vp.get("name") == sheet:
+            return vp
+    return etree.SubElement(vps, "viewpoint", name=sheet)
+
+
+def _write_zoom(vp: etree._Element, zoom_type: str | None) -> bool:
+    """Write ``<zoom type=…/>`` in a viewpoint, or remove it for ``None``.
+
+    A new ``<zoom>`` goes after an optional ``<current-page>``, else first.
+
+    Returns:
+        Whether the viewpoint changed.
+    """
+    zoom = vp.find("zoom")
+    if zoom_type is None:
+        if zoom is None:
+            return False
+        vp.remove(zoom)
+        return True
+    if zoom is None:
+        zoom = etree.Element("zoom")
+        page = vp.find("current-page")
+        if page is not None:
+            page.addnext(zoom)
+        else:
+            vp.insert(0, zoom)
+    elif zoom.get("type") == zoom_type:
+        return False
+    zoom.set("type", zoom_type)
+    return True
+
+
+_COVERS: dict[str | None, frozenset[str]] = {
+    None: frozenset(),
+    "fit-width": frozenset({"width"}),
+    "fit-height": frozenset({"height"}),
+    "entire-view": frozenset({"width", "height"}),
+}
+_ZOOM_FOR = {dims: zoom for zoom, dims in _COVERS.items() if zoom is not None}
+_FIT_WORDS = {
+    "fit-width": "Fit Width",
+    "fit-height": "Fit Height",
+    "entire-view": "Entire View",
+}
+
+
+def _apply_fits(
+    root: etree._Element, dashboard_name: str, needs: dict[str, set[str]]
+) -> str:
+    """Let sheets stretch on a dashboard: the fit each one needs, merged with its own.
+
+    ``needs`` maps a sheet to the directions it must fill, ``{"width"}``,
+    ``{"height"}`` or both. A fit the sheet already has on the dashboard is kept
+    when it covers them; else both are combined, width and height to Entire View.
+
+    Returns:
+        The note naming each sheet whose fit was set, and the sheets left without
+        one since the dashboard has no window; "" when nothing changed.
+    """
+    set_fits: list[str] = []
+    no_window: list[str] = []
+    for sheet, dims in needs.items():
+        vp = _add_viewpoint(root, dashboard_name, sheet)
+        if vp is None:
+            no_window.append(f"'{sheet}'")
+            continue
+        zoom = vp.find("zoom")
+        have = _COVERS.get(zoom.get("type") if zoom is not None else None, frozenset())
+        if dims <= have:
+            continue
+        zoom_type = _ZOOM_FOR[frozenset(have | dims)]
+        _write_zoom(vp, zoom_type)
+        set_fits.append(f"'{sheet}' {_FIT_WORDS[zoom_type]}")
+    notes = []
+    if set_fits:
+        notes.append("Fit on this dashboard: " + ", ".join(set_fits) + ".")
+    if no_window:
+        notes.append(
+            f"Dashboard '{dashboard_name}' has no window, so no fit was set for "
+            + ", ".join(no_window)
+            + "."
+        )
+    return " ".join(notes)
