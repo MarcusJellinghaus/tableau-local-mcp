@@ -54,8 +54,9 @@ def _shelf_field(table: etree._Element, shelf: str) -> tuple[str, str] | None:
   the column-instance in the sheet's `<datasource-dependencies>` of that datasource, else
   `_find_column_in_ds` in the datasource.
 - Accepted (allow-list): `none:X:nk` with datatype `string` → text;
-  `<agg>:X:qk` with `agg` in `{sum, avg, min, max, cnt, ctd, med, usr, attr}`, datatype
-  `integer` or `real`, exactly three colon parts → measure.
+  `<agg>:X:qk` with `agg` in `xml_helpers._AGGREGATIONS` (step 1; the same list
+  `_is_aggregated_ref` uses, no list of its own here), datatype `integer` or `real`,
+  exactly three colon parts → measure.
 - Refusal reasons, first match wins: `[:Measure Names]` → Measure Names;
   `[Multiple Values]` → Measure Values; prefix `io` or a set → a set; a column with
   `calculation class='categorical-bin'` → a group; `calculation class='bin'` → a bin;

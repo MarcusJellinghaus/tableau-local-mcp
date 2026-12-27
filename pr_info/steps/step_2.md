@@ -11,7 +11,8 @@ refactoring tools (`move_symbol`) so every import is updated.
 - New: `src/tableau_local_mcp/palette_xml.py` (module docstring: the colour field of a
   sheet and where its palette is stored)
 - From `src/tableau_local_mcp/worksheet_xml.py`: `_color_field`, `_palette_encoding`
-- From `src/tableau_local_mcp/tools/encodings.py`: `_workbook_palette`, `_field_caption`
+- From `src/tableau_local_mcp/tools/encodings.py`: `_workbook_palette` (its
+  `_field_caption(table, ref)` stays until step 3 deletes it)
 - `.importlinter`: add `palette_xml` to the layer
   `workbook_io | dashboard_xml | … | worksheet_xml | …`
 - `docs/architecture/architecture.md`: new `palette_xml.py` bullet; drop "colour field and
@@ -28,7 +29,6 @@ Same signatures as today:
 def _color_field(table: etree._Element) -> str | None: ...
 def _palette_encoding(table: etree._Element, field: str) -> etree._Element: ...
 def _workbook_palette(root: etree._Element, name: str, colors: list[str]) -> None: ...
-def _field_caption(table: etree._Element, ref: str) -> str: ...
 ```
 
 ## HOW

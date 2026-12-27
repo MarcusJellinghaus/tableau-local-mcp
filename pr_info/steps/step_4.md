@@ -36,7 +36,9 @@ def _dashboard_style(dash: etree._Element) -> etree._Element:
   - `background_color or dashboard_background_color` given → `background-color` in
     `style-rule element='dash-subtitle'`, value `background_color` if given, else the
     dashboard colour. `_set_fmt` updates an existing entry instead of adding a second.
-  - `_dashboard_style` replaces today's hand-written insertion and is used for both.
+  - `_dashboard_style` replaces today's hand-written insertion and is used for both. It
+    is called only when `background_color` or `dashboard_background_color` is given, so
+    a call with `dashboard_name` and, say, only `font_family` leaves no empty `<style>`.
 - Descriptions: `background_color` (also shades the sheet titles on `dashboard_name`),
   `dashboard_background_color`, `dashboard_name`, `text_color` (also headers and titles
   without `header_font_color`), `header_font_color`. Shorten to stay under
@@ -45,11 +47,11 @@ def _dashboard_style(dash: etree._Element) -> etree._Element:
 ## ALGORITHM
 
 ```
-if dash is not None:
+title_bg = background_color or dashboard_bg
+if dash is not None and title_bg:          # no colour → no <style> is created
     style = _dashboard_style(dash)
     if dashboard_bg: set table background; drop background-color from 'dashboard' rule
-    title_bg = background_color or dashboard_bg
-    if title_bg: _set_fmt(rule 'dash-subtitle', 'background-color', title_bg)
+    _set_fmt(rule 'dash-subtitle', 'background-color', title_bg)
 ```
 
 ## DATA
@@ -67,7 +69,8 @@ if dash is not None:
   `worksheet`; `text_color` without `header_font_color` colours `header` and `title`;
   dashboard background in `table`, old `dashboard` background removed; `dash-subtitle`
   from `background_color`, else from the dashboard colour; an existing white
-  `dash-subtitle` is updated, not duplicated; `<style>` at its schema place. Update the
+  `dash-subtitle` is updated, not duplicated; `<style>` at its schema place;
+  `dashboard_name` with only `font_family` writes no `<style>` on the dashboard. Update the
   helper `_dashboard_colour`. The existing test "theme without a background removes an
   existing one" keeps passing.
 - `tests/schema_cases/cases_look.py`, `tests/schema_cases/reply_cases_format.py`: xpaths

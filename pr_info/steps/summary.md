@@ -58,9 +58,11 @@ palette between two commits. Step 8 reads what steps 4 and 5 write.
 - **Theme palettes:** the same datasource entry is simply written again for every
   targeted sheet sharing a field; the reply names only the sheets coloured by that field
   that the call did not target.
-- **One "aggregated" test** (`_is_aggregated_ref`) decides both "pie `size` becomes the
-  angle" (`tableau_create_worksheet`) and "angle refused for a dimension"
-  (`tableau_add_encoding`).
+- **One "aggregated" test** (`xml_helpers._is_aggregated_ref`, built on the allow-list
+  `xml_helpers._AGGREGATIONS`) decides both "pie `size` becomes the angle"
+  (`tableau_create_worksheet`) and "angle refused for a dimension"
+  (`tableau_add_encoding`); continuous dates (`tdy:…:qk`) are not aggregated.
+  `annotation_xml` uses the same allow-list for measure axes.
 - **The theme's first pass** already removes `background-color` from every rule of a
   targeted sheet, `worksheet` included; only `tableau_set_worksheet_format` and the
   dashboard rule need their own clean-up of old backgrounds.
@@ -69,19 +71,26 @@ palette between two commits. Step 8 reads what steps 4 and 5 write.
 
 - **New core module `palette_xml.py`**, in the `.importlinter` layer of `worksheet_xml`
   (same-layer modules can't import each other, so the palette helpers move into it):
-  `_color_field`, `_palette_encoding` (from `worksheet_xml.py`), `_workbook_palette`,
-  `_field_caption` (from `tools/encodings.py`), plus new `_is_continuous`,
-  `_palette_name`, `_sheets_coloured_by` and the reader `_sheet_palettes`. Used by
+  `_color_field`, `_palette_encoding` (from `worksheet_xml.py`), `_workbook_palette`
+  (from `tools/encodings.py`), plus new `_is_continuous`, `_palette_name`,
+  `_sheets_coloured_by` and the reader `_sheet_palettes`. Used by
   `tools/encodings.py`, `tools/themes.py` and `worksheet_view.py`.
+- **`_field_caption(root, ref)` moves from `dashboard_layout_xml.py` to
+  `xml_helpers.py`** (step 3) and learns set captions; `dashboard_layout_xml`,
+  `tools/describe_workbook.py` and `palette_xml` import it from there. The sheet-based
+  `tools/encodings._field_caption(table, ref)` is deleted.
+- **`xml_helpers.py`** gains `_AGGREGATIONS` and `_is_aggregated_ref` (step 1).
 - **New core module `annotation_xml.py`**, in the same layer: classifies the Rows and
   Columns shelves and builds the two note corners (`_add_corners`). Used by
   `tools/annotations.py`.
-- **`worksheet_xml.py`** loses the palette helpers and gains `_is_aggregated_ref` and the
+- **`worksheet_xml.py`** loses the palette helpers and gains `_pie_without_angle` and the
   grid line reader `_hidden_gridlines` (shared by `tools/formatting.py` and
   `worksheet_view.py`).
 - `docs/architecture/architecture.md` gets entries for both new modules, a shorter
-  `worksheet_xml` entry, and the import arrows `palette_xml` / `annotation_xml` →
-  `xml_helpers`, `xml_order`, `formula_text` (and `value_keys` for `annotation_xml`).
+  `worksheet_xml` entry, the `_field_caption` move in the `xml_helpers` /
+  `dashboard_layout_xml` entries, and the import arrows `palette_xml` → `xml_helpers`,
+  `xml_order` and `formula_text`; `annotation_xml` → `xml_helpers`, `formula_text` and
+  `value_keys`.
 - No new tools. New inputs: `rows_position` and `cols_position` on
   `tableau_add_annotation`; new encoding type `angle` on both encoding tools.
 
@@ -94,6 +103,9 @@ Created:
 - `tests/test_annotation_xml.py`
 
 Modified (source):
+- `src/tableau_local_mcp/xml_helpers.py`
+- `src/tableau_local_mcp/dashboard_layout_xml.py`
+- `src/tableau_local_mcp/tools/describe_workbook.py` (import of `_field_caption` only)
 - `src/tableau_local_mcp/worksheet_xml.py`
 - `src/tableau_local_mcp/worksheet_view.py`
 - `src/tableau_local_mcp/describe/markdown_sheets.py`
@@ -108,7 +120,8 @@ Modified (source):
 - `README.md`
 
 Modified (tests and snapshots):
-- `tests/test_worksheet_xml.py`, `tests/test_worksheet_view.py`
+- `tests/test_worksheet_xml.py`, `tests/test_worksheet_view.py`,
+  `tests/test_xml_helpers.py`, `tests/test_dashboard_layout_xml.py`
 - `tests/tools/test_encodings.py`, `tests/tools/test_worksheets_create.py`,
   `tests/tools/test_worksheets_modify.py`, `tests/tools/test_themes.py`,
   `tests/tools/test_formatting.py`, `tests/tools/test_annotations.py`,

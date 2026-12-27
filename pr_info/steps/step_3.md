@@ -9,7 +9,13 @@ then the code. The palette logic lives in `palette_xml.py`; both tools only call
 ## WHERE
 
 - `src/tableau_local_mcp/palette_xml.py`
-- `src/tableau_local_mcp/tools/encodings.py` (`tableau_set_color_palette`)
+- `src/tableau_local_mcp/xml_helpers.py` (`_field_caption`, moved from
+  `dashboard_layout_xml.py`)
+- `src/tableau_local_mcp/dashboard_layout_xml.py`, `src/tableau_local_mcp/tools/describe_workbook.py`
+  (import `_field_caption` from `xml_helpers`)
+- `src/tableau_local_mcp/tools/encodings.py` (`tableau_set_color_palette`; delete its
+  `_field_caption(table, ref)`)
+- `docs/architecture/architecture.md`
 - `src/tableau_local_mcp/tools/themes.py` (`mark_palette`)
 - `src/tableau_local_mcp/worksheet_view.py` (`_analyze_worksheet`: the block reading
   `style/style-rule[@element='mark']/encoding[@attr='color']` becomes one call of
@@ -30,9 +36,12 @@ def _palette_encoding(
     continuous → the sheet's mark rule (type 'interpolated'); otherwise the mark rule of
     the datasource the ref names, with the bare instance (type 'palette')."""
 
-def _field_caption(root: etree._Element, field: str) -> str:
-    """Caption of the field behind a sheet ref, looked up in the datasource the ref names:
-    column, group or set caption, else the name without brackets."""
+# xml_helpers.py (moved from dashboard_layout_xml.py, same signature)
+def _field_caption(root: etree._Element, ref: str) -> str:
+    """Name the field of a column reference, looked up in the top-level datasource the
+    ref names: the column's (or group's) caption, else its name; extended here so a set
+    (a <group> element, which _find_column_in_ds doesn't find) gives its caption or
+    name too; ref itself when nothing is found."""
 
 def _palette_name(root: etree._Element, field: str) -> str:
     """Name for a custom palette of the field: free or already this field's own."""
@@ -50,9 +59,15 @@ def _sheet_palettes(root: etree._Element, table: etree._Element) -> list[dict[st
 The palette reader is part of this step, not step 8, so the describe output never loses
 a palette between two commits.
 
-`_field_caption(table, ref)` is replaced by `_field_caption(root, field)`: a group has no
-column-instance on the sheet and a set no `<column>` copy, so the caption must come from
-the datasource.
+`tools/encodings._field_caption(table, ref)` is deleted; `palette_xml` uses the shared
+`xml_helpers._field_caption(root, ref)` instead: a group has no column-instance on the
+sheet and a set no `<column>` copy, so the caption must come from the datasource. Move it
+with `move_symbol` from `dashboard_layout_xml.py` to `xml_helpers.py` (the tool updates
+the imports in `dashboard_layout_xml.py` and `tools/describe_workbook.py`), then add the
+set lookup. `_find_column_in_ds` already lives in `xml_helpers`, so the move adds no
+import to `xml_helpers`; `dashboard_layout_xml` and `tools/describe_workbook.py` change
+their import of `_field_caption` to `xml_helpers`, and `dashboard_layout_xml` already
+imports `xml_helpers`, so no new arrow there.
 
 ## HOW
 
@@ -78,6 +93,12 @@ the datasource.
   same datasource entry twice is harmless); reply note names the sheets of
   `_sheets_coloured_by` (non-continuous fields only) that are not targeted.
 - Old `<sheet> <field>` palettes in `<preferences>` stay (final round 8).
+- `docs/architecture/architecture.md`: the `palette_xml` import arrow becomes
+  `palette_xml` → `xml_helpers` (`_table_style_rule`, `_ref_datasource`,
+  `_field_caption`), `xml_order` (`_insert_in_order`, `_insert_in_ds_order`) and
+  `formula_text` (only if `_split_chain` / `_unbracket` are used), matching the arrows in
+  `summary.md`; the `xml_helpers` bullet names `_field_caption`, and the
+  `dashboard_layout_xml` bullet no longer does.
 - `_analyze_worksheet(ws, instances)` gets the root through `ws.getroottree().getroot()`
   and calls `_sheet_palettes(root, table)`; the palettes stored on pane encodings are read
   as today.
@@ -107,6 +128,8 @@ for name in (caption, second, f"{second} 2", f"{second} 3", ...):
 
 ## TESTS
 
+- `tests/test_xml_helpers.py`: the `_field_caption` tests move here from
+  `tests/test_dashboard_layout_xml.py` (import changed); add a set caption case.
 - `tests/test_palette_xml.py`: `_is_continuous` parametrized (`none:…:nk` → False;
   `sum:…:qk`, `[Multiple Values]`, `[pcto:sum:Amount:qk:2]`, generated latitude → True);
   `_palette_encoding` for a text field writes into the datasource with the bare field and

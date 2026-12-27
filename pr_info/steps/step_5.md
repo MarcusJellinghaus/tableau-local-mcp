@@ -37,6 +37,11 @@ def _drop_old_axis_lines(table: etree._Element) -> None:
   for `False`; with a field: add or discard its `scope` (`_shelf_scope`: Rows first, so a
   measure on both shelves gives `rows`); then `_write_gridlines(table, hidden)` and
   `_drop_old_axis_lines(table)`.
+- The "No axis changes specified." check counts `hide_gridlines` too
+  (`if not formats and not has_range and params.hide_gridlines is None`), so a call that
+  sets only `hide_gridlines` works.
+- `_table_style_rule(table, "axis")` is called only when there is at least one axis
+  format or a range, so a call with only `hide_gridlines` writes no empty `axis` rule.
 - `_write_gridlines`: remove all `stroke-size`/`line-visibility` formats from
   `style-rule element='gridline'`; both directions → one unscoped pair; one → a pair
   with `scope`; none → nothing; a rule left empty is removed.
@@ -71,7 +76,9 @@ _write_gridlines(table, hidden); _drop_old_axis_lines(table)
   `scope='rows'`; field on both shelves → `rows`; `False` without field → no gridline
   format and the old axis `line-visibility` gone; `False` with field while the whole sheet
   is hidden → the other direction's scoped pair; old axis `line-visibility` (with and
-  without field) removed, the theme's axis pair (`stroke-size` + `line-visibility`) kept.
+  without field) removed, the theme's axis pair (`stroke-size` + `line-visibility`) kept;
+  a call with only `hide_gridlines=True` (no other option) succeeds, writes the gridline
+  pair and leaves no empty `style-rule element='axis'`.
 - `tests/tools/test_themes.py`: `hide_gridlines` on a sheet with a scoped gridline pair
   adds an unscoped pair and leaves the scoped one unchanged.
 - `tests/schema_cases/cases_look.py`: the set_axis gridline case xpath on `gridline`.
