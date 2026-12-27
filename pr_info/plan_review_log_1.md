@@ -25,3 +25,26 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-27
+
+**Findings**:
+
+`pr_info/steps/step_2.md:6` — high — Step 2 creates `src/tableau_local_mcp/tools/workbook_create.py` with no tool in it. `tests/test_tool_failures.py::test_every_tool_module_has_a_client_case` finds every module under `tools/` through `pkgutil.iter_modules`, so the suite fails from step 2 on and stays red through step 3. Steps 2 and 3 therefore can't each end as one green commit. Change the order so the module first appears in the step that adds the tool, or add that tool before the helpers.
+`pr_info/steps/step_4.md:105` — high — The guard tests leave out `tests/test_tool_failures.py`. `CLIENT_CASES` needs a row for module `workbook_create`, for example `("workbook_create", "tableau_create_workbook", {"filepath": "new.twbx", "csv_path": "missing.csv"}, "File not found")`, which overrides the fixture's `.twb` filepath. Add the file to this step's WHERE and TESTS and to the Files list in `summary.md`.
+`pr_info/steps/step_4.md:117` — low — No test checks the new `INSTRUCTIONS` clause ("tableau_create_workbook writes its new file at once"). Add `tableau_create_workbook` to the tool names that `test_instructions_are_sent` asserts, instead of leaving `tests/test_instructions.py` unchanged.
+
+**Decisions**:
+
+tasks
+
+- Restructure pr_info/steps/step_2.md and step_3.md so that the suite passes at the end of each step. Create src/tableau_local_mcp/tools/workbook_create.py only in the step that registers tableau_create_workbook (and adds its CLIENT_CASES row). Either put the step 2–3 helpers and their tests in a module outside tools/ that the tool module imports, or fold them into the step that adds the tool. Update summary.md to match.
+- In pr_info/steps/step_4.md (around line 105), add tests/test_tool_failures.py to WHERE and TESTS. Add a CLIENT_CASES row for module workbook_create, e.g. ("workbook_create", "tableau_create_workbook", {"filepath": "new.twbx", "csv_path": "missing.csv"}, "File not found"), which overrides the fixture's .twb filepath. Add tests/test_tool_failures.py to the Files list in pr_info/steps/summary.md.
+- In pr_info/steps/step_4.md (around line 117), stop leaving tests/test_instructions.py unchanged. Add tableau_create_workbook to the tool names that test_instructions_are_sent asserts, so the new INSTRUCTIONS clause is tested. Add the file to the Files list in summary.md.
+
+**Changes**:
+
+applied
+applied
+applied
+applied
