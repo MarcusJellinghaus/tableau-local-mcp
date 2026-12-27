@@ -1,5 +1,5 @@
 {
-  "instructions": "Design and improve Tableau dashboards in local workbook files, the way a person does in Tableau. Look at data only as far as the design needs it. Edits stay in memory until tableau_save_workbook writes them. Files must lie in the project folder. Close the workbook in Tableau before editing it. Start with tableau_read_workbook_structure for .twb and .twbx, and with tableau_list_hyper_tables for .hyper, which the first tool does not accept.",
+  "instructions": "Design and improve Tableau dashboards in local workbook files, the way a person does in Tableau. Look at data only as far as the design needs it. Edits stay in memory until tableau_save_workbook writes them. tableau_create_workbook writes its new file at once. Files must lie in the project folder. Close the workbook in Tableau before editing it. Start with tableau_read_workbook_structure for .twb and .twbx, and with tableau_list_hyper_tables for .hyper, which the first tool does not accept.",
   "tools": {
     "tableau_add_action": {
       "description": "Add a filter, highlight, or URL action to a dashboard.\n\nCreates action XML matching Tableau's internal schema:\n  <action caption=\"...\" name=\"[ActionN_GUID]\">\n    <activation auto-clear=\"true\" type=\"on-select|on-hover|explicit\"/>\n    <source dashboard=\"...\" type=\"sheet\" worksheet=\"...\"/>  (one source sheet)\n    <source dashboard=\"...\" type=\"sheet\">                   (several)\n      <exclude-sheet name=\"...\"/>  (each dashboard sheet not a source)\n    </source>\n    <link caption=\"...\" expression=\"tsl:...\"/>  (filter field mappings)\n    <command command=\"tsc:tsl-filter|tsc:brush\">  (filter, highlight)\n      <param name=\"exclude\" value=\"...\"/>  (dashboard sheets not targets)\n      <param name=\"special-fields\" value=\"all\"/>  (or field-captions)\n      <param name=\"target\" value=\"DashboardName\"/>\n    </command>\n    <link caption=\"...\" expression=\"https://...\"/>  (URL, no command)\n  </action>\n\nA URL is written unchanged, placeholders such as ``<Category>`` included.\nField mappings go into one ``<link>`` before ``<command>``: source fields are\nlooked up in the source sheets' datasource, target fields in the target\nsheets' one; the sheets of one side must share a datasource.\n\nEvery source and target must be a worksheet on the dashboard. All inputs\nare checked before the workbook changes.",
@@ -313,6 +313,13 @@
         "DashboardZoneInput.worksheet_name": "Name of existing worksheet to place",
         "DashboardZoneInput.x": "X position, 0-100000",
         "DashboardZoneInput.y": "Y position, 0-100000"
+      }
+    },
+    "tableau_create_workbook": {
+      "description": "Create a new .twbx from one UTF-8 CSV file, with one datasource and an empty Sheet 1.\n\nThe file is written at once and never replaces an existing file. A column is a date\nonly for YYYY-MM-DD values, a number only for plain numbers such as 1846.50, else text.",
+      "parameters": {
+        "CreateWorkbookInput.csv_path": "CSV file to copy into the workbook, relative to the project folder",
+        "CreateWorkbookInput.filepath": "Workbook path, relative to the project folder"
       }
     },
     "tableau_create_worksheet": {

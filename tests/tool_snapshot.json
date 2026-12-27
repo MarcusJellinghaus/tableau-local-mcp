@@ -1505,6 +1505,46 @@
       "type": "object"
     }
   },
+  "tableau_create_workbook": {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Create Workbook from CSV"
+    },
+    "inputSchema": {
+      "$defs": {
+        "CreateWorkbookInput": {
+          "additionalProperties": false,
+          "properties": {
+            "csv_path": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "filepath": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "filepath",
+            "csv_path"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "params": {
+          "$ref": "#/$defs/CreateWorkbookInput"
+        }
+      },
+      "required": [
+        "params"
+      ],
+      "type": "object"
+    }
+  },
   "tableau_create_worksheet": {
     "annotations": {
       "destructiveHint": false,

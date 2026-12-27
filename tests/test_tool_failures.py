@@ -203,6 +203,12 @@ CLIENT_CASES: list[tuple[str, str, dict[str, Any], str]] = [
         {"dashboard_name": "Nope"},
         "not found",
     ),
+    (
+        "workbook_create",
+        "tableau_create_workbook",
+        {"filepath": "new.twbx", "csv_path": "missing.csv"},
+        "File not found",
+    ),
 ]
 
 

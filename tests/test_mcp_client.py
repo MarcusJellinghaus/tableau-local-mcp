@@ -17,7 +17,7 @@ from mcp.types import CallToolResult, ListToolsResult, TextContent, Tool
 from tableau_local_mcp import app, server  # noqa: F401
 from tableau_local_mcp.tools import hyper
 
-EXPECTED_TOOL_COUNT = 81
+EXPECTED_TOOL_COUNT = 82
 
 
 def _call(name: str, args: dict[str, Any]) -> CallToolResult:
