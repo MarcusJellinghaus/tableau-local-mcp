@@ -425,7 +425,9 @@ async def tableau_set_dashboard_size(params: SetDashboardDeviceInput) -> str:
 
     Raises:
         ToolFailure: If the dashboard is not found, the size type is unknown, or a
-            range has no bound or a minimum above its maximum; the message says why.
+            range has no bound, half a minimum or maximum (a width without its
+            height, or the reverse) or a minimum above its maximum; the message
+            says why.
     """
     tree = _parse_workbook_for_edit(params.filepath)
     root = tree.getroot()
@@ -466,6 +468,14 @@ async def tableau_set_dashboard_size(params: SetDashboardDeviceInput) -> str:
                 "range needs at least one of min_width, max_width,"
                 " min_height, max_height."
             )
+        # Half a bound makes Tableau fail to show the dashboard.
+        for a, b in (("min_width", "min_height"), ("max_width", "max_height")):
+            pair = [n for n in (a, b) if getattr(params, n) is not None]
+            if len(pair) == 1:
+                missing = b if pair == [a] else a
+                raise ToolFailure(
+                    f"range needs {a} and {b} together; {missing} is missing."
+                )
         for lo, hi in (("minwidth", "maxwidth"), ("minheight", "maxheight")):
             if lo in given and hi in given and given[lo] > given[hi]:
                 raise ToolFailure(f"{lo} must not exceed {hi}.")

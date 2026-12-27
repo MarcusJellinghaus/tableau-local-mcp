@@ -69,8 +69,9 @@ def _read_filter(filt: etree._Element) -> _FilterValues:
         other.append(f"max {high}")
 
     if filt.get("class") == "relative-date":
+        period = filt.get("period-type-v2") or filt.get("period-type") or "?"
         other.append(
-            f"relative date {filt.get('period-type-v2', '?')}, periods "
+            f"relative date {period}, periods "
             f"{filt.get('first-period', '?')} to {filt.get('last-period', '?')}, "
             f"include future {filt.get('include-future', '?')}"
         )

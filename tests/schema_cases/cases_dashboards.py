@@ -258,11 +258,13 @@ _OBJECT_CASES = [
             "dashboard_name": "Dash",
             "size_type": "range",
             "min_width": 800,
+            "min_height": 600,
             "max_width": 1600,
+            "max_height": 1200,
         },
         xpath=(
-            f"{_DASH}/size[@sizing-mode='range'][@minwidth='800'][@maxwidth='1600']"
-            "[not(@maxheight)]"
+            f"{_DASH}/size[@sizing-mode='range'][@minwidth='800'][@minheight='600']"
+            "[@maxwidth='1600'][@maxheight='1200']"
         ),
     ),
     Case(

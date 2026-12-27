@@ -3,6 +3,7 @@
 import re
 from collections import Counter
 from collections.abc import Iterable
+from copy import deepcopy
 from functools import cache
 from typing import Any
 
@@ -26,7 +27,20 @@ _POSITION = re.compile(r"\[\d+\]")
 # Sort tags of the new format; Tableau opens them only when the manifest declares them
 _NEW_SORT_TAGS = ("computed-sort", "manual-sort", "natural-sort", "alphabetic-sort")
 _SORT_ENTRY = "SortTagCleanup"
+# period-type-v2 on a filter needs it; without it Tableau opens the older period-type
+_DATE_ENTRY = "ISO8601PeriodTypes"
 _ALL_ENTRIES = "ManifestByVersion"
+# <mark class='Heatmap'> (Density) needs it; there is no older form
+_HEATMAP_ENTRY = "Heatmap"
+# Manifest entry -> where the <simple-id> it declares sits; without it there is no id
+_SHEET_ID_ENTRY = "SheetIdentifierTracking"
+_ID_ENTRIES = {
+    _SHEET_ID_ENTRY: (
+        "worksheets/worksheet/simple-id",
+        "dashboards/dashboard/simple-id",
+    ),
+    "WindowsPersistSimpleIdentifiers": ("windows/window/simple-id",),
+}
 
 # Zones that belong to a sheet; None is the sheet itself. Others may have any name.
 _SHEET_ZONES = {
@@ -83,12 +97,52 @@ def _owner(element: etree._Element) -> str:
     return "workbook"
 
 
+def _declared(root: etree._Element, entry: str) -> bool:
+    """Tell whether the (cleaned) root's manifest declares entry.
+
+    Returns:
+        True if the manifest has <entry /> or <ManifestByVersion />.
+    """
+    manifest = root.find("document-format-change-manifest")
+    entries = {child.tag for child in manifest} if manifest is not None else set()
+    return bool(entries & {entry, _ALL_ENTRIES})
+
+
+def _schema_copy(root: etree._Element) -> etree._Element:
+    """Return a copy for the schema: the older forms the manifest asks for, renamed.
+
+    The newest schema knows only the new forms. Where the manifest doesn't declare a new
+    form, Tableau opens the older one, so the copy gives it the schema's name. Without
+    SheetIdentifierTracking, worksheets and dashboards have no <simple-id>, which the
+    schema requires: the copy gives each one a placeholder. The placeholders are
+    numbered, since the schema requires unique ids, and fixed, so a file and its tree
+    in memory give the same findings. Windows get none; the schema doesn't require it.
+    """
+    copy = deepcopy(root)
+    if not _declared(copy, _DATE_ENTRY):
+        for filt in copy.iter("filter"):
+            if "period-type" in filt.attrib and "period-type-v2" not in filt.attrib:
+                filt.set("period-type-v2", filt.attrib.pop("period-type"))
+    if not _declared(copy, _SHEET_ID_ENTRY):
+        sheets = copy.findall("worksheets/worksheet") + copy.findall(
+            "dashboards/dashboard"
+        )
+        without_id = (s for s in sheets if s.find("simple-id") is None)
+        for n, sheet in enumerate(without_id):
+            uuid = f"{{00000000-0000-4000-8000-{n:012d}}}"
+            etree.SubElement(sheet, "simple-id", uuid=uuid)
+    return copy
+
+
 def schema_findings(root: etree._Element) -> list[Finding]:
     """Return the errors of the newest schema; it also accepts workbooks with version 18.1.
 
-    A finding names its element by path without positions and holds no line number, so a
-    file and the same tree changed in memory give the same finding.
+    The schema sees a copy with the older forms the manifest asks for renamed to the
+    schema's (see _schema_copy). A finding names its element by path without positions
+    and holds no line number, so a file and the same tree changed in memory give the
+    same finding.
     """
+    root = _schema_copy(root)
     schema = _schema()
     schema.validate(root)
     severity = _schema_severity(root)
@@ -204,12 +258,82 @@ def manifest_findings(root: etree._Element) -> list[Finding]:
     They need SortTagCleanup (or ManifestByVersion). Without it Tableau refuses to open
     the file, so one finding covers all such sorts.
     """
-    manifest = root.find("document-format-change-manifest")
-    entries = {child.tag for child in manifest} if manifest is not None else set()
-    if entries & {_SORT_ENTRY, _ALL_ENTRIES}:
+    if _declared(root, _SORT_ENTRY):
         return []
     found = sorted({str(element.tag) for element in root.iter(*_NEW_SORT_TAGS)})
     if not found:
         return []
     message = f"{_SORT_ENTRY} missing, needed by {', '.join(found)}"
     return [Finding("problem", "manifest", "workbook", message)]
+
+
+def date_filter_findings(root: etree._Element) -> list[Finding]:
+    """Return a finding per owner of a filter with period-type-v2 the manifest lacks.
+
+    It needs ISO8601PeriodTypes (or ManifestByVersion); without it Tableau refuses to
+    open the file.
+    """
+    if _declared(root, _DATE_ENTRY):
+        return []
+    owners = dict.fromkeys(
+        _owner(filt)
+        for filt in root.iter("filter")
+        if filt.get("period-type-v2") is not None
+    )
+    message = f"period-type-v2 needs {_DATE_ENTRY} in the manifest"
+    return [Finding("problem", "date-filter", owner, message) for owner in owners]
+
+
+def simple_id_findings(root: etree._Element) -> list[Finding]:
+    """Return a finding per id entry the manifest lacks while such ids exist.
+
+    <simple-id> on worksheets and dashboards needs SheetIdentifierTracking, on windows
+    WindowsPersistSimpleIdentifiers (or ManifestByVersion for both). One finding
+    covers all ids of an entry.
+    """
+    return [
+        Finding(
+            "problem",
+            "simple-id",
+            "workbook",
+            f"<simple-id> needs {entry} in the manifest",
+        )
+        for entry, paths in _ID_ENTRIES.items()
+        if not _declared(root, entry) and any(root.find(p) is not None for p in paths)
+    ]
+
+
+def heatmap_findings(root: etree._Element) -> list[Finding]:
+    """Return a finding when a Heatmap (Density) mark lacks its entry in the manifest.
+
+    It needs Heatmap (or ManifestByVersion); without it Tableau refuses to open the
+    file, so one finding covers all such marks.
+    """
+    if _declared(root, _HEATMAP_ENTRY):
+        return []
+    if not any(mark.get("class") == _HEATMAP_ENTRY for mark in root.iter("mark")):
+        return []
+    message = f"mark Heatmap (Density) needs {_HEATMAP_ENTRY} in the manifest"
+    return [Finding("problem", "heatmap", "workbook", message)]
+
+
+def range_size_findings(root: etree._Element) -> list[Finding]:
+    """Return a finding per bound of a dashboard's own range <size> given only in half.
+
+    A minimum or maximum with a width but no height, or the reverse, makes Tableau fail
+    to show the dashboard. Device layout sizes are not checked.
+    """
+    found = []
+    for dashboard in root.findall("dashboards/dashboard"):
+        size = dashboard.find("size")
+        if size is None or size.get("sizing-mode") != "range":
+            continue
+        owner = f"dashboard {dashboard.get('name')!r}"
+        for bound in ("min", "max"):
+            width, height = f"{bound}width", f"{bound}height"
+            has_width = size.get(width) is not None
+            if has_width != (size.get(height) is not None):
+                have, lack = (width, height) if has_width else (height, width)
+                message = f"range size has {have} without {lack}"
+                found.append(Finding("problem", "dashboard-size", owner, message))
+    return found

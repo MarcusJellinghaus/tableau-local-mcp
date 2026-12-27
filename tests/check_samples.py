@@ -1,5 +1,6 @@
 """The sample workbook and XML snippets that the checker's tests damage it with."""
 
+import re
 import zipfile
 from collections.abc import Callable
 from pathlib import Path
@@ -129,3 +130,20 @@ def write_sample(path: Path, xml: str) -> Path:
 def sample_xml() -> str:
     """Return the XML of the sample's .twb."""
     return read_twb(SAMPLE).decode("utf-8")
+
+
+# Both manifest entries that declare <simple-id>, and every <simple-id />
+_UNDECLARED_IDS = (
+    r"\s*<SheetIdentifierTracking />",
+    r"\s*<WindowsPersistSimpleIdentifiers />",
+    r"\s*<simple-id [^>]*/>",
+)
+
+
+def write_undeclared_sample(path: Path) -> Path:
+    """Write the 18.1 sample without both id entries and without any <simple-id>."""
+    xml = sample_xml()
+    for pattern in _UNDECLARED_IDS:
+        xml, count = re.subn(pattern, "", xml)
+        assert count, f"{pattern!r} is not in the workbook"
+    return write_sample(path, xml)

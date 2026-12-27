@@ -257,7 +257,9 @@ def test_range_size_min_above_max_is_an_error(
             run_tool,
             size_type="range",
             min_width=1200,
+            min_height=600,
             max_width=800,
+            max_height=900,
         )
     assert (
         etree.tostring(state.context.workbooks[_check_path(str(dashboard_workbook))])
@@ -270,8 +272,14 @@ def test_range_size_writes_only_given_bounds(
     run_tool: Callable[..., str],
     schema_errors: Callable[[Path], list[str]],
 ) -> None:
-    _set_size(dashboard_workbook, run_tool, size_type="range", min_width=800)
-    assert _size(dashboard_workbook) == {"sizing-mode": "range", "minwidth": "800"}
+    _set_size(
+        dashboard_workbook, run_tool, size_type="range", min_width=800, min_height=600
+    )
+    assert _size(dashboard_workbook) == {
+        "sizing-mode": "range",
+        "minwidth": "800",
+        "minheight": "600",
+    }
     assert schema_errors(dashboard_workbook) == []
 
 

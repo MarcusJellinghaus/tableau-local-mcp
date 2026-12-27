@@ -316,6 +316,36 @@ def test_window_and_case_damage_is_found(
     assert set(keys) <= {f.key for f in found}, found
 
 
+DASH_SIZE = "<size maxheight='800' maxwidth='1000' minheight='800' minwidth='1000' />"
+PHONE_SIZE = "<size sizing-mode='vscroll' />"
+HALF_RANGE = "<size minwidth='800' sizing-mode='range' />"
+
+
+def test_range_size_with_half_a_bound_is_found(damage_rich: Damage) -> None:
+    found = check_file(damage_rich((DASH_SIZE, HALF_RANGE)))
+    assert [f.key for f in found if f.kind == "dashboard-size"] == [
+        (
+            "dashboard-size",
+            "dashboard 'Dash'",
+            "range size has minwidth without minheight",
+        )
+    ]
+
+
+@pytest.mark.parametrize(
+    "replacement",
+    [
+        (DASH_SIZE, "<size minheight='600' minwidth='800' sizing-mode='range' />"),
+        (PHONE_SIZE, HALF_RANGE),
+    ],
+    ids=["complete_bound", "phone_layout"],
+)
+def test_range_size_complete_or_on_phone_is_clean(
+    damage_rich: Damage, replacement: tuple[str, str]
+) -> None:
+    assert check_file(damage_rich(replacement)) == []
+
+
 def test_equal_findings_are_kept(damage: Damage) -> None:
     ref = f"[{DS}].[none:Region:nk]"
     found = check_file(damage((ROWS, f"<rows>({ref} / {ref})</rows>")))

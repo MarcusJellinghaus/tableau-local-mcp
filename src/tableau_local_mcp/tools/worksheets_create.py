@@ -15,12 +15,18 @@ from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workb
 from tableau_local_mcp.worksheet_xml import (
     _add_dependencies,
     _mark_class,
-    _new_uuid,
     _set_mark_labels,
     _worksheet_window,
 )
 from tableau_local_mcp.xml_helpers import _build_shelf, _check_sheet_name
-from tableau_local_mcp.xml_order import _WORKBOOK_ORDER, _insert_in_order
+from tableau_local_mcp.xml_order import (
+    _SHEET_IDS,
+    _WORKBOOK_ORDER,
+    _add_simple_id,
+    _declare_marks,
+    _insert_in_order,
+    _new_uuid,
+)
 
 
 class CreateWorksheetInput(BaseModel):
@@ -285,6 +291,7 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
     # <mark>
     mark = etree.SubElement(pane, "mark")
     mark.set("class", mark_class)
+    _declare_marks(root, mark_class)
 
     # <encodings>
     encodings = etree.SubElement(pane, "encodings")
@@ -325,9 +332,7 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
         else None
     )
 
-    # <simple-id>
-    sid = etree.SubElement(ws, "simple-id")
-    sid.set("uuid", _new_uuid())
+    _add_simple_id(root, ws, _SHEET_IDS)
 
     # Insert worksheet into <worksheets>, created before <windows> when missing
     worksheets_parent = root.find("worksheets")
@@ -419,9 +424,8 @@ async def tableau_duplicate_worksheet(params: DuplicateWorksheetInput) -> str:
         elif "hidden" in new_win.attrib:
             del new_win.attrib["hidden"]
         win_sid = new_win.find("simple-id")
-        if win_sid is None:
-            win_sid = etree.SubElement(new_win, "simple-id")
-        win_sid.set("uuid", _new_uuid())
+        if win_sid is not None:
+            win_sid.set("uuid", _new_uuid())
         source_win.addnext(new_win)
 
     _store_workbook(params.filepath, tree)

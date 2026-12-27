@@ -1,5 +1,6 @@
 """Tests for the readers of a worksheet's filters and tooltip."""
 
+import pytest
 from lxml import etree
 
 from tableau_local_mcp.describe.sheets import (
@@ -64,11 +65,12 @@ def test_range_filter_keeps_its_bounds_and_nulls() -> None:
     )
 
 
-def test_relative_date_filter_keeps_its_periods() -> None:
+@pytest.mark.parametrize("attribute", ["period-type-v2", "period-type"])
+def test_relative_date_filter_keeps_its_periods(attribute: str) -> None:
     values = _filter(
         "<filter class='relative-date' column='[federated.a].[none:Order Date:qk]' "
         "first-period='-2' include-future='true' last-period='0' "
-        "period-type-v2='month' />"
+        f"{attribute}='month' />"
     )
 
     assert values == _FilterValues(

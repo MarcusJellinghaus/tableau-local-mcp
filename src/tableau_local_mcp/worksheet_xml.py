@@ -1,12 +1,10 @@
 """Worksheet helpers shared by the worksheet tools.
 
 Dependencies, window, cards on the window's edges, filter boxes, replacing same-field
-filters, uuid,
-marks and palettes.
+filters, marks and palettes.
 """
 
 import copy
-import uuid
 from collections.abc import Iterable
 from typing import Any
 
@@ -15,7 +13,9 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp.xml_helpers import _ds_label, _table_style_rule
 from tableau_local_mcp.xml_order import (
+    _WINDOW_IDS,
     _WORKBOOK_ORDER,
+    _add_simple_id,
     _insert_after_last,
     _insert_in_order,
     _zone_kind,
@@ -88,15 +88,6 @@ _DEPS_PRECEDING: tuple[str, ...] = (
     "mapsources",
     "datasource-dependencies",
 )
-
-
-def _new_uuid() -> str:
-    """Return a new simple-id uuid in Tableau's form, "{XXXXXXXX-...}" in upper case.
-
-    Returns:
-        The uuid text with braces.
-    """
-    return "{" + str(uuid.uuid4()).upper() + "}"
 
 
 def _add_dependencies(
@@ -175,10 +166,10 @@ def _worksheet_window(
     """Return the sheet's <window class='worksheet'>, creating the full one when missing.
 
     A new window holds <cards> (left: pages, filters, marks; top: columns, rows, title)
-    and a <simple-id>, as tableau_create_worksheet always wrote it. A new window is
-    visible, so the sheet has a tab, unless ``hidden``; an existing window keeps its
-    state. A missing <windows> is created at its place in the workbook, before
-    <thumbnails>.
+    and a <simple-id> only when the manifest declares WindowsPersistSimpleIdentifiers.
+    A new window is visible, so the sheet has a tab, unless ``hidden``; an existing
+    window keeps its state. A missing <windows> is created at its place in the
+    workbook, before <thumbnails>.
 
     Returns:
         The existing or new ``<window>`` element.
@@ -210,7 +201,7 @@ def _worksheet_window(
     title_strip.set("size", "0")
     etree.SubElement(title_strip, "card").set("type", "title")
 
-    etree.SubElement(win, "simple-id").set("uuid", _new_uuid())
+    _add_simple_id(root, win, _WINDOW_IDS)
 
     windows = root.find("windows")
     if windows is None:

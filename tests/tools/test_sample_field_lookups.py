@@ -10,6 +10,7 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel
 
 from tableau_local_mcp import state
+from tableau_local_mcp.checks.run import check_root
 from tableau_local_mcp.tools import (
     field_organization,
     field_properties,
@@ -66,25 +67,29 @@ def _run_ok(
     assert _connection(path) == before
 
 
-def test_add_relative_date_filter(
-    sample: Callable[..., Path], run_tool: Run, schema_errors: Errors
-) -> None:
+def test_add_relative_date_filter(sample: Callable[..., Path], run_tool: Run) -> None:
+    # The 18.1 manifest lacks ISO8601PeriodTypes, so the tool writes period-type, which
+    # the raw schema rejects; the check, which follows the manifest, accepts it.
     path = sample()
-    _run_ok(
-        run_tool,
-        schema_errors,
-        path,
+    before = _connection(path)
+    run_tool(
         filters_worksheet.tableau_add_relative_date_filter,
         filters_worksheet.AddRelativeDateFilterInput,
+        filepath=str(path),
         worksheet_name="Sheet 1",
         field_name="Order Date",
         period_type="months",
         range_type="current",
     )
+    assert _connection(path) == before
 
     filt = _view(path).find("filter[@class='relative-date']")
     assert filt is not None
     assert filt.get("column") == f"[{DS}].[none:Order Date:qk]"
+    assert filt.get("period-type") == "month"
+    root = state.context.workbooks[_check_path(str(path))].getroot()
+    kinds = {f.kind for f in check_root(root)}
+    assert not kinds & {"schema", "date-filter"}
 
 
 def test_add_datasource_filter(

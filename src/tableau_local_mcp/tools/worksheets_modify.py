@@ -29,7 +29,11 @@ from tableau_local_mcp.worksheet_xml import (
     _worksheet_window,
 )
 from tableau_local_mcp.xml_helpers import _build_shelf, _find_ws_datasource
-from tableau_local_mcp.xml_order import _insert_after_last, _insert_in_order
+from tableau_local_mcp.xml_order import (
+    _declare_marks,
+    _insert_after_last,
+    _insert_in_order,
+)
 
 
 def _set_mark_class(table: etree._Element, mark_class: str) -> None:
@@ -180,6 +184,7 @@ async def tableau_modify_worksheet(params: ModifyWorksheetInput) -> str:
     if params.mark_type:
         mark_class = _mark_class(params.mark_type)
         _set_mark_class(table, mark_class)
+        _declare_marks(root, mark_class)
         changed = True
         notes.append(_mark_note(params.mark_type, mark_class))
 
@@ -438,6 +443,7 @@ async def tableau_set_mark_type(params: SetMarkTypeInput) -> str:
 
     mt = _mark_class(params.mark_type)
     _set_mark_class(table, mt)
+    _declare_marks(root, mt)
 
     _store_workbook(params.filepath, tree)
     return _reply(

@@ -30,6 +30,7 @@ from tableau_local_mcp.xml_order import (
     _VIEW_PRECEDING,
     _insert_after_last,
     _insert_in_order,
+    _manifest_has,
 )
 
 # Accepted range types -> the stored kind
@@ -42,7 +43,7 @@ _RANGE_TYPES = {
     "todate": "todate",
 }
 
-# Accepted period types -> the period-type-v2 value
+# Accepted period types -> the period value
 _PERIODS = {
     "years": "year",
     "quarters": "quarter",
@@ -557,7 +558,8 @@ async def tableau_add_relative_date_filter(params: AddRelativeDateFilterInput) -
     filt.set("last-period", str(last))
     filt.set("include-future", "false" if rt == "todate" else "true")
     filt.set("include-null", str(params.include_null).lower())
-    filt.set("period-type-v2", period)
+    v2 = _manifest_has(root, "ISO8601PeriodTypes")
+    filt.set("period-type-v2" if v2 else "period-type", period)
 
     view = table.find("view")
     if view is None:

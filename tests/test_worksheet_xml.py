@@ -12,7 +12,6 @@ from tableau_local_mcp.worksheet_xml import (
     _datasource_note,
     _first_pane,
     _mark_class,
-    _new_uuid,
     _palette_encoding,
     _set_mark_labels,
     _worksheet_window,
@@ -165,7 +164,10 @@ def test_worksheet_window_returns_existing_window_unchanged() -> None:
 
 
 def test_worksheet_window_creates_full_window() -> None:
-    """A sheet without a window gets one with cards and a simple-id, visible by default."""
+    """A sheet without a window gets one with cards, visible by default.
+
+    The root has no manifest, so the window gets no simple-id.
+    """
     root = etree.fromstring("<workbook><windows/></workbook>")
 
     win = _worksheet_window(root, "Sheet 1")
@@ -184,8 +186,20 @@ def test_worksheet_window_creates_full_window() -> None:
         "rows",
         "title",
     ]
-    sid = win.find("simple-id")
-    assert sid is not None
+    assert win.find("simple-id") is None
+
+
+def test_worksheet_window_gets_simple_id_when_declared() -> None:
+    """With ManifestByVersion the new window gets a simple-id as its last child."""
+    root = etree.fromstring(
+        "<workbook><document-format-change-manifest><ManifestByVersion />"
+        "</document-format-change-manifest><windows/></workbook>"
+    )
+
+    win = _worksheet_window(root, "Sheet 1")
+
+    sid = win[-1]
+    assert sid.tag == "simple-id"
     assert re.fullmatch(r"\{[0-9A-F-]{36}\}", sid.get("uuid", ""))
 
 
@@ -206,12 +220,6 @@ def test_worksheet_window_creates_windows_before_thumbnails() -> None:
     _worksheet_window(root, "Sheet 1")
 
     assert [child.tag for child in root] == ["worksheets", "windows", "thumbnails"]
-
-
-def test_new_uuid_form() -> None:
-    """The uuid is upper case and in braces, as Tableau writes it."""
-    assert re.fullmatch(r"\{[0-9A-F-]{36}\}", _new_uuid())
-    assert _new_uuid() != _new_uuid()
 
 
 @pytest.mark.parametrize(

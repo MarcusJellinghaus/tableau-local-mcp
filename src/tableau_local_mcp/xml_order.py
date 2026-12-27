@@ -1,4 +1,15 @@
-"""Tableau's child element order in workbook XML, and inserting children at their place."""
+"""Tableau's workbook XML: child element order, the manifest, and new ids.
+
+- Child element order and inserting children at their place (``_insert_in_order``,
+  ``_insert_after_last``).
+- The manifest helpers: ``_manifest_has``, ``_add_manifest_entry``, and
+  ``_declare_marks``, which adds the entry a mark class needs (``Heatmap``).
+- ``<simple-id>`` generation: ``_new_uuid``, and ``_add_simple_id``, which writes an
+  id only where the manifest declares it (``_SHEET_IDS`` on worksheets and dashboards,
+  ``_WINDOW_IDS`` on windows).
+"""
+
+import uuid
 
 from lxml import etree
 
@@ -166,19 +177,36 @@ def _insert_in_ds_order(ds: etree._Element, tag: str) -> etree._Element:
 _MANIFEST = "document-format-change-manifest"
 
 
+def _entry_name(tag: str) -> str | None:
+    """Name the feature a manifest entry declares.
+
+    ``_.fcp.<Feature>.true...<Name>`` declares ``<Name>``, as the checker sees it after
+    ``clean_fcp``; a ``false`` prefix declares nothing.
+
+    Returns:
+        The plain tag, the name after a ``true`` prefix, or None.
+    """
+    if not tag.startswith("_.fcp."):
+        return tag
+    _, sep, rest = tag.partition(".true...")
+    return rest if sep else None
+
+
 def _manifest_has(root: etree._Element, name: str) -> bool:
     """Tell whether the workbook's manifest declares the feature ``name``.
 
-    Only the manifest that is a direct child of the root counts, and only the plain
-    name, not a prefixed ``_.fcp.`` form. ``<ManifestByVersion />`` declares every
-    feature.
+    Only the manifest that is a direct child of the root counts. An entry counts by its
+    plain name or with a ``_.fcp.<Feature>.true...`` prefix; one with a ``false`` prefix
+    doesn't. ``<ManifestByVersion />`` declares every feature.
 
     Returns:
-        True if the manifest has ``<name />`` or ``<ManifestByVersion />``.
+        True if the manifest declares ``name`` or ``ManifestByVersion``.
     """
     manifest = root.find(_MANIFEST)
     return manifest is not None and any(
-        child.tag in (name, "ManifestByVersion") for child in manifest
+        _entry_name(child.tag) in (name, "ManifestByVersion")
+        for child in manifest
+        if isinstance(child.tag, str)
     )
 
 
@@ -199,6 +227,42 @@ def _add_manifest_entry(root: etree._Element, name: str) -> None:
         if isinstance(child.tag, str) and child.tag > name
     ]
     manifest.insert(later[0] if later else len(manifest), etree.Element(name))
+
+
+def _declare_marks(root: etree._Element, *mark_classes: str) -> None:
+    """Add ``<Heatmap />`` to the manifest when one of the mark classes is Heatmap.
+
+    ``<mark class='Heatmap'/>`` (Density) has no older form, and without the entry
+    Tableau refuses the file, so the entry is added as Tableau's own save does. Call it
+    with the mark classes as finally written.
+    """
+    if "Heatmap" in mark_classes:
+        _add_manifest_entry(root, "Heatmap")
+
+
+# Manifest entries that declare <simple-id>: on worksheets and dashboards, on windows
+_SHEET_IDS = "SheetIdentifierTracking"
+_WINDOW_IDS = "WindowsPersistSimpleIdentifiers"
+
+
+def _new_uuid() -> str:
+    """Return a new simple-id uuid in Tableau's form, "{XXXXXXXX-...}" in upper case.
+
+    Returns:
+        The uuid text with braces.
+    """
+    return "{" + str(uuid.uuid4()).upper() + "}"
+
+
+def _add_simple_id(root: etree._Element, parent: etree._Element, entry: str) -> None:
+    """Append ``<simple-id uuid=…>`` to ``parent`` when the manifest declares ``entry``.
+
+    Without the entry the workbook's format has no id there, so nothing is written; the
+    entry is never added. ``<simple-id>`` is the last child of a worksheet, dashboard
+    and window, so call this after the parent's other children exist.
+    """
+    if _manifest_has(root, entry):
+        etree.SubElement(parent, "simple-id").set("uuid", _new_uuid())
 
 
 # Tags of all sort elements in a worksheet's <view>

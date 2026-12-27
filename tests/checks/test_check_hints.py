@@ -17,6 +17,10 @@ from tableau_local_mcp.tools.calc_fields import (
     ModifyCalculatedFieldInput,
     tableau_modify_calculated_field,
 )
+from tableau_local_mcp.tools.dashboard_layout import (
+    SetDashboardDeviceInput,
+    tableau_set_dashboard_size,
+)
 from tableau_local_mcp.tools.encodings import (
     RemoveEncodingInput,
     tableau_remove_encoding,
@@ -26,7 +30,9 @@ from tableau_local_mcp.tools.filters_datasource import (
     tableau_remove_datasource_filter,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
+    AddRelativeDateFilterInput,
     RemoveWorksheetFilterInput,
+    tableau_add_relative_date_filter,
     tableau_remove_worksheet_filter,
 )
 from tableau_local_mcp.tools.sorts import (
@@ -37,7 +43,9 @@ from tableau_local_mcp.tools.sorts import (
 )
 from tableau_local_mcp.tools.worksheets_modify import (
     ModifyWorksheetInput,
+    SetMarkTypeInput,
     tableau_modify_worksheet,
+    tableau_set_mark_type,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -160,6 +168,63 @@ def test_manifest(damage: Damage, run_tool: RunTool) -> None:
     )
 
 
+def test_date_filter(damage: Damage, run_tool: RunTool) -> None:
+    _hinted("date-filter", tableau_add_relative_date_filter)
+    # The column has the field and derivation the tool writes, so the tool replaces it.
+    date_filter = (
+        f"<filter class='relative-date' column='[{DS}].[none:Order Date:qk]'"
+        " first-period='0' include-future='true' include-null='false'"
+        " last-period='0' period-type-v2='month' />"
+    )
+    path = damage((VIEW_END, f"{VIEW_END}{date_filter}"))
+    _repaired(
+        path,
+        "date-filter",
+        run_tool,
+        tableau_add_relative_date_filter,
+        AddRelativeDateFilterInput,
+        field_name="Order Date",
+        period_type="months",
+        range_type="current",
+        **SHEET,
+    )
+
+
+def test_heatmap(damage: Damage, run_tool: RunTool) -> None:
+    _hinted("heatmap", tableau_set_mark_type)
+    path = damage(("<mark class='Automatic' />", "<mark class='Heatmap' />"))
+    _repaired(
+        path,
+        "heatmap",
+        run_tool,
+        tableau_set_mark_type,
+        SetMarkTypeInput,
+        mark_type="Density",
+        **SHEET,
+    )
+
+
+def test_dashboard_size(damage_rich: Damage, run_tool: RunTool) -> None:
+    _hinted("dashboard-size", tableau_set_dashboard_size)
+    path = damage_rich(
+        (
+            "<size maxheight='800' maxwidth='1000' minheight='800' minwidth='1000' />",
+            "<size minwidth='800' sizing-mode='range' />",
+        )
+    )
+    _repaired(
+        path,
+        "dashboard-size",
+        run_tool,
+        tableau_set_dashboard_size,
+        SetDashboardDeviceInput,
+        dashboard_name="Dash",
+        size_type="range",
+        min_width=800,
+        min_height=600,
+    )
+
+
 def test_sort(damage: Damage, run_tool: RunTool) -> None:
     _hinted("sort", tableau_remove_sort)
     sort = f"<natural-sort column='[{DS}].[none:Gone:nk]' direction='ASC' />"
@@ -187,6 +252,6 @@ def test_datasource_filter(damage: Damage, run_tool: RunTool) -> None:
     )
 
 
-@pytest.mark.parametrize("kind", ["zone", "window"])
+@pytest.mark.parametrize("kind", ["zone", "window", "simple-id"])
 def test_zone_and_window_have_no_hint(kind: str) -> None:
     assert kind not in HINTS
