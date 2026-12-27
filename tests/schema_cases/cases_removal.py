@@ -1,9 +1,9 @@
 """Schema cases of removing a field together with the entries that describe it."""
 
 from removal_samples import SPARE, SPARE_FOLDER, edits, in_sales, number_format
-from schema_cases.schema_case import Case
+from schema_cases.schema_case import Case, parameter_copies
 
-from tableau_local_mcp.tools import calc_fields
+from tableau_local_mcp.tools import calc_fields, parameters
 
 _SALES = "//datasources/datasource[@name='federated.sales']"
 
@@ -32,5 +32,16 @@ CASES = [
             "[not(.//folder-item)][not(.//format[@field='[Spare]'])]"
         ),
         prepare=_SPARE_DESCRIBED,
+    ),
+    Case(
+        "remove_parameter-with_copies",
+        parameters.tableau_remove_parameter,
+        parameters.RemoveParameterInput,
+        {"param_name": "Threshold"},
+        xpath=(
+            "/workbook[//datasource[@name='Parameters'][not(column)]]"
+            "[not(//datasource-dependencies[@datasource='Parameters']/*)]"
+        ),
+        prepare=parameter_copies,
     ),
 ]

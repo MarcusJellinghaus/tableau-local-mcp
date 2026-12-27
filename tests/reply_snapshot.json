@@ -182,6 +182,7 @@
   "remove_encoding-color": "Removed color from 'Sheet 1'.",
   "remove_encoding-short": "Removed color from 'Sheet 1'.",
   "remove_parameter-only_one": "Removed parameter 'Threshold'.",
+  "remove_parameter-with_copies": "Removed parameter 'Threshold'.",
   "remove_reference_line-by_id": "Removed 1 reference line from 'Sheet 1'.",
   "remove_reference_line-count": "Removed 2 reference lines from 'Sheet 1'.",
   "remove_set-manual": "Removed set 'S'.",

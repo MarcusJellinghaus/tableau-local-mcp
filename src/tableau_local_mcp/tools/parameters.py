@@ -9,6 +9,7 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
+from tableau_local_mcp.field_removal import _remove_unused
 from tableau_local_mcp.models_common import ReadWorkbookInput, WorkbookPath
 from tableau_local_mcp.replies import _reply
 from tableau_local_mcp.workbook_io import (
@@ -328,6 +329,8 @@ class RemoveParameterInput(BaseModel):
 async def tableau_remove_parameter(params: RemoveParameterInput) -> str:
     """Remove a parameter from a Tableau workbook.
 
+    A parameter still in use is not removed; the error says where it is used.
+
     Args:
         params: Contains filepath and param_name.
 
@@ -335,11 +338,12 @@ async def tableau_remove_parameter(params: RemoveParameterInput) -> str:
         str: One line naming the removed parameter.
     """
     tree = _parse_workbook_for_edit(params.filepath)
-    params_ds, col = _parameter_column(tree.getroot(), params.param_name)
+    root = tree.getroot()
+    params_ds, col = _parameter_column(root, params.param_name)
     caption = col.get("caption", col.get("name", ""))
-    params_ds.remove(col)
+    note = _remove_unused(root, params_ds, col)
     _store_workbook(params.filepath, tree)
-    return _reply(f"Removed parameter '{caption}'.")
+    return _reply(f"Removed parameter '{caption}'.", note)
 
 
 class ModifyParameterInput(BaseModel):
