@@ -22,3 +22,20 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-27
+
+**Findings**:
+
+`pr_info/steps/step_3.md:40` — low — The import list includes the `actions` tool module, but no pair calls an actions tool directly: both action pairs use `_FILTER_ACTION`, imported from `cases_dashboards`. As written, the new file gets an unused import, which ruff (F401) or pylint will flag. Drop `actions` from the list.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_3.md (around line 40), remove the `actions` tool module from the import list. No pair calls an actions tool directly: both action pairs use `_FILTER_ACTION` from `cases_dashboards`, so the import would go unused and fail ruff F401 / pylint.
+
+**Changes**:
+
+applied
+applied
