@@ -29,3 +29,29 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-27
+
+**Findings**:
+
+pr_info/steps/step_5.md:73 — medium — For a child that isn't the kept one, the length passed to its nested children is `plan.extents[i]`. After the normalisation in step_1.md:98, that value is scaled, while the child's `fixed-size` stays at its computed pixels (step_1.md:100). Example: headline + `vert '450px'[chart '50%', chart]` + `'450px'` on a fixed 900px dashboard. The scaled extent is about 426, so the 50% chart gets about 213 px instead of 225. This contradicts decision 2 (an unsized text counts as 0, also for a percentage inside a container whose height depends on it). Nested children of a fixed child should be built against `plan.fixed[i]`, and a test case is needed for it.
+pr_info/steps/step_8.md:36 — low — `_resize_note` makes `dashboard_sizing` import `replies._count`. But summary.md:37 says the module imports only `xml_order`, and step_1.md:15 documents only `dashboard_sizing` → `xml_order` in architecture.md. Step 8 doesn't update the documented import rule.
+pr_info/steps/step_1.md:74 — low — `_reference_size` treats `min == max` as fixed whatever `sizing-mode` says. The existing `_fixed_dimension` in `dashboard_xml.py` returns None for `sizing-mode` `automatic`/`range`. So a range dashboard with equal bounds would be refused (exact) here, while elsewhere it counts as not fixed. The plan should state the same `sizing-mode` check.
+pr_info/steps/step_9.md:35 — low — `_repair_container` "acts only when the container is in flow". But `_in_flow` (step_7.md:24) tests the zone's parent, not the zone itself. The check needed is that the container is a `horz`/`vert` flow outside `is-pixels` zones. As worded, the implementer may call `_in_flow(container)` and skip valid repairs.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_5.md (around line 73), build the nested children of a fixed (not kept) child against `plan.fixed[i]` (its computed pixels), not the normalised `plan.extents[i]`, so a percentage inside follows decision 2. Add a test: headline + vert '450px'[chart '50%', chart] + '450px' on a fixed 900px dashboard, asserting the 50% chart gets 225 px.
+- In pr_info/steps/step_8.md (around line 36), either avoid importing `replies._count` from `dashboard_sizing` or add a step that updates the documented import rule (summary.md:37 and the architecture.md entry from step_1.md:15, plus .importlinter if it constrains this) to allow `dashboard_sizing` → `replies`.
+- In pr_info/steps/step_1.md (around line 74), make `_reference_size` apply the same `sizing-mode` check as `_fixed_dimension` in dashboard_xml.py (automatic/range are not fixed even when min == max), and add a test for a range dashboard with equal bounds.
+- In pr_info/steps/step_9.md (around line 35), reword the condition for `_repair_container`: it acts when the container itself is a horz/vert flow container outside is-pixels zones; state explicitly that this is not `_in_flow(container)` (which tests the parent).
+
+**Changes**:
+
+applied
+applied
+applied
+applied
+applied
