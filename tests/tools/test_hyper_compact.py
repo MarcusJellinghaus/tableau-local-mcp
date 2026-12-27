@@ -5,8 +5,17 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from tableauhyperapi import (
+    NOT_NULLABLE,
+    Connection,
+    CreateMode,
+    Inserter,
+    SqlType,
+    TableDefinition,
+    TableName,
+)
 
-from tableau_local_mcp import state
+from tableau_local_mcp import hyper_engine, state
 from tableau_local_mcp.tools.hyper import (
     HyperFileInput,
     HyperTableInput,
@@ -109,3 +118,103 @@ def test_list_large_row_count_has_separators(
     lines = _list(run_tool, path).splitlines()
 
     assert lines[0] == '"Extract"."Extract": 1 columns, 1,234 rows'
+
+
+def _describe(run_tool: Callable[..., str], path: Path, **fields: str) -> str:
+    return run_tool(
+        tableau_describe_hyper_table, HyperTableInput, filepath=str(path), **fields
+    )
+
+
+def _text_hyper(path: Path, rows: list[tuple[str | None, int]]) -> Path:
+    """Write "Extract"."Extract" with a nullable TEXT "Name" and a NOT NULL INTEGER "Id"."""
+    table = TableDefinition(
+        TableName("Extract", "Extract"),
+        [
+            TableDefinition.Column("Name", SqlType.text()),
+            TableDefinition.Column("Id", SqlType.int(), NOT_NULLABLE),
+        ],
+    )
+    with (
+        hyper_engine._get_hyper_process() as hyper,
+        Connection(hyper.endpoint, str(path), CreateMode.CREATE) as connection,
+    ):
+        connection.catalog.create_schema("Extract")
+        connection.catalog.create_table(table)
+        with Inserter(connection, table) as inserter:
+            inserter.add_rows(rows)
+            inserter.execute()
+    return path
+
+
+def test_describe_one_line_per_column(
+    credit_limit_hyper: Path, run_tool: Callable[..., str]
+) -> None:
+    reply = _describe(run_tool, credit_limit_hyper, schema_name="public")
+
+    assert reply.splitlines() == [
+        '"public"."t": 50 rows, 1 columns',
+        "Credit Limit: INT, nullable",
+        "samples (first 3 rows):",
+        "Credit Limit",
+        "1",
+        "2",
+        "3",
+    ]
+
+
+def test_describe_samples_pipe_separated(
+    tmp_path: Path, run_tool: Callable[..., str]
+) -> None:
+    path = _text_hyper(tmp_path / "text.hyper", [("Ann", 1), (None, 2)])
+
+    lines = _describe(run_tool, path).splitlines()
+
+    assert lines == [
+        '"Extract"."Extract": 2 rows, 2 columns',
+        "Name: TEXT, nullable",
+        "Id: INT, not null",
+        "samples (first 3 rows):",
+        "Name | Id",
+        "Ann | 1",
+        "NULL | 2",
+    ]
+
+
+def test_describe_long_cell_is_cut_and_said(
+    tmp_path: Path, run_tool: Callable[..., str]
+) -> None:
+    long_text = "x" * 41
+    path = _text_hyper(tmp_path / "long.hyper", [(long_text, 1)])
+
+    lines = _describe(run_tool, path).splitlines()
+
+    assert f"{'x' * 40}… | 1" in lines, lines
+    assert lines[-1] == "cells longer than 40 characters are cut, marked with …"
+
+
+def test_describe_without_long_cells_has_no_cut_line(
+    tmp_path: Path, run_tool: Callable[..., str]
+) -> None:
+    path = _text_hyper(tmp_path / "short.hyper", [("x" * 40, 1)])
+
+    reply = _describe(run_tool, path)
+
+    assert f"{'x' * 40} | 1" in reply.splitlines(), reply
+    assert "…" not in reply
+    assert "cut" not in reply
+
+
+def test_describe_sql_hint_only_when_queries_enabled(
+    credit_limit_hyper: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    run_tool: Callable[..., str],
+) -> None:
+    assert "tableau_query_hyper" not in _describe(
+        run_tool, credit_limit_hyper, schema_name="public"
+    )
+
+    monkeypatch.setattr(state.context, "allow_sql_queries", True)
+
+    reply = _describe(run_tool, credit_limit_hyper, schema_name="public")
+    assert reply.splitlines()[-1] == 'SQL: tableau_query_hyper, FROM "public"."t"'

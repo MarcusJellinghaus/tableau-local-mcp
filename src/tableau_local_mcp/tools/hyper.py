@@ -34,6 +34,9 @@ _FIRST_KEYWORD = re.compile(
 _EXTERNAL = re.compile(r"\bexternal\b", re.IGNORECASE)
 _UNICODE_ESCAPE = re.compile(r"u&[\"']", re.IGNORECASE)
 
+# Longest sample cell of tableau_describe_hyper_table before it is cut
+_SAMPLE_CHARS = 40
+
 HyperPath = Annotated[
     str,
     Field(
@@ -195,10 +198,12 @@ class HyperTableInput(BaseModel):
     ),
 )
 async def tableau_describe_hyper_table(params: HyperTableInput) -> str:
-    """Show column names, data types, and nullability for a table in a Hyper extract.
+    """Show the columns of a table in a Hyper extract, one line per column.
 
-    Also returns the total row count and sample values for each column.
-    Use this to understand the data structure.
+    The first line reads `"Extract"."Extract": 1,000 rows, 5 columns`; each column
+    line reads `Amount: DOUBLE, nullable`. The first 3 rows follow, cells
+    separated by ` | `, NULL for a missing value; a cell longer than 40 characters
+    is cut and ends with `…`, and a closing line says so.
 
     A .twbx with several extracts needs extract_name; without it, the reply is
     an error that lists the names.
@@ -208,7 +213,7 @@ async def tableau_describe_hyper_table(params: HyperTableInput) -> str:
             schema_name and extract_name.
 
     Returns:
-        str: Markdown table of column details with sample data.
+        str: The table line, one line per column, then the sample rows.
 
     Raises:
         ToolFailure: If the schema has no tables, the table is missing or not chosen
@@ -251,40 +256,35 @@ async def tableau_describe_hyper_table(params: HyperTableInput) -> str:
                 f"SELECT COUNT(*) FROM {target_table}"  # noqa: S608  # TableName escapes the name
             )
 
-            lines = [
-                f"# Table: `{target_table}`\n",
-                f"**Rows:** {row_count:,}\n",
-                "| # | Column | Type | Nullable |",
-                "|---|--------|------|----------|",
-            ]
+            columns = table_def.columns
+            lines = [f"{target_table}: {row_count:,} rows, {len(columns)} columns"]
+            for col in columns:
+                nullable = col.nullability == col.nullability.NULLABLE
+                null_text = "nullable" if nullable else "not null"
+                lines.append(f"{col.name.unescaped}: {col.type}, {null_text}")
 
-            for i, col in enumerate(table_def.columns, 1):
-                nullable = (
-                    "Yes" if col.nullability == col.nullability.NULLABLE else "No"
-                )
-                lines.append(f"| {i} | {col.name} | {col.type} | {nullable} |")
-
-            # Sample values (first 3 rows)
-            lines.append("\n## Sample Data (first 3 rows)\n")
-            col_names = [col.name.unescaped for col in table_def.columns]
             sample_query = f"SELECT * FROM {target_table} LIMIT 3"  # noqa: S608  # TableName escapes the name
             rows = list(conn.execute_list_query(sample_query))
-
+            any_cut = False
             if rows:
-                # Header
-                lines.append("| " + " | ".join(col_names) + " |")
-                lines.append("|" + "|".join(["---"] * len(col_names)) + "|")
+                lines.append("samples (first 3 rows):")
+                lines.append(" | ".join(col.name.unescaped for col in columns))
                 for row in rows:
-                    vals = [str(v) if v is not None else "NULL" for v in row]
-                    # Truncate long values
-                    vals = [v[:40] + "..." if len(v) > 40 else v for v in vals]
-                    lines.append("| " + " | ".join(vals) + " |")
+                    cells = []
+                    for value in row:
+                        cell, was_cut = _cut(
+                            "NULL" if value is None else str(value), _SAMPLE_CHARS
+                        )
+                        any_cut = any_cut or was_cut
+                        cells.append(cell)
+                    lines.append(" | ".join(cells))
+            if any_cut:
+                lines.append(
+                    f"cells longer than {_SAMPLE_CHARS} characters are cut, marked with …"
+                )
 
             if context.allow_sql_queries:
-                lines.append(
-                    f"\n_Run SQL queries with `tableau_query_hyper`. "
-                    f"Use `FROM {target_table}` in your queries._"
-                )
+                lines.append(f"SQL: tableau_query_hyper, FROM {target_table}")
             return "\n".join(lines)
 
     except HyperException as e:
@@ -472,6 +472,17 @@ def _check_sql(sql: str) -> str | None:
     if _UNICODE_ESCAPE.search(sql):
         return "it contains a Unicode escape (U& followed by a quote)."
     return None
+
+
+def _cut(text: str, limit: int) -> tuple[str, bool]:
+    """Cut `text` to `limit` characters, marked with a trailing `…`.
+
+    Returns:
+        The text, and whether it was cut.
+    """
+    if len(text) > limit:
+        return text[:limit] + "…", True
+    return text, False
 
 
 def _format_cell(value: object) -> str:

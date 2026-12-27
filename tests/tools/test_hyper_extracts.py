@@ -41,17 +41,13 @@ CREDIT_REPLY = '"public"."t": 1 columns, 50 rows\nColumns: tableau_describe_hype
 HEADING_A = f"Extract '{A}' (Orders):"
 HEADING_B = f"Extract '{B}' (People):"
 DESCRIBE_REPLY = (
-    '# Table: `"public"."t"`\n\n'
-    "**Rows:** 50\n\n"
-    "| # | Column | Type | Nullable |\n"
-    "|---|--------|------|----------|\n"
-    '| 1 | "Credit Limit" | INT | Yes |\n\n'
-    "## Sample Data (first 3 rows)\n\n"
-    "| Credit Limit |\n"
-    "|---|\n"
-    "| 1 |\n"
-    "| 2 |\n"
-    "| 3 |"
+    '"public"."t": 50 rows, 1 columns\n'
+    "Credit Limit: INT, nullable\n"
+    "samples (first 3 rows):\n"
+    "Credit Limit\n"
+    "1\n"
+    "2\n"
+    "3"
 )
 QUERY_REPLY = (
     "# Query Results\n\n"
@@ -237,7 +233,7 @@ def two_tables_twbx(
 
 @pytest.mark.parametrize(
     ("entry", "table", "column"),
-    [(A, '"Extract"."Orders"', '"Amount"'), (B, '"Extract"."People"', '"Age"')],
+    [(A, '"Extract"."Orders"', "Amount"), (B, '"Extract"."People"', "Age")],
 )
 def test_describe_each_extract_by_name(
     entry: str,
@@ -247,8 +243,8 @@ def test_describe_each_extract_by_name(
     run_tool: Callable[..., str],
 ) -> None:
     reply = _describe(run_tool, two_tables_twbx, extract_name=entry)
-    assert reply.startswith(f"# Table: `{table}`"), reply
-    assert f"| 1 | {column} | INT | Yes |" in reply.splitlines(), reply
+    assert reply.startswith(f"{table}: "), reply
+    assert f"{column}: INT, nullable" in reply.splitlines(), reply
 
 
 @pytest.mark.parametrize(
@@ -301,7 +297,8 @@ def test_same_table_in_both_extracts_reads_the_chosen_one(
 
     for entry, rows, total in [(A, "3", "6"), (B, "2", "30")]:
         describe = _describe(run_tool, path, extract_name=entry)
-        assert f"**Rows:** {rows}" in describe.splitlines(), describe
+        table_line = describe.splitlines()[0]
+        assert table_line == f'"Extract"."Extract": {rows} rows, 1 columns', describe
         query = _query(run_tool, path, sql, extract_name=entry)
         assert f"| {total} |" in query.splitlines(), query
 

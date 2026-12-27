@@ -114,6 +114,12 @@ HYPER_BUDGETS: dict[str, tuple[Tool, type[BaseModel], dict[str, Any], int]] = {
         {},
         76,
     ),
+    "tableau_describe_hyper_table": (
+        hyper.tableau_describe_hyper_table,
+        hyper.HyperTableInput,
+        {"schema_name": "public"},
+        113,
+    ),
 }
 
 
