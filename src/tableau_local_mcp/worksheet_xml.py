@@ -336,6 +336,34 @@ def _pie_without_angle(table: etree._Element) -> bool:
     return is_pie and table.find("panes/pane/encodings/wedge-size") is None
 
 
+_GRID_DIRECTIONS = frozenset({"rows", "cols"})
+
+
+def _hidden_gridlines(table: etree._Element) -> set[str]:
+    """Directions whose grid lines the sheet hides, read from its ``gridline`` rules.
+
+    A format hides with ``line-visibility='off'`` or ``stroke-size='0'``; one without
+    ``scope`` hides both directions, one with ``scope='rows'`` or ``'cols'`` only that
+    one.
+
+    Returns:
+        A subset of ``{"rows", "cols"}``.
+    """
+    hidden: set[str] = set()
+    for fmt in table.iterfind("style/style-rule[@element='gridline']/format"):
+        if (fmt.get("attr"), fmt.get("value")) not in (
+            ("line-visibility", "off"),
+            ("stroke-size", "0"),
+        ):
+            continue
+        scope = fmt.get("scope")
+        if scope is None:
+            hidden |= _GRID_DIRECTIONS
+        elif scope in _GRID_DIRECTIONS:
+            hidden.add(scope)
+    return hidden
+
+
 def _set_mark_labels(pane: etree._Element, show: bool) -> None:
     """Show or clear the mark labels of a pane: <format attr='mark-labels-show'>.
 

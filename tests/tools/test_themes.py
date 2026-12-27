@@ -15,6 +15,7 @@ from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
     tableau_create_dashboard,
 )
+from tableau_local_mcp.tools.formatting import SetAxisInput, tableau_set_axis
 from tableau_local_mcp.tools.themes import ApplyThemeInput, tableau_apply_theme
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -94,6 +95,29 @@ def test_background_goes_to_table_pane_header_and_cell(workbook: Path) -> None:
         "header": ["#111111"] * 3,
         "cell": ["#111111"] * 3,
     }
+
+
+def test_hide_gridlines_keeps_a_scoped_gridline_pair(workbook: Path) -> None:
+    params = SetAxisInput.model_validate(
+        {
+            "filepath": str(workbook),
+            "worksheet_name": "Sheet 1",
+            "field_name": "Amount",
+            "hide_gridlines": True,
+        }
+    )
+    asyncio.run(tableau_set_axis(params))
+    _apply(workbook, hide_gridlines=True)
+    rule = _root(workbook).find(
+        ".//worksheet[@name='Sheet 1']/table/style/style-rule[@element='gridline']"
+    )
+    assert rule is not None
+    assert [dict(f.items()) for f in rule.findall("format")] == [
+        {"attr": "stroke-size", "scope": "rows", "value": "0"},
+        {"attr": "line-visibility", "scope": "rows", "value": "off"},
+        {"attr": "stroke-size", "value": "0"},
+        {"attr": "line-visibility", "value": "off"},
+    ]
 
 
 def test_text_colour_without_header_colour_colours_headers_and_titles(

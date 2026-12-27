@@ -12,6 +12,7 @@ from tableau_local_mcp.field_refs import _check_prefix, _resolve_any_field
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.replies import _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
+from tableau_local_mcp.worksheet_xml import _hidden_gridlines
 from tableau_local_mcp.xml_helpers import (
     _find_datasource,
     _find_ws_datasource,
@@ -111,9 +112,8 @@ class SetAxisInput(BaseModel):
     field_name: str | None = Field(
         default=None,
         description=(
-            "Field whose axis to configure (e.g., 'Sales'); must be a measure on Rows or "
-            "Columns. Required for fixed_range_min / fixed_range_max. "
-            "If omitted, formats apply to all axes."
+            "Measure on Rows or Columns whose axis to set (e.g., 'Sales'); needed "
+            "for fixed_range_*. If omitted, formats apply to all axes."
         ),
     )
     title: str | None = Field(
@@ -127,7 +127,13 @@ class SetAxisInput(BaseModel):
         default=None, description="Fixed axis maximum value"
     )
     hide_axis: bool | None = Field(default=None, description="Hide the entire axis")
-    hide_gridlines: bool | None = Field(default=None, description="Hide gridlines")
+    hide_gridlines: bool | None = Field(
+        default=None,
+        description=(
+            "Hide gridlines: with field_name only that field's direction (rows or "
+            "columns), else the whole sheet"
+        ),
+    )
     tick_color: str | None = Field(
         default=None, description="Tick mark color (#RRGGBB)"
     )
@@ -195,6 +201,57 @@ def _find_space_encoding(
     return None
 
 
+_GRID_ATTRS = ("stroke-size", "line-visibility")
+
+
+def _remove_if_empty(rule: etree._Element) -> None:
+    """Remove a style rule that has no children left."""
+    parent = rule.getparent()
+    if len(rule) == 0 and parent is not None:
+        parent.remove(rule)
+
+
+def _write_gridlines(table: etree._Element, hidden: set[str]) -> None:
+    """Replace the gridline rule's stroke-size/line-visibility formats by the given set.
+
+    Tableau hides grid lines only with ``stroke-size='0'`` and
+    ``line-visibility='off'`` in the ``gridline`` rule. Both directions give one
+    unscoped pair, one direction a pair with its ``scope``, none no pair; a rule left
+    empty goes.
+    """
+    for rule in table.findall("style/style-rule[@element='gridline']"):
+        for fmt in rule.findall("format"):
+            if fmt.get("attr") in _GRID_ATTRS:
+                rule.remove(fmt)
+        _remove_if_empty(rule)
+    if not hidden:
+        return
+    rule = _table_style_rule(table, "gridline")
+    scopes: list[str | None] = [None]
+    if not hidden >= {"rows", "cols"}:
+        scopes = list(hidden)  # one direction
+    for scope in scopes:
+        _set_format(rule, "stroke-size", "0", scope=scope)
+        _set_format(rule, "line-visibility", "off", scope=scope)
+
+
+def _drop_old_axis_lines(table: etree._Element) -> None:
+    """Remove axis line-visibility formats with no stroke-size of the same field and scope.
+
+    Older versions hid grid lines with such a format, which Tableau ignores; the pair
+    a theme writes into the ``axis`` rule stays. A rule left empty goes.
+    """
+    for rule in table.findall("style/style-rule[@element='axis']"):
+        sizes = {
+            (fmt.get("field"), fmt.get("scope"))
+            for fmt in rule.findall("format[@attr='stroke-size']")
+        }
+        for fmt in rule.findall("format[@attr='line-visibility']"):
+            if (fmt.get("field"), fmt.get("scope")) not in sizes:
+                rule.remove(fmt)
+        _remove_if_empty(rule)
+
+
 def _merge_end(new: float | None, old: str | None) -> float | None:
     """One end of an axis range: the new value if given, else the one already written.
 
@@ -208,7 +265,7 @@ def _merge_end(new: float | None, old: str | None) -> float | None:
 
 @mcp.tool(
     name="tableau_set_axis",
-    description="Configure axis properties: title, subtitle, range, visibility, gridlines, and tick marks.",
+    description="Set axis title, subtitle, range, visibility, gridlines and tick marks.",
     annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
 async def tableau_set_axis(params: SetAxisInput) -> str:
@@ -232,13 +289,11 @@ async def tableau_set_axis(params: SetAxisInput) -> str:
         formats.append(("auto-subtitle", "false"))
     if params.hide_axis is not None:
         formats.append(("display", "false" if params.hide_axis else "true"))
-    if params.hide_gridlines is not None:
-        formats.append(("line-visibility", "off" if params.hide_gridlines else "on"))
     if params.tick_color:
         formats.append(("tick-color", params.tick_color))
 
     has_range = params.fixed_range_min is not None or params.fixed_range_max is not None
-    if not formats and not has_range:
+    if not formats and not has_range and params.hide_gridlines is None:
         raise ToolFailure("No axis changes specified.")
 
     # Check everything before touching the tree, so an invalid request
@@ -294,13 +349,16 @@ async def tableau_set_axis(params: SetAxisInput) -> str:
                 f"Range min ({range_min}) must be below range max ({range_max})."
             )
 
-    rule = _table_style_rule(table, "axis")
-    for attr, value in formats:
-        _set_format(rule, attr, value, field_ref, scope)
+    if formats:
+        rule = _table_style_rule(table, "axis")
+        for attr, value in formats:
+            _set_format(rule, attr, value, field_ref, scope)
 
     if has_range and field_ref is not None and scope is not None:
         if encoding is None:
-            encoding = etree.SubElement(rule, "encoding", attr="space")
+            encoding = etree.SubElement(
+                _table_style_rule(table, "axis"), "encoding", attr="space"
+            )
             encoding.set("class", "0")
             encoding.set("field", field_ref)
             encoding.set("field-type", field_type)
@@ -316,6 +374,17 @@ async def tableau_set_axis(params: SetAxisInput) -> str:
             encoding.set(
                 "range-type", "fixedmin" if range_min is not None else "fixedmax"
             )
+
+    if params.hide_gridlines is not None:
+        hidden = _hidden_gridlines(table)
+        if scope is None:
+            hidden = {"rows", "cols"} if params.hide_gridlines else set()
+        elif params.hide_gridlines:
+            hidden.add(scope)
+        else:
+            hidden.discard(scope)
+        _write_gridlines(table, hidden)
+        _drop_old_axis_lines(table)
 
     _store_workbook(params.filepath, tree)
     if params.field_name:

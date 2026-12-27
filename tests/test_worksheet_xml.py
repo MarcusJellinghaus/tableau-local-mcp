@@ -10,6 +10,7 @@ from tableau_local_mcp.field_lookup import _add_dependencies, _resolve_field_ful
 from tableau_local_mcp.worksheet_xml import (
     _datasource_note,
     _first_pane,
+    _hidden_gridlines,
     _mark_class,
     _pie_without_angle,
     _set_mark_labels,
@@ -297,6 +298,52 @@ def test_pie_without_angle(pane: str, expected: bool) -> None:
     table = etree.fromstring(f"<table><panes><pane>{pane}</pane></panes></table>")
 
     assert _pie_without_angle(table) is expected
+
+
+@pytest.mark.parametrize(
+    ("formats", "expected"),
+    [
+        ("", set()),
+        (
+            "<format attr='stroke-size' value='0'/>"
+            "<format attr='line-visibility' value='off'/>",
+            {"rows", "cols"},
+        ),
+        (
+            "<format attr='stroke-size' scope='rows' value='0'/>"
+            "<format attr='line-visibility' scope='rows' value='off'/>",
+            {"rows"},
+        ),
+        (
+            "<format attr='stroke-size' scope='cols' value='0'/>"
+            "<format attr='line-visibility' scope='cols' value='off'/>",
+            {"cols"},
+        ),
+        ("<format attr='stroke-size' scope='cols' value='0'/>", {"cols"}),
+        ("<format attr='line-visibility' value='off'/>", {"rows", "cols"}),
+        ("<format attr='line-visibility' value='on'/>", set()),
+        ("<format attr='stroke-size' value='1'/>", set()),
+    ],
+    ids=[
+        "none",
+        "unscoped",
+        "rows",
+        "cols",
+        "stroke_size_only",
+        "line_visibility_only",
+        "visible",
+        "thin",
+    ],
+)
+def test_hidden_gridlines(formats: str, expected: set[str]) -> None:
+    """An unscoped hiding format hides both directions, a scoped one its own."""
+    table = etree.fromstring(
+        "<table><style><style-rule element='axis'>"
+        "<format attr='line-visibility' scope='rows' value='off'/></style-rule>"
+        f"<style-rule element='gridline'>{formats}</style-rule></style></table>"
+    )
+
+    assert _hidden_gridlines(table) == expected
 
 
 def _mark_formats(pane: etree._Element) -> list[tuple[str | None, str | None]]:

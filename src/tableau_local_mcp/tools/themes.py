@@ -169,11 +169,22 @@ async def tableau_apply_theme(params: ApplyThemeInput) -> str:
         value: str,
         **extra: str,
     ) -> None:
-        """Set a <format> tag, matching by attr + any extra qualifiers."""
+        """Set a <format> tag, matching by attr + any extra qualifiers.
+
+        Without a ``scope`` qualifier only an unscoped format matches, so a scoped
+        one (one direction's grid lines, say) is never overwritten.
+        """
         query = f"format[@attr='{attr}']"
         for k, v in extra.items():
             query += f"[@{k}='{v}']"
-        fmt = rule.find(query)
+        fmt = next(
+            (
+                f
+                for f in rule.findall(query)
+                if "scope" in extra or f.get("scope") is None
+            ),
+            None,
+        )
         if fmt is None:
             props: dict[str, str] = {"attr": attr, "value": value}
             props.update(extra)

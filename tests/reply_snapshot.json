@@ -217,6 +217,7 @@
   "save_workbook-no_backup": "Workbook saved.",
   "set_axis-all_axes": "Set axes on 'Sheet 1'.",
   "set_axis-field": "Set axis of 'Amount' on 'Sheet 1'.",
+  "set_axis-hide_gridlines": "Set axis of 'Amount' on 'Sheet 1'.",
   "set_axis-tick_color": "Set axes on 'Sheet 1'.",
   "set_axis-title": "Set axis of 'Amount' on 'Sheet 1'.",
   "set_color_palette-custom_dimension": "Set colors on 'Sheet 1', new palette 'Region'.",

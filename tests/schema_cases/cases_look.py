@@ -166,6 +166,18 @@ CASES = [
         ),
     ),
     Case(
+        "set_axis-hide_gridlines",
+        formatting.tableau_set_axis,
+        formatting.SetAxisInput,
+        {"worksheet_name": "Sheet 1", "field_name": "Amount", "hide_gridlines": True},
+        xpath=(
+            f"{_SHEET_1_STYLE}[not(style-rule[@element='axis'])]"
+            "/style-rule[@element='gridline']"
+            "[format[@attr='stroke-size'][@scope='cols'][@value='0']]"
+            "/format[@attr='line-visibility'][@scope='cols'][@value='off']"
+        ),
+    ),
+    Case(
         "set_axis-title",
         formatting.tableau_set_axis,
         formatting.SetAxisInput,

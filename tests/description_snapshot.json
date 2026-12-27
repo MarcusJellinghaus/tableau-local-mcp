@@ -679,14 +679,14 @@
       }
     },
     "tableau_set_axis": {
-      "description": "Configure axis properties: title, subtitle, range, visibility, gridlines, and tick marks.",
+      "description": "Set axis title, subtitle, range, visibility, gridlines and tick marks.",
       "parameters": {
-        "SetAxisInput.field_name": "Field whose axis to configure (e.g., 'Sales'); must be a measure on Rows or Columns. Required for fixed_range_min / fixed_range_max. If omitted, formats apply to all axes.",
+        "SetAxisInput.field_name": "Measure on Rows or Columns whose axis to set (e.g., 'Sales'); needed for fixed_range_*. If omitted, formats apply to all axes.",
         "SetAxisInput.filepath": "Workbook path, relative to the project folder",
         "SetAxisInput.fixed_range_max": "Fixed axis maximum value",
         "SetAxisInput.fixed_range_min": "Fixed axis minimum value",
         "SetAxisInput.hide_axis": "Hide the entire axis",
-        "SetAxisInput.hide_gridlines": "Hide gridlines",
+        "SetAxisInput.hide_gridlines": "Hide gridlines: with field_name only that field's direction (rows or columns), else the whole sheet",
         "SetAxisInput.subtitle": "Axis subtitle",
         "SetAxisInput.tick_color": "Tick mark color (#RRGGBB)",
         "SetAxisInput.title": "Axis title (empty string '' to hide)",
