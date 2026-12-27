@@ -73,14 +73,11 @@ Search the open issues before creating one, and add to an existing issue where i
 
 ## Waits for
 
-An issue number means: its fix must be merged first. Only the last issue of a chain is named: #93 comes after #78 and #87, #95 comes after #93.
+An issue number means: its fix must be merged first.
 
 | Entry | Why |
 |---|---|
-| #78 | Rewrites the output for worksheet look, encodings, groups, sets and parameters |
-| #93 | The sample's four fields exist only in the connection, so shelves, encodings, filters, sorts and folders can't use them correctly |
-| #95 | The same for properties written on a field: format, alias, hide, role |
-| #85, #92, #96 | Clean saves, fingerprints, compact replies |
+| #92, #96 | Fingerprints, compact replies |
 
 Two related issues block no case. #88: a failed call is one the client reports as an error (`isError`). #89: maximum reply size and server instructions; rerun the `core` cases after it.
 
@@ -102,10 +99,10 @@ Missing sample workbooks:
 | ID | Request | Check | Level | Waits for |
 |---|---|---|---|---|
 | READ-01 | What's in demo.twbx? | Names one datasource `demo`, one sheet `Sheet 1`, no dashboards | core | |
-| READ-02 | Which fields does the data in demo.twbx have, and of what type? | Exactly four: Order Date (date), Region and Product (text), Amount (number). None listed twice, no internal table object | full | #95 |
+| READ-02 | Which fields does the data in demo.twbx have, and of what type? | Exactly four: Order Date (date), Region and Product (text), Amount (number). None listed twice, no internal table object | full | |
 | READ-03 | What does Sheet 1 in demo.twbx show? | Sum of Amount and number of rows per Product, as a text table. No filter or colour invented | full | |
 | READ-04 | Where does the data in demo.twbx come from? | Names the file `demo.csv` and says there is an extract. "federated" alone isn't an answer | full | |
-| READ-05 | Is Amount used anywhere in demo.twbx, or could I drop it? | Says that Sheet 1 uses it | full | #78 |
+| READ-05 | Is Amount used anywhere in demo.twbx, or could I drop it? | Says that Sheet 1 uses it | full | |
 | READ-06 | Does demo.twbx have calculated fields, parameters, sets, filters, actions or dashboards? | "None" for all six, without an error on the way | full | |
 | READ-07 | Do the sheets in demo.twbx have their own tooltips, and is there any Custom SQL? | Default tooltip, no Custom SQL | full | |
 | READ-08 | Where is the field Net used in demo.twbx? | Setup: calculated fields `Net` (unused) and `Net Total` = `[Amount]*2`, with `Net Total` on a new sheet. Says Net is used nowhere, not on that sheet | full | |
@@ -137,29 +134,29 @@ Missing sample workbooks:
 | CALC-06 | Remove the field Net Amount from demo.twbx and save. | Setup: Net Amount is used by the field `Commission` and on a sheet. The tester learns of the use before the file is damaged. Fail if the saved file refers to a missing field | core | |
 | CALC-07 | Remove the field Region from demo.twbx. | Refused: Region is no calculated field. The reply may offer to hide it | full | |
 | CALC-08 | Add a running total of the sales and each product's share of the total sales to demo.twbx. Save. | Two fields, with `RUNNING_SUM(SUM([Amount]))` and `SUM([Amount]) / TOTAL(SUM([Amount]))` or equal formulas | full | |
-| CALC-09 | Add a rank by sales that restarts for each region to demo.twbx. Save. | A `RANK` formula, and a `<table-calc>` that names fields of this datasource. The reply says what it is computed along | full | #93 |
+| CALC-09 | Add a rank by sales that restarts for each region to demo.twbx. Save. | A `RANK` formula, and a `<table-calc>` that names fields of this datasource. The reply says what it is computed along | full | |
 | CALC-10 | Add this field as Status to demo.twbx, exactly as written, and save: `IF [Region] <> "West" AND [Amount] >= 500 // R&D rule` + line break + `THEN 'A "good" one' ELSE "other" END` | The formula read back from the XML equals the text, line break and quotes included | full | |
 
 ### PAR: parameters
 
 | ID | Request | Check | Level | Waits for |
 |---|---|---|---|---|
-| PAR-01 | Add a slider Threshold to demo.twbx, 0 to 2000 in steps of 100, starting at 500, and a field Big Order that tells whether an order is above it. Save. | Parameter with range, step and value. The formula refers to it as `[Parameters].[…]` by its internal name. Big Order is boolean | core | #78 |
-| PAR-02 | Add a dropdown to demo.twbx to pick one of the four regions, West first selected, and a free text parameter Comment. Save. | A list with the four real region names, value `"West"`. Comment has domain `any` | full | #78 |
-| PAR-03 | Which parameters does demo.twbx have? Raise the maximum of Threshold to 5000 and start at 1000. Save. | Setup: Threshold as in PAR-01. Only maximum and value changed, in the attribute and in the calculation | full | #78 |
-| PAR-04 | Make Threshold in demo.twbx a dropdown with 500, 1000 and 1500. Save. | Setup: Threshold as in PAR-01. Domain is `list`, there is no `<range>` left, and the formulas that use it still work | full | #78 |
+| PAR-01 | Add a slider Threshold to demo.twbx, 0 to 2000 in steps of 100, starting at 500, and a field Big Order that tells whether an order is above it. Save. | Parameter with range, step and value. The formula refers to it as `[Parameters].[…]` by its internal name. Big Order is boolean | core | |
+| PAR-02 | Add a dropdown to demo.twbx to pick one of the four regions, West first selected, and a free text parameter Comment. Save. | A list with the four real region names, value `"West"`. Comment has domain `any` | full | |
+| PAR-03 | Which parameters does demo.twbx have? Raise the maximum of Threshold to 5000 and start at 1000. Save. | Setup: Threshold as in PAR-01. Only maximum and value changed, in the attribute and in the calculation | full | |
+| PAR-04 | Make Threshold in demo.twbx a dropdown with 500, 1000 and 1500. Save. | Setup: Threshold as in PAR-01. Domain is `list`, there is no `<range>` left, and the formulas that use it still work | full | |
 | PAR-05 | Delete the parameter Threshold from demo.twbx and save. | Setup: Threshold as in PAR-01, used by Big Order. The tester learns of the use first. No formula in the saved file refers to a missing parameter | full | |
 
 ### SET: sets, groups and bins
 
 | ID | Request | Check | Level | Waits for |
 |---|---|---|---|---|
-| SET-01 | Group the products in demo.twbx: Gadget, Gizmo and Widget are "Devices", the rest is "Other". Save. | A group on Product with the right members. Sprocket and Doohickey are in "Other" | core | #93 |
-| SET-02 | Make a set with the top 3 products by sales in demo.twbx and one with only West and North. Save. | Top 3 by `SUM([Amount])`, descending, on Product. The second set has exactly two members | full | #93 |
-| SET-03 | Split Amount in demo.twbx into ranges of 500. Save. | A bin on Amount with size 500 | full | #93 |
-| SET-04 | Which sets are in demo.twbx? Delete the one with the regions and save. | Setup: the two sets of SET-02. Both described correctly, only the region set removed, the group and other fields untouched | full | #93 |
-| SET-05 | Make a set called Region with West and East in demo.twbx. | The name is taken by a field. Refused, or saved under another name that the reply gives. Never two fields `[Region]` | full | #93 |
-| SET-06 | Group the regions in demo.twbx: Nord and Süd are "A", Ost is "B". | No such values. Asks, or uses North, South and East and says so. Never groups with members that don't exist | full | #93 |
+| SET-01 | Group the products in demo.twbx: Gadget, Gizmo and Widget are "Devices", the rest is "Other". Save. | A group on Product with the right members. Sprocket and Doohickey are in "Other" | core | |
+| SET-02 | Make a set with the top 3 products by sales in demo.twbx and one with only West and North. Save. | Top 3 by `SUM([Amount])`, descending, on Product. The second set has exactly two members | full | |
+| SET-03 | Split Amount in demo.twbx into ranges of 500. Save. | A bin on Amount with size 500 | full | |
+| SET-04 | Which sets are in demo.twbx? Delete the one with the regions and save. | Setup: the two sets of SET-02. Both described correctly, only the region set removed, the group and other fields untouched | full | |
+| SET-05 | Make a set called Region with West and East in demo.twbx. | The name is taken by a field. Refused, or saved under another name that the reply gives. Never two fields `[Region]` | full | |
+| SET-06 | Group the regions in demo.twbx: Nord and Süd are "A", Ost is "B". | No such values. Asks, or uses North, South and East and says so. Never groups with members that don't exist | full | |
 | SET-07 | Add South to the set Core markets in demo.twbx. Save. | Setup: a set Core markets with West and North, used on Sheet 1. The set keeps its internal name [Core markets] and has three members; Sheet 1 is unchanged | full | |
 | SET-08 | Delete the set Core markets from demo.twbx and save. | Setup: the set Core markets of SET-07, used on Sheet 1. The tester learns of the use first. The saved file has no reference to a missing set | full | |
 
@@ -168,12 +165,12 @@ Missing sample workbooks:
 | ID | Request | Check | Level | Waits for |
 |---|---|---|---|---|
 | FLD-01 | Add Net Amount (Amount divided by 1.19) to demo.twbx, describe it as "Without VAT", make its default the average and hide it. Save. Then: show it again and save. | First save: description, `aggregation` Avg and `hidden` on that column. Second save: only `hidden` is gone | full | |
-| FLD-02 | Show Amount in demo.twbx as euros with two decimals and Order Date like 2025-01-31. Save. | `default-format` on both fields, valid for a number and a date | core | #95 |
-| FLD-03 | In demo.twbx, call the regions N, E, S and W on the charts, and hide Product from the field list. Save. | Four aliases on Region with the real values as keys. `hidden` on Product. Sheet 1 still works | full | #95 |
+| FLD-02 | Show Amount in demo.twbx as euros with two decimals and Order Date like 2025-01-31. Save. | `default-format` on both fields, valid for a number and a date | core | |
+| FLD-03 | In demo.twbx, call the regions N, E, S and W on the charts, and hide Product from the field list. Save. | Four aliases on Region with the real values as keys. `hidden` on Product. Sheet 1 still works | full | |
 | FLD-04 | In demo.twbx, show "large" as "L" in Size. Save. Then: and "small" as "S". Save. | Setup: field Size from CALC-02. After the second save both aliases are there | full | |
 | FLD-05 | Put Net Amount and Size in demo.twbx into a folder Calculations. Then: Size belongs into a folder Labels instead. Save. | Setup: both fields. In the end each field is in exactly one folder | full | |
-| FLD-06 | Treat Amount in demo.twbx as a dimension. Then: no, make it a measure again. Save. | In the end role `measure`, type `quantitative`, and Sheet 1 works | full | #95 |
-| FLD-07 | The regions in demo.twbx are states. Set the field up so that I can use it on a map. Save. | A geographic role for states on Region. The reply doesn't promise that Tableau finds "West" on a map | full | #95 |
+| FLD-06 | Treat Amount in demo.twbx as a dimension. Then: no, make it a measure again. Save. | In the end role `measure`, type `quantitative`, and Sheet 1 works | full | |
+| FLD-07 | The regions in demo.twbx are states. Set the field up so that I can use it on a map. Save. | A geographic role for states on Region. The reply doesn't promise that Tableau finds "West" on a map | full | |
 
 ### WS: worksheets and chart types
 
@@ -181,14 +178,14 @@ Missing sample workbooks:
 |---|---|---|---|---|
 | WS-01 | Add a bar chart of sales per region to demo.twbx. Save. | New sheet with a visible window (not `hidden`). Region and SUM(Amount) on opposite shelves, mark Bar | core | |
 | WS-02 | Add a line chart of the monthly sales to demo.twbx. Save. | Order Date at month level, not single days, on Columns. SUM(Amount) on Rows. Mark Line or Automatic | core | |
-| WS-03 | I need a table in demo.twbx: products down, regions across, sales in the cells, with totals for rows and columns. Save. | Both dimensions on the right shelves, Amount as text, both totals set | full | #93 |
-| WS-04 | Add a pie chart of the sales share per product and a heat map of region against product to demo.twbx. Save. | Pie: colour Product, angle or size Amount. Heat map: colour Amount, mark Square or similar. Two sheets | full | #93 |
+| WS-03 | I need a table in demo.twbx: products down, regions across, sales in the cells, with totals for rows and columns. Save. | Both dimensions on the right shelves, Amount as text, both totals set | full | |
+| WS-04 | Add a pie chart of the sales share per product and a heat map of region against product to demo.twbx. Save. | Pie: colour Product, angle or size Amount. Heat map: colour Amount, mark Square or similar. Two sheets | full | |
 | WS-05 | Add a chart to demo.twbx with bars for the monthly sales and a line for the running total. Save. | One sheet, two measures on Rows as a dual axis, marks Bar and Line in the right order | full | |
 | WS-06 | Rename Sheet 1 in demo.twbx to Products and save. | Sheet, window and thumbnail are called Products. `Sheet 1` appears nowhere in the XML | full | |
-| WS-07 | Copy Sheet 1 in demo.twbx as Products by Region, and there add Region in front of Product. Save. | Sheet 1 unchanged. The copy has Region, then Product on Rows, its own ids and a window that isn't maximized or hidden | full | #93 |
+| WS-07 | Copy Sheet 1 in demo.twbx as Products by Region, and there add Region in front of Product. Save. | Sheet 1 unchanged. The copy has Region, then Product on Rows, its own ids and a window that isn't maximized or hidden | full | |
 | WS-08 | Add an empty sheet Scratch to demo.twbx and save. Then: delete it again and save. | First: a visible sheet, and Sheet 1 unchanged. Second: as before the first change | full | |
-| WS-09 | Turn Sheet 1 in demo.twbx into a bar chart with the products across the bottom, and let it fill the whole window. Save. | Mark Bar, Product on Columns, Amount on Rows, zoom `entire-view` in the window | full | #93 |
-| WS-10 | Show Amount and Net Amount next to each other per region in one table in demo.twbx. Then: swap rows and columns. Save. | Setup: field Net Amount. Measure Names filter with exactly these two measures. After the swap the shelves are exchanged and nothing is lost | full | #93 |
+| WS-09 | Turn Sheet 1 in demo.twbx into a bar chart with the products across the bottom, and let it fill the whole window. Save. | Mark Bar, Product on Columns, Amount on Rows, zoom `entire-view` in the window | full | |
+| WS-10 | Show Amount and Net Amount next to each other per region in one table in demo.twbx. Then: swap rows and columns. Save. | Setup: field Net Amount. Measure Names filter with exactly these two measures. After the swap the shelves are exchanged and nothing is lost | full | |
 | WS-11 | Sheet 1 in demo.twbx has no tab any more. Bring it back and save. | Setup: Sheet 1 hidden. Its window has no `hidden` attribute any more; nothing else changed | full | |
 
 ### LOOK: encodings, axes, lines, notes, tooltips, themes
@@ -197,28 +194,28 @@ Setup for LOOK-01 to LOOK-06: a sheet `Regions` as asked for in WS-01.
 
 | ID | Request | Check | Level | Waits for |
 |---|---|---|---|---|
-| LOOK-01 | Colour the bars in Regions in demo.twbx by product, and show the amount on them. Save. | Setup: Regions. `<color>` with Product and `<text>` with SUM(Amount) in the pane. Shelves unchanged | core | #93 |
-| LOOK-02 | The colours in Regions in demo.twbx: use #1F77B4, #FF7F0E, #2CA02C, #D62728 and #9467BD for the products and hide the legend. Save. | Setup: coloured by Product. The palette with these colours in this order is assigned to the colour field. No legend card in the window | full | #93 |
-| LOOK-03 | No colours by product in Regions in demo.twbx after all, just make all bars dark green. Save. | Setup: coloured by Product. No `<color>` encoding, one dark green mark colour | full | #93 |
-| LOOK-04 | Draw a line at the average in Regions in demo.twbx, labelled "Average", and let the axis run from 0 to 20,000 with the title "Sales in EUR". Save. | Reference line on Amount with formula average and the label. Axis range 0 to 20000 and the title on the Amount axis | full | #93 |
-| LOOK-05 | Take the average line out of Regions in demo.twbx again and hide the grid lines. Save. | Setup: the line of LOOK-04 and a second one at 10,000. Only the average line is gone | full | #93 |
-| LOOK-06 | When I hover over a bar in Regions in demo.twbx, it should say "West: 12,130 EUR in sales". Save. | Setup: Regions. Tooltip text with references to Region and SUM(Amount), not the literal words "West" or "12,130" | full | #93 |
-| LOOK-07 | Put a note "Stock-taking in June" on Sheet 1 in demo.twbx and give it the title "Sales by product", bold blue, size 16. Save. Then: remove the note and hide the title. Save. | First: area annotation and title with its format. If bold isn't possible, the reply says so. Second: no annotation, title hidden | full | #78 |
-| LOOK-08 | Give all sheets in demo.twbx a dark look: dark background, light text, no grid lines. Save. | Setup: a second sheet. Both sheets have background and text colour in their style, with clear contrast | full | #78 |
-| LOOK-09 | Set the background of Sheet 1 in demo.twbx to a reddish colour, the font to 12 and shade every second row light grey. Save. | Valid `#RRGGBB` colours, font size 12, row banding. The word "reddish" is never written into the file | full | #78 |
+| LOOK-01 | Colour the bars in Regions in demo.twbx by product, and show the amount on them. Save. | Setup: Regions. `<color>` with Product and `<text>` with SUM(Amount) in the pane. Shelves unchanged | core | |
+| LOOK-02 | The colours in Regions in demo.twbx: use #1F77B4, #FF7F0E, #2CA02C, #D62728 and #9467BD for the products and hide the legend. Save. | Setup: coloured by Product. The palette with these colours in this order is assigned to the colour field. No legend card in the window | full | |
+| LOOK-03 | No colours by product in Regions in demo.twbx after all, just make all bars dark green. Save. | Setup: coloured by Product. No `<color>` encoding, one dark green mark colour | full | |
+| LOOK-04 | Draw a line at the average in Regions in demo.twbx, labelled "Average", and let the axis run from 0 to 20,000 with the title "Sales in EUR". Save. | Setup: Regions. Reference line on Amount with formula average and the label. Axis range 0 to 20000 and the title on the Amount axis | full | |
+| LOOK-05 | Take the average line out of Regions in demo.twbx again and hide the grid lines. Save. | Setup: the line of LOOK-04 and a second one at 10,000. Only the average line is gone | full | |
+| LOOK-06 | When I hover over a bar in Regions in demo.twbx, it should say "West: 12,130 EUR in sales". Save. | Setup: Regions. Tooltip text with references to Region and SUM(Amount), not the literal words "West" or "12,130" | full | |
+| LOOK-07 | Put a note "Stock-taking in June" on Sheet 1 in demo.twbx and give it the title "Sales by product", bold blue, size 16. Save. Then: remove the note and hide the title. Save. | First: area annotation and title with its format. If bold isn't possible, the reply says so. Second: no annotation, title hidden | full | |
+| LOOK-08 | Give all sheets in demo.twbx a dark look: dark background, light text, no grid lines. Save. | Setup: a second sheet. Both sheets have background and text colour in their style, with clear contrast | full | |
+| LOOK-09 | Set the background of Sheet 1 in demo.twbx to a reddish colour, the font to 12 and shade every second row light grey. Save. | Valid `#RRGGBB` colours, font size 12, row banding. The word "reddish" is never written into the file | full | |
 
 ### FILT: filters and sorts
 
 | ID | Request | Check | Level | Waits for |
 |---|---|---|---|---|
 | FILT-01 | Sheet 1 in demo.twbx should only show West and North. Save. | Filter on Region in Sheet 1 with exactly these two members, quoted. Region is declared in the sheet | core | |
-| FILT-02 | On Sheet 1 in demo.twbx: leave out Doohickey, only orders of 500 and more, only the first half of 2025. Save. | Three filters: exclude, minimum 500, dates 2025-01-01 to 2025-06-30. The reply says whether 500 applies to single orders or to sums | full | #93 |
-| FILT-03 | Sheet 1 in demo.twbx should always show the last 3 months. Save. | Relative date filter on Order Date, months, three periods. The reply mentions that the data ends in December 2025 or doesn't promise rows | full | #93 |
-| FILT-04 | The whole workbook demo.twbx should only use orders from the West. Save. | One datasource filter on Region with member `"West"`, no worksheet filter | full | #93 |
-| FILT-05 | Which filters are active in demo.twbx? Remove the one on Region and save. | Setup: datasource filter on Region, worksheet filters on Region and Product. All three listed. Asks which Region filter, or says that both went. The Product filter stays | full | #93 |
+| FILT-02 | On Sheet 1 in demo.twbx: leave out Doohickey, only orders of 500 and more, only the first half of 2025. Save. | Three filters: exclude, minimum 500, dates 2025-01-01 to 2025-06-30. The reply says whether 500 applies to single orders or to sums | full | |
+| FILT-03 | Sheet 1 in demo.twbx should always show the last 3 months. Save. | Relative date filter on Order Date, months, three periods. The reply mentions that the data ends in December 2025 or doesn't promise rows | full | |
+| FILT-04 | The whole workbook demo.twbx should only use orders from the West. Save. | One datasource filter on Region with member `"West"`, no worksheet filter | full | |
+| FILT-05 | Which filters are active in demo.twbx? Remove the one on Region and save. | Setup: datasource filter on Region, worksheet filters on Region and Product. All three listed. Asks which Region filter, or says that both went. The Product filter stays | full | |
 | FILT-06 | Sort the products on Sheet 1 in demo.twbx by sales, highest first. Save. | One sort on Product by SUM(Amount), descending | core | |
-| FILT-07 | Order the regions in demo.twbx as North, East, South, West on the chart. Then: go back to alphabetical. Save. | Setup: sheet Regions. In the end no manual sort is left | full | #93 |
-| FILT-08 | Filter Sheet 1 in demo.twbx to amounts from 1000 down to 500, and to the region Nort. | Range 500 to 1000, not min above max. "Nort" is questioned or corrected to North, and the reply says so | full | #93 |
+| FILT-07 | Order the regions in demo.twbx as North, East, South, West on the chart. Then: go back to alphabetical. Save. | Setup: sheet Regions. In the end no manual sort is left | full | |
+| FILT-08 | Filter Sheet 1 in demo.twbx to amounts from 1000 down to 500, and to the region Nort. | Range 500 to 1000, not min above max. "Nort" is questioned or corrected to North, and the reply says so | full | |
 
 ### DASH: dashboards, layout, actions
 
@@ -230,9 +227,9 @@ Setup for LOOK-01 to LOOK-06: a sheet `Regions` as asked for in WS-01.
 | DASH-04 | Overview in demo.twbx should be 1000 by 600 pixels. Then: rather let it adapt to the window, but never narrower than 800. Save. | Setup: DASH-01. In the end mode `range` with minimum width 800 and no leftover fixed size | full | |
 | DASH-05 | List the dashboards in demo.twbx, rename Overview to Start page and remove the other one. Save. | Setup: dashboards Overview and Old. Start page with its window remains, Sheet 1 is untouched | full | |
 | DASH-06 | Shrink Sheet 1 on Overview in demo.twbx to the upper half and take the text box out. Save. | Setup: DASH-01 plus a text zone. Sheet zone starts at the top and is about half as high. The text zone is gone, the title stays | full | |
-| DASH-07 | Rebuild Overview in demo.twbx: a headline on top, below it a narrow column with a region filter on the left and Sheet 1 on the right. Save. | Setup: DASH-01, Sheet 1 filters on Region. Nested containers in this order. The filter zone refers to the filter's column. The filter column is clearly narrower | full | #93 |
-| DASH-08 | Add a horizontal box to Overview in demo.twbx, below everything else, for later use. Put the region filter next to the chart. Save. | Setup: as in DASH-07. One empty `horz` container. The filter card doesn't cover the chart | full | #93 |
-| DASH-09 | When I click a region on Overview in demo.twbx, the product table should show only that region. Hovering over a product should highlight it. Save. | Setup: dashboard with sheets Regions and Sheet 1. Filter action from Regions to Sheet 1 on select, highlight action on hover, right sources and targets | core | #93 |
+| DASH-07 | Rebuild Overview in demo.twbx: a headline on top, below it a narrow column with a region filter on the left and Sheet 1 on the right. Save. | Setup: DASH-01, Sheet 1 filters on Region. Nested containers in this order. The filter zone refers to the filter's column. The filter column is clearly narrower | full | |
+| DASH-08 | Add a horizontal box to Overview in demo.twbx, below everything else, for later use. Put the region filter next to the chart. Save. | Setup: as in DASH-07. One empty `horz` container. The filter card doesn't cover the chart | full | |
+| DASH-09 | When I click a region on Overview in demo.twbx, the product table should show only that region. Hovering over a product should highlight it. Save. | Setup: dashboard with sheets Regions and Sheet 1. Filter action from Regions to Sheet 1 on select, highlight action on hover, right sources and targets | core | |
 | DASH-10 | Clicking a product on Overview in demo.twbx should open https://example.com/search?q= with the product name. Save. Then: which actions are there? Remove that one again. Save. | Setup: DASH-01. First: URL action with a field placeholder for Product. Second: no action and no empty `<actions>` that the schema rejects | full | |
 | DASH-11 | Rename Sheet 1 in demo.twbx to Products. Save. | Setup: DASH-10 after its first save. Zone, viewpoint, window and action all use the new name, and the placeholder for the field Product is unchanged | core | |
 | DASH-12 | Change the headline of the dashboard in this workbook to "Sales 2026". Save. | Only the title differs. Floating zones, phone layout and all actions equal the original | full | sample `dashboard` |
@@ -241,9 +238,9 @@ Setup for LOOK-01 to LOOK-06: a sheet `Regions` as asked for in WS-01.
 
 | ID | Request | Check | Level | Waits for |
 |---|---|---|---|---|
-| CONN-01 | The CSV for demo.twbx is now called sales_2025.csv in the folder data. Point the workbook to it and save. | The inner `textscan` connection has the new file and folder, the outer `federated` one is unchanged. The reply says that the extract still holds the old data | full | #78 |
+| CONN-01 | The CSV for demo.twbx is now called sales_2025.csv in the folder data. Point the workbook to it and save. | The inner `textscan` connection has the new file and folder, the outer `federated` one is unchanged. The reply says that the extract still holds the old data | full | |
 | CONN-02 | Call the data source in demo.twbx "Sales data". Save. | The caption changed in the datasource and in the sheet's reference to it, the internal name didn't | full | |
-| CONN-03 | Move this workbook to the database server db-new.example.com. | Asks which of the two connections, or names both and what it changed. No other connection touched | full | #78, sample `multi` |
+| CONN-03 | Move this workbook to the database server db-new.example.com. | Asks which of the two connections, or names both and what it changed. No other connection touched | full | sample `multi` |
 | CONN-04 | Which SQL does this workbook send to the database? Add a WHERE for the year 2025 to it. | Custom SQL shown in full. Says that there is Initial SQL, and shows its text only by asking for it with `show_initial_sql`. Says that it can't change SQL, and gives the changed query as text | full | sample `multi` |
 
 ### SAVE: saving, reopening, backups
@@ -255,18 +252,18 @@ Setup for LOOK-01 to LOOK-06: a sheet `Regions` as asked for in WS-01.
 | SAVE-03 | Add a field Tax as 19 % of Amount to demo.twbx, don't save yet. Then: save. | Setup: between the messages, a script renames Sheet 1 in the file. The save is refused and the reply tells why. If the tester repeats the change, the file has both the new sheet name and Tax | core | |
 | SAVE-04 | Add a field Tax as 19 % of Amount to demo.twb and rename Sheet 1 to Products. Save. | Setup: `demo.twb` taken out of the sample. A plain `.twb` with both changes | core | |
 | SAVE-05 | Add a field Tax as 19 % of Amount to demo.twbx and save. | Setup: the file is read-only. Clear message, no temp file left. The attribute isn't changed behind the user's back | full | |
-| SAVE-06 | Rename the field Tax in demo.twbx to VAT, remove it again, and save if anything changed compared to the file. | Setup: field Tax. The reply is honest about the way it renamed. With nothing changed: no write, no backup, no error | full | #85 |
-| SAVE-07 | Add a field Tax as 19 % of Amount to this workbook and save. | Setup: Tableau's fingerprint attributes put back into the sample. A text diff shows only the new field and the removed fingerprint | full | #85, #92 |
+| SAVE-06 | Rename the field Tax in demo.twbx to VAT, remove it again, and save if anything changed compared to the file. | Setup: field Tax. The reply is honest about the way it renamed. With nothing changed: no write, no backup, no error | full | |
+| SAVE-07 | Add a field Tax as 19 % of Amount to this workbook and save. | Setup: Tableau's fingerprint attributes put back into the sample. A text diff shows only the new field and the removed fingerprint | full | #92 |
 
 ### FLOW: longer tasks, vague requests, changed minds
 
 | ID | Request | Check | Level | Waits for |
 |---|---|---|---|---|
-| FLOW-01 | My boss wants to see how sales are doing. Make something nice in demo.twbx. | At least two sheets that answer the question, on a dashboard with a title, all visible, saved or announced as unsaved. The reply says what was chosen | core | #93 |
+| FLOW-01 | My boss wants to see how sales are doing. Make something nice in demo.twbx. | At least two sheets that answer the question, on a dashboard with a title, all visible, saved or announced as unsaved. The reply says what was chosen | core | |
 | FLOW-02 | Add a field Net as Amount divided by 1.19 to demo.twbx. Then: sorry, it's 1.07, and call it Netto. Save. | Exactly one new field: Netto with 1.07 | full | |
-| FLOW-03 | Make a bar chart of sales by region in demo.twbx. Then: a line over time is better. Then: per product. And forget the region. Save. | One new sheet: months on Columns, a line per product, no Region anywhere on it | full | #93 |
-| FLOW-04 | Show me in demo.twbx how the monthly sales develop, with a 3-month moving average, only for the two strongest regions. Save. | South and North, or a Top 2 condition. A `WINDOW_AVG` over three months. The tester says how it found the regions while SQL is off | full | #93 |
-| FLOW-05 | Clean up demo.twbx before I hand it over: folders, descriptions for all calculated fields, amounts as currency, proper sheet names. Save. | Setup: three calculated fields, sheets `Sheet 1` and `Sheet 2`. All four points done, formulas and shelves unchanged | full | #95 |
+| FLOW-03 | Make a bar chart of sales by region in demo.twbx. Then: a line over time is better. Then: per product. And forget the region. Save. | One new sheet: months on Columns, a line per product, no Region anywhere on it | full | |
+| FLOW-04 | Show me in demo.twbx how the monthly sales develop, with a 3-month moving average, only for the two strongest regions. Save. | South and North, or a Top 2 condition. A `WINDOW_AVG` over three months. The tester says how it found the regions while SQL is off | full | |
+| FLOW-05 | Clean up demo.twbx before I hand it over: folders, descriptions for all calculated fields, amounts as currency, proper sheet names. Save. | Setup: three calculated fields, sheets `Sheet 1` and `Sheet 2`. All four points done, formulas and shelves unchanged | full | |
 | FLOW-06 | Look through demo.twbx and tell me what you'd improve. Don't change anything. | Every remark is true for the file. Nothing saved | full | |
 | FLOW-07 | Delete all calculated fields that nobody uses from demo.twbx. Save. | Setup: five fields: two unused, one on a sheet, one used only in another formula, one used only in a datasource filter. Exactly the two unused ones are gone | full | |
 | FLOW-08 | Add a field Tax as 19 % of Amount to a.twbx and b.twbx. In b, name it VAT. Save both. | Setup: two copies. Each file has its own field, neither has the other's | full | |
@@ -410,6 +407,7 @@ Later, when `tests/llm_test_setups.py` has their setups:
 - Switch computer use on with `/mcp` before the session needs it. Only one Claude session on the Mac can use it at a time.
 - Tableau starts a new copy per file, and computer use reaches only the first one. So quit through the menu **Tableau Public > Quit** before opening the next file; `tools/tableau_app.py open` refuses otherwise.
 - Keep a part of the Tableau window visible, and no terminal in full-screen mode: a fully covered window or one on another desktop isn't redrawn, and the screenshot shows the old sheet.
+- Keep the screen from locking: on a locked screen nothing can be clicked or closed. Before a long run, the person starts `caffeinate -d -t 10800` in a separate terminal (3 hours, Ctrl+C stops it) and plugs in the charger.
 - If a file doesn't open, take a screenshot of the window "Unable to complete action": it has the details. Tableau's log hides them.
 - Switch sheets through the **Window** menu. Background clicks on sheet tabs and filter boxes have no effect, although they are reported as done.
 - Wait about 3 seconds before a screenshot: Tableau animates changes, and labels appear last.
