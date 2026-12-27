@@ -41,6 +41,11 @@ _FIELD_TAGS = (
     "shelf-sort-v2",
 )
 
+# Sort tags of the new format; Tableau opens them only when the manifest declares them
+_NEW_SORT_TAGS = ("computed-sort", "manual-sort", "natural-sort", "alphabetic-sort")
+_SORT_ENTRY = "SortTagCleanup"
+_ALL_ENTRIES = "ManifestByVersion"
+
 # Zones that belong to a sheet; None is the sheet itself. Others may have any name.
 _SHEET_ZONES = {
     None,
@@ -326,6 +331,21 @@ def _action_problems(root: etree._Element) -> list[str]:
     return problems
 
 
+def _manifest_problems(root: etree._Element) -> list[str]:
+    """New-format sorts need SortTagCleanup (or ManifestByVersion) in the workbook's manifest.
+
+    Without the entry Tableau refuses to open the file, so one message covers all such sorts.
+    """
+    manifest = root.find("document-format-change-manifest")
+    entries = {child.tag for child in manifest} if manifest is not None else set()
+    if entries & {_SORT_ENTRY, _ALL_ENTRIES}:
+        return []
+    found = sorted({str(element.tag) for element in root.iter(*_NEW_SORT_TAGS)})
+    if not found:
+        return []
+    return [f"manifest: {_SORT_ENTRY} missing, needed by {', '.join(found)}"]
+
+
 def _package_problems(path: Path, original: Path | None) -> list[str]:
     """Check the archive; a save may change the .twb only, not the original's other entries."""
     with zipfile.ZipFile(path) as new:
@@ -363,4 +383,5 @@ def check_workbook(path: Path, original: Path | None = None) -> list[str]:
     problems += _schema_problems(root) + _name_problems(root)
     problems += _sheet_problems(root, fields) + _formula_problems(root, fields)
     problems += _zone_problems(root, fields) + _action_problems(root)
+    problems += _manifest_problems(root)
     return list(dict.fromkeys(problems))
