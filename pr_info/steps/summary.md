@@ -56,7 +56,7 @@ Modified:
 | `src/tableau_local_mcp/tools/workbook.py` | `_target_connection` labels via `_connection_label` |
 | `src/tableau_local_mcp/tools/custom_sql.py` | `_datasource_section` labels via `_connection_label` |
 | `tests/test_datasource_info.py` | `test_shown_value` cases, `_connection_label` tests |
-| `tests/tools/test_workbook.py` | structure reply test, modify refusal reply test |
+| `tests/tools/test_workbook.py` | structure reply test, modify reply test, modify refusal reply test |
 | `tests/tools/test_custom_sql.py` | label reply test |
 | `docs/architecture/architecture.md` | `datasource_info.py` entry |
 
@@ -65,6 +65,6 @@ Created: none (apart from these plan files).
 ## Steps
 
 1. [step_1.md](./step_1.md): the rule in `datasource_info.py`, `_connection_label`, `site`
-   through `_shown_value`, docs, unit tests and the structure reply test
+   through `_shown_value`, docs, unit tests, and the structure and modify reply tests
 2. [step_2.md](./step_2.md): the named-connection labels in `tools/workbook.py` and
    `tools/custom_sql.py`, with their reply tests

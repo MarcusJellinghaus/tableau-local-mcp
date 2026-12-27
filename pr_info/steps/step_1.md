@@ -11,7 +11,7 @@
 
 - `src/tableau_local_mcp/datasource_info.py`
 - `tests/test_datasource_info.py`
-- `tests/tools/test_workbook.py` (one structure reply test)
+- `tests/tools/test_workbook.py` (one structure reply test, one modify reply test)
 - `docs/architecture/architecture.md` (the `datasource_info.py` entry)
 
 ## WHAT
@@ -158,5 +158,18 @@ It uses `_workbook(...)` and a published datasource:
 
 - The reply holds the line `Sales (federated.x): published datasource Sales, tableau.example.com`.
 - `"marker"` is not in the reply.
+
+`tests/tools/test_workbook.py`: one modify reply test, `test_modify_connection_reply_hides_embedded_secrets`.
+It checks the change reply built by `_connection_change` (that function stays unchanged; the
+new rules reach it through `_shown_value`).
+- Build it like `test_modify_connection_refuses_several_named_connections`
+  (`_TWB.replace("<connection class='federated' />", connection)`, `write_twb`, keep `path`),
+  with `connection = "<connection class='postgres' server='postgresql://u:oldmarker@olddb' />"`.
+- Run `tableau_modify_connection` with `server="postgresql://u:marker@host"`.
+- Expect the reply `Modified connection of 'Sales': server 'olddb' → 'host'.` (both values
+  through rule (c) and the folder cut; a value hidden by the rules would give `server changed`).
+- `"marker"` is not in the reply, so neither the new nor the old secret (`oldmarker`) is.
+- The saved workbook still holds the raw new value: the `server` of the connection in
+  `_parse_workbook(str(path))` is `postgresql://u:marker@host`.
 
 Slow or integration tests: none.
