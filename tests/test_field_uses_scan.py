@@ -373,6 +373,49 @@ def test_caption_references_in_actions() -> None:
     assert _uses(root) == [("use", "action", "Mark", "highlight action")]
 
 
+def test_function_placeholders_in_actions() -> None:
+    root = _book(
+        top=(
+            "<actions>"
+            "<action caption='Attr' name='[Action1]'>"
+            "<link expression='https://x/?r=&lt;ATTR(Region)&gt;' /></action>"
+            "<action caption='Enc' name='[Action2]'>"
+            "<link expression='https://x/?r=%3CATTR(%5BRegion%5D)%3E' /></action>"
+            "</actions>"
+        )
+    )
+    assert _uses(root, "[Region]") == [
+        ("use", "action", "Attr", "URL action"),
+        ("use", "action", "Enc", "URL action"),
+    ]
+
+
+def test_placeholder_caption_with_comma() -> None:
+    root = _book(
+        ds=(
+            "<column caption='Area, sales' datatype='real' name='[Calc 1]' "
+            "role='measure' type='quantitative'>"
+            "<calculation class='tableau' formula='1' /></column>"
+        ),
+        top=(
+            "<actions><action caption='Open' name='[Action1]'>"
+            "<link expression='https://x/?r=&lt;[Area, sales]&gt;' /></action>"
+            "</actions>"
+        ),
+    )
+    assert _uses(root, "[Calc 1]") == [("use", "action", "Open", "URL action")]
+
+
+def test_url_action_inside_datasource() -> None:
+    root = _book(
+        ds=(
+            "<actions><action caption='Open' name='[Action1]'>"
+            "<link expression='https://x/?r=&lt;Region&gt;' /></action></actions>"
+        )
+    )
+    assert _uses(root, "[Region]") == [("use", "action", "Open", "URL action")]
+
+
 _SQL = (
     "name='Custom SQL Query' type='text'>SELECT [Amount] FROM "
     "[dbo].[Orders] WHERE [Region] = &lt;[Parameters].[Parameter 1]&gt;"
