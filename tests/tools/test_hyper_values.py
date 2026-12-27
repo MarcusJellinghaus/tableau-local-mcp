@@ -185,6 +185,47 @@ def test_without_field_several_tables_still_need_table_name(
     )
 
 
+LIVE = "Data/Datasources/live.hyper"
+LIVE_TWB = f"""<?xml version='1.0' encoding='utf-8'?>
+<workbook version='26.3'>
+  <datasources>
+    <datasource caption='Live' name='federated.live'>
+      <connection class='federated'>
+        <named-connections>
+          <named-connection caption='live' name='hyper.1'>
+            <connection class='hyper' dbname='{LIVE}'/>
+          </named-connection>
+        </named-connections>
+        <relation connection='hyper.1' name='Extract' table='[Extract].[Extract]'
+          type='table'/>
+        <metadata-records>
+          <metadata-record class='column'><remote-name>Region</remote-name>
+            <local-name>[Region]</local-name><parent-name>[Extract]</parent-name>
+          </metadata-record>
+        </metadata-records>
+      </connection>
+    </datasource>
+  </datasources>
+</workbook>
+"""
+
+
+def test_live_connection_to_a_packaged_hyper_lists_values(
+    tmp_path: Path, make_twbx: Callable[..., Path], run_tool: RunTool
+) -> None:
+    hyper = _text_hyper(
+        tmp_path / "hypers" / "live.hyper",
+        {"Extract": {"Region": ["East", "West", "West"]}},
+    )
+    path = make_twbx(tmp_path / "live.twbx", {LIVE: hyper.read_bytes()}, twb=LIVE_TWB)
+
+    assert _describe(run_tool, path, field="Region").split("\n") == [
+        "Region: values 1-2 of 2, most rows first",
+        "West",
+        "East",
+    ]
+
+
 @pytest.fixture
 def plain_hyper(tmp_path: Path) -> Path:
     return _text_hyper(

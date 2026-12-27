@@ -176,6 +176,47 @@ def test_table_name_narrows_a_column_both_tables_have() -> None:
     )
 
 
+def test_table_name_without_the_field_names_its_tables() -> None:
+    root = _two_tables()
+
+    assert _refusal(root, "Person", "Orders") == (
+        "'Person' is not in table 'Orders' of the extract; tables with it: People."
+    )
+
+
+def _live_datasource() -> str:
+    """A datasource with a live federated connection to the packaged .hyper ``ENTRY``.
+
+    The federated connection also joins a CSV named connection, whose record is not a
+    column of the .hyper.
+    """
+    return (
+        "<datasource name='federated.live' caption='Live'>"
+        "<connection class='federated'><named-connections>"
+        "<named-connection caption='sales' name='hyper.1'>"
+        f"<connection class='hyper' dbname='{ENTRY}'/></named-connection>"
+        "<named-connection caption='notes' name='textscan.1'>"
+        "<connection class='textscan' filename='notes.csv'/></named-connection>"
+        "</named-connections><relation join='inner' type='join'>"
+        "<relation connection='hyper.1' name='Extract' table='[Extract].[Extract]'"
+        " type='table'/>"
+        "<relation connection='textscan.1' name='notes.csv' table='[notes#csv]'"
+        " type='table'/></relation><metadata-records>"
+        + _SALES_RECORDS
+        + _record("[Note]", "Note", "[notes.csv]")
+        + "</metadata-records></connection></datasource>"
+    )
+
+
+def test_live_connection_to_a_packaged_hyper_finds_its_columns() -> None:
+    root = _workbook(_live_datasource())
+
+    assert _extract_column(root, ENTRY, "Region", None) == ExtractColumn(
+        "Region", EXTRACT, "Region"
+    )
+    assert _refusal(root, "Note").startswith("No field 'Note' in extract")
+
+
 def test_dbname_with_backslashes_matches_the_entry() -> None:
     dbname = ENTRY.replace("/", "\\")
     root = _workbook(_datasource(_SALES_RECORDS, dbname=dbname))

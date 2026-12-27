@@ -37,7 +37,8 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 - `extract_values.py`: a field's values in the extract. `_extract_column` finds the field's
   extract column (`ExtractColumn`: label, table, column) through the column metadata records
   of the hyper connections whose `dbname` is the extract entry (`_extract_columns`; the
-  federated connection's records are not read): `local-name` is the field, `remote-name` the
+  federated connection's records are read only for a live connection to the packaged
+  .hyper, and then only those of its relations): `local-name` is the field, `remote-name` the
   column, `parent-name` the `<relation>` whose `table` gives the table, else no table and a
   refusal for that field only. The field is matched by caption, internal name or extract
   column; calculated fields, bins, groups, sets, parameters, unknown names, a name of several

@@ -31,6 +31,8 @@ VALUE_CHARS = 100  # longest value before it is cut
 
 # (table, extract column) of a field; table None when no relation names it.
 _Column = tuple[TableName | None, str]
+# A field that `field` names: its datasource, the field, its column (None if not stored).
+_Hit = tuple[etree._Element, _Field, _Column | None]
 
 _TEXT_TAGS = frozenset({TypeTag.TEXT, TypeTag.VARCHAR, TypeTag.CHAR})
 _RANGE_TAGS = frozenset(
@@ -82,36 +84,64 @@ def _table_name(table: str) -> TableName | None:
     return TableName(*parts)
 
 
-def _hyper_connections(ds: etree._Element, entry: str) -> list[etree._Element]:
-    """Return the hyper connections of ``ds`` that read the extract ``entry``.
+def _reads(conn: etree._Element, entry: str) -> bool:
+    """Tell whether a connection's ``dbname``, backslashes as ``/``, is ``entry``.
 
     Returns:
-        The ``<extract>`` connections, then the top-level ones, whose ``dbname`` with
-        backslashes as ``/`` is ``entry``.
+        True when the connection reads the extract ``entry``.
     """
-    conns = ds.findall("extract/connection[@class='hyper']") + ds.findall(
-        "connection[@class='hyper']"
-    )
-    return [c for c in conns if c.get("dbname", "").replace("\\", "/") == entry]
+    return conn.get("dbname", "").replace("\\", "/") == entry
+
+
+def _hyper_connections(
+    ds: etree._Element, entry: str
+) -> list[tuple[etree._Element, str | None]]:
+    """Return the connections of ``ds`` whose records describe the extract ``entry``.
+
+    An ``<extract>`` or top-level hyper connection holds its own relations and records.
+    A live connection to a packaged .hyper is a named connection of the federated
+    connection, which holds the relations and records of all its named connections;
+    there only the relations whose ``connection`` is that named connection count.
+
+    Returns:
+        (connection holding the records, named connection to keep or None for all):
+        the ``<extract>`` connections, the top-level ones, then the federated ones.
+    """
+    found: list[tuple[etree._Element, str | None]] = [
+        (c, None)
+        for c in ds.findall("extract/connection[@class='hyper']")
+        + ds.findall("connection[@class='hyper']")
+        if _reads(c, entry)
+    ]
+    for fed in ds.findall("connection[@class='federated']"):
+        for named in fed.findall("named-connections/named-connection"):
+            hyper = named.find("connection[@class='hyper']")
+            if hyper is not None and _reads(hyper, entry):
+                found.append((fed, named.get("name", "")))
+    return found
 
 
 def _extract_columns(ds: etree._Element, entry: str) -> dict[str, _Column]:
     """Map each internal name to its table and extract column.
 
-    Read from the column metadata records of the datasource's hyper connections for
-    ``entry``. A record's table comes from the relation of that connection, at any depth,
-    whose ``name`` is the record's unbracketed ``parent-name``; without one the table is
-    None, so that one record doesn't hide the other fields.
+    Read from the column metadata records of the datasource's connections for ``entry``
+    (see ``_hyper_connections``). A record's table comes from the relation of that
+    connection, at any depth, whose ``name`` is the record's unbracketed
+    ``parent-name``; without one the table is None, so that one record doesn't hide the
+    other fields. In a federated connection, a record whose relation belongs to another
+    named connection is skipped.
 
     Returns:
         Internal name (bracketed) -> (table, extract column); the first record of a name
         wins.
     """
     columns: dict[str, _Column] = {}
-    for conn in _hyper_connections(ds, entry):
+    for conn, via in _hyper_connections(ds, entry):
         tables: dict[str, TableName | None] = {}
         for rel in conn.iter("relation"):
             name = rel.get("name")
+            if via is not None and rel.get("connection") != via:
+                continue
             if name is not None and name not in tables:
                 tables[name] = _table_name(rel.get("table", ""))
         for record in conn.findall("metadata-records/metadata-record[@class='column']"):
@@ -120,6 +150,8 @@ def _extract_columns(ds: etree._Element, entry: str) -> dict[str, _Column]:
             if not local or not remote or local in columns:
                 continue
             parent = _unbracket((record.findtext("parent-name") or "").strip())
+            if via is not None and parent not in tables:
+                continue
             columns[local] = (tables.get(parent), remote)
     return columns
 
@@ -150,6 +182,53 @@ def _same_name_message(field: str, found: list[_Column]) -> str:
     return message
 
 
+def _derived(f: _Field) -> bool:
+    """Tell whether a field is made in the workbook rather than read from a table.
+
+    Calculated fields, bins and groups are columns with a ``<calculation>``; sets are
+    ``<group>`` elements. A field without either, read from another connection than the
+    extract, is not derived.
+
+    Returns:
+        True for a derived field.
+    """
+    return f.elem.tag == "group" or (
+        f.elem.tag == "column" and f.elem.find("calculation") is not None
+    )
+
+
+def _in_table(hits: list[_Hit], field: str, table_name: str) -> list[_Hit]:
+    """Keep the hits whose column is in table ``table_name``, and those without a table.
+
+    Returns:
+        The kept hits.
+
+    Raises:
+        ToolFailure: Only other tables hold a column of ``field``; the message names
+            them.
+    """
+    kept = [
+        hit
+        for hit in hits
+        if hit[2] is None or hit[2][0] is None or hit[2][0].name.unescaped == table_name
+    ]
+    if any(hit[2] is not None for hit in kept):
+        return kept
+    others = sorted(
+        {
+            hit[2][0].name.unescaped
+            for hit in hits
+            if hit[2] is not None and hit[2][0] is not None
+        }
+    )
+    if others:
+        raise ToolFailure(
+            f"'{field}' is not in table '{table_name}' of the extract; tables with it: "
+            f"{', '.join(others)}."
+        )
+    return kept
+
+
 def _extract_column(
     root: etree._Element, entry: str, field: str, table_name: str | None
 ) -> ExtractColumn:
@@ -165,8 +244,8 @@ def _extract_column(
 
     Raises:
         ToolFailure: No datasource uses the extract, the field is a parameter, a
-            calculated field, bin, group or set, unknown, names several columns, or its
-            table is not named in the extract.
+            calculated field, bin, group or set, unknown, names several columns, is only
+            in tables other than ``table_name``, or its table is not named in the extract.
     """
     mapped = {
         ds: _extract_columns(ds, entry)
@@ -177,22 +256,18 @@ def _extract_column(
             f"No datasource of the workbook uses extract '{entry}'; its fields can't be "
             "found."
         )
-    hits: list[tuple[etree._Element, _Field, _Column | None]] = []
+    hits: list[_Hit] = []
     for ds, columns in mapped.items():
         if not columns and ds.get("name") != _PARAMETERS:
             continue
         for f in _known_fields(ds):
             col = columns.get(f.name)
             named = field in (f.caption, f.name, _unbracket(f.name))
-            if not named and (col is None or col[1] != field):
-                continue
-            if (
-                table_name is None
-                or col is None
-                or col[0] is None
-                or col[0].name.unescaped == table_name
-            ):
+            stored = col is not None and (named or col[1] == field)
+            if stored or (named and (ds.get("name") == _PARAMETERS or _derived(f))):
                 hits.append((ds, f, col))
+    if table_name is not None:
+        hits = _in_table(hits, field, table_name)
     found: list[_Column] = []
     for _, _, col in hits:
         if col is not None and col not in found:
