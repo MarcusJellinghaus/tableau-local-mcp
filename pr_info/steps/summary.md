@@ -74,6 +74,12 @@ Import graph: unchanged (`tools` → `dashboard_xml`, `xml_helpers`, `replies`;
 Not changed: `.importlinter`, `tests/tool_snapshot.json`, `worksheet_xml.py`, tool
 descriptions.
 
+## After merge (not a code step)
+
+Add `tableau_remove_worksheet_filter`, `tableau_add_worksheet_filter` and
+`tableau_add_relative_date_filter` to the scope list of #177 (tools that remove dashboard
+zones), as #197 requires.
+
 ## Steps
 
 1. Move `_pick_datasource` to `xml_helpers.py` (refactor).
