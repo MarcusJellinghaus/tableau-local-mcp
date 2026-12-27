@@ -117,7 +117,7 @@ This MCP Server provides an extensive set of 80 tools, plus `tableau_query_hyper
 - `tableau_set_tooltip`: Set or replace customized tooltip text on a worksheet.
 - `tableau_set_worksheet_title`: Set or hide a worksheet title with custom formatted text.
 - `tableau_set_worksheet_format`: Format worksheet fonts, shading, lines.
-- `tableau_apply_theme`: Apply a comprehensive visual theme across worksheets.
+- `tableau_apply_theme`: Apply a visual theme across worksheets and a dashboard.
 - `tableau_set_worksheet_size`: Set the worksheet size/fit mode.
 - `tableau_set_legend`: Show or hide a legend.
 

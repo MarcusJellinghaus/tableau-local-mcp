@@ -19,14 +19,7 @@ from tableau_local_mcp.xml_order import _DASHBOARD_ORDER, _insert_in_order
 
 
 class ApplyThemeInput(BaseModel):
-    """Input for applying a comprehensive visual theme to worksheets and dashboards.
-
-    This tool safely injects DTD-compliant style-rules into Tableau XML,
-    handling backgrounds, text colors, borders, gridlines, row banding, and
-    mark colors across all (or selected) worksheets.  It first *strips* any
-    pre-existing background-color / band-color / color format attrs so they
-    don't override the new theme.
-    """
+    """Input for tableau_apply_theme."""
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
     filepath: WorkbookPath
@@ -76,7 +69,7 @@ class ApplyThemeInput(BaseModel):
     # -- Borders & gridlines --
     border_color: str | None = Field(
         default=None,
-        description="Border/gridline colour, #RRGGBB or #AARRGGBB; '#00000000' hides it.",
+        description="Cell and header border colour, #RRGGBB or #AARRGGBB; '#00000000' hides it.",
     )
     hide_gridlines: bool = Field(
         default=False,
@@ -149,17 +142,9 @@ def _remove_format(style: etree._Element, element: str, attr: str) -> None:
     ),
 )
 async def tableau_apply_theme(params: ApplyThemeInput) -> str:
-    """Apply a comprehensive visual theme across worksheets and dashboards.
+    """Apply colours and fonts to worksheets and, with dashboard_name, a dashboard.
 
-    Performs a strict two-pass approach:
-    1. **Purge** – removes all pre-existing background-color, band-color, and
-       color format attrs from targeted style-rules so they don't override the
-       new theme.
-    2. **Inject** – writes fresh, DTD-compliant ``<format>`` tags under the
-       correct ``<style-rule element='...'>`` elements.
-
-    Only uses attribute values that Tableau's DTD accepts (no 'none', no
-    'view-size', no 'font-color' – only 'color' for text).
+    Without row_band_color, rows are banded in the background colour: no visible bands.
 
     Returns:
         One line: the number of styled worksheets, the sheets mark_palette skipped
