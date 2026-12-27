@@ -5,12 +5,21 @@ import atexit
 import os
 import tempfile
 from collections.abc import Callable
+from datetime import date
 from pathlib import Path
 from typing import Any
 
 import pytest
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from tableauhyperapi import HyperException
+from tableauhyperapi import (
+    Connection,
+    Date,
+    HyperException,
+    Nullability,
+    SqlType,
+    TableDefinition,
+    TableName,
+)
 from tableauhyperapi.hyperexception import ContextId
 
 from tableau_local_mcp import hyper_engine, state
@@ -374,3 +383,99 @@ def test_hyper_entry_in_any_letter_case_is_found(
     path = make_twbx(tmp_path / "demo.twbx", {"Data/X.HYPER": b"not read"})
 
     assert hyper_engine._extract_names(str(path)) == ["Data/X.HYPER"]
+
+
+EXTRACT_TABLE = TableName("Extract", "Extract")
+
+
+def _read_extract(
+    data: bytes, tmp_path: Path
+) -> tuple[TableDefinition, list[list[Any]]]:
+    """Write the bytes to a .hyper file and read back the table definition and rows."""
+    path = tmp_path / "x.hyper"
+    path.write_bytes(data)
+    with (
+        hyper_engine._get_hyper_process() as hyper,
+        Connection(hyper.endpoint, str(path)) as connection,
+    ):
+        definition = connection.catalog.get_table_definition(EXTRACT_TABLE)
+        rows = connection.execute_list_query(
+            f"SELECT * FROM {EXTRACT_TABLE}"  # noqa: S608  # TableName escapes the name
+        )
+    return definition, rows
+
+
+def test_extract_bytes_hold_typed_nullable_columns_and_rows(tmp_path: Path) -> None:
+    names = ["Day", "Name", "Amount"]
+    rows: list[tuple[str | float | date | None, ...]] = [
+        (date(2024, 1, 31), "Anna", 1.5),
+        (None, "Bob", None),
+        (date(1999, 12, 1), None, -2.0),
+    ]
+
+    data = hyper_engine._extract_bytes(
+        "new.twbx", names, ["date", "string", "real"], rows
+    )
+    definition, back = _read_extract(data, tmp_path)
+
+    columns = definition.columns
+    assert [c.name.unescaped for c in columns] == names
+    assert [c.type for c in columns] == [
+        SqlType.date(),
+        SqlType.text(),
+        SqlType.double(),
+    ]
+    assert [c.nullability for c in columns] == [Nullability.NULLABLE] * 3
+    assert columns[1].collation == "en_GB"
+    assert [
+        tuple(v.to_date() if isinstance(v, Date) else v for v in row) for row in back
+    ] == rows
+
+
+def test_extract_bytes_without_rows_hold_an_empty_table(tmp_path: Path) -> None:
+    data = hyper_engine._extract_bytes("new.twbx", ["Name"], ["string"], [])
+
+    definition, back = _read_extract(data, tmp_path)
+
+    assert [c.name.unescaped for c in definition.columns] == ["Name"]
+    assert back == []
+
+
+def test_extract_bytes_keep_special_column_names(tmp_path: Path) -> None:
+    names = ["Größe €", "Size [cm]", "a,b", "R&D 'x' \"y\""]
+
+    data = hyper_engine._extract_bytes(
+        "new.twbx", names, ["string"] * 4, [("1", "2", "3", "4")]
+    )
+    definition, back = _read_extract(data, tmp_path)
+
+    assert [c.name.unescaped for c in definition.columns] == names
+    assert back == [["1", "2", "3", "4"]]
+
+
+class _FailingInserter:
+    """Stands in for Inserter: using it raises HyperException naming the temp folder."""
+
+    def __init__(self, connection: Any, table: Any) -> None:
+        del connection, table  # Inserter's signature; unused by the stand-in
+        raise HyperException(
+            ContextId(0), f"cannot write {hyper_engine._server_temp_dir()}"
+        )
+
+
+def test_failed_extract_build_names_target_only_and_leaves_no_folder(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    temp = hyper_engine._server_temp_dir()
+    # _get_hyper_process creates `logs` on first use
+    before = set(os.listdir(temp)) | {"logs"}
+    monkeypatch.setattr(hyper_engine, "Inserter", _FailingInserter)
+
+    with pytest.raises(ToolFailure) as raised:
+        hyper_engine._extract_bytes("new.twbx", ["Name"], ["string"], [("a",)])
+
+    message = str(raised.value)
+    assert message == "Could not build the extract for 'new.twbx'; nothing was written."
+    assert temp not in message
+    assert os.path.basename(temp) not in message
+    assert set(os.listdir(temp)) <= before
