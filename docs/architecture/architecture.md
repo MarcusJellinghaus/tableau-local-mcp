@@ -324,7 +324,8 @@ the free text of the docstring.
 - A changing tool replies through `_reply`: one sentence with what changed and its name, then
   only what the caller did not send and needs next (new ids, internal names, counts, side
   effects, warnings). It never repeats inputs. Every new changing tool gets a case in
-  `tests/schema_cases` and a line in the reply snapshot. The exception is
+  `tests/schema_cases` and a line in the reply snapshot; the case's result must pass the schema
+  and add no checker finding (`tests/schema_cases/test_schema_cases.py`). The exception is
   `tableau_create_workbook`: it starts from no workbook, so its tests run `check_workbook`.
 - The server reads and writes only inside `--project-dir`; temp folders and the `--log-file` file
   are the exceptions. Commands such as `check` have no `--project-dir` and read any path given.
