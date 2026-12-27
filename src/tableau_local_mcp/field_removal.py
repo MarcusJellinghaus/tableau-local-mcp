@@ -193,13 +193,19 @@ def _hint(ds: etree._Element, elem: etree._Element, uses: list[_Use]) -> str | N
 
     Returns:
         The line for a calculated field, a set ``tableau_modify_set`` can change, or a
-        group, bin or parameter only formulas use; None otherwise.
+        group, bin or parameter only formulas use; None otherwise. A removed parameter
+        is meant to be gone, not renamed, so its line points to a fixed value instead.
     """
     if ds.get("name") != _PARAMETERS and _is_calculated_field(ds, elem):
         return "To change only the formula, use tableau_modify_calculated_field."
     if elem in _sets(ds) and _set_form(elem) != "other":
         return "To change the set in place, use tableau_modify_set."
     if all(u.kind == "formula" for u in uses) and _is_group_bin_or_parameter(ds, elem):
+        if ds.get("name") == _PARAMETERS:
+            return (
+                "Replace it in the formulas with a fixed value through "
+                "tableau_modify_calculated_field, or remove the fields that use it."
+            )
         return (
             "Add a new one under another name, change the formulas with "
             "tableau_modify_calculated_field, then remove the old one."

@@ -85,8 +85,8 @@ def test_parameter_in_a_formula_is_refused(
 
     assert text.splitlines() == [
         "Can't remove 'Rate': first remove it from formula 'Net'.",
-        "Add a new one under another name, change the formulas with "
-        "tableau_modify_calculated_field, then remove the old one.",
+        "Replace it in the formulas with a fixed value through "
+        "tableau_modify_calculated_field, or remove the fields that use it.",
     ]
 
 

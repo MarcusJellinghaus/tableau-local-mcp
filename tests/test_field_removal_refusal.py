@@ -58,6 +58,10 @@ _ADD_NEW = (
     "Add a new one under another name, change the formulas with "
     "tableau_modify_calculated_field, then remove the old one."
 )
+_FIXED_VALUE = (
+    "Replace it in the formulas with a fixed value through "
+    "tableau_modify_calculated_field, or remove the fields that use it."
+)
 
 
 def _refusal(
@@ -125,11 +129,11 @@ def test_set_on_the_only_sheet_gets_no_remove_the_sheet_note() -> None:
     ]
 
 
-def test_parameter_used_only_by_a_formula_gets_the_add_new_hint() -> None:
+def test_parameter_used_only_by_a_formula_gets_the_fixed_value_hint() -> None:
     text = _refusal(with_net, name="[Parameter 1]", ds_name=PARAMETERS)
     assert text.splitlines() == [
         "Can't remove 'Threshold': first remove it from formula 'Net'.",
-        _ADD_NEW,
+        _FIXED_VALUE,
     ]
 
 
