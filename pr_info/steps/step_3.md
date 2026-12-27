@@ -61,7 +61,7 @@ return True, backup, removed
 
 - **Save with edits:** `find_fingerprints` is `[]` afterwards, the edit is in the file, the reply names the removal, and `FINGERPRINT_ID` is not in the reply.
 - **Save without edits** (read only, then save): "No changes" reply; file bytes and `st_mtime_ns` unchanged, fingerprint still in the file.
-- **Failed save** (file made read-only after the edit): `ToolFailure`, and the cached tree (`state.context.workbooks[_check_path(...)]`) still has the 9 names.
+- **Failed save** (after the edit, monkeypatch `os.replace` in `tableau_local_mcp.workbook_io` to raise `OSError`, so the save fails after `_write_temp`): `ToolFailure`; the cached tree (`state.context.workbooks[_check_path(...)]`) still has all 9 fingerprint names, and the edit is still in it.
 - **Save of a clean workbook:** the reply has no fingerprint note.
 
 Slow or integration tests: `tests/test_tool_snapshot.py`, `tests/test_mcp_client.py`.

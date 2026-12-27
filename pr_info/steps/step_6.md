@@ -49,6 +49,6 @@ If `CLEAR-03` is not refused by `select` once SAVE-07 runs, write one line to
 ## TESTS
 
 - `tests/test_llm_test_run.py`: `test_select` updated as above.
-- One new test: `BEFORE["SAVE-07"](tmp_path)` on a copy of `SAMPLE` in `tmp_path`, after which `find_fingerprints` reports 9 names.
+- One new test in `tests/test_llm_test_run.py`, next to `test_select`: `BEFORE["SAVE-07"](tmp_path)` on a copy of `SAMPLE` in `tmp_path`, after which `find_fingerprints` reports 9 names.
 
 Slow or integration tests: none (the LLM runner itself is not run).
