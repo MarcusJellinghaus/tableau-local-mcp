@@ -3,6 +3,7 @@
 import asyncio
 from pathlib import Path
 
+from tableau_local_mcp.tools.encodings import AddEncodingInput, tableau_add_encoding
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
     tableau_create_worksheet,
@@ -115,7 +116,8 @@ def build_compact_workbook(
     "Field Number <i>"), ``calcs`` calculated measures "Calc <i>" (every fourth with a
     default format), a bin of Amount and a group of Region, a manual set of 12 regions
     and a Top N set. The parameters are a range and a list of 12 values. Worksheet
-    "Sheet <i>" has Region on rows and "Field Number <i>" on columns.
+    "Sheet <i>" has Region on rows, "Field Number <i>" on columns and Amount on
+    colour.
 
     Returns:
         ``path``.
@@ -132,4 +134,14 @@ def build_compact_workbook(
         )
         reply = asyncio.run(tableau_create_worksheet(params))
         assert "Created worksheet" in reply, reply
+        colour = AddEncodingInput.model_validate(
+            {
+                "filepath": str(path),
+                "worksheet_name": f"Sheet {i}",
+                "encoding_type": "color",
+                "field_name": "Amount",
+            }
+        )
+        reply = asyncio.run(tableau_add_encoding(colour))
+        assert reply.startswith("✅"), reply
     return path

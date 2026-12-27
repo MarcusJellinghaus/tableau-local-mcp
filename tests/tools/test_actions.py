@@ -91,15 +91,13 @@ def test_url_action(workbook: Path) -> None:
     assert "tsc:" not in reply
 
 
-def test_analyze_visuals_shows_type_and_url(workbook: Path) -> None:
+def test_analyze_visuals_counts_the_actions(workbook: Path) -> None:
     _add(workbook, "F", "filter")
     _add(workbook, "U", "url", url="https://example.com")
     params = AnalyzeVisualsInput.model_validate({"filepath": str(workbook)})
     reply = asyncio.run(tableau_analyze_visuals(params))
-    assert "**F** (type: filter)" in reply
-    assert "**U** (type: url)" in reply
-    assert "URL: `https://example.com`" in reply
-    assert "tsc:" not in reply
+    assert reply.endswith("\n\n2 actions: see tableau_list_actions"), reply
+    assert "example.com" not in reply
 
 
 Errors = Callable[[Path], list[str]]

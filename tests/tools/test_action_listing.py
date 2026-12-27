@@ -69,12 +69,6 @@ def _list(path: Path) -> str:
     return reply
 
 
-def _analyze(path: Path) -> str:
-    params = AnalyzeVisualsInput.model_validate({"filepath": str(path)})
-    reply: str = asyncio.run(tableau_analyze_visuals(params))
-    return reply
-
-
 LIST = Tool(
     run=_list,
     sources="**Source:** {}",
@@ -90,22 +84,7 @@ LIST = Tool(
     detail="**{}:** `{}`",
     total="**Total actions:** {}",
 )
-ANALYZE = Tool(
-    run=_analyze,
-    sources="  - Sources: {}",
-    targets="  - Targets: {}",
-    menu="  - Activation: menu",
-    filter_type="(type: filter)",
-    url_type="(type: url)",
-    url="  - URL: `{}`",
-    mappings="  - Field mappings: `{}` → `{}`",
-    go_type="(type: go-to-sheet)",
-    parameter_type="(type: parameter)",
-    set_type="(type: set)",
-    detail="  - {}: `{}`",
-    total="## Actions ({})",
-)
-TOOLS = pytest.mark.parametrize("tool", [LIST, ANALYZE], ids=["list", "analyze"])
+TOOLS = pytest.mark.parametrize("tool", [LIST], ids=["list"])
 
 
 def _has_line(reply: str, line: str) -> bool:

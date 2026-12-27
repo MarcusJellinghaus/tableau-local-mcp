@@ -191,28 +191,7 @@ def _analyze_worksheet(
         if "[:Measure Names]" in col:
             measure_names_used = True
 
-        f_info: dict[str, Any] = {
-            "column": col,
-            "class": filt.get("class", "?"),
-        }
-        # Categorical values
-        gf = filt.find("groupfilter")
-        if gf is not None:
-            func = gf.get("function", "")
-            f_info["function"] = func
-            if func == "member":
-                f_info["member"] = gf.get("member", "")
-            elif func == "union":
-                members = [
-                    gf_sub.get("member", "?")
-                    for gf_sub in gf.findall("groupfilter")
-                    if gf_sub.get("member")
-                ]
-                f_info["members"] = members[:20]  # cap for readability
-                if len(members) > 20:
-                    f_info["members_note"] = f"({len(members)} total, showing first 20)"
-
-        filters.append(f_info)
+        filters.append({"column": col, "class": filt.get("class", "?")})
     info["filters"] = filters
 
     if measure_names_used:
@@ -241,14 +220,6 @@ def _analyze_worksheet(
         info["pages_shelf"] = pages.text.strip()
 
     # --- Reference Lines ---
-    ref_lines = []
-    for rl in ws.findall(".//reference-line"):
-        col = rl.get("axis-column", "?")
-        label = rl.get("label-type", "?")
-        value = rl.get("value", "?")
-        ref_lines.append(f"Axis: {col}, Label: {label}, Value: {value}")
-    if ref_lines:
-        info["reference_lines"] = ref_lines
     # A constant line stores its value; any other line only its formula (average, ...)
     lines = [
         {

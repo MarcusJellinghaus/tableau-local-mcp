@@ -13,7 +13,13 @@ from compact_workbook import build_compact_workbook
 from pydantic import BaseModel
 
 from tableau_local_mcp.models_common import DatasourceSelector
-from tableau_local_mcp.tools import calc_fields, parameters, sets, workbook
+from tableau_local_mcp.tools import (
+    analysis_visuals,
+    calc_fields,
+    parameters,
+    sets,
+    workbook,
+)
 
 Tool = Callable[[Any], Coroutine[Any, Any, str]]
 
@@ -42,6 +48,12 @@ BUDGETS: dict[str, tuple[Tool, type[BaseModel], dict[str, Any], int]] = {
         parameters.ListParametersInput,
         {},
         112,
+    ),
+    "tableau_analyze_visuals": (
+        analysis_visuals.tableau_analyze_visuals,
+        analysis_visuals.AnalyzeVisualsInput,
+        {},
+        750,
     ),
 }
 
