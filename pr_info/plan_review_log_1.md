@@ -1,0 +1,30 @@
+# review-plan review log 1
+
+## Round 1 — 2026-12-27
+
+**Findings**:
+
+pr_info/steps/step_4.md:128 — high — The plan moves every case of `test_analysis_visuals.py` (~400 lines), `test_analysis_visuals_compact.py` (~335), `test_sheet_lists_compact.py` (~323) and the structure cases of `test_workbook.py` into the single new `tests/tools/test_describe_workbook.py`, on top of the new tests. That file would pass 600 lines, so the file-size check fails. The step needs a split, e.g. `test_describe_workbook.py` plus `test_describe_workbook_details.py`.
+pr_info/steps/step_4.md:131 — high — `test_sheet_lists_compact.py` also tests `tableau_list_actions` (`_actions`, `_FOUR_ACTIONS`, about line 187 to the end), a tool that stays. Deleting the file, or moving those cases into `test_describe_workbook.py`, loses them or puts them in the wrong file (tests must mirror source). The plan should move them to the actions test file.
+pr_info/steps/step_4.md:78 — medium — After the two callers (`analysis_visuals.py`, `tableau_list_dashboards`) are removed, `dashboard_layout_xml._format_dashboard_overview` is no longer used and vulture will report it. The plan should either reuse it in `_dashboard_line` or delete it and its tests.
+pr_info/steps/step_5.md:113 — high — The TESTS item expects exactly one stderr line and exit 2 for "no argument" and "two arguments" (D9). The ALGORITHM (line 96) uses plain argparse, which prints a usage line plus an error line and raises SystemExit, so the test can't pass as planned. The plan must say how usage errors become one line, e.g. an `ArgumentParser.error` override.
+pr_info/steps/step_6.md:67 — medium — The issue says a dashboard title is shown only when the dashboard has a title zone. Step 6 doesn't apply that rule to the command's dashboard section (only step 4 does, for the tool), and no TESTS item checks it for the command.
+
+**Decisions**:
+
+tasks
+
+- pr_info/steps/step_4.md (~line 128): split the moved and new describe-workbook tests across two files so neither passes 600 lines, e.g. `tests/tools/test_describe_workbook.py` (structure and sheet-list cases) and `tests/tools/test_describe_workbook_details.py` (analysis-visual and compact cases). State which source test files go into which target file.
+- pr_info/steps/step_4.md (~line 131): say that the `tableau_list_actions` cases in `test_sheet_lists_compact.py` (`_actions`, `_FOUR_ACTIONS`, about line 187 to the end) move to the actions tool's test file and are not deleted or put in the describe-workbook tests. Only after that may the rest of the file be deleted.
+- pr_info/steps/step_4.md (~line 78): settle what happens to `dashboard_layout_xml._format_dashboard_overview` once its two callers (`analysis_visuals.py`, `tableau_list_dashboards`) are gone. Either reuse it in `_dashboard_line`, or delete it and its tests, so vulture doesn't report dead code.
+- pr_info/steps/step_5.md (ALGORITHM ~line 96, TESTS ~line 113): say how argparse usage errors become exactly one stderr line with exit 2, e.g. an `ArgumentParser` subclass that overrides `error()` to write one line and exit with 2. Update the ALGORITHM so the 'no argument' and 'two arguments' TESTS items can pass.
+- pr_info/steps/step_6.md (~line 67): apply the issue's rule to the command's dashboard section: show a dashboard title only when the dashboard has a title zone. Add a TESTS item that checks both cases, a dashboard with a title zone and one without.
+
+**Changes**:
+
+applied
+applied
+applied
+applied
+applied
+applied
