@@ -252,6 +252,14 @@ def test_pixels_leaving_space_empty_are_noted() -> None:
     assert any("600 px" in note and "empty" in note for note in plan.notes)
 
 
+def test_a_column_of_unsized_filters_has_no_empty_note() -> None:
+    plan = _plan("vert", [_filter(), _text()], 900, exact=True)
+    assert not plan.even
+    assert plan.fixed == [None, None]
+    assert plan.kept_free is None
+    assert plan.notes == []
+
+
 def test_pixels_filling_the_container_have_no_note() -> None:
     children = [_chart("200px"), _chart("500px"), _chart("500px")]
     plan = _plan("horz", children, 1200, exact=True)

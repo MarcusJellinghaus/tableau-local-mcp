@@ -192,7 +192,7 @@ def _plan(direction: str, children: list[Child], length: float, exact: bool) -> 
         else:
             if rest < 0:
                 notes.append(_overflow(total, length, exact))
-            elif rest > 0:
+            elif rest > 0 and sizes:  # content alone takes its own height
                 notes.append(
                     f"{_px(rest)} of the container's {_px(length)} stay empty."
                 )

@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_build import _build_layout
 from tableau_local_mcp.dashboard_layout_xml import _format_zone_block, _read_dashboard
+from tableau_local_mcp.dashboard_sizing import _apply_fits
 from tableau_local_mcp.dashboard_xml import (
     _dashboard_zones,
     _edge_notes,
@@ -32,11 +33,15 @@ class BuildLayoutTreeInput(BaseModel):
         description=(
             "Root container as a dict. Node types: 'vert' / 'horz' (with 'children'),"
             " 'worksheet' ('name'), 'filter' ('worksheet' and 'field'; the worksheet"
-            " must filter on the field), 'text' ('text'), 'blank'. Optional x/y"
-            " (0–100000) and w/h (1–100000): without them the root fills the"
-            " dashboard and children split their parent evenly. Example: {'type':"
-            " 'vert', 'children': [{'type': 'worksheet', 'name': 'Sales'},"
-            " {'type': 'filter', 'worksheet': 'Sales', 'field': 'Region'}]}"
+            " must filter on the field), 'text' ('text'), 'blank'. Only the root"
+            " takes x/y (0–100000) and w/h (1–100000); without them it fills the"
+            " dashboard. Children of a container share it evenly. To change that,"
+            " give a child a 'size': '200px' keeps it fixed, '20%' is converted to"
+            " pixels. Children without a size take the rest. In a column, a text or"
+            " filter without a size keeps its own height; give a row of filters"
+            " between a headline and charts a 'size'. Example: {'type': 'vert',"
+            " 'children': [{'type': 'worksheet', 'name': 'Sales'}, {'type':"
+            " 'filter', 'worksheet': 'Sales', 'field': 'Region', 'size': '20%'}]}"
         ),
     )
 
@@ -55,13 +60,18 @@ async def tableau_build_layout_tree(params: BuildLayoutTreeInput) -> str:
 
     Replaces the entire <zones> structure of an existing dashboard with
     a nested tree of 'vert' and 'horz' containers, worksheets, and filters.
+    Writes the sizes Tableau respects inside containers: even containers, fixed
+    pixels, and the fit that lets the child filling the rest stretch.
 
     Returns:
         A confirmation line, the zone lines of the new layout (as
-        tableau_describe_workbook shows them), then a line of notes, if any.
+        tableau_describe_workbook shows them), then a line of notes, if any:
+        inner even containers added, converted percentages, the reference size,
+        fits set and zones over an edge.
 
     Raises:
-        ToolFailure: If the dashboard is not found; the message says why.
+        ToolFailure: If the dashboard is not found or the tree is invalid; the
+            message says why.
     """
     tree = _parse_workbook_for_edit(params.filepath)
     root = tree.getroot()
@@ -74,11 +84,17 @@ async def tableau_build_layout_tree(params: BuildLayoutTreeInput) -> str:
     if old_zones is not None:
         dash.remove(old_zones)
     zones = _dashboard_zones(dash)
-    _build_layout(root, dash, params.layout_tree, zones)
+    name = dash.get("name", params.dashboard_name)
+    built = _build_layout(root, dash, params.layout_tree, zones)
+    fit_note = _apply_fits(root, name, built.fits)
     _apply_hidden_titles(root, zones.iter("zone"))
-    notes = _edge_notes(zones.iter("zone"))
+    notes = " ".join(
+        note
+        for note in (*built.notes, fit_note, _edge_notes(zones.iter("zone")))
+        if note
+    )
     zone_block = _format_zone_block(_read_dashboard(root, dash))
 
     _store_workbook(params.filepath, tree)
-    head = _reply(f"Built layout of '{dash.get('name', params.dashboard_name)}'.")
+    head = _reply(f"Built layout of '{name}'.")
     return "\n".join(part for part in (head, zone_block, notes) if part)

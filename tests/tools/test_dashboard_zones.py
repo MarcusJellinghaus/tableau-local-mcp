@@ -444,7 +444,7 @@ def test_build_layout_tree_reply_lists_the_new_zones(
     assert reply.startswith("Built layout of 'D'.\nD 1200×900,"), reply
     lines = reply.splitlines()
     assert len(lines) == 5, reply
-    assert re.fullmatch(r"\d+ horz 0,0 100000×100000", lines[2]), reply
+    assert re.fullmatch(r"\d+ horz 0,0 100000×100000 even", lines[2]), reply
     assert re.fullmatch(r"  \d+ worksheet Sheet 1 0,0 50000×100000", lines[3]), reply
     assert re.fullmatch(r"  \d+ blank 50000,0 50000×100000", lines[4]), reply
     zone_id = _sheet_zone_id(reply)

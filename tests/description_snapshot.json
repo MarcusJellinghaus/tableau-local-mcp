@@ -257,11 +257,11 @@
       }
     },
     "tableau_build_layout_tree": {
-      "description": "Rebuild a dashboard's layout using a hierarchical tree structure.\n\nReplaces the entire <zones> structure of an existing dashboard with\na nested tree of 'vert' and 'horz' containers, worksheets, and filters.",
+      "description": "Rebuild a dashboard's layout using a hierarchical tree structure.\n\nReplaces the entire <zones> structure of an existing dashboard with\na nested tree of 'vert' and 'horz' containers, worksheets, and filters.\nWrites the sizes Tableau respects inside containers: even containers, fixed\npixels, and the fit that lets the child filling the rest stretch.",
       "parameters": {
         "BuildLayoutTreeInput.dashboard_name": "Name of the dashboard to rebuild",
         "BuildLayoutTreeInput.filepath": "Workbook path, relative to the project folder",
-        "BuildLayoutTreeInput.layout_tree": "Root container as a dict. Node types: 'vert' / 'horz' (with 'children'), 'worksheet' ('name'), 'filter' ('worksheet' and 'field'; the worksheet must filter on the field), 'text' ('text'), 'blank'. Optional x/y (0\u2013100000) and w/h (1\u2013100000): without them the root fills the dashboard and children split their parent evenly. Example: {'type': 'vert', 'children': [{'type': 'worksheet', 'name': 'Sales'}, {'type': 'filter', 'worksheet': 'Sales', 'field': 'Region'}]}"
+        "BuildLayoutTreeInput.layout_tree": "Root container as a dict. Node types: 'vert' / 'horz' (with 'children'), 'worksheet' ('name'), 'filter' ('worksheet' and 'field'; the worksheet must filter on the field), 'text' ('text'), 'blank'. Only the root takes x/y (0\u2013100000) and w/h (1\u2013100000); without them it fills the dashboard. Children of a container share it evenly. To change that, give a child a 'size': '200px' keeps it fixed, '20%' is converted to pixels. Children without a size take the rest. In a column, a text or filter without a size keeps its own height; give a row of filters between a headline and charts a 'size'. Example: {'type': 'vert', 'children': [{'type': 'worksheet', 'name': 'Sales'}, {'type': 'filter', 'worksheet': 'Sales', 'field': 'Region', 'size': '20%'}]}"
       }
     },
     "tableau_check_workbook": {

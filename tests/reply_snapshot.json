@@ -95,7 +95,7 @@
   "apply_theme-mark_palette": "Applied theme to 2 worksheets. Sheets without a color encoding: Sheet 2.",
   "apply_theme-row_band_color": "Applied theme to 2 worksheets.",
   "apply_theme-skipped_sheets": "Applied theme to 2 worksheets. Sheets without a color encoding: Sheet 2.",
-  "build_layout_tree-all_node_types": "Built layout of 'Dash'.\nDash 1200×900, zones id kind name x,y w×h (100000 = full width/height):\n1 vert 0,0 100000×100000\n  2 text \"Header\" 0,0 100000×25000\n  3 horz 0,25000 100000×25000\n    4 worksheet Sheet 1 0,25000 50000×25000\n    5 worksheet Sheet 2 50000,25000 50000×25000\n  6 filter Region of Sheet 1 0,50000 100000×25000\n  7 blank 0,75000 100000×25000",
+  "build_layout_tree-all_node_types": "Built layout of 'Dash'.\nDash 1200×900, zones id kind name x,y w×h (100000 = full width/height):\n1 vert 0,0 100000×100000\n  2 text \"Header\" 0,0 100000×5555\n  3 horz 0,5555 100000×38889 even\n    4 worksheet Sheet 1 0,5555 50000×38889\n    5 worksheet Sheet 2 50000,5555 50000×38889\n  6 filter Region of Sheet 1 0,44444 100000×5556\n  7 blank 0,50000 100000×50000 fixed 450px\nThe sizes are approximate: a headline or filter without a size counts as 0 px, so the last chart may be smaller. Fit on this dashboard: 'Sheet 1' Fit Height, 'Sheet 2' Fit Height.",
   "convert_field_role-date-to_dimension": "Converted 'Order Date': measure → dimension.",
   "convert_field_role-reply": "Converted 'Amount': measure → dimension.",
   "convert_field_role-to_dimension": "Converted 'Amount': measure → dimension.",

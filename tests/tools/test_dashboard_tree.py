@@ -32,7 +32,7 @@ DOC_EXAMPLE: dict[str, Any] = {
     "type": "vert",
     "children": [
         {"type": "worksheet", "name": "Sheet 1"},
-        {"type": "filter", "worksheet": "Sheet 1", "field": "Region"},
+        {"type": "filter", "worksheet": "Sheet 1", "field": "Region", "size": "20%"},
     ],
 }
 
@@ -120,12 +120,15 @@ def test_given_position_wins(
 ) -> None:
     layout = {
         "type": "horz",
-        "children": [{"type": "blank", "h": 20000}, {"type": "blank"}],
+        "y": 20000,
+        "h": 50000,
+        "children": [{"type": "blank"}, {"type": "blank"}],
     }
     _build(dashboard_workbook, run_tool, layout)
-    _, first, second = _zones(dashboard_workbook)
-    assert _box(first) == ("0", "0", "50000", "20000")
-    assert _box(second) == ("50000", "0", "50000", "100000")
+    root_zone, first, second = _zones(dashboard_workbook)
+    assert _box(root_zone) == ("0", "20000", "100000", "50000")
+    assert _box(first) == ("0", "20000", "50000", "50000")
+    assert _box(second) == ("50000", "20000", "50000", "50000")
 
 
 def test_worksheet_zone_is_counted_as_worksheet(
@@ -206,16 +209,12 @@ def _workbook_bytes(path: Path) -> bytes:
             "layout_tree.x is -5; it must be 0 to 100000.",
         ),
         (
-            {"type": "vert", "children": [{"type": "blank", "h": 300000}]},
-            "layout_tree.children[0].h is 300000; it must be 1 to 100000.",
+            {"type": "vert", "h": 300000},
+            "layout_tree.h is 300000; it must be 1 to 100000.",
         ),
         (
-            {"type": "vert", "children": [{"type": "blank", "w": 0.9}]},
-            "layout_tree.children[0].w is 0; it must be 1 to 100000.",
-        ),
-        (
-            {"type": "vert", "h": 3, "children": [{"type": "blank"}] * 4},
-            "layout_tree.children[0]: computed h is 0; it must be 1 to 100000.",
+            {"type": "vert", "w": 0.9},
+            "layout_tree.w is 0; it must be 1 to 100000.",
         ),
         (
             {
@@ -227,13 +226,7 @@ def _workbook_bytes(path: Path) -> bytes:
             "layout_tree.children[1]: computed x is 140000; it must be 0 to 100000.",
         ),
     ],
-    ids=[
-        "given_root_x",
-        "given_child_h",
-        "given_child_w_truncated",
-        "computed_h",
-        "computed_x",
-    ],
+    ids=["given_root_x", "given_root_h", "given_root_w_truncated", "computed_x"],
 )
 def test_zone_value_out_of_range_is_an_error(
     dashboard_workbook: Path,
@@ -254,8 +247,8 @@ def test_non_numeric_zone_value_is_an_error(
     dashboard_workbook: Path, run_tool: Callable[..., str], value: Any
 ) -> None:
     before = _workbook_bytes(dashboard_workbook)
-    layout = {"type": "vert", "children": [{"type": "blank", "w": value}]}
-    message = f"layout_tree.children[0].w is {value!r}; it must be a number."
+    layout = {"type": "vert", "w": value, "children": [{"type": "blank"}]}
+    message = f"layout_tree.w is {value!r}; it must be a number."
     with pytest.raises(ToolFailure, match=f"^{re.escape(message)}$"):
         _build(dashboard_workbook, run_tool, layout)
     assert _workbook_bytes(dashboard_workbook) == before
@@ -264,9 +257,9 @@ def test_non_numeric_zone_value_is_an_error(
 def test_digit_string_zone_value_is_accepted(
     dashboard_workbook: Path, run_tool: Callable[..., str]
 ) -> None:
-    layout = {"type": "vert", "children": [{"type": "blank", "w": "40000"}]}
+    layout = {"type": "vert", "w": "40000", "children": [{"type": "blank"}]}
     _build(dashboard_workbook, run_tool, layout)
-    assert _zones(dashboard_workbook)[1].get("w") == "40000"
+    assert [z.get("w") for z in _zones(dashboard_workbook)] == ["40000", "40000"]
 
 
 @pytest.mark.parametrize(
@@ -290,7 +283,7 @@ def test_zone_value_limits_are_accepted(
 def test_zone_over_the_edge_is_noted(
     dashboard_workbook: Path, run_tool: Callable[..., str], key: str, edge: str
 ) -> None:
-    layout = {"type": "vert", "children": [{"type": "blank", key: 50000}]}
+    layout = {"type": "vert", key: 50000, "children": [{"type": "blank"}]}
     reply = _build(dashboard_workbook, run_tool, layout)
     assert edge in reply.splitlines()[-1], reply
 
@@ -367,7 +360,7 @@ def test_zone_ids_are_unique(
                     {"type": "worksheet", "name": "Sheet 1", "title": "Sales"}
                 ],
             },
-            "Unknown key 'title' in a worksheet node. Use: type, name, x, y, w, h.",
+            "Unknown key 'title' in a worksheet node. Use: type, name, size.",
         ),
         (
             {
@@ -381,16 +374,15 @@ def test_zone_ids_are_unique(
                     }
                 ],
             },
-            "Unknown key 'name' in a filter node."
-            " Use: type, worksheet, field, x, y, w, h.",
+            "Unknown key 'name' in a filter node. Use: type, worksheet, field, size.",
         ),
         (
             {"type": "vert", "children": [{"type": "text", "content": "Sales"}]},
-            "Unknown key 'content' in a text node. Use: type, text, x, y, w, h.",
+            "Unknown key 'content' in a text node. Use: type, text, size.",
         ),
         (
             {"type": "vert", "children": [{"type": "blank", "text": "Sales"}]},
-            "Unknown key 'text' in a blank node. Use: type, x, y, w, h.",
+            "Unknown key 'text' in a blank node. Use: type, size.",
         ),
         (
             {"worksheets": ["Sheet 1"]},
@@ -398,7 +390,12 @@ def test_zone_ids_are_unique(
         ),
         (
             {"type": "vert", "children": [{"type": "text", "content": "x", "w": -1}]},
-            "Unknown key 'content' in a text node. Use: type, text, x, y, w, h.",
+            "Unknown key 'content' in a text node. Use: type, text, size.",
+        ),
+        (
+            {"type": "vert", "children": [{"type": "horz", "children": [], "x": 1}]},
+            "layout_tree.children[0].x: x/y/w/h are only for the root;"
+            " give a child 'size', such as '200px' or '20%'.",
         ),
     ],
     ids=[
@@ -410,6 +407,7 @@ def test_zone_ids_are_unique(
         "blank",
         "root_without_type",
         "key_before_range",
+        "nested_child_x",
     ],
 )
 def test_unknown_node_key_is_an_error(
