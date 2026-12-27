@@ -57,8 +57,12 @@ files only if a common helper already exists; otherwise define the list in each 
    calculated field `Double` with formula `[Amount] * 2` to the sample
    (`cf.tableau_add_calculated_field`), then sort Sheet 1 by it (`sorts.tableau_add_sort`,
    `field_name="Product"`, `sort_type="field"`, `sort_by_field="Double"`,
-   `direction="DESC"`). `text = _refusal(run_tool, path, "Double")`; its first line names
-   `sheet 'Sheet 1'` and holds both `Measure Values (sum)` and `sort`.
+   `direction="DESC"`). `text = _refusal(run_tool, path, "Double")`; then
+   `lines = text.splitlines()`. Assert
+   `lines[0] == "Can't remove 'Double': first remove it from sheet 'Sheet 1' (sort)."` and
+   `"Sheet 'Sheet 1' (Measure Values (sum)): no tool can change it." in lines[1]`.
+   `Measure Values (sum)` is no place in `_CHANGEABLE` and `field_removal.py` stays
+   unchanged, so this use goes into the "no tool can change it" note, not the first line.
 
 ## HOW
 

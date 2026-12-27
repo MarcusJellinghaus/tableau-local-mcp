@@ -48,8 +48,10 @@ What follows from it without further changes:
 
 - describe (overview, details, the `describe` command) lists the measure again
 - `tableau_get_field_dependencies` names the sort and `Measure Values (sum)`
-- removing a calculated field that such a sheet is sorted by is refused as today, and the
-  reply names both uses; `field_removal.py` stays unchanged (decision 4, tested in step 2)
+- removing a calculated field that such a sheet is sorted by is refused as today; the
+  reply names the sort in its "first remove it from" line and Measure Values in its
+  "no tool can change it" note; `field_removal.py` stays unchanged (decision 4, tested in
+  step 2)
 
 Not part of this change: listing measures from the datasource (decision 2), instances
 left behind after removing a filter or sort, and Measure Names filters that exclude
@@ -60,7 +62,9 @@ members (decision 5).
 Modified:
 
 - `src/tableau_local_mcp/field_uses.py`: `_measure_values` gets the repair pass and an
-  updated docstring (the file has 584 of 600 lines; the change needs about 12)
+  updated docstring (the file has 584 of 600 lines; the change needs about 12). If the
+  file goes over 600 lines, shorten the `measures`/`covered` comprehensions and tighten
+  the docstring; no allowlist entry, no new module.
 - `docs/architecture/architecture.md`: the description of `_measure_values`
 - `tests/test_field_uses_scan.py`: unit tests of the repair
 - `tests/tools/test_describe_workbook_visuals.py`: the sample, sorted, filtered or

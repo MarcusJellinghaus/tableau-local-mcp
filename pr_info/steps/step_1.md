@@ -83,6 +83,9 @@ in the dependencies, e.g.
      copy, a `quantitative` instance `[none:Order Date:qk]` (derivation `None`) and a
      `quantitative` filter on it; expected `[("federated.x", "[sum:Amount:qk]")]`
 
+   These synthetic-XML unit tests are enough for the issue's "sorted by the average"
+   and "continuous date filter" cases; no `demo.twbx` tool test is added for them.
+
 The existing tests stay unchanged and must pass, among them
 `test_measure_values_without_filter_are_the_unused_measures`,
 `test_measure_values_of_the_sample`, `tests/test_field_uses_places_sheet.py`,
