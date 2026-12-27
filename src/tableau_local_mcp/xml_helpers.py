@@ -14,6 +14,43 @@ from tableau_local_mcp.formula_text import (
 )
 
 
+def _pick_datasource(
+    root: etree._Element, datasource_name: str | None
+) -> etree._Element:
+    """Pick the datasource by name or caption, or the only one when no name is given.
+
+    Returns:
+        The ``<datasource>`` element.
+
+    Raises:
+        ToolFailure: If there is no datasource, the name is not found, or several
+            datasources exist and no name is given; the message lists them.
+    """
+    datasources = [
+        ds
+        for ds in root.findall("./datasources/datasource")
+        if ds.get("name", "") != "Parameters"
+    ]
+    if not datasources:
+        raise ToolFailure("No datasources found in workbook.")
+    names = [f"{ds.get('caption', '')} ({ds.get('name', '')})" for ds in datasources]
+
+    if datasource_name:
+        for ds in datasources:
+            if (
+                ds.get("name") == datasource_name
+                or ds.get("caption") == datasource_name
+            ):
+                return ds
+        raise ToolFailure(f"Datasource not found. Available: {', '.join(names)}")
+    if len(datasources) == 1:
+        return datasources[0]
+    raise ToolFailure(
+        "Multiple datasources. Please specify datasource_name. "
+        f"Available: {', '.join(names)}"
+    )
+
+
 def _ds_label(ds: etree._Element) -> str:
     """Return the caption of a datasource, or its internal name when it has none.
 

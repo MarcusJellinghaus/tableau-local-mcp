@@ -22,6 +22,7 @@ from tableau_local_mcp.xml_helpers import (
     _field_info,
     _find_column_in_ds,
     _find_ws_datasource,
+    _pick_datasource,
 )
 from tableau_local_mcp.xml_order import (
     _VIEW_PRECEDING,
@@ -175,43 +176,6 @@ def _check_unused_inputs(params: AddWorksheetFilterInput) -> None:
     listed = f"{', '.join(unused[:-1])} and {unused[-1]}"
     raise ToolFailure(
         f"{listed} are not used by {filter_type} filters with mode '{mode}'; omit them."
-    )
-
-
-def _pick_datasource(
-    root: etree._Element, datasource_name: str | None
-) -> etree._Element:
-    """Pick the datasource by name or caption, or the only one when no name is given.
-
-    Returns:
-        The ``<datasource>`` element.
-
-    Raises:
-        ToolFailure: If there is no datasource, the name is not found, or several
-            datasources exist and no name is given; the message lists them.
-    """
-    datasources = [
-        ds
-        for ds in root.findall("./datasources/datasource")
-        if ds.get("name", "") != "Parameters"
-    ]
-    if not datasources:
-        raise ToolFailure("No datasources found in workbook.")
-    names = [f"{ds.get('caption', '')} ({ds.get('name', '')})" for ds in datasources]
-
-    if datasource_name:
-        for ds in datasources:
-            if (
-                ds.get("name") == datasource_name
-                or ds.get("caption") == datasource_name
-            ):
-                return ds
-        raise ToolFailure(f"Datasource not found. Available: {', '.join(names)}")
-    if len(datasources) == 1:
-        return datasources[0]
-    raise ToolFailure(
-        "Multiple datasources. Please specify datasource_name. "
-        f"Available: {', '.join(names)}"
     )
 
 

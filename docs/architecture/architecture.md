@@ -61,8 +61,9 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   `prefix:name:suffix` readings, internal name before caption), `_field_info` (the reference and
   column-instance metadata of a column; the object-id column `[a].[b]` gets its qualifier in the
   last name, default `cnt`), `_ref_datasource` (the datasource the first name of a reference
-  chain names: internal name or unique caption), `_ds_label` (a datasource's caption, else its
-  internal name) and the sheet name check `_check_sheet_name`
+  chain names: internal name or unique caption), `_pick_datasource` (a datasource by internal
+  name or caption, or the only one when none is given; Parameters doesn't count), `_ds_label`
+  (a datasource's caption, else its internal name) and the sheet name check `_check_sheet_name`
 - `formula_text.py`: formula text only, imports nothing from the package: `_split_formula` (one
   regex cuts a formula into code, strings, comments and reference chains; an unclosed bracket,
   quote or comment raises `ToolFailure`), `_chain_names`, `_is_name_chain`, `_escape_name` (a name
