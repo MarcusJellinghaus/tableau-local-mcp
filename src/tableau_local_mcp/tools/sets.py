@@ -5,7 +5,7 @@ from mcp.types import ToolAnnotations
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field
 
-from tableau_local_mcp.app import mcp
+from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.field_removal import _remove_unused
 from tableau_local_mcp.models_common import DatasourceSelector, WorkbookPath
 from tableau_local_mcp.replies import _reply
@@ -91,12 +91,8 @@ def _check_unused_inputs(params: AddSetInput) -> None:
 
 @mcp.tool(
     name="tableau_add_set",
-    annotations=ToolAnnotations(
-        title="Add a Set",
-        readOnlyHint=False,
-        destructiveHint=False,
-        idempotentHint=False,
-        openWorldHint=False,
+    annotations=tool_labels(
+        read_only=False, destructive=False, idempotent=True, title="Add a Set"
     ),
 )
 async def tableau_add_set(params: AddSetInput) -> str:

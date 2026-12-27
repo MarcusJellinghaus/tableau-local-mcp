@@ -7,7 +7,7 @@ from mcp.types import ToolAnnotations
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from tableau_local_mcp.app import mcp
+from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.field_columns import _datasource_fields, _field_labels
 from tableau_local_mcp.field_removal import _remove_unused
 from tableau_local_mcp.formula_fields import (
@@ -249,12 +249,11 @@ class AddCalculatedFieldInput(BaseModel):
 
 @mcp.tool(
     name="tableau_add_calculated_field",
-    annotations=ToolAnnotations(
+    annotations=tool_labels(
+        read_only=False,
+        destructive=False,
+        idempotent=True,
         title="Add a Calculated Field",
-        readOnlyHint=False,
-        destructiveHint=False,
-        idempotentHint=False,
-        openWorldHint=False,
     ),
 )
 async def tableau_add_calculated_field(params: AddCalculatedFieldInput) -> str:

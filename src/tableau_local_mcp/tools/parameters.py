@@ -9,7 +9,7 @@ from mcp.types import ToolAnnotations
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from tableau_local_mcp.app import mcp
+from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.field_removal import _remove_unused
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.replies import _reply
@@ -268,12 +268,8 @@ class AddParameterInput(BaseModel):
 
 @mcp.tool(
     name="tableau_add_parameter",
-    annotations=ToolAnnotations(
-        title="Add a Parameter",
-        readOnlyHint=False,
-        destructiveHint=False,
-        idempotentHint=False,
-        openWorldHint=False,
+    annotations=tool_labels(
+        read_only=False, destructive=False, idempotent=True, title="Add a Parameter"
     ),
 )
 async def tableau_add_parameter(params: AddParameterInput) -> str:
@@ -479,12 +475,8 @@ def _update_copies(root: etree._Element, param_col: etree._Element) -> None:
 
 @mcp.tool(
     name="tableau_modify_parameter",
-    annotations=ToolAnnotations(
-        title="Modify a Parameter",
-        readOnlyHint=False,
-        destructiveHint=False,
-        idempotentHint=True,
-        openWorldHint=False,
+    annotations=tool_labels(
+        read_only=False, destructive=True, idempotent=True, title="Modify a Parameter"
     ),
 )
 async def tableau_modify_parameter(params: ModifyParameterInput) -> str:

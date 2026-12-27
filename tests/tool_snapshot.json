@@ -2,7 +2,7 @@
   "tableau_add_action": {
     "annotations": {
       "destructiveHint": false,
-      "idempotentHint": false,
+      "idempotentHint": true,
       "openWorldHint": false,
       "readOnlyHint": false,
       "title": "Add a Dashboard Action"
@@ -122,7 +122,12 @@
     }
   },
   "tableau_add_annotation": {
-    "annotations": null,
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
     "inputSchema": {
       "$defs": {
         "AddAnnotationInput": {
@@ -176,7 +181,7 @@
   "tableau_add_bin": {
     "annotations": {
       "destructiveHint": false,
-      "idempotentHint": false,
+      "idempotentHint": true,
       "openWorldHint": false,
       "readOnlyHint": false,
       "title": "Add a Bin Field"
@@ -226,7 +231,7 @@
   "tableau_add_calculated_field": {
     "annotations": {
       "destructiveHint": false,
-      "idempotentHint": false,
+      "idempotentHint": true,
       "openWorldHint": false,
       "readOnlyHint": false,
       "title": "Add a Calculated Field"
@@ -277,7 +282,12 @@
     }
   },
   "tableau_add_dashboard_container": {
-    "annotations": null,
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
     "inputSchema": {
       "$defs": {
         "AddDashboardContainerInput": {
@@ -329,7 +339,12 @@
     }
   },
   "tableau_add_dashboard_filter": {
-    "annotations": null,
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
     "inputSchema": {
       "$defs": {
         "AddDashboardFilterInput": {
@@ -385,7 +400,12 @@
     }
   },
   "tableau_add_dashboard_object": {
-    "annotations": null,
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
     "inputSchema": {
       "$defs": {
         "AddDashboardObjectInput": {
@@ -512,7 +532,12 @@
     }
   },
   "tableau_add_encoding": {
-    "annotations": null,
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
     "inputSchema": {
       "$defs": {
         "AddEncodingInput": {
@@ -560,7 +585,7 @@
   "tableau_add_group": {
     "annotations": {
       "destructiveHint": false,
-      "idempotentHint": false,
+      "idempotentHint": true,
       "openWorldHint": false,
       "readOnlyHint": false,
       "title": "Add a Custom Group"
@@ -613,7 +638,7 @@
   "tableau_add_parameter": {
     "annotations": {
       "destructiveHint": false,
-      "idempotentHint": false,
+      "idempotentHint": true,
       "openWorldHint": false,
       "readOnlyHint": false,
       "title": "Add a Parameter"
@@ -679,7 +704,12 @@
     }
   },
   "tableau_add_reference_line": {
-    "annotations": null,
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
     "inputSchema": {
       "$defs": {
         "AddReferenceLineInput": {
@@ -745,7 +775,12 @@
     }
   },
   "tableau_add_relative_date_filter": {
-    "annotations": null,
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
     "inputSchema": {
       "$defs": {
         "AddRelativeDateFilterInput": {
@@ -801,7 +836,7 @@
   "tableau_add_set": {
     "annotations": {
       "destructiveHint": false,
-      "idempotentHint": false,
+      "idempotentHint": true,
       "openWorldHint": false,
       "readOnlyHint": false,
       "title": "Add a Set"
@@ -864,7 +899,12 @@
     }
   },
   "tableau_add_sort": {
-    "annotations": null,
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
     "inputSchema": {
       "$defs": {
         "AddSortInput": {
@@ -924,7 +964,12 @@
     }
   },
   "tableau_add_table_calculation": {
-    "annotations": null,
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
     "inputSchema": {
       "$defs": {
         "AddTableCalculationInput": {
@@ -967,6 +1012,9 @@
   },
   "tableau_add_totals": {
     "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
       "readOnlyHint": false,
       "title": "Add Grand Totals"
     },
@@ -1012,6 +1060,9 @@
   },
   "tableau_add_worksheet_filter": {
     "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
       "readOnlyHint": false,
       "title": "Add a Filter to a Worksheet"
     },
@@ -1118,6 +1169,9 @@
   },
   "tableau_apply_theme": {
     "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
       "readOnlyHint": false,
       "title": "Apply Corporate Theme"
     },
@@ -1197,6 +1251,9 @@
   },
   "tableau_build_layout_tree": {
     "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
       "readOnlyHint": false,
       "title": "Build Hierarchical Layout Tree"
     },
@@ -1238,7 +1295,12 @@
     }
   },
   "tableau_convert_field_role": {
-    "annotations": null,
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
     "inputSchema": {
       "$defs": {
         "ConvertFieldRoleInput": {
@@ -1278,6 +1340,9 @@
   },
   "tableau_create_combo_chart": {
     "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
       "readOnlyHint": false,
       "title": "Create Combo Chart (Dual Axis)"
     },
@@ -1350,7 +1415,12 @@
     }
   },
   "tableau_create_dashboard": {
-    "annotations": null,
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
     "inputSchema": {
       "$defs": {
         "CreateDashboardInput": {
@@ -1437,6 +1507,9 @@
   },
   "tableau_create_worksheet": {
     "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
       "readOnlyHint": false,
       "title": "Create a New Worksheet"
     },
@@ -1565,7 +1638,12 @@
     }
   },
   "tableau_duplicate_worksheet": {
-    "annotations": null,
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
     "inputSchema": {
       "$defs": {
         "DuplicateWorksheetInput": {
@@ -1696,7 +1774,12 @@
     }
   },
   "tableau_hide_field": {
-    "annotations": null,
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
     "inputSchema": {
       "$defs": {
         "HideFieldInput": {
@@ -1850,7 +1933,12 @@
     }
   },
   "tableau_list_dashboards": {
-    "annotations": null,
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
     "inputSchema": {
       "$defs": {
         "ListDashboardsInput": {
@@ -2109,7 +2197,12 @@
     }
   },
   "tableau_list_worksheets": {
-    "annotations": null,
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
     "inputSchema": {
       "$defs": {
         "ListWorksheetsInput": {
@@ -2249,7 +2342,12 @@
     }
   },
   "tableau_modify_dashboard": {
-    "annotations": null,
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
     "inputSchema": {
       "$defs": {
         "ModifyDashboardInput": {
@@ -2313,7 +2411,7 @@
   },
   "tableau_modify_parameter": {
     "annotations": {
-      "destructiveHint": false,
+      "destructiveHint": true,
       "idempotentHint": true,
       "openWorldHint": false,
       "readOnlyHint": false,
@@ -2441,7 +2539,12 @@
     }
   },
   "tableau_modify_worksheet": {
-    "annotations": null,
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
     "inputSchema": {
       "$defs": {
         "ModifyWorksheetInput": {
@@ -2506,7 +2609,7 @@
   },
   "tableau_organize_folders": {
     "annotations": {
-      "destructiveHint": false,
+      "destructiveHint": true,
       "idempotentHint": true,
       "openWorldHint": false,
       "readOnlyHint": false,
@@ -2683,7 +2786,12 @@
     }
   },
   "tableau_remove_annotation": {
-    "annotations": null,
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
     "inputSchema": {
       "$defs": {
         "RemoveAnnotationInput": {
@@ -2761,7 +2869,12 @@
     }
   },
   "tableau_remove_dashboard": {
-    "annotations": null,
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
     "inputSchema": {
       "$defs": {
         "RemoveDashboardInput": {
@@ -2793,7 +2906,12 @@
     }
   },
   "tableau_remove_datasource_filter": {
-    "annotations": null,
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
     "inputSchema": {
       "$defs": {
         "RemoveDatasourceFilterInput": {
@@ -2827,7 +2945,12 @@
     }
   },
   "tableau_remove_encoding": {
-    "annotations": null,
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
     "inputSchema": {
       "$defs": {
         "RemoveEncodingInput": {
@@ -2903,7 +3026,12 @@
     }
   },
   "tableau_remove_reference_line": {
-    "annotations": null,
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
     "inputSchema": {
       "$defs": {
         "RemoveReferenceLineInput": {
@@ -2981,7 +3109,12 @@
     }
   },
   "tableau_remove_sort": {
-    "annotations": null,
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
     "inputSchema": {
       "$defs": {
         "RemoveSortInput": {
@@ -3016,7 +3149,12 @@
     }
   },
   "tableau_remove_worksheet": {
-    "annotations": null,
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
     "inputSchema": {
       "$defs": {
         "RemoveWorksheetInput": {
@@ -3049,7 +3187,12 @@
     }
   },
   "tableau_remove_worksheet_filter": {
-    "annotations": null,
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
     "inputSchema": {
       "$defs": {
         "RemoveWorksheetFilterInput": {
@@ -3084,7 +3227,12 @@
     }
   },
   "tableau_rename_dashboard": {
-    "annotations": null,
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
     "inputSchema": {
       "$defs": {
         "RenameDashboardInput": {
@@ -3166,7 +3314,12 @@
     }
   },
   "tableau_reorder_shelves": {
-    "annotations": null,
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
     "inputSchema": {
       "$defs": {
         "ReorderShelvesInput": {
@@ -3211,7 +3364,7 @@
   },
   "tableau_save_workbook": {
     "annotations": {
-      "destructiveHint": false,
+      "destructiveHint": true,
       "idempotentHint": true,
       "openWorldHint": false,
       "readOnlyHint": false,
@@ -3249,7 +3402,12 @@
     }
   },
   "tableau_set_axis": {
-    "annotations": null,
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
     "inputSchema": {
       "$defs": {
         "SetAxisInput": {
@@ -3305,7 +3463,12 @@
     }
   },
   "tableau_set_color_palette": {
-    "annotations": null,
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
     "inputSchema": {
       "$defs": {
         "SetColorPaletteInput": {
@@ -3357,7 +3520,12 @@
     }
   },
   "tableau_set_dashboard_layout": {
-    "annotations": null,
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
     "inputSchema": {
       "$defs": {
         "SetDashboardLayoutInput": {
@@ -3407,7 +3575,12 @@
     }
   },
   "tableau_set_dashboard_size": {
-    "annotations": null,
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
     "inputSchema": {
       "$defs": {
         "SetDashboardDeviceInput": {
@@ -3461,7 +3634,12 @@
     }
   },
   "tableau_set_datasource_caption": {
-    "annotations": null,
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
     "inputSchema": {
       "$defs": {
         "SetDatasourceCaptionInput": {
@@ -3497,7 +3675,12 @@
     }
   },
   "tableau_set_default_aggregation": {
-    "annotations": null,
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
     "inputSchema": {
       "$defs": {
         "SetDefaultAggregationInput": {
@@ -3536,7 +3719,12 @@
     }
   },
   "tableau_set_field_description": {
-    "annotations": null,
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
     "inputSchema": {
       "$defs": {
         "SetFieldDescriptionInput": {
@@ -3575,7 +3763,12 @@
     }
   },
   "tableau_set_geo_role": {
-    "annotations": null,
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
     "inputSchema": {
       "$defs": {
         "SetGeoRoleInput": {
@@ -3614,7 +3807,12 @@
     }
   },
   "tableau_set_legend": {
-    "annotations": null,
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
     "inputSchema": {
       "$defs": {
         "SetLegendInput": {
@@ -3654,7 +3852,12 @@
     }
   },
   "tableau_set_mark_type": {
-    "annotations": null,
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
     "inputSchema": {
       "$defs": {
         "SetMarkTypeInput": {
@@ -3692,7 +3895,7 @@
   "tableau_set_tooltip": {
     "annotations": {
       "destructiveHint": false,
-      "idempotentHint": false,
+      "idempotentHint": true,
       "openWorldHint": false,
       "readOnlyHint": false,
       "title": "Set Worksheet Tooltip"
@@ -3738,7 +3941,12 @@
     }
   },
   "tableau_set_worksheet_format": {
-    "annotations": null,
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
     "inputSchema": {
       "$defs": {
         "SetWorksheetFormatInput": {
@@ -3803,7 +4011,12 @@
     }
   },
   "tableau_set_worksheet_size": {
-    "annotations": null,
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
     "inputSchema": {
       "$defs": {
         "SetWorksheetSizeInput": {
@@ -3845,7 +4058,12 @@
     }
   },
   "tableau_set_worksheet_title": {
-    "annotations": null,
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
     "inputSchema": {
       "$defs": {
         "SetWorksheetTitleInput": {
@@ -3892,7 +4110,12 @@
     }
   },
   "tableau_swap_rows_cols": {
-    "annotations": null,
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
     "inputSchema": {
       "$defs": {
         "SwapRowsColsInput": {

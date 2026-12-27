@@ -5,7 +5,7 @@ from mcp.types import ToolAnnotations
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field
 
-from tableau_local_mcp.app import mcp
+from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_xml import _check_color, _check_font
 from tableau_local_mcp.field_columns import _editable_column
 from tableau_local_mcp.field_refs import _check_prefix, _resolve_any_field
@@ -209,6 +209,7 @@ def _merge_end(new: float | None, old: str | None) -> float | None:
 @mcp.tool(
     name="tableau_set_axis",
     description="Configure axis properties: title, subtitle, range, visibility, gridlines, and tick marks.",
+    annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
 async def tableau_set_axis(params: SetAxisInput) -> str:
     """Change a worksheet's axes.
@@ -449,6 +450,7 @@ def _worksheet_formats(
         "Set worksheet visual formatting: background color, fonts, mark transparency, "
         "borders, row banding. Colors are #RRGGBB. Applies to the worksheet's table style."
     ),
+    annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
 async def tableau_set_worksheet_format(params: SetWorksheetFormatInput) -> str:
     """Format a worksheet.

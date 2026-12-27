@@ -4,7 +4,7 @@ from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, Field
 
-from tableau_local_mcp.app import mcp
+from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_xml import _check_color
 from tableau_local_mcp.field_refs import _resolve_sheet_field
 from tableau_local_mcp.formula_text import _short_ref
@@ -100,6 +100,7 @@ class AddEncodingInput(BaseModel):
         "This places a field on the marks card for visual encoding. Color, Size, Label and "
         "Shape hold one field, which a new one replaces; Detail and Tooltip hold several."
     ),
+    annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
 async def tableau_add_encoding(params: AddEncodingInput) -> str:
     """Place a field on an encoding shelf of a worksheet.
@@ -199,6 +200,7 @@ class RemoveEncodingInput(BaseModel):
 @mcp.tool(
     name="tableau_remove_encoding",
     description="Remove a field from a worksheet encoding shelf (Color, Size, Label, Detail, Tooltip, Shape).",
+    annotations=tool_labels(read_only=False, destructive=True, idempotent=True),
 )
 async def tableau_remove_encoding(params: RemoveEncodingInput) -> str:
     """Clear an encoding shelf of a worksheet.
@@ -323,6 +325,7 @@ def _field_caption(table: etree._Element, ref: str) -> str:
         "Set colors on a worksheet. Can set the default mark color, "
         "a built-in palette, or custom hex colors on the color encoding."
     ),
+    annotations=tool_labels(read_only=False, destructive=True, idempotent=True),
 )
 async def tableau_set_color_palette(params: SetColorPaletteInput) -> str:
     """Set a worksheet's mark color or color palette in the sheet's mark style rule.
@@ -445,6 +448,7 @@ def _encoding_column(ws: etree._Element, encoding: str) -> str | None:
     description=(
         "Show or hide the legend card of a worksheet's color, size or shape encoding."
     ),
+    annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
 async def tableau_set_legend(params: SetLegendInput) -> str:
     """Show or hide the legend card of an encoding in the worksheet's window.

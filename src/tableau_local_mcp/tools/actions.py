@@ -19,7 +19,7 @@ from tableau_local_mcp.action_xml import (
     _side_datasource,
     _workbook_actions,
 )
-from tableau_local_mcp.app import mcp
+from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.field_refs import _resolve_sheet_field
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.replies import _reply
@@ -216,12 +216,11 @@ def _mapping_pairs(
 
 @mcp.tool(
     name="tableau_add_action",
-    annotations=ToolAnnotations(
+    annotations=tool_labels(
+        read_only=False,
+        destructive=False,
+        idempotent=True,
         title="Add a Dashboard Action",
-        readOnlyHint=False,
-        destructiveHint=False,
-        idempotentHint=False,
-        openWorldHint=False,
     ),
 )
 async def tableau_add_action(params: AddActionInput) -> str:

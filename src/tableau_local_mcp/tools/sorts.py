@@ -4,7 +4,7 @@ from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, Field
 
-from tableau_local_mcp.app import mcp
+from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.field_refs import _field_matcher
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.replies import _count, _reply
@@ -81,6 +81,7 @@ class AddSortInput(BaseModel):
 @mcp.tool(
     name="tableau_add_sort",
     description="Add sorting to a worksheet field. Supports natural (alphabetic), field-based (by measure), and manual ordering.",
+    annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
 async def tableau_add_sort(params: AddSortInput) -> str:
     """Add a sort to a worksheet.
@@ -220,6 +221,7 @@ class RemoveSortInput(BaseModel):
 @mcp.tool(
     name="tableau_remove_sort",
     description="Remove a sort from a worksheet. Specify field_name for a specific sort, or omit to remove all sorts.",
+    annotations=tool_labels(read_only=False, destructive=True, idempotent=True),
 )
 async def tableau_remove_sort(params: RemoveSortInput) -> str:
     """Remove sorts from a worksheet.

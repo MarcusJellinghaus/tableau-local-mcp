@@ -22,6 +22,24 @@ _READ_HINT = "The reply was shortened; narrow the request if a parameter allows 
 _CHANGE_HINT = "The call succeeded; only this reply was shortened."
 
 
+def tool_labels(
+    *, read_only: bool, destructive: bool, idempotent: bool, title: str | None = None
+) -> ToolAnnotations:
+    """Return the four MCP labels of a tool; openWorldHint is always False.
+
+    Every tool works on local files only, so none reaches an open world. Setting all four
+    labels in one call keeps a label from being left out, which a client reads as its
+    unsafe default.
+    """
+    return ToolAnnotations(
+        title=title,
+        readOnlyHint=read_only,
+        destructiveHint=destructive,
+        idempotentHint=idempotent,
+        openWorldHint=False,
+    )
+
+
 class TableauFastMCP(FastMCP):
     """FastMCP that wraps every tool and registers it without structured output."""
 

@@ -14,7 +14,7 @@ from tableau_local_mcp.action_xml import (
     _rename_sheet_refs,
     _workbook_actions,
 )
-from tableau_local_mcp.app import mcp
+from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_xml import _set_layout_title
 from tableau_local_mcp.field_uses import _sheet_datasource
 from tableau_local_mcp.models_common import WorkbookPath
@@ -92,6 +92,7 @@ def _sheet_line(
         "List the worksheets, one line each: name, hidden, mark type and the"
         " datasource caption."
     ),
+    annotations=tool_labels(read_only=True, destructive=False, idempotent=True),
 )
 async def tableau_list_worksheets(params: ListWorksheetsInput) -> str:
     """List the worksheets with their mark type and datasource, marking hidden ones.
@@ -255,6 +256,7 @@ def _and_join(items: list[str]) -> str:
         " previews of the dashboards that showed it, and the actions left without"
         " sheets. The workbook's only worksheet can't be removed."
     ),
+    annotations=tool_labels(read_only=False, destructive=True, idempotent=True),
 )
 async def tableau_remove_worksheet(params: RemoveWorksheetInput) -> str:
     """Remove a worksheet and the references to it; the only worksheet stays.
@@ -397,6 +399,7 @@ class SetWorksheetTitleInput(BaseModel):
         "Set, hide or show a worksheet title with font, size and color."
         " Without title_text the current text is kept."
     ),
+    annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
 async def tableau_set_worksheet_title(params: SetWorksheetTitleInput) -> str:
     """Set, hide or show a worksheet title.
@@ -540,6 +543,7 @@ def _set_zoom(win: etree._Element, zoom_type: str | None) -> bool:
         "Set the worksheet size mode: standard, fit-width, fit-height or entire-view."
         " A fixed size is a dashboard setting."
     ),
+    annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
 async def tableau_set_worksheet_size(params: SetWorksheetSizeInput) -> str:
     """Set a worksheet's size mode.

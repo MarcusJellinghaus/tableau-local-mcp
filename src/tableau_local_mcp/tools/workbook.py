@@ -7,7 +7,7 @@ from mcp.types import ToolAnnotations
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field
 
-from tableau_local_mcp.app import mcp
+from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.datasource_info import (
     ConnectionInfo,
     DatasourceInfo,
@@ -407,12 +407,11 @@ class SaveWorkbookInput(BaseModel):
 
 @mcp.tool(
     name="tableau_save_workbook",
-    annotations=ToolAnnotations(
+    annotations=tool_labels(
+        read_only=False,
+        destructive=True,
+        idempotent=True,
         title="Save Modified Workbook",
-        readOnlyHint=False,
-        destructiveHint=False,
-        idempotentHint=True,
-        openWorldHint=False,
     ),
 )
 async def tableau_save_workbook(params: SaveWorkbookInput) -> str:
@@ -465,6 +464,7 @@ class SetDatasourceCaptionInput(BaseModel):
         "Rename a datasource (its caption) and update the references to it in sheets, "
         "dashboards and actions."
     ),
+    annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
 async def tableau_set_datasource_caption(params: SetDatasourceCaptionInput) -> str:
     """Rename a datasource and every reference to it.

@@ -7,7 +7,7 @@ from mcp.types import ToolAnnotations
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from tableau_local_mcp.app import mcp
+from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.field_columns import _editable_column
 from tableau_local_mcp.formula_fields import _prepare_new_field
 from tableau_local_mcp.models_common import WorkbookPath
@@ -164,12 +164,11 @@ class OrganizeFoldersInput(BaseModel):
 
 @mcp.tool(
     name="tableau_organize_folders",
-    annotations=ToolAnnotations(
+    annotations=tool_labels(
+        read_only=False,
+        destructive=True,
+        idempotent=True,
         title="Organize Fields into Folders",
-        readOnlyHint=False,
-        destructiveHint=False,
-        idempotentHint=True,
-        openWorldHint=False,
     ),
 )
 async def tableau_organize_folders(params: OrganizeFoldersInput) -> str:
@@ -286,6 +285,7 @@ class AddTableCalculationInput(BaseModel):
         "Common functions: RUNNING_SUM, RUNNING_AVG, WINDOW_SUM, WINDOW_AVG, "
         "TOTAL, RANK, INDEX, FIRST, LAST, LOOKUP, SIZE, PREVIOUS_VALUE."
     ),
+    annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
 async def tableau_add_table_calculation(params: AddTableCalculationInput) -> str:
     """Add a table calculation field to a datasource.

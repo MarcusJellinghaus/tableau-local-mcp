@@ -4,11 +4,10 @@ from contextlib import suppress
 from typing import Any
 
 from lxml import etree
-from mcp.types import ToolAnnotations
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field
 
-from tableau_local_mcp.app import mcp
+from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_layout_xml import _format_zone_block, _read_dashboard
 from tableau_local_mcp.dashboard_xml import (
     _add_formatted_text,
@@ -195,8 +194,11 @@ def _build_zone(
 
 @mcp.tool(
     name="tableau_build_layout_tree",
-    annotations=ToolAnnotations(
-        title="Build Hierarchical Layout Tree", readOnlyHint=False
+    annotations=tool_labels(
+        read_only=False,
+        destructive=True,
+        idempotent=True,
+        title="Build Hierarchical Layout Tree",
     ),
 )
 async def tableau_build_layout_tree(params: BuildLayoutTreeInput) -> str:

@@ -1,11 +1,10 @@
 """MCP tools that add and remove reference lines and annotations and add totals."""
 
 from lxml import etree
-from mcp.types import ToolAnnotations
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field
 
-from tableau_local_mcp.app import mcp
+from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_xml import (
     _add_formatted_text,
     _check_color,
@@ -91,6 +90,7 @@ class AddReferenceLineInput(BaseModel):
         "Add a reference line, band, or distribution to a worksheet axis. "
         "Supports average, median, min, max, constant lines and fill bands."
     ),
+    annotations=tool_labels(read_only=False, destructive=False, idempotent=False),
 )
 async def tableau_add_reference_line(params: AddReferenceLineInput) -> str:
     """Add a reference line to a worksheet.
@@ -228,6 +228,7 @@ class RemoveReferenceLineInput(BaseModel):
 @mcp.tool(
     name="tableau_remove_reference_line",
     description="Remove a reference line from a worksheet by ID, or remove all reference lines.",
+    annotations=tool_labels(read_only=False, destructive=True, idempotent=True),
 )
 async def tableau_remove_reference_line(params: RemoveReferenceLineInput) -> str:
     """Remove reference lines from a worksheet.
@@ -302,6 +303,7 @@ class AddAnnotationInput(BaseModel):
 @mcp.tool(
     name="tableau_add_annotation",
     description="Add a text annotation of type 'area' to a worksheet.",
+    annotations=tool_labels(read_only=False, destructive=False, idempotent=False),
 )
 async def tableau_add_annotation(params: AddAnnotationInput) -> str:
     """Add an area annotation to a worksheet's table.
@@ -372,6 +374,7 @@ class RemoveAnnotationInput(BaseModel):
 @mcp.tool(
     name="tableau_remove_annotation",
     description="Remove annotations from a worksheet. Specify text_match to remove a specific one, or omit to remove all.",
+    annotations=tool_labels(read_only=False, destructive=True, idempotent=True),
 )
 async def tableau_remove_annotation(params: RemoveAnnotationInput) -> str:
     """Remove annotations from a worksheet.
@@ -438,9 +441,8 @@ class AddTotalsInput(BaseModel):
 
 @mcp.tool(
     name="tableau_add_totals",
-    annotations=ToolAnnotations(
-        title="Add Grand Totals",
-        readOnlyHint=False,
+    annotations=tool_labels(
+        read_only=False, destructive=True, idempotent=True, title="Add Grand Totals"
     ),
 )
 async def tableau_add_totals(params: AddTotalsInput) -> str:

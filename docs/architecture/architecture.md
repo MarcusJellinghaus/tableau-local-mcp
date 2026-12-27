@@ -23,7 +23,9 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   gets `isError: true`, and each call gets one log line. It passes `limit_text` (`bound_text`:
   1,000 lines, 24,000 characters, 4,000 per line, ending a cut reply with a hint chosen by
   `readOnlyHint`) and `max_error_chars=4_000`; unexpected exceptions and argument validation
-  errors are not limited. `app.py` is the only module that imports `ToolError`.
+  errors are not limited. `app.py` is the only module that imports `ToolError`. Its
+  `tool_labels` returns a tool's `ToolAnnotations` with all four labels set, `openWorldHint`
+  always false.
 - `state.py`: the server context (`context`): project folder, whether SQL queries are enabled
   (`allow_sql_queries`), and caches; cleared in place, never rebound
 - `workbook_io.py`: check paths against the project folder; locate, parse and cache workbooks
@@ -265,7 +267,9 @@ the free text of the docstring.
 ## Rules
 
 - Every tool is `async`, takes one pydantic model, is named `tableau_<verb>_<object>` and sets the MCP
-  annotations truthfully.
+  annotations truthfully: all four labels, through `tool_labels` or a full `ToolAnnotations`.
+  `tests/test_tool_labels.py` checks `readOnlyHint` and `idempotentHint` against the tools'
+  behaviour; `tests/tool_snapshot.json` guards `destructiveHint`.
 - Tools return text on success. Every expected failure raises `ToolFailure` with a message
   without an `Error:` prefix; no `except Exception` turns exceptions into text. Unexpected
   exceptions propagate and are logged by the wrapper. A reply that reports the requested state
