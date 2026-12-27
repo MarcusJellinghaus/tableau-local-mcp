@@ -446,13 +446,24 @@ def _unique_internal_name(ds: etree._Element, display: str) -> str:
     return candidate
 
 
-def _check_new_field_name(ds: etree._Element, name: str, ds_caption: str) -> str:
+def _check_new_field_name(
+    ds: etree._Element,
+    name: str,
+    ds_caption: str,
+    *,
+    own: etree._Element | None = None,
+) -> str:
     """Return the name without outer spaces; ToolFailure if blank or already used.
 
     A name is used when a known field of ``ds`` has it as caption or as internal name
     without its brackets, ignoring case. The message names
     ``tableau_modify_calculated_field`` only when a field using the name is a calculated
     field, because only those can get a new formula.
+
+    ``own`` is the field being renamed: a field whose element is ``own`` or whose stored
+    name is ``own``'s name (its raw connection column) doesn't count, so the field may
+    keep its name in another case or go back to its internal name. A rename can't change
+    a formula, so the hint is then always "Use a different name."
 
     Returns:
         The name to store as caption.
@@ -464,16 +475,19 @@ def _check_new_field_name(ds: etree._Element, name: str, ds_caption: str) -> str
     if not clean:
         raise ToolFailure("A field name can't be blank.")
     wanted = clean.lower()
+    own_name = None if own is None else own.get("name")
     used = [
         f
         for f in _known_fields(ds)
         if wanted in (f.caption.lower(), _unbracket(f.name).lower())
+        and f.elem is not own
+        and f.name != own_name
     ]
     if used:
         hint = (
             "Use a different name or change its formula with "
             "tableau_modify_calculated_field."
-            if any(_is_calculated_field(ds, f.elem) for f in used)
+            if own is None and any(_is_calculated_field(ds, f.elem) for f in used)
             else "Use a different name."
         )
         raise ToolFailure(
