@@ -28,3 +28,20 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-27
+
+**Findings**:
+
+src/tableau_local_mcp/tools/filters.py:249 — medium — In the overview, a datasource filter's column has no datasource part (`[Calculation_1]`), so `_readable_ref` falls back to `_unbracket` and shows the internal name, not the caption (e.g. `Calculation_1` instead of `Profit Ratio`). This breaks the issue's rules "readable form in overviews" and "the internal name appears only in the details of one item". Fix: build the chain `[<ds_name>].<column>` before calling `_readable_ref`, so the caption is looked up the way it is for sheet filters. The only test (`test_overview_shows_the_filters_of_every_datasource`) uses fields whose caption equals their internal name, so it does not catch this.
+
+**Decisions**:
+
+tasks
+
+- src/tableau_local_mcp/tools/filters.py:249 — In the overview, a datasource filter column without a datasource part (e.g. `[Calculation_1]`) shows its internal name. Build the full reference `[<ds_name>].<column>` before calling `_readable_ref`, so its caption is looked up the same way as for sheet filters (e.g. `Profit Ratio`, not `Calculation_1`). Add a test with a datasource filter on a field whose caption differs from its internal name: the overview must show the caption and must not contain the internal name.
+
+**Changes**:
+
+applied
+applied
