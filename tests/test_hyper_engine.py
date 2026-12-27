@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from hyper_stand_ins import FailingInserter
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from tableauhyperapi import (
     Connection,
@@ -453,23 +454,13 @@ def test_extract_bytes_keep_special_column_names(tmp_path: Path) -> None:
     assert back == [["1", "2", "3", "4"]]
 
 
-class _FailingInserter:
-    """Stands in for Inserter: using it raises HyperException naming the temp folder."""
-
-    def __init__(self, connection: Any, table: Any) -> None:
-        del connection, table  # Inserter's signature; unused by the stand-in
-        raise HyperException(
-            ContextId(0), f"cannot write {hyper_engine._server_temp_dir()}"
-        )
-
-
 def test_failed_extract_build_names_target_only_and_leaves_no_folder(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     temp = hyper_engine._server_temp_dir()
     # _get_hyper_process creates `logs` on first use
     before = set(os.listdir(temp)) | {"logs"}
-    monkeypatch.setattr(hyper_engine, "Inserter", _FailingInserter)
+    monkeypatch.setattr(hyper_engine, "Inserter", FailingInserter)
 
     with pytest.raises(ToolFailure) as raised:
         hyper_engine._extract_bytes("new.twbx", ["Name"], ["string"], [("a",)])

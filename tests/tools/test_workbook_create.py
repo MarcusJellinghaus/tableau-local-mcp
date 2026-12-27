@@ -8,9 +8,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from hyper_stand_ins import FailingInserter
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from tableauhyperapi import HyperException
-from tableauhyperapi.hyperexception import ContextId
 
 from tableau_local_mcp import hyper_engine
 from tableau_local_mcp.checks.run import check_file
@@ -286,21 +285,11 @@ def test_header_only_csv_gives_an_empty_extract(
     assert tables.startswith('"Extract"."Extract": 2 columns, 0 rows\n'), tables
 
 
-class _FailingInserter:
-    """Stands in for Inserter: using it raises HyperException naming the temp folder."""
-
-    def __init__(self, connection: Any, table: Any) -> None:
-        del connection, table  # Inserter's signature; unused by the stand-in
-        raise HyperException(
-            ContextId(0), f"cannot write {hyper_engine._server_temp_dir()}"
-        )
-
-
 def test_failed_extract_build_writes_nothing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     (tmp_path / "sales.csv").write_bytes(SALES)
-    monkeypatch.setattr(hyper_engine, "Inserter", _FailingInserter)
+    monkeypatch.setattr(hyper_engine, "Inserter", FailingInserter)
 
     message = _refused("new.twbx", "sales.csv")
 

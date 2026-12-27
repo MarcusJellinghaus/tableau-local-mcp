@@ -66,6 +66,11 @@ def _is_relative(path: str) -> bool:
     )
 
 
+def _relative_paths(paths: list[str]) -> list[str]:
+    """Return the paths that point into the package, tidied, each once, in order."""
+    return list(dict.fromkeys(_tidy(p) for p in paths if _is_relative(p)))
+
+
 def _live_paths(datasource: etree._Element) -> list[str]:
     """Return the files of the datasource's own connections, joined to their directory."""
     paths = []
@@ -98,8 +103,7 @@ def data_file_findings(root: etree._Element, entries: list[str]) -> list[Finding
     found = []
 
     def missing(paths: list[str]) -> list[str]:
-        tidy = [_tidy(p) for p in paths if _is_relative(p)]
-        return [p for p in dict.fromkeys(tidy) if p.casefold() not in packed]
+        return [p for p in _relative_paths(paths) if p.casefold() not in packed]
 
     for datasource in root.findall("datasources/datasource"):
         owner = (
@@ -124,7 +128,6 @@ def data_file_findings(root: etree._Element, entries: list[str]) -> list[Finding
                 )
                 for p in missing(paths)
             ]
-            tidy = dict.fromkeys(_tidy(p) for p in paths if _is_relative(p))
             found += [
                 Finding(
                     "warning",
@@ -134,7 +137,7 @@ def data_file_findings(root: etree._Element, entries: list[str]) -> list[Finding
                     "refuses such a workbook. Create it again with "
                     "tableau_create_workbook.",
                 )
-                for p in tidy
+                for p in _relative_paths(paths)
                 if p.casefold() in packed
             ]
     for dashboard in root.findall("dashboards/dashboard"):
