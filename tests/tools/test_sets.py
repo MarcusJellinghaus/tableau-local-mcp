@@ -241,13 +241,18 @@ def test_add_set_writes_members_by_datatype_once(
 
 
 @pytest.mark.parametrize(
-    ("group", "names_modify"),
+    ("group", "message", "names_modify"),
     [
-        (set_group("S", union_filter('"West"')), True),
+        (
+            set_group("S", union_filter('"West"')),
+            "A set named 'S' already exists in 'Sales'.",
+            True,
+        ),
         (
             "<group caption='S' name='[S]' name-style='unqualified'>"
             "<groupfilter function='member' level='[Region]' member='\"West\"' />"
             "</group>",
+            "A field named 'S' already exists in datasource 'Sales'.",
             False,
         ),
     ],
@@ -257,6 +262,7 @@ def test_add_set_name_clash_is_an_error_and_changes_nothing(
     write_twb: Callable[[str], Path],
     run_tool: RunTool,
     group: str,
+    message: str,
     names_modify: bool,
 ) -> None:
     path = write_twb(with_sales(group))
@@ -266,7 +272,7 @@ def test_add_set_name_clash_is_an_error_and_changes_nothing(
         run_tool(sets.tableau_add_set, sets.AddSetInput, filepath=str(path), **_MEMBERS)
     reply = str(info.value)
 
-    assert reply.startswith("A set named 'S' already exists in 'Sales'."), reply
+    assert reply.startswith(message), reply
     assert ("tableau_modify_set" in reply) is names_modify, reply
     assert etree.tostring(state.context.workbooks[_check_path(str(path))]) == before
 

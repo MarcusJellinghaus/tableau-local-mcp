@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_xml import _check_color
+from tableau_local_mcp.field_lookup import _add_dependencies, _field_info
 from tableau_local_mcp.field_refs import _resolve_sheet_field
 from tableau_local_mcp.formula_text import _short_ref
 from tableau_local_mcp.models_common import WorkbookPath
@@ -13,7 +14,6 @@ from tableau_local_mcp.replies import _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import (
     _PANE_ORDER,
-    _add_dependencies,
     _add_right_card,
     _color_field,
     _datasource_note,
@@ -24,11 +24,7 @@ from tableau_local_mcp.worksheet_xml import (
     _set_mark_labels,
     _worksheet_window,
 )
-from tableau_local_mcp.xml_helpers import (
-    _field_info,
-    _find_ws_datasource,
-    _table_style_rule,
-)
+from tableau_local_mcp.xml_helpers import _find_ws_datasource, _table_style_rule
 from tableau_local_mcp.xml_order import _WORKBOOK_ORDER, _insert_in_order
 
 # Encoding type -> its element in a pane's <encodings>
@@ -175,13 +171,14 @@ async def tableau_add_encoding(params: AddEncodingInput) -> str:
     if tag == "text":
         # Tableau draws the label values only when the pane shows mark labels
         _set_mark_labels(pane, True)
-    _add_dependencies(view, ds, [info])
+    notes = _add_dependencies(view, ds, [info])
 
     _store_workbook(params.filepath, tree)
 
     verb = "Replaced" if replaced else "Added"
     return _reply(
         f"{verb} {enc_type} {_short_ref(ref)} on '{params.worksheet_name}'.",
+        *notes,
         _datasource_note(root, params.datasource_name, ds),
     )
 

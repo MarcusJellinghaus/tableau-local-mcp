@@ -118,7 +118,7 @@ REPLY_CASES_FIELDS = [
             (
                 field_properties.tableau_hide_field,
                 field_properties.HideFieldInput,
-                {"field_name": "Region"},
+                {"field_name": "Profit Ratio"},
             ),
         ),
         expect=("Workbook saved. Backup: case.twb.",),
@@ -133,7 +133,7 @@ REPLY_CASES_FIELDS = [
             (
                 field_properties.tableau_hide_field,
                 field_properties.HideFieldInput,
-                {"field_name": "Region"},
+                {"field_name": "Profit Ratio"},
             ),
         ),
         expect=("Workbook saved.",),

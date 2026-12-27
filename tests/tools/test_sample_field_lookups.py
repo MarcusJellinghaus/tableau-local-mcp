@@ -287,7 +287,7 @@ def _own(path: Path, name: str) -> list[etree._Element]:
         (
             field_properties.tableau_hide_field,
             field_properties.HideFieldInput,
-            {"field_name": "Product"},
+            {"field_name": "Order Date"},
         ),
         (
             field_properties.tableau_set_field_description,
@@ -350,7 +350,7 @@ def test_two_properties_give_one_column(
         path,
         field_properties.tableau_hide_field,
         field_properties.HideFieldInput,
-        field_name="Product",
+        field_name="Order Date",
     )
     _run_ok(
         run_tool,
@@ -358,11 +358,11 @@ def test_two_properties_give_one_column(
         path,
         field_properties.tableau_set_field_description,
         field_properties.SetFieldDescriptionInput,
-        field_name="Product",
-        description="What was sold",
+        field_name="Order Date",
+        description="When it was ordered",
     )
 
-    columns = _own(path, "[Product]")
+    columns = _own(path, "[Order Date]")
     assert len(columns) == 1
     assert columns[0].get("hidden") == "true"
     assert columns[0].find("desc") is not None

@@ -5,21 +5,19 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
+from tableau_local_mcp.field_lookup import (
+    _add_dependencies,
+    _field_info,
+    _legacy_ref,
+    _resolve_field_full,
+    _same_field,
+)
 from tableau_local_mcp.field_refs import _field_matcher
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.replies import _count, _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
-from tableau_local_mcp.worksheet_xml import (
-    _TABLE_ORDER,
-    _add_dependencies,
-    _datasource_note,
-)
-from tableau_local_mcp.xml_helpers import (
-    _field_info,
-    _find_column_in_ds,
-    _find_ws_datasource,
-    _resolve_field_full,
-)
+from tableau_local_mcp.worksheet_xml import _TABLE_ORDER, _datasource_note
+from tableau_local_mcp.xml_helpers import _find_ws_datasource
 from tableau_local_mcp.xml_order import (
     _SORT_TAGS,
     _VIEW_PRECEDING,
@@ -130,9 +128,9 @@ class AddSortInput(BaseModel):
 async def tableau_add_sort(params: AddSortInput) -> str:
     """Add a sort to a worksheet.
 
-    The new sort replaces every sort of the view on the same column. The workbook's
-    manifest gets ``<SortTagCleanup />``, which Tableau needs to open the new sort
-    elements.
+    The new sort replaces every sort of the view on the same field and derivation
+    (``_same_field``). The workbook's manifest gets ``<SortTagCleanup />``, which
+    Tableau needs to open the new sort elements.
 
     Returns:
         One line: added or replaced, the field and the worksheet, plus the datasource
@@ -140,8 +138,9 @@ async def tableau_add_sort(params: AddSortInput) -> str:
 
     Raises:
         ToolFailure: If the inputs don't fit, the worksheet or a field is not
-            found, or the workbook still holds sorts in the old format that
-            Tableau won't open next to the new one; the message says why.
+            found, the sort-by field is a set, or the workbook still holds sorts
+            in the old format that Tableau won't open next to the new one; the
+            message says why.
     """
     tree = _parse_workbook_for_edit(params.filepath)
     root = tree.getroot()
@@ -150,10 +149,12 @@ async def tableau_add_sort(params: AddSortInput) -> str:
     # Find datasource
     ds, ds_name = _find_ws_datasource(root, ws, params.datasource_name)
 
-    # Resolve field to qualified name
-    field_col = _find_column_in_ds(ds, params.field_name)
-
-    if field_col is None:
+    # The field's ref as the shelves write it (usr: for an aggregated calculation,
+    # :ok for an ordinal field, io: for a set), so the sort applies to the field on
+    # the shelf. Looked up like the shelves, captions first: another field's internal
+    # name may equal this caption.
+    info = _resolve_field_full(params.field_name, ds, ds_name)
+    if info is None:
         avail = [
             col.get("caption", "") or col.get("name", "").strip("[]")
             for col in ds.findall("column")
@@ -163,14 +164,6 @@ async def tableau_add_sort(params: AddSortInput) -> str:
             f"Field '{params.field_name}' not found in datasource "
             f"'{ds.get('caption', ds_name)}'.\nAvailable: {', '.join(avail[:20])}"
         )
-
-    # The field's ref as the shelves write it (usr: for a calculated measure,
-    # :ok for an ordinal field), so the sort applies to the field on the shelf.
-    # Looked up like the shelves, captions first: another field's internal name may
-    # equal this caption.
-    info = _resolve_field_full(params.field_name, ds, ds_name) or _field_info(
-        field_col, ds_name
-    )
     qualified = str(info["qualified_ref"])
     infos = [info]
 
@@ -200,15 +193,26 @@ async def tableau_add_sort(params: AddSortInput) -> str:
                 f"Use {', '.join(repr(a) for a in _AGG_PREFIX)}."
             )
 
-        # Resolve sort-by field
-        sort_col = _find_column_in_ds(ds, params.sort_by_field)
-
-        if sort_col is None:
+        sort_info = _resolve_field_full(params.sort_by_field, ds, ds_name)
+        if sort_info is None:
             raise ToolFailure(
                 f"Sort-by field '{params.sort_by_field}' not found in datasource."
             )
+        sort_col = sort_info["column_elem"]
+        if sort_col.tag == "group":
+            label = sort_col.get("caption") or sort_info["internal_name"]
+            raise ToolFailure(
+                f"'{label}' is a set and has no value to sort by. "
+                "Sort by a measure, or sort the set itself with field_name."
+            )
 
-        using = _field_info(sort_col, ds_name, (prefix,), "qk")
+        # The default aggregation only for a measure, which gets its own prefix: an
+        # aggregated one keeps usr: without a note. A given one may be corrected.
+        given = "sort_aggregation" in params.model_fields_set
+        measure = sort_col.get("role") == "measure"
+        using = _field_info(
+            sort_col, ds_name, (prefix,) if given or not measure else (), "qk"
+        )
         infos.append(using)
 
         sort_elem = etree.Element("computed-sort")
@@ -240,20 +244,23 @@ async def tableau_add_sort(params: AddSortInput) -> str:
     view = table.find("view")
     if view is None:
         view = _insert_in_order(table, "view", _TABLE_ORDER)
-    # Replace any existing sort on this column, whatever its form
+    # Replace any existing sort on this field, whatever its form, also one in a form
+    # older versions wrote and Tableau shows as a broken sheet
+    same = _same_field(qualified, legacy_ref=_legacy_ref(info))
     replaced = False
     for existing in list(view):
-        if existing.tag in _SORT_TAGS and existing.get("column") == qualified:
+        if existing.tag in _SORT_TAGS and same(existing.get("column", "")):
             view.remove(existing)
             replaced = True
     _insert_after_last(view, sort_elem, _VIEW_PRECEDING)
-    _add_dependencies(view, ds, infos)
+    notes = _add_dependencies(view, ds, infos)
 
     _store_workbook(params.filepath, tree)
 
     verb = "Replaced" if replaced else "Added"
     return _reply(
         f"{verb} sort of '{params.field_name}' on '{params.worksheet_name}'.",
+        *notes,
         _datasource_note(root, params.datasource_name, ds),
     )
 

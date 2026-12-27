@@ -1,12 +1,9 @@
 """Worksheet helpers shared by the worksheet tools.
 
-Dependencies, window, cards on the window's edges, filter boxes, replacing same-field
-filters, marks and palettes.
+Window, cards on the window's edges, filter boxes, marks and palettes.
 """
 
-import copy
 from collections.abc import Iterable
-from typing import Any
 
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
@@ -16,7 +13,6 @@ from tableau_local_mcp.xml_order import (
     _WINDOW_IDS,
     _WORKBOOK_ORDER,
     _add_simple_id,
-    _insert_after_last,
     _insert_in_order,
     _zone_kind,
 )
@@ -81,65 +77,6 @@ _PANE_ORDER = [
     "customized-label",
     "style",
 ]
-
-# Tags that come before a new <datasource-dependencies> in a worksheet's <view>
-_DEPS_PRECEDING: tuple[str, ...] = (
-    "datasources",
-    "mapsources",
-    "datasource-dependencies",
-)
-
-
-def _add_dependencies(
-    view: etree._Element, ds: etree._Element, infos: Iterable[dict[str, Any]]
-) -> None:
-    """Add what the view needs to use the fields in ``infos`` (dicts of _resolve_field_full).
-
-    Adds, only when missing: the datasource entry in <view><datasources>, the view's
-    <datasource-dependencies datasource=…>, a copy of each field's <column> and its
-    <column-instance>. Names are compared through ``get`` because they may hold
-    apostrophes, which an XPath literal can't.
-    """
-    ds_name = ds.get("name", "")
-    dss = view.find("datasources")
-    if dss is None:
-        dss = etree.Element("datasources")
-        view.insert(0, dss)
-    if not any(d.get("name") == ds_name for d in dss.findall("datasource")):
-        ds_ref = etree.SubElement(dss, "datasource")
-        ds_ref.set("caption", ds.get("caption", ds_name))
-        ds_ref.set("name", ds_name)
-
-    deps = next(
-        (
-            d
-            for d in view.findall("datasource-dependencies")
-            if d.get("datasource") == ds_name
-        ),
-        None,
-    )
-    if deps is None:
-        deps = etree.Element("datasource-dependencies")
-        deps.set("datasource", ds_name)
-        _insert_after_last(view, deps, _DEPS_PRECEDING)
-
-    columns = {c.get("name") for c in deps.findall("column")}
-    instances = {c.get("name") for c in deps.findall("column-instance")}
-    for info in infos:
-        # The column's real name: internal_name may lack " (Custom SQL Query)"
-        col_name = info["column_elem"].get("name", "")
-        if col_name not in columns:
-            deps.append(copy.deepcopy(info["column_elem"]))
-            columns.add(col_name)
-        qname = info["qualified_name"]
-        if qname not in instances:
-            ci = etree.SubElement(deps, "column-instance")
-            ci.set("column", col_name)
-            ci.set("derivation", info["derivation"])
-            ci.set("name", qname)
-            ci.set("pivot", "key")
-            ci.set("type", info["ci_type"])
-            instances.add(qname)
 
 
 def _find_worksheet_window(root: etree._Element, name: str) -> etree._Element | None:
@@ -324,32 +261,6 @@ def _remove_filter_box(
                 slices.remove(entry)
         if len(slices) == 0:
             view.remove(slices)
-
-
-def _remove_same_field_filters(
-    view: etree._Element, column_ref: str
-) -> list[etree._Element]:
-    """Remove filters on the same datasource and prefix:name as column_ref, any suffix.
-
-    A new filter replaces an old one on the same field and derivation, so a
-    ``none:`` filter goes whatever its suffix, while date-part filters on the
-    same field (``yr:``, ``mn:`` ...) stay.
-
-    Returns:
-        The removed ``<filter>`` elements, so callers can remove their filter
-        boxes and name the sheets that share them.
-    """
-
-    def key(ref: str) -> str:
-        return ref.rsplit(":", 1)[0] if ref.count(":") >= 2 else ref
-
-    wanted = key(column_ref)
-    removed: list[etree._Element] = []
-    for filt in view.findall("filter"):
-        if key(filt.get("column", "")) == wanted:
-            view.remove(filt)
-            removed.append(filt)
-    return removed
 
 
 def _datasource_note(

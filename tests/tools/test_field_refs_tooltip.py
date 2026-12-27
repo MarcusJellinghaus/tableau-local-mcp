@@ -137,7 +137,8 @@ def test_tooltip_long_form_by_caption_writes_the_short_forms_reference(
         ],
     )
 
-    expected = "<[federated.b].[usr:Calculation_7:qk]>"
+    # usr: on the row-level Target is corrected to sum:
+    expected = "<[federated.b].[sum:Calculation_7:qk]>"
     assert [r for r in _runs(path, "Sheet 2") if r.startswith("<")] == [
         expected,
         expected,

@@ -4,6 +4,7 @@ This module imports nothing from the package, so every other module can use it.
 """
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from mcp_coder_utils.tool_wrapper import ToolFailure
@@ -32,6 +33,45 @@ _TOKEN_RE = re.compile(
 )
 
 _BRACKET_HINT = "A ] inside a name is written ]], e.g. [Size [cm]]]."
+
+_AGGREGATES = frozenset(
+    {
+        "SUM",
+        "AVG",
+        "MIN",
+        "MAX",
+        "COUNT",
+        "COUNTD",
+        "MEDIAN",
+        "ATTR",
+        "STDEV",
+        "STDEVP",
+        "VAR",
+        "VARP",
+        "PERCENTILE",
+        "CORR",
+        "COVAR",
+        "COVARP",
+        "COLLECT",
+    }
+)
+_TABLE_CALCS = frozenset(
+    {
+        "INDEX",
+        "FIRST",
+        "LAST",
+        "SIZE",
+        "LOOKUP",
+        "PREVIOUS_VALUE",
+        "TOTAL",
+        "MODEL_PERCENTILE",
+        "MODEL_QUANTILE",
+    }
+)
+_TABLE_CALC_STARTS = ("RUNNING_", "WINDOW_", "RANK", "SCRIPT_")
+# The pass-through aggregates RAWSQLAGG_BOOL, _DATE, _DATETIME, _INT, _REAL and _STR
+_AGGREGATE_STARTS = ("RAWSQLAGG_",)
+_CALL_RE = re.compile(r"\b([A-Za-z_]+)\s*\(")
 
 
 def _bad_token_message(text: str, position: int) -> str:
@@ -75,6 +115,93 @@ def _split_formula(formula: str) -> list[tuple[str, str]]:
     if end < len(formula):
         pieces.append(("code", formula[end:]))
     return pieces
+
+
+def _without_lod(flat: str) -> str:
+    """Drop every ``{...}`` span, nested ones included; LOD expressions are row-level.
+
+    Returns:
+        The text outside all braces; a stray ``}`` is dropped too.
+    """
+    kept: list[str] = []
+    depth = 0
+    for char in flat:
+        if char == "{":
+            depth += 1
+        elif char == "}":
+            depth = max(depth - 1, 0)
+        elif depth == 0:
+            kept.append(char)
+    return "".join(kept)
+
+
+def _argument_count(flat: str, open_paren: int) -> int:
+    """Count the top-level arguments of the call whose ``(`` sits at ``open_paren``.
+
+    Returns:
+        One more than the commas at depth 1 up to the matching ``)``.
+    """
+    depth, commas = 0, 0
+    for char in flat[open_paren:]:
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+            if depth == 0:
+                break
+        elif char == "," and depth == 1:
+            commas += 1
+    return commas + 1
+
+
+def _is_aggregating_call(name: str, flat: str, open_paren: int) -> bool:
+    """Tell whether a call aggregates: an aggregate or table calc, but not MIN/MAX of several values.
+
+    Returns:
+        True for ``SUM(``, ``WINDOW_SUM(``, ``MAX([a])``; False for ``MAX([a], [b])``.
+    """
+    upper = name.upper()
+    if upper in ("MIN", "MAX"):
+        return _argument_count(flat, open_paren) == 1
+    return (
+        upper in _AGGREGATES
+        or upper in _TABLE_CALCS
+        or upper.startswith(_TABLE_CALC_STARTS + _AGGREGATE_STARTS)
+    )
+
+
+def _is_aggregate(formula: str, aggregated_ref: Callable[[str], bool]) -> bool:
+    """Tell whether a formula is aggregated: Tableau writes it with usr:, not sum:.
+
+    Strings, comments and ``{...}`` spans don't count. ``aggregated_ref`` gets each
+    reference chain outside braces, as written, and tells whether that field is aggregated.
+
+    Returns:
+        True for an aggregate or table-calc call, or a reference to an aggregated field;
+        False otherwise, also for a formula that cannot be read.
+    """
+    try:
+        pieces = _split_formula(formula)
+    except ToolFailure:
+        return False
+    flat_parts: list[str] = []
+    refs: list[str] = []
+    depth = 0
+    for kind, text in pieces:
+        if kind == "code":
+            flat_parts.append(text)
+            depth += text.count("{") - text.count("}")
+        elif kind == "comment":
+            flat_parts.append(" ")
+        else:
+            flat_parts.append("0")
+            if kind == "ref" and depth <= 0:
+                refs.append(text)
+    flat = _without_lod("".join(flat_parts))
+    for match in _CALL_RE.finditer(flat):
+        if _is_aggregating_call(match.group(1), flat, match.end() - 1):
+            return True
+    return any(aggregated_ref(ref) for ref in refs)
 
 
 def _chain_names(ref: str) -> list[str]:

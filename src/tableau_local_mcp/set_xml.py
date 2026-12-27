@@ -3,36 +3,10 @@
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
+from tableau_local_mcp.field_lookup import _USER, _measure_prefix, _resolve_field_full
 from tableau_local_mcp.replies import _count
 from tableau_local_mcp.value_keys import _bare_key, _value_key
-from tableau_local_mcp.xml_helpers import _field_candidates, _resolve_field_full
-
-_USER = "{http://www.tableausoftware.com/xml/user}"
-
-
-def _sets(ds: etree._Element) -> list[etree._Element]:
-    """Return the sets of a datasource: its groups built as filter groups.
-
-    Returns:
-        The ``<group user:ui-builder='filter-group'>`` children, in file order.
-    """
-    return [
-        g for g in ds.findall("group") if g.get(_USER + "ui-builder") == "filter-group"
-    ]
-
-
-def _find_set(ds: etree._Element, name: str) -> etree._Element | None:
-    """Find a set by its caption or its internal name without brackets, ignoring case.
-
-    Returns:
-        The first matching set group, or None.
-    """
-    wanted = name.lower()
-    for group in _sets(ds):
-        names = (group.get("caption", ""), group.get("name", "").strip("[]"))
-        if wanted in (n.lower() for n in names):
-            return group
-    return None
+from tableau_local_mcp.xml_helpers import _field_candidates
 
 
 def _set_form(group: etree._Element) -> str:
@@ -140,17 +114,16 @@ def _write_member(
 
 
 def _ranking_expression(col: etree._Element) -> str:
-    """Return the expression a Top N set ranks by.
-
-    A calculated measure is already aggregated, so it ranks alone.
+    """Return the expression a Top N set ranks by, aggregated as on a sheet.
 
     Returns:
-        The column name for a calculated field, else ``SUM(<name>)``.
+        The column name for an aggregated formula, ``SUM(<name>)`` for a number,
+        ``COUNTD(<name>)`` for anything else (``_measure_prefix``).
     """
     name = col.get("name", "")
-    if col.find("calculation") is not None:
-        return name
-    return f"SUM({name})"
+    return {"usr": name, "sum": f"SUM({name})", "ctd": f"COUNTD({name})"}[
+        _measure_prefix(col)
+    ]
 
 
 def _names(items: list[str]) -> str:

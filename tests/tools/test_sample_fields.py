@@ -429,14 +429,14 @@ def test_list_fields_lists_each_field_once(
         field_properties.tableau_hide_field,
         field_properties.HideFieldInput,
         filepath=str(path),
-        field_name="Product",
+        field_name="Order Date",
     )
 
     after = _field_rows(run_tool, path)
 
     assert len(after) == 4, after
     assert set(after) == expected
-    assert after[0] == ("Product", "dimension")
+    assert after[0] == ("Order Date", "dimension")
 
 
 def test_list_fields_keeps_calculated_field_with_same_shown_name(

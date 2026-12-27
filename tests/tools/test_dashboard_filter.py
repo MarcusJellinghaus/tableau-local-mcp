@@ -120,7 +120,7 @@ def test_dashboard_filter_param_is_worksheet_filter_column(
             "<calculation class='tableau' formula='[Amount] / 2' /></column>",
             "Ratio",
             QUANTITATIVE_MIN,
-            "[usr:",
+            "[sum:",
             ":qk]",
         ),
     ],

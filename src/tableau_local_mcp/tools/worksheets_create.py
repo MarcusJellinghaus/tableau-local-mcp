@@ -8,12 +8,12 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_xml import _set_layout_title
+from tableau_local_mcp.field_lookup import _add_dependencies
 from tableau_local_mcp.field_refs import _resolve_sheet_field
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.replies import _mark_note, _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import (
-    _add_dependencies,
     _mark_class,
     _set_mark_labels,
     _worksheet_window,
@@ -271,7 +271,7 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
             sub_gf.set("member", f'"{ref}"')
 
     # <datasources>, <datasource-dependencies> with columns and column-instances
-    _add_dependencies(view, ds_elem, resolved.values())
+    notes += _add_dependencies(view, ds_elem, resolved.values())
 
     # <aggregation>
     agg = etree.SubElement(view, "aggregation")

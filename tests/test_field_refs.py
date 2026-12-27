@@ -7,6 +7,7 @@ from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from two_datasources import TWO_DATASOURCES_TWB
 
+from tableau_local_mcp.field_lookup import _resolve_field_full
 from tableau_local_mcp.field_refs import (
     _TABLE_CALC_PREFIXES,
     _check_prefix,
@@ -15,7 +16,6 @@ from tableau_local_mcp.field_refs import (
     _resolve_sheet_field,
     _split_field_input,
 )
-from tableau_local_mcp.xml_helpers import _resolve_field_full
 
 
 def _root() -> etree._Element:
@@ -179,7 +179,7 @@ def test_any_field_by_caption_in_named_datasource() -> None:
     target, info = _resolve_any_field(root, "[Plan].[Target]", _ds(root, "federated.a"))
     assert target is _ds(root, "federated.b")
     assert info is not None
-    assert info["qualified_ref"] == "[federated.b].[usr:Calculation_7:qk]"
+    assert info["qualified_ref"] == "[federated.b].[sum:Calculation_7:qk]"
 
 
 def test_any_field_without_datasource_uses_given_one() -> None:

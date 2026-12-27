@@ -67,13 +67,9 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   `<datasource-dependencies>`, without story-point deltas), `_field_candidates` (the search order
   of the field lookups: columns with a role, then the raw connection columns), `_field_column` (a
   complete column, role and type from the datatype, for a raw connection column),
-  `_dimension_type` (the type of a dimension from its datatype), the field lookups
-  `_resolve_field_full` and `_find_column_in_ds` (both return such a new, detached column for a
-  raw match and never change the datasource; `_resolve_field_full` never raises and tries the
-  plain name, caption before internal name, with and without one bracket pair, before the
-  `prefix:name:suffix` readings, internal name before caption), `_field_info` (the reference and
-  column-instance metadata of a column; the object-id column `[a].[b]` gets its qualifier in the
-  last name, default `cnt`), `_ref_datasource` (the datasource the first name of a reference
+  `_dimension_type` (the type of a dimension from its datatype), the field lookup
+  `_find_column_in_ds` (returns such a new, detached column for a raw match and never changes
+  the datasource), `_ref_datasource` (the datasource the first name of a reference
   chain names: internal name or unique caption), `_pick_datasource` (a datasource by internal
   name or caption, or the only one when none is given; Parameters doesn't count), `_ds_label`
   (a datasource's caption, else its internal name) and the sheet name check `_check_sheet_name`
@@ -85,11 +81,16 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   `_qualifier_readings` (the readings of `prefix:name:suffix` as `_Qualifier`: one prefix first,
   then one per leading table-calc prefix moved out of the name; a one-name chain loses its
   brackets, a longer chain carries the qualifier in its last name, a trailing `:<digits>` is the
-  number)
+  number) and `_is_aggregate` (whether a formula is aggregated: an aggregate or table-calc
+  call outside strings, comments and `{...}` spans, `MIN`/`MAX` with one argument only; a
+  callback tells about each referenced field, so the reader stays text-only)
 - `checks/`: the workbook checker; imports nothing else from the package. `check_file` and
   `check_root` return `Finding` objects (severity, kind, owner, message); `tableau_check_workbook`
   and the tests judge workbooks with it, and `package_changes` compares a `.twbx` with the file
-  it was made from. `checks/command.py` is the command `tableau-local-mcp check <files>`
+  it was made from. `checks/references.py` holds `field_form_findings`: a hidden field used
+  directly on a sheet, a set named like a column, and a group used through `none:`, the forms
+  Tableau shows as a broken sheet or a missing set. `checks/command.py` is the command
+  `tableau-local-mcp check <files>`
 - `describe/`: the readers of what a workbook shows and how it is built, as data the reading
   tools and the command `tableau-local-mcp describe <file>` both format. `describe/sheets.py`
   reads a worksheet's filters (`_read_filter` into `_FilterValues`) and its tooltip
@@ -106,6 +107,32 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   modules import each other freely; it sits between `tools` and the core modules and imports
   neither `app`, `extract_values` nor `hyper_engine`, so the command starts without the MCP
   app and never loads the Hyper API
+- `field_lookup.py`: look up a field given as tool input and write what a sheet needs to use
+  it: references, column instances, dependencies. `_resolve_field_full` (returns a new,
+  detached column for a raw match and never changes the datasource; never raises and tries the
+  plain name, caption before internal name, with and without one bracket pair, columns before
+  sets, before the `prefix:name:suffix` readings, internal name before caption; base prefix
+  `io` reads sets only), `_field_info` (the reference and column-instance metadata of a column;
+  the object-id column `[a].[b]` gets its qualifier in the last name, default `cnt`; a set is
+  `[io:<set>:nk]`, derivation `InOut`; a group, a column with `calculation
+  class='categorical-bin'`, is the direct `[<group>]` whatever prefix was typed, because
+  Tableau shows a broken sheet for `[none:<group>:nk]`), the one prefix rule
+  `_measure_prefix` (`usr` for an aggregated formula, `sum` for a row-level number, `ctd` for
+  any other row-level measure; `_is_aggregated` asks `formula_text._is_aggregate`, following
+  references to fields of the same datasource): `_field_info` uses it as the default and
+  corrects a typed base prefix that doesn't fit (`usr` on a row-level field, any other on an
+  aggregated one), with a reply `note` and the form as typed in `typed_name`, so the remove
+  tools still find references an older version wrote. `_check_sheet_fields` is the gate for
+  fields written into a sheet: it refuses a hidden field (only the field itself, so a hidden
+  source never blocks a set, group or bin) and returns the correction notes; tooltips and
+  reference lines call it directly, all other writers through `_add_dependencies`. `_sets`,
+  `_match_set` and `_find_set` (the sets of a datasource and the one set lookup),
+  `_add_dependencies` (runs `_check_sheet_fields` and returns its notes; adds the datasource
+  entry, the view's `<datasource-dependencies>`, copies of `<column>` elements only (none for
+  a set's `<group>`), for a group also the column it is built on, and a column instance for
+  every field but a group, which a sheet refers to directly; each only when missing) and
+  `_remove_same_field_filters` (replacing same-field filters; `[none:X:<suffix>]` and the
+  direct `[X]` count as the same field, so a group's filter replaces one in the old form)
 - `field_refs.py`: field references given as tool input: `_split_field_input` (the whole text
   as a field of the sheet's datasource first, else the first name of a chain as a datasource;
   an unknown one raises), `_resolve_any_field` (lookup in the datasource the input names, for
@@ -137,12 +164,13 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 - `action_xml.py`: building workbook actions and reading what they refer to
 - `action_describe.py`: what an action does (type, activation, sheets, URL, field mappings), for
   the listing tools
-- `worksheet_xml.py`: worksheet helpers shared by the worksheet tools: dependencies, window, uuid,
+- `worksheet_xml.py`: worksheet helpers shared by the worksheet tools: window, uuid,
   mark types, `_datasource_note` (names the datasource a tool picked itself among several),
   table / pane child order, first pane, mark labels, colour field and its palette
-  encoding, title hiding, cards on the window's edges, replacing same-field filters, showing and
+  encoding, title hiding, cards on the window's edges, showing and
   removing a filter's filter box (card and `<slices>` entry)
-- `set_xml.py`: find sets, tell their form, read and write their members. It also holds
+- `set_xml.py`: tell the form of sets, read and write their members (`field_lookup` finds
+  them). It also holds
   `_change_members`, `_values`, `_line` and `_wrap_in_union`, which only `tableau_modify_set`
   uses: `tools/sets.py` is at the 600-line file-size limit
 - `formula_fields.py`: the fields a formula may use (`_known_fields`: own columns, raw connection
@@ -223,6 +251,9 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   them) and the other worksheets that share a filter through its `filter-group` number:
   `_shared_sheets` (for the worksheet details of `tableau_describe_workbook`) and the
   reply note of the filter tools (`_sharing_note`); imports nothing from the package
+- `filter_xml.py`: the XML of a categorical worksheet filter (`_categorical_filter`) and its
+  members (`_member`: a string value quoted, a set's `In`/`Out` as `true`/`false`); imports
+  nothing from the package
 - `reply_stop.py`: the stopping point of the reading tools, imports nothing from the package:
   `_fit` (complete entries until the next would pass the limit, then `N of M shown, filter by
   <param>`; the first entry is always whole), `_fit_groups` (the same for grouped name lists,
@@ -251,14 +282,15 @@ Imports run one way: `server` → `tools` → `describe` → core modules, `hype
 `field_columns` → `xml_helpers`,
 `dashboard_xml`, `dashboard_layout_xml`, `action_xml`, `worksheet_xml` and `field_columns` →
 `xml_order`, `formula_fields` → `xml_helpers` and `formula_text`, `field_uses` → `field_reading`,
-`action_xml`, `set_xml`, `formula_fields`, `field_refs`, `xml_helpers`, `xml_order` and
-`formula_text`, `field_removal` → `field_uses`, `field_reading`, `formula_fields`, `set_xml`
-and `xml_helpers`, `field_reading` → `formula_fields`, `field_refs`, `xml_order` and
+`action_xml`, `field_lookup`, `formula_fields`, `field_refs`, `xml_helpers`, `xml_order` and
+`formula_text`, `field_removal` → `field_uses`, `field_reading`, `field_lookup`, `formula_fields`,
+`set_xml` and `xml_helpers`, `field_reading` → `formula_fields`, `field_refs`, `xml_order` and
 `formula_text`, `dashboard_xml` and
 `formula_fields` may import `field_refs`, `extract_values` → `formula_fields` and
 `formula_text`, `worksheet_view` → `field_reading`, `field_uses`,
 `field_refs`, `xml_helpers`, `xml_order`, `reply_stop` and `formula_text`, `field_refs` →
-`xml_helpers` and `formula_text`,
+`field_lookup`, `xml_helpers` and `formula_text`, `set_xml` and `worksheet_xml` →
+`field_lookup`, `field_lookup` → `xml_helpers`, `xml_order` and `formula_text`,
 `xml_helpers` → `formula_text`.
 `checks` sits in the lowest layer beside `formula_text`: it imports nothing else from the
 package, so it shares no code with the modules that change workbooks; its modules import each

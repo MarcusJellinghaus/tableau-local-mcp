@@ -10,6 +10,7 @@ from .read import clean_fcp, read_package
 from .references import (
     action_findings,
     datasource_filter_findings,
+    field_form_findings,
     fields_by_datasource,
     formula_findings,
     set_findings,
@@ -44,6 +45,7 @@ def check_root(root: etree._Element, entries: list[str] | None = None) -> list[F
         *schema_findings(root),
         *name_findings(root),
         *sheet_findings(root, fields),
+        *field_form_findings(root),
         *formula_findings(root, fields),
         *datasource_filter_findings(root, fields),
         *set_findings(root, fields),

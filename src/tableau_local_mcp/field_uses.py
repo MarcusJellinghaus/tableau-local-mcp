@@ -13,6 +13,7 @@ from urllib.parse import unquote
 from lxml import etree
 
 from tableau_local_mcp.action_xml import _ACTION_TAGS
+from tableau_local_mcp.field_lookup import _sets
 from tableau_local_mcp.field_reading import (
     _AS_IS,
     _CALC_KINDS,
@@ -32,7 +33,6 @@ from tableau_local_mcp.field_reading import (
 from tableau_local_mcp.field_refs import _stored_parts
 from tableau_local_mcp.formula_fields import _PARAMETERS, _Field
 from tableau_local_mcp.formula_text import _unbracket
-from tableau_local_mcp.set_xml import _sets
 from tableau_local_mcp.xml_helpers import _ds_label
 from tableau_local_mcp.xml_order import _SORT_TAGS
 

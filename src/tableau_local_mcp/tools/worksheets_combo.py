@@ -8,15 +8,12 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_xml import _check_color
+from tableau_local_mcp.field_lookup import _add_dependencies
 from tableau_local_mcp.field_refs import _resolve_sheet_field
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.replies import _mark_note, _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
-from tableau_local_mcp.worksheet_xml import (
-    _add_dependencies,
-    _mark_class,
-    _worksheet_window,
-)
+from tableau_local_mcp.worksheet_xml import _mark_class, _worksheet_window
 from tableau_local_mcp.xml_helpers import (
     _build_shelf,
     _check_sheet_name,
@@ -148,7 +145,7 @@ async def tableau_create_combo_chart(params: CreateComboChartInput) -> str:
     ws.set("name", name)
     table = etree.SubElement(ws, "table")
     view = etree.SubElement(table, "view")
-    _add_dependencies(view, ds, [*dims, m1, m2])
+    notes = _add_dependencies(view, ds, [*dims, m1, m2])
     etree.SubElement(view, "aggregation", value="true")
 
     m1_ref = m1["qualified_ref"]
@@ -188,4 +185,5 @@ async def tableau_create_combo_chart(params: CreateComboChartInput) -> str:
         f"Created worksheet '{name}'.",
         _mark_note(params.measure_1_mark, mark_1, of="measure_1"),
         _mark_note(params.measure_2_mark, mark_2, of="measure_2"),
+        *notes,
     )

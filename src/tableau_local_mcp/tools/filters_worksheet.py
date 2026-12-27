@@ -6,22 +6,26 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_xml import _filter_zones_note, _remove_filter_zones
+from tableau_local_mcp.field_lookup import (
+    _add_dependencies,
+    _field_info,
+    _legacy_ref,
+    _remove_same_field_filters,
+)
 from tableau_local_mcp.field_refs import _field_matcher, _resolve_sheet_field
 from tableau_local_mcp.filter_groups import _sharing_note
+from tableau_local_mcp.filter_xml import _categorical_filter
 from tableau_local_mcp.formula_text import _short_ref
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.replies import _also, _count, _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import (
     _TABLE_ORDER,
-    _add_dependencies,
     _datasource_note,
     _remove_filter_box,
-    _remove_same_field_filters,
     _show_filter_box,
 )
 from tableau_local_mcp.xml_helpers import (
-    _field_info,
     _find_column_in_ds,
     _find_ws_datasource,
     _pick_datasource,
@@ -51,22 +55,6 @@ _PERIODS = {
     "weeks": "week",
     "days": "day",
 }
-
-_USER_NS = "{http://www.tableausoftware.com/xml/user}"
-
-
-def _member(value: str, column: etree._Element) -> str:
-    """Quote a member value for a string field; other datatypes stay as given.
-
-    Tableau stores string members in quotes, as ``tableau_add_datasource_filter``
-    writes them; a value already in quotes stays as is.
-
-    Returns:
-        The value to write into the ``member`` attribute.
-    """
-    if column.get("datatype", "string") == "string" and not value.startswith('"'):
-        return f'"{value}"'
-    return value
 
 
 def _find_worksheet(root: etree._Element, name: str) -> etree._Element:
@@ -116,7 +104,10 @@ class AddWorksheetFilterInput(BaseModel):
     )
     values: list[str] | None = Field(
         default=None,
-        description="Values to include/exclude for categorical filters (e.g., ['East', 'West'])",
+        description=(
+            "Values to include/exclude for categorical filters "
+            "(e.g., ['East', 'West']; for a set: 'In' or 'Out')"
+        ),
     )
     min_value: str | None = Field(
         default=None,
@@ -180,90 +171,6 @@ def _check_unused_inputs(params: AddWorksheetFilterInput) -> None:
     raise ToolFailure(
         f"{listed} are not used by {filter_type} filters with mode '{mode}'; omit them."
     )
-
-
-def _categorical_filter(
-    params: AddWorksheetFilterInput,
-    mode: str,
-    qualified_ref: str,
-    qualified_name: str,
-    column: etree._Element,
-) -> etree._Element:
-    """Build a detached categorical ``<filter>`` for mode include, exclude or all.
-
-    Returns:
-        The filter element.
-
-    Raises:
-        ToolFailure: If include or exclude come without values; the message says
-            why.
-    """
-    nsmap = {"user": "http://www.tableausoftware.com/xml/user"}
-    filt = etree.Element("filter", nsmap=nsmap)
-    filt.set("class", "categorical")
-    filt.set("column", qualified_ref)
-
-    if mode == "all":
-        # All values; the tool shows the filter box for this mode
-        gf = etree.SubElement(filt, "groupfilter")
-        gf.set("function", "level-members")
-        gf.set("level", qualified_name)
-        gf.set(f"{_USER_NS}ui-enumeration", "all")
-        gf.set(f"{_USER_NS}ui-marker", "enumerate")
-        return filt
-
-    values = params.values
-    if not values:
-        raise ToolFailure(f"'values' required for categorical {mode} filter.")
-
-    if mode == "include":
-        gf = etree.SubElement(filt, "groupfilter")
-        if len(values) == 1:
-            # Single value — use member function
-            gf.set("function", "member")
-            gf.set("level", qualified_name)
-            gf.set("member", _member(values[0], column))
-            gf.set(f"{_USER_NS}ui-domain", "relevant")
-        else:
-            # Multiple values — use union
-            gf.set("function", "union")
-            gf.set(f"{_USER_NS}ui-domain", "database")
-        gf.set(f"{_USER_NS}ui-enumeration", "inclusive")
-        gf.set(f"{_USER_NS}ui-marker", "enumerate")
-        if len(values) > 1:
-            for val in values:
-                member = etree.SubElement(gf, "groupfilter")
-                member.set("function", "member")
-                member.set("level", qualified_name)
-                member.set("member", _member(val, column))
-    else:
-        gf = etree.SubElement(filt, "groupfilter")
-        gf.set("function", "except")
-        gf.set(f"{_USER_NS}ui-domain", "database")
-        gf.set(f"{_USER_NS}ui-enumeration", "inclusive")
-        gf.set(f"{_USER_NS}ui-marker", "enumerate")
-
-        # All members
-        all_members = etree.SubElement(gf, "groupfilter")
-        all_members.set("function", "level-members")
-        all_members.set("level", qualified_name)
-
-        # Members to exclude
-        if len(values) == 1:
-            exc = etree.SubElement(gf, "groupfilter")
-            exc.set("function", "member")
-            exc.set("level", qualified_name)
-            exc.set("member", _member(values[0], column))
-        else:
-            exc_union = etree.SubElement(gf, "groupfilter")
-            exc_union.set("function", "union")
-            for val in values:
-                member = etree.SubElement(exc_union, "groupfilter")
-                member.set("function", "member")
-                member.set("level", qualified_name)
-                member.set("member", _member(val, column))
-
-    return filt
 
 
 def _quantitative_filter(
@@ -366,14 +273,18 @@ async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
     filter_type = params.filter_type.lower()
     mode = params.mode.lower()
     if filter_type == "categorical":
-        filt = _categorical_filter(params, mode, qualified_ref, qualified_name, column)
+        filt = _categorical_filter(
+            params.values, mode, qualified_ref, qualified_name, column
+        )
     else:
         filt = _quantitative_filter(params, mode, qualified_ref)
 
     view = table.find("view")
     if view is None:
         view = _insert_in_order(table, "view", _TABLE_ORDER)
-    removed = _remove_same_field_filters(view, qualified_ref)
+    removed = _remove_same_field_filters(
+        view, qualified_ref, legacy_ref=_legacy_ref(info)
+    )
     zones: list[str] = []
     for old in removed:
         if (old_ref := old.get("column", "")) != qualified_ref:
@@ -382,13 +293,14 @@ async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
     _insert_after_last(view, filt, _VIEW_PRECEDING)
     if mode == "all":
         _show_filter_box(root, params.worksheet_name, view, filt.get("column", ""))
-    _add_dependencies(view, ds_elem, [info])
+    notes = _add_dependencies(view, ds_elem, [info])
 
     _store_workbook(params.filepath, tree)
 
     verb = "Replaced" if removed else "Added"
     return _reply(
         f"{verb} filter {_short_ref(qualified_ref)} on '{params.worksheet_name}'.",
+        *notes,
         _sharing_note(root, params.worksheet_name, removed, replaced=True),
         _also("removed", [_filter_zones_note(zones)]),
     )
@@ -571,13 +483,14 @@ async def tableau_add_relative_date_filter(params: AddRelativeDateFilterInput) -
             _remove_filter_box(root, params.worksheet_name, view, old_ref)
             zones += _remove_filter_zones(root, params.worksheet_name, old_ref)
     _insert_after_last(view, filt, _VIEW_PRECEDING)
-    _add_dependencies(view, ds, [info])
+    notes = _add_dependencies(view, ds, [info])
 
     _store_workbook(params.filepath, tree)
     verb = "Replaced" if removed else "Added"
     return _reply(
         f"{verb} relative date filter of '{params.field_name}' on "
         f"'{params.worksheet_name}'.",
+        *notes,
         _sharing_note(root, params.worksheet_name, removed, replaced=True),
         _also("removed", [_filter_zones_note(zones)]),
         _datasource_note(root, params.datasource_name, ds),

@@ -177,7 +177,7 @@
       }
     },
     "tableau_add_set": {
-      "description": "Add a set to a datasource in a Tableau workbook.\n\nSupports manual sets (explicit member list) and Top N sets (top/bottom N\nby a measure). field_name and top_by_field are matched by caption or name,\nignoring case; a calculated measure ranks as it is, any other measure by its SUM.\nmembers together with Top N inputs are an error.",
+      "description": "Add a set to a datasource in a Tableau workbook.\n\nSupports manual sets (explicit member list) and Top N sets (top/bottom N\nby a measure). field_name and top_by_field are matched by caption or name,\nignoring case; an aggregated calculation ranks as it is, any other measure by its\nSUM, text by COUNTD.\nmembers together with Top N inputs are an error.",
       "parameters": {
         "AddSetInput.datasource_name": "Datasource name (auto-selected if only one)",
         "AddSetInput.field_name": "The dimension field to base the set on (e.g., 'State/Province', 'Customer Name')",
@@ -232,7 +232,7 @@
         "AddWorksheetFilterInput.max_value": "Maximum value for quantitative filters (e.g., '50000', '#2025-12-31#' for dates)",
         "AddWorksheetFilterInput.min_value": "Minimum value for quantitative filters (e.g., '1000', '#2022-01-01#' for dates)",
         "AddWorksheetFilterInput.mode": "For categorical: 'include' (keep only listed values), 'exclude' (remove listed values), 'all' (keep all values, show a filter box on the sheet). For quantitative: 'range' (min+max), 'min' (min only), 'max' (max only)",
-        "AddWorksheetFilterInput.values": "Values to include/exclude for categorical filters (e.g., ['East', 'West'])",
+        "AddWorksheetFilterInput.values": "Values to include/exclude for categorical filters (e.g., ['East', 'West']; for a set: 'In' or 'Out')",
         "AddWorksheetFilterInput.worksheet_name": "Name of the worksheet to add the filter to"
       }
     },
@@ -384,7 +384,7 @@
       }
     },
     "tableau_hide_field": {
-      "description": "Hide or unhide a field in the data pane. Hidden fields don't appear in the field list but remain usable.",
+      "description": "Hide or unhide a field in the data pane. A field that a sheet uses directly can't be hidden, and a hidden field can't be put on a sheet.",
       "parameters": {
         "HideFieldInput.datasource_name": "Datasource name (auto if only one)",
         "HideFieldInput.field_name": "Field name to hide/unhide",

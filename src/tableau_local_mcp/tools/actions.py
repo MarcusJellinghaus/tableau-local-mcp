@@ -183,9 +183,9 @@ def _mapping_pairs(
         both in input order.
 
     Raises:
-        ToolFailure: If a key or value is no string, a field is unknown, names an
-            unknown or the other datasource, or has an unknown prefix; the message
-            says why. `_side_datasource` raises it for sheets of one side on
+        ToolFailure: If a key or value is no string, a field is unknown or a set,
+            names an unknown or the other datasource, or has an unknown prefix; the
+            message says why. `_side_datasource` raises it for sheets of one side on
             different datasources.
     """
     for key, value in field_mappings.items():
@@ -209,6 +209,13 @@ def _mapping_pairs(
             raise ToolFailure(
                 f"Field '{target_field}' not found in datasource '{tgt_name}'."
             )
+        for info in (source, target):
+            if info["column_elem"].tag == "group":
+                label = info["column_elem"].get("caption") or info["internal_name"]
+                raise ToolFailure(
+                    f"'{label}' is a set; an action maps fields. "
+                    "Map the field the set is built on."
+                )
         pairs.append((source["qualified_ref"], target["qualified_ref"]))
         captions.append(source["column_elem"].get("caption") or source["internal_name"])
     return pairs, captions
