@@ -19,6 +19,7 @@ from tableau_local_mcp.tools import (
     calc_fields,
     dashboards,
     filters,
+    hyper,
     parameters,
     sets,
     tooltips,
@@ -101,5 +102,27 @@ def test_reply_within_budget(
     path = build_compact_workbook(tmp_path / "compact.twb")
 
     reply = run_tool(tool, model, filepath=str(path), **fields)
+
+    assert len(reply) <= budget, (len(reply), reply)
+
+
+# The Hyper tools read the credit_limit_hyper extract instead of the synthetic workbook.
+HYPER_BUDGETS: dict[str, tuple[Tool, type[BaseModel], dict[str, Any], int]] = {
+    "tableau_list_hyper_tables": (
+        hyper.tableau_list_hyper_tables,
+        hyper.HyperFileInput,
+        {},
+        76,
+    ),
+}
+
+
+@pytest.mark.parametrize("name", list(HYPER_BUDGETS))
+def test_hyper_reply_within_budget(
+    name: str, credit_limit_hyper: Path, run_tool: Callable[..., str]
+) -> None:
+    tool, model, fields, budget = HYPER_BUDGETS[name]
+
+    reply = run_tool(tool, model, filepath=str(credit_limit_hyper), **fields)
 
     assert len(reply) <= budget, (len(reply), reply)

@@ -1,0 +1,111 @@
+"""The Hyper tools reply in plain lines: one per table, column or row."""
+
+import re
+from collections.abc import Callable
+from pathlib import Path
+
+import pytest
+
+from tableau_local_mcp import state
+from tableau_local_mcp.tools.hyper import (
+    HyperFileInput,
+    HyperTableInput,
+    tableau_describe_hyper_table,
+    tableau_list_hyper_tables,
+)
+
+A = "Data/Extracts/a.hyper"
+B = "Data/Extracts/b.hyper"
+TWO_EXTRACTS_TWB = """<?xml version='1.0' encoding='utf-8'?>
+<workbook version='18.1'>
+  <datasources>
+    <datasource caption='Orders' name='federated.orders'>
+      <connection class='hyper' dbname='Data/Extracts/a.hyper' />
+    </datasource>
+    <datasource caption='People' name='federated.people'>
+      <connection class='hyper' dbname='Data/Extracts/b.hyper' />
+    </datasource>
+  </datasources>
+</workbook>
+"""
+TABLE_LINE = re.compile(r'^"(?P<schema>[^"]+)"\."(?P<table>[^"]+)": ')
+
+
+def _list(run_tool: Callable[..., str], path: Path) -> str:
+    return run_tool(tableau_list_hyper_tables, HyperFileInput, filepath=str(path))
+
+
+def test_list_one_line_per_table(
+    credit_limit_hyper: Path, run_tool: Callable[..., str]
+) -> None:
+    reply = _list(run_tool, credit_limit_hyper)
+
+    assert reply == (
+        '"public"."t": 1 columns, 50 rows\nColumns: tableau_describe_hyper_table'
+    )
+
+
+def test_listed_name_is_accepted_by_describe(
+    credit_limit_hyper: Path, run_tool: Callable[..., str]
+) -> None:
+    """The schema and table of a line can be passed to tableau_describe_hyper_table."""
+    line = _list(run_tool, credit_limit_hyper).splitlines()[0]
+    match = TABLE_LINE.match(line)
+    assert match, line
+
+    reply = run_tool(
+        tableau_describe_hyper_table,
+        HyperTableInput,
+        filepath=str(credit_limit_hyper),
+        schema_name=match["schema"],
+        table_name=match["table"],
+    )
+
+    assert '"public"."t"' in reply, reply
+
+
+def test_list_several_extracts_one_heading_each(
+    tmp_path: Path,
+    make_hyper: Callable[..., Path],
+    make_twbx: Callable[..., Path],
+    run_tool: Callable[..., str],
+) -> None:
+    """Each heading holds the extract_name to pass; an empty extract says so."""
+    orders = make_hyper("a.hyper", "Orders", "Amount", [1, 2, 3])
+    empty = make_hyper("b.hyper", None)
+    path = make_twbx(
+        tmp_path / "two.twbx",
+        {A: orders.read_bytes(), B: empty.read_bytes()},
+        twb=TWO_EXTRACTS_TWB,
+    )
+
+    assert _list(run_tool, path).splitlines() == [
+        f"Extract '{A}' (Orders):",
+        '  "Extract"."Orders": 1 columns, 3 rows',
+        f"Extract '{B}' (People):",
+        "  no tables",
+        "Columns: tableau_describe_hyper_table",
+    ]
+
+
+def test_list_sql_hint_only_when_queries_enabled(
+    credit_limit_hyper: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    run_tool: Callable[..., str],
+) -> None:
+    assert "tableau_query_hyper" not in _list(run_tool, credit_limit_hyper)
+
+    monkeypatch.setattr(state.context, "allow_sql_queries", True)
+
+    last = _list(run_tool, credit_limit_hyper).splitlines()[-1]
+    assert last == "Columns: tableau_describe_hyper_table; SQL: tableau_query_hyper"
+
+
+def test_list_large_row_count_has_separators(
+    make_hyper: Callable[..., Path], run_tool: Callable[..., str]
+) -> None:
+    path = make_hyper("big.hyper", "Extract", "Value", range(1234))
+
+    lines = _list(run_tool, path).splitlines()
+
+    assert lines[0] == '"Extract"."Extract": 1 columns, 1,234 rows'

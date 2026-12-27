@@ -115,9 +115,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 16: `tableau_list_hyper_tables`: one line per table — [step_16.md](./steps/step_16.md)
 
-- [ ] Implementation (tests + production code)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (tests + production code)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 17: `tableau_describe_hyper_table`: one line per column — [step_17.md](./steps/step_17.md)
 

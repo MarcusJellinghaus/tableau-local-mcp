@@ -428,4 +428,4 @@ def test_list_tables_accepts_an_upper_case_extension(
         )
     )
 
-    assert '- **"t"** — 1 columns, 50 rows' in reply, reply
+    assert '"public"."t": 1 columns, 50 rows' in reply.splitlines(), reply

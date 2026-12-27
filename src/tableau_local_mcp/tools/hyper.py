@@ -1,7 +1,6 @@
 """MCP tools that list, describe and query Hyper extracts."""
 
 import itertools
-import os
 import re
 import shutil
 import tempfile
@@ -74,11 +73,13 @@ class HyperFileInput(BaseModel):
     ),
 )
 async def tableau_list_hyper_tables(params: HyperFileInput) -> str:
-    """List all tables and schemas in a .hyper extract file.
+    """List the tables of a .hyper extract file, one line per table.
 
-    Works with both .hyper files directly and .twbx files. For a .twbx with
-    several extracts, the tables are grouped by file; each heading shows the
-    entry name to pass as extract_name and the datasources that use it.
+    Works with both .hyper files directly and .twbx files. Each line reads
+    `"Extract"."Extract": 5 columns, 1,000 rows`: the schema and table names as
+    a query writes them. For a .twbx with several extracts, a heading line
+    `Extract '<entry>' (<datasources>):` comes before each file's tables; the
+    entry is the extract_name to pass.
 
     This is the first tool to call when exploring data in a Tableau extract.
     It shows you which tables are available so you can then use
@@ -88,7 +89,7 @@ async def tableau_list_hyper_tables(params: HyperFileInput) -> str:
         params (HyperFileInput): Contains filepath to .hyper or .twbx file.
 
     Returns:
-        str: Markdown list of all schemas and tables found in the extract.
+        str: One line per table, then a line naming the tools to call next.
     """
     names = _extract_names(params.filepath)
     # (entry, heading, path); the heading is shown only for several extracts
@@ -107,7 +108,7 @@ async def tableau_list_hyper_tables(params: HyperFileInput) -> str:
         hyper_path, entry = _resolve_hyper_path(params.filepath)
         files = [(entry, None, hyper_path)]
 
-    lines = [f"# Tables in '{os.path.basename(params.filepath)}'\n"]
+    lines: list[str] = []
     total_tables = 0
     # The entry and path being read, so a failure names the extract
     current: tuple[str | None, str | None] = (None, None)
@@ -115,12 +116,12 @@ async def tableau_list_hyper_tables(params: HyperFileInput) -> str:
         with _get_hyper_process() as hyper:
             for entry, heading, hyper_path in files:
                 current = (entry, hyper_path)
-                if heading:
-                    lines.append(f"## Extract: {heading}\n")
                 file_lines, count = _file_table_lines(hyper, hyper_path)
-                lines += file_lines
-                if heading and count == 0:
-                    lines.append("_no tables_\n")
+                if heading:
+                    lines.append(f"Extract {heading}:")
+                    lines += [f"  {line}" for line in file_lines] or ["  no tables"]
+                else:
+                    lines += file_lines
                 total_tables += count
     except HyperException as e:
         read_entry, read_path = current
@@ -130,14 +131,10 @@ async def tableau_list_hyper_tables(params: HyperFileInput) -> str:
     if total_tables == 0:
         return "No tables found in this Hyper file."
 
-    lines.append(f"\n**Total:** {total_tables} table(s)")
+    hint = "Columns: tableau_describe_hyper_table"
     if context.allow_sql_queries:
-        lines.append(
-            "\n_Use `tableau_describe_hyper_table` to see columns, "
-            "or `tableau_query_hyper` to run SQL queries._"
-        )
-    else:
-        lines.append("\n_Use `tableau_describe_hyper_table` to see columns._")
+        hint += "; SQL: tableau_query_hyper"
+    lines.append(hint)
     return "\n".join(lines)
 
 
@@ -152,30 +149,23 @@ def _file_table_lines(hyper: HyperProcess, hyper_path: str) -> tuple[list[str], 
 
 
 def _table_lines(conn: Connection) -> tuple[list[str], int]:
-    """The "## Schema" and table lines of one Hyper file, and its table count.
+    """One line per table of one Hyper file: `"schema"."table": N columns, M rows`.
+
+    `str(TableName)` gives the quoted `"schema"."table"` form a query uses.
 
     Returns:
-        The lines, and the number of tables they list.
+        The lines, one per table.
     """
     catalog = conn.catalog
     lines: list[str] = []
-    total_tables = 0
     for schema in catalog.get_schema_names():
-        tables = catalog.get_table_names(schema)
-        if tables:
-            lines.append(f"## Schema: `{schema}`\n")
-            for table in tables:
-                table_def = catalog.get_table_definition(table)
-                col_count = len(table_def.columns)
-                row_count_result = conn.execute_scalar_query(
-                    f"SELECT COUNT(*) FROM {table}"  # noqa: S608  # TableName escapes the name
-                )
-                lines.append(
-                    f"- **{table.name}** — {col_count} columns, "
-                    f"{row_count_result:,} rows"
-                )
-                total_tables += 1
-    return lines, total_tables
+        for table in catalog.get_table_names(schema):
+            columns = len(catalog.get_table_definition(table).columns)
+            rows = conn.execute_scalar_query(
+                f"SELECT COUNT(*) FROM {table}"  # noqa: S608  # TableName escapes the name
+            )
+            lines.append(f"{table}: {columns} columns, {rows:,} rows")
+    return lines, len(lines)
 
 
 class HyperTableInput(BaseModel):

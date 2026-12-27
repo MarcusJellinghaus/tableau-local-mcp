@@ -140,7 +140,7 @@ This MCP Server provides an extensive set of 81 tools, plus `tableau_query_hyper
 - `tableau_save_workbook`: Save a modified workbook back to disk.
 
 ### Hyper Data Query Tools
-- `tableau_list_hyper_tables`: List all tables and schemas in a .hyper extract file.
+- `tableau_list_hyper_tables`: One line per table of a .hyper extract, as `"Extract"."Extract": 5 columns, 1,000 rows`; a .twbx with several extracts gets one heading per extract.
 - `tableau_describe_hyper_table`: Show column names, data types, and nullability for a table.
 - `tableau_query_hyper`: Run a SQL query against a Tableau Hyper extract file. Registered only with `--allow-sql-queries`.
 
