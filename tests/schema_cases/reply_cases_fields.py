@@ -3,6 +3,7 @@
 import re
 
 from schema_cases.cases_datasource import _federated_sales
+from schema_cases.cases_field_properties import _URL_ACTION
 from schema_cases.schema_case import COPIES_TWB, Call, ReplyCase
 
 from tableau_local_mcp.tools import (
@@ -34,6 +35,19 @@ def _encode_internal_name(reply: str) -> Call:
 
 
 REPLY_CASES_FIELDS = [
+    ReplyCase(
+        "set_field_properties-rename_reply",
+        field_properties.tableau_set_field_properties,
+        field_properties.SetFieldPropertiesInput,
+        {"field_name": "Region", "new_name": "Area", "geo_role": "State"},
+        setup=(_URL_ACTION,),
+        expect=(
+            "Changed field 'Region': name 'Region' → 'Area',"
+            " geographic role (not set) → state."
+            " Also updated: 1 sheet copy, action 'U'.",
+        ),
+        absent=("saved", "example.com"),
+    ),
     ReplyCase(
         "convert_field_role-reply",
         field_properties.tableau_convert_field_role,

@@ -764,6 +764,20 @@
         "SetFieldDescriptionInput.filepath": "Workbook path, relative to the project folder"
       }
     },
+    "tableau_set_field_properties": {
+      "description": "Change a field's name, description, hidden state, default aggregation, role (dimension or measure) or geographic role. Only the given properties change; give at least one. Renaming changes only the name shown, so formulas and sheets keep working; highlight, filter and URL actions get the new name too. A field that a sheet uses directly can't be hidden.",
+      "parameters": {
+        "SetFieldPropertiesInput.aggregation": "Default aggregation",
+        "SetFieldPropertiesInput.datasource_name": "Datasource (auto if only one)",
+        "SetFieldPropertiesInput.description": "Description; '' removes it",
+        "SetFieldPropertiesInput.field_name": "Field to change",
+        "SetFieldPropertiesInput.filepath": "Workbook path, relative to the project folder",
+        "SetFieldPropertiesInput.geo_role": "Geographic role; 'none' removes it",
+        "SetFieldPropertiesInput.hidden": "Hide in the data pane",
+        "SetFieldPropertiesInput.new_name": "New name of the field",
+        "SetFieldPropertiesInput.role": "Dimension or measure"
+      }
+    },
     "tableau_set_geo_role": {
       "description": "Set the geographic role of a field for map visualizations. Roles: Country, State, City, ZipCode, County, CBSA, AreaCode, Latitude, Longitude, or 'none' to remove.",
       "parameters": {

@@ -3791,6 +3791,92 @@
       "type": "object"
     }
   },
+  "tableau_set_field_properties": {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "inputSchema": {
+      "$defs": {
+        "SetFieldPropertiesInput": {
+          "additionalProperties": false,
+          "properties": {
+            "aggregation": {
+              "enum": [
+                "sum",
+                "avg",
+                "min",
+                "max",
+                "count",
+                "countd",
+                "median",
+                "attr",
+                "none"
+              ],
+              "type": "string"
+            },
+            "datasource_name": {
+              "type": "string"
+            },
+            "description": {
+              "type": "string"
+            },
+            "field_name": {
+              "type": "string"
+            },
+            "filepath": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "geo_role": {
+              "enum": [
+                "country",
+                "state",
+                "city",
+                "zipcode",
+                "county",
+                "cbsa",
+                "areacode",
+                "latitude",
+                "longitude",
+                "none"
+              ],
+              "type": "string"
+            },
+            "hidden": {
+              "type": "boolean"
+            },
+            "new_name": {
+              "type": "string"
+            },
+            "role": {
+              "enum": [
+                "dimension",
+                "measure"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "filepath",
+            "field_name"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "params": {
+          "$ref": "#/$defs/SetFieldPropertiesInput"
+        }
+      },
+      "required": [
+        "params"
+      ],
+      "type": "object"
+    }
+  },
   "tableau_set_geo_role": {
     "annotations": {
       "destructiveHint": false,
