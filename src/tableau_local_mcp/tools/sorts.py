@@ -13,10 +13,15 @@ from tableau_local_mcp.field_lookup import (
     _same_field,
 )
 from tableau_local_mcp.field_refs import _field_matcher
+from tableau_local_mcp.filter_xml import _manual_sort
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.replies import _count, _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
-from tableau_local_mcp.worksheet_xml import _TABLE_ORDER, _datasource_note
+from tableau_local_mcp.worksheet_xml import (
+    _TABLE_ORDER,
+    _datasource_note,
+    _refuse_old_sorts,
+)
 from tableau_local_mcp.xml_helpers import _find_ws_datasource
 from tableau_local_mcp.xml_order import (
     _SORT_TAGS,
@@ -44,48 +49,6 @@ def _find_worksheet(root: etree._Element, name: str) -> etree._Element:
         if w.get("name") == name:
             return w
     raise ToolFailure(f"Worksheet '{name}' not found.")
-
-
-def _refuse_old_sorts(root: etree._Element, ws: etree._Element, qualified: str) -> None:
-    """Refuse a new sort while the workbook holds sorts in the old ``<sort>`` format.
-
-    Tableau opens a workbook with one sort format only. Old sorts are direct ``<sort>``
-    children of a worksheet's ``table/view`` and of a datasource's ``<default-sorts>``;
-    any other ``<sort>`` (e.g. in a ``<table-calc>``) is another element. A sort on
-    ``qualified`` in ``ws``'s own view doesn't count: the new sort replaces it.
-
-    Raises:
-        ToolFailure: If an old sort is found; the message names its sheets and
-            datasources.
-    """
-    sheets = [
-        str(w.get("name"))
-        for w in root.findall("worksheets/worksheet")
-        if any(
-            not (w is ws and s.get("column") == qualified)
-            for s in w.findall("table/view/sort")
-        )
-    ]
-    sources = [
-        str(d.get("caption") or d.get("name"))
-        for d in root.findall("datasources/datasource")
-        if d.find("default-sorts/sort") is not None
-    ]
-    if not sheets and not sources:
-        return
-    lines = [
-        "This workbook already has sorts in the old format, and Tableau opens only"
-        " one format per workbook."
-    ]
-    if sheets:
-        names = ", ".join(f"'{name}'" for name in sheets)
-        lines.append(
-            f"Old sorts on sheets {names}: remove them with tableau_remove_sort first."
-        )
-    if sources:
-        names = ", ".join(f"'{name}'" for name in sources)
-        lines.append(f"Old default sorts in datasource {names}: no tool removes them.")
-    raise ToolFailure("\n".join(lines))
 
 
 class AddSortInput(BaseModel):
@@ -229,13 +192,7 @@ async def tableau_add_sort(params: AddSortInput) -> str:
         if not params.manual_order:
             raise ToolFailure("'manual_order' required for manual sort.")
 
-        sort_elem = etree.Element("manual-sort")
-        sort_elem.set("column", qualified)
-        sort_elem.set("direction", direction)
-        dictionary = etree.SubElement(sort_elem, "dictionary")
-        for val in params.manual_order:
-            bucket = etree.SubElement(dictionary, "bucket")
-            bucket.text = f'"{val}"'
+        sort_elem = _manual_sort(qualified, params.manual_order, direction)
     else:
         raise ToolFailure(
             f"Unknown sort_type '{params.sort_type}'. "

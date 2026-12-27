@@ -1,4 +1,8 @@
-"""Build the XML of a categorical worksheet filter and the members it keeps or drops."""
+"""Build the XML of a categorical worksheet filter and the members it keeps or drops.
+
+Also the Measure Names XML of a table: the filter's members and the order of the
+measures.
+"""
 
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
@@ -117,3 +121,55 @@ def _categorical_filter(
                 member.set("member", _member(val, column))
 
     return filt
+
+
+def _measure_groupfilter(level: str, refs: list[str]) -> etree._Element:
+    """Build the detached groupfilter of a Measure Names filter.
+
+    A ``union`` with ``user:op='manual'``, one ``member`` child per ref, quoted, in the
+    order of ``refs``. lxml escapes the quotes on write; a pre-escaped ``&quot;`` would
+    be doubled.
+
+    Returns:
+        The ``<groupfilter function='union'>`` element.
+    """
+    gf = etree.Element("groupfilter")
+    gf.set("function", "union")
+    gf.set(f"{_USER_NS}op", "manual")
+    for ref in refs:
+        member = etree.SubElement(gf, "groupfilter")
+        member.set("function", "member")
+        member.set("level", level)
+        member.set("member", f'"{ref}"')
+    return gf
+
+
+def _manual_sort(
+    column: str, values: list[str], direction: str = "ASC"
+) -> etree._Element:
+    """Build a detached ``<manual-sort>`` on column, one quoted bucket per value.
+
+    Returns:
+        The ``<manual-sort>`` element; its ``<dictionary>`` holds the buckets in the
+        order of ``values``.
+    """
+    sort_elem = etree.Element("manual-sort")
+    sort_elem.set("column", column)
+    sort_elem.set("direction", direction)
+    dictionary = etree.SubElement(sort_elem, "dictionary")
+    for val in values:
+        bucket = etree.SubElement(dictionary, "bucket")
+        bucket.text = f'"{val}"'
+    return sort_elem
+
+
+def _measure_sort(column: str, refs: list[str]) -> etree._Element:
+    """Build the detached ``<manual-sort>`` that shows the measures in the order of refs.
+
+    The members of a Measure Names filter don't set the order; without this sort
+    Tableau shows the measures alphabetically.
+
+    Returns:
+        The ``<manual-sort>`` on the Measure Names column ``column``.
+    """
+    return _manual_sort(column, refs)

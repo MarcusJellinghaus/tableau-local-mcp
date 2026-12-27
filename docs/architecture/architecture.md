@@ -198,7 +198,9 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 - `worksheet_xml.py`: worksheet helpers shared by the worksheet tools: window, uuid,
   mark types, `_datasource_note` (names the datasource a tool picked itself among several),
   table / pane child order, first pane, mark labels, title hiding, cards on the window's
-  edges, showing and removing a filter's filter box (card and `<slices>` entry)
+  edges, showing and removing a filter's filter box (card and `<slices>` entry),
+  `_refuse_old_sorts` (the one rule of every tool that writes a sort: no new sort next to
+  old-format `<sort>` elements in a workbook without `SortTagCleanup`)
 - `palette_xml.py`: the colour field of a sheet (`_color_field`) and where its palette is
   stored, as Tableau reads it: a continuous field's (`_is_continuous`: the field's `type`) in
   the sheet's mark style rule, any other field's in the mark style rule of its datasource,
@@ -294,8 +296,11 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   `_shared_sheets` (for the worksheet details of `tableau_describe_workbook`) and the
   reply note of the filter tools (`_sharing_note`); imports nothing from the package
 - `filter_xml.py`: the XML of a categorical worksheet filter (`_categorical_filter`) and its
-  members (`_member`: a string value quoted, a set's `In`/`Out` as `true`/`false`); imports
-  nothing from the package
+  members (`_member`: a string value quoted, a set's `In`/`Out` as `true`/`false`); the
+  Measure Names XML of a table (`_measure_groupfilter`: the filter's members in order;
+  `_measure_sort`: the `<manual-sort>` that sets the order of the measures); `_manual_sort`,
+  the one `<manual-sort>` builder, also used by `tableau_add_sort`; imports nothing from
+  the package
 - `reply_stop.py`: the stopping point of the reading tools, imports nothing from the package:
   `_fit` (complete entries until the next would pass the limit, then `N of M shown, filter by
   <param>`; the first entry is always whole), `_fit_groups` (the same for grouped name lists,

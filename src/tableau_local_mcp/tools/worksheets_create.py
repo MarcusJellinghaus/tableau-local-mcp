@@ -10,11 +10,13 @@ from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_xml import _set_layout_title
 from tableau_local_mcp.field_lookup import _add_dependencies
 from tableau_local_mcp.field_refs import _resolve_sheet_field
+from tableau_local_mcp.filter_xml import _measure_groupfilter, _measure_sort
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.replies import _mark_note, _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import (
     _mark_class,
+    _refuse_old_sorts,
     _set_mark_labels,
     _worksheet_window,
 )
@@ -26,9 +28,11 @@ from tableau_local_mcp.xml_helpers import (
 from tableau_local_mcp.xml_order import (
     _SHEET_IDS,
     _WORKBOOK_ORDER,
+    _add_manifest_entry,
     _add_simple_id,
     _declare_marks,
     _insert_in_order,
+    _manifest_has,
     _new_uuid,
 )
 
@@ -73,7 +77,7 @@ class CreateWorksheetInput(BaseModel):
     )
     measure_filter: list[str] = Field(
         default_factory=list,
-        description="Measure field names to show as a Measure Names / Measure Values text grid. Adds Measure Names to Columns, a Measure Names filter, Text = Measure Values, and forces mark type Text.",
+        description="Measures (no dimensions) to show as a Measure Names / Measure Values text grid, in this column order. Adds Measure Names to Columns, a Measure Names filter, Text = Measure Values, and forces mark type Text.",
     )
     title: str = Field(None, description="Worksheet title text")  # type: ignore[assignment]  # str | None would change the input schema
     hidden: bool = Field(
@@ -181,6 +185,15 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
     if errors:
         raise ToolFailure(f"Could not resolve fields: {', '.join(errors)}")
 
+    # The measures of the grid in the given order, each written reference once
+    measure_filter_refs: list[str] = []
+    for mf in params.measure_filter:
+        if resolved[mf]["ci_type"] != "quantitative":
+            raise ToolFailure(f"'{mf}' is a dimension; measure_filter takes measures.")
+        ref = str(resolved[mf]["qualified_ref"])
+        if ref not in measure_filter_refs:
+            measure_filter_refs.append(ref)
+
     # Build the worksheet XML
     nsmap = {"user": "http://www.tableausoftware.com/xml/user"}
     ws = etree.Element("worksheet", nsmap=nsmap)
@@ -195,10 +208,6 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
     # <view>
     view = etree.SubElement(table, "view")
 
-    # Determine if we need to auto-configure Measure Names/Values
-    measure_filter_refs = [
-        resolved[mf]["qualified_ref"] for mf in params.measure_filter
-    ]
     # Read before the overrides below: assigning a field adds it to model_fields_set
     notes = [_mark_note(params.mark_type, mark_class)]
     label_passed = "label" in params.model_fields_set
@@ -259,23 +268,21 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
             )
         params.label = "[Multiple Values]"
 
-        # Measure Names filter: <view> is empty here; <datasources> and
-        # <datasource-dependencies> go in before it and <aggregation> after it,
-        # as Tableau orders them.
-        NS_USER = "http://www.tableausoftware.com/xml/user"
+        # Measure Names filter, then the manual sort that sets the order of the
+        # measures: <view> is empty here; <datasources> and <datasource-dependencies>
+        # go in before them and <aggregation> after them, as Tableau orders them.
         mn = resolved["[:Measure Names]"]
         filter_elem = etree.SubElement(view, "filter")
         filter_elem.set("class", "categorical")
         filter_elem.set("column", mn["qualified_ref"])
-        gf = etree.SubElement(filter_elem, "groupfilter")
-        gf.set("function", "union")
-        gf.set(etree.QName(NS_USER, "op"), "manual")
-        for ref in measure_filter_refs:
-            sub_gf = etree.SubElement(gf, "groupfilter")
-            sub_gf.set("function", "member")
-            sub_gf.set("level", mn["qualified_name"])
-            # lxml escapes the quotes on write; pre-escaped &quot; would be doubled
-            sub_gf.set("member", f'"{ref}"')
+        filter_elem.append(
+            _measure_groupfilter(mn["qualified_name"], measure_filter_refs)
+        )
+        view.append(_measure_sort(mn["qualified_ref"], measure_filter_refs))
+        # ws is still detached, so a refusal leaves the workbook unchanged
+        if not _manifest_has(root, "SortTagCleanup"):
+            _refuse_old_sorts(root, ws, "")
+            _add_manifest_entry(root, "SortTagCleanup")
 
     # <datasources>, <datasource-dependencies> with columns and column-instances
     notes += _add_dependencies(view, ds_elem, resolved.values())

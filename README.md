@@ -92,7 +92,7 @@ This MCP Server provides an extensive set of 80 tools, plus `tableau_query_hyper
 - `tableau_remove_action`: Remove an action from the workbook by name.
 
 ### Worksheets & Encodings
-- `tableau_create_worksheet`: Create a new worksheet in a Tableau workbook.
+- `tableau_create_worksheet`: Create a new worksheet in a Tableau workbook; `measure_filter` builds a table of measures whose columns keep the given order (dimensions are refused).
 - `tableau_duplicate_worksheet`: Clone an existing worksheet to create a copy.
 - `tableau_rename_worksheet`: Rename a worksheet and update its window, preview image, dashboard zones and actions.
 - `tableau_remove_worksheet`: Remove a worksheet with its window, dashboard zones and preview image, the previews of the dashboards that showed it, and the actions left without sheets. The workbook's only worksheet can't be removed.

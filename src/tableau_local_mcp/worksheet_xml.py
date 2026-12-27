@@ -285,6 +285,48 @@ def _datasource_note(
     return f"Datasource: '{_ds_label(ds)}'." if len(others) > 1 else ""
 
 
+def _refuse_old_sorts(root: etree._Element, ws: etree._Element, qualified: str) -> None:
+    """Refuse a new sort while the workbook holds sorts in the old ``<sort>`` format.
+
+    Tableau opens a workbook with one sort format only. Old sorts are direct ``<sort>``
+    children of a worksheet's ``table/view`` and of a datasource's ``<default-sorts>``;
+    any other ``<sort>`` (e.g. in a ``<table-calc>``) is another element. A sort on
+    ``qualified`` in ``ws``'s own view doesn't count: the new sort replaces it.
+
+    Raises:
+        ToolFailure: If an old sort is found; the message names its sheets and
+            datasources.
+    """
+    sheets = [
+        str(w.get("name"))
+        for w in root.findall("worksheets/worksheet")
+        if any(
+            not (w is ws and s.get("column") == qualified)
+            for s in w.findall("table/view/sort")
+        )
+    ]
+    sources = [
+        str(d.get("caption") or d.get("name"))
+        for d in root.findall("datasources/datasource")
+        if d.find("default-sorts/sort") is not None
+    ]
+    if not sheets and not sources:
+        return
+    lines = [
+        "This workbook already has sorts in the old format, and Tableau opens only"
+        " one format per workbook."
+    ]
+    if sheets:
+        names = ", ".join(f"'{name}'" for name in sheets)
+        lines.append(
+            f"Old sorts on sheets {names}: remove them with tableau_remove_sort first."
+        )
+    if sources:
+        names = ", ".join(f"'{name}'" for name in sources)
+        lines.append(f"Old default sorts in datasource {names}: no tool removes them.")
+    raise ToolFailure("\n".join(lines))
+
+
 def _mark_class(name: str) -> str:
     """Return the schema's mark class for a mark-type name, ignoring case.
 
