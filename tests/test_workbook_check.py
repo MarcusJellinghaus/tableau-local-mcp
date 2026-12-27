@@ -381,6 +381,46 @@ def test_valid_shelf_is_clean(damage: Damage, shelf: str) -> None:
     assert check_workbook(damage((ROWS, f"<rows>{shelf}</rows>"))) == []
 
 
+NEW_SORT_TAGS = ("computed-sort", "manual-sort", "natural-sort", "alphabetic-sort")
+MANIFEST = "<document-format-change-manifest>"
+
+
+def _with_sorts(*tags: str) -> tuple[str, str]:
+    """Put a new-format sort of each tag into Sheet 1's view."""
+    sorts = "".join(
+        f"<{tag} column='[{DS}].[none:Product:nk]' direction='ASC' />" for tag in tags
+    )
+    return ("</datasource-dependencies>", f"</datasource-dependencies>{sorts}")
+
+
+def _manifest_messages(problems: list[str]) -> list[str]:
+    return [text for text in problems if text.startswith("manifest:")]
+
+
+@pytest.mark.parametrize("tag", NEW_SORT_TAGS)
+def test_new_sort_format_without_manifest_entry_is_found(
+    damage: Damage, tag: str
+) -> None:
+    problems = check_workbook(damage(_with_sorts(tag)))
+    (message,) = _manifest_messages(problems)
+    assert message.startswith("manifest: SortTagCleanup missing"), problems
+    assert tag in message
+
+
+def test_several_new_sort_tags_give_one_manifest_message(damage: Damage) -> None:
+    problems = check_workbook(damage(_with_sorts("computed-sort", "natural-sort")))
+    (message,) = _manifest_messages(problems)
+    assert "computed-sort" in message and "natural-sort" in message
+
+
+@pytest.mark.parametrize("entry", ["<SortTagCleanup />", "<ManifestByVersion />"])
+def test_new_sort_format_with_manifest_entry_is_clean(
+    damage: Damage, entry: str
+) -> None:
+    path = damage(_with_sorts(*NEW_SORT_TAGS), (MANIFEST, f"{MANIFEST}{entry}"))
+    assert _manifest_messages(check_workbook(path)) == []
+
+
 def test_changed_and_missing_entries_are_found(tmp_path: Path) -> None:
     original, changed = tmp_path / "original.twbx", tmp_path / "changed.twbx"
     for path, entries in (
