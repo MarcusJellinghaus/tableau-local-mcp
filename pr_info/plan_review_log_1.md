@@ -57,3 +57,21 @@ applied
 applied
 applied
 applied
+
+## Round 3 — 2026-12-27
+
+**Findings**:
+
+pr_info/steps/step_8.md:37 — high — The rule "write no `<column-instance>` when `qualified_name` equals the column's name" also matches the hand-built `[:Measure Names]` and `[Multiple Values]` infos in `tools/worksheets_create.py:209-241`. Their `qualified_name` equals their column name, and today `_add_dependencies` writes an instance for each. After step 8, `tableau_create_worksheet` with `measure_filter` (the WS-10 path) would silently stop writing those instances. The step neither lists nor tests that change. Key the rule on `_is_group(column_elem)`, or add a test that the `measure_filter` dependencies don't change.
+pr_info/steps/step_3.md:80 — medium — `_check_sheet_fields` collects `info["note"]`, but the hand-built Measure Names and Multiple Values info dicts in `tools/worksheets_create.py:209-241` have no `note` or `typed_name` key. Reading them with `info["note"]` raises KeyError in `tableau_create_worksheet` with `measure_filter`. State that a missing key counts as no note (`.get("note", "")`), or that those dicts get the two keys.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_8.md (around line 37), base the 'no `<column-instance>`' rule on `_is_group(column_elem)`, not on `qualified_name` matching the column's name. Otherwise it also matches the hand-built `[:Measure Names]` and `[Multiple Values]` infos in `tools/worksheets_create.py:209-241`, and `tableau_create_worksheet` with `measure_filter` silently stops writing their instances. Add a TESTS item that the `measure_filter` dependencies stay the same.
+
+**Changes**:
+
+applied
+applied
