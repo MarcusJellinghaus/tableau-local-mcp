@@ -21,7 +21,7 @@ New module constants:
 ```python
 # A secret or user key followed by "=": hides the whole value.
 _SECRET_KEY = re.compile(
-    r"\b(?:password|pwd|passwd|user(?: ?name| ?id|_id)?|uid|token|secret|accountkey"
+    r"(?<![a-z0-9])(?:password|pwd|passwd|user(?: ?name| ?id|_id)?|uid|token|secret|accountkey"
     r"|sig|apikey)\s*=",
     re.IGNORECASE,
 )
@@ -102,6 +102,8 @@ The same expected value for each of `server`, `dbname` and `filename`:
 | `PASSWORD = SECRET` | `""` |
 | `User Id=me` | `""` |
 | `uid =me` | `""` |
+| `Server=h;client_secret=SECRET` | `""` |
+| `Server=h;db_password=SECRET` | `""` |
 
 For `caption`, `site`, `port` and `server-ds-friendly-name`:
 
@@ -133,6 +135,7 @@ Plain values, shown as today:
 | `filename` | `a;b.csv` | `a;b.csv` |
 | `dbname` | `a;b.csv` | `a;b.csv` |
 | `filename` | `design=2.csv` | `design=2.csv` |
+| `filename` | `guid=1.csv` | `guid=1.csv` |
 | `server` | `tcp:host,1433` | `tcp:host,1433` |
 | `server` | `[::1]` | `[::1]` |
 | `server` | `project:region:instance` | `project:region:instance` |
