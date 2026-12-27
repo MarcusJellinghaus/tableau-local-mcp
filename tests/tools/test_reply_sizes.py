@@ -19,6 +19,7 @@ from tableau_local_mcp.tools import (
     filters,
     parameters,
     sets,
+    tooltips,
     workbook,
 )
 
@@ -61,6 +62,12 @@ BUDGETS: dict[str, tuple[Tool, type[BaseModel], dict[str, Any], int]] = {
         filters.ListFiltersInput,
         {},
         112,
+    ),
+    "tableau_list_tooltips": (
+        tooltips.tableau_list_tooltips,
+        tooltips.ListTooltipsInput,
+        {},
+        48,
     ),
 }
 

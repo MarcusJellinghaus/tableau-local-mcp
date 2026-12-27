@@ -49,7 +49,7 @@ This MCP Server provides an extensive set of 81 tools, plus `tableau_query_hyper
 - `tableau_list_dashboards`: List all dashboards in a workbook with size and zone info.
 - `tableau_analyze_visuals`: One readable line per worksheet (shelves, marks, encodings, filters) and per dashboard, plus the action count; with `worksheet_name`, that sheet's details with fields in short form and reference line ids; with `dashboard_name`, its zones with ids and positions.
 - `tableau_get_field_dependencies`: List every place a field, parameter or set is used, also through formulas; an unknown name is an error.
-- `tableau_list_tooltips`: Extract and display tooltip configurations for all worksheets.
+- `tableau_list_tooltips`: One line with how many worksheets use the default tooltip, plus the names of those with a custom tooltip or no view; with `worksheet_name`, that sheet's tooltip text and Viz in Tooltip sheets.
 
 ### Calculated Fields & Parameters
 - `tableau_list_calculated_fields`: List the names of a datasource's calculated fields, bins and groups; with `name`, the internal name, type and full formula of each match.
