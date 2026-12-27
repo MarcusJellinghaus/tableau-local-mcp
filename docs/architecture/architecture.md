@@ -93,12 +93,15 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   `tableau-local-mcp check <files>`
 - `describe/`: the readers of what a workbook shows and how it is built, as data the reading
   tools and the command `tableau-local-mcp describe <file>` both format. `describe/sheets.py`
-  reads a worksheet's filters (`_read_filter` into `_FilterValues`) and its tooltip
-  (`_read_tooltip` into `_Tooltip`). `describe/datasources.py` reads fields,
+  reads a worksheet's filters (`_read_filter` into `_FilterValues`), its tooltip
+  (`_read_tooltip` into `_Tooltip`) and the fields a table calculation computes along
+  (`_compute_using`). `describe/datasources.py` reads fields,
   calculated fields, parameters, sets and custom SQL into dataclasses, and names connections
   (`_connection_text`) and datasources (`_datasource_names`). `describe/field_parts.py` reads
-  what only the command shows of a field: hidden flag, description, aliases (also of parameter
-  values), folder, group members, and hierarchies in a folder. `describe/markdown.py` writes the
+  the parts of a field beside name and type: hidden flag, description, aliases (also of
+  parameter values), folder, group members, and hierarchies in a folder, for the command;
+  `_detail_lines` writes the lines `tableau_list_fields` and `tableau_list_calculated_fields`
+  show below the details of a field named, compute using included. `describe/markdown.py` writes the
   command's Markdown (`_describe_markdown`): one item per line, never cut, in file order where
   the order is part of the design, else by name; `describe/markdown_sheets.py` writes its
   worksheet, dashboard and action sections, fields by caption and zones without ids.

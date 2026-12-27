@@ -5,6 +5,7 @@ from lxml import etree
 
 from tableau_local_mcp.describe.sheets import (
     _annotations,
+    _compute_using,
     _FilterValues,
     _read_filter,
     _read_tooltip,
@@ -146,3 +147,39 @@ def test_annotations_outside_the_table_are_not_read() -> None:
     )
 
     assert not _annotations(ws)
+
+
+def test_compute_using_reads_the_ordering_field() -> None:
+    calc = etree.fromstring(
+        "<table-calc ordering-type='Field' ordering-field='[federated.a].[Region]' />"
+    )
+
+    assert _compute_using(calc) == ["[federated.a].[Region]"]
+
+
+def test_compute_using_reads_each_order_child_in_file_order() -> None:
+    calc = etree.fromstring(
+        "<table-calc ordering-type='Field'>"
+        "<order field='[federated.a].[Region]' /><order field='[federated.a].[Category]' />"
+        "</table-calc>"
+    )
+
+    assert _compute_using(calc) == [
+        "[federated.a].[Region]",
+        "[federated.a].[Category]",
+    ]
+
+
+def test_compute_using_names_an_ordering_type_without_fields() -> None:
+    assert _compute_using(etree.fromstring("<table-calc ordering-type='Rows' />")) == [
+        "Rows"
+    ]
+
+
+@pytest.mark.parametrize(
+    "xml", [None, "<table-calc />", "<table-calc ordering-type='Field' />"]
+)
+def test_compute_using_is_empty_without_a_direction(xml: str | None) -> None:
+    calc = None if xml is None else etree.fromstring(xml)
+
+    assert _compute_using(calc) == []

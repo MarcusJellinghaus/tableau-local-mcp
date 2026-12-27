@@ -99,6 +99,7 @@ def test_details_of_a_bin_and_a_group(
         "Sales: 2 of 4 calculated fields match '('",
         "Amount (bin): internal [Amount (bin)], integer, bin of Amount, size 500",
         "Region (group): internal [Region (group)], string, group of Region",
+        "group East (1): East",
     ], reply
 
 

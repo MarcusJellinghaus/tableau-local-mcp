@@ -1,4 +1,4 @@
-"""Readers of a worksheet's filters, tooltip and annotations, as data for both users.
+"""Readers of a worksheet's filters, tooltip, annotations and table calculations, as data for both users.
 
 The tools and the command ``describe`` format what these readers return.
 """
@@ -151,6 +151,27 @@ def _read_tooltip(ws: etree._Element) -> _Tooltip:
     if ws.find(".//table") is None:
         return _Tooltip("no view", "", [])
     return _Tooltip("default", "", [])
+
+
+def _compute_using(table_calc: etree._Element | None) -> list[str]:
+    """The fields a table calculation computes along, as stored chains.
+
+    Tableau stores one field as ``ordering-field``, several as ``<order field=…>``
+    children; without a field, ``ordering-type`` names the direction (e.g. ``Rows``).
+
+    Returns:
+        ``ordering-field`` as one chain, else the ``field`` of each ``<order>`` child,
+        else ``[ordering-type]`` when it is set and not ``Field``; [] without one.
+    """
+    if table_calc is None:
+        return []
+    if field := table_calc.get("ordering-field"):
+        return [field]
+    fields = [f for order in table_calc.iterfind("order") if (f := order.get("field"))]
+    if fields:
+        return fields
+    kind = table_calc.get("ordering-type", "")
+    return [kind] if kind and kind != "Field" else []
 
 
 def _annotations(ws: etree._Element) -> list[tuple[str, str]]:
