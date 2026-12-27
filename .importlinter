@@ -17,7 +17,7 @@ layers =
     hyper_engine | worksheet_view | extract_values | fingerprint_command
     field_removal
     action_describe | field_uses
-    field_reading
+    field_reading | dashboard_build
     workbook_io | dashboard_xml | dashboard_layout_xml | action_xml | worksheet_xml | set_xml | field_columns | formula_fields | csv_workbook
     field_refs | dashboard_sizing
     field_lookup
