@@ -15,7 +15,7 @@ from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.replies import _count, _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import _TABLE_ORDER, _datasource_note
-from tableau_local_mcp.xml_helpers import _find_column_in_ds, _find_ws_datasource
+from tableau_local_mcp.xml_helpers import _find_ws_datasource
 from tableau_local_mcp.xml_order import (
     _SORT_TAGS,
     _VIEW_PRECEDING,
@@ -146,10 +146,12 @@ async def tableau_add_sort(params: AddSortInput) -> str:
     # Find datasource
     ds, ds_name = _find_ws_datasource(root, ws, params.datasource_name)
 
-    # Resolve field to qualified name
-    field_col = _find_column_in_ds(ds, params.field_name)
-
-    if field_col is None:
+    # The field's ref as the shelves write it (usr: for an aggregated calculation,
+    # :ok for an ordinal field, io: for a set), so the sort applies to the field on
+    # the shelf. Looked up like the shelves, captions first: another field's internal
+    # name may equal this caption.
+    info = _resolve_field_full(params.field_name, ds, ds_name)
+    if info is None:
         avail = [
             col.get("caption", "") or col.get("name", "").strip("[]")
             for col in ds.findall("column")
@@ -159,14 +161,6 @@ async def tableau_add_sort(params: AddSortInput) -> str:
             f"Field '{params.field_name}' not found in datasource "
             f"'{ds.get('caption', ds_name)}'.\nAvailable: {', '.join(avail[:20])}"
         )
-
-    # The field's ref as the shelves write it (usr: for an aggregated calculation,
-    # :ok for an ordinal field), so the sort applies to the field on the shelf.
-    # Looked up like the shelves, captions first: another field's internal name may
-    # equal this caption.
-    info = _resolve_field_full(params.field_name, ds, ds_name) or _field_info(
-        field_col, ds_name
-    )
     qualified = str(info["qualified_ref"])
     infos = [info]
 
@@ -196,10 +190,8 @@ async def tableau_add_sort(params: AddSortInput) -> str:
                 f"Use {', '.join(repr(a) for a in _AGG_PREFIX)}."
             )
 
-        # Resolve sort-by field
-        sort_col = _find_column_in_ds(ds, params.sort_by_field)
-
-        if sort_col is None:
+        sort_info = _resolve_field_full(params.sort_by_field, ds, ds_name)
+        if sort_info is None:
             raise ToolFailure(
                 f"Sort-by field '{params.sort_by_field}' not found in datasource."
             )
@@ -207,7 +199,8 @@ async def tableau_add_sort(params: AddSortInput) -> str:
         # The default aggregation only for a measure, which gets its own prefix: an
         # aggregated one keeps usr: without a note. A given one may be corrected.
         given = "sort_aggregation" in params.model_fields_set
-        measure = _field_info(sort_col, ds_name)["column_elem"].get("role") == "measure"
+        sort_col = sort_info["column_elem"]
+        measure = sort_col.get("role") == "measure"
         using = _field_info(
             sort_col, ds_name, (prefix,) if given or not measure else (), "qk"
         )

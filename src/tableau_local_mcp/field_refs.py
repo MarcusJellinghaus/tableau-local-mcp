@@ -244,9 +244,13 @@ def _field_matcher(
         if _name_key(rest) == wanted:
             return True
         chained = _is_name_chain(rest) and len(_chain_names(rest)) > 1
+        # [io:X:nk] is set X: it matches only an input that resolved to a set, so a
+        # field X matches its own references, not those of a set with its name
+        is_set = info is not None and info["column_elem"].tag == "group"
         return any(
             _name_key(r.name if chained else _escape_name(r.name)) == wanted
             for r in _qualifier_readings(rest)
+            if is_set or info is None or r.prefixes[-1] != "io"
         )
 
     return matches

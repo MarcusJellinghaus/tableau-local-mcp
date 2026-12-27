@@ -8,13 +8,13 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
+from tableau_local_mcp.field_lookup import _sets
 from tableau_local_mcp.field_reading import _all_fields
 from tableau_local_mcp.field_uses import _find_uses, _Use
 from tableau_local_mcp.formula_fields import _PARAMETERS, _Field, _match
 from tableau_local_mcp.formula_text import _escape_name, _unbracket
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.reply_stop import _fit
-from tableau_local_mcp.set_xml import _sets
 from tableau_local_mcp.workbook_io import _parse_workbook
 from tableau_local_mcp.xml_helpers import _ds_label
 

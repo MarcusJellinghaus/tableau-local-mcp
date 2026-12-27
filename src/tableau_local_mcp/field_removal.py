@@ -9,6 +9,7 @@ is removed together with its copies and the entries that only describe or organi
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
+from tableau_local_mcp.field_lookup import _sets
 from tableau_local_mcp.field_reading import (
     _ACTION_PLACES,
     _CALC_KINDS,
@@ -27,7 +28,7 @@ from tableau_local_mcp.field_uses import (
     _Use,
 )
 from tableau_local_mcp.formula_fields import _PARAMETERS, _is_calculated_field
-from tableau_local_mcp.set_xml import _set_form, _sets
+from tableau_local_mcp.set_xml import _set_form
 from tableau_local_mcp.xml_helpers import _dependency_copies, _ds_label
 
 # The place of the values a story point stores; the tools leave them, so they never refuse

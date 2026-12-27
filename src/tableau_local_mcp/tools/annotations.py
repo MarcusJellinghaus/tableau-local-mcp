@@ -143,6 +143,13 @@ async def tableau_add_reference_line(params: AddReferenceLineInput) -> str:
     info = _resolve_sheet_field(root, params.axis_field, ds, ds_param=True)
     if info is None:
         raise ToolFailure(f"Field '{params.axis_field}' not found.")
+    set_elem = info["column_elem"]
+    if set_elem.tag == "group":
+        label = set_elem.get("caption") or info["internal_name"]
+        raise ToolFailure(
+            f"'{label}' is a set and has no axis. "
+            "A reference line needs a measure on Rows or Columns."
+        )
     notes = _check_sheet_fields([info])
     ref = info["qualified_ref"]
 

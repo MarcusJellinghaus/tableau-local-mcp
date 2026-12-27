@@ -14,15 +14,10 @@ from tableau_local_mcp.datasource_info import (
     _real_connections,
 )
 from tableau_local_mcp.field_columns import _datasource_fields, _field_labels
+from tableau_local_mcp.field_lookup import _USER, _sets
 from tableau_local_mcp.formula_fields import _shown_formula
 from tableau_local_mcp.formula_text import _unbracket
-from tableau_local_mcp.set_xml import (
-    _USER,
-    _member_elems,
-    _member_value,
-    _set_form,
-    _sets,
-)
+from tableau_local_mcp.set_xml import _member_elems, _member_value, _set_form
 from tableau_local_mcp.xml_helpers import _ds_label
 
 # The datasource that holds the workbook's parameters, not a datasource of data

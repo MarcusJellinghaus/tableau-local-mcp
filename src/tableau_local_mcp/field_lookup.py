@@ -22,6 +22,8 @@ from tableau_local_mcp.formula_text import (
 from tableau_local_mcp.xml_helpers import _field_candidates, _field_column
 from tableau_local_mcp.xml_order import _insert_after_last
 
+_USER = "{http://www.tableausoftware.com/xml/user}"
+
 # Mapping from qualifier prefix to column-instance derivation attribute
 _PREFIX_TO_DERIVATION = {
     "none": "None",
@@ -43,6 +45,7 @@ _PREFIX_TO_DERIVATION = {
     "twk": "Week-Trunc",
     "dy": "Day",
     "tdy": "Day-Trunc",
+    "io": "InOut",
 }
 
 # Tags that come before a new <datasource-dependencies> in a worksheet's <view>
@@ -62,11 +65,13 @@ def _resolve_field_full(
     exactly one bracketed name, without its brackets, then the internal-name pass over
     both, so ``[Cost]`` finds the same field as ``Cost``. An exact name wins over a
     reading as ``prefix:name:suffix``, because a field's own name can look like one.
-    Then the readings of ``prefix:name:suffix`` in reading order, each by internal name
-    before caption. Never raises: the tooltip and set changes rely on a plain None.
+    Then the same passes over the sets, so a plain name means the field when a set has
+    the same name. Then the readings of ``prefix:name:suffix`` in reading order, each by
+    internal name before caption: base prefix ``io`` matches sets only, every other
+    prefix columns only. Never raises: the tooltip and set changes rely on a plain None.
 
     Returns:
-        The info dict of ``_field_info``, or None when no column matches.
+        The info dict of ``_field_info``, or None when no column or set matches.
     """
     text = simple_name.strip()
     if not text:
@@ -74,19 +79,59 @@ def _resolve_field_full(
     spellings = [text]
     if _is_name_chain(text) and len(_chain_names(text)) == 1:
         spellings.append(_unbracket(text))
-    for by in ("caption", "internal"):
-        for spelling in spellings:
-            col = _match_column(ds_elem, spelling, by)
-            if col is not None:
-                return _field_info(col, ds_name)
+    for match in (_match_column, _match_set):
+        for by in ("caption", "internal"):
+            for spelling in spellings:
+                found = match(ds_elem, spelling, by)
+                if found is not None:
+                    return _field_info(found, ds_name)
     for reading in _qualifier_readings(text):
+        match = _match_set if reading.prefixes[-1] == "io" else _match_column
         for by in ("internal", "caption"):
-            col = _match_column(ds_elem, reading.name, by)
-            if col is not None:
+            found = match(ds_elem, reading.name, by)
+            if found is not None:
                 return _field_info(
-                    col, ds_name, reading.prefixes, reading.suffix, reading.number
+                    found, ds_name, reading.prefixes, reading.suffix, reading.number
                 )
     return None
+
+
+def _sets(ds: etree._Element) -> list[etree._Element]:
+    """Return the sets of a datasource: its groups built as filter groups.
+
+    Returns:
+        The ``<group user:ui-builder='filter-group'>`` children, in file order.
+    """
+    return [
+        g for g in ds.findall("group") if g.get(_USER + "ui-builder") == "filter-group"
+    ]
+
+
+def _match_set(ds: etree._Element, text: str, by: str) -> etree._Element | None:
+    """Find a set by caption or by internal name without brackets, ignoring case.
+
+    Returns:
+        The first matching set group, or None.
+    """
+    wanted = text.lower()
+    for group in _sets(ds):
+        if by == "caption":
+            name = group.get("caption", "")
+        else:
+            name = _unbracket(group.get("name", ""))
+        if name and name.lower() == wanted:
+            return group
+    return None
+
+
+def _find_set(ds: etree._Element, name: str) -> etree._Element | None:
+    """Find a set by caption, else by internal name without brackets, ignoring case.
+
+    Returns:
+        The matching set group, or None.
+    """
+    found = _match_set(ds, name, "caption")
+    return found if found is not None else _match_set(ds, name, "internal")
 
 
 def _match_column(ds: etree._Element, text: str, by: str) -> etree._Element | None:
@@ -174,7 +219,8 @@ def _field_info(
     prefixes stay: an aggregated field always gets ``usr``, and ``usr`` on any other
     field becomes the field's default, because Tableau shows a broken sheet for both.
     For a column named by a chain (the object-id column ``[a].[b]``) the qualifier goes
-    into the last name, as Tableau writes it: ``[a].[cnt:b:qk]``.
+    into the last name, as Tableau writes it: ``[a].[cnt:b:qk]``. A set (``<group>``)
+    is always written ``[io:<set>:nk]``, as Tableau writes it on a sheet.
 
     Returns:
         Dict with keys qualified_ref, qualified_name, column_elem, internal_name,
@@ -183,6 +229,8 @@ def _field_info(
         ``typed_name`` holds the qualified name as typed; both are "" without a
         correction.
     """
+    if col.tag == "group":
+        return _set_info(col, ds_name, number, explicit=bool(prefixes))
     field = col if col.get("role") else _field_column(col)
     name = field.get("name", "")
     table = field.get("datatype") == "table"
@@ -237,6 +285,34 @@ def _field_info(
     }
 
 
+def _set_info(
+    group: etree._Element, ds_name: str, number: str, *, explicit: bool
+) -> dict[str, Any]:
+    """Build the info of a set on a sheet: ``[io:<set>:nk]``, derivation ``InOut``.
+
+    Returns:
+        A dict with the keys of ``_field_info``; ``column_elem`` is the set's group.
+    """
+    name = group.get("name", "")
+    qualified_name = _escape_name(f"io:{_unbracket(name)}:nk")
+    return {
+        "qualified_ref": f"{_escape_name(ds_name)}.{qualified_name}",
+        "qualified_name": qualified_name,
+        "column_elem": group,
+        "internal_name": _unbracket(name),
+        "prefixes": ("io",),
+        "prefix": "io",
+        "base_prefix": "io",
+        "suffix": "nk",
+        "derivation": "InOut",
+        "ci_type": "nominal",
+        "number": number,
+        "explicit": explicit,
+        "note": "",
+        "typed_name": "",
+    }
+
+
 def _check_sheet_fields(infos: Iterable[dict[str, Any]]) -> list[str]:
     """Check fields a tool writes into a sheet and collect what the reply says about them.
 
@@ -273,10 +349,10 @@ def _add_dependencies(
     """Add what the view needs to use the fields in ``infos`` (dicts of _resolve_field_full).
 
     Adds, only when missing: the datasource entry in <view><datasources>, the view's
-    <datasource-dependencies datasource=…>, a copy of each field's <column> and its
-    <column-instance>. Names are compared through ``get`` because they may hold
-    apostrophes, which an XPath literal can't. The fields go through
-    ``_check_sheet_fields`` first.
+    <datasource-dependencies datasource=…>, a copy of each field's <column> (none for a
+    set's <group>) and its <column-instance>. Names are compared through ``get``
+    because they may hold apostrophes, which an XPath literal can't. The fields go
+    through ``_check_sheet_fields`` first.
 
     Returns:
         The notes of ``_check_sheet_fields``, for the tool's reply.
@@ -311,7 +387,8 @@ def _add_dependencies(
     for info in fields:
         # The column's real name: internal_name may lack " (Custom SQL Query)"
         col_name = info["column_elem"].get("name", "")
-        if col_name not in columns:
+        # A set gets only its column instance, the form Tableau opens
+        if info["column_elem"].tag == "column" and col_name not in columns:
             deps.append(copy.deepcopy(info["column_elem"]))
             columns.add(col_name)
         qname = info["qualified_name"]

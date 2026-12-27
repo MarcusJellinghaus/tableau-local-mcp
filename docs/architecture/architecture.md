@@ -105,12 +105,14 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 - `field_lookup.py`: look up a field given as tool input and write what a sheet needs to use
   it: references, column instances, dependencies. `_resolve_field_full` (returns a new,
   detached column for a raw match and never changes the datasource; never raises and tries the
-  plain name, caption before internal name, with and without one bracket pair, before the
-  `prefix:name:suffix` readings, internal name before caption), `_field_info` (the reference and
-  column-instance metadata of a column; the object-id column `[a].[b]` gets its qualifier in the
-  last name, default `cnt`), `_add_dependencies` (the datasource entry, the view's
-  `<datasource-dependencies>`, the field's column and its column instance, each only when
-  missing) and `_remove_same_field_filters` (replacing same-field filters)
+  plain name, caption before internal name, with and without one bracket pair, columns before
+  sets, before the `prefix:name:suffix` readings, internal name before caption; base prefix
+  `io` reads sets only), `_field_info` (the reference and column-instance metadata of a column;
+  the object-id column `[a].[b]` gets its qualifier in the last name, default `cnt`; a set is
+  `[io:<set>:nk]`, derivation `InOut`), `_sets`, `_match_set` and `_find_set` (the sets of a
+  datasource and the one set lookup), `_add_dependencies` (the datasource entry, the view's
+  `<datasource-dependencies>`, the field's column (none for a set) and its column instance,
+  each only when missing) and `_remove_same_field_filters` (replacing same-field filters)
 - `field_refs.py`: field references given as tool input: `_split_field_input` (the whole text
   as a field of the sheet's datasource first, else the first name of a chain as a datasource;
   an unknown one raises), `_resolve_any_field` (lookup in the datasource the input names, for
@@ -147,7 +149,8 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   table / pane child order, first pane, mark labels, colour field and its palette
   encoding, title hiding, cards on the window's edges, showing and
   removing a filter's filter box (card and `<slices>` entry)
-- `set_xml.py`: find sets, tell their form, read and write their members. It also holds
+- `set_xml.py`: tell the form of sets, read and write their members (`field_lookup` finds
+  them). It also holds
   `_change_members`, `_values`, `_line` and `_wrap_in_union`, which only `tableau_modify_set`
   uses: `tools/sets.py` is at the 600-line file-size limit
 - `formula_fields.py`: the fields a formula may use (`_known_fields`: own columns, raw connection
@@ -228,6 +231,9 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   them) and the other worksheets that share a filter through its `filter-group` number:
   `_shared_sheets` (for the worksheet details of `tableau_describe_workbook`) and the
   reply note of the filter tools (`_sharing_note`); imports nothing from the package
+- `filter_xml.py`: the XML of a categorical worksheet filter (`_categorical_filter`) and its
+  members (`_member`: a string value quoted, a set's `In`/`Out` as `true`/`false`); imports
+  nothing from the package
 - `reply_stop.py`: the stopping point of the reading tools, imports nothing from the package:
   `_fit` (complete entries until the next would pass the limit, then `N of M shown, filter by
   <param>`; the first entry is always whole), `_fit_groups` (the same for grouped name lists,
@@ -256,9 +262,9 @@ Imports run one way: `server` → `tools` → `describe` → core modules, `hype
 `field_columns` → `xml_helpers`,
 `dashboard_xml`, `dashboard_layout_xml`, `action_xml`, `worksheet_xml` and `field_columns` →
 `xml_order`, `formula_fields` → `xml_helpers` and `formula_text`, `field_uses` → `field_reading`,
-`action_xml`, `set_xml`, `formula_fields`, `field_refs`, `xml_helpers`, `xml_order` and
-`formula_text`, `field_removal` → `field_uses`, `field_reading`, `formula_fields`, `set_xml`
-and `xml_helpers`, `field_reading` → `formula_fields`, `field_refs`, `xml_order` and
+`action_xml`, `field_lookup`, `formula_fields`, `field_refs`, `xml_helpers`, `xml_order` and
+`formula_text`, `field_removal` → `field_uses`, `field_reading`, `field_lookup`, `formula_fields`,
+`set_xml` and `xml_helpers`, `field_reading` → `formula_fields`, `field_refs`, `xml_order` and
 `formula_text`, `dashboard_xml` and
 `formula_fields` may import `field_refs`, `extract_values` → `formula_fields` and
 `formula_text`, `worksheet_view` → `field_reading`, `field_uses`,
