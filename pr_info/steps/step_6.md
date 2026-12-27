@@ -41,8 +41,8 @@ return SetInfo(
 
 - `tableau_list_sets` with `name`: `_set_details(s)` adds `field: <field>` after the
   first line for a manual set (`s.members is not None`) when `s.field` is not empty,
-  shown as `_set_line` already shows the field of a Top N set. The overview line
-  (`_set_line`) is unchanged.
+  shown as stored (`[Region]`, brackets kept), as `_set_line` already shows the field
+  of a Top N set. The overview line (`_set_line`) is unchanged.
 - Command: `_set_text` writes `manual, field <caption>` (and
   `manual, field <caption>, also holds ranges`) with
   `_unbracket(_shown_formula(root, ds, s.field))`, the same path it already uses for
@@ -55,7 +55,7 @@ return SetInfo(
 
 ```
 Region Set: manual, 2 members
-field: Region
+field: [Region]
 members (2): East, West
 ```
 
@@ -64,7 +64,7 @@ Command: `- Region Set: manual, field Region`
 ## TESTS
 
 - `tests/tools/test_field_details.py`: a manual set made with `tableau_add_set` shows
-  `field: Region` with `name`; a Top N set shows no `field:` line; the overview unchanged.
+  `field: [Region]` with `name`; a Top N set shows no `field:` line; the overview unchanged.
 - `tests/describe/test_describe_markdown.py`: expected set lines gain `, field <caption>`;
   update every existing expectation with a manual set.
 - Regenerate `tests/description_snapshot.json`, tool list under `TOOL_LIST_LIMIT`. The

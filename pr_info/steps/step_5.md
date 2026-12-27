@@ -81,7 +81,9 @@ compute using: Category, Region
   (`tableau_add_group`), compute using with one and with several fields
   (`tableau_add_table_calculation` `addressing`) in `tableau_list_calculated_fields`;
   `tableau_list_fields` and `tableau_list_calculated_fields` show the same detail lines
-  for a group; a field with none of them → reply as short as today; an overview without
+  for a group; a `name` that matches several fields (e.g. two fields with a
+  description each) → every match gets its own detail lines, below its own details
+  line; a field with none of them → reply as short as today; an overview without
   `name` unchanged; a long alias list wraps (no line over `LINE_CHARS`).
 - `tests/describe/test_describe_sheets.py`: `_compute_using` on `ordering-field`,
   `<order>` children, `ordering-type='Rows'`, none.
