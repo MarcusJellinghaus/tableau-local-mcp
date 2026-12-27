@@ -84,6 +84,9 @@ imports `xml_helpers`, so no new arrow there.
   - `palette_name` → `enc.set("palette", …)` (both kinds).
   - several `custom_colors`: continuous → nested `custom-interpolated` palette at the
     sheet as today; otherwise `_palette_name` → `_workbook_palette` → `enc.set("palette")`.
+  - Order: call `_palette_name` **before** `_palette_encoding`, which removes the field's
+    datasource encoding. Only then can `_palette_name` still see the field's own palette
+    and reuse its name.
   - `reverse` as today.
   - replace `field.endswith(":qk]")` by `_is_continuous`.
   - reply: as today, plus, for a non-continuous field, `"Also changes: 'S2', 'S3'."` for
@@ -139,7 +142,9 @@ for name in (caption, second, f"{second} 2", f"{second} 3", ...):
   user palette) / numbered; `_sheets_coloured_by`.
 - `tests/tools/test_encodings.py`: custom colours on a text field → palette named after
   the field, encoding in the datasource; update
-  `test_custom_dimension_colors_twice_leave_one_palette`; a measure keeps its palette at
+  `test_custom_dimension_colors_twice_leave_one_palette` so a second call with custom
+  colours on the same field keeps the palette name `Product`, creates no
+  `Product (<ds label>)` and leaves exactly one palette; a measure keeps its palette at
   the sheet (custom and built-in, with `reverse`); reply names other sheets.
 - `tests/tools/test_themes.py`: `mark_palette` on a text field writes into the datasource;
   update `test_mark_palette_names_sheets_without_color_encoding`; reply names
