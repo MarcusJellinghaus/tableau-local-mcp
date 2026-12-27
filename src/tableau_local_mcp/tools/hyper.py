@@ -36,6 +36,8 @@ _UNICODE_ESCAPE = re.compile(r"u&[\"']", re.IGNORECASE)
 
 # Longest sample cell of tableau_describe_hyper_table before it is cut
 _SAMPLE_CHARS = 40
+# Longest cell of tableau_query_hyper before it is cut
+_CELL_CHARS = 50
 
 HyperPath = Annotated[
     str,
@@ -348,12 +350,14 @@ async def tableau_query_hyper(params: HyperQueryInput) -> str:
     changed. At most 'limit' rows (default 100) are returned, even if the query has
     its own larger LIMIT.
 
+    The reply is a header line, then one line per row, cells separated by ` | `.
+    Numbers are not rounded; a cell over 50 characters is cut and ends with `…`.
+
     A .twbx with several extracts needs extract_name; without it, the reply is
     an error that lists the names.
 
     Examples:
         - SELECT "Category", SUM("Sales") as total FROM "Extract"."Extract" GROUP BY "Category"
-        - SELECT "Customer Name", "Sales" FROM "Extract"."Extract" WHERE "Region" = 'West' ORDER BY "Sales" DESC
         - SELECT COUNT(*) FROM "Extract"."Extract" WHERE "Profit" < 0
 
     Args:
@@ -361,7 +365,7 @@ async def tableau_query_hyper(params: HyperQueryInput) -> str:
             optional extract_name.
 
     Returns:
-        str: Query results as a Markdown table, plus row count and query info.
+        str: The header line, one line per row, then the row count.
 
     Raises:
         ToolFailure: If the query is refused, the extract can't be copied for it, or
@@ -399,24 +403,17 @@ async def tableau_query_hyper(params: HyperQueryInput) -> str:
                 if not rows:
                     return "Query returned 0 rows."
 
-                # Format as Markdown table
-                lines = ["# Query Results\n"]
-                lines.append(f"**Rows returned:** {len(rows)}")
+                cells = [[_format_cell(v) for v in row] for row in rows]
+                lines = [" | ".join(col_names)]
+                lines += [" | ".join(text for text, _ in row) for row in cells]
+                count = f"{len(rows)} rows"
                 if len(rows) == params.limit:
+                    count += f", limited to {params.limit}; increase limit for more"
+                lines.append(count)
+                if any(was_cut for row in cells for _, was_cut in row):
                     lines.append(
-                        f"_(Results limited to {params.limit} rows. Increase `limit` for more.)_"
+                        f"cells longer than {_CELL_CHARS} characters are cut, marked with …"
                     )
-                lines.append("")
-
-                # Header
-                lines.append("| " + " | ".join(col_names) + " |")
-                lines.append("|" + "|".join(["---"] * len(col_names)) + "|")
-
-                # Data rows
-                for row in rows:
-                    lines.append("| " + " | ".join(_format_cell(v) for v in row) + " |")
-
-                lines.append(f"\n**Query:** `{params.sql}`")
                 return "\n".join(lines)
 
     except OSError as e:
@@ -485,22 +482,20 @@ def _cut(text: str, limit: int) -> tuple[str, bool]:
     return text, False
 
 
-def _format_cell(value: object) -> str:
-    """Format one query result value for the Markdown table.
+def _format_cell(value: object) -> tuple[str, bool]:
+    """Format one query result value as a cell of a pipe-separated row.
 
-    No thousands separators: a year or an id must read as written. Booleans are checked
-    before int because bool is a subclass of int.
+    No thousands separators: a year or an id must read as written. Numbers are not
+    rounded: `str` of a float is its shortest exact form, and a Decimal prints as stored.
+    Booleans are checked before int because bool is a subclass of int. Only text is cut.
 
     Returns:
-        The cell text.
+        The cell text, and whether it was cut.
     """
     if value is None:
-        return "NULL"
+        return "NULL", False
     if isinstance(value, bool):
-        return "true" if value else "false"
-    if isinstance(value, float):
-        return f"{value:.2f}"
-    if isinstance(value, int):
-        return str(value)
-    text = str(value)
-    return text[:50] + "..." if len(text) > 50 else text
+        return ("true" if value else "false"), False
+    if isinstance(value, int | float):
+        return str(value), False
+    return _cut(str(value), _CELL_CHARS)

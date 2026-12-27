@@ -18,9 +18,11 @@ from tableauhyperapi import (
 from tableau_local_mcp import hyper_engine, state
 from tableau_local_mcp.tools.hyper import (
     HyperFileInput,
+    HyperQueryInput,
     HyperTableInput,
     tableau_describe_hyper_table,
     tableau_list_hyper_tables,
+    tableau_query_hyper,
 )
 
 A = "Data/Extracts/a.hyper"
@@ -218,3 +220,62 @@ def test_describe_sql_hint_only_when_queries_enabled(
 
     reply = _describe(run_tool, credit_limit_hyper, schema_name="public")
     assert reply.splitlines()[-1] == 'SQL: tableau_query_hyper, FROM "public"."t"'
+
+
+def _query(run_tool: Callable[..., str], path: Path, sql: str, **fields: int) -> str:
+    return run_tool(
+        tableau_query_hyper, HyperQueryInput, filepath=str(path), sql=sql, **fields
+    )
+
+
+def test_query_rows_pipe_separated_without_sql(
+    credit_limit_hyper: Path, run_tool: Callable[..., str]
+) -> None:
+    sql = 'SELECT "Credit Limit", \'abc\' AS label FROM "public"."t" ORDER BY 1 LIMIT 2'
+
+    reply = _query(run_tool, credit_limit_hyper, sql)
+
+    assert reply.splitlines() == [
+        "Credit Limit | label",
+        "1 | abc",
+        "2 | abc",
+        "2 rows",
+    ]
+
+
+def test_query_float_not_rounded(
+    credit_limit_hyper: Path, run_tool: Callable[..., str]
+) -> None:
+    reply = _query(
+        run_tool, credit_limit_hyper, "SELECT CAST(1 AS DOUBLE PRECISION) / 3 AS ratio"
+    )
+
+    assert reply.splitlines() == ["ratio", "0.3333333333333333", "1 rows"]
+
+
+def test_query_long_text_cell_is_cut_and_said(
+    credit_limit_hyper: Path, run_tool: Callable[..., str]
+) -> None:
+    reply = _query(run_tool, credit_limit_hyper, f"SELECT '{'x' * 51}' AS t")
+
+    lines = reply.splitlines()
+    assert lines[1] == f"{'x' * 50}…", lines
+    assert lines[-1] == "cells longer than 50 characters are cut, marked with …"
+
+
+def test_query_text_of_50_characters_is_whole(
+    credit_limit_hyper: Path, run_tool: Callable[..., str]
+) -> None:
+    reply = _query(run_tool, credit_limit_hyper, f"SELECT '{'x' * 50}' AS t")
+
+    assert reply.splitlines() == ["t", "x" * 50, "1 rows"]
+
+
+def test_query_limit_reached_is_said(
+    credit_limit_hyper: Path, run_tool: Callable[..., str]
+) -> None:
+    reply = _query(
+        run_tool, credit_limit_hyper, 'SELECT "Credit Limit" FROM "public"."t"', limit=3
+    )
+
+    assert reply.splitlines()[-1] == "3 rows, limited to 3; increase limit for more"

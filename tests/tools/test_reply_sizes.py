@@ -120,6 +120,16 @@ HYPER_BUDGETS: dict[str, tuple[Tool, type[BaseModel], dict[str, Any], int]] = {
         {"schema_name": "public"},
         113,
     ),
+    # 50 rows x 3 columns
+    "tableau_query_hyper": (
+        hyper.tableau_query_hyper,
+        hyper.HyperQueryInput,
+        {
+            "sql": 'SELECT "Credit Limit", CAST("Credit Limit" AS DOUBLE PRECISION) / 3, '
+            '\'abc\' FROM "public"."t"'
+        },
+        1_400,
+    ),
 }
 
 
@@ -128,6 +138,8 @@ def test_hyper_reply_within_budget(
     name: str, credit_limit_hyper: Path, run_tool: Callable[..., str]
 ) -> None:
     tool, model, fields, budget = HYPER_BUDGETS[name]
+    if name == "tableau_query_hyper":
+        hyper.enable_query_tool()
 
     reply = run_tool(tool, model, filepath=str(credit_limit_hyper), **fields)
 

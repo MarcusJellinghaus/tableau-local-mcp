@@ -282,7 +282,7 @@ def test_query_hyper_does_not_change_the_twbx_extract(
     with zipfile.ZipFile(twbx, "w") as archive:
         archive.write(credit_limit_hyper, "Data/Extracts/credit.hyper")
     assert _query(twbx, DELETE_SQL) == "Query returned 0 rows."
-    assert "| 50 |" in _query(twbx, COUNT_SQL)
+    assert "50" in _query(twbx, COUNT_SQL).splitlines()
 
 
 def test_query_hyper_sees_changed_twbx_extract(
@@ -291,7 +291,7 @@ def test_query_hyper_sees_changed_twbx_extract(
     twbx = tmp_path / "credit.twbx"
     with zipfile.ZipFile(twbx, "w") as archive:
         archive.write(credit_limit_hyper, "Data/Extracts/credit.hyper")
-    assert "| 50 |" in _query(twbx, COUNT_SQL)
+    assert "50" in _query(twbx, COUNT_SQL).splitlines()
 
     small = tmp_path / "small.hyper"
     _write_ten_row_hyper(small)
@@ -300,7 +300,7 @@ def test_query_hyper_sees_changed_twbx_extract(
         archive.write(small, "Data/Extracts/credit.hyper")
     _external_write(twbx, new_twbx.read_bytes())
 
-    assert "| 10 |" in _query(twbx, COUNT_SQL)
+    assert "10" in _query(twbx, COUNT_SQL).splitlines()
 
 
 def test_query_hyper_sees_size_change_with_same_mtime(
@@ -309,7 +309,7 @@ def test_query_hyper_sees_size_change_with_same_mtime(
     twbx = tmp_path / "credit.twbx"
     with zipfile.ZipFile(twbx, "w") as archive:
         archive.write(credit_limit_hyper, "Data/Extracts/credit.hyper")
-    assert "| 50 |" in _query(twbx, COUNT_SQL)
+    assert "50" in _query(twbx, COUNT_SQL).splitlines()
     old = twbx.stat()
 
     small = tmp_path / "small.hyper"
@@ -323,7 +323,7 @@ def test_query_hyper_sees_size_change_with_same_mtime(
     assert new_twbx.stat().st_size != old.st_size
     assert twbx.stat().st_mtime_ns == old.st_mtime_ns
 
-    assert "| 10 |" in _query(twbx, COUNT_SQL)
+    assert "10" in _query(twbx, COUNT_SQL).splitlines()
 
 
 def test_query_hyper_limit_applies_when_sql_mentions_limit(
@@ -332,7 +332,7 @@ def test_query_hyper_limit_applies_when_sql_mentions_limit(
     result = _query(
         credit_limit_hyper, 'SELECT "Credit Limit" FROM "public"."t"', limit=5
     )
-    assert "**Rows returned:** 5" in result.splitlines()
+    assert "5 rows, limited to 5; increase limit for more" in result.splitlines()
 
 
 def test_main_without_project_dir_exits(capsys: pytest.CaptureFixture[str]) -> None:

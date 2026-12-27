@@ -49,14 +49,7 @@ DESCRIBE_REPLY = (
     "2\n"
     "3"
 )
-QUERY_REPLY = (
-    "# Query Results\n\n"
-    "**Rows returned:** 1\n\n"
-    "| n |\n"
-    "|---|\n"
-    "| 50 |\n\n"
-    '**Query:** `SELECT COUNT(*) AS n FROM "public"."t"`'
-)
+QUERY_REPLY = "n\n50\n1 rows"
 
 
 def _list(run_tool: Callable[..., str], path: Path) -> str:
@@ -250,8 +243,8 @@ def test_describe_each_extract_by_name(
 @pytest.mark.parametrize(
     ("entry", "sql", "expected"),
     [
-        (A, 'SELECT SUM("Amount") AS s FROM "Extract"."Orders"', "| 6 |"),
-        (B, 'SELECT SUM("Age") AS s FROM "Extract"."People"', "| 90 |"),
+        (A, 'SELECT SUM("Amount") AS s FROM "Extract"."Orders"', "6"),
+        (B, 'SELECT SUM("Age") AS s FROM "Extract"."People"', "90"),
     ],
 )
 def test_query_each_extract_by_name(
@@ -300,7 +293,7 @@ def test_same_table_in_both_extracts_reads_the_chosen_one(
         table_line = describe.splitlines()[0]
         assert table_line == f'"Extract"."Extract": {rows} rows, 1 columns', describe
         query = _query(run_tool, path, sql, extract_name=entry)
-        assert f"| {total} |" in query.splitlines(), query
+        assert total in query.splitlines(), query
 
 
 @pytest.mark.parametrize("fixture", ["two_tables_twbx", "rich_twbx_path"])

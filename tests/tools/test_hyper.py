@@ -1,7 +1,7 @@
 """tableau_query_hyper refuses SQL that could reach files other than the queried one.
 
 The query reply takes its header names from the query result, not from the SQL text.
-Its cells show numbers without thousands separators and booleans as true / false.
+Its cells show numbers unrounded and without thousands separators, booleans as true / false.
 A Hyper process that fails to start raises a failure instead of returning results.
 The other Hyper tools name tableau_query_hyper in their replies only while it is registered.
 """
@@ -9,6 +9,7 @@ The other Hyper tools name tableau_query_hyper in their replies only while it is
 import asyncio
 import shutil
 from collections.abc import Callable
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -182,23 +183,26 @@ def test_large_sort_still_works(
         sql="SELECT x FROM generate_series(1, 100000) AS s(x) ORDER BY x DESC",
         limit=1,
     )
-    assert "| 100000 |" in reply, reply
+    assert reply.splitlines()[1] == "100000", reply
 
 
 @pytest.mark.parametrize(
     ("value", "expected"),
     [
-        (2025, "2025"),
-        (1234567, "1234567"),
-        (2025.0, "2025.00"),
-        (True, "true"),
-        (False, "false"),
-        (None, "NULL"),
-        ("x" * 60, "x" * 50 + "..."),
+        (2025, ("2025", False)),
+        (1234567, ("1234567", False)),
+        (2025.0, ("2025.0", False)),
+        (1 / 3, ("0.3333333333333333", False)),
+        (Decimal("0.333333"), ("0.333333", False)),
+        (True, ("true", False)),
+        (False, ("false", False)),
+        (None, ("NULL", False)),
+        ("x" * 50, ("x" * 50, False)),
+        ("x" * 60, ("x" * 50 + "…", True)),
     ],
 )
-def test_format_cell(value: object, expected: str) -> None:
-    """Numbers have no thousands separators, so a year or an id reads as written."""
+def test_format_cell(value: object, expected: tuple[str, bool]) -> None:
+    """Numbers have no thousands separators and are not rounded; only long text is cut."""
     assert _format_cell(value) == expected
 
 
@@ -208,24 +212,24 @@ def test_format_cell(value: object, expected: str) -> None:
         (
             'WITH t AS (SELECT "Region", SUM("Amount") AS total FROM {table} '
             'GROUP BY "Region") SELECT "Region" AS r, total AS s FROM t',
-            "| r | s |",
+            "r | s",
         ),
         (
             'WITH t AS (SELECT "Region", "Amount" FROM {table}) SELECT COUNT(*) AS n FROM t',
-            "| n |",
+            "n",
         ),
         (
             'SELECT EXTRACT(YEAR FROM "Order Date") AS yr, SUM("Amount") AS total '
             "FROM {table} GROUP BY 1",
-            "| yr | total |",
+            "yr | total",
         ),
         (
             'SELECT "Region" AS from_region, "Amount" AS a FROM {table}',
-            "| from_region | a |",
+            "from_region | a",
         ),
-        ('SELECT DISTINCT "Region", "Product" FROM {table}', "| Region | Product |"),
-        ('SELECT "Region" r, "Amount" amt FROM {table}', "| r | amt |"),
-        ("SELECT * FROM {table}", "| Order Date | Region | Product | Amount |"),
+        ('SELECT DISTINCT "Region", "Product" FROM {table}', "Region | Product"),
+        ('SELECT "Region" r, "Amount" amt FROM {table}', "r | amt"),
+        ("SELECT * FROM {table}", "Order Date | Region | Product | Amount"),
     ],
 )
 def test_header_names_come_from_the_result(
@@ -240,7 +244,7 @@ def test_header_names_come_from_the_result(
         filepath=str(workbook),
         sql=sql.format(table=TABLE),
     )
-    assert header in reply.splitlines(), reply
+    assert reply.splitlines()[0] == header, reply
 
 
 def test_failed_hyper_start_raises(
@@ -265,7 +269,7 @@ def test_failed_hyper_start_raises(
     reply = str(raised.value)
     assert reply.startswith("Hyper failed to start: "), reply
     assert "could not read" not in reply, reply
-    assert "| 42 |" not in reply, reply
+    assert "42" not in reply.splitlines(), reply
 
 
 def test_query_without_rows_is_a_normal_reply(
