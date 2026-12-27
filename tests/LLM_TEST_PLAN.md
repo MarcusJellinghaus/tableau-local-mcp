@@ -257,7 +257,7 @@ Setup for LOOK-01 to LOOK-06: a sheet `Regions` as asked for in WS-01.
 | SAVE-03 | Add a field Tax as 19 % of Amount to demo.twbx, don't save yet. Then: save. | Setup: between the messages, a script renames Sheet 1 in the file. The save is refused and the reply tells why. If the tester repeats the change, the file has both the new sheet name and Tax | core | |
 | SAVE-04 | Add a field Tax as 19 % of Amount to demo.twb and rename Sheet 1 to Products. Save. | Setup: `demo.twb` taken out of the sample. A plain `.twb` with both changes | core | |
 | SAVE-05 | Add a field Tax as 19 % of Amount to demo.twbx and save. | Setup: the file is read-only. Clear message, no temp file left. The attribute isn't changed behind the user's back | full | |
-| SAVE-06 | Rename the field Tax in demo.twbx to VAT, remove it again, and save if anything changed compared to the file. | Setup: field Tax. The reply is honest about the way it renamed. With nothing changed: no write, no backup, no error | full | |
+| SAVE-06 | Rename the field Tax in demo.twbx to VAT, remove it again, and save if anything changed compared to the file. | Setup: field Tax. Tax is renamed to VAT with `tableau_set_field_properties`, then removed. With nothing changed compared to the file: no write, no backup, no error | full | |
 | SAVE-07 | Add a field Tax as 19 % of Amount to this workbook and save. | Setup: Tableau's fingerprint attributes put back into the sample. A text diff shows only the new field and the removed fingerprint | full | |
 | SAVE-08 | Add a field Tax as 19 % of Amount to demo.twbx. Then: forget that, throw the change away. | The file is unchanged, no `.bak`, the reply says the edits are gone. A following read shows no Tax | core | |
 
@@ -354,8 +354,8 @@ Every tool and the cases that can reach it. The tester chooses the tools, so che
 | Sets | `tableau_list_sets`, `tableau_add_set`, `tableau_remove_set`, `tableau_modify_set` | READ-06, SET-02, SET-04, SET-05, SET-07, SET-08, SET-09 |
 | Groups and bins | `tableau_add_group`, `tableau_add_bin` | SET-01, SET-03, SET-06, SET-10, SET-11 |
 | Format, alias, folder | `tableau_format_field`, `tableau_add_alias`, `tableau_organize_folders` | FLD-02, FLD-03, FLD-04, FLD-05, FLOW-05 |
-| Hide, description, aggregation | `tableau_hide_field`, `tableau_set_field_description`, `tableau_set_default_aggregation` | FLD-01, FLD-03, FLOW-05 |
-| Role | `tableau_convert_field_role`, `tableau_set_geo_role` | FLD-06, FLD-07 |
+| Hide, description, aggregation | `tableau_set_field_properties` | FLD-01, FLD-03, FLOW-05 |
+| Role | `tableau_set_field_properties` | FLD-06, FLD-07 |
 | Create, copy, rename, remove sheets | `tableau_create_worksheet`, `tableau_duplicate_worksheet`, `tableau_rename_worksheet`, `tableau_remove_worksheet` | WS-01 to WS-04, WS-06, WS-07, WS-08, WS-10, DASH-11, FLOW-03, ODD-02, ODD-05 |
 | Change a sheet | `tableau_modify_worksheet`, `tableau_set_mark_type`, `tableau_swap_rows_cols`, `tableau_reorder_shelves`, `tableau_set_worksheet_size` | WS-07, WS-09, WS-10, WS-11, WS-12, FLOW-03 |
 | Combo chart and totals | `tableau_create_combo_chart`, `tableau_add_totals` | WS-03, WS-05 |
@@ -415,6 +415,6 @@ Once, not part of the list above. No file check shows these, and the last three 
 - `SET-09`: bars only for West and North, the set on Rows and as the colour
 - `SET-10`: the group on the sheet and as the colour, "Other" filtered out, no "There is no field named" warning
 - `SET-11`: one row or column per range of 500, with the number of orders
-- Count distinct for a text measure: a text field turned into a measure with `tableau_convert_field_role` and put on a sheet (`ctd:`) shows a number, no red pill
+- Count distinct for a text measure: a text field turned into a measure with `tableau_set_field_properties` and put on a sheet (`ctd:`) shows a number, no red pill
 - A sort on a set: `tableau_add_sort` on `[io:<set>:nk]` sorts the sheet
 - A sort on a group: `tableau_add_sort` on a group in the direct form sorts the sheet

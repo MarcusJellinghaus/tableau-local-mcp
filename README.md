@@ -7,7 +7,7 @@ It is a [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server 
 ![Python](https://img.shields.io/badge/Python-3.11+-blue?logo=python&logoColor=white)
 ![MCP](https://img.shields.io/badge/MCP-1.0+-green)
 ![License](https://img.shields.io/badge/License-MIT-yellow)
-![Tools](https://img.shields.io/badge/Tools-80%20(%2B1%20opt--in)-purple)
+![Tools](https://img.shields.io/badge/Tools-76%20(%2B1%20opt--in)-purple)
 
 ---
 
@@ -21,13 +21,13 @@ You can ask Claude to:
 - **Save** atomically, with automatic backup creation.
 - **Query** (optional) embedded Hyper extract data using SQL, when the server is started with `--allow-sql-queries`.
 
-All 80 tools, plus `tableau_query_hyper` with `--allow-sql-queries`, work on both `.twb` (plain XML) and `.twbx` (packaged ZIP) formats, except `tableau_create_workbook`, which creates only `.twbx` files.
+All 76 tools, plus `tableau_query_hyper` with `--allow-sql-queries`, work on both `.twb` (plain XML) and `.twbx` (packaged ZIP) formats, except `tableau_create_workbook`, which creates only `.twbx` files.
 
 ---
 
 ## Tools Overview
 
-This MCP Server provides an extensive set of 80 tools, plus `tableau_query_hyper` with `--allow-sql-queries`, categorized by their function:
+This MCP Server provides an extensive set of 76 tools, plus `tableau_query_hyper` with `--allow-sql-queries`, categorized by their function:
 
 | Category | Description |
 |----------|-------------|
@@ -42,7 +42,7 @@ This MCP Server provides an extensive set of 80 tools, plus `tableau_query_hyper
 | **Hyper Data Query** | List tables and describe schema data types of extracts; run SQL against them with `--allow-sql-queries`. |
 
 <details>
-<summary><strong>Full Tool List (80 tools, plus <code>tableau_query_hyper</code> with <code>--allow-sql-queries</code>)</strong></summary>
+<summary><strong>Full Tool List (76 tools, plus <code>tableau_query_hyper</code> with <code>--allow-sql-queries</code>)</strong></summary>
 
 ### Metadata & Inspection Tools
 - `tableau_describe_workbook`: An overview of the workbook: the Tableau release, each datasource with its connections and extract, one line per dashboard or story (title, size, sheets, filter cards, actions), one line per worksheet (shelves, marks, encodings, filters; hidden, and the datasource when there are several), and the number of fields, calculated fields and parameters. With `name`, a worksheet's details with fields in short form, reference line ids and shared filters, or a dashboard's zones with ids and positions and its actions.
@@ -73,11 +73,7 @@ This MCP Server provides an extensive set of 80 tools, plus `tableau_query_hyper
 - `tableau_format_field`: Set the number or date format on a field in a datasource.
 - `tableau_add_alias`: Add, change or remove aliases (display names for values) of a field; existing aliases are kept.
 - `tableau_organize_folders`: Set the fields of a folder in a datasource; fields leave their old folder, hierarchies stay.
-- `tableau_hide_field`: Hide or unhide a field in the data pane.
-- `tableau_set_field_description`: Set or update the description/comment on a field.
-- `tableau_set_default_aggregation`: Set the default aggregation for a measure field.
-- `tableau_convert_field_role`: Convert a field between dimension and measure roles.
-- `tableau_set_geo_role`: Assign geographic roles to fields.
+- `tableau_set_field_properties`: Rename a field and set its description, hidden flag, default aggregation, role and geographic role.
 
 ### Filters & Actions
 - `tableau_list_filters`: One line per worksheet and datasource filter with its number of values; with `worksheet_name`, that sheet's filters and those of its datasources with every value.
@@ -423,7 +419,7 @@ tableau-local-mcp/
 │   ├── fingerprint_command.py  # The fingerprint check / strip command
 │   ├── checks/            # Workbook checker: the check tool, the check command, the tests
 │   ├── describe/          # Readers of a workbook's design, the describe command
-│   └── tools/             # 80 tools (+ tableau_query_hyper with --allow-sql-queries), one module per topic
+│   └── tools/             # 76 tools (+ tableau_query_hyper with --allow-sql-queries), one module per topic
 ├── tests/              # pytest suite
 ├── tools/              # read_github_deps.py: GitHub install specs for CI
 ├── docs/               # Architecture notes and scope page (scope.md)

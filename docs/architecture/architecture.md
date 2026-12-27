@@ -6,7 +6,7 @@ An MCP server (stdio). Design and improve Tableau dashboards in local workbook f
 person does in Tableau. Look at data only as far as the design needs it. What belongs in it:
 [Scope](../scope.md).
 
-The server has 80 tools, plus `tableau_query_hyper` with `--allow-sql-queries`. All of them live in
+The server has 76 tools, plus `tableau_query_hyper` with `--allow-sql-queries`. All of them live in
 `src/tableau_local_mcp/tools/<topic>.py`, one module per topic, each with its input models and the
 helpers only it uses. `src/tableau_local_mcp/server.py` holds the registration import and `main()`,
 which also registers `tableau_query_hyper` when the flag is set.
@@ -157,9 +157,9 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   form and, without a datasource, only in the sheet's datasource), and `_shelf_ref` (a shelf
   entry of `tableau_reorder_shelves`, in any datasource, table-calc prefixes allowed)
 - `value_keys.py`: write and compare values as Tableau writes them in alias keys and set members
-- `field_columns.py`: `_editable_column`, the column the seven field property tools (hide,
-  description, default aggregation, role, geographic role, alias, default format) write on; for a
-  field stored only in the connection it inserts a complete `<column>` directly in the datasource
+- `field_columns.py`: `_editable_column`, the column the three field property tools
+  (`tableau_set_field_properties`, alias, default format) write on; for a field stored only in
+  the connection it inserts a complete `<column>` directly in the datasource
   (`_insert_in_ds_order`)
 - `xml_order.py`: Tableau's child element order of a datasource, workbook, `<actions>` and
   dashboard, the tags before a filter or sort in a `<view>` (`_VIEW_PRECEDING`, `_SORT_TAGS`), the
@@ -228,7 +228,8 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   (`[Calculation_<name>]`, every character outside `a-zA-Z0-9_` as `_`),
   `_unique_internal_name` (that name, numbered `_2`, `_3` when a known field has it, ignoring
   case), `_check_new_field_name` (the shared display-name check: outer spaces removed, blank or
-  used names refused) and `_prepare_new_field` (name check, resolved formula and internal name
+  used names refused; with `own`, a rename skips the field itself and any entry with its stored
+  name) and `_prepare_new_field` (name check, resolved formula and internal name
   in one call, before anything is inserted); `_is_calculated_field` (a direct column of the
   datasource whose `<calculation>` has `class='tableau'`) and `_self_reference_chain` (whether a
   formula leads back to a field, through calculated fields, bins, groups, sets and other
@@ -242,6 +243,17 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   workbook), `_resolve_chain` (a chain to its datasource, stored name and owner: `field`,
   `set` or `both`, through `_stored_parts`, the column instances, then
   `_qualifier_readings`) and the place tables `_PLACES` and `_ENCODINGS`
+- `field_rename.py`: a field's caption and the URL action placeholders that name it.
+  `_placeholder_re` is the one pattern of the placeholder forms `<X>`, `<[X]>`, `<FUNC(X)>` and
+  `<FUNC([X])>`, each also percent-encoded; `_link_captions` gives the names a link's
+  placeholders hold, for the scan of `field_uses`. `_rename_field` writes the new caption on the
+  field's `<column>` and its copies (`_dependency_copies`), and in the `field-captions` and URL
+  placeholders of the workbook actions whose source sheets use the datasource (an action whose
+  source names no sheet counts all worksheets) and of the datasource's own actions; an encoded
+  placeholder gets the name encoded. When another datasource on those source sheets has a field
+  shown with the old name, `field-captions` keeps the old entry beside the new one and the
+  placeholder stays, named in the reply. The old name in a web page object's URL and in values
+  saved per story point is only reported, never changed
 - `field_uses.py`: where a field, parameter or set is used. `_scan` walks the workbook once
   and records every reference with
   its use (`_Use`: role `use`, `describes` or `organised in`; the owning sheet, dashboard,
@@ -259,8 +271,9 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   It skips connection details (but the parameters of custom SQL), `<relation>`, metadata
   records, thumbnails, window state, the copies in `<datasource-dependencies>` (but their
   `<table-calc>`), worksheets nested in a story, captions and the owner's own name. A set
-  action's `target-group` has owner `set`; highlight `field-captions` and `<Caption>`
-  placeholders in a URL action's link are caption references. `_find_uses` filters the scan
+  action's `target-group` has owner `set`; highlight `field-captions` and the placeholders in a
+  URL action's link (`<Caption>`, also inside a function such as `<ATTR([Caption])>`, read
+  through `field_rename._link_captions`) are caption references. `_find_uses` filters the scan
   for one field by datasource, stored name and owner (`_accepted_owners`: a field and a set
   of the same stored name each take their own owner and the bare name), plus the caption
   references in any datasource; a reference inside the field's own element is no use of it.
@@ -338,12 +351,12 @@ Imports run one way: `server` → `tools` → `describe` → core modules, `hype
 `dashboard_sizing` → `dashboard_fits`, `dashboard_reference`, `xml_order` and `replies`,
 `dashboard_build` → `dashboard_xml`, `dashboard_sizing`, `dashboard_fits`,
 `dashboard_reference` and `xml_order`,
-`formula_fields` →
-`xml_helpers` and `formula_text`, `field_uses` → `field_reading`,
-`action_xml`, `field_lookup`, `formula_fields`, `field_refs`, `xml_helpers`, `xml_order` and
-`formula_text`, `field_removal` → `field_uses`, `field_reading`, `field_lookup`, `formula_fields`,
-`set_xml` and `xml_helpers`, `field_reading` → `formula_fields`, `field_refs`, `xml_order` and
-`formula_text`, `dashboard_xml` and
+`formula_fields` → `xml_helpers` and `formula_text`, `field_rename` → `action_xml`,
+`formula_fields`, `xml_helpers` and `formula_text`, `field_uses` → `field_reading`,
+`field_rename`, `action_xml`, `field_lookup`, `formula_fields`, `field_refs`, `xml_helpers`,
+`xml_order` and `formula_text`, `field_removal` → `field_uses`, `field_reading`, `field_lookup`,
+`formula_fields`, `set_xml` and `xml_helpers`, `field_reading` → `formula_fields`, `field_refs`,
+`xml_order` and `formula_text`, `dashboard_xml` and
 `formula_fields` may import `field_refs`, `extract_values` → `formula_fields` and
 `formula_text`, `worksheet_view` → `field_reading`, `field_uses`, `palette_xml`,
 `field_refs`, `xml_helpers`, `xml_order`, `reply_stop`, `value_keys` and `formula_text`,
