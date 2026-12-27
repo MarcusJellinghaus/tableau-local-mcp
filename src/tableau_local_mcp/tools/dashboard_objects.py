@@ -43,8 +43,7 @@ class AddDashboardObjectInput(BaseModel):
     w: int = Field(default=100000, description="Width, 1-100000")
     h: int = Field(default=10000, description="Height, 1-100000")
     parent_zone_id: str | None = Field(
-        default=None,
-        description="Id of a horz/vert container: the zone goes last, sized along it by w/h",
+        default=None, description="Id of a horz/vert container to place it in"
     )
     background_color: str | None = Field(
         default=None, description="Background color (hex)"
@@ -58,8 +57,9 @@ class AddDashboardObjectInput(BaseModel):
 @mcp.tool(
     name="tableau_add_dashboard_object",
     description=(
-        "Add a non-worksheet object to a dashboard: text box, title, blank spacer, "
-        "image, or web page. Objects are positioned with x/y/w/h coordinates."
+        "Add a text box, title, blank spacer, image or web page to a dashboard. On"
+        " top at x/y/w/h, or last in container parent_zone_id, sized only by a given"
+        " w/h along it."
     ),
     annotations=tool_labels(read_only=False, destructive=False, idempotent=False),
 )

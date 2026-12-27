@@ -167,6 +167,28 @@ def test_text_in_a_full_column_is_added_with_a_note_when_not_refused() -> None:
     assert any("fill all 900 px" in note for note in notes)
 
 
+_OVERFULL_COLUMN = (
+    "<zone id='2' name='A' is-fixed='true' fixed-size='600'/>"
+    "<zone id='3' name='B' is-fixed='true' fixed-size='500'/>"
+)
+
+
+def test_text_in_an_overfull_column_of_a_fixed_size_dashboard_gets_its_note() -> None:
+    _, notes = _add(_board("vert", _OVERFULL_COLUMN), _TEXT, refuse=False)
+    assert (
+        "The sizes add up to 1100 px, more than the container's 900 px;"
+        " Tableau cuts children off at the dashboard's fixed size."
+    ) in notes
+    assert not any("that small" in note for note in notes)
+
+
+def test_text_in_an_overfull_column_of_an_automatic_dashboard_gets_its_note() -> None:
+    _, notes = _add(
+        _board("vert", _OVERFULL_COLUMN, size=_AUTOMATIC), _TEXT, refuse=False
+    )
+    assert any(note.endswith("when the dashboard is that small.") for note in notes)
+
+
 def test_reference_note_for_a_plan_that_fixes_a_child() -> None:
     _, notes = _add(_board("horz", _FIXED_200, size=_AUTOMATIC), _BLANK)
     assert any(note.startswith(_REF_NOTE) for note in notes)

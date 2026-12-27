@@ -131,14 +131,15 @@ def _px(value: float) -> str:
     return f"{round(value)} px"
 
 
-def _overflow(total: float, length: float, exact: bool) -> str:
+def _overflow(total: float, length: float, exact: bool, refuse: bool = True) -> str:
     """Refuse sizes that leave no room in the container, or word the note.
 
     Returns:
-        The note, when the dashboard size isn't fixed.
+        The note: on a fixed-size dashboard only with ``refuse=False``, worded for
+        its fixed size; otherwise worded for a dashboard that may become that small.
 
     Raises:
-        ToolFailure: On a fixed-size dashboard.
+        ToolFailure: On a fixed-size dashboard, unless ``refuse`` is false.
     """
     if total > length:
         text = (
@@ -148,18 +149,26 @@ def _overflow(total: float, length: float, exact: bool) -> str:
     else:
         text = f"The sizes fill all {_px(length)}: no room for a child without a size"
         fix = "make them smaller"
-    if exact:
+    if exact and refuse:
         raise ToolFailure(f"{text}; {fix}.")
+    if exact:
+        return text + "; Tableau cuts children off at the dashboard's fixed size."
     return text + "; Tableau may cut children off when the dashboard is that small."
 
 
-def _plan(direction: str, children: list[Child], length: float, exact: bool) -> Plan:
+def _plan(
+    direction: str,
+    children: list[Child],
+    length: float,
+    exact: bool,
+    refuse: bool = True,
+) -> Plan:
     """Decide even, fixed pixels, the free child and its fit for one container.
 
-    ``length`` is the container's size in pixels along ``direction``. Content
-    children count as 0 px for fixed sizes and as ``_CONTENT_PX`` for their share.
-    Sizes overflowing the container are refused by ``_overflow`` when ``exact``
-    is true, else noted.
+    ``length`` is the container's size in pixels along ``direction``; ``exact``
+    tells a fixed-size dashboard. Content children count as 0 px for fixed sizes
+    and as ``_CONTENT_PX`` for their share. Sizes overflowing the container are
+    refused by ``_overflow`` when ``exact`` and ``refuse`` are true, else noted.
 
     Returns:
         The plan.
@@ -201,7 +210,7 @@ def _plan(direction: str, children: list[Child], length: float, exact: bool) -> 
             del converted[kept]
         else:
             if rest < 0:
-                notes.append(_overflow(total, length, exact))
+                notes.append(_overflow(total, length, exact, refuse))
             elif rest > 0 and sizes:  # content alone takes its own height
                 notes.append(
                     f"{_px(rest)} of the container's {_px(length)} stay empty."
@@ -213,7 +222,7 @@ def _plan(direction: str, children: list[Child], length: float, exact: bool) -> 
                 )
     else:
         if rest <= 0:
-            notes.append(_overflow(total, length, exact))
+            notes.append(_overflow(total, length, exact, refuse))
         share = max(1, round(max(rest, 0) / len(free)))
         sheets = [i for i in free if children[i].has_sheet]
         if sheets:
@@ -465,7 +474,7 @@ def _set_child_size(
         specs.append(
             Child(_zone_kind(child), size, bool(_sheets_in(child)), _is_hidden(child))
         )
-    plan = _plan(direction, specs, length, ref.exact and refuse)
+    plan = _plan(direction, specs, length, ref.exact, refuse)
     _write_sizes(container, plan, children)
     boxes = _child_boxes(box, direction, plan.extents, length)
     for child, child_box in zip(children, boxes, strict=True):
