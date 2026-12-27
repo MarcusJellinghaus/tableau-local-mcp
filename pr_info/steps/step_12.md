@@ -16,6 +16,8 @@
 - `tests/tools/test_parameter_remove.py`, plus the tests that import the renamed helpers
   (`find_references`)
 - `tests/reply_snapshot.json` if a remove-parameter reply case changes
+- `tests/description_snapshot.json`: the new docstring of `tableau_remove_parameter` is its
+  tool description
 - `docs/architecture/architecture.md`: the `dashboard_xml.py` entry
 
 ## WHAT
@@ -92,4 +94,12 @@ Reply example: `Removed parameter 'Threshold'. Also removed: parameter control f
 tests `_refuse_if_used`, which is not changed.
 
 Filter-card tests (`tests/tools/test_filter_zones.py` and the others using the old names)
-keep passing after the rename. Slow or integration tests: none.
+keep passing after the rename.
+
+Regenerate the description snapshot (`UPDATE_TOOL_SNAPSHOT=1`, which writes
+`tests/description_snapshot.json`) for the new docstring, review the diff, and rerun without
+the variable, so `test_descriptions_match_snapshot` in `tests/test_tool_snapshot.py` passes.
+
+Integration: `tests/test_mcp_client.py` (tool list size). If it fails, follow the tool-list
+rule in `summary.md` (section "Tool list") before writing one line to
+`pr_info/.blocked.txt` and stopping.
