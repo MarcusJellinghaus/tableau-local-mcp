@@ -20,7 +20,9 @@ from tableau_local_mcp.tools.dashboard_objects import (
 )
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
+    ModifyDashboardInput,
     tableau_create_dashboard,
+    tableau_modify_dashboard,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
     AddWorksheetFilterInput,
@@ -514,3 +516,82 @@ def test_filter_in_a_column_without_sizes_makes_it_uneven(
     assert _flow(path).findall("zone")[-1].get("type-v2") == "filter"
     _assert_no_longer_even(path, flow_id, reply)
     assert schema_errors(path) == []
+
+
+def _on_top(zone_id: str | None) -> str:
+    return f"Zone {zone_id} lies on top of the layout and may cover other zones."
+
+
+def _last_own_zone(path: Path) -> etree._Element:
+    zones = _board(path).find("zones")
+    assert zones is not None
+    return zones.findall("zone")[-1]
+
+
+def test_zone_without_a_parent_is_noted_on_top_of_the_layout(
+    two_charts: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = two_charts("vertical")
+    reply = _add(run_tool, path, object_type="blank")
+    assert reply.endswith(_on_top(_last_own_zone(path).get("id")))
+
+
+def _bare_board(
+    sheet_workbook: Callable[..., Path], run_tool: RunTool, keep_root: bool
+) -> Path:
+    """Dashboard "C" with only its bare root container, or with no zone at all."""
+    path = sheet_workbook(["Amount"], ["Region"])
+    run_tool(
+        tableau_create_dashboard,
+        CreateDashboardInput,
+        filepath=str(path),
+        dashboard_name="C",
+        show_title=False,
+    )
+    zones = _board(path).find("zones")
+    assert zones is not None
+    assert [z.get("type-v2") for z in zones.iter("zone")] == ["layout-basic"]
+    if not keep_root:
+        zones.remove(zones[0])
+    return path
+
+
+@pytest.mark.parametrize("keep_root", [True, False], ids=["bare_root", "no_zones"])
+def test_on_top_note_counts_the_bare_root_container(
+    sheet_workbook: Callable[..., Path], run_tool: RunTool, keep_root: bool
+) -> None:
+    path = _bare_board(sheet_workbook, run_tool, keep_root)
+    reply = _add(run_tool, path, object_type="blank")
+    if keep_root:
+        assert reply.endswith(_on_top(_last_own_zone(path).get("id")))
+    else:
+        assert "lies on top" not in reply
+
+
+def test_zone_in_a_parent_gets_no_on_top_note(
+    two_charts: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = two_charts("vertical")
+    reply = _add(
+        run_tool, path, object_type="blank", parent_zone_id=_flow(path).get("id")
+    )
+    assert "lies on top" not in reply
+
+
+def test_modify_dashboard_add_worksheet_is_noted_on_top(
+    two_charts: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = two_charts("vertical")
+    reply = run_tool(
+        tableau_modify_dashboard,
+        ModifyDashboardInput,
+        filepath=str(path),
+        dashboard_name="C",
+        add_worksheet="Sheet 1",
+    )
+    zone = _last_own_zone(path)
+    assert zone.get("name") == "Sheet 1"
+    assert reply == (
+        f"Modified dashboard 'C'. Added zone {zone.get('id')}. "
+        + _on_top(zone.get("id"))
+    )

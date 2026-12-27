@@ -249,8 +249,16 @@ def _place_zone(
     """
     zones = _dashboard_zones(db)
     if parent_zone_id is None:
+        # The bare root container of an empty dashboard counts as a zone
+        had_zone = next(zones.iter("zone"), None) is not None
         zone = _add_zone(zones, zones, *box, attrs)
-        return zone, [_edge_notes([zone])]
+        notes = [_edge_notes([zone])]
+        if had_zone:
+            notes.append(
+                f"Zone {zone.get('id')} lies on top of the layout"
+                " and may cover other zones."
+            )
+        return zone, notes
     parent = _flow_parent(db, parent_zone_id)
     direction = _zone_kind(parent)
     before = [child for child in parent.findall("zone") if not _is_hidden(child)]

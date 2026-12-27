@@ -25,8 +25,8 @@ from tableau_local_mcp.workbook_io import _check_path
 
 NOTE = (
     "Title set, but not shown: the dashboard has no title zone. Add one with"
-    ' tableau_add_dashboard_object (object_type "title") and give x/y/w/h where'
-    " there is room."
+    ' tableau_add_dashboard_object (object_type "title"), with parent_zone_id to'
+    " place it in a container."
 )
 
 Setup = Callable[[Path, Callable[..., str]], None]

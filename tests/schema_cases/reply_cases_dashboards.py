@@ -162,7 +162,10 @@ REPLY_CASES_DASHBOARDS = [
     ReplyCase(
         "modify_dashboard-new_zone_id",
         *_SHEET_2_ON_DASH,
-        expect=("Modified dashboard 'Dash'. Added zone 6.",),
+        expect=(
+            "Modified dashboard 'Dash'. Added zone 6. Zone 6 lies on top of the"
+            " layout and may cover other zones.",
+        ),
         absent=("saved",),
         then=_move_zone("Dash", r"\bAdded zone (\d+)\."),
     ),

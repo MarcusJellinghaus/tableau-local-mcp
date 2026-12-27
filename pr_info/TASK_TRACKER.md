@@ -83,9 +83,9 @@ See [step_7.md](./steps/step_7.md)
 
 See [step_8.md](./steps/step_8.md)
 
-- [ ] Implementation (tests + production code)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (tests + production code)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 9: Parameter control in `tableau_add_dashboard_filter` (decisions 9, 10, 12)
 
