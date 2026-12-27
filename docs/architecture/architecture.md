@@ -327,6 +327,8 @@ the free text of the docstring.
   `tests/schema_cases` and a line in the reply snapshot; the case's result must pass the schema
   and add no checker finding (`tests/schema_cases/test_schema_cases.py`). The exception is
   `tableau_create_workbook`: it starts from no workbook, so its tests run `check_workbook`.
+  Sequences of calls with a reason are pairs in `tests/schema_cases/test_pair_cases.py`, not in
+  `CASES`.
 - The server reads and writes only inside `--project-dir`; temp folders and the `--log-file` file
   are the exceptions. Commands such as `check` have no `--project-dir` and read any path given.
 - Paths that are only written into workbook XML (e.g. a connection's `filename`) are not checked.
