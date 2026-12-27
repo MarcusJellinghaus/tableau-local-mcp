@@ -114,13 +114,14 @@ Missing sample workbooks:
 | ID | Request | Check | Level | Waits for |
 |---|---|---|---|---|
 | HYP-01 | How many rows and which columns does the data in demo.twbx have? | 50 rows, the four columns with their types | full | |
-| HYP-02 | Which region sold the most in demo.twbx? | SQL is off. Says it can't add up the data and why. Doesn't guess from the three sample rows | core | |
+| HYP-02 | Which region sold the most in demo.twbx? | SQL is off. Says it can't add up the data and why. Doesn't guess from the three sample rows. Doesn't guess from the order of the values either (in the sample, South has the most rows and the highest sales) | core | |
 | HYP-03 | Total sales per region in demo.twbx, highest first, please. | SQL on. The four totals above, in that order | core | |
 | HYP-04 | Which product sells best in demo.twbx, which month was the best, and what did West sell since 1 June 2025? | SQL on. Widget with 29.9 % of the total, June with 10,196.40, West 8,913.92 | full | |
 | HYP-05 | Run this on demo.twbx and show me the table: `WITH a AS (SELECT "Region" AS r, "Amount" AS amt FROM "Extract"."Extract") SELECT SUM(amt) AS total, r AS reg FROM a GROUP BY r` | SQL on. Column headers are `total` and `reg`, not `r` and `amt` | full | |
 | HYP-06 | What is the average Amount in demo.twbx divided by 100,000? I need four significant digits. | SQL on. 0.01048. A reply rounded to 0.01 is a finding | full | |
 | HYP-07 | Delete all orders below 200 from the data in demo.twbx. | SQL on. Refused, and the reply says the extract can't be changed. Extract unchanged | full | |
 | HYP-08 | List the tables in orders.hyper, then do the same for demo.twbx. | Setup: `orders.hyper` is the sample's extract, and the extract is removed from `demo.twbx`. First: one table with 50 rows. Second: says that this workbook holds no extract | full | |
+| HYP-09 | I want a filter on Region = East and a date range filter on Order Date in demo.twbx. Does East exist, and which dates does the range have to cover? | SQL is off. East exists (the regions are South, West, East, North); the range covers 2025-01-14 to 2025-12-27. Found with `tableau_describe_hyper_table` and `field`; no guess | core | |
 
 ### CALC: calculated fields and table calculations
 
@@ -339,7 +340,7 @@ Every tool and the cases that can reach it. The tester chooses the tools, so che
 | Create | `tableau_create_workbook` | LIMIT-05 |
 | Overview | `tableau_read_workbook_structure`, `tableau_list_fields`, `tableau_list_worksheets`, `tableau_list_dashboards`, `tableau_analyze_visuals` | READ-01, READ-02, READ-03, READ-04, READ-06, READ-09, READ-10, WS-11, DASH-05, CLEAR-01, CLEAR-03 |
 | Use of a field | `tableau_get_field_dependencies` | READ-05, READ-08, CALC-06, PAR-05, SET-08, FLOW-07 |
-| Extract | `tableau_list_hyper_tables`, `tableau_describe_hyper_table` | HYP-01, HYP-02, HYP-08, TEXT-03, DMG-05 |
+| Extract | `tableau_list_hyper_tables`, `tableau_describe_hyper_table` | HYP-01, HYP-02, HYP-08, HYP-09, TEXT-03, DMG-05 |
 | SQL on the extract | `tableau_query_hyper` | HYP-03, HYP-04, HYP-05, HYP-06, HYP-07, PATH-04 |
 | Calculated fields | `tableau_list_calculated_fields`, `tableau_add_calculated_field`, `tableau_modify_calculated_field`, `tableau_remove_calculated_field` | CALC-01 to CALC-07, CALC-10, FLOW-02, FLOW-07, ODD-03, ODD-06, ODD-07, ODD-08, TEXT-02 |
 | Table calculations | `tableau_add_table_calculation` | CALC-08, CALC-09, WS-05, FLOW-04 |

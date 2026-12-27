@@ -45,9 +45,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 4: README and the LLM test plan ([step_4.md](./steps/step_4.md))
 
-- [ ] Implementation: `README.md` line; `tests/LLM_TEST_PLAN.md` HYP-09, HYP-02 Check column, Coverage row (values taken from a probe reply)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation: `README.md` line; `tests/LLM_TEST_PLAN.md` HYP-09, HYP-02 Check column, Coverage row (values taken from a probe reply)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ## Pull Request
 
