@@ -54,6 +54,11 @@ def simple_id_findings(root: etree._Element) -> list[Finding]:
 
 ## HOW
 
+- `xml_order.py` module docstring: say what the module now holds. Child element order and
+  inserting children at their place, as before, plus the manifest helpers and `<simple-id>`
+  generation (`_new_uuid`, `_add_simple_id`, `_SHEET_IDS`, `_WINDOW_IDS`). Step 4 adds
+  `_declare_marks` and extends the docstring with it.
+
 - Move `_new_uuid` with the refactoring tool (`move_symbol`), so the imports in
   `worksheets_create.py` and `worksheets_combo.py` follow.
 - Writers (each line replaces the existing `<simple-id>` code):
@@ -128,10 +133,32 @@ Write first:
 
 Change:
 
-- Every test that expects a new id in a workbook whose manifest doesn't declare it, e.g. on
-  `MINIMAL_TWB`, `RICH_TWB` or `_twb` helpers. Expect no id there. Tests on `sheet_workbook` /
-  `SCHEMA_TWB` (`<ManifestByVersion />`) keep their ids, e.g.
-  `test_duplicate_gets_its_own_uuids`.
+- Tests that the missing ids break. Find them in two searches:
+  - tool tests that call `schema_errors` (the raw 26.3 schema, which requires `<simple-id>` on
+    worksheets and dashboards) after `tableau_create_worksheet`, `tableau_duplicate_worksheet`,
+    `tableau_create_combo_chart` or `tableau_create_dashboard` on a workbook without a manifest:
+    `MINIMAL_TWB`, `RICH_TWB` (`twb_path`, `rich_twbx_path`) or a file's own `_twb` helper;
+  - tests that look up a `<simple-id>` of a new worksheet, dashboard or window in such a
+    workbook.
+- Found that way at planning time:
+  - `tests/test_worksheet_xml.py::test_worksheet_window_creates_full_window` (root without a
+    manifest): assert no `<simple-id>`, as listed under "Write first".
+  - No test calls `schema_errors` after creating a sheet in a workbook without a manifest. The
+    tests that do (`test_schemas.py`, `tools/test_dashboards.py`, `test_dashboard_layout.py`,
+    `test_dashboard_title.py`, `test_dashboard_tree.py`, `test_actions.py`,
+    `test_action_refs.py`, `test_sheet_thumbnails.py`, `test_titles_and_texts.py`,
+    `test_worksheets_modify.py`) use `sheet_workbook` / `SCHEMA_TWB` or `BASE_TWB`
+    (`<ManifestByVersion />`), or `sample` (`test_sample_fields.py`, both id entries declared).
+    They keep their ids and need no change. The same holds for
+    `test_duplicate_gets_its_own_uuids`.
+- If the implementation finds another test of the first kind, change it:
+  - when the test is about the tool's output, not the ids: give its workbook
+    `<document-format-change-manifest><ManifestByVersion /></document-format-change-manifest>`
+    (as `test_sorts.py` does), so the ids are still written and `schema_errors` stays;
+  - when the test is about an undeclared workbook: replace `schema_errors` with `check_root` /
+    `check_file` and assert no `schema` or `simple-id` finding, as the new tests in
+    `test_manifest_forms.py` do.
+- A test of the second kind expects no id.
 
 Docs:
 

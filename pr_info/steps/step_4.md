@@ -40,6 +40,8 @@ def heatmap_findings(root: etree._Element) -> list[Finding]:
 
 ## HOW
 
+`xml_order.py` module docstring (extended in step 3): add `_declare_marks`.
+
 Call `_declare_marks` after the mark class is final and written:
 - `tableau_create_worksheet`: `_declare_marks(root, mark_class)`. Call it after `mark_class` may
   have become `Text` through `measure_filter`, e.g. right after `mark.set("class", mark_class)`.
