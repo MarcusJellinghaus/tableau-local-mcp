@@ -169,9 +169,10 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   `_new_uuid` and `_add_simple_id` (with the entry names `_SHEET_IDS` and `_WINDOW_IDS`), and the
   dashboard zone kinds (`_zone_kind`)
 - `dashboard_xml.py`: dashboard lookups and zone, size, title and filter helpers, the range
-  checks for sizes and zones, removing a filter's filter zones on dashboards and stories
-  (`_remove_filter_zones`, through `_remove_zones`, so containers that lost their free child
-  are repaired) and the reply item naming them (`_filter_zones_note`)
+  checks for sizes and zones, removing the zones of one kind and `param` on dashboards and
+  stories, such as a filter's filter cards or a parameter's controls (`_remove_board_zones`,
+  through `_remove_zones`, so containers that lost their free child are repaired) and the
+  reply item naming their boards (`_board_zones_note`)
 - `dashboard_sizing.py`: sizes of the children of dashboard containers, as Tableau respects
   them (it ignores `w`/`h` inside a flow container): the `size` input (`_parse_size`), the
   planner deciding per container between `distribute-evenly`, fixed pixels and the child that

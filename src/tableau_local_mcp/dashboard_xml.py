@@ -495,14 +495,15 @@ def _quick_filter_param(
 _MAX_BOARDS = 10  # boards the reply names before "N more"
 
 
-def _remove_filter_zones(
-    root: etree._Element, ws_name: str, column: str
+def _remove_board_zones(
+    root: etree._Element, kind: str, column: str, name: str | None = None
 ) -> tuple[list[str], list[str]]:
-    """Remove the filter zones of ``ws_name`` whose ``param`` is exactly ``column``.
+    """Remove the zones of kind ``kind`` whose ``param`` is exactly ``column``.
 
-    Every dashboard and story is searched, device layouts and nested containers
-    included. A zone goes only when its kind is ``filter``, so a worksheet's other
-    zones and other sheets' filter cards on the same field stay. Containers left
+    With ``name``, only the zones of that sheet go, so other sheets' filter cards
+    on the same field stay. Every dashboard and story is searched, device layouts
+    and nested containers included. A zone goes only when ``_zone_kind`` reads it
+    as ``kind``, so other zones with the same ``param`` stay. Containers left
     empty stay as they are; one that lost its free child is repaired by
     ``_remove_zones``.
 
@@ -514,9 +515,9 @@ def _remove_filter_zones(
     removed = []
     for zone in list(root.iter("zone")):
         if (
-            zone.get("name") != ws_name
+            (name is not None and zone.get("name") != name)
             or zone.get("param") != column
-            or _zone_kind(zone) != "filter"
+            or _zone_kind(zone) != kind
         ):
             continue
         board = next(zone.iterancestors("dashboard"), None)
@@ -529,14 +530,14 @@ def _remove_filter_zones(
     return labels, _remove_zones(removed)
 
 
-def _filter_zones_note(labels: list[str]) -> str:
-    """Name the boards whose filter cards were removed, for ``_also("removed", ...)``.
+def _board_zones_note(labels: list[str], noun: str) -> str:
+    """Name the boards whose zones were removed, for ``_also("removed", ...)``.
 
     Each board is named once, at most ``_MAX_BOARDS`` of them, then ``N more``;
-    the count of labels decides between ``filter card`` and ``filter cards``.
+    the count of labels decides between ``noun`` and its plural.
 
     Returns:
-        ``"filter card(s) from <boards>"``; ``""`` without labels.
+        ``"<noun>(s) from <boards>"``; ``""`` without labels.
     """
     if not labels:
         return ""
@@ -544,5 +545,5 @@ def _filter_zones_note(labels: list[str]) -> str:
     shown = boards[:_MAX_BOARDS]
     if len(boards) > _MAX_BOARDS:
         shown.append(f"{len(boards) - _MAX_BOARDS} more")
-    noun = "filter card" if len(labels) == 1 else "filter cards"
-    return f"{noun} from {', '.join(shown)}"
+    plural = noun if len(labels) == 1 else f"{noun}s"
+    return f"{plural} from {', '.join(shown)}"

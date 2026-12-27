@@ -7,7 +7,7 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from tableau_local_mcp.dashboard_xml import (
     _check_color,
     _check_dashboard_size,
-    _remove_filter_zones,
+    _remove_board_zones,
 )
 
 
@@ -21,7 +21,9 @@ def test_removing_the_free_filter_card_of_a_row_repairs_the_row() -> None:
         "<windows><window class='dashboard' name='D'><active/></window></windows>"
         "</workbook>"
     )
-    labels, notes = _remove_filter_zones(root, "S", "[ds].[none:Region:nk]")
+    labels, notes = _remove_board_zones(
+        root, "filter", "[ds].[none:Region:nk]", name="S"
+    )
     assert labels == ["dashboard 'D'"]
     assert notes == ["Fit on dashboard 'D': 'S' Fit Width."]
     sheet = root.find(".//zone[@id='2']")

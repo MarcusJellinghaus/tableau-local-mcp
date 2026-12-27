@@ -592,7 +592,7 @@
       }
     },
     "tableau_remove_parameter": {
-      "description": "Remove a parameter from a Tableau workbook.\n\nA parameter still in use is not removed; the error says where it is used.",
+      "description": "Remove a parameter from a workbook.\n\nIts controls on dashboards and stories go too; any other use refuses, naming where.",
       "parameters": {
         "RemoveParameterInput.filepath": "Workbook path, relative to the project folder",
         "RemoveParameterInput.param_name": "Name of the parameter to remove"

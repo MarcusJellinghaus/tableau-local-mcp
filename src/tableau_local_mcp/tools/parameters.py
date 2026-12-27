@@ -10,10 +10,11 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp, tool_labels
+from tableau_local_mcp.dashboard_xml import _board_zones_note, _remove_board_zones
 from tableau_local_mcp.describe.datasources import ParameterInfo, _read_parameters
 from tableau_local_mcp.field_removal import _remove_unused
 from tableau_local_mcp.models_common import WorkbookPath
-from tableau_local_mcp.replies import _reply
+from tableau_local_mcp.replies import _also, _reply
 from tableau_local_mcp.reply_stop import _fit, _matches, _wrap
 from tableau_local_mcp.workbook_io import (
     _parse_workbook,
@@ -350,23 +351,33 @@ class RemoveParameterInput(BaseModel):
     ),
 )
 async def tableau_remove_parameter(params: RemoveParameterInput) -> str:
-    """Remove a parameter from a Tableau workbook.
+    """Remove a parameter from a workbook.
 
-    A parameter still in use is not removed; the error says where it is used.
+    Its controls on dashboards and stories go too; any other use refuses, naming where.
 
     Args:
         params: Contains filepath and param_name.
 
     Returns:
-        str: One line naming the removed parameter.
+        str: One line naming the removed parameter and the boards that lost its
+        controls.
     """
     tree = _parse_workbook_for_edit(params.filepath)
     root = tree.getroot()
     params_ds, col = _parameter_column(root, params.param_name)
     caption = col.get("caption", col.get("name", ""))
+    column = f"[Parameters].{col.get('name', '')}"
+    # The controls go first, so the check below neither sees nor names them; a
+    # refusal throws the whole working copy away, the controls included.
+    labels, repairs = _remove_board_zones(root, "parameter", column)
     note = _remove_unused(root, params_ds, col)
     _store_workbook(params.filepath, tree)
-    return _reply(f"Removed parameter '{caption}'.", note)
+    return _reply(
+        f"Removed parameter '{caption}'.",
+        _also("removed", [_board_zones_note(labels, "parameter control")]),
+        note,
+        *repairs,
+    )
 
 
 class ModifyParameterInput(BaseModel):
