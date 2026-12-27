@@ -125,14 +125,18 @@ run(argv):
     `SystemExit(2)`, and stderr is the one line `tableau-local-mcp describe: <message>`);
   - through a subprocess (`python -m tableau_local_mcp describe <file>`, without
     `PYTHONIOENCODING`/`PYTHONUTF8`, as `tests/checks/test_check_command.py` does): stdout
-    bytes are UTF-8 (a sheet name with an emoji) with LF only, no `\r`;
+    bytes are UTF-8 with LF only, no `\r`: a datasource caption with an emoji (set by an
+    XML edit on a copy of `demo.twbx`) appears in stdout as its UTF-8 bytes (not in a sheet
+    name: sheet sections come in step 6);
   - after `run`, in a subprocess: `tableau_local_mcp.server`, `tableau_local_mcp.app`,
     `tableau_local_mcp.tools` and `tableauhyperapi` are not in `sys.modules`.
 - `tests/describe/test_describe_markdown.py` (new):
   - the sections of `demo.twbx`; order by name with a repeated caption;
   - the same text for one workbook copied into two folders, edited the same way by the
     server's tools and saved by `tableau_save_workbook` in each;
-  - adding one calculated field changes only its lines (`difflib`: few lines, all naming it);
+  - adding one calculated field gives a small diff (`difflib`): only a few lines added, none
+    removed, and among them the field's `### Fields` item and its `####` heading (the type
+    line, code fences and formula under it can't name the field);
   - a connection whose caption, server or file name holds a password, user name or token:
     none of it appears; an Initial SQL text doesn't appear;
   - custom SQL queries appear in full, as code blocks;
