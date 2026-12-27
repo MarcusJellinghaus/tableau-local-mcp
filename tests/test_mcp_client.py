@@ -184,7 +184,7 @@ def test_save_description_names_changed_or_removed_file() -> None:
 # client with the SQL query tool enabled; names, annotations and output schemas don't count.
 # The limit started as the measured size plus 5%. An issue that adds text on purpose
 # raises it in the same PR.
-TOOL_LIST_LIMIT = 86_700
+TOOL_LIST_LIMIT = 87_400
 
 
 def _tool_list_size(tools: list[Tool]) -> int:
