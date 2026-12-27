@@ -25,3 +25,20 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-27
+
+**Findings**:
+
+src/tableau_local_mcp/dashboard_sizing.py:441 — low — `_set_child_size` marks a hidden target as `hidden=True`. `_plan` then leaves its size out, and `_write_sizes` and `_move_zone` skip it. So `tableau_set_dashboard_layout` on a hidden zone inside a `horz`/`vert` container writes nothing for that zone but still replies "Changed zone N". It also re-plans the zone's siblings. Before this branch the values were written. Either refuse a hidden target or write its fixed size anyway.
+
+**Decisions**:
+
+tasks
+
+- Fix src/tableau_local_mcp/dashboard_sizing.py (~line 441): `tableau_set_dashboard_layout` on a hidden zone inside a `horz`/`vert` container replies "Changed zone N" but writes nothing. Make `_set_child_size` write the requested fixed size for a hidden target. `_write_sizes`/`_move_zone` must not skip it, which keeps the behaviour from before this branch. Keep the hidden zone out of the sibling plan, since it takes no room, so its siblings are not re-planned. Add a test: set the layout of a hidden zone in a `horz` container, then check that its fixed size is written and its siblings' sizes are unchanged.
+
+**Changes**:
+
+applied
+applied
