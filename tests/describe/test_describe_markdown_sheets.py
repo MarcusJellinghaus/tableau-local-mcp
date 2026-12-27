@@ -168,6 +168,26 @@ def test_long_manual_order_wraps() -> None:
     assert shown.split(", ") == order
 
 
+def test_axis_title_and_fixed_range() -> None:
+    style = (
+        "<style><style-rule element='axis'>"
+        f"<format attr='title' class='0' field='{_SALES}' scope='cols'"
+        " value='Revenue' />"
+        f"<encoding attr='space' class='0' field='{_SALES}' field-type='quantitative'"
+        " max='1000.0' min='0.0' range-type='fixed' scope='cols' type='space' />"
+        "<format attr='title' value='' />"
+        "</style-rule></style>"
+    )
+    text = _markdown(_workbook(_sheet("Regions", table=_PANE + style)))
+
+    lines = _section(text, "## Worksheet Regions")
+    assert lines[-3:] == [
+        '- axis SUM(Sales): title "Revenue", range 0.0 to 1000.0',
+        "- axes: title hidden",
+        "- tooltip: default",
+    ], lines
+
+
 def test_hidden_flag_and_datasource_line() -> None:
     sheets = _sheet("Shown") + _sheet("Gone")
     windows = (

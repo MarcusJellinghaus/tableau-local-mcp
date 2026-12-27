@@ -25,6 +25,7 @@ from tableau_local_mcp.describe.datasources import (
     _read_fields,
     _read_head,
 )
+from tableau_local_mcp.describe.sheets import _sheet_settings
 from tableau_local_mcp.field_reading import _instance_columns
 from tableau_local_mcp.field_uses import _sheet_datasource
 from tableau_local_mcp.filter_groups import _shared_sheets, _view_filters
@@ -36,6 +37,7 @@ from tableau_local_mcp.worksheet_view import (
     _analyze_worksheet,
     _detail_block,
     _overview_line,
+    _short_ref,
 )
 from tableau_local_mcp.worksheet_xml import _is_hidden
 from tableau_local_mcp.xml_helpers import _ds_label
@@ -342,6 +344,24 @@ def _shared_line(root: etree._Element, ws: etree._Element) -> str:
     return f"shared filters: {'; '.join(parts)}" if parts else ""
 
 
+def _settings_lines(ws: etree._Element, info: dict[str, Any]) -> list[str]:
+    """Write the settings of a worksheet that the details block does not show.
+
+    Returns:
+        One ``label: value`` line per setting, fields in short form; [] for a sheet
+        without a view or without such settings.
+    """
+    if "note" in info:
+        return []
+    own = info.get("own_ds", "")
+    measures = info.get("measure_values", [])
+
+    def short(chain: str) -> str:
+        return _short_ref(own, chain, measures)
+
+    return [f"{label}: {value}" for label, value in _sheet_settings(ws, short)]
+
+
 def _details(
     root: etree._Element,
     worksheets: list[etree._Element],
@@ -356,9 +376,11 @@ def _details(
     blocks = []
     for ws in worksheets:
         info = _analyze_worksheet(ws, instances)
-        block = _detail_block(root, info, info.get("measure_values", []))
-        shared = _shared_line(root, ws)
-        blocks.append(f"{block}\n{shared}" if shared else block)
+        lines = [_detail_block(root, info, info.get("measure_values", []))]
+        lines += _settings_lines(ws, info)
+        if shared := _shared_line(root, ws):
+            lines.append(shared)
+        blocks.append("\n".join(lines))
     descs = [_describe_action(root, a) for a in _workbook_actions(root)]
     for db in dashboards:
         block = _format_zone_block(_read_dashboard(root, db))
@@ -395,10 +417,10 @@ async def tableau_describe_workbook(params: DescribeWorkbookInput) -> str:
     its datasource when there are several), and the number of fields, calculated
     fields and parameters. With name: a worksheet's details, fields in short form
     (``sum:Amount:qk``) that other tools take, manual sort orders, reference line
-    ids and labels, shared filters; a dashboard's zones as ``id kind name x,y w×h``
-    (the ids work in tableau_set_dashboard_layout and tableau_modify_dashboard) and
-    its actions. A worksheet and a dashboard of one name are both shown. Secrets of
-    connections are never shown.
+    ids and labels, axis titles and fixed ranges, shared filters; a dashboard's
+    zones as ``id kind name x,y w×h`` (the ids work in tableau_set_dashboard_layout
+    and tableau_modify_dashboard) and its actions. A worksheet and a dashboard of
+    one name are both shown. Secrets of connections are never shown.
 
     Returns:
         The overview lines, or the details of the named sheets.

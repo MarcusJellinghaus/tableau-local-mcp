@@ -24,6 +24,7 @@ from tableau_local_mcp.describe.sheets import (
     _FilterValues,
     _read_filter,
     _read_tooltip,
+    _sheet_settings,
 )
 from tableau_local_mcp.field_reading import _chains
 from tableau_local_mcp.field_uses import _sheet_datasource
@@ -265,7 +266,7 @@ def _worksheet_section(
     instances: Instances,
     labels: dict[str, str],
 ) -> list[str]:
-    """Write one worksheet: its view, filters, sorts, annotations and tooltip.
+    """Write one worksheet: its view, filters, sorts, axes, annotations and tooltip.
 
     Args:
         root: The workbook.
@@ -316,6 +317,7 @@ def _worksheet_section(
         shared = _shared_sheets(root, ws, filt)
         lines += _filter_lines(f"filter {field}", filt, _read_filter(filt), shared)
     lines += _analysis_lines(info, ref)
+    lines += [f"- {label}: {value}" for label, value in _sheet_settings(ws, ref)]
     lines += [
         f'- annotation {kind}: "{_readable_text(root, text, instances)}"'
         for kind, text in _annotations(ws)

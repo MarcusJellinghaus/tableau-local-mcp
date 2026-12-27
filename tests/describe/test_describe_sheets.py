@@ -9,10 +9,13 @@ from tableau_local_mcp.describe.sheets import (
     _FilterValues,
     _read_filter,
     _read_tooltip,
+    _sheet_settings,
     _Tooltip,
 )
 
 _COL = "[federated.a].[none:Region:nk]"
+_AMOUNT = "[federated.a].[sum:Amount:qk]"
+_PROFIT = "[federated.a].[sum:Profit:qk]"
 
 
 def _filter(xml: str) -> _FilterValues:
@@ -183,3 +186,62 @@ def test_compute_using_is_empty_without_a_direction(xml: str | None) -> None:
     calc = None if xml is None else etree.fromstring(xml)
 
     assert _compute_using(calc) == []
+
+
+def _settings(rules: str) -> list[tuple[str, str]]:
+    ws = etree.fromstring(
+        f"<worksheet name='S'><table><style>{rules}</style></table></worksheet>"
+    )
+    return _sheet_settings(ws, lambda chain: f"<{chain}>")
+
+
+def _space(field: str, rest: str) -> str:
+    return (
+        f"<encoding attr='space' class='0' field='{field}'"
+        f" field-type='quantitative' scope='rows' type='space' {rest} />"
+    )
+
+
+def test_sheet_settings_name_axis_titles_and_ranges_per_field() -> None:
+    settings = _settings(
+        "<style-rule element='axis'>"
+        f"<format attr='title' class='0' field='{_AMOUNT}' scope='rows'"
+        " value='Revenue' />"
+        "<format attr='title' value='' />"
+        + _space(_AMOUNT, "min='0.0' max='1000.0' range-type='fixed'")
+        + _space(_PROFIT, "min='5.0' range-type='fixedmin'")
+        + "</style-rule>"
+    )
+
+    assert settings == [
+        (f"axis <{_AMOUNT}>", 'title "Revenue", range 0.0 to 1000.0'),
+        ("axes", "title hidden"),
+        (f"axis <{_PROFIT}>", "from 5.0"),
+    ]
+
+
+def test_sheet_settings_name_an_upper_bound_alone() -> None:
+    settings = _settings(
+        "<style-rule element='axis'>"
+        + _space(_AMOUNT, "max='80.0' range-type='fixedmax'")
+        + "</style-rule>"
+    )
+
+    assert settings == [(f"axis <{_AMOUNT}>", "up to 80.0")]
+
+
+def test_sheet_settings_leave_out_a_dual_axis_without_range() -> None:
+    settings = _settings(
+        "<style-rule element='axis'>"
+        + _space(_AMOUNT, "fold='true' synchronized='true'")
+        + "<format attr='display' value='false' /></style-rule>"
+        "<style-rule element='cell'><format attr='title' value='x' /></style-rule>"
+    )
+
+    assert not settings
+
+
+def test_sheet_settings_of_a_sheet_without_a_table_are_empty() -> None:
+    ws = etree.fromstring("<worksheet name='S' />")
+
+    assert not _sheet_settings(ws, str)

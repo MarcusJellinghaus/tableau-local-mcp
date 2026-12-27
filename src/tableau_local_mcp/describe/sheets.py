@@ -1,8 +1,9 @@
-"""Readers of a worksheet's filters, tooltip, annotations and table calculations, as data for both users.
+"""Readers of a worksheet's filters, tooltip, annotations, axes and table calculations, as data for both users.
 
 The tools and the command ``describe`` format what these readers return.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from lxml import etree
@@ -172,6 +173,58 @@ def _compute_using(table_calc: etree._Element | None) -> list[str]:
         return fields
     kind = table_calc.get("ordering-type", "")
     return [kind] if kind and kind != "Field" else []
+
+
+def _axis_range(enc: etree._Element) -> str:
+    """Say what fixed range an axis ``<encoding attr='space'>`` stores.
+
+    Returns:
+        ``range <min> to <max>``, ``from <min>`` or ``up to <max>``; "" for any other
+        range type, e.g. the synchronised axis of a dual axis.
+    """
+    kind = enc.get("range-type", "")
+    low, high = enc.get("min", "?"), enc.get("max", "?")
+    if kind == "fixed":
+        return f"range {low} to {high}"
+    if kind == "fixedmin":
+        return f"from {low}"
+    if kind == "fixedmax":
+        return f"up to {high}"
+    return ""
+
+
+def _sheet_settings(
+    ws: etree._Element, ref: Callable[[str], str]
+) -> list[tuple[str, str]]:
+    """The settings of a sheet that can only be written elsewhere, as (label, value).
+
+    Args:
+        ws: The worksheet.
+        ref: Writes a stored field chain as the caller names fields.
+
+    Returns:
+        One pair per axis with a title or fixed range, in file order: ``axes`` for
+        all axes, ``axis <field>`` for one; [] for a sheet without a table or
+        without such settings.
+    """
+    table = ws.find("table")
+    if table is None:
+        return []
+    parts: dict[str, list[str]] = {}
+    for rule in table.iterfind("style/style-rule[@element='axis']"):
+        for item in rule:
+            text = ""
+            if item.tag == "format" and item.get("attr") == "title":
+                value = item.get("value", "")
+                text = f'title "{value}"' if value else "title hidden"
+            elif item.tag == "encoding" and item.get("attr") == "space":
+                text = _axis_range(item)
+            if text:
+                parts.setdefault(item.get("field", ""), []).append(text)
+    return [
+        ("axes" if not field else f"axis {ref(field)}", ", ".join(texts))
+        for field, texts in parts.items()
+    ]
 
 
 def _annotations(ws: etree._Element) -> list[tuple[str, str]]:

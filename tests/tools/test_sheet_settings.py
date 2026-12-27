@@ -12,6 +12,7 @@ from tableau_local_mcp.tools.describe_workbook import (
     DescribeWorkbookInput,
     tableau_describe_workbook,
 )
+from tableau_local_mcp.tools.formatting import SetAxisInput, tableau_set_axis
 from tableau_local_mcp.tools.sorts import AddSortInput, tableau_add_sort
 
 _REGIONS = ["West", "East", "North", "South"]
@@ -116,3 +117,54 @@ def test_long_manual_order_wraps(
     assert all(len(line) <= LINE_CHARS for line in wrapped), lines
     shown = " ".join(line.strip() for line in wrapped).split(": ", 1)[1]
     assert shown.split(", ") == order
+
+
+def _axis(run_tool: Callable[..., str], path: Path, **fields: object) -> None:
+    reply = run_tool(
+        tableau_set_axis,
+        SetAxisInput,
+        filepath=str(path),
+        worksheet_name="Sheet 1",
+        **fields,
+    )
+    assert reply.startswith("Set ax"), reply
+
+
+def test_axis_title_and_fixed_range_are_shown(
+    sheet_workbook: Callable[..., Path], run_tool: Callable[..., str]
+) -> None:
+    path = sheet_workbook(["Region"], ["Amount"])
+    _axis(
+        run_tool,
+        path,
+        field_name="Amount",
+        title="Revenue",
+        fixed_range_min=0,
+        fixed_range_max=1000,
+    )
+    _axis(run_tool, path, title="")
+
+    lines = _lines(run_tool, path)
+
+    assert lines[-2:] == [
+        'axis sum:Amount:qk: title "Revenue", range 0.0 to 1000.0',
+        "axes: title hidden",
+    ], lines
+
+
+def test_axis_with_only_a_lower_bound_is_shown(
+    sheet_workbook: Callable[..., Path], run_tool: Callable[..., str]
+) -> None:
+    path = sheet_workbook(["Region"], ["Amount"])
+    _axis(run_tool, path, field_name="Amount", fixed_range_min=5)
+
+    assert "axis sum:Amount:qk: from 5.0" in _lines(run_tool, path)
+
+
+def test_axis_without_title_or_range_keeps_the_details(
+    sheet_workbook: Callable[..., Path], run_tool: Callable[..., str]
+) -> None:
+    path = sheet_workbook(["Region"], ["Amount"])
+    _axis(run_tool, path, field_name="Amount", hide_gridlines=True)
+
+    assert not any(line.startswith("axis") for line in _lines(run_tool, path))
