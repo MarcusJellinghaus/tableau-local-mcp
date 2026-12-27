@@ -43,7 +43,7 @@ Description addition (no word "SQL"; `test_describe_hyper_table_does_not_mention
 "With field: for a text or yes/no field its values, 20 at a time, most rows first; for a date or
 number field the smallest and largest; with the number of different values. Values are the
 stored ones, not aliases, from the whole extract: datasource and sheet filters are not applied.
-For dashboard design: no sums or other conditions."
+For dashboard design, not for data analysis: no sums or other conditions."
 
 ## HOW
 

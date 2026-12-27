@@ -28,8 +28,9 @@ other than the text search. No new tool; the tool count stays.
      picks one of two kinds (list: text and yes/no; range: number, date, time, timestamp), runs at
      most two short queries and writes the reply.
 - **Layers**: `extract_values` joins the existing layer line `hyper_engine | worksheet_view` in
-  `.importlinter`. It imports `formula_fields`, `formula_text` and `workbook_io` (all lower) and
-  `tableauhyperapi`; it doesn't import `hyper_engine`, because the tool passes the open connection.
+  `.importlinter`. It imports `formula_fields` and `formula_text` (both lower) and
+  `tableauhyperapi`; it doesn't import `hyper_engine`, because the tool passes the open connection,
+  nor `workbook_io`, because the tool parses the workbook and passes its root.
 - **Tool (`tools/hyper.py`)**: `HyperTableInput` gets `field`, `page`, `search` and one
   `model_validator` (decision 11). The describe tool branches once: with `field`, it finds the
   column (workbook lookup for a `.twbx`, the table's own columns for a plain `.hyper`) and returns
@@ -47,7 +48,7 @@ other than the text search. No new tool; the tool count stays.
 | Modules | One new core module (finding the column plus querying), as the issue asks |
 | Several extracts | Unchanged: a `.twbx` with several extracts still needs `extract_name`. Inside the extract, `field` finds its table; `table_name` only narrows it down (decision 15) |
 | Datasources searched | Only the datasources whose hyper connection is the chosen extract, plus `Parameters` (for its refusal). Fields of other datasources count as unknown |
-| Refusals | One shared message for calculated field, bin, group and set (decision 7 gives them the same message), one for a parameter, one for an unknown field, one for the same name on two columns |
+| Refusals | One shared message for calculated field, bin, group and set (decision 7 gives them the same message), one for a parameter, one for an unknown field, one for the same name on two columns (listing bare columns, which `field` accepts), one for a column whose table the extract doesn't name |
 | Stable spelling | Group by the column, show `MIN(column COLLATE "binary")` for text; sort ties by that value. Same expression for every text column, no collation branch |
 | Line breaks in a value | Written as `\n` and `\r`, so one value stays on one line (decision 13); `|` is not escaped |
 | "Filters not applied", aliases | In the description only; replies stay short. Reply notes only for NULLs (decision 8) and cut values (decision 10) |
