@@ -10,16 +10,19 @@ from tableau_local_mcp.field_lookup import _add_dependencies, _field_info
 from tableau_local_mcp.field_refs import _resolve_sheet_field
 from tableau_local_mcp.formula_text import _short_ref
 from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.palette_xml import (
+    _color_field,
+    _palette_encoding,
+    _workbook_palette,
+)
 from tableau_local_mcp.replies import _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import (
     _PANE_ORDER,
     _add_right_card,
-    _color_field,
     _datasource_note,
     _find_cards,
     _first_pane,
-    _palette_encoding,
     _remove_cards,
     _set_mark_labels,
     _worksheet_window,
@@ -29,7 +32,7 @@ from tableau_local_mcp.xml_helpers import (
     _is_aggregated_ref,
     _table_style_rule,
 )
-from tableau_local_mcp.xml_order import _WORKBOOK_ORDER, _insert_in_order
+from tableau_local_mcp.xml_order import _insert_in_order
 
 # Encoding type -> its element in a pane's <encodings>
 _ENCODING_TAGS = {
@@ -286,19 +289,6 @@ class SetColorPaletteInput(BaseModel):
 
 
 _PALETTE_TYPES = ("regular", "ordered-sequential", "ordered-diverging")
-
-
-def _workbook_palette(root: etree._Element, name: str, colors: list[str]) -> None:
-    """Write <color-palette name=… type='regular'> into <preferences>, once per name."""
-    prefs = root.find("preferences")
-    if prefs is None:
-        prefs = _insert_in_order(root, "preferences", _WORKBOOK_ORDER)
-    for old in prefs.findall("color-palette"):
-        if old.get("name") == name:
-            prefs.remove(old)
-    palette = etree.SubElement(prefs, "color-palette", name=name, type="regular")
-    for color in colors:
-        etree.SubElement(palette, "color").text = color
 
 
 def _field_caption(table: etree._Element, ref: str) -> str:

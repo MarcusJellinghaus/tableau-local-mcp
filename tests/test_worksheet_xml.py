@@ -8,11 +8,9 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp.field_lookup import _add_dependencies, _resolve_field_full
 from tableau_local_mcp.worksheet_xml import (
-    _color_field,
     _datasource_note,
     _first_pane,
     _mark_class,
-    _palette_encoding,
     _pie_without_angle,
     _set_mark_labels,
     _worksheet_window,
@@ -276,26 +274,6 @@ def test_first_pane_creates_missing_panes_in_table_order() -> None:
     assert [c.tag for c in table] == ["view", "style", "panes", "rows", "cols"]
 
 
-def test_color_field_is_none_without_color_encoding() -> None:
-    """A pane with other encodings but no <color> has no colour field."""
-    table = etree.fromstring(
-        "<table><panes><pane><encodings><size column='[ds].[sum:A:qk]'/>"
-        "</encodings></pane></panes></table>"
-    )
-
-    assert _color_field(table) is None
-
-
-def test_color_field_returns_first_color_column() -> None:
-    """The column of the first pane's <color> is the colour field."""
-    table = etree.fromstring(
-        "<table><panes><pane><encodings><color column='[ds].[none:R:nk]'/>"
-        "</encodings></pane></panes></table>"
-    )
-
-    assert _color_field(table) == "[ds].[none:R:nk]"
-
-
 @pytest.mark.parametrize(
     ("pane", "expected"),
     [
@@ -319,28 +297,6 @@ def test_pie_without_angle(pane: str, expected: bool) -> None:
     table = etree.fromstring(f"<table><panes><pane>{pane}</pane></panes></table>")
 
     assert _pie_without_angle(table) is expected
-
-
-def test_palette_encoding_twice_leaves_one_encoding() -> None:
-    """A second call for the same field replaces the first encoding, in table/style."""
-    table = etree.fromstring("<table><view/><panes/></table>")
-
-    first = _palette_encoding(table, "[ds].[none:R:nk]")
-    first.set("palette", "old")
-    second = _palette_encoding(table, "[ds].[none:R:nk]")
-
-    encodings = table.findall("style/style-rule[@element='mark']/encoding")
-    assert encodings == [second]
-    assert second.get("palette") is None
-    assert (second.get("attr"), second.get("type")) == ("color", "palette")
-    assert [c.tag for c in table] == ["view", "style", "panes"]
-
-
-def test_palette_encoding_of_measure_is_interpolated() -> None:
-    """A measure (ref ending in ':qk]') gets type 'interpolated'."""
-    table = etree.fromstring("<table><view/></table>")
-
-    assert _palette_encoding(table, "[ds].[sum:A:qk]").get("type") == "interpolated"
 
 
 def _mark_formats(pane: etree._Element) -> list[tuple[str | None, str | None]]:

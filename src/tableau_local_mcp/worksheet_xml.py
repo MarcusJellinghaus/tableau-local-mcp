@@ -1,6 +1,6 @@
 """Worksheet helpers shared by the worksheet tools.
 
-Window, cards on the window's edges, filter boxes, marks and palettes.
+Window, cards on the window's edges, filter boxes and marks.
 """
 
 from collections.abc import Iterable
@@ -8,7 +8,7 @@ from collections.abc import Iterable
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
-from tableau_local_mcp.xml_helpers import _ds_label, _table_style_rule
+from tableau_local_mcp.xml_helpers import _ds_label
 from tableau_local_mcp.xml_order import (
     _WINDOW_IDS,
     _WORKBOOK_ORDER,
@@ -367,40 +367,6 @@ def _set_mark_labels(pane: etree._Element, show: bool) -> None:
         style.remove(rule)
     if len(style) == 0:
         pane.remove(style)
-
-
-def _color_field(table: etree._Element) -> str | None:
-    """Return the column of the first <encodings>/<color> in the table's panes, or None.
-
-    Returns:
-        The colour encoding's ``column`` reference, or None without a colour encoding.
-    """
-    for color in table.findall("panes/pane/encodings/color"):
-        column = color.get("column")
-        if column:
-            return column
-    return None
-
-
-def _palette_encoding(table: etree._Element, field: str) -> etree._Element:
-    """Return a fresh <encoding attr='color' field=…> in the table's mark style rule.
-
-    An existing one for the field is removed first, so the rule holds one per field;
-    ``type`` is 'interpolated' for a measure (ref ends in ':qk]') and 'palette'
-    otherwise; callers add palette details.
-
-    Returns:
-        The new ``<encoding>`` element.
-    """
-    rule = _table_style_rule(table, "mark")
-    for enc in rule.findall("encoding"):
-        if enc.get("attr") == "color" and enc.get("field") == field:
-            rule.remove(enc)
-    enc = etree.SubElement(rule, "encoding")
-    enc.set("attr", "color")
-    enc.set("field", field)
-    enc.set("type", "interpolated" if field.endswith(":qk]") else "palette")
-    return enc
 
 
 def _hide_title(root: etree._Element, ws_name: str) -> bool:

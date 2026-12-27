@@ -193,9 +193,11 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   the listing tools
 - `worksheet_xml.py`: worksheet helpers shared by the worksheet tools: window, uuid,
   mark types, `_datasource_note` (names the datasource a tool picked itself among several),
-  table / pane child order, first pane, mark labels, colour field and its palette
-  encoding, title hiding, cards on the window's edges, showing and
-  removing a filter's filter box (card and `<slices>` entry)
+  table / pane child order, first pane, mark labels, title hiding, cards on the window's
+  edges, showing and removing a filter's filter box (card and `<slices>` entry)
+- `palette_xml.py`: the colour field of a sheet (`_color_field`) and where its palette is
+  stored: the palette encoding in the sheet's mark style rule (`_palette_encoding`) and a
+  custom palette's colours in the workbook's `<preferences>` (`_workbook_palette`)
 - `set_xml.py`: tell the form of sets, read and write their members (`field_lookup` finds
   them). It also holds
   `_change_members`, `_values`, `_line` and `_wrap_in_union`, which only `tableau_modify_set`
@@ -308,9 +310,9 @@ Imports run one way: `server` → `tools` → `describe` → core modules, `hype
 `workbook_io`, `csv_workbook` → `twb_writer` and `formula_text`, `dashboard_xml` → `xml_helpers`,
 `dashboard_layout_xml` → `xml_helpers`, `action_xml` → `xml_helpers`, `action_describe` →
 `action_xml`, `worksheet_xml` → `xml_helpers`, `set_xml` → `xml_helpers` and `value_keys`,
-`field_columns` → `xml_helpers`,
-`dashboard_xml`, `dashboard_layout_xml`, `action_xml`, `worksheet_xml` and `field_columns` →
-`xml_order`, `dashboard_xml` → `dashboard_sizing` and `dashboard_reference`,
+`field_columns` → `xml_helpers`, `palette_xml` → `xml_helpers`,
+`dashboard_xml`, `dashboard_layout_xml`, `action_xml`, `worksheet_xml`, `palette_xml` and
+`field_columns` → `xml_order`, `dashboard_xml` → `dashboard_sizing` and `dashboard_reference`,
 `dashboard_sizing` → `dashboard_fits`, `dashboard_reference`, `xml_order` and `replies`,
 `dashboard_build` → `dashboard_xml`, `dashboard_sizing`, `dashboard_fits`,
 `dashboard_reference` and `xml_order`,

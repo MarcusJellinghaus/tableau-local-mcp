@@ -18,7 +18,7 @@ layers =
     field_removal
     action_describe | field_uses
     field_reading | dashboard_build
-    workbook_io | dashboard_xml | dashboard_layout_xml | action_xml | worksheet_xml | set_xml | field_columns | formula_fields | csv_workbook
+    workbook_io | dashboard_xml | dashboard_layout_xml | action_xml | worksheet_xml | palette_xml | set_xml | field_columns | formula_fields | csv_workbook
     field_refs | dashboard_sizing
     field_lookup
     app | state | xml_helpers | value_keys | xml_order | models_common | twb_writer | datasource_info | sheet_refs | replies | reply_stop | filter_groups | filter_xml | dashboard_fits | dashboard_reference
@@ -40,6 +40,7 @@ forbidden_modules =
     tableau_local_mcp.app
     tableau_local_mcp.extract_values
     tableau_local_mcp.hyper_engine
+
 
 
 

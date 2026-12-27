@@ -7,9 +7,9 @@ from pydantic import BaseModel, ConfigDict, Field
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_xml import _check_color
 from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.palette_xml import _color_field, _palette_encoding
 from tableau_local_mcp.replies import _count, _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
-from tableau_local_mcp.worksheet_xml import _color_field, _palette_encoding
 
 
 class ApplyThemeInput(BaseModel):
