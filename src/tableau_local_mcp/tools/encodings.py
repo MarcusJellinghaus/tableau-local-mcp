@@ -78,6 +78,22 @@ def _find_worksheet(root: etree._Element, name: str) -> etree._Element:
     raise ToolFailure(f"Worksheet '{name}' not found.")
 
 
+def _not_aggregated(column: etree._Element, ref: str) -> str:
+    """Say what a field that isn't an aggregated measure is, for a refusal.
+
+    Returns:
+        'a continuous date', 'an unaggregated measure', 'a dimension', or
+        'not an aggregated measure' when the column's role tells none of these.
+    """
+    if column.get("datatype") in ("date", "datetime") and ref.endswith(":qk]"):
+        return "a continuous date"
+    if column.get("role") == "measure":
+        return "an unaggregated measure"
+    if column.get("role") == "dimension":
+        return "a dimension"
+    return "not an aggregated measure"
+
+
 class AddEncodingInput(BaseModel):
     """Input for placing a field on an encoding shelf of a worksheet."""
 
@@ -161,7 +177,8 @@ async def tableau_add_encoding(params: AddEncodingInput) -> str:
     ref = info["qualified_ref"]
     if tag == "wedge-size" and not _is_aggregated_ref(ref):
         raise ToolFailure(
-            f"Angle needs an aggregated measure; '{params.field_name}' is a dimension."
+            "Angle needs an aggregated measure; "
+            f"'{params.field_name}' is {_not_aggregated(info['column_elem'], ref)}."
         )
 
     pane = _first_pane(table)

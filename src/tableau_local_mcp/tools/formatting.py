@@ -523,10 +523,7 @@ def _drop_worksheet_background(table: etree._Element) -> None:
     for rule in table.findall("style/style-rule[@element='worksheet']"):
         for fmt in rule.findall("format[@attr='background-color']"):
             rule.remove(fmt)
-        if len(rule) == 0:
-            parent = rule.getparent()
-            if parent is not None:
-                parent.remove(rule)
+        _remove_if_empty(rule)
 
 
 @mcp.tool(

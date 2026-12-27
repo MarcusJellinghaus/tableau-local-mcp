@@ -22,6 +22,7 @@ _DS_COLUMNS = (
     "<column caption='Amount (bin)' datatype='integer' name='[Amount (bin)]' role='dimension' type='ordinal'>"
     "<calculation class='bin' formula='[Amount]' size='10'/></column>"
     "<group caption='Top Products' name='[Top Products]'/>"
+    "<column caption='Region: East' datatype='string' name='[Region: East]' role='dimension' type='nominal'/>"
 )
 
 # The sheet's copy of Region says 'string' and the datasource's too; Quantity's copy
@@ -126,6 +127,33 @@ def test_text_on_rows_two_values_span_the_range() -> None:
         _text("y-coord", PRODUCT, "Doohickey", 0),
         _empty("x-coord", 1),
         _text("y-coord", PRODUCT, "Gizmo", 1),
+    )
+
+
+@pytest.mark.parametrize("value", [2023.0, 2023], ids=["float", "int"])
+def test_number_for_a_text_field_is_written_as_its_text(value: float) -> None:
+    """A JSON number reaches the tool as a float; a whole one has no '.0' in the key."""
+    xml, _ = _corners(rows=PRODUCT, rows_position=[value])
+
+    assert xml == _anno(
+        _empty("x-coord", 0),
+        _text("y-coord", PRODUCT, "2023", 0),
+        _empty("x-coord", 1),
+        _text("y-coord", PRODUCT, "2023", 1),
+    )
+
+
+def test_text_field_with_a_colon_in_its_name() -> None:
+    """A colon in the field name is part of the name, not a table calculation."""
+    field = "[ds].[none:Region: East:nk]"
+    assert _shelf_field(_table(rows=field), "rows") == ("text", field)
+
+    xml, _ = _corners(rows=field, rows_position=["North"])
+    assert xml == _anno(
+        _empty("x-coord", 0),
+        _text("y-coord", field, "North", 0),
+        _empty("x-coord", 1),
+        _text("y-coord", field, "North", 1),
     )
 
 
@@ -261,6 +289,7 @@ def test_shelf_field_classifies() -> None:
         ("[ds].[none:Is Big:nk]", "a yes/no dimension"),
         ("[ds].[Latitude (generated)]", "generated latitude or longitude"),
         ("[ds].[pcto:sum:Amount:qk:2]", "a table calculation"),
+        ("[ds].[cum:sum:Amount:qk]", "a table calculation"),
         ("[ds].[none:Amount:qk]", "neither a text field nor an aggregated measure"),
     ],
 )

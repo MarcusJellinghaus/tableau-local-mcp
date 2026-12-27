@@ -281,16 +281,28 @@ def test_angle_writes_one_wedge_size(
     ]
 
 
-@pytest.mark.parametrize("field_name", ["Region", "tdy:Order Date:qk"])
-def test_angle_with_a_dimension_is_refused(
-    write_twb: Callable[[str], Path], run_tool: RunTool, field_name: str
+@pytest.mark.parametrize(
+    ("field_name", "aggregation", "reason"),
+    [
+        ("Region", None, "a dimension"),
+        ("tdy:Order Date:qk", None, "a continuous date"),
+        ("Amount", "none", "an unaggregated measure"),
+    ],
+    ids=["dimension", "continuous_date", "unaggregated_measure"],
+)
+def test_angle_without_an_aggregated_measure_is_refused(
+    write_twb: Callable[[str], Path],
+    run_tool: RunTool,
+    field_name: str,
+    aggregation: str | None,
+    reason: str,
 ) -> None:
-    """A dimension, also a continuous date, can't be an angle; nothing changes."""
+    """Only an aggregated measure can be an angle; the reply says what the field is."""
     path = write_twb(BASE_TWB)
     before = path.read_bytes()
     with pytest.raises(
         ToolFailure,
-        match=rf"^Angle needs an aggregated measure; '{field_name}' is a dimension\.$",
+        match=rf"^Angle needs an aggregated measure; '{field_name}' is {reason}\.$",
     ):
         run_tool(
             tableau_add_encoding,
@@ -299,6 +311,7 @@ def test_angle_with_a_dimension_is_refused(
             worksheet_name="Sheet 2",
             encoding_type="angle",
             field_name=field_name,
+            aggregation=aggregation,
         )
 
     assert path.read_bytes() == before

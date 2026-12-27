@@ -151,6 +151,41 @@ def test_custom_dimension_colors_go_into_the_datasource(
     assert not root.findall(".//worksheet//style-rule/encoding")
 
 
+def test_custom_measure_names_colors_get_a_readable_palette_name(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    """Measure Names has no caption: the palette is named 'Measure Names', not its ref."""
+    path = write_twb(
+        BASE_TWB.replace(
+            "<encodings />",
+            "<encodings><color column='[federated.sales].[:Measure Names]' />"
+            "</encodings>",
+        )
+    )
+    reply = run_tool(
+        tableau_set_color_palette,
+        SetColorPaletteInput,
+        filepath=str(path),
+        worksheet_name="Sheet 2",
+        custom_colors=["#FF0000", "#00FF00"],
+    )
+
+    assert reply == "Set colors on 'Sheet 2', new palette 'Measure Names'."
+    root = _root(path)
+    assert [p.get("name") for p in root.findall("preferences/color-palette")] == [
+        "Measure Names"
+    ]
+    enc = root.find(
+        "datasources/datasource[@name='federated.sales']"
+        "/style/style-rule[@element='mark']/encoding"
+    )
+    assert enc is not None
+    assert (enc.get("field"), enc.get("palette")) == (
+        "[:Measure Names]",
+        "Measure Names",
+    )
+
+
 @pytest.mark.parametrize(
     ("args", "palette"),
     [

@@ -15,6 +15,7 @@ from tableau_local_mcp.formula_text import _split_chain, _unbracket
 from tableau_local_mcp.xml_helpers import (
     _ds_label,
     _field_caption,
+    _named_ds,
     _ref_datasource,
     _table_style_rule,
 )
@@ -166,22 +167,6 @@ def _palette_encoding(
     return enc
 
 
-def _named_ds(root: etree._Element, ds_name: str) -> etree._Element | None:
-    """Return the top-level datasource of that internal name, or None.
-
-    Returns:
-        The ``<datasource>`` element, or None.
-    """
-    return next(
-        (
-            d
-            for d in root.findall("./datasources/datasource")
-            if d.get("name") == ds_name
-        ),
-        None,
-    )
-
-
 def _ds_encoding(root: etree._Element, field: str) -> etree._Element | None:
     """Return the colour encoding of the field in its datasource's mark rule, if any.
 
@@ -208,8 +193,12 @@ def _palette_name(root: etree._Element, field: str) -> str:
     Returns:
         The first candidate that is free or the field's current palette.
     """
-    caption = _field_caption(root, field)
     ds_name, instance = _ref_parts(field)
+    caption = _field_caption(root, field)
+    if caption == field:
+        # Measure Names, or a field the datasource doesn't list: its bare name
+        parts = _unbracket(instance).split(":")
+        caption = ":".join(parts[1:-1]) if len(parts) >= 3 else parts[-1]
     prefix = _unbracket(instance).split(":", 1)[0]
     if prefix in _DATE_PARTS:
         second = f"{caption} ({_DATE_PARTS[prefix]})"

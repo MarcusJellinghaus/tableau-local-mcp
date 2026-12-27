@@ -14,7 +14,7 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp.formula_text import _is_name_chain, _split_chain, _unbracket
 from tableau_local_mcp.value_keys import _value_key
-from tableau_local_mcp.xml_helpers import _AGGREGATIONS, _find_column_in_ds
+from tableau_local_mcp.xml_helpers import _AGGREGATIONS, _find_column_in_ds, _named_ds
 
 Position = list[str | float]
 
@@ -23,22 +23,42 @@ _NEEDED = (
     "a note can be tied only to a shelf that is empty or holds one text field or one "
     "aggregated measure."
 )
+# Last part of a column instance that is a plain field, not a table calculation
+_TYPES = ("nk", "ok", "qk")
 
 
-def _named_ds(root: etree._Element, ds_name: str) -> etree._Element | None:
-    """Return the top-level datasource of that internal name, or None.
+def _instance_parts(instance: str) -> tuple[str, str, str]:
+    """Split a column instance into derivation, field name and type.
+
+    The field name is everything between the first and the last part, so a name
+    with a colon (``none:Region: East:nk``) stays whole.
 
     Returns:
-        The ``<datasource>`` element, or None.
+        ``(derivation, name, type)``; ``("", first part, "")`` for an instance of
+        fewer than three parts, such as a group ``[Product (group)]``.
     """
-    return next(
-        (
-            d
-            for d in root.findall("./datasources/datasource")
-            if d.get("name") == ds_name
-        ),
-        None,
-    )
+    parts = _unbracket(instance).split(":")
+    if len(parts) < 3:
+        return "", parts[0], ""
+    return parts[0], ":".join(parts[1:-1]), parts[-1]
+
+
+def _is_table_calc(derivation: str, name: str, kind: str) -> bool:
+    """Whether instance parts name a table calculation.
+
+    One ends in a level number instead of a type (``pcto:sum:Amount:qk:2``), or
+    wraps an aggregation in a derivation that is no aggregation
+    (``cum:sum:Amount:qk``).
+
+    Returns:
+        True for a table calculation.
+    """
+    if not derivation:
+        return False
+    if kind not in _TYPES:
+        return True
+    wrapped = name.split(":", 1)[0]
+    return derivation not in _AGGREGATIONS | {"none"} and wrapped in _AGGREGATIONS
 
 
 def _shelf_column(
@@ -70,8 +90,7 @@ def _shelf_column(
     if ds is None:
         return None
     if column_name == instance:
-        parts = _unbracket(instance).split(":")
-        name = ":".join(parts[1:-1]) if len(parts) >= 3 else parts[0]
+        name = _instance_parts(instance)[1]
     else:
         name = _unbracket(column_name)
     return _find_column_in_ds(ds, name)
@@ -91,9 +110,7 @@ def _is_set(ds: etree._Element | None, instance: str, prefix: str) -> bool:
     return any(_unbracket(g.get("name", "")) == name for g in ds.findall("group"))
 
 
-def _refusal(
-    instance: str, parts: list[str], col: etree._Element | None, is_set: bool
-) -> str | None:
+def _refusal(instance: str, col: etree._Element | None, is_set: bool) -> str | None:
     """The reason a single field can't hold a note corner, or None when it can.
 
     Returns:
@@ -104,6 +121,7 @@ def _refusal(
     calc = col.find("calculation") if col is not None else None
     calc_class = calc.get("class") if calc is not None else None
     name = _unbracket(col.get("name", "")) if col is not None else _unbracket(instance)
+    derivation, field, kind = _instance_parts(instance)
     reasons = [
         (instance == "[:Measure Names]", "Measure Names"),
         (instance == "[Multiple Values]", "Measure Values"),
@@ -112,9 +130,9 @@ def _refusal(
         (calc_class == "bin", "a bin"),
         (datatype in ("date", "datetime"), "a date"),
         (name.endswith("(generated)"), "generated latitude or longitude"),
-        (len(parts) > 3, "a table calculation"),
+        (_is_table_calc(derivation, field, kind), "a table calculation"),
     ]
-    dimension = parts[0] == "none" and parts[-1] != "qk"
+    dimension = derivation == "none" and kind != "qk"
     reasons += [
         (dimension and datatype in ("integer", "real"), "a number dimension"),
         (dimension and datatype == "boolean", "a yes/no dimension"),
@@ -122,13 +140,11 @@ def _refusal(
     for matched, reason in reasons:
         if matched:
             return reason
-    text = parts[0] == "none" and parts[-1] == "nk" and datatype == "string"
+    text = derivation == "none" and kind == "nk" and datatype == "string"
     measure = (
-        parts[0] in _AGGREGATIONS
-        and parts[-1] == "qk"
-        and datatype in ("integer", "real")
+        derivation in _AGGREGATIONS and kind == "qk" and datatype in ("integer", "real")
     )
-    if len(parts) == 3 and (text or measure):
+    if text or measure:
         return None
     return "neither a text field nor an aggregated measure"
 
@@ -143,8 +159,7 @@ def _field_label(
     """
     if col is not None:
         return col.get("caption") or _unbracket(col.get("name", ""))
-    parts = _unbracket(instance).split(":")
-    name = ":".join(parts[1:-1]) if len(parts) >= 3 else parts[0]
+    name = _instance_parts(instance)[1]
     if ds is not None:
         for group in ds.findall("group"):
             if _unbracket(group.get("name", "")) == name:
@@ -173,11 +188,11 @@ def _shelf_field(table: etree._Element, shelf: str) -> tuple[str, str] | None:
         (_unbracket(split[0]), split[1]) if split is not None else ("", text)
     )
     ds = _named_ds(table.getroottree().getroot(), ds_name)
-    parts = _unbracket(instance).split(":")
+    derivation = _instance_parts(instance)[0]
     col = _shelf_column(table, ds, ds_name, instance)
-    reason = _refusal(instance, parts, col, _is_set(ds, instance, parts[0]))
+    reason = _refusal(instance, col, _is_set(ds, instance, derivation))
     if reason is None:
-        return ("text" if parts[0] == "none" else "measure"), text
+        return ("text" if derivation == "none" else "measure"), text
     if reason in ("Measure Names", "Measure Values"):
         raise ToolFailure(f"{label} has {reason}; {_NEEDED}")
     field = _field_label(ds, instance, col)
@@ -196,6 +211,20 @@ def _field_name(table: etree._Element, ref: str) -> str:
     ds_name, instance = _unbracket(split[0]), split[1]
     ds = _named_ds(table.getroottree().getroot(), ds_name)
     return _field_label(ds, instance, _shelf_column(table, ds, ds_name, instance))
+
+
+def _text_value(value: str | float) -> str:
+    """Write a position value aimed at a text field as the text it stands for.
+
+    A JSON number arrives as a float, so ``2023`` would read ``2023.0``; a whole
+    number is written without the fraction, as the text value shows it.
+
+    Returns:
+        The value as text.
+    """
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    return str(value)
 
 
 def _corner_values(
@@ -224,7 +253,7 @@ def _corner_values(
             raise ToolFailure(
                 f"{label} has '{field}': give {arg} with one or two of its values."
             )
-        keys = [_value_key(str(v), "string") for v in values]
+        keys = [_value_key(_text_value(v), "string") for v in values]
         return kind, ref, (keys[0], keys[-1])
     if not values or len(values) != 2:
         raise ToolFailure(

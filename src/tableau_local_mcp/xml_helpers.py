@@ -74,6 +74,22 @@ def _ds_label(ds: etree._Element) -> str:
     return ds.get("caption", "") or ds.get("name", "")
 
 
+def _named_ds(root: etree._Element, ds_name: str) -> etree._Element | None:
+    """Return the top-level datasource of that internal name, or None.
+
+    Returns:
+        The ``<datasource>`` element, or None.
+    """
+    return next(
+        (
+            d
+            for d in root.findall("./datasources/datasource")
+            if d.get("name") == ds_name
+        ),
+        None,
+    )
+
+
 def _ref_datasource(root: etree._Element, part: str, ref: str) -> etree._Element:
     """Find the datasource the first part of a reference chain names.
 
@@ -435,15 +451,7 @@ def _field_caption(root: etree._Element, ref: str) -> str:
         datasource or field isn't found.
     """
     ds_part, _, col_part = ref.partition("].[")
-    ds_name = ds_part.lstrip("[")
-    ds = next(
-        (
-            d
-            for d in root.findall("./datasources/datasource")
-            if d.get("name") == ds_name
-        ),
-        None,
-    )
+    ds = _named_ds(root, ds_part.lstrip("["))
     parts = col_part.strip("[]").split(":")
     name = ":".join(parts[1:-1]) if len(parts) >= 3 else parts[0]
     if ds is None or not name:
