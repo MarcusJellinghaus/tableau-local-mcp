@@ -414,7 +414,7 @@ def strip_fingerprints(path: str | Path) -> int:
 
 def _save_workbook_to_disk(
     filepath: str, create_backup: bool, given: str
-) -> tuple[bool, str | None]:
+) -> tuple[bool, str | None, int]:
     """Write the cached workbook for `filepath` (a key from `_check_path`) atomically to that file.
 
     `given` is the path as the caller gave it; a source archive that can no longer be
@@ -425,9 +425,14 @@ def _save_workbook_to_disk(
     cached edits; any other failure keeps them, so the save can be repeated. A tree
     unchanged since the read is not written, makes no backup and stays cached.
 
+    The file is written without Tableau's fingerprint. It is removed from a copy, so the
+    cached tree keeps it and a failed save leaves the cache as it was.
+
     Returns:
-        (written, backup path): written is False when the cached tree is unchanged since
-        the read; the backup path is None when nothing was written or `create_backup` is False.
+        (written, backup path, fingerprint entries removed): written is False when the
+        cached tree is unchanged since the read; the backup path is None when nothing was
+        written or `create_backup` is False; the count is 0 when nothing was written or
+        the workbook held no fingerprint.
 
     Raises:
         ToolFailure: No edits in memory, changed on disk, read-only target, failed content
@@ -444,7 +449,7 @@ def _save_workbook_to_disk(
     # After the disk check, so a file changed on disk is reported even without edits;
     # before the read-only check, so saving an unedited read-only file is no error.
     if _tree_hash(tree) == context.disk_state[filepath][1]:
-        return False, None
+        return False, None, 0
     # Checked before the temp file exists: Windows can't delete a read-only temp file
     # (copymode makes it read-only), and on POSIX os.replace would replace a read-only file.
     if not os.access(filepath, os.W_OK):
@@ -452,12 +457,14 @@ def _save_workbook_to_disk(
             f"'{filepath}' is read-only. Nothing was written and the edits are still "
             "in memory; make the file writable and save again."
         )
+    stripped = copy.deepcopy(tree)
+    removed = remove_fingerprints(stripped.getroot())
     tmp: str | None = None
     backup: str | None = None
     try:
         # Read after the disk check, so the line ending comes from the file the stamp
         # describes. A content check failure raises before any temp file exists.
-        tmp = _write_temp(filepath, given, tree)
+        tmp = _write_temp(filepath, given, stripped)
         _check_unchanged(filepath)
         if create_backup:
             backup = _make_backup(filepath)
@@ -481,4 +488,4 @@ def _save_workbook_to_disk(
                 os.remove(tmp)
 
     _forget_workbook(filepath)
-    return True, backup
+    return True, backup, removed

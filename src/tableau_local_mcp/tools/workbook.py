@@ -427,17 +427,18 @@ async def tableau_save_workbook(params: SaveWorkbookInput) -> str:
     Its content is checked against the edited tree before the file is replaced. In a
     .twbx, every entry keeps its order, timestamp, compression and attributes, and the
     archive comment is kept. A save with nothing changed since the read writes nothing
-    and makes no backup.
+    and makes no backup. A save that writes also removes Tableau's device and author
+    fingerprint.
 
     Args:
         params (SaveWorkbookInput): Contains filepath and create_backup flag.
 
     Returns:
         str: One line, with the file name of the backup (it lies next to the
-        workbook), or a "No changes" reply.
+        workbook) and a note when the fingerprint was removed, or a "No changes" reply.
     """
     filepath = _check_path(params.filepath)
-    written, backup_path = _save_workbook_to_disk(
+    written, backup_path, removed = _save_workbook_to_disk(
         filepath, params.create_backup, params.filepath
     )
     if not written:
@@ -445,7 +446,9 @@ async def tableau_save_workbook(params: SaveWorkbookInput) -> str:
             "No changes since the workbook was read: nothing written, no backup made."
         )
     return _reply(
-        "Workbook saved.", f"Backup: {Path(backup_path).name}" if backup_path else ""
+        "Workbook saved.",
+        f"Backup: {Path(backup_path).name}" if backup_path else "",
+        "Tableau's fingerprint was removed." if removed else "",
     )
 
 
