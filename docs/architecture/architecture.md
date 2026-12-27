@@ -296,7 +296,9 @@ import-linter enforces these rules (`.importlinter`).
   9. `os.replace`, and only then the cache entry is dropped.
 
   Steps 5 and 6 are `_write_temp`, which `strip_fingerprints` shares; it keeps its own read-only
-  check and `os.replace`, with no disk check, no `.bak` and no cache.
+  check and `os.replace`, with no `.bak` and no cache. Like the save, it guards against a file
+  changed on disk: it records the file's stamp when it reads the file and refuses to replace the
+  file if that stamp has changed before the write.
 - A save error raises `ToolFailure`. Only a failed disk check discards the edits; every other
   failure keeps them.
 - For a `.twbx` (a ZIP) it rebuilds the archive from the source workbook: every entry is written with
