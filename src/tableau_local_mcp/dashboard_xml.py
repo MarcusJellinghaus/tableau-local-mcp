@@ -132,8 +132,8 @@ def _edge_notes(zones: Iterable[etree._Element]) -> str:
     A zone whose x, y, w or h is missing or not a digit string gets no note.
 
     Returns:
-        One line per zone whose x + w or y + h is above 100000, followed by a blank
-        line; "" when no zone reaches over an edge.
+        One sentence per zone whose x + w or y + h is above 100000, joined with one
+        space; "" when no zone reaches over an edge.
     """
     lines = []
     for zone in zones:
@@ -152,7 +152,7 @@ def _edge_notes(zones: Iterable[etree._Element]) -> str:
                 + " and the ".join(parts)
                 + "."
             )
-    return "\n".join(lines) + "\n\n" if lines else ""
+    return " ".join(lines)
 
 
 def _fixed_dimension(size: etree._Element, dim: str) -> int | None:

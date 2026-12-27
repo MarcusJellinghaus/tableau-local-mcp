@@ -401,7 +401,7 @@ def test_lists_label_and_detail_encodings(
 def test_lists_action_whose_link_names_the_field_percent_encoded(
     action_workbook: Path, run_tool: Callable[..., str]
 ) -> None:
-    added = run_tool(
+    run_tool(
         actions.tableau_add_action,
         actions.AddActionInput,
         filepath=str(action_workbook),
@@ -412,7 +412,6 @@ def test_lists_action_whose_link_names_the_field_percent_encoded(
         target_worksheets=["Sheet 2"],
         field_mappings={"Region": "Order Date"},
     )
-    assert added.startswith("Successfully"), added
 
     reply = _run(run_tool, action_workbook, "Order Date")
 
@@ -424,7 +423,7 @@ def test_lists_group_of_the_field(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     path = write_twb(BASE_TWB)
-    added = run_tool(
+    run_tool(
         groups_bins.tableau_add_group,
         groups_bins.AddGroupInput,
         filepath=str(path),
@@ -432,7 +431,6 @@ def test_lists_group_of_the_field(
         group_name="Areas",
         groups={"North": ["East"]},
     )
-    assert added.startswith("Successfully"), added
 
     reply = _run(run_tool, path, "Region")
 

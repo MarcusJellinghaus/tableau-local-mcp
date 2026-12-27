@@ -37,45 +37,45 @@ def _members(path: Path, caption: str = "S") -> list[str | None]:
 
 
 @pytest.mark.parametrize(
-    ("args", "expected", "lines"),
+    ("args", "expected", "reply_end"),
     [
         (
             {"add_members": ["South"]},
             ['"East"', '"West"', '"South"'],
-            ["- Added: South", "- Members now: 3"],
+            "added South; now 3 members.",
         ),
-        ({"remove_members": ["East"]}, ['"West"'], ["- Removed: East"]),
+        ({"remove_members": ["East"]}, ['"West"'], "removed East; now 1 member."),
         (
             {"add_members": ["South"], "remove_members": ["East"]},
             ['"West"', '"South"'],
-            ["- Added: South", "- Removed: East", "- Members now: 2"],
+            "added South; removed East; now 2 members.",
         ),
         (
             {"new_members": ["West", "North"]},
             ['"West"', '"North"'],
-            ["- Added: North", "- Removed: East", "- Members now: 2"],
+            "added North; removed East; now 2 members.",
         ),
         (
             {"add_members": ["East", "South"]},
             ['"East"', '"West"', '"South"'],
-            ["- Added: South", "- Already in the set: East", "- Members now: 3"],
+            "added South; already held East; now 3 members.",
         ),
         (
             {"add_members": ["South", "South"]},
             ['"East"', '"West"', '"South"'],
-            ["- Added: South", "- Members now: 3"],
+            "added South; now 3 members.",
         ),
         (
             {"add_members": ['"South"']},
             ['"East"', '"West"', '"South"'],
-            ["- Added: South"],
+            "added South; now 3 members.",
         ),
         (
             {"add_members": [" South "]},
             ['"East"', '"West"', '"South"'],
-            ["- Added: South"],
+            "added South; now 3 members.",
         ),
-        ({"remove_members": ['"East"']}, ['"West"'], ["- Removed: East"]),
+        ({"remove_members": ['"East"']}, ['"West"'], "removed East; now 1 member."),
     ],
     ids=[
         "add",
@@ -94,16 +94,13 @@ def test_change_members(
     run_tool: RunTool,
     args: dict[str, Any],
     expected: list[str],
-    lines: list[str],
+    reply_end: str,
 ) -> None:
     path = write_twb(with_sales(EAST_WEST))
 
     reply = modify(run_tool, path, **args)
 
-    assert reply.startswith("Changed set 'S' in 'Sales':\n"), reply
-    for line in lines:
-        assert f"\n{line}\n" in reply, reply
-    assert reply.endswith("**Important:** Call `tableau_save_workbook` to persist.")
+    assert reply == f"Modified set 'S': {reply_end}"
     assert _members(path) == expected
 
 
@@ -116,7 +113,7 @@ def test_nothing_changed_is_not_stored(
 
     reply = modify(run_tool, path, add_members=["East"])
 
-    assert reply == "Set 'S' in 'Sales': nothing changed.\n- Already in the set: East"
+    assert reply == "No change: set 'S' already holds East."
     assert cached(path) is tree
     assert etree.tostring(tree) == before
 
@@ -272,9 +269,8 @@ def test_single_member_becomes_a_union_before_desc(
     )
     path = write_twb(with_sales(set_group("S", single)))
 
-    reply = modify(run_tool, path, add_members=["West"])
+    modify(run_tool, path, add_members=["West"])
 
-    assert "- Added: West" in reply, reply
     group = cached_group(path, "S")
     assert [child.tag for child in group] == ["groupfilter", "desc"]
     union = group[0]
@@ -293,7 +289,7 @@ def test_mixed_set_takes_new_members_and_drops_ranges(
 
     reply = modify(run_tool, path, new_members=["East", "West"])
 
-    assert "- Added: West" in reply, reply
+    assert reply == "Modified set 'S': added West; removed all ranges; now 2 members."
     union = cached_group(path, "S")[0]
     assert union.find("groupfilter[@function='range']") is None
     assert _members(path) == ['"East"', '"West"']
@@ -363,9 +359,8 @@ def test_members_by_datatype(
     group = set_group("S", union_filter(*keys, level=level))
     path = write_twb(with_sales(STORE, group, twb=twb))
 
-    reply = modify(run_tool, path, **args)
+    modify(run_tool, path, **args)
 
-    assert reply.startswith("Changed set 'S'"), reply
     assert _members(path) == expected
 
 
@@ -379,9 +374,8 @@ def test_level_column_wins_over_a_caption_with_its_name(
     group = set_group("S", union_filter("1", level="[Store]"))
     path = write_twb(with_sales(decoy, STORE, group))
 
-    reply = modify(run_tool, path, add_members=["2"])
+    modify(run_tool, path, add_members=["2"])
 
-    assert reply.startswith("Changed set 'S'"), reply
     assert _members(path) == ["1", "2"]
 
 
@@ -393,7 +387,7 @@ def test_members_now_counts_a_duplicated_member_once(
 
     reply = modify(run_tool, path, add_members=["South"])
 
-    assert "\n- Members now: 3\n" in reply, reply
+    assert reply.endswith("; now 3 members."), reply
 
 
 _SET_INSTANCE = (
@@ -429,9 +423,8 @@ def test_set_in_use_keeps_name_position_and_references(
     assert ds is not None
     index = ds.index(group)
 
-    reply = modify(run_tool, path, add_members=["South"], remove_members=["East"])
+    modify(run_tool, path, add_members=["South"], remove_members=["East"])
 
-    assert reply.startswith("Changed set 'S'"), reply
     new_root = cached(path).getroot()
     new_group = cached_group(path, "S")
     new_ds = new_group.getparent()

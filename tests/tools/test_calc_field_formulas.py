@@ -118,18 +118,11 @@ def test_formula_using_a_new_field_gets_its_internal_name(
         datatype="string",
     )
 
-    assert "- **Internal:** `[Calculation_Amount_incl__VAT]`" in first, first
+    assert "([Calculation_Amount_incl__VAT])" in first, first
     assert _formula(path, "Amount incl. VAT") == "[Amount] * 1.19"
     expected = 'IF [Calculation_Amount_incl__VAT] > 1000 THEN "large" ELSE "small" END'
     assert _formula(path, "Large order") == expected
-    assert reply == (
-        "Successfully added calculated field to datasource 'demo':\n\n"
-        "- **Name:** Large order\n"
-        "- **Internal:** `[Calculation_Large_order]`\n"
-        f"- **Formula:** `{expected}`\n"
-        "- **Type:** string\n\n"
-        "**Important:** Call `tableau_save_workbook` to persist this change to disk."
-    )
+    assert reply == "Added calculated field 'Large order' ([Calculation_Large_order])."
     _save(path)
     assert check_workbook(path, SAMPLE) == []
 
@@ -177,7 +170,7 @@ def test_names_that_sanitize_alike_get_different_internal_names(
 
     assert [_column(path, name).get("name") for name in names] == internal
     for reply, name in zip(replies, internal, strict=True):
-        assert f"- **Internal:** `{name}`" in reply, reply
+        assert f"({name})" in reply, reply
     _save(path)
     assert check_workbook(path, SAMPLE) == []
 
@@ -237,7 +230,7 @@ def test_parameter_and_field_of_a_second_datasource(
     sample: Callable[..., Path], run_tool: Run
 ) -> None:
     path = sample((_DEMO, _PARAMETERS + _TARGETS + _DEMO))
-    reply = _add(
+    _add(
         run_tool,
         path,
         "Gap",
@@ -250,7 +243,6 @@ def test_parameter_and_field_of_a_second_datasource(
         " + [federated.targets].[Target]"
     )
     assert _formula(path, "Gap") == expected
-    assert f"- **Formula:** `{expected}`" in reply, reply
 
 
 def test_bare_parameter_name_is_refused(
@@ -272,14 +264,8 @@ def test_datasource_without_physical_fields_writes_unknown_references_with_warni
 
     assert _formula(path, "Twice", "sqlproxy.pub") == "[Calculation_9] * [Sales]"
     assert reply == (
-        "Successfully added calculated field to datasource 'Published':\n\n"
-        "- **Name:** Twice\n"
-        "- **Internal:** `[Calculation_Twice]`\n"
-        "- **Formula:** `[Calculation_9] * [Sales]`\n"
-        "- **Type:** real\n"
-        "- **Warning:** Not checked, because their datasource lists no fields: "
-        "[Sales]. They are written as given.\n\n"
-        "**Important:** Call `tableau_save_workbook` to persist this change to disk."
+        "Added calculated field 'Twice' ([Calculation_Twice]). Warning: Not checked, "
+        "because their datasource lists no fields: [Sales]. They are written as given."
     )
 
 

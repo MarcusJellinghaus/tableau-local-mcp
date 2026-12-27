@@ -16,10 +16,12 @@ from tableau_local_mcp.field_refs import (
     _resolve_sheet_field,
 )
 from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.replies import _mark_note, _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import (
     _TABLE_ORDER,
     _add_dependencies,
+    _datasource_note,
     _first_pane,
     _is_hidden,
     _mark_class,
@@ -152,7 +154,9 @@ async def tableau_modify_worksheet(params: ModifyWorksheetInput) -> str:
     """Change a worksheet's mark type, title or shelves.
 
     Returns:
-        Markdown result.
+        One line naming the worksheet, with notes on a mark class written under
+        another name, a hidden sheet no dashboard shows, and the datasource the fields
+        were added from when the tool picked it among several.
 
     Raises:
         ToolFailure: If a field is not found, no change is given, or hiding the sheet
@@ -168,34 +172,35 @@ async def tableau_modify_worksheet(params: ModifyWorksheetInput) -> str:
     if params.hidden and not _other_visible_tab(root, name):
         raise ToolFailure(f"Hiding '{name}' would leave no visible sheet or dashboard.")
 
-    changes = []
+    changed = False
+    notes: list[str] = []
 
     # 1. Change mark type
     if params.mark_type:
         mark_class = _mark_class(params.mark_type)
         _set_mark_class(table, mark_class)
-        changes.append(f"Mark type → {mark_class}")
+        changed = True
+        notes.append(_mark_note(params.mark_type, mark_class))
 
     # 2. Change title
     if params.title is not None:
         if params.title == "":
             _remove_layout_title(ws)
-            changes.append("Title cleared")
         else:
             _set_layout_title(ws, params.title)
             # A title hidden by tableau_set_worksheet_title shows again
             _show_title(root, params.worksheet_name)
-            changes.append(f"Title → '{params.title}'")
+        changed = True
 
     # 3. Handle Rows/Cols modifications
     if params.add_rows or params.add_cols or params.clear_rows or params.clear_cols:
         ds, _ = _find_ws_datasource(root, ws, params.datasource_name)
 
         # Resolve every field before touching a shelf
-        shelves: list[tuple[str, str, bool, list[str], list[dict[str, Any]]]] = []
-        for tag, label, clear, fields in (
-            ("rows", "Rows", params.clear_rows, params.add_rows or []),
-            ("cols", "Columns", params.clear_cols, params.add_cols or []),
+        shelves: list[tuple[str, bool, list[dict[str, Any]]]] = []
+        for tag, clear, fields in (
+            ("rows", params.clear_rows, params.add_rows or []),
+            ("cols", params.clear_cols, params.add_cols or []),
         ):
             infos = []
             for f in fields:
@@ -203,14 +208,14 @@ async def tableau_modify_worksheet(params: ModifyWorksheetInput) -> str:
                 if info is None:
                     raise ToolFailure(f"Field '{f}' not found in datasource.")
                 infos.append(info)
-            shelves.append((tag, label, clear, fields, infos))
+            shelves.append((tag, clear, infos))
 
         added: list[dict[str, Any]] = []
-        for tag, label, clear, fields, infos in shelves:
+        for tag, clear, infos in shelves:
             shelf_el = table.find(tag)
             if clear and shelf_el is not None:
                 shelf_el.text = None
-                changes.append(f"{label} cleared")
+                changed = True
             if not infos:
                 continue
             if shelf_el is None:
@@ -220,13 +225,15 @@ async def tableau_modify_worksheet(params: ModifyWorksheetInput) -> str:
             # A nested shelf (a / b) becomes ((a / b) / c)
             shelf_el.text = _build_shelf([current, *refs] if current else refs)
             added.extend(infos)
-            changes.append(f"Added to {label}: {', '.join(fields)}")
+            changed = True
 
         if added:
             view = table.find("view")
             if view is None:
                 view = _insert_in_order(table, "view", _TABLE_ORDER)
             _add_dependencies(view, ds, added)
+            # Only a call that adds fields used the datasource it picked
+            notes.append(_datasource_note(root, params.datasource_name, ds))
 
     # 4. Show or hide the sheet's tab; a new window gets the requested state
     if params.hidden is not None:
@@ -235,25 +242,18 @@ async def tableau_modify_worksheet(params: ModifyWorksheetInput) -> str:
             win.set("hidden", "true")
         else:
             win.attrib.pop("hidden", "")
-        changes.append("Hidden" if params.hidden else "Shown")
+        changed = True
         if params.hidden and not _on_a_dashboard(root, name):
-            changes.append(
-                "Note: no dashboard shows this sheet, so it is visible nowhere"
-            )
+            notes.append("No dashboard shows this sheet, so it is visible nowhere.")
 
-    if not changes:
+    if not changed:
         raise ToolFailure(
             "No changes specified. Provide mark_type, title, add_rows, add_cols,"
             " clear_rows, clear_cols, or hidden."
         )
 
     _store_workbook(params.filepath, tree)
-
-    return (
-        f"✅ Modified worksheet **{params.worksheet_name}**\n\n"
-        f"**Changes:**\n" + "\n".join(f"- {c}" for c in changes) + "\n\n"
-        "**Important:** Call `tableau_save_workbook` to persist this change."
-    )
+    return _reply(f"Modified worksheet '{name}'.", *notes)
 
 
 class ReorderShelvesInput(BaseModel):
@@ -314,7 +314,7 @@ async def tableau_reorder_shelves(params: ReorderShelvesInput) -> str:
     """Replace the fields on a worksheet's Rows and Columns shelves.
 
     Returns:
-        Markdown result.
+        One line naming the worksheet.
 
     Raises:
         ToolFailure: If a field is not found or neither shelf is given; the message
@@ -329,13 +329,10 @@ async def tableau_reorder_shelves(params: ReorderShelvesInput) -> str:
 
     # Resolve every field before touching the tree, so an unknown field
     # fails the call without changing either shelf.
-    shelves: list[tuple[str, str, list[str], list[str]]] = []
+    shelves: list[tuple[str, list[str]]] = []
     # Datasource name -> (datasource, infos of its fields), for the dependencies
     used: dict[str, tuple[etree._Element, list[dict[str, Any]]]] = {}
-    for tag, label, fields in (
-        ("rows", "Rows", params.rows),
-        ("cols", "Cols", params.cols),
-    ):
+    for tag, fields in (("rows", params.rows), ("cols", params.cols)):
         if fields is None:
             continue
         refs = []
@@ -346,18 +343,16 @@ async def tableau_reorder_shelves(params: ReorderShelvesInput) -> str:
             ref, info, ref_ds = resolved
             refs.append(ref)
             used.setdefault(ref_ds.get("name", ""), (ref_ds, []))[1].append(info)
-        shelves.append((tag, label, fields, refs))
+        shelves.append((tag, refs))
 
     if not shelves:
         raise ToolFailure("No changes specified. Provide rows or cols.")
 
-    changes = []
-    for tag, label, fields, refs in shelves:
+    for tag, refs in shelves:
         shelf_el = table.find(tag)
         if shelf_el is None:
             shelf_el = _insert_in_order(table, tag, _TABLE_ORDER)
         shelf_el.text = _build_shelf(refs) or None
-        changes.append(f"{label} → {' / '.join(fields)}")
 
     if used:
         view = table.find("view")
@@ -367,12 +362,7 @@ async def tableau_reorder_shelves(params: ReorderShelvesInput) -> str:
             _add_dependencies(view, ref_ds, infos)
 
     _store_workbook(params.filepath, tree)
-    return (
-        f"✅ Reordered shelves on **{params.worksheet_name}**\n\n"
-        + "\n".join(f"- {c}" for c in changes)
-        + "\n\n"
-        "**Important:** Call `tableau_save_workbook` to persist."
-    )
+    return _reply(f"Reordered shelves of '{params.worksheet_name}'.")
 
 
 class SwapRowsColsInput(BaseModel):
@@ -390,7 +380,7 @@ async def tableau_swap_rows_cols(params: SwapRowsColsInput) -> str:
     """Swap a worksheet's Rows and Columns shelves.
 
     Returns:
-        Markdown result.
+        One line naming the worksheet.
     """
     tree = _parse_workbook_for_edit(params.filepath)
     root = tree.getroot()
@@ -412,10 +402,7 @@ async def tableau_swap_rows_cols(params: SwapRowsColsInput) -> str:
     cols_el.text = rows_text
 
     _store_workbook(params.filepath, tree)
-    return (
-        f"✅ Swapped Rows ↔ Columns on **{params.worksheet_name}**\n\n"
-        f"**Important:** Call `tableau_save_workbook` to persist."
-    )
+    return _reply(f"Swapped rows and columns of '{params.worksheet_name}'.")
 
 
 class SetMarkTypeInput(BaseModel):
@@ -437,7 +424,8 @@ async def tableau_set_mark_type(params: SetMarkTypeInput) -> str:
     """Set the mark type of every pane in a worksheet.
 
     Returns:
-        Markdown result.
+        One line naming the worksheet, with a note when the mark class is written
+        under another name.
     """
     tree = _parse_workbook_for_edit(params.filepath)
     root = tree.getroot()
@@ -448,7 +436,7 @@ async def tableau_set_mark_type(params: SetMarkTypeInput) -> str:
     _set_mark_class(table, mt)
 
     _store_workbook(params.filepath, tree)
-    return (
-        f"✅ Set mark type on **{params.worksheet_name}** → **{mt}**\n\n"
-        f"**Important:** Call `tableau_save_workbook` to persist."
+    return _reply(
+        f"Set mark type of '{params.worksheet_name}'.",
+        _mark_note(params.mark_type, mt),
     )

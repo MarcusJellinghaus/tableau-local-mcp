@@ -64,7 +64,7 @@ def _sheet_zones(path: Path, dashboard: str, sheet: str) -> list[etree._Element]
 
 
 def _hide(path: Path, run_tool: RunTool, sheet: str = "Sheet 1") -> None:
-    reply = run_tool(
+    run_tool(
         tableau_set_worksheet_title,
         SetWorksheetTitleInput,
         filepath=str(path),
@@ -72,7 +72,6 @@ def _hide(path: Path, run_tool: RunTool, sheet: str = "Sheet 1") -> None:
         title_text="",
         hide_title=True,
     )
-    assert reply.startswith("✅"), reply
 
 
 def _place(
@@ -82,7 +81,7 @@ def _place(
     dashboard: str = "New",
     layout: str = "vertical",
 ) -> None:
-    reply = run_tool(
+    run_tool(
         tableau_create_dashboard,
         CreateDashboardInput,
         filepath=str(path),
@@ -90,7 +89,6 @@ def _place(
         layout=layout,
         worksheets=[{"worksheet_name": sheet}],
     )
-    assert reply.startswith("✅"), reply
 
 
 @pytest.mark.parametrize("layout", ["vertical", "horizontal", "custom"])
@@ -132,8 +130,7 @@ def test_modify_dashboard_hides_the_title_of_the_new_zone_only(
         dashboard_name="D",
         add_worksheet="Sheet 1",
     )
-    assert reply.startswith("✅"), reply
-    new_id = reply.split("(zone ")[1].split(")")[0]
+    new_id = reply.split("Added zone ")[1].split(".")[0]
     new = next(z for z in _zones(path, "D") if z.get("id") == new_id)
     assert new.get("show-title") == "false"
     assert existing.get("show-title") is None
@@ -144,7 +141,7 @@ def test_layout_tree_hides_the_sheet_zone_not_the_filter_card(
     dashboard_workbook: Path, run_tool: RunTool, schema_errors: SchemaErrors
 ) -> None:
     path = dashboard_workbook
-    reply = run_tool(
+    run_tool(
         tableau_add_worksheet_filter,
         AddWorksheetFilterInput,
         filepath=str(path),
@@ -153,10 +150,9 @@ def test_layout_tree_hides_the_sheet_zone_not_the_filter_card(
         filter_type="categorical",
         mode="all",
     )
-    assert reply.startswith("✅"), reply
     _hide(path, run_tool)
 
-    reply = run_tool(
+    run_tool(
         tableau_build_layout_tree,
         BuildLayoutTreeInput,
         filepath=str(path),
@@ -169,7 +165,6 @@ def test_layout_tree_hides_the_sheet_zone_not_the_filter_card(
             ],
         },
     )
-    assert reply.startswith("Successfully"), reply
     [sheet] = _sheet_zones(path, "D", "Sheet 1")
     [card] = [z for z in _zones(path, "D") if z.get("type-v2") == "filter"]
     assert sheet.get("show-title") == "false"
@@ -198,7 +193,7 @@ def test_a_sheet_name_with_an_apostrophe_is_placed_hidden(
     sheet_workbook: Callable[..., Path], run_tool: RunTool
 ) -> None:
     path = sheet_workbook(["Amount"], ["Region"])
-    reply = run_tool(
+    run_tool(
         tableau_create_worksheet,
         CreateWorksheetInput,
         filepath=str(path),
@@ -206,7 +201,6 @@ def test_a_sheet_name_with_an_apostrophe_is_placed_hidden(
         rows=["Amount"],
         cols=["Region"],
     )
-    assert "Created worksheet" in reply, reply
     _hide(path, run_tool, sheet="Bob's")
     _place(path, run_tool, sheet="Bob's")
     [zone] = _sheet_zones(path, "New", "Bob's")
@@ -229,7 +223,7 @@ def test_a_window_without_cards_does_not_count_as_hidden(
     [zone] = _sheet_zones(path, "First", "Sheet 1")
     assert zone.get("show-title") is None
 
-    reply = run_tool(
+    run_tool(
         tableau_set_worksheet_title,
         SetWorksheetTitleInput,
         filepath=str(path),
@@ -237,7 +231,6 @@ def test_a_window_without_cards_does_not_count_as_hidden(
         title_text="Back",
         hide_title=False,
     )
-    assert reply.startswith("✅"), reply
     _place(path, run_tool, dashboard="Second")
     [zone] = _sheet_zones(path, "Second", "Sheet 1")
     assert zone.get("show-title") is None
@@ -264,9 +257,8 @@ def test_hiding_with_a_window_without_cards_notes_the_limit(
         worksheet_name="Sheet 1",
         hide_title=True,
     )
-    assert reply.startswith("✅ Hidden title on **Sheet 1**"), reply
     assert (
-        "Note: the sheet's window has no cards, so the hidden title is not recorded"
+        "The sheet's window has no cards, so the hidden title is not recorded"
         " there; placing this sheet on a dashboard later shows its title again."
     ) in reply
     [zone] = _sheet_zones(path, "First", "Sheet 1")
@@ -277,8 +269,7 @@ def test_hiding_with_a_window_with_cards_has_no_note(
     old_title: Path, run_tool: RunTool
 ) -> None:
     reply = _set_title(old_title, run_tool, hide_title=True)
-    assert reply.startswith("✅"), reply
-    assert "Note:" not in reply
+    assert "cards" not in reply
 
 
 def _set_title(path: Path, run_tool: RunTool, **fields: object) -> str:
@@ -315,8 +306,7 @@ def _snapshot(path: Path) -> bytes:
 @pytest.fixture
 def old_title(dashboard_workbook: Path, run_tool: RunTool) -> Path:
     """dashboard_workbook with title "Old" on Sheet 1."""
-    reply = _set_title(dashboard_workbook, run_tool, title_text="Old")
-    assert reply.startswith("✅"), reply
+    _set_title(dashboard_workbook, run_tool, title_text="Old")
     return dashboard_workbook
 
 
@@ -327,10 +317,7 @@ def test_set_title_writes_and_hides_together(
     reply = _set_title(
         path, run_tool, title_text="New", font_size="14", hide_title=True
     )
-    assert reply.startswith(
-        '✅ Set title on **Sheet 1**: "New", hidden in the worksheet and on dashboards'
-    ), reply
-    assert "tableau_save_workbook" in reply
+    assert reply == "Set and hid title of 'Sheet 1'."
     runs = _runs(path)
     assert [r.text for r in runs] == ["New"]
     assert runs[0].get("fontsize") == "14"
@@ -349,8 +336,7 @@ def test_hide_title_keeps_the_text(
     if text is not None:
         fields["title_text"] = text
     reply = _set_title(path, run_tool, **fields)
-    assert reply.startswith("✅ Hidden title on **Sheet 1**; its text is kept"), reply
-    assert "tableau_save_workbook" in reply
+    assert reply == "Hid title of 'Sheet 1'. Its text is kept."
     assert [r.text for r in _runs(path)] == ["Old"]
     assert not _has_title_card(path)
     [zone] = _sheet_zones(path, "D", "Sheet 1")
@@ -361,8 +347,7 @@ def test_show_title_with_a_text_writes_it(old_title: Path, run_tool: RunTool) ->
     path = old_title
     _hide(path, run_tool)
     reply = _set_title(path, run_tool, title_text="New", hide_title=False)
-    assert reply.startswith('✅ Set title on **Sheet 1**: "New"'), reply
-    assert "hidden" not in reply.splitlines()[0]
+    assert reply == "Set title of 'Sheet 1'."
     assert [r.text for r in _runs(path)] == ["New"]
     assert _has_title_card(path)
     [zone] = _sheet_zones(path, "D", "Sheet 1")
@@ -379,8 +364,7 @@ def test_show_title_keeps_the_text(
     if text is not None:
         fields["title_text"] = text
     reply = _set_title(path, run_tool, **fields)
-    assert reply.startswith("✅ Shown title on **Sheet 1**; its text is kept"), reply
-    assert "tableau_save_workbook" in reply
+    assert reply == "Showed title of 'Sheet 1'. Its text is kept."
     assert [r.text for r in _runs(path)] == ["Old"]
     assert _has_title_card(path)
     [zone] = _sheet_zones(path, "D", "Sheet 1")
@@ -402,8 +386,7 @@ def test_empty_title_text_alone_writes_an_empty_title(
     old_title: Path, run_tool: RunTool
 ) -> None:
     path = old_title
-    reply = _set_title(path, run_tool, title_text="")
-    assert reply.startswith("✅ Set title on **Sheet 1**"), reply
+    _set_title(path, run_tool, title_text="")
     assert _runs(path) == []
     assert _has_title_card(path)
 
@@ -455,17 +438,16 @@ def test_show_title_clears_show_title_zero(
     path = dashboard_workbook
     [zone] = _sheet_zones(path, "D", "Sheet 1")
     zone.set("show-title", "0")
-    reply = _set_title(path, run_tool, hide_title=False)
-    assert reply.startswith("✅"), reply
+    _set_title(path, run_tool, hide_title=False)
     [zone] = _sheet_zones(path, "D", "Sheet 1")
     assert zone.get("show-title") is None
 
 
-_TITLE_NOTE = "Title saved, but not shown (show_title=false)."
+_TITLE_NOTE = "Title set, but not shown (show_title=false)."
 
 
 def _create(path: Path, run_tool: RunTool, **fields: object) -> str:
-    reply = run_tool(
+    return run_tool(
         tableau_create_dashboard,
         CreateDashboardInput,
         filepath=str(path),
@@ -473,8 +455,6 @@ def _create(path: Path, run_tool: RunTool, **fields: object) -> str:
         worksheets=[{"worksheet_name": "Sheet 1"}],
         **fields,
     )
-    assert reply.startswith("✅ Created dashboard **New**"), reply
-    return reply
 
 
 def _dashboard(path: Path, name: str = "New") -> etree._Element:
@@ -555,8 +535,7 @@ def test_text_object_writes_its_formatted_text(
     dashboard_workbook: Path, run_tool: RunTool, schema_errors: SchemaErrors
 ) -> None:
     path = dashboard_workbook
-    reply = _add_object(path, run_tool, object_type="text", text_content="<b>Hi</b>")
-    assert reply.startswith("✅ Added **text** object"), reply
+    _add_object(path, run_tool, object_type="text", text_content="<b>Hi</b>")
     [zone] = [z for z in _zones(path, "D") if z.get("type-v2") == "text"]
     runs = zone.findall("formatted-text/run")
     assert [(r.text, r.get("bold")) for r in runs] == [("Hi", "true")]
@@ -592,8 +571,7 @@ def test_blank_object_with_empty_text_content_is_added(
 ) -> None:
     path = dashboard_workbook
     reply = _add_object(path, run_tool, object_type="blank", text_content="")
-    assert reply.startswith("✅ Added **blank** object"), reply
-    new_id = reply.split("**Zone ID:** ")[1].split("\n")[0]
+    new_id = reply.split("Added blank zone ")[1].split(" ")[0]
     [zone] = [z for z in _zones(path, "D") if z.get("id") == new_id]
     assert zone.get("type-v2") == "empty"
     assert zone.find("formatted-text") is None

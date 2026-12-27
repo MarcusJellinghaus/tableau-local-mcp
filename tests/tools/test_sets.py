@@ -171,7 +171,7 @@ def test_members_with_unset_top_n_inputs_write_a_manual_set(
 ) -> None:
     path = write_twb(BASE_TWB)
 
-    reply = run_tool(
+    run_tool(
         sets.tableau_add_set,
         sets.AddSetInput,
         filepath=str(path),
@@ -179,7 +179,6 @@ def test_members_with_unset_top_n_inputs_write_a_manual_set(
         **extra,
     )
 
-    assert reply.startswith("Successfully added set"), reply
     root = state.context.workbooks[_check_path(str(path))].getroot()
     members = root.findall(
         ".//group[@caption='S']/groupfilter[@function='union']"
@@ -192,14 +191,13 @@ def test_list_sets_shows_field_and_ranking_of_top_n(
     write_twb: Callable[[str], Path], run_tool: RunTool
 ) -> None:
     path = write_twb(BASE_TWB)
-    reply = run_tool(
+    run_tool(
         sets.tableau_add_set,
         sets.AddSetInput,
         filepath=str(path),
         top_by_field="amount",
         **_TOP_5,
     )
-    assert reply.startswith("Successfully added set"), reply
 
     listing = run_tool(
         sets.tableau_list_sets,
@@ -231,7 +229,7 @@ def test_add_set_writes_members_by_datatype_once(
 ) -> None:
     path = write_twb(with_sales(STORE))
 
-    reply = run_tool(
+    run_tool(
         sets.tableau_add_set,
         sets.AddSetInput,
         filepath=str(path),
@@ -241,7 +239,6 @@ def test_add_set_writes_members_by_datatype_once(
     )
 
     assert _members_of(path, "S") == expected
-    assert f"Members: {', '.join(dict.fromkeys(members))}**" in reply, reply
 
 
 @pytest.mark.parametrize(

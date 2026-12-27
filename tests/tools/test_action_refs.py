@@ -95,8 +95,7 @@ def _add(path: Path, **kwargs: Any) -> None:
         "target_worksheets": ["Sheet 2"],
         **kwargs,
     }
-    reply = asyncio.run(tableau_add_action(AddActionInput.model_validate(fields)))
-    assert reply.startswith("Successfully"), reply
+    asyncio.run(tableau_add_action(AddActionInput.model_validate(fields)))
 
 
 def _rename(path: Path, old: str, new: str) -> str:

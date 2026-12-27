@@ -228,7 +228,7 @@ def test_file_removed_with_unsaved_edits(twb_path: Path) -> None:
 def test_change_reaches_disk_only_on_save(twb_path: Path) -> None:
     original = twb_path.read_bytes()
 
-    assert "Successfully added" in _add_double(twb_path)
+    _add_double(twb_path)
     assert twb_path.read_bytes() == original
 
     _save(twb_path)

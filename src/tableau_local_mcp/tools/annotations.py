@@ -13,6 +13,7 @@ from tableau_local_mcp.dashboard_xml import (
 )
 from tableau_local_mcp.field_refs import _resolve_sheet_field
 from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.replies import _count, _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import _TABLE_ORDER
 from tableau_local_mcp.xml_helpers import (
@@ -95,7 +96,8 @@ async def tableau_add_reference_line(params: AddReferenceLineInput) -> str:
     """Add a reference line to a worksheet.
 
     Returns:
-        Markdown confirmation.
+        One-line confirmation with the new line's id, which
+        tableau_remove_reference_line takes.
 
     Raises:
         ToolFailure: If the worksheet, field or pane is missing or an option is
@@ -209,15 +211,7 @@ async def tableau_add_reference_line(params: AddReferenceLineInput) -> str:
             etree.SubElement(rule, "format", attr=attr, id=ref_id, value=colour)
 
     _store_workbook(params.filepath, tree)
-
-    return (
-        f"✅ Added reference line to **{params.worksheet_name}**\n\n"
-        f"**Axis:** {params.axis_field}\n"
-        f"**Formula:** {params.formula}\n"
-        f"**Scope:** {params.scope}\n"
-        f"**ID:** {ref_id}\n\n"
-        f"**Important:** Call `tableau_save_workbook` to persist this change."
-    )
+    return _reply(f"Added {ref_id} on '{params.worksheet_name}'.")
 
 
 class RemoveReferenceLineInput(BaseModel):
@@ -239,7 +233,7 @@ async def tableau_remove_reference_line(params: RemoveReferenceLineInput) -> str
     """Remove reference lines from a worksheet.
 
     Returns:
-        Markdown confirmation.
+        One-line confirmation with the number of lines removed.
 
     Raises:
         ToolFailure: If the worksheet is missing or no reference line matches; the
@@ -279,9 +273,8 @@ async def tableau_remove_reference_line(params: RemoveReferenceLineInput) -> str
                 rule.remove(fmt)
 
     _store_workbook(params.filepath, tree)
-    return (
-        f"✅ Removed {removed} reference line(s) from **{params.worksheet_name}**\n\n"
-        f"**Important:** Call `tableau_save_workbook` to persist this change."
+    return _reply(
+        f"Removed {_count(removed, 'reference line')} from '{params.worksheet_name}'."
     )
 
 
@@ -317,7 +310,7 @@ async def tableau_add_annotation(params: AddAnnotationInput) -> str:
     Point and mark annotations need a target mark, which this tool can't set.
 
     Returns:
-        Markdown confirmation.
+        One-line confirmation naming the worksheet.
 
     Raises:
         ToolFailure: If the type or font is invalid or the worksheet or its table is
@@ -363,10 +356,7 @@ async def tableau_add_annotation(params: AddAnnotationInput) -> str:
     )
 
     _store_workbook(params.filepath, tree)
-    return (
-        f'✅ Added **{params.annotation_type}** annotation on **{params.worksheet_name}**: "{params.text}"\n\n'
-        f"**Important:** Call `tableau_save_workbook` to persist."
-    )
+    return _reply(f"Added annotation on '{params.worksheet_name}'.")
 
 
 class RemoveAnnotationInput(BaseModel):
@@ -387,7 +377,7 @@ async def tableau_remove_annotation(params: RemoveAnnotationInput) -> str:
     """Remove annotations from a worksheet.
 
     Returns:
-        Markdown confirmation.
+        One-line confirmation with the number of annotations removed.
 
     Raises:
         ToolFailure: If the worksheet is missing or no annotation matches; the
@@ -425,9 +415,8 @@ async def tableau_remove_annotation(params: RemoveAnnotationInput) -> str:
         raise ToolFailure("No matching annotations found.")
 
     _store_workbook(params.filepath, tree)
-    return (
-        f"✅ Removed {removed} annotation(s) from **{params.worksheet_name}**\n\n"
-        f"**Important:** Call `tableau_save_workbook` to persist."
+    return _reply(
+        f"Removed {_count(removed, 'annotation')} from '{params.worksheet_name}'."
     )
 
 
@@ -462,8 +451,8 @@ async def tableau_add_totals(params: AddTotalsInput) -> str:
     shelf is created at its place in the table only to set a total.
 
     Returns:
-        Markdown summary of the row and column totals, or a note that there were no
-        totals to remove.
+        One line with the resulting state of the row and the column totals, or
+        "No change: ..." when there were no totals to remove.
 
     Raises:
         ToolFailure: If the worksheet or its table is missing; the message says why.
@@ -497,12 +486,15 @@ async def tableau_add_totals(params: AddTotalsInput) -> str:
             removed = True
 
     if not (params.row_totals or params.col_totals or removed):
-        return f"No grand totals to remove on '{params.worksheet_name}'."
+        return _reply(f"No change: '{params.worksheet_name}' has no grand totals.")
 
     _store_workbook(params.filepath, tree)
-    return (
-        f"Successfully added Grand Totals to '{params.worksheet_name}'.\n\n"
-        f"- **Rows:** {params.row_totals}\n"
-        f"- **Cols:** {params.col_totals}\n\n"
-        f"**Important:** Call `tableau_save_workbook` to persist."
+    return _reply(
+        f"Grand totals on '{params.worksheet_name}': "
+        f"rows {_on_off(params.row_totals)}, columns {_on_off(params.col_totals)}."
     )
+
+
+def _on_off(on: bool) -> str:
+    """Return "on" or "off" for a total's state."""
+    return "on" if on else "off"

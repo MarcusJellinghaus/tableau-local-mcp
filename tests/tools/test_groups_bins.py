@@ -100,7 +100,7 @@ def test_group_writes_no_group_element(
 ) -> None:
     path = write_twb(BASE_TWB)
 
-    reply = run_tool(
+    run_tool(
         groups_bins.tableau_add_group,
         groups_bins.AddGroupInput,
         filepath=str(path),
@@ -108,7 +108,6 @@ def test_group_writes_no_group_element(
         **_GROUP,
     )
 
-    assert "- **Field:** Region" in reply, reply
     root = state.context.workbooks[_check_path(str(path))].getroot()
     assert root.xpath("//datasource/group") == []
     values = root.xpath("//column[@caption='G']/calculation/bin/value/text()")

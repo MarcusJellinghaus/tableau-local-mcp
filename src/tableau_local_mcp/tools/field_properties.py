@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.field_columns import _editable_column
 from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.replies import _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.xml_helpers import _dimension_type, _find_datasource
 
@@ -48,7 +49,7 @@ async def tableau_hide_field(params: HideFieldInput) -> str:
     """Hide or unhide a field in the data pane.
 
     Returns:
-        Markdown confirmation.
+        One line naming the field hidden or unhidden.
     """
     tree = _parse_workbook_for_edit(params.filepath)
     col = _target_column(tree, params.datasource_name, params.field_name)
@@ -59,12 +60,9 @@ async def tableau_hide_field(params: HideFieldInput) -> str:
         if "hidden" in col.attrib:
             del col.attrib["hidden"]
 
-    action = "Hidden" if params.hidden else "Unhidden"
+    action = "Hid" if params.hidden else "Unhid"
     _store_workbook(params.filepath, tree)
-    return (
-        f"✅ {action} field **{params.field_name}**\n\n"
-        f"**Important:** Call `tableau_save_workbook` to persist."
-    )
+    return _reply(f"{action} field '{params.field_name}'.")
 
 
 class SetFieldDescriptionInput(BaseModel):
@@ -86,7 +84,7 @@ async def tableau_set_field_description(params: SetFieldDescriptionInput) -> str
     """Set a field's description.
 
     Returns:
-        Markdown confirmation.
+        One line naming the field.
     """
     tree = _parse_workbook_for_edit(params.filepath)
     col = _target_column(tree, params.datasource_name, params.field_name)
@@ -104,10 +102,7 @@ async def tableau_set_field_description(params: SetFieldDescriptionInput) -> str
     run.text = params.description
 
     _store_workbook(params.filepath, tree)
-    return (
-        f'✅ Set description on **{params.field_name}**: "{params.description}"\n\n'
-        f"**Important:** Call `tableau_save_workbook` to persist."
-    )
+    return _reply(f"Set description of '{params.field_name}'.")
 
 
 class SetDefaultAggregationInput(BaseModel):
@@ -132,7 +127,7 @@ async def tableau_set_default_aggregation(params: SetDefaultAggregationInput) ->
     """Set a field's default aggregation.
 
     Returns:
-        Markdown confirmation.
+        One line naming the field.
 
     Raises:
         ToolFailure: If the aggregation is unknown; the message says why.
@@ -158,10 +153,7 @@ async def tableau_set_default_aggregation(params: SetDefaultAggregationInput) ->
     col.set("aggregation", agg_val)
 
     _store_workbook(params.filepath, tree)
-    return (
-        f"✅ Set default aggregation on **{params.field_name}** → **{agg_val}**\n\n"
-        f"**Important:** Call `tableau_save_workbook` to persist."
-    )
+    return _reply(f"Set default aggregation of '{params.field_name}'.")
 
 
 class ConvertFieldRoleInput(BaseModel):
@@ -183,7 +175,7 @@ async def tableau_convert_field_role(params: ConvertFieldRoleInput) -> str:
     """Convert a field to a dimension or measure.
 
     Returns:
-        Markdown confirmation.
+        One line naming the field with its old and new role.
 
     Raises:
         ToolFailure: If the role is neither dimension nor measure; the message says
@@ -207,10 +199,7 @@ async def tableau_convert_field_role(params: ConvertFieldRoleInput) -> str:
     )
 
     _store_workbook(params.filepath, tree)
-    return (
-        f"✅ Converted **{params.field_name}**: {old_role} → **{new_role}**\n\n"
-        f"**Important:** Call `tableau_save_workbook` to persist."
-    )
+    return _reply(f"Converted '{params.field_name}': {old_role} → {new_role}.")
 
 
 class SetGeoRoleInput(BaseModel):
@@ -238,7 +227,7 @@ async def tableau_set_geo_role(params: SetGeoRoleInput) -> str:
     """Set or remove a field's geographic role.
 
     Returns:
-        Markdown confirmation.
+        One line naming the field whose geographic role was set or removed.
 
     Raises:
         ToolFailure: If the geographic role is unknown; the message says why.
@@ -263,10 +252,7 @@ async def tableau_set_geo_role(params: SetGeoRoleInput) -> str:
         if "semantic-role" in col.attrib:
             del col.attrib["semantic-role"]
         _store_workbook(params.filepath, tree)
-        return (
-            f"✅ Removed geographic role from **{params.field_name}**\n\n"
-            f"**Important:** Call `tableau_save_workbook` to persist."
-        )
+        return _reply(f"Removed geographic role of '{params.field_name}'.")
 
     sem_role = geo_map.get(role_key)
     if not sem_role:
@@ -277,7 +263,4 @@ async def tableau_set_geo_role(params: SetGeoRoleInput) -> str:
     col.set("semantic-role", sem_role)
 
     _store_workbook(params.filepath, tree)
-    return (
-        f"✅ Set geographic role on **{params.field_name}** → **{params.geo_role}**\n\n"
-        f"**Important:** Call `tableau_save_workbook` to persist."
-    )
+    return _reply(f"Set geographic role of '{params.field_name}'.")

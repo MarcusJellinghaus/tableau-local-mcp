@@ -34,10 +34,9 @@ def test_rows_hold_both_measures_on_a_dual_axis(
     write_twb: Callable[[str], Path], run_tool: RunTool
 ) -> None:
     path = write_twb(BASE_TWB)
-    reply = run_tool(
+    run_tool(
         tableau_create_combo_chart, CreateComboChartInput, filepath=str(path), **_ARGS
     )
-    assert reply.startswith("Successfully created combo chart"), reply
 
     rows = _tree(path).find(".//worksheet[@name='Combo']/table/rows")
     assert rows is not None

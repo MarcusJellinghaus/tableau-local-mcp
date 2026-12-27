@@ -68,7 +68,7 @@ def _new_dashboard(
 ) -> Path:
     """A 26.3 workbook with Sheet 1 on dashboard "D" in the vertical layout."""
     path = sheet_workbook(["Amount"], ["Region"])
-    reply = run_tool(
+    run_tool(
         tableau_create_dashboard,
         CreateDashboardInput,
         filepath=str(path),
@@ -76,12 +76,11 @@ def _new_dashboard(
         worksheets=[{"worksheet_name": "Sheet 1"}],
         show_title=show_title,
     )
-    assert reply.startswith("✅"), reply
     return path
 
 
 def _build_vert_tree(path: Path, run_tool: Callable[..., str]) -> None:
-    reply = run_tool(
+    run_tool(
         tableau_build_layout_tree,
         BuildLayoutTreeInput,
         filepath=str(path),
@@ -91,19 +90,16 @@ def _build_vert_tree(path: Path, run_tool: Callable[..., str]) -> None:
             "children": [{"type": "worksheet", "name": "Sheet 1"}],
         },
     )
-    assert reply.startswith("Successfully built layout tree"), reply
 
 
 def _remove_title_zone(path: Path, run_tool: Callable[..., str]) -> None:
-    reply = _modify(path, run_tool, remove_zone_id=str(_title_zone(path).get("id")))
-    assert reply.startswith("✅"), reply
+    _modify(path, run_tool, remove_zone_id=str(_title_zone(path).get("id")))
 
 
 def _remove_title_container(path: Path, run_tool: Callable[..., str]) -> None:
     container = _title_zone(path).getparent()
     assert container is not None
-    reply = _modify(path, run_tool, remove_zone_id=str(container.get("id")))
-    assert reply.startswith("✅"), reply
+    _modify(path, run_tool, remove_zone_id=str(container.get("id")))
 
 
 def _title_zone_on_phone_only(path: Path, run_tool: Callable[..., str]) -> None:
@@ -126,14 +122,13 @@ def _title_zone_on_phone_only(path: Path, run_tool: Callable[..., str]) -> None:
 
 
 @pytest.mark.parametrize("hidden", [False, True], ids=["shown", "hidden"])
-def test_title_with_title_zone_reply_as_today(
+def test_title_with_title_zone_has_no_note(
     dashboard_workbook: Path, run_tool: Callable[..., str], hidden: bool
 ) -> None:
     if hidden:
         _title_zone(dashboard_workbook).set("hidden", "true")
     reply = _modify(dashboard_workbook, run_tool, title="Hello")
-    assert "Title → 'Hello'" in reply, reply
-    assert NOTE not in reply
+    assert reply == "Modified dashboard 'D'.", reply
 
 
 @pytest.mark.parametrize(
@@ -164,9 +159,7 @@ def test_title_without_title_zone_has_note(
     if setup is not None:
         setup(path, run_tool)
     reply = _modify(path, run_tool, title="Hello")
-    assert reply.startswith("✅"), reply
     assert NOTE in reply
-    assert "Title → " not in reply
     assert _layout_title(path) == "Hello"
     assert schema_errors(path) == []
 
@@ -176,8 +169,8 @@ def test_remove_title_zone_and_set_title_in_one_call(
 ) -> None:
     zone_id = str(_title_zone(dashboard_workbook).get("id"))
     reply = _modify(dashboard_workbook, run_tool, remove_zone_id=zone_id, title="Hello")
-    assert f"Removed zone {zone_id}" in reply, reply
     assert NOTE in reply
+    assert _dashboard(dashboard_workbook).find(f".//zone[@id='{zone_id}']") is None
 
 
 def test_empty_title_without_title_zone_has_no_note(
@@ -185,8 +178,7 @@ def test_empty_title_without_title_zone_has_no_note(
 ) -> None:
     path = _new_dashboard(sheet_workbook, run_tool, show_title=False)
     reply = _modify(path, run_tool, title="")
-    assert "Title → ''" in reply, reply
-    assert NOTE not in reply
+    assert reply == "Modified dashboard 'D'.", reply
 
 
 def _title_runs(path: Path) -> list[etree._Element]:
@@ -196,7 +188,7 @@ def _title_runs(path: Path) -> list[etree._Element]:
 def _add_title_object(
     path: Path, run_tool: Callable[..., str], **fields: str | None
 ) -> str:
-    reply = run_tool(
+    return run_tool(
         tableau_add_dashboard_object,
         AddDashboardObjectInput,
         filepath=str(path),
@@ -204,8 +196,6 @@ def _add_title_object(
         object_type="title",
         **fields,
     )
-    assert reply.startswith("✅"), reply
-    return reply
 
 
 def test_title_object_keeps_existing_text_and_format(

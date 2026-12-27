@@ -107,7 +107,7 @@ def test_average_line_goes_into_the_pane_after_encodings(
     view = _table(workbook).find("view")
     assert view is not None
     assert view.find("reference-line") is None
-    assert "**Formula:** average" in reply
+    assert reply == "Added refline0 on 'Sheet 1'."
 
 
 def test_custom_zero_is_a_constant_line(
@@ -344,7 +344,9 @@ def _remove_annotation(path: Path, text_match: str | None = None) -> str:
 
 def test_remove_annotation_removes_the_match(workbook: Path) -> None:
     _annotate(workbook)
-    assert "Removed 1 annotation(s)" in _remove_annotation(workbook, "peak")
+    assert _remove_annotation(workbook, "peak") == (
+        "Removed 1 annotation from 'Sheet 1'."
+    )
     assert _table(workbook).find("annotations") is None
 
 
@@ -376,8 +378,7 @@ def _totals(path: Path, **kwargs: Any) -> str:
 
 def test_both_totals_false_leaves_no_subtotals(workbook: Path) -> None:
     _totals(workbook, row_totals=True, col_totals=True)
-    reply = _totals(workbook)
-    assert reply.startswith("Successfully added Grand Totals"), reply
+    _totals(workbook)
     table = _table(workbook)
     assert table.find("subtotals") is None
     for tag in ("rows", "cols"):
@@ -390,5 +391,5 @@ def test_both_totals_false_without_totals_changes_nothing(workbook: Path) -> Non
     _totals(workbook, row_totals=True)
     _totals(workbook)
     before = _dump(workbook)
-    assert _totals(workbook) == "No grand totals to remove on 'Sheet 1'."
+    assert _totals(workbook) == "No change: 'Sheet 1' has no grand totals."
     assert _dump(workbook) == before

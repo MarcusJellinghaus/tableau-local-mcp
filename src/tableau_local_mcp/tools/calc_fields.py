@@ -20,6 +20,7 @@ from tableau_local_mcp.formula_fields import (
 )
 from tableau_local_mcp.formula_text import _escape_name, _is_name_chain
 from tableau_local_mcp.models_common import DatasourceSelector, WorkbookPath
+from tableau_local_mcp.replies import _reply
 from tableau_local_mcp.workbook_io import (
     _parse_workbook,
     _parse_workbook_for_edit,
@@ -151,15 +152,14 @@ async def tableau_add_calculated_field(params: AddCalculatedFieldInput) -> str:
     """Add a new calculated field to a datasource in a Tableau workbook.
 
     The field is injected into the TWB XML as a <column> element with a nested
-    <calculation> element. You must call tableau_save_workbook afterwards to
-    persist the change to disk.
+    <calculation> element.
 
     Args:
         params (AddCalculatedFieldInput): Contains filepath, datasource_name,
             field_name, formula, and datatype.
 
     Returns:
-        str: Confirmation message with the field details.
+        str: One line with the field's caption and internal name, plus any warnings.
     """
     _check_formula(params.formula)
     tree = _parse_workbook_for_edit(params.filepath)
@@ -186,18 +186,10 @@ async def tableau_add_calculated_field(params: AddCalculatedFieldInput) -> str:
     calc_elem.set("class", "tableau")
     calc_elem.set("formula", new.formula)
 
-    # Update cache
     _store_workbook(params.filepath, tree)
-
-    warnings = "".join(f"- **Warning:** {text}\n" for text in new.warnings)
-    return (
-        f"Successfully added calculated field to datasource '{ds_caption}':\n\n"
-        f"- **Name:** {new.caption}\n"
-        f"- **Internal:** `{new.internal_name}`\n"
-        f"- **Formula:** `{new.formula}`\n"
-        f"- **Type:** {params.datatype}\n"
-        f"{warnings}\n"
-        f"**Important:** Call `tableau_save_workbook` to persist this change to disk."
+    return _reply(
+        f"Added calculated field '{new.caption}' ({new.internal_name}).",
+        *(f"Warning: {text}" for text in new.warnings),
     )
 
 
@@ -287,15 +279,14 @@ async def tableau_modify_calculated_field(params: ModifyCalculatedFieldInput) ->
     integer and real is possible for the datatype. Not detected: a change of the
     aggregation level (e.g. [Amount] to SUM([Amount])). Aliases, filter values and
     colours that name old results aren't adjusted; extract values aren't touched.
-    Fields the new formula uses may be missing from a sheet's dependencies. Call
-    tableau_save_workbook afterwards to persist.
+    Fields the new formula uses may be missing from a sheet's dependencies.
 
     Args:
         params (ModifyCalculatedFieldInput): Contains filepath, datasource_name,
             field_name, new_formula and new_datatype.
 
     Returns:
-        str: The old and new formula, the type and any warnings.
+        str: One line with the old formula, a changed type and any warnings.
 
     Raises:
         ToolFailure: If the field isn't found or isn't a calculated field, the
@@ -338,16 +329,10 @@ async def tableau_modify_calculated_field(params: ModifyCalculatedFieldInput) ->
             copy.set("datatype", new_type)
     _store_workbook(params.filepath, tree)
 
-    shown_type = current if new_type in (None, current) else f"{current} → {new_type}"
-    warning_lines = "".join(f"- **Warning:** {text}\n" for text in warnings)
-    return (
-        f"Changed calculated field '{field.caption}' in datasource '{ds_caption}':\n\n"
-        f"- **Internal:** `{field.name}`\n"
-        f"- **Old formula:** `{old_shown}`\n"
-        f"- **New formula:** `{_shown_formula(root, ds, resolved)}`\n"
-        f"- **Type:** {shown_type}\n"
-        f"{warning_lines}\n"
-        f"**Important:** Call `tableau_save_workbook` to persist this change to disk."
+    return _reply(
+        f"Changed calculated field '{field.caption}'. Old formula: {old_shown}.",
+        f"Type: {current} → {new_type}." if new_type not in (None, current) else "",
+        *(f"Warning: {text}" for text in warnings),
     )
 
 
@@ -378,14 +363,13 @@ async def tableau_remove_calculated_field(params: RemoveCalculatedFieldInput) ->
     """Remove a calculated field from a datasource.
 
     Only calculated fields (those with a <calculation> element) can be removed.
-    Native database columns cannot be removed. Call tableau_save_workbook
-    afterwards to persist.
+    Native database columns cannot be removed.
 
     Args:
         params (RemoveCalculatedFieldInput): Contains filepath, datasource_name, field_name.
 
     Returns:
-        str: Confirmation message.
+        str: One line naming the removed field.
 
     Raises:
         ToolFailure: If the field is not found or not a calculated field; the message
@@ -408,10 +392,7 @@ async def tableau_remove_calculated_field(params: RemoveCalculatedFieldInput) ->
             )
         ds.remove(col)
         _store_workbook(params.filepath, tree)
-        return (
-            f"Removed calculated field '{params.field_name}' from '{ds_caption}'.\n\n"
-            f"**Important:** Call `tableau_save_workbook` to persist this change."
-        )
+        return _reply(f"Removed calculated field '{_field_label(col)}'.")
 
     raise ToolFailure(
         f"Field '{params.field_name}' not found in datasource '{ds_caption}'."

@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.models_common import DatasourceSelector, WorkbookPath
+from tableau_local_mcp.replies import _reply
 from tableau_local_mcp.set_xml import (
     _USER,
     _change_members,
@@ -103,14 +104,13 @@ async def tableau_add_set(params: AddSetInput) -> str:
     by a measure). field_name and top_by_field are matched by caption or name,
     ignoring case; a calculated measure ranks as it is, any other measure by its SUM.
     members together with Top N inputs are an error.
-    Call tableau_save_workbook afterwards to persist.
 
     Args:
         params: Contains filepath, datasource_name, set_name, field_name,
             and either members (manual) or top_n/top_by_field (Top N).
 
     Returns:
-        str: Confirmation with set details.
+        str: One line naming the new set.
 
     Raises:
         ToolFailure: If the inputs don't fit, a field is not found or the name is
@@ -172,9 +172,6 @@ async def tableau_add_set(params: AddSetInput) -> str:
         for member_val in members:
             _write_member(gf_union, level, member_val, datatype)
 
-        set_type = "manual"
-        detail = f"Members: {', '.join(members)}"
-
     elif params.top_n and by_col is not None:
         expression = _ranking_expression(by_col)
         gf_end = etree.SubElement(
@@ -194,13 +191,6 @@ async def tableau_add_set(params: AddSetInput) -> str:
         )
         etree.SubElement(gf_order, "groupfilter", function="level-members", level=level)
 
-        set_type = (
-            f"Top {params.top_n}"
-            if params.top_direction == "top"
-            else f"Bottom {params.top_n}"
-        )
-        detail = f"By: {params.top_by_field}"
-
     else:
         raise ToolFailure(
             "Provide either 'members' (for manual set) or 'top_n' + "
@@ -208,14 +198,7 @@ async def tableau_add_set(params: AddSetInput) -> str:
         )
 
     _store_workbook(params.filepath, tree)
-    return (
-        f"Successfully added set to datasource '{ds_caption}':\n\n"
-        f"- **Name:** {params.set_name}\n"
-        f"- **Field:** {params.field_name}\n"
-        f"- **Type:** {set_type}\n"
-        f"- **{detail}**\n\n"
-        f"**Important:** Call `tableau_save_workbook` to persist."
-    )
+    return _reply(f"Added set '{params.set_name}'.")
 
 
 @mcp.tool(
@@ -322,7 +305,7 @@ async def tableau_remove_set(params: RemoveSetInput) -> str:
         params: Contains filepath, datasource_name, and set_name.
 
     Returns:
-        str: Confirmation.
+        str: One line naming the removed set.
 
     Raises:
         ToolFailure: If the set is not found; the message says why.
@@ -335,10 +318,7 @@ async def tableau_remove_set(params: RemoveSetInput) -> str:
         if caption.lower() == params.set_name.lower():
             ds.remove(grp)
             _store_workbook(params.filepath, tree)
-            return (
-                f"Successfully removed set '{caption}' from '{ds_caption}'.\n\n"
-                f"**Important:** Call `tableau_save_workbook` to persist."
-            )
+            return _reply(f"Removed set '{caption}'.")
 
     raise ToolFailure(
         f"Set '{params.set_name}' not found in datasource '{ds_caption}'."
@@ -415,15 +395,15 @@ def _check_modify_inputs(params: ModifySetInput) -> None:
 
 def _change_top_n(
     ds: etree._Element, group: etree._Element, params: ModifySetInput, ds_caption: str
-) -> list[str]:
+) -> tuple[bool, list[str]]:
     """Change the count, direction and ranking field of a "top" set.
 
     Only ``count`` and ``end`` of the end groupfilter and ``expression`` of the
     order groupfilter change; the tree changes only when every check passed.
 
     Returns:
-        The reply lines, ``["nothing changed"]`` when every value is the current
-        one.
+        Whether the set changed, and the short facts of the reply: old → new per
+        changed value, or why there is nothing to do.
 
     Raises:
         ToolFailure: If the set is not a Top N set or the ranking field is not
@@ -435,9 +415,9 @@ def _change_top_n(
         raise ToolFailure("The set is not a Top N set.")
     changes: list[tuple[etree._Element, str, str, str]] = []
     if params.new_top_n:
-        changes.append((end, "count", str(params.new_top_n), "Count"))
+        changes.append((end, "count", str(params.new_top_n), "count"))
     if params.new_top_direction:
-        changes.append((end, "end", params.new_top_direction, "Direction"))
+        changes.append((end, "end", params.new_top_direction, "direction"))
     if params.new_top_by_field:
         col = _find_column_in_ds(ds, params.new_top_by_field, ignore_case=True)
         if col is None:
@@ -445,15 +425,15 @@ def _change_top_n(
                 f"Field '{params.new_top_by_field}' not found in datasource "
                 f"'{ds_caption}'."
             )
-        changes.append((order, "expression", _ranking_expression(col), "Ranked by"))
+        changes.append((order, "expression", _ranking_expression(col), "ranked by"))
 
-    lines = []
+    facts = []
     for elem, attr, new, label in changes:
         old = elem.get(attr, "")
         if old != new:
             elem.set(attr, new)
-            lines.append(f"- {label}: {old} → {new}")
-    return lines or ["nothing changed"]
+            facts.append(f"{label} {old} → {new}")
+    return (True, facts) if facts else (False, ["already has these values"])
 
 
 @mcp.tool(
@@ -472,7 +452,7 @@ async def tableau_modify_set(params: ModifySetInput) -> str:
     The internal name stays, so sheets and formulas that use the set keep working.
     Kind and field can't be changed, but a Top N set's number, direction and
     ranking field can. Members are compared exactly and aren't checked against the
-    data. Call tableau_save_workbook afterwards to persist.
+    data.
 
     Args:
         params: Contains filepath, datasource_name, set_name and the change:
@@ -480,7 +460,8 @@ async def tableau_modify_set(params: ModifySetInput) -> str:
             new_top_n, new_top_direction and/or new_top_by_field (Top N sets).
 
     Returns:
-        str: The changes made.
+        str: One line with the changes: old → new values, added and removed
+        members and the member count; ``No change: …`` when nothing is to change.
 
     Raises:
         ToolFailure: If the inputs don't fit each other or the set, or the set is
@@ -523,9 +504,9 @@ async def tableau_modify_set(params: ModifySetInput) -> str:
         )
 
     if form == "top":
-        lines = _change_top_n(ds, group, params, ds_caption)
+        changed, facts = _change_top_n(ds, group, params, ds_caption)
     else:
-        lines = _change_members(
+        changed, facts = _change_members(
             ds,
             group,
             set_name,
@@ -533,16 +514,7 @@ async def tableau_modify_set(params: ModifySetInput) -> str:
             remove_members=params.remove_members,
             new_members=params.new_members,
         )
-    if lines[0] == "nothing changed":
-        return "\n".join(
-            [f"Set '{set_name}' in '{ds_caption}': nothing changed.", *lines[1:]]
-        )
+    if not changed:
+        return _reply(f"No change: set '{set_name}' {'; '.join(facts)}.")
     _store_workbook(params.filepath, tree)
-    return "\n".join(
-        [
-            f"Changed set '{set_name}' in '{ds_caption}':",
-            *lines,
-            "",
-            "**Important:** Call `tableau_save_workbook` to persist.",
-        ]
-    )
+    return _reply(f"Modified set '{set_name}': {'; '.join(facts)}.")

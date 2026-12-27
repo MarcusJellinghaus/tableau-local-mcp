@@ -1,0 +1,219 @@
+"""Reply cases of the calculated field, parameter, group, bin and set tools."""
+
+import re
+
+from schema_cases.reply_cases_fields import _encode_internal_name
+from schema_cases.schema_case import Call, ReplyCase, _replace_once
+
+from tableau_local_mcp.tools import (
+    calc_fields,
+    encodings,
+    groups_bins,
+    parameters,
+    sets,
+)
+
+# A datasource without physical fields, as a published one: its formulas aren't checked
+_PUBLISHED = """
+    <datasource caption='Published' inline='true' name='sqlproxy.pub' version='26.3'>
+      <column caption='Profit' datatype='real' name='[Calculation_9]' role='measure' type='quantitative'>
+        <calculation class='tableau' formula='1' />
+      </column>
+    </datasource>
+  </datasources>"""
+
+
+def _with_published(twb: str) -> str:
+    """Return the workbook text with the datasource Published added."""
+    return _replace_once(twb, "\n  </datasources>", _PUBLISHED)
+
+
+def _formula_with_parameter(reply: str) -> Call:
+    """Return a call that adds a calculated field using the parameter named in the reply."""
+    match = re.search(r"\((\[[^\]]+\])\)", reply)
+    assert match, reply
+    return (
+        calc_fields.tableau_add_calculated_field,
+        calc_fields.AddCalculatedFieldInput,
+        {"field_name": "Scaled", "formula": f"[Amount] * [Parameters].{match[1]}"},
+    )
+
+
+def _encode_named(reply: str) -> Call:
+    """Return a call that puts the field named first in the reply on color."""
+    match = re.search(r"'([^']+)'", reply)
+    assert match, reply
+    return (
+        encodings.tableau_add_encoding,
+        encodings.AddEncodingInput,
+        {"worksheet_name": "Sheet 1", "encoding_type": "color", "field_name": match[1]},
+    )
+
+
+def _modify_named_set(reply: str) -> Call:
+    """Return a call that adds a member to the set named in the reply."""
+    match = re.search(r"'([^']+)'", reply)
+    assert match, reply
+    return (
+        sets.tableau_modify_set,
+        sets.ModifySetInput,
+        {"set_name": match[1], "add_members": ["North"]},
+    )
+
+
+_MANUAL_SET: Call = (
+    sets.tableau_add_set,
+    sets.AddSetInput,
+    {"set_name": "S", "field_name": "Region", "members": ["East", "West"]},
+)
+
+REPLY_CASES_CALCS = [
+    ReplyCase(
+        "add_calculated_field-internal_name",
+        calc_fields.tableau_add_calculated_field,
+        calc_fields.AddCalculatedFieldInput,
+        {"field_name": "Double", "formula": "[Amount] * 2"},
+        expect=("Added calculated field 'Double' ([Calculation_Double]).",),
+        absent=("[Amount] * 2", "real", "Sales", "saved"),
+        then=_encode_internal_name,
+    ),
+    ReplyCase(
+        "add_calculated_field-warning",
+        calc_fields.tableau_add_calculated_field,
+        calc_fields.AddCalculatedFieldInput,
+        {
+            "datasource_name": "Published",
+            "field_name": "Twice",
+            "formula": "[Profit] * [Sales]",
+        },
+        prepare=_with_published,
+        expect=(
+            "Added calculated field 'Twice' ([Calculation_Twice]). Warning: Not "
+            "checked, because their datasource lists no fields: [Sales]. They are "
+            "written as given.",
+        ),
+        absent=("\n", "**"),
+    ),
+    ReplyCase(
+        "modify_calculated_field-old_formula_and_type",
+        calc_fields.tableau_modify_calculated_field,
+        calc_fields.ModifyCalculatedFieldInput,
+        {
+            "field_name": "Profit Ratio",
+            "new_formula": "INT(SUM([Amount]))",
+            "new_datatype": "integer",
+        },
+        expect=(
+            "Changed calculated field 'Profit Ratio'. Old formula: SUM([Amount]). "
+            "Type: real → integer.",
+        ),
+        absent=("INT(", "saved"),
+    ),
+    ReplyCase(
+        "modify_calculated_field-same_type",
+        calc_fields.tableau_modify_calculated_field,
+        calc_fields.ModifyCalculatedFieldInput,
+        {"field_name": "Profit Ratio", "new_formula": "AVG([Amount])"},
+        expect=(
+            "Changed calculated field 'Profit Ratio'. Old formula: SUM([Amount]).",
+        ),
+        absent=("Type", "AVG("),
+    ),
+    ReplyCase(
+        "add_parameter-internal_name",
+        parameters.tableau_add_parameter,
+        parameters.AddParameterInput,
+        {"param_name": "Limit", "datatype": "integer", "current_value": "5"},
+        expect=("Added parameter 'Limit' ([Parameter 2]).",),
+        absent=("integer", "range", "saved"),
+        then=_formula_with_parameter,
+    ),
+    ReplyCase(
+        "modify_parameter-name_only",
+        parameters.tableau_modify_parameter,
+        parameters.ModifyParameterInput,
+        {"param_name": "threshold", "new_value": "42"},
+        expect=("Modified parameter 'Threshold'.",),
+        absent=("42", "saved"),
+    ),
+    ReplyCase(
+        "add_bin-generated_name",
+        groups_bins.tableau_add_bin,
+        groups_bins.AddBinInput,
+        {"field_name": "amount", "bin_size": 100},
+        expect=("Added bin 'Amount (bin)'.",),
+        absent=("100", "saved"),
+        then=_encode_named,
+    ),
+    ReplyCase(
+        "add_group-name",
+        groups_bins.tableau_add_group,
+        groups_bins.AddGroupInput,
+        {"group_name": "G", "field_name": "Region", "groups": {"N": ["North"]}},
+        expect=("Added group 'G'.",),
+        absent=("North", "saved"),
+        then=_encode_named,
+    ),
+    ReplyCase(
+        "add_set-name",
+        sets.tableau_add_set,
+        sets.AddSetInput,
+        {"set_name": "S", "field_name": "Region", "members": ["East", "West"]},
+        expect=("Added set 'S'.",),
+        absent=("East", "saved"),
+        then=_modify_named_set,
+    ),
+    ReplyCase(
+        "modify_set-added_and_removed",
+        sets.tableau_modify_set,
+        sets.ModifySetInput,
+        {"set_name": "s", "add_members": ["North"], "remove_members": ["East"]},
+        setup=(_MANUAL_SET,),
+        expect=("Modified set 'S': added North; removed East; now 2 members.",),
+        absent=("\n", "saved"),
+    ),
+    ReplyCase(
+        "modify_set-already_held",
+        sets.tableau_modify_set,
+        sets.ModifySetInput,
+        {"set_name": "S", "add_members": ["North", "East"]},
+        setup=(_MANUAL_SET,),
+        expect=("Modified set 'S': added North; already held East; now 3 members.",),
+    ),
+    ReplyCase(
+        "modify_set-no_change",
+        sets.tableau_modify_set,
+        sets.ModifySetInput,
+        {"set_name": "S", "add_members": ["East"]},
+        setup=(_MANUAL_SET,),
+        expect=("No change: set 'S' already holds East.",),
+        absent=("saved",),
+    ),
+    ReplyCase(
+        "modify_set-same_members",
+        sets.tableau_modify_set,
+        sets.ModifySetInput,
+        {"set_name": "S", "new_members": ["West", "East"]},
+        setup=(_MANUAL_SET,),
+        expect=("No change: set 'S' already has these members.",),
+    ),
+    ReplyCase(
+        "modify_set-top_n_no_change",
+        sets.tableau_modify_set,
+        sets.ModifySetInput,
+        {"set_name": "Top", "new_top_n": 5},
+        setup=(
+            (
+                sets.tableau_add_set,
+                sets.AddSetInput,
+                {
+                    "set_name": "Top",
+                    "field_name": "Region",
+                    "top_n": 5,
+                    "top_by_field": "Amount",
+                },
+            ),
+        ),
+        expect=("No change: set 'Top' already has these values.",),
+    ),
+]

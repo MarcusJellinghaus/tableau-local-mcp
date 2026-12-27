@@ -32,7 +32,7 @@ def test_calculated_field_goes_after_last_column_before_layout(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     path = write_twb(_SALES_TWB)
-    reply = run_tool(
+    run_tool(
         cf.tableau_add_calculated_field,
         cf.AddCalculatedFieldInput,
         filepath=str(path),
@@ -40,7 +40,6 @@ def test_calculated_field_goes_after_last_column_before_layout(
         formula="[Amount] * 2",
     )
 
-    assert reply.startswith("Successfully added calculated field"), reply
     ds = (
         state.context.workbooks[_check_path(str(path))]
         .getroot()
@@ -147,8 +146,7 @@ def test_own_field_with_the_name_of_a_copy(
     path = write_twb(COPIES_TWB)
 
     _add(run_tool, path, "Goal")
-    reply = _remove(run_tool, path, "Goal")
-    assert reply.startswith("Removed calculated field"), reply
+    _remove(run_tool, path, "Goal")
     with pytest.raises(ToolFailure, match="Field 'Goal' not found"):
         _remove(run_tool, path, "Goal")
     _add(run_tool, path, "Goal")
@@ -169,9 +167,8 @@ def test_remove_own_field_shadowed_by_connection_column(
     write_twb: Callable[[str], Path], run_tool: RunTool
 ) -> None:
     path = write_twb(COPIES_TWB)
-    reply = _remove(run_tool, path, "Profit Ratio")
+    _remove(run_tool, path, "Profit Ratio")
 
-    assert reply.startswith("Removed calculated field"), reply
     ds = _sales(path)
     assert ds.find("column[@caption='Profit Ratio']") is None
     assert ds.find("connection//column[@name='Profit Ratio']") is not None

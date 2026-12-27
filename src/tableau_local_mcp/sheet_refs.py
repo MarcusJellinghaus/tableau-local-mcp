@@ -1,4 +1,4 @@
-"""Preview images of sheets, and the one-line reply of the rename and remove tools.
+"""Preview images of sheets, which renaming and removing a worksheet or dashboard update.
 
 A workbook saved by Tableau holds one preview per sheet in
 ``<thumbnails><thumbnail name=…>``. Names are compared in Python with the
@@ -65,27 +65,3 @@ def _rename_thumbnails(root: etree._Element, old: str, new: str) -> bool:
     if deleted and len(thumbnails) == 0:
         root.remove(thumbnails)
     return renamed
-
-
-def _count(n: int, noun: str) -> str:
-    """Write a count with its noun, plural from 2 on.
-
-    Returns:
-        ``""`` for 0, ``"1 <noun>"`` for 1, ``"<n> <noun>s"`` otherwise.
-    """
-    if n == 0:
-        return ""
-    return f"{n} {noun}" if n == 1 else f"{n} {noun}s"
-
-
-def _reply(head: str, label: str, items: list[str]) -> str:
-    """Build the one-line reply of a rename or remove tool.
-
-    Empty items are left out; without any item the "Also" part is too.
-
-    Returns:
-        ``"<head>. Also <label>: <items>. Not saved yet."``
-    """
-    shown = [item for item in items if item]
-    also = f" Also {label}: {', '.join(shown)}." if shown else ""
-    return f"{head}.{also} Not saved yet."

@@ -1,39 +1,8 @@
-"""Unit tests of the shared preview and reply helpers of the rename and remove tools."""
+"""Unit tests of the shared preview helpers of the rename and remove tools."""
 
-import pytest
 from lxml import etree
 
-from tableau_local_mcp.sheet_refs import (
-    _count,
-    _remove_thumbnails,
-    _rename_thumbnails,
-    _reply,
-)
-
-
-@pytest.mark.parametrize(
-    ("n", "noun", "expected"),
-    [
-        (0, "action", ""),
-        (1, "action", "1 action"),
-        (2, "dashboard zone", "2 dashboard zones"),
-    ],
-)
-def test_count(n: int, noun: str, expected: str) -> None:
-    assert _count(n, noun) == expected
-
-
-def test_reply_without_items() -> None:
-    assert _reply("H", "updated", []) == "H. Not saved yet."
-
-
-def test_reply_with_only_empty_items() -> None:
-    assert _reply("H", "updated", ["", ""]) == "H. Not saved yet."
-
-
-def test_reply_lists_non_empty_items() -> None:
-    reply = _reply("H", "updated", ["window", "", "1 action"])
-    assert reply == "H. Also updated: window, 1 action. Not saved yet."
+from tableau_local_mcp.sheet_refs import _remove_thumbnails, _rename_thumbnails
 
 
 def _workbook(thumbnails: str) -> etree._Element:

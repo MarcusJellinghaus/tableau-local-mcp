@@ -60,9 +60,7 @@ def _encodings(path: Path) -> list[etree._Element]:
 def test_min_and_max_write_a_valid_space_encoding(
     workbook: Path, schema_errors: Callable[[Path], list[str]]
 ) -> None:
-    reply = _set_axis(
-        workbook, field_name="Amount", fixed_range_min=0, fixed_range_max=100
-    )
+    _set_axis(workbook, field_name="Amount", fixed_range_min=0, fixed_range_max=100)
     assert schema_errors(workbook) == []
     [encoding] = _encodings(workbook)
     assert dict(encoding.items()) == {
@@ -76,8 +74,6 @@ def test_min_and_max_write_a_valid_space_encoding(
         "max": "100.0",
         "range-type": "fixed",
     }
-    assert "Range min → 0.0" in reply
-    assert "Range max → 100.0" in reply
 
 
 def test_min_only_is_fixedmin(workbook: Path) -> None:
@@ -299,7 +295,7 @@ def test_no_format_settings_is_an_error(workbook: Path) -> None:
 def test_worksheet_format_writes_only_the_table_style(
     workbook: Path, schema_errors: Callable[[Path], list[str]]
 ) -> None:
-    reply = _set_format(
+    _set_format(
         workbook,
         background_color="#F5F5F5",
         font_name="Arial",
@@ -313,7 +309,6 @@ def test_worksheet_format_writes_only_the_table_style(
         mark_border_color="#000000",
         row_band_color="#EEEEEE",
     )
-    assert reply.startswith("✅ Formatted worksheet"), reply
     ws = _root(workbook).find(".//worksheet[@name='Sheet 1']")
     assert ws is not None
     assert ws.find("style") is None
@@ -411,7 +406,7 @@ def test_format_lands_on_top_level_column_not_connection_column(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     path = write_twb(_TWB)
-    reply = run_tool(
+    run_tool(
         tableau_format_field,
         FormatFieldInput,
         filepath=str(path),
@@ -419,7 +414,6 @@ def test_format_lands_on_top_level_column_not_connection_column(
         format_string="$#,##0",
     )
 
-    assert reply.startswith("Successfully formatted field"), reply
     root = state.context.workbooks[_check_path(str(path))].getroot()
     top = root.find("./datasources/datasource/column")
     assert top is not None

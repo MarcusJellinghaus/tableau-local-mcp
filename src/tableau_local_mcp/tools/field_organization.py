@@ -11,6 +11,7 @@ from tableau_local_mcp.app import mcp
 from tableau_local_mcp.field_columns import _editable_column
 from tableau_local_mcp.formula_fields import _prepare_new_field
 from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.replies import _reply
 from tableau_local_mcp.value_keys import _bare_key, _value_key
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.xml_helpers import (
@@ -59,13 +60,13 @@ async def tableau_add_alias(params: AddAliasInput) -> str:
     matched exactly, so North → north sets an alias.
 
     Example: Rename 'Standard Class' to 'Standard', 'First Class' to 'Express'.
-    Call tableau_save_workbook afterwards to persist.
 
     Args:
         params: Contains filepath, datasource_name, field_name, and aliases dict.
 
     Returns:
-        str: Confirmation with alias details.
+        str: One line naming the field, plus the values given to remove that had
+        no alias.
 
     Raises:
         ToolFailure: If the field is not found or the aliases are missing or not
@@ -95,8 +96,6 @@ async def tableau_add_alias(params: AddAliasInput) -> str:
             target_col, etree.Element("aliases"), _ALIASES_PRECEDING
         )
 
-    set_: list[str] = []
-    removed: list[str] = []
     absent: list[str] = []
     for original, alias in ((str(k), v) for k, v in params.aliases.items()):
         # Remove every entry of the value; the new one takes the first's place
@@ -109,33 +108,22 @@ async def tableau_add_alias(params: AddAliasInput) -> str:
         for match in matches:
             aliases_elem.remove(match)
         if alias == original:
-            (removed if matches else absent).append(f"'{original}'")
+            if not matches:
+                absent.append(f"'{original}'")
             continue
         alias_elem = etree.Element("alias")
         # Tableau writes key before value
         alias_elem.set("key", _value_key(original, dtype))
         alias_elem.set("value", alias)
         aliases_elem.insert(pos, alias_elem)
-        set_.append(f"'{original}' → '{alias}'")
 
     if not aliases_elem.findall("alias"):
         target_col.remove(aliases_elem)
 
     _store_workbook(params.filepath, tree)
-    lines = [
-        f"- **{label}:** {', '.join(items)}\n"
-        for label, items in (
-            ("Set", set_),
-            ("Removed", removed),
-            ("No alias to remove", absent),
-        )
-        if items
-    ]
-    return (
-        f"Successfully updated aliases in datasource '{ds_caption}':\n\n"
-        f"- **Field:** {params.field_name}\n"
-        + "".join(lines)
-        + "\n**Important:** Call `tableau_save_workbook` to persist."
+    return _reply(
+        f"Updated aliases of '{params.field_name}'.",
+        f"No alias to remove: {', '.join(absent)}." if absent else "",
     )
 
 
@@ -192,13 +180,12 @@ async def tableau_organize_folders(params: OrganizeFoldersInput) -> str:
     leaves any other folder it was in, and the reply names that folder.
     Hierarchies in the folder stay.
 
-    Call tableau_save_workbook afterwards to persist.
-
     Args:
         params: Contains filepath, datasource_name, folder_name, role, field_names.
 
     Returns:
-        str: Confirmation with folder details.
+        str: One line naming the folder, plus the fields that left it and the
+        folders the given fields were moved from.
 
     Raises:
         ToolFailure: If a field is not found; the message says why.
@@ -260,19 +247,13 @@ async def tableau_organize_folders(params: OrganizeFoldersInput) -> str:
         item.set("type", "field")
 
     _store_workbook(params.filepath, tree)
-    shown_fields = [display.get(n, n.strip("[]")) for n in new_names]
-    lines = [f"- **Fields ({len(new_names)}):** {', '.join(shown_fields) or 'none'}\n"]
-    if left:
-        lines.append(f"- **No longer in this folder:** {', '.join(left)}\n")
-    lines.extend(
-        f"- **Moved from folder '{old}':** {', '.join(fields)}\n"
-        for old, fields in moved_from.items()
-    )
-    return (
-        f"Successfully organized folder in datasource '{ds_caption}':\n\n"
-        f"- **Folder:** {params.folder_name}\n"
-        + "".join(lines)
-        + "\n**Important:** Call `tableau_save_workbook` to persist."
+    return _reply(
+        f"Set folder '{params.folder_name}'.",
+        f"No longer in this folder: {', '.join(left)}." if left else "",
+        *(
+            f"Moved from folder '{old}': {', '.join(fields)}."
+            for old, fields in moved_from.items()
+        ),
     )
 
 
@@ -310,7 +291,7 @@ async def tableau_add_table_calculation(params: AddTableCalculationInput) -> str
     """Add a table calculation field to a datasource.
 
     Returns:
-        Markdown confirmation.
+        One line with the field's caption and internal name, plus any warnings.
 
     Raises:
         ToolFailure: If the formula can't be stored, the name is used or an
@@ -364,12 +345,7 @@ async def tableau_add_table_calculation(params: AddTableCalculationInput) -> str
                 etree.SubElement(table_calc, "order").set("field", ref)
 
     _store_workbook(params.filepath, tree)
-    warnings = "".join(f"**Warning:** {text}\n" for text in new.warnings)
-    return (
-        f"✅ Created table calculation **{new.caption}**\n\n"
-        f"**Internal:** `{new.internal_name}`\n"
-        f"**Formula:** `{new.formula}`\n"
-        + (f"**Addressing:** {params.addressing}\n" if params.addressing else "")
-        + warnings
-        + "\n**Important:** Call `tableau_save_workbook` to persist."
+    return _reply(
+        f"Added table calculation '{new.caption}' ({new.internal_name}).",
+        *(f"Warning: {text}" for text in new.warnings),
     )

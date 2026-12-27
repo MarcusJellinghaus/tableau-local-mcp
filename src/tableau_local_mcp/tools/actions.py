@@ -23,6 +23,7 @@ from tableau_local_mcp.action_xml import (
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.field_refs import _resolve_sheet_field
 from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.replies import _reply
 from tableau_local_mcp.workbook_io import (
     _parse_workbook,
     _parse_workbook_for_edit,
@@ -248,8 +249,7 @@ async def tableau_add_action(params: AddActionInput) -> str:
     sheets' one; the sheets of one side must share a datasource.
 
     Every source and target must be a worksheet on the dashboard. All inputs
-    are checked before the workbook changes. Call tableau_save_workbook
-    afterwards to persist.
+    are checked before the workbook changes.
 
     Args:
         params: Contains filepath, dashboard_name, action_name, action_type,
@@ -257,7 +257,7 @@ async def tableau_add_action(params: AddActionInput) -> str:
             mappings or URL template.
 
     Returns:
-        str: Confirmation with action details.
+        str: One line naming the action; tableau_remove_action takes that name.
 
     Raises:
         ToolFailure: If an input is unknown, unused or missing, or the name is
@@ -330,25 +330,8 @@ async def tableau_add_action(params: AddActionInput) -> str:
             exclude,
             captions or None,
         )
-    internal_name = action.get("name", "")
-
-    result = (
-        f"Successfully added {params.action_type} action:\n\n"
-        f"- **Name:** {params.action_name}\n"
-        f"- **Internal ID:** `{internal_name}`\n"
-        f"- **Type:** {params.action_type}\n"
-        f"- **Activation:** {params.activation}\n"
-        f"- **Sources:** {', '.join(source_ws_actual)}\n"
-    )
-    if target_ws_actual:
-        result += f"- **Targets:** {', '.join(target_ws_actual)}\n"
-    if params.url:
-        result += f"- **URL:** `{params.url}`\n"
-    if params.field_mappings:
-        result += f"- **Field mappings:** {len(params.field_mappings)} mappings\n"
-    result += "\n**Important:** Call `tableau_save_workbook` to persist this change."
     _store_workbook(params.filepath, tree)
-    return result
+    return _reply(f"Added action '{action.get('caption', params.action_name)}'.")
 
 
 class RemoveActionInput(BaseModel):
@@ -376,13 +359,13 @@ async def tableau_remove_action(params: RemoveActionInput) -> str:
 
     Covers filter, highlight, URL, go-to-sheet, change-parameter and change-set-values
     actions. When several share the name, the first one is removed. Actions of a
-    datasource are not touched. Call tableau_save_workbook afterwards to persist.
+    datasource are not touched.
 
     Args:
         params: Contains filepath and action_name.
 
     Returns:
-        str: Confirmation.
+        str: One line naming the removed action as the workbook spells it.
 
     Raises:
         ToolFailure: If no action has the name; the message lists the names.
@@ -397,10 +380,7 @@ async def tableau_remove_action(params: RemoveActionInput) -> str:
             if (parent := action.getparent()) is not None:
                 parent.remove(action)
             _store_workbook(params.filepath, tree)
-            return (
-                f"Successfully removed action '{caption}'.\n\n"
-                f"**Important:** Call `tableau_save_workbook` to persist this change."
-            )
+            return _reply(f"Removed action '{caption}'.")
 
     available = [a.get("caption", a.get("name", "?")) for a in actions]
     raise ToolFailure(

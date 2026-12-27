@@ -24,12 +24,8 @@ from tableau_local_mcp.dashboard_xml import (
     _set_layout_title,
 )
 from tableau_local_mcp.models_common import WorkbookPath
-from tableau_local_mcp.sheet_refs import (
-    _count,
-    _remove_thumbnails,
-    _rename_thumbnails,
-    _reply,
-)
+from tableau_local_mcp.replies import _also, _count, _reply
+from tableau_local_mcp.sheet_refs import _remove_thumbnails, _rename_thumbnails
 from tableau_local_mcp.workbook_io import (
     _parse_workbook,
     _parse_workbook_for_edit,
@@ -87,7 +83,8 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
     """Create a dashboard with worksheet zones.
 
     Returns:
-        Markdown confirmation.
+        A confirmation line, the zone lines of the new dashboard (as
+        tableau_analyze_visuals shows them), then a line of notes, if any.
 
     Raises:
         ToolFailure: If the layout is unknown or a worksheet is not found; the message
@@ -273,21 +270,16 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
         simple_id.set("uuid", "{" + str(uuid.uuid4()).upper() + "}")
 
     _apply_hidden_titles(root, zones.iter("zone"))
-    ws_list = ", ".join(wz.worksheet_name for wz in params.worksheets) or "none"
-    notes = _edge_notes(zones.iter("zone"))
-    if params.title and not params.show_title:
-        notes = "Title saved, but not shown (show_title=false).\n\n" + notes
+    title_note = (
+        "Title set, but not shown (show_title=false)."
+        if params.title and not params.show_title
+        else ""
+    )
+    notes = _reply("", title_note, _edge_notes(zones.iter("zone")))
     zone_block = _format_zone_block(_read_dashboard(root, dash))
     _store_workbook(params.filepath, tree)
-    return (
-        f"✅ Created dashboard **{name}**\n\n"
-        f"**Size:** {params.width} × {params.height}\n"
-        f"**Layout:** {layout}\n"
-        f"**Worksheets:** {ws_list}\n"
-        f"{zone_block}\n\n"
-        f"{notes}"
-        f"**Important:** Call `tableau_save_workbook` to persist this change."
-    )
+    head = _reply(f"Created dashboard '{name}'.")
+    return "\n".join(part for part in (head, zone_block, notes) if part)
 
 
 _TITLE_NOT_SHOWN = (
@@ -336,7 +328,8 @@ async def tableau_modify_dashboard(params: ModifyDashboardInput) -> str:
     """Resize a dashboard, add or remove a zone, or set its title.
 
     Returns:
-        Markdown list of the changes.
+        One line: the new zone's id, a removed container's inner zones, the
+        resulting size, and notes on the title and on a zone over the edge.
 
     Raises:
         ToolFailure: If the dashboard, worksheet or zone is not found, or no change is
@@ -349,8 +342,8 @@ async def tableau_modify_dashboard(params: ModifyDashboardInput) -> str:
     if db is None:
         raise ToolFailure(f"Dashboard '{params.dashboard_name}' not found.")
 
-    changes = []
-    notes = ""
+    changed = False
+    added = removed_note = size_note = title_note = edge_note = ""
 
     # Resize: a new size is always fixed
     if params.new_width is not None or params.new_height is not None:
@@ -359,7 +352,8 @@ async def tableau_modify_dashboard(params: ModifyDashboardInput) -> str:
         width, height = _set_fixed_size(
             _dashboard_size(db), params.new_width, params.new_height
         )
-        changes.append(f"Size → fixed {width}×{height}px")
+        size_note = f"Size fixed {width}×{height}."
+        changed = True
 
     # Add worksheet
     if params.add_worksheet:
@@ -390,48 +384,50 @@ async def tableau_modify_dashboard(params: ModifyDashboardInput) -> str:
             {"name": params.add_worksheet},
         )
         _apply_hidden_titles(root, [zone])
-        notes = _edge_notes([zone])
+        edge_note = _edge_notes([zone])
         _add_viewpoint(root, params.dashboard_name, params.add_worksheet)
-        new_id = zone.get("id")
-        changes.append(f"Added worksheet '{params.add_worksheet}' (zone {new_id})")
+        added = f"Added zone {zone.get('id')}."
+        changed = True
 
     # Remove zone: only the dashboard's own zones, not those of its devicelayouts
     if params.remove_zone_id:
-        removed = False
         own_zones = db.find("zones")
         candidates = list(own_zones.iter("zone")) if own_zones is not None else []
-        for zone in candidates:
-            if zone.get("id") == params.remove_zone_id:
-                parent = zone.getparent()
-                if parent is not None:
-                    parent.remove(zone)
-                removed = True
-                changes.append(f"Removed zone {params.remove_zone_id}")
-                break
-        if not removed:
+        target = next(
+            (z for z in candidates if z.get("id") == params.remove_zone_id), None
+        )
+        if target is None:
             raise ToolFailure(
                 f"Zone '{params.remove_zone_id}' not found "
                 f"in dashboard '{params.dashboard_name}'."
             )
+        inside = _count(len(list(target.iter("zone"))) - 1, "zone")
+        if inside:
+            removed_note = (
+                f"Removed zone {params.remove_zone_id} and {inside} inside it."
+            )
+        if (parent := target.getparent()) is not None:
+            parent.remove(target)
+        changed = True
 
     # Title
     if params.title is not None:
         _set_layout_title(db, params.title)
         if params.title and not _has_title_zone(db):
-            changes.append(_TITLE_NOT_SHOWN)
-        else:
-            changes.append(f"Title → '{params.title}'")
+            title_note = _TITLE_NOT_SHOWN
+        changed = True
 
-    if not changes:
+    if not changed:
         raise ToolFailure("No changes specified.")
 
     _store_workbook(params.filepath, tree)
-    return (
-        f"✅ Modified dashboard **{params.dashboard_name}**\n\n"
-        + "\n".join(f"- {c}" for c in changes)
-        + "\n\n"
-        + notes
-        + "**Important:** Call `tableau_save_workbook` to persist this change."
+    return _reply(
+        f"Modified dashboard '{db.get('name', params.dashboard_name)}'.",
+        added,
+        removed_note,
+        size_note,
+        title_note,
+        edge_note,
     )
 
 
@@ -451,7 +447,8 @@ async def tableau_rename_dashboard(params: RenameDashboardInput) -> str:
     """Rename a dashboard and its window, preview image and actions.
 
     Returns:
-        One line naming what was updated besides the dashboard.
+        One line naming what was updated besides the dashboard, or ``No change:``
+        when the dashboard already has the new name.
 
     Raises:
         ToolFailure: If the dashboard is not found; the message says why.
@@ -467,9 +464,8 @@ async def tableau_rename_dashboard(params: RenameDashboardInput) -> str:
     # The target is skipped, so a case variant of its own name stays allowed.
     new_name = _check_sheet_name(root, params.new_name, own=target)
 
-    head = f"Renamed dashboard '{old}' → '{new_name}'"
     if new_name == old:
-        return _reply(head, "updated", [])
+        return _reply(f"No change: dashboard '{old}' already has this name.")
 
     # While the dashboard still has its old name: a worksheet of that name
     # keeps the old previews
@@ -487,7 +483,10 @@ async def tableau_rename_dashboard(params: RenameDashboardInput) -> str:
 
     _store_workbook(params.filepath, tree)
     items = ["window" if window else "", "preview image" if preview else ""]
-    return _reply(head, "updated", [*items, _count(actions, "action")])
+    return _reply(
+        f"Renamed dashboard '{old}' → '{new_name}'.",
+        _also("updated", [*items, _count(actions, "action")]),
+    )
 
 
 class RemoveDashboardInput(BaseModel):
@@ -551,9 +550,11 @@ async def tableau_remove_dashboard(params: RemoveDashboardInput) -> str:
     preview = bool(_remove_thumbnails(root, [params.dashboard_name]))
 
     _store_workbook(params.filepath, tree)
-    head = f"Removed dashboard '{params.dashboard_name}'"
     items = ["window" if window else "", _count(actions, "action")]
-    return _reply(head, "removed", [*items, "preview image" if preview else ""])
+    return _reply(
+        f"Removed dashboard '{params.dashboard_name}'.",
+        _also("removed", [*items, "preview image" if preview else ""]),
+    )
 
 
 class ListDashboardsInput(BaseModel):

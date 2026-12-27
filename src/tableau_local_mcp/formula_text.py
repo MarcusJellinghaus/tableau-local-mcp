@@ -130,6 +130,17 @@ def _split_chain(text: str) -> tuple[str, str] | None:
     return names[0], ".".join(names[1:])
 
 
+def _short_ref(ref: str) -> str:
+    """Write a qualified column-instance ref without datasource and brackets.
+
+    Returns:
+        ``[federated.sales].[sum:Amount:qk]`` as ``sum:Amount:qk``; a ref that is no
+        chain of two names without its outer brackets.
+    """
+    split = _split_chain(ref)
+    return _unbracket(split[1] if split is not None else ref)
+
+
 @dataclass(frozen=True)
 class _Qualifier:
     """One reading of ``prefix:name:suffix``."""

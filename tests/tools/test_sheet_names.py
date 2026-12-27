@@ -140,14 +140,13 @@ def test_duplicate_copies_the_worksheet_window_only(
     assert source_cards is not None
     cards = etree.tostring(source_cards)
 
-    reply = run_tool(
+    run_tool(
         tableau_duplicate_worksheet,
         DuplicateWorksheetInput,
         filepath=str(clash_workbook),
         source_worksheet="Sheet 1",
         new_name="Copy",
     )
-    assert reply.startswith("✅"), reply
 
     copied_cards = only_window(clash_workbook, "worksheet", "Copy").find("cards")
     assert copied_cards is not None

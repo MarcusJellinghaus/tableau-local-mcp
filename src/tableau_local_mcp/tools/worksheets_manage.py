@@ -15,12 +15,8 @@ from tableau_local_mcp.action_xml import (
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.dashboard_xml import _set_layout_title
 from tableau_local_mcp.models_common import WorkbookPath
-from tableau_local_mcp.sheet_refs import (
-    _count,
-    _remove_thumbnails,
-    _rename_thumbnails,
-    _reply,
-)
+from tableau_local_mcp.replies import _also, _count, _reply
+from tableau_local_mcp.sheet_refs import _remove_thumbnails, _rename_thumbnails
 from tableau_local_mcp.workbook_io import (
     _parse_workbook,
     _parse_workbook_for_edit,
@@ -111,13 +107,12 @@ class RenameWorksheetInput(BaseModel):
 async def tableau_rename_worksheet(params: RenameWorksheetInput) -> str:
     """Rename a worksheet and update its window, preview image, dashboard zones and actions.
 
-    Call tableau_save_workbook afterwards to persist.
-
     Args:
         params: Contains filepath, old_name, and new_name.
 
     Returns:
-        str: One line naming what was updated besides the worksheet.
+        str: One line naming what was updated besides the worksheet, or
+        ``No change:`` when the worksheet already has the new name.
 
     Raises:
         ToolFailure: If the worksheet is not found; the message says why.
@@ -148,9 +143,8 @@ async def tableau_rename_worksheet(params: RenameWorksheetInput) -> str:
     new_name = _check_sheet_name(root, params.new_name, own=target_ws)
     _check_sheet_rename(root, old_name, new_name)
 
-    head = f"Renamed worksheet '{old_name}' → '{new_name}'"
     if new_name == old_name:
-        return _reply(head, "updated", [])
+        return _reply(f"No change: worksheet '{old_name}' already has this name.")
 
     # While the worksheet still has its old name: a dashboard of that name
     # keeps the old previews
@@ -178,14 +172,16 @@ async def tableau_rename_worksheet(params: RenameWorksheetInput) -> str:
     _store_workbook(params.filepath, tree)
 
     return _reply(
-        head,
-        "updated",
-        [
-            "window" if window_renamed else "",
-            "preview image" if preview else "",
-            _count(zones, "dashboard zone"),
-            _count(actions, "action"),
-        ],
+        f"Renamed worksheet '{old_name}' → '{new_name}'.",
+        _also(
+            "updated",
+            [
+                "window" if window_renamed else "",
+                "preview image" if preview else "",
+                _count(zones, "dashboard zone"),
+                _count(actions, "action"),
+            ],
+        ),
     )
 
 
@@ -311,14 +307,16 @@ async def tableau_remove_worksheet(params: RemoveWorksheetInput) -> str:
     _store_workbook(params.filepath, tree)
 
     return _reply(
-        f"Removed worksheet '{name}'",
-        "removed",
-        [
-            "window" if window_removed else "",
-            _count(zones, "dashboard zone"),
-            _count(actions, "action"),
-            preview,
-        ],
+        f"Removed worksheet '{name}'.",
+        _also(
+            "removed",
+            [
+                "window" if window_removed else "",
+                _count(zones, "dashboard zone"),
+                _count(actions, "action"),
+                preview,
+            ],
+        ),
     )
 
 
@@ -371,7 +369,8 @@ async def tableau_set_worksheet_title(params: SetWorksheetTitleInput) -> str:
     All checks run before the workbook changes, so an error leaves it as it was.
 
     Returns:
-        Markdown result.
+        One line saying whether the title was set, hidden or shown, with a note when
+        a hidden title can't be recorded in the sheet's window.
 
     Raises:
         ToolFailure: If font options come without title text, neither title_text nor
@@ -409,9 +408,9 @@ async def tableau_set_worksheet_title(params: SetWorksheetTitleInput) -> str:
     if params.hide_title:
         if not _hide_title(root, params.worksheet_name):
             note = (
-                "Note: the sheet's window has no cards, so the hidden title is not"
+                "The sheet's window has no cards, so the hidden title is not"
                 " recorded there; placing this sheet on a dashboard later shows its"
-                " title again.\n\n"
+                " title again."
             )
     else:
         _show_title(root, params.worksheet_name)
@@ -419,17 +418,12 @@ async def tableau_set_worksheet_title(params: SetWorksheetTitleInput) -> str:
 
     name = params.worksheet_name
     if write and params.hide_title:
-        first = (
-            f'✅ Set title on **{name}**: "{text}",'
-            " hidden in the worksheet and on dashboards"
-        )
-    elif write:
-        first = f'✅ Set title on **{name}**: "{text}"'
-    elif params.hide_title:
-        first = f"✅ Hidden title on **{name}**; its text is kept"
-    else:
-        first = f"✅ Shown title on **{name}**; its text is kept"
-    return f"{first}\n\n{note}**Important:** Call `tableau_save_workbook` to persist."
+        return _reply(f"Set and hid title of '{name}'.", note)
+    if write:
+        return _reply(f"Set title of '{name}'.")
+    if params.hide_title:
+        return _reply(f"Hid title of '{name}'. Its text is kept.", note)
+    return _reply(f"Showed title of '{name}'. Its text is kept.")
 
 
 class SetWorksheetSizeInput(BaseModel):
@@ -511,7 +505,8 @@ async def tableau_set_worksheet_size(params: SetWorksheetSizeInput) -> str:
     missing); ``standard`` removes the zoom.
 
     Returns:
-        Markdown result.
+        One line naming the worksheet, or ``No change:`` when it already has the
+        standard size.
 
     Raises:
         ToolFailure: If the size mode is unknown or the worksheet is not found; the
@@ -533,13 +528,10 @@ async def tableau_set_worksheet_size(params: SetWorksheetSizeInput) -> str:
 
     win = _worksheet_window(root, params.worksheet_name)
     if not _set_zoom(win, _ZOOM[fit]):
-        return (
-            f"**{params.worksheet_name}** already has the standard size;"
-            " nothing changed."
+        return _reply(
+            f"No change: worksheet '{params.worksheet_name}' already has the"
+            " standard size."
         )
 
     _store_workbook(params.filepath, tree)
-    return (
-        f"✅ Set size mode on **{params.worksheet_name}** → **{params.fit}**\n\n"
-        f"**Important:** Call `tableau_save_workbook` to persist."
-    )
+    return _reply(f"Set size of '{params.worksheet_name}'.")

@@ -83,7 +83,7 @@ def test_image_and_web_zones_show_their_urls(
     dashboard_workbook: Path, run_tool: Callable[..., str]
 ) -> None:
     for object_type, url in (("image", IMAGE_URL), ("web", WEB_URL)):
-        reply = run_tool(
+        run_tool(
             tableau_add_dashboard_object,
             AddDashboardObjectInput,
             filepath=str(dashboard_workbook),
@@ -91,7 +91,6 @@ def test_image_and_web_zones_show_their_urls(
             object_type=object_type,
             url=url,
         )
-        assert reply.startswith("✅"), reply
 
     reply = run_tool(
         tableau_analyze_visuals,

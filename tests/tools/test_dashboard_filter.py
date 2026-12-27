@@ -5,6 +5,7 @@ tests are split out of ``test_dashboard_layout.py`` to keep it under the 600-lin
 file-size limit.
 """
 
+import re
 from collections.abc import Callable
 from pathlib import Path
 
@@ -39,7 +40,6 @@ def _add_ws_filter(
         field_name=field,
         **filter_fields,
     )
-    assert reply.startswith("✅"), reply
     root = state.context.workbooks[_check_path(str(path))].getroot()
     filters = root.findall("./worksheets/worksheet/table/view/filter")
     assert filters, reply
@@ -58,7 +58,9 @@ def _add_db_filter(path: Path, run_tool: Callable[..., str], field: str) -> str:
 
 
 def _new_zone(path: Path, reply: str) -> etree._Element:
-    zone_id = reply.split("**Zone ID:** ")[1].split("\n")[0]
+    match = re.match(r"Added filter zone (\d+) to 'D'\.", reply)
+    assert match, reply
+    zone_id = match[1]
     root = state.context.workbooks[_check_path(str(path))].getroot()
     zones = root.find("./dashboards/dashboard/zones")
     assert zones is not None
@@ -93,7 +95,6 @@ def test_dashboard_filter_param_is_worksheet_filter_column(
 ) -> None:
     column = _add_ws_filter(dashboard_workbook, run_tool, field, filter_fields)
     reply = _add_db_filter(dashboard_workbook, run_tool, field)
-    assert reply.startswith("✅"), reply
     zone = _new_zone(dashboard_workbook, reply)
     assert zone.get("name") == "Sheet 1"
     assert zone.get("type-v2") == "filter"
@@ -137,7 +138,6 @@ def test_dashboard_filter_param_keeps_derivation_and_type(
     _add_ds_column(dashboard_workbook, column_xml)
     column = _add_ws_filter(dashboard_workbook, run_tool, field, filter_fields)
     reply = _add_db_filter(dashboard_workbook, run_tool, field)
-    assert reply.startswith("✅"), reply
     param = _new_zone(dashboard_workbook, reply).get("param")
     assert param == column
     assert param is not None
@@ -170,5 +170,4 @@ def test_dashboard_filter_matches_multi_prefix_column(
     column = f"[{ds.get('name')}].[pcto:sum:Amount:qk]"
     etree.SubElement(view, "filter", {"class": "quantitative", "column": column})
     reply = _add_db_filter(dashboard_workbook, run_tool, "amount")
-    assert reply.startswith("✅"), reply
     assert _new_zone(dashboard_workbook, reply).get("param") == column

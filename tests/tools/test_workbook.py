@@ -483,9 +483,9 @@ def test_modify_connection_reply_hides_user_name_and_folders(
         filename="D:\\marker2\\b.csv",
     )
 
-    assert reply.startswith("Modified connection for datasource 'Sales':"), reply
-    assert "- username changed" in reply, reply
-    assert "- filename: `a.csv` → `b.csv`" in reply, reply
+    assert reply == (
+        "Modified connection of 'Sales': username changed, filename 'a.csv' → 'b.csv'."
+    ), reply
     assert "marker" not in reply, reply
 
 
@@ -496,8 +496,7 @@ def test_modify_connection_path_that_cuts_to_nothing_is_only_named(
 
     reply = _modify(write_twb, run_tool, connection, filename="b.csv")
 
-    assert "- filename changed" in reply, reply
-    assert "folder" not in reply, reply
+    assert reply == "Modified connection of 'Sales': filename changed.", reply
 
 
 def test_modify_connection_empty_old_value_is_not_set(
@@ -507,4 +506,4 @@ def test_modify_connection_empty_old_value_is_not_set(
 
     reply = _modify(write_twb, run_tool, connection, port="5432")
 
-    assert "- port: `(not set)` → `5432`" in reply, reply
+    assert reply == "Modified connection of 'Sales': port (not set) → '5432'.", reply

@@ -11,6 +11,7 @@ from tableau_local_mcp.app import mcp
 from tableau_local_mcp.dashboard_xml import _set_layout_title
 from tableau_local_mcp.field_refs import _resolve_sheet_field
 from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.replies import _mark_note, _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import (
     _add_dependencies,
@@ -21,9 +22,6 @@ from tableau_local_mcp.worksheet_xml import (
 )
 from tableau_local_mcp.xml_helpers import _build_shelf, _check_sheet_name
 from tableau_local_mcp.xml_order import _WORKBOOK_ORDER, _insert_in_order
-
-# Reply line of create and duplicate when the new sheet is hidden
-_HIDDEN_LINE = "**Hidden:** the sheet has no tab of its own.\n"
 
 
 class CreateWorksheetInput(BaseModel):
@@ -121,10 +119,9 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
     the matching <window> entry. Field names are auto-resolved to qualified
     Tableau references.
 
-    Call tableau_save_workbook afterwards to persist.
-
     Returns:
-        Markdown summary of the new worksheet.
+        One line with the new worksheet's name, and notes on what measure_filter
+        replaced or a mark class written under another name.
 
     Raises:
         ToolFailure: If a field cannot be resolved; the message says why.
@@ -137,7 +134,6 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
 
     ds_elem = _select_datasource(root, params.datasource_name)
     ds_name = ds_elem.get("name", "")
-    ds_caption = ds_elem.get("caption", ds_name)
 
     # Collect all fields that need resolution
     all_field_names = (
@@ -187,15 +183,15 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
         resolved[mf]["qualified_ref"] for mf in params.measure_filter
     ]
     # Read before the overrides below: assigning a field adds it to model_fields_set
-    notes: list[str] = []
+    notes = [_mark_note(params.mark_type, mark_class)]
     label_passed = "label" in params.model_fields_set
     if measure_filter_refs:
         # Text for a grid: a Square mark draws a square over each cell's number,
         # and Automatic could make Tableau draw bars
         if mark_class not in ("Automatic", "Text"):
-            notes.append(
-                f"measure_filter replaced mark type '{params.mark_type}' with Text"
-            )
+            notes = [
+                f"measure_filter replaced mark type '{params.mark_type}' with Text."
+            ]
         mark_class = "Text"
         # Add Measure Names to cols if not already in cols or rows
         if (
@@ -242,7 +238,7 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
         # Force Text encoding to [Multiple Values]
         if label_passed:
             notes.append(
-                f"measure_filter replaced label '{params.label}' with [Multiple Values]"
+                f"measure_filter replaced label '{params.label}' with [Multiple Values]."
             )
         params.label = "[Multiple Values]"
 
@@ -338,36 +334,8 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
     # <window> entry
     _worksheet_window(root, name, params.hidden)
 
-    # Build summary
-    shelf_info = []
-    if params.rows:
-        shelf_info.append(f"Rows: {', '.join(params.rows)}")
-    if params.cols:
-        shelf_info.append(f"Cols: {', '.join(params.cols)}")
-    enc_info = []
-    if params.color:
-        enc_info.append(f"Color={params.color}")
-    if params.size:
-        enc_info.append(f"Size={params.size}")
-    if params.label:
-        enc_info.append(f"Label={params.label}")
-    if params.detail:
-        enc_info.append(f"Detail={', '.join(params.detail)}")
-
-    # Cache modified tree
     _store_workbook(params.filepath, tree)
-    return (
-        f"✅ Created worksheet **{name}**\n\n"
-        f"**Datasource:** {ds_caption}\n"
-        f"**Mark type:** {mark_class}\n"
-        f"**Shelves:** {'; '.join(shelf_info) if shelf_info else 'empty'}\n"
-        f"**Encodings:** {'; '.join(enc_info) if enc_info else 'none'}\n"
-        f"**Fields resolved:** {len(resolved)}\n"
-        + "".join(f"**Note:** {n}\n" for n in notes)
-        + (_HIDDEN_LINE if params.hidden else "")
-        + "\n"
-        "**Important:** Call `tableau_save_workbook` to persist this change."
-    )
+    return _reply(f"Created worksheet '{name}'.", *notes)
 
 
 class DuplicateWorksheetInput(BaseModel):
@@ -392,7 +360,7 @@ async def tableau_duplicate_worksheet(params: DuplicateWorksheetInput) -> str:
     """Clone a worksheet and its window under a new name.
 
     Returns:
-        Markdown result.
+        One line with the new worksheet's name.
 
     Raises:
         ToolFailure: If the source worksheet is not found; the message says why.
@@ -452,11 +420,4 @@ async def tableau_duplicate_worksheet(params: DuplicateWorksheetInput) -> str:
         source_win.addnext(new_win)
 
     _store_workbook(params.filepath, tree)
-
-    return (
-        f"✅ Duplicated worksheet **{params.source_worksheet}** → **{name}**\n\n"
-        f"The new worksheet is an exact copy with all shelves, encodings, and filters.\n"
-        f"You can now modify it using other tools.\n"
-        + (_HIDDEN_LINE if params.hidden else "")
-        + "\n**Important:** Call `tableau_save_workbook` to persist this change."
-    )
+    return _reply(f"Created worksheet '{name}'.")

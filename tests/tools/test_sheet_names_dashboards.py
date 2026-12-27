@@ -93,8 +93,7 @@ def test_dashboard_tools_strip_outer_spaces(
 ) -> None:
     reply = _dashboard_tool(run_tool, tool_id, clash_workbook, " New ")
     if tool_id == "create":
-        assert reply.startswith("✅"), reply
-        assert "**New**" in reply
+        assert reply.startswith("Created dashboard 'New'.\n"), reply
     else:
         assert reply.startswith("Renamed dashboard"), reply
         assert "'New'" in reply
