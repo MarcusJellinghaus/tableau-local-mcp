@@ -16,7 +16,7 @@ from tableau_local_mcp.tools.annotations import (
     AddAnnotationInput,
     tableau_add_annotation,
 )
-from tableau_local_mcp.tools.dashboard_layout import (
+from tableau_local_mcp.tools.dashboard_objects import (
     AddDashboardFilterInput,
     AddDashboardObjectInput,
     tableau_add_dashboard_filter,

@@ -18,7 +18,7 @@ from tableau_local_mcp.tools.calc_fields import (
     RemoveCalculatedFieldInput,
     tableau_remove_calculated_field,
 )
-from tableau_local_mcp.tools.dashboard_layout import (
+from tableau_local_mcp.tools.dashboard_objects import (
     AddDashboardFilterInput,
     tableau_add_dashboard_filter,
 )

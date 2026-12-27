@@ -15,6 +15,7 @@ from tableau_local_mcp.tools import (  # noqa: F401
     calc_fields,
     custom_sql,
     dashboard_layout,
+    dashboard_objects,
     dashboard_tree,
     dashboards,
     describe_workbook,

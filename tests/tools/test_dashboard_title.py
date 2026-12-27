@@ -7,7 +7,7 @@ import pytest
 from lxml import etree
 
 from tableau_local_mcp import state
-from tableau_local_mcp.tools.dashboard_layout import (
+from tableau_local_mcp.tools.dashboard_objects import (
     AddDashboardObjectInput,
     tableau_add_dashboard_object,
 )

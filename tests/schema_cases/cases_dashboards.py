@@ -5,6 +5,7 @@ from schema_cases.schema_case import Case
 from tableau_local_mcp.tools import (
     actions,
     dashboard_layout,
+    dashboard_objects,
     dashboard_tree,
     dashboards,
     filters_worksheet,
@@ -156,8 +157,8 @@ _DASHBOARD_CASES = [
 _OBJECT_CASES = [
     Case(
         "add_dashboard_object-text",
-        dashboard_layout.tableau_add_dashboard_object,
-        dashboard_layout.AddDashboardObjectInput,
+        dashboard_objects.tableau_add_dashboard_object,
+        dashboard_objects.AddDashboardObjectInput,
         {
             "dashboard_name": "Dash",
             "object_type": "text",
@@ -169,16 +170,16 @@ _OBJECT_CASES = [
     ),
     Case(
         "add_dashboard_object-title",
-        dashboard_layout.tableau_add_dashboard_object,
-        dashboard_layout.AddDashboardObjectInput,
+        dashboard_objects.tableau_add_dashboard_object,
+        dashboard_objects.AddDashboardObjectInput,
         {"dashboard_name": "Dash", "object_type": "title", "text_content": "Top"},
         xpath=f"{_DASH}[layout-options/title//run[text()='Top']]//zone[@type-v2='title']",
         setup=(_NO_TITLE_ZONE,),
     ),
     Case(
         "add_dashboard_object-blank_with_background",
-        dashboard_layout.tableau_add_dashboard_object,
-        dashboard_layout.AddDashboardObjectInput,
+        dashboard_objects.tableau_add_dashboard_object,
+        dashboard_objects.AddDashboardObjectInput,
         {
             "dashboard_name": "Dash",
             "object_type": "blank",
@@ -191,22 +192,22 @@ _OBJECT_CASES = [
     ),
     Case(
         "add_dashboard_object-image",
-        dashboard_layout.tableau_add_dashboard_object,
-        dashboard_layout.AddDashboardObjectInput,
+        dashboard_objects.tableau_add_dashboard_object,
+        dashboard_objects.AddDashboardObjectInput,
         {"dashboard_name": "Dash", "object_type": "image", "url": "logo.png"},
         xpath=f"{_DASH}//zone[@type-v2='bitmap'][@param='logo.png']",
     ),
     Case(
         "add_dashboard_object-web",
-        dashboard_layout.tableau_add_dashboard_object,
-        dashboard_layout.AddDashboardObjectInput,
+        dashboard_objects.tableau_add_dashboard_object,
+        dashboard_objects.AddDashboardObjectInput,
         {"dashboard_name": "Dash", "object_type": "web", "url": "https://example.com"},
         xpath=f"{_DASH}//zone[@type-v2='web'][@url='https://example.com']",
     ),
     Case(
         "add_dashboard_filter-region",
-        dashboard_layout.tableau_add_dashboard_filter,
-        dashboard_layout.AddDashboardFilterInput,
+        dashboard_objects.tableau_add_dashboard_filter,
+        dashboard_objects.AddDashboardFilterInput,
         {"dashboard_name": "Dash", "worksheet_name": "Sheet 1", "field_name": "Region"},
         xpath=(
             f"{_DASH}//zone[@type-v2='filter'][@name='Sheet 1']"
@@ -216,15 +217,15 @@ _OBJECT_CASES = [
     ),
     Case(
         "add_dashboard_container-horizontal",
-        dashboard_layout.tableau_add_dashboard_container,
-        dashboard_layout.AddDashboardContainerInput,
+        dashboard_objects.tableau_add_dashboard_container,
+        dashboard_objects.AddDashboardContainerInput,
         {"dashboard_name": "Dash", "container_type": "horizontal"},
         xpath=f"{_DASH}//zone[@type-v2='layout-flow'][@param='horz']",
     ),
     Case(
         "add_dashboard_container-vertical",
-        dashboard_layout.tableau_add_dashboard_container,
-        dashboard_layout.AddDashboardContainerInput,
+        dashboard_objects.tableau_add_dashboard_container,
+        dashboard_objects.AddDashboardContainerInput,
         {"dashboard_name": "Dash", "container_type": "vertical"},
         xpath=f"{_DASH}/zones/zone[@type-v2='layout-flow'][@param='vert']",
     ),

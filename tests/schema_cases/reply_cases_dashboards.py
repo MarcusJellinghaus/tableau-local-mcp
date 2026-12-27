@@ -6,7 +6,12 @@ from collections.abc import Callable
 from schema_cases.cases_dashboards import _FILTER_ACTION, _SHEET_2_ON_DASH
 from schema_cases.schema_case import Call, ReplyCase
 
-from tableau_local_mcp.tools import actions, dashboard_layout, dashboards
+from tableau_local_mcp.tools import (
+    actions,
+    dashboard_layout,
+    dashboard_objects,
+    dashboards,
+)
 
 
 def _move_zone(
@@ -69,8 +74,8 @@ REPLY_CASES_DASHBOARDS = [
     ),
     ReplyCase(
         "add_dashboard_object-zone_id",
-        dashboard_layout.tableau_add_dashboard_object,
-        dashboard_layout.AddDashboardObjectInput,
+        dashboard_objects.tableau_add_dashboard_object,
+        dashboard_objects.AddDashboardObjectInput,
         {"dashboard_name": "Dash", "object_type": "text", "text_content": "Hello"},
         expect=("Added text zone 6 to 'Dash'.",),
         absent=("Position", "saved"),
@@ -78,8 +83,8 @@ REPLY_CASES_DASHBOARDS = [
     ),
     ReplyCase(
         "add_dashboard_object-edge_note",
-        dashboard_layout.tableau_add_dashboard_object,
-        dashboard_layout.AddDashboardObjectInput,
+        dashboard_objects.tableau_add_dashboard_object,
+        dashboard_objects.AddDashboardObjectInput,
         {"dashboard_name": "Dash", "object_type": "blank", "x": 50000, "w": 60000},
         expect=(
             "Added blank zone 6 to 'Dash'. Zone 6 reaches over the right edge"
@@ -88,8 +93,8 @@ REPLY_CASES_DASHBOARDS = [
     ),
     ReplyCase(
         "add_dashboard_container-zone_id",
-        dashboard_layout.tableau_add_dashboard_container,
-        dashboard_layout.AddDashboardContainerInput,
+        dashboard_objects.tableau_add_dashboard_container,
+        dashboard_objects.AddDashboardContainerInput,
         {"dashboard_name": "Dash", "container_type": "vertical"},
         expect=("Added container zone 6 to 'Dash'.",),
     ),

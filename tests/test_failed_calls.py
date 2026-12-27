@@ -16,6 +16,7 @@ from tableau_local_mcp.tools import (
     actions,
     calc_fields,
     dashboard_layout,
+    dashboard_objects,
     dashboard_tree,
     dashboards,
     encodings,
@@ -154,8 +155,8 @@ CASES = [
     ),
     pytest.param(
         [DASHBOARD],
-        dashboard_layout.tableau_add_dashboard_object,
-        dashboard_layout.AddDashboardObjectInput,
+        dashboard_objects.tableau_add_dashboard_object,
+        dashboard_objects.AddDashboardObjectInput,
         {"dashboard_name": "D", "object_type": "bogus"},
         None,
         id="dashboard_object",

@@ -14,7 +14,7 @@ from tableau_local_mcp.tools.annotations import (
     tableau_add_reference_line,
     tableau_remove_reference_line,
 )
-from tableau_local_mcp.tools.dashboard_layout import (
+from tableau_local_mcp.tools.dashboard_objects import (
     AddDashboardObjectInput,
     tableau_add_dashboard_object,
 )

@@ -17,7 +17,7 @@ from tableau_local_mcp import state
 from tableau_local_mcp.checks.run import check_root
 from tableau_local_mcp.tools import (
     calc_fields,
-    dashboard_layout,
+    dashboard_objects,
     dashboards,
     encodings,
     filters_worksheet,
@@ -61,8 +61,8 @@ SUCCEEDS: list[Case] = [
                 },
             ),
             (
-                dashboard_layout.tableau_add_dashboard_filter,
-                dashboard_layout.AddDashboardFilterInput,
+                dashboard_objects.tableau_add_dashboard_filter,
+                dashboard_objects.AddDashboardFilterInput,
                 {
                     "dashboard_name": "Dash",
                     "worksheet_name": "Sheet 1",

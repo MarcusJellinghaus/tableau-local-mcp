@@ -13,10 +13,12 @@ from lxml import etree
 
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.dashboard_layout import (
-    AddDashboardFilterInput,
     SetDashboardLayoutInput,
-    tableau_add_dashboard_filter,
     tableau_set_dashboard_layout,
+)
+from tableau_local_mcp.tools.dashboard_objects import (
+    AddDashboardFilterInput,
+    tableau_add_dashboard_filter,
 )
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
