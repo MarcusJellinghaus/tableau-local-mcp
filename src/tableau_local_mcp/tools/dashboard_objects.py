@@ -2,7 +2,7 @@
 
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_xml import (
@@ -26,6 +26,8 @@ from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workb
 
 class AddDashboardObjectInput(BaseModel):
     """Input for adding a non-worksheet object to a dashboard."""
+
+    model_config = ConfigDict(extra="forbid")
 
     filepath: WorkbookPath
     dashboard_name: str = Field(..., description="Name of the dashboard")
@@ -164,6 +166,8 @@ async def tableau_add_dashboard_object(params: AddDashboardObjectInput) -> str:
 class AddDashboardFilterInput(BaseModel):
     """Input for adding a quick filter card to a dashboard."""
 
+    model_config = ConfigDict(extra="forbid")
+
     filepath: WorkbookPath
     dashboard_name: str = Field(..., description="Name of the dashboard")
     worksheet_name: str = Field(..., description="Worksheet that contains the filter")
@@ -231,6 +235,8 @@ async def tableau_add_dashboard_filter(params: AddDashboardFilterInput) -> str:
 
 class AddDashboardContainerInput(BaseModel):
     """Input for adding a layout container to a dashboard."""
+
+    model_config = ConfigDict(extra="forbid")
 
     filepath: WorkbookPath
     dashboard_name: str = Field(..., description="Name of the dashboard")
