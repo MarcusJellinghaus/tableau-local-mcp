@@ -27,9 +27,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 Details: [step_1.md](./steps/step_1.md)
 
-- [ ] Implementation: `docs/scope.md` (new), README, architecture doc, `.claude/CLAUDE.md`, `pyproject.toml` description, package docstring (text only, no tests per issue)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation: `docs/scope.md` (new), README, architecture doc, `.claude/CLAUDE.md`, `pyproject.toml` description, package docstring (text only, no tests per issue)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ## Pull Request
 

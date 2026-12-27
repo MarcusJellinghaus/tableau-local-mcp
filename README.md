@@ -1,6 +1,8 @@
 # Tableau Local MCP Server
 
-A [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server that enables AI assistants like Claude to programmatically read, modify, and query Tableau workbook files (`.twb` and `.twbx`) on your local filesystem.
+This server lets an AI assistant design Tableau dashboards the way a person does in Tableau: create sheets and charts, add calculated fields, arrange dashboards, and connect them with filters and actions. It works on local workbook files, explains what is in them, and protects them with checks and backups. It looks at the data as far as the design needs it, for example to see which values a filter offers.
+
+It is a [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server for `.twb` and `.twbx` files. What belongs in it: [Scope](docs/scope.md).
 
 ![Python](https://img.shields.io/badge/Python-3.11+-blue?logo=python&logoColor=white)
 ![MCP](https://img.shields.io/badge/MCP-1.0+-green)
@@ -11,13 +13,13 @@ A [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server that e
 
 ## What It Does
 
-This MCP server gives AI assistants direct access to Tableau workbook internals. Instead of manually editing XML or clicking through Tableau Desktop menus, you can ask Claude to:
+You can ask Claude to:
 
 - **Inspect** workbook structure, fields, calculated fields, parameters, sets, worksheets, and dashboards.
 - **Create** worksheets, dashboards, calculated fields, parameters, sets, groups, bins, aliases, and folders.
 - **Modify** connections, parameter values, field formatting, worksheet encodings, dashboard layouts, and filters.
-- **Query** embedded Hyper extract data using SQL, when the server is started with `--allow-sql-queries`.
 - **Save** atomically, with automatic backup creation.
+- **Query** (optional) embedded Hyper extract data using SQL, when the server is started with `--allow-sql-queries`.
 
 All 81 tools, plus `tableau_query_hyper` with `--allow-sql-queries`, work on both `.twb` (plain XML) and `.twbx` (packaged ZIP) formats.
 
@@ -275,13 +277,13 @@ Once configured, you can interact with Tableau workbooks through natural languag
 ### Build a dashboard
 > "Create a dashboard named 'Overview'. Add the 'Sales Trend' and 'Regional Profit' worksheets side-by-side using horizontal container."
 
-### Query extract data
+### Batch modifications
+> "Add a Region Groups group that maps states to Northeast, Southeast, West Coast, and Midwest — then add a Sales bin at $500 intervals — then format Profit as currency — then save"
+
+### Query extract data (optional)
 > "How many orders are there per category? Query the Hyper extract in Superstore.twbx"
 
 Needs a server started with `--allow-sql-queries`.
-
-### Batch modifications
-> "Add a Region Groups group that maps states to Northeast, Southeast, West Coast, and Midwest — then add a Sales bin at $500 intervals — then format Profit as currency — then save"
 
 ---
 
@@ -338,7 +340,7 @@ tableau-local-mcp/
 │   └── tools/             # 81 tools (+ tableau_query_hyper with --allow-sql-queries), one module per topic
 ├── tests/              # pytest suite
 ├── tools/              # read_github_deps.py: GitHub install specs for CI
-├── docs/               # Architecture notes
+├── docs/               # Architecture notes and scope page (scope.md)
 ├── pyproject.toml      # Package metadata and dependencies
 ├── README.md           # This file
 ├── LICENSE             # MIT License
