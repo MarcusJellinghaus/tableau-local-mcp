@@ -128,6 +128,16 @@ REPLY_CASES_FILTERS = [
         expect=("Removed 2 filters from 'Sheet 1'.",),
     ),
     ReplyCase(
+        "remove_worksheet_filter-shared",
+        filters_worksheet.tableau_remove_worksheet_filter,
+        filters_worksheet.RemoveWorksheetFilterInput,
+        {"worksheet_name": "Sheet 1", "field_name": "Region"},
+        prepare=_shared_region,
+        expect=(
+            "Removed 1 filter from 'Sheet 1'. The shared filter stays on 'Sheet 2'.",
+        ),
+    ),
+    ReplyCase(
         "remove_worksheet_filter-dashboard_zone",
         filters_worksheet.tableau_remove_worksheet_filter,
         filters_worksheet.RemoveWorksheetFilterInput,

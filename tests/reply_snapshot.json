@@ -200,6 +200,7 @@
   "remove_worksheet_filter-dashboard_zone": "Removed 1 filter from 'Sheet 1'. Also removed: filter card from dashboard 'Dash'.",
   "remove_worksheet_filter-filter_box": "Removed 1 filter from 'Sheet 1'.",
   "remove_worksheet_filter-one_field": "Removed 1 filter from 'Sheet 1'.",
+  "remove_worksheet_filter-shared": "Removed 1 filter from 'Sheet 1'. The shared filter stays on 'Sheet 2'.",
   "rename_dashboard-no_actions": "Renamed dashboard 'Dash' → 'Board'. Also updated: window.",
   "rename_dashboard-reply": "Renamed dashboard 'Dash' → 'Board'. Also updated: window, 1 action.",
   "rename_dashboard-same_name": "No change: dashboard 'Dash' already has this name.",

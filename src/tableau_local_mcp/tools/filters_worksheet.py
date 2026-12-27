@@ -413,8 +413,9 @@ async def tableau_remove_worksheet_filter(params: RemoveWorksheetFilterInput) ->
     """Remove filters from a worksheet.
 
     Returns:
-        One line: the number of removed filters, the worksheet, and the dashboards
-        and stories whose filter cards were removed.
+        One line: the number of removed filters, the worksheet, the other
+        worksheets that keep a removed shared filter, and the dashboards and
+        stories whose filter cards were removed.
 
     Raises:
         ToolFailure: If the worksheet is not found or no filter matches; the
@@ -426,7 +427,7 @@ async def tableau_remove_worksheet_filter(params: RemoveWorksheetFilterInput) ->
     ds, _ = _find_ws_datasource(root, ws)
 
     matches = _field_matcher(root, ds, params.field_name or "")
-    removed = 0
+    removed: list[etree._Element] = []
     zones: list[str] = []
     for filt in ws.findall(".//filter"):
         if params.field_name and not matches(filt.get("column", "")):
@@ -440,14 +441,15 @@ async def tableau_remove_worksheet_filter(params: RemoveWorksheetFilterInput) ->
                 root, params.worksheet_name, filt.get("column", "")
             )
             parent.remove(filt)
-        removed += 1
+        removed.append(filt)
 
-    if removed == 0:
+    if not removed:
         raise ToolFailure("No matching filters found.")
 
     _store_workbook(params.filepath, tree)
     return _reply(
-        f"Removed {_count(removed, 'filter')} from '{params.worksheet_name}'.",
+        f"Removed {_count(len(removed), 'filter')} from '{params.worksheet_name}'.",
+        _sharing_note(root, params.worksheet_name, removed, replaced=False),
         _also("removed", [_filter_zones_note(zones)]),
     )
 

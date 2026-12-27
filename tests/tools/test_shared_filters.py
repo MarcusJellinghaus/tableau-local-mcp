@@ -20,8 +20,10 @@ from tableau_local_mcp.tools.dashboard_layout import (
 from tableau_local_mcp.tools.filters_worksheet import (
     AddRelativeDateFilterInput,
     AddWorksheetFilterInput,
+    RemoveWorksheetFilterInput,
     tableau_add_relative_date_filter,
     tableau_add_worksheet_filter,
+    tableau_remove_worksheet_filter,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -34,6 +36,7 @@ ORDER_DATE_ALL: dict[str, Any] = {
     "mode": "all",
 }
 NOTE = "No longer shared; the old filter stays on 'Sheet 2'."
+KEEP_NOTE = "The shared filter stays on 'Sheet 2'."
 
 
 def _root(path: Path) -> etree._Element:
@@ -81,6 +84,17 @@ def _add_relative(path: Path, run_tool: RunTool) -> str:
         period_type="months",
         range_type="last",
         range_n=3,
+    )
+
+
+def _remove(path: Path, run_tool: RunTool, **fields: Any) -> str:
+    """Remove filters from Sheet 1 and return the reply."""
+    return run_tool(
+        tableau_remove_worksheet_filter,
+        RemoveWorksheetFilterInput,
+        filepath=str(path),
+        worksheet_name="Sheet 1",
+        **fields,
     )
 
 
@@ -175,5 +189,73 @@ def test_sharing_note_comes_before_the_removed_card(
 
     assert reply == (
         f"Replaced relative date filter of 'Order Date' on 'Sheet 1'. {NOTE}"
+        " Also removed: filter card from dashboard 'Dash'."
+    )
+
+
+def test_removing_a_shared_filter_names_the_other_sheet(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(BASE_TWB)
+    _add_grouped(path, run_tool, "Sheet 1", "1", **REGION)
+    _add_grouped(path, run_tool, "Sheet 2", "1", **REGION)
+    before = etree.tostring(_view(path, "Sheet 2"))
+
+    reply = _remove(path, run_tool, field_name="Region")
+
+    assert reply.endswith(KEEP_NOTE), reply
+    assert etree.tostring(_view(path, "Sheet 2")) == before
+    [kept] = _filters(path, "Sheet 2")
+    assert kept.get("filter-group") == "1"
+
+
+def test_removing_two_shared_filters_names_the_other_sheet_once(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(BASE_TWB)
+    _add(path, run_tool, **REGION)
+    _add(path, run_tool, **ORDER_DATE_ALL)
+    _add(path, run_tool, "Sheet 2", **REGION)
+    _add(path, run_tool, "Sheet 2", **ORDER_DATE_ALL)
+    for sheet in ("Sheet 1", "Sheet 2"):
+        for filt in _filters(path, sheet):
+            filt.set("filter-group", "1" if "Region" in filt.get("column", "") else "2")
+
+    reply = _remove(path, run_tool)
+
+    assert reply == f"Removed 2 filters from 'Sheet 1'. {KEEP_NOTE}"
+
+
+def test_removing_a_filter_that_is_not_shared_has_no_note(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(BASE_TWB)
+    _add(path, run_tool, **REGION)
+    _add(path, run_tool, "Sheet 2", **REGION)
+
+    reply = _remove(path, run_tool, field_name="Region")
+
+    assert reply == "Removed 1 filter from 'Sheet 1'."
+
+
+def test_keep_note_comes_before_the_removed_card(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(BASE_TWB)
+    _add_grouped(path, run_tool, "Sheet 1", "1", **REGION)
+    _add_grouped(path, run_tool, "Sheet 2", "1", **REGION)
+    run_tool(
+        tableau_add_dashboard_filter,
+        AddDashboardFilterInput,
+        filepath=str(path),
+        dashboard_name="Dash",
+        worksheet_name="Sheet 1",
+        field_name="Region",
+    )
+
+    reply = _remove(path, run_tool, field_name="Region")
+
+    assert reply == (
+        f"Removed 1 filter from 'Sheet 1'. {KEEP_NOTE}"
         " Also removed: filter card from dashboard 'Dash'."
     )
