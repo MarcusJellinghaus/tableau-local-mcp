@@ -214,8 +214,8 @@ def _refusal(
 
     Returns:
         The head line with the places a tool can change, the places no tool can change,
-        the pointers to removing the sheet and to ``tableau_get_field_dependencies``,
-        and the hint, each part only when it applies.
+        the pointers to removing the sheet (only when another worksheet stays) and to
+        ``tableau_get_field_dependencies``, and the hint, each part only when it applies.
     """
     caption = next(f.caption for f in _all_fields(ds) if f.elem is elem)
     workbook_actions = _workbook_actions(root)
@@ -231,7 +231,10 @@ def _refusal(
     if fixed_items:
         text = _join(fixed_items)
         notes.append(f"{text[0].upper()}{text[1:]}: no tool can change it.")
-    if any(u.kind == "sheet" for u in uses):
+    # Removing every sheet is no way out; a story's nested worksheet copies don't count
+    sheets = {u.name for u in uses if u.kind == "sheet"}
+    every_sheet = {w.get("name", "") for w in root.findall("./worksheets/worksheet")}
+    if sheets and not sheets >= every_sheet:
         notes.append("Removing the sheet also works.")
     if cut or fixed_cut:
         notes.append("See every use with tableau_get_field_dependencies.")

@@ -20,6 +20,7 @@ from removal_samples import (
     PARAMETERS,
     REGION_GROUP,
     REGION_PICK,
+    REGION_SET_INSTANCE,
     SHEET_1_ROWS,
     SPARE,
     SPARE_DEFAULT_SORT,
@@ -44,6 +45,7 @@ from removal_samples import (
     threshold_in_story,
     with_net,
     with_targets,
+    without_sheet_2,
     workbook_actions,
 )
 
@@ -99,6 +101,28 @@ def test_uses_are_named_and_grouped_by_kind() -> None:
         "datasource 'Sales' (filter), formula 'Net 2' and sheet 'Sheet 1' (rows)."
     )
     assert "Removing the sheet also works." in text
+
+
+def test_calculated_field_on_every_sheet_gets_no_remove_the_sheet_note() -> None:
+    text = _refusal(net_on_rows, without_sheet_2)
+    assert text.splitlines() == [
+        "Can't remove 'Net': first remove it from sheet 'Sheet 1' (rows).",
+        "To change only the formula, use tableau_modify_calculated_field.",
+    ]
+
+
+def test_set_on_the_only_sheet_gets_no_remove_the_sheet_note() -> None:
+    text = _refusal(
+        in_sales(MANUAL_SET),
+        in_sheet_1_deps(REGION_SET_INSTANCE),
+        in_sheet_1(SHEET_1_ROWS, "<rows>[federated.sales].[io:Region Set:nk]</rows>"),
+        without_sheet_2,
+        name="[Region Set]",
+    )
+    assert text.splitlines() == [
+        "Can't remove 'Region Set': first remove it from sheet 'Sheet 1' (rows).",
+        "To change the set in place, use tableau_modify_set.",
+    ]
 
 
 def test_parameter_used_only_by_a_formula_gets_the_add_new_hint() -> None:

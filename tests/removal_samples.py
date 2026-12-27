@@ -173,6 +173,18 @@ def net_on_sheets(count: int) -> Edit:
     return edits(with_net, replace_once(WORKSHEETS_END, sheets + WORKSHEETS_END))
 
 
+SHEET_2_OPEN = "    <worksheet name='Sheet 2'>"
+SHEET_END = "    </worksheet>\n"
+
+
+def without_sheet_2(text: str) -> str:
+    """Return the workbook text without worksheet "Sheet 2"; its window stays."""
+    head, sep, rest = text.partition(SHEET_2_OPEN)
+    _, end, tail = rest.partition(SHEET_END)
+    assert sep and end, "BASE_TWB holds no worksheet 'Sheet 2'"
+    return head + tail
+
+
 def region_set(groupfilter: str) -> str:
     """Return a set Region Set of Sales with the given groupfilter tree."""
     return (
