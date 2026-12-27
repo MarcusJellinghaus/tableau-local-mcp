@@ -53,7 +53,9 @@ _DASHBOARD_CASES = [
         {"dashboard_name": "D2", "worksheets": _BOTH_SHEETS, "title": "Overview"},
         xpath=(
             "//dashboard[@name='D2'][layout-options/title]/zones/zone"
-            "/zone[@param='vert']/zone[@name='Sheet 2']"
+            "/zone[@param='vert']/zone[@type-v2='title']/following-sibling::zone"
+            "[@param='vert'][@layout-strategy-id='distribute-evenly']"
+            "/zone[@name='Sheet 2']"
         ),
     ),
     Case(
@@ -61,7 +63,11 @@ _DASHBOARD_CASES = [
         dashboards.tableau_create_dashboard,
         dashboards.CreateDashboardInput,
         {"dashboard_name": "D2", "worksheets": _BOTH_SHEETS, "layout": "horizontal"},
-        xpath="//dashboard[@name='D2']/zones/zone/zone[@param='horz']/zone[@w='50000']",
+        xpath=(
+            "//dashboard[@name='D2']/zones/zone/zone[@param='vert']"
+            "/zone[@param='horz'][@layout-strategy-id='distribute-evenly']"
+            "/zone[@w='50000']"
+        ),
     ),
     Case(
         "create_dashboard-custom",

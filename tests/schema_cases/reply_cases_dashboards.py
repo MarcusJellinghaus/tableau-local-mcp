@@ -49,7 +49,9 @@ REPLY_CASES_DASHBOARDS = [
         },
         expect=(
             "Created dashboard 'D2'.\nD2 1200×900, zones id kind name x,y w×h",
-            "\n    6 worksheet Sheet 2 0,53000 100000×47000",
+            "\n    5 vert 0,5555 100000×94445 even\n",
+            "\n      7 worksheet Sheet 2 0,52777 100000×47223",
+            "Fit on this dashboard: 'Sheet 1' Fit Height, 'Sheet 2' Fit Height.",
         ),
         absent=("**", "Layout:", "saved"),
         then=_move_zone("D2", r"^\s*(\d+) worksheet Sheet 2 "),

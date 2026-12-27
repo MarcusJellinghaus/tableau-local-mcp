@@ -367,9 +367,13 @@ def _sheet_zone_id(reply: str) -> str:
 _HEADER = "New 1200×900, zones id kind name x,y w×h (100000 = full width/height):"
 
 
-@pytest.mark.parametrize("layout", ["vertical", "custom"])
+# In a column the title keeps one nominal height, 50 of the dashboard's 900 px
+@pytest.mark.parametrize(("layout", "title_h"), [("vertical", 5555), ("custom", 6000)])
 def test_create_dashboard_reply_lists_the_zones(
-    sheet_workbook: Callable[..., Path], run_tool: Callable[..., str], layout: str
+    sheet_workbook: Callable[..., Path],
+    run_tool: Callable[..., str],
+    layout: str,
+    title_h: int,
 ) -> None:
     path = sheet_workbook(["Amount"], ["Region"])
 
@@ -382,7 +386,7 @@ def test_create_dashboard_reply_lists_the_zones(
         "2 container 0,0 100000×100000",
     ], reply
     assert any(
-        re.fullmatch(r" *\d+ title \(dashboard name\) 0,0 100000×6000", ln)
+        re.fullmatch(rf" *\d+ title \(dashboard name\) 0,0 100000×{title_h}", ln)
         for ln in lines
     ), reply
 
@@ -395,7 +399,7 @@ def test_create_dashboard_reply_shows_the_title_text(
     reply = _create(run_tool, path, title="My heading")
 
     assert re.search(
-        r'^ *\d+ title "My heading" 0,0 100000×6000$', reply, re.MULTILINE
+        r'^ *\d+ title "My heading" 0,0 100000×5555$', reply, re.MULTILINE
     ), reply
 
 

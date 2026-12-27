@@ -1,5 +1,7 @@
 """MCP tools that create, modify, rename and remove dashboards."""
 
+from typing import Any
+
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, Field
@@ -9,8 +11,9 @@ from tableau_local_mcp.action_xml import (
     _rename_dashboard_refs,
 )
 from tableau_local_mcp.app import mcp, tool_labels
+from tableau_local_mcp.dashboard_build import Built, _build_layout
 from tableau_local_mcp.dashboard_layout_xml import _format_zone_block, _read_dashboard
-from tableau_local_mcp.dashboard_sizing import _add_viewpoint
+from tableau_local_mcp.dashboard_sizing import _add_viewpoint, _apply_fits
 from tableau_local_mcp.dashboard_xml import (
     _add_zone,
     _check_dashboard_size,
@@ -67,6 +70,28 @@ class CreateDashboardInput(BaseModel):
     )
     title: str | None = Field(default=None, description="Dashboard title text")
     show_title: bool = Field(default=True, description="Show the dashboard title")
+
+
+def _create_tree(layout: str, sheets: list[str], show_title: bool) -> dict[str, Any]:
+    """Describe a vertical or horizontal dashboard as a layout tree for the builder.
+
+    The title sits in a column above the sheets, where it keeps its own height;
+    the sheets then share the rest evenly.
+
+    Returns:
+        The root node: a ``vert`` or ``horz`` container of the sheets, under a
+        ``vert`` container with the title when ``show_title`` is true.
+    """
+    leaves = [{"type": "worksheet", "name": n} for n in sheets]
+    flow = "vert" if layout == "vertical" else "horz"
+    if not show_title:
+        return {"type": flow, "children": leaves}
+    if flow == "vert":
+        return {"type": "vert", "children": [{"type": "title"}, *leaves]}
+    return {
+        "type": "vert",
+        "children": [{"type": "title"}, {"type": "horz", "children": leaves}],
+    }
 
 
 @mcp.tool(
@@ -148,6 +173,7 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
     root_zone.set("y", "0")
     zone_id_counter += 1
 
+    built = Built()
     if not params.worksheets:
         # Empty dashboard with just title zone
         if params.show_title:
@@ -159,77 +185,37 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
             title_zone.set("x", "0")
             title_zone.set("y", "0")
             zone_id_counter += 1
-    else:
-        # Create flow container based on layout
-        if layout in ("vertical", "horizontal"):
-            flow_zone = etree.SubElement(root_zone, "zone")
-            flow_zone.set("h", "100000")
-            flow_zone.set("id", str(zone_id_counter))
-            flow_dir = "vert" if layout == "vertical" else "horz"
-            flow_zone.set("param", flow_dir)
-            flow_zone.set("type-v2", "layout-flow")
-            flow_zone.set("w", "100000")
-            flow_zone.set("x", "0")
-            flow_zone.set("y", "0")
+    elif layout in ("vertical", "horizontal"):
+        sheets = [wz.worksheet_name for wz in params.worksheets]
+        built = _build_layout(
+            root,
+            dash,
+            _create_tree(layout, sheets, params.show_title),
+            root_zone,
+            allow_title=True,
+        )
+    else:  # custom
+        # Title zone
+        if params.show_title:
+            title_zone = etree.SubElement(root_zone, "zone")
+            title_zone.set("h", "6000")
+            title_zone.set("id", str(zone_id_counter))
+            title_zone.set("type-v2", "title")
+            title_zone.set("w", "100000")
+            title_zone.set("x", "0")
+            title_zone.set("y", "0")
             zone_id_counter += 1
 
-            # Title zone at top
-            if params.show_title:
-                title_zone = etree.SubElement(flow_zone, "zone")
-                title_zone.set("h", "6000")
-                title_zone.set("id", str(zone_id_counter))
-                title_zone.set("type-v2", "title")
-                title_zone.set("w", "100000")
-                title_zone.set("x", "0")
-                title_zone.set("y", "0")
-                zone_id_counter += 1
-
-            # Auto-calculate positions
-            n = len(params.worksheets)
-            for i, wz in enumerate(params.worksheets):
-                ws_zone = etree.SubElement(flow_zone, "zone")
-
-                if layout == "vertical":
-                    zone_h = (94000 if params.show_title else 100000) // n
-                    ws_zone.set("h", str(zone_h))
-                    ws_zone.set("w", "100000")
-                    ws_zone.set("x", "0")
-                    ws_zone.set(
-                        "y", str(i * zone_h + (6000 if params.show_title else 0))
-                    )
-                else:
-                    zone_w = 100000 // n
-                    ws_zone.set("h", "94000" if params.show_title else "100000")
-                    ws_zone.set("w", str(zone_w))
-                    ws_zone.set("x", str(i * zone_w))
-                    ws_zone.set("y", "6000" if params.show_title else "0")
-
-                ws_zone.set("id", str(zone_id_counter))
-                ws_zone.set("name", wz.worksheet_name)
-                zone_id_counter += 1
-
-        elif layout == "custom":
-            # Title zone
-            if params.show_title:
-                title_zone = etree.SubElement(root_zone, "zone")
-                title_zone.set("h", "6000")
-                title_zone.set("id", str(zone_id_counter))
-                title_zone.set("type-v2", "title")
-                title_zone.set("w", "100000")
-                title_zone.set("x", "0")
-                title_zone.set("y", "0")
-                zone_id_counter += 1
-
-            # Place each worksheet at custom position
-            for wz in params.worksheets:
-                ws_zone = etree.SubElement(root_zone, "zone")
-                ws_zone.set("h", str(wz.h))
-                ws_zone.set("id", str(zone_id_counter))
-                ws_zone.set("name", wz.worksheet_name)
-                ws_zone.set("w", str(wz.w))
-                ws_zone.set("x", str(wz.x))
-                ws_zone.set("y", str(wz.y))
-                zone_id_counter += 1
+        # Place each worksheet at custom position
+        for wz in params.worksheets:
+            ws_zone = etree.SubElement(root_zone, "zone")
+            ws_zone.set("h", str(wz.h))
+            ws_zone.set("id", str(zone_id_counter))
+            ws_zone.set("name", wz.worksheet_name)
+            ws_zone.set("w", str(wz.w))
+            ws_zone.set("x", str(wz.x))
+            ws_zone.set("y", str(wz.y))
+            zone_id_counter += 1
 
     # Add device layouts (optional but standard)
     device_layouts = etree.SubElement(dash, "devicelayouts")
@@ -261,13 +247,16 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
 
         _add_simple_id(root, win, _WINDOW_IDS)
 
+    fit_note = _apply_fits(root, name, built.fits)
     _apply_hidden_titles(root, zones.iter("zone"))
     title_note = (
         "Title set, but not shown (show_title=false)."
         if params.title and not params.show_title
         else ""
     )
-    notes = _reply("", title_note, _edge_notes(zones.iter("zone")))
+    notes = _reply(
+        "", *built.notes, fit_note, title_note, _edge_notes(zones.iter("zone"))
+    )
     zone_block = _format_zone_block(_read_dashboard(root, dash))
     _store_workbook(params.filepath, tree)
     head = _reply(f"Created dashboard '{name}'.")

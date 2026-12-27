@@ -30,7 +30,7 @@ ZONE_LIST_TOOLS = {"tableau_create_dashboard", "tableau_build_layout_tree"}
 # Measured size plus 10%. An issue that adds reply text on purpose raises the limits in its PR.
 AVERAGE_LIMIT = 40  # replies of all other tools
 LONGEST_LIMIT = 95
-ZONE_AVERAGE_LIMIT = 317  # replies of the zone-list tools
+ZONE_AVERAGE_LIMIT = 377  # replies of the zone-list tools
 ZONE_LONGEST_LIMIT = 605
 
 REPLY_CASES: list[ReplyCase] = [

@@ -244,7 +244,7 @@ def test_layout_values_at_the_limits_are_written(
     ("box", "note"),
     [
         ({"x": 1000}, "right edge (x + w = 101000 > 100000)"),
-        ({"y": 10000}, "bottom edge (y + h = 104000 > 100000)"),
+        ({"y": 10000}, "bottom edge (y + h = 104445 > 100000)"),
     ],
 )
 def test_layout_note_uses_the_zone_values_in_the_file(

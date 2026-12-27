@@ -46,6 +46,8 @@ _NODE_KEYS: dict[str, tuple[str, ...]] = {
     "blank": (),
 }
 _NODE_TYPES = ", ".join(_NODE_KEYS)
+# Only tableau_create_dashboard passes a title node: the dashboard title's zone
+_TITLE = "title"
 _BOX_KEYS = ("x", "y", "w", "h")
 _ROOT_BOX = (0, 0, 100000, 100000)
 _ZONE_MAX = 100000
@@ -79,6 +81,7 @@ class _Context:
     dashboard_name: str
     ref: RefSize
     built: Built
+    allow_title: bool = False  # the internal title node is accepted
     computed: bool = False  # a pixel size was computed and written
 
 
@@ -153,7 +156,8 @@ def _check_keys(node: dict[str, Any], kind: str, path: str, is_root: bool) -> No
     Raises:
         ToolFailure: For the first such key, in the node's order.
     """
-    valid = ("type", *_NODE_KEYS[kind], *(_BOX_KEYS if is_root else ("size",)))
+    own = _NODE_KEYS.get(kind, ())
+    valid = ("type", *own, *(_BOX_KEYS if is_root else ("size",)))
     for key in node:
         if key in _BOX_KEYS and not is_root:
             raise ToolFailure(
@@ -273,6 +277,8 @@ def _build_leaf(
         zone = _add_zone(parent, zones, *box, {"type-v2": "text"})
         _add_formatted_text(zone, str(text))
         return zone
+    if kind == _TITLE:
+        return _add_zone(parent, zones, *box, {"type-v2": "title"})
     return _add_zone(parent, zones, *box, {"type-v2": "empty"})
 
 
@@ -308,7 +314,9 @@ def _build_zone(
         if not isinstance(node, dict):
             raise ToolFailure(f"Each layout node must be a dict, got {node!r}.")
         kind = node.get("type", "vert")
-        if not isinstance(kind, str) or kind not in _NODE_KEYS:
+        if not isinstance(kind, str) or not (
+            kind in _NODE_KEYS or (ctx.allow_title and kind == _TITLE)
+        ):
             raise ToolFailure(f"Unknown node type '{kind}'. Use: {_NODE_TYPES}")
         _check_keys(node, kind, path, is_root)
         given = {k: _zone_value(node, k, path) for k in _BOX_KEYS if k in node}
@@ -349,19 +357,27 @@ def _build_zone(
 
 
 def _build_layout(
-    root: etree._Element, db: etree._Element, node: Any, parent: etree._Element
+    root: etree._Element,
+    db: etree._Element,
+    node: Any,
+    parent: etree._Element,
+    allow_title: bool = False,
 ) -> Built:
     """Add the zones of the layout tree node under parent, filling the whole dashboard.
 
     Pixel sizes refer to the dashboard's fixed size, else its reference size; on a
-    dashboard whose size isn't fixed, the notes say which size that was. An invalid
-    node fails with the ``ToolFailure`` that ``_build_zone`` raises.
+    dashboard whose size isn't fixed, the notes say which size that was. With
+    ``allow_title``, a ``{"type": "title"}`` node adds the dashboard title's zone,
+    which in a column keeps its content height. An invalid node fails with the
+    ``ToolFailure`` that ``_build_zone`` raises.
 
     Returns:
         The notes for the reply and the fits the dashboard's sheets need.
     """
     ref = _reference_size(db.find("size"))
-    ctx = _Context(root, _dashboard_zones(db), db.get("name", ""), ref, Built())
+    ctx = _Context(
+        root, _dashboard_zones(db), db.get("name", ""), ref, Built(), allow_title
+    )
     _build_zone(node, parent, ctx, _ROOT_BOX, None, "layout_tree")
     if ctx.computed and ref.note:
         ctx.built.notes.append(ref.note)

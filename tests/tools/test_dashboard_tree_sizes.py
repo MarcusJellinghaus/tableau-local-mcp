@@ -147,6 +147,15 @@ def workbook(dashboard_workbook: Path, run_tool: RunTool) -> Path:
         filter_type="categorical",
         mode="all",
     )
+    # The fit the create tool gave Sheet 1 is cleared: each test sees only its tree's
+    tree = _parse_workbook_for_edit(str(dashboard_workbook))
+    for zoom in tree.getroot().iterfind(
+        "./windows/window[@class='dashboard'][@name='D']/viewpoints/viewpoint/zoom"
+    ):
+        parent = zoom.getparent()
+        assert parent is not None
+        parent.remove(zoom)
+    _store_workbook(str(dashboard_workbook), tree)
     return dashboard_workbook
 
 
