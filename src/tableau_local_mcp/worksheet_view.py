@@ -22,11 +22,19 @@ from tableau_local_mcp.formula_text import _split_chain, _unbracket
 from tableau_local_mcp.palette_xml import _sheet_palettes
 from tableau_local_mcp.reply_stop import _quoted, _wrap
 from tableau_local_mcp.value_keys import _bare_key
+from tableau_local_mcp.worksheet_xml import _hidden_gridlines
 from tableau_local_mcp.xml_helpers import _ds_label
 from tableau_local_mcp.xml_order import _SORT_TAGS
 
 # Stored sort direction -> the word a reply shows
 _DIRECTIONS = {"ASC": "ascending", "DESC": "descending"}
+
+# Hidden grid line directions ("gridlines" of _analyze_worksheet) -> the text a reply shows
+_GRIDLINES = {
+    "all": "hidden",
+    "rows": "horizontal hidden",
+    "cols": "vertical hidden",
+}
 
 
 def _ref_line_label(line: dict[str, str]) -> str:
@@ -262,6 +270,12 @@ def _analyze_worksheet(
     if ws_formatting:
         info["worksheet_formatting"] = ws_formatting
 
+    hidden = _hidden_gridlines(table)
+    if hidden == {"rows", "cols"}:
+        info["gridlines"] = "all"
+    elif hidden:
+        info["gridlines"] = next(iter(hidden))
+
     return info
 
 
@@ -483,7 +497,7 @@ def _detail_block(
 
     Returns:
         The header line, then the title, shelves, marks, totals, encodings, colours,
-        filters, sorts, reference lines and formatting.
+        filters, sorts, reference lines, formatting and hidden grid lines.
     """
     own = info.get("own_ds", "")
 
@@ -553,4 +567,6 @@ def _detail_block(
         lines.append(f"reference lines: {'; '.join(ref_lines)}")
     if info.get("worksheet_formatting"):
         lines.append(f"formatting: {', '.join(info['worksheet_formatting'])}")
+    if info.get("gridlines"):
+        lines.append(f"grid lines: {_GRIDLINES[info['gridlines']]}")
     return "\n".join(lines)

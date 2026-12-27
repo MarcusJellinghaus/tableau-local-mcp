@@ -489,3 +489,32 @@ def test_annotations_of_the_prepared_workbook(
     assert [line for line in after if line not in text.splitlines()] == [
         '- annotation area: "Peak in April"'
     ]
+
+
+@pytest.mark.parametrize(
+    ("scope", "line"),
+    [
+        ("", "- grid lines: hidden"),
+        (" scope='rows'", "- grid lines: horizontal hidden"),
+        (" scope='cols'", "- grid lines: vertical hidden"),
+    ],
+    ids=["all", "rows", "cols"],
+)
+def test_hidden_grid_lines_follow_the_formatting_line(scope: str, line: str) -> None:
+    style = (
+        "<style>"
+        "<style-rule element='table'>"
+        "<format attr='background-color' value='#0B0D17' /></style-rule>"
+        "<style-rule element='gridline'>"
+        f"<format attr='stroke-size'{scope} value='0' />"
+        f"<format attr='line-visibility'{scope} value='off' />"
+        "</style-rule></style>"
+    )
+    lines = _block(_markdown(_with(("<style />", style))), "## Worksheet Sheet 1")
+
+    at = lines.index("- formatting: background-color=#0B0D17")
+    assert lines[at + 1] == line
+
+
+def test_no_grid_lines_line_without_hidden_grid_lines() -> None:
+    assert "grid lines" not in _markdown(sample_xml())

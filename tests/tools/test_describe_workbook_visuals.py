@@ -19,7 +19,9 @@ from tableau_local_mcp.tools.encodings import (
     tableau_set_color_palette,
 )
 from tableau_local_mcp.tools.formatting import (
+    SetAxisInput,
     SetWorksheetFormatInput,
+    tableau_set_axis,
     tableau_set_worksheet_format,
 )
 from tableau_local_mcp.tools.worksheets_combo import (
@@ -165,6 +167,31 @@ def test_reports_the_background_of_set_worksheet_format(
 
     lines = _lines(run_tool, path, "Sheet 1")
     assert "formatting: background-color=#0B0D17" in lines, lines
+
+
+@pytest.mark.parametrize(
+    ("field_name", "reported"),
+    [(None, "grid lines: hidden"), ("Amount", "grid lines: vertical hidden")],
+    ids=["whole_sheet", "one_field"],
+)
+def test_reports_grid_lines_hidden_by_set_axis(
+    write_twb: Callable[[str], Path],
+    run_tool: Callable[..., str],
+    field_name: str | None,
+    reported: str,
+) -> None:
+    path = write_twb(BASE_TWB)
+    run_tool(
+        tableau_set_axis,
+        SetAxisInput,
+        filepath=str(path),
+        worksheet_name="Sheet 1",
+        field_name=field_name,
+        hide_gridlines=True,
+    )
+
+    lines = _lines(run_tool, path, "Sheet 1")
+    assert reported in lines, lines
 
 
 def test_combo_chart_is_a_dual_axis(

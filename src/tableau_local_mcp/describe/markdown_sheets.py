@@ -33,6 +33,7 @@ from tableau_local_mcp.formula_text import _split_chain
 from tableau_local_mcp.reply_stop import _wrap
 from tableau_local_mcp.worksheet_view import (
     _DIRECTIONS,
+    _GRIDLINES,
     _analyze_worksheet,
     _encodings,
     _listed,
@@ -324,6 +325,8 @@ def _worksheet_section(
     ]
     if info.get("worksheet_formatting"):
         lines.append(f"- formatting: {', '.join(info['worksheet_formatting'])}")
+    if info.get("gridlines"):
+        lines.append(f"- grid lines: {_GRIDLINES[info['gridlines']]}")
     return lines + _tooltip_lines(root, ws, instances)
 
 
