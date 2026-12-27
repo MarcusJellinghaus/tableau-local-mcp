@@ -5,10 +5,11 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
+from tableau_local_mcp.dashboard_xml import _filter_zones_note, _remove_filter_zones
 from tableau_local_mcp.field_refs import _field_matcher, _resolve_sheet_field
 from tableau_local_mcp.formula_text import _short_ref
 from tableau_local_mcp.models_common import WorkbookPath
-from tableau_local_mcp.replies import _count, _reply
+from tableau_local_mcp.replies import _also, _count, _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import (
     _TABLE_ORDER,
@@ -405,7 +406,8 @@ async def tableau_remove_worksheet_filter(params: RemoveWorksheetFilterInput) ->
     """Remove filters from a worksheet.
 
     Returns:
-        One line: the number of removed filters and the worksheet.
+        One line: the number of removed filters, the worksheet, and the dashboards
+        and stories whose filter cards were removed.
 
     Raises:
         ToolFailure: If the worksheet is not found or no filter matches; the
@@ -418,6 +420,7 @@ async def tableau_remove_worksheet_filter(params: RemoveWorksheetFilterInput) ->
 
     matches = _field_matcher(root, ds, params.field_name or "")
     removed = 0
+    zones: list[str] = []
     for filt in ws.findall(".//filter"):
         if params.field_name and not matches(filt.get("column", "")):
             continue
@@ -425,6 +428,9 @@ async def tableau_remove_worksheet_filter(params: RemoveWorksheetFilterInput) ->
         if parent is not None:
             _remove_filter_box(
                 root, params.worksheet_name, parent, filt.get("column", "")
+            )
+            zones += _remove_filter_zones(
+                root, params.worksheet_name, filt.get("column", "")
             )
             parent.remove(filt)
         removed += 1
@@ -434,7 +440,8 @@ async def tableau_remove_worksheet_filter(params: RemoveWorksheetFilterInput) ->
 
     _store_workbook(params.filepath, tree)
     return _reply(
-        f"Removed {_count(removed, 'filter')} from '{params.worksheet_name}'."
+        f"Removed {_count(removed, 'filter')} from '{params.worksheet_name}'.",
+        _also("removed", [_filter_zones_note(zones)]),
     )
 
 

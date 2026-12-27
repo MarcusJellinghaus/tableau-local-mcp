@@ -6,7 +6,12 @@ from typing import Any
 from schema_cases.reply_cases_worksheets import _with_targets
 from schema_cases.schema_case import Call, ReplyCase
 
-from tableau_local_mcp.tools import filters_datasource, filters_worksheet, sorts
+from tableau_local_mcp.tools import (
+    dashboard_layout,
+    filters_datasource,
+    filters_worksheet,
+    sorts,
+)
 
 _REGION_FILTER: dict[str, Any] = {
     "worksheet_name": "Sheet 1",
@@ -84,6 +89,28 @@ REPLY_CASES_FILTERS = [
         {"worksheet_name": "Sheet 1"},
         setup=(_REGION_FILTER_CALL, _AMOUNT_FILTER_CALL),
         expect=("Removed 2 filters from 'Sheet 1'.",),
+    ),
+    ReplyCase(
+        "remove_worksheet_filter-dashboard_zone",
+        filters_worksheet.tableau_remove_worksheet_filter,
+        filters_worksheet.RemoveWorksheetFilterInput,
+        {"worksheet_name": "Sheet 1", "field_name": "Region"},
+        setup=(
+            _REGION_FILTER_CALL,
+            (
+                dashboard_layout.tableau_add_dashboard_filter,
+                dashboard_layout.AddDashboardFilterInput,
+                {
+                    "dashboard_name": "Dash",
+                    "worksheet_name": "Sheet 1",
+                    "field_name": "Region",
+                },
+            ),
+        ),
+        expect=(
+            "Removed 1 filter from 'Sheet 1'."
+            " Also removed: filter card from dashboard 'Dash'.",
+        ),
     ),
     ReplyCase(
         "add_relative_date_filter-added",

@@ -194,6 +194,7 @@
   "remove_worksheet-on_dashboard": "Removed worksheet 'Sheet 1'. Also removed: window, 1 dashboard zone.",
   "remove_worksheet_filter-all": "Removed 2 filters from 'Sheet 1'.",
   "remove_worksheet_filter-count": "Removed 2 filters from 'Sheet 1'.",
+  "remove_worksheet_filter-dashboard_zone": "Removed 1 filter from 'Sheet 1'. Also removed: filter card from dashboard 'Dash'.",
   "remove_worksheet_filter-filter_box": "Removed 1 filter from 'Sheet 1'.",
   "remove_worksheet_filter-one_field": "Removed 1 filter from 'Sheet 1'.",
   "rename_dashboard-no_actions": "Renamed dashboard 'Dash' → 'Board'. Also updated: window.",

@@ -94,8 +94,9 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   dashboard, the tags before a filter or sort in a `<view>` (`_VIEW_PRECEDING`, `_SORT_TAGS`), the
   insert helpers `_insert_in_order`, `_insert_in_ds_order` and `_insert_after_last`, the manifest
   helpers `_manifest_has` and `_add_manifest_entry`, and the dashboard zone kinds (`_zone_kind`)
-- `dashboard_xml.py`: dashboard lookups and zone, size, title and filter helpers, and the range
-  checks for sizes and zones
+- `dashboard_xml.py`: dashboard lookups and zone, size, title and filter helpers, the range
+  checks for sizes and zones, removing a filter's filter zones on dashboards and stories
+  (`_remove_filter_zones`) and the reply item naming them (`_filter_zones_note`)
 - `dashboard_layout_xml.py`: the zone reader and formatter: a dashboard's zones with ids, kinds,
   names and positions, as zone lines for the dashboard and analysis tools
 - `action_xml.py`: building workbook actions and reading what they refer to

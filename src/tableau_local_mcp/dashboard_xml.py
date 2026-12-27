@@ -8,7 +8,7 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp.field_refs import _field_matcher
 from tableau_local_mcp.xml_helpers import _find_ws_datasource
-from tableau_local_mcp.xml_order import _DASHBOARD_ORDER, _insert_in_order
+from tableau_local_mcp.xml_order import _DASHBOARD_ORDER, _insert_in_order, _zone_kind
 
 
 def _find_dashboard(root: etree._Element, name: str) -> etree._Element | None:
@@ -380,3 +380,55 @@ def _quick_filter_param(
         f"Worksheet '{ws.get('name', '')}' has no filter on '{field_name}'."
         " Add one with tableau_add_worksheet_filter first."
     )
+
+
+_MAX_BOARDS = 10  # boards the reply names before "N more"
+
+
+def _remove_filter_zones(root: etree._Element, ws_name: str, column: str) -> list[str]:
+    """Remove the filter zones of ``ws_name`` whose ``param`` is exactly ``column``.
+
+    Every dashboard and story is searched, device layouts and nested containers
+    included. A zone goes only when its kind is ``filter``, so a worksheet's other
+    zones and other sheets' filter cards on the same field stay. Containers left
+    empty stay as they are.
+
+    Returns:
+        One label per removed zone, in document order: ``"dashboard '<name>'"`` or
+        ``"story '<name>'"``.
+    """
+    labels = []
+    for zone in list(root.iter("zone")):
+        if (
+            zone.get("name") != ws_name
+            or zone.get("param") != column
+            or _zone_kind(zone) != "filter"
+        ):
+            continue
+        board = next(zone.iterancestors("dashboard"), None)
+        parent = zone.getparent()
+        if board is None or parent is None:
+            continue
+        story = "storyboard" in (board.get("type"), board.get("type-v2"))
+        labels.append(f"{'story' if story else 'dashboard'} '{board.get('name', '')}'")
+        parent.remove(zone)
+    return labels
+
+
+def _filter_zones_note(labels: list[str]) -> str:
+    """Name the boards whose filter cards were removed, for ``_also("removed", ...)``.
+
+    Each board is named once, at most ``_MAX_BOARDS`` of them, then ``N more``;
+    the count of labels decides between ``filter card`` and ``filter cards``.
+
+    Returns:
+        ``"filter card(s) from <boards>"``; ``""`` without labels.
+    """
+    if not labels:
+        return ""
+    boards = list(dict.fromkeys(labels))
+    shown = boards[:_MAX_BOARDS]
+    if len(boards) > _MAX_BOARDS:
+        shown.append(f"{len(boards) - _MAX_BOARDS} more")
+    noun = "filter card" if len(labels) == 1 else "filter cards"
+    return f"{noun} from {', '.join(shown)}"
