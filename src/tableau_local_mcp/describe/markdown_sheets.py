@@ -404,7 +404,8 @@ def _action_text(
 
     Returns:
         ``<type>, <activation>; <sources> → <targets>; <details>; fields <source> →
-        <target>; url <link>; clearing <value>``, empty parts left out.
+        <target>; url <link>; clearing <value>``, empty parts left out. Without
+        mappings, the fields are the captions a highlight names.
     """
     activation = desc["activation"]
     head = [desc["type"] or "unknown", _ACTIVATIONS.get(activation, activation)]
@@ -424,6 +425,8 @@ def _action_text(
             for src, dst in desc["mappings"]
         )
         parts.append(f"fields {', '.join(pairs)}")
+    elif desc["captions"]:
+        parts.append(f"fields {', '.join(desc['captions'])}")
     if desc["url"]:
         parts.append(f"url {_shown_link(desc['url']) or _HIDDEN_LINK}")
     if clearing := action.get("clearing", ""):

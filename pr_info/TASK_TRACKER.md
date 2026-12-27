@@ -43,9 +43,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 4: Fields of a highlight action (`highlight_fields` on `tableau_add_action`) — [step_4.md](./steps/step_4.md)
 
-- [ ] Implementation (tests + production code)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (tests + production code)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 5: Discard unsaved edits (`discard_edits` on `tableau_save_workbook`) — [step_5.md](./steps/step_5.md)
 

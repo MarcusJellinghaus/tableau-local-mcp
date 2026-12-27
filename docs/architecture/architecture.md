@@ -194,8 +194,8 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 - `dashboard_layout_xml.py`: the zone reader and formatter: a dashboard's zones with ids, kinds,
   names and positions, as zone lines for the dashboard and analysis tools
 - `action_xml.py`: building workbook actions and reading what they refer to
-- `action_describe.py`: what an action does (type, activation, sheets, URL, field mappings), for
-  the listing tools
+- `action_describe.py`: what an action does (type, activation, sheets, URL, field mappings, the
+  captions of a highlight's fields), for the listing tools
 - `worksheet_xml.py`: worksheet helpers shared by the worksheet tools: window, uuid,
   mark types, `_datasource_note` (names the datasource a tool picked itself among several),
   table / pane child order, first pane, mark labels, title hiding, cards on the window's

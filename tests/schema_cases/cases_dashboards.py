@@ -352,6 +352,25 @@ _ACTION_CASES = [
         setup=(_SHEET_2_ON_DASH,),
     ),
     Case(
+        "add_action-highlight_fields",
+        actions.tableau_add_action,
+        actions.AddActionInput,
+        {
+            "dashboard_name": "Dash",
+            "action_name": "H",
+            "action_type": "highlight",
+            "source_worksheets": ["Sheet 1"],
+            "target_worksheets": ["Sheet 2"],
+            "highlight_fields": ["Region", "mn:Order Date:ok"],
+        },
+        xpath=(
+            "//actions/action[@caption='H']/command[@command='tsc:brush']"
+            "[not(param[@name='special-fields'])]"
+            "/param[@name='field-captions'][@value='Region,MONTH(Order Date)']"
+        ),
+        setup=(_SHEET_2_ON_DASH,),
+    ),
+    Case(
         "add_action-url_on_menu",
         actions.tableau_add_action,
         actions.AddActionInput,
