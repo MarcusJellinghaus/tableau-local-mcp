@@ -93,8 +93,16 @@ In `tests/tools/test_sorts.py`:
   Each case:
   - sorts `Region` on `Sheet 1`
   - expects `ToolFailure`
-  - asserts `etree.tostring` of the cached workbook (`state.context.workbooks[...]`) is equal
-    before and after the call
+  - takes the "before" snapshot with `etree.tostring(_parse_workbook(str(path)).getroot())`
+    (`from tableau_local_mcp.workbook_io import _parse_workbook`, as
+    `tests/tools/test_dashboards.py` does). `state.context.workbooks[...]` is only filled on the
+    first parse, so reading it before the call raises `KeyError`.
+  - asserts `etree.tostring` of the cached workbook (`state.context.workbooks[...]`) after the
+    call equals that snapshot
+
+  This assertion is a smoke check only: `_parse_workbook_for_edit` edits a deep copy and stores
+  it only on success, so it can't catch the entry being added before the refusal. The order
+  rule is covered by placing the manifest branch before `view = table.find("view")`.
 - `test_old_sort_elsewhere_with_declared_manifest_is_allowed`, parametrized over the manifest
   `<document-format-change-manifest><ManifestByVersion /></document-format-change-manifest>` and
   `<document-format-change-manifest><SortTagCleanup /></document-format-change-manifest>`,
