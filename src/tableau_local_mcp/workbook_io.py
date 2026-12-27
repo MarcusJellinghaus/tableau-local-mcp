@@ -45,6 +45,13 @@ _UNREADABLE_ARCHIVE: tuple[type[Exception], ...] = (
 # The file types of the workbook tools, lower case
 _WORKBOOK_TYPES = (".twb", ".twbx")
 
+# A failed content check in `strip_fingerprints`: unlike a save, it holds no edits in
+# memory, so the save's message would be wrong.
+_STRIP_CONTENT_CHECK_MESSAGE = (
+    "the file without its fingerprint would not have the same content once written; "
+    "nothing was written"
+)
+
 
 def _unreadable(given: str, exc: Exception) -> ToolFailure:
     """The failure for a file that can't be read, naming the path as the caller gave it.
@@ -310,23 +317,36 @@ def _make_backup(filepath: str) -> str:
     return backup
 
 
-def _write_temp(filepath: str, given: str, tree: etree._ElementTree) -> str:
+def _write_temp(
+    filepath: str,
+    given: str,
+    tree: etree._ElementTree,
+    content_check_message: str | None = None,
+) -> str:
     """Build the new file for `tree` as a temp file next to `filepath`; return its path.
 
     The source is read for its line ending and, for a .twbx, its other entries. The
     content check runs before the temp file exists. The temp file gets the mode of
     `filepath`. Deletes the temp file itself if building it fails.
 
-    A source archive that can't be read and a failed content check raise ToolFailure,
-    naming the archive as `given`; a failed read of the source or write of the temp
-    file raises OSError.
+    A failed read of the source or write of the temp file raises OSError.
 
     Returns:
         The path of the temp file, in the folder of `filepath`.
+
+    Raises:
+        ToolFailure: If the source archive can't be read, naming it as `given`; or if
+            the content check fails, with `content_check_message`, or with the save's
+            message when it is None.
     """
     with _reading_archive(given):
         source = _read_twb_bytes(filepath)
-    data = workbook_bytes(tree, source)
+    try:
+        data = workbook_bytes(tree, source)
+    except ToolFailure as e:
+        if content_check_message is None:
+            raise
+        raise ToolFailure(content_check_message) from e
 
     # In the workbook's folder: os.replace doesn't work across drives or file systems.
     fd, tmp = tempfile.mkstemp(
@@ -382,7 +402,7 @@ def strip_fingerprints(path: str | Path) -> int:
 
     A clean file is not written. The rest of the file is written the way a save writes it.
     A file that can't be read raises one of `_UNREADABLE`, ValueError or EOFError; a
-    failed write or replace raises OSError, a failed content check ToolFailure.
+    failed write or replace raises OSError.
 
     Args:
         path: The workbook file; read and written as given, not through the project folder.
@@ -392,8 +412,12 @@ def strip_fingerprints(path: str | Path) -> int:
 
     Raises:
         PermissionError: If the file holds a fingerprint and is read-only.
+        ToolFailure: If the content check fails, or the file changed on disk between
+            the read and the replace; the file is left as it is.
     """
     filepath = str(path)
+    # Before the parse, so any change after it shows as a different stamp.
+    stamp = _file_stamp(filepath)
     tree = _parse_file(filepath)
     removed = remove_fingerprints(tree.getroot())
     if not removed:
@@ -402,8 +426,12 @@ def strip_fingerprints(path: str | Path) -> int:
     # (copymode makes it read-only), and on POSIX os.replace would replace a read-only file.
     if not os.access(filepath, os.W_OK):
         raise PermissionError(errno.EACCES, "the file is read-only")
-    tmp = _write_temp(filepath, filepath, tree)
+    tmp = _write_temp(filepath, filepath, tree, _STRIP_CONTENT_CHECK_MESSAGE)
     try:
+        if _file_stamp(filepath) != stamp:
+            raise ToolFailure(
+                "the file changed on disk while it was stripped; nothing was written"
+            )
         os.replace(tmp, filepath)
     finally:
         # After a successful replace the temp file is already gone.

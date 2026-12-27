@@ -8,9 +8,12 @@ from pathlib import Path
 
 import pytest
 from check_samples import FINGERPRINT_ID, SAMPLE, Damage, fingerprint
+from mcp_coder_utils.tool_wrapper import ToolFailure
 
+from tableau_local_mcp import workbook_io
 from tableau_local_mcp.__main__ import main
 from tableau_local_mcp.fingerprint_command import run
+from tableau_local_mcp.twb_writer import _CONTENT_CHECK_MESSAGE
 from tableau_local_mcp.workbook_io import find_fingerprints
 
 
@@ -138,6 +141,31 @@ def test_strip_read_only_file_exits_2(
     captured = capsys.readouterr()
     assert captured.out == ""
     assert captured.err.splitlines() == [f"{path}: the file is read-only"]
+    assert path.read_bytes() == before
+
+
+def test_strip_failed_content_check_names_no_edits(
+    damage: Damage,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    path = damage(*fingerprint())
+    before = path.read_bytes()
+
+    def _fail(*_args: object) -> bytes:
+        raise ToolFailure(_CONTENT_CHECK_MESSAGE)
+
+    monkeypatch.setattr(workbook_io, "workbook_bytes", _fail)
+    assert run(["strip", str(path)]) == 2
+
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    (err,) = captured.err.splitlines()
+    assert err.startswith(f"{path}: ")
+    assert "nothing was written" in err
+    assert "edits" not in err
+    assert "memory" not in err
+    assert "saved" not in err
     assert path.read_bytes() == before
 
 

@@ -6,6 +6,7 @@ import shutil
 import stat
 import zipfile
 from pathlib import Path
+from typing import Any
 
 import pytest
 from check_samples import (
@@ -17,7 +18,9 @@ from check_samples import (
     sample_xml,
 )
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
 
+from tableau_local_mcp import workbook_io
 from tableau_local_mcp.workbook_io import (
     _read_twb_bytes,
     find_fingerprints,
@@ -112,6 +115,26 @@ def test_strip_clean_file_writes_nothing(tmp_path: Path) -> None:
     assert path.read_bytes() == before
     assert path.stat().st_mtime_ns == mtime_ns
     assert [p.name for p in tmp_path.iterdir()] == ["clean.twbx"]
+
+
+def test_strip_refuses_file_changed_between_read_and_write(
+    damage: Damage, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = damage(*fingerprint())
+    changed = path.read_bytes() + b"changed elsewhere"
+    write_temp = workbook_io._write_temp
+
+    def _write_then_change(*args: Any) -> str:
+        tmp = write_temp(*args)
+        path.write_bytes(changed)
+        return tmp
+
+    monkeypatch.setattr(workbook_io, "_write_temp", _write_then_change)
+    with pytest.raises(ToolFailure, match="changed on disk"):
+        strip_fingerprints(path)
+
+    assert path.read_bytes() == changed
+    assert not _temp_files(path.parent)
 
 
 def test_strip_read_only_file_is_refused(damage: Damage) -> None:
