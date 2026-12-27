@@ -24,6 +24,7 @@ from tableau_local_mcp.checks.findings import problems
 from tableau_local_mcp.checks.package import package_changes
 from tableau_local_mcp.checks.read import read_twb
 from tableau_local_mcp.checks.run import check_file
+from tableau_local_mcp.workbook_io import find_fingerprints
 
 
 @pytest.fixture(scope="module")
@@ -77,10 +78,16 @@ def test_refusals() -> None:
 
 def test_select(plan: dict[str, Case]) -> None:
     cases, refused = select(plan, ["SAVE-07", "CLEAR-03", "CLEAR-01"], core=False)
-    assert [case.id for case in cases] == ["CLEAR-01"]
-    assert len(refused) == 2
+    assert sorted(case.id for case in cases) == ["CLEAR-01", "SAVE-07"]
+    assert len(refused) == 1
     with pytest.raises(ValueError, match="NONE-01"):
         select(plan, ["NONE-01"], core=False)
+
+
+def test_save_07_setup_puts_the_fingerprint_back(tmp_path: Path) -> None:
+    shutil.copy(SAMPLE, tmp_path / "demo.twbx")
+    BEFORE["SAVE-07"](tmp_path)
+    assert len(find_fingerprints(tmp_path / "demo.twbx")) == 9
 
 
 def test_instruction_has_no_frontmatter() -> None:

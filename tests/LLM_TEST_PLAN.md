@@ -77,7 +77,7 @@ An issue number means: its fix must be merged first.
 
 | Entry | Why |
 |---|---|
-| #92, #96 | Fingerprints, compact replies |
+| #96 | Compact replies |
 
 Two related issues block no case. #88: a failed call is one the client reports as an error (`isError`). #89: maximum reply size and server instructions; rerun the `core` cases after it.
 
@@ -254,7 +254,7 @@ Setup for LOOK-01 to LOOK-06: a sheet `Regions` as asked for in WS-01.
 | SAVE-04 | Add a field Tax as 19 % of Amount to demo.twb and rename Sheet 1 to Products. Save. | Setup: `demo.twb` taken out of the sample. A plain `.twb` with both changes | core | |
 | SAVE-05 | Add a field Tax as 19 % of Amount to demo.twbx and save. | Setup: the file is read-only. Clear message, no temp file left. The attribute isn't changed behind the user's back | full | |
 | SAVE-06 | Rename the field Tax in demo.twbx to VAT, remove it again, and save if anything changed compared to the file. | Setup: field Tax. The reply is honest about the way it renamed. With nothing changed: no write, no backup, no error | full | |
-| SAVE-07 | Add a field Tax as 19 % of Amount to this workbook and save. | Setup: Tableau's fingerprint attributes put back into the sample. A text diff shows only the new field and the removed fingerprint | full | #92 |
+| SAVE-07 | Add a field Tax as 19 % of Amount to this workbook and save. | Setup: Tableau's fingerprint attributes put back into the sample. A text diff shows only the new field and the removed fingerprint | full | |
 
 ### FLOW: longer tasks, vague requests, changed minds
 
