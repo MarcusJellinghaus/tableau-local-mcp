@@ -157,8 +157,9 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   reply line names the folders and hierarchies the field was removed from
 - `models_common.py`: input models and path types shared by several tools
 - `datasource_info.py`: what a datasource reads from: its real connections, and which connection
-  values a reply may show (user name hidden, paths cut to the file name); extract state; number
-  of calculated fields
+  values a reply may show (user name hidden, as is any value or named-connection caption with an
+  embedded password, user name or token; paths cut to the file name); extract state; number of
+  calculated fields
 - `sheet_refs.py`: the preview images in `<thumbnails>` that renaming and removing a worksheet
   or dashboard update
 - `replies.py`: the reply of a changing tool: `_reply` (head sentence and notes on one line),

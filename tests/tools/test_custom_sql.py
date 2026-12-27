@@ -84,6 +84,19 @@ def test_initial_sql_listed_once_per_connection(
     ), reply
 
 
+def test_secret_caption_is_labelled_by_name(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    xml = _workbook(
+        _federated(_named("pg.1", "Server=h;Pwd=marker", "initial-sql='SET ROLE a'"))
+    )
+
+    reply = _list(write_twb, run_tool, xml)
+
+    assert reply == f"Sales:\nInitial SQL (pg.1): 10 characters, {_HIDDEN}", reply
+    assert "marker" not in reply
+
+
 def test_queries_listed_once_and_variants_apart(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
