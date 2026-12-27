@@ -5,7 +5,7 @@ from mcp.types import ToolAnnotations
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field
 
-from tableau_local_mcp.app import mcp
+from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.field_refs import _field_matcher
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.replies import _count, _reply
@@ -185,6 +185,7 @@ class RemoveDatasourceFilterInput(BaseModel):
 @mcp.tool(
     name="tableau_remove_datasource_filter",
     description="Remove a datasource-level filter. Specify field_name for a specific filter, or omit to remove all.",
+    annotations=tool_labels(read_only=False, destructive=True, idempotent=True),
 )
 async def tableau_remove_datasource_filter(params: RemoveDatasourceFilterInput) -> str:
     """Remove datasource filters.

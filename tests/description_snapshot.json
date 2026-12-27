@@ -1,0 +1,846 @@
+{
+  "instructions": "Design and improve Tableau dashboards in local workbook files, the way a person does in Tableau. Look at data only as far as the design needs it. Edits stay in memory until tableau_save_workbook writes them. Files must lie in the project folder. Close the workbook in Tableau before editing it. Start with tableau_read_workbook_structure for .twb and .twbx, and with tableau_list_hyper_tables for .hyper, which the first tool does not accept.",
+  "tools": {
+    "tableau_add_action": {
+      "description": "Add a filter, highlight, or URL action to a dashboard.\n\nCreates action XML matching Tableau's internal schema:\n  <action caption=\"...\" name=\"[ActionN_GUID]\">\n    <activation auto-clear=\"true\" type=\"on-select|on-hover|explicit\"/>\n    <source dashboard=\"...\" type=\"sheet\" worksheet=\"...\"/>  (one source sheet)\n    <source dashboard=\"...\" type=\"sheet\">                   (several)\n      <exclude-sheet name=\"...\"/>  (each dashboard sheet not a source)\n    </source>\n    <link caption=\"...\" expression=\"tsl:...\"/>  (filter field mappings)\n    <command command=\"tsc:tsl-filter|tsc:brush\">  (filter, highlight)\n      <param name=\"exclude\" value=\"...\"/>  (dashboard sheets not targets)\n      <param name=\"special-fields\" value=\"all\"/>  (or field-captions)\n      <param name=\"target\" value=\"DashboardName\"/>\n    </command>\n    <link caption=\"...\" expression=\"https://...\"/>  (URL, no command)\n  </action>\n\nA URL is written unchanged, placeholders such as ``<Category>`` included.\nField mappings go into one ``<link>`` before ``<command>``: source fields are\nlooked up in the source sheets' datasource, target fields in the target\nsheets' one; the sheets of one side must share a datasource.\n\nEvery source and target must be a worksheet on the dashboard. All inputs\nare checked before the workbook changes.",
+      "parameters": {
+        "AddActionInput.action_name": "Display name for the action",
+        "AddActionInput.action_type": "Type of action: 'filter', 'highlight', or 'url'",
+        "AddActionInput.activation": "When the action triggers: 'on-select', 'on-hover', or 'on-menu'",
+        "AddActionInput.dashboard_name": "Dashboard to add the action to",
+        "AddActionInput.field_mappings": "Field mappings for filter actions: {'source_field': 'target_field'}. Omit for 'All Fields'.",
+        "AddActionInput.filepath": "Workbook path, relative to the project folder",
+        "AddActionInput.source_worksheets": "List of source worksheet names that trigger the action",
+        "AddActionInput.target_worksheets": "List of target worksheet names affected by the action (required for filter/highlight)",
+        "AddActionInput.url": "URL template for URL actions (e.g., 'https://example.com/<Category>')"
+      }
+    },
+    "tableau_add_alias": {
+      "description": "Add, change or remove aliases (display names for values) of a field.\n\nExisting aliases are kept; only the values given change. Giving a value\nitself as its alias (North \u2192 North) removes that alias. Values are\nmatched exactly, so North \u2192 north sets an alias.\n\nExample: Rename 'Standard Class' to 'Standard', 'First Class' to 'Express'.",
+      "parameters": {
+        "AddAliasInput.aliases": "Mapping of original value to alias. Example: {'Standard Class': 'Standard', 'First Class': 'Express'}",
+        "AddAliasInput.datasource_name": "Datasource name (auto-selected if only one)",
+        "AddAliasInput.field_name": "The dimension field to add aliases to (e.g., 'Ship Mode')",
+        "AddAliasInput.filepath": "Workbook path, relative to the project folder"
+      }
+    },
+    "tableau_add_annotation": {
+      "description": "Add a text annotation of type 'area' to a worksheet.",
+      "parameters": {
+        "AddAnnotationInput.annotation_type": "Type: only 'area' is supported",
+        "AddAnnotationInput.filepath": "Workbook path, relative to the project folder",
+        "AddAnnotationInput.font_color": "Font color hex",
+        "AddAnnotationInput.font_size": "Font size (e.g., '10')",
+        "AddAnnotationInput.text": "Annotation text. Use <field> for dynamic refs.",
+        "AddAnnotationInput.worksheet_name": "Name of the worksheet",
+        "AddAnnotationInput.x": "Text position in the annotation area, 0.0\u20131.0, default 0.5",
+        "AddAnnotationInput.y": "Text position in the annotation area, 0.0\u20131.0, default 0.5"
+      }
+    },
+    "tableau_add_bin": {
+      "description": "Add a bin field to a datasource (groups numeric values into ranges).\n\nExample: Sales binned at 1000 creates ranges $0-$1K, $1K-$2K, etc.",
+      "parameters": {
+        "AddBinInput.bin_name": "Custom display name (defaults to 'FieldName (bin)')",
+        "AddBinInput.bin_size": "Size of each bin (e.g., 1000 for $0-$1K, $1K-$2K, etc.)",
+        "AddBinInput.datasource_name": "Datasource name (auto-selected if only one)",
+        "AddBinInput.field_name": "The numeric measure field to bin (e.g., 'Sales')",
+        "AddBinInput.filepath": "Workbook path, relative to the project folder"
+      }
+    },
+    "tableau_add_calculated_field": {
+      "description": "Add a new calculated field to a datasource in a Tableau workbook.\n\nThe field is injected into the TWB XML as a <column> element with a nested\n<calculation> element.",
+      "parameters": {
+        "AddCalculatedFieldInput.datasource_name": "Datasource name. If omitted and only one datasource exists, it is used automatically.",
+        "AddCalculatedFieldInput.datatype": "Data type: 'string', 'integer', 'real', 'boolean', 'date', 'datetime'",
+        "AddCalculatedFieldInput.field_name": "Display name for the new calculated field (e.g., 'Profit Margin')",
+        "AddCalculatedFieldInput.filepath": "Workbook path, relative to the project folder",
+        "AddCalculatedFieldInput.formula": "Tableau calculation formula (e.g., '[Profit] / [Sales]')"
+      }
+    },
+    "tableau_add_dashboard_container": {
+      "description": "Add a horizontal or vertical layout container to a dashboard for organizing worksheet zones.",
+      "parameters": {
+        "AddDashboardContainerInput.container_type": "Container type: 'horizontal' or 'vertical'",
+        "AddDashboardContainerInput.dashboard_name": "Name of the dashboard",
+        "AddDashboardContainerInput.filepath": "Workbook path, relative to the project folder",
+        "AddDashboardContainerInput.h": "Height, 1-100000",
+        "AddDashboardContainerInput.w": "Width, 1-100000",
+        "AddDashboardContainerInput.x": "X position, 0-100000",
+        "AddDashboardContainerInput.y": "Y position, 0-100000"
+      }
+    },
+    "tableau_add_dashboard_filter": {
+      "description": "Add a quick filter card to a dashboard, exposing a worksheet filter as an interactive control.",
+      "parameters": {
+        "AddDashboardFilterInput.dashboard_name": "Name of the dashboard",
+        "AddDashboardFilterInput.field_name": "Field name to show as quick filter (e.g., 'Region', 'Category')",
+        "AddDashboardFilterInput.filepath": "Workbook path, relative to the project folder",
+        "AddDashboardFilterInput.h": "Height, 1-100000",
+        "AddDashboardFilterInput.w": "Width, 1-100000",
+        "AddDashboardFilterInput.worksheet_name": "Worksheet that contains the filter",
+        "AddDashboardFilterInput.x": "X position, 0-100000",
+        "AddDashboardFilterInput.y": "Y position, 0-100000"
+      }
+    },
+    "tableau_add_dashboard_object": {
+      "description": "Add a non-worksheet object to a dashboard: text box, title, blank spacer, image, or web page. Objects are positioned with x/y/w/h coordinates.",
+      "parameters": {
+        "AddDashboardObjectInput.background_color": "Background color (hex)",
+        "AddDashboardObjectInput.dashboard_name": "Name of the dashboard",
+        "AddDashboardObjectInput.filepath": "Workbook path, relative to the project folder",
+        "AddDashboardObjectInput.font_color": "Font color as #RRGGBB",
+        "AddDashboardObjectInput.font_size": "Font size in points, a whole number such as '12'",
+        "AddDashboardObjectInput.h": "Height, 1-100000",
+        "AddDashboardObjectInput.object_type": "Object type: 'text', 'blank', 'image', 'web', 'title'",
+        "AddDashboardObjectInput.text_content": "For 'text'/'title': the text content (supports <b>, <i> tags)",
+        "AddDashboardObjectInput.url": "For 'web'/'image': the URL",
+        "AddDashboardObjectInput.w": "Width, 1-100000",
+        "AddDashboardObjectInput.x": "X position, 0-100000",
+        "AddDashboardObjectInput.y": "Y position, 0-100000"
+      }
+    },
+    "tableau_add_datasource_filter": {
+      "description": "Add a pre-filter at the datasource level.\n\nDatasource filters apply to ALL worksheets using this datasource. Supports\ncategorical include/exclude and range filters. Criteria of different kinds\n(include, exclude, range) are an error.",
+      "parameters": {
+        "AddDatasourceFilterInput.datasource_name": "Datasource name (auto-selected if only one)",
+        "AddDatasourceFilterInput.exclude_values": "Values to exclude (for categorical filters)",
+        "AddDatasourceFilterInput.field_name": "The field to filter on (e.g., 'Region', 'Order Date')",
+        "AddDatasourceFilterInput.filepath": "Workbook path, relative to the project folder",
+        "AddDatasourceFilterInput.include_values": "Values to include (for categorical filters)",
+        "AddDatasourceFilterInput.max_value": "Maximum value (for range/date filters)",
+        "AddDatasourceFilterInput.min_value": "Minimum value (for range/date filters)"
+      }
+    },
+    "tableau_add_encoding": {
+      "description": "Add a field to a worksheet encoding shelf (Color, Size, Label, Detail, Tooltip, Shape). This places a field on the marks card for visual encoding. Color, Size, Label and Shape hold one field, which a new one replaces; Detail and Tooltip hold several.",
+      "parameters": {
+        "AddEncodingInput.aggregation": "Aggregation: 'sum', 'avg', 'min', 'max', 'count', 'countd', 'median', 'none'. Auto-detected if omitted.",
+        "AddEncodingInput.datasource_name": "Datasource name (auto-detects from worksheet)",
+        "AddEncodingInput.encoding_type": "Encoding type: 'color', 'size', 'label', 'detail', 'tooltip', 'shape', 'text'",
+        "AddEncodingInput.field_name": "Field to place on the encoding shelf (e.g., 'Profit', 'Category')",
+        "AddEncodingInput.filepath": "Workbook path, relative to the project folder",
+        "AddEncodingInput.worksheet_name": "Name of the worksheet"
+      }
+    },
+    "tableau_add_group": {
+      "description": "Add a custom group to a datasource (combines dimension values into named groups).\n\nExample: Group states into 'Northeast', 'West Coast', etc.",
+      "parameters": {
+        "AddGroupInput.datasource_name": "Datasource name (auto-selected if only one)",
+        "AddGroupInput.field_name": "The dimension field to group (e.g., 'State/Province')",
+        "AddGroupInput.filepath": "Workbook path, relative to the project folder",
+        "AddGroupInput.group_name": "Display name for the group (e.g., 'Region Groups')",
+        "AddGroupInput.groups": "Mapping of group label to list of members. Example: {'Northeast': ['New York', 'Massachusetts'], 'West Coast': ['California', 'Oregon']}"
+      }
+    },
+    "tableau_add_parameter": {
+      "description": "Add a new parameter to a Tableau workbook.\n\nCreates a parameter with the specified type, default value, and constraints.\nSupports range parameters (with min/max/step), list parameters (dropdown),\nand all-value parameters.",
+      "parameters": {
+        "AddParameterInput.allowed_values": "List of allowed values (for list domain, e.g., ['East', 'West', 'Central'])",
+        "AddParameterInput.current_value": "Default/current value for the parameter (e.g., '0.2', '100', '\"West\"' for strings)",
+        "AddParameterInput.datatype": "Data type: 'string', 'integer', 'real', 'date'",
+        "AddParameterInput.domain_type": "'range' for min/max slider, 'list' for dropdown, 'all' for any value",
+        "AddParameterInput.filepath": "Workbook path, relative to the project folder",
+        "AddParameterInput.max_value": "Maximum value (for range domain)",
+        "AddParameterInput.min_value": "Minimum value (for range domain)",
+        "AddParameterInput.param_name": "Display name for the parameter (e.g., 'Discount Threshold')",
+        "AddParameterInput.step_size": "Step/granularity (for range domain, e.g., '0.05', '1')"
+      }
+    },
+    "tableau_add_reference_line": {
+      "description": "Add a reference line, band, or distribution to a worksheet axis. Supports average, median, min, max, constant lines and fill bands.",
+      "parameters": {
+        "AddReferenceLineInput.axis_field": "Field on the axis to attach to (e.g., 'Sales')",
+        "AddReferenceLineInput.custom_value": "Required for 'custom': the fixed value for the line (0 is valid). Ignored for other formulas.",
+        "AddReferenceLineInput.datasource_name": "Datasource name (auto-detects)",
+        "AddReferenceLineInput.filepath": "Workbook path, relative to the project folder",
+        "AddReferenceLineInput.fill_above": "Fill color above line, #RRGGBB or #AARRGGBB. Use '#00000000' for transparent.",
+        "AddReferenceLineInput.fill_below": "Fill color below line, #RRGGBB or #AARRGGBB. Use '#00000000' for transparent.",
+        "AddReferenceLineInput.formula": "Formula: 'average', 'median', 'min', 'max', 'sum', 'total', 'custom'",
+        "AddReferenceLineInput.label_text": "Custom label text (use <Value> for computed value)",
+        "AddReferenceLineInput.label_type": "Label, one of: 'automatic', 'custom', 'value', 'computation', 'none'",
+        "AddReferenceLineInput.line_color": "Line color, #RRGGBB or #AARRGGBB (e.g., '#ff0000')",
+        "AddReferenceLineInput.scope": "Scope, one of: 'per-table', 'per-pane', 'per-cell'",
+        "AddReferenceLineInput.worksheet_name": "Name of the worksheet"
+      }
+    },
+    "tableau_add_relative_date_filter": {
+      "description": "Add a relative date filter (Last N months, YTD, current quarter, etc.). Supports: last/next/current/todate/lastn/nextn with years/quarters/months/weeks/days.",
+      "parameters": {
+        "AddRelativeDateFilterInput.datasource_name": "Datasource name (detected from the worksheet if omitted)",
+        "AddRelativeDateFilterInput.field_name": "Date field name (e.g., 'Order Date')",
+        "AddRelativeDateFilterInput.filepath": "Workbook path, relative to the project folder",
+        "AddRelativeDateFilterInput.include_null": "Include null dates",
+        "AddRelativeDateFilterInput.period_type": "Period: 'years', 'quarters', 'months', 'weeks', 'days'",
+        "AddRelativeDateFilterInput.range_n": "Number of periods (1 or more) for last/lastn/next/nextn; not allowed for current/todate",
+        "AddRelativeDateFilterInput.range_type": "'last'/'lastn' or 'next'/'nextn' (need range_n), 'current', 'todate'",
+        "AddRelativeDateFilterInput.worksheet_name": "Name of the worksheet"
+      }
+    },
+    "tableau_add_set": {
+      "description": "Add a set to a datasource in a Tableau workbook.\n\nSupports manual sets (explicit member list) and Top N sets (top/bottom N\nby a measure). field_name and top_by_field are matched by caption or name,\nignoring case; a calculated measure ranks as it is, any other measure by its SUM.\nmembers together with Top N inputs are an error.",
+      "parameters": {
+        "AddSetInput.datasource_name": "Datasource name (auto-selected if only one)",
+        "AddSetInput.field_name": "The dimension field to base the set on (e.g., 'State/Province', 'Customer Name')",
+        "AddSetInput.filepath": "Workbook path, relative to the project folder",
+        "AddSetInput.members": "Explicit list of members for a manual set (e.g., ['California', 'New York'])",
+        "AddSetInput.set_name": "Display name for the set (e.g., 'Top Customers')",
+        "AddSetInput.top_by_field": "Measure field to rank by (for Top N sets, e.g., 'Sales')",
+        "AddSetInput.top_direction": "'top' or 'bottom' (for Top N sets)",
+        "AddSetInput.top_n": "Number of top/bottom records (for Top N sets)"
+      }
+    },
+    "tableau_add_sort": {
+      "description": "Add sorting to a worksheet field. Supports natural (alphabetic), field-based (by measure), and manual ordering.",
+      "parameters": {
+        "AddSortInput.datasource_name": "Datasource name (auto-detects from worksheet if omitted)",
+        "AddSortInput.direction": "Sort direction: 'ASC' or 'DESC'",
+        "AddSortInput.field_name": "Field to sort on (e.g., 'Sales', 'Category')",
+        "AddSortInput.filepath": "Workbook path, relative to the project folder",
+        "AddSortInput.manual_order": "For 'manual' sort: ordered list of values",
+        "AddSortInput.sort_aggregation": "Aggregation for sort-by-field: 'sum', 'avg', 'min', 'max', 'count'",
+        "AddSortInput.sort_by_field": "For 'field' sort: the measure to sort by (e.g., 'Sales')",
+        "AddSortInput.sort_type": "Sort type: 'natural' (alphabetic/numeric), 'field' (sort by another measure), 'manual' (custom order)",
+        "AddSortInput.worksheet_name": "Name of the worksheet"
+      }
+    },
+    "tableau_add_table_calculation": {
+      "description": "Add a table calculation field (running totals, window averages, percent of total, rank, moving average, etc.). Common functions: RUNNING_SUM, RUNNING_AVG, WINDOW_SUM, WINDOW_AVG, TOTAL, RANK, INDEX, FIRST, LAST, LOOKUP, SIZE, PREVIOUS_VALUE.",
+      "parameters": {
+        "AddTableCalculationInput.addressing": "Table calc addressing: comma-separated field names for 'compute using' (e.g., 'Category,Region')",
+        "AddTableCalculationInput.datasource_name": "Datasource (auto if only one)",
+        "AddTableCalculationInput.field_name": "Name for the table calculation field (e.g., 'Running Total Sales')",
+        "AddTableCalculationInput.filepath": "Workbook path, relative to the project folder",
+        "AddTableCalculationInput.formula": "Tableau formula: e.g., 'RUNNING_SUM(SUM([Sales]))', 'WINDOW_AVG(SUM([Profit]))', 'TOTAL(SUM([Sales]))'"
+      }
+    },
+    "tableau_add_totals": {
+      "description": "Set or clear the grand totals of a worksheet.\n\nSets the ``total`` attribute of the Columns shelf (row totals) and of the Rows\nshelf (column totals); an option that is False removes its attribute. A missing\nshelf is created at its place in the table only to set a total.",
+      "parameters": {
+        "AddTotalsInput.col_totals": "Whether to show Grand Totals for columns",
+        "AddTotalsInput.filepath": "Workbook path, relative to the project folder",
+        "AddTotalsInput.row_totals": "Whether to show Grand Totals for rows",
+        "AddTotalsInput.worksheet_name": "Name of the worksheet to add totals to"
+      }
+    },
+    "tableau_add_worksheet_filter": {
+      "description": "Add a categorical or quantitative filter to a worksheet.\n\nSupports:\n- Categorical include: keep only specified values\n- Categorical exclude: remove specified values\n- Categorical all: keep all values and show a filter box on the sheet\n- Quantitative range: filter by min/max numeric or date range\n- Quantitative min/max: filter by single bound\n\nInputs the chosen filter_type and mode don't use are an error. The new filter\nreplaces a filter of the view on the same field and derivation.",
+      "parameters": {
+        "AddWorksheetFilterInput.datasource_name": "Datasource name. If omitted and only one datasource exists, it is used automatically.",
+        "AddWorksheetFilterInput.field_name": "Field to filter on (e.g., 'Region', 'Order Date', 'Sales')",
+        "AddWorksheetFilterInput.filepath": "Workbook path, relative to the project folder",
+        "AddWorksheetFilterInput.filter_type": "'categorical' for dimension filters, 'quantitative' for numeric/date range filters",
+        "AddWorksheetFilterInput.max_value": "Maximum value for quantitative filters (e.g., '50000', '#2025-12-31#' for dates)",
+        "AddWorksheetFilterInput.min_value": "Minimum value for quantitative filters (e.g., '1000', '#2022-01-01#' for dates)",
+        "AddWorksheetFilterInput.mode": "For categorical: 'include' (keep only listed values), 'exclude' (remove listed values), 'all' (keep all values, show a filter box on the sheet). For quantitative: 'range' (min+max), 'min' (min only), 'max' (max only)",
+        "AddWorksheetFilterInput.values": "Values to include/exclude for categorical filters (e.g., ['East', 'West'])",
+        "AddWorksheetFilterInput.worksheet_name": "Name of the worksheet to add the filter to"
+      }
+    },
+    "tableau_analyze_visuals": {
+      "description": "Analyze the visual configuration of worksheets and dashboards in a Tableau workbook.\n\nWithout a name: one line per worksheet and per dashboard, and the action\ncount. With worksheet_name: its details, fields in short form\n(``sum:Amount:qk``) that other tools take, and reference line ids. With\ndashboard_name: its zones as ``id kind name x,y w\u00d7h``; the ids work in\ntableau_set_dashboard_layout and tableau_modify_dashboard.\n\nThis is a read-only analysis tool \u2014 it does not modify the workbook.",
+      "parameters": {
+        "AnalyzeVisualsInput.dashboard_name": "Show this dashboard's or story's zones with ids and positions. If omitted, one line per dashboard, unless worksheet_name is given.",
+        "AnalyzeVisualsInput.filepath": "Workbook path, relative to the project folder",
+        "AnalyzeVisualsInput.worksheet_name": "Show only this worksheet. If omitted, all worksheets, unless dashboard_name is given."
+      }
+    },
+    "tableau_apply_theme": {
+      "description": "Apply a comprehensive visual theme across worksheets and dashboards.\n\nPerforms a strict two-pass approach:\n1. **Purge** \u2013 removes all pre-existing background-color, band-color, and\n   color format attrs from targeted style-rules so they don't override the\n   new theme.\n2. **Inject** \u2013 writes fresh, DTD-compliant ``<format>`` tags under the\n   correct ``<style-rule element='...'>`` elements.\n\nOnly uses attribute values that Tableau's DTD accepts (no 'none', no\n'view-size', no 'font-color' \u2013 only 'color' for text).",
+      "parameters": {
+        "ApplyThemeInput.background_color": "Worksheet/pane/cell background, #RRGGBB or #AARRGGBB (e.g. '#0B0D17'). Use #AARRGGBB for transparency.",
+        "ApplyThemeInput.border_color": "Border/gridline colour, #RRGGBB or #AARRGGBB; '#00000000' hides it.",
+        "ApplyThemeInput.dashboard_background_color": "Dashboard outer background, #RRGGBB or #AARRGGBB (e.g. '#15151A').",
+        "ApplyThemeInput.dashboard_name": "Dashboard whose background should be set. If omitted, skipped.",
+        "ApplyThemeInput.filepath": "Workbook path, relative to the project folder",
+        "ApplyThemeInput.font_family": "Global font family (e.g. 'Tableau Bold', 'Inter').",
+        "ApplyThemeInput.header_font_color": "Header text colour, #RRGGBB or #AARRGGBB (e.g. '#FFFFFF').",
+        "ApplyThemeInput.header_font_family": "Header-specific font family override.",
+        "ApplyThemeInput.hide_gridlines": "If True, removes all gridlines / zeroline / dropline / refline / table-div strokes.",
+        "ApplyThemeInput.mark_color": "Default mark colour, #RRGGBB or #AARRGGBB (e.g. '#00D2D3').",
+        "ApplyThemeInput.mark_palette": "Colour palette name (e.g. 'tableau10_0'), applied to every targeted worksheet that has a colour encoding.",
+        "ApplyThemeInput.row_band_color": "Alternating row band colour for crosstabs, #RRGGBB or #AARRGGBB (e.g. '#151828').",
+        "ApplyThemeInput.text_color": "Default text colour for data cells/labels, #RRGGBB or #AARRGGBB (e.g. '#CCCCCC').",
+        "ApplyThemeInput.theme_name": "Human-readable label for the theme (e.g. 'FinTech Dark')",
+        "ApplyThemeInput.worksheet_names": "Worksheets to style. If omitted, applies to ALL worksheets."
+      }
+    },
+    "tableau_build_layout_tree": {
+      "description": "Rebuild a dashboard's layout using a hierarchical tree structure.\n\nReplaces the entire <zones> structure of an existing dashboard with\na nested tree of 'vert' and 'horz' containers, worksheets, and filters.",
+      "parameters": {
+        "BuildLayoutTreeInput.dashboard_name": "Name of the dashboard to rebuild",
+        "BuildLayoutTreeInput.filepath": "Workbook path, relative to the project folder",
+        "BuildLayoutTreeInput.layout_tree": "Root container as a dict. Node types: 'vert' / 'horz' (with 'children'), 'worksheet' ('name'), 'filter' ('worksheet' and 'field'; the worksheet must filter on the field), 'text' ('text'), 'blank'. Optional x/y (0\u2013100000) and w/h (1\u2013100000): without them the root fills the dashboard and children split their parent evenly. Example: {'type': 'vert', 'children': [{'type': 'worksheet', 'name': 'Sales'}, {'type': 'filter', 'worksheet': 'Sales', 'field': 'Region'}]}"
+      }
+    },
+    "tableau_convert_field_role": {
+      "description": "Convert a field between dimension and measure roles. Equivalent to dragging a field between Dimensions and Measures in Tableau.",
+      "parameters": {
+        "ConvertFieldRoleInput.datasource_name": "Datasource (auto if only one)",
+        "ConvertFieldRoleInput.field_name": "Field name to convert",
+        "ConvertFieldRoleInput.filepath": "Workbook path, relative to the project folder",
+        "ConvertFieldRoleInput.new_role": "New role: 'dimension' or 'measure'"
+      }
+    },
+    "tableau_create_combo_chart": {
+      "description": "Create a new dual-axis combo chart worksheet.\n\nBoth measures go on the rows shelf, folded into a dual axis (synchronized when\nsynchronize_axes is set); each measure gets its own pane with its mark type and\noptional #RRGGBB colour. The dimensions go on the columns shelf.",
+      "parameters": {
+        "CreateComboChartInput.datasource_name": "Datasource name (auto-selected if only one)",
+        "CreateComboChartInput.dimensions": "List of dimension fields for the columns shelf (e.g., ['Order Date'])",
+        "CreateComboChartInput.filepath": "Workbook path, relative to the project folder",
+        "CreateComboChartInput.measure_1": "First measure field (e.g., 'Sales')",
+        "CreateComboChartInput.measure_1_color": "#RRGGBB colour for first measure",
+        "CreateComboChartInput.measure_1_mark": "Mark type for first measure: Automatic, Bar, Line, Area, Circle, Square, Shape, Pie, Gantt Bar, Text, Map, Polygon, Density",
+        "CreateComboChartInput.measure_2": "Second measure field (e.g., 'Profit')",
+        "CreateComboChartInput.measure_2_color": "#RRGGBB colour for second measure",
+        "CreateComboChartInput.measure_2_mark": "Mark type for second measure, as for the first",
+        "CreateComboChartInput.synchronize_axes": "Whether to synchronize the two measure axes",
+        "CreateComboChartInput.worksheet_name": "Name of the new combo chart worksheet"
+      }
+    },
+    "tableau_create_dashboard": {
+      "description": "Create a new dashboard with worksheet placements. Supports vertical stacking, horizontal side-by-side, or custom positioning. Worksheets must already exist in the workbook.",
+      "parameters": {
+        "CreateDashboardInput.dashboard_name": "Name for the new dashboard",
+        "CreateDashboardInput.filepath": "Workbook path, relative to the project folder",
+        "CreateDashboardInput.height": "Height in pixels, 1-2147483647",
+        "CreateDashboardInput.layout": "Auto-layout mode: 'vertical' (stack top-to-bottom), 'horizontal' (side-by-side), 'custom' (use x/y/w/h from each zone)",
+        "CreateDashboardInput.show_title": "Show the dashboard title",
+        "CreateDashboardInput.title": "Dashboard title text",
+        "CreateDashboardInput.width": "Width in pixels, 1-2147483647",
+        "CreateDashboardInput.worksheets": "List of worksheets to place on dashboard with positions",
+        "DashboardZoneInput.h": "Height, 1-100000",
+        "DashboardZoneInput.w": "Width, 1-100000",
+        "DashboardZoneInput.worksheet_name": "Name of existing worksheet to place",
+        "DashboardZoneInput.x": "X position, 0-100000",
+        "DashboardZoneInput.y": "Y position, 0-100000"
+      }
+    },
+    "tableau_create_worksheet": {
+      "description": "Create a new worksheet in a Tableau workbook.\n\nBuilds a complete worksheet XML element with the specified fields on\nRows/Columns shelves, mark type, and optional encodings. Also creates\nthe matching <window> entry. Field names are auto-resolved to qualified\nTableau references.",
+      "parameters": {
+        "CreateWorksheetInput.color": "Field name for Color encoding (e.g., 'Profit Ratio')",
+        "CreateWorksheetInput.cols": "Fields for the Columns shelf. Same format as rows.",
+        "CreateWorksheetInput.datasource_name": "Datasource name. If omitted and only one datasource exists, it is used automatically.",
+        "CreateWorksheetInput.detail": "Field names for Detail / Level of Detail encoding",
+        "CreateWorksheetInput.filepath": "Workbook path, relative to the project folder",
+        "CreateWorksheetInput.hidden": "True: no tab of its own, e.g. for a sheet shown only on a dashboard",
+        "CreateWorksheetInput.label": "Field name for Label/Text encoding",
+        "CreateWorksheetInput.mark_type": "Mark type: Automatic, Bar, Line, Area, Circle, Square, Shape, Pie, Gantt Bar, Text, Map, Polygon, Density",
+        "CreateWorksheetInput.measure_filter": "Measure field names to show as a Measure Names / Measure Values text grid. Adds Measure Names to Columns, a Measure Names filter, Text = Measure Values, and forces mark type Text.",
+        "CreateWorksheetInput.rows": "Fields for the Rows shelf. Use display names ('Sales', 'Category') or qualified refs ('[sum:Sales:qk]'). Nesting: ['Region', 'Category'] puts Region / Category.",
+        "CreateWorksheetInput.size": "Field name for Size encoding (e.g., 'Sales')",
+        "CreateWorksheetInput.title": "Worksheet title text",
+        "CreateWorksheetInput.worksheet_name": "Name for the new worksheet"
+      }
+    },
+    "tableau_describe_hyper_table": {
+      "description": "Show the columns of a table in a Hyper extract, one line per column.\n\nThe first line reads `\"Extract\".\"Extract\": 1,000 rows, 5 columns`; each column\nline reads `Amount: DOUBLE, nullable`. The first 3 rows follow, cells\nseparated by ` | `, NULL for a missing value; a cell longer than 40 characters\nis cut and ends with `\u2026`, and a closing line says so.\n\nA .twbx with several extracts needs extract_name; without it, the reply is\nan error that lists the names.",
+      "parameters": {
+        "HyperTableInput.extract_name": "Exact name of the .hyper inside a .twbx, as tableau_list_hyper_tables shows it. If omitted, the only extract is used; with several, the reply is an error listing their names.",
+        "HyperTableInput.filepath": "Path to a .hyper or .twbx file, relative to the project folder",
+        "HyperTableInput.schema_name": "Schema name (default: 'Extract', which is Tableau's default schema for extracts).",
+        "HyperTableInput.table_name": "Table name to describe. If omitted and only one table exists, it is used automatically."
+      }
+    },
+    "tableau_duplicate_worksheet": {
+      "description": "Clone an existing worksheet to create a copy. Useful for creating variations of a chart with different filters or encodings.",
+      "parameters": {
+        "DuplicateWorksheetInput.filepath": "Workbook path, relative to the project folder",
+        "DuplicateWorksheetInput.hidden": "True: no tab of its own, e.g. for a sheet shown only on a dashboard",
+        "DuplicateWorksheetInput.new_name": "Name for the duplicated worksheet",
+        "DuplicateWorksheetInput.source_worksheet": "Name of the worksheet to clone"
+      }
+    },
+    "tableau_format_field": {
+      "description": "Set the default number or date format of a field in a datasource.\n\nWrites the field's default format, which every worksheet showing the\nfield uses unless it sets its own format.\nCommon format strings: '$#,##0', '0.0%', '#,##0.00', 'MM/DD/YYYY',\n'$#,##0.00', '0.0', '#,##0'.",
+      "parameters": {
+        "FormatFieldInput.datasource_name": "Datasource name (auto-selected if only one)",
+        "FormatFieldInput.field_name": "The field to format (e.g., 'Sales', 'Profit Ratio')",
+        "FormatFieldInput.filepath": "Workbook path, relative to the project folder",
+        "FormatFieldInput.format_string": "Tableau format string (e.g., '$#,##0', '0.0%', 'MM/DD/YYYY', '#,##0.00')"
+      }
+    },
+    "tableau_get_field_dependencies": {
+      "description": "List every place a field, parameter or set is used in a workbook.\n\nFinds shelves, encodings, filters, sorts, Measure Values, titles and texts,\nformulas, bins, groups, sets, parameters, actions and dashboards, also the\nplaces reached through formulas that use it; only uses of that exact field.\nNot found: fields named in custom SQL (parameters there are found), other\nworkbooks on a published datasource.",
+      "parameters": {
+        "FieldDependenciesInput.datasource_name": "Datasource of the field. If omitted, every datasource that has it.",
+        "FieldDependenciesInput.field_name": "Field, parameter or set; caption or internal name.",
+        "FieldDependenciesInput.filepath": "Workbook path, relative to the project folder"
+      }
+    },
+    "tableau_hide_field": {
+      "description": "Hide or unhide a field in the data pane. Hidden fields don't appear in the field list but remain usable.",
+      "parameters": {
+        "HideFieldInput.datasource_name": "Datasource name (auto if only one)",
+        "HideFieldInput.field_name": "Field name to hide/unhide",
+        "HideFieldInput.filepath": "Workbook path, relative to the project folder",
+        "HideFieldInput.hidden": "True to hide, False to unhide"
+      }
+    },
+    "tableau_list_actions": {
+      "description": "List the workbook's actions, one line each: name (as tableau_remove_action takes it), type, activation, sources \u2192 targets, what it sets, field mappings, URL and clearing.",
+      "parameters": {
+        "ListActionsInput.filepath": "Workbook path, relative to the project folder"
+      }
+    },
+    "tableau_list_calculated_fields": {
+      "description": "List the calculated fields of a datasource: an overview, or the details of the fields named.\n\nBins and groups count as calculated fields, as in tableau_read_workbook_structure.\nWithout `name`: the names in three groups, calculated fields, bins (`<name> (bin of\n<field>)`) and groups (`<name> (group of <field>)`). With `name`: each field whose\ncaption or internal name contains it, with its internal name and data type; a\ncalculated field adds its full formula, a bin its size or size parameter. Formulas\nshow fields by caption where the caption leads back to the field, so they work as\ninput again. Fields with equal captions show their internal names.",
+      "parameters": {
+        "DatasourceSelector.datasource_name": "Datasource name (auto-selected if only one)",
+        "DatasourceSelector.filepath": "Workbook path, relative to the project folder",
+        "DatasourceSelector.name": "Show details of the items whose caption or internal name contains this text"
+      }
+    },
+    "tableau_list_custom_sql": {
+      "description": "List the Custom SQL queries of a workbook in full, per datasource. Initial SQL, which Tableau runs when it connects, is listed with its length only.",
+      "parameters": {
+        "CustomSqlInput.filepath": "Workbook path, relative to the project folder",
+        "CustomSqlInput.show_initial_sql": "Show the text of Initial SQL, which may hold passwords"
+      }
+    },
+    "tableau_list_dashboards": {
+      "description": "List the dashboards and stories, one line each: name, size, number of zones and of worksheet zones.",
+      "parameters": {
+        "ListDashboardsInput.filepath": "Workbook path, relative to the project folder"
+      }
+    },
+    "tableau_list_fields": {
+      "description": "List the fields of a datasource: an overview, or the details of the fields named.\n\nWithout `name`: the field names grouped by role and data type, calculated fields in\ngroups of their own, and one line counting the fields per number format. With `name`:\neach field whose caption or internal name contains it, with its internal name, role,\ndata type, whether it is calculated, and its number format. Fields with equal captions\nshow their internal names. Each field appears once; a field stored only as a raw\nconnection column has the role and type Tableau gives it by default. Formulas are\nlisted by tableau_list_calculated_fields.",
+      "parameters": {
+        "DatasourceSelector.datasource_name": "Datasource name (auto-selected if only one)",
+        "DatasourceSelector.filepath": "Workbook path, relative to the project folder",
+        "DatasourceSelector.name": "Show details of the items whose caption or internal name contains this text"
+      }
+    },
+    "tableau_list_filters": {
+      "description": "List the worksheet and datasource filters of a workbook.\n\nWithout worksheet_name: one line per filter, its owner, field, class and the\nnumber of included or excluded values. With worksheet_name: that sheet's\nfilters and those of the datasources it uses, with every value.",
+      "parameters": {
+        "ListFiltersInput.filepath": "Workbook path, relative to the project folder",
+        "ListFiltersInput.worksheet_name": "Optional: filter results to a specific worksheet."
+      }
+    },
+    "tableau_list_hyper_tables": {
+      "description": "List the tables of a .hyper extract file, one line per table.\n\nWorks with both .hyper files directly and .twbx files. Each line reads\n`\"Extract\".\"Extract\": 5 columns, 1,000 rows`: the schema and table names as\na query writes them. For a .twbx with several extracts, a heading line\n`Extract '<entry>' (<datasources>):` comes before each file's tables; the\nentry is the extract_name to pass.\n\nThis is the first tool to call when exploring data in a Tableau extract.\nIt shows you which tables are available so you can then use\ntableau_describe_hyper_table.",
+      "parameters": {
+        "HyperFileInput.filepath": "Path to a .hyper or .twbx file, relative to the project folder"
+      }
+    },
+    "tableau_list_parameters": {
+      "description": "List a workbook's parameters, one line each.\n\nShown by the caption the other parameter tools take. With name, matches show\nevery value.",
+      "parameters": {
+        "ListParametersInput.filepath": "Workbook path, relative to the project folder",
+        "ListParametersInput.name": "Show details of the items whose caption or internal name contains this text"
+      }
+    },
+    "tableau_list_sets": {
+      "description": "List the sets of a datasource, one line each.\n\nA line names the set by the caption tableau_modify_set and tableau_remove_set\ntake, and says what it is: a manual set with its member count, a Top N set\nwith its field and ranking, or a bin. With name, each matching set (by part of\nits caption or internal name, ignoring case and brackets) shows every member.\nA long reply ends after a complete set and says how many are shown.",
+      "parameters": {
+        "DatasourceSelector.datasource_name": "Datasource name (auto-selected if only one)",
+        "DatasourceSelector.filepath": "Workbook path, relative to the project folder",
+        "DatasourceSelector.name": "Show details of the items whose caption or internal name contains this text"
+      }
+    },
+    "tableau_list_tooltips": {
+      "description": "Tell which worksheets have a custom tooltip; show one sheet's tooltip.\n\nWithout worksheet_name: how many sheets use the default tooltip, and the\nnames of those with a custom tooltip or no view. With worksheet_name\n(case-insensitive): its tooltip text and Viz in Tooltip sheets. Copies in\na story are not counted.",
+      "parameters": {
+        "ListTooltipsInput.filepath": "Workbook path, relative to the project folder",
+        "ListTooltipsInput.worksheet_name": "Optional: show tooltip for a specific worksheet only."
+      }
+    },
+    "tableau_list_worksheets": {
+      "description": "List the worksheets, one line each: name, hidden, mark type and the datasource caption.",
+      "parameters": {
+        "ListWorksheetsInput.filepath": "Workbook path, relative to the project folder"
+      }
+    },
+    "tableau_modify_calculated_field": {
+      "description": "Change the formula of an existing calculated field, and perhaps its datatype.\n\nOnly the formula and, if given, the datatype change; the internal name, the caption\nand all other settings stay, so sheets, formulas and filters that use the field\nkeep working. The formula is checked as in tableau_add_calculated_field: references\nby caption or internal name, written by internal name. Only a change between\ninteger and real is possible for the datatype. Not detected: a change of the\naggregation level (e.g. [Amount] to SUM([Amount])). Aliases, filter values and\ncolours that name old results aren't adjusted; extract values aren't touched.\nFields the new formula uses may be missing from a sheet's dependencies.",
+      "parameters": {
+        "ModifyCalculatedFieldInput.datasource_name": "Datasource name. If omitted and only one datasource exists, it is used automatically.",
+        "ModifyCalculatedFieldInput.field_name": "Caption or internal name of the calculated field",
+        "ModifyCalculatedFieldInput.filepath": "Workbook path, relative to the project folder",
+        "ModifyCalculatedFieldInput.new_datatype": "If omitted, the type stays. Only integer <-> real can change.",
+        "ModifyCalculatedFieldInput.new_formula": "New Tableau calculation formula (e.g., '[Amount] / 1.07')"
+      }
+    },
+    "tableau_modify_connection": {
+      "description": "Modify the connection details (server, database, file path, etc.) of a datasource.\n\nOnly the attributes you provide will be changed; others remain untouched.\nOn a federated datasource the connection inside its only named connection is\nchanged; a federated datasource with several named connections is refused.\nThe reply names each changed attribute; the user name is never shown, and of an\nabsolute path only the file name.",
+      "parameters": {
+        "ModifyConnectionInput.datasource_name": "Datasource name (auto-selected if only one)",
+        "ModifyConnectionInput.dbname": "New database name",
+        "ModifyConnectionInput.filename": "New file path (for file-based connections like Excel, CSV)",
+        "ModifyConnectionInput.filepath": "Workbook path, relative to the project folder",
+        "ModifyConnectionInput.port": "New port number",
+        "ModifyConnectionInput.server": "New server hostname/IP",
+        "ModifyConnectionInput.username": "New username"
+      }
+    },
+    "tableau_modify_dashboard": {
+      "description": "Modify an existing dashboard: resize, add/remove worksheet zones, set title. Use zone IDs from tableau_analyze_visuals.",
+      "parameters": {
+        "ModifyDashboardInput.add_worksheet": "Worksheet name to add to the dashboard",
+        "ModifyDashboardInput.add_ws_h": "Height of added worksheet, 1-100000",
+        "ModifyDashboardInput.add_ws_w": "Width of added worksheet, 1-100000",
+        "ModifyDashboardInput.add_ws_x": "X of added worksheet, 0-100000",
+        "ModifyDashboardInput.add_ws_y": "Y of added worksheet, 0-100000",
+        "ModifyDashboardInput.dashboard_name": "Name of the dashboard",
+        "ModifyDashboardInput.filepath": "Workbook path, relative to the project folder",
+        "ModifyDashboardInput.new_height": "New fixed height in pixels, 1-2147483647",
+        "ModifyDashboardInput.new_width": "New fixed width in pixels, 1-2147483647",
+        "ModifyDashboardInput.remove_zone_id": "Zone ID to remove from dashboard",
+        "ModifyDashboardInput.title": "Set dashboard title text"
+      }
+    },
+    "tableau_modify_parameter": {
+      "description": "Modify an existing parameter's value, range, or allowed values.\n\nOnly the attributes you provide will be changed; others remain untouched.\nNew range bounds turn a list parameter into a range parameter, new allowed\nvalues turn a range parameter into a list parameter; one call can't do both.",
+      "parameters": {
+        "ModifyParameterInput.filepath": "Workbook path, relative to the project folder",
+        "ModifyParameterInput.new_allowed_values": "New list of allowed values; makes the parameter a list parameter. Not together with new_min, new_max or new_step",
+        "ModifyParameterInput.new_max": "New maximum value; makes the parameter a range parameter",
+        "ModifyParameterInput.new_min": "New minimum value; makes the parameter a range parameter",
+        "ModifyParameterInput.new_step": "New step size; makes the parameter a range parameter",
+        "ModifyParameterInput.new_value": "New current/default value",
+        "ModifyParameterInput.param_name": "Name of the parameter to modify"
+      }
+    },
+    "tableau_modify_set": {
+      "description": "Change an existing set in place.\n\nThe internal name stays, so sheets and formulas that use the set keep working.\nKind and field can't be changed, but a Top N set's number, direction and\nranking field can. Members are compared exactly and aren't checked against the\ndata.",
+      "parameters": {
+        "ModifySetInput.add_members": "Members to add to a manual set",
+        "ModifySetInput.datasource_name": "Datasource name (auto-selected if only one)",
+        "ModifySetInput.filepath": "Workbook path, relative to the project folder",
+        "ModifySetInput.new_members": "Full new member list of a manual set; not with add_members or remove_members",
+        "ModifySetInput.new_top_by_field": "New field to rank by (Top N sets)",
+        "ModifySetInput.new_top_direction": "'top' or 'bottom' (Top N sets)",
+        "ModifySetInput.new_top_n": "New number of members of a Top N set",
+        "ModifySetInput.remove_members": "Members to remove from a manual set",
+        "ModifySetInput.set_name": "Name of the set to change"
+      }
+    },
+    "tableau_modify_worksheet": {
+      "description": "Modify an existing worksheet: change mark type, update title, add fields to Rows/Columns shelves, clear shelves, or show or hide it.",
+      "parameters": {
+        "ModifyWorksheetInput.add_cols": "Field names to ADD to Columns shelf",
+        "ModifyWorksheetInput.add_rows": "Field names to ADD to Rows shelf",
+        "ModifyWorksheetInput.clear_cols": "Clear all fields from Columns shelf before adding new ones",
+        "ModifyWorksheetInput.clear_rows": "Clear all fields from Rows shelf before adding new ones",
+        "ModifyWorksheetInput.datasource_name": "Datasource name (auto if only one)",
+        "ModifyWorksheetInput.filepath": "Workbook path, relative to the project folder",
+        "ModifyWorksheetInput.hidden": "True hides the sheet's tab, false shows it",
+        "ModifyWorksheetInput.mark_type": "New mark type: Automatic, Bar, Line, Area, Circle, Square, Shape, Pie, Gantt Bar, Text, Map, Polygon, Density",
+        "ModifyWorksheetInput.title": "New worksheet title text, which also shows a hidden title (use '' to clear title)",
+        "ModifyWorksheetInput.worksheet_name": "Name of the worksheet to modify"
+      }
+    },
+    "tableau_organize_folders": {
+      "description": "Set the fields of a folder in a datasource, creating the folder if needed.\n\nThe list replaces the folder's fields: fields not given leave the folder,\nand the reply names them; an empty list clears it. A field given here\nleaves any other folder it was in, and the reply names that folder.\nHierarchies in the folder stay.",
+      "parameters": {
+        "OrganizeFoldersInput.datasource_name": "Datasource name (auto-selected if only one)",
+        "OrganizeFoldersInput.field_names": "List of field names to include in this folder",
+        "OrganizeFoldersInput.filepath": "Workbook path, relative to the project folder",
+        "OrganizeFoldersInput.folder_name": "Name of the folder to create or update",
+        "OrganizeFoldersInput.role": "No effect: folders hold dimensions and measures."
+      }
+    },
+    "tableau_query_hyper": {
+      "description": "Run a SQL query against a Tableau Hyper extract file and return results.\n\nThe query must be one SELECT or WITH query. It is refused if it contains\nthe word `external` (which reads files) or a Unicode escape (`U&` followed\nby a quote).\n\nUse double-quoted identifiers for table and column names. The default\ntable in Tableau extracts is usually \"Extract\".\"Extract\".\n\nSafety: The query runs on a temporary copy of the extract, so the file is never\nchanged. At most 'limit' rows (default 100) are returned, even if the query has\nits own larger LIMIT.\n\nThe reply is a header line, then one line per row, cells separated by ` | `.\nNumbers are not rounded; a cell over 50 characters is cut and ends with `\u2026`.\n\nA .twbx with several extracts needs extract_name; without it, the reply is\nan error that lists the names.\n\nExamples:\n    - SELECT \"Category\", SUM(\"Sales\") as total FROM \"Extract\".\"Extract\" GROUP BY \"Category\"\n    - SELECT COUNT(*) FROM \"Extract\".\"Extract\" WHERE \"Profit\" < 0",
+      "parameters": {
+        "HyperQueryInput.extract_name": "Exact name of the .hyper inside a .twbx, as tableau_list_hyper_tables shows it. If omitted, the only extract is used; with several, the reply is an error listing their names.",
+        "HyperQueryInput.filepath": "Path to a .hyper or .twbx file, relative to the project folder",
+        "HyperQueryInput.limit": "Maximum number of rows, default 100, max 10000; a reply shows at most 1,000 lines.",
+        "HyperQueryInput.sql": "SQL query to execute against the Hyper file. Must be one SELECT or WITH query; refused if it contains the word 'external' or a Unicode escape (U& followed by a quote). Use double-quoted identifiers for table/column names. Example: SELECT \"Category\", SUM(\"Sales\") FROM \"Extract\".\"Extract\" GROUP BY \"Category\" ORDER BY SUM(\"Sales\") DESC"
+      }
+    },
+    "tableau_read_workbook_structure": {
+      "description": "Parse and display the full structure of a Tableau Workbook (.twb or .twbx) file.\n\nShows the Tableau release that saved the file, then the datasources, worksheets,\ndashboards (stories included) and parameters, one per line. A datasource line holds\nits caption and internal name, where the data comes from (file, database or\npublished datasource; several connections get a line each), its extract and the\nnumber of calculated fields. User names, passwords and the folders of absolute paths\nare never shown.",
+      "parameters": {
+        "ReadWorkbookInput.filepath": "Workbook path, relative to the project folder"
+      }
+    },
+    "tableau_remove_action": {
+      "description": "Remove one of the workbook's actions by its name, ignoring case.\n\nCovers filter, highlight, URL, go-to-sheet, change-parameter and change-set-values\nactions. When several share the name, the first one is removed. Actions of a\ndatasource are not touched.",
+      "parameters": {
+        "RemoveActionInput.action_name": "Name (caption) of the action to remove",
+        "RemoveActionInput.filepath": "Workbook path, relative to the project folder"
+      }
+    },
+    "tableau_remove_annotation": {
+      "description": "Remove annotations from a worksheet. Specify text_match to remove a specific one, or omit to remove all.",
+      "parameters": {
+        "RemoveAnnotationInput.filepath": "Workbook path, relative to the project folder",
+        "RemoveAnnotationInput.text_match": "Text to match for removal. If omitted, removes all.",
+        "RemoveAnnotationInput.worksheet_name": "Name of the worksheet"
+      }
+    },
+    "tableau_remove_calculated_field": {
+      "description": "Remove a calculated field from a datasource.\n\nOnly calculated fields (those with a <calculation> element) can be removed.\nNative database columns cannot be removed. A field still in use is not\nremoved; the error says where it is used.",
+      "parameters": {
+        "RemoveCalculatedFieldInput.datasource_name": "Datasource name (auto-selected if only one)",
+        "RemoveCalculatedFieldInput.field_name": "Name of the calculated field to remove",
+        "RemoveCalculatedFieldInput.filepath": "Workbook path, relative to the project folder"
+      }
+    },
+    "tableau_remove_dashboard": {
+      "description": "Remove a dashboard with its window, device layouts, preview image and the actions that name it.",
+      "parameters": {
+        "RemoveDashboardInput.dashboard_name": "Name of the dashboard to remove",
+        "RemoveDashboardInput.filepath": "Workbook path, relative to the project folder"
+      }
+    },
+    "tableau_remove_datasource_filter": {
+      "description": "Remove a datasource-level filter. Specify field_name for a specific filter, or omit to remove all.",
+      "parameters": {
+        "RemoveDatasourceFilterInput.datasource_name": "Datasource name (auto if only one)",
+        "RemoveDatasourceFilterInput.field_name": "Field name to remove filter for. If omitted, removes all.",
+        "RemoveDatasourceFilterInput.filepath": "Workbook path, relative to the project folder"
+      }
+    },
+    "tableau_remove_encoding": {
+      "description": "Remove a field from a worksheet encoding shelf (Color, Size, Label, Detail, Tooltip, Shape).",
+      "parameters": {
+        "RemoveEncodingInput.encoding_type": "Encoding to remove: 'color', 'size', 'label', 'detail', 'tooltip', 'shape', 'text'",
+        "RemoveEncodingInput.filepath": "Workbook path, relative to the project folder",
+        "RemoveEncodingInput.worksheet_name": "Name of the worksheet"
+      }
+    },
+    "tableau_remove_parameter": {
+      "description": "Remove a parameter from a Tableau workbook.\n\nA parameter still in use is not removed; the error says where it is used.",
+      "parameters": {
+        "RemoveParameterInput.filepath": "Workbook path, relative to the project folder",
+        "RemoveParameterInput.param_name": "Name of the parameter to remove"
+      }
+    },
+    "tableau_remove_reference_line": {
+      "description": "Remove a reference line from a worksheet by ID, or remove all reference lines.",
+      "parameters": {
+        "RemoveReferenceLineInput.filepath": "Workbook path, relative to the project folder",
+        "RemoveReferenceLineInput.refline_id": "Reference line ID to remove (e.g., 'refline0'). If omitted, removes all.",
+        "RemoveReferenceLineInput.worksheet_name": "Name of the worksheet"
+      }
+    },
+    "tableau_remove_set": {
+      "description": "Remove a set from a datasource.\n\nA set still in use is not removed; the error says where it is used.",
+      "parameters": {
+        "RemoveSetInput.datasource_name": "Datasource name (auto-selected if only one)",
+        "RemoveSetInput.filepath": "Workbook path, relative to the project folder",
+        "RemoveSetInput.set_name": "Name of the set to remove"
+      }
+    },
+    "tableau_remove_sort": {
+      "description": "Remove a sort from a worksheet. Specify field_name for a specific sort, or omit to remove all sorts.",
+      "parameters": {
+        "RemoveSortInput.field_name": "Field name to remove sort from. If omitted, removes all sorts.",
+        "RemoveSortInput.filepath": "Workbook path, relative to the project folder",
+        "RemoveSortInput.worksheet_name": "Name of the worksheet"
+      }
+    },
+    "tableau_remove_worksheet": {
+      "description": "Remove a worksheet with its window, dashboard zones and preview image, the previews of the dashboards that showed it, and the actions left without sheets. The workbook's only worksheet can't be removed.",
+      "parameters": {
+        "RemoveWorksheetInput.filepath": "Workbook path, relative to the project folder",
+        "RemoveWorksheetInput.worksheet_name": "Name of the worksheet to remove"
+      }
+    },
+    "tableau_remove_worksheet_filter": {
+      "description": "Remove a filter from a worksheet. Specify field_name to remove specific filter, or omit to remove all.",
+      "parameters": {
+        "RemoveWorksheetFilterInput.field_name": "Field name of filter to remove. If omitted, removes all filters.",
+        "RemoveWorksheetFilterInput.filepath": "Workbook path, relative to the project folder",
+        "RemoveWorksheetFilterInput.worksheet_name": "Name of the worksheet"
+      }
+    },
+    "tableau_rename_dashboard": {
+      "description": "Rename a dashboard and update its window, preview image and actions.",
+      "parameters": {
+        "RenameDashboardInput.filepath": "Workbook path, relative to the project folder",
+        "RenameDashboardInput.new_name": "New dashboard name",
+        "RenameDashboardInput.old_name": "Current dashboard name"
+      }
+    },
+    "tableau_rename_worksheet": {
+      "description": "Rename a worksheet and update its window, preview image, dashboard zones and actions.",
+      "parameters": {
+        "RenameWorksheetInput.filepath": "Workbook path, relative to the project folder",
+        "RenameWorksheetInput.new_name": "New name for the worksheet",
+        "RenameWorksheetInput.old_name": "Current name of the worksheet"
+      }
+    },
+    "tableau_reorder_shelves": {
+      "description": "Reorder fields on the Rows and Columns shelves. Provide a new ordered list of field names. Fields are auto-resolved to their qualified Tableau references.",
+      "parameters": {
+        "ReorderShelvesInput.cols": "New ordered list of fields for Columns shelf (e.g., ['yr:Order Date:ok', 'Sales'])",
+        "ReorderShelvesInput.filepath": "Workbook path, relative to the project folder",
+        "ReorderShelvesInput.rows": "New ordered list of fields for Rows shelf (e.g., ['Category', 'Sub-Category'])",
+        "ReorderShelvesInput.worksheet_name": "Name of the worksheet"
+      }
+    },
+    "tableau_save_workbook": {
+      "description": "Save a modified workbook back to disk, atomically.\n\nThe complete new file is written to a temp file next to the workbook, which then\nreplaces it, so the workbook is always either the old or the new version. By default\na timestamped .bak backup of the original is made first. A failed save leaves the\nfile unchanged and keeps the edits in memory, so the save can be repeated. If the\nfile was changed or removed on disk since it was read, the save is refused and the\nedits are discarded.\n\nThe XML is written in Tableau's own style, with the line endings of the source file.\nIts content is checked against the edited tree before the file is replaced. In a\n.twbx, every entry keeps its order, timestamp, compression and attributes, and the\narchive comment is kept. A save with nothing changed since the read writes nothing\nand makes no backup.",
+      "parameters": {
+        "SaveWorkbookInput.create_backup": "Whether to create a .bak backup before overwriting",
+        "SaveWorkbookInput.filepath": "Workbook path, relative to the project folder"
+      }
+    },
+    "tableau_set_axis": {
+      "description": "Configure axis properties: title, subtitle, range, visibility, gridlines, and tick marks.",
+      "parameters": {
+        "SetAxisInput.field_name": "Field whose axis to configure (e.g., 'Sales'); must be a measure on Rows or Columns. Required for fixed_range_min / fixed_range_max. If omitted, formats apply to all axes.",
+        "SetAxisInput.filepath": "Workbook path, relative to the project folder",
+        "SetAxisInput.fixed_range_max": "Fixed axis maximum value",
+        "SetAxisInput.fixed_range_min": "Fixed axis minimum value",
+        "SetAxisInput.hide_axis": "Hide the entire axis",
+        "SetAxisInput.hide_gridlines": "Hide gridlines",
+        "SetAxisInput.subtitle": "Axis subtitle",
+        "SetAxisInput.tick_color": "Tick mark color (#RRGGBB)",
+        "SetAxisInput.title": "Axis title (empty string '' to hide)",
+        "SetAxisInput.worksheet_name": "Name of the worksheet"
+      }
+    },
+    "tableau_set_color_palette": {
+      "description": "Set colors on a worksheet. Can set the default mark color, a built-in palette, or custom hex colors on the color encoding.",
+      "parameters": {
+        "SetColorPaletteInput.custom_colors": "List of #RRGGBB colors (e.g., ['#1f77b4', '#ff7f0e']). Without mark_color, the first color also sets the default mark color; two or more need a field on Color and can't come with palette_name.",
+        "SetColorPaletteInput.filepath": "Workbook path, relative to the project folder",
+        "SetColorPaletteInput.mark_color": "Set the default mark color (#RRGGBB, e.g., '#4e79a7'). Works even without a color encoding field.",
+        "SetColorPaletteInput.palette_name": "Built-in palette name (e.g., 'tableau10_0', 'blue_10_0', 'orange_10_0', 'green_10_0', 'seattle-grays-5_0', 'superfishel-stone-10_0')",
+        "SetColorPaletteInput.palette_type": "Palette type of custom_colors on a measure: 'regular', 'ordered-sequential', 'ordered-diverging'",
+        "SetColorPaletteInput.reverse": "Reverse the color palette",
+        "SetColorPaletteInput.worksheet_name": "Name of the worksheet"
+      }
+    },
+    "tableau_set_dashboard_layout": {
+      "description": "Reposition or resize a zone in a dashboard. Specify zone by ID or worksheet name.",
+      "parameters": {
+        "SetDashboardLayoutInput.dashboard_name": "Name of the dashboard",
+        "SetDashboardLayoutInput.filepath": "Workbook path, relative to the project folder",
+        "SetDashboardLayoutInput.h": "New height, 1-100000",
+        "SetDashboardLayoutInput.w": "New width, 1-100000",
+        "SetDashboardLayoutInput.x": "New X, 0-100000",
+        "SetDashboardLayoutInput.y": "New Y, 0-100000",
+        "SetDashboardLayoutInput.zone_id": "Zone ID to reposition/resize. Get from tableau_analyze_visuals.",
+        "SetDashboardLayoutInput.zone_name": "Or (not both): worksheet/object name to find the zone"
+      }
+    },
+    "tableau_set_dashboard_size": {
+      "description": "Set the dashboard size mode: fixed (specific pixels), automatic (fits window), or range (min/max bounds).",
+      "parameters": {
+        "SetDashboardDeviceInput.dashboard_name": "Name of the dashboard",
+        "SetDashboardDeviceInput.filepath": "Workbook path, relative to the project folder",
+        "SetDashboardDeviceInput.height": "Height in pixels, 1-2147483647 (fixed)",
+        "SetDashboardDeviceInput.max_height": "Max height, 1-2147483647 (range)",
+        "SetDashboardDeviceInput.max_width": "Max width, 1-2147483647 (range)",
+        "SetDashboardDeviceInput.min_height": "Min height, 1-2147483647 (range)",
+        "SetDashboardDeviceInput.min_width": "Min width, 1-2147483647 (range)",
+        "SetDashboardDeviceInput.size_type": "'fixed', 'automatic', 'range'",
+        "SetDashboardDeviceInput.width": "Width in pixels, 1-2147483647 (fixed)"
+      }
+    },
+    "tableau_set_datasource_caption": {
+      "description": "Rename a datasource (its caption) and update the references to it in sheets, dashboards and actions.",
+      "parameters": {
+        "SetDatasourceCaptionInput.datasource_name": "Current datasource name or caption",
+        "SetDatasourceCaptionInput.filepath": "Workbook path, relative to the project folder",
+        "SetDatasourceCaptionInput.new_caption": "New display name for the datasource"
+      }
+    },
+    "tableau_set_default_aggregation": {
+      "description": "Set the default aggregation for a measure field (sum, avg, min, max, count, countd, median, attr, none).",
+      "parameters": {
+        "SetDefaultAggregationInput.aggregation": "Default aggregation: 'sum', 'avg', 'min', 'max', 'count', 'countd', 'median', 'attr', 'none'",
+        "SetDefaultAggregationInput.datasource_name": "Datasource (auto if only one)",
+        "SetDefaultAggregationInput.field_name": "Field name",
+        "SetDefaultAggregationInput.filepath": "Workbook path, relative to the project folder"
+      }
+    },
+    "tableau_set_field_description": {
+      "description": "Set or update the description/comment on a field. Descriptions appear as tooltips in the data pane.",
+      "parameters": {
+        "SetFieldDescriptionInput.datasource_name": "Datasource (auto if only one)",
+        "SetFieldDescriptionInput.description": "Description text for the field",
+        "SetFieldDescriptionInput.field_name": "Field name to add description to",
+        "SetFieldDescriptionInput.filepath": "Workbook path, relative to the project folder"
+      }
+    },
+    "tableau_set_geo_role": {
+      "description": "Set the geographic role of a field for map visualizations. Roles: Country, State, City, ZipCode, County, CBSA, AreaCode, Latitude, Longitude, or 'none' to remove.",
+      "parameters": {
+        "SetGeoRoleInput.datasource_name": "Datasource (auto if only one)",
+        "SetGeoRoleInput.field_name": "Field name to set geographic role on",
+        "SetGeoRoleInput.filepath": "Workbook path, relative to the project folder",
+        "SetGeoRoleInput.geo_role": "Geographic role: 'Country', 'State', 'City', 'ZipCode', 'County', 'CBSA', 'AreaCode', 'Latitude', 'Longitude', 'none'"
+      }
+    },
+    "tableau_set_legend": {
+      "description": "Show or hide the legend card of a worksheet's color, size or shape encoding.",
+      "parameters": {
+        "SetLegendInput.filepath": "Workbook path, relative to the project folder",
+        "SetLegendInput.legend_type": "Legend type: 'color', 'size', 'shape'",
+        "SetLegendInput.visible": "True to show, False to hide",
+        "SetLegendInput.worksheet_name": "Name of the worksheet"
+      }
+    },
+    "tableau_set_mark_type": {
+      "description": "Change the mark type of a worksheet (Bar, Line, Area, Circle, Square, Shape, Pie, Gantt Bar, Text, Map, Polygon, Density, Automatic).",
+      "parameters": {
+        "SetMarkTypeInput.filepath": "Workbook path, relative to the project folder",
+        "SetMarkTypeInput.mark_type": "Mark type: 'Automatic', 'Bar', 'Line', 'Area', 'Circle', 'Square', 'Shape', 'Pie', 'Gantt Bar', 'Text', 'Map', 'Polygon', 'Density'",
+        "SetMarkTypeInput.worksheet_name": "Name of the worksheet"
+      }
+    },
+    "tableau_set_tooltip": {
+      "description": "Set or replace a customized tooltip on a worksheet.\n\nTableau tooltips use <run> elements with formatting attributes (bold, fontcolor,\nfontname, fontsize) \u2014 NOT HTML tags like <b> or <i>. This tool generates the\ncorrect XML structure.\n\nField references can be simple ('<FieldName>') which will be auto-resolved\nto fully-qualified form, or already fully-qualified ('<[datasource].[field]>').\n\nAn existing tooltip is replaced in the pane that holds it; otherwise the tooltip\ngoes into the worksheet's first pane (created when the worksheet has none). A\nfontcolor other than '#RRGGBB' or a fontsize other than a whole number of points\nis an error and changes nothing.\n\nExample tooltip_lines:\n[\n    {\"segments\": [\n        {\"text\": \"Region: \", \"bold\": true, \"fontcolor\": \"#787878\", \"fontsize\": \"9\"},\n        {\"text\": \"<Region>\", \"fontname\": \"Tableau Bold\", \"fontsize\": \"9\"}\n    ]},\n    {\"segments\": [\n        {\"text\": \"Sales: \", \"fontcolor\": \"#787878\", \"fontsize\": \"9\"},\n        {\"text\": \"<Sales>\", \"bold\": true, \"fontsize\": \"9\"}\n    ]}\n]",
+      "parameters": {
+        "SetTooltipInput.filepath": "Workbook path, relative to the project folder",
+        "SetTooltipInput.tooltip_lines": "List of tooltip line objects. Each line is a dict with 'segments' (list of text segments). Each segment is a dict with 'text' (string) and optional formatting: 'bold' (bool), 'fontcolor' ('#RRGGBB'), 'fontname' (string), 'fontsize' (whole number of points, such as '9'). Use field references like '<[datasource].[field]>' or simple '<FieldName>' which will be auto-resolved. Example: [{'segments': [{'text': 'Sales: ', 'bold': true, 'fontcolor': '#787878'}, {'text': '<[Sales]>', 'fontname': 'Tableau Bold'}]}]",
+        "SetTooltipInput.worksheet_name": "Name of the worksheet to set tooltip for"
+      }
+    },
+    "tableau_set_worksheet_format": {
+      "description": "Set worksheet visual formatting: background color, fonts, mark transparency, borders, row banding. Colors are #RRGGBB. Applies to the worksheet's table style.",
+      "parameters": {
+        "SetWorksheetFormatInput.background_color": "Worksheet background color (hex, e.g., '#f5f5f5')",
+        "SetWorksheetFormatInput.border_color": "Cell border color (hex)",
+        "SetWorksheetFormatInput.border_style": "Border style: 'none', 'thin', 'medium'",
+        "SetWorksheetFormatInput.filepath": "Workbook path, relative to the project folder",
+        "SetWorksheetFormatInput.font_color": "Font color (hex)",
+        "SetWorksheetFormatInput.font_name": "Font name for all text (e.g., 'Tableau Book', 'Arial')",
+        "SetWorksheetFormatInput.font_size": "Font size (e.g., '10', '12')",
+        "SetWorksheetFormatInput.header_font_color": "Header font color (hex)",
+        "SetWorksheetFormatInput.header_font_size": "Header font size",
+        "SetWorksheetFormatInput.mark_border_color": "Mark border/stroke color (hex)",
+        "SetWorksheetFormatInput.mark_transparency": "Mark transparency 0-255 (255=opaque)",
+        "SetWorksheetFormatInput.row_band_color": "Alternating row band color (hex)",
+        "SetWorksheetFormatInput.worksheet_name": "Name of the worksheet"
+      }
+    },
+    "tableau_set_worksheet_size": {
+      "description": "Set the worksheet size mode: standard, fit-width, fit-height or entire-view. A fixed size is a dashboard setting.",
+      "parameters": {
+        "SetWorksheetSizeInput.filepath": "Workbook path, relative to the project folder",
+        "SetWorksheetSizeInput.fit": "Size mode: 'standard', 'fit-width', 'fit-height' or 'entire-view'",
+        "SetWorksheetSizeInput.height": "Not supported: a worksheet has no fixed size; use a dashboard size",
+        "SetWorksheetSizeInput.width": "Not supported: a worksheet has no fixed size; use a dashboard size",
+        "SetWorksheetSizeInput.worksheet_name": "Name of the worksheet"
+      }
+    },
+    "tableau_set_worksheet_title": {
+      "description": "Set, hide or show a worksheet title with font, size and color. Without title_text the current text is kept.",
+      "parameters": {
+        "SetWorksheetTitleInput.filepath": "Workbook path, relative to the project folder",
+        "SetWorksheetTitleInput.font_color": "Font color hex (e.g., '#333333')",
+        "SetWorksheetTitleInput.font_name": "Font name (e.g., 'Tableau Semibold')",
+        "SetWorksheetTitleInput.font_size": "Font size (e.g., '15')",
+        "SetWorksheetTitleInput.hide_title": "True hides the title in the worksheet and on dashboards, False shows it again",
+        "SetWorksheetTitleInput.title_text": "Title text; <field> placeholders such as '<Sheet Name>'. Omit to keep the current text.",
+        "SetWorksheetTitleInput.worksheet_name": "Name of the worksheet"
+      }
+    },
+    "tableau_swap_rows_cols": {
+      "description": "Swap the Rows and Columns shelves on a worksheet (transpose the view).",
+      "parameters": {
+        "SwapRowsColsInput.filepath": "Workbook path, relative to the project folder",
+        "SwapRowsColsInput.worksheet_name": "Name of the worksheet"
+      }
+    }
+  }
+}

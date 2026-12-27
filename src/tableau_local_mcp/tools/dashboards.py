@@ -8,7 +8,7 @@ from tableau_local_mcp.action_xml import (
     _remove_dashboard_actions,
     _rename_dashboard_refs,
 )
-from tableau_local_mcp.app import mcp
+from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_layout_xml import (
     _format_dashboard_overview,
     _format_zone_block,
@@ -79,6 +79,7 @@ class CreateDashboardInput(BaseModel):
         "Supports vertical stacking, horizontal side-by-side, or custom positioning. "
         "Worksheets must already exist in the workbook."
     ),
+    annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
 async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
     """Create a dashboard with worksheet zones.
@@ -324,6 +325,7 @@ class ModifyDashboardInput(BaseModel):
         "Modify an existing dashboard: resize, add/remove worksheet zones, "
         "set title. Use zone IDs from tableau_analyze_visuals."
     ),
+    annotations=tool_labels(read_only=False, destructive=True, idempotent=False),
 )
 async def tableau_modify_dashboard(params: ModifyDashboardInput) -> str:
     """Resize a dashboard, add or remove a zone, or set its title.
@@ -443,6 +445,7 @@ class RenameDashboardInput(BaseModel):
 @mcp.tool(
     name="tableau_rename_dashboard",
     description="Rename a dashboard and update its window, preview image and actions.",
+    annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
 async def tableau_rename_dashboard(params: RenameDashboardInput) -> str:
     """Rename a dashboard and its window, preview image and actions.
@@ -503,6 +506,7 @@ class RemoveDashboardInput(BaseModel):
         "Remove a dashboard with its window, device layouts, preview image"
         " and the actions that name it."
     ),
+    annotations=tool_labels(read_only=False, destructive=True, idempotent=True),
 )
 async def tableau_remove_dashboard(params: RemoveDashboardInput) -> str:
     """Remove a dashboard with its window, preview image and actions.
@@ -570,6 +574,7 @@ class ListDashboardsInput(BaseModel):
         "List the dashboards and stories, one line each: name, size, number of zones"
         " and of worksheet zones."
     ),
+    annotations=tool_labels(read_only=True, destructive=False, idempotent=True),
 )
 async def tableau_list_dashboards(params: ListDashboardsInput) -> str:
     """List the dashboards and stories with their size and zone counts.

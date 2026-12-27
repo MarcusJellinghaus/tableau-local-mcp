@@ -3,11 +3,10 @@
 from typing import Any
 
 from lxml import etree
-from mcp.types import ToolAnnotations
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field
 
-from tableau_local_mcp.app import mcp
+from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_xml import _check_color
 from tableau_local_mcp.field_refs import _resolve_sheet_field
 from tableau_local_mcp.models_common import WorkbookPath
@@ -36,7 +35,9 @@ class CreateComboChartInput(BaseModel):
     worksheet_name: str = Field(
         ..., description="Name of the new combo chart worksheet", min_length=1
     )
-    datasource_name: str | None = Field(default=None)
+    datasource_name: str | None = Field(
+        default=None, description="Datasource name (auto-selected if only one)"
+    )
     dimensions: list[str] = Field(
         ...,
         description="List of dimension fields for the columns shelf (e.g., ['Order Date'])",
@@ -82,8 +83,11 @@ def _measure_pane(
 
 @mcp.tool(
     name="tableau_create_combo_chart",
-    annotations=ToolAnnotations(
-        title="Create Combo Chart (Dual Axis)", readOnlyHint=False
+    annotations=tool_labels(
+        read_only=False,
+        destructive=False,
+        idempotent=True,
+        title="Create Combo Chart (Dual Axis)",
     ),
 )
 async def tableau_create_combo_chart(params: CreateComboChartInput) -> str:

@@ -4,7 +4,7 @@ from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, Field
 
-from tableau_local_mcp.app import mcp
+from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_xml import (
     _add_formatted_text,
     _add_zone,
@@ -60,6 +60,7 @@ class AddDashboardObjectInput(BaseModel):
         "Add a non-worksheet object to a dashboard: text box, title, blank spacer, "
         "image, or web page. Objects are positioned with x/y/w/h coordinates."
     ),
+    annotations=tool_labels(read_only=False, destructive=False, idempotent=False),
 )
 async def tableau_add_dashboard_object(params: AddDashboardObjectInput) -> str:
     """Add a text, title, blank, image or web zone to a dashboard.
@@ -183,6 +184,7 @@ class AddDashboardFilterInput(BaseModel):
 @mcp.tool(
     name="tableau_add_dashboard_filter",
     description="Add a quick filter card to a dashboard, exposing a worksheet filter as an interactive control.",
+    annotations=tool_labels(read_only=False, destructive=False, idempotent=False),
 )
 async def tableau_add_dashboard_filter(params: AddDashboardFilterInput) -> str:
     """Add a quick filter zone for a worksheet field to a dashboard.
@@ -248,6 +250,7 @@ class AddDashboardContainerInput(BaseModel):
 @mcp.tool(
     name="tableau_add_dashboard_container",
     description="Add a horizontal or vertical layout container to a dashboard for organizing worksheet zones.",
+    annotations=tool_labels(read_only=False, destructive=False, idempotent=False),
 )
 async def tableau_add_dashboard_container(params: AddDashboardContainerInput) -> str:
     """Add a horizontal or vertical layout container zone to a dashboard.
@@ -317,6 +320,7 @@ class SetDashboardLayoutInput(BaseModel):
 @mcp.tool(
     name="tableau_set_dashboard_layout",
     description="Reposition or resize a zone in a dashboard. Specify zone by ID or worksheet name.",
+    annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
 async def tableau_set_dashboard_layout(params: SetDashboardLayoutInput) -> str:
     """Move or resize a dashboard zone found by ID or name.
@@ -409,6 +413,7 @@ class SetDashboardDeviceInput(BaseModel):
 @mcp.tool(
     name="tableau_set_dashboard_size",
     description="Set the dashboard size mode: fixed (specific pixels), automatic (fits window), or range (min/max bounds).",
+    annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
 async def tableau_set_dashboard_size(params: SetDashboardDeviceInput) -> str:
     """Set a dashboard's size mode to fixed, automatic or range.

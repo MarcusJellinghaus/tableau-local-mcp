@@ -1,11 +1,10 @@
 """MCP tool that applies a formatting theme to a workbook."""
 
 from lxml import etree
-from mcp.types import ToolAnnotations
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field
 
-from tableau_local_mcp.app import mcp
+from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_xml import _check_color
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.replies import _count, _reply
@@ -97,7 +96,12 @@ class ApplyThemeInput(BaseModel):
 
 @mcp.tool(
     name="tableau_apply_theme",
-    annotations=ToolAnnotations(title="Apply Corporate Theme", readOnlyHint=False),
+    annotations=tool_labels(
+        read_only=False,
+        destructive=True,
+        idempotent=True,
+        title="Apply Corporate Theme",
+    ),
 )
 async def tableau_apply_theme(params: ApplyThemeInput) -> str:
     """Apply a comprehensive visual theme across worksheets and dashboards.

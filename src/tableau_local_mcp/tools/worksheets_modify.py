@@ -7,7 +7,7 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, Field
 
 from tableau_local_mcp.action_xml import _dashboard_sheets
-from tableau_local_mcp.app import mcp
+from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_xml import _remove_layout_title, _set_layout_title
 from tableau_local_mcp.field_refs import (
     _TABLE_CALC_PREFIXES,
@@ -149,6 +149,7 @@ class ModifyWorksheetInput(BaseModel):
         "Modify an existing worksheet: change mark type, update title, "
         "add fields to Rows/Columns shelves, clear shelves, or show or hide it."
     ),
+    annotations=tool_labels(read_only=False, destructive=True, idempotent=False),
 )
 async def tableau_modify_worksheet(params: ModifyWorksheetInput) -> str:
     """Change a worksheet's mark type, title or shelves.
@@ -309,6 +310,7 @@ def _shelf_ref(
         "Reorder fields on the Rows and Columns shelves. Provide a new ordered list of field names. "
         "Fields are auto-resolved to their qualified Tableau references."
     ),
+    annotations=tool_labels(read_only=False, destructive=True, idempotent=True),
 )
 async def tableau_reorder_shelves(params: ReorderShelvesInput) -> str:
     """Replace the fields on a worksheet's Rows and Columns shelves.
@@ -375,6 +377,7 @@ class SwapRowsColsInput(BaseModel):
 @mcp.tool(
     name="tableau_swap_rows_cols",
     description="Swap the Rows and Columns shelves on a worksheet (transpose the view).",
+    annotations=tool_labels(read_only=False, destructive=False, idempotent=False),
 )
 async def tableau_swap_rows_cols(params: SwapRowsColsInput) -> str:
     """Swap a worksheet's Rows and Columns shelves.
@@ -419,6 +422,7 @@ class SetMarkTypeInput(BaseModel):
 @mcp.tool(
     name="tableau_set_mark_type",
     description="Change the mark type of a worksheet (Bar, Line, Area, Circle, Square, Shape, Pie, Gantt Bar, Text, Map, Polygon, Density, Automatic).",
+    annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
 async def tableau_set_mark_type(params: SetMarkTypeInput) -> str:
     """Set the mark type of every pane in a worksheet.

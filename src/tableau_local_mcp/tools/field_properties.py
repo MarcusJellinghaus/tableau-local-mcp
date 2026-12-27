@@ -4,7 +4,7 @@ from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, Field
 
-from tableau_local_mcp.app import mcp
+from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.field_columns import _editable_column
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.replies import _reply
@@ -44,6 +44,7 @@ class HideFieldInput(BaseModel):
 @mcp.tool(
     name="tableau_hide_field",
     description="Hide or unhide a field in the data pane. Hidden fields don't appear in the field list but remain usable.",
+    annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
 async def tableau_hide_field(params: HideFieldInput) -> str:
     """Hide or unhide a field in the data pane.
@@ -79,6 +80,7 @@ class SetFieldDescriptionInput(BaseModel):
 @mcp.tool(
     name="tableau_set_field_description",
     description="Set or update the description/comment on a field. Descriptions appear as tooltips in the data pane.",
+    annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
 async def tableau_set_field_description(params: SetFieldDescriptionInput) -> str:
     """Set a field's description.
@@ -122,6 +124,7 @@ class SetDefaultAggregationInput(BaseModel):
 @mcp.tool(
     name="tableau_set_default_aggregation",
     description="Set the default aggregation for a measure field (sum, avg, min, max, count, countd, median, attr, none).",
+    annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
 async def tableau_set_default_aggregation(params: SetDefaultAggregationInput) -> str:
     """Set a field's default aggregation.
@@ -170,6 +173,7 @@ class ConvertFieldRoleInput(BaseModel):
 @mcp.tool(
     name="tableau_convert_field_role",
     description="Convert a field between dimension and measure roles. Equivalent to dragging a field between Dimensions and Measures in Tableau.",
+    annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
 async def tableau_convert_field_role(params: ConvertFieldRoleInput) -> str:
     """Convert a field to a dimension or measure.
@@ -222,6 +226,7 @@ class SetGeoRoleInput(BaseModel):
         "Set the geographic role of a field for map visualizations. "
         "Roles: Country, State, City, ZipCode, County, CBSA, AreaCode, Latitude, Longitude, or 'none' to remove."
     ),
+    annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
 async def tableau_set_geo_role(params: SetGeoRoleInput) -> str:
     """Set or remove a field's geographic role.

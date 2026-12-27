@@ -8,7 +8,7 @@ from mcp.types import ToolAnnotations
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field
 
-from tableau_local_mcp.app import mcp
+from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_xml import _check_font
 from tableau_local_mcp.field_refs import _split_field_input
 from tableau_local_mcp.formula_fields import (
@@ -208,12 +208,11 @@ def _build_tooltip_xml(
 
 @mcp.tool(
     name="tableau_set_tooltip",
-    annotations=ToolAnnotations(
+    annotations=tool_labels(
+        read_only=False,
+        destructive=False,
+        idempotent=True,
         title="Set Worksheet Tooltip",
-        readOnlyHint=False,
-        destructiveHint=False,
-        idempotentHint=False,
-        openWorldHint=False,
     ),
 )
 async def tableau_set_tooltip(params: SetTooltipInput) -> str:

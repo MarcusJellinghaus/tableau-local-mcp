@@ -286,4 +286,6 @@ def test_query_limit_reached_is_said(
         run_tool, credit_limit_hyper, 'SELECT "Credit Limit" FROM "public"."t"', limit=3
     )
 
-    assert reply.splitlines()[-1] == "3 rows, limited to 3; increase limit for more"
+    assert reply.splitlines()[-1] == (
+        "3 rows, limited to 3; for more, aggregate or page with LIMIT/OFFSET"
+    )

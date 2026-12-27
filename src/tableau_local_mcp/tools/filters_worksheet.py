@@ -1,11 +1,10 @@
 """MCP tools that add and remove worksheet filters, including relative date filters."""
 
 from lxml import etree
-from mcp.types import ToolAnnotations
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field
 
-from tableau_local_mcp.app import mcp
+from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.field_refs import _field_matcher, _resolve_sheet_field
 from tableau_local_mcp.formula_text import _short_ref
 from tableau_local_mcp.models_common import WorkbookPath
@@ -340,8 +339,11 @@ def _quantitative_filter(
 
 @mcp.tool(
     name="tableau_add_worksheet_filter",
-    annotations=ToolAnnotations(
-        title="Add a Filter to a Worksheet", readOnlyHint=False
+    annotations=tool_labels(
+        read_only=False,
+        destructive=False,
+        idempotent=True,
+        title="Add a Filter to a Worksheet",
     ),
 )
 async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
@@ -433,6 +435,7 @@ class RemoveWorksheetFilterInput(BaseModel):
 @mcp.tool(
     name="tableau_remove_worksheet_filter",
     description="Remove a filter from a worksheet. Specify field_name to remove specific filter, or omit to remove all.",
+    annotations=tool_labels(read_only=False, destructive=True, idempotent=True),
 )
 async def tableau_remove_worksheet_filter(params: RemoveWorksheetFilterInput) -> str:
     """Remove filters from a worksheet.
@@ -501,6 +504,7 @@ class AddRelativeDateFilterInput(BaseModel):
         "Add a relative date filter (Last N months, YTD, current quarter, etc.). "
         "Supports: last/next/current/todate/lastn/nextn with years/quarters/months/weeks/days."
     ),
+    annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
 async def tableau_add_relative_date_filter(params: AddRelativeDateFilterInput) -> str:
     """Add a relative date filter to a worksheet.

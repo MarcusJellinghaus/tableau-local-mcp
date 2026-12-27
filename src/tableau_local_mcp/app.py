@@ -3,17 +3,41 @@
 import inspect
 import logging
 from collections.abc import Callable
+from functools import partial
 from typing import Any
 
 from mcp.server.fastmcp import FastMCP
 from mcp.server.fastmcp.exceptions import ToolError
 from mcp.types import Icon, Tool, ToolAnnotations
+from mcp_coder_utils.text_limit import bound_text
 from mcp_coder_utils.tool_wrapper import wrap_tool
 
 # FastMCP(...) calls logging.basicConfig, which adds a RichHandler to the root logger unless
 # the root logger has a handler already. Without this NullHandler every record appears twice
 # on stderr, and with --log-file stderr still gets every record.
 logging.getLogger().addHandler(logging.NullHandler())
+
+# The last line of a cut reply, chosen by the tool's readOnlyHint.
+_READ_HINT = "The reply was shortened; narrow the request if a parameter allows it."
+_CHANGE_HINT = "The call succeeded; only this reply was shortened."
+
+
+def tool_labels(
+    *, read_only: bool, destructive: bool, idempotent: bool, title: str | None = None
+) -> ToolAnnotations:
+    """Return the four MCP labels of a tool; openWorldHint is always False.
+
+    Every tool works on local files only, so none reaches an open world. Setting all four
+    labels in one call keeps a label from being left out, which a client reads as its
+    unsafe default.
+    """
+    return ToolAnnotations(
+        title=title,
+        readOnlyHint=read_only,
+        destructiveHint=destructive,
+        idempotentHint=idempotent,
+        openWorldHint=False,
+    )
 
 
 class TableauFastMCP(FastMCP):
@@ -38,12 +62,29 @@ class TableauFastMCP(FastMCP):
         exception type name, never parameters or messages. `@mcp.tool` calls this method
         and returns the plain function, so the module functions stay unwrapped.
 
+        A reply over 1,000 lines or 24,000 characters, or with a line over 4,000
+        characters, is cut by `bound_text`, which ends it with a hint: `_READ_HINT` for a
+        tool labelled `readOnlyHint`, else `_CHANGE_HINT`. A `ToolFailure` message is cut
+        at 4,000 characters. These limits stay above the stopping point in
+        `reply_stop.py`, so that cut stays the normal path and this one the safety net.
+
         Structured output is off: it would add an output schema to the tool list and send
         each reply a second time as `structuredContent`, so `structured_output` is
         ignored. The other parameters go to `FastMCP.add_tool` unchanged.
         """
         del structured_output
-        wrapped = wrap_tool(fn, error_class=ToolError, name=name or fn.__name__)
+        read_only = annotations is not None and annotations.readOnlyHint
+        hint = _READ_HINT if read_only else _CHANGE_HINT
+        limit = partial(
+            bound_text, max_lines=1_000, max_chars=24_000, line_chars=4_000, hint=hint
+        )
+        wrapped = wrap_tool(
+            fn,
+            error_class=ToolError,
+            name=name or fn.__name__,
+            limit_text=limit,
+            max_error_chars=4_000,
+        )
         super().add_tool(
             wrapped,
             name=name,
