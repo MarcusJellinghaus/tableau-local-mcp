@@ -19,3 +19,20 @@ tasks
 applied
 applied
 applied
+
+## Round 2 — 2026-12-27
+
+**Findings**:
+
+tests/test_mcp_client.py:187 — medium — `TOOL_LIST_LIMIT` goes from 88,000 to 89,000. This happened in the rebase-fix commit 5269052, whose message doesn't mention it. The issue's tool-list rule says the limit holds only if #215 is merged first or descriptions are shortened. The plan (`summary.md`) says the limit is not raised: shorten the new and existing descriptions of the touched tools first, and if that isn't enough, write `pr_info/.blocked.txt` and stop. Shorten the descriptions to get back under 88,000 and restore the limit, or get the owner's approval for the raise.
+
+**Decisions**:
+
+tasks
+
+- In tests/test_mcp_client.py around line 187, set `TOOL_LIST_LIMIT` back to 88,000. Then shorten the descriptions of the tools this branch touches, both the new text and the existing text, until the tool-list test passes under 88,000 again. Keep each description accurate, including the `parent_zone_id` placement wording. If shortening can't get the list under 88,000, leave the limit at 88,000, write `pr_info/.blocked.txt` with the measured size and the reason, and stop, as the plan in `summary.md` requires.
+
+**Changes**:
+
+applied
+applied
