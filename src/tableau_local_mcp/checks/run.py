@@ -5,6 +5,7 @@ from pathlib import Path
 from lxml import etree
 
 from .findings import Finding
+from .package import data_file_findings
 from .read import clean_fcp, read_package
 from .references import (
     action_findings,
@@ -17,16 +18,19 @@ from .references import (
 from .structure import manifest_findings, name_findings, schema_findings, zone_findings
 
 
-def check_root(root: etree._Element) -> list[Finding]:
+def check_root(root: etree._Element, entries: list[str] | None = None) -> list[Finding]:
     """Run every check on a copy of a workbook tree with its `_.fcp.` names cleaned.
 
-    The tree itself is not changed: the MCP tool passes its cached tree.
+    The tree itself is not changed: the MCP tool passes its cached tree. The data files
+    are checked only against entries, the names in the package; None (a .twb) skips
+    that check.
 
     Returns:
         All findings, in order; equal findings are kept.
     """
     root = clean_fcp(root)
     fields = fields_by_datasource(root)
+    data_files = [] if entries is None else data_file_findings(root, entries)
     return [
         *schema_findings(root),
         *name_findings(root),
@@ -37,6 +41,7 @@ def check_root(root: etree._Element) -> list[Finding]:
         *zone_findings(root, fields),
         *action_findings(root, fields),
         *manifest_findings(root),
+        *data_files,
     ]
 
 
@@ -46,5 +51,5 @@ def check_file(path: Path) -> list[Finding]:
     Returns:
         The findings about the file, then those in its tree; empty when there are none.
     """
-    root, _, found = read_package(path)
-    return found if root is None else found + check_root(root)
+    root, entries, found = read_package(path)
+    return found if root is None else found + check_root(root, entries)
