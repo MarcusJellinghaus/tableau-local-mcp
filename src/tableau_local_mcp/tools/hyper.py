@@ -274,7 +274,7 @@ async def tableau_describe_hyper_table(params: HyperTableInput) -> str:
                 for row in rows:
                     cells = []
                     for value in row:
-                        cell, was_cut = _cut(
+                        cell, was_cut = _cell_text(
                             "NULL" if value is None else str(value), _SAMPLE_CHARS
                         )
                         any_cut = any_cut or was_cut
@@ -482,12 +482,28 @@ def _cut(text: str, limit: int) -> tuple[str, bool]:
     return text, False
 
 
+def _cell_text(text: str, limit: int) -> tuple[str, bool]:
+    r"""Cut `text` with `_cut`, then escape what would break a pipe-separated row.
+
+    A line break would end the row and a `|` would read as a cell border, so they
+    are written as `\n`, `\r` and `\|`. The cut comes first, so it never splits
+    an escape.
+
+    Returns:
+        The cell text, and whether it was cut.
+    """
+    cut, was_cut = _cut(text, limit)
+    escaped = cut.replace("\r", "\\r").replace("\n", "\\n").replace("|", "\\|")
+    return escaped, was_cut
+
+
 def _format_cell(value: object) -> tuple[str, bool]:
     """Format one query result value as a cell of a pipe-separated row.
 
     No thousands separators: a year or an id must read as written. Numbers are not
     rounded: `str` of a float is its shortest exact form, and a Decimal prints as stored.
-    Booleans are checked before int because bool is a subclass of int. Only text is cut.
+    Booleans are checked before int because bool is a subclass of int. Only text is cut
+    and escaped, with `_cell_text`.
 
     Returns:
         The cell text, and whether it was cut.
@@ -498,4 +514,4 @@ def _format_cell(value: object) -> tuple[str, bool]:
         return ("true" if value else "false"), False
     if isinstance(value, int | float):
         return str(value), False
-    return _cut(str(value), _CELL_CHARS)
+    return _cell_text(str(value), _CELL_CHARS)

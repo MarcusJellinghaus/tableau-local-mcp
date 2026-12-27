@@ -271,6 +271,14 @@ def test_query_text_of_50_characters_is_whole(
     assert reply.splitlines() == ["t", "x" * 50, "1 rows"]
 
 
+def test_query_text_with_line_break_and_pipe_stays_one_cell(
+    credit_limit_hyper: Path, run_tool: Callable[..., str]
+) -> None:
+    reply = _query(run_tool, credit_limit_hyper, "SELECT 'a\nb | c' AS t, 1 AS n")
+
+    assert reply.splitlines() == ["t | n", "a\\nb \\| c | 1", "1 rows"], reply
+
+
 def test_query_limit_reached_is_said(
     credit_limit_hyper: Path, run_tool: Callable[..., str]
 ) -> None:

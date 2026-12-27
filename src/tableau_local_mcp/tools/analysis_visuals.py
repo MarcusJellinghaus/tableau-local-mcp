@@ -14,7 +14,7 @@ from tableau_local_mcp.dashboard_layout_xml import (
 )
 from tableau_local_mcp.field_reading import _instance_columns
 from tableau_local_mcp.models_common import WorkbookPath
-from tableau_local_mcp.reply_stop import _fit
+from tableau_local_mcp.reply_stop import _fit, _fits, _stop_line
 from tableau_local_mcp.workbook_io import _parse_workbook
 from tableau_local_mcp.worksheet_view import (
     _analyze_worksheet,
@@ -65,21 +65,60 @@ def _format_visual_analysis(
         blocks += [_format_zone_block(_read_dashboard(root, db)) for db in dashboards]
         return _fit(blocks, sep="\n\n", hint=hint)
 
-    entries = [_overview_line(root, info, instances) for info in infos]
     groups = [
-        [_format_dashboard_overview(_read_dashboard(root, db)) for db in dashboards]
+        [_overview_line(root, info, instances) for info in infos],
+        [_format_dashboard_overview(_read_dashboard(root, db)) for db in dashboards],
     ]
     actions = len(_workbook_actions(root))
-    if actions:
-        groups.append([f"{actions} actions: see tableau_list_actions"])
-    for group in groups:
-        if group and entries:
-            # A blank line sets each group apart from the one before it
-            group[0] = "\n" + group[0]
-        entries += group
-    if not entries:
+    tail = f"{actions} actions: see tableau_list_actions" if actions else ""
+    if not any(groups) and not tail:
         return "No worksheets, dashboards or actions."
-    return _fit(entries, hint="worksheet_name or dashboard_name")
+    return _fit_overview(groups, tail, "worksheet_name or dashboard_name")
+
+
+def _fit_overview(groups: list[list[str]], tail: str, hint: str) -> str:
+    """Write the overview groups and the closing summary, cut at the stopping point.
+
+    The groups keep their order, each set apart by a blank line, the summary last.
+    Once cut, the smallest group is filled first, so a long worksheet list cannot
+    hide the dashboards; the summary is always shown and not counted.
+
+    Args:
+        groups: The worksheet lines and the dashboard lines.
+        tail: The action count line, or "" without actions.
+        hint: The parameters that narrow the reply, named in the closing line.
+
+    Returns:
+        The reply, ending in ``N of M shown, filter by <hint>`` when cut, M
+        counting worksheets and dashboards.
+    """
+    order = sorted(range(len(groups)), key=lambda i: len(groups[i]))
+    total = sum(len(group) for group in groups)
+
+    def render(shown: int | None) -> str:
+        kept = groups
+        if shown is not None:
+            kept = [[] for _ in groups]
+            left = shown
+            for i in order:
+                kept[i] = groups[i][:left]
+                left -= len(kept[i])
+        blocks = ["\n".join(group) for group in kept if group]
+        text = "\n\n".join(blocks + ([tail] if tail else []))
+        return text if shown is None else f"{text}\n{_stop_line(shown, total, hint)}"
+
+    full = render(None)
+    if _fits(full) or total <= 1:
+        return full
+    # The first line is always shown whole; more lines never make the reply shorter.
+    low, high = 1, total - 1
+    while low < high:
+        mid = (low + high + 1) // 2
+        if _fits(render(mid)):
+            low = mid
+        else:
+            high = mid - 1
+    return render(low)
 
 
 class AnalyzeVisualsInput(BaseModel):

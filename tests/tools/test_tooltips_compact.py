@@ -174,3 +174,19 @@ def test_many_custom_sheets_stop_after_a_complete_name(
     shown = int(lines[-1].split()[0])
     listed = " ".join(lines[1:-1]).removeprefix("custom tooltip (1000): ")
     assert [name.strip() for name in listed.split(",")] == names[:shown]
+
+
+def test_cut_details_give_no_hint(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    text = "x" * 15_000
+    long_tip = (
+        f"<customized-tooltip><formatted-text><run>{text}</run>"
+        "</formatted-text></customized-tooltip>"
+    )
+    # Both names match worksheet_name, which compares ignoring case
+    twb = _workbook(_sheet("Sheet 1", long_tip) + _sheet("SHEET 1", long_tip))
+
+    reply = _tooltips(run_tool, write_twb(twb), worksheet_name="sheet 1")
+
+    assert reply == f"Sheet 1: custom tooltip\n{text}\n\n1 of 2 shown", reply[-80:]

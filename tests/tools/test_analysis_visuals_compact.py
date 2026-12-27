@@ -306,3 +306,30 @@ def test_many_worksheets_stop_after_a_complete_line(
     ), lines[-1]
     shown = int(lines[-1].split()[0])
     assert lines[:-1] == [f"Sheet {i}: automatic" for i in range(shown)]
+
+
+def test_many_worksheets_leave_the_dashboards_and_actions_shown(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    sheets = "".join(
+        f"<worksheet name='Sheet {i}'><table><rows /><cols /></table></worksheet>"
+        for i in range(950)
+    )
+    twb = _TWB.replace("<worksheets>", f"<worksheets>{sheets}", 1)
+
+    lines = _analyze(run_tool, write_twb(twb)).splitlines()
+
+    match = re.fullmatch(
+        r"(\d+) of 954 shown, filter by worksheet_name or dashboard_name", lines[-1]
+    )
+    assert match, lines[-1]
+    assert lines[-5:-1] == [
+        "D 1200×900, 1 zones, 1 sheets",
+        "Story 1 (story) automatic, 1 zones, 0 sheets",
+        "",
+        "2 actions: see tableau_list_actions",
+    ], lines[-6:]
+    sheet_lines = lines[:-6]
+    assert lines[-6] == ""
+    assert sheet_lines == [f"Sheet {i}: automatic" for i in range(len(sheet_lines))]
+    assert int(match.group(1)) == len(sheet_lines) + 2

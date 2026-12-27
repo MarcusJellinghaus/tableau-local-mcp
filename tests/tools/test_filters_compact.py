@@ -223,3 +223,17 @@ def test_many_filters_stop_after_a_complete_line(
     )
     shown = int(lines[-1].split()[0])
     assert lines[1:-1] == [f"Sheet {i}: Region (categorical)" for i in range(shown)]
+
+
+def test_cut_details_of_one_worksheet_give_no_hint(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    big = _include("Region", 1_500) + _include("Category", 1_500)
+    twb = _TWB.replace(_sheet("Sheet 2"), _sheet("Sheet 2", big), 1)
+
+    reply = _filters(run_tool, write_twb(twb), worksheet_name="Sheet 2")
+
+    blocks = reply.split("\n\n")
+    assert blocks[-1] == "1 of 2 shown", blocks[-1]
+    assert blocks[0].startswith("Sheet 2: none:Region:nk (categorical)\n"), blocks[0]
+    assert len(blocks) == 2

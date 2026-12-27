@@ -188,7 +188,8 @@ def _sheet_details(
     ]
     if not filters:
         blocks.append(f"{sheet} has no filters.")
-    return _fit(blocks, sep="\n\n", hint="worksheet_name")
+    # No hint: worksheet_name is already given, nothing narrows the reply further.
+    return _fit(blocks, sep="\n\n")
 
 
 @mcp.tool(

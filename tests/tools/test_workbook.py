@@ -329,7 +329,7 @@ def test_list_fields_shows_the_format_written_by_format_field(
 
     details = _amount_details(run_tool, path)
 
-    assert details.endswith(", format $#,##0"), details
+    assert details.endswith(', format "$#,##0"'), details
 
 
 def test_list_fields_reads_the_format_child_of_older_workbooks(

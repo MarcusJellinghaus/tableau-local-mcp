@@ -45,7 +45,7 @@ def test_overview_names_every_field_in_groups(
 
     assert reply.splitlines() == [
         "Sales: 6 fields",
-        "number formats: #,##0 (1), 0.0% (1)",
+        'number formats: "#,##0" (1), 0.0% (1)',
         "measures, real (2): Amount, Sales",
         "dimensions, string (1): Region",
         "dimensions, date (1): Order Date",
@@ -74,6 +74,16 @@ def test_details_of_one_field_are_complete(
     assert reply.splitlines() == [
         "Sales: 1 of 6 fields match 'profit'",
         "Profit Ratio: internal [Calculation_1], calculated measure, real, format 0.0%",
+    ], reply
+
+
+def test_format_with_a_comma_is_quoted_in_the_details(
+    write_twb: Callable[[str], Path], run_tool: Run
+) -> None:
+    reply = _list(run_tool, write_twb(_TWB), name="Amount")
+
+    assert reply.splitlines()[1:] == [
+        'Amount: internal [Amount], measure, real, format "#,##0"'
     ], reply
 
 

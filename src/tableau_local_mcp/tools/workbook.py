@@ -225,7 +225,9 @@ async def tableau_list_fields(params: DatasourceSelector) -> str:
     head = f"{ds_caption}: {len(fields)} fields"
     if formats:
         ranked = sorted(formats.items(), key=lambda item: -item[1])
-        head += "\nnumber formats: " + ", ".join(f"{f} ({n})" for f, n in ranked)
+        head += "\nnumber formats: " + ", ".join(
+            f"{_quoted(f)} ({n})" for f, n in ranked
+        )
     return _fit_groups(list(groups.items()), head=head, hint="name")
 
 
@@ -269,7 +271,7 @@ def _field_details(key: str, col: etree._Element, label: str) -> str:
         col.get("datatype", "?"),
     ]
     if fmt := _format_of(col):
-        parts.append(f"format {fmt}")
+        parts.append(f"format {_quoted(fmt)}")
     return f"{_quoted(label)}: {', '.join(parts)}"
 
 

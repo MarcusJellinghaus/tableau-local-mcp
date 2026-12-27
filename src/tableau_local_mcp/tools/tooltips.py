@@ -434,11 +434,8 @@ async def tableau_list_tooltips(params: ListTooltipsInput) -> str:
                 f"Worksheet '{params.worksheet_name}' not found. "
                 f"Available: {', '.join(available)}"
             )
-        return _fit(
-            [_tooltip_details(name, tip) for name, tip in matched],
-            sep="\n\n",
-            hint="worksheet_name",
-        )
+        # No hint: worksheet_name is already given, nothing narrows the reply further.
+        return _fit([_tooltip_details(name, tip) for name, tip in matched], sep="\n\n")
 
     custom = [name for name, tip in tips if tip.kind == "custom"]
     no_view = [name for name, tip in tips if tip.kind == "no view"]
