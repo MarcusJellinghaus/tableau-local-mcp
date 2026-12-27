@@ -220,7 +220,8 @@ def _field_info(
     field becomes the field's default, because Tableau shows a broken sheet for both.
     For a column named by a chain (the object-id column ``[a].[b]``) the qualifier goes
     into the last name, as Tableau writes it: ``[a].[cnt:b:qk]``. A set (``<group>``)
-    is always written ``[io:<set>:nk]``, as Tableau writes it on a sheet.
+    is always written ``[io:<set>:nk]`` and a group always ``[<group>]``, as Tableau
+    writes them on a sheet.
 
     Returns:
         Dict with keys qualified_ref, qualified_name, column_elem, internal_name,
@@ -231,6 +232,8 @@ def _field_info(
     """
     if col.tag == "group":
         return _set_info(col, ds_name, number, explicit=bool(prefixes))
+    if _is_group(col):
+        return _group_info(col, ds_name, prefixes, suffix, number)
     field = col if col.get("role") else _field_column(col)
     name = field.get("name", "")
     table = field.get("datatype") == "table"
@@ -313,6 +316,76 @@ def _set_info(
     }
 
 
+def _is_group(col: etree._Element) -> bool:
+    """Tell whether a column is a group: its calculation has class 'categorical-bin'.
+
+    Returns:
+        True for a group column, False otherwise.
+    """
+    calc = col.find("calculation")
+    return (
+        col.tag == "column"
+        and calc is not None
+        and (calc.get("class") == "categorical-bin")
+    )
+
+
+def _group_info(
+    col: etree._Element,
+    ds_name: str,
+    prefixes: tuple[str, ...],
+    suffix: str | None,
+    number: str,
+) -> dict[str, Any]:
+    """Build the info of a group on a sheet: the direct ``[<group>]``, whatever was typed.
+
+    Tableau shows a broken sheet for ``[none:<group>:nk]``. The prefix keys keep a
+    dimension's values, so the prefix checks accept a group; ``typed_name`` keeps a
+    typed prefixed form, so the remove tools still find old filters and sorts.
+
+    Returns:
+        A dict with the keys of ``_field_info``; ``column_elem`` is the group's column.
+    """
+    name = col.get("name", "")
+    typed_name = ""
+    if prefixes:
+        typed_name = _escape_name(
+            f"{':'.join(prefixes)}:{_unbracket(name)}:{suffix or 'nk'}"
+        )
+    return {
+        "qualified_ref": f"{_escape_name(ds_name)}.{name}",
+        "qualified_name": name,
+        "column_elem": col,
+        "internal_name": _unbracket(name),
+        "prefixes": ("none",),
+        "prefix": "none",
+        "base_prefix": "none",
+        "suffix": "nk",
+        "derivation": "None",
+        "ci_type": "nominal",
+        "number": number,
+        "explicit": bool(prefixes),
+        "note": "",
+        "typed_name": typed_name,
+    }
+
+
+def _grouped_column(ds: etree._Element, group: etree._Element) -> etree._Element | None:
+    """Find the column a group is built on, by its stored name.
+
+    Returns:
+        The field's column as a sheet copies it (a raw connection column through
+        ``_field_column``), or None when the datasource has no such field.
+    """
+    calc = group.find("calculation")
+    wanted = calc.get("column", "") if calc is not None else ""
+    for col in _field_candidates(ds):
+        field = col if col.get("role") else _field_column(col)
+        if wanted and field.get("name") == wanted:
+            return field
+    return None
+
+
 def _check_sheet_fields(infos: Iterable[dict[str, Any]]) -> list[str]:
     """Check fields a tool writes into a sheet and collect what the reply says about them.
 
@@ -350,9 +423,11 @@ def _add_dependencies(
 
     Adds, only when missing: the datasource entry in <view><datasources>, the view's
     <datasource-dependencies datasource=…>, a copy of each field's <column> (none for a
-    set's <group>) and its <column-instance>. Names are compared through ``get``
-    because they may hold apostrophes, which an XPath literal can't. The fields go
-    through ``_check_sheet_fields`` first.
+    set's <group>) and its <column-instance>. A group gets its <column> and that of
+    the field it is built on, and no <column-instance>: a sheet refers to it
+    directly. Names are compared through ``get`` because they may hold apostrophes,
+    which an XPath literal can't. The fields go through ``_check_sheet_fields``
+    first; the copy of a group's field doesn't, so a hidden one never blocks it.
 
     Returns:
         The notes of ``_check_sheet_fields``, for the tool's reply.
@@ -385,12 +460,23 @@ def _add_dependencies(
     columns = {c.get("name") for c in deps.findall("column")}
     instances = {c.get("name") for c in deps.findall("column-instance")}
     for info in fields:
+        col = info["column_elem"]
         # The column's real name: internal_name may lack " (Custom SQL Query)"
-        col_name = info["column_elem"].get("name", "")
+        col_name = col.get("name", "")
         # A set gets only its column instance, the form Tableau opens
-        if info["column_elem"].tag == "column" and col_name not in columns:
-            deps.append(copy.deepcopy(info["column_elem"]))
-            columns.add(col_name)
+        copies = [col] if col.tag == "column" else []
+        group = _is_group(col)
+        if group:
+            # Tableau reads a group's members through the field it is built on
+            grouped = _grouped_column(ds, col)
+            copies += [grouped] if grouped is not None else []
+        for column in copies:
+            if column.get("name") not in columns:
+                deps.append(copy.deepcopy(column))
+                columns.add(column.get("name"))
+        # A group is referred to directly, without column instance
+        if group:
+            continue
         qname = info["qualified_name"]
         if qname not in instances:
             ci = etree.SubElement(deps, "column-instance")
@@ -410,7 +496,9 @@ def _remove_same_field_filters(
 
     A new filter replaces an old one on the same field and derivation, so a
     ``none:`` filter goes whatever its suffix, while date-part filters on the
-    same field (``yr:``, ``mn:`` ...) stay.
+    same field (``yr:``, ``mn:`` ...) stay. A direct reference ``[ds].[X]`` is the
+    same field as ``[ds].[none:X:<suffix>]``, so a group's filter replaces one
+    written ``[none:<group>:nk]``, a form Tableau shows as a broken sheet.
 
     Returns:
         The removed ``<filter>`` elements, so callers can remove their filter
@@ -418,7 +506,8 @@ def _remove_same_field_filters(
     """
 
     def key(ref: str) -> str:
-        return ref.rsplit(":", 1)[0] if ref.count(":") >= 2 else ref
+        base = ref.rsplit(":", 1)[0] if ref.count(":") >= 2 else ref[:-1]
+        return base.replace("].[none:", "].[", 1)
 
     wanted = key(column_ref)
     removed: list[etree._Element] = []
