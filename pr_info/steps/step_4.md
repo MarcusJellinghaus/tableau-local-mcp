@@ -1,47 +1,39 @@
-# Step 4: docs and the LLM test plan
+# Step 4: remove the five old field property tools
 
-Read `pr_info/steps/summary.md` first. Steps 1 to 3 are done; the server has 76 tools.
+Read `pr_info/steps/summary.md` first. Step 3 added `tableau_set_field_properties`; the server
+has 81 tools. After this step it has 76.
+
+Removing a tool breaks every test, count, message and snapshot that names it, so they all
+change in this one step.
 
 ## LLM prompt
 
 > Implement step 4 of `pr_info/steps/summary.md` as described in `pr_info/steps/step_4.md`:
-> update `README.md`, `docs/architecture/architecture.md` and `tests/LLM_TEST_PLAN.md` for
-> `tableau_set_field_properties` and `field_rename.py`. One commit.
+> remove the five old tools from `tools/field_properties.py`, update the messages that name
+> `tableau_hide_field`, and adapt every test, count, schema case and snapshot that names the
+> old tools. Write the tests first. One commit.
 
 ## WHERE
 
-- `README.md`
-- `docs/architecture/architecture.md`
-- `tests/LLM_TEST_PLAN.md`
+- `src/tableau_local_mcp/tools/field_properties.py`
+- `src/tableau_local_mcp/field_lookup.py` (`_check_sheet_fields` message)
+- `src/tableau_local_mcp/checks/report.py` (`HINTS["hidden-field"]`)
+- Tests: the files listed under TESTS.
 
 ## WHAT
 
-- `README.md`: the count 80 → 76 (badge, the three sentences, the folder tree line); the five
-  tool lines become one: `tableau_set_field_properties`: rename a field and set its
-  description, hidden flag, default aggregation, role and geographic role.
-- `architecture.md`:
-  - "The server has 80 tools" → 76.
-  - `field_columns.py`: "the seven field property tools (hide, description, default
-    aggregation, role, geographic role, alias, default format)" → "the three field property
-    tools (`tableau_set_field_properties`, alias, default format)".
-  - New entry `field_rename.py`: `_placeholder_re` (the placeholder forms, shared with the
-    scan) and `_rename_field` (caption on the column and its copies, `field-captions` and URL
-    placeholders of the actions whose source sheets use the datasource and of the
-    datasource's own actions; old name kept beside the new one when another datasource on
-    those sheets has it; web page URLs and story point values only reported).
-  - `field_uses.py`: the placeholders include the function forms.
-  - `formula_fields.py`: `_check_new_field_name` with `own`.
-  - Import rules: `field_rename` → `action_xml`, `formula_fields`, `xml_helpers` and
-    `formula_text`; `field_uses` → also `field_rename`.
-- `LLM_TEST_PLAN.md`: every old tool name in the tool lists → `tableau_set_field_properties`;
-  SAVE-06's check becomes a real rename: "Tax is renamed to VAT with
-  `tableau_set_field_properties`, then removed. With nothing changed compared to the file: no
-  write, no backup, no error".
+Removed: `tableau_hide_field`, `tableau_set_field_description`,
+`tableau_set_default_aggregation`, `tableau_convert_field_role`, `tableau_set_geo_role` and
+their input models. The `ignore_case` keyword of `_target_column` goes: its only caller always
+ignores case. Kept: `_target_column`, `_sheets_using`, `_MAX_SHEETS`, the hidden refusal
+helper, the aggregation and geographic maps. The module docstring names the one tool.
 
 ## HOW
 
-Text only. Search the three files for each old tool name and for `80` before finishing; none
-may remain.
+- Messages: `_check_sheet_fields` → `Unhide it first with tableau_set_field_properties
+  (hidden=false).`; `HINTS["hidden-field"]` → `tableau_set_field_properties with hidden=false`.
+- Search `src/` and `tests/` for each old tool name before finishing; none may remain outside
+  `README.md`, `docs/` and `tests/LLM_TEST_PLAN.md` (step 5).
 
 ## ALGORITHM
 
@@ -49,8 +41,29 @@ none
 
 ## DATA
 
-none
+Nothing changes shape.
 
-## TESTS
+## TESTS (write first)
 
-None to write. The full test suite still passes. Slow or integration tests: none.
+Adapt (replace old tool calls by the new tool, same checks):
+
+- `tests/tools/test_field_properties.py`: fold the tests that are not yet covered by
+  `tests/tools/test_set_field_properties.py` into it and delete the file.
+- `tests/tools/test_sample_fields.py`, `tests/tools/test_sample_field_lookups.py`,
+  `tests/tools/test_hidden_fields.py` (message text), `tests/tools/test_measure_prefixes.py`
+- `tests/test_mcp_client.py` (`EXPECTED_TOOL_COUNT = 76`, the `description` property check now
+  on `tableau_set_field_properties`), `tests/test_server.py` (`EXPECTED_TOOL_COUNT = 76`),
+  `tests/test_xml_helpers.py`, `tests/test_tool_failures.py`, `tests/describe_samples.py`
+- `tests/checks/test_check_hints.py`, `tests/checks/test_check_field_forms.py`
+- Schema cases: remove the hide, description, aggregation, role and geo role cases from
+  `tests/schema_cases/cases_datasource.py`; any check they make that the cases of step 3 in
+  `cases_field_properties.py` don't, moves there. `reply_cases_fields.py`: the role reply and
+  the two save cases use the new tool.
+- Snapshots: regenerate `tests/tool_snapshot.json`, `tests/description_snapshot.json`
+  (`UPDATE_TOOL_SNAPSHOT=1`) and `tests/reply_snapshot.json` (`UPDATE_REPLY_SNAPSHOT=1`), then
+  review the diff (only the removed tools and the changed cases) and rerun without the
+  variables.
+- The tool list stays under `TOOL_LIST_LIMIT` (`tests/test_mcp_client.py`).
+
+Slow or integration tests: `tests/test_mcp_client.py`, `tests/test_tool_snapshot.py`,
+`tests/schema_cases/` (schema, pair and reply snapshot tests).

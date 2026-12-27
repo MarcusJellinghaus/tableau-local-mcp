@@ -27,8 +27,11 @@ highlight and filter actions, and the placeholders of URL actions.
   The rename walks the actions itself; it does not go through the scan of `field_uses.py`.
 - **One placeholder pattern for both readers.** `_placeholder_re(name)` covers `<X>`, `<[X]>`,
   `<FUNC(X)>`, `<FUNC([X])>`, each also percent-encoded. The rename calls it with the escaped
-  old name, the scan of `field_uses.py` with "any name". This is how the scan learns the
-  function form.
+  old name; `_link_captions(text)` calls it with "any name" and is what the scan of
+  `field_uses.py` uses. This is how the scan learns the function form, and `field_uses.py`
+  (599 lines) loses its own regex instead of growing.
+- **Encoded placeholders get an encoded name.** The new name is percent-encoded when the
+  placeholder's `<` is written as `%3C`.
 - **`field-captions` by one regex substitution**, anchored at commas or the ends of the list,
   optionally inside `FUNC(...)`. An old name holding a comma works without a special case.
 - **No separate check phase.** Tools change a deep copy and store it once at the end, so any
@@ -43,9 +46,13 @@ highlight and filter actions, and the placeholders of URL actions.
 - **Caption always written**, also when it equals the internal name: no branch for "back to the
   internal name".
 - **Actions that change:** workbook actions whose source sheets list the field's datasource in
-  their view, plus the actions inside that datasource. When another datasource on those source
-  sheets has a field with the old caption, `field-captions` keeps the old entry and gets the new
-  one added, and a URL placeholder stays (the reply names the action).
+  their view, plus the actions inside that datasource. An action whose source names no
+  worksheet or dashboard counts all worksheets as its source sheets. When another datasource
+  on those source sheets has a field shown with the old name (its caption, or its internal
+  name when it has no caption), `field-captions` keeps the old entry and gets the new one
+  added, and a URL placeholder stays (the reply names the action).
+- **Sets and parameters** can't be renamed or changed by the tool; the error names
+  `tableau_modify_set` or `tableau_modify_parameter`.
 - **Names with `,` `<` `>` `[` `]`** are refused only when an action that must change holds the
   old name.
 - **Only reported, never changed:** the old name in a web page object's URL (named by
@@ -58,18 +65,20 @@ Changed field 'Tax': name 'Tax' → 'VAT', hidden no → yes. Also updated: 2 sh
 ```
 
 Each given property as old → new (`(unchanged)` when equal; the description only as `added`,
-`changed`, `removed` or `unchanged`, never its text), then the side effects through `_also`,
+`changed`, `removed` or `unchanged`, never its text — a change from the issue's "old → new for
+each property", because a description can be long and the reply would repeat the input), then the side effects through `_also`,
 then a note per kept placeholder and one for web page objects and story points.
 
 ## Architecture changes
 
 - New core module `field_rename.py` in the layer of `field_reading` (`.importlinter`:
   `field_reading | field_rename`). It imports `action_xml`, `formula_fields`, `xml_helpers` and
-  `formula_text`; `field_uses` imports its `_placeholder_re`.
+  `formula_text`; `field_uses` imports its `_link_captions`.
 - `formula_fields._check_new_field_name` gains the keyword `own`.
-- `field_uses._PLACEHOLDER_RE` is built by `_placeholder_re`; the scan finds placeholders with a
-  function, and the URL of an action inside a datasource.
+- `field_uses._PLACEHOLDER_RE` goes; the scan reads links through `field_rename._link_captions`
+  and finds placeholders with a function, and the URL of an action inside a datasource.
 - `tools/field_properties.py` holds one tool instead of five; `_sheets_using` stays.
+  `_target_column` names a set or a parameter when the name is one.
 - Messages that named `tableau_hide_field` now name `tableau_set_field_properties`:
   `field_lookup._check_sheet_fields`, `checks/report.py` `HINTS["hidden-field"]`.
 
@@ -106,11 +115,13 @@ Modified:
 
 ## Steps
 
-1. `field_rename.py` with the placeholder pattern; the scan uses it.
+1. `field_rename.py` with the placeholder pattern and `_link_captions`; the scan uses them.
 2. The rename in `field_rename.py`, and `own=` in `_check_new_field_name`.
-3. `tableau_set_field_properties` replaces the five tools, with every test, message, count and
-   snapshot that has to change with it.
-4. Docs: README, architecture, LLM test plan.
+3. `tableau_set_field_properties` is added next to the five old tools, with its tests, schema
+   cases and snapshots (81 tools).
+4. The five old tools are removed, with every test, message, count, schema case and snapshot
+   that has to change with it (76 tools).
+5. Docs: README, architecture, LLM test plan.
 
 ## Left for the user before the merge
 

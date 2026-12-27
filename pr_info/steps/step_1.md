@@ -5,7 +5,7 @@ Read `pr_info/steps/summary.md` first.
 ## LLM prompt
 
 > Implement step 1 of `pr_info/steps/summary.md` as described in `pr_info/steps/step_1.md`:
-> create `src/tableau_local_mcp/field_rename.py` with `_placeholder_re`, give it its layer in
+> create `src/tableau_local_mcp/field_rename.py` with `_placeholder_re` and `_link_captions`, give it its layer in
 > `.importlinter`, and let the scan in `field_uses.py` use it. Write the tests first. One commit.
 
 ## WHERE
@@ -26,17 +26,26 @@ def _placeholder_re(name: str) -> re.Pattern[str]:
     percent-encoded (%3C %3E %5B %5D %28 %29, hex in any case). Groups: ``name`` (the field)
     and ``inner`` (everything between < and >).
     """
+
+def _link_captions(text: str) -> list[str]:
+    """Return the field names the placeholders of a URL action link name.
+
+    Reads ``text`` as written and percent-decoded. Per placeholder: its field name and its
+    whole inner text, each with one outer bracket pair removed; each name once, in order.
+    """
 ```
 
 ## HOW
 
 - `.importlinter`: the layer line `field_reading` becomes `field_reading | field_rename`.
-- `field_uses.py`: `_PLACEHOLDER_RE = _placeholder_re(r"[^<>\[\]]+?")` replaces the local regex.
-  In `_read_captions` the link branch collects, per match, `m["name"]` and `m["inner"]` (with
-  one outer bracket pair removed), so `<Sales (EUR)>` and `<Profit(%)>` are still found as a
-  whole and `<ATTR(Region)>` as `Region`. Keep the raw and the `unquote`d text as today.
-- `field_uses.py` is at 599 lines and must stay at or below 600: drop the comment line of the
-  old regex, keep the change line-neutral.
+- `field_rename.py`: `_link_captions` uses `_placeholder_re(r"[^<>\[\]]+?")` (module constant)
+  on the text and on its `unquote`d form, and collects per match `m["name"]` and `m["inner"]`
+  (one outer bracket pair removed), so `<Sales (EUR)>` and `<Profit(%)>` are still found as a
+  whole and `<ATTR(Region)>` as `Region`.
+- `field_uses.py`: `_PLACEHOLDER_RE` and its comment go. In `_read_captions` the link branch
+  becomes `captions = [c for value in values for c in _link_captions(str(value))]`; the
+  `unquote` import goes if nothing else uses it. All parsing lives in `field_rename.py`, so
+  `field_uses.py` (599 lines) gets shorter, not longer, and stays under 600 lines.
 
 ## ALGORITHM
 
@@ -64,6 +73,8 @@ nothing.
   `<ATTR([Region])>`, `%3CRegion%3E`, `%3C%5BRegion%5D%3E`, `%3cATTR%28Region%29%3e`;
   `m["name"] == "Region"` in each.
 - It does not match `<[federated.x].[none:Region:nk]>`, `<Regions>` or `<[ds].[Region]~na>`.
+- `_link_captions`: `https://x/?r=<[Region]>&s=%3CATTR(Sales)%3E` gives `Region` and `Sales`
+  (and `ATTR(Sales)`); `<Sales (EUR)>` includes `Sales (EUR)`; each name once.
 
 `tests/test_field_uses_scan.py` (use `field_uses_book._book` / `_uses`):
 
