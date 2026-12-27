@@ -89,8 +89,10 @@ def _check_path(filepath: str, types: tuple[str, ...] = _WORKBOOK_TYPES) -> str:
         ToolFailure: If no project folder is set, or the path is refused (`..`, outside or
             a link leading outside, or it can't be resolved); the message names the path,
             the reason and the project folder once each. Also if the path is a `.bak`
-            backup, or its type is not in `types` (another extension, none, a folder);
-            the message names the path as the caller gave it.
+            backup of a workbook or extract, or its type is not in `types` (another
+            extension, none, a folder); the message names the path as the caller gave
+            it and calls the needed file a workbook, an extract (`.hyper` in `types`)
+            or a data file (`.csv` in `types`, where a `.bak` gets this message too).
     """
     project_dir = context.project_dir
     if project_dir is None:
@@ -115,13 +117,18 @@ def _check_path(filepath: str, types: tuple[str, ...] = _WORKBOOK_TYPES) -> str:
         ) from e
     # The resolved path: Windows drops trailing dots and spaces, so `a.twb.` is `a.twb`.
     suffix = Path(resolved).suffix.lower()
-    if suffix == ".bak":
+    if suffix == ".bak" and ".csv" not in types:
         raise ToolFailure(
             f"'{filepath}' is a backup: copy it to a new name with its original "
             "extension (.twb or .twbx) first"
         )
     if suffix not in types:
-        noun = "an extract" if ".hyper" in types else "a workbook"
+        if ".hyper" in types:
+            noun = "an extract"
+        elif ".csv" in types:
+            noun = "a data file"
+        else:
+            noun = "a workbook"
         raise ToolFailure(
             f"'{filepath}' is not {noun}: a {' or '.join(types)} file is needed"
         )

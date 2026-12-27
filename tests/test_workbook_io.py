@@ -50,6 +50,34 @@ def test_type_in_any_letter_case_is_accepted(name: str, types: tuple[str, ...]) 
     _check_path(name, types)
 
 
+NOT_A_DATA_FILE = "'{}' is not a data file: a .csv file is needed"
+
+
+@pytest.mark.parametrize("name", ["notes.txt", "a.csv.bak"])
+def test_wrong_type_is_not_a_data_file(name: str) -> None:
+    """For a CSV path a `.bak` gets the type message too, not the backup message."""
+    with pytest.raises(ToolFailure) as info:
+        _check_path(name, (".csv",))
+
+    assert str(info.value) == NOT_A_DATA_FILE.format(name)
+    assert "backup" not in str(info.value)
+
+
+def test_csv_in_any_letter_case_is_accepted(tmp_path: Path) -> None:
+    """A missing file is fine: whether it exists is left to the caller."""
+    resolved = _check_path("A.CSV", (".csv",))
+
+    assert Path(resolved).name == "A.CSV"
+    assert Path(resolved).parent == tmp_path.resolve()
+
+
+def test_csv_is_not_a_twbx_workbook() -> None:
+    with pytest.raises(ToolFailure) as info:
+        _check_path("x.csv", (".twbx",))
+
+    assert str(info.value) == "'x.csv' is not a workbook: a .twbx file is needed"
+
+
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows drops a trailing dot")
 def test_type_is_read_from_the_resolved_path(tmp_path: Path) -> None:
     """Windows resolves `ok.TWB.` to `ok.TWB`; the refusal names the spelling the caller gave."""
