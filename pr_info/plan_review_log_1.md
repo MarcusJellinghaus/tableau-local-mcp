@@ -75,3 +75,20 @@ tasks
 
 applied
 applied
+
+## Round 4 — 2026-12-27
+
+**Findings**:
+
+pr_info/steps/step_12.md:58 — high — Step 12 rewrites the docstring of `tableau_remove_parameter`, and that docstring is the tool description that `tests/description_snapshot.json` guards. WHERE and TESTS don't say to regenerate the snapshot (`UPDATE_TOOL_SNAPSHOT=1`), so `test_descriptions_match_snapshot` in `tests/test_tool_snapshot.py` fails. The longer description also eats into the tool-list budget, and the step has no `tests/test_mcp_client.py` check and doesn't point to the tool-list rule in `summary.md`. Fix: add `tests/description_snapshot.json` to WHERE, and add the snapshot regeneration plus the `test_mcp_client.py` tool-list check to TESTS, worded as in steps 9–11.
+
+**Decisions**:
+
+tasks
+
+- pr_info/steps/step_12.md — step 12 rewrites the `tableau_remove_parameter` docstring, which is a tool description. Add `tests/description_snapshot.json` to WHERE. Add to TESTS, worded as in steps 9–11: regenerate the description snapshot with `UPDATE_TOOL_SNAPSHOT=1` so `test_descriptions_match_snapshot` passes, and run the `tests/test_mcp_client.py` tool-list check. Point to the tool-list rule in summary.md.
+
+**Changes**:
+
+applied
+applied
