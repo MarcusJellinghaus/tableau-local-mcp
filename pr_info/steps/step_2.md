@@ -76,7 +76,10 @@ Write in `tests/test_hyper_engine.py`:
   `HyperException` with a message that contains the temporary folder. The `ToolFailure`
   message equals `Could not build the extract for 'new.twbx'; nothing was written.` and
   contains no part of `_server_temp_dir()`. Afterwards `_server_temp_dir()` holds no
-  folder besides those it held before (`logs` included).
+  folder besides those it held before. `_get_hyper_process` creates `logs` on first use,
+  so the "before" set always counts `logs` as present
+  (`before = set(os.listdir(_server_temp_dir())) | {"logs"}`) and the after-set must be a
+  subset of it. The result then doesn't depend on test order within an xdist worker.
 
 Slow or integration tests: these tests start Hyper, as `tests/test_hyper_engine.py` and
 `tests/tools/test_hyper*.py` already do.

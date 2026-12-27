@@ -111,7 +111,11 @@ The workbook check accepts a file without the extract's records, relation, `dbna
 - `_update_time`: the example above, midnight and noon.
 - `test_package_holds_the_workbook_and_the_csv`: the entry list now ends with
   `Data/Extracts/sales.hyper`; the CSV is still byte for byte the original.
-- Adjust `test_built_package_passes_the_check_and_lists_its_fields` and
+- Every direct call to `_build_workbook` in `tests/test_csv_workbook.py` moves to the new
+  signature with the `counts` and `created` arguments: `_write_package`, the two calls in
+  `test_two_builds_have_different_ids` and the test that replaces
+  `test_tree_has_no_extract_and_no_thumbnails`.
+- Beyond that, adjust `test_built_package_passes_the_check_and_lists_its_fields` and
   `test_two_builds_have_different_ids` only where the describe output or the count of ids
   changes because of the extract.
 
@@ -125,7 +129,10 @@ The workbook check accepts a file without the extract's records, relation, `dbna
   `tableau_list_hyper_tables` shows `"Extract"."Extract": 4 columns, <n> rows`;
   `tableau_describe_hyper_table` shows the types `DATE`, `DOUBLE`, `TEXT`, NULL for the
   empty cells and the spaces kept in the text column; with `field="Größe €"` it lists the
-  values (this goes through the extract records and `dbname`).
+  values (this goes through the extract records and `dbname`). The CSV puts its empty
+  cells and its cells with only spaces within the first 3 data rows:
+  `tableau_describe_hyper_table` shows only the first 3 rows (`LIMIT 3`), and the NULL and
+  kept-spaces assertions must be visible in its reply.
 - A CSV with only a header: the file is created, `check_file` is clean, the extract has
   0 rows.
 - A failed build (monkeypatch `hyper_engine.Inserter` as in step 2): the tool's message
