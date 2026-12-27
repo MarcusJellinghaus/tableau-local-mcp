@@ -28,3 +28,26 @@ applied
 applied
 applied: the guard is real, but its test makes _describe_markdown raise on purpose. I tried 14 malformed but parsable workbooks in a probe and none made the describer crash, so I couldn't build a real file for the test.
 applied
+
+## Round 2 — 2026-12-27
+
+**Findings**:
+
+src/tableau_local_mcp/describe/markdown_sheets.py:239 — medium — The command's tooltip text comes from `_extract_tooltip_text`, which also picks up the whitespace between `<run>` elements. Tableau saves tooltips indented, one run per line, and the parser keeps that whitespace (`remove_blank_text=False`). `_LINE_BREAK` then turns each indentation newline into a space, so the line gets runs of spaces (e.g. `Category:\t     Furniture`). The issue asks for `_runs_text` behaviour, which joins only the run texts: build the text from the run texts only (analytical, not probed).
+tests/describe/test_describe_markdown_sheets.py:289 — medium — All tooltip fixtures put the runs inline, with no whitespace between them. No test covers an indented `<formatted-text>` as Tableau saves it, so the finding above goes undetected.
+src/tableau_local_mcp/filter_groups.py:11 — low — The new `_view_filters` (`./table/view/filter`) does the same job as `describe/sheets._sheet_filters` (`.//table` → `.//filter`), with a slightly different rule. The tool's shared-filter line uses one and the command uses the other. Keep a single reader.
+
+**Decisions**:
+
+tasks
+
+- In src/tableau_local_mcp/describe/markdown_sheets.py (around line 239), build the tooltip text by joining only the text of the <run> elements, matching the _runs_text behaviour the issue asks for. Ignore the whitespace between runs (tail text and indentation) so Tableau's indented, one-run-per-line <formatted-text> does not produce runs of spaces.
+- In tests/describe/test_describe_markdown_sheets.py (around line 289), add a tooltip fixture whose <formatted-text> is indented with one <run> per line, as Tableau saves it. Assert the rendered tooltip line holds only the joined run texts, with no extra spaces from the indentation.
+- Make src/tableau_local_mcp/filter_groups.py (_view_filters, around line 11) and describe/sheets._sheet_filters share one filter reader with one path rule, so the tool's shared-filter line and the command read worksheet filters the same way. Remove the duplicate and update both callers.
+
+**Changes**:
+
+applied
+applied
+applied
+applied
