@@ -60,3 +60,21 @@ applied
 applied
 applied
 applied
+
+## Round 3 — 2026-12-27
+
+**Findings**:
+
+pr_info/steps/step_5.md:131 — high — The step builds the Sets, bin and Parameters sections of the command and sets D11/D10 rules for them: set members sorted by value, parameter list values in file order, set and bin references shown by caption. No TESTS item covers any of this. `demo.twbx` has no sets, parameters or bins (see `tests/sample_workbooks/basic/README.md`), so "the sections of demo.twbx" doesn't reach them. Needed: a markdown TESTS item on a workbook with a manual set whose members are stored unsorted, a top-N set, a bin with size, a range parameter with step and a list parameter (values in file order, not sorted). It checks the lines, the order and that references appear by caption.
+pr_info/steps/step_6.md:40 — medium — The command's dashboard section prints device layouts ("one line each, name and zone count"), a layout part of D5, but no TESTS item in step 6 checks that line.
+
+**Decisions**:
+
+tasks
+
+- pr_info/steps/step_5.md (~line 131): add a markdown TESTS item that runs on a workbook with a manual set (members stored unsorted), a top-N set, a bin with a size, a range parameter with a step, and a list parameter. It checks that the Sets, bin and Parameters lines appear, that set members are sorted by value, that list-parameter values keep file order (not sorted), and that set and bin references show by caption.
+
+**Changes**:
+
+applied
+applied
