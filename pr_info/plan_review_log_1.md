@@ -19,3 +19,23 @@ tasks
 applied
 applied
 applied
+
+## Round 2 — 2026-12-27
+
+**Findings**:
+
+pr_info/steps/step_2.md:75 — medium — The test "`strip` on a clean file returns 0 and leaves the bytes and `st_mtime_ns` unchanged" doesn't say which file it runs on. If it runs on `SAMPLE`, a buggy implementation that writes clean files would rewrite the tracked `tests/sample_workbooks/basic/demo.twbx` during the test run. Run it on a copy in `tmp_path` instead.
+pr_info/steps/step_4.md:69 — medium — "`strip` … clean file → 0, and the file is unchanged" has the same gap. So does the "another good file in the same call" case for `strip` (step_4.md:70) if `SAMPLE` is the good file: a regression would write to the tracked sample. Name copies in `tmp_path` for every file that `strip` gets.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_2.md (around line 75), say that the "`strip` on a clean file returns 0 and leaves the bytes and `st_mtime_ns` unchanged" test runs on a copy of the sample in `tmp_path`, not on `SAMPLE`, so a buggy implementation cannot rewrite the tracked `tests/sample_workbooks/basic/demo.twbx`.
+- In pr_info/steps/step_4.md (around lines 69-70), say that every file passed to `strip` is a copy in `tmp_path`. This covers the "clean file → 0, file unchanged" case and the "another good file in the same call" case. No `strip` test runs on the tracked `SAMPLE`.
+
+**Changes**:
+
+applied
+applied
+applied
