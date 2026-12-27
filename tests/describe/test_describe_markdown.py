@@ -302,8 +302,8 @@ def test_field_parts_of_the_prepared_workbook(
     assert _block(text, "### Fields") == [
         "- Amount: measure, real, hidden",
         '  - description: "Amount in EUR"',
-        "- Order Date: dimension, date, folder Geography",
-        "- Product: dimension, string, hidden",
+        "- Order Date: dimension, date, hidden, folder Geography",
+        "- Product: dimension, string",
         "- Region: dimension, string, folder Geography",
         '  - description: "Sales region of the order"',
         "  - alias East → Eastern",

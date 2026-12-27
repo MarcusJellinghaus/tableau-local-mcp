@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.field_columns import _editable_column
+from tableau_local_mcp.field_uses import _find_uses
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.replies import _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
@@ -41,21 +42,54 @@ class HideFieldInput(BaseModel):
     )
 
 
+_MAX_SHEETS = 10  # sheets the refusal names before "and N more"
+
+
+def _sheets_using(root: etree._Element, col: etree._Element) -> list[str]:
+    """Return the sheets that use a field directly, each once, in file order.
+
+    Uses through a calculation, group or set are not direct; Measure Values are.
+
+    Returns:
+        The sheet names.
+    """
+    ds = next(col.iterancestors("datasource"))
+    uses = _find_uses(root, ds, col)
+    names = [u.name for u in uses if u.direct and u.role == "use" and u.kind == "sheet"]
+    return list(dict.fromkeys(names))
+
+
 @mcp.tool(
     name="tableau_hide_field",
-    description="Hide or unhide a field in the data pane. Hidden fields don't appear in the field list but remain usable.",
+    description="Hide or unhide a field in the data pane. A field that a sheet uses directly can't be hidden, and a hidden field can't be put on a sheet.",
     annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
 async def tableau_hide_field(params: HideFieldInput) -> str:
     """Hide or unhide a field in the data pane.
 
+    Tableau empties a sheet whose field is hidden, so a field a sheet uses stays visible.
+
     Returns:
         One line naming the field hidden or unhidden.
+
+    Raises:
+        ToolFailure: If a sheet uses the field to hide directly; the message names
+            the sheets.
     """
     tree = _parse_workbook_for_edit(params.filepath)
     col = _target_column(tree, params.datasource_name, params.field_name)
 
     if params.hidden:
+        sheets = _sheets_using(tree.getroot(), col)
+        if sheets:
+            listed = ", ".join(f"'{s}'" for s in sheets[:_MAX_SHEETS])
+            if len(sheets) > _MAX_SHEETS:
+                listed += f" and {len(sheets) - _MAX_SHEETS} more"
+            raise ToolFailure(
+                f"'{params.field_name}' stays visible: {listed} use it directly, and"
+                " Tableau empties a sheet whose field is hidden. Take it off these"
+                " sheets first."
+            )
         col.set("hidden", "true")
     else:
         if "hidden" in col.attrib:

@@ -220,10 +220,10 @@ _PARAMETERS = (
 def build_field_parts_sample(tmp_path: Path, run_tool: RunTool) -> Path:
     """Build a workbook with a hidden field, descriptions, aliases, a folder and a group.
 
-    Through the server's tools: Product hidden; Region with a description, the
-    aliases East → Eastern and West → Western, and in folder Geography with Order
-    Date; group "Region Group" of Region with East+ (North, East) and Other (no
-    values). By XML edits: Amount hidden='1' with a description of two runs and an
+    Through the server's tools: Order Date hidden, as no sheet uses it; Region with a
+    description, the aliases East → Eastern and West → Western, and in folder
+    Geography with Order Date; group "Region Group" of Region with East+ (North,
+    East) and Other (no values). By XML edits: Amount hidden='1' with a description of two runs and an
     empty <aliases/>; hierarchy Places (Region, Product) in folder Geography; list
     parameter Level with aliases of Low and High.
 
@@ -240,7 +240,10 @@ def build_field_parts_sample(tmp_path: Path, run_tool: RunTool) -> Path:
     filepath = str(path)
     _ok(
         run_tool(
-            tableau_hide_field, HideFieldInput, filepath=filepath, field_name="Product"
+            tableau_hide_field,
+            HideFieldInput,
+            filepath=filepath,
+            field_name="Order Date",
         ),
         "Hid field",
     )

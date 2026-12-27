@@ -1,7 +1,8 @@
 """A sheet can't use a hidden field: the tools that write a field into a sheet refuse it.
 
 Tableau shows a broken sheet for a hidden field in use. Tools that only read a field
-(sets, groups, bins, formulas, datasource filters, action mappings) still take it.
+(sets, groups, bins, formulas, datasource filters, action mappings) still take it. The
+other way round, tableau_hide_field refuses a field a sheet uses directly.
 """
 
 from collections.abc import Callable
@@ -22,6 +23,10 @@ from tableau_local_mcp.tools.calc_fields import (
     tableau_add_calculated_field,
 )
 from tableau_local_mcp.tools.encodings import AddEncodingInput, tableau_add_encoding
+from tableau_local_mcp.tools.field_properties import (
+    HideFieldInput,
+    tableau_hide_field,
+)
 from tableau_local_mcp.tools.filters_datasource import (
     AddDatasourceFilterInput,
     tableau_add_datasource_filter,
@@ -350,3 +355,202 @@ def test_hidden_field_outside_a_sheet_is_taken(
     before = _snapshot(path)
     run_tool(tool, model, filepath=str(path), **fields)
     assert _snapshot(path) != before
+
+
+# Visible fields that no sheet of the base workbook uses
+_UNUSED_COLUMNS = """<column caption='Category' datatype='string' name='[Category]' role='dimension' type='nominal' />
+      <column caption='Cost' datatype='real' name='[Cost]' role='measure' type='quantitative' />
+      <column caption='Price' datatype='real' name='[Price]' role='measure' type='quantitative' />
+      <column caption='Unused' datatype='string' name='[Unused]' role='dimension' type='nominal' />
+      """
+
+
+@pytest.fixture
+def wide_path(write_twb: Callable[[str], Path]) -> Path:
+    anchor = "<column caption='Secret'"
+    return write_twb(_xml().replace(anchor, _UNUSED_COLUMNS + anchor))
+
+
+def _stays_visible(label: str, sheets: str) -> str:
+    return (
+        f"^'{label}' stays visible: {sheets} use it directly, and Tableau empties a "
+        r"sheet whose field is hidden\. Take it off these sheets first\.$"
+    )
+
+
+def _hide(run_tool: RunTool, path: Path, field: str, hidden: bool = True) -> str:
+    return run_tool(
+        tableau_hide_field,
+        HideFieldInput,
+        filepath=str(path),
+        field_name=field,
+        hidden=hidden,
+    )
+
+
+def _is_hidden(path: Path, name: str) -> bool:
+    col = _parse_workbook(str(path)).find(
+        f"./datasources/datasource/column[@name='[{name}]']"
+    )
+    assert col is not None
+    return col.get("hidden") == "true"
+
+
+# (setup tools, field to hide, sheets the refusal names)
+_USED: list[tuple[list[tuple[Any, Any, dict[str, Any]]], str, str]] = [
+    ([], "Region", "'Sheet 1', 'Sheet 2'"),
+    (
+        [
+            (
+                tableau_add_worksheet_filter,
+                AddWorksheetFilterInput,
+                {**_SHEET_1, "field_name": "Category", "values": ["A"]},
+            )
+        ],
+        "Category",
+        "'Sheet 1'",
+    ),
+    (
+        [
+            (
+                tableau_add_sort,
+                AddSortInput,
+                {
+                    "worksheet_name": "Sheet 2",
+                    "field_name": "Region",
+                    "sort_type": "field",
+                    "sort_by_field": "Cost",
+                },
+            )
+        ],
+        "Cost",
+        "'Sheet 2'",
+    ),
+    (
+        [
+            (
+                tableau_add_encoding,
+                AddEncodingInput,
+                {
+                    "worksheet_name": "Sheet 2",
+                    "encoding_type": "color",
+                    "field_name": "Category",
+                },
+            )
+        ],
+        "Category",
+        "'Sheet 2'",
+    ),
+    (
+        [
+            (
+                tableau_create_worksheet,
+                CreateWorksheetInput,
+                {"worksheet_name": "Grid", "measure_filter": ["Price"]},
+            )
+        ],
+        "Price",
+        "'Grid'",
+    ),
+]
+_USED_IDS = ["shelf", "filter", "sort", "encoding", "measure-values"]
+
+
+@pytest.mark.parametrize(("setup", "field", "sheets"), _USED, ids=_USED_IDS)
+def test_hiding_a_field_a_sheet_uses_is_refused(
+    run_tool: RunTool,
+    wide_path: Path,
+    setup: list[tuple[Any, Any, dict[str, Any]]],
+    field: str,
+    sheets: str,
+) -> None:
+    for tool, model, fields in setup:
+        run_tool(tool, model, filepath=str(wide_path), **fields)
+    before = _snapshot(wide_path)
+    with pytest.raises(ToolFailure, match=_stays_visible(field, sheets)):
+        _hide(run_tool, wide_path, field)
+    assert _snapshot(wide_path) == before
+
+
+def test_refusal_names_ten_sheets_then_counts_the_rest(
+    run_tool: RunTool, wide_path: Path
+) -> None:
+    for number in range(3, 13):
+        run_tool(
+            tableau_create_worksheet,
+            CreateWorksheetInput,
+            filepath=str(wide_path),
+            worksheet_name=f"Sheet {number}",
+            cols=["Region"],
+        )
+    names = ", ".join(f"'Sheet {number}'" for number in range(1, 11))
+    with pytest.raises(
+        ToolFailure, match=_stays_visible("Region", f"{names} and 2 more")
+    ):
+        _hide(run_tool, wide_path, "Region")
+
+
+# (setup tools, field to hide): the field reaches a sheet only through another field
+_INDIRECT: list[tuple[list[tuple[Any, Any, dict[str, Any]]], str]] = [
+    (
+        [
+            (
+                tableau_add_calculated_field,
+                AddCalculatedFieldInput,
+                {"field_name": "Double Cost", "formula": "[Cost] * 2"},
+            ),
+            (
+                tableau_modify_worksheet,
+                ModifyWorksheetInput,
+                {**_SHEET_1, "add_rows": ["Double Cost"]},
+            ),
+        ],
+        "Cost",
+    ),
+    (
+        [
+            (
+                tableau_add_group,
+                AddGroupInput,
+                {
+                    "group_name": "Kinds",
+                    "field_name": "Category",
+                    "groups": {"Main": ["A"]},
+                },
+            )
+        ],
+        "Category",
+    ),
+    (
+        [
+            (
+                tableau_add_set,
+                AddSetInput,
+                {"set_name": "Some", "field_name": "Category", "members": ["A"]},
+            )
+        ],
+        "Category",
+    ),
+    ([], "Unused"),
+]
+_INDIRECT_IDS = ["calculation", "group", "set", "unused"]
+
+
+@pytest.mark.parametrize(("setup", "field"), _INDIRECT, ids=_INDIRECT_IDS)
+def test_field_no_sheet_uses_directly_is_hidden(
+    run_tool: RunTool,
+    wide_path: Path,
+    setup: list[tuple[Any, Any, dict[str, Any]]],
+    field: str,
+) -> None:
+    for tool, model, fields in setup:
+        run_tool(tool, model, filepath=str(wide_path), **fields)
+    assert _hide(run_tool, wide_path, field) == f"Hid field '{field}'."
+    assert _is_hidden(wide_path, field)
+
+
+def test_unhiding_a_used_field_is_taken(run_tool: RunTool, wide_path: Path) -> None:
+    assert _hide(run_tool, wide_path, "Region", hidden=False) == (
+        "Unhid field 'Region'."
+    )
+    assert not _is_hidden(wide_path, "Region")

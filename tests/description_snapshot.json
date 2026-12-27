@@ -384,7 +384,7 @@
       }
     },
     "tableau_hide_field": {
-      "description": "Hide or unhide a field in the data pane. Hidden fields don't appear in the field list but remain usable.",
+      "description": "Hide or unhide a field in the data pane. A field that a sheet uses directly can't be hidden, and a hidden field can't be put on a sheet.",
       "parameters": {
         "HideFieldInput.datasource_name": "Datasource name (auto if only one)",
         "HideFieldInput.field_name": "Field name to hide/unhide",

@@ -408,7 +408,7 @@ def test_field_parts_of_the_prepared_workbook(
         hidden=True, description="Amount in EUR", aliases=[], folder=""
     )
     assert parts["Product"] == FieldParts(
-        hidden=True, description="", aliases=[], folder=""
+        hidden=False, description="", aliases=[], folder=""
     )
     assert parts["Region"] == FieldParts(
         hidden=False,
@@ -416,7 +416,9 @@ def test_field_parts_of_the_prepared_workbook(
         aliases=[("East", "Eastern"), ("West", "Western")],
         folder="Geography",
     )
-    assert parts["Order Date"].folder == "Geography"
+    assert parts["Order Date"] == FieldParts(
+        hidden=True, description="", aliases=[], folder="Geography"
+    )
     assert parts["Region Group"] == FieldParts(
         hidden=False, description="", aliases=[], folder=""
     )
