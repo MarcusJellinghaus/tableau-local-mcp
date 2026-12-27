@@ -1,0 +1,43 @@
+"""Run every check on a parsed tree or on a file."""
+
+from pathlib import Path
+
+from lxml import etree
+
+from .findings import Finding
+from .read import read_package
+from .references import (
+    action_findings,
+    fields_by_datasource,
+    formula_findings,
+    sheet_findings,
+)
+from .structure import manifest_findings, name_findings, schema_findings, zone_findings
+
+
+def check_root(root: etree._Element) -> list[Finding]:
+    """Run every check on a workbook tree.
+
+    Returns:
+        All findings, in order; equal findings are kept.
+    """
+    fields = fields_by_datasource(root)
+    return [
+        *schema_findings(root),
+        *name_findings(root),
+        *sheet_findings(root, fields),
+        *formula_findings(root, fields),
+        *zone_findings(root, fields),
+        *action_findings(root),
+        *manifest_findings(root),
+    ]
+
+
+def check_file(path: Path) -> list[Finding]:
+    """Run every check on a .twb or .twbx; an OSError from opening the file propagates.
+
+    Returns:
+        The findings about the file, then those in its tree; empty when there are none.
+    """
+    root, _, found = read_package(path)
+    return found if root is None else found + check_root(root)

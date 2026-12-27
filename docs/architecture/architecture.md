@@ -73,6 +73,9 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   then one per leading table-calc prefix moved out of the name; a one-name chain loses its
   brackets, a longer chain carries the qualifier in its last name, a trailing `:<digits>` is the
   number)
+- `checks/`: the workbook checker; imports nothing else from the package. `check_file` and
+  `check_root` return `Finding` objects (severity, kind, owner, message); the tests judge saved
+  workbooks with it, and `package_changes` compares a `.twbx` with the file it was made from
 - `field_refs.py`: field references given as tool input: `_split_field_input` (the whole text
   as a field of the sheet's datasource first, else the first name of a chain as a datasource;
   an unknown one raises), `_resolve_any_field` (lookup in the datasource the input names, for
@@ -201,8 +204,8 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   the long form `[ds].[…]`) and `_readable_ref` (the readable name, Measure Values with its
   measures). Shelves keep their stored nesting ` / `, crossing ` * ` and parentheses
 
-`schemas/` holds Tableau's published XSD files for the `.twb` format; only the tests use them so far
-(source, license and limits: `schemas/README.md`).
+`schemas/` holds Tableau's published XSD files for the `.twb` format; `checks/` and the tests
+use them (source, license and limits: `schemas/README.md`).
 
 Imports run one way: `server` → `tools` → core modules, `hyper_engine` → `workbook_io` → `state`,
 `workbook_io` → `twb_writer`, `csv_workbook` → `twb_writer` and `formula_text`,
@@ -220,6 +223,9 @@ and `xml_helpers`, `field_reading` → `formula_fields`, `field_refs`, `xml_orde
 `field_refs`, `xml_helpers`, `xml_order`, `reply_stop` and `formula_text`, `field_refs` →
 `xml_helpers` and `formula_text`,
 `xml_helpers` → `formula_text`.
+`checks` sits in the lowest layer beside `formula_text`: it imports nothing else from the
+package, so it shares no code with the modules that change workbooks; its modules import each
+other freely.
 Tool modules don't import `server` or each other. No core module imports `server` or `tools`.
 import-linter enforces these rules (`.importlinter`).
 

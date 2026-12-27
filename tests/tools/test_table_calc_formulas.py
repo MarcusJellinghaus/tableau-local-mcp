@@ -9,8 +9,9 @@ import pytest
 from llm_test_setups import SAMPLE
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from workbook_check import check_workbook
 
+from tableau_local_mcp.checks.package import package_changes
+from tableau_local_mcp.checks.run import check_file
 from tableau_local_mcp.tools import calc_fields as cf
 from tableau_local_mcp.tools import field_organization as fo
 from tableau_local_mcp.tools import workbook
@@ -85,7 +86,8 @@ def _save_and_check(path: Path) -> None:
         )
     )
     assert reply.startswith("Workbook saved"), reply
-    assert check_workbook(path, SAMPLE) == []
+    assert check_file(path) == []
+    assert package_changes(path, SAMPLE) == []
 
 
 def test_unknown_field_is_refused(sample: Callable[..., Path], run_tool: Run) -> None:

@@ -8,8 +8,9 @@ from typing import Any
 import pytest
 from llm_test_setups import SAMPLE
 from lxml import etree
-from workbook_check import check_workbook
 
+from tableau_local_mcp.checks.package import package_changes
+from tableau_local_mcp.checks.run import check_file
 from tableau_local_mcp.tools import calc_fields as cf
 from tableau_local_mcp.tools import workbook
 from tableau_local_mcp.workbook_io import _parse_workbook
@@ -221,4 +222,5 @@ def test_sheet_copy_is_valid_after_save(
         )
     )
     assert reply.startswith("Workbook saved"), reply
-    assert check_workbook(path, SAMPLE) == []
+    assert check_file(path) == []
+    assert package_changes(path, SAMPLE) == []

@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 from llm_test_setups import SAMPLE, _edit
 from lxml import etree
-from workbook_check import read_twb
 
+from tableau_local_mcp.checks.read import read_twb
 from tableau_local_mcp.field_reading import (
     _all_fields,
     _instance_columns,

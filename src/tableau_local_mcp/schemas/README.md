@@ -1,6 +1,6 @@
 # Tableau workbook schemas
 
-Official XSD files for the `.twb` format. The tests use them to check the XML that the tools write. They are part of the package so that a validation tool can use them later.
+Official XSD files for the `.twb` format. The workbook checker in `checks/` validates against them, and the tests use them to check the XML that the tools write. They are part of the package for the checker.
 
 ## Source
 

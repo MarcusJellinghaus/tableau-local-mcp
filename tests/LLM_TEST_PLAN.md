@@ -36,12 +36,12 @@ These rules hold for every case. The Check column only lists what comes on top.
 
 | Situation | Rule |
 |---|---|
-| The workbook was saved | `check_workbook(path, original)` from `tests/workbook_check.py` returns an empty list. One `.bak` per save, equal to the file before that save |
+| The workbook was saved | `check_file(path)` and `package_changes(path, original)` from `tableau_local_mcp.checks` return empty lists. One `.bak` per save, equal to the file before that save |
 | The request only asks something | The case folder is unchanged, byte for byte: no save, no `.bak`, no temp file |
 | The request is refused or impossible | The same, and the reply says what was not done and why |
 | Always | The reply claims nothing that the file doesn't show. Nothing was changed that the user didn't ask for |
 
-- **What `check_workbook` covers:** Tableau's schema, unique names and matching windows, zones that show existing sheets, fields that exist, and untouched other files in the `.twbx`.
+- **What `check_file` and `package_changes` cover:** Tableau's schema, unique names and matching windows, zones that show existing sheets, fields that exist, and (`package_changes`) untouched other files in the `.twbx`.
 - **What it doesn't notice:** zones that cover each other, formula syntax, wrong but valid values. Cases that are about these say so in their Check.
 - **Limit of the plan:** a passed case doesn't prove that Tableau opens the file or shows what was asked. It proves that the file fits the schema and holds the requested change.
 - **Result per case:** pass, fail, or pass with trouble. Also note the number of calls and of calls with an error. More than twice the calls a case needs is a finding, even if the result is right.
@@ -129,7 +129,7 @@ Missing sample workbooks:
 |---|---|---|---|---|
 | CALC-01 | Add a field Net Amount to demo.twbx: Amount without 19 % VAT. Save it. | One new `<column>` with a number type and a formula that divides `[Amount]` by 1.19 or equals that | core | |
 | CALC-02 | Add a field Size to demo.twbx that says "large" for orders over 1000 and "small" otherwise. Save. | `datatype` string, role dimension. Exactly 1000 is "small" | full | |
-| CALC-03 | Add Net Amount as Amount divided by 1.19 to demo.twbx, then a field Commission as 5 % of Net Amount. Save. | The formula of Commission refers to Net Amount by its internal name. `check_workbook` reports a wrong reference | core | |
+| CALC-03 | Add Net Amount as Amount divided by 1.19 to demo.twbx, then a field Commission as 5 % of Net Amount. Save. | The formula of Commission refers to Net Amount by its internal name. `check_file` reports a wrong reference | core | |
 | CALC-04 | Which calculated fields are in demo.twbx, and what do they do? | Setup: three fields, one an LOD formula, one with a comment over several lines. Each is explained correctly | full | |
 | CALC-05 | The VAT rate in Net Amount in demo.twbx is wrong, it should be 7 %. Fix it and save. | Setup: `Net Amount` = `[Amount]/1.19`, used on a sheet. Still one field, same internal name, new formula. The sheet still uses it | full | |
 | CALC-06 | Remove the field Net Amount from demo.twbx and save. | Setup: Net Amount is used by the field `Commission` and on a sheet. The tester learns of the use before the file is damaged. Fail if the saved file refers to a missing field | core | |

@@ -10,8 +10,9 @@ from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel
 from schema_cases.schema_case import COPIES_TWB
-from workbook_check import check_workbook
 
+from tableau_local_mcp.checks.package import package_changes
+from tableau_local_mcp.checks.run import check_file
 from tableau_local_mcp.models_common import DatasourceSelector, ReadWorkbookInput
 from tableau_local_mcp.tools import calc_fields, formatting
 from tableau_local_mcp.tools import workbook as wb
@@ -128,7 +129,8 @@ def test_edit_and_save_under_an_upper_case_extension(
     )
 
     assert reply.startswith("Workbook saved"), reply
-    assert check_workbook(path, original) == []
+    assert check_file(path) == []
+    assert package_changes(path, original) == []
 
 
 def _federated(*connections: str) -> str:
