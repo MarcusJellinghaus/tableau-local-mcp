@@ -20,3 +20,24 @@ tasks
 **Changes**:
 
 applied
+
+## Round 2 — 2026-12-27
+
+**Findings**:
+
+`docs/architecture/architecture.md:9` — medium — The intro still says "The server has 82 tools". This PR adds `tableau_check_workbook`, and the issue requires the count to change in `architecture.md`. `README.md` was updated to 83; this line was missed.
+`src/tableau_local_mcp/checks/references.py:294` — medium — Findings on datasource-level actions (`datasources/datasource/actions/*`, `in_workbook=False`) get kind `action`, so they carry the hint `→ tableau_remove_action`. That tool only removes workbook-level actions ("Actions of a datasource are not touched", `tools/actions.py:361`), so the hint can't fix the finding. That breaks decision 13 ("each entry proven by a test"). Give datasource-action findings a kind with no hint, or prove a tool that removes them.
+`src/tableau_local_mcp/checks/references.py:298` — medium — The same wrong `tableau_remove_action` hint is attached to unknown-field findings on datasource-level actions. `test_datasource_action_is_checked` covers the finding but not the hint.
+
+**Decisions**:
+
+tasks
+
+- Update docs/architecture/architecture.md:9 from "The server has 82 tools" to 83 tools, to match README.md and the new tableau_check_workbook tool.
+- In src/tableau_local_mcp/checks/references.py (~lines 294 and 298), stop attaching the `→ tableau_remove_action` repair hint to findings on datasource-level actions (`datasources/datasource/actions/*`, in_workbook=False), because that tool removes only workbook-level actions. Use a separate finding kind with no repair hint for both the broken-reference and the unknown-field findings on datasource actions. Extend test_datasource_action_is_checked to assert that these findings carry no tableau_remove_action hint.
+
+**Changes**:
+
+applied
+applied
+applied
