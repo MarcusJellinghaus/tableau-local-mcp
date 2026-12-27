@@ -20,8 +20,10 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   every tool without structured output, so a reply is sent once, as text; its `list_tools` sends
   the compact tool list (see "Tool list sent to clients"). `add_tool` also wraps every tool with
   `wrap_tool` (`mcp-coder-utils`): a `ToolFailure` becomes FastMCP's `ToolError`, so the client
-  gets `isError: true`, and each call gets one log line. `app.py` is the only module that imports
-  `ToolError`.
+  gets `isError: true`, and each call gets one log line. It passes `limit_text` (`bound_text`:
+  1,000 lines, 24,000 characters, 4,000 per line, ending a cut reply with a hint chosen by
+  `readOnlyHint`) and `max_error_chars=4_000`; unexpected exceptions and argument validation
+  errors are not limited. `app.py` is the only module that imports `ToolError`.
 - `state.py`: the server context (`context`): project folder, whether SQL queries are enabled
   (`allow_sql_queries`), and caches; cleared in place, never rebound
 - `workbook_io.py`: check paths against the project folder; locate, parse and cache workbooks
@@ -288,4 +290,6 @@ the free text of the docstring.
   JSON line at ERROR). Hyper's own `hyperd.log` in its temp folder is outside this rule.
 - The wrapper logs one line per tool call: name, duration, outcome and exception type name; never
   parameters or the message. Argument validation errors get no line.
+- The reply limit of `add_tool` is a safety net behind the stopping point of `reply_stop.py`;
+  its limits stay above `STOP_CHARS` and `STOP_LINES`.
 - Nothing is printed or logged to stdout: it carries the MCP protocol.

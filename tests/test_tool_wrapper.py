@@ -1,13 +1,15 @@
-"""The wrapper applied at registration: `isError`, one log line per call, unchanged tool list.
+"""The wrapper applied at registration: `isError`, one log line per call, limits, tool list.
 
 Every tool registered on `TableauFastMCP` goes through `wrap_tool`, so a `ToolFailure`
-reaches the client as `isError: true`, and each call logs one line without parameters or
-messages.
+reaches the client as `isError: true`, each call logs one line without parameters or
+messages, a long reply is cut and ends with a hint, and a long error message is cut.
 """
 
 import asyncio
 import inspect
 import logging
+from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -15,10 +17,11 @@ from mcp.server.fastmcp import FastMCP
 from mcp.shared.memory import create_connected_server_and_client_session
 from mcp.types import CallToolResult, TextContent
 from mcp_coder_utils.tool_wrapper import ToolFailure
+from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp import app, server  # noqa: F401
-from tableau_local_mcp.app import TableauFastMCP
-from tableau_local_mcp.tools import hyper
+from tableau_local_mcp.app import _CHANGE_HINT, _READ_HINT, TableauFastMCP
+from tableau_local_mcp.tools import calc_fields, hyper
 
 WRAPPER_LOGGER = "mcp_coder_utils.tool_wrapper"
 ARGUMENT = "argument-marker"
@@ -36,12 +39,17 @@ async def _crashes(marker: str) -> str:
     raise RuntimeError("crash-message")
 
 
+async def _fails_long(marker: str) -> str:
+    raise ToolFailure("x" * 10_000)
+
+
 def _test_server() -> TableauFastMCP:
-    """Return a fresh server with the tools `ok`, `fails` and `crashes`."""
+    """Return a fresh server with the tools `ok`, `fails`, `crashes` and `fails_long`."""
     test_mcp = TableauFastMCP("test")
     test_mcp.add_tool(_ok, name="ok")
     test_mcp.add_tool(_fails, name="fails")
     test_mcp.add_tool(_crashes, name="crashes")
+    test_mcp.add_tool(_fails_long, name="fails_long")
     return test_mcp
 
 
@@ -132,3 +140,90 @@ def test_tool_list_unchanged_by_wrapper() -> None:
     assert [tool.model_dump() for tool in wrapped_list] == [
         tool.model_dump() for tool in plain_list
     ]
+
+
+def test_long_tool_failure_is_cut() -> None:
+    result = _call(_test_server(), "fails_long", {"marker": ARGUMENT})
+    assert result.isError
+    prefix = "Error executing tool fails_long: "
+    text = _text(result)
+    assert text.startswith(prefix)
+    message = text[len(prefix) :]
+    assert len(message) == 4_000
+    assert message.endswith(" [message truncated: 10000 chars]")
+
+
+def _long_formula_workbook(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> Path:
+    """Write BASE_TWB with a 1,200-line formula for Profit Ratio, in the cache."""
+    path = write_twb(BASE_TWB)
+    formula = (
+        "\n".join(f"// line {i} " + "x" * 30 for i in range(1_200)) + "\nSUM([Amount])"
+    )
+    run_tool(
+        calc_fields.tableau_modify_calculated_field,
+        calc_fields.ModifyCalculatedFieldInput,
+        filepath=str(path),
+        field_name="Profit Ratio",
+        new_formula=formula,
+    )
+    return path
+
+
+def test_reading_tool_reply_is_cut_with_read_hint(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    path = _long_formula_workbook(write_twb, run_tool)
+    result = _call(
+        app.mcp,
+        "tableau_list_calculated_fields",
+        {"params": {"filepath": str(path), "name": "Profit Ratio"}},
+    )
+    assert not result.isError
+    text = _text(result)
+    assert len(text) <= 24_000
+    assert "chars omitted" in text
+    assert text.splitlines()[-1] == _READ_HINT
+
+
+def test_changing_tool_reply_is_cut_with_change_hint(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    path = _long_formula_workbook(write_twb, run_tool)
+    result = _call(
+        app.mcp,
+        "tableau_modify_calculated_field",
+        {
+            "params": {
+                "filepath": str(path),
+                "field_name": "Profit Ratio",
+                "new_formula": "SUM([Amount])",
+            }
+        },
+    )
+    assert not result.isError
+    text = _text(result)
+    assert len(text) <= 24_000
+    assert text.splitlines()[-1] == _CHANGE_HINT
+
+
+def test_query_hyper_reply_is_cut_by_lines(credit_limit_hyper: Path) -> None:
+    hyper.enable_query_tool()
+    result = _call(
+        app.mcp,
+        "tableau_query_hyper",
+        {
+            "params": {
+                "filepath": str(credit_limit_hyper),
+                "sql": "SELECT generate_series(1, 5000) AS n",
+                "limit": 5000,
+            }
+        },
+    )
+    assert not result.isError
+    lines = _text(result).splitlines()
+    assert len(lines) <= 1_000
+    assert any("lines /" in line for line in lines)
+    assert lines[-1] == _READ_HINT
+    assert lines[-2].startswith("5000 rows")
