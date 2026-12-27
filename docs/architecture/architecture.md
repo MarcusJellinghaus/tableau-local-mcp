@@ -6,7 +6,7 @@ An MCP server (stdio). Design and improve Tableau dashboards in local workbook f
 person does in Tableau. Look at data only as far as the design needs it. What belongs in it:
 [Scope](../scope.md).
 
-The server has 83 tools, plus `tableau_query_hyper` with `--allow-sql-queries`. All of them live in
+The server has 80 tools, plus `tableau_query_hyper` with `--allow-sql-queries`. All of them live in
 `src/tableau_local_mcp/tools/<topic>.py`, one module per topic, each with its input models and the
 helpers only it uses. `src/tableau_local_mcp/server.py` holds the registration import and `main()`,
 which also registers `tableau_query_hyper` when the flag is set.
@@ -93,9 +93,12 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 - `describe/`: the readers of what a workbook shows and how it is built, as data the reading
   tools and the command `tableau-local-mcp describe <file>` both format. `describe/sheets.py`
   reads a worksheet's filters (`_read_filter` into `_FilterValues`, `_sheet_filters`) and its
-  tooltip (`_read_tooltip` into `_Tooltip`). Its modules import each other freely; it sits
-  between `tools` and the core modules and imports neither `app`, `extract_values` nor
-  `hyper_engine`, so the command starts without the MCP app and never loads the Hyper API
+  tooltip (`_read_tooltip` into `_Tooltip`). `describe/datasources.py` reads fields,
+  calculated fields, parameters, sets and custom SQL into dataclasses, and names connections
+  (`_connection_text`) and datasources (`_datasource_names`). Its modules import each other
+  freely; it sits between `tools` and the core modules and imports neither `app`,
+  `extract_values` nor `hyper_engine`, so the command starts without the MCP app and never
+  loads the Hyper API
 - `field_refs.py`: field references given as tool input: `_split_field_input` (the whole text
   as a field of the sheet's datasource first, else the first name of a chain as a datasource;
   an unknown one raises), `_resolve_any_field` (lookup in the datasource the input names, for
@@ -207,9 +210,9 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 - `replies.py`: the reply of a changing tool: `_reply` (head sentence and notes on one line),
   `_also`, `_count`, `_mark_note` (a mark class written under another name than the given
   mark type)
-- `filter_groups.py`: the other worksheets that share a removed filter through its
-  `filter-group` number, as the reply note of the filter tools (`_sharing_note`); imports
-  nothing from the package
+- `filter_groups.py`: the other worksheets that share a filter through its `filter-group`
+  number: `_shared_sheets` (for the worksheet details of `tableau_describe_workbook`) and the
+  reply note of the filter tools (`_sharing_note`); imports nothing from the package
 - `reply_stop.py`: the stopping point of the reading tools, imports nothing from the package:
   `_fit` (complete entries until the next would pass the limit, then `N of M shown, filter by
   <param>`; the first entry is always whole), `_fit_groups` (the same for grouped name lists,

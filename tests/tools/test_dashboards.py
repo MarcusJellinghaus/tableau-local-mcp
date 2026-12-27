@@ -14,15 +14,17 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
-    ListDashboardsInput,
     ModifyDashboardInput,
     RemoveDashboardInput,
     RenameDashboardInput,
     tableau_create_dashboard,
-    tableau_list_dashboards,
     tableau_modify_dashboard,
     tableau_remove_dashboard,
     tableau_rename_dashboard,
+)
+from tableau_local_mcp.tools.describe_workbook import (
+    DescribeWorkbookInput,
+    tableau_describe_workbook,
 )
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
@@ -335,13 +337,13 @@ def test_create_on_18_1_sample_writes_no_tab_order_attribute(
     assert etree.tostring(after) == before
 
 
-def test_list_dashboards_ignores_devicelayout_zones(
+def test_describe_workbook_ignores_devicelayout_zones(
     dashboard_workbook: Path, run_tool: Callable[..., str]
 ) -> None:
     def _list() -> str:
         return run_tool(
-            tableau_list_dashboards,
-            ListDashboardsInput,
+            tableau_describe_workbook,
+            DescribeWorkbookInput,
             filepath=str(dashboard_workbook),
         )
 

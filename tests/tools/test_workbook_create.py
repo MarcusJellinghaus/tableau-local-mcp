@@ -11,8 +11,8 @@ import pytest
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp.checks.run import check_file
-from tableau_local_mcp.models_common import DatasourceSelector, ReadWorkbookInput
-from tableau_local_mcp.tools import workbook, workbook_create
+from tableau_local_mcp.models_common import DatasourceSelector
+from tableau_local_mcp.tools import describe_workbook, workbook, workbook_create
 from tableau_local_mcp.tools.calc_fields import (
     AddCalculatedFieldInput,
     tableau_add_calculated_field,
@@ -98,16 +98,20 @@ def test_end_to_end(tmp_path: Path, run_tool: Callable[..., str]) -> None:
     assert saved.startswith("Workbook saved"), saved
 
     assert check_file(path) == []
-    structure = run_tool(
-        workbook.tableau_read_workbook_structure,
-        ReadWorkbookInput,
+    overview = run_tool(
+        describe_workbook.tableau_describe_workbook,
+        describe_workbook.DescribeWorkbookInput,
         filepath=str(path),
     )
     fields = run_tool(
         workbook.tableau_list_fields, DatasourceSelector, filepath=str(path)
     )
-    assert "Worksheets (2):\nSheet 1\nAmount by Region" in structure, structure
-    assert "Dashboards (1):\nOverview" in structure, structure
+    groups = overview.split("\n\n")
+    assert groups[1].startswith("Dashboard Overview, "), overview
+    assert [line.split(":")[0] for line in groups[2].splitlines()] == [
+        "Sheet 1",
+        "Amount by Region",
+    ], overview
     assert "calculated measures, real (1): Double" in fields, fields
 
 

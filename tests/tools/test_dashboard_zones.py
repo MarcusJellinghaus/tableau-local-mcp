@@ -8,10 +8,6 @@ from typing import Any
 import pytest
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
-from tableau_local_mcp.tools.analysis_visuals import (
-    AnalyzeVisualsInput,
-    tableau_analyze_visuals,
-)
 from tableau_local_mcp.tools.dashboard_layout import (
     SetDashboardLayoutInput,
     tableau_set_dashboard_layout,
@@ -22,11 +18,13 @@ from tableau_local_mcp.tools.dashboard_tree import (
 )
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
-    ListDashboardsInput,
     ModifyDashboardInput,
     tableau_create_dashboard,
-    tableau_list_dashboards,
     tableau_modify_dashboard,
+)
+from tableau_local_mcp.tools.describe_workbook import (
+    DescribeWorkbookInput,
+    tableau_describe_workbook,
 )
 
 _DS = "federated.region_data"
@@ -66,12 +64,12 @@ _TWB = f"""<?xml version='1.0' encoding='utf-8'?>
 """
 
 
-def test_list_dashboards_counts_visual_zones_not_old_filter_zones(
+def test_overview_counts_visual_zones_not_old_filter_zones_as_sheets(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
-    path = write_twb(_TWB)
-    reply = run_tool(tableau_list_dashboards, ListDashboardsInput, filepath=str(path))
-    assert reply == "1 dashboards\nD 1200×900, 3 zones, 1 sheets", reply
+    reply = _describe(run_tool, write_twb(_TWB))
+
+    assert reply.split("\n\n")[1] == "Dashboard D, 1200×900: Sheet 1; filter Region"
 
 
 _ZONES_TWB = f"""<?xml version='1.0' encoding='utf-8'?>
@@ -201,29 +199,31 @@ def zones_workbook(write_twb: Callable[[str], Path]) -> Path:
     return write_twb(_ZONES_TWB)
 
 
-def _analyze(run_tool: Callable[..., str], path: Path, **names: str) -> str:
-    """Run tableau_analyze_visuals on path with the names given.
+def _describe(run_tool: Callable[..., str], path: Path, name: str | None = None) -> str:
+    """Run tableau_describe_workbook on path, with the name given.
 
     Returns:
         The tool's reply.
     """
     return run_tool(
-        tableau_analyze_visuals, AnalyzeVisualsInput, filepath=str(path), **names
+        tableau_describe_workbook, DescribeWorkbookInput, filepath=str(path), name=name
     )
 
 
-def test_dashboard_name_shows_only_its_zone_block(
+def test_dashboard_name_shows_only_its_zone_block_and_actions(
     zones_workbook: Path, run_tool: Callable[..., str]
 ) -> None:
-    reply = _analyze(run_tool, zones_workbook, dashboard_name="D")
+    reply = _describe(run_tool, zones_workbook, "D")
 
-    assert reply == _D_BLOCK, reply
+    assert reply == (
+        f"{_D_BLOCK}\nactions:\n  click on Sheet 1 filters Sheet 1, Sheet 2"
+    ), reply
 
 
 def test_zone_id_of_the_reply_works_in_set_dashboard_layout(
     zones_workbook: Path, run_tool: Callable[..., str]
 ) -> None:
-    reply = _analyze(run_tool, zones_workbook, dashboard_name="D")
+    reply = _describe(run_tool, zones_workbook, "D")
     line = next(
         ln for ln in reply.splitlines() if ln.strip().endswith("0,6000 80000×80000")
     )
@@ -239,14 +239,14 @@ def test_zone_id_of_the_reply_works_in_set_dashboard_layout(
     )
 
     assert moved == f"Changed zone {zone_id} on 'D'.", moved
-    reply = _analyze(run_tool, zones_workbook, dashboard_name="D")
+    reply = _describe(run_tool, zones_workbook, "D")
     assert f"\n  {zone_id} worksheet Sheet 1 1000,6000 80000×80000\n" in reply, reply
 
 
 def test_worksheet_name_shows_only_that_worksheet(
     zones_workbook: Path, run_tool: Callable[..., str]
 ) -> None:
-    reply = _analyze(run_tool, zones_workbook, worksheet_name="Sheet 2")
+    reply = _describe(run_tool, zones_workbook, "Sheet 2")
 
     assert reply.startswith("Sheet 2 (datasource Orders)\n"), reply
     assert "Sheet 1" not in reply
@@ -254,25 +254,12 @@ def test_worksheet_name_shows_only_that_worksheet(
     assert "actions" not in reply
 
 
-def test_both_names_show_both_without_actions(
+def test_no_name_shows_overview_lines_with_their_actions(
     zones_workbook: Path, run_tool: Callable[..., str]
 ) -> None:
-    reply = _analyze(
-        run_tool, zones_workbook, worksheet_name="Sheet 2", dashboard_name="D"
-    )
+    reply = _describe(run_tool, zones_workbook)
 
-    details, zones = reply.split("\n\n")
-    assert details.startswith("Sheet 2 (datasource Orders)\n"), reply
-    assert zones == _D_BLOCK
-    assert "actions" not in reply
-
-
-def test_no_name_shows_overview_lines_and_actions(
-    zones_workbook: Path, run_tool: Callable[..., str]
-) -> None:
-    reply = _analyze(run_tool, zones_workbook)
-
-    sheets, dashboards, actions = reply.split("\n\n")
+    _, dashboards, sheets, counts = reply.split("\n\n")
     assert [line.split(":", 1)[0] for line in sheets.splitlines()] == [
         "Sheet 1",
         "Sheet 2",
@@ -280,15 +267,16 @@ def test_no_name_shows_overview_lines_and_actions(
     assert "Story Sheet" not in reply
     assert "Story Dash" not in reply
     assert dashboards.splitlines() == [
-        "D 1200×900, 10 zones, 2 sheets",
-        "Auto automatic, 1 zones, 1 sheets",
-        "Range 500-1000 × any, 0 zones, 0 sheets",
-        "Story 1 (story) 1016×964, 1 zones, 0 sheets",
-        " Spaced  automatic, 0 zones, 0 sheets",
-        "Sales automatic, 0 zones, 0 sheets",
-        "sales automatic, 0 zones, 0 sheets",
-    ]
-    assert actions == "1 actions: see tableau_list_actions"
+        'Dashboard D "My heading", 1200×900: Sheet 1, Sheet 2; filter Region;'
+        " click on Sheet 1 filters Sheet 1, Sheet 2",
+        "Dashboard Auto, automatic: Sheet 2",
+        "Dashboard Range, 500-1000 × any",
+        "Story Story 1, 1016×964: Sheet 1",
+        "Dashboard  Spaced , automatic",
+        "Dashboard Sales, automatic",
+        "Dashboard sales, automatic",
+    ], reply
+    assert counts == "1 field; 1 parameter"
 
 
 def test_no_name_without_dashboards_lists_only_the_sheet(
@@ -297,15 +285,18 @@ def test_no_name_without_dashboards_lists_only_the_sheet(
     no_dashboards = re.sub(r"\s*<dashboards>.*</dashboards>", "", _TWB, flags=re.S)
     path = write_twb(no_dashboards)
 
-    reply = _analyze(run_tool, path)
+    reply = _describe(run_tool, path)
 
-    assert reply.splitlines() == ["Sheet 1: none:Region:nk; automatic"], reply
+    assert reply.split("\n\n")[1:] == [
+        "Sheet 1: none:Region:nk; automatic",
+        "1 field",
+    ], reply
 
 
 def test_story_name_shows_its_own_zone_block(
     zones_workbook: Path, run_tool: Callable[..., str]
 ) -> None:
-    block = _analyze(run_tool, zones_workbook, dashboard_name="Story 1")
+    block = _describe(run_tool, zones_workbook, "Story 1")
 
     assert block.startswith("Story 1 (story) "), block
     assert block.splitlines()[1:] == ["1 flipboard 0,0 100000×100000"]
@@ -327,32 +318,22 @@ def test_dashboard_name_matching(
     called: str,
     headers: list[str],
 ) -> None:
-    reply = _analyze(run_tool, zones_workbook, dashboard_name=called)
+    reply = _describe(run_tool, zones_workbook, called)
 
     shown = [ln for ln in reply.splitlines() if "zones id kind name" in ln]
     assert [ln.split(",", 1)[0] for ln in shown] == headers, reply
 
 
-@pytest.mark.parametrize(
-    ("field", "message"),
-    [
-        (
-            "worksheet_name",
-            "Worksheet 'Nope' not found. Available: Sheet 1, Sheet 2",
-        ),
-        (
-            "dashboard_name",
-            "Dashboard 'Nope' not found. Available: D, Auto, Range, Story 1,",
-        ),
-    ],
-)
 def test_unknown_name_lists_the_available_ones(
-    zones_workbook: Path, run_tool: Callable[..., str], field: str, message: str
+    zones_workbook: Path, run_tool: Callable[..., str]
 ) -> None:
     with pytest.raises(ToolFailure) as info:
-        _analyze(run_tool, zones_workbook, **{field: "Nope"})
+        _describe(run_tool, zones_workbook, "Nope")
 
-    assert str(info.value).startswith(message)
+    assert str(info.value).startswith(
+        "'Nope' is no worksheet, dashboard or story. Worksheets: Sheet 1, Sheet 2;"
+        " dashboards: D, Auto, Range, Story 1, "
+    ), info.value
 
 
 def _create(run_tool: Callable[..., str], path: Path, **fields: Any) -> str:

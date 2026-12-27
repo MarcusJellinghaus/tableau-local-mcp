@@ -1,20 +1,15 @@
-"""tableau_analyze_visuals: what it reports about worksheet sorts and dashboard zones."""
+"""tableau_describe_workbook with a worksheet's name: sorts, colours, axes, totals, measures."""
 
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-from mcp_coder_utils.tool_wrapper import ToolFailure
 from schema_cases.schema_case import BASE_TWB
 
-from tableau_local_mcp.tools.analysis_visuals import (
-    AnalyzeVisualsInput,
-    tableau_analyze_visuals,
-)
 from tableau_local_mcp.tools.annotations import AddTotalsInput, tableau_add_totals
-from tableau_local_mcp.tools.dashboard_layout import (
-    AddDashboardObjectInput,
-    tableau_add_dashboard_object,
+from tableau_local_mcp.tools.describe_workbook import (
+    DescribeWorkbookInput,
+    tableau_describe_workbook,
 )
 from tableau_local_mcp.tools.encodings import (
     AddEncodingInput,
@@ -27,12 +22,18 @@ from tableau_local_mcp.tools.worksheets_combo import (
     tableau_create_combo_chart,
 )
 
-IMAGE_URL = "https://example.com/logo.png"
-WEB_URL = "https://example.com/page"
+_DS = "federated.a"
+_REGION = f"[{_DS}].[none:Region:nk]"
 
-_DS = "federated.region_data"
 
-_TWB = f"""<?xml version='1.0' encoding='utf-8'?>
+def _lines(run_tool: Callable[..., str], path: Path, name: str) -> list[str]:
+    reply = run_tool(
+        tableau_describe_workbook, DescribeWorkbookInput, filepath=str(path), name=name
+    )
+    return reply.split("\n")
+
+
+_SORTS_TWB = f"""<?xml version='1.0' encoding='utf-8'?>
 <workbook version='18.1'>
   <datasources>
     <datasource caption='Orders' name='{_DS}'>
@@ -63,42 +64,12 @@ _TWB = f"""<?xml version='1.0' encoding='utf-8'?>
 def test_lists_computed_and_natural_sorts(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
-    path = write_twb(_TWB)
-    reply = run_tool(
-        tableau_analyze_visuals,
-        AnalyzeVisualsInput,
-        filepath=str(path),
-        worksheet_name="Sheet 1",
-    )
+    lines = _lines(run_tool, write_twb(_SORTS_TWB), "Sheet 1")
 
     assert (
         "sorts: none:Region:nk descending by sum:Sales:qk, none:Category:nk ascending"
-        in reply.splitlines()
-    ), reply
-
-
-def test_image_and_web_zones_show_their_urls(
-    dashboard_workbook: Path, run_tool: Callable[..., str]
-) -> None:
-    for object_type, url in (("image", IMAGE_URL), ("web", WEB_URL)):
-        run_tool(
-            tableau_add_dashboard_object,
-            AddDashboardObjectInput,
-            filepath=str(dashboard_workbook),
-            dashboard_name="D",
-            object_type=object_type,
-            url=url,
-        )
-
-    reply = run_tool(
-        tableau_analyze_visuals,
-        AnalyzeVisualsInput,
-        filepath=str(dashboard_workbook),
-        dashboard_name="D",
-    )
-
-    assert f" image {IMAGE_URL} " in reply, reply
-    assert f" web {WEB_URL} " in reply, reply
+        in lines
+    ), lines
 
 
 @pytest.mark.parametrize(
@@ -147,14 +118,7 @@ def test_reports_palette_of_set_color_palette(
         custom_colors=colors,
     )
 
-    reply = run_tool(
-        tableau_analyze_visuals,
-        AnalyzeVisualsInput,
-        filepath=str(path),
-        worksheet_name=sheet,
-    )
-
-    assert reported in reply.splitlines(), reply
+    assert reported in _lines(run_tool, path, sheet)
 
 
 def test_combo_chart_is_a_dual_axis(
@@ -171,16 +135,11 @@ def test_combo_chart_is_a_dual_axis(
         measure_2="Profit Ratio",
     )
 
-    reply = run_tool(
-        tableau_analyze_visuals,
-        AnalyzeVisualsInput,
-        filepath=str(path),
-        worksheet_name="Combo",
-    )
+    lines = _lines(run_tool, path, "Combo")
 
-    marks = next(line for line in reply.splitlines() if line.startswith("marks: "))
-    assert marks.endswith(", dual axis"), reply
-    assert "multiple panes" not in reply
+    marks = next(line for line in lines if line.startswith("marks: "))
+    assert marks.endswith(", dual axis"), lines
+    assert not any("multiple panes" in line for line in lines)
 
 
 def test_reports_both_grand_totals(
@@ -196,14 +155,9 @@ def test_reports_both_grand_totals(
         col_totals=True,
     )
 
-    reply = run_tool(
-        tableau_analyze_visuals,
-        AnalyzeVisualsInput,
-        filepath=str(path),
-        worksheet_name="Sheet 1",
-    )
+    lines = _lines(run_tool, path, "Sheet 1")
 
-    assert "totals: Grand Total (Row), Grand Total (Column)" in reply.splitlines()
+    assert "totals: Grand Total (Row), Grand Total (Column)" in lines
 
 
 def test_two_panes_without_fold_are_separate_axes(
@@ -213,31 +167,15 @@ def test_two_panes_without_fold_are_separate_axes(
         "<panes><pane><mark class='Bar' /></pane>"
         "<pane id='1'><mark class='Line' /></pane></panes>"
     )
-    path = write_twb(_TWB.replace("<rows>", two_panes + "<rows>", 1))
+    path = write_twb(_SORTS_TWB.replace("<rows>", two_panes + "<rows>", 1))
 
-    reply = run_tool(
-        tableau_analyze_visuals,
-        AnalyzeVisualsInput,
-        filepath=str(path),
-        worksheet_name="Sheet 1",
-    )
+    lines = _lines(run_tool, path, "Sheet 1")
 
-    assert "marks: Bar/Line, multiple panes" in reply.splitlines(), reply
-    assert "dual axis" not in reply
-
-
-def _analyze(run_tool: Callable[..., str], path: Path, sheet: str) -> list[str]:
-    reply = run_tool(
-        tableau_analyze_visuals,
-        AnalyzeVisualsInput,
-        filepath=str(path),
-        worksheet_name=sheet,
-    )
-    return reply.split("\n")
+    assert "marks: Bar/Line, multiple panes" in lines, lines
+    assert not any("dual axis" in line for line in lines)
 
 
 _MV = f"[{_DS}].[Multiple Values]"
-_REGION = f"[{_DS}].[none:Region:nk]"
 
 
 def _mv_twb(rows: str, cols: str, panes: str = "", view: str = "") -> str:
@@ -280,7 +218,7 @@ _MV_TEXT = f"<panes><pane><encodings><text column='{_MV}' /></encodings></pane><
 def test_sample_lists_the_measures_behind_multiple_values(
     sample: Callable[..., Path], run_tool: Callable[..., str]
 ) -> None:
-    lines = _analyze(run_tool, sample(), "Sheet 1")
+    lines = _lines(run_tool, sample(), "Sheet 1")
 
     shown = [line for line in lines if "Measure Values" in line]
     assert shown, lines
@@ -297,7 +235,7 @@ def test_measure_names_filter_limits_the_listed_measures(
     )
     path = write_twb(_mv_twb(_REGION, "", panes=_MV_TEXT, view=measure_filter))
 
-    lines = _analyze(run_tool, path, "MV")
+    lines = _lines(run_tool, path, "MV")
 
     assert "label: Measure Values (SUM(Sales))" in lines, lines
 
@@ -329,7 +267,7 @@ def test_shelf_with_multiple_values_lists_the_measures(
     listed: str,
     plain: str,
 ) -> None:
-    lines = _analyze(run_tool, write_twb(_mv_twb(rows, cols)), "MV")
+    lines = _lines(run_tool, write_twb(_mv_twb(rows, cols)), "MV")
 
     assert listed in lines, lines
     assert plain in lines, lines
@@ -356,7 +294,7 @@ def test_aggregated_calc_is_listed_by_its_caption(
         )
     )
 
-    lines = _analyze(run_tool, write_twb(twb), "MV")
+    lines = _lines(run_tool, write_twb(twb), "MV")
 
     assert "label: Measure Values (SUM(Sales), SUM(Profit), Margin)" in lines, lines
 
@@ -364,37 +302,8 @@ def test_aggregated_calc_is_listed_by_its_caption(
 def test_sheet_without_measure_values_lists_no_measures(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
-    lines = _analyze(run_tool, write_twb(_TWB), "Sheet 1")
+    lines = _lines(run_tool, write_twb(_SORTS_TWB), "Sheet 1")
 
     assert "rows: none:Region:nk" in lines, lines
     assert "columns: sum:Sales:qk" in lines, lines
     assert not any("SUM(" in line for line in lines), lines
-
-
-@pytest.mark.parametrize(
-    ("kwargs", "message"),
-    [
-        pytest.param(
-            {"worksheet_name": "Nope"},
-            "Worksheet 'Nope' not found. Available: Sheet 1",
-            id="worksheet",
-        ),
-        pytest.param(
-            {"dashboard_name": "Nope"},
-            "Dashboard 'Nope' not found. Available: ",
-            id="dashboard",
-        ),
-    ],
-)
-def test_unknown_sheet_fails_and_names_the_available_ones(
-    write_twb: Callable[[str], Path],
-    run_tool: Callable[..., str],
-    kwargs: dict[str, str],
-    message: str,
-) -> None:
-    path = write_twb(_TWB)
-    with pytest.raises(ToolFailure) as caught:
-        run_tool(
-            tableau_analyze_visuals, AnalyzeVisualsInput, filepath=str(path), **kwargs
-        )
-    assert str(caught.value) == message

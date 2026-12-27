@@ -51,7 +51,7 @@ from tableau_local_mcp.xml_order import _insert_in_ds_order
 async def tableau_list_calculated_fields(params: DatasourceSelector) -> str:
     """List the calculated fields of a datasource: an overview, or the details of the fields named.
 
-    Bins and groups count as calculated fields, as in tableau_read_workbook_structure.
+    Bins and groups count as calculated fields, as in tableau_describe_workbook.
     Without `name`: the names in three groups, calculated fields, bins (`<name> (bin of
     <field>)`) and groups (`<name> (group of <field>)`). With `name`: each field whose
     caption or internal name contains it, with its internal name and data type; a

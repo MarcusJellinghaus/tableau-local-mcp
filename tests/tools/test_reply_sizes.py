@@ -15,16 +15,14 @@ from pydantic import BaseModel
 from tableau_local_mcp.models_common import DatasourceSelector
 from tableau_local_mcp.tools import (
     actions,
-    analysis_visuals,
     calc_fields,
-    dashboards,
+    describe_workbook,
     filters,
     hyper,
     parameters,
     sets,
     tooltips,
     workbook,
-    worksheets_manage,
 )
 
 Tool = Callable[[Any], Coroutine[Any, Any, str]]
@@ -55,11 +53,11 @@ BUDGETS: dict[str, tuple[Tool, type[BaseModel], dict[str, Any], int]] = {
         {},
         112,
     ),
-    "tableau_analyze_visuals": (
-        analysis_visuals.tableau_analyze_visuals,
-        analysis_visuals.AnalyzeVisualsInput,
+    "tableau_describe_workbook": (
+        describe_workbook.tableau_describe_workbook,
+        describe_workbook.DescribeWorkbookInput,
         {},
-        750,
+        960,
     ),
     "tableau_list_filters": (
         filters.tableau_list_filters,
@@ -72,18 +70,6 @@ BUDGETS: dict[str, tuple[Tool, type[BaseModel], dict[str, Any], int]] = {
         tooltips.ListTooltipsInput,
         {},
         48,
-    ),
-    "tableau_list_worksheets": (
-        worksheets_manage.tableau_list_worksheets,
-        worksheets_manage.ListWorksheetsInput,
-        {},
-        300,
-    ),
-    "tableau_list_dashboards": (
-        dashboards.tableau_list_dashboards,
-        dashboards.ListDashboardsInput,
-        {},
-        22,
     ),
     "tableau_list_actions": (
         actions.tableau_list_actions,

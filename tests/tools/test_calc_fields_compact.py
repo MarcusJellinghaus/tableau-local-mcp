@@ -6,10 +6,10 @@ from pathlib import Path
 
 from compact_workbook import build_compact_workbook
 
-from tableau_local_mcp.models_common import DatasourceSelector, ReadWorkbookInput
+from tableau_local_mcp.models_common import DatasourceSelector
 from tableau_local_mcp.reply_stop import STOP_CHARS
 from tableau_local_mcp.tools import calc_fields as cf
-from tableau_local_mcp.tools import workbook
+from tableau_local_mcp.tools import describe_workbook as dw
 
 Run = Callable[..., str]
 
@@ -63,18 +63,18 @@ def test_overview_names_every_field_bin_and_group(
     ], reply
 
 
-def test_total_equals_the_workbook_structure(tmp_path: Path, run_tool: Run) -> None:
+def test_total_equals_the_workbook_overview(tmp_path: Path, run_tool: Run) -> None:
     path = build_compact_workbook(tmp_path / "compact.twb", sheets=0)
 
     listed = _list(run_tool, path, datasource_name="Sales")
-    structure = run_tool(
-        workbook.tableau_read_workbook_structure, ReadWorkbookInput, filepath=str(path)
+    overview = run_tool(
+        dw.tableau_describe_workbook, dw.DescribeWorkbookInput, filepath=str(path)
     )
 
     found = re.search(
-        r"^Sales \(federated\.sales\): .*?(\d+) calculated fields$", structure, re.M
+        r"^Sales \(federated\.sales\): .*?(\d+) calculated fields$", overview, re.M
     )
-    assert found, structure
+    assert found, overview
     assert listed.splitlines()[0] == f"Sales: {found[1]} calculated fields", listed
 
 

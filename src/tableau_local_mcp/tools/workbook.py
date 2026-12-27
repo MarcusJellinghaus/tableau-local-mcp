@@ -1,4 +1,4 @@
-"""MCP tools that read workbook structure and fields, and change, rename and save workbooks."""
+"""MCP tools that read fields, and change, rename and save workbooks."""
 
 from pathlib import Path
 
@@ -9,19 +9,12 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.datasource_info import (
-    ConnectionInfo,
-    DatasourceInfo,
     _connection_label,
-    _read_datasource,
     _real_connections,
     _shown_value,
 )
 from tableau_local_mcp.describe.datasources import FieldInfo, _read_fields
-from tableau_local_mcp.models_common import (
-    DatasourceSelector,
-    ReadWorkbookInput,
-    WorkbookPath,
-)
+from tableau_local_mcp.models_common import DatasourceSelector, WorkbookPath
 from tableau_local_mcp.replies import _count, _reply
 from tableau_local_mcp.reply_stop import _fit, _fit_groups, _matches, _quoted
 from tableau_local_mcp.workbook_io import (
@@ -32,135 +25,6 @@ from tableau_local_mcp.workbook_io import (
     _store_workbook,
 )
 from tableau_local_mcp.xml_helpers import _find_datasource
-
-
-@mcp.tool(
-    name="tableau_read_workbook_structure",
-    annotations=ToolAnnotations(
-        title="Read Tableau Workbook Structure",
-        readOnlyHint=True,
-        destructiveHint=False,
-        idempotentHint=True,
-        openWorldHint=False,
-    ),
-)
-async def tableau_read_workbook_structure(params: ReadWorkbookInput) -> str:
-    """Parse and display the full structure of a Tableau Workbook (.twb or .twbx) file.
-
-    Shows the Tableau release that saved the file, then the datasources, worksheets,
-    dashboards (stories included) and parameters, one per line. A datasource line holds
-    its caption and internal name, where the data comes from (file, database or
-    published datasource; several connections get a line each), its extract and the
-    number of calculated fields. User names, passwords and the folders of absolute paths
-    are never shown.
-
-    Args:
-        params (ReadWorkbookInput): Contains filepath to the .twb or .twbx file.
-
-    Returns:
-        str: Plain lines: the Tableau release and file format, then a
-        "<Section> (N):" heading per list, followed by its items.
-    """
-    tree = _parse_workbook(params.filepath)
-    root = tree.getroot()
-
-    build = (root.get("source-build") or "").partition(" ")[0]
-    fmt = root.get("version") or "unknown"
-    lines = [
-        f"Saved by Tableau {build} (file format {fmt})"
-        if build
-        else f"File format {fmt}"
-    ]
-
-    # Top level only: worksheets repeat each datasource they use as a reference.
-    datasources = root.findall("./datasources/datasource")
-    ds_lines: list[str] = []
-    ds_count = 0
-    for ds in datasources:
-        if ds.get("name") != "Parameters":
-            ds_count += 1
-            ds_lines += _datasource_lines(_read_datasource(ds))
-    lines += [f"Datasources ({ds_count}):", *ds_lines]
-
-    # Direct children only: a story's captured state repeats sheets by name.
-    worksheets = [w.get("name", "") for w in root.findall("./worksheets/worksheet")]
-    lines += _section("Worksheets", worksheets)
-
-    dashboards = [d.get("name", "") for d in root.findall("./dashboards/dashboard")]
-    if dashboards:
-        lines += _section("Dashboards", dashboards)
-
-    parameters = [
-        f"{col.get('caption') or col.get('name', '')} ({col.get('datatype', '?')})"
-        for ds in datasources
-        if ds.get("name") == "Parameters"
-        for col in ds.findall("column")
-    ]
-    if parameters:
-        lines += _section("Parameters", parameters)
-
-    return "\n".join(lines)
-
-
-def _section(title: str, items: list[str]) -> list[str]:
-    """Return a list's heading with its item count, followed by the items.
-
-    Returns:
-        The lines of the section.
-    """
-    return [f"{title} ({len(items)}):", *items]
-
-
-def _connection_text(conn: ConnectionInfo) -> str:
-    """Return where one connection reads its data from, in a few words.
-
-    Returns:
-        The text for the connection's kind; empty values are left out.
-    """
-    if conn.kind == "published":
-        name = conn.friendly_name or conn.dbname
-        parts = [
-            f"published datasource {name}".rstrip(),
-            conn.server,
-            f"site {conn.site}" if conn.site else "",
-        ]
-        return ", ".join(p for p in parts if p)
-    if conn.kind == "file":
-        return f"{conn.cls} {conn.filename}"
-    if conn.kind == "database":
-        server = (
-            f"{conn.server}:{conn.port}" if conn.server and conn.port else conn.server
-        )
-        return " ".join(p for p in (conn.cls, server, conn.dbname) if p)
-    return conn.cls
-
-
-def _datasource_lines(info: DatasourceInfo) -> list[str]:
-    """Return the overview lines of one datasource.
-
-    One connection is shown on the datasource's line; several get an indented line
-    each below it.
-
-    Returns:
-        The datasource's line, then one line per connection if it has several.
-    """
-    label = (
-        f"{info.caption} ({info.name})"
-        if info.caption and info.caption != info.name
-        else info.name
-    )
-    texts = [_connection_text(c) for c in info.connections]
-    parts = list(texts) if len(texts) == 1 else []
-    if info.extract is False:
-        parts.append("extract switched off")
-    elif info.extract:
-        parts.append("with extract" if texts else "extract only")
-    elif not texts:
-        parts.append("no connection")
-    if n := info.calculated_fields:
-        parts.append(f"{n} calculated field" + ("s" if n > 1 else ""))
-    nested = ["  " + t for t in texts] if len(texts) > 1 else []
-    return [f"{label}: {', '.join(parts)}".rstrip(), *nested]
 
 
 @mcp.tool(

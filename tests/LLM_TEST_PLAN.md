@@ -339,7 +339,7 @@ Every tool and the cases that can reach it. The tester chooses the tools, so che
 | Tool group | Tools | Cases |
 |---|---|---|
 | Create | `tableau_create_workbook` | LIMIT-05 |
-| Overview | `tableau_read_workbook_structure`, `tableau_list_fields`, `tableau_list_worksheets`, `tableau_list_dashboards`, `tableau_analyze_visuals` | READ-01, READ-02, READ-03, READ-04, READ-06, READ-09, READ-10, WS-11, DASH-05, CLEAR-01, CLEAR-03 |
+| Overview | `tableau_describe_workbook`, `tableau_list_fields` | READ-01, READ-02, READ-03, READ-04, READ-06, READ-09, READ-10, WS-11, DASH-05, CLEAR-01, CLEAR-03 |
 | Use of a field | `tableau_get_field_dependencies` | READ-05, READ-08, CALC-06, PAR-05, SET-08, FLOW-07 |
 | Extract | `tableau_list_hyper_tables`, `tableau_describe_hyper_table` | HYP-01, HYP-02, HYP-08, HYP-09, TEXT-03, DMG-05 |
 | SQL on the extract | `tableau_query_hyper` | HYP-03, HYP-04, HYP-05, HYP-06, HYP-07, PATH-04 |

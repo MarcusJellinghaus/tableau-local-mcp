@@ -186,7 +186,7 @@ INSTRUCTIONS = (
     "tableau_create_workbook writes its new file at once. "
     "Files must lie in the project folder. "
     "Close the workbook in Tableau before editing it. "
-    "Start with tableau_read_workbook_structure for .twb and .twbx, and with "
+    "Start with tableau_describe_workbook for .twb and .twbx, and with "
     "tableau_list_hyper_tables for .hyper, which the first tool does not accept."
 )
 

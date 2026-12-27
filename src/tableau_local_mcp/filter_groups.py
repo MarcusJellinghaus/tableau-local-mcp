@@ -8,6 +8,43 @@ from lxml import etree
 _MAX_SHEETS = 10  # sheets the note names before "N more"
 
 
+def _view_filters(ws: etree._Element) -> list[etree._Element]:
+    """Return the filters of a worksheet's view.
+
+    Returns:
+        The ``<filter>`` children of ``table/view``, in document order.
+    """
+    return ws.findall("./table/view/filter")
+
+
+def _shared_sheets(
+    root: etree._Element, ws: etree._Element, filt: etree._Element
+) -> list[str]:
+    """Name the other worksheets that share a filter through its filter-group number.
+
+    Args:
+        root: The workbook root.
+        ws: The worksheet the filter belongs to; never named.
+        filt: The ``<filter>`` element.
+
+    Returns:
+        The names of the other top-level worksheets with a view filter of the same
+        ``filter-group``, in document order; empty when the filter has none.
+    """
+    group = filt.get("filter-group")
+    if not group:
+        return []
+    # That equal filter-group numbers mean one shared filter is Tableau
+    # knowledge, not proven by this repo. Story points hold nested worksheets
+    # with their own filters, so only the top-level ./worksheets/worksheet count.
+    return [
+        other.get("name", "")
+        for other in root.findall("./worksheets/worksheet")
+        if other is not ws
+        and any(f.get("filter-group") == group for f in _view_filters(other))
+    ]
+
+
 def _sharing_note(
     root: etree._Element,
     sheet_name: str,
@@ -40,9 +77,7 @@ def _sharing_note(
         ws.get("name", "")
         for ws in root.findall("./worksheets/worksheet")
         if ws.get("name") != sheet_name
-        and any(
-            f.get("filter-group") in groups for f in ws.findall("./table/view/filter")
-        )
+        and any(f.get("filter-group") in groups for f in _view_filters(ws))
     ]
     if not sheets:
         return ""

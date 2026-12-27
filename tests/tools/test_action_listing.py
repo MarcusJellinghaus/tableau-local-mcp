@@ -21,9 +21,9 @@ from tableau_local_mcp.tools.actions import (
     tableau_list_actions,
     tableau_remove_action,
 )
-from tableau_local_mcp.tools.analysis_visuals import (
-    AnalyzeVisualsInput,
-    tableau_analyze_visuals,
+from tableau_local_mcp.tools.describe_workbook import (
+    DescribeWorkbookInput,
+    tableau_describe_workbook,
 )
 from tableau_local_mcp.tools.field_dependencies import (
     FieldDependenciesInput,
@@ -360,13 +360,12 @@ def test_filter_mapping_is_shown(action_workbook: Path) -> None:
     ]
 
 
-@pytest.mark.parametrize("field", ["worksheet_name", "dashboard_name"])
-def test_analyze_unknown_name_is_an_error(action_workbook: Path, field: str) -> None:
-    params = AnalyzeVisualsInput.model_validate(
-        {"filepath": str(action_workbook), field: "Nope"}
+def test_describe_unknown_name_is_an_error(action_workbook: Path) -> None:
+    params = DescribeWorkbookInput.model_validate(
+        {"filepath": str(action_workbook), "name": "Nope"}
     )
-    with pytest.raises(ToolFailure, match="'Nope' not found"):
-        asyncio.run(tableau_analyze_visuals(params))
+    with pytest.raises(ToolFailure, match="'Nope' is no worksheet, dashboard"):
+        asyncio.run(tableau_describe_workbook(params))
 
 
 @pytest.mark.parametrize(

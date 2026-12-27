@@ -3,11 +3,16 @@
 They return data for the tools and the command; the callers write the text.
 """
 
+from collections import Counter
 from dataclasses import dataclass
 
 from lxml import etree
 
-from tableau_local_mcp.datasource_info import _connection_label, _real_connections
+from tableau_local_mcp.datasource_info import (
+    ConnectionInfo,
+    _connection_label,
+    _real_connections,
+)
 from tableau_local_mcp.field_columns import _datasource_fields, _field_labels
 from tableau_local_mcp.formula_fields import _shown_formula
 from tableau_local_mcp.formula_text import _unbracket
@@ -18,6 +23,49 @@ from tableau_local_mcp.set_xml import (
     _set_form,
     _sets,
 )
+from tableau_local_mcp.xml_helpers import _ds_label
+
+
+def _connection_text(conn: ConnectionInfo) -> str:
+    """Return where one connection reads its data from, in a few words.
+
+    Returns:
+        The text for the connection's kind; empty values are left out.
+    """
+    if conn.kind == "published":
+        name = conn.friendly_name or conn.dbname
+        parts = [
+            f"published datasource {name}".rstrip(),
+            conn.server,
+            f"site {conn.site}" if conn.site else "",
+        ]
+        return ", ".join(p for p in parts if p)
+    if conn.kind == "file":
+        return f"{conn.cls} {conn.filename}"
+    if conn.kind == "database":
+        server = (
+            f"{conn.server}:{conn.port}" if conn.server and conn.port else conn.server
+        )
+        return " ".join(p for p in (conn.cls, server, conn.dbname) if p)
+    return conn.cls
+
+
+def _datasource_names(root: etree._Element) -> dict[str, str]:
+    """Name each top-level datasource as the user sees it.
+
+    Returns:
+        Internal name -> caption; a caption that several datasources share gets
+        the internal name added, ``caption (internal name)``.
+    """
+    labels = {
+        ds.get("name", ""): _ds_label(ds)
+        for ds in root.findall("./datasources/datasource")
+    }
+    counts = Counter(labels.values())
+    return {
+        name: f"{label} ({name})" if counts[label] > 1 else label
+        for name, label in labels.items()
+    }
 
 
 @dataclass(frozen=True)
@@ -126,8 +174,8 @@ def _field_label(col: etree._Element) -> str:
 def _calc_columns(ds: etree._Element) -> list[etree._Element]:
     """Return the datasource's own calculated fields, bins and groups.
 
-    The rule is the one tableau_read_workbook_structure counts by: a direct <column>
-    with a calculation element or attribute.
+    The rule is the one the workbook overview counts by: a direct <column> with a
+    calculation element or attribute.
 
     Returns:
         The columns, in datasource order.

@@ -245,16 +245,3 @@ def _format_zone_block(layout: DashboardLayout) -> str:
         f" zones id kind name x,y w×h ({unit}):"
     )
     return "\n".join([header, *(_zone_line(zone) for zone in layout.zones)])
-
-
-def _format_dashboard_overview(layout: DashboardLayout) -> str:
-    """Format one line: name, size, number of zones and of worksheet zones.
-
-    Returns:
-        The line, such as ``Overview 1200×900, 31 zones, 12 sheets``.
-    """
-    sheets = sum(1 for zone in layout.zones if zone.kind == "worksheet")
-    return (
-        f"{_dashboard_label(layout)} {layout.size},"
-        f" {len(layout.zones)} zones, {sheets} sheets"
-    )

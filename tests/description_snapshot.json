@@ -1,5 +1,5 @@
 {
-  "instructions": "Design and improve Tableau dashboards in local workbook files, the way a person does in Tableau. Look at data only as far as the design needs it. Edits stay in memory until tableau_save_workbook writes them. tableau_create_workbook writes its new file at once. Files must lie in the project folder. Close the workbook in Tableau before editing it. Start with tableau_read_workbook_structure for .twb and .twbx, and with tableau_list_hyper_tables for .hyper, which the first tool does not accept.",
+  "instructions": "Design and improve Tableau dashboards in local workbook files, the way a person does in Tableau. Look at data only as far as the design needs it. Edits stay in memory until tableau_save_workbook writes them. tableau_create_workbook writes its new file at once. Files must lie in the project folder. Close the workbook in Tableau before editing it. Start with tableau_describe_workbook for .twb and .twbx, and with tableau_list_hyper_tables for .hyper, which the first tool does not accept.",
   "tools": {
     "tableau_add_action": {
       "description": "Add a filter, highlight, or URL action to a dashboard.\n\nCreates action XML matching Tableau's internal schema:\n  <action caption=\"...\" name=\"[ActionN_GUID]\">\n    <activation auto-clear=\"true\" type=\"on-select|on-hover|explicit\"/>\n    <source dashboard=\"...\" type=\"sheet\" worksheet=\"...\"/>  (one source sheet)\n    <source dashboard=\"...\" type=\"sheet\">                   (several)\n      <exclude-sheet name=\"...\"/>  (each dashboard sheet not a source)\n    </source>\n    <link caption=\"...\" expression=\"tsl:...\"/>  (filter field mappings)\n    <command command=\"tsc:tsl-filter|tsc:brush\">  (filter, highlight)\n      <param name=\"exclude\" value=\"...\"/>  (dashboard sheets not targets)\n      <param name=\"special-fields\" value=\"all\"/>  (or field-captions)\n      <param name=\"target\" value=\"DashboardName\"/>\n    </command>\n    <link caption=\"...\" expression=\"https://...\"/>  (URL, no command)\n  </action>\n\nA URL is written unchanged, placeholders such as ``<Category>`` included.\nField mappings go into one ``<link>`` before ``<command>``: source fields are\nlooked up in the source sheets' datasource, target fields in the target\nsheets' one; the sheets of one side must share a datasource.\n\nEvery source and target must be a worksheet on the dashboard. All inputs\nare checked before the workbook changes.",
@@ -236,14 +236,6 @@
         "AddWorksheetFilterInput.worksheet_name": "Name of the worksheet to add the filter to"
       }
     },
-    "tableau_analyze_visuals": {
-      "description": "Analyze the visual configuration of worksheets and dashboards in a Tableau workbook.\n\nWithout a name: one line per worksheet and per dashboard, and the action\ncount. With worksheet_name: its details, fields in short form\n(``sum:Amount:qk``) that other tools take, and reference line ids. With\ndashboard_name: its zones as ``id kind name x,y w\u00d7h``; the ids work in\ntableau_set_dashboard_layout and tableau_modify_dashboard.\n\nThis is a read-only analysis tool \u2014 it does not modify the workbook.",
-      "parameters": {
-        "AnalyzeVisualsInput.dashboard_name": "Show this dashboard's or story's zones with ids and positions. If omitted, one line per dashboard, unless worksheet_name is given.",
-        "AnalyzeVisualsInput.filepath": "Workbook path, relative to the project folder",
-        "AnalyzeVisualsInput.worksheet_name": "Show only this worksheet. If omitted, all worksheets, unless dashboard_name is given."
-      }
-    },
     "tableau_apply_theme": {
       "description": "Apply a comprehensive visual theme across worksheets and dashboards.\n\nPerforms a strict two-pass approach:\n1. **Purge** \u2013 removes all pre-existing background-color, band-color, and\n   color format attrs from targeted style-rules so they don't override the\n   new theme.\n2. **Inject** \u2013 writes fresh, DTD-compliant ``<format>`` tags under the\n   correct ``<style-rule element='...'>`` elements.\n\nOnly uses attribute values that Tableau's DTD accepts (no 'none', no\n'view-size', no 'font-color' \u2013 only 'color' for text).",
       "parameters": {
@@ -358,6 +350,13 @@
         "HyperTableInput.table_name": "Table name to describe. If omitted and only one table exists, it is used automatically."
       }
     },
+    "tableau_describe_workbook": {
+      "description": "Describe a .twb or .twbx workbook: an overview, or the details of one sheet.\n\nWithout name: the Tableau release, each datasource with its connections and\nextract, one line per dashboard or story (title, size, sheets, filter cards,\nactions), one line per worksheet (fields, mark, encodings, filters; hidden, and\nits datasource when there are several), and the number of fields, calculated\nfields and parameters. With name: a worksheet's details, fields in short form\n(``sum:Amount:qk``) that other tools take, reference line ids and shared\nfilters; a dashboard's zones as ``id kind name x,y w\u00d7h`` (the ids work in\ntableau_set_dashboard_layout and tableau_modify_dashboard) and its actions. A\nworksheet and a dashboard of one name are both shown. Secrets of connections\nare never shown.",
+      "parameters": {
+        "DescribeWorkbookInput.filepath": "Workbook path, relative to the project folder",
+        "DescribeWorkbookInput.name": "A worksheet, dashboard or story to show in detail. If omitted, an overview."
+      }
+    },
     "tableau_duplicate_worksheet": {
       "description": "Clone an existing worksheet to create a copy. Useful for creating variations of a chart with different filters or encodings.",
       "parameters": {
@@ -400,7 +399,7 @@
       }
     },
     "tableau_list_calculated_fields": {
-      "description": "List the calculated fields of a datasource: an overview, or the details of the fields named.\n\nBins and groups count as calculated fields, as in tableau_read_workbook_structure.\nWithout `name`: the names in three groups, calculated fields, bins (`<name> (bin of\n<field>)`) and groups (`<name> (group of <field>)`). With `name`: each field whose\ncaption or internal name contains it, with its internal name and data type; a\ncalculated field adds its full formula, a bin its size or size parameter. Formulas\nshow fields by caption where the caption leads back to the field, so they work as\ninput again. Fields with equal captions show their internal names.",
+      "description": "List the calculated fields of a datasource: an overview, or the details of the fields named.\n\nBins and groups count as calculated fields, as in tableau_describe_workbook.\nWithout `name`: the names in three groups, calculated fields, bins (`<name> (bin of\n<field>)`) and groups (`<name> (group of <field>)`). With `name`: each field whose\ncaption or internal name contains it, with its internal name and data type; a\ncalculated field adds its full formula, a bin its size or size parameter. Formulas\nshow fields by caption where the caption leads back to the field, so they work as\ninput again. Fields with equal captions show their internal names.",
       "parameters": {
         "DatasourceSelector.datasource_name": "Datasource name (auto-selected if only one)",
         "DatasourceSelector.filepath": "Workbook path, relative to the project folder",
@@ -412,12 +411,6 @@
       "parameters": {
         "CustomSqlInput.filepath": "Workbook path, relative to the project folder",
         "CustomSqlInput.show_initial_sql": "Show the text of Initial SQL, which may hold passwords"
-      }
-    },
-    "tableau_list_dashboards": {
-      "description": "List the dashboards and stories, one line each: name, size, number of zones and of worksheet zones.",
-      "parameters": {
-        "ListDashboardsInput.filepath": "Workbook path, relative to the project folder"
       }
     },
     "tableau_list_fields": {
@@ -463,12 +456,6 @@
         "ListTooltipsInput.worksheet_name": "Optional: show tooltip for a specific worksheet only."
       }
     },
-    "tableau_list_worksheets": {
-      "description": "List the worksheets, one line each: name, hidden, mark type and the datasource caption.",
-      "parameters": {
-        "ListWorksheetsInput.filepath": "Workbook path, relative to the project folder"
-      }
-    },
     "tableau_modify_calculated_field": {
       "description": "Change the formula of an existing calculated field, and perhaps its datatype.\n\nOnly the formula and, if given, the datatype change; the internal name, the caption\nand all other settings stay, so sheets, formulas and filters that use the field\nkeep working. The formula is checked as in tableau_add_calculated_field: references\nby caption or internal name, written by internal name. Only a change between\ninteger and real is possible for the datatype. Not detected: a change of the\naggregation level (e.g. [Amount] to SUM([Amount])). Aliases, filter values and\ncolours that name old results aren't adjusted; extract values aren't touched.\nFields the new formula uses may be missing from a sheet's dependencies.",
       "parameters": {
@@ -492,7 +479,7 @@
       }
     },
     "tableau_modify_dashboard": {
-      "description": "Modify an existing dashboard: resize, add/remove worksheet zones, set title. Use zone IDs from tableau_analyze_visuals.",
+      "description": "Modify an existing dashboard: resize, add/remove worksheet zones, set title. Use zone IDs from tableau_describe_workbook.",
       "parameters": {
         "ModifyDashboardInput.add_worksheet": "Worksheet name to add to the dashboard",
         "ModifyDashboardInput.add_ws_h": "Height of added worksheet, 1-100000",
@@ -565,12 +552,6 @@
         "HyperQueryInput.filepath": "Path to a .hyper or .twbx file, relative to the project folder",
         "HyperQueryInput.limit": "Maximum number of rows, default 100, max 10000; a reply shows at most 1,000 lines.",
         "HyperQueryInput.sql": "SQL query to execute against the Hyper file. Must be one SELECT or WITH query; refused if it contains the word 'external' or a Unicode escape (U& followed by a quote). Use double-quoted identifiers for table/column names. Example: SELECT \"Category\", SUM(\"Sales\") FROM \"Extract\".\"Extract\" GROUP BY \"Category\" ORDER BY SUM(\"Sales\") DESC"
-      }
-    },
-    "tableau_read_workbook_structure": {
-      "description": "Parse and display the full structure of a Tableau Workbook (.twb or .twbx) file.\n\nShows the Tableau release that saved the file, then the datasources, worksheets,\ndashboards (stories included) and parameters, one per line. A datasource line holds\nits caption and internal name, where the data comes from (file, database or\npublished datasource; several connections get a line each), its extract and the\nnumber of calculated fields. User names, passwords and the folders of absolute paths\nare never shown.",
-      "parameters": {
-        "ReadWorkbookInput.filepath": "Workbook path, relative to the project folder"
       }
     },
     "tableau_remove_action": {
@@ -733,7 +714,7 @@
         "SetDashboardLayoutInput.w": "New width, 1-100000",
         "SetDashboardLayoutInput.x": "New X, 0-100000",
         "SetDashboardLayoutInput.y": "New Y, 0-100000",
-        "SetDashboardLayoutInput.zone_id": "Zone ID to reposition/resize. Get from tableau_analyze_visuals.",
+        "SetDashboardLayoutInput.zone_id": "Zone ID to reposition/resize. Get from tableau_describe_workbook.",
         "SetDashboardLayoutInput.zone_name": "Or (not both): worksheet/object name to find the zone"
       }
     },

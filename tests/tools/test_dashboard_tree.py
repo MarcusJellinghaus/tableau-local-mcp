@@ -14,9 +14,9 @@ from tableau_local_mcp.tools.dashboard_tree import (
     BuildLayoutTreeInput,
     tableau_build_layout_tree,
 )
-from tableau_local_mcp.tools.dashboards import (
-    ListDashboardsInput,
-    tableau_list_dashboards,
+from tableau_local_mcp.tools.describe_workbook import (
+    DescribeWorkbookInput,
+    tableau_describe_workbook,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
     AddWorksheetFilterInput,
@@ -136,10 +136,12 @@ def test_worksheet_zone_is_counted_as_worksheet(
     zone = _zones(dashboard_workbook)[1]
     assert zone.get("name") == "Sheet 1"
     assert zone.get("type-v2") is None
-    listing = run_tool(
-        tableau_list_dashboards, ListDashboardsInput, filepath=str(dashboard_workbook)
+    overview = run_tool(
+        tableau_describe_workbook,
+        DescribeWorkbookInput,
+        filepath=str(dashboard_workbook),
     )
-    assert ", 1 sheets" in listing, listing
+    assert "\nDashboard D, 1200×900: Sheet 1\n" in overview, overview
 
 
 def test_filter_zone_param_is_worksheet_filter_column(

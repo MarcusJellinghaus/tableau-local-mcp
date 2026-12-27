@@ -1,4 +1,4 @@
-"""MCP tools that create, modify, rename, remove and list dashboards."""
+"""MCP tools that create, modify, rename and remove dashboards."""
 
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
@@ -9,11 +9,7 @@ from tableau_local_mcp.action_xml import (
     _rename_dashboard_refs,
 )
 from tableau_local_mcp.app import mcp, tool_labels
-from tableau_local_mcp.dashboard_layout_xml import (
-    _format_dashboard_overview,
-    _format_zone_block,
-    _read_dashboard,
-)
+from tableau_local_mcp.dashboard_layout_xml import _format_zone_block, _read_dashboard
 from tableau_local_mcp.dashboard_xml import (
     _add_viewpoint,
     _add_zone,
@@ -29,13 +25,8 @@ from tableau_local_mcp.dashboard_xml import (
 )
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.replies import _also, _count, _reply
-from tableau_local_mcp.reply_stop import _fit
 from tableau_local_mcp.sheet_refs import _remove_thumbnails, _rename_thumbnails
-from tableau_local_mcp.workbook_io import (
-    _parse_workbook,
-    _parse_workbook_for_edit,
-    _store_workbook,
-)
+from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import _apply_hidden_titles
 from tableau_local_mcp.xml_helpers import _check_sheet_name
 from tableau_local_mcp.xml_order import _WORKBOOK_ORDER, _insert_in_order
@@ -86,7 +77,7 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
 
     Returns:
         A confirmation line, the zone lines of the new dashboard (as
-        tableau_analyze_visuals shows them), then a line of notes, if any.
+        tableau_describe_workbook shows them), then a line of notes, if any.
 
     Raises:
         ToolFailure: If the layout is unknown or a worksheet is not found; the message
@@ -323,7 +314,7 @@ class ModifyDashboardInput(BaseModel):
     name="tableau_modify_dashboard",
     description=(
         "Modify an existing dashboard: resize, add/remove worksheet zones, "
-        "set title. Use zone IDs from tableau_analyze_visuals."
+        "set title. Use zone IDs from tableau_describe_workbook."
     ),
     annotations=tool_labels(read_only=False, destructive=True, idempotent=False),
 )
@@ -559,40 +550,4 @@ async def tableau_remove_dashboard(params: RemoveDashboardInput) -> str:
     return _reply(
         f"Removed dashboard '{params.dashboard_name}'.",
         _also("removed", [*items, "preview image" if preview else ""]),
-    )
-
-
-class ListDashboardsInput(BaseModel):
-    """Input for listing a workbook's dashboards."""
-
-    filepath: WorkbookPath
-
-
-@mcp.tool(
-    name="tableau_list_dashboards",
-    description=(
-        "List the dashboards and stories, one line each: name, size, number of zones"
-        " and of worksheet zones."
-    ),
-    annotations=tool_labels(read_only=True, destructive=False, idempotent=True),
-)
-async def tableau_list_dashboards(params: ListDashboardsInput) -> str:
-    """List the dashboards and stories with their size and zone counts.
-
-    Only the direct children of ``<dashboards>`` are listed: a story holds nested
-    copies.
-
-    Returns:
-        A count line, then one line per dashboard, ending in ``N of M shown`` when
-        the stopping point is reached.
-    """
-    root = _parse_workbook(params.filepath).getroot()
-
-    dashboards = root.findall("./dashboards/dashboard")
-    if not dashboards:
-        return "No dashboards found."
-
-    return _fit(
-        [_format_dashboard_overview(_read_dashboard(root, db)) for db in dashboards],
-        head=f"{len(dashboards)} dashboards",
     )

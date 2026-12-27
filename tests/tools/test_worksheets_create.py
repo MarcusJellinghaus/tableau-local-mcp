@@ -15,15 +15,15 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from schema_cases.schema_case import BASE_TWB, COPIES_TWB
 
 from tableau_local_mcp import state
+from tableau_local_mcp.tools.describe_workbook import (
+    DescribeWorkbookInput,
+    tableau_describe_workbook,
+)
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
     DuplicateWorksheetInput,
     tableau_create_worksheet,
     tableau_duplicate_worksheet,
-)
-from tableau_local_mcp.tools.worksheets_manage import (
-    ListWorksheetsInput,
-    tableau_list_worksheets,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -323,9 +323,9 @@ def test_duplicate_hidden(sheet_workbook: Callable[..., Path]) -> None:
 
 
 def _list_line(path: Path, name: str) -> str:
-    params = ListWorksheetsInput.model_validate({"filepath": str(path)})
-    reply: str = asyncio.run(tableau_list_worksheets(params))
-    return next(line for line in reply.splitlines() if line.startswith(f"{name}:"))
+    params = DescribeWorkbookInput.model_validate({"filepath": str(path)})
+    reply: str = asyncio.run(tableau_describe_workbook(params))
+    return next(line for line in reply.splitlines() if line.startswith(f"{name}"))
 
 
 def test_created_sheets_are_listed_hidden_or_visible(
@@ -333,9 +333,9 @@ def test_created_sheets_are_listed_hidden_or_visible(
 ) -> None:
     path = sheet_workbook(["Amount"], ["Region"])
     _create(path, hidden=True)
-    assert _list_line(path, "New").startswith("New: hidden, ")
+    assert _list_line(path, "New").startswith("New (hidden): ")
     _create(path, worksheet_name="Shown")
-    assert "hidden" not in _list_line(path, "Shown")
+    assert _list_line(path, "Shown").startswith("Shown: ")
 
 
 def test_duplicated_sheets_are_listed_hidden_or_visible(
@@ -343,6 +343,6 @@ def test_duplicated_sheets_are_listed_hidden_or_visible(
 ) -> None:
     path = sheet_workbook(["Amount"], ["Region"])
     _duplicate(path, hidden=True)
-    assert _list_line(path, "Copy").startswith("Copy: hidden, ")
+    assert _list_line(path, "Copy").startswith("Copy (hidden): ")
     _duplicate(path, new_name="Shown")
-    assert "hidden" not in _list_line(path, "Shown")
+    assert _list_line(path, "Shown").startswith("Shown: ")
