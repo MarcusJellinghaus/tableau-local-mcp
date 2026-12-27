@@ -530,6 +530,17 @@ def _remove_board_zones(
     return labels, _remove_zones(removed)
 
 
+def _remove_filter_zones(
+    root: etree._Element, worksheet: str, column: str
+) -> tuple[list[str], list[str]]:
+    """Remove ``worksheet``'s filter cards on ``column`` from every board.
+
+    Returns:
+        The labels and repair notes of ``_remove_board_zones``.
+    """
+    return _remove_board_zones(root, "filter", column, name=worksheet)
+
+
 def _board_zones_note(labels: list[str], noun: str) -> str:
     """Name the boards whose zones were removed, for ``_also("removed", ...)``.
 
