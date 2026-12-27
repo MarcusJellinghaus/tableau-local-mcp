@@ -1,70 +1,74 @@
-# Step 11 — README, LLM test plan and the list of things to look at in Tableau
+# Step 11 — `parameter` node in the layout tree (decision 11)
 
 ## LLM prompt
 
-> Read `pr_info/steps/summary.md`, then implement `pr_info/steps/step_11.md`. This step
-> changes documentation only. Make sure every text matches the code of steps 1–10, then
-> commit once.
+> Read `pr_info/steps/summary.md` (section "Parameter control zone") and decision 11 of
+> issue #214, then implement `pr_info/steps/step_11.md` with TDD. Write the failing tests
+> first, then the builder branch, then commit once.
 
 ## WHERE
 
-- `README.md`
-- `tests/LLM_TEST_PLAN.md`
-- `docs/architecture/architecture.md`: only what steps 1–10 left out
+- `src/tableau_local_mcp/dashboard_build.py`
+- `src/tableau_local_mcp/tools/dashboard_tree.py`: the `layout_tree` description only
+- `tests/tools/test_layout_tree_nodes.py` (from step 10)
+- `tests/schema_cases/cases_dashboards.py`, `tests/tool_snapshot.json`,
+  `docs/architecture/architecture.md` (`dashboard_build.py` entry: the node kinds; and the
+  import-direction list)
 
 ## WHAT
 
-`README.md`:
+- `_NODE_KEYS` gets `"parameter": ("name",)`.
+- `_build_leaf` gets a branch:
 
-- `tableau_add_dashboard_object`: text, title, blank, image, web page. `parent_zone_id`
-  puts it at the end of a `horz`/`vert` container; without it, it lies on top of the
-  layout.
-- `tableau_add_dashboard_filter`: a filter card, or with `parameter_name` a parameter
-  control. `parent_zone_id` as above.
-- `tableau_add_dashboard_container`: `parent_zone_id` as above.
-- `tableau_build_layout_tree`: the node types `title` (at most one; it shows the stored
-  title, else the dashboard's name) and `parameter` (`name`).
-- `tableau_remove_parameter`: its parameter controls go with it, and any other use still
-  refuses.
+```python
+if kind == "parameter":
+    name = node.get("name")
+    if not isinstance(name, str) or not name:
+        raise ToolFailure("A parameter node needs 'name'.")
+    _, col = _parameter_column(root, name)
+    return _add_zone(parent, zones, *box,
+                     {"type-v2": "paramctrl", "param": f"[Parameters].{col.get('name')}"})
+```
 
-`tests/LLM_TEST_PLAN.md`:
-
-- Add a case after PAR-05, e.g. `PAR-06 | Show the parameter Threshold on Overview in
-  demo.twbx, below the chart. Save. | Setup: Threshold as in PAR-01, DASH-01. One
-  paramctrl zone with param [Parameters].[Parameter 1], inside the column, not on top of
-  the chart | full |`.
-- Add PAR-06 to the Parameters row and the dashboard-content row of the coverage table.
-- Revisit the checks of DASH-07 and DASH-08: the headline can be a title node, and the
-  filter goes into a container with `parent_zone_id`.
-- Add a section "Look at in Tableau before the merge of #214" listing:
-  - an object added to a row and to a column
-  - an object added to an even column (decision 15)
-  - the height of a legend without a size in a column (decision 16)
-  - a title in a rebuilt dashboard
-  - a parameter control
-
-`docs/architecture/architecture.md`: check that these entries describe the new behaviour:
-
-- `xml_helpers.py`
-- `dashboard_sizing.py`
-- `dashboard_xml.py` (`_place_zone`, `_ignored_note`, `_remove_board_zones`)
-- `dashboard_build.py` (node kinds)
-- the tool count, unchanged at 80
+- Import `_parameter_column` from `tableau_local_mcp.xml_helpers`. This is a lower layer, so
+  no `.importlinter` change is needed.
+- `docs/architecture/architecture.md`: in the import-direction list ("Imports run one
+  way: …"), add `xml_helpers` to the modules `dashboard_build` imports
+  (`dashboard_build` → `dashboard_xml`, `dashboard_sizing`, `dashboard_fits`,
+  `dashboard_reference`, `xml_helpers` and `xml_order`).
+- The description of `layout_tree` adds `'parameter' ('name')`.
 
 ## HOW
 
-Documentation only. Keep the README lines as short as the ones around them.
+The planner sees the node type `parameter`, which is in `_TEXT_LIKE` (step 2): in a column
+without a size it keeps its own height. In a row it takes a share. Update the `_build_leaf`
+docstring (`Raises`).
 
 ## ALGORITHM
 
-None.
+See WHAT. Nothing else changes.
 
 ## DATA
 
-None.
+The same zone form as step 9.
 
 ## TESTS
 
-- No new tests. If a test reads `README.md` or `LLM_TEST_PLAN.md` (for example a check
-  that every LLM case is in the coverage table), it must keep passing.
-- Slow or integration tests: none.
+`tests/tools/test_layout_tree_nodes.py`:
+
+- A `parameter` node by caption writes the `paramctrl` zone with the exact attributes: no
+  `name`, no children.
+- In a column next to a chart it has no `is-fixed`, and the chart fills the rest with its
+  fit.
+- The same parameter twice gives two zones.
+- Refused: a missing or non-string `name`, an unknown parameter (the message lists the
+  available ones), and a workbook without parameters. The cached workbook is unchanged.
+- Schema and checker clean.
+
+Add schema case `build_layout_tree-parameter` with an xpath on the `paramctrl` zone.
+Regenerate the tool snapshot (and the reply snapshot if a case is added there) and review the
+diffs.
+
+Integration: `tests/test_mcp_client.py` (tool list size). If it fails, follow the tool-list
+rule in `summary.md` (section "Tool list") before writing one line to
+`pr_info/.blocked.txt` and stopping.

@@ -55,5 +55,8 @@ Unchanged.
 - The same for a `paramctrl` zone instead of the legend (parametrize over
   `color`, `size`, `shape`, `paramctrl`).
 - Schema and checker clean (see `_clean` in `tests/tools/test_dashboard_container_sizes.py`).
+- `tests/reply_snapshot.json`: if the new sizing of legend or `paramctrl` zones changes a
+  snapshotted reply, regenerate it (`UPDATE_REPLY_SNAPSHOT=1`), review the diff, and rerun
+  without the variable.
 
 Slow or integration tests: none.

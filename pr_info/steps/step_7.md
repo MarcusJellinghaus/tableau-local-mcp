@@ -1,83 +1,79 @@
-# Step 7 — Parameter control in `tableau_add_dashboard_filter` (decisions 9, 10, 12)
+# Step 7 — `parent_zone_id` in the filter and container tools; `_ignored_note` in `tableau_set_dashboard_layout`
 
 ## LLM prompt
 
-> Read `pr_info/steps/summary.md` (section "Parameter control zone") and decisions 9, 10
-> and 12 of issue #214. Then implement `pr_info/steps/step_7.md` with TDD. Write the failing
-> tests first, then the new input, then commit once.
+> Read `pr_info/steps/summary.md`, decisions 1, 2 and 15 and the "Sizes of a new child"
+> table of issue #214, and `pr_info/steps/step_6.md`. Then implement
+> `pr_info/steps/step_7.md` with TDD. Write the failing tests first, then wire `_place_zone`
+> into the two tools, then switch `tableau_set_dashboard_layout` to `_ignored_note`, add the
+> schema and reply cases, regenerate both snapshots, then commit once.
 
 ## WHERE
 
-- `src/tableau_local_mcp/tools/dashboard_layout.py` (or `tools/dashboard_objects.py` after a
-  split in step 5): `AddDashboardFilterInput`, `tableau_add_dashboard_filter`
-- new test file `tests/tools/test_parameter_control.py`
+- `src/tableau_local_mcp/tools/dashboard_objects.py` (from step 4):
+  `AddDashboardFilterInput`, `tableau_add_dashboard_filter`, `AddDashboardContainerInput`,
+  `tableau_add_dashboard_container`
+- `src/tableau_local_mcp/tools/dashboard_layout.py`: `tableau_set_dashboard_layout`
+- `tests/tools/test_dashboard_place.py`
 - `tests/schema_cases/cases_dashboards.py`, `tests/schema_cases/reply_cases_dashboards.py`,
   `tests/reply_snapshot.json`, `tests/tool_snapshot.json`
 
+600-line rule: this step makes no move. If a source file it changes would pass 600 lines,
+write one line to `pr_info/.blocked.txt` naming the file and stop, so the split is made as
+its own pure-move commit before the logic change.
+
 ## WHAT
 
-```python
-worksheet_name: str | None = Field(default=None, description="Worksheet that contains the filter")
-field_name: str | None = Field(default=None, description="…as today…")
-parameter_name: str | None = Field(
-    default=None, description="Or: a parameter whose control to show, alone"
-)
-```
-
-Keep the texts short (tool-list budget). The tool's description names the parameter control
-in a few words.
+- `AddDashboardFilterInput` and `AddDashboardContainerInput` get the `parent_zone_id` field
+  of step 6, with the same description.
+- `tableau_add_dashboard_filter` and `tableau_add_dashboard_container` replace their
+  `_add_zone(zones, zones, …)` and `_edge_notes` block with
+  `zone, notes = _place_zone(root, db, attrs, (x, y, w, h), params.parent_zone_id, given)`,
+  `given = params.model_fields_set & {"x", "y", "w", "h"}`.
+- `tableau_set_dashboard_layout` builds its "no effect" note with `_ignored_note`; its
+  replies stay the same.
 
 ## HOW
 
-- `_parameter_column` from `xml_helpers` (step 1) finds the parameter by caption or internal
-  name and refuses an unknown one.
-- The zone goes through `_place_zone` (steps 5 and 6), so `parent_zone_id` and the "on top"
-  note work for controls too. In a column, a control without a size keeps its own height
-  (`parameter` is in `_TEXT_LIKE`, step 2).
-- Nothing stops the same control from being placed twice (decision 12).
-- Update the docstring (`Returns`/`Raises`).
+- Import `_place_zone` from `tableau_local_mcp.dashboard_xml` in `tools/dashboard_objects.py`
+  (already there since step 6) and `_ignored_note` in `tools/dashboard_layout.py`.
+- The filter card in a column keeps its own height (`filter` is in `_TEXT_LIKE`), so a
+  filter without a size in a full column is added with a note, not refused (decision 4).
 
 ## ALGORITHM
 
-```
-form_param = parameter_name is not None
-form_filter = worksheet_name is not None and field_name is not None
-if form_param == (worksheet_name is not None or field_name is not None) or not (form_param or form_filter):
-    raise ToolFailure("Give parameter_name alone, or worksheet_name with field_name.")
-if form_param: _, col = _parameter_column(root, parameter_name)
-    attrs = {"type-v2": "paramctrl", "param": f"[Parameters].{col.get('name')}"}; label = "parameter control"
-else: attrs as today (name, type-v2 filter, param from _quick_filter_param); label = "filter"
-zone, notes = _place_zone(...); reply f"Added {label} zone {id} to '{db}'."
-```
+None beyond step 6: both tools call `_place_zone`.
 
 ## DATA
 
-Zone: `<zone h=… id=… param='[Parameters].[Parameter 1]' type-v2='paramctrl' w=… x=… y=… />`.
-It has no `name` and no children. Reply: `Added parameter control zone 6 to 'Dash'. …notes`.
+Tool replies keep their head sentence (`Added filter zone 7 to 'Dash'.`), followed by the
+notes of `_place_zone`.
 
 ## TESTS
 
-`tests/tools/test_parameter_control.py` (new):
+`tests/tools/test_dashboard_place.py`. Each test asserts the place in the file (parent, last
+child) and the form (`is-fixed`, `fixed-size`, `layout-strategy-id`):
 
-- Decision 10: `parameter_name` alone writes the zone above. Assert the attributes exactly:
-  no `name`, no children, `param` with the internal name, found by caption.
-- Decision 10: refused for `parameter_name` with `worksheet_name` or `field_name`, for
-  `worksheet_name` without `field_name`, for nothing given, and for an unknown parameter.
-  The cached workbook is unchanged each time.
-- Decision 12: the same control added twice gives two zones.
-- With `parent_zone_id` in a column, the control keeps its own height (no `is-fixed`) and
-  the chart fills the rest.
-- Schema and checker clean (`_clean` pattern from `test_dashboard_container_sizes.py`). If
-  the checker reports a finding for the minimal `paramctrl` zone, write one line to
-  `pr_info/.blocked.txt` and stop.
+- Decision 1: a filter and a container go to the end of a `vert` and of a `horz` container.
+- Decision 2: `x`/`y` given to the filter tool in a column have no effect, and the reply
+  names them.
+- Decision 15:
+  - A text without a size added to an even column: `distribute-evenly` is gone, the first
+    chart is fixed at its share, the last chart fills the rest, and the reply has the "no
+    longer even" note.
+  - A filter without a size added to a column without any sizes (older version of this
+    server): the same result, no new container.
+- `tableau_set_dashboard_layout`: the existing "no effect" tests keep passing unchanged.
 
 Schema and reply cases:
 
-- Add schema case `add_dashboard_filter-parameter` (Threshold of `BASE_TWB`) with an xpath
-  on `zone[@type-v2='paramctrl'][@param='[Parameters].[Parameter 1]'][not(@name)]`.
-- Add a reply case.
-- Regenerate the reply and tool snapshots and review the diffs.
+- Add schema cases `add_dashboard_object-in_container` and `add_dashboard_filter-in_container`
+  (parent `3`, the `vert` container of `BASE_TWB` in `tests/schema_cases/schema_case.py`),
+  each with an xpath on the new last child of zone 3.
+- Add a reply case for one of them.
+- Regenerate `tests/reply_snapshot.json` (`UPDATE_REPLY_SNAPSHOT=1`) and the tool snapshot
+  (`UPDATE_TOOL_SNAPSHOT=1`), review the diffs, and rerun without the variables.
 
-Integration: `tests/test_mcp_client.py` (tool list size). If it fails and shortening this
-step's texts can't bring it under `TOOL_LIST_LIMIT`, write one line to
-`pr_info/.blocked.txt` and stop.
+Integration: `tests/test_mcp_client.py` (tool list size). If it fails, follow the tool-list
+rule in `summary.md` (section "Tool list") before writing one line to
+`pr_info/.blocked.txt` and stopping.

@@ -1,95 +1,80 @@
-# Step 10 — Removing a parameter removes its controls (decisions 13, 14)
+# Step 10 — `title` node in the layout tree (decisions 7, 8)
 
 ## LLM prompt
 
-> Read `pr_info/steps/summary.md` (sections "Design" and "Deliberate deviations") and
-> decisions 13 and 14 of issue #214. Then implement `pr_info/steps/step_10.md` with TDD.
-> Change the tests first, then generalise the filter-card helpers, then the remove tool,
-> then commit once. Don't change `field_removal.py`.
+> Read `pr_info/steps/summary.md` and decisions 7 and 8 of issue #214, then implement
+> `pr_info/steps/step_10.md` with TDD. Write the failing tests first, then the builder and
+> tool changes, then commit once.
 
 ## WHERE
 
-- `src/tableau_local_mcp/dashboard_xml.py`: rename and generalise `_remove_filter_zones`
-  and `_filter_zones_note`
-- `src/tableau_local_mcp/tools/filters_worksheet.py`: the three callers, renamed
-- `src/tableau_local_mcp/tools/parameters.py`: `tableau_remove_parameter`
-- `tests/tools/test_parameter_remove.py`, plus the tests that import the renamed helpers
-  (`find_references`)
-- `tests/reply_snapshot.json` if a remove-parameter reply case changes
-- `docs/architecture/architecture.md`: the `dashboard_xml.py` entry
+- `src/tableau_local_mcp/dashboard_build.py`
+- `src/tableau_local_mcp/tools/dashboard_tree.py`
+- `src/tableau_local_mcp/tools/dashboards.py`: the `_build_layout(..., allow_title=True)` call
+- new test file `tests/tools/test_layout_tree_nodes.py`
+- `tests/tool_snapshot.json`, `docs/architecture/architecture.md` (`dashboard_build.py`
+  entry)
 
 ## WHAT
 
-```python
-def _remove_board_zones(
-    root: etree._Element, kind: str, column: str, name: str | None = None
-) -> tuple[list[str], list[str]]:
-    """Remove zones of kind `kind` whose param is `column` (and name `name`, if given)."""
-
-def _board_zones_note(labels: list[str], noun: str) -> str:
-    """'<noun>(s) from dashboard 'A', story 'B''; '' without labels."""
-```
-
-- Use `mcp__mcp-tools-py__rename_symbol` for the renames, then add the parameters.
-- The filter callers pass `"filter"`, `column`, `name=ws_name` and `"filter card"`. Their
-  behaviour and replies stay the same.
-
-`tableau_remove_parameter`:
-
-```python
-params_ds, col = _parameter_column(root, params.param_name)
-column = f"[Parameters].{col.get('name', '')}"
-labels, repairs = _remove_board_zones(root, "parameter", column)
-note = _remove_unused(root, params_ds, col)       # refuses on any other use (decision 14)
-_store_workbook(...)
-return _reply(f"Removed parameter '{caption}'.",
-              _also("removed", [_board_zones_note(labels, "parameter control")]),
-              note, *repairs)
-```
+- `_NODE_KEYS` gets `"title": ()`. `_NODE_TYPES` then lists it in the "Unknown node type"
+  message.
+- `_TITLE`, its comment, `_Context.allow_title` and the `allow_title` parameter of
+  `_build_layout` go. `_build_zone` checks only `kind in _NODE_KEYS`. `_build_leaf` keeps
+  its title branch, comparing with `"title"`.
+- Update the `_build_layout` docstring: a title node adds the dashboard title's zone, which
+  shows the stored title, else the dashboard's name, and keeps its own height in a column.
+- The title node writes no `<layout-options><title>`.
+- `tableau_build_layout_tree`:
+  - `had_title = _has_title_zone(dash)` before the old zones are removed.
+  - After the build, count `type-v2='title'` zones in the new zones. More than one:
+    `ToolFailure("A layout tree takes at most one title node.")`.
+  - `had_title` and no title now: add the warning
+    `The old layout had a title; the new one has none, so the title isn't shown. Add a
+    {'type': 'title'} node to show it.`
+- The `layout_tree` field description adds `'title'` to the node types. Keep it short.
 
 ## HOW
 
-- `_remove_board_zones` searches every dashboard and story: own zones, device layouts and
-  nested containers, as `_remove_filter_zones` does today. It matches by `_zone_kind` and
-  `param`, never by the text of a place.
-- The controls are gone from the working copy before `_remove_unused` runs, so the check
-  can't see or name them. A refusal raises before `_store_workbook`, and the working copy
-  from `_parse_workbook_for_edit` is thrown away, so nothing changes (decision 14).
-- Update the docstring of `tableau_remove_parameter`: its controls on dashboards, device
-  layouts and stories go with it, and any other use still refuses.
+`tableau_create_dashboard` already passes title nodes through `_create_tree`; it just drops
+`allow_title=True`.
 
 ## ALGORITHM
 
 ```
-for zone in root.iter("zone"):
-    skip unless _zone_kind(zone) == kind and zone.get("param") == column and (name is None or zone.get("name") == name)
-    board = nearest <dashboard> ancestor; label "story '<n>'" or "dashboard '<n>'"
-    collect zone
-return labels, _remove_zones(collected)
+had_title = _has_title_zone(dash)
+remove old zones; built = _build_layout(root, dash, tree, zones)
+if count(title zones in zones) > 1: raise ToolFailure(...)
+notes = built.notes + fit note + edge notes + (warning if had_title and not _has_title_zone(dash))
 ```
 
 ## DATA
 
-Reply example: `Removed parameter 'Threshold'. Also removed: parameter control from dashboard
-'Dash'.` (the exact form follows `_also`).
+The zone is `<zone type-v2='title' …/>`, sized as other text-like children (34 px measured
+for #177).
 
 ## TESTS
 
-`tests/tools/test_parameter_remove.py`:
+`tests/tools/test_layout_tree_nodes.py` (new):
 
-- Replace `test_parameter_control_in_the_phone_layout_is_refused` with
-  `test_parameter_control_goes_with_the_parameter`:
-  - The control in the phone layout, on the dashboard itself and in a story all go.
-  - The reply names dashboard 'Dash' (and the story).
-  - No `paramctrl` zone for `[Parameters].[Parameter 1]` is left.
-  - Schema clean.
-- New `test_parameter_with_a_control_and_a_formula_is_refused`:
-  - The refusal names the formula and not the control.
-  - The cached workbook is unchanged, the control included.
-- A control of another parameter stays.
+- Decision 7:
+  - A `title` node in a column gives one title zone where it was placed, with no
+    `is-fixed`, and the stored title is unchanged.
+  - Without a stored title, no `<layout-options><title>` is written.
+  - Two title nodes are refused and the cached workbook is unchanged.
+  - A title node with an extra key is refused (`_check_keys`).
+- Decision 8:
+  - Rebuilding a dashboard that had a title zone with a tree without one gives the
+    warning.
+  - With a title node, there is no warning.
+  - A dashboard without a title zone gives no warning.
+- `tests/tools/test_dashboard_title.py` keeps passing. Its `layout_tree` case still expects
+  `NOTE` after the rebuild without a title.
+- Schema and checker clean.
 
-`tests/test_field_removal_refusal.py` (case `phone-layout-control`) stays unchanged: it
-tests `_refuse_if_used`, which is not changed.
+Regenerate the tool snapshot and review the diff. If the rebuild reply of a snapshotted
+case changes, regenerate the reply snapshot too.
 
-Filter-card tests (`tests/tools/test_filter_zones.py` and the others using the old names)
-keep passing after the rename. Slow or integration tests: none.
+Integration: `tests/test_mcp_client.py` (tool list size). If it fails, follow the tool-list
+rule in `summary.md` (section "Tool list") before writing one line to
+`pr_info/.blocked.txt` and stopping.

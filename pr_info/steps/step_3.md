@@ -29,8 +29,10 @@ def _set_child_size(
 - `refuse=False`: `_plan` is called with `exact=False`, so an overflow becomes a note
   (decision 4: a text, title, filter or parameter control without a size is never
   refused).
-- The reference-size note (`ref.note`, "Pixels computed for…") is added only when pixels
-  were written: not for an even plan.
+- The reference-size note (`ref.note`, "Pixels computed for…") is added only when the plan
+  fixed at least one child, so pixels were written. An even plan writes none, and neither
+  does an uneven plan that only holds content, such as a text without a size in an empty
+  column.
 - The hidden-zone branch needs `share`. Callers only pass a hidden zone with a share, so
   keep it as it is, behind `share is not None`.
 
@@ -48,7 +50,8 @@ for child: size = Size(px of share) if child is zone and share is not None
            else fixed px if not even and child fixed else None
 plan = _plan(direction, specs, length, ref.exact and refuse)
 write sizes, move boxes, apply fits                                 # unchanged
-notes = plan.notes + ([ref.note] if not plan.even else []) + fit note
+fixed_any = any(px is not None for px in plan.fixed)                # pixels were written
+notes = plan.notes + ([ref.note] if fixed_any else []) + fit note
 ```
 
 ## DATA
@@ -82,8 +85,11 @@ issue's "Sizes of a new child" table, and assert `layout-strategy-id`, `is-fixed
 
 Also test:
 
-- The reference note appears for a fixed plan on an automatic dashboard, and not for an even
-  plan.
+- On an automatic dashboard (where `ref.note` is not empty):
+  - The reference note appears for a plan that fixes a child.
+  - It doesn't appear for an even plan.
+  - It doesn't appear when a text without a size is added to an empty column: the plan is
+    not even but writes no pixels.
 - A sibling that was fixed stays fixed.
 - A fixed child of an inner container keeps its pixels.
 
