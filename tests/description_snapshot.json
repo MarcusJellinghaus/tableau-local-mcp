@@ -2,7 +2,7 @@
   "instructions": "Design and improve Tableau dashboards in local workbook files, the way a person does in Tableau. Look at data only as far as the design needs it. Edits stay in memory until tableau_save_workbook writes them. tableau_create_workbook writes its new file at once. Files must lie in the project folder. Close the workbook in Tableau before editing it. Start with tableau_describe_workbook for .twb and .twbx, and with tableau_list_hyper_tables for .hyper, which the first tool does not accept.",
   "tools": {
     "tableau_add_action": {
-      "description": "Add a filter, highlight, or URL action to a dashboard.\n\nCreates action XML matching Tableau's internal schema:\n  <action caption=\"...\" name=\"[ActionN_GUID]\">\n    <activation auto-clear=\"true\" type=\"on-select|on-hover|explicit\"/>\n    <source dashboard=\"...\" type=\"sheet\" worksheet=\"...\"/>  (one source sheet)\n    <source dashboard=\"...\" type=\"sheet\">                   (several)\n      <exclude-sheet name=\"...\"/>  (each dashboard sheet not a source)\n    </source>\n    <link caption=\"...\" expression=\"tsl:...\"/>  (filter field mappings)\n    <command command=\"tsc:tsl-filter|tsc:brush\">  (filter, highlight)\n      <param name=\"exclude\" value=\"...\"/>  (dashboard sheets not targets)\n      <param name=\"special-fields\" value=\"all\"/>  (or field-captions)\n      <param name=\"target\" value=\"DashboardName\"/>\n    </command>\n    <link caption=\"...\" expression=\"https://...\"/>  (URL, no command)\n  </action>\n\nA URL is written unchanged, placeholders such as ``<Category>`` included.\nField mappings go into one ``<link>`` before ``<command>``: source fields are\nlooked up in the source sheets' datasource, target fields in the target\nsheets' one; the sheets of one side must share a datasource.\n\nEvery source and target must be a worksheet on the dashboard. All inputs\nare checked before the workbook changes.",
+      "description": "Add a filter, highlight, or URL action to a dashboard.\n\nA URL is written unchanged, placeholders such as ``<Category>`` included.\nField mappings go into one ``<link>`` before ``<command>``: source fields are\nlooked up in the source sheets' datasource, target fields in the target\nsheets' one; the sheets of one side must share a datasource. highlight_fields\nwrites the fields' captions; date parts as MONTH(Order Date).\n\nEvery source and target must be a worksheet on the dashboard. All inputs\nare checked before the workbook changes.",
       "parameters": {
         "AddActionInput.action_name": "Display name for the action",
         "AddActionInput.action_type": "Type of action: 'filter', 'highlight', or 'url'",
@@ -10,6 +10,7 @@
         "AddActionInput.dashboard_name": "Dashboard to add the action to",
         "AddActionInput.field_mappings": "Field mappings for filter actions: {'source_field': 'target_field'}. Omit for 'All Fields'.",
         "AddActionInput.filepath": "Workbook path, relative to the project folder",
+        "AddActionInput.highlight_fields": "Highlight only: the fields that light up, e.g. ['Region'] or ['mn:Order Date:ok'] for a month. Omit for all shared fields.",
         "AddActionInput.source_worksheets": "List of source worksheet names that trigger the action",
         "AddActionInput.target_worksheets": "List of target worksheet names affected by the action (required for filter/highlight)",
         "AddActionInput.url": "URL template for URL actions (e.g., 'https://example.com/<Category>')"
@@ -227,6 +228,7 @@
     "tableau_add_worksheet_filter": {
       "description": "Add a categorical or quantitative filter to a worksheet.\n\nSupports:\n- Categorical include: keep only specified values\n- Categorical exclude: remove specified values\n- Categorical all: keep all values and show a filter box on the sheet\n- Quantitative range: filter by min/max numeric or date range\n- Quantitative min/max: filter by single bound\n\nInputs the chosen filter_type and mode don't use are an error. The new filter\nreplaces a filter of the view on the same field and derivation.",
       "parameters": {
+        "AddWorksheetFilterInput.apply_to": "For quantitative filters on a measure: 'total' filters the total per mark, 'rows' filters single rows (e.g. single orders) before they are added up.",
         "AddWorksheetFilterInput.datasource_name": "Datasource name. If omitted and only one datasource exists, it is used automatically.",
         "AddWorksheetFilterInput.field_name": "Field to filter on (e.g., 'Region', 'Order Date', 'Sales')",
         "AddWorksheetFilterInput.filepath": "Workbook path, relative to the project folder",
@@ -333,7 +335,7 @@
         "CreateWorksheetInput.hidden": "True: no tab of its own, e.g. for a sheet shown only on a dashboard",
         "CreateWorksheetInput.label": "Field name for Label/Text encoding",
         "CreateWorksheetInput.mark_type": "Mark type: Automatic, Bar, Line, Area, Circle, Square, Shape, Pie, Gantt Bar, Text, Map, Polygon, Density",
-        "CreateWorksheetInput.measure_filter": "Measure field names to show as a Measure Names / Measure Values text grid. Adds Measure Names to Columns, a Measure Names filter, Text = Measure Values, and forces mark type Text.",
+        "CreateWorksheetInput.measure_filter": "Measures (no dimensions) to show as a Measure Names / Measure Values text grid, in this column order. Adds Measure Names to Columns, a Measure Names filter, Text = Measure Values, and forces mark type Text.",
         "CreateWorksheetInput.rows": "Fields for the Rows shelf. Use display names ('Sales', 'Category') or qualified refs ('[sum:Sales:qk]'). Nesting: ['Region', 'Category'] puts Region / Category.",
         "CreateWorksheetInput.size": "Field for Size; on a Pie a measure is the angle",
         "CreateWorksheetInput.title": "Worksheet title text",
@@ -395,7 +397,7 @@
       }
     },
     "tableau_list_actions": {
-      "description": "List the workbook's actions, one line each: name (as tableau_remove_action takes it), type, activation, sources \u2192 targets, what it sets, field mappings, URL and clearing.",
+      "description": "List the workbook's actions, one line each: name (as tableau_remove_action takes it), type, activation, sources \u2192 targets, what it sets, field mappings or a highlight's fields, URL and clearing.",
       "parameters": {
         "ListActionsInput.filepath": "Workbook path, relative to the project folder"
       }
@@ -523,7 +525,7 @@
       }
     },
     "tableau_modify_worksheet": {
-      "description": "Modify an existing worksheet: change mark type, update title, add fields to Rows/Columns shelves, clear shelves, or show or hide it.",
+      "description": "Modify an existing worksheet: change mark type, update title, add fields to Rows/Columns shelves, clear shelves, change the measures of a table, or show or hide it.",
       "parameters": {
         "ModifyWorksheetInput.add_cols": "Field names to ADD to Columns shelf",
         "ModifyWorksheetInput.add_rows": "Field names to ADD to Rows shelf",
@@ -533,6 +535,7 @@
         "ModifyWorksheetInput.filepath": "Workbook path, relative to the project folder",
         "ModifyWorksheetInput.hidden": "True hides the sheet's tab, false shows it",
         "ModifyWorksheetInput.mark_type": "New mark type: Automatic, Bar, Line, Area, Circle, Square, Shape, Pie, Gantt Bar, Text, Map, Polygon, Density",
+        "ModifyWorksheetInput.measure_filter": "New measures of a Measure Names table, in column order (replaces the list)",
         "ModifyWorksheetInput.title": "New worksheet title text, which also shows a hidden title (use '' to clear title)",
         "ModifyWorksheetInput.worksheet_name": "Name of the worksheet to modify"
       }
@@ -674,9 +677,10 @@
       }
     },
     "tableau_save_workbook": {
-      "description": "Save a modified workbook back to disk, atomically.\n\nThe complete new file is written to a temp file next to the workbook, which then\nreplaces it, so the workbook is always either the old or the new version. By default\na timestamped .bak backup of the original is made first. A failed save leaves the\nfile unchanged and keeps the edits in memory, so the save can be repeated. If the\nfile was changed or removed on disk since it was read, the save is refused and the\nedits are discarded.\n\nThe XML is written in Tableau's own style, with the line endings of the source file.\nIts content is checked against the edited tree before the file is replaced. In a\n.twbx, every entry keeps its order, timestamp, compression and attributes, and the\narchive comment is kept. A save with nothing changed since the read writes nothing\nand makes no backup. A save that writes also removes Tableau's device and author\nfingerprint.",
+      "description": "Save a modified workbook back to disk atomically, or discard its unsaved edits.\n\nThe workbook is replaced as a whole, so it is always either the old or the new\nversion; by default a timestamped .bak backup is made first. A failed save keeps the\nedits in memory. If the file was changed or removed on disk since it was read, the\nsave is refused and the edits are discarded. Nothing changed: nothing is written.\nA save that writes removes Tableau's device and author fingerprint.",
       "parameters": {
         "SaveWorkbookInput.create_backup": "Whether to create a .bak backup before overwriting",
+        "SaveWorkbookInput.discard_edits": "True: drop all edits since the last save instead of saving; the file is not touched and create_backup is ignored.",
         "SaveWorkbookInput.filepath": "Workbook path, relative to the project folder"
       }
     },

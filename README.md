@@ -83,20 +83,20 @@ This MCP Server provides an extensive set of 80 tools, plus `tableau_query_hyper
 - `tableau_list_filters`: One line per worksheet and datasource filter with its number of values; with `worksheet_name`, that sheet's filters and those of its datasources with every value.
 - `tableau_add_datasource_filter`: Add a pre-filter at the datasource level.
 - `tableau_remove_datasource_filter`: Remove a datasource-level filter.
-- `tableau_add_worksheet_filter`: Add a categorical or quantitative filter to a worksheet.
+- `tableau_add_worksheet_filter`: Add a categorical or quantitative filter to a worksheet; a range on a measure filters the total per mark or single rows (`apply_to`).
 - `tableau_add_relative_date_filter`: Add a relative date filter to a worksheet.
 - `tableau_remove_worksheet_filter`: Remove a filter from a worksheet.
 - `tableau_add_dashboard_filter`: Add a quick filter card to a dashboard.
-- `tableau_list_actions`: One line per action: type, activation, source and target sheets, what it sets, field mappings, URL and clearing.
-- `tableau_add_action`: Add a filter, highlight, or URL action to a dashboard.
+- `tableau_list_actions`: One line per action: type, activation, source and target sheets, what it sets, field mappings or a highlight's fields, URL and clearing.
+- `tableau_add_action`: Add a filter, highlight, or URL action to a dashboard; a highlight can light up only chosen fields.
 - `tableau_remove_action`: Remove an action from the workbook by name.
 
 ### Worksheets & Encodings
-- `tableau_create_worksheet`: Create a new worksheet in a Tableau workbook.
+- `tableau_create_worksheet`: Create a new worksheet in a Tableau workbook; `measure_filter` builds a table of measures whose columns keep the given order (dimensions are refused).
 - `tableau_duplicate_worksheet`: Clone an existing worksheet to create a copy.
 - `tableau_rename_worksheet`: Rename a worksheet and update its window, preview image, dashboard zones and actions.
 - `tableau_remove_worksheet`: Remove a worksheet with its window, dashboard zones and preview image, the previews of the dashboards that showed it, and the actions left without sheets. The workbook's only worksheet can't be removed.
-- `tableau_modify_worksheet`: Edit worksheet marks and visual configurations.
+- `tableau_modify_worksheet`: Edit worksheet marks and visual configurations; `measure_filter` replaces the measures of such a table and their order, and the reply names what was added and removed.
 - `tableau_add_encoding`: Assign fields to visual shelves (Color, Size, Angle of a pie's slices, Label, Detail, Tooltip, Shape).
 - `tableau_remove_encoding`: Remove a field from a worksheet encoding shelf.
 - `tableau_set_mark_type`: Change the mark type of a worksheet (Bar, Line, Area, etc).
@@ -137,7 +137,7 @@ This MCP Server provides an extensive set of 80 tools, plus `tableau_query_hyper
 - `tableau_set_datasource_caption`: Rename a datasource (its caption) and update the references to it in sheets, dashboards and actions.
 - `tableau_list_custom_sql`: List the Custom SQL queries, and whether there is Initial SQL.
 - `tableau_check_workbook`: Check a workbook for damage, its unsaved edits included: one line per problem with the tool that fixes it, problems from the edits apart from those already in the file.
-- `tableau_save_workbook`: Save a modified workbook back to disk.
+- `tableau_save_workbook`: Save a modified workbook back to disk, or discard its unsaved edits (`discard_edits`).
 - `tableau_create_workbook`: Create a new `.twbx` from one CSV file, with one datasource and an empty sheet; written at once, never over an existing file. It also writes an extract with the CSV's rows, which Tableau Public needs; numbers are stored as real, so ids of 17 or more digits lose precision.
 
 ### Hyper Data Query Tools
@@ -393,7 +393,7 @@ Claude Desktop ←→ MCP Protocol (stdio) ←→ src/tableau_local_mcp/
 
 ## Important Notes
 
-- **Save workflow**: All modification tools operate in memory. Call `tableau_save_workbook` to persist changes to disk. If a save fails, the file on disk is unchanged and the edits stay in memory, so the save can be repeated. The one exception: if the workbook was changed or removed on disk since it was read, the save is refused and the edits are discarded. The one tool that writes without `tableau_save_workbook` is `tableau_create_workbook`, which only creates new files.
+- **Save workflow**: All modification tools operate in memory. Call `tableau_save_workbook` to persist changes to disk. If a save fails, the file on disk is unchanged and the edits stay in memory, so the save can be repeated. The one exception: if the workbook was changed or removed on disk since it was read, the save is refused and the edits are discarded. To throw the edits away on purpose, call `tableau_save_workbook` with `discard_edits: true`: the file is not touched, and the next tool call reads it again. The one tool that writes without `tableau_save_workbook` is `tableau_create_workbook`, which only creates new files.
 - **Datasource auto-selection**: If a workbook has only one datasource, it's automatically selected. Otherwise, the tool prompts you to specify which one.
 - **Paths inside the project folder**: Workbook and extract paths must lie inside the `--project-dir` folder. Relative paths count from it; `..` and links leading outside it are refused. The `check`, `describe` and `fingerprint` commands read any path you give them; `fingerprint strip` also writes it.
 - **Close the workbook in Tableau first**: Before Claude edits a workbook, close it in Tableau. Tableau doesn't see the saved changes, and its own save would overwrite them.

@@ -200,6 +200,24 @@ CASES = [
         ),
     ),
     Case(
+        "add_worksheet_filter-single_rows",
+        filters_worksheet.tableau_add_worksheet_filter,
+        filters_worksheet.AddWorksheetFilterInput,
+        {
+            "worksheet_name": "Sheet 1",
+            "field_name": "Amount",
+            "filter_type": "quantitative",
+            "mode": "min",
+            "min_value": "500",
+            "apply_to": "rows",
+        },
+        xpath=(
+            "//worksheet[@name='Sheet 1']/table/view"
+            "[filter[@column='[federated.sales].[none:Amount:qk]']]/datasource-dependencies"
+            "/column-instance[@name='[none:Amount:qk]'][@derivation='None']"
+        ),
+    ),
+    Case(
         "add_relative_date_filter-new_field",
         filters_worksheet.tableau_add_relative_date_filter,
         filters_worksheet.AddRelativeDateFilterInput,

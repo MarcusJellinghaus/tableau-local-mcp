@@ -167,8 +167,9 @@ def _describe_action(root: etree._Element, action: etree._Element) -> dict[str, 
 
     Returns:
         ``{"name", "type", "activation", "sources", "targets", "url",
-        "mappings", "details"}``; sources and targets are [] when the action
-        names none, details is ``_action_details``.
+        "mappings", "details", "captions"}``; sources and targets are [] when the
+        action names none, details is ``_action_details``, captions the items of
+        an ``<action>``'s ``field-captions`` param ([] without one).
     """
     action_type, url = _action_info(action)
     activation_elem = action.find("activation")
@@ -182,6 +183,12 @@ def _describe_action(root: etree._Element, action: etree._Element) -> dict[str, 
     sources, targets = _action_sheets(root, action)
     if action.tag != "action" and not targets:
         targets = [p.get("value", "") for p in _target_params(action)]
+    param = (
+        action.find("command/param[@name='field-captions']")
+        if action.tag == "action"
+        else None
+    )
+    caption_text = "" if param is None else param.get("value", "")
     return {
         "name": action.get("caption", action.get("name", "")),
         "type": action_type,
@@ -191,4 +198,5 @@ def _describe_action(root: etree._Element, action: etree._Element) -> dict[str, 
         "url": url,
         "mappings": _link_mappings(action),
         "details": _action_details(root, action),
+        "captions": [i.strip() for i in caption_text.split(",") if i.strip()],
     }

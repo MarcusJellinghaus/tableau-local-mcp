@@ -111,6 +111,21 @@ REPLY_CASES_FILTERS = [
         expect=("Replaced filter none:Region:nk on 'Sheet 1'.",),
     ),
     ReplyCase(
+        "add_worksheet_filter-single_rows_reply",
+        filters_worksheet.tableau_add_worksheet_filter,
+        filters_worksheet.AddWorksheetFilterInput,
+        {
+            "worksheet_name": "Sheet 1",
+            "field_name": "Amount",
+            "filter_type": "quantitative",
+            "mode": "min",
+            "min_value": "500",
+            "apply_to": "rows",
+        },
+        expect=("Added filter none:Amount:qk on 'Sheet 1'. It filters single rows.",),
+        absent=("stays",),
+    ),
+    ReplyCase(
         "add_worksheet_filter-replaced_shared",
         *_REGION_FILTER_CALL,
         prepare=_shared_region,

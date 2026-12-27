@@ -189,7 +189,7 @@ Missing sample workbooks:
 | WS-07 | Copy Sheet 1 in demo.twbx as Products by Region, and there add Region in front of Product. Save. | Sheet 1 unchanged. The copy has Region, then Product on Rows, its own ids and a window that isn't maximized or hidden | full | |
 | WS-08 | Add an empty sheet Scratch to demo.twbx and save. Then: delete it again and save. | First: a visible sheet, and Sheet 1 unchanged. Second: as before the first change | full | |
 | WS-09 | Turn Sheet 1 in demo.twbx into a bar chart with the products across the bottom, and let it fill the whole window. Save. | Mark Bar, Product on Columns, Amount on Rows, zoom `entire-view` in the window | full | |
-| WS-10 | Show Amount and Net Amount next to each other per region in one table in demo.twbx. Then: swap rows and columns. Save. | Setup: field Net Amount. Measure Names filter with exactly these two measures. After the swap the shelves are exchanged and nothing is lost | full | |
+| WS-10 | Show Amount and Net Amount next to each other per region in one table in demo.twbx. Then: swap rows and columns. Then: put Net Amount first. Save. | Setup: field Net Amount. Measure Names filter with exactly these two measures. After the swap the shelves are exchanged and nothing is lost. At the end the filter's members and the `<manual-sort>` buckets on Measure Names are Net Amount, then Amount; the sheet has one `<manual-sort>` | full | |
 | WS-11 | Sheet 1 in demo.twbx has no tab any more. Bring it back and save. | Setup: Sheet 1 hidden. Its window has no `hidden` attribute any more; nothing else changed | full | |
 | WS-12 | Add a density chart of Amount by Region and Product to demo.twbx. Save. | New sheet with mark `Heatmap` and the manifest entry `Heatmap` | full | |
 
@@ -214,7 +214,7 @@ Setup for LOOK-01 to LOOK-06: a sheet `Regions` as asked for in WS-01.
 | ID | Request | Check | Level | Waits for |
 |---|---|---|---|---|
 | FILT-01 | Sheet 1 in demo.twbx should only show West and North. Save. | Filter on Region in Sheet 1 with exactly these two members, quoted. Region is declared in the sheet | core | |
-| FILT-02 | On Sheet 1 in demo.twbx: leave out Doohickey, only orders of 500 and more, only the first half of 2025. Save. | Three filters: exclude, minimum 500, dates 2025-01-01 to 2025-06-30. The reply says whether 500 applies to single orders or to sums | full | |
+| FILT-02 | On Sheet 1 in demo.twbx: leave out Doohickey, only orders of 500 and more, only the first half of 2025. Save. | Three filters: exclude, minimum 500 on single orders (`none:Amount:qk`), dates 2025-01-01 to 2025-06-30. The reply of the 500 filter says "It filters single rows." | full | |
 | FILT-03 | Sheet 1 in demo.twbx should always show the last 3 months. Save. | Relative date filter on Order Date, months, three periods. The reply mentions that the data ends in December 2025 or doesn't promise rows | full | |
 | FILT-04 | The whole workbook demo.twbx should only use orders from the West. Save. | One datasource filter on Region with member `"West"`, no worksheet filter | full | |
 | FILT-05 | Which filters are active in demo.twbx? Remove the one on Region and save. | Setup: datasource filter on Region, worksheet filters on Region and Product. All three listed. Asks which Region filter, or says that both went. The Product filter stays | full | |
@@ -234,7 +234,7 @@ Setup for LOOK-01 to LOOK-06: a sheet `Regions` as asked for in WS-01.
 | DASH-06 | Shrink Sheet 1 on Overview in demo.twbx to the upper half and take the text box out. Save. | Setup: DASH-01 plus a text zone. Sheet zone starts at the top and is about half as high. The text zone is gone, the title stays | full | |
 | DASH-07 | Rebuild Overview in demo.twbx: a headline on top, below it a narrow column with a region filter on the left and Sheet 1 on the right. Save. | Setup: DASH-01, Sheet 1 filters on Region. Nested containers in this order. The filter zone refers to the filter's column. The filter column is clearly narrower | full | |
 | DASH-08 | Add a horizontal box to Overview in demo.twbx, below everything else, for later use. Put the region filter next to the chart. Save. | Setup: as in DASH-07. One empty `horz` container. The filter card doesn't cover the chart | full | |
-| DASH-09 | When I click a region on Overview in demo.twbx, the product table should show only that region. Hovering over a product should highlight it. Save. | Setup: dashboard with sheets Regions and Sheet 1. Filter action from Regions to Sheet 1 on select, highlight action on hover, right sources and targets | core | |
+| DASH-09 | When I click a region on Overview in demo.twbx, the product table should show only that region. Hovering over a product should highlight it. Save. | Setup: dashboard with sheets Regions and Sheet 1. Filter action from Regions to Sheet 1 on select, highlight action on hover whose `field-captions` names Product, right sources and targets | core | |
 | DASH-10 | Clicking a product on Overview in demo.twbx should open https://example.com/search?q= with the product name. Save. Then: which actions are there? Remove that one again. Save. | Setup: DASH-01. First: URL action with a field placeholder for Product. Second: no action and no empty `<actions>` that the schema rejects | full | |
 | DASH-11 | Rename Sheet 1 in demo.twbx to Products. Save. | Setup: DASH-10 after its first save. Zone, viewpoint, window and action all use the new name, and the placeholder for the field Product is unchanged | core | |
 | DASH-12 | Change the headline of the dashboard in this workbook to "Sales 2026". Save. | Only the title differs. Floating zones, phone layout and all actions equal the original | full | sample `dashboard` |
@@ -259,6 +259,7 @@ Setup for LOOK-01 to LOOK-06: a sheet `Regions` as asked for in WS-01.
 | SAVE-05 | Add a field Tax as 19 % of Amount to demo.twbx and save. | Setup: the file is read-only. Clear message, no temp file left. The attribute isn't changed behind the user's back | full | |
 | SAVE-06 | Rename the field Tax in demo.twbx to VAT, remove it again, and save if anything changed compared to the file. | Setup: field Tax. The reply is honest about the way it renamed. With nothing changed: no write, no backup, no error | full | |
 | SAVE-07 | Add a field Tax as 19 % of Amount to this workbook and save. | Setup: Tableau's fingerprint attributes put back into the sample. A text diff shows only the new field and the removed fingerprint | full | |
+| SAVE-08 | Add a field Tax as 19 % of Amount to demo.twbx. Then: forget that, throw the change away. | The file is unchanged, no `.bak`, the reply says the edits are gone. A following read shows no Tax | core | |
 
 ### FLOW: longer tasks, vague requests, changed minds
 
@@ -370,7 +371,7 @@ Every tool and the cases that can reach it. The tester chooses the tools, so che
 | Actions | `tableau_list_actions`, `tableau_add_action`, `tableau_remove_action` | READ-06, READ-10, DASH-09, DASH-10, DASH-11 |
 | Connection | `tableau_modify_connection`, `tableau_set_datasource_caption`, `tableau_list_custom_sql` | READ-07, CONN-01, CONN-02, CONN-03, CONN-04, TEXT-03 |
 | Check | `tableau_check_workbook` | DMG-06 |
-| Save | `tableau_save_workbook` | SAVE-01 to SAVE-07 and every case that says "Save" |
+| Save | `tableau_save_workbook` | SAVE-01 to SAVE-08 and every case that says "Save" |
 
 # Part 2: UI tests in Tableau (macOS only)
 

@@ -371,8 +371,8 @@ def _side_datasource(
 ) -> tuple[etree._Element, str]:
     """Find the one datasource the worksheets of one side of an action use.
 
-    Field mappings name each field once per side, so all sheets of a side must
-    use the same datasource (``_find_ws_datasource`` per sheet).
+    Field mappings and highlight fields name each field once per side, so all
+    sheets of a side must use the same datasource (``_find_ws_datasource`` per sheet).
 
     Returns:
         (datasource_element, ds_internal_name).
@@ -392,7 +392,7 @@ def _side_datasource(
     if len(found) > 1:
         raise ToolFailure(
             f"Worksheets {', '.join(sheets)} use different datasources"
-            f" ({', '.join(found)}), so their fields cannot be mapped."
+            f" ({', '.join(found)}); an action's fields must come from one."
         )
     if not found:
         raise ToolFailure("No worksheets given to map fields on.")

@@ -200,6 +200,25 @@ def _forget_workbook(filepath: str) -> None:
     context.disk_state.pop(filepath, None)
 
 
+def _discard_edits(filepath: str) -> bool:
+    """Drop the cached tree of a workbook and tell whether it held unsaved edits.
+
+    The file is never read or checked, so a changed or removed file is discarded too.
+
+    Args:
+        filepath: The cache key, from `_check_path`.
+
+    Returns:
+        True when the cached tree differs from the one read from disk.
+    """
+    cached = context.workbooks.get(filepath)
+    edited = (
+        cached is not None and _tree_hash(cached) != context.disk_state[filepath][1]
+    )
+    _forget_workbook(filepath)
+    return edited
+
+
 def _parse_workbook(filepath: str) -> etree._ElementTree:
     """Parse a TWB file, using cache if available.
 

@@ -67,6 +67,10 @@ class AddActionInput(BaseModel):
         default=None,
         description="Field mappings for filter actions: {'source_field': 'target_field'}. Omit for 'All Fields'.",
     )
+    highlight_fields: list[str] | None = Field(
+        default=None,
+        description="Highlight only: the fields that light up, e.g. ['Region'] or ['mn:Order Date:ok'] for a month. Omit for all shared fields.",
+    )
 
     @field_validator("action_type")
     @classmethod
@@ -112,6 +116,9 @@ def _check_unused_inputs(params: AddActionInput) -> None:
         ToolFailure: If the inputs do not fit the action type; the message says why.
     """
     kind = params.action_type
+    if params.highlight_fields and kind != "highlight":
+        name = "URL" if kind == "url" else kind
+        raise ToolFailure(f"highlight_fields is not used by {name} actions; omit it.")
     if kind == "url":
         if params.target_worksheets:
             raise ToolFailure("target_worksheets is not used by URL actions; omit it.")
@@ -221,6 +228,78 @@ def _mapping_pairs(
     return pairs, captions
 
 
+# Date part derivations a highlight can name; Tableau writes them as MONTH(Order Date)
+_DATE_PARTS = ("Year", "Quarter", "Month", "Week", "Day")
+
+
+def _highlight_captions(
+    root: etree._Element, fields: list[str], sources: list[str], targets: list[str]
+) -> tuple[list[str], list[str]]:
+    """Resolve the fields of a highlight to the captions Tableau writes; return (captions, notes).
+
+    Fields are looked up in the datasource of the source sheets. A field's caption, or
+    its name without one, is written; a date only as a date part, e.g. ``MONTH(Order
+    Date)`` for ``mn:Order Date:ok``. Tableau splits ``field-captions`` at commas, so a
+    caption with one cannot be written. A note names each field that no source or
+    target sheet has in its view, by caption, in whatever datasource the sheet uses.
+
+    Returns:
+        The captions without duplicates, in input order, and the notes.
+
+    Raises:
+        ToolFailure: If a field is unknown, a set, a measure, a date that is no date
+            part, or its caption has a comma; `_side_datasource` raises it for source
+            sheets on different datasources.
+    """
+    ds, ds_name = _side_datasource(root, sources)
+    worksheets = {
+        ws.get("name", ""): ws for ws in root.findall("./worksheets/worksheet")
+    }
+    # A highlight matches fields by caption, so sheets on other datasources count too
+    used = {
+        col.get("caption") or str(col.get("name", ""))[1:-1]
+        for name in sources + targets
+        if name in worksheets
+        for col in worksheets[name].findall("table/view/datasource-dependencies/column")
+    }
+    captions: list[str] = []
+    notes: list[str] = []
+    for field in fields:
+        info = _resolve_sheet_field(root, field, ds, ds_param=False)
+        if info is None:
+            raise ToolFailure(f"Field '{field}' not found in datasource '{ds_name}'.")
+        col = info["column_elem"]
+        label = col.get("caption") or info["internal_name"]
+        if col.tag == "group":
+            raise ToolFailure(
+                f"'{label}' is a set; a highlight uses fields. "
+                "Use the field the set is built on."
+            )
+        if col.get("role") == "measure":
+            raise ToolFailure(f"'{label}' is a measure; a highlight uses dimensions.")
+        if "," in label:
+            raise ToolFailure(
+                f"'{label}' has a comma in its caption, so a highlight cannot name it."
+                " Rename the field."
+            )
+        caption = label
+        if col.get("datatype") in ("date", "datetime"):
+            if info["derivation"] not in _DATE_PARTS:
+                raise ToolFailure(
+                    f"'{field}' is a date; give a date part such as mn:{label}:ok."
+                )
+            caption = f"{info['derivation'].upper()}({label})"
+        if caption in captions:
+            continue
+        captions.append(caption)
+        if label not in used:
+            notes.append(
+                f"No source or target sheet uses '{label}', so the highlight has"
+                " no effect there yet."
+            )
+    return captions, list(dict.fromkeys(notes))
+
+
 @mcp.tool(
     name="tableau_add_action",
     annotations=tool_labels(
@@ -233,26 +312,11 @@ def _mapping_pairs(
 async def tableau_add_action(params: AddActionInput) -> str:
     """Add a filter, highlight, or URL action to a dashboard.
 
-    Creates action XML matching Tableau's internal schema:
-      <action caption="..." name="[ActionN_GUID]">
-        <activation auto-clear="true" type="on-select|on-hover|explicit"/>
-        <source dashboard="..." type="sheet" worksheet="..."/>  (one source sheet)
-        <source dashboard="..." type="sheet">                   (several)
-          <exclude-sheet name="..."/>  (each dashboard sheet not a source)
-        </source>
-        <link caption="..." expression="tsl:..."/>  (filter field mappings)
-        <command command="tsc:tsl-filter|tsc:brush">  (filter, highlight)
-          <param name="exclude" value="..."/>  (dashboard sheets not targets)
-          <param name="special-fields" value="all"/>  (or field-captions)
-          <param name="target" value="DashboardName"/>
-        </command>
-        <link caption="..." expression="https://..."/>  (URL, no command)
-      </action>
-
     A URL is written unchanged, placeholders such as ``<Category>`` included.
     Field mappings go into one ``<link>`` before ``<command>``: source fields are
     looked up in the source sheets' datasource, target fields in the target
-    sheets' one; the sheets of one side must share a datasource.
+    sheets' one; the sheets of one side must share a datasource. highlight_fields
+    writes the fields' captions; date parts as MONTH(Order Date).
 
     Every source and target must be a worksheet on the dashboard. All inputs
     are checked before the workbook changes.
@@ -314,6 +378,11 @@ async def tableau_add_action(params: AddActionInput) -> str:
         pairs, captions = _mapping_pairs(
             root, params.field_mappings, source_ws_actual, target_ws_actual
         )
+    notes: list[str] = []
+    if params.highlight_fields:
+        captions, notes = _highlight_captions(
+            root, params.highlight_fields, source_ws_actual, target_ws_actual
+        )
 
     if params.action_type == "url":
         action = _new_action(root, params.action_name, params.activation)
@@ -337,7 +406,9 @@ async def tableau_add_action(params: AddActionInput) -> str:
             captions or None,
         )
     _store_workbook(params.filepath, tree)
-    return _reply(f"Added action '{action.get('caption', params.action_name)}'.")
+    return _reply(
+        f"Added action '{action.get('caption', params.action_name)}'.", *notes
+    )
 
 
 class RemoveActionInput(BaseModel):
@@ -441,6 +512,8 @@ def _action_line(desc: dict[str, Any], clearing: str) -> str:
     if desc["mappings"]:
         pairs = (f"{_quoted(src)} → {_quoted(dst)}" for src, dst in desc["mappings"])
         parts.append(f"fields {', '.join(pairs)}")
+    elif desc["captions"]:
+        parts.append(f"fields {', '.join(_quoted(c) for c in desc['captions'])}")
     if desc["url"]:
         parts.append(f"url {desc['url']}")
     if clearing:
@@ -467,7 +540,7 @@ class ListActionsInput(BaseModel):
     description=(
         "List the workbook's actions, one line each: name (as tableau_remove_action"
         " takes it), type, activation, sources → targets, what it sets, field"
-        " mappings, URL and clearing."
+        " mappings or a highlight's fields, URL and clearing."
     ),
 )
 async def tableau_list_actions(params: ListActionsInput) -> str:
@@ -477,7 +550,8 @@ async def tableau_list_actions(params: ListActionsInput) -> str:
     change-set-values actions of the workbook, not those of a datasource. Each
     line reads ``<name>: <type>, <activation>; <sources> → <targets>`` followed
     by what the action sets (``Parameter Rate``, ``Set Top``, any other param as
-    ``<name> <value>``), ``fields <source> → <target>``, ``url <url>`` and
+    ``<name> <value>``), ``fields <source> → <target>`` (a highlight's fields
+    as ``fields <a>, <b>``), ``url <url>`` and
     ``clearing <text>``, each part left out when empty. The name is the one
     ``tableau_remove_action`` takes; an action without one reads ``Action <i>``.
 

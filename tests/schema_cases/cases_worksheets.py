@@ -1,6 +1,6 @@
 """Schema cases of the tools that create, rename and rearrange worksheets."""
 
-from schema_cases.schema_case import Case
+from schema_cases.schema_case import Case, _replace_once
 
 from tableau_local_mcp.tools import (
     worksheets_create,
@@ -24,6 +24,23 @@ def _no_worksheets(twb: str) -> str:
 def _thumbnails_instead_of_windows(twb: str) -> str:
     """Return the base workbook whose <windows> is replaced by an empty <thumbnails>."""
     return _cut(twb, "windows", "<thumbnails />")
+
+
+def _old_manifest(twb: str) -> str:
+    """Return the workbook as version 18.1 without <ManifestByVersion />.
+
+    So the sort rule applies: the Measure Names sort needs SortTagCleanup in the
+    manifest. The entries of the simple-ids stay declared, as a new sheet needs one.
+
+    Returns:
+        The workbook text as version 18.1.
+    """
+    old = twb.replace("version='26.3'", "version='18.1'")
+    return _replace_once(
+        old,
+        "<ManifestByVersion />",
+        "<SheetIdentifierTracking /><WindowsPersistSimpleIdentifiers />",
+    )
 
 
 def _no_sheet_2_window(twb: str) -> str:
@@ -65,6 +82,22 @@ CASES = [
             "//worksheet[@name='Grid']"
             "//column[@name='[:Measure Names]'][@datatype='string']"
         ),
+    ),
+    Case(
+        "create_worksheet-measure_order_18_1",
+        worksheets_create.tableau_create_worksheet,
+        worksheets_create.CreateWorksheetInput,
+        {"worksheet_name": "Grid", "measure_filter": ["Profit Ratio", "Amount"]},
+        xpath=(
+            "/workbook[document-format-change-manifest/SortTagCleanup]"
+            "//worksheet[@name='Grid']/table/view"
+            "/filter[@column='[federated.sales].[:Measure Names]']"
+            "/following-sibling::*[1][self::manual-sort]"
+            "[@column='[federated.sales].[:Measure Names]']"
+            "[dictionary/bucket[1]='\"[federated.sales].[usr:Calculation_1:qk]\"']"
+            "[dictionary/bucket[2]='\"[federated.sales].[sum:Amount:qk]\"']"
+        ),
+        prepare=_old_manifest,
     ),
     Case(
         "create_worksheet-no_worksheets",
@@ -180,6 +213,29 @@ CASES = [
                 worksheets_modify.tableau_modify_worksheet,
                 worksheets_modify.ModifyWorksheetInput,
                 {"worksheet_name": "Sheet 2", "hidden": False},
+            ),
+        ),
+    ),
+    Case(
+        "modify_worksheet-measure_filter",
+        worksheets_modify.tableau_modify_worksheet,
+        worksheets_modify.ModifyWorksheetInput,
+        {"worksheet_name": "Grid", "measure_filter": ["Profit Ratio", "Amount"]},
+        xpath=(
+            "//worksheet[@name='Grid']/table/view"
+            "[count(manual-sort)=1]"
+            "/filter[@column='[federated.sales].[:Measure Names]']"
+            "[groupfilter/groupfilter[1]"
+            "/@member='\"[federated.sales].[usr:Calculation_1:qk]\"']"
+            "/following-sibling::*[1][self::manual-sort]"
+            "[dictionary/bucket[1]='\"[federated.sales].[usr:Calculation_1:qk]\"']"
+            "[dictionary/bucket[2]='\"[federated.sales].[sum:Amount:qk]\"']"
+        ),
+        setup=(
+            (
+                worksheets_create.tableau_create_worksheet,
+                worksheets_create.CreateWorksheetInput,
+                {"worksheet_name": "Grid", "measure_filter": ["Amount"]},
             ),
         ),
     ),

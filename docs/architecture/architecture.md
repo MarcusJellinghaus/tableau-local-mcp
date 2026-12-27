@@ -154,7 +154,8 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   named datasource must be the stored one, `_stored_parts` gives a reference without one, such
   as a datasource filter's `[Amount]`, to the sheet's datasource; a plain name is looked up in
   the stored reference's datasource and matches any derivation, `prefix:name:suffix` only that
-  form and, without a datasource, only in the sheet's datasource)
+  form and, without a datasource, only in the sheet's datasource), and `_shelf_ref` (a shelf
+  entry of `tableau_reorder_shelves`, in any datasource, table-calc prefixes allowed)
 - `value_keys.py`: write and compare values as Tableau writes them in alias keys and set members
 - `field_columns.py`: `_editable_column`, the column the seven field property tools (hide,
   description, default aggregation, role, geographic role, alias, default format) write on; for a
@@ -193,12 +194,14 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 - `dashboard_layout_xml.py`: the zone reader and formatter: a dashboard's zones with ids, kinds,
   names and positions, as zone lines for the dashboard and analysis tools
 - `action_xml.py`: building workbook actions and reading what they refer to
-- `action_describe.py`: what an action does (type, activation, sheets, URL, field mappings), for
-  the listing tools
+- `action_describe.py`: what an action does (type, activation, sheets, URL, field mappings, the
+  captions of a highlight's fields), for the listing tools
 - `worksheet_xml.py`: worksheet helpers shared by the worksheet tools: window, uuid,
   mark types, `_datasource_note` (names the datasource a tool picked itself among several),
   table / pane child order, first pane, mark labels, title hiding, cards on the window's
-  edges, showing and removing a filter's filter box (card and `<slices>` entry)
+  edges, showing and removing a filter's filter box (card and `<slices>` entry),
+  `_refuse_old_sorts` (the one rule of every tool that writes a sort: no new sort next to
+  old-format `<sort>` elements in a workbook without `SortTagCleanup`)
 - `palette_xml.py`: the colour field of a sheet (`_color_field`) and where its palette is
   stored, as Tableau reads it: a continuous field's (`_is_continuous`: the field's `type`) in
   the sheet's mark style rule, any other field's in the mark style rule of its datasource,
@@ -294,8 +297,11 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   `_shared_sheets` (for the worksheet details of `tableau_describe_workbook`) and the
   reply note of the filter tools (`_sharing_note`); imports nothing from the package
 - `filter_xml.py`: the XML of a categorical worksheet filter (`_categorical_filter`) and its
-  members (`_member`: a string value quoted, a set's `In`/`Out` as `true`/`false`); imports
-  nothing from the package
+  members (`_member`: a string value quoted, a set's `In`/`Out` as `true`/`false`); the
+  Measure Names XML of a table (`_measure_groupfilter`: the filter's members in order;
+  `_measure_sort`: the `<manual-sort>` that sets the order of the measures); `_manual_sort`,
+  the one `<manual-sort>` builder, also used by `tableau_add_sort`; imports nothing from
+  the package
 - `reply_stop.py`: the stopping point of the reading tools, imports nothing from the package:
   `_fit` (complete entries until the next would pass the limit, then `N of M shown, filter by
   <param>`; the first entry is always whole), `_fit_groups` (the same for grouped name lists,
@@ -408,6 +414,10 @@ import-linter enforces these rules (`.importlinter`).
   file if that stamp has changed before the write.
 - A save error raises `ToolFailure`. Only a failed disk check discards the edits; every other
   failure keeps them.
+- `tableau_save_workbook` with `discard_edits` writes nothing: `_discard_edits` (`workbook_io.py`)
+  tells by `_tree_hash` whether the cached tree holds edits, then drops the cache entry through
+  `_forget_workbook`. It never reads or checks the file, so a file changed or removed on disk is
+  discarded too; the next tool call reads the file again.
 - For a `.twbx` (a ZIP) it rebuilds the archive from the source workbook: every entry is written with
   a copy of its source `ZipInfo`, the archive comment is copied, and only the `.twb` entry it read
   gets new data.

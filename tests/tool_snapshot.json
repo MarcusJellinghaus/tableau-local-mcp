@@ -36,6 +36,12 @@
               "minLength": 1,
               "type": "string"
             },
+            "highlight_fields": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
             "source_worksheets": {
               "items": {
                 "type": "string"
@@ -1097,6 +1103,10 @@
         "AddWorksheetFilterInput": {
           "additionalProperties": false,
           "properties": {
+            "apply_to": {
+              "default": "total",
+              "type": "string"
+            },
             "datasource_name": {
               "type": "string"
             },
@@ -2591,6 +2601,7 @@
     "inputSchema": {
       "$defs": {
         "ModifyWorksheetInput": {
+          "additionalProperties": false,
           "properties": {
             "add_cols": {
               "items": {
@@ -2624,6 +2635,12 @@
             },
             "mark_type": {
               "type": "string"
+            },
+            "measure_filter": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             },
             "title": {
               "type": "string"
@@ -3385,6 +3402,10 @@
           "properties": {
             "create_backup": {
               "default": true,
+              "type": "boolean"
+            },
+            "discard_edits": {
+              "default": false,
               "type": "boolean"
             },
             "filepath": {

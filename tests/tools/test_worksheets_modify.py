@@ -140,7 +140,7 @@ def test_modify_without_changes_is_an_error(workbook: Path) -> None:
         ToolFailure,
         match=(
             "^No changes specified. Provide mark_type, title, add_rows, add_cols,"
-            " clear_rows, clear_cols, or hidden.$"
+            " clear_rows, clear_cols, measure_filter, or hidden.$"
         ),
     ):
         asyncio.run(tableau_modify_worksheet(params))
