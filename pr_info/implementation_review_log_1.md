@@ -28,3 +28,23 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-27
+
+**Findings**:
+
+`src/tableau_local_mcp/csv_workbook.py:279` — low — Columns of plain integers with leading zeros, such as postcodes (`01234`), match `_NUMBER_OR_DATE_LIKE`, so the reply lists them under "Kept as text, number or date format not recognised". Decision 4 keeps these columns as text on purpose. That wording may lead an LLM to convert them to numbers, which drops the zeros. `tests/test_csv_workbook.py:196` asserts this behaviour, but the plan only lists decimal-comma and dotted-date columns as unrecognised.
+`README.md:24` — low — The README still says "All 82 tools … work on both `.twb` and `.twbx`". `tableau_create_workbook` accepts only a `.twbx` target, so the sentence is now wrong.
+
+**Decisions**:
+
+tasks
+
+- In src/tableau_local_mcp/csv_workbook.py (around line 279), stop reporting columns of plain integers with leading zeros (e.g. postcodes like `01234`) as "number or date format not recognised". They are kept as text on purpose (decision 4), so either leave them out of the "Kept as text" note or list them with a separate reason saying the leading zeros are kept. Update the assertion in tests/test_csv_workbook.py (around line 196) to match, and keep tests for decimal-comma and dotted-date columns still being reported as unrecognised.
+- In README.md (line 24), correct the sentence "All 82 tools … work on both `.twb` and `.twbx`" so it no longer claims this for `tableau_create_workbook`, which only accepts a `.twbx` target (e.g. name it as the exception), and check that the tool count is still right.
+
+**Changes**:
+
+applied
+applied
+applied
