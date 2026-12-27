@@ -15,7 +15,6 @@ from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workb
 from tableau_local_mcp.worksheet_xml import (
     _add_dependencies,
     _mark_class,
-    _new_uuid,
     _worksheet_window,
 )
 from tableau_local_mcp.xml_helpers import (
@@ -24,7 +23,12 @@ from tableau_local_mcp.xml_helpers import (
     _find_datasource,
     _table_style_rule,
 )
-from tableau_local_mcp.xml_order import _WORKBOOK_ORDER, _insert_in_order
+from tableau_local_mcp.xml_order import (
+    _SHEET_IDS,
+    _WORKBOOK_ORDER,
+    _add_simple_id,
+    _insert_in_order,
+)
 
 
 class CreateComboChartInput(BaseModel):
@@ -174,7 +178,7 @@ async def tableau_create_combo_chart(params: CreateComboChartInput) -> str:
         _build_shelf([d["qualified_ref"] for d in dims]) or None
     )
 
-    etree.SubElement(ws, "simple-id").set("uuid", _new_uuid())
+    _add_simple_id(root, ws, _SHEET_IDS)
     _worksheet_window(root, name, hidden=False)
 
     _store_workbook(params.filepath, tree)

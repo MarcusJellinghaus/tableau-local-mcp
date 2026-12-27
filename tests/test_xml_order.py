@@ -1,14 +1,19 @@
-"""Tests for the child element order helpers and the dashboard zone kinds."""
+"""Tests for the child element order, manifest and simple-id helpers, and zone kinds."""
+
+import re
 
 import pytest
 from lxml import etree
 
 from tableau_local_mcp.xml_order import (
+    _SHEET_IDS,
     _VIEW_PRECEDING,
     _ZONE_KINDS,
     _add_manifest_entry,
+    _add_simple_id,
     _insert_after_last,
     _manifest_has,
+    _new_uuid,
     _zone_kind,
 )
 
@@ -95,3 +100,36 @@ def test_add_manifest_entry_keeps_true_prefixed_entry() -> None:
     before = etree.tostring(root)
     _add_manifest_entry(root, "SortTagCleanup")
     assert etree.tostring(root) == before
+
+
+def test_new_uuid_form() -> None:
+    """The uuid is upper case and in braces, as Tableau writes it."""
+    assert re.fullmatch(r"\{[0-9A-F-]{36}\}", _new_uuid())
+    assert _new_uuid() != _new_uuid()
+
+
+@pytest.mark.parametrize(
+    ("entries", "written"),
+    [
+        ("<SheetIdentifierTracking />", True),
+        ("<ManifestByVersion />", True),
+        ("<_.fcp.X.true...SheetIdentifierTracking />", True),
+        ("<WindowsPersistSimpleIdentifiers />", False),
+        (None, False),
+    ],
+)
+def test_add_simple_id_follows_the_manifest(entries: str | None, written: bool) -> None:
+    manifest = "" if entries is None else f"<{_MANIFEST}>{entries}</{_MANIFEST}>"
+    root = etree.fromstring(f"<workbook>{manifest}<worksheet /></workbook>")
+    sheet = root.find("worksheet")
+    assert sheet is not None
+
+    _add_simple_id(root, sheet, _SHEET_IDS)
+
+    ids = sheet.findall("simple-id")
+    if written:
+        assert len(ids) == 1
+        assert re.fullmatch(r"\{[0-9A-F-]{36}\}", ids[0].get("uuid", ""))
+    else:
+        assert ids == []
+    assert _manifest_has(root, _SHEET_IDS) is written

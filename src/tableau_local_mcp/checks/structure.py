@@ -30,6 +30,15 @@ _SORT_ENTRY = "SortTagCleanup"
 # period-type-v2 on a filter needs it; without it Tableau opens the older period-type
 _DATE_ENTRY = "ISO8601PeriodTypes"
 _ALL_ENTRIES = "ManifestByVersion"
+# Manifest entry -> where the <simple-id> it declares sits; without it there is no id
+_SHEET_ID_ENTRY = "SheetIdentifierTracking"
+_ID_ENTRIES = {
+    _SHEET_ID_ENTRY: (
+        "worksheets/worksheet/simple-id",
+        "dashboards/dashboard/simple-id",
+    ),
+    "WindowsPersistSimpleIdentifiers": ("windows/window/simple-id",),
+}
 
 # Zones that belong to a sheet; None is the sheet itself. Others may have any name.
 _SHEET_ZONES = {
@@ -101,13 +110,25 @@ def _schema_copy(root: etree._Element) -> etree._Element:
     """Return a copy for the schema: the older forms the manifest asks for, renamed.
 
     The newest schema knows only the new forms. Where the manifest doesn't declare a new
-    form, Tableau opens the older one, so the copy gives it the schema's name.
+    form, Tableau opens the older one, so the copy gives it the schema's name. Without
+    SheetIdentifierTracking, worksheets and dashboards have no <simple-id>, which the
+    schema requires: the copy gives each one a placeholder. The placeholders are
+    numbered, since the schema requires unique ids, and fixed, so a file and its tree
+    in memory give the same findings. Windows get none; the schema doesn't require it.
     """
     copy = deepcopy(root)
     if not _declared(copy, _DATE_ENTRY):
         for filt in copy.iter("filter"):
             if "period-type" in filt.attrib and "period-type-v2" not in filt.attrib:
                 filt.set("period-type-v2", filt.attrib.pop("period-type"))
+    if not _declared(copy, _SHEET_ID_ENTRY):
+        sheets = copy.findall("worksheets/worksheet") + copy.findall(
+            "dashboards/dashboard"
+        )
+        without_id = (s for s in sheets if s.find("simple-id") is None)
+        for n, sheet in enumerate(without_id):
+            uuid = f"{{00000000-0000-4000-8000-{n:012d}}}"
+            etree.SubElement(sheet, "simple-id", uuid=uuid)
     return copy
 
 
@@ -259,3 +280,22 @@ def date_filter_findings(root: etree._Element) -> list[Finding]:
     )
     message = f"period-type-v2 needs {_DATE_ENTRY} in the manifest"
     return [Finding("problem", "date-filter", owner, message) for owner in owners]
+
+
+def simple_id_findings(root: etree._Element) -> list[Finding]:
+    """Return a finding per id entry the manifest lacks while such ids exist.
+
+    <simple-id> on worksheets and dashboards needs SheetIdentifierTracking, on windows
+    WindowsPersistSimpleIdentifiers (or ManifestByVersion for both). One finding
+    covers all ids of an entry.
+    """
+    return [
+        Finding(
+            "problem",
+            "simple-id",
+            "workbook",
+            f"<simple-id> needs {entry} in the manifest",
+        )
+        for entry, paths in _ID_ENTRIES.items()
+        if not _declared(root, entry) and any(root.find(p) is not None for p in paths)
+    ]

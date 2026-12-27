@@ -1,7 +1,9 @@
 """The check follows the manifest: new forms need their entry, older forms pass."""
 
+from pathlib import Path
+
 import pytest
-from check_samples import DS, Damage
+from check_samples import DS, Damage, write_undeclared_sample
 
 from tableau_local_mcp.checks.findings import Finding
 from tableau_local_mcp.checks.run import check_file
@@ -59,3 +61,22 @@ def test_period_type_with_entry_fails_the_schema(damage: Damage) -> None:
         _with_filters("period-type"), (MANIFEST, f"{MANIFEST}<ISO8601PeriodTypes />")
     )
     assert _of("schema", check_file(path)) != []
+
+
+def test_sheets_without_ids_and_entries_are_clean(tmp_path: Path) -> None:
+    # The schema requires <simple-id> on a worksheet; without the entry it has none.
+    assert check_file(write_undeclared_sample(tmp_path / "undeclared.twbx")) == []
+
+
+@pytest.mark.parametrize(
+    "entry", ["SheetIdentifierTracking", "WindowsPersistSimpleIdentifiers"]
+)
+def test_ids_without_their_entry_are_found(damage: Damage, entry: str) -> None:
+    found = _of("simple-id", check_file(damage((f"<{entry} />", ""))))
+    assert len(found) == 1
+    assert found[0].owner == "workbook"
+    assert entry in found[0].message
+
+
+def test_declared_ids_pass(damage: Damage) -> None:
+    assert _of("simple-id", check_file(damage())) == []

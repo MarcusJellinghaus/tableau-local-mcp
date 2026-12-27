@@ -1,4 +1,14 @@
-"""Tableau's child element order in workbook XML, and inserting children at their place."""
+"""Tableau's workbook XML: child element order, the manifest, and new ids.
+
+- Child element order and inserting children at their place (``_insert_in_order``,
+  ``_insert_after_last``).
+- The manifest helpers: ``_manifest_has`` and ``_add_manifest_entry``.
+- ``<simple-id>`` generation: ``_new_uuid``, and ``_add_simple_id``, which writes an
+  id only where the manifest declares it (``_SHEET_IDS`` on worksheets and dashboards,
+  ``_WINDOW_IDS`` on windows).
+"""
+
+import uuid
 
 from lxml import etree
 
@@ -216,6 +226,31 @@ def _add_manifest_entry(root: etree._Element, name: str) -> None:
         if isinstance(child.tag, str) and child.tag > name
     ]
     manifest.insert(later[0] if later else len(manifest), etree.Element(name))
+
+
+# Manifest entries that declare <simple-id>: on worksheets and dashboards, on windows
+_SHEET_IDS = "SheetIdentifierTracking"
+_WINDOW_IDS = "WindowsPersistSimpleIdentifiers"
+
+
+def _new_uuid() -> str:
+    """Return a new simple-id uuid in Tableau's form, "{XXXXXXXX-...}" in upper case.
+
+    Returns:
+        The uuid text with braces.
+    """
+    return "{" + str(uuid.uuid4()).upper() + "}"
+
+
+def _add_simple_id(root: etree._Element, parent: etree._Element, entry: str) -> None:
+    """Append ``<simple-id uuid=…>`` to ``parent`` when the manifest declares ``entry``.
+
+    Without the entry the workbook's format has no id there, so nothing is written; the
+    entry is never added. ``<simple-id>`` is the last child of a worksheet, dashboard
+    and window, so call this after the parent's other children exist.
+    """
+    if _manifest_has(root, entry):
+        etree.SubElement(parent, "simple-id").set("uuid", _new_uuid())
 
 
 # Tags of all sort elements in a worksheet's <view>

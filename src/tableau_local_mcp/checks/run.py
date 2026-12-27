@@ -20,6 +20,7 @@ from .structure import (
     manifest_findings,
     name_findings,
     schema_findings,
+    simple_id_findings,
     zone_findings,
 )
 
@@ -48,6 +49,7 @@ def check_root(root: etree._Element, entries: list[str] | None = None) -> list[F
         *action_findings(root, fields),
         *manifest_findings(root),
         *date_filter_findings(root),
+        *simple_id_findings(root),
         *data_files,
     ]
 

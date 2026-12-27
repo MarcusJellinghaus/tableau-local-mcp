@@ -211,6 +211,6 @@ def test_datasource_filter(damage: Damage, run_tool: RunTool) -> None:
     )
 
 
-@pytest.mark.parametrize("kind", ["zone", "window"])
+@pytest.mark.parametrize("kind", ["zone", "window", "simple-id"])
 def test_zone_and_window_have_no_hint(kind: str) -> None:
     assert kind not in HINTS

@@ -29,7 +29,13 @@ from tableau_local_mcp.sheet_refs import _remove_thumbnails, _rename_thumbnails
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import _apply_hidden_titles
 from tableau_local_mcp.xml_helpers import _check_sheet_name
-from tableau_local_mcp.xml_order import _WORKBOOK_ORDER, _insert_in_order
+from tableau_local_mcp.xml_order import (
+    _SHEET_IDS,
+    _WINDOW_IDS,
+    _WORKBOOK_ORDER,
+    _add_simple_id,
+    _insert_in_order,
+)
 
 
 class DashboardZoneInput(BaseModel):
@@ -232,11 +238,7 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
     phone_size = etree.SubElement(phone, "size")
     phone_size.set("sizing-mode", "vscroll")
 
-    # Dashboard Simple ID
-    import uuid
-
-    dash_sid = etree.SubElement(dash, "simple-id")
-    dash_sid.set("uuid", "{" + str(uuid.uuid4()).upper() + "}")
+    _add_simple_id(root, dash, _SHEET_IDS)
 
     # Create dashboard window
     windows = root.find(".//windows")
@@ -257,10 +259,7 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
         # device-preview
         etree.SubElement(win, "device-preview")
 
-        # Simple ID (must be the VERY LAST child of window before the closing tag,
-        # but currently Tableau places simple-id on the window element itself)
-        simple_id = etree.SubElement(win, "simple-id")
-        simple_id.set("uuid", "{" + str(uuid.uuid4()).upper() + "}")
+        _add_simple_id(root, win, _WINDOW_IDS)
 
     _apply_hidden_titles(root, zones.iter("zone"))
     title_note = (

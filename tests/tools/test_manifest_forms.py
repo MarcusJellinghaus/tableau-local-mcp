@@ -4,14 +4,28 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-from check_samples import Damage
+from check_samples import Damage, write_undeclared_sample
 from lxml import etree
 
 from tableau_local_mcp import state
 from tableau_local_mcp.checks.run import check_root
+from tableau_local_mcp.tools.dashboards import (
+    CreateDashboardInput,
+    tableau_create_dashboard,
+)
 from tableau_local_mcp.tools.filters_worksheet import (
     AddRelativeDateFilterInput,
     tableau_add_relative_date_filter,
+)
+from tableau_local_mcp.tools.worksheets_combo import (
+    CreateComboChartInput,
+    tableau_create_combo_chart,
+)
+from tableau_local_mcp.tools.worksheets_create import (
+    CreateWorksheetInput,
+    DuplicateWorksheetInput,
+    tableau_create_worksheet,
+    tableau_duplicate_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -62,3 +76,81 @@ def test_date_filter_with_entry_writes_period_type_v2(
 
     assert filt.get("period-type-v2") == "month"
     assert filt.get("period-type") is None
+
+
+# (window class, sheet name) of what _create_sheets writes
+_NEW_SHEETS = [
+    ("worksheet", "New"),
+    ("worksheet", "Copy"),
+    ("worksheet", "Combo"),
+    ("dashboard", "Dash"),
+]
+
+
+def _create_sheets(run_tool: Run, path: Path) -> etree._Element:
+    """Create, duplicate and combo a worksheet, then a dashboard; return the tree."""
+    filepath = str(path)
+    run_tool(
+        tableau_create_worksheet,
+        CreateWorksheetInput,
+        filepath=filepath,
+        worksheet_name="New",
+        rows=["Product"],
+    )
+    run_tool(
+        tableau_duplicate_worksheet,
+        DuplicateWorksheetInput,
+        filepath=filepath,
+        source_worksheet="Sheet 1",
+        new_name="Copy",
+    )
+    run_tool(
+        tableau_create_combo_chart,
+        CreateComboChartInput,
+        filepath=filepath,
+        worksheet_name="Combo",
+        dimensions=["Order Date"],
+        measure_1="Amount",
+        measure_2="avg:Amount:qk",
+    )
+    run_tool(
+        tableau_create_dashboard,
+        CreateDashboardInput,
+        filepath=filepath,
+        dashboard_name="Dash",
+        worksheets=[{"worksheet_name": "Sheet 1"}],
+    )
+    return _cached(path)
+
+
+def _sheet_and_window(
+    root: etree._Element, kind: str, name: str
+) -> tuple[etree._Element, etree._Element]:
+    sheet = next(s for s in root.iter(kind) if s.get("name") == name)
+    window = next(
+        w
+        for w in root.findall("windows/window")
+        if w.get("class") == kind and w.get("name") == name
+    )
+    return sheet, window
+
+
+def test_undeclared_ids_are_not_written(tmp_path: Path, run_tool: Run) -> None:
+    path = write_undeclared_sample(tmp_path / "undeclared.twbx")
+    root = _create_sheets(run_tool, path)
+
+    for kind, name in _NEW_SHEETS:
+        _sheet_and_window(root, kind, name)  # both exist
+    assert root.find(".//simple-id") is None
+    kinds = {f.kind for f in check_root(root)}
+    assert not kinds & {"schema", "simple-id"}
+
+
+def test_declared_ids_are_written(damage: Damage, run_tool: Run) -> None:
+    root = _create_sheets(run_tool, damage())
+
+    for kind, name in _NEW_SHEETS:
+        for element in _sheet_and_window(root, kind, name):
+            assert element[-1].tag == "simple-id", (kind, name, element.tag)
+    kinds = {f.kind for f in check_root(root)}
+    assert not kinds & {"schema", "simple-id"}
