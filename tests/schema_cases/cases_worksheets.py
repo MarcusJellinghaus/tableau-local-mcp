@@ -217,6 +217,29 @@ CASES = [
         ),
     ),
     Case(
+        "modify_worksheet-measure_filter",
+        worksheets_modify.tableau_modify_worksheet,
+        worksheets_modify.ModifyWorksheetInput,
+        {"worksheet_name": "Grid", "measure_filter": ["Profit Ratio", "Amount"]},
+        xpath=(
+            "//worksheet[@name='Grid']/table/view"
+            "[count(manual-sort)=1]"
+            "/filter[@column='[federated.sales].[:Measure Names]']"
+            "[groupfilter/groupfilter[1]"
+            "/@member='\"[federated.sales].[usr:Calculation_1:qk]\"']"
+            "/following-sibling::*[1][self::manual-sort]"
+            "[dictionary/bucket[1]='\"[federated.sales].[usr:Calculation_1:qk]\"']"
+            "[dictionary/bucket[2]='\"[federated.sales].[sum:Amount:qk]\"']"
+        ),
+        setup=(
+            (
+                worksheets_create.tableau_create_worksheet,
+                worksheets_create.CreateWorksheetInput,
+                {"worksheet_name": "Grid", "measure_filter": ["Amount"]},
+            ),
+        ),
+    ),
+    Case(
         "reorder_shelves-new_field",
         worksheets_modify.tableau_reorder_shelves,
         worksheets_modify.ReorderShelvesInput,

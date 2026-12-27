@@ -524,7 +524,7 @@
       }
     },
     "tableau_modify_worksheet": {
-      "description": "Modify an existing worksheet: change mark type, update title, add fields to Rows/Columns shelves, clear shelves, or show or hide it.",
+      "description": "Modify an existing worksheet: change mark type, update title, add fields to Rows/Columns shelves, clear shelves, change the measures of a table, or show or hide it.",
       "parameters": {
         "ModifyWorksheetInput.add_cols": "Field names to ADD to Columns shelf",
         "ModifyWorksheetInput.add_rows": "Field names to ADD to Rows shelf",
@@ -534,6 +534,7 @@
         "ModifyWorksheetInput.filepath": "Workbook path, relative to the project folder",
         "ModifyWorksheetInput.hidden": "True hides the sheet's tab, false shows it",
         "ModifyWorksheetInput.mark_type": "New mark type: Automatic, Bar, Line, Area, Circle, Square, Shape, Pie, Gantt Bar, Text, Map, Polygon, Density",
+        "ModifyWorksheetInput.measure_filter": "New measures of a Measure Names table, in column order (replaces the list)",
         "ModifyWorksheetInput.title": "New worksheet title text, which also shows a hidden title (use '' to clear title)",
         "ModifyWorksheetInput.worksheet_name": "Name of the worksheet to modify"
       }

@@ -181,6 +181,23 @@ REPLY_CASES_WORKSHEETS = [
         absent=("Datasource:", "Mark type"),
     ),
     ReplyCase(
+        "modify_worksheet-measures_added_removed",
+        worksheets_modify.tableau_modify_worksheet,
+        worksheets_modify.ModifyWorksheetInput,
+        {"worksheet_name": "Grid", "measure_filter": ["Profit Ratio"]},
+        setup=(
+            (
+                worksheets_create.tableau_create_worksheet,
+                worksheets_create.CreateWorksheetInput,
+                {"worksheet_name": "Grid", "measure_filter": ["Amount"]},
+            ),
+        ),
+        expect=(
+            "Modified worksheet 'Grid'. Measures added: Profit Ratio."
+            " Removed: SUM(Amount).",
+        ),
+    ),
+    ReplyCase(
         "set_mark_type-mark_note",
         worksheets_modify.tableau_set_mark_type,
         worksheets_modify.SetMarkTypeInput,

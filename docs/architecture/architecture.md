@@ -154,7 +154,8 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   named datasource must be the stored one, `_stored_parts` gives a reference without one, such
   as a datasource filter's `[Amount]`, to the sheet's datasource; a plain name is looked up in
   the stored reference's datasource and matches any derivation, `prefix:name:suffix` only that
-  form and, without a datasource, only in the sheet's datasource)
+  form and, without a datasource, only in the sheet's datasource), and `_shelf_ref` (a shelf
+  entry of `tableau_reorder_shelves`, in any datasource, table-calc prefixes allowed)
 - `value_keys.py`: write and compare values as Tableau writes them in alias keys and set members
 - `field_columns.py`: `_editable_column`, the column the seven field property tools (hide,
   description, default aggregation, role, geographic role, alias, default format) write on; for a

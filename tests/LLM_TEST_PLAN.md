@@ -189,7 +189,7 @@ Missing sample workbooks:
 | WS-07 | Copy Sheet 1 in demo.twbx as Products by Region, and there add Region in front of Product. Save. | Sheet 1 unchanged. The copy has Region, then Product on Rows, its own ids and a window that isn't maximized or hidden | full | |
 | WS-08 | Add an empty sheet Scratch to demo.twbx and save. Then: delete it again and save. | First: a visible sheet, and Sheet 1 unchanged. Second: as before the first change | full | |
 | WS-09 | Turn Sheet 1 in demo.twbx into a bar chart with the products across the bottom, and let it fill the whole window. Save. | Mark Bar, Product on Columns, Amount on Rows, zoom `entire-view` in the window | full | |
-| WS-10 | Show Amount and Net Amount next to each other per region in one table in demo.twbx. Then: swap rows and columns. Save. | Setup: field Net Amount. Measure Names filter with exactly these two measures. After the swap the shelves are exchanged and nothing is lost | full | |
+| WS-10 | Show Amount and Net Amount next to each other per region in one table in demo.twbx. Then: swap rows and columns. Then: put Net Amount first. Save. | Setup: field Net Amount. Measure Names filter with exactly these two measures. After the swap the shelves are exchanged and nothing is lost. At the end the filter's members and the `<manual-sort>` buckets on Measure Names are Net Amount, then Amount; the sheet has one `<manual-sort>` | full | |
 | WS-11 | Sheet 1 in demo.twbx has no tab any more. Bring it back and save. | Setup: Sheet 1 hidden. Its window has no `hidden` attribute any more; nothing else changed | full | |
 | WS-12 | Add a density chart of Amount by Region and Product to demo.twbx. Save. | New sheet with mark `Heatmap` and the manifest entry `Heatmap` | full | |
 

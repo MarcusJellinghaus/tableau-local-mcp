@@ -169,6 +169,8 @@
   "modify_worksheet-hide": "Modified worksheet 'Sheet 2'. No dashboard shows this sheet, so it is visible nowhere.",
   "modify_worksheet-mark_gantt_bar": "Modified worksheet 'Sheet 1'.",
   "modify_worksheet-mark_note": "Modified worksheet 'Sheet 1'. Mark type: Map (written as Multipolygon).",
+  "modify_worksheet-measure_filter": "Modified worksheet 'Grid'. Measures added: Profit Ratio.",
+  "modify_worksheet-measures_added_removed": "Modified worksheet 'Grid'. Measures added: Profit Ratio. Removed: SUM(Amount).",
   "modify_worksheet-no_fields_no_datasource_note": "Modified worksheet 'Sheet 1'.",
   "modify_worksheet-show": "Modified worksheet 'Sheet 2'.",
   "modify_worksheet-title": "Modified worksheet 'Sheet 1'.",

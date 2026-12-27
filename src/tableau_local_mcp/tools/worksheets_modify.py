@@ -1,21 +1,19 @@
 """MCP tools that change a worksheet's shelves and mark type."""
 
+from collections.abc import Callable
 from typing import Any
 
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.action_xml import _dashboard_sheets
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_xml import _remove_layout_title, _set_layout_title
-from tableau_local_mcp.field_lookup import _add_dependencies
-from tableau_local_mcp.field_refs import (
-    _TABLE_CALC_PREFIXES,
-    _check_prefix,
-    _resolve_any_field,
-    _resolve_sheet_field,
-)
+from tableau_local_mcp.field_lookup import _add_dependencies, _same_field
+from tableau_local_mcp.field_reading import _instance_columns, _instance_label
+from tableau_local_mcp.field_refs import _resolve_sheet_field, _shelf_ref
+from tableau_local_mcp.filter_xml import _measure_groupfilter, _measure_sort
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.replies import _mark_note, _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
@@ -26,19 +24,25 @@ from tableau_local_mcp.worksheet_xml import (
     _is_hidden,
     _mark_class,
     _pie_without_angle,
+    _refuse_old_sorts,
     _show_title,
     _worksheet_window,
 )
-from tableau_local_mcp.xml_helpers import _build_shelf, _find_ws_datasource
+from tableau_local_mcp.xml_helpers import _build_shelf, _ds_label, _find_ws_datasource
 from tableau_local_mcp.xml_order import (
+    _SORT_TAGS,
+    _VIEW_PRECEDING,
+    _add_manifest_entry,
     _declare_marks,
     _insert_after_last,
     _insert_in_order,
+    _manifest_has,
 )
 
 _NO_ANGLE_NOTE = (
     "The pie has no angle; add one with tableau_add_encoding (type 'angle')."
 )
+_MEASURE_NAMES = "[:Measure Names]"
 
 
 def _set_mark_class(table: etree._Element, mark_class: str) -> None:
@@ -114,9 +118,149 @@ def _on_a_dashboard(root: etree._Element, name: str) -> bool:
     )
 
 
+def _measure_infos(
+    root: etree._Element, ds: etree._Element, fields: list[str]
+) -> list[dict[str, Any]]:
+    """Resolve the measures of measure_filter in ``ds``, each written reference once.
+
+    Returns:
+        The infos of ``_resolve_sheet_field``, in the given order.
+
+    Raises:
+        ToolFailure: If a field is unknown or a dimension; the message names it.
+    """
+    infos: list[dict[str, Any]] = []
+    for field in fields:
+        info = _resolve_sheet_field(root, field, ds, ds_param=False)
+        if info is None:
+            raise ToolFailure(f"Field '{field}' not found in datasource.")
+        if info["ci_type"] != "quantitative":
+            raise ToolFailure(
+                f"'{field}' is a dimension; measure_filter takes measures."
+            )
+        if all(i["qualified_ref"] != info["qualified_ref"] for i in infos):
+            infos.append(info)
+    return infos
+
+
+def _measure_note(
+    old: list[str] | None, new: list[str], label: Callable[[str], str]
+) -> str:
+    """Describe how the measures of a table changed, by readable name.
+
+    ``old`` is None when the filter wasn't a plain list of members (an except or all
+    form): its members don't tell what the table showed, so only the new list is named.
+
+    Returns:
+        The note for the reply.
+    """
+
+    def names(refs: list[str]) -> str:
+        return ", ".join(label(ref) for ref in refs)
+
+    if old is None:
+        return f"Measures now: {names(new)}."
+    if old == new:
+        return "The measures are unchanged."
+    if set(old) == set(new):
+        return f"Only the order of the measures changed: {names(new)}."
+    added = [ref for ref in new if ref not in old]
+    removed = [ref for ref in old if ref not in new]
+    parts = [f"Measures added: {names(added)}." if added else ""]
+    parts.append(f"Removed: {names(removed)}." if removed else "")
+    return " ".join(part for part in parts if part)
+
+
+def _set_measures(
+    root: etree._Element,
+    ws: etree._Element,
+    view: etree._Element | None,
+    fields: list[str],
+    datasource_name: str | None,
+) -> list[str]:
+    """Replace the measures of the sheet's Measure Names filter and their order.
+
+    The fields are looked up in the datasource the filter's column names, whatever
+    datasource the sheet's other fields use. The ``<filter>`` element stays, so its
+    filter-group, slices and cards stay; its content and the sheet's sort on Measure
+    Names are replaced.
+
+    Returns:
+        The notes for the reply: those of ``_add_dependencies``, then the measure note.
+
+    Raises:
+        ToolFailure: If the sheet has no Measure Names filter, ``datasource_name``
+            names another datasource, or a field is unknown, a dimension or hidden.
+    """
+    suffix = f"].{_MEASURE_NAMES}"
+    filt = next(
+        (
+            f
+            for f in (view.findall("filter") if view is not None else [])
+            if f.get("column", "").endswith(suffix)
+        ),
+        None,
+    )
+    if view is None or filt is None:
+        raise ToolFailure(
+            f"'{ws.get('name')}' has no Measure Names filter. Build the table with"
+            " tableau_create_worksheet and measure_filter."
+        )
+    column = filt.get("column", "")
+    ds_name = column[1 : -len(suffix)]
+    ds = next(
+        (
+            d
+            for d in root.findall("./datasources/datasource")
+            if d.get("name") == ds_name
+        ),
+        None,
+    )
+    if ds is None:
+        raise ToolFailure(
+            f"Datasource '{ds_name}' of the Measure Names filter not found."
+        )
+    if datasource_name and datasource_name not in (ds.get("name"), ds.get("caption")):
+        raise ToolFailure(
+            f"measure_filter uses datasource '{_ds_label(ds)}' of the Measure Names"
+            f" filter, not '{datasource_name}'."
+        )
+    infos = _measure_infos(root, ds, fields)
+    refs = [str(i["qualified_ref"]) for i in infos]
+
+    members = [g for g in filt.iter("groupfilter") if g.get("function") == "member"]
+    top = filt.find("groupfilter")
+    plain = top is not None and top.get("function") in ("union", "member")
+    old = [str(g.get("member", "")).strip('"') for g in members] if plain else None
+    level = members[0].get("level", _MEASURE_NAMES) if members else _MEASURE_NAMES
+
+    if not _manifest_has(root, "SortTagCleanup"):
+        _refuse_old_sorts(root, ws, column)
+        _add_manifest_entry(root, "SortTagCleanup")
+    for child in list(filt):
+        filt.remove(child)
+    filt.append(_measure_groupfilter(level, refs))
+    same = _same_field(column)
+    for existing in list(view):
+        if existing.tag in _SORT_TAGS and same(existing.get("column", "")):
+            view.remove(existing)
+    _insert_after_last(view, _measure_sort(column, refs), _VIEW_PRECEDING)
+
+    notes = _add_dependencies(view, ds, infos)
+    instances = _instance_columns(root)
+    prefix = f"[{ds_name}]."
+
+    def label(ref: str) -> str:
+        instance = ref[len(prefix) :] if ref.startswith(prefix) else ref
+        return _instance_label(root, ds_name, instance, instances)
+
+    return [*notes, _measure_note(old, refs, label)]
+
+
 class ModifyWorksheetInput(BaseModel):
     """Input for changing a worksheet's mark type, title or shelves."""
 
+    model_config = ConfigDict(extra="forbid")
     filepath: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet to modify")
     mark_type: str | None = Field(
@@ -150,13 +294,18 @@ class ModifyWorksheetInput(BaseModel):
     hidden: bool | None = Field(
         default=None, description="True hides the sheet's tab, false shows it"
     )
+    measure_filter: list[str] | None = Field(
+        default=None,
+        description="New measures of a Measure Names table, in column order (replaces the list)",
+    )
 
 
 @mcp.tool(
     name="tableau_modify_worksheet",
     description=(
         "Modify an existing worksheet: change mark type, update title, "
-        "add fields to Rows/Columns shelves, clear shelves, or show or hide it."
+        "add fields to Rows/Columns shelves, clear shelves, change the measures"
+        " of a table, or show or hide it."
     ),
     annotations=tool_labels(read_only=False, destructive=True, idempotent=False),
 )
@@ -165,13 +314,14 @@ async def tableau_modify_worksheet(params: ModifyWorksheetInput) -> str:
 
     Returns:
         One line naming the worksheet, with notes on a mark class written under
-        another name, a pie without an angle, a hidden sheet no dashboard shows, and
-        the datasource the fields
-        were added from when the tool picked it among several.
+        another name, a pie without an angle, a hidden sheet no dashboard shows, the
+        datasource the fields were added from when the tool picked it among several,
+        and how the measures of a table changed.
 
     Raises:
-        ToolFailure: If a field is not found, no change is given, or hiding the sheet
-            would leave no visible tab; the message says why.
+        ToolFailure: If a field is not found, no change is given, hiding the sheet
+            would leave no visible tab, or measure_filter can't be applied; the
+            message says why.
     """
     tree = _parse_workbook_for_edit(params.filepath)
     root = tree.getroot()
@@ -249,7 +399,20 @@ async def tableau_modify_worksheet(params: ModifyWorksheetInput) -> str:
             # Only a call that adds fields used the datasource it picked
             notes.append(_datasource_note(root, params.datasource_name, ds))
 
-    # 4. Show or hide the sheet's tab; a new window gets the requested state
+    # 4. Replace the measures of a Measure Names table and their order
+    if params.measure_filter is not None:
+        if not params.measure_filter:
+            raise ToolFailure("measure_filter needs at least one measure.")
+        notes += _set_measures(
+            root,
+            ws,
+            table.find("view"),
+            params.measure_filter,
+            params.datasource_name,
+        )
+        changed = True
+
+    # 5. Show or hide the sheet's tab; a new window gets the requested state
     if params.hidden is not None:
         win = _worksheet_window(root, name, hidden=params.hidden)
         if params.hidden:
@@ -263,7 +426,7 @@ async def tableau_modify_worksheet(params: ModifyWorksheetInput) -> str:
     if not changed:
         raise ToolFailure(
             "No changes specified. Provide mark_type, title, add_rows, add_cols,"
-            " clear_rows, clear_cols, or hidden."
+            " clear_rows, clear_cols, measure_filter, or hidden."
         )
 
     _store_workbook(params.filepath, tree)
@@ -283,38 +446,6 @@ class ReorderShelvesInput(BaseModel):
         default=None,
         description="New ordered list of fields for Columns shelf (e.g., ['yr:Order Date:ok', 'Sales'])",
     )
-
-
-def _shelf_ref(
-    root: etree._Element, field: str, ds: etree._Element
-) -> tuple[str, dict[str, Any], etree._Element] | None:
-    """Resolve a shelf entry in the datasource it names, else in the worksheet's.
-
-    Any datasource of the workbook is allowed, because a sheet may blend two. The
-    reference names the datasource by its internal name, also when the input gives
-    its caption. A table-calc form (e.g. ``pcto:sum:Amount:qk``) keeps its instance
-    name and number (``:2``) and takes derivation and type of its base prefix; outer
-    prefixes must be table-calc prefixes. A Parameters field named without a
-    qualifier is kept as ``[Parameters].[name]``. An unknown datasource or a prefix
-    that isn't allowed raises the ToolFailure of _resolve_any_field or _check_prefix.
-
-    Returns:
-        (ref to write, info of _resolve_field_full, datasource element), or None when
-        the field doesn't exist.
-    """
-    target, info = _resolve_any_field(root, field, ds)
-    if info is None:
-        return None
-    _check_prefix(field, info["base_prefix"])
-    for outer in info["prefixes"][:-1]:
-        _check_prefix(field, outer, _TABLE_CALC_PREFIXES)
-    if target.get("name") == "Parameters" and not info["explicit"]:
-        return f"[Parameters].{info['column_elem'].get('name')}", info, target
-    if info["number"]:
-        name = f"{info['qualified_name'][:-1]}{info['number']}]"
-        ref = f"{info['qualified_ref'][:-1]}{info['number']}]"
-        info = {**info, "qualified_name": name, "qualified_ref": ref}
-    return str(info["qualified_ref"]), info, target
 
 
 @mcp.tool(

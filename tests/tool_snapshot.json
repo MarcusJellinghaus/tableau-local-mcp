@@ -2595,6 +2595,7 @@
     "inputSchema": {
       "$defs": {
         "ModifyWorksheetInput": {
+          "additionalProperties": false,
           "properties": {
             "add_cols": {
               "items": {
@@ -2628,6 +2629,12 @@
             },
             "mark_type": {
               "type": "string"
+            },
+            "measure_filter": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             },
             "title": {
               "type": "string"

@@ -254,3 +254,35 @@ def _field_matcher(
         )
 
     return matches
+
+
+def _shelf_ref(
+    root: etree._Element, field: str, ds: etree._Element
+) -> tuple[str, dict[str, Any], etree._Element] | None:
+    """Resolve a shelf entry in the datasource it names, else in the worksheet's.
+
+    Any datasource of the workbook is allowed, because a sheet may blend two. The
+    reference names the datasource by its internal name, also when the input gives
+    its caption. A table-calc form (e.g. ``pcto:sum:Amount:qk``) keeps its instance
+    name and number (``:2``) and takes derivation and type of its base prefix; outer
+    prefixes must be table-calc prefixes. A Parameters field named without a
+    qualifier is kept as ``[Parameters].[name]``. An unknown datasource or a prefix
+    that isn't allowed raises the ToolFailure of _resolve_any_field or _check_prefix.
+
+    Returns:
+        (ref to write, info of _resolve_field_full, datasource element), or None when
+        the field doesn't exist.
+    """
+    target, info = _resolve_any_field(root, field, ds)
+    if info is None:
+        return None
+    _check_prefix(field, info["base_prefix"])
+    for outer in info["prefixes"][:-1]:
+        _check_prefix(field, outer, _TABLE_CALC_PREFIXES)
+    if target.get("name") == "Parameters" and not info["explicit"]:
+        return f"[Parameters].{info['column_elem'].get('name')}", info, target
+    if info["number"]:
+        name = f"{info['qualified_name'][:-1]}{info['number']}]"
+        ref = f"{info['qualified_ref'][:-1]}{info['number']}]"
+        info = {**info, "qualified_name": name, "qualified_ref": ref}
+    return str(info["qualified_ref"]), info, target
