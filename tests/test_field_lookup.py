@@ -76,7 +76,7 @@ def test_qualifier_takes_internal_name_before_caption() -> None:
 @pytest.mark.parametrize("text", ["Cost", "[Cost]"])
 def test_plain_name_takes_caption_before_internal_name(text: str) -> None:
     info = _lookup(text)
-    assert info["qualified_name"] == "[usr:Calculation_9:qk]"
+    assert info["qualified_name"] == "[sum:Calculation_9:qk]"
     assert info["explicit"] is False
 
 

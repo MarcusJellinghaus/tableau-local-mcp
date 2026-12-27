@@ -145,7 +145,7 @@ async def tableau_create_combo_chart(params: CreateComboChartInput) -> str:
     ws.set("name", name)
     table = etree.SubElement(ws, "table")
     view = etree.SubElement(table, "view")
-    _add_dependencies(view, ds, [*dims, m1, m2])
+    notes = _add_dependencies(view, ds, [*dims, m1, m2])
     etree.SubElement(view, "aggregation", value="true")
 
     m1_ref = m1["qualified_ref"]
@@ -185,4 +185,5 @@ async def tableau_create_combo_chart(params: CreateComboChartInput) -> str:
         f"Created worksheet '{name}'.",
         _mark_note(params.measure_1_mark, mark_1, of="measure_1"),
         _mark_note(params.measure_2_mark, mark_2, of="measure_2"),
+        *notes,
     )

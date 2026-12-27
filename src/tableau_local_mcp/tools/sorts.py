@@ -160,7 +160,7 @@ async def tableau_add_sort(params: AddSortInput) -> str:
             f"'{ds.get('caption', ds_name)}'.\nAvailable: {', '.join(avail[:20])}"
         )
 
-    # The field's ref as the shelves write it (usr: for a calculated measure,
+    # The field's ref as the shelves write it (usr: for an aggregated calculation,
     # :ok for an ordinal field), so the sort applies to the field on the shelf.
     # Looked up like the shelves, captions first: another field's internal name may
     # equal this caption.
@@ -204,7 +204,13 @@ async def tableau_add_sort(params: AddSortInput) -> str:
                 f"Sort-by field '{params.sort_by_field}' not found in datasource."
             )
 
-        using = _field_info(sort_col, ds_name, (prefix,), "qk")
+        # The default aggregation only for a measure, which gets its own prefix: an
+        # aggregated one keeps usr: without a note. A given one may be corrected.
+        given = "sort_aggregation" in params.model_fields_set
+        measure = _field_info(sort_col, ds_name)["column_elem"].get("role") == "measure"
+        using = _field_info(
+            sort_col, ds_name, (prefix,) if given or not measure else (), "qk"
+        )
         infos.append(using)
 
         sort_elem = etree.Element("computed-sort")
@@ -243,13 +249,14 @@ async def tableau_add_sort(params: AddSortInput) -> str:
             view.remove(existing)
             replaced = True
     _insert_after_last(view, sort_elem, _VIEW_PRECEDING)
-    _add_dependencies(view, ds, infos)
+    notes = _add_dependencies(view, ds, infos)
 
     _store_workbook(params.filepath, tree)
 
     verb = "Replaced" if replaced else "Added"
     return _reply(
         f"{verb} sort of '{params.field_name}' on '{params.worksheet_name}'.",
+        *notes,
         _datasource_note(root, params.datasource_name, ds),
     )
 

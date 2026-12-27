@@ -230,7 +230,7 @@ def test_long_form_of_own_datasource(case: _Case, tmp_path: Path, text: str) -> 
     ("long", "short", "expected"),
     [
         ("[federated.a].[Amount]", "Amount", "[federated.a].[sum:Amount:qk]"),
-        ("[federated.a].[Cost]", "Cost", "[federated.a].[usr:Calculation_9:qk]"),
+        ("[federated.a].[Cost]", "Cost", "[federated.a].[sum:Calculation_9:qk]"),
     ],
 )
 def test_long_form_finds_the_field_the_short_form_finds(
@@ -522,9 +522,9 @@ def test_sort_takes_the_caption_before_another_fields_internal_name(
 
     sort = _sheet_1_view(path).find("natural-sort")
     assert sort is not None
-    assert sort.get("column") == "[federated.a].[usr:Calculation_9:qk]"
+    assert sort.get("column") == "[federated.a].[sum:Calculation_9:qk]"
     assert sort.get("column") == _rows(_sheet(_cached(path), "New"))
-    assert "[usr:Calculation_9:qk]" in _instances(_sheet(_cached(path), "Sheet 1"))
+    assert "[sum:Calculation_9:qk]" in _instances(_sheet(_cached(path), "Sheet 1"))
 
 
 def test_relative_date_filter_on_name_with_bracket(tmp_path: Path) -> None:

@@ -99,7 +99,8 @@ async def tableau_add_set(params: AddSetInput) -> str:
 
     Supports manual sets (explicit member list) and Top N sets (top/bottom N
     by a measure). field_name and top_by_field are matched by caption or name,
-    ignoring case; a calculated measure ranks as it is, any other measure by its SUM.
+    ignoring case; an aggregated calculation ranks as it is, any other measure by its
+    SUM, text by COUNTD.
     members together with Top N inputs are an error.
 
     Args:

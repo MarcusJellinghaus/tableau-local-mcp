@@ -171,13 +171,14 @@ async def tableau_add_encoding(params: AddEncodingInput) -> str:
     if tag == "text":
         # Tableau draws the label values only when the pane shows mark labels
         _set_mark_labels(pane, True)
-    _add_dependencies(view, ds, [info])
+    notes = _add_dependencies(view, ds, [info])
 
     _store_workbook(params.filepath, tree)
 
     verb = "Replaced" if replaced else "Added"
     return _reply(
         f"{verb} {enc_type} {_short_ref(ref)} on '{params.worksheet_name}'.",
+        *notes,
         _datasource_note(root, params.datasource_name, ds),
     )
 

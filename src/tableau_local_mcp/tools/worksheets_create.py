@@ -271,7 +271,7 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
             sub_gf.set("member", f'"{ref}"')
 
     # <datasources>, <datasource-dependencies> with columns and column-instances
-    _add_dependencies(view, ds_elem, resolved.values())
+    notes += _add_dependencies(view, ds_elem, resolved.values())
 
     # <aggregation>
     agg = etree.SubElement(view, "aggregation")

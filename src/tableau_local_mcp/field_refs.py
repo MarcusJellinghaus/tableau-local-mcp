@@ -231,10 +231,11 @@ def _field_matcher(
         if explicit and named is None and stored_ds is not own:
             return False
         if info is not None and info["explicit"]:
-            exact = str(info["qualified_name"])
+            # The form as typed too: a file may hold it without _field_info's correction
+            forms = [str(info["qualified_name"]), str(info["typed_name"])]
             if info["number"]:
-                exact = exact[:-1] + str(info["number"]) + "]"
-            return rest.lower() == exact.lower()
+                forms = [f[:-1] + str(info["number"]) + "]" for f in forms if f]
+            return rest.lower() in (f.lower() for f in forms if f)
         wanted = _name_key(
             str(info["column_elem"].get("name", ""))
             if info is not None

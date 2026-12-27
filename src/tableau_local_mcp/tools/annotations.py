@@ -10,6 +10,7 @@ from tableau_local_mcp.dashboard_xml import (
     _check_color,
     _check_font,
 )
+from tableau_local_mcp.field_lookup import _check_sheet_fields
 from tableau_local_mcp.field_refs import _resolve_sheet_field
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.replies import _count, _reply
@@ -142,6 +143,7 @@ async def tableau_add_reference_line(params: AddReferenceLineInput) -> str:
     info = _resolve_sheet_field(root, params.axis_field, ds, ds_param=True)
     if info is None:
         raise ToolFailure(f"Field '{params.axis_field}' not found.")
+    notes = _check_sheet_fields([info])
     ref = info["qualified_ref"]
 
     panes = table.findall(".//pane")
@@ -211,7 +213,7 @@ async def tableau_add_reference_line(params: AddReferenceLineInput) -> str:
             etree.SubElement(rule, "format", attr=attr, id=ref_id, value=colour)
 
     _store_workbook(params.filepath, tree)
-    return _reply(f"Added {ref_id} on '{params.worksheet_name}'.")
+    return _reply(f"Added {ref_id} on '{params.worksheet_name}'.", *notes)
 
 
 class RemoveReferenceLineInput(BaseModel):

@@ -3,7 +3,7 @@
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
-from tableau_local_mcp.field_lookup import _resolve_field_full
+from tableau_local_mcp.field_lookup import _measure_prefix, _resolve_field_full
 from tableau_local_mcp.replies import _count
 from tableau_local_mcp.value_keys import _bare_key, _value_key
 from tableau_local_mcp.xml_helpers import _field_candidates
@@ -141,17 +141,16 @@ def _write_member(
 
 
 def _ranking_expression(col: etree._Element) -> str:
-    """Return the expression a Top N set ranks by.
-
-    A calculated measure is already aggregated, so it ranks alone.
+    """Return the expression a Top N set ranks by, aggregated as on a sheet.
 
     Returns:
-        The column name for a calculated field, else ``SUM(<name>)``.
+        The column name for an aggregated formula, ``SUM(<name>)`` for a number,
+        ``COUNTD(<name>)`` for anything else (``_measure_prefix``).
     """
     name = col.get("name", "")
-    if col.find("calculation") is not None:
-        return name
-    return f"SUM({name})"
+    return {"usr": name, "sum": f"SUM({name})", "ctd": f"COUNTD({name})"}[
+        _measure_prefix(col)
+    ]
 
 
 def _names(items: list[str]) -> str:

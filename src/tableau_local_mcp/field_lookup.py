@@ -12,8 +12,10 @@ from lxml import etree
 from tableau_local_mcp.formula_text import (
     _chain_names,
     _escape_name,
+    _is_aggregate,
     _is_name_chain,
     _qualifier_readings,
+    _short_ref,
     _unbracket,
 )
 from tableau_local_mcp.xml_helpers import _field_candidates, _field_column
@@ -117,6 +119,44 @@ def _sql_free(name: str) -> str:
     return name.replace(" (Custom SQL Query)", "")
 
 
+def _is_aggregated(col: etree._Element, seen: frozenset[str] = frozenset()) -> bool:
+    """Tell whether a field's formula is aggregated, so Tableau writes it with ``usr:``.
+
+    Only a Tableau formula (``<calculation class='tableau'>``) can be. A reference to a
+    field of the column's own datasource, one name such as ``[Calculation_1]``, counts as
+    aggregated when that field is; ``seen`` holds the names on the way there, so a
+    formula that refers to itself ends. A column without a datasource is judged by its
+    own formula, and a reference to another datasource never counts.
+
+    Returns:
+        True for an aggregated formula, False otherwise.
+    """
+    calc = col.find("calculation")
+    if calc is None or calc.get("class") != "tableau":
+        return False
+    ds = next(col.iterancestors("datasource"), None)
+
+    def aggregated_ref(ref: str) -> bool:
+        if ds is None or ref in seen or len(_chain_names(ref)) != 1:
+            return False
+        other = next((c for c in ds.findall("column") if c.get("name") == ref), None)
+        return other is not None and _is_aggregated(other, seen | {ref})
+
+    return _is_aggregate(calc.get("formula", ""), aggregated_ref)
+
+
+def _measure_prefix(col: etree._Element) -> str:
+    """Return the prefix a measure gets on a sheet when none is given.
+
+    Returns:
+        ``usr`` for an aggregated formula, which Tableau takes as it is; ``sum`` for a
+        number; ``ctd`` (count distinct) for any other measure, which can't be summed.
+    """
+    if _is_aggregated(col):
+        return "usr"
+    return "sum" if col.get("datatype") in ("real", "integer") else "ctd"
+
+
 def _field_info(
     col: etree._Element,
     ds_name: str,
@@ -127,32 +167,57 @@ def _field_info(
     """Build the reference and column-instance metadata of a column.
 
     Without ``prefixes`` the prefix comes from the field: ``cnt`` for the table object
-    (``datatype='table'``), ``usr`` for a calculated and ``sum`` for any other measure,
-    ``none`` for a dimension; the suffix likewise (``qk``, ``ok`` or ``nk``). For a
-    column named by a chain (the object-id column ``[a].[b]``) the qualifier goes into
-    the last name, as Tableau writes it: ``[a].[cnt:b:qk]``.
+    (``datatype='table'``), ``_measure_prefix`` for a measure, ``none`` for a
+    dimension; the suffix likewise (``qk``, ``ok`` or ``nk``). A given base prefix
+    (the last one) that doesn't fit the field is corrected, the outer table-calc
+    prefixes stay: an aggregated field always gets ``usr``, and ``usr`` on any other
+    field becomes the field's default, because Tableau shows a broken sheet for both.
+    For a column named by a chain (the object-id column ``[a].[b]``) the qualifier goes
+    into the last name, as Tableau writes it: ``[a].[cnt:b:qk]``.
 
     Returns:
         Dict with keys qualified_ref, qualified_name, column_elem, internal_name,
-        prefixes, prefix, base_prefix, suffix, derivation, ci_type, number and explicit.
+        prefixes, prefix, base_prefix, suffix, derivation, ci_type, number, explicit,
+        note and typed_name. ``note`` tells about a corrected prefix and
+        ``typed_name`` holds the qualified name as typed; both are "" without a
+        correction.
     """
     field = col if col.get("role") else _field_column(col)
     name = field.get("name", "")
-    if field.get("datatype") == "table":
+    table = field.get("datatype") == "table"
+    if table:
         default_prefix, default_suffix = "cnt", "qk"
     elif field.get("role", "dimension") == "measure":
-        has_calc = field.find(".//calculation") is not None
-        default_prefix, default_suffix = ("usr" if has_calc else "sum"), "qk"
+        default_prefix, default_suffix = _measure_prefix(field), "qk"
     else:
         ordinal = field.get("type", "nominal") == "ordinal"
         default_prefix, default_suffix = "none", ("ok" if ordinal else "nk")
     used = prefixes or (default_prefix,)
+    typed: tuple[str, ...] = ()
+    if prefixes and not table:
+        aggregated = _is_aggregated(field)
+        if aggregated != (used[-1] == "usr"):
+            typed = used
+            used = (*used[:-1], "usr" if aggregated else default_prefix)
     sfx = suffix or default_suffix
     names = _chain_names(name) if _is_name_chain(name) else []
     if len(names) < 2:
         names = [name]
-    last = _escape_name(f"{':'.join(used)}:{_unbracket(names[-1])}:{sfx}")
-    qualified_name = ".".join([*names[:-1], last])
+
+    def qualified(chosen: tuple[str, ...]) -> str:
+        last = _escape_name(f"{':'.join(chosen)}:{_unbracket(names[-1])}:{sfx}")
+        return ".".join([*names[:-1], last])
+
+    qualified_name = qualified(used)
+    typed_name = qualified(typed) if typed else ""
+    note = ""
+    if typed:
+        label = field.get("caption") or _unbracket(name)
+        why = "is already aggregated" if used[-1] == "usr" else "is calculated per row"
+        note = (
+            f"Wrote {_short_ref(qualified_name)}, not {_short_ref(typed_name)}: "
+            f"'{label}' {why}."
+        )
     return {
         "qualified_ref": f"{_escape_name(ds_name)}.{qualified_name}",
         "qualified_name": qualified_name,
@@ -166,19 +231,42 @@ def _field_info(
         "ci_type": {"qk": "quantitative", "ok": "ordinal"}.get(sfx, "nominal"),
         "number": number,
         "explicit": bool(prefixes),
+        "note": note,
+        "typed_name": typed_name,
     }
+
+
+def _check_sheet_fields(infos: Iterable[dict[str, Any]]) -> list[str]:
+    """Check fields a tool writes into a sheet and collect what the reply says about them.
+
+    Returns:
+        The non-empty ``note`` of each info (dicts of ``_field_info``), each once, in
+        input order.
+    """
+    notes: list[str] = []
+    for info in infos:
+        note = str(info.get("note", ""))
+        if note and note not in notes:
+            notes.append(note)
+    return notes
 
 
 def _add_dependencies(
     view: etree._Element, ds: etree._Element, infos: Iterable[dict[str, Any]]
-) -> None:
+) -> list[str]:
     """Add what the view needs to use the fields in ``infos`` (dicts of _resolve_field_full).
 
     Adds, only when missing: the datasource entry in <view><datasources>, the view's
     <datasource-dependencies datasource=…>, a copy of each field's <column> and its
     <column-instance>. Names are compared through ``get`` because they may hold
-    apostrophes, which an XPath literal can't.
+    apostrophes, which an XPath literal can't. The fields go through
+    ``_check_sheet_fields`` first.
+
+    Returns:
+        The notes of ``_check_sheet_fields``, for the tool's reply.
     """
+    fields = list(infos)
+    notes = _check_sheet_fields(fields)
     ds_name = ds.get("name", "")
     dss = view.find("datasources")
     if dss is None:
@@ -204,7 +292,7 @@ def _add_dependencies(
 
     columns = {c.get("name") for c in deps.findall("column")}
     instances = {c.get("name") for c in deps.findall("column-instance")}
-    for info in infos:
+    for info in fields:
         # The column's real name: internal_name may lack " (Custom SQL Query)"
         col_name = info["column_elem"].get("name", "")
         if col_name not in columns:
@@ -219,6 +307,7 @@ def _add_dependencies(
             ci.set("pivot", "key")
             ci.set("type", info["ci_type"])
             instances.add(qname)
+    return notes
 
 
 def _remove_same_field_filters(

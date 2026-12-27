@@ -179,7 +179,7 @@ def test_any_field_by_caption_in_named_datasource() -> None:
     target, info = _resolve_any_field(root, "[Plan].[Target]", _ds(root, "federated.a"))
     assert target is _ds(root, "federated.b")
     assert info is not None
-    assert info["qualified_ref"] == "[federated.b].[usr:Calculation_7:qk]"
+    assert info["qualified_ref"] == "[federated.b].[sum:Calculation_7:qk]"
 
 
 def test_any_field_without_datasource_uses_given_one() -> None:

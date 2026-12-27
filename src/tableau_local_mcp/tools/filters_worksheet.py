@@ -384,13 +384,14 @@ async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
     _insert_after_last(view, filt, _VIEW_PRECEDING)
     if mode == "all":
         _show_filter_box(root, params.worksheet_name, view, filt.get("column", ""))
-    _add_dependencies(view, ds_elem, [info])
+    notes = _add_dependencies(view, ds_elem, [info])
 
     _store_workbook(params.filepath, tree)
 
     verb = "Replaced" if removed else "Added"
     return _reply(
         f"{verb} filter {_short_ref(qualified_ref)} on '{params.worksheet_name}'.",
+        *notes,
         _sharing_note(root, params.worksheet_name, removed, replaced=True),
         _also("removed", [_filter_zones_note(zones)]),
     )
@@ -573,13 +574,14 @@ async def tableau_add_relative_date_filter(params: AddRelativeDateFilterInput) -
             _remove_filter_box(root, params.worksheet_name, view, old_ref)
             zones += _remove_filter_zones(root, params.worksheet_name, old_ref)
     _insert_after_last(view, filt, _VIEW_PRECEDING)
-    _add_dependencies(view, ds, [info])
+    notes = _add_dependencies(view, ds, [info])
 
     _store_workbook(params.filepath, tree)
     verb = "Replaced" if removed else "Added"
     return _reply(
         f"{verb} relative date filter of '{params.field_name}' on "
         f"'{params.worksheet_name}'.",
+        *notes,
         _sharing_note(root, params.worksheet_name, removed, replaced=True),
         _also("removed", [_filter_zones_note(zones)]),
         _datasource_note(root, params.datasource_name, ds),

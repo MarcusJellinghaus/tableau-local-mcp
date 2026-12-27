@@ -237,7 +237,7 @@ async def tableau_modify_worksheet(params: ModifyWorksheetInput) -> str:
             view = table.find("view")
             if view is None:
                 view = _insert_in_order(table, "view", _TABLE_ORDER)
-            _add_dependencies(view, ds, added)
+            notes += _add_dependencies(view, ds, added)
             # Only a call that adds fields used the datasource it picked
             notes.append(_datasource_note(root, params.datasource_name, ds))
 
@@ -361,15 +361,16 @@ async def tableau_reorder_shelves(params: ReorderShelvesInput) -> str:
             shelf_el = _insert_in_order(table, tag, _TABLE_ORDER)
         shelf_el.text = _build_shelf(refs) or None
 
+    notes: list[str] = []
     if used:
         view = table.find("view")
         if view is None:
             view = _insert_in_order(table, "view", _TABLE_ORDER)
         for ref_ds, infos in used.values():
-            _add_dependencies(view, ref_ds, infos)
+            notes += _add_dependencies(view, ref_ds, infos)
 
     _store_workbook(params.filepath, tree)
-    return _reply(f"Reordered shelves of '{params.worksheet_name}'.")
+    return _reply(f"Reordered shelves of '{params.worksheet_name}'.", *notes)
 
 
 class SwapRowsColsInput(BaseModel):

@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_xml import _check_font
 from tableau_local_mcp.describe.sheets import _read_tooltip, _Tooltip
-from tableau_local_mcp.field_lookup import _resolve_field_full
+from tableau_local_mcp.field_lookup import _check_sheet_fields, _resolve_field_full
 from tableau_local_mcp.field_refs import _split_field_input
 from tableau_local_mcp.formula_fields import (
     _has_physical_fields,
@@ -58,7 +58,10 @@ class SetTooltipInput(BaseModel):
 
 
 def _resolve_field_ref(
-    simple_name: str, root: etree._Element, own: etree._Element | None
+    simple_name: str,
+    root: etree._Element,
+    own: etree._Element | None,
+    notes: list[str],
 ) -> str:
     """Resolve a field reference like '<FieldName>' to a fully-qualified Tableau reference.
 
@@ -76,20 +79,22 @@ def _resolve_field_ref(
     other field part stays as given, without a prefix check, so sets and
     ``<local-name>`` fields pass; it must be a known field of the datasource, unless the
     datasource lists no physical field (a published one, say). A Parameters reference
-    keeps its field part as written.
+    keeps its field part as written. ``notes`` gets the notes of
+    ``_check_sheet_fields`` on a field found.
 
     Qualifier key:
       none = no aggregation (dimension)
-      sum  = SUM aggregation (native measure)
-      usr  = user calculation (calculated field)
+      sum  = SUM aggregation (numeric measure, row-level calculations included)
+      ctd  = COUNTD aggregation (any other measure)
+      usr  = user aggregation (aggregated calculation, taken as it is)
       nk   = nominal key, ok = ordinal key, qk = quantitative key
 
     Returns:
         The fully-qualified form with proper qualifiers like:
           '<[datasource].[none:FIELD:nk]>'  for dimensions (nominal)
           '<[datasource].[none:FIELD:ok]>'  for dimensions (ordinal)
-          '<[datasource].[sum:FIELD:qk]>'   for measures
-          '<[datasource].[usr:FIELD:qk]>'   for calculated measures
+          '<[datasource].[sum:FIELD:qk]>'   for numeric measures
+          '<[datasource].[usr:FIELD:qk]>'   for aggregated calculations
         or ``simple_name`` unchanged when no datasource has the field.
 
     Raises:
@@ -109,6 +114,7 @@ def _resolve_field_ref(
         for ds in ([own] if own is not None else []) + others:
             info = _resolve_field_full(inner, ds, ds.get("name", ""))
             if info:
+                notes.extend(_check_sheet_fields([info]))
                 return f"<{info['qualified_ref']}>"
         return simple_name
 
@@ -117,6 +123,7 @@ def _resolve_field_ref(
     info = _resolve_field_full(part, named, ds_name)
     # A Parameters field keeps its text: its qualified_ref would add a derivation.
     if info is not None and not is_params:
+        notes.extend(_check_sheet_fields([info]))
         ref = str(info["qualified_ref"])
         return f"<{ref[:-1]}{info['number']}]>"
     if is_params or _has_physical_fields(named):
@@ -137,8 +144,12 @@ def _build_tooltip_xml(
     tooltip_lines: list[dict[Any, Any]],
     root: etree._Element,
     own: etree._Element | None,
+    notes: list[str],
 ) -> etree._Element:
     """Build a <customized-tooltip> element from structured tooltip_lines.
+
+    ``notes`` gets the notes of the field references, as ``_resolve_field_ref`` adds
+    them.
 
     Each line in tooltip_lines contains 'segments' — a list of dicts with:
         text: str — The display text or field reference
@@ -180,7 +191,7 @@ def _build_tooltip_xml(
             resolved_parts = []
             for part in parts:
                 if part.startswith("<") and part.endswith(">"):
-                    resolved_parts.append(_resolve_field_ref(part, root, own))
+                    resolved_parts.append(_resolve_field_ref(part, root, own, notes))
                 else:
                     resolved_parts.append(part)
             run.text = "".join(resolved_parts)
@@ -277,7 +288,8 @@ async def tableau_set_tooltip(params: SetTooltipInput) -> str:
         for ds in root.findall("./datasources/datasource")
     )
     own = _find_ws_datasource(root, ws)[0] if has_datasource else None
-    new_tooltip = _build_tooltip_xml(params.tooltip_lines, root, own)
+    notes: list[str] = []
+    new_tooltip = _build_tooltip_xml(params.tooltip_lines, root, own, notes)
 
     # An existing tooltip is replaced where it stands, in whichever pane; a new one
     # goes into the first pane, at its place in the pane's child order.
@@ -293,7 +305,10 @@ async def tableau_set_tooltip(params: SetTooltipInput) -> str:
         pane.remove(slot)
 
     _store_workbook(params.filepath, tree)
-    return _reply(f"{verb} tooltip on '{params.worksheet_name}'.")
+    # A field used twice gives its note twice
+    return _reply(
+        f"{verb} tooltip on '{params.worksheet_name}'.", *dict.fromkeys(notes)
+    )
 
 
 class ListTooltipsInput(BaseModel):

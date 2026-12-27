@@ -166,7 +166,7 @@ def test_resolve_field_full_prefers_direct_column() -> None:
         "<datasource name='d'>"
         "<connection><relation><columns><column name='Sales'/></columns></relation>"
         "</connection>"
-        "<column name='[Sales]' role='measure' type='quantitative'/>"
+        "<column datatype='real' name='[Sales]' role='measure' type='quantitative'/>"
         "</datasource>"
     )
     info = _resolve_field_full("Sales", ds, "d")
