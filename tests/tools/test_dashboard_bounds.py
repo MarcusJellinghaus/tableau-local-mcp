@@ -325,11 +325,19 @@ def test_fixed_size_at_the_limits_is_written(
 def test_range_size_at_the_limits_is_written(
     dashboard_workbook: Path, run_tool: RunTool
 ) -> None:
-    _resize(dashboard_workbook, run_tool, "range", min_width=1, max_width=2147483647)
+    _resize(
+        dashboard_workbook,
+        run_tool,
+        "range",
+        min_width=1,
+        min_height=1,
+        max_width=2147483647,
+        max_height=2147483647,
+    )
 
     attrs = _size_attrs(dashboard_workbook)
-    assert attrs["minwidth"] == "1"
-    assert attrs["maxwidth"] == "2147483647"
+    assert attrs["minwidth"] == attrs["minheight"] == "1"
+    assert attrs["maxwidth"] == attrs["maxheight"] == "2147483647"
 
 
 def test_automatic_size_ignores_the_width(

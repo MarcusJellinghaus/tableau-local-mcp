@@ -110,7 +110,12 @@ REPLY_CASES_DASHBOARDS = [
         "set_dashboard_size-range_short",
         dashboard_layout.tableau_set_dashboard_size,
         dashboard_layout.SetDashboardDeviceInput,
-        {"dashboard_name": "Dash", "size_type": "range", "max_height": 1000},
+        {
+            "dashboard_name": "Dash",
+            "size_type": "range",
+            "max_width": 1200,
+            "max_height": 1000,
+        },
         setup=(
             (
                 dashboard_layout.tableau_set_dashboard_size,
@@ -119,7 +124,9 @@ REPLY_CASES_DASHBOARDS = [
                     "dashboard_name": "Dash",
                     "size_type": "range",
                     "min_width": 800,
+                    "min_height": 600,
                     "max_width": 1600,
+                    "max_height": 1200,
                 },
             ),
         ),

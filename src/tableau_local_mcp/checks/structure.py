@@ -315,3 +315,25 @@ def heatmap_findings(root: etree._Element) -> list[Finding]:
         return []
     message = f"mark Heatmap (Density) needs {_HEATMAP_ENTRY} in the manifest"
     return [Finding("problem", "heatmap", "workbook", message)]
+
+
+def range_size_findings(root: etree._Element) -> list[Finding]:
+    """Return a finding per bound of a dashboard's own range <size> given only in half.
+
+    A minimum or maximum with a width but no height, or the reverse, makes Tableau fail
+    to show the dashboard. Device layout sizes are not checked.
+    """
+    found = []
+    for dashboard in root.findall("dashboards/dashboard"):
+        size = dashboard.find("size")
+        if size is None or size.get("sizing-mode") != "range":
+            continue
+        owner = f"dashboard {dashboard.get('name')!r}"
+        for bound in ("min", "max"):
+            width, height = f"{bound}width", f"{bound}height"
+            has_width = size.get(width) is not None
+            if has_width != (size.get(height) is not None):
+                have, lack = (width, height) if has_width else (height, width)
+                message = f"range size has {have} without {lack}"
+                found.append(Finding("problem", "dashboard-size", owner, message))
+    return found
