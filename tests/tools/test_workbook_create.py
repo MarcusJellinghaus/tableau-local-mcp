@@ -9,8 +9,8 @@ from typing import Any
 
 import pytest
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from workbook_check import check_workbook
 
+from tableau_local_mcp.checks.run import check_file
 from tableau_local_mcp.models_common import DatasourceSelector, ReadWorkbookInput
 from tableau_local_mcp.tools import workbook, workbook_create
 from tableau_local_mcp.tools.calc_fields import (
@@ -61,7 +61,7 @@ def test_end_to_end(tmp_path: Path, run_tool: Callable[..., str]) -> None:
 
     _create(run_tool, "sales.twbx", "sales.csv")
 
-    assert check_workbook(path) == []
+    assert check_file(path) == []
     with zipfile.ZipFile(path) as archive:
         assert archive.namelist() == ["sales.twb", "Data/sales.csv"]
         assert archive.read("Data/sales.csv") == SALES
@@ -97,7 +97,7 @@ def test_end_to_end(tmp_path: Path, run_tool: Callable[..., str]) -> None:
     )
     assert saved.startswith("Workbook saved"), saved
 
-    assert check_workbook(path) == []
+    assert check_file(path) == []
     structure = run_tool(
         workbook.tableau_read_workbook_structure,
         ReadWorkbookInput,
@@ -191,7 +191,7 @@ def test_semicolons_empty_cells_and_postcodes(
 
     reply = _create(run_tool, "places.twbx", "data/Places 2025.csv")
 
-    assert check_workbook(path) == []
+    assert check_file(path) == []
     assert "datasource 'Places 2025'" in reply, reply
     assert "dimensions, string (2): Postcode, City" in reply, reply
     assert "measures, real (1): Amount" in reply, reply

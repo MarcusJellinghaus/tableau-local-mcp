@@ -8,8 +8,8 @@ from pathlib import Path
 import pytest
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from workbook_check import check_workbook
 
+from tableau_local_mcp.checks.run import check_file
 from tableau_local_mcp.csv_workbook import (
     _build_workbook,
     _column_types,
@@ -260,7 +260,7 @@ def test_built_package_passes_the_check_and_lists_its_fields(
         ["date", "string", "real"],
     )
 
-    assert check_workbook(path) == []
+    assert check_file(path) == []
     fields = run_tool(
         workbook.tableau_list_fields, DatasourceSelector, filepath=str(path)
     )
@@ -284,7 +284,7 @@ def test_special_names_come_back_unchanged(
     names = ["Größe €", "Size [cm]", "a,b", "R&D 'x' \"y\""]
     path = _write_package(tmp_path / "special.twbx", names, ["real"] * 4)
 
-    assert check_workbook(path) == []
+    assert check_file(path) == []
     fields = run_tool(
         workbook.tableau_list_fields, DatasourceSelector, filepath=str(path)
     )
@@ -308,7 +308,7 @@ def test_separator_is_written(tmp_path: Path) -> None:
         "attribute[@name='field-delimiter']"
     )
     assert delimiter is not None and delimiter.text == '";"'
-    assert check_workbook(path) == []
+    assert check_file(path) == []
 
 
 def _ids(tree: etree._ElementTree) -> list[str | None]:

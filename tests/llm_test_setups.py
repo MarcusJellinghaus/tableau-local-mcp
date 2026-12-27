@@ -28,6 +28,7 @@ from llm_test_sheets import (
     region_set,
 )
 from llm_test_sheets import DS as _DS
+
 from tableau_local_mcp.checks.read import read_twb
 
 SAMPLE = Path(__file__).parent / "sample_workbooks" / "basic" / "demo.twbx"
