@@ -34,8 +34,10 @@ def _is_group(col: etree._Element) -> bool:
   `_field_matcher` (which matches `qualified_name` or `typed_name` for explicit input)
   still finds old `[none:G:nk]` filters and sorts. Without prefixes `typed_name` is `""`.
 - `_add_dependencies`:
-  - write no `<column-instance>` when `qualified_name` equals the column's name (the
-    direct form)
+  - write no `<column-instance>` when `_is_group(info["column_elem"])` (the direct
+    form). Not keyed on `qualified_name` equalling the column's name: the hand-built
+    `[:Measure Names]` and `[Multiple Values]` infos of `tableau_create_worksheet`
+    (`tools/worksheets_create.py`) match that too and keep their instances
   - for a group, also copy the column of the grouped field (`calculation/@column`), found
     among `_field_candidates(ds)` by stored name; a raw connection column goes through
     `_field_column`. That copy doesn't pass the hidden check (step 4).
@@ -81,4 +83,6 @@ filter: `column='[ds].[<group>]'`, `level='[<group>]'`, `member='"<label>"'`.
   - a group whose grouped field is hidden can be put on a sheet
   - a bin on a sheet still gets `none:<bin>:ok`
   - `tableau_add_group` writes no `default` attribute
+  - `tableau_create_worksheet` with `measure_filter` still writes the
+    `[:Measure Names]` and `[Multiple Values]` column instances in its dependencies
 - Slow or integration tests: `tests/schema_cases/`.
