@@ -163,7 +163,7 @@ def test_prepared_workbook_is_valid(case_id: str, tmp_path: Path) -> None:
     paths = [p for p in tmp_path.rglob("*.*") if p.suffix.lower() in {".twb", ".twbx"}]
     assert paths
     found = [bool(_findings(path, case_id)) for path in paths]
-    damaged = case_id in {"DMG-01", "DMG-02", "DMG-05"}
+    damaged = case_id in {"DMG-01", "DMG-02", "DMG-05", "DMG-06"}
     assert found == [damaged for _ in paths]
 
 

@@ -1294,6 +1294,41 @@
       "type": "object"
     }
   },
+  "tableau_check_workbook": {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Check Workbook"
+    },
+    "inputSchema": {
+      "$defs": {
+        "ReadWorkbookInput": {
+          "additionalProperties": false,
+          "properties": {
+            "filepath": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "filepath"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "params": {
+          "$ref": "#/$defs/ReadWorkbookInput"
+        }
+      },
+      "required": [
+        "params"
+      ],
+      "type": "object"
+    }
+  },
   "tableau_convert_field_role": {
     "annotations": {
       "destructiveHint": false,

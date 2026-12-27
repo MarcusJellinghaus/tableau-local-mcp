@@ -74,8 +74,9 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   brackets, a longer chain carries the qualifier in its last name, a trailing `:<digits>` is the
   number)
 - `checks/`: the workbook checker; imports nothing else from the package. `check_file` and
-  `check_root` return `Finding` objects (severity, kind, owner, message); the tests judge saved
-  workbooks with it, and `package_changes` compares a `.twbx` with the file it was made from
+  `check_root` return `Finding` objects (severity, kind, owner, message); `tableau_check_workbook`
+  and the tests judge workbooks with it, and `package_changes` compares a `.twbx` with the file
+  it was made from
 - `field_refs.py`: field references given as tool input: `_split_field_input` (the whole text
   as a field of the sheet's datasource first, else the first name of a chain as a datasource;
   an unknown one raises), `_resolve_any_field` (lookup in the datasource the input names, for
@@ -251,6 +252,11 @@ import-linter enforces these rules (`.importlinter`).
   file after an error. It then clears the cache entry of the target path, so a stale cached tree
   with unsaved edits can't win over the new file.
 - The changed-on-disk check compares the file's mtime and size (`_file_stamp`).
+- `tableau_check_workbook` (`tools/workbook_check.py`) reads `context.workbooks` and
+  `context.disk_state` directly, never through `_parse_workbook` or `_check_unchanged`: it caches
+  nothing and never discards edits. Edits exist when the cached tree's `_tree_hash` differs from
+  the stored one; then it checks the tree in memory, with the package of the file on disk, and
+  compares with the file's findings only while the file's stamp is unchanged.
 - Hyper extracts are extracted only through the path `ZipFile.extract` returns, never by joining the
   raw entry name.
 - `tableau_save_workbook` writes through `_save_workbook_to_disk` (`workbook_io.py`), atomically, in

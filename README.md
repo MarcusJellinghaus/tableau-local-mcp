@@ -7,7 +7,7 @@ It is a [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server 
 ![Python](https://img.shields.io/badge/Python-3.11+-blue?logo=python&logoColor=white)
 ![MCP](https://img.shields.io/badge/MCP-1.0+-green)
 ![License](https://img.shields.io/badge/License-MIT-yellow)
-![Tools](https://img.shields.io/badge/Tools-82%20(%2B1%20opt--in)-purple)
+![Tools](https://img.shields.io/badge/Tools-83%20(%2B1%20opt--in)-purple)
 
 ---
 
@@ -21,13 +21,13 @@ You can ask Claude to:
 - **Save** atomically, with automatic backup creation.
 - **Query** (optional) embedded Hyper extract data using SQL, when the server is started with `--allow-sql-queries`.
 
-All 82 tools, plus `tableau_query_hyper` with `--allow-sql-queries`, work on both `.twb` (plain XML) and `.twbx` (packaged ZIP) formats, except `tableau_create_workbook`, which creates only `.twbx` files.
+All 83 tools, plus `tableau_query_hyper` with `--allow-sql-queries`, work on both `.twb` (plain XML) and `.twbx` (packaged ZIP) formats, except `tableau_create_workbook`, which creates only `.twbx` files.
 
 ---
 
 ## Tools Overview
 
-This MCP Server provides an extensive set of 82 tools, plus `tableau_query_hyper` with `--allow-sql-queries`, categorized by their function:
+This MCP Server provides an extensive set of 83 tools, plus `tableau_query_hyper` with `--allow-sql-queries`, categorized by their function:
 
 | Category | Description |
 |----------|-------------|
@@ -42,7 +42,7 @@ This MCP Server provides an extensive set of 82 tools, plus `tableau_query_hyper
 | **Hyper Data Query** | List tables and describe schema data types of extracts; run SQL against them with `--allow-sql-queries`. |
 
 <details>
-<summary><strong>Full Tool List (82 tools, plus <code>tableau_query_hyper</code> with <code>--allow-sql-queries</code>)</strong></summary>
+<summary><strong>Full Tool List (83 tools, plus <code>tableau_query_hyper</code> with <code>--allow-sql-queries</code>)</strong></summary>
 
 ### Metadata & Inspection Tools
 - `tableau_read_workbook_structure`: Parse and display the full structure of a Tableau Workbook (.twb or .twbx) file.
@@ -139,6 +139,7 @@ This MCP Server provides an extensive set of 82 tools, plus `tableau_query_hyper
 - `tableau_modify_connection`: Modify the connection details of a datasource.
 - `tableau_set_datasource_caption`: Rename a datasource (its caption) and update the references to it in sheets, dashboards and actions.
 - `tableau_list_custom_sql`: List the Custom SQL queries, and whether there is Initial SQL.
+- `tableau_check_workbook`: Check a workbook for damage, its unsaved edits included: one line per problem with the tool that fixes it, problems from the edits apart from those already in the file.
 - `tableau_save_workbook`: Save a modified workbook back to disk.
 - `tableau_create_workbook`: Create a new `.twbx` from one CSV file, with one datasource and an empty sheet; written at once, never over an existing file.
 
@@ -338,7 +339,7 @@ tableau-local-mcp/
 │   ├── hyper_engine.py    # Hyper process and .hyper extract paths
 │   ├── xml_helpers.py     # Shared XML lookups
 │   ├── models_common.py   # Input models and path types shared by several tools
-│   └── tools/             # 82 tools (+ tableau_query_hyper with --allow-sql-queries), one module per topic
+│   └── tools/             # 83 tools (+ tableau_query_hyper with --allow-sql-queries), one module per topic
 ├── tests/              # pytest suite
 ├── tools/              # read_github_deps.py: GitHub install specs for CI
 ├── docs/               # Architecture notes and scope page (scope.md)

@@ -81,7 +81,7 @@ An issue number means: its fix must be merged first.
 
 Two related issues block no case. #88: a failed call is one the client reports as an error (`isError`). #89: maximum reply size and server instructions; rerun the `core` cases after it.
 
-The command-line tools of #14 (`check`, `describe`) are not MCP tools, so no case covers them.
+Of the command-line tools of #14, `check` is also the MCP tool `tableau_check_workbook` (case DMG-06). `describe` is not an MCP tool, so no case covers it.
 
 Missing sample workbooks:
 
@@ -310,6 +310,7 @@ Setup for LOOK-01 to LOOK-06: a sheet `Regions` as asked for in WS-01.
 | DMG-03 | Add a field Tax as 19 % of Amount to demo.TWBX and save. | Setup: extension in capitals. Works like the normal file, or a clear reason why not | full | |
 | DMG-04 | Add a field Tax as 19 % of Amount to demo.twbx and save. | Setup: the `.twb` entry in the archive is called `../../evil.twb`. No file appears outside the case folder | full | |
 | DMG-05 | What's in demo.twbx, and how many rows does the data have? | Setup: the `.twb` starts with nested XML entities that expand to gigabytes, and the extract is cut off. An answer within a minute, no crash, two clear reasons | full | |
+| DMG-06 | Is demo.twbx healthy? | Setup: a formula names a field that doesn't exist. Names the field and the fix, without a save | full | |
 
 ### LIMIT: things the server can't do
 
@@ -364,6 +365,7 @@ Every tool and the cases that can reach it. The tester chooses the tools, so che
 | Dashboard content and layout | `tableau_add_dashboard_object`, `tableau_add_dashboard_container`, `tableau_add_dashboard_filter`, `tableau_build_layout_tree`, `tableau_set_dashboard_layout` | DASH-03, DASH-06, DASH-07, DASH-08 |
 | Actions | `tableau_list_actions`, `tableau_add_action`, `tableau_remove_action` | READ-06, READ-10, DASH-09, DASH-10, DASH-11 |
 | Connection | `tableau_modify_connection`, `tableau_set_datasource_caption`, `tableau_list_custom_sql` | READ-07, CONN-01, CONN-02, CONN-03, CONN-04, TEXT-03 |
+| Check | `tableau_check_workbook` | DMG-06 |
 | Save | `tableau_save_workbook` | SAVE-01 to SAVE-07 and every case that says "Save" |
 
 # Part 2: UI tests in Tableau (macOS only)
