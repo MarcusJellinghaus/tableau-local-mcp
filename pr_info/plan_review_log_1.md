@@ -78,3 +78,17 @@ tasks
 
 applied
 applied
+
+## Round 4 — 2026-12-27
+
+**Findings**:
+
+`pr_info/steps/step_6.md:58` — medium — For a measure axis, the plan accepts a field only when its column's datatype is `integer` or `real`. A count of a text dimension (`cnt:Product:qk`, `ctd:…:qk`) is aggregated (decision 1 accepts any aggregated `:qk` measure), but its column is `string`. Such a shelf is refused as "neither a text field nor an aggregated measure", which is the wrong reason. For `cnt`/`ctd`, check the aggregation prefix rather than the column datatype.
+
+**Decisions**:
+
+dismiss
+
+**Changes**:
+
+dismiss
