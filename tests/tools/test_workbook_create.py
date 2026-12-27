@@ -195,6 +195,7 @@ def test_semicolons_empty_cells_and_postcodes(
     assert "datasource 'Places 2025'" in reply, reply
     assert "dimensions, string (2): Postcode, City" in reply, reply
     assert "measures, real (1): Amount" in reply, reply
+    assert "Kept as text" not in reply, reply
     with zipfile.ZipFile(path) as archive:
         assert archive.read("Data/Places 2025.csv") == data
         twb = archive.read("places.twb").decode()

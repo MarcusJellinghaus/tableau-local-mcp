@@ -21,7 +21,7 @@ You can ask Claude to:
 - **Save** atomically, with automatic backup creation.
 - **Query** (optional) embedded Hyper extract data using SQL, when the server is started with `--allow-sql-queries`.
 
-All 82 tools, plus `tableau_query_hyper` with `--allow-sql-queries`, work on both `.twb` (plain XML) and `.twbx` (packaged ZIP) formats.
+All 82 tools, plus `tableau_query_hyper` with `--allow-sql-queries`, work on both `.twb` (plain XML) and `.twbx` (packaged ZIP) formats, except `tableau_create_workbook`, which creates only `.twbx` files.
 
 ---
 

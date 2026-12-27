@@ -151,6 +151,8 @@ _REAL = re.compile(r"-?(0|[1-9][0-9]*)(\.[0-9]+)?")
 _DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 # A value of digits and number or date punctuation that fits neither pattern above.
 _NUMBER_OR_DATE_LIKE = re.compile(r"[0-9\s.,:/'+\-]*[0-9][0-9\s.,:/'+\-]*")
+# An integer; a text column of only these has leading zeros, such as postcodes.
+_INTEGER = re.compile(r"-?[0-9]+")
 
 
 def _separator(text: str) -> str:
@@ -263,7 +265,8 @@ def _column_types(
 
     A column is `date` or `real` only if every non-empty value fits; otherwise `string`.
     A missing cell of a short row counts as empty; extra cells are ignored. A text column
-    is named as unrecognised when all its values look like numbers or dates.
+    is named as unrecognised when all its values look like numbers or dates, unless all
+    are integers: then leading zeros keep it text on purpose.
     """
     types: list[str] = []
     unrecognised: list[str] = []
@@ -276,7 +279,11 @@ def _column_types(
             types.append("real")
         else:
             types.append("string")
-            if filled and all(_NUMBER_OR_DATE_LIKE.fullmatch(v) for v in filled):
+            if (
+                filled
+                and all(_NUMBER_OR_DATE_LIKE.fullmatch(v) for v in filled)
+                and not all(_INTEGER.fullmatch(v) for v in filled)
+            ):
                 unrecognised.append(name)
     return types, unrecognised
 

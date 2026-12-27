@@ -193,7 +193,9 @@ def test_extra_cells_are_ignored() -> None:
     [
         (("1.846,50", "12,00"), True),
         (("14.01.2025", "15.01.2025"), True),
-        (("01234", "80331"), True),
+        # Leading zeros keep a column text on purpose, so it isn't named.
+        (("01234", "80331"), False),
+        (("01234", "1.846,50"), True),
         (("North", "South"), False),
         (("North", "12"), False),
         (("١٢",), False),
