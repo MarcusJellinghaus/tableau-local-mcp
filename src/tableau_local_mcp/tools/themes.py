@@ -127,6 +127,18 @@ def _style_rule(style: etree._Element, element: str) -> etree._Element:
     return rule
 
 
+def _remove_format(style: etree._Element, element: str, attr: str) -> None:
+    """Remove every ``attr`` format from the ``element`` rules of a ``<style>``.
+
+    A rule left without children is removed too.
+    """
+    for rule in style.findall(f"style-rule[@element='{element}']"):
+        for fmt in rule.findall(f"format[@attr='{attr}']"):
+            rule.remove(fmt)
+        if len(rule) == 0:
+            style.remove(rule)
+
+
 @mcp.tool(
     name="tableau_apply_theme",
     annotations=tool_labels(
@@ -278,6 +290,7 @@ async def tableau_apply_theme(params: ApplyThemeInput) -> str:
                     rule.remove(fmt)
 
     # ── PASS 2: Inject new styles ────────────────────────────────
+    title_color = params.header_font_color or params.text_color
     for ws in target_ws:
         table = ws.find("table")
         if table is None:
@@ -312,10 +325,9 @@ async def tableau_apply_theme(params: ApplyThemeInput) -> str:
                 _set_fmt(_get_rule(el), "color", params.text_color)
 
         # 2c) Header text colour & font
-        hc = params.header_font_color or params.text_color
-        if hc:
+        if title_color:
             for el in ("header", "title"):
-                _set_fmt(_get_rule(el), "color", hc)
+                _set_fmt(_get_rule(el), "color", title_color)
         hf = params.header_font_family or params.font_family
         if hf:
             for el in ("header", "title"):
@@ -376,11 +388,11 @@ async def tableau_apply_theme(params: ApplyThemeInput) -> str:
         if dash_bg:
             _set_fmt(_style_rule(ds, "table"), "background-color", dash_bg)
             # Tableau ignores a background in the 'dashboard' rule
-            for old in ds.findall("style-rule[@element='dashboard']"):
-                for fmt in old.findall("format[@attr='background-color']"):
-                    old.remove(fmt)
-                if len(old) == 0:
-                    ds.remove(old)
+            _remove_format(ds, "dashboard", "background-color")
+            if title_color:
+                _set_fmt(_style_rule(ds, "dash-title"), "color", title_color)
+            else:
+                _remove_format(ds, "dash-title", "color")
         _set_fmt(_style_rule(ds, "dash-subtitle"), "background-color", title_bg)
 
     _store_workbook(params.filepath, tree)

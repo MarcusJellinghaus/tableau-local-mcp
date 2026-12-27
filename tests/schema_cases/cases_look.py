@@ -211,12 +211,14 @@ CASES = [
             "dashboard_name": "Dash",
             "background_color": "#0B0D17",
             "dashboard_background_color": "#15151A",
+            "text_color": "#FFFFFF",
         },
         xpath=(
             "//dashboard[@name='Dash']/style"
             "[style-rule[@element='table']"
             "/format[@attr='background-color'][@value='#15151A']]"
             "[not(style-rule[@element='dashboard'])]"
+            "[style-rule[@element='dash-title']/format[@attr='color'][@value='#FFFFFF']]"
             "/style-rule[@element='dash-subtitle']"
             "/format[@attr='background-color'][@value='#0B0D17']"
         ),
