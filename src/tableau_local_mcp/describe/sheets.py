@@ -1,8 +1,13 @@
-"""Readers of a worksheet's filters and tooltip, as data for the tools and the command."""
+"""Readers of a worksheet's filters, tooltip and annotations, as data for both users.
+
+The tools and the command ``describe`` format what these readers return.
+"""
 
 from dataclasses import dataclass
 
 from lxml import etree
+
+from tableau_local_mcp.dashboard_layout_xml import _runs_text
 
 
 @dataclass(frozen=True)
@@ -149,3 +154,19 @@ def _read_tooltip(ws: etree._Element) -> _Tooltip:
     if ws.find(".//table") is None:
         return _Tooltip("no view", "", [])
     return _Tooltip("default", "", [])
+
+
+def _annotations(ws: etree._Element) -> list[tuple[str, str]]:
+    """Read the annotations of a worksheet's view, in file order.
+
+    Only the text of the runs is read, never a ``hyperlink`` attribute; no id, and
+    no coordinates of a point or mark annotation, since those are data values. The
+    annotations of story points sit outside the worksheet's table and are not read.
+
+    Returns:
+        ``(class, text)`` per annotation, the text on one line.
+    """
+    return [
+        (a.get("class", "?"), _runs_text(a))
+        for a in ws.iterfind("table/annotations/annotation")
+    ]

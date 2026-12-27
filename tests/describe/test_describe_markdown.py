@@ -10,7 +10,11 @@ from typing import Any
 
 import pytest
 from check_samples import SAMPLE, replace_once, sample_xml
-from describe_samples import build_field_parts_sample, organize_folder
+from describe_samples import (
+    build_annotation_sample,
+    build_field_parts_sample,
+    organize_folder,
+)
 from lxml import etree
 from set_samples import set_group, union_filter
 
@@ -445,3 +449,37 @@ def test_a_dependency_copy_with_another_caption_and_description_is_not_read() ->
 
     assert "- Region: dimension, string" in _block(text, "### Fields")
     assert "Copied" not in text
+
+
+def _annotation_lines(text: str) -> list[str]:
+    return [line for line in text.splitlines() if line.startswith("- annotation")]
+
+
+def test_annotations_of_the_prepared_workbook(
+    tmp_path: Path, run_tool: Callable[..., str]
+) -> None:
+    path = build_annotation_sample(tmp_path, run_tool)
+    root = _parse_workbook(str(path)).getroot()
+    text = _describe_markdown(root, "demo.twbx")
+
+    assert _annotation_lines(text) == [
+        '- annotation area: "Peak in March"',
+        '- annotation point: "Return wave"',
+        '- annotation mark: "Top seller"',
+        '- annotation area: "Total SUM(Amount) so far"',
+        '- annotation area: "Open report"',
+    ]
+    assert "## Story Story" in text
+    for hidden in ("4711", "-37", "Widget-9931", "secret.example", "Story note"):
+        assert hidden not in text
+
+    for anno in root.iter("annotation"):
+        anno.set("id", f"{anno.get('id')}5")
+    assert _describe_markdown(root, "demo.twbx") == text
+
+    run = next(r for r in root.iter("run") if r.text == "Peak in March")
+    run.text = "Peak in April"
+    after = _describe_markdown(root, "demo.twbx").splitlines()
+    assert [line for line in after if line not in text.splitlines()] == [
+        '- annotation area: "Peak in April"'
+    ]

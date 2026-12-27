@@ -3,6 +3,7 @@
 from lxml import etree
 
 from tableau_local_mcp.describe.sheets import (
+    _annotations,
     _FilterValues,
     _read_filter,
     _read_tooltip,
@@ -119,3 +120,39 @@ def test_sheet_with_a_table_and_no_tooltip_has_the_default() -> None:
 
 def test_sheet_without_a_table_has_no_view() -> None:
     assert _tooltip("") == _Tooltip("no view", "", [])
+
+
+def _annotation(kind: str, runs: str, rest: str = "") -> str:
+    return (
+        f"<annotation class='{kind}' id='3'><formatted-text>{runs}</formatted-text>"
+        f"{rest}</annotation>"
+    )
+
+
+def test_annotations_have_type_and_run_text_in_file_order() -> None:
+    ws = etree.fromstring(
+        "<worksheet name='S'><table><annotations>"
+        + _annotation("point", "<run>Return wave</run>", "<body x='-37' y='12' />")
+        + _annotation(
+            "area",
+            "<run hyperlink='https://x.example/'>Peak</run><run>Æ\nin March</run>",
+        )
+        + _annotation("mark", "")
+        + "</annotations></table></worksheet>"
+    )
+
+    assert _annotations(ws) == [
+        ("point", "Return wave"),
+        ("area", "Peak in March"),
+        ("mark", ""),
+    ]
+
+
+def test_annotations_outside_the_table_are_not_read() -> None:
+    ws = etree.fromstring(
+        "<worksheet name='S'><annotations>"
+        + _annotation("area", "<run>Story note</run>")
+        + "</annotations><table /></worksheet>"
+    )
+
+    assert not _annotations(ws)

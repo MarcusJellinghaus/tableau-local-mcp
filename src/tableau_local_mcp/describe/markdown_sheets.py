@@ -20,6 +20,7 @@ from tableau_local_mcp.dashboard_layout_xml import (
 from tableau_local_mcp.dashboard_xml import _has_title_zone
 from tableau_local_mcp.datasource_info import _shown_link
 from tableau_local_mcp.describe.sheets import (
+    _annotations,
     _FilterValues,
     _read_filter,
     _read_tooltip,
@@ -254,7 +255,7 @@ def _worksheet_section(
     instances: Instances,
     labels: dict[str, str],
 ) -> list[str]:
-    """Write one worksheet: shelves, marks, encodings, filters, sorts and tooltip.
+    """Write one worksheet: its view, filters, sorts, annotations and tooltip.
 
     Args:
         root: The workbook.
@@ -305,6 +306,10 @@ def _worksheet_section(
         shared = _shared_sheets(root, ws, filt)
         lines += _filter_lines(f"filter {field}", filt, _read_filter(filt), shared)
     lines += _analysis_lines(info, ref)
+    lines += [
+        f'- annotation {kind}: "{_readable_text(root, text, instances)}"'
+        for kind, text in _annotations(ws)
+    ]
     if info.get("worksheet_formatting"):
         lines.append(f"- formatting: {', '.join(info['worksheet_formatting'])}")
     return lines + _tooltip_lines(root, ws, instances)

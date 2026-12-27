@@ -9,8 +9,13 @@ from pathlib import Path
 from typing import Any
 
 from llm_test_setups import SAMPLE, _edit
+from lxml import etree
 
 from tableau_local_mcp.tools.actions import AddActionInput, tableau_add_action
+from tableau_local_mcp.tools.annotations import (
+    AddAnnotationInput,
+    tableau_add_annotation,
+)
 from tableau_local_mcp.tools.dashboard_layout import (
     AddDashboardFilterInput,
     AddDashboardObjectInput,
@@ -46,6 +51,7 @@ from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
     tableau_create_worksheet,
 )
+from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 
 RunTool = Callable[..., str]
 
@@ -285,3 +291,75 @@ def organize_folder(run_tool: RunTool, path: Path, fields: list[str]) -> None:
         ),
         "Set folder",
     )
+
+
+SAMPLE_DS = "federated.07fu49913oy1311csguh715cu05l"
+
+# Annotations our tools never write: point and mark annotations with coordinates
+# (data values 4711.5 and Widget-9931), one of several runs with a field reference
+# and a line break, one with a hyperlink run
+_ANNOTATIONS = (
+    "<annotation class='point' id='7'><formatted-text><run>Return wave</run>"
+    "</formatted-text><point><visual-coordinate class='axis'>"
+    "<coord axis-value='4711.5' cell-offset='0.5' /></visual-coordinate></point>"
+    "<body x='-37' y='12' /></annotation>",
+    "<annotation class='mark' id='8'><formatted-text><run>Top seller</run>"
+    "</formatted-text><point><visual-coordinate class='mark'>"
+    "<coord axis-value='&quot;Widget-9931&quot;' /></visual-coordinate></point>"
+    "</annotation>",
+    "<annotation class='area' id='9'><formatted-text><run bold='true'>Total</run>"
+    f"<run> &lt;[{SAMPLE_DS}].[sum:Amount:qk]&gt;</run><run>Æ\nso far</run>"
+    "</formatted-text><text x='0.2' y='0.8' /></annotation>",
+    "<annotation class='area' id='10'><formatted-text>"
+    "<run hyperlink='https://secret.example/report'>Open report</run>"
+    "</formatted-text></annotation>",
+)
+# A story whose story point keeps an annotation of its own
+_STORY = (
+    "<dashboard name='Story' type='storyboard'><story-points>"
+    "<story-point captured-sheet='Sheet 1' id='1'><currentDeltas>"
+    "<worksheet name='Sheet 1'><annotations><annotation class='area' id='0'>"
+    "<formatted-text><run>Story note</run></formatted-text></annotation>"
+    "</annotations></worksheet></currentDeltas></story-point></story-points>"
+    "</dashboard>"
+)
+
+
+def build_annotation_sample(tmp_path: Path, run_tool: RunTool) -> Path:
+    """Build Sheet 1 with five annotations and a story point with one more.
+
+    Through tableau_add_annotation: area "Peak in March". Then, by XML edits in
+    memory, after it: a point and a mark annotation with coordinates, an annotation
+    of three runs ("Total <SUM(Amount)>", a line break, "so far"), one whose run has
+    a hyperlink, and story "Story" whose story point holds the annotation
+    "Story note".
+
+    Returns:
+        The path of the prepared workbook, in memory only.
+    """
+    path = copy_sample(tmp_path)
+    _ok(
+        run_tool(
+            tableau_add_annotation,
+            AddAnnotationInput,
+            filepath=str(path),
+            worksheet_name="Sheet 1",
+            text="Peak in March",
+        ),
+        "Added annotation",
+    )
+    tree = _parse_workbook_for_edit(str(path))
+    root = tree.getroot()
+    annotations = root.find("./worksheets/worksheet/table/annotations")
+    assert annotations is not None
+    for xml in _ANNOTATIONS:
+        annotations.append(etree.fromstring(xml))
+    dashboards = root.find("dashboards")
+    if dashboards is None:
+        worksheets = root.find("worksheets")
+        assert worksheets is not None
+        dashboards = etree.Element("dashboards")
+        worksheets.addnext(dashboards)
+    dashboards.append(etree.fromstring(_STORY))
+    _store_workbook(str(path), tree)
+    return path
