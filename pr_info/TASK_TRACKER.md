@@ -23,6 +23,15 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ## Tasks
 
-<!-- Tasks populated from pr_info/steps/ by prepare_task_tracker -->
+### Step 1: Scope page and the mission text wherever the server describes itself
+
+Details: [step_1.md](./steps/step_1.md)
+
+- [ ] Implementation: `docs/scope.md` (new), README, architecture doc, `.claude/CLAUDE.md`, `pyproject.toml` description, package docstring (text only, no tests per issue)
+- [ ] Quality checks — fix all issues
+- [ ] Commit message prepared
 
 ## Pull Request
+
+- [ ] PR review: check the full branch diff against the issue and `summary.md`
+- [ ] PR summary prepared
