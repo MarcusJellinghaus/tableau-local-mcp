@@ -1,4 +1,4 @@
-"""tableau_build_layout_tree: the title node and the warning when a title is lost."""
+"""tableau_build_layout_tree: the title and parameter nodes, the lost-title warning."""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -21,6 +21,7 @@ from tableau_local_mcp.tools.dashboards import (
     tableau_create_dashboard,
     tableau_modify_dashboard,
 )
+from tableau_local_mcp.tools.parameters import AddParameterInput, tableau_add_parameter
 from tableau_local_mcp.workbook_io import _check_path
 
 RunTool = Callable[..., str]
@@ -181,3 +182,151 @@ def test_rebuild_of_a_dashboard_without_title_zone_has_no_warning(
     assert not _title_zones(path)
     reply = _build(run_tool, path, {"type": "vert", "children": [_SHEET]})
     assert _LOST_TITLE not in reply
+
+
+def _with_parameter(path: Path, run_tool: RunTool) -> str:
+    """Add the parameter "Threshold" and return the param a control of it writes."""
+    run_tool(
+        tableau_add_parameter,
+        AddParameterInput,
+        filepath=str(path),
+        param_name="Threshold",
+        datatype="integer",
+        current_value="5",
+    )
+    col = _root(path).find(
+        ".//datasource[@name='Parameters']/column[@caption='Threshold']"
+    )
+    assert col is not None
+    return f"[Parameters].{col.get('name')}"
+
+
+def _controls(path: Path) -> list[etree._Element]:
+    return list(_board(path).iterfind("zones//zone[@type-v2='paramctrl']"))
+
+
+def test_parameter_node_by_caption_writes_a_minimal_control(
+    sheet_workbook: Callable[..., Path],
+    run_tool: RunTool,
+    schema_errors: SchemaErrors,
+) -> None:
+    path = _dashboard(sheet_workbook, run_tool, show_title=False)
+    param = _with_parameter(path, run_tool)
+
+    _build(
+        run_tool,
+        path,
+        {"type": "vert", "children": [{"type": "parameter", "name": "threshold"}]},
+    )
+
+    [zone] = _controls(path)
+    assert sorted(zone.attrib) == ["h", "id", "param", "type-v2", "w", "x", "y"]
+    assert zone.get("param") == param
+    assert len(zone) == 0
+    _clean(path, schema_errors)
+
+
+def test_parameter_node_in_a_column_keeps_its_height_and_the_chart_fills_the_rest(
+    sheet_workbook: Callable[..., Path],
+    run_tool: RunTool,
+    schema_errors: SchemaErrors,
+) -> None:
+    path = _dashboard(sheet_workbook, run_tool, show_title=False)
+    _with_parameter(path, run_tool)
+
+    _build(
+        run_tool,
+        path,
+        {
+            "type": "vert",
+            "children": [{"type": "parameter", "name": "Threshold"}, _SHEET],
+        },
+    )
+
+    [control] = _controls(path)
+    column = control.getparent()
+    assert column is not None
+    _, chart = column.findall("zone")
+    assert chart.get("name") == "Sheet 1"
+    assert (control.get("is-fixed"), control.get("fixed-size")) == (None, None)
+    assert (chart.get("is-fixed"), chart.get("fixed-size")) == (None, None)
+    vp = _root(path).find(
+        "./windows/window[@class='dashboard'][@name='D']"
+        "/viewpoints/viewpoint[@name='Sheet 1']/zoom"
+    )
+    assert vp is not None
+    assert vp.get("type") == "fit-height"
+    _clean(path, schema_errors)
+
+
+def test_the_same_parameter_twice_gives_two_zones(
+    sheet_workbook: Callable[..., Path],
+    run_tool: RunTool,
+    schema_errors: SchemaErrors,
+) -> None:
+    path = _dashboard(sheet_workbook, run_tool, show_title=False)
+    param = _with_parameter(path, run_tool)
+    node = {"type": "parameter", "name": "Threshold"}
+
+    _build(run_tool, path, {"type": "horz", "children": [node, _SHEET, node]})
+
+    first, second = _controls(path)
+    assert first.get("param") == second.get("param") == param
+    assert first.get("id") != second.get("id")
+    _clean(path, schema_errors)
+
+
+@pytest.mark.parametrize(
+    "node",
+    [
+        pytest.param({"type": "parameter"}, id="missing"),
+        pytest.param({"type": "parameter", "name": 5}, id="number"),
+        pytest.param({"type": "parameter", "name": ""}, id="empty"),
+    ],
+)
+def test_parameter_node_without_a_name_is_refused(
+    sheet_workbook: Callable[..., Path], run_tool: RunTool, node: dict[str, Any]
+) -> None:
+    path = _dashboard(sheet_workbook, run_tool, show_title=False)
+    _with_parameter(path, run_tool)
+    before = etree.tostring(_root(path))
+
+    with pytest.raises(ToolFailure, match=r"^A parameter node needs 'name'\.$"):
+        _build(run_tool, path, {"type": "vert", "children": [node, _SHEET]})
+
+    assert etree.tostring(_root(path)) == before
+
+
+def test_unknown_parameter_is_refused_with_the_available_ones(
+    sheet_workbook: Callable[..., Path], run_tool: RunTool
+) -> None:
+    path = _dashboard(sheet_workbook, run_tool, show_title=False)
+    _with_parameter(path, run_tool)
+    before = etree.tostring(_root(path))
+
+    with pytest.raises(
+        ToolFailure, match=r"^Parameter 'Nope' not found\. Available: Threshold$"
+    ):
+        _build(
+            run_tool,
+            path,
+            {"type": "vert", "children": [{"type": "parameter", "name": "Nope"}]},
+        )
+
+    assert etree.tostring(_root(path)) == before
+
+
+def test_parameter_node_in_a_workbook_without_parameters_is_refused(
+    sheet_workbook: Callable[..., Path], run_tool: RunTool
+) -> None:
+    path = _dashboard(sheet_workbook, run_tool, show_title=False)
+    before = etree.tostring(_root(path))
+
+    with pytest.raises(ToolFailure, match=r"^No parameters found in this workbook\.$"):
+        _build(
+            run_tool,
+            path,
+            {"type": "vert", "children": [{"type": "parameter", "name": "Threshold"}]},
+        )
+
+    assert etree.tostring(_root(path)) == before

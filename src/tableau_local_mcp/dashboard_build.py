@@ -36,6 +36,7 @@ from tableau_local_mcp.dashboard_xml import (
     _has_text,
     _quick_filter_param,
 )
+from tableau_local_mcp.xml_helpers import _parameter_column
 
 # Node type -> its own keys; the root also takes x, y, w, h, a child takes size
 _NODE_KEYS: dict[str, tuple[str, ...]] = {
@@ -46,6 +47,7 @@ _NODE_KEYS: dict[str, tuple[str, ...]] = {
     "text": ("text",),
     "blank": (),
     "title": (),
+    "parameter": ("name",),
 }
 _NODE_TYPES = ", ".join(_NODE_KEYS)
 _BOX_KEYS = ("x", "y", "w", "h")
@@ -236,15 +238,16 @@ def _build_leaf(
     ctx: _Context,
     box: tuple[int, int, int, int],
 ) -> etree._Element:
-    """Add the zone of a worksheet, filter, text, title or blank node.
+    """Add the zone of a worksheet, filter, text, title, parameter or blank node.
 
     Returns:
         The new zone.
 
     Raises:
         ToolFailure: For an unknown worksheet, a filter without worksheet/field or
-            without a matching worksheet filter, or a text node whose text is not a
-            string or number or shows nothing.
+            without a matching worksheet filter, a text node whose text is not a
+            string or number or shows nothing, or a parameter node without a name
+            or naming no parameter of the workbook.
     """
     root, zones = ctx.root, ctx.zones
     if kind == "worksheet":
@@ -279,6 +282,17 @@ def _build_leaf(
         return zone
     if kind == "title":
         return _add_zone(parent, zones, *box, {"type-v2": "title"})
+    if kind == "parameter":
+        param_name = node.get("name")
+        if not isinstance(param_name, str) or not param_name:
+            raise ToolFailure("A parameter node needs 'name'.")
+        _, col = _parameter_column(root, param_name)
+        return _add_zone(
+            parent,
+            zones,
+            *box,
+            {"type-v2": "paramctrl", "param": f"[Parameters].{col.get('name')}"},
+        )
     return _add_zone(parent, zones, *box, {"type-v2": "empty"})
 
 

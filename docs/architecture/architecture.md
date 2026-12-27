@@ -190,8 +190,9 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   (`_add_viewpoint`), its `<zoom>` (`_write_zoom`, also used for worksheet windows) and the
   fits a layout needs, merged with the sheet's own (`_apply_fits`)
 - `dashboard_build.py`: the layout-tree builder: a nested tree of containers, worksheets,
-  filters, texts, titles and blanks as a dashboard's zones (`_build_layout`, each node checked
-  and written by `_build_zone`); a core module, so several tool modules can use it
+  filters, texts, titles, parameter controls and blanks as a dashboard's zones
+  (`_build_layout`, each node checked and written by `_build_zone`); a core module, so
+  several tool modules can use it
 - `dashboard_layout_xml.py`: the zone reader and formatter: a dashboard's zones with ids, kinds,
   names and positions, as zone lines for the dashboard and analysis tools
 - `action_xml.py`: building workbook actions and reading what they refer to
@@ -351,7 +352,7 @@ Imports run one way: `server` → `tools` → `describe` → core modules, `hype
 `dashboard_xml` → `dashboard_sizing` and `dashboard_reference`,
 `dashboard_sizing` → `dashboard_fits`, `dashboard_reference`, `xml_order` and `replies`,
 `dashboard_build` → `dashboard_xml`, `dashboard_sizing`, `dashboard_fits`,
-`dashboard_reference` and `xml_order`,
+`dashboard_reference`, `xml_helpers` and `xml_order`,
 `formula_fields` → `xml_helpers` and `formula_text`, `field_rename` → `action_xml`,
 `formula_fields`, `xml_helpers` and `formula_text`, `field_uses` → `field_reading`,
 `field_rename`, `action_xml`, `field_lookup`, `formula_fields`, `field_refs`, `xml_helpers`,

@@ -349,6 +349,25 @@ _OBJECT_CASES = [
         ),
         setup=(_REGION_FILTER,),
     ),
+    Case(
+        "build_layout_tree-parameter",
+        dashboard_tree.tableau_build_layout_tree,
+        dashboard_tree.BuildLayoutTreeInput,
+        {
+            "dashboard_name": "Dash",
+            "layout_tree": {
+                "type": "vert",
+                "children": [
+                    {"type": "parameter", "name": "Threshold"},
+                    {"type": "worksheet", "name": "Sheet 1"},
+                ],
+            },
+        },
+        xpath=(
+            f"{_DASH}/zones/zone[@param='vert']/zone[1][@type-v2='paramctrl']"
+            "[@param='[Parameters].[Parameter 1]'][not(@name)][not(zone)]"
+        ),
+    ),
 ]
 
 _ACTION_CASES = [

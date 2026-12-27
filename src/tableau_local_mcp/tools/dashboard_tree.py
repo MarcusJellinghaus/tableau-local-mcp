@@ -37,17 +37,18 @@ class BuildLayoutTreeInput(BaseModel):
     layout_tree: dict[Any, Any] = Field(
         ...,
         description=(
-            "Root container as a dict. Node types: 'vert' / 'horz' (with 'children'),"
+            "Root container (dict). Node types: 'vert' / 'horz' ('children'),"
             " 'worksheet' ('name'), 'filter' ('worksheet' and 'field'; the worksheet"
-            " must filter on the field), 'text' ('text'), 'title', 'blank'. Only the"
-            " root takes x/y (0–100000) and w/h (1–100000); without them it fills the"
-            " dashboard. Children of a container share it evenly. To change that,"
-            " give a child a 'size': '200px' keeps it fixed, '20%' is converted to"
-            " pixels. Children without a size take the rest. In a column, a text or"
-            " filter without a size keeps its own height; give a row of filters"
-            " between a headline and charts a 'size'. Example: {'type': 'vert',"
-            " 'children': [{'type': 'worksheet', 'name': 'Sales'}, {'type':"
-            " 'filter', 'worksheet': 'Sales', 'field': 'Region', 'size': '20%'}]}"
+            " must filter on the field), 'text' ('text'), 'title', 'parameter'"
+            " ('name'), 'blank'. Only the root takes x/y (0–100000) and w/h"
+            " (1–100000); without them it fills the dashboard. Children of a"
+            " container share it evenly. To change that, give a child a 'size':"
+            " '200px' keeps it fixed, '20%' is converted to pixels. Children without"
+            " a size take the rest. In a column, a text or filter without a size"
+            " keeps its own height; give a row of filters between a headline and"
+            " charts a 'size'. Example: {'type': 'vert', 'children': [{'type':"
+            " 'worksheet', 'name': 'Sales'}, {'type': 'filter', 'worksheet':"
+            " 'Sales', 'field': 'Region', 'size': '20%'}]}"
         ),
     )
 
