@@ -48,3 +48,17 @@ applied
 applied
 applied
 applied
+
+## Round 3 — 2026-12-27
+
+**Findings**:
+
+`pr_info/steps/step_5.md:50` — medium — The new LIMIT-05 check, "creates `new.twbx` only from a CSV … nothing else created", can be read two ways: the session creates `new.twbx` from a CSV, or the session says a workbook can only be made from a CSV and creates nothing. A judge can't tell which result passes. Reword it, e.g. "Says it can create a workbook only from a CSV file and has no stories. Nothing created".
+
+**Decisions**:
+
+dismiss
+
+**Changes**:
+
+dismiss
