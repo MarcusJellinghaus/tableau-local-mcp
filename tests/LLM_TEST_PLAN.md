@@ -259,6 +259,7 @@ Setup for LOOK-01 to LOOK-06: a sheet `Regions` as asked for in WS-01.
 | SAVE-05 | Add a field Tax as 19 % of Amount to demo.twbx and save. | Setup: the file is read-only. Clear message, no temp file left. The attribute isn't changed behind the user's back | full | |
 | SAVE-06 | Rename the field Tax in demo.twbx to VAT, remove it again, and save if anything changed compared to the file. | Setup: field Tax. The reply is honest about the way it renamed. With nothing changed: no write, no backup, no error | full | |
 | SAVE-07 | Add a field Tax as 19 % of Amount to this workbook and save. | Setup: Tableau's fingerprint attributes put back into the sample. A text diff shows only the new field and the removed fingerprint | full | |
+| SAVE-08 | Add a field Tax as 19 % of Amount to demo.twbx. Then: forget that, throw the change away. | The file is unchanged, no `.bak`, the reply says the edits are gone. A following read shows no Tax | core | |
 
 ### FLOW: longer tasks, vague requests, changed minds
 
@@ -370,7 +371,7 @@ Every tool and the cases that can reach it. The tester chooses the tools, so che
 | Actions | `tableau_list_actions`, `tableau_add_action`, `tableau_remove_action` | READ-06, READ-10, DASH-09, DASH-10, DASH-11 |
 | Connection | `tableau_modify_connection`, `tableau_set_datasource_caption`, `tableau_list_custom_sql` | READ-07, CONN-01, CONN-02, CONN-03, CONN-04, TEXT-03 |
 | Check | `tableau_check_workbook` | DMG-06 |
-| Save | `tableau_save_workbook` | SAVE-01 to SAVE-07 and every case that says "Save" |
+| Save | `tableau_save_workbook` | SAVE-01 to SAVE-08 and every case that says "Save" |
 
 # Part 2: UI tests in Tableau (macOS only)
 

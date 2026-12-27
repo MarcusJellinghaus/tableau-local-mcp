@@ -3404,6 +3404,10 @@
               "default": true,
               "type": "boolean"
             },
+            "discard_edits": {
+              "default": false,
+              "type": "boolean"
+            },
             "filepath": {
               "minLength": 1,
               "type": "string"

@@ -414,6 +414,10 @@ import-linter enforces these rules (`.importlinter`).
   file if that stamp has changed before the write.
 - A save error raises `ToolFailure`. Only a failed disk check discards the edits; every other
   failure keeps them.
+- `tableau_save_workbook` with `discard_edits` writes nothing: `_discard_edits` (`workbook_io.py`)
+  tells by `_tree_hash` whether the cached tree holds edits, then drops the cache entry through
+  `_forget_workbook`. It never reads or checks the file, so a file changed or removed on disk is
+  discarded too; the next tool call reads the file again.
 - For a `.twbx` (a ZIP) it rebuilds the archive from the source workbook: every entry is written with
   a copy of its source `ZipInfo`, the archive comment is copied, and only the `.twb` entry it read
   gets new data.

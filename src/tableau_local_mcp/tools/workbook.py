@@ -20,6 +20,7 @@ from tableau_local_mcp.replies import _count, _reply
 from tableau_local_mcp.reply_stop import _fit, _fit_groups, _matches, _quoted
 from tableau_local_mcp.workbook_io import (
     _check_path,
+    _discard_edits,
     _parse_workbook,
     _parse_workbook_for_edit,
     _save_workbook_to_disk,
@@ -238,6 +239,13 @@ class SaveWorkbookInput(BaseModel):
     create_backup: bool = Field(
         default=True, description="Whether to create a .bak backup before overwriting"
     )
+    discard_edits: bool = Field(
+        default=False,
+        description=(
+            "True: drop all edits since the last save instead of saving; the file is "
+            "not touched and create_backup is ignored."
+        ),
+    )
 
 
 @mcp.tool(
@@ -250,30 +258,27 @@ class SaveWorkbookInput(BaseModel):
     ),
 )
 async def tableau_save_workbook(params: SaveWorkbookInput) -> str:
-    """Save a modified workbook back to disk, atomically.
+    """Save a modified workbook back to disk atomically, or discard its unsaved edits.
 
-    The complete new file is written to a temp file next to the workbook, which then
-    replaces it, so the workbook is always either the old or the new version. By default
-    a timestamped .bak backup of the original is made first. A failed save leaves the
-    file unchanged and keeps the edits in memory, so the save can be repeated. If the
-    file was changed or removed on disk since it was read, the save is refused and the
-    edits are discarded.
-
-    The XML is written in Tableau's own style, with the line endings of the source file.
-    Its content is checked against the edited tree before the file is replaced. In a
-    .twbx, every entry keeps its order, timestamp, compression and attributes, and the
-    archive comment is kept. A save with nothing changed since the read writes nothing
-    and makes no backup. A save that writes also removes Tableau's device and author
-    fingerprint.
+    The workbook is replaced as a whole, so it is always either the old or the new
+    version; by default a timestamped .bak backup is made first. A failed save keeps the
+    edits in memory. If the file was changed or removed on disk since it was read, the
+    save is refused and the edits are discarded. Nothing changed: nothing is written.
+    A save that writes removes Tableau's device and author fingerprint.
 
     Args:
-        params (SaveWorkbookInput): Contains filepath and create_backup flag.
+        params (SaveWorkbookInput): filepath, create_backup and discard_edits.
 
     Returns:
         str: One line, with the file name of the backup (it lies next to the
-        workbook) and a note when the fingerprint was removed, or a "No changes" reply.
+        workbook) and a note when the fingerprint was removed, or a "No changes" reply;
+        with discard_edits, whether there were edits to discard.
     """
     filepath = _check_path(params.filepath)
+    if params.discard_edits:
+        if _discard_edits(filepath):
+            return _reply("Discarded all edits since the last save.")
+        return "No unsaved edits."
     written, backup_path, removed = _save_workbook_to_disk(
         filepath, params.create_backup, params.filepath
     )

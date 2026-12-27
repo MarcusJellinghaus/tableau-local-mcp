@@ -677,9 +677,10 @@
       }
     },
     "tableau_save_workbook": {
-      "description": "Save a modified workbook back to disk, atomically.\n\nThe complete new file is written to a temp file next to the workbook, which then\nreplaces it, so the workbook is always either the old or the new version. By default\na timestamped .bak backup of the original is made first. A failed save leaves the\nfile unchanged and keeps the edits in memory, so the save can be repeated. If the\nfile was changed or removed on disk since it was read, the save is refused and the\nedits are discarded.\n\nThe XML is written in Tableau's own style, with the line endings of the source file.\nIts content is checked against the edited tree before the file is replaced. In a\n.twbx, every entry keeps its order, timestamp, compression and attributes, and the\narchive comment is kept. A save with nothing changed since the read writes nothing\nand makes no backup. A save that writes also removes Tableau's device and author\nfingerprint.",
+      "description": "Save a modified workbook back to disk atomically, or discard its unsaved edits.\n\nThe workbook is replaced as a whole, so it is always either the old or the new\nversion; by default a timestamped .bak backup is made first. A failed save keeps the\nedits in memory. If the file was changed or removed on disk since it was read, the\nsave is refused and the edits are discarded. Nothing changed: nothing is written.\nA save that writes removes Tableau's device and author fingerprint.",
       "parameters": {
         "SaveWorkbookInput.create_backup": "Whether to create a .bak backup before overwriting",
+        "SaveWorkbookInput.discard_edits": "True: drop all edits since the last save instead of saving; the file is not touched and create_backup is ignored.",
         "SaveWorkbookInput.filepath": "Workbook path, relative to the project folder"
       }
     },
