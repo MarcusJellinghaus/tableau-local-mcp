@@ -1,0 +1,37 @@
+# review-plan review log 1
+
+## Round 1 — 2026-12-27
+
+**Findings**:
+
+pr_info/steps/step_3.md:32 — medium — Step 3 writes the "Pixels computed for…" note whenever the plan is not even. The issue says the note appears only when pixels were written. Some uneven plans write no pixels at all, for example a text without a size added to an empty column. The condition should be "the plan fixed at least one child", and the step 3 test should cover the empty-column and text case.
+pr_info/steps/step_3.md:51 — medium — The ALGORITHM line `notes = plan.notes + ([ref.note] if not plan.even else [])` has the same wrong condition. Change it together with line 32.
+pr_info/steps/step_5.md:19 — medium — The move of the three add tools to `tools/dashboard_objects.py` only happens if the file passes 600 lines, and it happens inside the feature step. That mixes a pure move with logic changes in one commit. Step 7 grows the same file (`parameter_name`, the two-form check, the control branch) but has no matching rule for a split. Either make the move its own pure-move step before step 4, or give step 7 the same rule.
+pr_info/steps/step_5.md:102 — medium — Step 5 is too big for one commit: the new `_place_zone` and `_ignored_note`, changes to three add tools and `tableau_set_dashboard_layout`, about 15 tests over decisions 1–4 and 15, new schema and reply cases, and both snapshots. Split it, for example: (a) `_place_zone`, `_ignored_note` and `tableau_add_dashboard_object` with the decision 1–4 tests; (b) the filter and container tools plus the schema and reply cases and snapshots.
+pr_info/steps/summary.md:48 — medium — The issue says the tool-list limit holds only if #215 is merged first or descriptions are shortened. #215 is still open (code-reviewing). The plan allows only shortening each step's own new texts, otherwise the run blocks. With 70–170 characters to spare, step 8 or step 9 may block. Allow shortening existing descriptions of the tools these steps touch.
+pr_info/steps/step_11.md:39 — medium — The new section "Look at in Tableau before the merge of #214" in `tests/LLM_TEST_PLAN.md` is a manual check for one merge, written into a permanent doc, and it will go stale. The issue already lists these checks, so per the planning principles they belong under "Open items for the owner" in `summary.md`, or nowhere. Drop the section from `LLM_TEST_PLAN.md`.
+pr_info/steps/step_9.md:32 — low — `dashboard_build` gets a new import from `xml_helpers`. The import-direction list in `docs/architecture/architecture.md` ("`dashboard_build` → `dashboard_xml`, …") should name `xml_helpers` too, and step 9 doesn't say so.
+pr_info/steps/step_2.md:43 — low — Step 2 changes how existing legend and `paramctrl` zones are sized, so a snapshotted reply could change. The TESTS item doesn't say to regenerate `tests/reply_snapshot.json` if one does.
+
+**Decisions**:
+
+tasks
+
+- pr_info/steps/step_3.md:32 and :51 — change the condition for the "Pixels computed for…" note from "plan is not even" to "the plan fixed at least one child (pixels were written)". Update the ALGORITHM line to match, e.g. `notes = plan.notes + ([ref.note] if plan.fixed_any else [])`. Add a step 3 test where a text with no size is added to an empty column: an uneven plan that writes no pixels must produce no note.
+- pr_info/steps/step_5.md:19 — keep the move of the three add tools to `tools/dashboard_objects.py` out of the feature commit. If the 600-line limit needs the split, make the move its own pure-move commit before the logic changes. Add the same 600-line split rule to step_7.md, which grows the same file.
+- pr_info/steps/step_5.md — split step 5 into two steps and renumber the later steps and references. (a) `_place_zone`, `_ignored_note` and `tableau_add_dashboard_object`, with the tests for decisions 1–4. (b) The filter and container add tools and `tableau_set_dashboard_layout`, with the decision 15 tests, the schema and reply cases, and both snapshots.
+- pr_info/steps/summary.md:48 — #215 is still open, so the tool-list limit is at risk. If the limit is exceeded, allow shortening the existing descriptions of the tools the steps touch, not only each step's own new texts, before blocking the run.
+- pr_info/steps/step_11.md:39 — drop the planned section "Look at in Tableau before the merge of #214" from `tests/LLM_TEST_PLAN.md`. List those manual checks under "Open items for the owner" in summary.md.
+- pr_info/steps/step_9.md:32 — add an item to update the import-direction list in `docs/architecture/architecture.md` so that `dashboard_build` also points to `xml_helpers`.
+- pr_info/steps/step_2.md:43 — add to the TESTS item: regenerate `tests/reply_snapshot.json` if the new sizing of legend and `paramctrl` zones changes a snapshotted reply.
+
+**Changes**:
+
+applied
+applied
+applied: the move is now its own pure-move step (step 4) that always runs, since a single step can't decide to make an extra commit. Steps 6, 7 and 9 each get the 600-line rule.
+applied: step 5 became steps 6 (a) and 7 (b), and the later steps are now 8–13. Step 6 also regenerates the tool snapshot, because its new parent_zone_id field changes it and the checks would otherwise fail.
+applied
+applied
+applied: this is now step 11.
+applied
