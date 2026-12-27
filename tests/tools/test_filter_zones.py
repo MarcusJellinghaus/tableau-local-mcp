@@ -2,6 +2,8 @@
 
 A zone goes only when its kind is ``filter``, its ``name`` is the sheet and its ``param``
 is the stored filter's ``column``; device layouts, nested containers and stories count.
+Replacing a filter with one of another column reference removes the old filter's zones;
+a replacement with the same reference keeps them.
 """
 
 from collections.abc import Callable
@@ -21,8 +23,10 @@ from tableau_local_mcp.tools.dashboard_layout import (
     tableau_add_dashboard_filter,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
+    AddRelativeDateFilterInput,
     AddWorksheetFilterInput,
     RemoveWorksheetFilterInput,
+    tableau_add_relative_date_filter,
     tableau_add_worksheet_filter,
     tableau_remove_worksheet_filter,
 )
@@ -36,6 +40,11 @@ AMOUNT: dict[str, Any] = {
     "filter_type": "quantitative",
     "mode": "min",
     "min_value": "0",
+}
+ORDER_DATE_ALL: dict[str, Any] = {
+    "field_name": "Order Date",
+    "filter_type": "categorical",
+    "mode": "all",
 }
 
 
@@ -355,3 +364,123 @@ def test_reply_names_ten_dashboards_then_the_rest(
     named = ", ".join(f"dashboard 'D{i}'" for i in range(1, 11))
     assert reply.endswith(f"Also removed: filter cards from {named}, 2 more.")
     assert _zones_of(path, column) == []
+
+
+def _add_relative(path: Path, run_tool: RunTool, sheet: str = "Sheet 1") -> str:
+    """Add a last-3-months filter on Order Date to ``sheet`` and return the reply."""
+    return run_tool(
+        tableau_add_relative_date_filter,
+        AddRelativeDateFilterInput,
+        filepath=str(path),
+        worksheet_name=sheet,
+        field_name="Order Date",
+        period_type="months",
+        range_type="last",
+        range_n=3,
+    )
+
+
+def _columns(path: Path, sheet: str = "Sheet 1") -> list[str]:
+    return [str(f.get("column")) for f in _filters(path, sheet)]
+
+
+def test_relative_date_filter_replacing_a_categorical_one_removes_its_card(
+    write_twb: Callable[[str], Path],
+    run_tool: RunTool,
+    schema_errors: Callable[[Path], list[str]],
+) -> None:
+    path = write_twb(BASE_TWB)
+    old = _add_filter(path, run_tool, **ORDER_DATE_ALL)
+    _add_card(path, run_tool, "Order Date")
+    assert len(_zones_of(path, old)) == 1
+
+    reply = _add_relative(path, run_tool)
+
+    assert _zones_of(path, old) == []
+    assert _columns(path) == [old.replace(":ok]", ":qk]")]
+    assert reply == (
+        "Replaced relative date filter of 'Order Date' on 'Sheet 1'. "
+        "Also removed: filter card from dashboard 'Dash'."
+    )
+    assert schema_errors(path) == []
+
+
+def test_categorical_filter_replacing_a_relative_date_one_removes_its_card(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(BASE_TWB)
+    _add_relative(path, run_tool)
+    [old] = _columns(path)
+    _add_card(path, run_tool, "Order Date")
+    assert len(_zones_of(path, old)) == 1
+
+    reply = run_tool(
+        tableau_add_worksheet_filter,
+        AddWorksheetFilterInput,
+        filepath=str(path),
+        worksheet_name="Sheet 1",
+        **ORDER_DATE_ALL,
+    )
+
+    assert _zones_of(path, old) == []
+    assert _columns(path) == [old.replace(":qk]", ":ok]")]
+    assert reply == (
+        "Replaced filter none:Order Date:ok on 'Sheet 1'. "
+        "Also removed: filter card from dashboard 'Dash'."
+    )
+
+
+def test_replacement_with_the_same_reference_keeps_the_card(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(BASE_TWB)
+    column = _add_filter(path, run_tool, **REGION)
+    _add_card(path, run_tool, "Region")
+
+    reply = run_tool(
+        tableau_add_worksheet_filter,
+        AddWorksheetFilterInput,
+        filepath=str(path),
+        worksheet_name="Sheet 1",
+        **{**REGION, "values": ["West"]},
+    )
+
+    assert reply == "Replaced filter none:Region:nk on 'Sheet 1'."
+    assert len(_zones_of(path, column)) == 1
+
+
+def test_replacing_another_sheets_filter_keeps_this_sheets_card(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(BASE_TWB)
+    column = _add_filter(path, run_tool, **ORDER_DATE_ALL)
+    _add_filter(path, run_tool, "Sheet 2", **ORDER_DATE_ALL)
+    _add_card(path, run_tool, "Order Date")
+    _add_card(path, run_tool, "Order Date", "Sheet 2")
+
+    reply = _add_relative(path, run_tool, "Sheet 2")
+
+    left = [z for z in _root(path).iter("zone") if z.get("type-v2") == "filter"]
+    assert [(z.get("name"), z.get("param")) for z in left] == [("Sheet 1", column)]
+    assert _columns(path) == [column]
+    assert reply.endswith("Also removed: filter card from dashboard 'Dash'.")
+
+
+def test_replacement_keeps_the_card_of_another_derivation(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(BASE_TWB)
+    plain = _add_filter(path, run_tool, **ORDER_DATE_ALL)
+    year = plain.replace("[none:", "[yr:")
+    view = _root(path).find("./worksheets/worksheet[@name='Sheet 1']/table/view")
+    assert view is not None
+    etree.SubElement(view, "filter", {"class": "categorical", "column": year})
+    _add_card(path, run_tool, "Order Date")
+    _zone(_dash_zones(path), year)
+
+    reply = _add_relative(path, run_tool)
+
+    assert reply.endswith("Also removed: filter card from dashboard 'Dash'.")
+    assert _zones_of(path, plain) == []
+    assert len(_zones_of(path, year)) == 1
+    assert year in _columns(path)

@@ -326,7 +326,8 @@ async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
 
     Returns:
         One line: added or replaced, the resolved field in short form
-        (``none:Region:nk``) and the worksheet.
+        (``none:Region:nk``) and the worksheet, plus the dashboards and stories
+        whose filter cards of the replaced filter were removed.
 
     Raises:
         ToolFailure: If the inputs don't fit, or the worksheet, datasource or field
@@ -370,9 +371,11 @@ async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
     if view is None:
         view = _insert_in_order(table, "view", _TABLE_ORDER)
     removed = _remove_same_field_filters(view, qualified_ref)
+    zones: list[str] = []
     for old in removed:
         if old != qualified_ref:
             _remove_filter_box(root, params.worksheet_name, view, old)
+            zones += _remove_filter_zones(root, params.worksheet_name, old)
     _insert_after_last(view, filt, _VIEW_PRECEDING)
     if mode == "all":
         _show_filter_box(root, params.worksheet_name, view, filt.get("column", ""))
@@ -382,7 +385,8 @@ async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
 
     verb = "Replaced" if removed else "Added"
     return _reply(
-        f"{verb} filter {_short_ref(qualified_ref)} on '{params.worksheet_name}'."
+        f"{verb} filter {_short_ref(qualified_ref)} on '{params.worksheet_name}'.",
+        _also("removed", [_filter_zones_note(zones)]),
     )
 
 
@@ -483,8 +487,9 @@ async def tableau_add_relative_date_filter(params: AddRelativeDateFilterInput) -
     The new filter replaces a filter of the view on the same field and derivation.
 
     Returns:
-        One line: added or replaced, the field and the worksheet, plus the datasource
-        the tool picked among several.
+        One line: added or replaced, the field and the worksheet, plus the dashboards
+        and stories whose filter cards of the replaced filter were removed and the
+        datasource the tool picked among several.
 
     Raises:
         ToolFailure: If the period or range is invalid, or the worksheet or date
@@ -552,9 +557,11 @@ async def tableau_add_relative_date_filter(params: AddRelativeDateFilterInput) -
     if view is None:
         view = _insert_in_order(table, "view", _TABLE_ORDER)
     removed = _remove_same_field_filters(view, qualified)
+    zones: list[str] = []
     for old in removed:
         if old != qualified:
             _remove_filter_box(root, params.worksheet_name, view, old)
+            zones += _remove_filter_zones(root, params.worksheet_name, old)
     _insert_after_last(view, filt, _VIEW_PRECEDING)
     _add_dependencies(view, ds, [info])
 
@@ -563,5 +570,6 @@ async def tableau_add_relative_date_filter(params: AddRelativeDateFilterInput) -
     return _reply(
         f"{verb} relative date filter of '{params.field_name}' on "
         f"'{params.worksheet_name}'.",
+        _also("removed", [_filter_zones_note(zones)]),
         _datasource_note(root, params.datasource_name, ds),
     )
