@@ -6,9 +6,13 @@ from lxml import etree
 from tableau_local_mcp.xml_order import (
     _VIEW_PRECEDING,
     _ZONE_KINDS,
+    _add_manifest_entry,
     _insert_after_last,
+    _manifest_has,
     _zone_kind,
 )
+
+_MANIFEST = "document-format-change-manifest"
 
 
 @pytest.mark.parametrize(
@@ -45,3 +49,49 @@ def test_insert_after_last_goes_after_preceding_tags() -> None:
         "filter",
         "aggregation",
     ]
+
+
+@pytest.mark.parametrize(
+    ("xml", "declared"),
+    [
+        (f"<workbook><{_MANIFEST}><SortTagCleanup /></{_MANIFEST}></workbook>", True),
+        (
+            f"<workbook><{_MANIFEST}><_.fcp.X.true...SortTagCleanup /></{_MANIFEST}>"
+            "</workbook>",
+            True,
+        ),
+        (
+            f"<workbook><{_MANIFEST}><_.fcp.X.false...SortTagCleanup /></{_MANIFEST}>"
+            "</workbook>",
+            False,
+        ),
+        (
+            f"<workbook><{_MANIFEST}><ManifestByVersion /></{_MANIFEST}></workbook>",
+            True,
+        ),
+        (
+            f"<workbook><{_MANIFEST}><_.fcp.X.true...ManifestByVersion /></{_MANIFEST}>"
+            "</workbook>",
+            True,
+        ),
+        (f"<workbook><{_MANIFEST}><Other /></{_MANIFEST}></workbook>", False),
+        ("<workbook />", False),
+        (
+            f"<workbook><x><{_MANIFEST}><SortTagCleanup /></{_MANIFEST}></x></workbook>",
+            False,
+        ),
+    ],
+)
+def test_manifest_has(xml: str, declared: bool) -> None:
+    assert _manifest_has(etree.fromstring(xml), "SortTagCleanup") is declared
+
+
+def test_add_manifest_entry_keeps_true_prefixed_entry() -> None:
+    xml = (
+        f"<workbook><{_MANIFEST}><_.fcp.X.true...SortTagCleanup /></{_MANIFEST}>"
+        "</workbook>"
+    )
+    root = etree.fromstring(xml)
+    before = etree.tostring(root)
+    _add_manifest_entry(root, "SortTagCleanup")
+    assert etree.tostring(root) == before

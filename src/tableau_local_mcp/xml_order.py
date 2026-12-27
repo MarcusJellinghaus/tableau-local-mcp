@@ -166,19 +166,36 @@ def _insert_in_ds_order(ds: etree._Element, tag: str) -> etree._Element:
 _MANIFEST = "document-format-change-manifest"
 
 
+def _entry_name(tag: str) -> str | None:
+    """Name the feature a manifest entry declares.
+
+    ``_.fcp.<Feature>.true...<Name>`` declares ``<Name>``, as the checker sees it after
+    ``clean_fcp``; a ``false`` prefix declares nothing.
+
+    Returns:
+        The plain tag, the name after a ``true`` prefix, or None.
+    """
+    if not tag.startswith("_.fcp."):
+        return tag
+    _, sep, rest = tag.partition(".true...")
+    return rest if sep else None
+
+
 def _manifest_has(root: etree._Element, name: str) -> bool:
     """Tell whether the workbook's manifest declares the feature ``name``.
 
-    Only the manifest that is a direct child of the root counts, and only the plain
-    name, not a prefixed ``_.fcp.`` form. ``<ManifestByVersion />`` declares every
-    feature.
+    Only the manifest that is a direct child of the root counts. An entry counts by its
+    plain name or with a ``_.fcp.<Feature>.true...`` prefix; one with a ``false`` prefix
+    doesn't. ``<ManifestByVersion />`` declares every feature.
 
     Returns:
-        True if the manifest has ``<name />`` or ``<ManifestByVersion />``.
+        True if the manifest declares ``name`` or ``ManifestByVersion``.
     """
     manifest = root.find(_MANIFEST)
     return manifest is not None and any(
-        child.tag in (name, "ManifestByVersion") for child in manifest
+        _entry_name(child.tag) in (name, "ManifestByVersion")
+        for child in manifest
+        if isinstance(child.tag, str)
     )
 
 
