@@ -83,6 +83,7 @@ SCHEMAS_DIR = Path(tableau_local_mcp.__file__).parent / "schemas"
 
 # Workbook version -> Tableau's XSD
 SCHEMA_FILES = {
+    "18.1": "twb_2026.3.0.xsd",  # the schema the checker uses for 18.1 too
     "26.1": "twb_2026.1.0.xsd",
     "26.2": "twb_2026.2.0.xsd",
     "26.3": "twb_2026.3.0.xsd",

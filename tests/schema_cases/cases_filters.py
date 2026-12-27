@@ -37,6 +37,20 @@ def _shelf_sort_in_sheet_1(twb: str) -> str:
     return sheet_1 + sep + rest
 
 
+def _old_manifest(twb: str) -> str:
+    """Return the workbook as version 18.1 without <ManifestByVersion />.
+
+    So the sort rule applies: new-format sorts need SortTagCleanup in the manifest.
+
+    Returns:
+        The workbook text as version 18.1.
+    """
+    old = twb.replace("version='26.3'", "version='18.1'")
+    return _replace_once(old, "<ManifestByVersion />", "")
+
+
+_MANIFEST_SORT = "/workbook/document-format-change-manifest/SortTagCleanup"
+
 _REGION_FILTER = (
     filters_worksheet.tableau_add_worksheet_filter,
     filters_worksheet.AddWorksheetFilterInput,
@@ -224,6 +238,22 @@ CASES = [
             f"{_SHEET_2_DEPS}[column-instance[@name='[none:Region:nk]']]"
             "/column-instance[@name='[avg:Amount:qk]'][@derivation='Avg']"
         ),
+    ),
+    Case(
+        "add_sort-natural_18_1",
+        sorts.tableau_add_sort,
+        sorts.AddSortInput,
+        _REGION_SORT[2],
+        xpath=_MANIFEST_SORT,
+        prepare=_old_manifest,
+    ),
+    Case(
+        "add_sort-computed_18_1",
+        sorts.tableau_add_sort,
+        sorts.AddSortInput,
+        _AMOUNT_SORT[2],
+        xpath=_MANIFEST_SORT,
+        prepare=_old_manifest,
     ),
     *_REMOVE_CASES,
 ]
