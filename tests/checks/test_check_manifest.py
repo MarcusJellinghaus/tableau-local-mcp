@@ -80,3 +80,20 @@ def test_ids_without_their_entry_are_found(damage: Damage, entry: str) -> None:
 
 def test_declared_ids_pass(damage: Damage) -> None:
     assert _of("simple-id", check_file(damage())) == []
+
+
+HEATMAP = ("<mark class='Automatic' />", "<mark class='Heatmap' />")
+
+
+def test_heatmap_without_entry_is_found(damage: Damage) -> None:
+    found = check_file(damage(HEATMAP))
+    heatmap = _of("heatmap", found)
+    assert [f.owner for f in heatmap] == ["workbook"]
+    assert _of("schema", found) == []
+
+
+@pytest.mark.parametrize("entry", ["Heatmap", "ManifestByVersion"])
+def test_heatmap_with_entry_passes(damage: Damage, entry: str) -> None:
+    found = check_file(damage(HEATMAP, (MANIFEST, f"{MANIFEST}<{entry} />")))
+    assert _of("heatmap", found) == []
+    assert _of("schema", found) == []

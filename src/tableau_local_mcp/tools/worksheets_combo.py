@@ -27,6 +27,7 @@ from tableau_local_mcp.xml_order import (
     _SHEET_IDS,
     _WORKBOOK_ORDER,
     _add_simple_id,
+    _declare_marks,
     _insert_in_order,
 )
 
@@ -172,6 +173,7 @@ async def tableau_create_combo_chart(params: CreateComboChartInput) -> str:
     etree.SubElement(pane, "mark", {"class": "Automatic"})
     _measure_pane(panes, "1", m1_ref, mark_1, params.measure_1_color)
     _measure_pane(panes, "2", m2_ref, mark_2, params.measure_2_color)
+    _declare_marks(root, mark_1, mark_2)
 
     etree.SubElement(table, "rows").text = f"({m1_ref} + {m2_ref})"
     etree.SubElement(table, "cols").text = (

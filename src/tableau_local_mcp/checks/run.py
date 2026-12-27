@@ -17,6 +17,7 @@ from .references import (
 )
 from .structure import (
     date_filter_findings,
+    heatmap_findings,
     manifest_findings,
     name_findings,
     schema_findings,
@@ -50,6 +51,7 @@ def check_root(root: etree._Element, entries: list[str] | None = None) -> list[F
         *manifest_findings(root),
         *date_filter_findings(root),
         *simple_id_findings(root),
+        *heatmap_findings(root),
         *data_files,
     ]
 

@@ -126,9 +126,9 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 - `xml_order.py`: Tableau's child element order of a datasource, workbook, `<actions>` and
   dashboard, the tags before a filter or sort in a `<view>` (`_VIEW_PRECEDING`, `_SORT_TAGS`), the
   insert helpers `_insert_in_order`, `_insert_in_ds_order` and `_insert_after_last`, the manifest
-  helpers `_manifest_has` and `_add_manifest_entry`, the `<simple-id>` helpers `_new_uuid` and
-  `_add_simple_id` (with the entry names `_SHEET_IDS` and `_WINDOW_IDS`), and the dashboard zone
-  kinds (`_zone_kind`)
+  helpers `_manifest_has`, `_add_manifest_entry` and `_declare_marks`, the `<simple-id>` helpers
+  `_new_uuid` and `_add_simple_id` (with the entry names `_SHEET_IDS` and `_WINDOW_IDS`), and the
+  dashboard zone kinds (`_zone_kind`)
 - `dashboard_xml.py`: dashboard lookups and zone, size, title and filter helpers, the range
   checks for sizes and zones, removing a filter's filter zones on dashboards and stories
   (`_remove_filter_zones`) and the reply item naming them (`_filter_zones_note`)
@@ -387,6 +387,8 @@ the free text of the docstring.
   never adds `ISO8601PeriodTypes`. A new `<simple-id>` goes in through `_add_simple_id`: on
   worksheets and dashboards only when the manifest declares `SheetIdentifierTracking`, on windows
   only when it declares `WindowsPersistSimpleIdentifiers`; the two entries are never added.
+  `Heatmap` is the one entry these tools add: a `<mark class='Heatmap'/>` (Density) has no older
+  form, so the four mark tools call `_declare_marks` with the mark classes they wrote.
 - Logging: `--log-level` (DEBUG, INFO, WARNING, ERROR, CRITICAL; default INFO) and `--log-file`.
   Without `--log-file` the log is plain text on stderr; with it, JSON lines go to the file only.
 - Tool parameters are never logged: no `log_function_call` on the tools. Known limit: the `mcp`

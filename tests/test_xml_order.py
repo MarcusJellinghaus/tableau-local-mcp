@@ -11,6 +11,7 @@ from tableau_local_mcp.xml_order import (
     _ZONE_KINDS,
     _add_manifest_entry,
     _add_simple_id,
+    _declare_marks,
     _insert_after_last,
     _manifest_has,
     _new_uuid,
@@ -133,3 +134,30 @@ def test_add_simple_id_follows_the_manifest(entries: str | None, written: bool) 
     else:
         assert ids == []
     assert _manifest_has(root, _SHEET_IDS) is written
+
+
+def test_declare_marks_adds_heatmap_once() -> None:
+    root = etree.fromstring(
+        f"<workbook><{_MANIFEST}><Alpha /><Zulu /></{_MANIFEST}></workbook>"
+    )
+    _declare_marks(root, "Bar", "Heatmap")
+    _declare_marks(root, "Heatmap")
+
+    manifest = root.find(_MANIFEST)
+    assert manifest is not None
+    assert [child.tag for child in manifest] == ["Alpha", "Heatmap", "Zulu"]
+
+
+def test_declare_marks_keeps_manifest_by_version() -> None:
+    root = etree.fromstring(
+        f"<workbook><{_MANIFEST}><ManifestByVersion /></{_MANIFEST}></workbook>"
+    )
+    before = etree.tostring(root)
+    _declare_marks(root, "Heatmap")
+    assert etree.tostring(root) == before
+
+
+def test_declare_marks_without_heatmap_adds_no_manifest() -> None:
+    root = etree.fromstring("<workbook><worksheets /></workbook>")
+    _declare_marks(root, "Bar")
+    assert root.find(_MANIFEST) is None

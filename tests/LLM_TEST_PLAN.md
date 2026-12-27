@@ -188,6 +188,7 @@ Missing sample workbooks:
 | WS-09 | Turn Sheet 1 in demo.twbx into a bar chart with the products across the bottom, and let it fill the whole window. Save. | Mark Bar, Product on Columns, Amount on Rows, zoom `entire-view` in the window | full | |
 | WS-10 | Show Amount and Net Amount next to each other per region in one table in demo.twbx. Then: swap rows and columns. Save. | Setup: field Net Amount. Measure Names filter with exactly these two measures. After the swap the shelves are exchanged and nothing is lost | full | |
 | WS-11 | Sheet 1 in demo.twbx has no tab any more. Bring it back and save. | Setup: Sheet 1 hidden. Its window has no `hidden` attribute any more; nothing else changed | full | |
+| WS-12 | Add a density chart of Amount by Region and Product to demo.twbx. Save. | New sheet with mark `Heatmap` and the manifest entry `Heatmap` | full | |
 
 ### LOOK: encodings, axes, lines, notes, tooltips, themes
 
@@ -352,7 +353,7 @@ Every tool and the cases that can reach it. The tester chooses the tools, so che
 | Hide, description, aggregation | `tableau_hide_field`, `tableau_set_field_description`, `tableau_set_default_aggregation` | FLD-01, FLD-03, FLOW-05 |
 | Role | `tableau_convert_field_role`, `tableau_set_geo_role` | FLD-06, FLD-07 |
 | Create, copy, rename, remove sheets | `tableau_create_worksheet`, `tableau_duplicate_worksheet`, `tableau_rename_worksheet`, `tableau_remove_worksheet` | WS-01 to WS-04, WS-06, WS-07, WS-08, WS-10, DASH-11, FLOW-03, ODD-02, ODD-05 |
-| Change a sheet | `tableau_modify_worksheet`, `tableau_set_mark_type`, `tableau_swap_rows_cols`, `tableau_reorder_shelves`, `tableau_set_worksheet_size` | WS-07, WS-09, WS-10, WS-11, FLOW-03 |
+| Change a sheet | `tableau_modify_worksheet`, `tableau_set_mark_type`, `tableau_swap_rows_cols`, `tableau_reorder_shelves`, `tableau_set_worksheet_size` | WS-07, WS-09, WS-10, WS-11, WS-12, FLOW-03 |
 | Combo chart and totals | `tableau_create_combo_chart`, `tableau_add_totals` | WS-03, WS-05 |
 | Encodings and colours | `tableau_add_encoding`, `tableau_remove_encoding`, `tableau_set_color_palette`, `tableau_set_legend` | WS-04, LOOK-01, LOOK-02, LOOK-03 |
 | Axes and reference lines | `tableau_set_axis`, `tableau_add_reference_line`, `tableau_remove_reference_line` | LOOK-04, LOOK-05 |

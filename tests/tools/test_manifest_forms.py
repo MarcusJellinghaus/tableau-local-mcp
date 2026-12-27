@@ -2,12 +2,15 @@
 
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 from check_samples import Damage, write_undeclared_sample
 from lxml import etree
+from pydantic import BaseModel
 
 from tableau_local_mcp import state
+from tableau_local_mcp.checks.read import read_package
 from tableau_local_mcp.checks.run import check_root
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
@@ -26,6 +29,12 @@ from tableau_local_mcp.tools.worksheets_create import (
     DuplicateWorksheetInput,
     tableau_create_worksheet,
     tableau_duplicate_worksheet,
+)
+from tableau_local_mcp.tools.worksheets_modify import (
+    ModifyWorksheetInput,
+    SetMarkTypeInput,
+    tableau_modify_worksheet,
+    tableau_set_mark_type,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -154,3 +163,79 @@ def test_declared_ids_are_written(damage: Damage, run_tool: Run) -> None:
             assert element[-1].tag == "simple-id", (kind, name, element.tag)
     kinds = {f.kind for f in check_root(root)}
     assert not kinds & {"schema", "simple-id"}
+
+
+def _manifest_tags(root: etree._Element) -> list[str]:
+    manifest = root.find("document-format-change-manifest")
+    assert manifest is not None
+    return [str(child.tag) for child in manifest]
+
+
+# (tool, input model, fields) that each write a Density mark on the sample
+_DENSITY_CALLS: list[tuple[Callable[..., Any], type[BaseModel], dict[str, Any]]] = [
+    (
+        tableau_set_mark_type,
+        SetMarkTypeInput,
+        {"worksheet_name": "Sheet 1", "mark_type": "Density"},
+    ),
+    (
+        tableau_modify_worksheet,
+        ModifyWorksheetInput,
+        {"worksheet_name": "Sheet 1", "mark_type": "Density"},
+    ),
+    (
+        tableau_create_worksheet,
+        CreateWorksheetInput,
+        {"worksheet_name": "New", "rows": ["Product"], "mark_type": "Density"},
+    ),
+    (
+        tableau_create_combo_chart,
+        CreateComboChartInput,
+        {
+            "worksheet_name": "Combo",
+            "dimensions": ["Order Date"],
+            "measure_1": "Amount",
+            "measure_2": "avg:Amount:qk",
+            "measure_2_mark": "Density",
+        },
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    ("tool", "model", "fields"),
+    _DENSITY_CALLS,
+    ids=[call[0].__name__ for call in _DENSITY_CALLS],
+)
+def test_density_declares_heatmap(
+    damage: Damage,
+    run_tool: Run,
+    tool: Callable[..., Any],
+    model: type[BaseModel],
+    fields: dict[str, Any],
+) -> None:
+    path = damage()
+    before = read_package(path)[0]
+    assert before is not None
+    assert "Heatmap" not in _manifest_tags(before)
+    run_tool(tool, model, filepath=str(path), **fields)
+
+    root = _cached(path)
+    assert _manifest_tags(root).count("Heatmap") == 1
+    kinds = {f.kind for f in check_root(root)}
+    assert not kinds & {"schema", "heatmap"}
+
+
+def test_measure_filter_text_declares_no_heatmap(damage: Damage, run_tool: Run) -> None:
+    path = damage()
+    run_tool(
+        tableau_create_worksheet,
+        CreateWorksheetInput,
+        filepath=str(path),
+        worksheet_name="Grid",
+        mark_type="Density",
+        measure_filter=["Amount"],
+    )
+    root = _cached(path)
+    assert "Heatmap" not in _manifest_tags(root)
+    assert root.find(".//mark[@class='Heatmap']") is None

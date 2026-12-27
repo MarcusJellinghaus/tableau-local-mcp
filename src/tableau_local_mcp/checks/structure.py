@@ -30,6 +30,8 @@ _SORT_ENTRY = "SortTagCleanup"
 # period-type-v2 on a filter needs it; without it Tableau opens the older period-type
 _DATE_ENTRY = "ISO8601PeriodTypes"
 _ALL_ENTRIES = "ManifestByVersion"
+# <mark class='Heatmap'> (Density) needs it; there is no older form
+_HEATMAP_ENTRY = "Heatmap"
 # Manifest entry -> where the <simple-id> it declares sits; without it there is no id
 _SHEET_ID_ENTRY = "SheetIdentifierTracking"
 _ID_ENTRIES = {
@@ -299,3 +301,17 @@ def simple_id_findings(root: etree._Element) -> list[Finding]:
         for entry, paths in _ID_ENTRIES.items()
         if not _declared(root, entry) and any(root.find(p) is not None for p in paths)
     ]
+
+
+def heatmap_findings(root: etree._Element) -> list[Finding]:
+    """Return a finding when a Heatmap (Density) mark lacks its entry in the manifest.
+
+    It needs Heatmap (or ManifestByVersion); without it Tableau refuses to open the
+    file, so one finding covers all such marks.
+    """
+    if _declared(root, _HEATMAP_ENTRY):
+        return []
+    if not any(mark.get("class") == _HEATMAP_ENTRY for mark in root.iter("mark")):
+        return []
+    message = f"mark Heatmap (Density) needs {_HEATMAP_ENTRY} in the manifest"
+    return [Finding("problem", "heatmap", "workbook", message)]

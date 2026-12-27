@@ -2,7 +2,8 @@
 
 - Child element order and inserting children at their place (``_insert_in_order``,
   ``_insert_after_last``).
-- The manifest helpers: ``_manifest_has`` and ``_add_manifest_entry``.
+- The manifest helpers: ``_manifest_has``, ``_add_manifest_entry``, and
+  ``_declare_marks``, which adds the entry a mark class needs (``Heatmap``).
 - ``<simple-id>`` generation: ``_new_uuid``, and ``_add_simple_id``, which writes an
   id only where the manifest declares it (``_SHEET_IDS`` on worksheets and dashboards,
   ``_WINDOW_IDS`` on windows).
@@ -226,6 +227,17 @@ def _add_manifest_entry(root: etree._Element, name: str) -> None:
         if isinstance(child.tag, str) and child.tag > name
     ]
     manifest.insert(later[0] if later else len(manifest), etree.Element(name))
+
+
+def _declare_marks(root: etree._Element, *mark_classes: str) -> None:
+    """Add ``<Heatmap />`` to the manifest when one of the mark classes is Heatmap.
+
+    ``<mark class='Heatmap'/>`` (Density) has no older form, and without the entry
+    Tableau refuses the file, so the entry is added as Tableau's own save does. Call it
+    with the mark classes as finally written.
+    """
+    if "Heatmap" in mark_classes:
+        _add_manifest_entry(root, "Heatmap")
 
 
 # Manifest entries that declare <simple-id>: on worksheets and dashboards, on windows

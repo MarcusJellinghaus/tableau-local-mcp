@@ -23,6 +23,7 @@ from tableau_local_mcp.xml_order import (
     _SHEET_IDS,
     _WORKBOOK_ORDER,
     _add_simple_id,
+    _declare_marks,
     _insert_in_order,
     _new_uuid,
 )
@@ -290,6 +291,7 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
     # <mark>
     mark = etree.SubElement(pane, "mark")
     mark.set("class", mark_class)
+    _declare_marks(root, mark_class)
 
     # <encodings>
     encodings = etree.SubElement(pane, "encodings")
