@@ -1,8 +1,12 @@
-"""Unit tests of the sharing note of the filter tools."""
+"""Unit tests of the sharing note of the filter tools and of the shared-sheet lookup."""
 
 from lxml import etree
 
-from tableau_local_mcp.filter_groups import _sharing_note
+from tableau_local_mcp.filter_groups import (
+    _shared_sheets,
+    _sharing_note,
+    _view_filters,
+)
 
 
 def _sheet(name: str, *filters: tuple[str, str | None]) -> str:
@@ -109,3 +113,60 @@ def test_named_sheet_is_never_named() -> None:
     root = _workbook(_sheet("Sheet 1", ("[Region]", "1"), ("[Segment]", "1")))
     removed = _removed(root, "Sheet 1")[:1]
     assert _sharing_note(root, "Sheet 1", removed, replaced=True) == ""
+
+
+def _shared(root: etree._Element, sheet: str, index: int = 0) -> list[str]:
+    ws = root.find(f"./worksheets/worksheet[@name='{sheet}']")
+    assert ws is not None
+    return _shared_sheets(root, ws, _removed(root, sheet)[index])
+
+
+def test_group_shared_by_three_sheets_names_the_two_others_in_order() -> None:
+    root = _workbook(
+        _sheet("B", ("[Region]", "1")),
+        _sheet("Sheet 1", ("[Region]", "1")),
+        _sheet("A", ("[Segment]", "1")),
+        _sheet("C", ("[Region]", "2")),
+    )
+    assert _shared(root, "Sheet 1") == ["B", "A"]
+
+
+def test_number_only_one_sheet_has_shares_nothing() -> None:
+    root = _workbook(
+        _sheet("Sheet 1", ("[Region]", "1"), ("[Segment]", "7")),
+        _sheet("Sheet 2", ("[Region]", "1")),
+    )
+    assert _shared(root, "Sheet 1", index=1) == []
+
+
+def test_filter_without_number_shares_nothing() -> None:
+    root = _workbook(
+        _sheet("Sheet 1", ("[Region]", None)), _sheet("Sheet 2", ("[Region]", None))
+    )
+    assert _shared(root, "Sheet 1") == []
+
+
+def test_story_copies_are_not_shared_sheets() -> None:
+    story = (
+        "<dashboards><dashboard name='Story 1' type-v2='storyboard'>"
+        "<story-points><story-point><currentDeltas>"
+        f"{_sheet('Sheet 2', ('[Region]', '1'))}"
+        "</currentDeltas></story-point></story-points>"
+        "</dashboard></dashboards>"
+    )
+    root = _workbook(
+        _sheet("Sheet 1", ("[Region]", "1")),
+        _sheet("Sheet 3", ("[Region]", "1")),
+        extra=story,
+    )
+    assert _shared(root, "Sheet 1") == ["Sheet 3"]
+
+
+def test_view_filters_are_those_of_the_view() -> None:
+    ws = etree.fromstring(
+        "<worksheet name='S'><table><view><filter column='[Region]' /></view>"
+        "</table></worksheet>"
+    )
+
+    assert [f.get("column") for f in _view_filters(ws)] == ["[Region]"]
+    assert not _view_filters(etree.fromstring("<worksheet name='S' />"))

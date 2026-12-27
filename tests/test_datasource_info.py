@@ -10,8 +10,27 @@ from tableau_local_mcp.datasource_info import (
     _read_datasource,
     _real_connections,
     _safe_path,
+    _shown_link,
     _shown_value,
 )
+
+
+@pytest.mark.parametrize(
+    ("link", "expected"),
+    [
+        ("https://x/?region=<Region>", "https://x/?region=<Region>"),
+        ("HTTP://x/page", "HTTP://x/page"),
+        ("https://x/?region=East&token=abc", ""),
+        ("https://x/?password=abc", ""),
+        ("https://x/?sig=abc", ""),
+        ("https://user@x/page", ""),
+        ("C:\\Users\\a\\logo.png", "logo.png"),
+        ("file:///C:/Users/a/logo.png", "logo.png"),
+        ("Image/logo.png", "Image/logo.png"),
+    ],
+)
+def test_shown_link(link: str, expected: str) -> None:
+    assert _shown_link(link) == expected
 
 
 @pytest.mark.parametrize(

@@ -20,13 +20,13 @@ from tableau_local_mcp.tools.actions import (
     tableau_add_action,
     tableau_list_actions,
 )
-from tableau_local_mcp.tools.analysis_visuals import (
-    AnalyzeVisualsInput,
-    tableau_analyze_visuals,
-)
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
     tableau_create_dashboard,
+)
+from tableau_local_mcp.tools.describe_workbook import (
+    DescribeWorkbookInput,
+    tableau_describe_workbook,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -84,12 +84,17 @@ def test_url_action(workbook: Path) -> None:
     assert reply == "1 actions\nU: URL, On Select; Sheet 1; url https://example.com"
 
 
-def test_analyze_visuals_counts_the_actions(workbook: Path) -> None:
+def test_describe_workbook_names_the_actions_on_the_dashboard_line(
+    workbook: Path,
+) -> None:
     _add(workbook, "F", "filter")
     _add(workbook, "U", "url", url="https://example.com")
-    params = AnalyzeVisualsInput.model_validate({"filepath": str(workbook)})
-    reply = asyncio.run(tableau_analyze_visuals(params))
-    assert reply.endswith("\n\n2 actions: see tableau_list_actions"), reply
+    params = DescribeWorkbookInput.model_validate({"filepath": str(workbook)})
+    reply = asyncio.run(tableau_describe_workbook(params))
+    board = next(line for line in reply.splitlines() if line.startswith("Dashboard "))
+    assert board.endswith(
+        "; click on Sheet 1 filters Sheet 1; click on Sheet 1 opens a link"
+    ), reply
     assert "example.com" not in reply
 
 

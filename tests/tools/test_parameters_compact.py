@@ -11,7 +11,6 @@ from pydantic import ValidationError
 from tableau_local_mcp.models_common import ReadWorkbookInput
 from tableau_local_mcp.reply_stop import STOP_CHARS, STOP_LINES
 from tableau_local_mcp.tools import parameters
-from tableau_local_mcp.tools.workbook import tableau_read_workbook_structure
 
 Run = Callable[..., str]
 
@@ -145,13 +144,8 @@ def test_many_parameters_end_after_a_complete_line(
     )
 
 
-def test_read_workbook_structure_refuses_name(tmp_path: Path, run_tool: Run) -> None:
+def test_read_workbook_input_refuses_name(tmp_path: Path) -> None:
     path = build_compact_workbook(tmp_path / "compact.twb", sheets=0)
 
     with pytest.raises(ValidationError, match="name"):
-        run_tool(
-            tableau_read_workbook_structure,
-            ReadWorkbookInput,
-            filepath=str(path),
-            name="Bin",
-        )
+        ReadWorkbookInput.model_validate({"filepath": str(path), "name": "Bin"})

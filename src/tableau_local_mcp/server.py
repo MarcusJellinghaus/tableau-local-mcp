@@ -11,13 +11,13 @@ from tableau_local_mcp import state
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.tools import (  # noqa: F401
     actions,
-    analysis_visuals,
     annotations,
     calc_fields,
     custom_sql,
     dashboard_layout,
     dashboard_tree,
     dashboards,
+    describe_workbook,
     encodings,
     field_dependencies,
     field_organization,

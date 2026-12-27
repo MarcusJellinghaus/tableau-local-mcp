@@ -30,7 +30,7 @@ def test_instructions_are_sent() -> None:
     for tool in (
         "tableau_save_workbook",
         "tableau_create_workbook",
-        "tableau_read_workbook_structure",
+        "tableau_describe_workbook",
         "tableau_list_hyper_tables",
     ):
         assert tool in instructions

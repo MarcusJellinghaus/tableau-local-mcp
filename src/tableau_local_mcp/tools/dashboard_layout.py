@@ -305,7 +305,7 @@ class SetDashboardLayoutInput(BaseModel):
     dashboard_name: str = Field(..., description="Name of the dashboard")
     zone_id: str | None = Field(
         default=None,
-        description="Zone ID to reposition/resize. Get from tableau_analyze_visuals.",
+        description="Zone ID to reposition/resize. Get from tableau_describe_workbook.",
     )
     zone_name: str | None = Field(
         default=None,

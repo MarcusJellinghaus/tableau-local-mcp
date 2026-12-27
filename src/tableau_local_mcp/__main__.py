@@ -7,6 +7,7 @@ import sys
 # imported only when it is called, and the server only in server mode.
 _COMMANDS = {
     "check": "tableau_local_mcp.checks.command",
+    "describe": "tableau_local_mcp.describe.command",
     "fingerprint": "tableau_local_mcp.fingerprint_command",
 }
 

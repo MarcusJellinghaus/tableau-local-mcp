@@ -1,25 +1,34 @@
-"""tableau_analyze_visuals: overview lines, details in short form, identifiers that work."""
+"""tableau_describe_workbook with a name: worksheet details and dashboard zones."""
 
-import re
 from collections.abc import Callable
 from pathlib import Path
 
+import pytest
+from describe_samples import build_dashboard_sample
+from mcp_coder_utils.tool_wrapper import ToolFailure
 from two_datasources import TWO_DATASOURCES_TWB
 
-from tableau_local_mcp.tools.analysis_visuals import (
-    AnalyzeVisualsInput,
-    tableau_analyze_visuals,
-)
 from tableau_local_mcp.tools.annotations import (
     AddReferenceLineInput,
     RemoveReferenceLineInput,
     tableau_add_reference_line,
     tableau_remove_reference_line,
 )
+from tableau_local_mcp.tools.dashboard_layout import (
+    AddDashboardObjectInput,
+    tableau_add_dashboard_object,
+)
+from tableau_local_mcp.tools.describe_workbook import (
+    DescribeWorkbookInput,
+    tableau_describe_workbook,
+)
 from tableau_local_mcp.tools.worksheets_modify import (
     ReorderShelvesInput,
     tableau_reorder_shelves,
 )
+
+IMAGE_URL = "https://example.com/logo.png"
+WEB_URL = "https://example.com/page"
 
 _DS = "federated.a"
 
@@ -44,6 +53,9 @@ def _sheet(name: str, rows: str, cols: str, view: str = "") -> str:
     </worksheet>"""
 
 
+_REGION = f"[{_DS}].[none:Region:nk]"
+_CATEGORY_FILTER = f"<filter class='categorical' column='[{_DS}].[none:Category:nk]' />"
+
 _TWB = f"""<?xml version='1.0' encoding='utf-8'?>
 <workbook version='18.1'>
   <datasources>
@@ -60,19 +72,14 @@ _TWB = f"""<?xml version='1.0' encoding='utf-8'?>
       <command command='tsc:tsl-filter'><param name='target' value='D' /></command>
     </action>
     <action caption='Highlight' name='[Action2]'>
-      <activation type='on-select' />
+      <activation type='on-hover' />
       <source dashboard='D' type='sheet' worksheet='Sheet 1' />
       <command command='tsc:brush'><param name='target' value='D' /></command>
     </action>
   </actions>
-  <worksheets>{
-    _sheet(
-        "Sheet 1",
-        f"[{_DS}].[none:Region:nk]",
-        f"[{_DS}].[sum:Sales:qk]",
-        f"<filter class='categorical' column='[{_DS}].[none:Category:nk]' />",
-    )
-}{_sheet("Sheet 2", "", f"[{_DS}].[none:Region:nk]")}
+  <worksheets>{_sheet("Sheet 1", _REGION, f"[{_DS}].[sum:Sales:qk]", _CATEGORY_FILTER)}{
+    _sheet("Sheet 2", "", _REGION)
+}
   </worksheets>
   <dashboards>
     <dashboard name='D'>
@@ -101,14 +108,21 @@ _TWB = f"""<?xml version='1.0' encoding='utf-8'?>
 
 _D_BLOCK = (
     "D 1200×900, zones id kind name x,y w×h (100000 = full width/height):\n"
-    "3 worksheet Sheet 1 0,0 100000×100000"
+    "3 worksheet Sheet 1 0,0 100000×100000\n"
+    "actions:\n"
+    "  click on Sheet 1 filters Sheet 1\n"
+    "  hover on Sheet 1 highlights Sheet 1"
 )
 
 
-def _analyze(run_tool: Callable[..., str], path: Path, **names: str) -> str:
+def _describe(run_tool: Callable[..., str], path: Path, name: str) -> str:
     return run_tool(
-        tableau_analyze_visuals, AnalyzeVisualsInput, filepath=str(path), **names
+        tableau_describe_workbook, DescribeWorkbookInput, filepath=str(path), name=name
     )
+
+
+def _lines(run_tool: Callable[..., str], path: Path, name: str) -> list[str]:
+    return _describe(run_tool, path, name).split("\n")
 
 
 def _value(reply: str, label: str) -> str:
@@ -120,34 +134,131 @@ def _value(reply: str, label: str) -> str:
     )
 
 
-def test_overview_names_sheets_and_dashboards_and_counts_actions(
+def test_overview_puts_the_actions_on_their_dashboard_line(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
-    reply = _analyze(run_tool, write_twb(_TWB))
+    reply = run_tool(
+        tableau_describe_workbook, DescribeWorkbookInput, filepath=str(write_twb(_TWB))
+    )
 
     assert reply == "\n".join(
         [
+            "File format 18.1",
+            "Orders (federated.a): no connection",
+            "",
+            "Dashboard D, 1200×900: Sheet 1; click on Sheet 1 filters Sheet 1;"
+            " hover on Sheet 1 highlights Sheet 1",
+            "Story Story 1, automatic: Sheet 1",
+            "",
             "Sheet 1: Region × SUM(Sales); automatic; filters Category",
             "Sheet 2: Region; automatic",
             "",
-            "D 1200×900, 1 zones, 1 sheets",
-            "Story 1 (story) automatic, 1 zones, 0 sheets",
-            "",
-            "2 actions: see tableau_list_actions",
+            "3 fields",
         ]
     ), reply
-
-
-def test_overview_leaves_out_the_copies_nested_in_a_story(
-    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
-) -> None:
-    reply = _analyze(run_tool, write_twb(_TWB))
-
-    assert "Story Sheet" not in reply, reply
+    assert "Story Sheet" not in reply
     assert "Story Dash" not in reply
 
 
-def test_worksheet_name_gives_short_form_and_reference_line_id(
+def test_details_of_the_prepared_dashboard(
+    tmp_path: Path, run_tool: Callable[..., str]
+) -> None:
+    path = build_dashboard_sample(tmp_path, run_tool)
+
+    reply = _describe(run_tool, path, "Overview")
+
+    assert reply.splitlines() == [
+        "Overview 1000×800, zones id kind name x,y w×h (100000 = full width/height):",
+        "1 vert 0,10000 100000×90000",
+        "  2 horz 0,10000 100000×45000",
+        "    3 worksheet Regions 0,10000 50000×45000",
+        "    4 worksheet Products 50000,10000 50000×45000",
+        '  5 text "Preliminary numbers" 0,55000 100000×45000',
+        '6 title "Sales 2025" 0,0 100000×10000',
+        "7 filter Region of Regions 80000,10000 20000×20000",
+        "actions:",
+        "  click on Regions filters Products",
+    ], reply
+
+
+def test_dashboard_name_gives_the_zone_block_and_actions(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    reply = _describe(run_tool, write_twb(_TWB), "D")
+
+    assert reply == _D_BLOCK, reply
+
+
+def test_a_sheet_and_a_dashboard_of_one_name_are_both_shown(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    twb = _TWB.replace("<dashboard name='D'>", "<dashboard name='Sheet 2'>")
+
+    reply = _describe(run_tool, write_twb(twb), "Sheet 2")
+
+    details, zones = reply.split("\n\n")
+    assert details.splitlines() == [
+        "Sheet 2 (datasource Orders)",
+        "columns: none:Region:nk",
+        "marks: automatic",
+    ], reply
+    assert zones.splitlines()[:2] == [
+        "Sheet 2 1200×900, zones id kind name x,y w×h (100000 = full width/height):",
+        "3 worksheet Sheet 1 0,0 100000×100000",
+    ], reply
+    assert "Story" not in reply
+
+
+def test_a_name_matches_without_case_and_outer_spaces(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    reply = _describe(run_tool, write_twb(_TWB), "  d ")
+
+    assert reply == _D_BLOCK, reply
+
+
+def test_shared_filters_name_the_other_sheets(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    shared = _CATEGORY_FILTER.replace("<filter ", "<filter filter-group='3' ")
+    alone = f"<filter class='categorical' column='{_REGION}' filter-group='4' />"
+    sales = f"[{_DS}].[sum:Sales:qk]"
+    twb = _TWB.replace(
+        _sheet("Sheet 1", _REGION, sales, _CATEGORY_FILTER),
+        _sheet("Sheet 1", _REGION, sales, shared + alone),
+    ).replace(_sheet("Sheet 2", "", _REGION), _sheet("Sheet 2", "", _REGION, shared))
+    assert twb.count("filter-group='3'") == 2
+    path = write_twb(twb)
+
+    first = _lines(run_tool, path, "Sheet 1")
+    second = _lines(run_tool, path, "Sheet 2")
+
+    assert first[-1] == "shared filters: Category with Sheet 2", first
+    assert second[-1] == "shared filters: Category with Sheet 1", second
+
+
+def test_unknown_name_fails_and_names_the_sheets(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    with pytest.raises(ToolFailure) as caught:
+        _describe(run_tool, write_twb(_TWB), "Nope")
+
+    assert str(caught.value) == (
+        "'Nope' is no worksheet, dashboard or story."
+        " Worksheets: Sheet 1, Sheet 2; dashboards: D, Story 1"
+    )
+
+
+def test_unknown_name_without_dashboards_says_none(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    twb = _TWB.split("  <dashboards>")[0] + "</workbook>\n"
+
+    with pytest.raises(ToolFailure, match="dashboards: none$"):
+        _describe(run_tool, write_twb(twb), "Nope")
+
+
+def test_worksheet_details_give_short_form_and_reference_line_id(
     sheet_workbook: Callable[..., Path], run_tool: Callable[..., str]
 ) -> None:
     path = sheet_workbook(["Region"], ["Amount"])
@@ -160,7 +271,7 @@ def test_worksheet_name_gives_short_form_and_reference_line_id(
     )
     assert added.startswith("Added refline"), added
 
-    lines = _analyze(run_tool, path, worksheet_name="Sheet 1").splitlines()
+    lines = _lines(run_tool, path, "Sheet 1")
 
     assert lines[0].startswith("Sheet 1 (datasource "), lines
     assert "rows: none:Region:nk" in lines
@@ -175,7 +286,7 @@ def test_worksheet_name_gives_short_form_and_reference_line_id(
 def test_details_of_a_blended_sheet_name_both_datasources(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
-    reply = _analyze(run_tool, write_twb(TWO_DATASOURCES_TWB), worksheet_name="Blend")
+    reply = _describe(run_tool, write_twb(TWO_DATASOURCES_TWB), "Blend")
 
     assert reply.splitlines()[0] == "Blend (datasources Sales, Plan)", reply
 
@@ -184,7 +295,7 @@ def test_rows_value_works_in_reorder_shelves(
     sheet_workbook: Callable[..., Path], run_tool: Callable[..., str]
 ) -> None:
     path = sheet_workbook(["Region"], ["Amount"])
-    before = _analyze(run_tool, path, worksheet_name="Sheet 1")
+    before = _describe(run_tool, path, "Sheet 1")
 
     moved = run_tool(
         tableau_reorder_shelves,
@@ -196,7 +307,7 @@ def test_rows_value_works_in_reorder_shelves(
     )
 
     assert moved.startswith("Reordered shelves"), moved
-    after = _analyze(run_tool, path, worksheet_name="Sheet 1")
+    after = _describe(run_tool, path, "Sheet 1")
     assert _value(after, "rows") == _value(before, "columns"), after
     assert _value(after, "columns") == _value(before, "rows"), after
 
@@ -209,8 +320,8 @@ def test_long_forms_work_in_reorder_shelves(
         f"<rows>[{_DS}].[sum:Amount:qk]</rows>", f"<rows>{table_calc}</rows>", 1
     )
     path = write_twb(twb)
-    sheet_rows = _value(_analyze(run_tool, path, worksheet_name="Sheet 1"), "rows")
-    blend_rows = _value(_analyze(run_tool, path, worksheet_name="Blend"), "rows")
+    sheet_rows = _value(_describe(run_tool, path, "Sheet 1"), "rows")
+    blend_rows = _value(_describe(run_tool, path, "Blend"), "rows")
     assert sheet_rows == table_calc
     other = blend_rows.strip("()").split(" / ")[1]
     assert other == "[federated.b].[sum:Amount:qk]", blend_rows
@@ -224,7 +335,7 @@ def test_long_forms_work_in_reorder_shelves(
             cols=[field],
         )
         assert moved.startswith("Reordered shelves"), moved
-        after = _analyze(run_tool, path, worksheet_name=sheet)
+        after = _describe(run_tool, path, sheet)
         assert _value(after, "columns") == field, after
 
 
@@ -241,9 +352,7 @@ def test_reference_line_id_removes_the_line(
             axis_field="Amount",
             formula=formula,
         )
-    before = _value(
-        _analyze(run_tool, path, worksheet_name="Sheet 1"), "reference lines"
-    )
+    before = _value(_describe(run_tool, path, "Sheet 1"), "reference lines")
     second = before.split("; ")[1].split(" ", 1)[0]
 
     removed = run_tool(
@@ -255,81 +364,24 @@ def test_reference_line_id_removes_the_line(
     )
 
     assert removed.startswith("Removed 1 reference line"), removed
-    after = _value(
-        _analyze(run_tool, path, worksheet_name="Sheet 1"), "reference lines"
-    )
+    after = _value(_describe(run_tool, path, "Sheet 1"), "reference lines")
     assert after == before.split("; ")[0], after
 
 
-def test_dashboard_name_gives_the_zone_block(
-    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+def test_image_and_web_zones_show_their_urls(
+    dashboard_workbook: Path, run_tool: Callable[..., str]
 ) -> None:
-    reply = _analyze(run_tool, write_twb(_TWB), dashboard_name="D")
+    for object_type, url in (("image", IMAGE_URL), ("web", WEB_URL)):
+        run_tool(
+            tableau_add_dashboard_object,
+            AddDashboardObjectInput,
+            filepath=str(dashboard_workbook),
+            dashboard_name="D",
+            object_type=object_type,
+            url=url,
+        )
 
-    assert reply == _D_BLOCK, reply
+    reply = _describe(run_tool, dashboard_workbook, "D")
 
-
-def test_both_names_give_the_sheet_details_and_the_zone_block(
-    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
-) -> None:
-    reply = _analyze(
-        run_tool, write_twb(_TWB), worksheet_name="Sheet 2", dashboard_name="D"
-    )
-
-    details, zones = reply.split("\n\n")
-    assert details.splitlines() == [
-        "Sheet 2 (datasource Orders)",
-        "columns: none:Region:nk",
-        "marks: automatic",
-    ], reply
-    assert zones == _D_BLOCK
-    assert "Story" not in reply
-    assert "actions" not in reply
-
-
-def test_many_worksheets_stop_after_a_complete_line(
-    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
-) -> None:
-    sheets = "".join(
-        f"<worksheet name='Sheet {i}'><table><rows /><cols /></table></worksheet>"
-        for i in range(950)
-    )
-    twb = (
-        "<?xml version='1.0' encoding='utf-8'?>\n<workbook version='18.1'>"
-        f"<worksheets>{sheets}</worksheets></workbook>\n"
-    )
-
-    lines = _analyze(run_tool, write_twb(twb)).splitlines()
-
-    assert re.fullmatch(
-        r"\d+ of 950 shown, filter by worksheet_name or dashboard_name", lines[-1]
-    ), lines[-1]
-    shown = int(lines[-1].split()[0])
-    assert lines[:-1] == [f"Sheet {i}: automatic" for i in range(shown)]
-
-
-def test_many_worksheets_leave_the_dashboards_and_actions_shown(
-    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
-) -> None:
-    sheets = "".join(
-        f"<worksheet name='Sheet {i}'><table><rows /><cols /></table></worksheet>"
-        for i in range(950)
-    )
-    twb = _TWB.replace("<worksheets>", f"<worksheets>{sheets}", 1)
-
-    lines = _analyze(run_tool, write_twb(twb)).splitlines()
-
-    match = re.fullmatch(
-        r"(\d+) of 954 shown, filter by worksheet_name or dashboard_name", lines[-1]
-    )
-    assert match, lines[-1]
-    assert lines[-5:-1] == [
-        "D 1200×900, 1 zones, 1 sheets",
-        "Story 1 (story) automatic, 1 zones, 0 sheets",
-        "",
-        "2 actions: see tableau_list_actions",
-    ], lines[-6:]
-    sheet_lines = lines[:-6]
-    assert lines[-6] == ""
-    assert sheet_lines == [f"Sheet {i}: automatic" for i in range(len(sheet_lines))]
-    assert int(match.group(1)) == len(sheet_lines) + 2
+    assert f" image {IMAGE_URL} " in reply, reply
+    assert f" web {WEB_URL} " in reply, reply

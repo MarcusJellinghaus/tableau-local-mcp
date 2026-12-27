@@ -6,7 +6,7 @@ An MCP server (stdio). Design and improve Tableau dashboards in local workbook f
 person does in Tableau. Look at data only as far as the design needs it. What belongs in it:
 [Scope](../scope.md).
 
-The server has 83 tools, plus `tableau_query_hyper` with `--allow-sql-queries`. All of them live in
+The server has 80 tools, plus `tableau_query_hyper` with `--allow-sql-queries`. All of them live in
 `src/tableau_local_mcp/tools/<topic>.py`, one module per topic, each with its input models and the
 helpers only it uses. `src/tableau_local_mcp/server.py` holds the registration import and `main()`,
 which also registers `tableau_query_hyper` when the flag is set.
@@ -90,6 +90,22 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   `check_root` return `Finding` objects (severity, kind, owner, message); `tableau_check_workbook`
   and the tests judge workbooks with it, and `package_changes` compares a `.twbx` with the file
   it was made from. `checks/command.py` is the command `tableau-local-mcp check <files>`
+- `describe/`: the readers of what a workbook shows and how it is built, as data the reading
+  tools and the command `tableau-local-mcp describe <file>` both format. `describe/sheets.py`
+  reads a worksheet's filters (`_read_filter` into `_FilterValues`) and its tooltip
+  (`_read_tooltip` into `_Tooltip`). `describe/datasources.py` reads fields,
+  calculated fields, parameters, sets and custom SQL into dataclasses, and names connections
+  (`_connection_text`) and datasources (`_datasource_names`). `describe/field_parts.py` reads
+  what only the command shows of a field: hidden flag, description, aliases (also of parameter
+  values), folder, group members, and hierarchies in a folder. `describe/markdown.py` writes the
+  command's Markdown (`_describe_markdown`): one item per line, never cut, in file order where
+  the order is part of the design, else by name; `describe/markdown_sheets.py` writes its
+  worksheet, dashboard and action sections, fields by caption and zones without ids.
+  `describe/command.py` is the command; it reads the file with `workbook_io._read_twb_bytes`
+  and `twb_writer.xml_parser`, as the server does, and writes UTF-8 with LF line ends. Its
+  modules import each other freely; it sits between `tools` and the core modules and imports
+  neither `app`, `extract_values` nor `hyper_engine`, so the command starts without the MCP
+  app and never loads the Hyper API
 - `field_refs.py`: field references given as tool input: `_split_field_input` (the whole text
   as a field of the sheet's datasource first, else the first name of a chain as a datasource;
   an unknown one raises), `_resolve_any_field` (lookup in the datasource the input names, for
@@ -201,9 +217,10 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 - `replies.py`: the reply of a changing tool: `_reply` (head sentence and notes on one line),
   `_also`, `_count`, `_mark_note` (a mark class written under another name than the given
   mark type)
-- `filter_groups.py`: the other worksheets that share a removed filter through its
-  `filter-group` number, as the reply note of the filter tools (`_sharing_note`); imports
-  nothing from the package
+- `filter_groups.py`: the filters of a worksheet's view (`_view_filters`, the one reader of
+  them) and the other worksheets that share a filter through its `filter-group` number:
+  `_shared_sheets` (for the worksheet details of `tableau_describe_workbook`) and the
+  reply note of the filter tools (`_sharing_note`); imports nothing from the package
 - `reply_stop.py`: the stopping point of the reading tools, imports nothing from the package:
   `_fit` (complete entries until the next would pass the limit, then `N of M shown, filter by
   <param>`; the first entry is always whole), `_fit_groups` (the same for grouped name lists,
@@ -224,9 +241,9 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 `schemas/` holds Tableau's published XSD files for the `.twb` format; `checks/` and the tests
 use them (source, license and limits: `schemas/README.md`).
 
-Imports run one way: `server` → `tools` → core modules, `hyper_engine` → `workbook_io` → `state`,
-`workbook_io` → `twb_writer` and `fingerprints`, `fingerprint_command` → `workbook_io`,
-`csv_workbook` → `twb_writer` and `formula_text`, `dashboard_xml` → `xml_helpers`,
+Imports run one way: `server` → `tools` → `describe` → core modules, `hyper_engine` →
+`workbook_io` → `state`, `workbook_io` → `twb_writer` and `fingerprints`, `fingerprint_command` →
+`workbook_io`, `csv_workbook` → `twb_writer` and `formula_text`, `dashboard_xml` → `xml_helpers`,
 `dashboard_layout_xml` → `xml_helpers`, `action_xml` → `xml_helpers`, `action_describe` →
 `action_xml`, `worksheet_xml` → `xml_helpers`, `set_xml` → `xml_helpers` and `value_keys`,
 `field_columns` → `xml_helpers`,
@@ -348,8 +365,8 @@ the free text of the docstring.
   Sequences of calls with a reason are pairs in `tests/schema_cases/test_pair_cases.py`, not in
   `CASES`.
 - The server reads and writes only inside `--project-dir`; temp folders and the `--log-file` file
-  are the exceptions. Commands such as `check` have no `--project-dir` and read any path given;
-  `fingerprint strip` also writes it.
+  are the exceptions. The commands `check`, `describe` and `fingerprint` have no `--project-dir`
+  and read any path given; `fingerprint strip` also writes it.
 - Paths that are only written into workbook XML (e.g. a connection's `filename`) are not checked.
 - Connection attributes reach a reply only through the allow list of `datasource_info.py`; user
   names, passwords, tokens and connect strings never do.
@@ -373,5 +390,6 @@ the free text of the docstring.
   parameters or the message. Argument validation errors get no line.
 - The reply limit of `add_tool` is a safety net behind the stopping point of `reply_stop.py`;
   its limits stay above `STOP_CHARS` and `STOP_LINES`.
-- Nothing is printed or logged to stdout: it carries the MCP protocol. Commands such as `check`
-  run without the server and print their results to stdout.
+- Nothing is printed or logged to stdout: it carries the MCP protocol. The commands `check` and
+  `describe` run without the server and print their results to stdout; `describe` sets UTF-8
+  and LF line ends, so its output is the same bytes on every OS.

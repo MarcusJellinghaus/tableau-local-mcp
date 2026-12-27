@@ -8,7 +8,7 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp, tool_labels
-from tableau_local_mcp.field_columns import _datasource_fields, _field_labels
+from tableau_local_mcp.describe.datasources import CalcInfo, _field_label, _read_calcs
 from tableau_local_mcp.field_removal import _remove_unused
 from tableau_local_mcp.formula_fields import (
     _Field,
@@ -20,7 +20,7 @@ from tableau_local_mcp.formula_fields import (
     _self_reference_chain,
     _shown_formula,
 )
-from tableau_local_mcp.formula_text import _escape_name, _is_name_chain, _unbracket
+from tableau_local_mcp.formula_text import _escape_name, _is_name_chain
 from tableau_local_mcp.models_common import DatasourceSelector, WorkbookPath
 from tableau_local_mcp.replies import _reply
 from tableau_local_mcp.reply_stop import _fit, _fit_groups, _matches, _quoted
@@ -38,17 +38,6 @@ from tableau_local_mcp.xml_helpers import (
 from tableau_local_mcp.xml_order import _insert_in_ds_order
 
 
-def _field_label(col: etree._Element) -> str:
-    """Return the column's caption, or its name without brackets when it has no caption."""
-    caption = col.get("caption")
-    if caption is not None:
-        return caption
-    name = col.get("name", "")
-    if name.startswith("[") and name.endswith("]"):
-        return name[1:-1]
-    return name
-
-
 @mcp.tool(
     name="tableau_list_calculated_fields",
     annotations=ToolAnnotations(
@@ -62,7 +51,7 @@ def _field_label(col: etree._Element) -> str:
 async def tableau_list_calculated_fields(params: DatasourceSelector) -> str:
     """List the calculated fields of a datasource: an overview, or the details of the fields named.
 
-    Bins and groups count as calculated fields, as in tableau_read_workbook_structure.
+    Bins and groups count as calculated fields, as in tableau_describe_workbook.
     Without `name`: the names in three groups, calculated fields, bins (`<name> (bin of
     <field>)`) and groups (`<name> (group of <field>)`). With `name`: each field whose
     caption or internal name contains it, with its internal name and data type; a
@@ -81,127 +70,52 @@ async def tableau_list_calculated_fields(params: DatasourceSelector) -> str:
     root = tree.getroot()
     ds, ds_caption = _find_datasource(tree, params.datasource_name)
 
-    cols = _calc_columns(ds)
-    if not cols:
+    calcs = _read_calcs(root, ds)
+    if not calcs:
         return f"No calculated fields found in datasource '{ds_caption}'."
-    all_labels = _field_labels(_datasource_fields(ds))
-    labels = {
-        id(col): all_labels.get(_unbracket(col.get("name", "")), _field_label(col))
-        for col in cols
-    }
 
     if params.name:
         needle = params.name
-        hits = [
-            col
-            for col in cols
-            if _matches(needle, _field_label(col), col.get("name", ""))
-        ]
+        hits = [c for c in calcs if _matches(needle, c.label, c.internal)]
         if not hits:
             return f"No calculated field in '{ds_caption}' matches '{needle}'."
         return _fit(
-            [_calc_details(root, ds, col, labels[id(col)]) for col in hits],
+            [_calc_details(c) for c in hits],
             head=(
-                f"{ds_caption}: {len(hits)} of {len(cols)} calculated fields "
+                f"{ds_caption}: {len(hits)} of {len(calcs)} calculated fields "
                 f"match '{needle}'"
             ),
             hint="name",
         )
 
     groups: dict[str, list[str]] = {"calculated fields": [], "bins": [], "groups": []}
-    for col in cols:
-        kind = _calc_kind(col)
-        label = labels[id(col)]
-        if kind == "calculated":
-            groups["calculated fields"].append(label)
+    for c in calcs:
+        if c.kind == "calculated":
+            groups["calculated fields"].append(c.label)
         else:
-            source = _source_caption(root, ds, col)
-            groups[f"{kind}s"].append(f"{label} ({kind} of {source})")
+            groups[f"{c.kind}s"].append(f"{c.label} ({c.kind} of {c.source})")
     return _fit_groups(
         [(group, names) for group, names in groups.items() if names],
-        head=f"{ds_caption}: {len(cols)} calculated fields",
+        head=f"{ds_caption}: {len(calcs)} calculated fields",
         hint="name",
     )
 
 
-def _calc_columns(ds: etree._Element) -> list[etree._Element]:
-    """Return the datasource's own calculated fields, bins and groups.
-
-    The rule is the one tableau_read_workbook_structure counts by: a direct <column>
-    with a calculation element or attribute.
-
-    Returns:
-        The columns, in datasource order.
-    """
-    return [
-        col
-        for col in ds.findall("column")
-        if col.find("calculation") is not None or col.get("calculation") is not None
-    ]
-
-
-def _calc_kind(col: etree._Element) -> str:
-    """Tell a bin and a group from a calculated field by the calculation's class.
-
-    Returns:
-        ``bin``, ``group`` or ``calculated``.
-    """
-    calc = col.find("calculation")
-    cls = "" if calc is None else calc.get("class", "")
-    return {"bin": "bin", "categorical-bin": "group"}.get(cls, "calculated")
-
-
-def _source_caption(
-    root: etree._Element, ds: etree._Element, col: etree._Element
-) -> str:
-    """Return the field a bin or group is made from, by caption where it leads back.
-
-    A bin names its field in ``formula``, a group in ``column``.
-
-    Returns:
-        The field's name without the outer brackets.
-    """
-    calc = col.find("calculation")
-    if calc is None:
-        return ""
-    attr = "formula" if _calc_kind(col) == "bin" else "column"
-    return _unbracket(_shown_formula(root, ds, calc.get(attr, "")))
-
-
-def _formula_of(col: etree._Element) -> str:
-    """Return the stored formula of a calculated field.
-
-    Returns:
-        The formula of the calculation element, else the calculation attribute.
-    """
-    calc = col.find("calculation")
-    if calc is not None:
-        return calc.get("formula", calc.text or "").strip()
-    return col.get("calculation", "").strip()
-
-
-def _calc_details(
-    root: etree._Element, ds: etree._Element, col: etree._Element, label: str
-) -> str:
+def _calc_details(calc: CalcInfo) -> str:
     """Return the details of one calculated field, bin or group.
 
     Returns:
         ``label: internal [name], datatype``, then ``, bin of F, size S`` for a bin,
         ``, group of F`` for a group, or a ``formula: …`` line with the full formula.
     """
-    kind = _calc_kind(col)
-    parts = [f"internal {col.get('name', '')}", col.get("datatype", "?")]
-    if kind != "calculated":
-        parts.append(f"{kind} of {_source_caption(root, ds, col)}")
-    calc = col.find("calculation")
-    if kind == "bin" and calc is not None:
-        if size := calc.get("size"):
-            parts.append(f"size {size}")
-        elif size_param := calc.get("size-parameter"):
-            parts.append(f"size parameter {size_param}")
-    text = f"{_quoted(label)}: {', '.join(parts)}"
-    if kind == "calculated":
-        text += f"\nformula: {_shown_formula(root, ds, _formula_of(col))}"
+    parts = [f"internal {calc.internal}", calc.datatype]
+    if calc.kind != "calculated":
+        parts.append(f"{calc.kind} of {calc.source}")
+    if calc.bin_size:
+        parts.append(calc.bin_size)
+    text = f"{_quoted(calc.label)}: {', '.join(parts)}"
+    if calc.kind == "calculated":
+        text += f"\nformula: {calc.formula}"
     return text
 
 

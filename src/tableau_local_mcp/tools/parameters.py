@@ -10,6 +10,7 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp, tool_labels
+from tableau_local_mcp.describe.datasources import ParameterInfo, _read_parameters
 from tableau_local_mcp.field_removal import _remove_unused
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.replies import _reply
@@ -70,98 +71,77 @@ async def tableau_list_parameters(params: ListParametersInput) -> str:
     if not cols:
         return "Parameters datasource exists but contains no parameters."
 
+    infos = _read_parameters(params_ds)
     if params.name:
         needle = params.name
         hits = [
-            c for c in cols if _matches(needle, c.get("caption", ""), c.get("name", ""))
+            info
+            for c, info in zip(cols, infos, strict=True)
+            if _matches(needle, c.get("caption", ""), c.get("name", ""))
         ]
         if not hits:
             return f"No parameter matches '{needle}'."
         return _fit(
-            [_parameter_details(c) for c in hits],
+            [_parameter_details(p) for p in hits],
             head=f"{len(hits)} of {len(cols)} parameters match '{needle}'",
             hint="name",
         )
     return _fit(
-        [_parameter_line(c) for c in cols],
+        [_parameter_line(p) for p in infos],
         head=f"{len(cols)} parameters",
         hint="name",
     )
 
 
-def _range_text(col: etree._Element) -> str:
+def _range_text(param: ParameterInfo) -> str:
     """Write the parameter's range bounds.
 
     Returns:
-        ``range <min> to <max>``, or "" when the column has no bounds.
+        ``range <min> to <max>``, or "" when the parameter has no bounds.
     """
-    range_elem = col.find("range")
-    if range_elem is None or not (range_elem.get("min") or range_elem.get("max")):
+    if not (param.range_min or param.range_max):
         return ""
-    return f"range {range_elem.get('min', '')} to {range_elem.get('max', '')}"
+    return f"range {param.range_min} to {param.range_max}"
 
 
-def _step(col: etree._Element) -> str:
-    """Read the parameter's step size.
-
-    Returns:
-        The range's granularity, or "" when it has none.
-    """
-    range_elem = col.find("range")
-    return range_elem.get("granularity", "") if range_elem is not None else ""
-
-
-def _list_values(col: etree._Element) -> list[str]:
-    """Read the parameter's list values, as written in the workbook.
-
-    Returns:
-        The member values, in order.
-    """
-    return [m.get("value", "?") for m in col.iterfind("members/member")]
-
-
-def _parameter_line(col: etree._Element) -> str:
+def _parameter_line(param: ParameterInfo) -> str:
     """Write the parameter's caption, type, value and domain in one line.
 
     Returns:
         ``<caption>: <type>, <value>`` followed by ``range <min> to <max> step <step>``
         or ``list of N values`` when the parameter has one.
     """
-    parts = [col.get("datatype", "?")]
-    if col.get("value") is not None:
-        parts.append(col.get("value", ""))
-    bounds = _range_text(col)
+    parts = [param.datatype]
+    if param.value is not None:
+        parts.append(param.value)
+    bounds = _range_text(param)
     if bounds:
-        step = _step(col)
-        parts.append(f"{bounds} step {step}" if step else bounds)
-    values = _list_values(col)
+        parts.append(f"{bounds} step {param.step}" if param.step else bounds)
+    values = param.values
     if values:
         parts.append(f"list of {len(values)} value{'' if len(values) == 1 else 's'}")
-    caption = col.get("caption") or col.get("name", "?")
-    return f"{caption}: {', '.join(parts)}"
+    return f"{param.caption}: {', '.join(parts)}"
 
 
-def _parameter_details(col: etree._Element) -> str:
+def _parameter_details(param: ParameterInfo) -> str:
     """Write the parameter's internal name, type, value, domain and every list value.
 
     Returns:
         The lines of the parameter, joined by newlines.
     """
-    caption = col.get("caption") or col.get("name", "?")
-    parts = [f"internal {col.get('name', '?')}", col.get("datatype", "?")]
-    if col.get("value") is not None:
-        parts.append(f"current {col.get('value')}")
-    if col.get("param-domain-type"):
-        parts.append(f"domain {col.get('param-domain-type')}")
-    bounds = _range_text(col)
+    parts = [f"internal {param.internal}", param.datatype]
+    if param.value is not None:
+        parts.append(f"current {param.value}")
+    if param.domain:
+        parts.append(f"domain {param.domain}")
+    bounds = _range_text(param)
     if bounds:
         parts.append(bounds)
-    if _step(col):
-        parts.append(f"step {_step(col)}")
-    lines = [f"{caption}: {', '.join(parts)}"]
-    values = _list_values(col)
-    if values:
-        lines += _wrap("values", values)
+    if param.step:
+        parts.append(f"step {param.step}")
+    lines = [f"{param.caption}: {', '.join(parts)}"]
+    if param.values:
+        lines += _wrap("values", param.values)
     return "\n".join(lines)
 
 

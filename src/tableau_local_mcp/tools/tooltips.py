@@ -1,6 +1,5 @@
 """MCP tools for worksheet tooltips."""
 
-from dataclasses import dataclass
 from typing import Any
 
 from lxml import etree
@@ -10,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_xml import _check_font
+from tableau_local_mcp.describe.sheets import _read_tooltip, _Tooltip
 from tableau_local_mcp.field_refs import _split_field_input
 from tableau_local_mcp.formula_fields import (
     _has_physical_fields,
@@ -308,70 +308,6 @@ class ListTooltipsInput(BaseModel):
         default=None,
         description="Optional: show tooltip for a specific worksheet only.",
     )
-
-
-def _extract_tooltip_text(elem: etree._Element) -> str:
-    """Recursively extract text from a formatted-text or run element.
-
-    Returns:
-        The text of `elem` and all its descendants, tails included.
-    """
-    parts = []
-    if elem.text:
-        parts.append(elem.text)
-    for child in elem:
-        parts.append(_extract_tooltip_text(child))
-        if child.tail:
-            parts.append(child.tail)
-    return "".join(parts)
-
-
-@dataclass(frozen=True)
-class _Tooltip:
-    """What a worksheet's tooltip is, read from its XML."""
-
-    kind: str  # "custom", "default" or "no view"
-    text: str  # the tooltip text, "" unless custom
-    viz: list[str]  # the sheets embedded through Viz in Tooltip
-
-
-def _formatted_tooltip(formatted: etree._Element | None) -> _Tooltip:
-    """Read a custom tooltip from its formatted text, which may be missing.
-
-    Returns:
-        A custom tooltip with its stripped text and its Viz in Tooltip sheets.
-    """
-    if formatted is None:
-        return _Tooltip("custom", "", [])
-    viz = [
-        run.get("vizref", "") for run in formatted.iter("run") if run.get("vizref", "")
-    ]
-    return _Tooltip("custom", _extract_tooltip_text(formatted).strip(), viz)
-
-
-def _read_tooltip(ws: etree._Element) -> _Tooltip:
-    """Read a worksheet's tooltip.
-
-    A ``<customized-tooltip>`` is custom, even when empty. Without one, the first
-    ``<tooltip>`` encoding with formatted text is custom when that text is not
-    empty. A sheet with a table and neither has the default tooltip; a sheet
-    without a table has no view.
-
-    Returns:
-        The tooltip of the sheet.
-    """
-    custom = ws.find(".//customized-tooltip")
-    if custom is not None:
-        return _formatted_tooltip(custom.find("formatted-text"))
-    for enc in ws.iter("tooltip"):
-        formatted = enc.find("formatted-text")
-        if formatted is not None:
-            if _extract_tooltip_text(formatted).strip():
-                return _formatted_tooltip(formatted)
-            break
-    if ws.find(".//table") is None:
-        return _Tooltip("no view", "", [])
-    return _Tooltip("default", "", [])
 
 
 def _tooltip_details(name: str, tip: _Tooltip) -> str:

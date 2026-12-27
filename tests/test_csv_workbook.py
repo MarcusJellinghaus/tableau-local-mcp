@@ -19,8 +19,8 @@ from tableau_local_mcp.csv_workbook import (
     _read_csv,
     _separator,
 )
-from tableau_local_mcp.models_common import DatasourceSelector, ReadWorkbookInput
-from tableau_local_mcp.tools import workbook
+from tableau_local_mcp.models_common import DatasourceSelector
+from tableau_local_mcp.tools import describe_workbook, workbook
 from tableau_local_mcp.twb_writer import workbook_bytes
 
 
@@ -264,8 +264,10 @@ def test_built_package_passes_the_check_and_lists_its_fields(
     fields = run_tool(
         workbook.tableau_list_fields, DatasourceSelector, filepath=str(path)
     )
-    structure = run_tool(
-        workbook.tableau_read_workbook_structure, ReadWorkbookInput, filepath=str(path)
+    overview = run_tool(
+        describe_workbook.tableau_describe_workbook,
+        describe_workbook.DescribeWorkbookInput,
+        filepath=str(path),
     )
 
     assert fields == (
@@ -274,8 +276,8 @@ def test_built_package_passes_the_check_and_lists_its_fields(
         "dimensions, string (1): Region\n"
         "measures, real (1): Amount"
     ), fields
-    assert "Datasources (1):\nsales (federated." in structure, structure
-    assert "textscan sales.csv" in structure, structure
+    assert "\nsales (federated." in overview, overview
+    assert "textscan sales.csv" in overview, overview
 
 
 def test_special_names_come_back_unchanged(

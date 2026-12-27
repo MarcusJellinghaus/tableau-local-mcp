@@ -1126,47 +1126,6 @@
       "type": "object"
     }
   },
-  "tableau_analyze_visuals": {
-    "annotations": {
-      "destructiveHint": false,
-      "idempotentHint": true,
-      "openWorldHint": false,
-      "readOnlyHint": true,
-      "title": "Analyze Worksheet & Dashboard Visual Configuration"
-    },
-    "inputSchema": {
-      "$defs": {
-        "AnalyzeVisualsInput": {
-          "additionalProperties": false,
-          "properties": {
-            "dashboard_name": {
-              "type": "string"
-            },
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "worksheet_name": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "filepath"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/AnalyzeVisualsInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
   "tableau_apply_theme": {
     "annotations": {
       "destructiveHint": true,
@@ -1724,6 +1683,43 @@
       "type": "object"
     }
   },
+  "tableau_describe_workbook": {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "inputSchema": {
+      "$defs": {
+        "DescribeWorkbookInput": {
+          "additionalProperties": false,
+          "properties": {
+            "filepath": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "filepath"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "params": {
+          "$ref": "#/$defs/DescribeWorkbookInput"
+        }
+      },
+      "required": [
+        "params"
+      ],
+      "type": "object"
+    }
+  },
   "tableau_duplicate_worksheet": {
     "annotations": {
       "destructiveHint": false,
@@ -2019,39 +2015,6 @@
       "type": "object"
     }
   },
-  "tableau_list_dashboards": {
-    "annotations": {
-      "destructiveHint": false,
-      "idempotentHint": true,
-      "openWorldHint": false,
-      "readOnlyHint": true
-    },
-    "inputSchema": {
-      "$defs": {
-        "ListDashboardsInput": {
-          "properties": {
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            }
-          },
-          "required": [
-            "filepath"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/ListDashboardsInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
   "tableau_list_fields": {
     "annotations": {
       "destructiveHint": false,
@@ -2275,39 +2238,6 @@
       "properties": {
         "params": {
           "$ref": "#/$defs/ListTooltipsInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
-  "tableau_list_worksheets": {
-    "annotations": {
-      "destructiveHint": false,
-      "idempotentHint": true,
-      "openWorldHint": false,
-      "readOnlyHint": true
-    },
-    "inputSchema": {
-      "$defs": {
-        "ListWorksheetsInput": {
-          "properties": {
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            }
-          },
-          "required": [
-            "filepath"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/ListWorksheetsInput"
         }
       },
       "required": [
@@ -2789,41 +2719,6 @@
       "properties": {
         "params": {
           "$ref": "#/$defs/HyperQueryInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
-  "tableau_read_workbook_structure": {
-    "annotations": {
-      "destructiveHint": false,
-      "idempotentHint": true,
-      "openWorldHint": false,
-      "readOnlyHint": true,
-      "title": "Read Tableau Workbook Structure"
-    },
-    "inputSchema": {
-      "$defs": {
-        "ReadWorkbookInput": {
-          "additionalProperties": false,
-          "properties": {
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            }
-          },
-          "required": [
-            "filepath"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/ReadWorkbookInput"
         }
       },
       "required": [

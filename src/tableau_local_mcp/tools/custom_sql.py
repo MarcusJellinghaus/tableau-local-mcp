@@ -5,7 +5,7 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
-from tableau_local_mcp.datasource_info import _connection_label, _real_connections
+from tableau_local_mcp.describe.datasources import _read_custom_sql
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.reply_stop import _fit
 from tableau_local_mcp.workbook_io import _parse_workbook
@@ -24,52 +24,25 @@ class CustomSqlInput(BaseModel):
 def _datasource_section(ds: etree._Element, show_initial_sql: bool) -> list[str]:
     """Return the lines of one datasource: its label, its queries, its Initial SQL.
 
-    Each query is listed once per (connection, name, stripped text), even when
-    <object-graph> repeats it. Initial SQL shows its length only, unless
-    show_initial_sql, because it may hold passwords.
+    Initial SQL shows its length only, unless show_initial_sql, because it may hold
+    passwords.
 
     Returns:
         The lines; [] when the datasource has no Custom SQL and no Initial SQL.
     """
-    labels = {
-        nc.get("name", ""): _connection_label(nc)
-        for nc in ds.findall("connection/named-connections/named-connection")
-    }
-    conns = _real_connections(ds)
-    queries = dict.fromkeys(
-        (
-            rel.get("connection", ""),
-            rel.get("name") or "unnamed",
-            (rel.text or "").strip(),
-        )
-        for rel in ds.iter("relation")
-        if rel.get("type") == "text" and (rel.text or "").strip()
-    )
+    queries, initial = _read_custom_sql(ds)
     lines: list[str] = []
-    for connection, name, sql in queries:
-        label = labels.get(connection, connection) if len(conns) > 1 else ""
-        suffix = f" ({label})" if label else ""
-        lines += [f"{name}{suffix}:", f"```sql\n{sql}\n```"]
-    for conn in conns:
-        parent = conn.getparent()
-        label = (
-            labels.get(parent.get("name", ""), "")
-            if parent is not None and parent.tag == "named-connection"
-            else ""
-        )
-        values = (
-            conn.get(attr, "").strip() for attr in ("one-time-sql", "initial-sql")
-        )
-        text = "\n".join(dict.fromkeys(v for v in values if v))
-        if not text:
-            continue
-        brackets = f" ({label})" if label else ""
+    for query in queries:
+        suffix = f" ({query.label})" if query.label else ""
+        lines += [f"{query.name}{suffix}:", f"```sql\n{query.sql}\n```"]
+    for item in initial:
+        brackets = f" ({item.label})" if item.label else ""
         if show_initial_sql:
-            lines += [f"Initial SQL{brackets}:", f"```sql\n{text}\n```"]
+            lines += [f"Initial SQL{brackets}:", f"```sql\n{item.text}\n```"]
         else:
             lines.append(
-                f"Initial SQL{brackets}: {len(text)} characters, may hold passwords; "
-                "show_initial_sql=true shows it"
+                f"Initial SQL{brackets}: {len(item.text)} characters, may hold "
+                "passwords; show_initial_sql=true shows it"
             )
     if not lines:
         return []

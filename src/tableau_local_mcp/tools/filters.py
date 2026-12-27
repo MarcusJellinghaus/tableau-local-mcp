@@ -1,15 +1,15 @@
 """MCP tool that lists the worksheet and datasource filters of a workbook."""
 
-from dataclasses import dataclass
-
 from lxml import etree
 from mcp.types import ToolAnnotations
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
+from tableau_local_mcp.describe.sheets import _FilterValues, _read_filter
 from tableau_local_mcp.field_reading import _instance_columns
 from tableau_local_mcp.field_uses import _sheet_datasource
+from tableau_local_mcp.filter_groups import _view_filters
 from tableau_local_mcp.formula_text import _split_chain
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.reply_stop import _fit, _wrap
@@ -27,78 +27,6 @@ class ListFiltersInput(BaseModel):
         default=None,
         description="Optional: filter results to a specific worksheet.",
     )
-
-
-@dataclass(frozen=True)
-class _FilterValues:
-    """What a ``<filter>`` keeps, every value included."""
-
-    kind: str
-    included: list[str]
-    excluded: list[str]
-    # Settings beside the value lists: range, relative date, nulls, …
-    other: list[str]
-
-
-def _members(groupfilter: etree._Element) -> list[str]:
-    """Return the members a groupfilter names, itself or through its union.
-
-    Returns:
-        The stored member values, in document order.
-    """
-    if groupfilter.get("function") == "union":
-        return [
-            m for sub in groupfilter.findall("groupfilter") if (m := sub.get("member"))
-        ]
-    member = groupfilter.get("member")
-    return [member] if member else []
-
-
-def _read_filter(filt: etree._Element) -> _FilterValues:
-    """Read a ``<filter>`` element into its values, nothing cut.
-
-    Returns:
-        The filter's class, included and excluded values and its other settings.
-    """
-    included: list[str] = []
-    excluded: list[str] = []
-    other: list[str] = []
-
-    gf = filt.find("groupfilter")
-    if gf is not None:
-        func = gf.get("function", "")
-        if func in ("member", "union"):
-            included = _members(gf)
-        elif func == "level-members":
-            other.append(f"all members of {gf.get('level', '?')}")
-        elif func == "except":
-            excluded = [
-                m for inner in gf.findall("groupfilter") for m in _members(inner)
-            ]
-        elif func:
-            other.append(f"function {func}")
-
-    low = filt.findtext("min")
-    high = filt.findtext("max")
-    if low and high:
-        other.append(f"range {low} to {high}")
-    elif low:
-        other.append(f"min {low}")
-    elif high:
-        other.append(f"max {high}")
-
-    if filt.get("class") == "relative-date":
-        other.append(
-            f"relative date {filt.get('period-type-v2', '?')}, periods "
-            f"{filt.get('first-period', '?')} to {filt.get('last-period', '?')}, "
-            f"include future {filt.get('include-future', '?')}"
-        )
-
-    include_null = filt.get("include-null", "")
-    if include_null:
-        other.append(f"include nulls {include_null}")
-
-    return _FilterValues(filt.get("class", "?"), included, excluded, other)
 
 
 def _count(number: int) -> str:
@@ -141,16 +69,6 @@ def _filter_details(field: str, values: _FilterValues) -> str:
     return "\n".join(lines)
 
 
-def _sheet_filters(ws: etree._Element) -> list[etree._Element]:
-    """Return the filters of a worksheet's view.
-
-    Returns:
-        The ``<filter>`` elements of its table; empty for a sheet without a table.
-    """
-    table = ws.find(".//table")
-    return [] if table is None else table.findall(".//filter")
-
-
 def _sheet_details(
     root: etree._Element,
     ws: etree._Element,
@@ -179,7 +97,7 @@ def _sheet_details(
     own = _sheet_datasource(root, ws)
     own_ds = own.get("name", "") if own is not None else ""
     sheet = ws.get("name", "unnamed")
-    filters = _sheet_filters(ws)
+    filters = _view_filters(ws)
     blocks += [
         f"{sheet}: "
         + _filter_details(
@@ -258,7 +176,7 @@ async def tableau_list_filters(params: ListFiltersInput) -> str:
     lines += [
         line(ws.get("name", "unnamed"), filt)
         for ws in worksheets
-        for filt in _sheet_filters(ws)
+        for filt in _view_filters(ws)
     ]
     if not lines:
         return "No filters found in this workbook."

@@ -209,7 +209,7 @@ async def tableau_build_layout_tree(params: BuildLayoutTreeInput) -> str:
 
     Returns:
         A confirmation line, the zone lines of the new layout (as
-        tableau_analyze_visuals shows them), then a line of notes, if any.
+        tableau_describe_workbook shows them), then a line of notes, if any.
 
     Raises:
         ToolFailure: If the dashboard is not found; the message says why.

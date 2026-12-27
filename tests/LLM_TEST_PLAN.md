@@ -81,7 +81,7 @@ An issue number means: its fix must be merged first.
 
 Two related issues block no case. #88: a failed call is one the client reports as an error (`isError`). #89: maximum reply size and server instructions; rerun the `core` cases after it.
 
-Of the command-line tools of #14, `check` is also the MCP tool `tableau_check_workbook` (case DMG-06). `describe` is not an MCP tool, so no case covers it.
+Of the command-line tools of #14, `check` is also the MCP tool `tableau_check_workbook` (case DMG-06). `describe` is a command only (`tableau-local-mcp describe <file>`), not an MCP tool, so no case covers it; the MCP tool `tableau_describe_workbook` gives the short form.
 
 Missing sample workbooks:
 
@@ -339,7 +339,7 @@ Every tool and the cases that can reach it. The tester chooses the tools, so che
 | Tool group | Tools | Cases |
 |---|---|---|
 | Create | `tableau_create_workbook` | LIMIT-05 |
-| Overview | `tableau_read_workbook_structure`, `tableau_list_fields`, `tableau_list_worksheets`, `tableau_list_dashboards`, `tableau_analyze_visuals` | READ-01, READ-02, READ-03, READ-04, READ-06, READ-09, READ-10, WS-11, DASH-05, CLEAR-01, CLEAR-03 |
+| Overview | `tableau_describe_workbook`, `tableau_list_fields` | READ-01, READ-02, READ-03, READ-04, READ-06, READ-09, READ-10, WS-11, DASH-05, CLEAR-01, CLEAR-03 |
 | Use of a field | `tableau_get_field_dependencies` | READ-05, READ-08, CALC-06, PAR-05, SET-08, FLOW-07 |
 | Extract | `tableau_list_hyper_tables`, `tableau_describe_hyper_table` | HYP-01, HYP-02, HYP-08, HYP-09, TEXT-03, DMG-05 |
 | SQL on the extract | `tableau_query_hyper` | HYP-03, HYP-04, HYP-05, HYP-06, HYP-07, PATH-04 |

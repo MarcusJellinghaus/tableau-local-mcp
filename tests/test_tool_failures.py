@@ -204,10 +204,10 @@ CLIENT_CASES: list[tuple[str, str, dict[str, Any], str]] = [
         "not found",
     ),
     (
-        "analysis_visuals",
-        "tableau_analyze_visuals",
-        {"dashboard_name": "Nope"},
-        "not found",
+        "describe_workbook",
+        "tableau_describe_workbook",
+        {"name": "Nope"},
+        "is no worksheet, dashboard or story",
     ),
     (
         "workbook_create",

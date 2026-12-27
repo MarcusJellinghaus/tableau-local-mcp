@@ -7,7 +7,6 @@ from tableau_local_mcp.dashboard_layout_xml import (
     DashboardLayout,
     Zone,
     _field_caption,
-    _format_dashboard_overview,
     _format_zone_block,
     _read_dashboard,
     _size_text,
@@ -337,19 +336,6 @@ def test_device_layout_note_in_the_header() -> None:
     )
 
 
-def test_story_marker_in_block_and_overview() -> None:
+def test_story_marker_in_block() -> None:
     layout = _dashboard([], name="S", is_story=True)
     assert _format_zone_block(layout).startswith("S (story) 1200×900, zones")
-    assert _format_dashboard_overview(layout) == "S (story) 1200×900, 0 zones, 0 sheets"
-
-
-def test_overview_counts_only_worksheet_zones() -> None:
-    layout = _dashboard(
-        [
-            _zone(0, "1", "container"),
-            _zone(1, "2", "worksheet", "Sheet 1"),
-            _zone(1, "3", "filter", "Region of Sheet 1"),
-        ],
-        name="Overview",
-    )
-    assert _format_dashboard_overview(layout) == "Overview 1200×900, 3 zones, 1 sheets"

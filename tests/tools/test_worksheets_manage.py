@@ -1,6 +1,6 @@
-"""The tools that list, title, size, remove and rename worksheets.
+"""The tools that title, size, remove and rename worksheets, and hidden sheets in the overview.
 
-List: hidden sheets are marked. Title: font checks, and hiding and showing the title
+Overview: hidden sheets are marked. Title: font checks, and hiding and showing the title
 again. Size: what has no form in the workbook is refused, and the mode never goes to
 ``<view>``. Remove: the only worksheet stays. Rename: the filepath loses its outer
 spaces, the sheet names don't.
@@ -18,13 +18,15 @@ from schema_cases.cases_worksheets import _no_sheet_2_window
 from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp import state
+from tableau_local_mcp.tools.describe_workbook import (
+    DescribeWorkbookInput,
+    tableau_describe_workbook,
+)
 from tableau_local_mcp.tools.worksheets_manage import (
-    ListWorksheetsInput,
     RemoveWorksheetInput,
     RenameWorksheetInput,
     SetWorksheetSizeInput,
     SetWorksheetTitleInput,
-    tableau_list_worksheets,
     tableau_remove_worksheet,
     tableau_rename_worksheet,
     tableau_set_worksheet_size,
@@ -227,13 +229,15 @@ def test_new_window_is_visible(
     assert windows[0].get("hidden") is None
 
 
-def _list(path: Path) -> str:
-    params = ListWorksheetsInput.model_validate({"filepath": str(path)})
-    reply: str = asyncio.run(tableau_list_worksheets(params))
-    return reply
+def _sheet_names(path: Path) -> list[str]:
+    """The worksheet names of the overview, ``(hidden)`` kept after a hidden one."""
+    params = DescribeWorkbookInput.model_validate({"filepath": str(path)})
+    reply: str = asyncio.run(tableau_describe_workbook(params))
+    sheets = reply.split("\n\n")[-2]
+    return [line.split(":", 1)[0] for line in sheets.splitlines()]
 
 
-def test_list_marks_a_hidden_sheet(write_twb: Callable[[str], Path]) -> None:
+def test_overview_marks_a_hidden_sheet(write_twb: Callable[[str], Path]) -> None:
     twb = BASE_TWB.replace(
         "<window class='worksheet' hidden='true' name='Sheet 1'>",
         "<window class='worksheet' name='Sheet 1'>",
@@ -241,16 +245,12 @@ def test_list_marks_a_hidden_sheet(write_twb: Callable[[str], Path]) -> None:
         "<window class='worksheet' hidden='true' name='Sheet 2'>",
         "<window class='worksheet' hidden='1' name='Sheet 2'>",
     )
-    reply = _list(write_twb(twb))
-    assert "Sheet 1: Automatic, Sales" in reply.splitlines(), reply
-    assert "Sheet 2: hidden, Automatic, Sales" in reply.splitlines()
+    assert _sheet_names(write_twb(twb)) == ["Sheet 1", "Sheet 2 (hidden)"]
 
 
-def test_list_does_not_mark_hidden_false(write_twb: Callable[[str], Path]) -> None:
+def test_overview_does_not_mark_hidden_false(write_twb: Callable[[str], Path]) -> None:
     twb = BASE_TWB.replace(
         "<window class='worksheet' hidden='true' name='Sheet 1'>",
         "<window class='worksheet' hidden='false' name='Sheet 1'>",
     )
-    reply = _list(write_twb(twb))
-    assert "Sheet 1: Automatic, Sales" in reply.splitlines(), reply
-    assert "Sheet 2: hidden, Automatic, Sales" in reply.splitlines()
+    assert _sheet_names(write_twb(twb)) == ["Sheet 1", "Sheet 2 (hidden)"]
