@@ -262,7 +262,9 @@ async def tableau_apply_theme(params: ApplyThemeInput) -> str:
             )
 
     # ── PASS 1: Purge old color formats ──────────────────────────
-    purge_attrs = {"background-color", "band-color", "color"}
+    # band-size goes with band-color: left in place, a second identical call would
+    # write the table's background after it and change the XML.
+    purge_attrs = {"background-color", "band-color", "band-size", "color"}
     for ws in target_ws:
         table = ws.find("table")
         if table is None:
@@ -341,12 +343,12 @@ async def tableau_apply_theme(params: ApplyThemeInput) -> str:
                 _set_fmt(rule, "border-color", params.border_color)
                 _set_fmt(rule, "border-style", "solid")
 
-        # 2g) Row banding
-        if params.row_band_color:
+        # 2g) Row banding. The background as band colour hides Tableau's default
+        # bands, which are near-white and make light text unreadable.
+        band = params.row_band_color or params.background_color
+        if band:
             for el in ("pane", "header", "cell"):
-                _set_fmt(
-                    _get_rule(el), "band-color", params.row_band_color, scope="rows"
-                )
+                _set_fmt(_get_rule(el), "band-color", band, scope="rows")
             _set_fmt(_get_rule("table"), "band-size", "1", scope="rows")
 
         # 2h) Mark colour

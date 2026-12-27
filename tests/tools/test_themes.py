@@ -87,6 +87,58 @@ def _sheet_formats(path: Path, attr: str) -> dict[str, list[str | None]]:
     }
 
 
+def _band_formats(path: Path) -> list[tuple[str, dict[str, str]]]:
+    """(rule element, format attributes) of every band-color/band-size format of Sheet 1."""
+    ws = _root(path).find(".//worksheet[@name='Sheet 1']")
+    assert ws is not None
+    return [
+        (str(rule.get("element")), {str(k): str(v) for k, v in f.items()})
+        for rule in ws.findall("table/style/style-rule")
+        for f in rule.findall("format")
+        if f.get("attr") in ("band-color", "band-size")
+    ]
+
+
+def _bands(colour: str) -> list[tuple[str, dict[str, str]]]:
+    band = {"attr": "band-color", "scope": "rows", "value": colour}
+    return [
+        ("pane", band),
+        ("header", band),
+        ("cell", band),
+        ("table", {"attr": "band-size", "scope": "rows", "value": "1"}),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "expected"),
+    [
+        pytest.param(
+            {"background_color": "#111111"}, _bands("#111111"), id="background"
+        ),
+        pytest.param(
+            {"background_color": "#111111", "row_band_color": "#222222"},
+            _bands("#222222"),
+            id="row-band-wins",
+        ),
+        pytest.param(
+            {"row_band_color": "#222222"},
+            _bands("#222222"),
+            id="row-band-without-background",
+        ),
+        pytest.param({"text_color": "#FFFFFF"}, [], id="neither"),
+    ],
+)
+def test_row_bands(
+    workbook: Path,
+    kwargs: dict[str, Any],
+    expected: list[tuple[str, dict[str, str]]],
+) -> None:
+    _apply(workbook, **kwargs)
+    assert sorted(_band_formats(workbook), key=lambda b: b[0]) == sorted(
+        expected, key=lambda b: b[0]
+    )
+
+
 def test_background_goes_to_table_pane_header_and_cell(workbook: Path) -> None:
     _apply(workbook, background_color="#111111")
     assert _sheet_formats(workbook, "background-color") == {
