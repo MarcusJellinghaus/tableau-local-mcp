@@ -25,3 +25,26 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-27
+
+**Findings**:
+
+pr_info/steps/step_1.md:102 — medium — Decision 7 names four refusals with the same message: calculated field, bin, group and set. The tests cover only a calculated field and a set (`<group>`). Add a bin (`calculation class='bin'`) and a group (`class='categorical-bin'`), for example as a parametrized case, so the issue's "refusals of decision 7" test is complete.
+pr_info/steps/step_1.md:82 — medium — If no datasource's hyper connection `dbname` matches the chosen entry (for example an absolute or stale `dbname`), every datasource except `Parameters` is skipped. The reply is then `No field '<field>' in extract '<entry>'. Available: ` with an empty list, which reads like a field typo. Give that case its own clear refusal (no datasource of the workbook uses this extract) and add a step-1 test for it.
+pr_info/steps/step_2.md:78 — low — "always: `values longer than 100 characters are cut…`" can be read as adding the cut note to every reply. The summary (summary.md:68) and decision 10 add it only when a value was cut. Reword it to "when a value was cut, with or without a search", and add a test that a reply with no long values has no cut note.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_1.md (Decision 7 tests, around line 102): extend the refusal tests so they cover all four cases with the same message: calculated field, bin (`calculation class='bin'`), group (`class='categorical-bin'`) and set (`<group>`). A parametrized test is fine.
+- In pr_info/steps/step_1.md (around line 82): when no datasource's hyper connection `dbname` matches the chosen extract entry, refuse with a separate clear message saying that no datasource of the workbook uses this extract, instead of the 'No field ... Available: ' message with an empty list. Add a step-1 test for this case.
+- In pr_info/steps/step_2.md:78: change 'always' so the cut note is added only when a value was cut (with or without a search), matching summary.md:68 and decision 10. Add a test that a reply with no long values has no cut note.
+
+**Changes**:
+
+applied
+applied
+applied
+applied
