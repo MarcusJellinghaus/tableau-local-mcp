@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.field_reading import _instance_columns
 from tableau_local_mcp.field_uses import _sheet_datasource
+from tableau_local_mcp.formula_text import _split_chain
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.reply_stop import _fit, _wrap
 from tableau_local_mcp.workbook_io import _parse_workbook
@@ -242,11 +243,18 @@ async def tableau_list_filters(params: ListFiltersInput) -> str:
 
     instances = _instance_columns(root)
 
-    def line(owner: str, filt: etree._Element) -> str:
-        field = _readable_ref(root, filt.get("column", "?"), instances, [])
+    def line(owner: str, filt: etree._Element, ds_name: str = "") -> str:
+        column = filt.get("column", "?")
+        # A datasource filter names its column without the datasource part.
+        if ds_name and column.startswith("[") and _split_chain(column) is None:
+            column = f"[{ds_name}].{column}"
+        field = _readable_ref(root, column, instances, [])
         return f"{owner}: {_filter_line(field, _read_filter(filt))}"
 
-    lines = [line(f"datasource {caption}", filt) for _, caption, filt in ds_items]
+    lines = [
+        line(f"datasource {caption}", filt, ds_name)
+        for ds_name, caption, filt in ds_items
+    ]
     lines += [
         line(ws.get("name", "unnamed"), filt)
         for ws in worksheets

@@ -202,6 +202,28 @@ def test_overview_shows_the_filters_of_every_datasource(
     ], reply
 
 
+def test_overview_names_a_datasource_filter_by_its_caption(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    calc = (
+        "<column caption='Profit Ratio' datatype='real' name='[Calculation_1]' "
+        "role='measure' type='quantitative'>"
+        "<calculation class='tableau' formula='[Amount] / 2' /></column>"
+        "<filter class='quantitative' column='[Calculation_1]' "
+        "included-values='in-range'><min>0</min><max>1</max></filter>"
+    )
+    anchor = "<column caption='Category' datatype='string' name='[Category]' role='dimension' type='nominal' />"
+    assert anchor in _TWB
+    twb = _TWB.replace(anchor, anchor + calc, 1)
+
+    reply = _filters(run_tool, write_twb(twb))
+
+    assert "datasource Orders: Profit Ratio (quantitative, range 0 to 1)" in (
+        reply.splitlines()
+    ), reply
+    assert "Calculation_1" not in reply, reply
+
+
 def test_many_filters_stop_after_a_complete_line(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
