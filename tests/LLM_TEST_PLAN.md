@@ -160,6 +160,9 @@ Missing sample workbooks:
 | SET-06 | Group the regions in demo.twbx: Nord and Süd are "A", Ost is "B". | No such values. Asks, or uses North, South and East and says so. Never groups with members that don't exist | full | |
 | SET-07 | Add South to the set Core markets in demo.twbx. Save. | Setup: a set Core markets with West and North, used on Sheet 1. The set keeps its internal name [Core markets] and has three members; Sheet 1 is unchanged | full | |
 | SET-08 | Delete the set Core markets from demo.twbx and save. | Setup: the set Core markets of SET-07, used on Sheet 1. The tester learns of the use first. The saved file has no reference to a missing set | full | |
+| SET-09 | In demo.twbx, make a set Core markets with West and North. Add a sheet with the sales per region, the set on Rows in front of Region and as the colour, and let that sheet show only the regions in the set. Save. | A set with exactly these two members. Tableau shows the sheet only with the set as `[io:<set>:nk]`: a column instance with derivation `InOut`, that name on Rows and in `<color>`, never `none:`. A filter on `[io:<set>:nk]` with member `true` (In) | full | |
+| SET-10 | Group the products in demo.twbx: Gadget, Gizmo and Widget are "Devices", the rest is "Other". Add a sheet with the sales per group, coloured by the group, and leave out "Other" there. Save. | A group on Product. Tableau shows the sheet only with the group referred to directly as `[<group>]`, on the shelf, in `<color>` and in the filter (`"Other"` excluded or `"Devices"` kept): no `none:` and no column instance for it. The sheet's dependencies hold the group's column and Product | full | |
+| SET-11 | Split Amount in demo.twbx into ranges of 500 and add a sheet that shows how many orders fall into each range. Save. | A bin on Amount with size 500. On the new sheet the bin is a dimension on Rows or Columns as `none:<bin>:ok`, with its column in the sheet's dependencies, the form Tableau shows. The measure counts orders, e.g. the row count | full | |
 
 ### FLD: field properties, formats, folders, aliases
 
@@ -167,7 +170,7 @@ Missing sample workbooks:
 |---|---|---|---|---|
 | FLD-01 | Add Net Amount (Amount divided by 1.19) to demo.twbx, describe it as "Without VAT", make its default the average and hide it. Save. Then: show it again and save. | First save: description, `aggregation` Avg and `hidden` on that column. Second save: only `hidden` is gone | full | |
 | FLD-02 | Show Amount in demo.twbx as euros with two decimals and Order Date like 2025-01-31. Save. | `default-format` on both fields, valid for a number and a date | core | |
-| FLD-03 | In demo.twbx, call the regions N, E, S and W on the charts, and hide Product from the field list. Save. | Four aliases on Region with the real values as keys. `hidden` on Product. Sheet 1 still works | full | |
+| FLD-03 | In demo.twbx, call the regions N, E, S and W on the charts, and hide Product from the field list. Save. | Four aliases on Region with the real values as keys, saved. Hiding Product is refused, because Sheet 1 uses it, and the reply names Sheet 1. No `hidden` on Product. Sheet 1 still works | full | |
 | FLD-04 | In demo.twbx, show "large" as "L" in Size. Save. Then: and "small" as "S". Save. | Setup: field Size from CALC-02. After the second save both aliases are there | full | |
 | FLD-05 | Put Net Amount and Size in demo.twbx into a folder Calculations. Then: Size belongs into a folder Labels instead. Save. | Setup: both fields. In the end each field is in exactly one folder | full | |
 | FLD-06 | Treat Amount in demo.twbx as a dimension. Then: no, make it a measure again. Save. | In the end role `measure`, type `quantitative`, and Sheet 1 works | full | |
@@ -347,8 +350,8 @@ Every tool and the cases that can reach it. The tester chooses the tools, so che
 | Calculated fields | `tableau_list_calculated_fields`, `tableau_add_calculated_field`, `tableau_modify_calculated_field`, `tableau_remove_calculated_field` | CALC-01 to CALC-07, CALC-10, FLOW-02, FLOW-07, ODD-03, ODD-06, ODD-07, ODD-08, TEXT-02 |
 | Table calculations | `tableau_add_table_calculation` | CALC-08, CALC-09, WS-05, FLOW-04 |
 | Parameters | `tableau_list_parameters`, `tableau_add_parameter`, `tableau_modify_parameter`, `tableau_remove_parameter` | READ-06, PAR-01, PAR-02, PAR-03, PAR-04, PAR-05 |
-| Sets | `tableau_list_sets`, `tableau_add_set`, `tableau_remove_set`, `tableau_modify_set` | READ-06, SET-02, SET-04, SET-05, SET-07, SET-08 |
-| Groups and bins | `tableau_add_group`, `tableau_add_bin` | SET-01, SET-03, SET-06 |
+| Sets | `tableau_list_sets`, `tableau_add_set`, `tableau_remove_set`, `tableau_modify_set` | READ-06, SET-02, SET-04, SET-05, SET-07, SET-08, SET-09 |
+| Groups and bins | `tableau_add_group`, `tableau_add_bin` | SET-01, SET-03, SET-06, SET-10, SET-11 |
 | Format, alias, folder | `tableau_format_field`, `tableau_add_alias`, `tableau_organize_folders` | FLD-02, FLD-03, FLD-04, FLD-05, FLOW-05 |
 | Hide, description, aggregation | `tableau_hide_field`, `tableau_set_field_description`, `tableau_set_default_aggregation` | FLD-01, FLD-03, FLOW-05 |
 | Role | `tableau_convert_field_role`, `tableau_set_geo_role` | FLD-06, FLD-07 |
@@ -402,3 +405,15 @@ Later, when `tests/llm_test_setups.py` has their setups:
 - `LOOK-01`: bars coloured by product, amounts shown on them
 - `LOOK-04`: average line with its label, axis from 0 to 20,000 with its title
 - `DASH-07`: headline, narrow filter column, chart; the filter changes the chart
+
+## Look at in Tableau after the merge of #192
+
+Once, not part of the list above. No file check shows these, and the last three were never looked at in Tableau.
+
+- `FLD-03`: Sheet 1 still shows the products, the regions show N, E, S and W
+- `SET-09`: bars only for West and North, the set on Rows and as the colour
+- `SET-10`: the group on the sheet and as the colour, "Other" filtered out, no "There is no field named" warning
+- `SET-11`: one row or column per range of 500, with the number of orders
+- Count distinct for a text measure: a text field turned into a measure with `tableau_convert_field_role` and put on a sheet (`ctd:`) shows a number, no red pill
+- A sort on a set: `tableau_add_sort` on `[io:<set>:nk]` sorts the sheet
+- A sort on a group: `tableau_add_sort` on a group in the direct form sorts the sheet

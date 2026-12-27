@@ -81,11 +81,16 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   `_qualifier_readings` (the readings of `prefix:name:suffix` as `_Qualifier`: one prefix first,
   then one per leading table-calc prefix moved out of the name; a one-name chain loses its
   brackets, a longer chain carries the qualifier in its last name, a trailing `:<digits>` is the
-  number)
+  number) and `_is_aggregate` (whether a formula is aggregated: an aggregate or table-calc
+  call outside strings, comments and `{...}` spans, `MIN`/`MAX` with one argument only; a
+  callback tells about each referenced field, so the reader stays text-only)
 - `checks/`: the workbook checker; imports nothing else from the package. `check_file` and
   `check_root` return `Finding` objects (severity, kind, owner, message); `tableau_check_workbook`
   and the tests judge workbooks with it, and `package_changes` compares a `.twbx` with the file
-  it was made from. `checks/command.py` is the command `tableau-local-mcp check <files>`
+  it was made from. `checks/references.py` holds `field_form_findings`: a hidden field used
+  directly on a sheet, a set named like a column, and a group used through `none:`, the forms
+  Tableau shows as a broken sheet or a missing set. `checks/command.py` is the command
+  `tableau-local-mcp check <files>`
 - `describe/`: the readers of what a workbook shows and how it is built, as data the reading
   tools and the command `tableau-local-mcp describe <file>` both format. `describe/sheets.py`
   reads a worksheet's filters (`_read_filter` into `_FilterValues`) and its tooltip
@@ -109,10 +114,25 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   sets, before the `prefix:name:suffix` readings, internal name before caption; base prefix
   `io` reads sets only), `_field_info` (the reference and column-instance metadata of a column;
   the object-id column `[a].[b]` gets its qualifier in the last name, default `cnt`; a set is
-  `[io:<set>:nk]`, derivation `InOut`), `_sets`, `_match_set` and `_find_set` (the sets of a
-  datasource and the one set lookup), `_add_dependencies` (the datasource entry, the view's
-  `<datasource-dependencies>`, the field's column (none for a set) and its column instance,
-  each only when missing) and `_remove_same_field_filters` (replacing same-field filters)
+  `[io:<set>:nk]`, derivation `InOut`; a group, a column with `calculation
+  class='categorical-bin'`, is the direct `[<group>]` whatever prefix was typed, because
+  Tableau shows a broken sheet for `[none:<group>:nk]`), the one prefix rule
+  `_measure_prefix` (`usr` for an aggregated formula, `sum` for a row-level number, `ctd` for
+  any other row-level measure; `_is_aggregated` asks `formula_text._is_aggregate`, following
+  references to fields of the same datasource): `_field_info` uses it as the default and
+  corrects a typed base prefix that doesn't fit (`usr` on a row-level field, any other on an
+  aggregated one), with a reply `note` and the form as typed in `typed_name`, so the remove
+  tools still find references an older version wrote. `_check_sheet_fields` is the gate for
+  fields written into a sheet: it refuses a hidden field (only the field itself, so a hidden
+  source never blocks a set, group or bin) and returns the correction notes; tooltips and
+  reference lines call it directly, all other writers through `_add_dependencies`. `_sets`,
+  `_match_set` and `_find_set` (the sets of a datasource and the one set lookup),
+  `_add_dependencies` (runs `_check_sheet_fields` and returns its notes; adds the datasource
+  entry, the view's `<datasource-dependencies>`, copies of `<column>` elements only (none for
+  a set's `<group>`), for a group also the column it is built on, and a column instance for
+  every field but a group, which a sheet refers to directly; each only when missing) and
+  `_remove_same_field_filters` (replacing same-field filters; `[none:X:<suffix>]` and the
+  direct `[X]` count as the same field, so a group's filter replaces one in the old form)
 - `field_refs.py`: field references given as tool input: `_split_field_input` (the whole text
   as a field of the sheet's datasource first, else the first name of a chain as a datasource;
   an unknown one raises), `_resolve_any_field` (lookup in the datasource the input names, for
