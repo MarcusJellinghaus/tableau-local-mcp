@@ -324,7 +324,10 @@ class AddAnnotationInput(BaseModel):
 
 @mcp.tool(
     name="tableau_add_annotation",
-    description="Add an area note to a worksheet at the Rows/Columns values given.",
+    description=(
+        "Add an area note to a worksheet at the Rows/Columns values given. "
+        "The box doesn't grow: give long text a wider range."
+    ),
     annotations=tool_labels(read_only=False, destructive=False, idempotent=False),
 )
 async def tableau_add_annotation(params: AddAnnotationInput) -> str:
