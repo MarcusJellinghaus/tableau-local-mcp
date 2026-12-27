@@ -36,3 +36,28 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-27
+
+**Findings**:
+
+pr_info/steps/step_7.md:72 — high — The TESTS and DATA (line 67) assume a Sheet 1 that has only Product on Rows. That is the issue's Tableau sample, not the test fixtures. In `tests/tools/test_annotations.py` the `workbook` fixture puts Amount on Rows and Region on Columns. The schema-case base workbook has `sum:Amount:qk` on Columns (`cases_annotations.py:41`). Step 6 refuses a shelf that holds a field but gets no position, so every planned call with only `rows_position` and Product values fails. The TESTS item must give a position for both shelves of each fixture: two numbers for the measure axis and Region values for the text shelf. Name the actual fixture values for the "exact corners" tests.
+
+pr_info/steps/step_7.md:79 — high — The schema and reply cases get only `rows_position`. `_ADD_ANNOTATION` (`cases_annotations.py:53`) and `_ANNOTATION_PEAK` (`reply_cases_format.py`) both run on a Sheet 1 that has `sum:Amount:qk` on Columns, so they also need `cols_position` with two numbers. `_ANNOTATION_PEAK` is also the setup of `remove_annotation-count` and `remove_annotation-one`, so those cases fail too. Check the shelves of `build_annotation_sample` (demo.twbx Sheet 1) the same way before choosing its position.
+
+pr_info/steps/step_4.md:23 — medium — From step 4 the sheet background is written to `style-rule element='table'`. `_analyze_worksheet` reads `background-color` only from the `worksheet` rule until step 8, so the describe output drops the sheet background for four commits. The summary's own reason for moving the palette reader into step 3 (no describe regression between commits) applies here as well. Move the `table` background read and its test into step 4.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_7.md (TESTS around line 72, DATA around line 67): stop assuming a Sheet 1 with only Product on Rows. Base the planned calls on the real fixtures. The `workbook` fixture in `tests/tools/test_annotations.py` has Amount on Rows and Region on Columns, and the schema-case base workbook in `cases_annotations.py:41` has `sum:Amount:qk` on Columns. Step 6 refuses a shelf that holds a field but gets no position, so give a position for both shelves in every call: two numbers for the measure axis and a Region value for the text shelf. Name the actual fixture values the "exact corners" tests expect.
+- In pr_info/steps/step_7.md (around line 79): the schema case `_ADD_ANNOTATION` (`cases_annotations.py:53`) and the reply case `_ANNOTATION_PEAK` (`reply_cases_format.py`) run on a Sheet 1 with `sum:Amount:qk` on Columns. Add a `cols_position` with two numbers to both, alongside `rows_position`. Note that this also fixes the dependent cases `remove_annotation-count` and `remove_annotation-one`, which use `_ANNOTATION_PEAK` as setup. Check which shelves Sheet 1 of `build_annotation_sample` (demo.twbx) actually has before choosing its positions.
+- In pr_info/steps/step_4.md (around line 23): move the update to `_analyze_worksheet` that reads `background-color` from the `style-rule element='table'` rule, with its test, from step 8 into step 4. Step 4 starts writing the sheet background there, so the describe output must not lose it between commits. Remove the moved item from step 8.
+
+**Changes**:
+
+applied
+applied
+applied
+applied
