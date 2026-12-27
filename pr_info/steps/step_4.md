@@ -9,6 +9,8 @@ for issue #191 (decisions 5, 6 and 8). Write the tests first, then the code.
 
 - `src/tableau_local_mcp/tools/formatting.py` (`tableau_set_worksheet_format`)
 - `src/tableau_local_mcp/tools/themes.py` (`tableau_apply_theme`)
+- `src/tableau_local_mcp/worksheet_view.py` (`_analyze_worksheet`: the sheet background
+  is read from `table`, so the describe output never loses it between commits)
 
 ## WHAT
 
@@ -39,6 +41,10 @@ def _dashboard_style(dash: etree._Element) -> etree._Element:
   - `_dashboard_style` replaces today's hand-written insertion and is used for both. It
     is called only when `background_color` or `dashboard_background_color` is given, so
     a call with `dashboard_name` and, say, only `font_family` leaves no empty `<style>`.
+- `_analyze_worksheet`, `worksheet_formatting`: formats of the `worksheet` rule
+  **without** `background-color` (Tableau ignores it there), then
+  `background-color=<value>` from the `table` rule only (`table` also holds `band-size`,
+  which is not read), then the `cell-…` entries as today.
 - Descriptions: `background_color` (also shades the sheet titles on `dashboard_name`),
   `dashboard_background_color`, `dashboard_name`, `text_color` (also headers and titles
   without `header_font_color`), `header_font_color`. Shorten to stay under
@@ -73,6 +79,11 @@ if dash is not None and title_bg:          # no colour → no <style> is created
   `dashboard_name` with only `font_family` writes no `<style>` on the dashboard. Update the
   helper `_dashboard_colour`. The existing test "theme without a background removes an
   existing one" keeps passing.
+- `tests/test_worksheet_view.py`: a `table` background is read into
+  `worksheet_formatting`; a `worksheet` background is not; `band-size` in `table` is not
+  shown; `font-family` in `worksheet` still is.
+- `tests/tools/test_describe_workbook_visuals.py`: after `tableau_set_worksheet_format`
+  with `background_color` the details show `background-color=<value>`.
 - `tests/schema_cases/cases_look.py`, `tests/schema_cases/reply_cases_format.py`: xpaths
   for `table` and `dash-subtitle`.
 - Snapshots: `tests/description_snapshot.json`; `tests/reply_snapshot.json` only if a

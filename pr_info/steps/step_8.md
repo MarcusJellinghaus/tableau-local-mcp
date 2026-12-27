@@ -1,10 +1,11 @@
-# Step 8 — Readers: sheet background and hidden grid lines
+# Step 8 — Reader: hidden grid lines
 
 ## LLM prompt
 
 Read `pr_info/steps/summary.md`, then implement this step (`pr_info/steps/step_8.md`)
 for issue #191 (decision 9, final-round decision 9). Write the tests first, then the
-code. The palette reader was done in step 3; `_hidden_gridlines` exists since step 5.
+code. The palette reader was done in step 3, the sheet background reader in step 4;
+`_hidden_gridlines` exists since step 5.
 
 ## WHERE
 
@@ -13,11 +14,8 @@ code. The palette reader was done in step 3; `_hidden_gridlines` exists since st
 
 ## WHAT
 
-`_analyze_worksheet` adds or changes these keys of its dict:
+`_analyze_worksheet` adds this key to its dict:
 
-- `worksheet_formatting`: formats of the `worksheet` rule **without** `background-color`
-  (Tableau ignores it there), then `background-color=<value>` from the `table` rule only
-  (`table` also holds `band-size`, which is not read), then the `cell-…` entries as today.
 - `gridlines`: `"all"`, `"rows"` or `"cols"` from `_hidden_gridlines(table)`; absent when
   nothing is hidden.
 
@@ -34,21 +32,17 @@ code. The palette reader was done in step 3; `_hidden_gridlines` exists since st
 hidden = _hidden_gridlines(table)
 if hidden == {"rows", "cols"}: info["gridlines"] = "all"
 elif hidden: info["gridlines"] = next(iter(hidden))
-bg = table background-color format in style-rule element='table'
 ```
 
 ## DATA
 
-- Detail block: `grid lines: horizontal hidden`, `formatting: font-family=Inter, background-color=#0B0D17`.
+- Detail block: `grid lines: horizontal hidden`.
 - Markdown: `- grid lines: hidden`.
 
 ## TESTS
 
-- `tests/test_worksheet_view.py`: `gridlines` for unscoped, `rows`, `cols`, none; a
-  `table` background is read; a `worksheet` background is not; `band-size` in `table`
-  is not shown.
+- `tests/test_worksheet_view.py`: `gridlines` for unscoped, `rows`, `cols`, none.
 - `tests/tools/test_describe_workbook_visuals.py`: after `tableau_set_axis` with
-  `hide_gridlines` (whole sheet and one field) the details show the grid line line;
-  after `tableau_set_worksheet_format` with `background_color` the details show it.
+  `hide_gridlines` (whole sheet and one field) the details show the grid line line.
 - `tests/describe/test_describe_markdown.py`: the `- grid lines: …` line.
 - Slow/integration tests exercising this step: none.

@@ -19,15 +19,16 @@ old entries when the same option is set again (decision 8), and reads the new fo
 1. Pie angle: encoding type `angle`, Pie `size` → angle, note on a Pie without angle
 2. Move the palette helpers into the new `palette_xml.py` (no behaviour change)
 3. Palettes of non-continuous fields in the datasource, with their reader
-4. Sheet and dashboard backgrounds
+4. Sheet and dashboard backgrounds, with the sheet background reader
 5. Grid lines in `tableau_set_axis`
 6. Note corners: new core module `annotation_xml.py`
 7. `tableau_add_annotation` places the note
-8. Readers: sheet background and hidden grid lines
+8. Reader: hidden grid lines
 9. `tests/LLM_TEST_PLAN.md`
 
-The palette reader comes with step 3, not step 8, so the describe output never loses a
-palette between two commits. Step 8 reads what steps 4 and 5 write.
+The palette reader comes with step 3 and the sheet background reader with step 4, so the
+describe output never loses a palette or a background between two commits. Step 8 reads
+the grid lines step 5 writes.
 
 ## Design decisions taken in planning (KISS)
 

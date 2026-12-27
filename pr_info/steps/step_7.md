@@ -64,22 +64,48 @@ reply with the extra sentence when shows_value
 
 ## DATA
 
-The annotation on `Sheet 1` (Product on Rows) with `rows_position=["Doohickey"]`:
-`<annotation class='area' id='0'><formatted-text>…</formatted-text><top-left>…</top-left><bottom-right>…</bottom-right><text x='0.5' y='0.5' /></annotation>`.
+The annotation on `Sheet 1` of the `workbook` fixture in `tests/tools/test_annotations.py`
+(Amount on Rows, Region on Columns) with `rows_position=[200, 100]` and
+`cols_position=["East"]`:
+`<annotation class='area' id='0'><formatted-text>…</formatted-text><top-left>…</top-left><bottom-right>…</bottom-right><text x='0.5' y='0.5' /></annotation>`,
+where `top-left` has `<x-coord cell-offset='0'>` with bucket `"East"` and
+`<y-coord axis-value='200.0'>` with `<axis>[federated.sales].[sum:Amount:qk]</axis>`, and
+`bottom-right` has `<x-coord cell-offset='1'>` with bucket `"East"` and
+`<y-coord axis-value='100.0'>`.
+
+Shelves of the fixtures the tests use (step 6 refuses a shelf with a field but no
+position, so every call gives a position for each non-empty shelf):
+
+| Fixture | Rows | Columns | Positions in every call |
+|---|---|---|---|
+| `workbook` in `tests/tools/test_annotations.py` | `sum:Amount:qk` | `none:Region:nk` | `rows_position=[200, 100]`, `cols_position=["East"]` (two Regions: `["East", "West"]`) |
+| schema-case base workbook (`tests/schema_cases/schema_case.py`, used by `cases_annotations.py` and `reply_cases_format.py`) | `none:Region:nk` | `sum:Amount:qk` | `rows_position=["East"]`, `cols_position=[100, 200]` |
+| demo.twbx `Sheet 1` (`build_annotation_sample`) | `none:Product:nk` | empty | `rows_position=["Doohickey"]`, no `cols_position` |
 
 ## TESTS
 
-- `tests/tools/test_annotations.py`: the exact corners on Sheet 1 with one and two
-  Product values; a missing `rows_position` on Sheet 1 is refused and changes nothing; a
-  sheet without fields needs no position; the reply sentence; existing annotation tests
-  get `rows_position`.
-- `tests/describe_samples.py`: `build_annotation_sample` passes `rows_position`;
+- `tests/tools/test_annotations.py` (`workbook` fixture: Amount on Rows, Region on
+  Columns): the exact corners for `rows_position=[200, 100]` with
+  `cols_position=["East"]` (as in DATA) and with `cols_position=["East", "West"]`
+  (top-left bucket `"East"` offset 0, bottom-right bucket `"West"` offset 1); a call
+  without `cols_position` is refused, names Columns and Region, and changes nothing; a
+  call without `rows_position` is refused, names Rows and Amount; a sheet without fields
+  needs no position; the reply sentence; existing annotation tests get both
+  `rows_position=[200, 100]` and `cols_position=["East"]`.
+- `tests/describe_samples.py`: `build_annotation_sample` (demo.twbx Sheet 1: Product on
+  Rows, Columns empty) passes `rows_position=["Doohickey"]` and no `cols_position`;
   `tests/describe/test_describe_markdown.py` keeps passing (adjust only if its expected
   output names the corners).
-- `tests/schema_cases/cases_annotations.py`: `add_annotation-*` cases get
-  `rows_position` and an xpath on `top-left/visual-coordinate/y-coord/node-reference`;
-  `tests/schema_cases/reply_cases_format.py`: `_ANNOTATION_PEAK` gets `rows_position`,
-  `add_annotation-short` expects the new sentence.
+- `tests/schema_cases/cases_annotations.py`: `_ADD_ANNOTATION` (schema-case Sheet 1:
+  Region on Rows, `sum:Amount:qk` on Columns) gets `rows_position=["East"]` and
+  `cols_position=[100, 200]`; every `add_annotation-*` case and the setup of
+  `remove_annotation-only` use `_ADD_ANNOTATION`, so they all get both; xpaths on
+  `top-left/visual-coordinate/y-coord/node-reference` and
+  `top-left/visual-coordinate/x-coord[@axis-value]`.
+- `tests/schema_cases/reply_cases_format.py`: `_ANNOTATION_PEAK` gets
+  `rows_position=["East"]` and `cols_position=[100, 200]`; `add_annotation-short`
+  expects the new sentence. This also keeps `remove_annotation-count` and
+  `remove_annotation-one` working, which use `_ANNOTATION_PEAK` as setup.
 - Snapshots: `tests/tool_snapshot.json`, `tests/description_snapshot.json`,
   `tests/reply_snapshot.json` (`add_annotation-*`).
 - Slow/integration tests exercising this step: `tests/schema_cases/`,
