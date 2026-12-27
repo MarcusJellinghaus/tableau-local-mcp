@@ -23,6 +23,15 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ## Tasks
 
-<!-- Tasks populated from pr_info/steps/ by prepare_task_tracker -->
+### Step 1: Remove `_.custom_value` from the vulture whitelist
+
+See [step_1.md](./steps/step_1.md)
+
+- [ ] Implementation (tests + production code): delete the `custom_value` entry and its comment from `vulture_whitelist.py`
+- [ ] Quality checks — fix all issues (includes vulture with the CI arguments, required by the issue)
+- [ ] Commit message prepared
 
 ## Pull Request
+
+- [ ] PR review: review the full branch diff against the base branch
+- [ ] PR summary prepared
