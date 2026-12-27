@@ -5,7 +5,6 @@ from schema_cases.schema_case import Case, parameter_copies
 from tableau_local_mcp.tools import (
     calc_fields,
     field_organization,
-    field_properties,
     filters_datasource,
     formatting,
     groups_bins,
@@ -267,111 +266,6 @@ _FIELD_CASES = [
                 field_organization.tableau_organize_folders,
                 field_organization.OrganizeFoldersInput,
                 {"folder_name": "Main", "field_names": ["Region"]},
-            ),
-        ),
-    ),
-    Case(
-        "hide_field-hide",
-        field_properties.tableau_hide_field,
-        field_properties.HideFieldInput,
-        {"field_name": "Profit Ratio"},
-        xpath=f"{_SALES}/column[@name='[Calculation_1]'][@hidden='true']",
-    ),
-    Case(
-        "hide_field-unhide",
-        field_properties.tableau_hide_field,
-        field_properties.HideFieldInput,
-        {"field_name": "Profit Ratio", "hidden": False},
-        xpath=f"{_SALES}/column[@name='[Calculation_1]'][not(@hidden)]",
-        setup=(
-            (
-                field_properties.tableau_hide_field,
-                field_properties.HideFieldInput,
-                {"field_name": "Profit Ratio"},
-            ),
-        ),
-    ),
-    Case(
-        "set_field_description-dimension",
-        field_properties.tableau_set_field_description,
-        field_properties.SetFieldDescriptionInput,
-        {"field_name": "Region", "description": "Sales region"},
-        xpath=(
-            f"{_SALES}/column[@name='[Region]']/desc/formatted-text"
-            "/run[text()='Sales region']"
-        ),
-    ),
-    Case(
-        "set_field_description-calculated_field",
-        field_properties.tableau_set_field_description,
-        field_properties.SetFieldDescriptionInput,
-        {"field_name": "Profit Ratio", "description": "Share"},
-        xpath=f"{_SALES}/column[@name='[Calculation_1]'][calculation]/desc",
-    ),
-    Case(
-        "set_field_description-aliased_field",
-        field_properties.tableau_set_field_description,
-        field_properties.SetFieldDescriptionInput,
-        {"field_name": "Region", "description": "Sales region"},
-        xpath=f"{_SALES}/column[@name='[Region]'][aliases]/desc",
-        setup=(_REGION_ALIAS,),
-    ),
-    Case(
-        "set_default_aggregation-avg",
-        field_properties.tableau_set_default_aggregation,
-        field_properties.SetDefaultAggregationInput,
-        {"field_name": "Amount", "aggregation": "avg"},
-        xpath=f"{_SALES}/column[@name='[Amount]'][@aggregation='Avg']",
-    ),
-    Case(
-        "convert_field_role-to_dimension",
-        field_properties.tableau_convert_field_role,
-        field_properties.ConvertFieldRoleInput,
-        {"field_name": "Amount", "new_role": "dimension"},
-        xpath=f"{_SALES}/column[@name='[Amount]'][@role='dimension'][@type='ordinal']",
-    ),
-    Case(
-        "convert_field_role-date-to_dimension",
-        field_properties.tableau_convert_field_role,
-        field_properties.ConvertFieldRoleInput,
-        {"field_name": "Order Date", "new_role": "dimension"},
-        xpath=(
-            f"{_SALES}/column[@name='[Order Date]'][@role='dimension'][@type='ordinal']"
-        ),
-        # Order Date is a dimension in BASE_TWB; as a measure first, the call changes it
-        setup=(
-            (
-                field_properties.tableau_convert_field_role,
-                field_properties.ConvertFieldRoleInput,
-                {"field_name": "Order Date", "new_role": "measure"},
-            ),
-        ),
-    ),
-    Case(
-        "convert_field_role-to_measure",
-        field_properties.tableau_convert_field_role,
-        field_properties.ConvertFieldRoleInput,
-        {"field_name": "Region", "new_role": "measure"},
-        xpath=f"{_SALES}/column[@name='[Region]'][@role='measure']",
-    ),
-    Case(
-        "set_geo_role-state",
-        field_properties.tableau_set_geo_role,
-        field_properties.SetGeoRoleInput,
-        {"field_name": "Region", "geo_role": "State"},
-        xpath=f"{_SALES}/column[@name='[Region]'][@semantic-role='[State].[Name]']",
-    ),
-    Case(
-        "set_geo_role-none",
-        field_properties.tableau_set_geo_role,
-        field_properties.SetGeoRoleInput,
-        {"field_name": "Region", "geo_role": "none"},
-        xpath=f"{_SALES}/column[@name='[Region]'][not(@semantic-role)]",
-        setup=(
-            (
-                field_properties.tableau_set_geo_role,
-                field_properties.SetGeoRoleInput,
-                {"field_name": "Region", "geo_role": "State"},
             ),
         ),
     ),

@@ -1,4 +1,4 @@
-"""Tests for the tools that hide fields and set their description, aggregation and roles."""
+"""Tests for tableau_set_field_properties: a field's name and its properties."""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -51,53 +51,14 @@ _ONE_DS_WITH_SHEET_TWB = """<?xml version='1.0' encoding='utf-8'?>
 </workbook>
 """
 
-_TOOLS = [
-    pytest.param(fp.tableau_hide_field, fp.HideFieldInput, {"hidden": True}, id="hide"),
-    pytest.param(
-        fp.tableau_set_field_description,
-        fp.SetFieldDescriptionInput,
-        {"description": "d"},
-        id="description",
-    ),
-    pytest.param(
-        fp.tableau_set_default_aggregation,
-        fp.SetDefaultAggregationInput,
-        {"aggregation": "avg"},
-        id="aggregation",
-    ),
-    pytest.param(
-        fp.tableau_convert_field_role,
-        fp.ConvertFieldRoleInput,
-        {"new_role": "dimension"},
-        id="role",
-    ),
-    pytest.param(
-        fp.tableau_set_geo_role,
-        fp.SetGeoRoleInput,
-        {"geo_role": "country"},
-        id="geo_role",
-    ),
-    pytest.param(
-        fp.tableau_set_field_properties,
-        fp.SetFieldPropertiesInput,
-        {"hidden": True},
-        id="set_field_properties",
-    ),
-]
 
-
-@pytest.mark.parametrize(("tool", "model", "args"), _TOOLS)
 def test_several_datasources_without_name_is_an_error(
-    write_twb: Callable[[str], Path],
-    run_tool: Callable[..., str],
-    tool: Any,
-    model: Any,
-    args: dict[str, Any],
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     path = write_twb(_TWO_DS_TWB)
 
     with pytest.raises(ToolFailure) as caught:
-        run_tool(tool, model, filepath=str(path), field_name="Region", **args)
+        _set(run_tool, path, "Region", hidden=True)
 
     assert "First" in str(caught.value)
     assert "Second" in str(caught.value)
@@ -106,73 +67,20 @@ def test_several_datasources_without_name_is_an_error(
         assert etree.tostring(cached) == etree.tostring(etree.parse(str(path)))
 
 
-@pytest.mark.parametrize(("tool", "model", "args"), _TOOLS)
 def test_unknown_field_is_an_error(
-    write_twb: Callable[[str], Path],
-    run_tool: Callable[..., str],
-    tool: Any,
-    model: Any,
-    args: dict[str, Any],
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     path = write_twb(_ONE_DS_WITH_SHEET_TWB)
 
     with pytest.raises(ToolFailure, match="^Field 'Nope' not found.$"):
-        run_tool(tool, model, filepath=str(path), field_name="Nope", **args)
+        _set(run_tool, path, "Nope", hidden=True)
 
 
-@pytest.mark.parametrize(
-    ("tool", "model", "args", "message"),
-    [
-        pytest.param(
-            fp.tableau_set_default_aggregation,
-            fp.SetDefaultAggregationInput,
-            {"aggregation": "mode"},
-            "^Invalid aggregation. Use: sum, avg, ",
-            id="aggregation",
-        ),
-        pytest.param(
-            fp.tableau_convert_field_role,
-            fp.ConvertFieldRoleInput,
-            {"new_role": "attribute"},
-            "^new_role must be 'dimension' or 'measure'.$",
-            id="role",
-        ),
-        pytest.param(
-            fp.tableau_set_geo_role,
-            fp.SetGeoRoleInput,
-            {"geo_role": "Planet"},
-            "^Unknown geo role 'Planet'. Use: country, ",
-            id="geo_role",
-        ),
-    ],
-)
-def test_unknown_setting_is_an_error_and_changes_nothing(
-    write_twb: Callable[[str], Path],
-    run_tool: Callable[..., str],
-    tool: Any,
-    model: Any,
-    args: dict[str, Any],
-    message: str,
-) -> None:
-    path = write_twb(_ONE_DS_WITH_SHEET_TWB)
-    before = etree.tostring(_parse_workbook(str(path)))
-
-    with pytest.raises(ToolFailure, match=message):
-        run_tool(tool, model, filepath=str(path), field_name="Region", **args)
-
-    assert etree.tostring(state.context.workbooks[_check_path(str(path))]) == before
-
-
-def test_hide_field_sets_hidden_on_top_level_column(
+def test_hide_sets_hidden_on_top_level_column(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     path = write_twb(_ONE_DS_WITH_SHEET_TWB)
-    run_tool(
-        fp.tableau_hide_field,
-        fp.HideFieldInput,
-        filepath=str(path),
-        field_name="Region",
-    )
+    _set(run_tool, path, "Region", hidden=True)
 
     root = state.context.workbooks[_check_path(str(path))].getroot()
     top = root.find("./datasources/datasource/column")
@@ -402,7 +310,13 @@ def test_set_field_properties_needs_a_property(
 
 
 @pytest.mark.parametrize(
-    "args", [{"hiden": True}, {"aggregation": "mode"}, {"role": "attribute"}]
+    "args",
+    [
+        {"hiden": True},
+        {"aggregation": "mode"},
+        {"role": "attribute"},
+        {"geo_role": "Planet"},
+    ],
 )
 def test_set_field_properties_refuses_unknown_input_and_value(
     args: dict[str, Any],

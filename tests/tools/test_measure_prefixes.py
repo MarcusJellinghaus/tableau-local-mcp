@@ -19,8 +19,8 @@ from tableau_local_mcp.tools.annotations import (
 )
 from tableau_local_mcp.tools.encodings import AddEncodingInput, tableau_add_encoding
 from tableau_local_mcp.tools.field_properties import (
-    ConvertFieldRoleInput,
-    tableau_convert_field_role,
+    SetFieldPropertiesInput,
+    tableau_set_field_properties,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
     AddWorksheetFilterInput,
@@ -211,11 +211,11 @@ def test_create_worksheet_raw_text_measure_gets_count_distinct(
     run_tool: RunTool, path: Path
 ) -> None:
     run_tool(
-        tableau_convert_field_role,
-        ConvertFieldRoleInput,
+        tableau_set_field_properties,
+        SetFieldPropertiesInput,
         filepath=str(path),
         field_name="Code",
-        new_role="measure",
+        role="measure",
     )
     _create(run_tool, path, rows=["Code"])
     assert _sheet(path, "New").findtext("table/rows") == f"{_DS}[ctd:Code:qk]"

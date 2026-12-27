@@ -17,7 +17,7 @@ from mcp.types import CallToolResult, ListToolsResult, TextContent, Tool
 from tableau_local_mcp import app, server  # noqa: F401
 from tableau_local_mcp.tools import hyper
 
-EXPECTED_TOOL_COUNT = 81
+EXPECTED_TOOL_COUNT = 76
 
 
 def _call(name: str, args: dict[str, Any]) -> CallToolResult:
@@ -112,7 +112,7 @@ def test_parameters_named_title_and_description_stay() -> None:
         "tableau_set_axis",
     ):
         assert "title" in _input_properties(tools[name]), name
-    assert "description" in _input_properties(tools["tableau_set_field_description"])
+    assert "description" in _input_properties(tools["tableau_set_field_properties"])
 
 
 def test_listed_schemas_offer_no_null() -> None:
@@ -184,9 +184,7 @@ def test_save_description_names_changed_or_removed_file() -> None:
 # client with the SQL query tool enabled; names, annotations and output schemas don't count.
 # The limit started as the measured size plus 5%. An issue that adds text on purpose
 # raises it in the same PR.
-# 89,000 while tableau_set_field_properties sits next to the five tools it replaces;
-# back to 88,000 once they are removed.
-TOOL_LIST_LIMIT = 89_000
+TOOL_LIST_LIMIT = 88_000
 
 
 def _tool_list_size(tools: list[Tool]) -> int:

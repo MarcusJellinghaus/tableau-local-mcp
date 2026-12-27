@@ -274,15 +274,6 @@
         "ReadWorkbookInput.filepath": "Workbook path, relative to the project folder"
       }
     },
-    "tableau_convert_field_role": {
-      "description": "Convert a field between dimension and measure roles. Equivalent to dragging a field between Dimensions and Measures in Tableau.",
-      "parameters": {
-        "ConvertFieldRoleInput.datasource_name": "Datasource (auto if only one)",
-        "ConvertFieldRoleInput.field_name": "Field name to convert",
-        "ConvertFieldRoleInput.filepath": "Workbook path, relative to the project folder",
-        "ConvertFieldRoleInput.new_role": "New role: 'dimension' or 'measure'"
-      }
-    },
     "tableau_create_combo_chart": {
       "description": "Create a new dual-axis combo chart worksheet.\n\nBoth measures go on the rows shelf, folded into a dual axis (synchronized when\nsynchronize_axes is set); each measure gets its own pane with its mark type and\noptional #RRGGBB colour. The dimensions go on the columns shelf.",
       "parameters": {
@@ -385,15 +376,6 @@
         "FieldDependenciesInput.datasource_name": "Datasource of the field. If omitted, every datasource that has it.",
         "FieldDependenciesInput.field_name": "Field, parameter or set; caption or internal name.",
         "FieldDependenciesInput.filepath": "Workbook path, relative to the project folder"
-      }
-    },
-    "tableau_hide_field": {
-      "description": "Hide or unhide a field in the data pane. A field that a sheet uses directly can't be hidden, and a hidden field can't be put on a sheet.",
-      "parameters": {
-        "HideFieldInput.datasource_name": "Datasource name (auto if only one)",
-        "HideFieldInput.field_name": "Field name to hide/unhide",
-        "HideFieldInput.filepath": "Workbook path, relative to the project folder",
-        "HideFieldInput.hidden": "True to hide, False to unhide"
       }
     },
     "tableau_list_actions": {
@@ -746,24 +728,6 @@
         "SetDatasourceCaptionInput.new_caption": "New display name for the datasource"
       }
     },
-    "tableau_set_default_aggregation": {
-      "description": "Set the default aggregation for a measure field (sum, avg, min, max, count, countd, median, attr, none).",
-      "parameters": {
-        "SetDefaultAggregationInput.aggregation": "Default aggregation: 'sum', 'avg', 'min', 'max', 'count', 'countd', 'median', 'attr', 'none'",
-        "SetDefaultAggregationInput.datasource_name": "Datasource (auto if only one)",
-        "SetDefaultAggregationInput.field_name": "Field name",
-        "SetDefaultAggregationInput.filepath": "Workbook path, relative to the project folder"
-      }
-    },
-    "tableau_set_field_description": {
-      "description": "Set or update the description/comment on a field. Descriptions appear as tooltips in the data pane.",
-      "parameters": {
-        "SetFieldDescriptionInput.datasource_name": "Datasource (auto if only one)",
-        "SetFieldDescriptionInput.description": "Description text for the field",
-        "SetFieldDescriptionInput.field_name": "Field name to add description to",
-        "SetFieldDescriptionInput.filepath": "Workbook path, relative to the project folder"
-      }
-    },
     "tableau_set_field_properties": {
       "description": "Change a field's name, description, hidden state, default aggregation, role (dimension or measure) or geographic role. Only the given properties change; give at least one. Renaming changes only the name shown, so formulas and sheets keep working; highlight, filter and URL actions get the new name too. A field that a sheet uses directly can't be hidden.",
       "parameters": {
@@ -776,15 +740,6 @@
         "SetFieldPropertiesInput.hidden": "Hide in the data pane",
         "SetFieldPropertiesInput.new_name": "New name of the field",
         "SetFieldPropertiesInput.role": "Dimension or measure"
-      }
-    },
-    "tableau_set_geo_role": {
-      "description": "Set the geographic role of a field for map visualizations. Roles: Country, State, City, ZipCode, County, CBSA, AreaCode, Latitude, Longitude, or 'none' to remove.",
-      "parameters": {
-        "SetGeoRoleInput.datasource_name": "Datasource (auto if only one)",
-        "SetGeoRoleInput.field_name": "Field name to set geographic role on",
-        "SetGeoRoleInput.filepath": "Workbook path, relative to the project folder",
-        "SetGeoRoleInput.geo_role": "Geographic role: 'Country', 'State', 'City', 'ZipCode', 'County', 'CBSA', 'AreaCode', 'Latitude', 'Longitude', 'none'"
       }
     },
     "tableau_set_legend": {

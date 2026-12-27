@@ -115,8 +115,8 @@ CLIENT_CASES: list[tuple[str, str, dict[str, Any], str]] = [
     ),
     (
         "field_properties",
-        "tableau_hide_field",
-        {"field_name": "Nope"},
+        "tableau_set_field_properties",
+        {"field_name": "Nope", "hidden": True},
         "not found",
     ),
     (

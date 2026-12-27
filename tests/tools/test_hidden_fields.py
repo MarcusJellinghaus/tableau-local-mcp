@@ -2,7 +2,8 @@
 
 Tableau shows a broken sheet for a hidden field in use. Tools that only read a field
 (sets, groups, bins, formulas, datasource filters, action mappings) still take it. The
-other way round, tableau_hide_field refuses a field a sheet uses directly.
+other way round, tableau_set_field_properties refuses to hide a field a sheet uses
+directly.
 """
 
 from collections.abc import Callable
@@ -24,8 +25,8 @@ from tableau_local_mcp.tools.calc_fields import (
 )
 from tableau_local_mcp.tools.encodings import AddEncodingInput, tableau_add_encoding
 from tableau_local_mcp.tools.field_properties import (
-    HideFieldInput,
-    tableau_hide_field,
+    SetFieldPropertiesInput,
+    tableau_set_field_properties,
 )
 from tableau_local_mcp.tools.filters_datasource import (
     AddDatasourceFilterInput,
@@ -164,7 +165,7 @@ def _snapshot(path: Path) -> bytes:
 def _hidden(label: str) -> str:
     return (
         f"^'{label}' is hidden, and a sheet can't use a hidden field. "
-        r"Unhide it first with tableau_hide_field \(hidden=false\).$"
+        r"Unhide it first with tableau_set_field_properties \(hidden=false\).$"
     )
 
 
@@ -380,8 +381,8 @@ def _stays_visible(label: str, sheets: str) -> str:
 
 def _hide(run_tool: RunTool, path: Path, field: str, hidden: bool = True) -> str:
     return run_tool(
-        tableau_hide_field,
-        HideFieldInput,
+        tableau_set_field_properties,
+        SetFieldPropertiesInput,
         filepath=str(path),
         field_name=field,
         hidden=hidden,
@@ -555,7 +556,9 @@ def test_field_no_sheet_uses_directly_is_hidden(
 ) -> None:
     for tool, model, fields in setup:
         run_tool(tool, model, filepath=str(wide_path), **fields)
-    assert _hide(run_tool, wide_path, field) == f"Hid field '{field}'."
+    assert _hide(run_tool, wide_path, field) == (
+        f"Changed field '{field}': hidden no → yes."
+    )
     assert _is_hidden(wide_path, field)
 
 
@@ -571,12 +574,14 @@ def test_grouped_field_copied_into_a_sheet_is_hidden(
     assert deps is not None
     assert deps.find("column[@name='[Category]']") is not None
 
-    assert _hide(run_tool, wide_path, "Category") == "Hid field 'Category'."
+    assert _hide(run_tool, wide_path, "Category") == (
+        "Changed field 'Category': hidden no → yes."
+    )
     assert _is_hidden(wide_path, "Category")
 
 
 def test_unhiding_a_used_field_is_taken(run_tool: RunTool, wide_path: Path) -> None:
     assert _hide(run_tool, wide_path, "Region", hidden=False) == (
-        "Unhid field 'Region'."
+        "Changed field 'Region': hidden no (unchanged)."
     )
     assert not _is_hidden(wide_path, "Region")

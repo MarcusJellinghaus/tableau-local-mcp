@@ -1324,50 +1324,6 @@
       "type": "object"
     }
   },
-  "tableau_convert_field_role": {
-    "annotations": {
-      "destructiveHint": false,
-      "idempotentHint": true,
-      "openWorldHint": false,
-      "readOnlyHint": false
-    },
-    "inputSchema": {
-      "$defs": {
-        "ConvertFieldRoleInput": {
-          "properties": {
-            "datasource_name": {
-              "type": "string"
-            },
-            "field_name": {
-              "type": "string"
-            },
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "new_role": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "filepath",
-            "field_name",
-            "new_role"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/ConvertFieldRoleInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
   "tableau_create_combo_chart": {
     "annotations": {
       "destructiveHint": false,
@@ -1884,50 +1840,6 @@
       "properties": {
         "params": {
           "$ref": "#/$defs/FieldDependenciesInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
-  "tableau_hide_field": {
-    "annotations": {
-      "destructiveHint": false,
-      "idempotentHint": true,
-      "openWorldHint": false,
-      "readOnlyHint": false
-    },
-    "inputSchema": {
-      "$defs": {
-        "HideFieldInput": {
-          "properties": {
-            "datasource_name": {
-              "type": "string"
-            },
-            "field_name": {
-              "type": "string"
-            },
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "hidden": {
-              "default": true,
-              "type": "boolean"
-            }
-          },
-          "required": [
-            "filepath",
-            "field_name"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/HideFieldInput"
         }
       },
       "required": [
@@ -3703,94 +3615,6 @@
       "type": "object"
     }
   },
-  "tableau_set_default_aggregation": {
-    "annotations": {
-      "destructiveHint": false,
-      "idempotentHint": true,
-      "openWorldHint": false,
-      "readOnlyHint": false
-    },
-    "inputSchema": {
-      "$defs": {
-        "SetDefaultAggregationInput": {
-          "properties": {
-            "aggregation": {
-              "type": "string"
-            },
-            "datasource_name": {
-              "type": "string"
-            },
-            "field_name": {
-              "type": "string"
-            },
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            }
-          },
-          "required": [
-            "filepath",
-            "field_name",
-            "aggregation"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/SetDefaultAggregationInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
-  "tableau_set_field_description": {
-    "annotations": {
-      "destructiveHint": false,
-      "idempotentHint": true,
-      "openWorldHint": false,
-      "readOnlyHint": false
-    },
-    "inputSchema": {
-      "$defs": {
-        "SetFieldDescriptionInput": {
-          "properties": {
-            "datasource_name": {
-              "type": "string"
-            },
-            "description": {
-              "type": "string"
-            },
-            "field_name": {
-              "type": "string"
-            },
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            }
-          },
-          "required": [
-            "filepath",
-            "field_name",
-            "description"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/SetFieldDescriptionInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
   "tableau_set_field_properties": {
     "annotations": {
       "destructiveHint": false,
@@ -3869,50 +3693,6 @@
       "properties": {
         "params": {
           "$ref": "#/$defs/SetFieldPropertiesInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
-  "tableau_set_geo_role": {
-    "annotations": {
-      "destructiveHint": false,
-      "idempotentHint": true,
-      "openWorldHint": false,
-      "readOnlyHint": false
-    },
-    "inputSchema": {
-      "$defs": {
-        "SetGeoRoleInput": {
-          "properties": {
-            "datasource_name": {
-              "type": "string"
-            },
-            "field_name": {
-              "type": "string"
-            },
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "geo_role": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "filepath",
-            "field_name",
-            "geo_role"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/SetGeoRoleInput"
         }
       },
       "required": [

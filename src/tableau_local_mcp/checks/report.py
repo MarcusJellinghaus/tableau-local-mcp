@@ -19,7 +19,7 @@ HINTS: dict[str, str] = {
     "dashboard-size": "tableau_set_dashboard_size",
     "sort": "tableau_remove_sort",
     "datasource-filter": "tableau_remove_datasource_filter",
-    "hidden-field": "tableau_hide_field with hidden=false",
+    "hidden-field": "tableau_set_field_properties with hidden=false",
 }
 
 CLEAN = "No problems found. That doesn't prove that Tableau opens the file."

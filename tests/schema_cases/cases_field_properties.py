@@ -1,10 +1,16 @@
-"""Schema cases of tableau_set_field_properties: one per property, and a rename with an action."""
+"""Schema cases of tableau_set_field_properties: each property, and a rename with an action."""
 
 from schema_cases.schema_case import Case
 
-from tableau_local_mcp.tools import actions, field_properties
+from tableau_local_mcp.tools import actions, field_organization, field_properties
 
 _SALES = "//datasources/datasource[@name='federated.sales']"
+
+_REGION_ALIAS = (
+    field_organization.tableau_add_alias,
+    field_organization.AddAliasInput,
+    {"field_name": "Region", "aliases": {"East": "E"}},
+)
 
 _TOOL = (
     field_properties.tableau_set_field_properties,
@@ -52,10 +58,30 @@ CASES = [
         ),
     ),
     Case(
+        "set_field_properties-description_calculated_field",
+        *_TOOL,
+        {"field_name": "Profit Ratio", "description": "Share"},
+        xpath=f"{_SALES}/column[@name='[Calculation_1]'][calculation]/desc",
+    ),
+    Case(
+        "set_field_properties-description_aliased_field",
+        *_TOOL,
+        {"field_name": "Region", "description": "Sales region"},
+        xpath=f"{_SALES}/column[@name='[Region]'][aliases]/desc",
+        setup=(_REGION_ALIAS,),
+    ),
+    Case(
         "set_field_properties-hidden",
         *_TOOL,
         {"field_name": "Profit Ratio", "hidden": True},
         xpath=f"{_SALES}/column[@name='[Calculation_1]'][@hidden='true']",
+    ),
+    Case(
+        "set_field_properties-unhide",
+        *_TOOL,
+        {"field_name": "Profit Ratio", "hidden": False},
+        xpath=f"{_SALES}/column[@name='[Calculation_1]'][not(@hidden)]",
+        setup=((*_TOOL, {"field_name": "Profit Ratio", "hidden": True}),),
     ),
     Case(
         "set_field_properties-aggregation",
@@ -70,9 +96,32 @@ CASES = [
         xpath=f"{_SALES}/column[@name='[Amount]'][@role='dimension'][@type='ordinal']",
     ),
     Case(
+        "set_field_properties-role_date_to_dimension",
+        *_TOOL,
+        {"field_name": "Order Date", "role": "dimension"},
+        xpath=(
+            f"{_SALES}/column[@name='[Order Date]'][@role='dimension'][@type='ordinal']"
+        ),
+        # Order Date is a dimension in BASE_TWB; as a measure first, the call changes it
+        setup=((*_TOOL, {"field_name": "Order Date", "role": "measure"}),),
+    ),
+    Case(
+        "set_field_properties-role_to_measure",
+        *_TOOL,
+        {"field_name": "Region", "role": "measure"},
+        xpath=f"{_SALES}/column[@name='[Region]'][@role='measure']",
+    ),
+    Case(
         "set_field_properties-geo_role",
         *_TOOL,
         {"field_name": "Region", "geo_role": "state"},
         xpath=f"{_SALES}/column[@name='[Region]'][@semantic-role='[State].[Name]']",
+    ),
+    Case(
+        "set_field_properties-geo_role_none",
+        *_TOOL,
+        {"field_name": "Region", "geo_role": "none"},
+        xpath=f"{_SALES}/column[@name='[Region]'][not(@semantic-role)]",
+        setup=((*_TOOL, {"field_name": "Region", "geo_role": "state"}),),
     ),
 ]

@@ -366,11 +366,11 @@ def test_role_change_shows_in_references(
     """New references use the converted role; existing sheets keep their old copy (known limit)."""
     path = sample()
     run_tool(
-        field_properties.tableau_convert_field_role,
-        field_properties.ConvertFieldRoleInput,
+        field_properties.tableau_set_field_properties,
+        field_properties.SetFieldPropertiesInput,
         filepath=str(path),
         field_name="Amount",
-        new_role="dimension",
+        role="dimension",
     )
 
     _create(run_tool, path, "Dim", rows=["Amount"])
@@ -426,10 +426,11 @@ def test_list_fields_lists_each_field_once(
     assert set(before) == expected
 
     run_tool(
-        field_properties.tableau_hide_field,
-        field_properties.HideFieldInput,
+        field_properties.tableau_set_field_properties,
+        field_properties.SetFieldPropertiesInput,
         filepath=str(path),
         field_name="Order Date",
+        hidden=True,
     )
 
     after = _field_rows(run_tool, path)

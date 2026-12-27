@@ -37,10 +37,8 @@ from tableau_local_mcp.tools.field_organization import (
     tableau_organize_folders,
 )
 from tableau_local_mcp.tools.field_properties import (
-    HideFieldInput,
-    SetFieldDescriptionInput,
-    tableau_hide_field,
-    tableau_set_field_description,
+    SetFieldPropertiesInput,
+    tableau_set_field_properties,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
     AddWorksheetFilterInput,
@@ -240,22 +238,23 @@ def build_field_parts_sample(tmp_path: Path, run_tool: RunTool) -> Path:
     filepath = str(path)
     _ok(
         run_tool(
-            tableau_hide_field,
-            HideFieldInput,
+            tableau_set_field_properties,
+            SetFieldPropertiesInput,
             filepath=filepath,
             field_name="Order Date",
+            hidden=True,
         ),
-        "Hid field",
+        "Changed field 'Order Date': hidden",
     )
     _ok(
         run_tool(
-            tableau_set_field_description,
-            SetFieldDescriptionInput,
+            tableau_set_field_properties,
+            SetFieldPropertiesInput,
             filepath=filepath,
             field_name="Region",
             description="Sales region of the order",
         ),
-        "Set description",
+        "Changed field 'Region': description",
     )
     _ok(
         run_tool(
