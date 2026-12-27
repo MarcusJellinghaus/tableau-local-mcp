@@ -25,16 +25,18 @@
       }
     },
     "tableau_add_annotation": {
-      "description": "Add a text annotation of type 'area' to a worksheet.",
+      "description": "Add an area note to a worksheet, tied to Rows/Columns values via rows_position and cols_position.",
       "parameters": {
-        "AddAnnotationInput.annotation_type": "Type: only 'area' is supported",
+        "AddAnnotationInput.annotation_type": "Only 'area' is supported",
+        "AddAnnotationInput.cols_position": "Where the note sits on Columns, from left to right: one or two values of the text field there, or two numbers of its measure axis. Needed when Columns holds a field.",
         "AddAnnotationInput.filepath": "Workbook path, relative to the project folder",
         "AddAnnotationInput.font_color": "Font color hex",
         "AddAnnotationInput.font_size": "Font size (e.g., '10')",
+        "AddAnnotationInput.rows_position": "Where the note sits on Rows, from top to bottom: one or two values of the text field there, or two numbers of its measure axis (larger at the top). Needed when Rows holds a field.",
         "AddAnnotationInput.text": "Annotation text. Use <field> for dynamic refs.",
         "AddAnnotationInput.worksheet_name": "Name of the worksheet",
-        "AddAnnotationInput.x": "Text position in the annotation area, 0.0\u20131.0, default 0.5",
-        "AddAnnotationInput.y": "Text position in the annotation area, 0.0\u20131.0, default 0.5"
+        "AddAnnotationInput.x": "Text position inside the note's box, 0.0\u20131.0, default 0.5",
+        "AddAnnotationInput.y": "Text position inside the note's box, 0.0\u20131.0, default 0.5"
       }
     },
     "tableau_add_bin": {

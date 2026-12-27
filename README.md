@@ -112,7 +112,7 @@ This MCP Server provides an extensive set of 80 tools, plus `tableau_query_hyper
 - `tableau_set_axis`: Configure axis properties: title, range, gridlines, etc.
 - `tableau_add_reference_line`: Add reference lines to continuous axes.
 - `tableau_remove_reference_line`: Remove a reference line from a worksheet.
-- `tableau_add_annotation`: Add a text annotation to a worksheet.
+- `tableau_add_annotation`: Add a text note to a worksheet, placed at the Rows and Columns values you give.
 - `tableau_remove_annotation`: Remove annotations from a worksheet.
 - `tableau_set_tooltip`: Set or replace customized tooltip text on a worksheet.
 - `tableau_set_worksheet_title`: Set or hide a worksheet title with custom formatted text.

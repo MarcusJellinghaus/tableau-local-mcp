@@ -15,7 +15,12 @@ _REFLINE_AMOUNT: Call = (
 _ANNOTATION_PEAK: Call = (
     annotations.tableau_add_annotation,
     annotations.AddAnnotationInput,
-    {"worksheet_name": "Sheet 1", "text": "Peak"},
+    {
+        "worksheet_name": "Sheet 1",
+        "text": "Peak",
+        "rows_position": ["East"],
+        "cols_position": [100, 200],
+    },
 )
 
 _BOTH_TOTALS: Call = (
@@ -106,7 +111,10 @@ REPLY_CASES_FORMAT = [
     ReplyCase(
         "add_annotation-short",
         *_ANNOTATION_PEAK,
-        expect=("Added annotation on 'Sheet 1'.",),
+        expect=(
+            "Added annotation on 'Sheet 1'. "
+            "It shows only where those values are on the sheet.",
+        ),
         absent=("Peak", "area"),
     ),
     ReplyCase(

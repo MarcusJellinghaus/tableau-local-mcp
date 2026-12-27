@@ -331,7 +331,8 @@ _STORY = (
 def build_annotation_sample(tmp_path: Path, run_tool: RunTool) -> Path:
     """Build Sheet 1 with five annotations and a story point with one more.
 
-    Through tableau_add_annotation: area "Peak in March". Then, by XML edits in
+    Through tableau_add_annotation: area "Peak in March" on the Product
+    "Doohickey" (Sheet 1 has Product on Rows, Columns empty). Then, by XML edits in
     memory, after it: a point and a mark annotation with coordinates, an annotation
     of three runs ("Total <SUM(Amount)>", a line break, "so far"), one whose run has
     a hyperlink, and story "Story" whose story point holds the annotation
@@ -348,6 +349,7 @@ def build_annotation_sample(tmp_path: Path, run_tool: RunTool) -> Path:
             filepath=str(path),
             worksheet_name="Sheet 1",
             text="Peak in March",
+            rows_position=["Doohickey"],
         ),
         "Added annotation",
     )

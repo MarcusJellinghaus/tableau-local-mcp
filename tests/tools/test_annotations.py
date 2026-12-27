@@ -292,12 +292,124 @@ def test_line_goes_into_the_pane_of_its_axis(workbook: Path) -> None:
     assert pane.get("id") == "1"
 
 
+REGION = "[federated.sales].[none:Region:nk]"
+USER_NS = "http://www.tableausoftware.com/xml/user"
+
+
 def _annotate(path: Path, **kwargs: Any) -> str:
     params = AddAnnotationInput.model_validate(
-        {"filepath": str(path), "worksheet_name": "Sheet 1", "text": "Peak", **kwargs}
+        {
+            "filepath": str(path),
+            "worksheet_name": "Sheet 1",
+            "text": "Peak",
+            "rows_position": [200, 100],
+            "cols_position": ["East"],
+            **kwargs,
+        }
     )
     reply: str = asyncio.run(tableau_add_annotation(params))
     return reply
+
+
+def _region(tag: str, value: str, offset: int) -> str:
+    return (
+        f'<{tag} cell-offset="{offset}"><node-reference><fields><field>{REGION}'
+        f'</field></fields><multibucket><bucket>"{value}"</bucket></multibucket>'
+        f"</node-reference></{tag}>"
+    )
+
+
+def _amount(tag: str, value: str) -> str:
+    return (
+        f'<{tag} axis-value="{value}"><node-reference><axis>{AMOUNT}</axis>'
+        f"</node-reference></{tag}>"
+    )
+
+
+def _corner(tag: str, x: str, y: str) -> str:
+    return (
+        f'<{tag}><visual-coordinate class="axis">{x}{y}<page-reference/>'
+        f"</visual-coordinate></{tag}>"
+    )
+
+
+def _annotation(path: Path) -> etree._Element:
+    [anno] = _table(path).findall("annotations/annotation")
+    return anno
+
+
+@pytest.mark.parametrize(
+    ("cols_position", "right"),
+    [
+        pytest.param(["East"], "East", id="one-region"),
+        pytest.param(["East", "West"], "West", id="two-regions"),
+    ],
+)
+def test_annotation_corners_are_tied_to_the_shelves(
+    workbook: Path,
+    schema_errors: Callable[[Path], list[str]],
+    cols_position: list[str],
+    right: str,
+) -> None:
+    _annotate(workbook, cols_position=cols_position)
+    anno = _annotation(workbook)
+    assert dict(anno.items()) == {"class": "area", "id": "0"}
+    assert [child.tag for child in anno] == [
+        "formatted-text",
+        "top-left",
+        "bottom-right",
+        "text",
+    ]
+    corners = "".join(etree.tostring(c, encoding="unicode") for c in list(anno)[1:3])
+    # Serialising a sub-element repeats the namespaces the workbook root declares.
+    corners = corners.replace(f' xmlns:user="{USER_NS}"', "")
+    assert corners == _corner(
+        "top-left", _region("x-coord", "East", 0), _amount("y-coord", "200.0")
+    ) + _corner(
+        "bottom-right", _region("x-coord", right, 1), _amount("y-coord", "100.0")
+    )
+    text = anno.find("text")
+    assert text is not None
+    assert dict(text.items()) == {"x": "0.5", "y": "0.5"}
+    assert schema_errors(workbook) == []
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "shelf", "field"),
+    [
+        pytest.param({"cols_position": None}, "Columns", "Region", id="no-columns"),
+        pytest.param({"rows_position": None}, "Rows", "Amount", id="no-rows"),
+    ],
+)
+def test_annotation_without_a_position_is_refused(
+    workbook: Path, kwargs: dict[str, Any], shelf: str, field: str
+) -> None:
+    before = _dump(workbook)
+    with pytest.raises(ToolFailure) as caught:
+        _annotate(workbook, **kwargs)
+    assert str(caught.value).startswith(f"{shelf} has '{field}'")
+    assert _dump(workbook) == before
+
+
+def test_annotation_on_a_sheet_without_fields_needs_no_position(
+    sheet_workbook: Callable[..., Path],
+) -> None:
+    path = sheet_workbook([], [])
+    reply = _annotate(path, rows_position=None, cols_position=None)
+    assert reply == "Added annotation on 'Sheet 1'."
+    assert [child.tag for child in _annotation(path)] == [
+        "formatted-text",
+        "top-left",
+        "bottom-right",
+        "text",
+    ]
+
+
+def test_annotation_on_a_text_value_says_where_it_shows(workbook: Path) -> None:
+    assert _annotate(workbook) == (
+        "Added annotation on 'Sheet 1'. "
+        "It shows only where those values are on the sheet."
+    )
 
 
 def test_annotations_get_distinct_ids(workbook: Path) -> None:
