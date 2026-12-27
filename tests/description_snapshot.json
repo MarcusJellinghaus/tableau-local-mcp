@@ -61,7 +61,7 @@
       }
     },
     "tableau_add_dashboard_container": {
-      "description": "Add a horizontal or vertical layout container to a dashboard for organizing worksheet zones.",
+      "description": "Add a horizontal or vertical layout container to a dashboard.",
       "parameters": {
         "AddDashboardContainerInput.container_type": "Container type: 'horizontal' or 'vertical'",
         "AddDashboardContainerInput.dashboard_name": "Name of the dashboard",
@@ -74,12 +74,13 @@
       }
     },
     "tableau_add_dashboard_filter": {
-      "description": "Add a quick filter card to a dashboard, exposing a worksheet filter as an interactive control.",
+      "description": "Add a quick filter card or a parameter control to a dashboard.",
       "parameters": {
         "AddDashboardFilterInput.dashboard_name": "Name of the dashboard",
         "AddDashboardFilterInput.field_name": "Field to show as a quick filter, e.g. 'Region'",
         "AddDashboardFilterInput.filepath": "Workbook path, relative to the project folder",
         "AddDashboardFilterInput.h": "Height, 1-100000",
+        "AddDashboardFilterInput.parameter_name": "Or a parameter, alone",
         "AddDashboardFilterInput.parent_zone_id": "Id of a horz/vert container: the zone goes last, sized along it by w/h",
         "AddDashboardFilterInput.w": "Width, 1-100000",
         "AddDashboardFilterInput.worksheet_name": "Worksheet that contains the filter",

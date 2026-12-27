@@ -241,6 +241,22 @@ _OBJECT_CASES = [
         setup=(_NO_TITLE_ZONE, _REGION_FILTER),
     ),
     Case(
+        "add_dashboard_filter-parameter",
+        dashboard_objects.tableau_add_dashboard_filter,
+        dashboard_objects.AddDashboardFilterInput,
+        {
+            "dashboard_name": "Dash",
+            "parameter_name": "Threshold",
+            "parent_zone_id": "3",
+            "h": 10000,
+        },
+        xpath=(
+            f"{_DASH}//zone[@id='3']/zone[last()][@type-v2='paramctrl']"
+            "[@param='[Parameters].[Parameter 1]'][not(@name)]"
+        ),
+        setup=(_NO_TITLE_ZONE,),
+    ),
+    Case(
         "add_dashboard_container-horizontal",
         dashboard_objects.tableau_add_dashboard_container,
         dashboard_objects.AddDashboardContainerInput,

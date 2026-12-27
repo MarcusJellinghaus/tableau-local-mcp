@@ -400,6 +400,9 @@
               "default": 50000,
               "type": "integer"
             },
+            "parameter_name": {
+              "type": "string"
+            },
             "parent_zone_id": {
               "type": "string"
             },
@@ -421,9 +424,7 @@
           },
           "required": [
             "filepath",
-            "dashboard_name",
-            "worksheet_name",
-            "field_name"
+            "dashboard_name"
           ],
           "type": "object"
         }

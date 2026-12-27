@@ -108,6 +108,17 @@ REPLY_CASES_DASHBOARDS = [
         absent=("reaches over",),
     ),
     ReplyCase(
+        "add_dashboard_filter-parameter_on_top",
+        dashboard_objects.tableau_add_dashboard_filter,
+        dashboard_objects.AddDashboardFilterInput,
+        {"dashboard_name": "Dash", "parameter_name": "Threshold"},
+        expect=(
+            "Added parameter control zone 6 to 'Dash'."
+            " Zone 6 lies on top of the layout",
+        ),
+        absent=("saved",),
+    ),
+    ReplyCase(
         "add_dashboard_container-zone_id",
         dashboard_objects.tableau_add_dashboard_container,
         dashboard_objects.AddDashboardContainerInput,

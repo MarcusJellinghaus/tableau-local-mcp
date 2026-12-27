@@ -20,6 +20,7 @@ from tableau_local_mcp.dashboard_xml import (
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.replies import _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
+from tableau_local_mcp.xml_helpers import _parameter_column
 
 
 class AddDashboardObjectInput(BaseModel):
@@ -173,10 +174,15 @@ class AddDashboardFilterInput(BaseModel):
 
     filepath: WorkbookPath
     dashboard_name: str = Field(..., description="Name of the dashboard")
-    worksheet_name: str = Field(..., description="Worksheet that contains the filter")
-    field_name: str = Field(
-        ...,
+    worksheet_name: str | None = Field(
+        default=None, description="Worksheet that contains the filter"
+    )
+    field_name: str | None = Field(
+        default=None,
         description="Field to show as a quick filter, e.g. 'Region'",
+    )
+    parameter_name: str | None = Field(
+        default=None, description="Or a parameter, alone"
     )
     x: int = Field(default=0, description="X position, 0-100000")
     y: int = Field(default=0, description="Y position, 0-100000")
@@ -190,22 +196,26 @@ class AddDashboardFilterInput(BaseModel):
 
 @mcp.tool(
     name="tableau_add_dashboard_filter",
-    description="Add a quick filter card to a dashboard, exposing a worksheet filter as an interactive control.",
+    description="Add a quick filter card or a parameter control to a dashboard.",
     annotations=tool_labels(read_only=False, destructive=False, idempotent=False),
 )
 async def tableau_add_dashboard_filter(params: AddDashboardFilterInput) -> str:
-    """Add a quick filter zone for a worksheet field to a dashboard.
+    """Add a quick filter zone, or a parameter control zone, to a dashboard.
 
-    With ``parent_zone_id`` the zone goes to the end of that container, placed and
-    sized by ``_place_zone``.
+    ``worksheet_name`` with ``field_name`` adds the filter card of that worksheet
+    filter; ``parameter_name`` alone adds a ``paramctrl`` zone for the parameter.
+    The same control may be added more than once. With ``parent_zone_id`` the zone
+    goes to the end of that container, placed and sized by ``_place_zone``.
 
     Returns:
         One line with the new zone's id, plus the notes of ``_place_zone``.
 
     Raises:
-        ToolFailure: If the dashboard or worksheet is not found, or ``_place_zone``
-            refuses the parent or finds no room in it; the message says why.
+        ToolFailure: If not exactly one of the two forms is given, the dashboard,
+            worksheet or parameter is not found, or ``_place_zone`` refuses the
+            parent or finds no room in it; the message says why.
     """
+    sheet, field, name = params.worksheet_name, params.field_name, params.parameter_name
     tree = _parse_workbook_for_edit(params.filepath)
     root = tree.getroot()
 
@@ -213,21 +223,29 @@ async def tableau_add_dashboard_filter(params: AddDashboardFilterInput) -> str:
     if db is None:
         raise ToolFailure(f"Dashboard '{params.dashboard_name}' not found.")
 
-    ws = None
-    for w in root.findall(".//worksheet"):
-        if w.get("name") == params.worksheet_name:
-            ws = w
-            break
-    if ws is None:
-        raise ToolFailure(f"Worksheet '{params.worksheet_name}' not found.")
-
-    param = _quick_filter_param(root, ws, params.field_name)
+    if name is not None and sheet is None and field is None:
+        _, column = _parameter_column(root, name)
+        attrs = {"type-v2": "paramctrl", "param": f"[Parameters].{column.get('name')}"}
+        label = "parameter control"
+    elif name is None and sheet is not None and field is not None:
+        ws = next(
+            (w for w in root.findall(".//worksheet") if w.get("name") == sheet), None
+        )
+        if ws is None:
+            raise ToolFailure(f"Worksheet '{sheet}' not found.")
+        param = _quick_filter_param(root, ws, field)
+        attrs = {"name": sheet, "type-v2": "filter", "param": param}
+        label = "filter"
+    else:
+        raise ToolFailure(
+            "Give parameter_name alone, or worksheet_name with field_name."
+        )
     _check_zone(params.x, params.y, params.w, params.h)
 
     zone, notes = _place_zone(
         root,
         db,
-        {"name": params.worksheet_name, "type-v2": "filter", "param": param},
+        attrs,
         (params.x, params.y, params.w, params.h),
         params.parent_zone_id,
         params.model_fields_set & {"x", "y", "w", "h"},
@@ -236,7 +254,7 @@ async def tableau_add_dashboard_filter(params: AddDashboardFilterInput) -> str:
 
     _store_workbook(params.filepath, tree)
     return _reply(
-        f"Added filter zone {new_id} to '{db.get('name', params.dashboard_name)}'.",
+        f"Added {label} zone {new_id} to '{db.get('name', params.dashboard_name)}'.",
         *notes,
     )
 
@@ -263,7 +281,7 @@ class AddDashboardContainerInput(BaseModel):
 
 @mcp.tool(
     name="tableau_add_dashboard_container",
-    description="Add a horizontal or vertical layout container to a dashboard for organizing worksheet zones.",
+    description="Add a horizontal or vertical layout container to a dashboard.",
     annotations=tool_labels(read_only=False, destructive=False, idempotent=False),
 )
 async def tableau_add_dashboard_container(params: AddDashboardContainerInput) -> str:

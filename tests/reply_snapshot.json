@@ -21,6 +21,8 @@
   "add_dashboard_container-vertical": "Added container zone 6 to 'Dash'. Zone 6 lies on top of the layout and may cover other zones.",
   "add_dashboard_container-zone_id": "Added container zone 6 to 'Dash'. Zone 6 lies on top of the layout and may cover other zones.",
   "add_dashboard_filter-in_container": "Added filter zone 6 to 'Dash'. Fit on this dashboard: 'Sheet 1' Fit Height.",
+  "add_dashboard_filter-parameter": "Added parameter control zone 6 to 'Dash'. Fit on this dashboard: 'Sheet 1' Fit Height.",
+  "add_dashboard_filter-parameter_on_top": "Added parameter control zone 6 to 'Dash'. Zone 6 lies on top of the layout and may cover other zones.",
   "add_dashboard_filter-region": "Added filter zone 6 to 'Dash'. Zone 6 lies on top of the layout and may cover other zones.",
   "add_dashboard_object-blank_with_background": "Added blank zone 6 to 'Dash'. Zone 6 lies on top of the layout and may cover other zones.",
   "add_dashboard_object-edge_note": "Added blank zone 6 to 'Dash'. Zone 6 reaches over the right edge (x + w = 110000 > 100000). Zone 6 lies on top of the layout and may cover other zones.",
