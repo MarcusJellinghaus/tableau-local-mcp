@@ -12,12 +12,17 @@ template, version); every step follows them.
 
 ## Architectural / design changes
 
-- **One new tool module, no new core module.** Everything the tool needs and no other tool uses
-  lives in `src/tableau_local_mcp/tools/workbook_create.py`, as the architecture asks of tool
-  modules: CSV reading, type detection, the template, the tree building, the package bytes and
-  the tool itself. No `.importlinter` change (`tools.*` already covers it).
+- **One new core module, one new tool module.** CSV reading, type detection, the template, the
+  tree building and the package bytes live in the core module
+  `src/tableau_local_mcp/csv_workbook.py`; the tool module
+  `src/tableau_local_mcp/tools/workbook_create.py` holds the input model, the tool, the file
+  write and the reply, and imports the helpers. The split keeps every step green: a module under
+  `tools/` needs a registered tool and a `CLIENT_CASES` row (`tests/test_tool_failures.py`), so
+  the tool module appears only in step 4, while steps 2 and 3 build and test the helpers.
+  `.importlinter` (exhaustive layers) gets `csv_workbook` in the layer of `workbook_io` and
+  `field_columns`, above `twb_writer` and `formula_text`, which it imports.
 - **Template as a Python string.** `*.twb` is gitignored and workbooks must not be committed, so
-  the template is the constant `_TEMPLATE` in the tool module, not a `.twb` file. It is the
+  the template is the constant `_TEMPLATE` in `csv_workbook.py`, not a `.twb` file. It is the
   structure of `demo.twb` (sample `tests/sample_workbooks/basic/demo.twbx`) without the extract,
   its `<properties context='extract'>` and the thumbnails, with no per-column parts. The columns,
   metadata records and ids are added with lxml, so names are escaped by the XML library, not by
@@ -41,11 +46,14 @@ template, version); every step follows them.
 
 Created:
 
-- `src/tableau_local_mcp/tools/workbook_create.py`: the tool and its helpers
-- `tests/tools/test_workbook_create.py`: CSV reading, types, tree, package, tool
+- `src/tableau_local_mcp/csv_workbook.py`: CSV reading, types, template, tree, package bytes
+- `src/tableau_local_mcp/tools/workbook_create.py`: the input model, the tool, write and reply
+- `tests/test_csv_workbook.py`: CSV reading, types, tree, package
+- `tests/tools/test_workbook_create.py`: the tool
 
 Modified:
 
+- `.importlinter`: `csv_workbook` in the layers contract
 - `src/tableau_local_mcp/workbook_io.py`: `_check_path` wording for `.csv`
 - `src/tableau_local_mcp/server.py`: import `workbook_create`
 - `src/tableau_local_mcp/app.py`: one clause in `INSTRUCTIONS`
@@ -54,15 +62,18 @@ Modified:
 - `tests/test_project_dir.py`: `EXTRA_ARGS` and the type message of the new tool
 - `tests/test_mcp_client.py`: `EXPECTED_TOOL_COUNT`, `TOOL_LIST_LIMIT` if needed
 - `tests/test_server.py`: `EXPECTED_TOOL_COUNT`
+- `tests/test_tool_failures.py`: `CLIENT_CASES` row for `workbook_create`
+- `tests/test_instructions.py`: `tableau_create_workbook` in the instructions check
 - `tests/tool_snapshot.json`, `tests/description_snapshot.json`: regenerated
 - `README.md`: tool list and counts
-- `docs/architecture/architecture.md`: tool count, the write rule, data flow, schema-case note
+- `docs/architecture/architecture.md`: tool count, the write rule, data flow, schema-case note,
+  the core module `csv_workbook.py` and its imports
 - `tests/LLM_TEST_PLAN.md`: LIMIT-05 and the coverage table
 
 ## Steps
 
 1. `_check_path` wording for data files
-2. CSV reading and type detection (helpers in the new tool module)
-3. Template, tree building and package bytes
+2. CSV reading and type detection (core module `csv_workbook.py`)
+3. Template, tree building and package bytes (`csv_workbook.py`)
 4. The tool `tableau_create_workbook`: write, reply, registration, guard tests, snapshots
 5. Documentation

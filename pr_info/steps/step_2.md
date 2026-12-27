@@ -3,15 +3,19 @@
 ## LLM prompt
 
 Read `pr_info/steps/summary.md`, issue #144 (decisions 3, 4, 8, 9, 10, 12) and this file.
-Implement step 2 only, test first: create `src/tableau_local_mcp/tools/workbook_create.py` with
-the CSV helpers below; no tool yet, and don't register the module in `server.py`. Run the
-project's checks, then make one commit.
+Implement step 2 only, test first: create the core module `src/tableau_local_mcp/csv_workbook.py`
+with the CSV helpers below. No tool module yet: a module under `tools/` needs a registered tool
+and a `CLIENT_CASES` row (`tests/test_tool_failures.py`), which step 4 adds. Run the project's
+checks, then make one commit.
 
 ## WHERE
 
-- `src/tableau_local_mcp/tools/workbook_create.py` (new; module docstring: "MCP tool that
-  creates a new workbook from a CSV file.")
-- `tests/tools/test_workbook_create.py` (new)
+- `src/tableau_local_mcp/csv_workbook.py` (new core module; module docstring: "Read a CSV file
+  and build a new workbook package from it.")
+- `.importlinter`: add `csv_workbook` to the layer
+  `workbook_io | dashboard_xml | … | field_columns | formula_fields` (the contract is
+  exhaustive; the module imports `twb_writer` and `formula_text`, both lower layers)
+- `tests/test_csv_workbook.py` (new)
 
 ## WHAT
 
@@ -69,7 +73,7 @@ _column_types, per column i:
 
 ## TESTS
 
-`tests/tools/test_workbook_create.py` (`_read_csv` gets the CSV content as bytes, no files):
+`tests/test_csv_workbook.py` (`_read_csv` gets the CSV content as bytes, no files):
 
 - separators: comma, semicolon, tab, pipe; a quoted header `"a,b";c` splits by `;`; a tie and a
   single column give the comma

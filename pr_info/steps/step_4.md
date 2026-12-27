@@ -3,19 +3,22 @@
 ## LLM prompt
 
 Read `pr_info/steps/summary.md`, issue #144 (Expected, Constraints, Tests) and this file.
-Implement step 4 only, test first: add the input model and the tool to
-`src/tableau_local_mcp/tools/workbook_create.py`, register the module, add the clause to the
+Implement step 4 only, test first: create the tool module
+`src/tableau_local_mcp/tools/workbook_create.py` with the input model and the tool, using the
+helpers of `csv_workbook.py` (steps 2 and 3); register the module, add the clause to the
 server instructions, and update the guard tests and both tool snapshots. Run the project's
 checks, then make one commit.
 
 ## WHERE
 
-- `src/tableau_local_mcp/tools/workbook_create.py`
+- `src/tableau_local_mcp/tools/workbook_create.py` (new; module docstring: "MCP tool that
+  creates a new workbook from a CSV file."; imports `_read_csv`, `_column_types`,
+  `_package_name`, `_build_workbook`, `_package_bytes` from `tableau_local_mcp.csv_workbook`)
 - `src/tableau_local_mcp/server.py`: add `workbook_create` to the `tools` import list
 - `src/tableau_local_mcp/app.py`: `INSTRUCTIONS`
-- `tests/tools/test_workbook_create.py`
+- `tests/tools/test_workbook_create.py` (new)
 - `tests/test_tool_labels.py`, `tests/test_project_dir.py`, `tests/test_mcp_client.py`,
-  `tests/test_server.py`
+  `tests/test_server.py`, `tests/test_tool_failures.py`, `tests/test_instructions.py`
 - `tests/tool_snapshot.json`, `tests/description_snapshot.json` (regenerate with
   `env_vars={"UPDATE_TOOL_SNAPSHOT": "1"}`, review the diff, rerun without it)
 
@@ -114,6 +117,12 @@ Guard tests:
   measured size plus 5%
 - `tests/test_server.py`: `EXPECTED_TOOL_COUNT = 82`; both count checks use it, the one
   without the query tool (82) and the one with it (`EXPECTED_TOOL_COUNT + 1`, 83)
-- `tests/test_instructions.py` passes unchanged
+- `tests/test_tool_failures.py`: a `CLIENT_CASES` row for the new module,
+  `("workbook_create", "tableau_create_workbook", {"filepath": "new.twbx", "csv_path":
+  "missing.csv"}, "File not found")`; its `filepath` overrides the fixture's `.twb`, so
+  `test_every_tool_module_has_a_client_case` and `test_failure_reaches_client_as_error` pass
+- `tests/test_instructions.py`: add `tableau_create_workbook` to the tool names that
+  `test_instructions_are_sent` asserts, so the new `INSTRUCTIONS` clause is tested;
+  `test_no_description_mentions_saving` passes unchanged
 
 Slow or integration tests: none.

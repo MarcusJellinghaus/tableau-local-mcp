@@ -4,8 +4,8 @@
 
 Read `pr_info/steps/summary.md`, issue #144 (decisions 5, 6, 7, 11, 12) and this file.
 Implement step 3 only, test first: add the template and the functions that build the workbook
-tree and the package bytes to `src/tableau_local_mcp/tools/workbook_create.py`. Still no tool and
-no registration. Run the project's checks, then make one commit.
+tree and the package bytes to the core module `src/tableau_local_mcp/csv_workbook.py`. Still no
+tool module. Run the project's checks, then make one commit.
 
 To see the template's source, read `demo.twb` from `tests/sample_workbooks/basic/demo.twbx`
 with a scratch probe (`.scratch/test_probe_144_template.py` that unzips it and fails with the
@@ -13,8 +13,8 @@ text; delete it afterwards). Copy the structure into `src/`; nothing in `src/` r
 
 ## WHERE
 
-- `src/tableau_local_mcp/tools/workbook_create.py`
-- `tests/tools/test_workbook_create.py`
+- `src/tableau_local_mcp/csv_workbook.py`
+- `tests/test_csv_workbook.py`
 
 ## WHAT
 
@@ -87,7 +87,7 @@ the form of the sample's ids.
 
 ## TESTS
 
-`tests/tools/test_workbook_create.py`, each test writes the package to `tmp_path` and uses
+`tests/test_csv_workbook.py`, each test writes the package to `tmp_path` and uses
 `from workbook_check import check_workbook`:
 
 - a built package with `Order Date` (date), `Region` (string), `Amount` (real):

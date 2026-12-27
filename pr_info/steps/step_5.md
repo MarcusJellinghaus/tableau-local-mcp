@@ -26,6 +26,9 @@ only: update README, the architecture document and the LLM test plan for
 `docs/architecture/architecture.md`:
 
 - "The server has 81 tools" → 82
+- the list of core modules: `csv_workbook.py`: read a CSV file (separator, encoding, header,
+  column types) and build the tree and package bytes of a new workbook from it; the import
+  rules: `csv_workbook` → `twb_writer`, `formula_text`
 - Data flow: after "Nothing is written to disk." add that `tableau_create_workbook` is the
   exception: it builds the package in memory and writes it with `open(…, "xb")`, so an existing
   file is never replaced, and deletes a partial file after an error; the cache is not touched
