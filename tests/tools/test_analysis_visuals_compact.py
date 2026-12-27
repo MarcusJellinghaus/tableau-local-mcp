@@ -158,7 +158,7 @@ def test_worksheet_name_gives_short_form_and_reference_line_id(
         worksheet_name="Sheet 1",
         axis_field="Amount",
     )
-    assert added.startswith("✅"), added
+    assert added.startswith("Added refline"), added
 
     lines = _analyze(run_tool, path, worksheet_name="Sheet 1").splitlines()
 
@@ -195,7 +195,7 @@ def test_rows_value_works_in_reorder_shelves(
         cols=[_value(before, "rows")],
     )
 
-    assert moved.startswith("✅"), moved
+    assert moved.startswith("Reordered shelves"), moved
     after = _analyze(run_tool, path, worksheet_name="Sheet 1")
     assert _value(after, "rows") == _value(before, "columns"), after
     assert _value(after, "columns") == _value(before, "rows"), after
@@ -223,7 +223,7 @@ def test_long_forms_work_in_reorder_shelves(
             worksheet_name=sheet,
             cols=[field],
         )
-        assert moved.startswith("✅"), moved
+        assert moved.startswith("Reordered shelves"), moved
         after = _analyze(run_tool, path, worksheet_name=sheet)
         assert _value(after, "columns") == field, after
 
@@ -254,7 +254,7 @@ def test_reference_line_id_removes_the_line(
         refline_id=second,
     )
 
-    assert removed.startswith("✅"), removed
+    assert removed.startswith("Removed 1 reference line"), removed
     after = _value(
         _analyze(run_tool, path, worksheet_name="Sheet 1"), "reference lines"
     )

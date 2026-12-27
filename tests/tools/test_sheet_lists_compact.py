@@ -280,7 +280,7 @@ def test_the_shown_name_removes_the_action(
         tableau_remove_action, RemoveActionInput, filepath=str(path), action_name=name
     )
 
-    assert removed.startswith(f"Successfully removed action '{name}'"), removed
+    assert removed.startswith(f"Removed action '{name}'"), removed
     reply = _actions(run_tool, path)
     assert reply.splitlines()[0] == "3 actions", reply
     assert name not in reply

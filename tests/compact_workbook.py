@@ -148,7 +148,7 @@ def build_compact_workbook(
             }
         )
         reply = asyncio.run(tableau_add_encoding(colour))
-        assert reply.startswith("✅"), reply
+        assert reply.startswith("Added color"), reply
     _add_filters(path, sheets)
     return path
 
@@ -175,4 +175,4 @@ def _add_filters(path: Path, sheets: int) -> None:
             {"filepath": str(path), **fields}
         )
         reply = asyncio.run(tableau_add_worksheet_filter(params))
-        assert reply.startswith("✅"), reply
+        assert reply.startswith("Added filter"), reply

@@ -101,7 +101,7 @@ def test_shown_caption_is_accepted_by_remove_set(tmp_path: Path, run_tool: Run) 
         set_name=caption,
     )
 
-    assert removed.startswith("Successfully removed set 'Top Regions'"), removed
+    assert removed.startswith("Removed set 'Top Regions'"), removed
     assert _list(run_tool, path).splitlines()[0] == "Sales: 1 sets"
 
 
