@@ -98,3 +98,17 @@ tasks
 applied
 applied
 applied
+
+## Round 5 — 2026-12-27
+
+**Findings**:
+
+`pr_info/steps/step_6.md:36` — medium — Step 6's prompt promises a story section in the command ("dashboards and stories"), but HOW only describes dashboards, and no TESTS item checks how a story (its story points and their sheets) is written. The command could leave stories out and every planned test would still pass, against D5 ("layout") and D11 (sorted by name).
+
+**Decisions**:
+
+dismiss
+
+**Changes**:
+
+dismiss
