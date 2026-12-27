@@ -77,7 +77,7 @@ issue's "Sizes of a new child" table, and assert `layout-strategy-id`, `is-fixed
 | one child fixed 200, one free chart | text in a column | new without fixed size, chart free |
 | all fixed, 300 px left | blank | new 300 |
 | all fixed, full | blank | `ToolFailure` (fixed size) / note (automatic) |
-| all fixed, full | text in a column, `refuse=False` | added, a note, no failure |
+| full column: one child fixed 900, one free chart (fixed-size dashboard) | text in a column | `refuse=True`: `ToolFailure` from `_plan`; `refuse=False`: added, a note, no failure |
 | empty | blank | even |
 | empty | text in a column | no fixed size, not even |
 | even with a title, one chart (column) | blank | new 450 |

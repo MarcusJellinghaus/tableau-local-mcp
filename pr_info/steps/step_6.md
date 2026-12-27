@@ -92,7 +92,9 @@ Returns `(zone, notes)`; the notes are short sentences for `_reply`. Suggested w
   - `Container <id> is hidden.`
   - `Container <id> is no longer even: its children are fixed at their share and the last
     chart fills the rest.` Only when `share is None`, the container was even before
-    (`distribute-evenly`, or no visible fixed child) and is not even after.
+    (`distribute-evenly`, or no visible fixed child), had a free child holding a sheet
+    before the add, and is not even after. An empty container or a column of only texts
+    and filters gets no such note.
   - `Zone <id> gets 1 px: the container is full, so it is practically invisible.` When the
     new zone ends with `fixed-size='1'`.
   - The planner's own notes and the fit notes as `_set_child_size` returns them.
@@ -119,7 +121,14 @@ asserts the place in the file (parent, last child) and the form (`is-fixed`, `fi
 - Decision 4:
   - Full container: refused on a fixed-size dashboard, noted on an automatic one (with the
     1 px note).
-  - A text without a size in a full column is added with a note.
+  - A text without a size in a full column is added with a note, on a fixed-size
+    dashboard. Setup: a column with one child fixed at 900 px and a free chart, so the
+    add is refused if `refuse` is not wired. An all-fixed full column is never refused,
+    so it can't be the setup.
+- "No longer even" note:
+  - A text without a size added to an empty column: the container ends up uneven, and
+    the reply has no "no longer even" note.
+  - A blank added to a column of only texts: the same, no note.
 - An object added to a column holding a chart gives the fit note.
 - `tests/test_tool_snapshot.py`: regenerate `tests/tool_snapshot.json`
   (`UPDATE_TOOL_SNAPSHOT=1`) for the new input, review the diff, and rerun. No-parent
