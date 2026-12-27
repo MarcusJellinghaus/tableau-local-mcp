@@ -309,14 +309,14 @@ def _own_datasource(
     return _sheet_datasource(root, sheet) if sheet is not None else None
 
 
-def _kept(elem: etree._Element, target: etree._Element) -> bool:
-    """Tell whether the clean-up leaves an element alone.
+def _kept(entry: etree._Element, removed: etree._Element) -> bool:
+    """Tell whether the clean-up leaves ``entry`` alone while ``removed`` goes.
 
     Returns:
         True inside a story point's values and inside the removed element itself.
     """
-    return elem is target or any(
-        a is target or a.tag in _DELTAS for a in elem.iterancestors()
+    return entry is removed or any(
+        a is removed or a.tag in _DELTAS for a in entry.iterancestors()
     )
 
 
