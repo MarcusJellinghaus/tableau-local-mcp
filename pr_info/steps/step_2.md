@@ -19,6 +19,7 @@ checks passing and one commit.
   `tests/tool_snapshot.json`, `tests/description_snapshot.json`
 - `docs/architecture/architecture.md`: `filter_xml.py` entry (the two helpers),
   `worksheet_xml.py` entry (`_refuse_old_sorts`)
+- `README.md`: the line on `measure_filter` of `tableau_create_worksheet`
 
 ## WHAT
 
@@ -36,6 +37,8 @@ def _measure_sort(column: str, refs: list[str]) -> etree._Element:
   `ToolFailure`.
 - `CreateWorksheetInput.measure_filter` description: add that the list is the order of the
   columns and that it takes measures only; keep it short (net about +60 characters).
+- `README.md`: update the line(s) on `measure_filter` in `tableau_create_worksheet`: the
+  columns keep the given order, and dimensions are refused.
 
 ## HOW
 

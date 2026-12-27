@@ -34,21 +34,28 @@ with all project checks passing and one commit.
 
   ```python
   def _set_measures(
-      root: etree._Element, ws: etree._Element, view: etree._Element,
-      ds: etree._Element, fields: list[str],
+      root: etree._Element, ws: etree._Element, view: etree._Element, fields: list[str],
   ) -> list[str]:
-      """Replace the measures of the sheet's Measure Names filter and their order; return the reply notes."""
+      """Replace the measures of the sheet's Measure Names filter and their order; return the reply notes.
+
+      The fields are looked up in the datasource the filter's column names.
+      """
   ```
 
 ## HOW
 
 In `tableau_modify_worksheet`, as a new numbered block before the hide/show block:
 `if params.measure_filter is not None:` → `[]` is refused
-("measure_filter needs at least one measure."); else `ds, _ = _find_ws_datasource(root, ws,
-params.datasource_name)`, `view = table.find("view")`, `notes += _set_measures(...)`,
-`changed = True`. The empty-list check and the "no filter" check run before any other block
-changes the tree; the tree is a copy that is stored only on success, so a later refusal
-changes nothing either.
+("measure_filter needs at least one measure."); else `view = table.find("view")`,
+`notes += _set_measures(...)`, `changed = True`. Any refusal leaves the workbook unchanged
+because the tree is a copy that is stored only on success (`_parse_workbook_for_edit` /
+`_store_workbook`), whatever blocks ran before.
+
+The datasource of the measures is the one named in the Measure Names filter's column
+(`[ds].[:Measure Names]`), not `_find_ws_datasource(root, ws, params.datasource_name)`:
+`_set_measures` finds the filter first, then looks up the top-level `<datasource>` whose
+`name` is the column's first bracketed part, so the members always come from the filter's
+datasource.
 
 Imports: `_measure_groupfilter`, `_measure_sort` (`filter_xml`); `_refuse_old_sorts`
 (`worksheet_xml`); `_same_field`, `_add_dependencies` (`field_lookup`); `_SORT_TAGS`,
@@ -60,7 +67,8 @@ Imports: `_measure_groupfilter`, `_measure_sort` (`filter_xml`); `_refuse_old_so
 ```
 filt = first view filter whose column ends with "[:Measure Names]"
 if filt is None: refuse "'<sheet>' has no Measure Names filter. Build the table with tableau_create_worksheet and measure_filter."
-infos = resolve each field (_resolve_sheet_field); unknown → "Field '<f>' not found in datasource."; ci_type != quantitative → dimension refusal (as in step 2); drop duplicate refs
+ds = the top-level <datasource> whose name is the first bracketed part of filt's column
+infos = resolve each field in ds (_resolve_sheet_field); unknown → "Field '<f>' not found in datasource."; ci_type != quantitative → dimension refusal (as in step 2); drop duplicate refs
 old = member refs of filt (groupfilter function='member', quotes stripped) ; plain = filt's first groupfilter has function 'union' or 'member'
 if not SortTagCleanup: _refuse_old_sorts(root, ws, filt column); _add_manifest_entry(root, "SortTagCleanup")
 replace filt's children by _measure_groupfilter(level of Measure Names, refs); remove view sorts in _SORT_TAGS whose column is the same field (_same_field); _insert_after_last(view, _measure_sort(column, refs), _VIEW_PRECEDING)
@@ -95,6 +103,10 @@ with `measure_filter`):
 - refused, workbook unchanged: `[]`, a dimension, an unknown field, a sheet without a Measure
   Names filter (message names `tableau_create_worksheet` and `measure_filter`).
 - duplicates written once.
+- the same measures in the same order → reply "The measures are unchanged."
+- a sheet with several datasources (e.g. a field of a second datasource on a shelf): the
+  new members come from the datasource of the Measure Names filter's column, even when
+  `datasource_name` names the other one.
 - an unknown input (e.g. `measure_filters`) is refused (`extra="forbid"`).
 - "No changes specified" message lists `measure_filter`.
 

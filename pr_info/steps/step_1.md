@@ -67,8 +67,10 @@ return _field_info(col, ds_name, ("none",), "qk")
 ```
 col = info["column_elem"]; if col.tag != "column" or role != "measure": return []
 rows = info["base_prefix"] == "none"
-other = _field_info(col, ds_name) if rows else _field_info(col, ds_name, ("none",), "qk")
 text = "It filters single rows." if rows else "It filters the total per mark."
+if _is_aggregated(col): return [text]   # _field_info corrects none to usr: no row form exists
+other = _field_info(col, ds_name) if rows else _field_info(col, ds_name, ("none",), "qk")
+if other["qualified_ref"] == info["qualified_ref"]: return [text]   # never name the new filter itself
 if a view filter has column == other["qualified_ref"]: add f"The filter {_short_ref(other ref)} on <the total | single rows> stays."
 return [text, maybe that sentence]
 ```
@@ -98,6 +100,10 @@ tree or the reply:
   leaves the workbook unchanged.
 - `rows` on a date dimension (Order Date, quantitative, mode min) → the same reference as
   without `apply_to`, no kind sentence.
+- `rows` on a non-date dimension or a group (quantitative filter) → the same reference as
+  without `apply_to`, no kind sentence.
+- a total (default) quantitative filter on an aggregated calculation → the reply contains
+  "It filters the total per mark." and no "stays" sentence.
 - a row filter added after a total filter on Amount: both filters in the view, the reply names
   the total filter; and the other way round.
 - a per-row calculated measure with `rows` → `none:` reference, no prefix note.
