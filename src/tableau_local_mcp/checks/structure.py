@@ -3,6 +3,7 @@
 import re
 from collections import Counter
 from collections.abc import Iterable
+from copy import deepcopy
 from functools import cache
 from typing import Any
 
@@ -26,6 +27,8 @@ _POSITION = re.compile(r"\[\d+\]")
 # Sort tags of the new format; Tableau opens them only when the manifest declares them
 _NEW_SORT_TAGS = ("computed-sort", "manual-sort", "natural-sort", "alphabetic-sort")
 _SORT_ENTRY = "SortTagCleanup"
+# period-type-v2 on a filter needs it; without it Tableau opens the older period-type
+_DATE_ENTRY = "ISO8601PeriodTypes"
 _ALL_ENTRIES = "ManifestByVersion"
 
 # Zones that belong to a sheet; None is the sheet itself. Others may have any name.
@@ -83,12 +86,40 @@ def _owner(element: etree._Element) -> str:
     return "workbook"
 
 
+def _declared(root: etree._Element, entry: str) -> bool:
+    """Tell whether the (cleaned) root's manifest declares entry.
+
+    Returns:
+        True if the manifest has <entry /> or <ManifestByVersion />.
+    """
+    manifest = root.find("document-format-change-manifest")
+    entries = {child.tag for child in manifest} if manifest is not None else set()
+    return bool(entries & {entry, _ALL_ENTRIES})
+
+
+def _schema_copy(root: etree._Element) -> etree._Element:
+    """Return a copy for the schema: the older forms the manifest asks for, renamed.
+
+    The newest schema knows only the new forms. Where the manifest doesn't declare a new
+    form, Tableau opens the older one, so the copy gives it the schema's name.
+    """
+    copy = deepcopy(root)
+    if not _declared(copy, _DATE_ENTRY):
+        for filt in copy.iter("filter"):
+            if "period-type" in filt.attrib and "period-type-v2" not in filt.attrib:
+                filt.set("period-type-v2", filt.attrib.pop("period-type"))
+    return copy
+
+
 def schema_findings(root: etree._Element) -> list[Finding]:
     """Return the errors of the newest schema; it also accepts workbooks with version 18.1.
 
-    A finding names its element by path without positions and holds no line number, so a
-    file and the same tree changed in memory give the same finding.
+    The schema sees a copy with the older forms the manifest asks for renamed to the
+    schema's (see _schema_copy). A finding names its element by path without positions
+    and holds no line number, so a file and the same tree changed in memory give the
+    same finding.
     """
+    root = _schema_copy(root)
     schema = _schema()
     schema.validate(root)
     severity = _schema_severity(root)
@@ -204,12 +235,27 @@ def manifest_findings(root: etree._Element) -> list[Finding]:
     They need SortTagCleanup (or ManifestByVersion). Without it Tableau refuses to open
     the file, so one finding covers all such sorts.
     """
-    manifest = root.find("document-format-change-manifest")
-    entries = {child.tag for child in manifest} if manifest is not None else set()
-    if entries & {_SORT_ENTRY, _ALL_ENTRIES}:
+    if _declared(root, _SORT_ENTRY):
         return []
     found = sorted({str(element.tag) for element in root.iter(*_NEW_SORT_TAGS)})
     if not found:
         return []
     message = f"{_SORT_ENTRY} missing, needed by {', '.join(found)}"
     return [Finding("problem", "manifest", "workbook", message)]
+
+
+def date_filter_findings(root: etree._Element) -> list[Finding]:
+    """Return a finding per owner of a filter with period-type-v2 the manifest lacks.
+
+    It needs ISO8601PeriodTypes (or ManifestByVersion); without it Tableau refuses to
+    open the file.
+    """
+    if _declared(root, _DATE_ENTRY):
+        return []
+    owners = dict.fromkeys(
+        _owner(filt)
+        for filt in root.iter("filter")
+        if filt.get("period-type-v2") is not None
+    )
+    message = f"period-type-v2 needs {_DATE_ENTRY} in the manifest"
+    return [Finding("problem", "date-filter", owner, message) for owner in owners]

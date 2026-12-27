@@ -254,8 +254,8 @@ def test_relative_date_writes_offsets(
     assert filt.get("last-period") == last
     assert filt.get("include-future") == future
     assert filt.get("include-null") == "false"
-    assert filt.get("period-type-v2") == "month"
-    for absent in ("period-type", "range-type", "range-n"):
+    assert filt.get("period-type") == "month"  # _twb has no manifest
+    for absent in ("period-type-v2", "range-type", "range-n"):
         assert filt.get(absent) is None
 
 

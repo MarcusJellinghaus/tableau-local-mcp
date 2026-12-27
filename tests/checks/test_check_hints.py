@@ -26,7 +26,9 @@ from tableau_local_mcp.tools.filters_datasource import (
     tableau_remove_datasource_filter,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
+    AddRelativeDateFilterInput,
     RemoveWorksheetFilterInput,
+    tableau_add_relative_date_filter,
     tableau_remove_worksheet_filter,
 )
 from tableau_local_mcp.tools.sorts import (
@@ -156,6 +158,28 @@ def test_manifest(damage: Damage, run_tool: RunTool) -> None:
         AddSortInput,
         field_name="Product",
         direction="ASC",
+        **SHEET,
+    )
+
+
+def test_date_filter(damage: Damage, run_tool: RunTool) -> None:
+    _hinted("date-filter", tableau_add_relative_date_filter)
+    # The column has the field and derivation the tool writes, so the tool replaces it.
+    date_filter = (
+        f"<filter class='relative-date' column='[{DS}].[none:Order Date:qk]'"
+        " first-period='0' include-future='true' include-null='false'"
+        " last-period='0' period-type-v2='month' />"
+    )
+    path = damage((VIEW_END, f"{VIEW_END}{date_filter}"))
+    _repaired(
+        path,
+        "date-filter",
+        run_tool,
+        tableau_add_relative_date_filter,
+        AddRelativeDateFilterInput,
+        field_name="Order Date",
+        period_type="months",
+        range_type="current",
         **SHEET,
     )
 

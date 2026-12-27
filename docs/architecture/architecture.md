@@ -380,7 +380,9 @@ the free text of the docstring.
 - Filters and sorts in a worksheet's `<view>` go in through `_insert_after_last(view, elem, _VIEW_PRECEDING)`.
 - A feature entry in the workbook's `<document-format-change-manifest>` goes in through
   `_add_manifest_entry`: once, in alphabetical order, and not at all when the manifest has
-  `<ManifestByVersion />`.
+  `<ManifestByVersion />`. The relative date filter writes `period-type-v2` only when the
+  manifest declares it (`_manifest_has(root, "ISO8601PeriodTypes")`), else `period-type`, and
+  never adds `ISO8601PeriodTypes`.
 - Logging: `--log-level` (DEBUG, INFO, WARNING, ERROR, CRITICAL; default INFO) and `--log-file`.
   Without `--log-file` the log is plain text on stderr; with it, JSON lines go to the file only.
 - Tool parameters are never logged: no `log_function_call` on the tools. Known limit: the `mcp`

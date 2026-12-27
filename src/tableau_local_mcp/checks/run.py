@@ -15,7 +15,13 @@ from .references import (
     set_findings,
     sheet_findings,
 )
-from .structure import manifest_findings, name_findings, schema_findings, zone_findings
+from .structure import (
+    date_filter_findings,
+    manifest_findings,
+    name_findings,
+    schema_findings,
+    zone_findings,
+)
 
 
 def check_root(root: etree._Element, entries: list[str] | None = None) -> list[Finding]:
@@ -41,6 +47,7 @@ def check_root(root: etree._Element, entries: list[str] | None = None) -> list[F
         *zone_findings(root, fields),
         *action_findings(root, fields),
         *manifest_findings(root),
+        *date_filter_findings(root),
         *data_files,
     ]
 
