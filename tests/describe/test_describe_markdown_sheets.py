@@ -305,6 +305,28 @@ def test_formatted_texts_show_only_the_run_text() -> None:
     assert "Æ" not in text
 
 
+def test_indented_tooltip_shows_only_the_joined_run_texts() -> None:
+    # Tableau saves a tooltip with one run per indented line.
+    tooltip = f"""
+<panes>
+  <pane>
+    <customized-tooltip>
+      <formatted-text>
+        <run fontcolor='#787878'>Region:&#9;</run>
+        <run bold='true'>&lt;{_REGION}&gt;</run>
+        <run>Æ&#10;</run>
+        <run>Sales: &lt;{_SALES}&gt;</run>
+      </formatted-text>
+    </customized-tooltip>
+  </pane>
+</panes>"""
+    text = _markdown(_workbook(_sheet("A", table=tooltip)))
+
+    assert '- tooltip: custom: "Region:\tRegion Sales: SUM(Sales)"' in _section(
+        text, "## Worksheet A"
+    )
+
+
 def test_filter_values_sorted() -> None:
     text = _markdown(_workbook(_sheet("A", _region_filter(values=("West", "East")))))
 

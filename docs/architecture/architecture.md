@@ -92,8 +92,8 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   it was made from. `checks/command.py` is the command `tableau-local-mcp check <files>`
 - `describe/`: the readers of what a workbook shows and how it is built, as data the reading
   tools and the command `tableau-local-mcp describe <file>` both format. `describe/sheets.py`
-  reads a worksheet's filters (`_read_filter` into `_FilterValues`, `_sheet_filters`) and its
-  tooltip (`_read_tooltip` into `_Tooltip`). `describe/datasources.py` reads fields,
+  reads a worksheet's filters (`_read_filter` into `_FilterValues`) and its tooltip
+  (`_read_tooltip` into `_Tooltip`). `describe/datasources.py` reads fields,
   calculated fields, parameters, sets and custom SQL into dataclasses, and names connections
   (`_connection_text`) and datasources (`_datasource_names`). `describe/field_parts.py` reads
   what only the command shows of a field: hidden flag, description, aliases (also of parameter
@@ -217,8 +217,9 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 - `replies.py`: the reply of a changing tool: `_reply` (head sentence and notes on one line),
   `_also`, `_count`, `_mark_note` (a mark class written under another name than the given
   mark type)
-- `filter_groups.py`: the other worksheets that share a filter through its `filter-group`
-  number: `_shared_sheets` (for the worksheet details of `tableau_describe_workbook`) and the
+- `filter_groups.py`: the filters of a worksheet's view (`_view_filters`, the one reader of
+  them) and the other worksheets that share a filter through its `filter-group` number:
+  `_shared_sheets` (for the worksheet details of `tableau_describe_workbook`) and the
   reply note of the filter tools (`_sharing_note`); imports nothing from the package
 - `reply_stop.py`: the stopping point of the reading tools, imports nothing from the package:
   `_fit` (complete entries until the next would pass the limit, then `N of M shown, filter by

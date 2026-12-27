@@ -24,11 +24,10 @@ from tableau_local_mcp.describe.sheets import (
     _FilterValues,
     _read_filter,
     _read_tooltip,
-    _sheet_filters,
 )
 from tableau_local_mcp.field_reading import _chains
 from tableau_local_mcp.field_uses import _sheet_datasource
-from tableau_local_mcp.filter_groups import _shared_sheets
+from tableau_local_mcp.filter_groups import _shared_sheets, _view_filters
 from tableau_local_mcp.formula_text import _split_chain
 from tableau_local_mcp.worksheet_view import (
     _DIRECTIONS,
@@ -230,7 +229,8 @@ def _tooltip_lines(
 ) -> list[str]:
     """Write a worksheet's tooltip on one line, and its Viz in Tooltip sheets.
 
-    Only the text of the runs is read, never a ``hyperlink`` attribute.
+    Only the text of the runs is read, never a ``hyperlink`` attribute nor the
+    indentation between the runs.
 
     Returns:
         ``- tooltip: custom: "<text>"`` or ``- tooltip: default``, then
@@ -240,7 +240,7 @@ def _tooltip_lines(
     lines = []
     if tip.kind == "custom":
         lines.append(
-            f'- tooltip: custom: "{_readable_text(root, tip.text, instances)}"'
+            f'- tooltip: custom: "{_readable_text(root, tip.runs, instances)}"'
         )
     elif tip.kind == "default":
         lines.append("- tooltip: default")
@@ -301,7 +301,7 @@ def _worksheet_section(
     if info.get("totals"):
         lines.append(f"- totals: {', '.join(info['totals'])}")
     lines += _encoding_lines(info, label)
-    filters = [(ref(f.get("column", "?")), f) for f in _sheet_filters(ws)]
+    filters = [(ref(f.get("column", "?")), f) for f in _view_filters(ws)]
     for field, filt in _sorted_filters(filters):
         shared = _shared_sheets(root, ws, filt)
         lines += _filter_lines(f"filter {field}", filt, _read_filter(filt), shared)

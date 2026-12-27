@@ -82,16 +82,6 @@ def _read_filter(filt: etree._Element) -> _FilterValues:
     return _FilterValues(filt.get("class", "?"), included, excluded, other)
 
 
-def _sheet_filters(ws: etree._Element) -> list[etree._Element]:
-    """Return the filters of a worksheet's view.
-
-    Returns:
-        The ``<filter>`` elements of its table; empty for a sheet without a table.
-    """
-    table = ws.find(".//table")
-    return [] if table is None else table.findall(".//filter")
-
-
 def _extract_tooltip_text(elem: etree._Element) -> str:
     """Recursively extract text from a formatted-text or run element.
 
@@ -115,20 +105,26 @@ class _Tooltip:
     kind: str  # "custom", "default" or "no view"
     text: str  # the tooltip text, "" unless custom
     viz: list[str]  # the sheets embedded through Viz in Tooltip
+    # The run texts only, without the whitespace between the runs, "" unless custom
+    runs: str = ""
 
 
 def _formatted_tooltip(formatted: etree._Element | None) -> _Tooltip:
     """Read a custom tooltip from its formatted text, which may be missing.
 
+    Tableau saves one run per indented line; ``runs`` leaves that indentation out.
+
     Returns:
-        A custom tooltip with its stripped text and its Viz in Tooltip sheets.
+        A custom tooltip with its stripped text, its Viz in Tooltip sheets and its
+        joined run texts.
     """
     if formatted is None:
         return _Tooltip("custom", "", [])
     viz = [
         run.get("vizref", "") for run in formatted.iter("run") if run.get("vizref", "")
     ]
-    return _Tooltip("custom", _extract_tooltip_text(formatted).strip(), viz)
+    runs = "".join(run.text or "" for run in formatted.iter("run"))
+    return _Tooltip("custom", _extract_tooltip_text(formatted).strip(), viz, runs)
 
 
 def _read_tooltip(ws: etree._Element) -> _Tooltip:

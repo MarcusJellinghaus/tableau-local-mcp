@@ -7,7 +7,6 @@ from tableau_local_mcp.describe.sheets import (
     _FilterValues,
     _read_filter,
     _read_tooltip,
-    _sheet_filters,
     _Tooltip,
 )
 
@@ -78,17 +77,6 @@ def test_relative_date_filter_keeps_its_periods() -> None:
         [],
         ["relative date month, periods -2 to 0, include future true"],
     )
-
-
-def test_sheet_filters_are_those_of_the_table() -> None:
-    ws = etree.fromstring(
-        "<worksheet name='S'><table><view>"
-        f"<filter class='categorical' column='{_COL}' />"
-        "</view></table></worksheet>"
-    )
-
-    assert [f.get("column") for f in _sheet_filters(ws)] == [_COL]
-    assert not _sheet_filters(etree.fromstring("<worksheet name='S' />"))
 
 
 def _tooltip(body: str) -> _Tooltip:

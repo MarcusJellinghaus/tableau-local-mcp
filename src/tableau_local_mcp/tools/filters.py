@@ -6,13 +6,10 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
-from tableau_local_mcp.describe.sheets import (
-    _FilterValues,
-    _read_filter,
-    _sheet_filters,
-)
+from tableau_local_mcp.describe.sheets import _FilterValues, _read_filter
 from tableau_local_mcp.field_reading import _instance_columns
 from tableau_local_mcp.field_uses import _sheet_datasource
+from tableau_local_mcp.filter_groups import _view_filters
 from tableau_local_mcp.formula_text import _split_chain
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.reply_stop import _fit, _wrap
@@ -100,7 +97,7 @@ def _sheet_details(
     own = _sheet_datasource(root, ws)
     own_ds = own.get("name", "") if own is not None else ""
     sheet = ws.get("name", "unnamed")
-    filters = _sheet_filters(ws)
+    filters = _view_filters(ws)
     blocks += [
         f"{sheet}: "
         + _filter_details(
@@ -179,7 +176,7 @@ async def tableau_list_filters(params: ListFiltersInput) -> str:
     lines += [
         line(ws.get("name", "unnamed"), filt)
         for ws in worksheets
-        for filt in _sheet_filters(ws)
+        for filt in _view_filters(ws)
     ]
     if not lines:
         return "No filters found in this workbook."

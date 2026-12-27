@@ -2,7 +2,11 @@
 
 from lxml import etree
 
-from tableau_local_mcp.filter_groups import _shared_sheets, _sharing_note
+from tableau_local_mcp.filter_groups import (
+    _shared_sheets,
+    _sharing_note,
+    _view_filters,
+)
 
 
 def _sheet(name: str, *filters: tuple[str, str | None]) -> str:
@@ -156,3 +160,13 @@ def test_story_copies_are_not_shared_sheets() -> None:
         extra=story,
     )
     assert _shared(root, "Sheet 1") == ["Sheet 3"]
+
+
+def test_view_filters_are_those_of_the_view() -> None:
+    ws = etree.fromstring(
+        "<worksheet name='S'><table><view><filter column='[Region]' /></view>"
+        "</table></worksheet>"
+    )
+
+    assert [f.get("column") for f in _view_filters(ws)] == ["[Region]"]
+    assert not _view_filters(etree.fromstring("<worksheet name='S' />"))
