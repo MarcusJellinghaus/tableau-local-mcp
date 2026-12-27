@@ -1,0 +1,111 @@
+"""Unit tests of the sharing note of the filter tools."""
+
+from lxml import etree
+
+from tableau_local_mcp.filter_groups import _sharing_note
+
+
+def _sheet(name: str, *filters: tuple[str, str | None]) -> str:
+    parts = []
+    for column, group in filters:
+        attr = f" filter-group='{group}'" if group is not None else ""
+        parts.append(f"<filter column='{column}'{attr}/>")
+    return (
+        f"<worksheet name='{name}'><table><view>{''.join(parts)}</view></table>"
+        "</worksheet>"
+    )
+
+
+def _workbook(*sheets: str, extra: str = "") -> etree._Element:
+    return etree.fromstring(
+        f"<workbook><worksheets>{''.join(sheets)}</worksheets>{extra}</workbook>"
+    )
+
+
+def _removed(root: etree._Element, sheet: str) -> list[etree._Element]:
+    return root.findall(f"./worksheets/worksheet[@name='{sheet}']/table/view/filter")
+
+
+def test_replaced_names_the_other_sheet() -> None:
+    root = _workbook(
+        _sheet("Sheet 1", ("[Region]", "1")), _sheet("Sheet 2", ("[Region]", "1"))
+    )
+    note = _sharing_note(root, "Sheet 1", _removed(root, "Sheet 1"), replaced=True)
+    assert note == "No longer shared; the old filter stays on 'Sheet 2'."
+
+
+def test_removed_names_the_other_sheet() -> None:
+    root = _workbook(
+        _sheet("Sheet 1", ("[Region]", "1")), _sheet("Sheet 2", ("[Region]", "1"))
+    )
+    note = _sharing_note(root, "Sheet 1", _removed(root, "Sheet 1"), replaced=False)
+    assert note == "The shared filter stays on 'Sheet 2'."
+
+
+def test_sheets_in_document_order() -> None:
+    root = _workbook(
+        _sheet("Sheet 1", ("[Region]", "1")),
+        _sheet("Sheet 2", ("[Region]", "1")),
+        _sheet("Sheet 3", ("[Region]", "1")),
+    )
+    note = _sharing_note(root, "Sheet 1", _removed(root, "Sheet 1"), replaced=False)
+    assert note == "The shared filter stays on 'Sheet 2', 'Sheet 3'."
+
+
+def test_filter_without_group_gives_no_note() -> None:
+    root = _workbook(
+        _sheet("Sheet 1", ("[Region]", None)), _sheet("Sheet 2", ("[Region]", "1"))
+    )
+    assert _sharing_note(root, "Sheet 1", _removed(root, "Sheet 1"), True) == ""
+
+
+def test_number_no_other_sheet_has_gives_no_note() -> None:
+    root = _workbook(
+        _sheet("Sheet 1", ("[Region]", "1")), _sheet("Sheet 2", ("[Region]", "2"))
+    )
+    assert _sharing_note(root, "Sheet 1", _removed(root, "Sheet 1"), True) == ""
+
+
+def test_same_number_on_another_field_counts() -> None:
+    root = _workbook(
+        _sheet("Sheet 1", ("[Region]", "1")), _sheet("Sheet 2", ("[Segment]", "1"))
+    )
+    note = _sharing_note(root, "Sheet 1", _removed(root, "Sheet 1"), replaced=False)
+    assert note == "The shared filter stays on 'Sheet 2'."
+
+
+def test_two_groups_name_each_sheet_once() -> None:
+    root = _workbook(
+        _sheet("Sheet 1", ("[Region]", "1"), ("[Segment]", "2")),
+        _sheet("A", ("[Region]", "1")),
+        _sheet("B", ("[Segment]", "2")),
+        _sheet("C", ("[Region]", "1"), ("[Segment]", "2")),
+    )
+    note = _sharing_note(root, "Sheet 1", _removed(root, "Sheet 1"), replaced=False)
+    assert note == "The shared filter stays on 'A', 'B', 'C'."
+
+
+def test_more_than_ten_sheets_are_counted() -> None:
+    others = [_sheet(f"S{i:02}", ("[Region]", "1")) for i in range(1, 13)]
+    root = _workbook(_sheet("Sheet 1", ("[Region]", "1")), *others)
+    note = _sharing_note(root, "Sheet 1", _removed(root, "Sheet 1"), replaced=False)
+    names = ", ".join(f"'S{i:02}'" for i in range(1, 11))
+    assert note == f"The shared filter stays on {names}, 2 more."
+
+
+def test_story_point_worksheet_is_not_named() -> None:
+    story = (
+        "<dashboards><dashboard name='Story 1' type-v2='storyboard'>"
+        "<story-points><story-point><currentDeltas>"
+        f"{_sheet('Sheet 2', ('[Region]', '1'))}"
+        "</currentDeltas></story-point></story-points>"
+        "</dashboard></dashboards>"
+    )
+    root = _workbook(_sheet("Sheet 1", ("[Region]", "1")), extra=story)
+    assert _sharing_note(root, "Sheet 1", _removed(root, "Sheet 1"), True) == ""
+
+
+def test_named_sheet_is_never_named() -> None:
+    root = _workbook(_sheet("Sheet 1", ("[Region]", "1"), ("[Segment]", "1")))
+    removed = _removed(root, "Sheet 1")[:1]
+    assert _sharing_note(root, "Sheet 1", removed, replaced=True) == ""

@@ -67,6 +67,22 @@ _REGION_SORT: dict[str, Any] = {"worksheet_name": "Sheet 1", "field_name": "Regi
 _REGION_SORT_CALL: Call = (sorts.tableau_add_sort, sorts.AddSortInput, _REGION_SORT)
 
 
+_SHARED_REGION = (
+    "<filter class='categorical' column='[federated.sales].[none:Region:nk]'"
+    " filter-group='2'><groupfilter function='level-members'"
+    " level='[none:Region:nk]' user:ui-enumeration='all'"
+    " user:ui-marker='enumerate' /></filter>"
+)
+
+_AGGREGATION = "<aggregation value='true' />"
+
+
+def _shared_region(twb: str) -> str:
+    """Return the workbook text with one Region filter in group 2 on each sheet."""
+    assert twb.count(_AGGREGATION) == 2, "expected one <aggregation> per sheet"
+    return twb.replace(_AGGREGATION, _SHARED_REGION + _AGGREGATION)
+
+
 def _remove_filter_of_short_field(reply: str) -> Call:
     """Return a call that removes the filter of the short field the reply names."""
     match = re.search(r"\bfilter (\w+:[^:\s]+:\w+) on\b", reply)
@@ -95,12 +111,31 @@ REPLY_CASES_FILTERS = [
         expect=("Replaced filter none:Region:nk on 'Sheet 1'.",),
     ),
     ReplyCase(
+        "add_worksheet_filter-replaced_shared",
+        *_REGION_FILTER_CALL,
+        prepare=_shared_region,
+        expect=(
+            "Replaced filter none:Region:nk on 'Sheet 1'. No longer shared; the old"
+            " filter stays on 'Sheet 2'.",
+        ),
+    ),
+    ReplyCase(
         "remove_worksheet_filter-count",
         filters_worksheet.tableau_remove_worksheet_filter,
         filters_worksheet.RemoveWorksheetFilterInput,
         {"worksheet_name": "Sheet 1"},
         setup=(_REGION_FILTER_CALL, _AMOUNT_FILTER_CALL),
         expect=("Removed 2 filters from 'Sheet 1'.",),
+    ),
+    ReplyCase(
+        "remove_worksheet_filter-shared",
+        filters_worksheet.tableau_remove_worksheet_filter,
+        filters_worksheet.RemoveWorksheetFilterInput,
+        {"worksheet_name": "Sheet 1", "field_name": "Region"},
+        prepare=_shared_region,
+        expect=(
+            "Removed 1 filter from 'Sheet 1'. The shared filter stays on 'Sheet 2'.",
+        ),
     ),
     ReplyCase(
         "remove_worksheet_filter-dashboard_zone",

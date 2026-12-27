@@ -335,7 +335,9 @@ def _remove_filter_box(
             view.remove(slices)
 
 
-def _remove_same_field_filters(view: etree._Element, column_ref: str) -> list[str]:
+def _remove_same_field_filters(
+    view: etree._Element, column_ref: str
+) -> list[etree._Element]:
     """Remove filters on the same datasource and prefix:name as column_ref, any suffix.
 
     A new filter replaces an old one on the same field and derivation, so a
@@ -343,19 +345,19 @@ def _remove_same_field_filters(view: etree._Element, column_ref: str) -> list[st
     same field (``yr:``, ``mn:`` ...) stay.
 
     Returns:
-        The ``column`` of each removed filter, so callers can remove its filter box.
+        The removed ``<filter>`` elements, so callers can remove their filter
+        boxes and name the sheets that share them.
     """
 
     def key(ref: str) -> str:
         return ref.rsplit(":", 1)[0] if ref.count(":") >= 2 else ref
 
     wanted = key(column_ref)
-    removed: list[str] = []
+    removed: list[etree._Element] = []
     for filt in view.findall("filter"):
-        old = filt.get("column", "")
-        if key(old) == wanted:
+        if key(filt.get("column", "")) == wanted:
             view.remove(filt)
-            removed.append(old)
+            removed.append(filt)
     return removed
 
 
