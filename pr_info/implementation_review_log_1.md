@@ -24,3 +24,26 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-27
+
+**Findings**:
+
+src/tableau_local_mcp/tools/sorts.py:241 — low — A new sort replaces an existing one only when the stored column is exactly the new ref. An older broken sort on the same field stays next to the new one: a group written `[none:<group>:nk]`, or a per-row calculation written with `usr:`. Filters already handle both forms through `_remove_same_field_filters` and `_legacy_ref`.
+src/tableau_local_mcp/tools/sorts.py:193 — low — `sort_by_field` now finds sets and groups too, so a sort by a set writes `using='[ds].[io:<set>:nk]'` without any refusal. Reference lines and action mappings refuse a set for the same kind of misuse.
+tests/tools/test_hidden_fields.py:510 — low — The "group" and "set" cases of `test_field_no_sheet_uses_directly_is_hidden` never put the group or set on a sheet. Hiding the source field of a group that a sheet uses is therefore untested, although `_add_dependencies` now copies that field into the sheet's dependencies.
+
+**Decisions**:
+
+tasks
+
+- In src/tableau_local_mcp/tools/sorts.py (around line 241), when a new sort is added, also remove an existing sort on the same field that is stored in an older broken form: a group written as `[none:<group>:nk]`, or a per-row calculation written with `usr:`. Reuse the same matching that filters use (`_remove_same_field_filters` / `_legacy_ref`) rather than duplicating it. Add tests for both legacy forms.
+- In src/tableau_local_mcp/tools/sorts.py (around line 193), refuse a set as `sort_by_field` with a clear error, the same way reference lines and action mappings refuse a set, instead of writing `using='[ds].[io:<set>:nk]'`. Add a test for the refusal.
+- In tests/tools/test_hidden_fields.py (around line 510), extend the "group" and "set" cases of `test_field_no_sheet_uses_directly_is_hidden`, or add a new test, so that the group or set is placed on a sheet. Then check that hiding the group's or set's source field is handled correctly, given that `_add_dependencies` copies that field into the sheet's dependencies.
+
+**Changes**:
+
+applied
+applied
+applied
+applied
