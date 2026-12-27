@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 from lxml import etree
 
-from tableau_local_mcp.xml_helpers import _find_column_in_ds
+from tableau_local_mcp.xml_helpers import _field_caption
 from tableau_local_mcp.xml_order import _zone_kind
 
 
@@ -63,35 +63,6 @@ def _runs_text(parent: etree._Element | None) -> str:
         return ""
     text = "".join(run.text or "" for run in parent.findall("formatted-text/run"))
     return _LINE_BREAK.sub(" ", text).strip()
-
-
-def _field_caption(root: etree._Element, ref: str) -> str:
-    """Name the field of a column reference such as ``[federated.x].[none:Region:nk]``.
-
-    The column is looked up in the top-level datasource the reference names. A
-    reference without a field name, such as ``[federated.x].[:Measure Names]``, is
-    never looked up, since an empty name would match an unrelated column.
-
-    Returns:
-        The column's caption, else the field name; ``ref`` itself when the
-        datasource or column isn't found.
-    """
-    ds_part, _, col_part = ref.partition("].[")
-    ds_name = ds_part.lstrip("[")
-    ds = next(
-        (
-            d
-            for d in root.findall("./datasources/datasource")
-            if d.get("name") == ds_name
-        ),
-        None,
-    )
-    parts = col_part.strip("[]").split(":")
-    name = ":".join(parts[1:-1]) if len(parts) >= 3 else parts[0]
-    col = _find_column_in_ds(ds, name) if ds is not None and name else None
-    if col is None:
-        return ref
-    return col.get("caption") or name
 
 
 def _zone_name(

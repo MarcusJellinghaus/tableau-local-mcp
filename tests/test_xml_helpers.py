@@ -24,10 +24,12 @@ from tableau_local_mcp.xml_helpers import (
     _check_sheet_name,
     _dependency_copies,
     _dimension_type,
+    _field_caption,
     _field_column,
     _find_column_in_ds,
     _find_datasource,
     _find_ws_datasource,
+    _is_aggregated_ref,
 )
 
 
@@ -473,3 +475,61 @@ def test_check_formula_refuses_other_control_characters(
 
     assert code in str(caught.value)
     assert f"position {position}" in str(caught.value)
+
+
+@pytest.mark.parametrize(
+    ("ref", "expected"),
+    [
+        ("[ds].[sum:Amount:qk]", True),
+        ("[ds].[cnt:Product:qk]", True),
+        ("[ds].[ctd:Product:qk]", True),
+        ("[ds].[usr:Calc:qk]", True),
+        ("[ds].[pcto:sum:Amount:qk:2]", True),
+        ("[sum:Amount:qk]", True),
+        ("[ds].[none:Product:nk]", False),
+        ("[ds].[Multiple Values]", False),
+        ("[ds].[:Measure Names]", False),
+        ("[ds].[tdy:Date:qk]", False),
+        ("[ds].[tyr:Date:qk]", False),
+    ],
+)
+def test_is_aggregated_ref(ref: str, expected: bool) -> None:
+    """Aggregations and table calculations over them count; dimensions and dates don't."""
+    assert _is_aggregated_ref(ref) is expected
+
+
+_CAPTION_DATASOURCES = """
+<datasources>
+  <datasource name='Parameters'>
+    <column caption='Top N' name='[Parameter 1]' role='measure' type='quantitative'/>
+  </datasource>
+  <datasource name='federated.x'>
+    <column name='[Number of Records]' role='measure' type='quantitative'/>
+    <column name='[Region]' role='dimension' type='nominal'/>
+    <group caption='Top Customers' name='[Set 1]' name-style='unqualified'/>
+    <group name='[Big Orders]' name-style='unqualified'/>
+  </datasource>
+</datasources>
+"""
+
+
+def test_field_caption_without_derivation_returns_the_ref() -> None:
+    root = etree.fromstring(f"<workbook>{_CAPTION_DATASOURCES}</workbook>")
+    assert _field_caption(root, "[federated.x].[:Measure Names]") == (
+        "[federated.x].[:Measure Names]"
+    )
+
+
+def test_field_caption_of_parameter_and_unknown_datasource() -> None:
+    root = etree.fromstring(f"<workbook>{_CAPTION_DATASOURCES}</workbook>")
+    assert _field_caption(root, "[Parameters].[Parameter 1]") == "Top N"
+    assert (
+        _field_caption(root, "[other].[none:Region:nk]") == "[other].[none:Region:nk]"
+    )
+
+
+def test_field_caption_of_a_set_is_its_caption_or_name() -> None:
+    root = etree.fromstring(f"<workbook>{_CAPTION_DATASOURCES}</workbook>")
+    assert _field_caption(root, "[federated.x].[Set 1]") == "Top Customers"
+    assert _field_caption(root, "[federated.x].[Big Orders]") == "Big Orders"
+    assert _field_caption(root, "[federated.x].[Missing]") == "[federated.x].[Missing]"

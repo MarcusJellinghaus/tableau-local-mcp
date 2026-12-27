@@ -124,7 +124,7 @@ REPLY_CASES_MARKS = [
         encodings.tableau_set_color_palette,
         encodings.SetColorPaletteInput,
         {"worksheet_name": "Sheet 1", "custom_colors": ["#FF0000", "#0000FF"]},
-        expect=("Set colors on 'Sheet 1', new palette 'Sheet 1 Region'.",),
+        expect=("Set colors on 'Sheet 1', new palette 'Region'.",),
         absent=("#FF0000", "saved"),
         then=_palette_of_reply_on_sheet_1,
     ),

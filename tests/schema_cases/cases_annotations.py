@@ -55,6 +55,8 @@ _ADD_ANNOTATION = {
     "text": "Peak",
     "font_size": "10",
     "font_color": "#333333",
+    "rows_position": ["East"],
+    "cols_position": [100, 200],
 }
 
 
@@ -149,6 +151,12 @@ CASES = [
             "//worksheet[@name='Sheet 1']/table/annotations"
             "/annotation[@class='area'][@id='0'][not(@x)][not(@y)]"
             "[formatted-text/run[@fontsize='10'][@fontcolor='#333333'][.='Peak']]"
+            "[top-left/visual-coordinate/y-coord[@cell-offset='0']/node-reference"
+            "[fields/field='[federated.sales].[none:Region:nk]']"
+            "[multibucket/bucket='\"East\"']]"
+            "[top-left/visual-coordinate/x-coord[@axis-value='100.0']/node-reference"
+            "[axis='[federated.sales].[sum:Amount:qk]']]"
+            "[bottom-right/visual-coordinate/x-coord[@axis-value='200.0']]"
             "[text[@x='0.5'][@y='0.5']]"
         ),
     ),

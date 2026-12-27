@@ -267,3 +267,74 @@ def test_detail_block_of_a_blended_sheet() -> None:
     lines = details.splitlines()
     assert lines[0] == "Blend (datasources Sales, Plan)"
     assert "rows: (sum:Amount:qk / [federated.b].[sum:Amount:qk])" in lines
+
+
+def test_formatting_reads_the_background_from_the_table_rule() -> None:
+    """Tableau ignores a worksheet-rule background, so only the table rule's is shown."""
+    style = (
+        "<style>"
+        "<style-rule element='worksheet'>"
+        "<format attr='font-family' value='Arial' />"
+        "<format attr='background-color' value='#FFFFFF' />"
+        "</style-rule>"
+        "<style-rule element='table'>"
+        "<format attr='band-size' scope='rows' value='1' />"
+        "<format attr='background-color' value='#0B0D17' />"
+        "</style-rule>"
+        "<style-rule element='cell'><format attr='color' value='#333333' /></style-rule>"
+        "</style>"
+    )
+    sheet = _sheet("Styled", _REGION, _SUM_AMOUNT).replace("<style />", style)
+    root = _parse(_TWB.replace("<worksheets>", "<worksheets>" + sheet, 1))
+    assert _info("Styled", root)["worksheet_formatting"] == [
+        "font-family=Arial",
+        "background-color=#0B0D17",
+        "cell-color=#333333",
+    ]
+
+
+def _gridline_root(formats: str) -> etree._Element:
+    style = f"<style><style-rule element='gridline'>{formats}</style-rule></style>"
+    sheet = _sheet("Grid", _REGION, _SUM_AMOUNT).replace("<style />", style)
+    return _parse(_TWB.replace("<worksheets>", "<worksheets>" + sheet, 1))
+
+
+_HIDE = "<format attr='stroke-size'{scope} value='0' />" + (
+    "<format attr='line-visibility'{scope} value='off' />"
+)
+
+
+def test_gridlines_unscoped_hides_all() -> None:
+    root = _gridline_root(_HIDE.format(scope=""))
+    assert _info("Grid", root)["gridlines"] == "all"
+    assert "grid lines: hidden" in _details("Grid", root).splitlines()
+
+
+def test_gridlines_rows_and_cols() -> None:
+    rows = _gridline_root(_HIDE.format(scope=" scope='rows'"))
+    cols = _gridline_root(_HIDE.format(scope=" scope='cols'"))
+    assert _info("Grid", rows)["gridlines"] == "rows"
+    assert _info("Grid", cols)["gridlines"] == "cols"
+    assert "grid lines: horizontal hidden" in _details("Grid", rows).splitlines()
+    assert "grid lines: vertical hidden" in _details("Grid", cols).splitlines()
+
+
+def test_gridlines_absent_when_nothing_is_hidden() -> None:
+    root = _gridline_root("<format attr='stroke-size' value='1' />")
+    assert "gridlines" not in _info("Grid", root)
+    assert "grid lines" not in _details("Grid", root)
+
+
+def test_gridlines_line_follows_formatting() -> None:
+    formats = _HIDE.format(scope="")
+    sheet = _sheet("Grid", _REGION, _SUM_AMOUNT).replace(
+        "<style />",
+        "<style><style-rule element='table'>"
+        "<format attr='background-color' value='#0B0D17' /></style-rule>"
+        f"<style-rule element='gridline'>{formats}</style-rule></style>",
+    )
+    root = _parse(_TWB.replace("<worksheets>", "<worksheets>" + sheet, 1))
+    assert _details("Grid", root).splitlines()[-2:] == [
+        "formatting: background-color=#0B0D17",
+        "grid lines: hidden",
+    ]

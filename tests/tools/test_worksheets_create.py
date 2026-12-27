@@ -280,6 +280,60 @@ def test_measure_filter_writes_text_mark(
         assert "replaced mark type" not in reply
 
 
+def _size_encodings(path: Path) -> list[tuple[str, str | None]]:
+    encodings = _new_pane(path).find("encodings")
+    assert encodings is not None
+    return [
+        (e.tag, e.get("column")) for e in encodings if e.tag in ("size", "wedge-size")
+    ]
+
+
+@pytest.mark.parametrize(
+    ("size", "instance"),
+    [("Amount", "sum:Amount:qk"), ("cnt:Region:qk", "cnt:Region:qk")],
+    ids=["measure", "count_of_dimension"],
+)
+def test_pie_size_of_an_aggregation_is_the_angle(
+    write_twb: Callable[[str], Path], size: str, instance: str
+) -> None:
+    """Tableau draws a pie's slices only from <wedge-size>, never from <size>."""
+    path = write_twb(BASE_TWB)
+    reply = _create(path, rows=[], mark_type="Pie", color="Region", size=size)
+
+    assert reply == f"Created worksheet 'New'. Pie: size '{size}' is the angle."
+    assert _size_encodings(path) == [("wedge-size", f"[federated.sales].[{instance}]")]
+
+
+@pytest.mark.parametrize(
+    ("size", "instance"),
+    [("Region", "none:Region:nk"), ("tdy:Order Date:qk", "tdy:Order Date:qk")],
+    ids=["dimension", "continuous_date"],
+)
+def test_pie_size_of_a_dimension_stays_size(
+    write_twb: Callable[[str], Path], size: str, instance: str
+) -> None:
+    """A dimension, also a continuous date, is not an angle."""
+    path = write_twb(BASE_TWB)
+    reply = _create(path, rows=[], mark_type="Pie", size=size)
+
+    assert "is the angle" not in reply
+    assert _size_encodings(path) == [("size", f"[federated.sales].[{instance}]")]
+
+
+def test_measure_filter_on_a_pie_keeps_size(write_twb: Callable[[str], Path]) -> None:
+    """measure_filter makes the mark Text, so the size stays a size."""
+    path = write_twb(BASE_TWB)
+    reply = _create(
+        path, rows=[], mark_type="Pie", size="Amount", measure_filter=["Amount"]
+    )
+
+    assert "is the angle" not in reply
+    mark = _new_pane(path).find("mark")
+    assert mark is not None
+    assert mark.get("class") == "Text"
+    assert [tag for tag, _ in _size_encodings(path)] == ["size"]
+
+
 def _duplicate(path: Path, **args: Any) -> str:
     params = DuplicateWorksheetInput.model_validate(
         {

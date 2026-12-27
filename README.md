@@ -97,7 +97,7 @@ This MCP Server provides an extensive set of 80 tools, plus `tableau_query_hyper
 - `tableau_rename_worksheet`: Rename a worksheet and update its window, preview image, dashboard zones and actions.
 - `tableau_remove_worksheet`: Remove a worksheet with its window, dashboard zones and preview image, the previews of the dashboards that showed it, and the actions left without sheets. The workbook's only worksheet can't be removed.
 - `tableau_modify_worksheet`: Edit worksheet marks and visual configurations.
-- `tableau_add_encoding`: Assign fields to visual shelves (Color, Size, Label, Detail, Tooltip).
+- `tableau_add_encoding`: Assign fields to visual shelves (Color, Size, Angle of a pie's slices, Label, Detail, Tooltip, Shape).
 - `tableau_remove_encoding`: Remove a field from a worksheet encoding shelf.
 - `tableau_set_mark_type`: Change the mark type of a worksheet (Bar, Line, Area, etc).
 - `tableau_swap_rows_cols`: Swap the Rows and Columns shelves on a worksheet.
@@ -112,7 +112,7 @@ This MCP Server provides an extensive set of 80 tools, plus `tableau_query_hyper
 - `tableau_set_axis`: Configure axis properties: title, range, gridlines, etc.
 - `tableau_add_reference_line`: Add reference lines to continuous axes.
 - `tableau_remove_reference_line`: Remove a reference line from a worksheet.
-- `tableau_add_annotation`: Add a text annotation to a worksheet.
+- `tableau_add_annotation`: Add a text note to a worksheet, placed at the Rows and Columns values you give.
 - `tableau_remove_annotation`: Remove annotations from a worksheet.
 - `tableau_set_tooltip`: Set or replace customized tooltip text on a worksheet.
 - `tableau_set_worksheet_title`: Set or hide a worksheet title with custom formatted text.

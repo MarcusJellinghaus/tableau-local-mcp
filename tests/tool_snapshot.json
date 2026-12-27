@@ -136,6 +136,19 @@
               "default": "area",
               "type": "string"
             },
+            "cols_position": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              },
+              "type": "array"
+            },
             "filepath": {
               "minLength": 1,
               "type": "string"
@@ -145,6 +158,19 @@
             },
             "font_size": {
               "type": "string"
+            },
+            "rows_position": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              },
+              "type": "array"
             },
             "text": {
               "type": "string"

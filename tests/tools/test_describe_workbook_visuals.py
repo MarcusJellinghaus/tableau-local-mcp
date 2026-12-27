@@ -18,6 +18,12 @@ from tableau_local_mcp.tools.encodings import (
     tableau_add_encoding,
     tableau_set_color_palette,
 )
+from tableau_local_mcp.tools.formatting import (
+    SetAxisInput,
+    SetWorksheetFormatInput,
+    tableau_set_axis,
+    tableau_set_worksheet_format,
+)
 from tableau_local_mcp.tools.worksheets_combo import (
     CreateComboChartInput,
     tableau_create_combo_chart,
@@ -81,7 +87,7 @@ def test_lists_computed_and_natural_sorts(
             "Sheet 1",
             ["#FF0000", "#0000FF"],
             None,
-            "color: none:Region:nk, palette Sheet 1 Region",
+            "color: none:Region:nk, palette Region",
         ),
         (
             "Sheet 2",
@@ -120,6 +126,72 @@ def test_reports_palette_of_set_color_palette(
     )
 
     assert reported in _lines(run_tool, path, sheet)
+
+
+def test_reports_shared_palette_on_a_sheet_without_an_entry_of_its_own(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    """A text field's palette lives in the datasource, so Sheet 2 shows it as well."""
+    path = write_twb(BASE_TWB)
+    run_tool(
+        tableau_add_encoding,
+        AddEncodingInput,
+        filepath=str(path),
+        worksheet_name="Sheet 2",
+        encoding_type="color",
+        field_name="Region",
+    )
+    run_tool(
+        tableau_set_color_palette,
+        SetColorPaletteInput,
+        filepath=str(path),
+        worksheet_name="Sheet 1",
+        palette_name="tableau10_0",
+    )
+
+    lines = _lines(run_tool, path, "Sheet 2")
+    assert "color: none:Region:nk, palette tableau10_0" in lines, lines
+
+
+def test_reports_the_background_of_set_worksheet_format(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    path = write_twb(BASE_TWB)
+    run_tool(
+        tableau_set_worksheet_format,
+        SetWorksheetFormatInput,
+        filepath=str(path),
+        worksheet_name="Sheet 1",
+        background_color="#0B0D17",
+    )
+
+    lines = _lines(run_tool, path, "Sheet 1")
+    assert "formatting: background-color=#0B0D17" in lines, lines
+
+
+@pytest.mark.parametrize(
+    ("field_name", "reported"),
+    [(None, "grid lines: hidden"), ("Amount", "grid lines: vertical hidden")],
+    ids=["whole_sheet", "one_field"],
+)
+def test_reports_grid_lines_hidden_by_set_axis(
+    write_twb: Callable[[str], Path],
+    run_tool: Callable[..., str],
+    field_name: str | None,
+    reported: str,
+) -> None:
+    path = write_twb(BASE_TWB)
+    run_tool(
+        tableau_set_axis,
+        SetAxisInput,
+        filepath=str(path),
+        worksheet_name="Sheet 1",
+        field_name=field_name,
+        hide_gridlines=True,
+    )
+
+    lines = _lines(run_tool, path, "Sheet 1")
+    assert reported in lines, lines
 
 
 def test_combo_chart_is_a_dual_axis(

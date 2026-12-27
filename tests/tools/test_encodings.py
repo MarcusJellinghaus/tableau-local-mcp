@@ -1,4 +1,7 @@
-"""Encoding tools: field references and aggregations; the legend card needs an encoding."""
+"""Encoding tools: field references and aggregations; the legend card needs an encoding.
+
+tableau_set_color_palette: tests/tools/test_color_palette.py.
+"""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -12,11 +15,9 @@ from tableau_local_mcp import state
 from tableau_local_mcp.tools.encodings import (
     AddEncodingInput,
     RemoveEncodingInput,
-    SetColorPaletteInput,
     SetLegendInput,
     tableau_add_encoding,
     tableau_remove_encoding,
-    tableau_set_color_palette,
     tableau_set_legend,
 )
 from tableau_local_mcp.workbook_io import _check_path
@@ -265,6 +266,69 @@ def test_add_encoding_unknown_input_is_an_error(
         run_tool(tableau_add_encoding, AddEncodingInput, filepath=str(path), **call)
 
 
+def test_angle_writes_one_wedge_size(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    """Tableau draws a pie's slices from <wedge-size> in the pane's encodings."""
+    path = write_twb(BASE_TWB)
+    reply = _add_amount(path, run_tool, "angle")
+
+    assert reply == "Added angle sum:Amount:qk on 'Sheet 2'."
+    encodings = _sheet_2(path).find("table/panes/pane/encodings")
+    assert encodings is not None
+    assert [(e.tag, e.get("column")) for e in encodings] == [
+        ("wedge-size", "[federated.sales].[sum:Amount:qk]")
+    ]
+
+
+@pytest.mark.parametrize(
+    ("field_name", "aggregation", "reason"),
+    [
+        ("Region", None, "a dimension"),
+        ("tdy:Order Date:qk", None, "a continuous date"),
+        ("Amount", "none", "an unaggregated measure"),
+    ],
+    ids=["dimension", "continuous_date", "unaggregated_measure"],
+)
+def test_angle_without_an_aggregated_measure_is_refused(
+    write_twb: Callable[[str], Path],
+    run_tool: RunTool,
+    field_name: str,
+    aggregation: str | None,
+    reason: str,
+) -> None:
+    """Only an aggregated measure can be an angle; the reply says what the field is."""
+    path = write_twb(BASE_TWB)
+    before = path.read_bytes()
+    with pytest.raises(
+        ToolFailure,
+        match=rf"^Angle needs an aggregated measure; '{field_name}' is {reason}\.$",
+    ):
+        run_tool(
+            tableau_add_encoding,
+            AddEncodingInput,
+            filepath=str(path),
+            worksheet_name="Sheet 2",
+            encoding_type="angle",
+            field_name=field_name,
+            aggregation=aggregation,
+        )
+
+    assert path.read_bytes() == before
+    assert not list(_sheet_2(path).iter("wedge-size"))
+
+
+def test_remove_angle_removes_wedge_size(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(BASE_TWB)
+    _add_amount(path, run_tool, "angle")
+    reply = _remove(path, run_tool, "angle")
+
+    assert reply == "Removed angle from 'Sheet 2'."
+    assert not list(_sheet_2(path).iter("wedge-size"))
+
+
 def test_remove_missing_encoding_is_an_error(
     write_twb: Callable[[str], Path], run_tool: RunTool
 ) -> None:
@@ -357,109 +421,6 @@ def test_hiding_a_hidden_legend_is_a_normal_reply(
     )
 
     assert reply == "No change: the color legend on 'Sheet 1' is already hidden."
-
-
-def test_palette_without_color_encoding_is_an_error(
-    write_twb: Callable[[str], Path], run_tool: RunTool
-) -> None:
-    path = write_twb(BASE_TWB)
-    with pytest.raises(ToolFailure, match="^Worksheet 'Sheet 2' has no color encoding"):
-        run_tool(
-            tableau_set_color_palette,
-            SetColorPaletteInput,
-            filepath=str(path),
-            worksheet_name="Sheet 2",
-            palette_name="tableau10_0",
-        )
-    assert not _sheet_2(path).findall(".//style-rule")
-
-
-def test_no_colour_change_is_an_error(
-    write_twb: Callable[[str], Path], run_tool: RunTool
-) -> None:
-    path = write_twb(BASE_TWB)
-    with pytest.raises(
-        ToolFailure,
-        match=(
-            r"^No changes specified\. Provide mark_color, palette_name, or "
-            r"custom_colors\.$"
-        ),
-    ):
-        run_tool(
-            tableau_set_color_palette,
-            SetColorPaletteInput,
-            filepath=str(path),
-            worksheet_name="Sheet 1",
-            reverse=True,
-        )
-    assert _check_path(str(path)) not in state.context.workbooks
-
-
-@pytest.mark.parametrize(
-    ("args", "message"),
-    [
-        ({"mark_color": "blue"}, "^Color 'blue'"),
-        ({"custom_colors": ["#FF0000", "red"]}, "^Color 'red'"),
-        ({"palette_type": "sequential"}, "^Invalid palette type"),
-        ({"mark_color": "#FF0000", "worksheet_name": "Nope"}, "^Worksheet 'Nope'"),
-    ],
-    ids=["mark_color", "custom_color", "palette_type", "worksheet"],
-)
-def test_invalid_color_input_is_an_error(
-    write_twb: Callable[[str], Path],
-    run_tool: RunTool,
-    args: dict[str, object],
-    message: str,
-) -> None:
-    path = write_twb(BASE_TWB)
-    call: dict[str, object] = {"worksheet_name": "Sheet 1", **args}
-    with pytest.raises(ToolFailure, match=message):
-        run_tool(
-            tableau_set_color_palette,
-            SetColorPaletteInput,
-            filepath=str(path),
-            **call,
-        )
-
-
-def test_custom_dimension_colors_twice_leave_one_palette(
-    write_twb: Callable[[str], Path], run_tool: RunTool
-) -> None:
-    path = write_twb(BASE_TWB)
-    for colors in (["#FF0000", "#00FF00"], ["#0000FF", "#FFFF00", "#00FFFF"]):
-        run_tool(
-            tableau_set_color_palette,
-            SetColorPaletteInput,
-            filepath=str(path),
-            worksheet_name="Sheet 1",
-            custom_colors=colors,
-        )
-
-    root = state.context.workbooks[_check_path(str(path))].getroot()
-    palettes = [
-        p
-        for p in root.findall("preferences/color-palette")
-        if p.get("name") == "Sheet 1 Region"
-    ]
-    assert len(palettes) == 1
-    assert [c.text for c in palettes[0]] == ["#0000FF", "#FFFF00", "#00FFFF"]
-    assert len(root.findall(".//style-rule[@element='mark']/encoding")) == 1
-
-
-def test_palette_name_with_several_custom_colors_is_an_error(
-    write_twb: Callable[[str], Path], run_tool: RunTool
-) -> None:
-    path = write_twb(BASE_TWB)
-    with pytest.raises(ToolFailure, match="^Give either palette_name or several"):
-        run_tool(
-            tableau_set_color_palette,
-            SetColorPaletteInput,
-            filepath=str(path),
-            worksheet_name="Sheet 1",
-            palette_name="tableau10_0",
-            custom_colors=["#FF0000", "#00FF00"],
-        )
-    assert _check_path(str(path)) not in state.context.workbooks
 
 
 # Sales with a text connection whose raw column Segment has no datasource <column>

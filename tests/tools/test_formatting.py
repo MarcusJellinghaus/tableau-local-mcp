@@ -320,7 +320,7 @@ def test_worksheet_format_writes_only_the_table_style(
         for f in rule.findall("format")
     }
     assert formats == {
-        ("worksheet", "background-color", None): "#F5F5F5",
+        ("table", "background-color", None): "#F5F5F5",
         ("cell", "font-family", None): "Arial",
         ("cell", "font-size", None): "10",
         ("cell", "color", None): "#333333",
@@ -338,6 +338,35 @@ def test_worksheet_format_writes_only_the_table_style(
     }
     assert all(len(rule) for rule in style.findall("style-rule"))
     assert schema_errors(workbook) == []
+
+
+def test_background_replaces_an_old_worksheet_background(workbook: Path) -> None:
+    """Tableau ignores a worksheet-rule background; its other formats stay."""
+    _set_format(workbook, font_name="Arial")
+    table = _root(workbook).find(".//worksheet[@name='Sheet 1']/table")
+    assert table is not None
+    style = table.find("style")
+    assert style is not None
+    etree.SubElement(
+        etree.SubElement(style, "style-rule", element="worksheet"),
+        "format",
+        attr="background-color",
+        value="#FFFFFF",
+    )
+    style[-1].append(etree.Element("format", attr="font-family", value="Georgia"))
+    _set_format(workbook, background_color="#0B0D17")
+    style = _root(workbook).find(".//worksheet[@name='Sheet 1']/table/style")
+    assert style is not None
+    formats = [
+        (rule.get("element"), f.get("attr"), f.get("value"))
+        for rule in style.findall("style-rule")
+        for f in rule.findall("format")
+    ]
+    assert formats == [
+        ("cell", "font-family", "Arial"),
+        ("worksheet", "font-family", "Georgia"),
+        ("table", "background-color", "#0B0D17"),
+    ]
 
 
 def test_border_style_none_has_no_width(workbook: Path) -> None:

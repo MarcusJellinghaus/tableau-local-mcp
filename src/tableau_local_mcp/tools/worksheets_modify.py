@@ -25,6 +25,7 @@ from tableau_local_mcp.worksheet_xml import (
     _first_pane,
     _is_hidden,
     _mark_class,
+    _pie_without_angle,
     _show_title,
     _worksheet_window,
 )
@@ -33,6 +34,10 @@ from tableau_local_mcp.xml_order import (
     _declare_marks,
     _insert_after_last,
     _insert_in_order,
+)
+
+_NO_ANGLE_NOTE = (
+    "The pie has no angle; add one with tableau_add_encoding (type 'angle')."
 )
 
 
@@ -160,7 +165,8 @@ async def tableau_modify_worksheet(params: ModifyWorksheetInput) -> str:
 
     Returns:
         One line naming the worksheet, with notes on a mark class written under
-        another name, a hidden sheet no dashboard shows, and the datasource the fields
+        another name, a pie without an angle, a hidden sheet no dashboard shows, and
+        the datasource the fields
         were added from when the tool picked it among several.
 
     Raises:
@@ -187,6 +193,8 @@ async def tableau_modify_worksheet(params: ModifyWorksheetInput) -> str:
         _declare_marks(root, mark_class)
         changed = True
         notes.append(_mark_note(params.mark_type, mark_class))
+        if _pie_without_angle(table):
+            notes.append(_NO_ANGLE_NOTE)
 
     # 2. Change title
     if params.title is not None:
@@ -434,8 +442,8 @@ async def tableau_set_mark_type(params: SetMarkTypeInput) -> str:
     """Set the mark type of every pane in a worksheet.
 
     Returns:
-        One line naming the worksheet, with a note when the mark class is written
-        under another name.
+        One line naming the worksheet, with notes when the mark class is written
+        under another name or a pie has no angle.
     """
     tree = _parse_workbook_for_edit(params.filepath)
     root = tree.getroot()
@@ -450,4 +458,5 @@ async def tableau_set_mark_type(params: SetMarkTypeInput) -> str:
     return _reply(
         f"Set mark type of '{params.worksheet_name}'.",
         _mark_note(params.mark_type, mt),
+        _NO_ANGLE_NOTE if _pie_without_angle(table) else "",
     )

@@ -1,6 +1,6 @@
 """Worksheet helpers shared by the worksheet tools.
 
-Window, cards on the window's edges, filter boxes, marks and palettes.
+Window, cards on the window's edges, filter boxes and marks.
 """
 
 from collections.abc import Iterable
@@ -8,7 +8,7 @@ from collections.abc import Iterable
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
-from tableau_local_mcp.xml_helpers import _ds_label, _table_style_rule
+from tableau_local_mcp.xml_helpers import _ds_label
 from tableau_local_mcp.xml_order import (
     _WINDOW_IDS,
     _WORKBOOK_ORDER,
@@ -323,6 +323,46 @@ def _first_pane(table: etree._Element) -> etree._Element:
     return pane
 
 
+def _pie_without_angle(table: etree._Element) -> bool:
+    """Whether the table's mark is Pie and no pane has a <wedge-size> encoding.
+
+    Tableau draws a pie's slices only from <wedge-size>; <size> sets the pie's size.
+
+    Returns:
+        True for a Pie sheet without an angle.
+    """
+    panes = table.findall("panes/pane")
+    is_pie = any(p.find("mark[@class='Pie']") is not None for p in panes)
+    return is_pie and table.find("panes/pane/encodings/wedge-size") is None
+
+
+_GRID_DIRECTIONS = frozenset({"rows", "cols"})
+# (attr, value) of a gridline format that hides the lines
+_GRID_HIDING = frozenset({("line-visibility", "off"), ("stroke-size", "0")})
+
+
+def _hidden_gridlines(table: etree._Element) -> set[str]:
+    """Directions whose grid lines the sheet hides, read from its ``gridline`` rules.
+
+    A format hides with ``line-visibility='off'`` or ``stroke-size='0'``; one without
+    ``scope`` hides both directions, one with ``scope='rows'`` or ``'cols'`` only that
+    one.
+
+    Returns:
+        A subset of ``{"rows", "cols"}``.
+    """
+    hidden: set[str] = set()
+    for fmt in table.iterfind("style/style-rule[@element='gridline']/format"):
+        if (fmt.get("attr"), fmt.get("value")) not in _GRID_HIDING:
+            continue
+        scope = fmt.get("scope")
+        if scope is None:
+            hidden |= _GRID_DIRECTIONS
+        elif scope in _GRID_DIRECTIONS:
+            hidden.add(scope)
+    return hidden
+
+
 def _set_mark_labels(pane: etree._Element, show: bool) -> None:
     """Show or clear the mark labels of a pane: <format attr='mark-labels-show'>.
 
@@ -354,40 +394,6 @@ def _set_mark_labels(pane: etree._Element, show: bool) -> None:
         style.remove(rule)
     if len(style) == 0:
         pane.remove(style)
-
-
-def _color_field(table: etree._Element) -> str | None:
-    """Return the column of the first <encodings>/<color> in the table's panes, or None.
-
-    Returns:
-        The colour encoding's ``column`` reference, or None without a colour encoding.
-    """
-    for color in table.findall("panes/pane/encodings/color"):
-        column = color.get("column")
-        if column:
-            return column
-    return None
-
-
-def _palette_encoding(table: etree._Element, field: str) -> etree._Element:
-    """Return a fresh <encoding attr='color' field=…> in the table's mark style rule.
-
-    An existing one for the field is removed first, so the rule holds one per field;
-    ``type`` is 'interpolated' for a measure (ref ends in ':qk]') and 'palette'
-    otherwise; callers add palette details.
-
-    Returns:
-        The new ``<encoding>`` element.
-    """
-    rule = _table_style_rule(table, "mark")
-    for enc in rule.findall("encoding"):
-        if enc.get("attr") == "color" and enc.get("field") == field:
-            rule.remove(enc)
-    enc = etree.SubElement(rule, "encoding")
-    enc.set("attr", "color")
-    enc.set("field", field)
-    enc.set("type", "interpolated" if field.endswith(":qk]") else "palette")
-    return enc
 
 
 def _hide_title(root: etree._Element, ws_name: str) -> bool:

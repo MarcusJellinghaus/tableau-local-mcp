@@ -15,6 +15,7 @@ from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
     tableau_create_dashboard,
 )
+from tableau_local_mcp.tools.formatting import SetAxisInput, tableau_set_axis
 from tableau_local_mcp.tools.themes import ApplyThemeInput, tableau_apply_theme
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -68,11 +69,145 @@ def _sheet_backgrounds(path: Path) -> list[etree._Element]:
     return ws.findall("table/style/style-rule/format[@attr='background-color']")
 
 
-def _dashboard_colour(dash: etree._Element) -> str | None:
+def _dashboard_colour(dash: etree._Element, element: str = "table") -> str | None:
     fmt = dash.find(
-        "style/style-rule[@element='dashboard']/format[@attr='background-color']"
+        f"style/style-rule[@element='{element}']/format[@attr='background-color']"
     )
     return None if fmt is None else fmt.get("value")
+
+
+def _sheet_formats(path: Path, attr: str) -> dict[str, list[str | None]]:
+    """Map each style-rule element of Sheet 1 to the values of its formats ``attr``."""
+    ws = _root(path).find(".//worksheet[@name='Sheet 1']")
+    assert ws is not None
+    return {
+        str(rule.get("element")): [f.get("value") for f in found]
+        for rule in ws.findall("table/style/style-rule")
+        if (found := rule.findall(f"format[@attr='{attr}']"))
+    }
+
+
+def test_background_goes_to_table_pane_header_and_cell(workbook: Path) -> None:
+    _apply(workbook, background_color="#111111")
+    assert _sheet_formats(workbook, "background-color") == {
+        "table": ["#111111"],
+        "pane": ["#111111"] * 3,
+        "header": ["#111111"] * 3,
+        "cell": ["#111111"] * 3,
+    }
+
+
+def test_hide_gridlines_keeps_a_scoped_gridline_pair(workbook: Path) -> None:
+    params = SetAxisInput.model_validate(
+        {
+            "filepath": str(workbook),
+            "worksheet_name": "Sheet 1",
+            "field_name": "Amount",
+            "hide_gridlines": True,
+        }
+    )
+    asyncio.run(tableau_set_axis(params))
+    _apply(workbook, hide_gridlines=True)
+    rule = _root(workbook).find(
+        ".//worksheet[@name='Sheet 1']/table/style/style-rule[@element='gridline']"
+    )
+    assert rule is not None
+    assert [dict(f.items()) for f in rule.findall("format")] == [
+        {"attr": "stroke-size", "scope": "rows", "value": "0"},
+        {"attr": "line-visibility", "scope": "rows", "value": "off"},
+        {"attr": "stroke-size", "value": "0"},
+        {"attr": "line-visibility", "value": "off"},
+    ]
+
+
+def test_text_colour_without_header_colour_colours_headers_and_titles(
+    workbook: Path,
+) -> None:
+    _apply(workbook, text_color="#CCCCCC")
+    colours = _sheet_formats(workbook, "color")
+    assert colours["header"] == ["#CCCCCC"]
+    assert colours["title"] == ["#CCCCCC"]
+
+
+def test_header_colour_wins_over_text_colour(workbook: Path) -> None:
+    _apply(workbook, text_color="#CCCCCC", header_font_color="#FFFFFF")
+    colours = _sheet_formats(workbook, "color")
+    assert colours["header"] == ["#FFFFFF"]
+    assert colours["title"] == ["#FFFFFF"]
+    assert colours["cell"] == ["#CCCCCC"]
+
+
+def test_dashboard_background_replaces_the_old_dashboard_rule(workbook: Path) -> None:
+    dash = _dashboard(workbook, "Dash")
+    style = dash.find("style")
+    assert style is not None
+    old = etree.SubElement(style, "style-rule", element="dashboard")
+    etree.SubElement(old, "format", attr="background-color", value="#FFFFFF")
+    _apply(workbook, dashboard_name="Dash", dashboard_background_color="#222222")
+    dash = _find_dashboard(workbook, "Dash")
+    assert _dashboard_colour(dash) == "#222222"
+    assert dash.find("style/style-rule[@element='dashboard']") is None
+    assert _dashboard_colour(dash, "dash-subtitle") == "#222222"
+
+
+def test_old_dashboard_rule_keeps_its_other_formats(workbook: Path) -> None:
+    dash = _dashboard(workbook, "Dash")
+    style = dash.find("style")
+    assert style is not None
+    old = etree.SubElement(style, "style-rule", element="dashboard")
+    etree.SubElement(old, "format", attr="background-color", value="#FFFFFF")
+    etree.SubElement(old, "format", attr="font-family", value="Inter")
+    _apply(workbook, dashboard_name="Dash", dashboard_background_color="#222222")
+    rule = _find_dashboard(workbook, "Dash").find(
+        "style/style-rule[@element='dashboard']"
+    )
+    assert rule is not None
+    assert [f.get("attr") for f in rule.findall("format")] == ["font-family"]
+
+
+def test_sheet_background_shades_the_dashboard_titles(workbook: Path) -> None:
+    _dashboard(workbook, "Dash")
+    _apply(
+        workbook,
+        dashboard_name="Dash",
+        background_color="#111111",
+        dashboard_background_color="#222222",
+    )
+    dash = _find_dashboard(workbook, "Dash")
+    assert _dashboard_colour(dash) == "#222222"
+    assert _dashboard_colour(dash, "dash-subtitle") == "#111111"
+
+
+def test_sheet_background_alone_writes_only_the_titles(workbook: Path) -> None:
+    _dashboard(workbook, "Dash")
+    _apply(workbook, dashboard_name="Dash", background_color="#111111")
+    dash = _find_dashboard(workbook, "Dash")
+    assert _dashboard_colour(dash) is None
+    assert _dashboard_colour(dash, "dash-subtitle") == "#111111"
+
+
+def test_existing_title_background_is_updated_not_duplicated(workbook: Path) -> None:
+    dash = _dashboard(workbook, "Dash")
+    style = dash.find("style")
+    assert style is not None
+    rule = etree.SubElement(style, "style-rule", element="dash-subtitle")
+    etree.SubElement(rule, "format", attr="background-color", value="#FFFFFF")
+    _apply(workbook, dashboard_name="Dash", dashboard_background_color="#222222")
+    formats = _find_dashboard(workbook, "Dash").findall(
+        "style/style-rule[@element='dash-subtitle']/format"
+    )
+    assert [(f.get("attr"), f.get("value")) for f in formats] == [
+        ("background-color", "#222222")
+    ]
+
+
+def test_dashboard_without_colour_gets_no_style(workbook: Path) -> None:
+    dash = _dashboard(workbook, "Dash")
+    style = dash.find("style")
+    if style is not None:
+        dash.remove(style)
+    _apply(workbook, dashboard_name="Dash", font_family="Inter")
+    assert _find_dashboard(workbook, "Dash").find("style") is None
 
 
 def test_no_settings_is_an_error_and_changes_nothing(workbook: Path) -> None:
@@ -233,13 +368,35 @@ def test_mark_palette_names_sheets_without_color_encoding(
     root = _root(path)
     assert (
         root.find(
-            ".//worksheet[@name='Sheet 1']/table/style/style-rule[@element='mark']"
-            "/encoding[@attr='color'][@field='[federated.sales].[none:Region:nk]']"
+            "datasources/datasource[@name='federated.sales']/style"
+            "/style-rule[@element='mark']"
+            "/encoding[@attr='color'][@field='[none:Region:nk]']"
             "[@palette='tableau10_0'][@type='palette']"
         )
         is not None
     )
-    assert root.find(".//worksheet[@name='Sheet 2']//encoding") is None
+    assert root.find(".//worksheet//style-rule/encoding") is None
+
+
+def test_mark_palette_names_untargeted_sheets_with_the_same_color_field(
+    write_twb: Callable[[str], Path],
+) -> None:
+    """A text field's palette is shared by every sheet coloured by that field."""
+    path = write_twb(
+        BASE_TWB.replace(
+            "<encodings />",
+            "<encodings><color column='[federated.sales].[none:Region:nk]' />"
+            "</encodings>",
+        )
+    )
+    reply = _apply(path, mark_palette="tableau10_0", worksheet_names=["Sheet 1"])
+    assert reply == (
+        "Applied theme to 1 worksheet. Also changes the palette of: 'Sheet 2'."
+    )
+    encodings = _root(path).findall(
+        "datasources/datasource/style/style-rule[@element='mark']/encoding"
+    )
+    assert [e.get("palette") for e in encodings] == ["tableau10_0"]
 
 
 def test_mark_palette_alone_without_color_encoding_is_an_error(

@@ -5,6 +5,28 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp.formula_text import _escape_name, _unbracket
 
+# Prefixes of aggregated column instances; date truncations (tdy, tyr, …) are not in it
+_AGGREGATIONS = frozenset(
+    {"sum", "avg", "min", "max", "cnt", "ctd", "med", "usr", "attr"}
+)
+
+
+def _is_aggregated_ref(ref: str) -> bool:
+    """Whether a column-instance ref such as ``[ds].[sum:Amount:qk]`` is aggregated.
+
+    Aggregated: the prefix is in ``_AGGREGATIONS``, or the ref is a table calculation
+    over such an aggregation (more than three colon parts, the second in
+    ``_AGGREGATIONS``), and it has a 'qk' part. A continuous date (``tdy:Date:qk``),
+    a dimension (``none:Product:nk``) and ``[Multiple Values]`` are not aggregated.
+
+    Returns:
+        True for an aggregated ref.
+    """
+    parts = ref.rsplit("].[", 1)[-1].strip("[]").split(":")
+    if len(parts) < 3 or "qk" not in parts[2:]:
+        return False
+    return parts[0] in _AGGREGATIONS or (len(parts) > 3 and parts[1] in _AGGREGATIONS)
+
 
 def _pick_datasource(
     root: etree._Element, datasource_name: str | None
@@ -50,6 +72,22 @@ def _ds_label(ds: etree._Element) -> str:
         The name a reply shows for the datasource.
     """
     return ds.get("caption", "") or ds.get("name", "")
+
+
+def _named_ds(root: etree._Element, ds_name: str) -> etree._Element | None:
+    """Return the top-level datasource of that internal name, or None.
+
+    Returns:
+        The ``<datasource>`` element, or None.
+    """
+    return next(
+        (
+            d
+            for d in root.findall("./datasources/datasource")
+            if d.get("name") == ds_name
+        ),
+        None,
+    )
 
 
 def _ref_datasource(root: etree._Element, part: str, ref: str) -> etree._Element:
@@ -397,3 +435,34 @@ def _find_column_in_ds(
         if wanted in (cap, name):
             return col if col.get("role") else _field_column(col)
     return None
+
+
+def _field_caption(root: etree._Element, ref: str) -> str:
+    """Name the field of a column reference such as ``[federated.x].[none:Region:nk]``.
+
+    The column is looked up in the top-level datasource the reference names; a set
+    (a ``<group>`` of the datasource, which ``_find_column_in_ds`` doesn't find) by
+    its name. A reference without a field name, such as
+    ``[federated.x].[:Measure Names]``, is never looked up, since an empty name would
+    match an unrelated column.
+
+    Returns:
+        The column's or set's caption, else the field name; ``ref`` itself when the
+        datasource or field isn't found.
+    """
+    ds_part, _, col_part = ref.partition("].[")
+    ds = _named_ds(root, ds_part.lstrip("["))
+    parts = col_part.strip("[]").split(":")
+    name = ":".join(parts[1:-1]) if len(parts) >= 3 else parts[0]
+    if ds is None or not name:
+        return ref
+    col = _find_column_in_ds(ds, name)
+    if col is not None:
+        return col.get("caption") or name
+    group = next(
+        (g for g in ds.findall("group") if _unbracket(g.get("name", "")) == name),
+        None,
+    )
+    if group is not None:
+        return group.get("caption") or name
+    return ref

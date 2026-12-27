@@ -14,7 +14,7 @@ _SHEET_1_STYLE = "//worksheet[@name='Sheet 1']/table/style"
 
 # (option, value, style-rule element, format attr, expected value, scope)
 _WORKSHEET_FORMATS = [
-    ("background_color", "#F5F5F5", "worksheet", "background-color", "#F5F5F5", None),
+    ("background_color", "#F5F5F5", "table", "background-color", "#F5F5F5", None),
     ("font_name", "Arial", "cell", "font-family", "Arial", None),
     ("font_size", "12", "cell", "font-size", "12", None),
     ("font_color", "#333333", "cell", "color", "#333333", None),
@@ -166,6 +166,18 @@ CASES = [
         ),
     ),
     Case(
+        "set_axis-hide_gridlines",
+        formatting.tableau_set_axis,
+        formatting.SetAxisInput,
+        {"worksheet_name": "Sheet 1", "field_name": "Amount", "hide_gridlines": True},
+        xpath=(
+            f"{_SHEET_1_STYLE}[not(style-rule[@element='axis'])]"
+            "/style-rule[@element='gridline']"
+            "[format[@attr='stroke-size'][@scope='cols'][@value='0']]"
+            "/format[@attr='line-visibility'][@scope='cols'][@value='off']"
+        ),
+    ),
+    Case(
         "set_axis-title",
         formatting.tableau_set_axis,
         formatting.SetAxisInput,
@@ -181,8 +193,30 @@ CASES = [
         themes.ApplyThemeInput,
         {"theme_name": "Dark", "background_color": "#0B0D17"},
         xpath=(
-            f"{_SHEET_1_STYLE}/style-rule[@element='pane']"
+            f"{_SHEET_1_STYLE}[style-rule[@element='table']"
+            "/format[@attr='background-color'][@value='#0B0D17']]"
+            "[not(style-rule[@element='worksheet']/format[@attr='background-color'])]"
+            "/style-rule[@element='pane']"
             "/format[@attr='background-color'][@value='#0B0D17'][not(@data-class)]"
+        ),
+    ),
+    Case(
+        "apply_theme-dashboard_background_color",
+        themes.tableau_apply_theme,
+        themes.ApplyThemeInput,
+        {
+            "theme_name": "Dark",
+            "dashboard_name": "Dash",
+            "background_color": "#0B0D17",
+            "dashboard_background_color": "#15151A",
+        },
+        xpath=(
+            "//dashboard[@name='Dash']/style"
+            "[style-rule[@element='table']"
+            "/format[@attr='background-color'][@value='#15151A']]"
+            "[not(style-rule[@element='dashboard'])]"
+            "/style-rule[@element='dash-subtitle']"
+            "/format[@attr='background-color'][@value='#0B0D17']"
         ),
     ),
     Case(
@@ -201,8 +235,9 @@ CASES = [
         themes.ApplyThemeInput,
         {"theme_name": "Palette", "mark_palette": "tableau10_0"},
         xpath=(
-            f"{_SHEET_1_STYLE}/style-rule[@element='mark']"
-            "/encoding[@palette='tableau10_0']"
+            "/workbook/datasources/datasource[@name='federated.sales']/style"
+            "/style-rule[@element='mark']"
+            "/encoding[@field='[none:Region:nk]'][@palette='tableau10_0']"
         ),
     ),
 ]

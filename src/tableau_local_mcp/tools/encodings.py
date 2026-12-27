@@ -10,22 +10,32 @@ from tableau_local_mcp.field_lookup import _add_dependencies, _field_info
 from tableau_local_mcp.field_refs import _resolve_sheet_field
 from tableau_local_mcp.formula_text import _short_ref
 from tableau_local_mcp.models_common import WorkbookPath
-from tableau_local_mcp.replies import _reply
+from tableau_local_mcp.palette_xml import (
+    _color_field,
+    _is_continuous,
+    _palette_encoding,
+    _palette_name,
+    _sheets_coloured_by,
+    _workbook_palette,
+)
+from tableau_local_mcp.replies import _also, _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import (
     _PANE_ORDER,
     _add_right_card,
-    _color_field,
     _datasource_note,
     _find_cards,
     _first_pane,
-    _palette_encoding,
     _remove_cards,
     _set_mark_labels,
     _worksheet_window,
 )
-from tableau_local_mcp.xml_helpers import _find_ws_datasource, _table_style_rule
-from tableau_local_mcp.xml_order import _WORKBOOK_ORDER, _insert_in_order
+from tableau_local_mcp.xml_helpers import (
+    _find_ws_datasource,
+    _is_aggregated_ref,
+    _table_style_rule,
+)
+from tableau_local_mcp.xml_order import _insert_in_order
 
 # Encoding type -> its element in a pane's <encodings>
 _ENCODING_TAGS = {
@@ -36,6 +46,7 @@ _ENCODING_TAGS = {
     "detail": "lod",
     "tooltip": "tooltip",
     "shape": "shape",
+    "angle": "wedge-size",
 }
 # Shelves that hold several fields; the others hold one
 _REPEATABLE = {"lod", "tooltip"}
@@ -67,6 +78,22 @@ def _find_worksheet(root: etree._Element, name: str) -> etree._Element:
     raise ToolFailure(f"Worksheet '{name}' not found.")
 
 
+def _not_aggregated(column: etree._Element, ref: str) -> str:
+    """Say what a field that isn't an aggregated measure is, for a refusal.
+
+    Returns:
+        'a continuous date', 'an unaggregated measure', 'a dimension', or
+        'not an aggregated measure' when the column's role tells none of these.
+    """
+    if column.get("datatype") in ("date", "datetime") and ref.endswith(":qk]"):
+        return "a continuous date"
+    if column.get("role") == "measure":
+        return "an unaggregated measure"
+    if column.get("role") == "dimension":
+        return "a dimension"
+    return "not an aggregated measure"
+
+
 class AddEncodingInput(BaseModel):
     """Input for placing a field on an encoding shelf of a worksheet."""
 
@@ -74,7 +101,7 @@ class AddEncodingInput(BaseModel):
     worksheet_name: str = Field(..., description="Name of the worksheet")
     encoding_type: str = Field(
         ...,
-        description="Encoding type: 'color', 'size', 'label', 'detail', 'tooltip', 'shape', 'text'",
+        description="color, size, angle (a pie's slices), label, detail, tooltip, shape or text",
     )
     field_name: str = Field(
         ...,
@@ -92,9 +119,9 @@ class AddEncodingInput(BaseModel):
 @mcp.tool(
     name="tableau_add_encoding",
     description=(
-        "Add a field to a worksheet encoding shelf (Color, Size, Label, Detail, Tooltip, Shape). "
-        "This places a field on the marks card for visual encoding. Color, Size, Label and "
-        "Shape hold one field, which a new one replaces; Detail and Tooltip hold several."
+        "Put a field on a marks-card shelf of a worksheet: Color, Size, Angle (a pie's "
+        "slices; needs a measure), Label, Detail, Tooltip, Shape. Detail and Tooltip hold "
+        "several fields; the others one, which a new field replaces."
     ),
     annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
@@ -108,7 +135,7 @@ async def tableau_add_encoding(params: AddEncodingInput) -> str:
 
     Raises:
         ToolFailure: If the encoding type, aggregation, worksheet or field is not
-            valid; the message says why.
+            valid, or the angle field is not aggregated; the message says why.
     """
     enc_type = params.encoding_type.lower()
     tag = _ENCODING_TAGS.get(enc_type)
@@ -148,6 +175,11 @@ async def tableau_add_encoding(params: AddEncodingInput) -> str:
     if agg is not None and info["column_elem"].get("role") == "measure":
         info = _field_info(info["column_elem"], ds_name, (_AGG_PREFIX[agg],), "qk")
     ref = info["qualified_ref"]
+    if tag == "wedge-size" and not _is_aggregated_ref(ref):
+        raise ToolFailure(
+            "Angle needs an aggregated measure; "
+            f"'{params.field_name}' is {_not_aggregated(info['column_elem'], ref)}."
+        )
 
     pane = _first_pane(table)
     encodings = pane.find("encodings")
@@ -190,13 +222,13 @@ class RemoveEncodingInput(BaseModel):
     worksheet_name: str = Field(..., description="Name of the worksheet")
     encoding_type: str = Field(
         ...,
-        description="Encoding to remove: 'color', 'size', 'label', 'detail', 'tooltip', 'shape', 'text'",
+        description="color, size, angle (a pie's slices), label, detail, tooltip, shape or text",
     )
 
 
 @mcp.tool(
     name="tableau_remove_encoding",
-    description="Remove a field from a worksheet encoding shelf (Color, Size, Label, Detail, Tooltip, Shape).",
+    description="Clear a marks-card shelf of a worksheet (Color, Size, Angle, Label, Detail, Tooltip, Shape).",
     annotations=tool_labels(read_only=False, destructive=True, idempotent=True),
 )
 async def tableau_remove_encoding(params: RemoveEncodingInput) -> str:
@@ -279,60 +311,25 @@ class SetColorPaletteInput(BaseModel):
 _PALETTE_TYPES = ("regular", "ordered-sequential", "ordered-diverging")
 
 
-def _workbook_palette(root: etree._Element, name: str, colors: list[str]) -> None:
-    """Write <color-palette name=… type='regular'> into <preferences>, once per name."""
-    prefs = root.find("preferences")
-    if prefs is None:
-        prefs = _insert_in_order(root, "preferences", _WORKBOOK_ORDER)
-    for old in prefs.findall("color-palette"):
-        if old.get("name") == name:
-            prefs.remove(old)
-    palette = etree.SubElement(prefs, "color-palette", name=name, type="regular")
-    for color in colors:
-        etree.SubElement(palette, "color").text = color
-
-
-def _field_caption(table: etree._Element, ref: str) -> str:
-    """Return the caption of the column behind a qualified ref such as [ds].[none:Region:nk].
-
-    Returns:
-        The column's caption, else its name without brackets, else the ref's field part.
-    """
-    instance = "[" + ref.rsplit("].[", 1)[-1].lstrip("[")
-    for deps in table.findall("view/datasource-dependencies"):
-        ci = next(
-            (c for c in deps.findall("column-instance") if c.get("name") == instance),
-            None,
-        )
-        if ci is None:
-            continue
-        column = next(
-            (c for c in deps.findall("column") if c.get("name") == ci.get("column")),
-            None,
-        )
-        if column is not None:
-            return column.get("caption") or column.get("name", "").strip("[]")
-    parts = instance.strip("[]").split(":")
-    return parts[1] if len(parts) == 3 else instance.strip("[]")
-
-
 @mcp.tool(
     name="tableau_set_color_palette",
     description=(
-        "Set colors on a worksheet. Can set the default mark color, "
-        "a built-in palette, or custom hex colors on the color encoding."
+        "Set the default mark color, a built-in palette or custom hex colors of a "
+        "worksheet. A palette of a text (not continuous) field applies to every sheet "
+        "colored by that field."
     ),
     annotations=tool_labels(read_only=False, destructive=True, idempotent=True),
 )
 async def tableau_set_color_palette(params: SetColorPaletteInput) -> str:
-    """Set a worksheet's mark color or color palette in the sheet's mark style rule.
+    """Set a worksheet's mark color or the palette of its colour field.
 
-    Custom colours of a dimension become a workbook palette in <preferences>, named
-    '<sheet> <field caption>'; those of a measure a nested custom palette.
+    A continuous field's palette goes into the sheet's mark style rule, custom colours
+    as a nested custom palette. Any other field's palette goes into its datasource,
+    custom colours as a workbook palette in <preferences> named after the field.
 
     Returns:
-        One line naming the worksheet, and the name of a workbook palette the tool
-        created.
+        One line naming the worksheet, the name of a workbook palette the tool
+        created, and the other sheets coloured by a non-continuous field.
 
     Raises:
         ToolFailure: If a colour, the palette type or the worksheet is not valid, a
@@ -386,11 +383,16 @@ async def tableau_set_color_palette(params: SetColorPaletteInput) -> str:
         fmt.set("value", mark_color)
 
     new_palette = ""
+    others: list[str] = []
     if field is not None:
-        enc = _palette_encoding(table, field)
+        continuous = _is_continuous(table, field)
+        if not continuous and not params.palette_name:
+            # Before _palette_encoding removes the field's own palette entry
+            new_palette = _palette_name(root, field)
+        enc = _palette_encoding(root, table, field)
         if params.palette_name:
             enc.set("palette", params.palette_name)
-        elif field.endswith(":qk]"):
+        elif continuous:
             enc.set("type", "custom-interpolated")
             palette = etree.SubElement(
                 enc, "color-palette", name="Custom", type=params.palette_type
@@ -398,19 +400,23 @@ async def tableau_set_color_palette(params: SetColorPaletteInput) -> str:
             for color in custom:
                 etree.SubElement(palette, "color").text = color
         else:
-            new_palette = f"{params.worksheet_name} {_field_caption(table, field)}"
             _workbook_palette(root, new_palette, custom)
             enc.set("palette", new_palette)
         if params.reverse:
             enc.set("reverse", "true")
+        if not continuous:
+            others = [
+                f"'{name}'"
+                for name in _sheets_coloured_by(root, field)
+                if name != params.worksheet_name
+            ]
 
     _store_workbook(params.filepath, tree)
 
+    head = f"Set colors on '{params.worksheet_name}'"
     if new_palette:
-        return _reply(
-            f"Set colors on '{params.worksheet_name}', new palette '{new_palette}'."
-        )
-    return _reply(f"Set colors on '{params.worksheet_name}'.")
+        head += f", new palette '{new_palette}'"
+    return _reply(head + ".", _also("changes", others))
 
 
 class SetLegendInput(BaseModel):

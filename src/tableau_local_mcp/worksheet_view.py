@@ -19,13 +19,22 @@ from tableau_local_mcp.field_uses import (
     _sheet_datasource,
 )
 from tableau_local_mcp.formula_text import _split_chain, _unbracket
+from tableau_local_mcp.palette_xml import _sheet_palettes
 from tableau_local_mcp.reply_stop import _quoted, _wrap
 from tableau_local_mcp.value_keys import _bare_key
+from tableau_local_mcp.worksheet_xml import _hidden_gridlines
 from tableau_local_mcp.xml_helpers import _ds_label
 from tableau_local_mcp.xml_order import _SORT_TAGS
 
 # Stored sort direction -> the word a reply shows
 _DIRECTIONS = {"ASC": "ascending", "DESC": "descending"}
+
+# Hidden grid line directions ("gridlines" of _analyze_worksheet) -> the text a reply shows
+_GRIDLINES = {
+    "all": "hidden",
+    "rows": "horizontal hidden",
+    "cols": "vertical hidden",
+}
 
 
 def _ref_line_label(line: dict[str, str]) -> str:
@@ -169,17 +178,11 @@ def _analyze_worksheet(
                 if tag == "color" and palette:
                     encodings.setdefault("color_palettes", [])
                     encodings["color_palettes"].append({col: palette})
-    # Palettes in the sheet's mark style rule, as tableau_set_color_palette writes them
-    for enc in table.findall(
-        "style/style-rule[@element='mark']/encoding[@attr='color']"
-    ):
-        nested = enc.find("color-palette")
-        palette = enc.get("palette") or (
-            nested.get("name") if nested is not None else None
-        )
-        if palette:
-            encodings.setdefault("color_palettes", [])
-            encodings["color_palettes"].append({enc.get("field", "?"): palette})
+    # Palettes of the sheet's or the datasource's mark style rule, as Tableau reads them
+    palettes = _sheet_palettes(root, table)
+    if palettes:
+        encodings.setdefault("color_palettes", [])
+        encodings["color_palettes"] += palettes
 
     # Global explicit mark colors (from style-rule)
     mark_colors = []
@@ -251,15 +254,27 @@ def _analyze_worksheet(
         info["ref_lines"] = lines
 
     # --- Worksheet Formatting (Background/Font) ---
+    # Tableau shows the sheet background of the 'table' rule and ignores one in
+    # 'worksheet'; 'table' also holds band-size, which belongs to row banding.
     ws_formatting = []
     for sr in ws.findall(".//style-rule[@element='worksheet']"):
         for f in sr.findall(".//format"):
-            ws_formatting.append(f"{f.get('attr')}={f.get('value')}")
+            if f.get("attr") != "background-color":
+                ws_formatting.append(f"{f.get('attr')}={f.get('value')}")
+    for sr in ws.findall(".//style-rule[@element='table']"):
+        for f in sr.findall("format[@attr='background-color']"):
+            ws_formatting.append(f"background-color={f.get('value')}")
     for sr in ws.findall(".//style-rule[@element='cell']"):
         for f in sr.findall(".//format"):
             ws_formatting.append(f"cell-{f.get('attr')}={f.get('value')}")
     if ws_formatting:
         info["worksheet_formatting"] = ws_formatting
+
+    hidden = _hidden_gridlines(table)
+    if hidden == {"rows", "cols"}:
+        info["gridlines"] = "all"
+    elif hidden:
+        info["gridlines"] = next(iter(hidden))
 
     return info
 
@@ -482,7 +497,7 @@ def _detail_block(
 
     Returns:
         The header line, then the title, shelves, marks, totals, encodings, colours,
-        filters, sorts, reference lines and formatting.
+        filters, sorts, reference lines, formatting and hidden grid lines.
     """
     own = info.get("own_ds", "")
 
@@ -552,4 +567,6 @@ def _detail_block(
         lines.append(f"reference lines: {'; '.join(ref_lines)}")
     if info.get("worksheet_formatting"):
         lines.append(f"formatting: {', '.join(info['worksheet_formatting'])}")
+    if info.get("gridlines"):
+        lines.append(f"grid lines: {_GRIDLINES[info['gridlines']]}")
     return "\n".join(lines)

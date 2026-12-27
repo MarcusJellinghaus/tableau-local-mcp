@@ -25,16 +25,18 @@
       }
     },
     "tableau_add_annotation": {
-      "description": "Add a text annotation of type 'area' to a worksheet.",
+      "description": "Add an area note to a worksheet at the Rows/Columns values given.",
       "parameters": {
-        "AddAnnotationInput.annotation_type": "Type: only 'area' is supported",
+        "AddAnnotationInput.annotation_type": "Only 'area' is supported",
+        "AddAnnotationInput.cols_position": "Note's place on Columns, from left to right: one or two values of its text field, or two numbers of its measure axis. Needed when Columns holds a field.",
         "AddAnnotationInput.filepath": "Workbook path, relative to the project folder",
         "AddAnnotationInput.font_color": "Font color hex",
         "AddAnnotationInput.font_size": "Font size (e.g., '10')",
+        "AddAnnotationInput.rows_position": "Note's place on Rows, from top to bottom: one or two values of its text field, or two numbers of its measure axis. Needed when Rows holds a field.",
         "AddAnnotationInput.text": "Annotation text. Use <field> for dynamic refs.",
         "AddAnnotationInput.worksheet_name": "Name of the worksheet",
-        "AddAnnotationInput.x": "Text position in the annotation area, 0.0\u20131.0, default 0.5",
-        "AddAnnotationInput.y": "Text position in the annotation area, 0.0\u20131.0, default 0.5"
+        "AddAnnotationInput.x": "Text position in the note, 0\u20131, default 0.5",
+        "AddAnnotationInput.y": "Text position in the note, 0\u20131, default 0.5"
       }
     },
     "tableau_add_bin": {
@@ -112,11 +114,11 @@
       }
     },
     "tableau_add_encoding": {
-      "description": "Add a field to a worksheet encoding shelf (Color, Size, Label, Detail, Tooltip, Shape). This places a field on the marks card for visual encoding. Color, Size, Label and Shape hold one field, which a new one replaces; Detail and Tooltip hold several.",
+      "description": "Put a field on a marks-card shelf of a worksheet: Color, Size, Angle (a pie's slices; needs a measure), Label, Detail, Tooltip, Shape. Detail and Tooltip hold several fields; the others one, which a new field replaces.",
       "parameters": {
         "AddEncodingInput.aggregation": "Aggregation: 'sum', 'avg', 'min', 'max', 'count', 'countd', 'median', 'none'. Auto-detected if omitted.",
         "AddEncodingInput.datasource_name": "Datasource name (auto-detects from worksheet)",
-        "AddEncodingInput.encoding_type": "Encoding type: 'color', 'size', 'label', 'detail', 'tooltip', 'shape', 'text'",
+        "AddEncodingInput.encoding_type": "color, size, angle (a pie's slices), label, detail, tooltip, shape or text",
         "AddEncodingInput.field_name": "Field to place on the encoding shelf (e.g., 'Profit', 'Category')",
         "AddEncodingInput.filepath": "Workbook path, relative to the project folder",
         "AddEncodingInput.worksheet_name": "Name of the worksheet"
@@ -239,19 +241,19 @@
     "tableau_apply_theme": {
       "description": "Apply a comprehensive visual theme across worksheets and dashboards.\n\nPerforms a strict two-pass approach:\n1. **Purge** \u2013 removes all pre-existing background-color, band-color, and\n   color format attrs from targeted style-rules so they don't override the\n   new theme.\n2. **Inject** \u2013 writes fresh, DTD-compliant ``<format>`` tags under the\n   correct ``<style-rule element='...'>`` elements.\n\nOnly uses attribute values that Tableau's DTD accepts (no 'none', no\n'view-size', no 'font-color' \u2013 only 'color' for text).",
       "parameters": {
-        "ApplyThemeInput.background_color": "Worksheet/pane/cell background, #RRGGBB or #AARRGGBB (e.g. '#0B0D17'). Use #AARRGGBB for transparency.",
+        "ApplyThemeInput.background_color": "Sheet background, #RRGGBB or #AARRGGBB; with dashboard_name also its sheet title areas.",
         "ApplyThemeInput.border_color": "Border/gridline colour, #RRGGBB or #AARRGGBB; '#00000000' hides it.",
-        "ApplyThemeInput.dashboard_background_color": "Dashboard outer background, #RRGGBB or #AARRGGBB (e.g. '#15151A').",
-        "ApplyThemeInput.dashboard_name": "Dashboard whose background should be set. If omitted, skipped.",
+        "ApplyThemeInput.dashboard_background_color": "Dashboard background (needs dashboard_name).",
+        "ApplyThemeInput.dashboard_name": "Dashboard whose background and sheet title areas to colour.",
         "ApplyThemeInput.filepath": "Workbook path, relative to the project folder",
         "ApplyThemeInput.font_family": "Global font family (e.g. 'Tableau Bold', 'Inter').",
-        "ApplyThemeInput.header_font_color": "Header text colour, #RRGGBB or #AARRGGBB (e.g. '#FFFFFF').",
+        "ApplyThemeInput.header_font_color": "Header and title text colour.",
         "ApplyThemeInput.header_font_family": "Header-specific font family override.",
         "ApplyThemeInput.hide_gridlines": "If True, removes all gridlines / zeroline / dropline / refline / table-div strokes.",
         "ApplyThemeInput.mark_color": "Default mark colour, #RRGGBB or #AARRGGBB (e.g. '#00D2D3').",
-        "ApplyThemeInput.mark_palette": "Colour palette name (e.g. 'tableau10_0'), applied to every targeted worksheet that has a colour encoding.",
+        "ApplyThemeInput.mark_palette": "Palette name (e.g. 'tableau10_0') for every targeted sheet with a colour field; for a text field it applies to every sheet coloured by it.",
         "ApplyThemeInput.row_band_color": "Alternating row band colour for crosstabs, #RRGGBB or #AARRGGBB (e.g. '#151828').",
-        "ApplyThemeInput.text_color": "Default text colour for data cells/labels, #RRGGBB or #AARRGGBB (e.g. '#CCCCCC').",
+        "ApplyThemeInput.text_color": "Text colour of cells and labels; headers and titles too without header_font_color.",
         "ApplyThemeInput.theme_name": "Human-readable label for the theme (e.g. 'FinTech Dark')",
         "ApplyThemeInput.worksheet_names": "Worksheets to style. If omitted, applies to ALL worksheets."
       }
@@ -333,7 +335,7 @@
         "CreateWorksheetInput.mark_type": "Mark type: Automatic, Bar, Line, Area, Circle, Square, Shape, Pie, Gantt Bar, Text, Map, Polygon, Density",
         "CreateWorksheetInput.measure_filter": "Measure field names to show as a Measure Names / Measure Values text grid. Adds Measure Names to Columns, a Measure Names filter, Text = Measure Values, and forces mark type Text.",
         "CreateWorksheetInput.rows": "Fields for the Rows shelf. Use display names ('Sales', 'Category') or qualified refs ('[sum:Sales:qk]'). Nesting: ['Region', 'Category'] puts Region / Category.",
-        "CreateWorksheetInput.size": "Field name for Size encoding (e.g., 'Sales')",
+        "CreateWorksheetInput.size": "Field for Size; on a Pie a measure is the angle",
         "CreateWorksheetInput.title": "Worksheet title text",
         "CreateWorksheetInput.worksheet_name": "Name for the new worksheet"
       }
@@ -593,9 +595,9 @@
       }
     },
     "tableau_remove_encoding": {
-      "description": "Remove a field from a worksheet encoding shelf (Color, Size, Label, Detail, Tooltip, Shape).",
+      "description": "Clear a marks-card shelf of a worksheet (Color, Size, Angle, Label, Detail, Tooltip, Shape).",
       "parameters": {
-        "RemoveEncodingInput.encoding_type": "Encoding to remove: 'color', 'size', 'label', 'detail', 'tooltip', 'shape', 'text'",
+        "RemoveEncodingInput.encoding_type": "color, size, angle (a pie's slices), label, detail, tooltip, shape or text",
         "RemoveEncodingInput.filepath": "Workbook path, relative to the project folder",
         "RemoveEncodingInput.worksheet_name": "Name of the worksheet"
       }
@@ -679,14 +681,14 @@
       }
     },
     "tableau_set_axis": {
-      "description": "Configure axis properties: title, subtitle, range, visibility, gridlines, and tick marks.",
+      "description": "Set axis title, subtitle, range, visibility, gridlines and tick marks.",
       "parameters": {
-        "SetAxisInput.field_name": "Field whose axis to configure (e.g., 'Sales'); must be a measure on Rows or Columns. Required for fixed_range_min / fixed_range_max. If omitted, formats apply to all axes.",
+        "SetAxisInput.field_name": "Measure on Rows or Columns whose axis to set; needed for fixed_range_*. Else all axes.",
         "SetAxisInput.filepath": "Workbook path, relative to the project folder",
         "SetAxisInput.fixed_range_max": "Fixed axis maximum value",
         "SetAxisInput.fixed_range_min": "Fixed axis minimum value",
         "SetAxisInput.hide_axis": "Hide the entire axis",
-        "SetAxisInput.hide_gridlines": "Hide gridlines",
+        "SetAxisInput.hide_gridlines": "Hide gridlines: of field_name's direction, else all",
         "SetAxisInput.subtitle": "Axis subtitle",
         "SetAxisInput.tick_color": "Tick mark color (#RRGGBB)",
         "SetAxisInput.title": "Axis title (empty string '' to hide)",
@@ -694,7 +696,7 @@
       }
     },
     "tableau_set_color_palette": {
-      "description": "Set colors on a worksheet. Can set the default mark color, a built-in palette, or custom hex colors on the color encoding.",
+      "description": "Set the default mark color, a built-in palette or custom hex colors of a worksheet. A palette of a text (not continuous) field applies to every sheet colored by that field.",
       "parameters": {
         "SetColorPaletteInput.custom_colors": "List of #RRGGBB colors (e.g., ['#1f77b4', '#ff7f0e']). Without mark_color, the first color also sets the default mark color; two or more need a field on Color and can't come with palette_name.",
         "SetColorPaletteInput.filepath": "Workbook path, relative to the project folder",

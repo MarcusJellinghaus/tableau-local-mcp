@@ -4,6 +4,7 @@ from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field
 
+from tableau_local_mcp.annotation_xml import _add_corners
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_xml import (
     _add_formatted_text,
@@ -294,16 +295,28 @@ class AddAnnotationInput(BaseModel):
     filepath: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
     text: str = Field(..., description="Annotation text. Use <field> for dynamic refs.")
-    annotation_type: str = Field(
-        default="area", description="Type: only 'area' is supported"
+    annotation_type: str = Field(default="area", description="Only 'area' is supported")
+    rows_position: list[str | float] | None = Field(
+        default=None,
+        description=(
+            "Note's place on Rows, from top to bottom: one or two values of its text "
+            "field, or two numbers of its measure axis. Needed when Rows holds a field."
+        ),
+    )
+    cols_position: list[str | float] | None = Field(
+        default=None,
+        description=(
+            "Note's place on Columns, from left to right: one or two values of its text "
+            "field, or two numbers of its measure axis. Needed when Columns holds a field."
+        ),
     )
     x: float | None = Field(
         default=None,
-        description="Text position in the annotation area, 0.0–1.0, default 0.5",
+        description="Text position in the note, 0–1, default 0.5",
     )
     y: float | None = Field(
         default=None,
-        description="Text position in the annotation area, 0.0–1.0, default 0.5",
+        description="Text position in the note, 0–1, default 0.5",
     )
     font_size: str | None = Field(default=None, description="Font size (e.g., '10')")
     font_color: str | None = Field(default=None, description="Font color hex")
@@ -311,21 +324,21 @@ class AddAnnotationInput(BaseModel):
 
 @mcp.tool(
     name="tableau_add_annotation",
-    description="Add a text annotation of type 'area' to a worksheet.",
+    description="Add an area note to a worksheet at the Rows/Columns values given.",
     annotations=tool_labels(read_only=False, destructive=False, idempotent=False),
 )
 async def tableau_add_annotation(params: AddAnnotationInput) -> str:
     """Add an area annotation to a worksheet's table.
 
-    The annotation gets the lowest id no other annotation of the worksheet uses.
-    Point and mark annotations need a target mark, which this tool can't set.
+    It gets the lowest free id and corners tied to the shelf values given.
 
     Returns:
-        One-line confirmation naming the worksheet.
+        One-line confirmation naming the worksheet, plus a sentence when the note
+        is tied to text values.
 
     Raises:
-        ToolFailure: If the type or font is invalid or the worksheet or its table is
-            missing; the message says why.
+        ToolFailure: If the type, font or position is invalid or the worksheet or
+            its table is missing; the message says why.
     """
     if params.annotation_type != "area":
         raise ToolFailure(
@@ -359,6 +372,7 @@ async def tableau_add_annotation(params: AddAnnotationInput) -> str:
         annotations, "annotation", {"class": "area", "id": str(anno_id)}
     )
     _add_formatted_text(anno, params.text, params.font_size, params.font_color)
+    shows_value = _add_corners(anno, table, params.rows_position, params.cols_position)
     etree.SubElement(
         anno,
         "text",
@@ -367,7 +381,10 @@ async def tableau_add_annotation(params: AddAnnotationInput) -> str:
     )
 
     _store_workbook(params.filepath, tree)
-    return _reply(f"Added annotation on '{params.worksheet_name}'.")
+    return _reply(
+        f"Added annotation on '{params.worksheet_name}'.",
+        "It shows only where those values are on the sheet." if shows_value else "",
+    )
 
 
 class RemoveAnnotationInput(BaseModel):
