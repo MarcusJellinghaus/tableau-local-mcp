@@ -91,10 +91,43 @@ def _unreadable(error: Exception) -> Finding:
     )
 
 
-def _parse(data: bytes) -> etree._Element:
-    # huge_tree: thumbnails can exceed the parser's default text limit.
-    parser = etree.XMLParser(huge_tree=True, resolve_entities=False)
-    return etree.fromstring(data, parser)
+def _parser(huge: bool) -> etree.XMLParser:
+    """Return the server's workbook parser, with libxml2's size limits lifted if huge.
+
+    The options are the server's own (twb_writer.xml_parser), written out because this
+    package imports nothing else from tableau_local_mcp.
+
+    Returns:
+        A new parser.
+    """
+    return etree.XMLParser(
+        remove_blank_text=False,
+        strip_cdata=False,
+        resolve_entities=False,
+        no_network=True,
+        huge_tree=huge,
+    )
+
+
+def _parse(data: bytes, found: list[Finding]) -> etree._Element:
+    """Parse as the server does; a file only huge_tree reads gets a warning in found.
+
+    Returns:
+        The root.
+
+    Raises:
+        XMLSyntaxError: The first parser's error, when neither parser reads the file.
+    """
+    try:
+        return etree.fromstring(data, _parser(False))
+    except etree.XMLSyntaxError as first:
+        try:
+            root = etree.fromstring(data, _parser(True))
+        except etree.XMLSyntaxError:
+            raise first from None
+        message = f"the server can't read this file: {first.msg}"
+        found.append(Finding("warning", "server-refuses", "workbook", message))
+        return root
 
 
 def read_package(path: Path) -> _Read:
@@ -123,6 +156,6 @@ def read_package(path: Path) -> _Read:
                 data = archive.read(names[0])
         else:
             data = path.read_bytes()
-        return _parse(data), entries, found
+        return _parse(data, found), entries, found
     except DAMAGE_ERRORS as error:
         return None, entries, [*found, _unreadable(error)]
