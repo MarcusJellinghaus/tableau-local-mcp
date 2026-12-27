@@ -180,11 +180,12 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   `<currentDeltas>` or `<capturedDeltas>` is a `story point value`). `_measure_values`
   gives the measures a sheet shows through `[Multiple Values]` (the members of its Measure
   Names filter, else the quantitative column instances of its datasource dependencies no
-  shelf, encoding, filter or sort uses) and `_instance_label` their readable names
-  (`SUM(Amount)`, `row count` for the table column); the scan records each as one
-  `Measure Values (<derivation>)` use and does not read those members again. It skips
-  connection details (but the parameters of custom SQL), `<relation>`, metadata records,
-  thumbnails, window state, the copies in `<datasource-dependencies>` (but their
+  shelf, encoding, filter or sort uses, plus one used instance, sum or `usr:` first, of
+  each `role='measure'` dependency left without one) and `_instance_label` their
+  readable names (`SUM(Amount)`, `row count` for the table column); the scan records
+  each as one `Measure Values (<derivation>)` use and does not read those members again.
+  It skips connection details (but the parameters of custom SQL), `<relation>`, metadata
+  records, thumbnails, window state, the copies in `<datasource-dependencies>` (but their
   `<table-calc>`), worksheets nested in a story, captions and the owner's own name. A set
   action's `target-group` has owner `set`; highlight `field-captions` and `<Caption>`
   placeholders in a URL action's link are caption references. `_find_uses` filters the scan

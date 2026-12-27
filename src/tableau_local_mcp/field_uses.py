@@ -176,7 +176,8 @@ def _measure_values(root: etree._Element, ws: etree._Element) -> list[tuple[str,
     A sheet shows them when a chain on its rows, columns or pane encodings ends with
     ``[Multiple Values]``. Its Measure Names filter lists them as members; without
     members they are the quantitative column instances of the sheet's datasource
-    dependencies that no shelf, encoding, view filter or sort uses.
+    dependencies that no shelf, encoding, view filter or sort uses, and one used
+    instance, sum or ``usr:`` first, of each ``role='measure'`` dependency without one.
 
     Returns:
         (datasource name, bracketed instance name) per measure, in file order; [] for a
@@ -208,13 +209,27 @@ def _measure_values(root: etree._Element, ws: etree._Element) -> list[tuple[str,
         return []
     used_elems = [e for e in view if e.tag == "filter" or e.tag in _SORT_TAGS]
     used = {split(chain) for chain in shelf_chains + _attr_chains(used_elems)}
-    candidates = [
-        (deps.get("datasource", ""), inst.get("name", ""))
+    quantitative = [
+        (deps.get("datasource", ""), inst)
         for deps in view.findall("datasource-dependencies")
-        for inst in deps.findall("column-instance")
-        if inst.get("type") == "quantitative"
+        for inst in deps.findall("column-instance[@type='quantitative']")
     ]
-    return [c for c in dict.fromkeys(candidates) if c not in used]
+    measures = {
+        (deps.get("datasource", ""), col.get("name", ""))
+        for deps in view.findall("datasource-dependencies")
+        for col in deps.findall("column[@role='measure']")
+    }
+    names = [(ds, inst.get("name", "")) for ds, inst in quantitative]
+    cols = [(ds, inst.get("column", "")) for ds, inst in quantitative]
+    shown = {name for name in names if name not in used}
+    covered = {col for col, name in zip(cols, names, strict=True) if name in shown}
+    # Tableau shows each measure of the sheet, also one whose instances are all used
+    rank = [inst.get("derivation") not in ("Sum", "User") for _, inst in quantitative]
+    for _, name, col in sorted(zip(rank, names, cols, strict=True), key=lambda q: q[0]):
+        if col in measures and col not in covered:
+            shown.add(name)
+            covered.add(col)
+    return [c for c in dict.fromkeys(names) if c in shown]
 
 
 class _Scanner:

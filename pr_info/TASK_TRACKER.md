@@ -25,9 +25,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 1: a measure the sheet uses stays in Measure Values — [step_1.md](./steps/step_1.md)
 
-- [ ] Implementation: unit tests in `tests/test_field_uses_scan.py`, repair pass in `_measure_values`, docstring and architecture doc
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation: unit tests in `tests/test_field_uses_scan.py`, repair pass in `_measure_values`, docstring and architecture doc
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 2: the sample keeps both measures when Sheet 1 also sorts, filters or colours by Amount — [step_2.md](./steps/step_2.md)
 
