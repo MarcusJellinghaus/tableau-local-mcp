@@ -24,6 +24,7 @@ from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp import state
 from tableau_local_mcp.tools import calc_fields as cf
+from tableau_local_mcp.tools import sorts
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
     tableau_create_worksheet,
@@ -93,6 +94,37 @@ def test_field_on_the_rows_of_a_sheet_is_refused(
 
     assert text.startswith("Can't remove 'Double': first remove it from sheet 'U'")
     assert "rows" in text.splitlines()[0], text
+
+
+def test_calc_field_sorted_by_and_in_measure_values_names_both(
+    sample: Callable[..., Path], run_tool: RunTool
+) -> None:
+    path = sample()
+    run_tool(
+        cf.tableau_add_calculated_field,
+        cf.AddCalculatedFieldInput,
+        filepath=str(path),
+        field_name="Double",
+        formula="[Amount] * 2",
+    )
+    run_tool(
+        sorts.tableau_add_sort,
+        sorts.AddSortInput,
+        filepath=str(path),
+        worksheet_name="Sheet 1",
+        field_name="Product",
+        sort_type="field",
+        sort_by_field="Double",
+        direction="DESC",
+    )
+
+    text = _refusal(run_tool, path, "Double")
+
+    lines = text.splitlines()
+    assert lines[0] == (
+        "Can't remove 'Double': first remove it from sheet 'Sheet 1' (sort)."
+    ), text
+    assert "Sheet 'Sheet 1' (Measure Values (sum)): no tool can change it." in lines[1]
 
 
 def test_every_use_is_named(write_twb: WriteTwb, run_tool: RunTool) -> None:

@@ -1,26 +1,9 @@
 """Tests for the scan of a workbook and the direct uses of one field."""
 
 import html
-import shutil
-from pathlib import Path
 
 import pytest
-from llm_test_setups import SAMPLE, _edit
-from lxml import etree
-
-from tableau_local_mcp.checks.read import read_twb
-from tableau_local_mcp.field_reading import (
-    _all_fields,
-    _instance_columns,
-    _instance_label,
-)
-from tableau_local_mcp.field_uses import _find_uses, _measure_values
-
-
-def _ds(root: etree._Element, name: str) -> etree._Element:
-    found = root.find(f"./datasources/datasource[@name='{name}']")
-    assert found is not None, name
-    return found
+from field_uses_book import _book, _uses
 
 
 def _net(formula: str) -> str:
@@ -29,66 +12,6 @@ def _net(formula: str) -> str:
         "type='quantitative'><calculation class='tableau' "
         f"formula='{html.escape(formula)}' /></column>"
     )
-
-
-def _book(
-    *,
-    ds: str = "",
-    view: str = "",
-    table: str = "",
-    top: str = "",
-    sheets: str = "",
-    sheet_ds: tuple[str, ...] = ("federated.x",),
-) -> etree._Element:
-    listed = "".join(f"<datasource name='{name}' />" for name in sheet_ds)
-    xml = f"""
-<workbook xmlns:user='http://www.tableausoftware.com/xml/user'>
-  <datasources>
-    <datasource hasconnection='false' inline='true' name='Parameters'>
-      <column caption='Rate' datatype='real' name='[Parameter 1]' role='measure'
-              type='quantitative' value='0.19' />
-    </datasource>
-    <datasource caption='Sales' name='federated.x'>
-      <column datatype='real' name='[Amount]' role='measure' type='quantitative' />
-      <column datatype='string' name='[Region]' role='dimension' type='nominal' />
-      {ds}
-    </datasource>
-    <datasource caption='Plan' name='federated.y'>
-      <column datatype='real' name='[Amount]' role='measure' type='quantitative' />
-    </datasource>
-  </datasources>
-  <worksheets>
-    <worksheet name='Sheet 1'>
-      <table>
-        <view><datasources>{listed}</datasources>{view}</view>
-        {table}
-      </table>
-    </worksheet>
-    {sheets}
-  </worksheets>
-  {top}
-</workbook>
-"""
-    return etree.fromstring(xml.encode("utf-8"))
-
-
-def _uses(
-    root: etree._Element,
-    name: str = "[Amount]",
-    ds_name: str = "federated.x",
-    tag: str | None = None,
-) -> list[tuple[str, str, str, str]]:
-    ds = _ds(root, ds_name)
-    elem = next(
-        f.elem
-        for f in _all_fields(ds)
-        if f.name == name and (tag is None or f.elem.tag == tag)
-    )
-    return [
-        (u.role, u.kind, u.name, u.place)
-        for u in _find_uses(root, ds, elem)
-        if u.direct
-    ]
 
 
 def test_direct_places_with_owner() -> None:
@@ -497,97 +420,3 @@ def test_worksheet_nested_in_story_is_skipped() -> None:
         )
     )
     assert _uses(root) == []
-
-
-def _instance(derivation: str, column: str = "Amount") -> str:
-    return (
-        f"<column-instance column='[{column}]' derivation='{derivation}' "
-        f"name='[{derivation.lower()}:{column}:qk]' pivot='key' type='quantitative' />"
-    )
-
-
-def _deps(*instances: str) -> str:
-    return (
-        "<datasource-dependencies datasource='federated.x'>"
-        + "".join(instances)
-        + "</datasource-dependencies>"
-    )
-
-
-def _panes(*encodings: str) -> str:
-    return f"<panes><pane><encodings>{''.join(encodings)}</encodings></pane></panes>"
-
-
-_MULTIPLE_TEXT = "<text column='[federated.x].[Multiple Values]' />"
-
-
-def _sheet_1(root: etree._Element) -> etree._Element:
-    found = root.find("./worksheets/worksheet[@name='Sheet 1']")
-    assert found is not None
-    return found
-
-
-def test_measure_values_listed_by_measure_names_filter() -> None:
-    root = _book(
-        view=(
-            _deps(_instance("Sum"), _instance("Avg"))
-            + "<filter class='categorical' column='[federated.x].[:Measure Names]'>"
-            "<groupfilter function='member' level='[:Measure Names]' "
-            "member='&quot;[federated.x].[sum:Amount:qk]&quot;' /></filter>"
-        ),
-        table=_panes(_MULTIPLE_TEXT),
-    )
-    assert _measure_values(root, _sheet_1(root)) == [("federated.x", "[sum:Amount:qk]")]
-    label = _instance_label(
-        root, "federated.x", "[sum:Amount:qk]", _instance_columns(root)
-    )
-    assert label == "SUM(Amount)"
-    assert _uses(root) == [("use", "sheet", "Sheet 1", "Measure Values (sum)")]
-
-
-def test_measure_values_without_filter_are_the_unused_measures() -> None:
-    root = _book(
-        view=(
-            _deps(
-                *(_instance(d) for d in ("Sum", "Avg", "Min", "Max", "Median", "Cnt")),
-                "<column-instance column='[Region]' derivation='None' "
-                "name='[none:Region:nk]' pivot='key' type='nominal' />",
-            )
-            + "<filter class='quantitative' column='[federated.x].[min:Amount:qk]' "
-            "included-values='in-range' />"
-            "<computed-sort column='[federated.x].[none:Region:nk]' direction='DESC' "
-            "using='[federated.x].[max:Amount:qk]' />"
-        ),
-        table=(
-            _panes(
-                _MULTIPLE_TEXT, "<color column='[federated.x].[median:Amount:qk]' />"
-            )
-            + "<rows>[federated.x].[avg:Amount:qk]</rows>"
-        ),
-    )
-    assert _measure_values(root, _sheet_1(root)) == [
-        ("federated.x", "[sum:Amount:qk]"),
-        ("federated.x", "[cnt:Amount:qk]"),
-    ]
-
-
-def test_measure_values_of_the_sample(tmp_path: Path) -> None:
-    path = tmp_path / "demo.twbx"
-    shutil.copyfile(SAMPLE, path)
-    _edit(path, ("version='18.1'", "version='26.3'"))
-    root = etree.fromstring(read_twb(path))
-    labels = [
-        _instance_label(root, ds_name, instance, _instance_columns(root))
-        for ds_name, instance in _measure_values(root, _sheet_1(root))
-    ]
-    assert labels == ["row count", "SUM(Amount)"]
-    ds = _ds(root, "federated.07fu49913oy1311csguh715cu05l")
-    amount = next(f.elem for f in _all_fields(ds) if f.name == "[Amount]")
-    assert _find_uses(root, ds, amount) != []
-
-
-def test_sheet_without_multiple_values_has_no_measure_values() -> None:
-    root = _book(
-        view=_deps(_instance("Sum")), table="<rows>[federated.x].[Amount]</rows>"
-    )
-    assert _measure_values(root, _sheet_1(root)) == []
