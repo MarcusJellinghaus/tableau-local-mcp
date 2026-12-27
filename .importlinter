@@ -14,6 +14,7 @@ layers =
     server
     tools
     hyper_engine
+    field_removal
     action_describe | field_uses
     field_reading
     workbook_io | dashboard_xml | dashboard_layout_xml | action_xml | worksheet_xml | set_xml | field_columns | formula_fields

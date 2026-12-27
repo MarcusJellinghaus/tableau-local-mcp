@@ -8,6 +8,7 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
+from tableau_local_mcp.field_removal import _remove_unused
 from tableau_local_mcp.formula_fields import (
     _Field,
     _is_calculated_field,
@@ -363,7 +364,8 @@ async def tableau_remove_calculated_field(params: RemoveCalculatedFieldInput) ->
     """Remove a calculated field from a datasource.
 
     Only calculated fields (those with a <calculation> element) can be removed.
-    Native database columns cannot be removed.
+    Native database columns cannot be removed. A field still in use is not
+    removed; the error says where it is used.
 
     Args:
         params (RemoveCalculatedFieldInput): Contains filepath, datasource_name, field_name.
@@ -372,8 +374,8 @@ async def tableau_remove_calculated_field(params: RemoveCalculatedFieldInput) ->
         str: One line naming the removed field.
 
     Raises:
-        ToolFailure: If the field is not found or not a calculated field; the message
-            says why.
+        ToolFailure: If the field is not found, not a calculated field or still in
+            use; the message says why.
     """
     tree = _parse_workbook_for_edit(params.filepath)
     ds, ds_caption = _find_datasource(tree, params.datasource_name)
@@ -390,9 +392,9 @@ async def tableau_remove_calculated_field(params: RemoveCalculatedFieldInput) ->
             raise ToolFailure(
                 f"'{params.field_name}' is not a calculated field and cannot be removed."
             )
-        ds.remove(col)
+        note = _remove_unused(tree.getroot(), ds, col)
         _store_workbook(params.filepath, tree)
-        return _reply(f"Removed calculated field '{_field_label(col)}'.")
+        return _reply(f"Removed calculated field '{_field_label(col)}'.", note)
 
     raise ToolFailure(
         f"Field '{params.field_name}' not found in datasource '{ds_caption}'."

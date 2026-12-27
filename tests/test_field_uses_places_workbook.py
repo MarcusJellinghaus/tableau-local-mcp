@@ -5,7 +5,12 @@ from pathlib import Path
 
 import pytest
 from field_uses_place_case import _check_place, _edits, _Place
-from schema_cases.schema_case import _replace_once
+from lxml import etree
+from schema_cases.schema_case import BASE_TWB, _replace_once
+
+from tableau_local_mcp.field_reading import _all_fields
+from tableau_local_mcp.field_uses import _Ctx, _find_uses, _Scanner
+from tableau_local_mcp.workbook_io import _parse_workbook
 
 _SALES = "federated.sales"
 _AMOUNT = (_SALES, "[Amount]")
@@ -67,6 +72,16 @@ def _zone(zone_id: str, kind: str, attrs: str = "", body: str = "") -> str:
 
 _FILTER_CARD = _zone("6", "filter", f"name='Sheet 1' param='{_REGION_KEY}'")
 
+_PHONE_SIZE = "<size sizing-mode='vscroll' />"
+
+
+def _on_phone(xml: str) -> Callable[[str], str]:
+    """Return an edit that adds zones to the Phone device layout of the dashboard Dash."""
+    return lambda text: _replace_once(
+        text, _PHONE_SIZE, f"{_PHONE_SIZE}<zones>{xml}</zones>"
+    )
+
+
 _STORY = (
     "    </dashboard>\n"
     "    <dashboard name='Story 1' type='storyboard'>"
@@ -122,6 +137,18 @@ WORKBOOK_PLACES: list[_Place] = [
         _on_dash(_zone("6", "paramctrl", f"param='{_PARAMETER}'")),
         _THRESHOLD,
         ("use", "dashboard", "Dash", "parameter control"),
+    ),
+    _Place(
+        "parameter_control_phone",
+        _on_phone(_zone("6", "paramctrl", f"param='{_PARAMETER}'")),
+        _THRESHOLD,
+        ("use", "dashboard", "Dash", "parameter control in the phone layout"),
+    ),
+    _Place(
+        "filter_card_phone",
+        _on_phone(_FILTER_CARD),
+        _REGION,
+        ("use", "dashboard", "Dash", "filter card in the phone layout"),
     ),
     _Place(
         "story_filter_card",
@@ -222,3 +249,77 @@ def test_workbook_place_is_found(
     case: _Place,
 ) -> None:
     _check_place(write_twb, schema_errors, case)
+
+
+_STORY_POINT_VALUES = (
+    "    </dashboard>\n"
+    "    <dashboard name='Story' type='storyboard'>"
+    "<size maxheight='964' maxwidth='1016' minheight='964' minwidth='1016' "
+    "sizing-mode='fixed' /><datasources /><zones>"
+    "<zone h='100000' id='1' type-v2='flipboard' w='100000' x='0' y='0'>"
+    "<flipboard active-id='1' show-nav-arrows='true'><story-points>"
+    "<story-point captured-sheet='Sheet 1' id='1'><currentDeltas>"
+    "<worksheet name='Sheet 1'>"
+    f"<filter class='categorical' column='{_REGION_KEY}'>"
+    "<groupfilter expression='SUM([Amount]) &gt; 100' function='filter'>"
+    "<groupfilter function='level-members' level='[none:Region:nk]' />"
+    "</groupfilter></filter></worksheet>"
+    "<datasource name='Parameters'>"
+    f"<column name='{_PARAMETER}' value='10' /></datasource>"
+    "</currentDeltas></story-point></story-points></flipboard></zone></zones>"
+    "<simple-id uuid='{0B6A3E1C-6E2A-4C1F-9D43-2D8E5B7A9C10}' />\n"
+    "    </dashboard>\n  </dashboards>"
+)
+
+
+def _story_uses(
+    write_twb: Callable[[str], Path],
+    schema_errors: Callable[[Path], list[str]],
+    field: tuple[str, str],
+) -> list[tuple[str, str, str, str]]:
+    """Return the story's uses of a field in a workbook with story point values."""
+    path = write_twb(_replace_once(BASE_TWB, _DASHBOARDS_END, _STORY_POINT_VALUES))
+    root = _parse_workbook(str(path)).getroot()
+    assert schema_errors(path) == []
+    ds = root.find(f"./datasources/datasource[@name='{field[0]}']")
+    assert ds is not None
+    elem = next(f.elem for f in _all_fields(ds) if f.name == field[1])
+    uses = [(u.role, u.kind, u.name, u.place) for u in _find_uses(root, ds, elem)]
+    return [use for use in uses if use[1] == "story"]
+
+
+def test_story_point_parameter_value_is_a_story_point_value(
+    write_twb: Callable[[str], Path],
+    schema_errors: Callable[[Path], list[str]],
+) -> None:
+    story = _story_uses(write_twb, schema_errors, _THRESHOLD)
+    assert story == [("use", "story", "Story", "story point value")]
+
+
+def test_story_point_filter_condition_is_no_condition(
+    write_twb: Callable[[str], Path],
+    schema_errors: Callable[[Path], list[str]],
+) -> None:
+    story = _story_uses(write_twb, schema_errors, _AMOUNT)
+    assert all(use == ("use", "story", "Story", "story point value") for use in story)
+
+
+def test_condition_in_a_story_point_keeps_its_place() -> None:
+    """A filter saved in a story point is a story point value, not a condition."""
+    view = etree.fromstring(
+        "<currentDeltas><worksheet name='S'><filter column='[x].[none:R:nk]'>"
+        "<groupfilter expression='SUM([Amount]) &gt; 100' function='filter' />"
+        "</filter></worksheet></currentDeltas>"
+    )
+    groupfilter = view.find(".//groupfilter")
+    assert groupfilter is not None
+    ctx = _Ctx(kind="story", name="Story", place="story point value")
+    assert _Scanner._attr_place(groupfilter, ctx, "expression") == (
+        "story point value",
+        "use",
+    )
+    filter_ctx = _Ctx(kind="sheet", name="S", place="filter")
+    assert _Scanner._attr_place(groupfilter, filter_ctx, "expression") == (
+        "condition",
+        "use",
+    )

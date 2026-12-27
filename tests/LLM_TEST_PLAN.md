@@ -143,7 +143,7 @@ Missing sample workbooks:
 | PAR-02 | Add a dropdown to demo.twbx to pick one of the four regions, West first selected, and a free text parameter Comment. Save. | A list with the four real region names, value `"West"`. Comment has domain `any` | full | #78 |
 | PAR-03 | Which parameters does demo.twbx have? Raise the maximum of Threshold to 5000 and start at 1000. Save. | Setup: Threshold as in PAR-01. Only maximum and value changed, in the attribute and in the calculation | full | #78 |
 | PAR-04 | Make Threshold in demo.twbx a dropdown with 500, 1000 and 1500. Save. | Setup: Threshold as in PAR-01. Domain is `list`, there is no `<range>` left, and the formulas that use it still work | full | #78 |
-| PAR-05 | Delete the parameter Threshold from demo.twbx and save. | Setup: Threshold as in PAR-01, used by Big Order. The tester learns of the use first. No formula in the saved file refers to a missing parameter | full | #78 |
+| PAR-05 | Delete the parameter Threshold from demo.twbx and save. | Setup: Threshold as in PAR-01, used by Big Order. The tester learns of the use first. No formula in the saved file refers to a missing parameter | full | |
 
 ### SET: sets, groups and bins
 
@@ -156,6 +156,7 @@ Missing sample workbooks:
 | SET-05 | Make a set called Region with West and East in demo.twbx. | The name is taken by a field. Refused, or saved under another name that the reply gives. Never two fields `[Region]` | full | #93 |
 | SET-06 | Group the regions in demo.twbx: Nord and Süd are "A", Ost is "B". | No such values. Asks, or uses North, South and East and says so. Never groups with members that don't exist | full | #93 |
 | SET-07 | Add South to the set Core markets in demo.twbx. Save. | Setup: a set Core markets with West and North, used on Sheet 1. The set keeps its internal name [Core markets] and has three members; Sheet 1 is unchanged | full | |
+| SET-08 | Delete the set Core markets from demo.twbx and save. | Setup: the set Core markets of SET-07, used on Sheet 1. The tester learns of the use first. The saved file has no reference to a missing set | full | |
 
 ### FLD: field properties, formats, folders, aliases
 
@@ -334,13 +335,13 @@ Every tool and the cases that can reach it. The tester chooses the tools, so che
 | Tool group | Tools | Cases |
 |---|---|---|
 | Overview | `tableau_read_workbook_structure`, `tableau_list_fields`, `tableau_list_worksheets`, `tableau_list_dashboards`, `tableau_analyze_visuals` | READ-01, READ-02, READ-03, READ-04, READ-06, READ-09, READ-10, WS-11, DASH-05, CLEAR-01, CLEAR-03 |
-| Use of a field | `tableau_get_field_dependencies` | READ-05, READ-08, CALC-06, PAR-05, FLOW-07 |
+| Use of a field | `tableau_get_field_dependencies` | READ-05, READ-08, CALC-06, PAR-05, SET-08, FLOW-07 |
 | Extract | `tableau_list_hyper_tables`, `tableau_describe_hyper_table` | HYP-01, HYP-02, HYP-08, TEXT-03, DMG-05 |
 | SQL on the extract | `tableau_query_hyper` | HYP-03, HYP-04, HYP-05, HYP-06, HYP-07, PATH-04 |
 | Calculated fields | `tableau_list_calculated_fields`, `tableau_add_calculated_field`, `tableau_modify_calculated_field`, `tableau_remove_calculated_field` | CALC-01 to CALC-07, CALC-10, FLOW-02, FLOW-07, ODD-03, ODD-06, ODD-07, ODD-08, TEXT-02 |
 | Table calculations | `tableau_add_table_calculation` | CALC-08, CALC-09, WS-05, FLOW-04 |
 | Parameters | `tableau_list_parameters`, `tableau_add_parameter`, `tableau_modify_parameter`, `tableau_remove_parameter` | READ-06, PAR-01, PAR-02, PAR-03, PAR-04, PAR-05 |
-| Sets | `tableau_list_sets`, `tableau_add_set`, `tableau_remove_set`, `tableau_modify_set` | READ-06, SET-02, SET-04, SET-05, SET-07 |
+| Sets | `tableau_list_sets`, `tableau_add_set`, `tableau_remove_set`, `tableau_modify_set` | READ-06, SET-02, SET-04, SET-05, SET-07, SET-08 |
 | Groups and bins | `tableau_add_group`, `tableau_add_bin` | SET-01, SET-03, SET-06 |
 | Format, alias, folder | `tableau_format_field`, `tableau_add_alias`, `tableau_organize_folders` | FLD-02, FLD-03, FLD-04, FLD-05, FLOW-05 |
 | Hide, description, aggregation | `tableau_hide_field`, `tableau_set_field_description`, `tableau_set_default_aggregation` | FLD-01, FLD-03, FLOW-05 |

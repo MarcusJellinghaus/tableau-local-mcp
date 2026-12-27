@@ -8,6 +8,13 @@ import pytest
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel
+from removal_samples import (
+    calc,
+    edits,
+    in_sales,
+    without_threshold,
+    workbook_actions,
+)
 from schema_cases.schema_case import BASE_TWB, parameter_copies
 
 from tableau_local_mcp import state
@@ -166,6 +173,50 @@ def test_used_parameter_name_is_an_error(
             param_name="threshold",
             current_value="1",
         )
+
+
+# A URL action whose link names [Parameters].[Parameter 1] percent-encoded
+_ENCODED_LINK = (
+    "<action caption='Go' name='[Action1]'>"
+    "<activation type='on-select' />"
+    "<source dashboard='Dash' type='sheet' worksheet='Sheet 1' />"
+    "<link expression='https://example.com/?p=%5BParameters%5D.%5BParameter%201%5D' />"
+    "</action>"
+)
+
+# A calculated field of Sales that names the parameter in other letter case
+_LOWER_CASE = calc("Net", "[Net]", "[Amount] * [parameters].[parameter 1]")
+
+
+@pytest.mark.parametrize(
+    ("edit", "expected"),
+    [
+        (without_threshold, "[Parameter 1]"),
+        (edits(without_threshold, workbook_actions(_ENCODED_LINK)), "[Parameter 2]"),
+        (edits(without_threshold, in_sales(_LOWER_CASE)), "[Parameter 2]"),
+        (lambda text: text, "[Parameter 2]"),
+    ],
+    ids=["no-mentions", "percent-encoded-link", "other-letter-case", "existing"],
+)
+def test_new_parameter_skips_every_name_the_workbook_mentions(
+    edit: Callable[[str], str],
+    expected: str,
+    write_twb: Callable[[str], Path],
+    run_tool: RunTool,
+) -> None:
+    path = write_twb(edit(BASE_TWB))
+
+    run_tool(
+        parameters.tableau_add_parameter,
+        parameters.AddParameterInput,
+        filepath=str(path),
+        param_name="Rate",
+        current_value="1",
+    )
+
+    tree = state.context.workbooks[_check_path(str(path))]
+    col = tree.find(".//datasource[@name='Parameters']/column[@caption='Rate']")
+    assert col is not None and col.get("name") == expected
 
 
 def _modify(run_tool: RunTool, path: Path, **args: Any) -> str:
