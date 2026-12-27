@@ -72,7 +72,7 @@ return removed
   - afterwards `find` is `[]`, the `.twb` entry parses, and `namelist()` is unchanged.
 - Fingerprinted `.twb`: the same, and the line ending of the source is kept.
 - Other `_.fcp.*` names in the file survive `strip`.
-- `strip` on a clean file returns 0 and leaves the bytes and `st_mtime_ns` unchanged.
+- `strip` on a clean file returns 0 and leaves the bytes and `st_mtime_ns` unchanged. It runs on a copy of the sample in `tmp_path`, never on `SAMPLE`, so a buggy implementation can't rewrite the tracked `tests/sample_workbooks/basic/demo.twbx`.
 - `strip` on a read-only fingerprinted file raises `PermissionError` and leaves no `~*.tmp`.
 - `FINGERPRINT_ID` is in no name returned.
 

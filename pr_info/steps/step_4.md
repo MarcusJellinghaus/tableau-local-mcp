@@ -64,9 +64,9 @@ _one: reason check -> 2; try names = find (check) / n = strip (strip) except err
 - **`check`:**
   - `SAMPLE` → 0 and no output;
   - a fingerprinted copy (`damage` + `fingerprint()`) → 1, 9 stdout lines, and `FINGERPRINT_ID` in neither stream.
-- **`strip`:**
+- **`strip`:** every file passed to `strip` is a copy in `tmp_path`, including the clean file and the "another good file" below; no `strip` test runs on the tracked `SAMPLE`.
   - fingerprinted copy → 0, after which `check` → 0;
-  - clean file → 0, and the file is unchanged.
+  - clean copy → 0, and the file is unchanged.
 - **Both commands, each case → 2 with one stderr line, while another good file in the same call is still handled:**
   - a missing file;
   - a folder;
