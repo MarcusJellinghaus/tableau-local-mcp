@@ -7,7 +7,7 @@ It is a [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server 
 ![Python](https://img.shields.io/badge/Python-3.11+-blue?logo=python&logoColor=white)
 ![MCP](https://img.shields.io/badge/MCP-1.0+-green)
 ![License](https://img.shields.io/badge/License-MIT-yellow)
-![Tools](https://img.shields.io/badge/Tools-81%20(%2B1%20opt--in)-purple)
+![Tools](https://img.shields.io/badge/Tools-82%20(%2B1%20opt--in)-purple)
 
 ---
 
@@ -21,13 +21,13 @@ You can ask Claude to:
 - **Save** atomically, with automatic backup creation.
 - **Query** (optional) embedded Hyper extract data using SQL, when the server is started with `--allow-sql-queries`.
 
-All 81 tools, plus `tableau_query_hyper` with `--allow-sql-queries`, work on both `.twb` (plain XML) and `.twbx` (packaged ZIP) formats.
+All 82 tools, plus `tableau_query_hyper` with `--allow-sql-queries`, work on both `.twb` (plain XML) and `.twbx` (packaged ZIP) formats.
 
 ---
 
 ## Tools Overview
 
-This MCP Server provides an extensive set of 81 tools, plus `tableau_query_hyper` with `--allow-sql-queries`, categorized by their function:
+This MCP Server provides an extensive set of 82 tools, plus `tableau_query_hyper` with `--allow-sql-queries`, categorized by their function:
 
 | Category | Description |
 |----------|-------------|
@@ -42,7 +42,7 @@ This MCP Server provides an extensive set of 81 tools, plus `tableau_query_hyper
 | **Hyper Data Query** | List tables and describe schema data types of extracts; run SQL against them with `--allow-sql-queries`. |
 
 <details>
-<summary><strong>Full Tool List (81 tools, plus <code>tableau_query_hyper</code> with <code>--allow-sql-queries</code>)</strong></summary>
+<summary><strong>Full Tool List (82 tools, plus <code>tableau_query_hyper</code> with <code>--allow-sql-queries</code>)</strong></summary>
 
 ### Metadata & Inspection Tools
 - `tableau_read_workbook_structure`: Parse and display the full structure of a Tableau Workbook (.twb or .twbx) file.
@@ -140,6 +140,7 @@ This MCP Server provides an extensive set of 81 tools, plus `tableau_query_hyper
 - `tableau_set_datasource_caption`: Rename a datasource (its caption) and update the references to it in sheets, dashboards and actions.
 - `tableau_list_custom_sql`: List the Custom SQL queries, and whether there is Initial SQL.
 - `tableau_save_workbook`: Save a modified workbook back to disk.
+- `tableau_create_workbook`: Create a new `.twbx` from one CSV file, with one datasource and an empty sheet; written at once, never over an existing file.
 
 ### Hyper Data Query Tools
 - `tableau_list_hyper_tables`: One line per table of a .hyper extract, as `"Extract"."Extract": 5 columns, 1,000 rows`; a .twbx with several extracts gets one heading per extract.
@@ -311,7 +312,7 @@ Claude Desktop ←→ MCP Protocol (stdio) ←→ src/tableau_local_mcp/
 
 ## Important Notes
 
-- **Save workflow**: All modification tools operate in memory. Call `tableau_save_workbook` to persist changes to disk. If a save fails, the file on disk is unchanged and the edits stay in memory, so the save can be repeated. The one exception: if the workbook was changed or removed on disk since it was read, the save is refused and the edits are discarded.
+- **Save workflow**: All modification tools operate in memory. Call `tableau_save_workbook` to persist changes to disk. If a save fails, the file on disk is unchanged and the edits stay in memory, so the save can be repeated. The one exception: if the workbook was changed or removed on disk since it was read, the save is refused and the edits are discarded. The one tool that writes without `tableau_save_workbook` is `tableau_create_workbook`, which only creates new files.
 - **Datasource auto-selection**: If a workbook has only one datasource, it's automatically selected. Otherwise, the tool prompts you to specify which one.
 - **Paths inside the project folder**: Workbook and extract paths must lie inside the `--project-dir` folder. Relative paths count from it; `..` and links leading outside it are refused.
 - **Close the workbook in Tableau first**: Before Claude edits a workbook, close it in Tableau. Tableau doesn't see the saved changes, and its own save would overwrite them.
@@ -337,7 +338,7 @@ tableau-local-mcp/
 │   ├── hyper_engine.py    # Hyper process and .hyper extract paths
 │   ├── xml_helpers.py     # Shared XML lookups
 │   ├── models_common.py   # Input models and path types shared by several tools
-│   └── tools/             # 81 tools (+ tableau_query_hyper with --allow-sql-queries), one module per topic
+│   └── tools/             # 82 tools (+ tableau_query_hyper with --allow-sql-queries), one module per topic
 ├── tests/              # pytest suite
 ├── tools/              # read_github_deps.py: GitHub install specs for CI
 ├── docs/               # Architecture notes and scope page (scope.md)

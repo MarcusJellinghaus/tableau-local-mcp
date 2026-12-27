@@ -49,9 +49,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 5: documentation — [step_5.md](./steps/step_5.md)
 
-- [ ] Implementation (README, architecture document, LLM test plan)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (README, architecture document, LLM test plan)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ## Pull Request
 
