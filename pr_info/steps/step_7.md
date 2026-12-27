@@ -39,8 +39,11 @@ def _parameter_aliases(col: etree._Element) -> list[tuple[str, str]]: ...
   `value_keys._bare_key`; an empty `<aliases/>` gives none; the datasource's own
   `<aliases enabled=…>` is not read. Parameters: their `<aliases>` and the `alias` attribute
   of list `<member>`s (check both forms in `schemas/tableau/twb_2026.3.0.xsd`).
-- Description: `_runs_text(col.find("desc"))`, then `_readable_text` (step 6) — fields only,
-  not sets, parameters or hierarchies (D13).
+- Description: the reader in `describe/datasources.py` returns only
+  `_runs_text(col.find("desc"))`; the Markdown writer in `describe/markdown.py` applies
+  `_readable_text` (step 6) when it writes the line, so `datasources.py` never imports
+  `markdown.py` (no import cycle; reading stays apart from writing). Fields only, not sets,
+  parameters or hierarchies (D13).
 - Folders: `folders-common/folder/folder-item` with `type` `field` or `drillpath`; a field's
   folder goes on its own field line (D11); hierarchies (`drill-paths/drill-path`) in a folder
   get a line in `### Fields`.
@@ -92,6 +95,8 @@ As in WHAT; every list sorted by value for stable output.
 - `tests/describe/test_describe_datasources.py`: each reader on these variants.
 - `tests/describe/test_describe_markdown.py`:
   - each new part appears, and the output changes when the part changes (one case per part);
+  - aliases, groups and group members stored in unsorted file order (by XML edit) are
+    listed sorted by value (D11);
   - calling `tableau_organize_folders` again with the fields in another order leaves the
     output unchanged;
   - a copy in `<datasource-dependencies>` with another caption or description is not read.

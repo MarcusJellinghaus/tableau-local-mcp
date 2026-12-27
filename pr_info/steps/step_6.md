@@ -100,6 +100,14 @@ _shown_link(link):
   `password=` or `sig=` (hidden), a link with `@` (hidden), `C:\Users\a\logo.png` and
   `file:///C:/Users/a/logo.png` (file name), a relative `Image/logo.png` (unchanged).
 - `tests/describe/test_describe_markdown.py`:
+  - a worksheet section: rows, columns, marks and encodings in file order; a sort line; a
+    reference line without its id (D10); a hidden sheet has the `hidden` line, a shown one
+    has none; the `datasource` line appears only when the workbook has several datasources
+    besides Parameters, and not with one;
+  - a datasource filter appears under its datasource's `### Filters`, not in a worksheet
+    section;
+  - order (D11): worksheets, dashboards and actions created in unsorted order come out
+    sorted by name (actions by caption, equal captions by internal name);
   - the prepared dashboard of `tests/describe_samples.py`: nested zones with positions and
     sizes, no zone ids, the filter card, the action with field captions;
   - a web zone and a URL action whose link holds a secret show `link hidden`; one without a

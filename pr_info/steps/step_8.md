@@ -22,8 +22,10 @@ def _annotations(ws: etree._Element) -> list[tuple[str, str]]: ...   # (class, t
 ## HOW
 
 - Read `table/annotations/annotation` of top-level worksheets only, never story points.
-- Type: the `class` attribute (`area`, `point`, `mark`). Text: `_runs_text(annotation)` —
-  run text only, never `hyperlink` — then `_readable_text` (step 6), one line.
+- Type: the `class` attribute (`area`, `point`, `mark`). Text: the reader in
+  `describe/sheets.py` returns only `_runs_text(annotation)` — run text only, never
+  `hyperlink`, one line — as the ALGORITHM shows. The Markdown writer applies
+  `_readable_text` (step 6) to it; `sheets.py` never imports `markdown.py`.
 - No id, and no coordinates of `point` and `mark` annotations: they are data values.
 - File order (D11).
 

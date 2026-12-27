@@ -97,7 +97,12 @@ class _Parser(argparse.ArgumentParser):
         print(f"{self.prog}: {message}", file=stderr); raise SystemExit(2)   # one line
 
 run(argv):
-    args = _Parser(prog="tableau-local-mcp describe").parse_args(argv)   # usage error: exit 2
+    parser = _Parser(prog="tableau-local-mcp describe", description=(
+        "Describe a saved Tableau workbook (.twb, .twbx) as Markdown on stdout. Exit code "
+        "0: success; 2: a usage error or a file that is missing, a folder, of another "
+        "type or unreadable."))                          # as checks/command.py
+    parser.add_argument("file", help="The .twb or .twbx file to describe.")
+    args = parser.parse_args(argv)                       # usage error: exit 2
     reason = missing / folder / not .twb or .twbx, as checks/command.py
     if reason: print(f"{given}: {reason}", file=stderr); return 2
     try: root = etree.parse(BytesIO(_read_twb_bytes(path)), xml_parser()).getroot()

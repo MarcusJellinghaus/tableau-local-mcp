@@ -26,8 +26,10 @@ Issue: #126 (read it in full; its decisions are numbered and referenced below as
   `extract_values` and `hyper_engine` (the layers already keep it away from `tools` and
   `server`), so the command starts fast and never loads the Hyper API.
 - **`tools/describe_workbook.py`** holds the tool: overview, or details of a named sheet or
-  dashboard. It reuses `_overview_line`, `_detail_block`, `_format_zone_block`, `_read_dashboard`
-  and `_fit_overview` (moved from the deleted `tools/analysis_visuals.py`).
+  dashboard. Only `_match` and `_fit_overview` move into it from the deleted
+  `tools/analysis_visuals.py`. It calls `_overview_line`, `_detail_block` (`worksheet_view.py`),
+  `_format_zone_block` and `_read_dashboard` (`dashboard_layout_xml.py`), which stay where they
+  are, so the command can use them too.
 - **Removed tools:** `tableau_read_workbook_structure`, `tableau_list_worksheets`,
   `tableau_list_dashboards`, `tableau_analyze_visuals` (D1). `ReadWorkbookInput` stays.
 - **`datasource_info._shown_link`**: what the command may show of a web zone, image zone or URL
