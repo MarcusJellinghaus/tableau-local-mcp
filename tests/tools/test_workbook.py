@@ -428,6 +428,37 @@ def test_modify_connection_refuses_several_named_connections(
     assert etree.tostring(_parse_workbook(str(path))) == before
 
 
+def test_modify_connection_refusal_hides_secret_caption(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    federated = (
+        "<connection class='federated'><named-connections>"
+        "<named-connection caption='Server=h;Pwd=marker' name='textscan.1'>"
+        "<connection class='textscan' filename='a.csv' /></named-connection>"
+        "<named-connection name='excel.2'>"
+        "<connection class='excel-direct' filename='b.xlsx' /></named-connection>"
+        "</named-connections></connection>"
+    )
+    twb = _TWB.replace("<connection class='federated' />", federated)
+    assert federated in twb
+    path = write_twb(twb)
+    before = etree.tostring(_parse_workbook(str(path)))
+
+    with pytest.raises(
+        ToolFailure, match="several connections: textscan.1, excel.2"
+    ) as failure:
+        run_tool(
+            wb.tableau_modify_connection,
+            wb.ModifyConnectionInput,
+            filepath=str(path),
+            datasource_name="Sales",
+            filename="c.csv",
+        )
+
+    assert "marker" not in str(failure.value), failure.value
+    assert etree.tostring(_parse_workbook(str(path))) == before
+
+
 def test_modify_connection_without_changes_is_a_failure(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:

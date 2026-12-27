@@ -11,6 +11,7 @@ from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.datasource_info import (
     ConnectionInfo,
     DatasourceInfo,
+    _connection_label,
     _read_datasource,
     _real_connections,
     _shown_value,
@@ -310,9 +311,7 @@ def _target_connection(ds: etree._Element) -> etree._Element:
     real = _real_connections(ds)
     if len(real) > 1:
         named = [r.getparent() for r in real]
-        labels = ", ".join(
-            n.get("caption") or n.get("name", "?") for n in named if n is not None
-        )
+        labels = ", ".join(_connection_label(n) or "?" for n in named if n is not None)
         raise ToolFailure(
             f"Datasource '{ds_caption}' has several connections: {labels}. "
             "Only a datasource with one connection can be modified."
