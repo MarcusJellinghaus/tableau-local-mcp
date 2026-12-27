@@ -11,6 +11,10 @@ The server has 82 tools, plus `tableau_query_hyper` with `--allow-sql-queries`. 
 helpers only it uses. `src/tableau_local_mcp/server.py` holds the registration import and `main()`,
 which also registers `tableau_query_hyper` when the flag is set.
 
+`__main__.py` dispatches: a first argument named in `_COMMANDS` (command name → module path)
+imports that module only then and exits with its `run(argv)`; anything else imports `server` and
+runs it. So a command doesn't pay for importing the server.
+
 A tool registers on the `FastMCP` instance when its module is imported; `server.py` imports all
 tool modules. The exception is `tableau_query_hyper`: it has no `@mcp.tool` decorator, and `main()`
 adds it through `enable_query_tool()` (`tools/hyper.py`) only with `--allow-sql-queries`. Anything
@@ -76,7 +80,7 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 - `checks/`: the workbook checker; imports nothing else from the package. `check_file` and
   `check_root` return `Finding` objects (severity, kind, owner, message); `tableau_check_workbook`
   and the tests judge workbooks with it, and `package_changes` compares a `.twbx` with the file
-  it was made from
+  it was made from. `checks/command.py` is the command `tableau-local-mcp check <files>`
 - `field_refs.py`: field references given as tool input: `_split_field_input` (the whole text
   as a field of the sheet's datasource first, else the first name of a chain as a datasource;
   an unknown one raises), `_resolve_any_field` (lookup in the datasource the input names, for
@@ -319,7 +323,7 @@ the free text of the docstring.
   `tests/schema_cases` and a line in the reply snapshot. The exception is
   `tableau_create_workbook`: it starts from no workbook, so its tests run `check_workbook`.
 - The server reads and writes only inside `--project-dir`; temp folders and the `--log-file` file
-  are the exceptions.
+  are the exceptions. Commands such as `check` have no `--project-dir` and read any path given.
 - Paths that are only written into workbook XML (e.g. a connection's `filename`) are not checked.
 - Connection attributes reach a reply only through the allow list of `datasource_info.py`; user
   names, passwords, tokens and connect strings never do.
@@ -340,4 +344,5 @@ the free text of the docstring.
   parameters or the message. Argument validation errors get no line.
 - The reply limit of `add_tool` is a safety net behind the stopping point of `reply_stop.py`;
   its limits stay above `STOP_CHARS` and `STOP_LINES`.
-- Nothing is printed or logged to stdout: it carries the MCP protocol.
+- Nothing is printed or logged to stdout: it carries the MCP protocol. Commands such as `check`
+  run without the server and print their results to stdout.

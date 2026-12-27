@@ -223,7 +223,7 @@ Add the server to your Claude Desktop configuration file:
 }
 ```
 
-The server opens and writes files only inside the `--project-dir` folder; the one exception is the log file from `--log-file` (see [Logging](#logging)). `--project-dir` is required: an existing client configuration without it stops working until you add it.
+The server opens and writes files only inside the `--project-dir` folder; the one exception is the log file from `--log-file` (see [Logging](#logging)). The `check` command reads any path you give it (see [Check workbooks from the command line](#check-workbooks-from-the-command-line)). `--project-dir` is required: an existing client configuration without it stops working until you add it.
 
 > **Tip**: Claude Desktop doesn't see an activated virtual environment, so point `command` to the full, absolute path of the command. On macOS/Linux:
 > ```json
@@ -260,6 +260,31 @@ The log never holds the parameters of a well-formed tool call, at any level: the
 
 - The `mcp` library logs the content of malformed requests: `arguments` that are not an object at WARNING, a line that is not valid JSON at ERROR.
 - Hyper writes its own `hyperd.log` in its temp folder; it can contain SQL.
+
+---
+
+## Check workbooks from the command line
+
+`tableau-local-mcp check <files>` checks saved `.twb` and `.twbx` files without starting the server, e.g. in CI. It finds what the MCP tool `tableau_check_workbook` finds and needs no `--project-dir`:
+
+```bash
+tableau-local-mcp check Sales.twbx Reports/Overview.twb
+```
+
+It prints one line per finding to stdout, with the path as given, the severity and, where a tool repairs it, that tool:
+
+```
+Sales.twbx: problem: field 'Margin': uses unknown field [Gone] → tableau_modify_calculated_field
+Sales.twbx: warning: datasource 'demo': file demo.csv is not in the package
+```
+
+Exit codes:
+
+- `0`: no findings, or warnings only.
+- `1`: at least one problem, a damaged zip or XML included.
+- `2`: a usage error, or a file that is missing, a folder, not a `.twb`/`.twbx`, or can't be opened (one line on stderr). The other files are still checked.
+
+A clean result doesn't prove that Tableau opens the file.
 
 ---
 
@@ -315,7 +340,7 @@ Claude Desktop ←→ MCP Protocol (stdio) ←→ src/tableau_local_mcp/
 
 - **Save workflow**: All modification tools operate in memory. Call `tableau_save_workbook` to persist changes to disk. If a save fails, the file on disk is unchanged and the edits stay in memory, so the save can be repeated. The one exception: if the workbook was changed or removed on disk since it was read, the save is refused and the edits are discarded. The one tool that writes without `tableau_save_workbook` is `tableau_create_workbook`, which only creates new files.
 - **Datasource auto-selection**: If a workbook has only one datasource, it's automatically selected. Otherwise, the tool prompts you to specify which one.
-- **Paths inside the project folder**: Workbook and extract paths must lie inside the `--project-dir` folder. Relative paths count from it; `..` and links leading outside it are refused.
+- **Paths inside the project folder**: Workbook and extract paths must lie inside the `--project-dir` folder. Relative paths count from it; `..` and links leading outside it are refused. The `check` command reads any path you give it.
 - **Close the workbook in Tableau first**: Before Claude edits a workbook, close it in Tableau. Tableau doesn't see the saved changes, and its own save would overwrite them.
 - **Backup by default**: `tableau_save_workbook` creates a `.bak` backup before the workbook is replaced. If the replace fails, that backup is deleted again. Disable with `create_backup: false`. No backup is made when nothing changed, because nothing is written.
 - **Windows: workbook open elsewhere**: A save can fail while another program has the workbook open, depending on how that program opens the file. The edits stay in memory: close the program and save again.
@@ -330,8 +355,8 @@ Claude Desktop ←→ MCP Protocol (stdio) ←→ src/tableau_local_mcp/
 tableau-local-mcp/
 ├── src/tableau_local_mcp/
 │   ├── __init__.py        # Package marker
-│   ├── __main__.py        # Entry point: python -m tableau_local_mcp
-│   ├── server.py          # Entry point: registers the tools, runs over stdio
+│   ├── __main__.py        # Entry point: runs a command (check) or the server
+│   ├── server.py          # Server: registers the tools, runs over stdio
 │   ├── app.py             # FastMCP instance the tools register on
 │   ├── state.py           # Server context: project folder and caches
 │   ├── workbook_io.py     # Locate, parse and cache workbooks
@@ -339,6 +364,7 @@ tableau-local-mcp/
 │   ├── hyper_engine.py    # Hyper process and .hyper extract paths
 │   ├── xml_helpers.py     # Shared XML lookups
 │   ├── models_common.py   # Input models and path types shared by several tools
+│   ├── checks/            # Workbook checker: the check tool, the check command, the tests
 │   └── tools/             # 83 tools (+ tableau_query_hyper with --allow-sql-queries), one module per topic
 ├── tests/              # pytest suite
 ├── tools/              # read_github_deps.py: GitHub install specs for CI
