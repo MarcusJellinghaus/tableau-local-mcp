@@ -85,9 +85,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 11: `tableau_list_filters`: one line per filter, all values per sheet — [step_11.md](./steps/step_11.md)
 
-- [ ] Implementation (tests + production code)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (tests + production code)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 12: `tableau_list_tooltips`: one summary line — [step_12.md](./steps/step_12.md)
 

@@ -16,6 +16,7 @@ from tableau_local_mcp.models_common import DatasourceSelector
 from tableau_local_mcp.tools import (
     analysis_visuals,
     calc_fields,
+    filters,
     parameters,
     sets,
     workbook,
@@ -54,6 +55,12 @@ BUDGETS: dict[str, tuple[Tool, type[BaseModel], dict[str, Any], int]] = {
         analysis_visuals.AnalyzeVisualsInput,
         {},
         750,
+    ),
+    "tableau_list_filters": (
+        filters.tableau_list_filters,
+        filters.ListFiltersInput,
+        {},
+        112,
     ),
 }
 

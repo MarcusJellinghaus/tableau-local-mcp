@@ -40,10 +40,17 @@ def test_relative_date_filter_is_listed_with_its_stored_values(
     path = write_twb(_TWB)
 
     reply = run_tool(
-        filters.tableau_list_filters, filters.ListFiltersInput, filepath=str(path)
+        filters.tableau_list_filters,
+        filters.ListFiltersInput,
+        filepath=str(path),
+        worksheet_name="Sheet 1",
     )
 
-    assert "Relative date: month, periods -2 to 0, include future: true" in reply, reply
+    assert reply.splitlines() == [
+        "Sheet 1: none:Order Date:qk (relative-date)",
+        "relative date month, periods -2 to 0, include future true",
+        "include nulls false",
+    ], reply
 
 
 def test_unknown_worksheet_is_an_error(

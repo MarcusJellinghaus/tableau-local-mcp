@@ -2,8 +2,13 @@
 
 import asyncio
 from pathlib import Path
+from typing import Any
 
 from tableau_local_mcp.tools.encodings import AddEncodingInput, tableau_add_encoding
+from tableau_local_mcp.tools.filters_worksheet import (
+    AddWorksheetFilterInput,
+    tableau_add_worksheet_filter,
+)
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
     tableau_create_worksheet,
@@ -117,7 +122,7 @@ def build_compact_workbook(
     default format), a bin of Amount and a group of Region, a manual set of 12 regions
     and a Top N set. The parameters are a range and a list of 12 values. Worksheet
     "Sheet <i>" has Region on rows, "Field Number <i>" on columns and Amount on
-    colour.
+    colour. Sheet 0 filters Region to the 12 regions, Sheet 1 Amount to 0 to 100.
 
     Returns:
         ``path``.
@@ -144,4 +149,30 @@ def build_compact_workbook(
         )
         reply = asyncio.run(tableau_add_encoding(colour))
         assert reply.startswith("✅"), reply
+    _add_filters(path, sheets)
     return path
+
+
+def _add_filters(path: Path, sheets: int) -> None:
+    """Filter Region to all members on Sheet 0 and Amount to a range on Sheet 1."""
+    filters: list[dict[str, Any]] = [
+        {
+            "worksheet_name": "Sheet 0",
+            "field_name": "Region",
+            "values": [f"R{i}" for i in range(MEMBERS)],
+        },
+        {
+            "worksheet_name": "Sheet 1",
+            "field_name": "Amount",
+            "filter_type": "quantitative",
+            "mode": "range",
+            "min_value": "0",
+            "max_value": "100",
+        },
+    ]
+    for fields in filters[:sheets]:
+        params = AddWorksheetFilterInput.model_validate(
+            {"filepath": str(path), **fields}
+        )
+        reply = asyncio.run(tableau_add_worksheet_filter(params))
+        assert reply.startswith("✅"), reply

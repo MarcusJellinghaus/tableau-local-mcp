@@ -81,7 +81,7 @@ This MCP Server provides an extensive set of 81 tools, plus `tableau_query_hyper
 - `tableau_set_geo_role`: Assign geographic roles to fields.
 
 ### Filters & Actions
-- `tableau_list_filters`: List all filters across worksheets and datasources in a workbook.
+- `tableau_list_filters`: One line per worksheet and datasource filter with its number of values; with `worksheet_name`, that sheet's filters and those of its datasources with every value.
 - `tableau_add_datasource_filter`: Add a pre-filter at the datasource level.
 - `tableau_remove_datasource_filter`: Remove a datasource-level filter.
 - `tableau_add_worksheet_filter`: Add a categorical or quantitative filter to a worksheet.
