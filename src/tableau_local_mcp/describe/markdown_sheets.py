@@ -29,6 +29,7 @@ from tableau_local_mcp.field_reading import _chains
 from tableau_local_mcp.field_uses import _sheet_datasource
 from tableau_local_mcp.filter_groups import _shared_sheets, _view_filters
 from tableau_local_mcp.formula_text import _split_chain
+from tableau_local_mcp.reply_stop import _wrap
 from tableau_local_mcp.worksheet_view import (
     _DIRECTIONS,
     _analyze_worksheet,
@@ -36,6 +37,7 @@ from tableau_local_mcp.worksheet_view import (
     _listed,
     _marks,
     _readable_ref,
+    _ref_line_label,
     _shelf,
 )
 from tableau_local_mcp.worksheet_xml import _is_hidden
@@ -200,11 +202,19 @@ def _encoding_lines(info: dict[str, Any], label: Callable[[str], str]) -> list[s
 def _analysis_lines(info: dict[str, Any], ref: Callable[[str], str]) -> list[str]:
     """Write the sorts and reference lines of a worksheet; reference lines without id.
 
+    A manual sort lists its values in their order, wrapped through ``_wrap``; a
+    reference line with its own label text shows that text in double quotes.
+
     Returns:
-        One line per sort, then one per reference line, in file order.
+        One line per sort (more for a long manual order), then one per reference
+        line, in file order.
     """
     lines = []
     for sort in info.get("sorts", []):
+        # A manual order shows its values, no direction
+        if sort.get("order"):
+            lines += _wrap(f"- sort {ref(sort['column'])}", sort["order"])
+            continue
         text = f"- sort {ref(sort['column'])}"
         direction = _DIRECTIONS.get(sort["direction"], sort["direction"])
         if direction and direction != "?":
@@ -216,8 +226,8 @@ def _analysis_lines(info: dict[str, Any], ref: Callable[[str], str]) -> list[str
         text = "- reference line"
         if rl["axis-column"]:
             text += f" on {ref(rl['axis-column'])}"
-        if rl["label-type"]:
-            text += f", label {rl['label-type']}"
+        if label := _ref_line_label(rl):
+            text += f", label {label}"
         if rl["value"]:
             text += f", value {rl['value']}"
         lines.append(text)

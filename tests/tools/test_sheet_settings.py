@@ -1,0 +1,118 @@
+"""tableau_describe_workbook with a name: the settings of a worksheet."""
+
+from collections.abc import Callable
+from pathlib import Path
+
+from tableau_local_mcp.reply_stop import LINE_CHARS
+from tableau_local_mcp.tools.annotations import (
+    AddReferenceLineInput,
+    tableau_add_reference_line,
+)
+from tableau_local_mcp.tools.describe_workbook import (
+    DescribeWorkbookInput,
+    tableau_describe_workbook,
+)
+from tableau_local_mcp.tools.sorts import AddSortInput, tableau_add_sort
+
+_REGIONS = ["West", "East", "North", "South"]
+
+
+def _lines(run_tool: Callable[..., str], path: Path) -> list[str]:
+    reply = run_tool(
+        tableau_describe_workbook,
+        DescribeWorkbookInput,
+        filepath=str(path),
+        name="Sheet 1",
+    )
+    return reply.split("\n")
+
+
+def _sort(run_tool: Callable[..., str], path: Path, **fields: object) -> None:
+    reply = run_tool(
+        tableau_add_sort,
+        AddSortInput,
+        filepath=str(path),
+        worksheet_name="Sheet 1",
+        field_name="Region",
+        **fields,
+    )
+    assert reply.startswith("Added"), reply
+
+
+def test_manual_sort_shows_its_order_without_direction(
+    sheet_workbook: Callable[..., Path], run_tool: Callable[..., str]
+) -> None:
+    path = sheet_workbook(["Region"], ["Amount"])
+    _sort(run_tool, path, sort_type="manual", manual_order=_REGIONS)
+
+    lines = _lines(run_tool, path)
+
+    assert "manual sort none:Region:nk (4): West, East, North, South" in lines, lines
+    assert not any(line.startswith("sorts: ") for line in lines), lines
+    assert not any("ascending" in line or "descending" in line for line in lines)
+
+
+def test_natural_sort_still_shows_its_direction(
+    sheet_workbook: Callable[..., Path], run_tool: Callable[..., str]
+) -> None:
+    path = sheet_workbook(["Region"], ["Amount"])
+    _sort(run_tool, path, direction="ASC")
+
+    lines = _lines(run_tool, path)
+
+    assert "sorts: none:Region:nk ascending" in lines, lines
+    assert not any(line.startswith("manual sort ") for line in lines), lines
+
+
+def test_reference_line_shows_its_label_text(
+    sheet_workbook: Callable[..., Path], run_tool: Callable[..., str]
+) -> None:
+    path = sheet_workbook(["Region"], ["Amount"])
+    added = run_tool(
+        tableau_add_reference_line,
+        AddReferenceLineInput,
+        filepath=str(path),
+        worksheet_name="Sheet 1",
+        axis_field="Amount",
+        label_text="Target",
+    )
+    assert added.startswith("Added refline"), added
+
+    lines = _lines(run_tool, path)
+
+    assert (
+        'reference lines: refline0 on sum:Amount:qk, label "Target", value average'
+        in lines
+    ), lines
+
+
+def test_sheet_without_settings_keeps_its_details(
+    sheet_workbook: Callable[..., Path], run_tool: Callable[..., str]
+) -> None:
+    path = sheet_workbook(["Region"], ["Amount"])
+
+    lines = _lines(run_tool, path)
+
+    assert lines == [
+        "Sheet 1 (datasource Sales)",
+        "rows: none:Region:nk",
+        "columns: sum:Amount:qk",
+        "marks: Automatic",
+    ], lines
+
+
+def test_long_manual_order_wraps(
+    sheet_workbook: Callable[..., Path], run_tool: Callable[..., str]
+) -> None:
+    path = sheet_workbook(["Region"], ["Amount"])
+    order = [f"Region number {i:03}" for i in range(200)]
+    _sort(run_tool, path, sort_type="manual", manual_order=order)
+
+    lines = _lines(run_tool, path)
+
+    wrapped = [line for line in lines if line.startswith(("manual sort ", "  "))]
+    assert wrapped[0].startswith("manual sort none:Region:nk (200): Region number 000")
+    assert len(wrapped) > 1, lines
+    assert all(len(line) <= LINE_CHARS for line in wrapped), lines
+    shown = " ".join(line.strip() for line in wrapped).split(": ", 1)[1]
+    assert shown.split(", ") == order

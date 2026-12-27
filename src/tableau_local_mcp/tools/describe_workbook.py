@@ -394,11 +394,11 @@ async def tableau_describe_workbook(params: DescribeWorkbookInput) -> str:
     actions), one line per worksheet (fields, mark, encodings, filters; hidden, and
     its datasource when there are several), and the number of fields, calculated
     fields and parameters. With name: a worksheet's details, fields in short form
-    (``sum:Amount:qk``) that other tools take, reference line ids and shared
-    filters; a dashboard's zones as ``id kind name x,y w×h`` (the ids work in
-    tableau_set_dashboard_layout and tableau_modify_dashboard) and its actions. A
-    worksheet and a dashboard of one name are both shown. Secrets of connections
-    are never shown.
+    (``sum:Amount:qk``) that other tools take, manual sort orders, reference line
+    ids and labels, shared filters; a dashboard's zones as ``id kind name x,y w×h``
+    (the ids work in tableau_set_dashboard_layout and tableau_modify_dashboard) and
+    its actions. A worksheet and a dashboard of one name are both shown. Secrets of
+    connections are never shown.
 
     Returns:
         The overview lines, or the details of the named sheets.

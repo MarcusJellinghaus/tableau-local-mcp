@@ -123,6 +123,51 @@ def test_worksheet_section_in_file_order() -> None:
     assert "refline0" not in text
 
 
+def _bucket(value: str) -> str:
+    return f"<bucket>&quot;{value}&quot;</bucket>"
+
+
+def _manual_sort(*values: str) -> str:
+    buckets = "".join(_bucket(v) for v in values)
+    return (
+        f"<manual-sort column='{_REGION}' direction='ASC'>"
+        f"<dictionary>{buckets}</dictionary></manual-sort>"
+    )
+
+
+def test_manual_sort_and_reference_line_label_text() -> None:
+    view = _manual_sort("West", "East", "North", "South") + (
+        f"<reference-line axis-column='{_SALES}' id='refline0' label='Target'"
+        " label-type='custom' value='100' />"
+    )
+    text = _markdown(_workbook(_sheet("Regions", view)))
+
+    lines = _section(text, "## Worksheet Regions")
+    assert "- sort Region (4): West, East, North, South" in lines, lines
+    assert '- reference line on SUM(Sales), label "Target", value 100' in lines, lines
+    assert not any("ascending" in line for line in lines), lines
+
+
+def test_natural_sort_keeps_its_direction() -> None:
+    view = f"<natural-sort column='{_REGION}' direction='ASC' />"
+    text = _markdown(_workbook(_sheet("Regions", view)))
+
+    assert "- sort Region ascending" in _section(text, "## Worksheet Regions")
+
+
+def test_long_manual_order_wraps() -> None:
+    order = [f"Region number {i:03}" for i in range(200)]
+    text = _markdown(_workbook(_sheet("Regions", _manual_sort(*order))))
+
+    lines = _section(text, "## Worksheet Regions")
+    wrapped = [line for line in lines if line.startswith(("- sort ", "  "))]
+    assert wrapped[0].startswith("- sort Region (200): Region number 000"), lines
+    assert len(wrapped) > 1, lines
+    assert all(len(line) <= 1_000 for line in wrapped), lines
+    shown = " ".join(line.strip() for line in wrapped).split(": ", 1)[1]
+    assert shown.split(", ") == order
+
+
 def test_hidden_flag_and_datasource_line() -> None:
     sheets = _sheet("Shown") + _sheet("Gone")
     windows = (

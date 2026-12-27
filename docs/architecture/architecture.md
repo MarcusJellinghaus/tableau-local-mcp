@@ -288,13 +288,14 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   20_000` and `STOP_LINES = 900`, closing line included, sit below the hard reply limits
   (24,000 characters, 1,000 lines) so that cut stays a rarely reached safety net
 - `worksheet_view.py`: `_analyze_worksheet` reads a worksheet's visual configuration (shelves,
-  marks, encodings, filters, sorts, reference lines, the measures behind Measure Values) into a
-  dict, kept apart from the formatters of the reply: `_overview_line` (one readable line per
-  sheet, `SUM(Amount)`), `_detail_block` (one `label: value` line each, fields in short form
-  `sum:Amount:qk`; the header names every datasource the sheet depends on by caption, its own
-  first), `_short_ref` (the short form; table calculations and fields of another datasource keep
-  the long form `[ds].[…]`) and `_readable_ref` (the readable name, Measure Values with its
-  measures). Shelves keep their stored nesting ` / `, crossing ` * ` and parentheses
+  marks, encodings, filters, sorts with the values of a manual order, reference lines with their
+  label text, the measures behind Measure Values) into a dict, kept apart from the formatters of
+  the reply: `_overview_line` (one readable line per sheet, `SUM(Amount)`), `_detail_block` (one
+  `label: value` line each, fields in short form `sum:Amount:qk`; the header names every
+  datasource the sheet depends on by caption, its own first), `_short_ref` (the short form; table
+  calculations and fields of another datasource keep the long form `[ds].[…]`) and
+  `_readable_ref` (the readable name, Measure Values with its measures). Shelves keep their
+  stored nesting ` / `, crossing ` * ` and parentheses
 
 `schemas/` holds Tableau's published XSD files for the `.twb` format; `checks/` and the tests
 use them (source, license and limits: `schemas/README.md`).
@@ -318,8 +319,8 @@ Imports run one way: `server` → `tools` → `describe` → core modules, `hype
 `formula_text`, `dashboard_xml` and
 `formula_fields` may import `field_refs`, `extract_values` → `formula_fields` and
 `formula_text`, `worksheet_view` → `field_reading`, `field_uses`,
-`field_refs`, `xml_helpers`, `xml_order`, `reply_stop` and `formula_text`, `field_refs` →
-`field_lookup`, `xml_helpers` and `formula_text`, `set_xml` and `worksheet_xml` →
+`field_refs`, `xml_helpers`, `xml_order`, `reply_stop`, `value_keys` and `formula_text`,
+`field_refs` → `field_lookup`, `xml_helpers` and `formula_text`, `set_xml` and `worksheet_xml` →
 `field_lookup`, `field_lookup` → `xml_helpers`, `xml_order` and `formula_text`,
 `xml_helpers` → `formula_text`.
 `checks` sits in the lowest layer beside `formula_text`: it imports nothing else from the
