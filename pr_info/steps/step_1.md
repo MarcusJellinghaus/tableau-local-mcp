@@ -56,9 +56,10 @@ def _extract_column(
 ## ALGORITHM
 
 ```
+mapped = {ds: _extract_columns(ds, entry) for ds in root.findall("./datasources/datasource")}
+no datasource with non-empty columns → no-datasource refusal
 hits = []                                            # (ds, _Field, (table, column) | None)
-for ds in root.findall("./datasources/datasource"):
-    columns = _extract_columns(ds, entry)
+for ds, columns in mapped.items():
     if not columns and ds.get("name") != _PARAMETERS: continue
     for f in _known_fields(ds):
         col = columns.get(f.name)
@@ -85,6 +86,9 @@ Refusal messages (each a `ToolFailure`, no `Error:` prefix):
   several tables is written `<column> (tables <t1>, <t2>)`, and the message ends
   `; for those, pass table_name too`.
 - no table: `'<field>': the extract doesn't say which table holds its column '<column>'.`
+- no datasource: `No datasource of the workbook uses extract '<entry>'; its fields can't be
+  found.` Raised when no datasource has a hyper connection whose `dbname` matches `entry`,
+  before any field matching, so the unknown-field message never shows an empty list.
 
 ## TESTS
 
@@ -99,8 +103,13 @@ sample `tests/sample_workbooks/basic/demo.twbx` with `zipfile`):
 - an extract with two tables (relations in a `collection`): each field finds its own table;
   `table_name` narrows a name both tables have
 - `dbname` with backslashes matches the entry
-- refusals: calculated field, set (`<group>`), parameter, unknown field (lists the available
-  captions), same caption in two datasources of the same extract (lists the columns)
+- the not-stored refusal, parametrized over its four cases with the same message: calculated
+  field, bin (`calculation class='bin'`), group (`calculation class='categorical-bin'`) and set
+  (`<group>`)
+- refusals: parameter, unknown field (lists the available captions), same caption in two
+  datasources of the same extract (lists the columns)
+- no datasource's hyper connection `dbname` matches the entry: the no-datasource refusal, not
+  the unknown-field one
 - the same-name refusal round trip: take each column listed in the message and pass it back as
   `field` (with `table_name` for a column the message lists in several tables); each resolves
   to its own `ExtractColumn`

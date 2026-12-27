@@ -75,8 +75,9 @@ Values, one per line (`_value_text`): `""` for empty text, `true`/`false`, numbe
 (no separators, no rounding), dates and times as `str()`, text cut at `VALUE_CHARS` with `…`,
 `\r` and `\n` written as `\\r` and `\\n`, `|` unchanged.
 
-Closing notes when they apply, without a search: `some rows have no value (NULL)`; always:
-`values longer than 100 characters are cut, marked with …`.
+Closing notes: `some rows have no value (NULL)` when the column has NULLs, without a search only;
+`values longer than 100 characters are cut, marked with …` only when a shown value was cut, with
+or without a search.
 
 ## TESTS
 
@@ -96,6 +97,7 @@ Closing notes when they apply, without a search: `some rows have no value (NULL)
 - range column: `page=2` and a search refused
 - `CHAR` and `VARCHAR` handled like text; `BYTES`, `INTERVAL` and `JSON` refused by type name
 - a case-insensitive collation: `East`/`east` give one line, with the same spelling in every call
-- a value over 100 characters is cut, with the note; a line break is written as `\n`; `|` stays
+- a value over 100 characters is cut, with the note; a reply without long values has no cut
+  note; a line break is written as `\n`; `|` stays
 
 Slow or integration tests: none (the tests start a local Hyper process like the other Hyper tests).
