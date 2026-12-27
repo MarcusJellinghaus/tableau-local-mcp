@@ -88,7 +88,6 @@ Created:
 
 - `src/tableau_local_mcp/field_rename.py`
 - `tests/test_field_rename.py`
-- `tests/tools/test_set_field_properties.py`
 - `tests/schema_cases/cases_field_properties.py` (`cases_datasource.py` is at 598 lines)
 
 Modified:
@@ -109,7 +108,8 @@ Modified:
 - `tests/checks/test_check_hints.py`, `tests/checks/test_check_field_forms.py`
 - `tests/schema_cases/cases_datasource.py`, `tests/schema_cases/all_cases.py`,
   `tests/schema_cases/reply_cases_fields.py`, `tests/schema_cases/test_reply_snapshot.py`
-  (limits only if the new replies need it)
+  (limits only if the new replies need it), `tests/test_mcp_client.py` `TOOL_LIST_LIMIT`
+  (raised in step 3 only if 81 tools don't fit, back to 88,000 in step 4)
 - `tests/tool_snapshot.json`, `tests/description_snapshot.json`, `tests/reply_snapshot.json`
 - `README.md`, `docs/architecture/architecture.md`, `tests/LLM_TEST_PLAN.md`
 

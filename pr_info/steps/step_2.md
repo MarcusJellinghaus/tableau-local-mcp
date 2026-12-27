@@ -72,7 +72,9 @@ other datasource.
 ```
 new = _check_new_field_name(ds, new_name, _ds_label(ds), own=col); old = caption or unbracketed name
 if new == old: return _Renamed(old, new)
-affected = _affected_actions(root, ds, old); holders = those whose field-captions or link hold old
+affected = _affected_actions(root, ds, old)
+holders = affected actions whose field-captions hold old, or, when not shared, whose link holds old
+  (a shared action's link stays unchanged, so it never makes the action a holder)
 if holders and any(c in new for c in ",<>[]"): raise ToolFailure(naming the first holder)
 col and every _dependency_copies(root, ds name, col name) get caption=new
 per affected action: field-captions via _rename_captions(keep=shared); link placeholders
@@ -130,6 +132,9 @@ Refusal text, e.g.: `'Area, sales' has a character a caption list or a link can'
   hint), blank (refused).
 - A new name with `,` or `<`: refused when an affected action holds the old name, written
   when none does.
+- A shared action (another datasource on its source sheets has a field shown with `Region`)
+  whose link holds `<Region>` and that has no `field-captions` entry with `Region`: renaming
+  to `Area, sales` succeeds, the link is unchanged and the action is in `kept`.
 - A field stored only as a raw connection column (`cust_rgn_cd`, no `<column>` in the
   datasource): `_editable_column(ds, "cust_rgn_cd")` creates the `<column>`, `_rename_field`
   writes `caption='Customer region'` on it, the raw connection column is unchanged, and the

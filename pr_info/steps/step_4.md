@@ -47,8 +47,9 @@ Nothing changes shape.
 
 Adapt (replace old tool calls by the new tool, same checks):
 
-- `tests/tools/test_field_properties.py`: fold the tests that are not yet covered by
-  `tests/tools/test_set_field_properties.py` into it and delete the file.
+- `tests/tools/test_field_properties.py`: remove the old-tool tests; a check they make that
+  the step 3 tests of `tableau_set_field_properties` in the same file don't, is rewritten for
+  the new tool. The file stays: it mirrors `tools/field_properties.py`.
 - `tests/tools/test_sample_fields.py`, `tests/tools/test_sample_field_lookups.py`,
   `tests/tools/test_hidden_fields.py` (message text), `tests/tools/test_measure_prefixes.py`
 - `tests/test_mcp_client.py` (`EXPECTED_TOOL_COUNT = 76`, the `description` property check now
@@ -63,7 +64,9 @@ Adapt (replace old tool calls by the new tool, same checks):
   (`UPDATE_TOOL_SNAPSHOT=1`) and `tests/reply_snapshot.json` (`UPDATE_REPLY_SNAPSHOT=1`), then
   review the diff (only the removed tools and the changed cases) and rerun without the
   variables.
-- The tool list stays under `TOOL_LIST_LIMIT` (`tests/test_mcp_client.py`).
+- `TOOL_LIST_LIMIT` (`tests/test_mcp_client.py`): if step 3 raised it, set it back to
+  88,000 and remove step 3's comment. `test_tool_list_size_budget` then checks that the
+  76-tool list fits under 88,000.
 
 Slow or integration tests: `tests/test_mcp_client.py`, `tests/test_tool_snapshot.py`,
 `tests/schema_cases/` (schema, pair and reply snapshot tests).

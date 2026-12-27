@@ -15,7 +15,7 @@ The new tool is added next to the five old tools, which stay until step 4. The s
 ## WHERE
 
 - `src/tableau_local_mcp/tools/field_properties.py`
-- Tests: new `tests/tools/test_set_field_properties.py`, new
+- Tests: `tests/tools/test_field_properties.py` (the existing test file of the module), new
   `tests/schema_cases/cases_field_properties.py` (`cases_datasource.py` is at 598 lines), and
   the files listed under TESTS.
 
@@ -91,7 +91,8 @@ The reply string; nothing else changes shape.
 
 ## TESTS (write first)
 
-New `tests/tools/test_set_field_properties.py`:
+Added to `tests/tools/test_field_properties.py`, next to the old-tool tests (it mirrors
+`tools/field_properties.py`; no new test file):
 
 - Each property alone, several at once (one reply naming each), a refused one (hide a field a
   sheet uses, together with a rename) leaves the cached workbook unchanged.
@@ -105,8 +106,8 @@ New `tests/tools/test_set_field_properties.py`:
 - Rename of a group and of a bin through the tool.
 - A set name and a parameter name as `field_name`: refused with the set and the parameter
   message above; the cached workbook is unchanged.
-- The two-datasource and unknown-field errors of today's `test_field_properties.py`, for the
-  new tool.
+- The two-datasource and unknown-field errors of the existing old-tool tests in that file,
+  for the new tool.
 
 Other tests:
 
@@ -119,7 +120,10 @@ Other tests:
   review the diff (only the new tool and the new cases) and rerun without the variables.
   Raise `AVERAGE_LIMIT` / `LONGEST_LIMIT` in `tests/schema_cases/test_reply_snapshot.py` only
   if the rename reply needs it, to measured size plus 10 %.
-- The tool list stays under `TOOL_LIST_LIMIT` (`tests/test_mcp_client.py`) with 81 tools.
+- `TOOL_LIST_LIMIT` (`tests/test_mcp_client.py`): the five old tools still count, so 81
+  tools may not fit under 88,000. Measure the 81-tool list; if it is over, raise the limit
+  to the measured size rounded up to the next 1,000, with a comment that step 4 sets it back
+  to 88,000 once the five old tools are removed.
 - All tests of the old tools keep passing unchanged.
 
 Slow or integration tests: `tests/test_mcp_client.py`, `tests/test_tool_snapshot.py`,
