@@ -226,7 +226,7 @@ def test_sample_lists_the_measures_behind_multiple_values(
     assert all("Measure Values (row count, SUM(Amount))" in line for line in shown)
 
 
-# Other uses of SUM(Amount) on Sheet 1 of the sample: (tool, input model, kwargs, place)
+# Other uses of SUM(Amount) on Sheet 1 of the sample: (tool, input model, kwargs)
 _AMOUNT_USES = [
     pytest.param(
         sorts.tableau_add_sort,
@@ -238,7 +238,6 @@ _AMOUNT_USES = [
             "sort_by_field": "Amount",
             "direction": "DESC",
         },
-        "sort",
         id="sort",
     ),
     pytest.param(
@@ -251,7 +250,6 @@ _AMOUNT_USES = [
             "mode": "min",
             "min_value": "100",
         },
-        "filter",
         id="range_filter",
     ),
     pytest.param(
@@ -263,22 +261,19 @@ _AMOUNT_USES = [
             "field_name": "Amount",
             "aggregation": "sum",
         },
-        "color",
         id="colour",
     ),
 ]
 
 
-@pytest.mark.parametrize(("tool", "model", "kwargs", "place"), _AMOUNT_USES)
+@pytest.mark.parametrize(("tool", "model", "kwargs"), _AMOUNT_USES)
 def test_sample_keeps_both_measures_when_amount_is_also_used(
     sample: Callable[..., Path],
     run_tool: Callable[..., str],
     tool: Callable[..., object],
     model: type,
     kwargs: dict[str, str],
-    place: str,
 ) -> None:
-    del place
     path = sample()
     run_tool(tool, model, filepath=str(path), **kwargs)
 
