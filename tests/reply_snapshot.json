@@ -87,6 +87,7 @@
   "add_worksheet_filter-include_two": "Added filter none:Region:nk on 'Sheet 1'.",
   "add_worksheet_filter-new_field": "Added filter usr:Calculation_1:qk on 'Sheet 1'.",
   "add_worksheet_filter-replaced": "Replaced filter none:Region:nk on 'Sheet 1'.",
+  "add_worksheet_filter-replaced_shared": "Replaced filter none:Region:nk on 'Sheet 1'. No longer shared; the old filter stays on 'Sheet 2'.",
   "add_worksheet_filter-replaced_zone": "Replaced filter none:Order Date:ok on 'Sheet 1'. Also removed: filter card from dashboard 'Dash'.",
   "apply_theme-background_color": "Applied theme to 2 worksheets.",
   "apply_theme-mark_palette": "Applied theme to 2 worksheets. Sheets without a color encoding: Sheet 2.",

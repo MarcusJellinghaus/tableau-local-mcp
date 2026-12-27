@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_xml import _filter_zones_note, _remove_filter_zones
 from tableau_local_mcp.field_refs import _field_matcher, _resolve_sheet_field
+from tableau_local_mcp.filter_groups import _sharing_note
 from tableau_local_mcp.formula_text import _short_ref
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.replies import _also, _count, _reply
@@ -326,7 +327,8 @@ async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
 
     Returns:
         One line: added or replaced, the resolved field in short form
-        (``none:Region:nk``) and the worksheet, plus the dashboards and stories
+        (``none:Region:nk``) and the worksheet, plus the other sheets that keep
+        the replaced filter's shared filter group and the dashboards and stories
         whose filter cards of the replaced filter were removed.
 
     Raises:
@@ -373,9 +375,9 @@ async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
     removed = _remove_same_field_filters(view, qualified_ref)
     zones: list[str] = []
     for old in removed:
-        if old != qualified_ref:
-            _remove_filter_box(root, params.worksheet_name, view, old)
-            zones += _remove_filter_zones(root, params.worksheet_name, old)
+        if (old_ref := old.get("column", "")) != qualified_ref:
+            _remove_filter_box(root, params.worksheet_name, view, old_ref)
+            zones += _remove_filter_zones(root, params.worksheet_name, old_ref)
     _insert_after_last(view, filt, _VIEW_PRECEDING)
     if mode == "all":
         _show_filter_box(root, params.worksheet_name, view, filt.get("column", ""))
@@ -386,6 +388,7 @@ async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
     verb = "Replaced" if removed else "Added"
     return _reply(
         f"{verb} filter {_short_ref(qualified_ref)} on '{params.worksheet_name}'.",
+        _sharing_note(root, params.worksheet_name, removed, replaced=True),
         _also("removed", [_filter_zones_note(zones)]),
     )
 
@@ -487,7 +490,8 @@ async def tableau_add_relative_date_filter(params: AddRelativeDateFilterInput) -
     The new filter replaces a filter of the view on the same field and derivation.
 
     Returns:
-        One line: added or replaced, the field and the worksheet, plus the dashboards
+        One line: added or replaced, the field and the worksheet, plus the other
+        sheets that keep the replaced filter's shared filter group, the dashboards
         and stories whose filter cards of the replaced filter were removed and the
         datasource the tool picked among several.
 
@@ -559,9 +563,9 @@ async def tableau_add_relative_date_filter(params: AddRelativeDateFilterInput) -
     removed = _remove_same_field_filters(view, qualified)
     zones: list[str] = []
     for old in removed:
-        if old != qualified:
-            _remove_filter_box(root, params.worksheet_name, view, old)
-            zones += _remove_filter_zones(root, params.worksheet_name, old)
+        if (old_ref := old.get("column", "")) != qualified:
+            _remove_filter_box(root, params.worksheet_name, view, old_ref)
+            zones += _remove_filter_zones(root, params.worksheet_name, old_ref)
     _insert_after_last(view, filt, _VIEW_PRECEDING)
     _add_dependencies(view, ds, [info])
 
@@ -570,6 +574,7 @@ async def tableau_add_relative_date_filter(params: AddRelativeDateFilterInput) -
     return _reply(
         f"{verb} relative date filter of '{params.field_name}' on "
         f"'{params.worksheet_name}'.",
+        _sharing_note(root, params.worksheet_name, removed, replaced=True),
         _also("removed", [_filter_zones_note(zones)]),
         _datasource_note(root, params.datasource_name, ds),
     )
