@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_xml import _check_font
 from tableau_local_mcp.describe.sheets import _read_tooltip, _Tooltip
+from tableau_local_mcp.field_lookup import _resolve_field_full
 from tableau_local_mcp.field_refs import _split_field_input
 from tableau_local_mcp.formula_fields import (
     _has_physical_fields,
@@ -31,11 +32,7 @@ from tableau_local_mcp.workbook_io import (
     _store_workbook,
 )
 from tableau_local_mcp.worksheet_xml import _PANE_ORDER, _first_pane
-from tableau_local_mcp.xml_helpers import (
-    _ds_label,
-    _find_ws_datasource,
-    _resolve_field_full,
-)
+from tableau_local_mcp.xml_helpers import _ds_label, _find_ws_datasource
 from tableau_local_mcp.xml_order import _insert_in_order
 
 

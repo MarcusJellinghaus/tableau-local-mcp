@@ -12,6 +12,7 @@ from pydantic import BaseModel
 from schema_cases.schema_case import COPIES_TWB
 
 from tableau_local_mcp import state
+from tableau_local_mcp.field_lookup import _resolve_field_full
 from tableau_local_mcp.tools import (
     field_properties,
     worksheets_create,
@@ -27,7 +28,6 @@ from tableau_local_mcp.xml_helpers import (
     _find_column_in_ds,
     _find_datasource,
     _find_ws_datasource,
-    _resolve_field_full,
 )
 
 

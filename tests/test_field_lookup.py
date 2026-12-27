@@ -6,12 +6,8 @@ import pytest
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
-from tableau_local_mcp.xml_helpers import (
-    _ds_label,
-    _field_info,
-    _ref_datasource,
-    _resolve_field_full,
-)
+from tableau_local_mcp.field_lookup import _field_info, _resolve_field_full
+from tableau_local_mcp.xml_helpers import _ds_label, _ref_datasource
 
 _TABLE = "[__tableau_internal_object_id__].[demo.csv_X]"
 

@@ -6,8 +6,8 @@ import pytest
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
+from tableau_local_mcp.field_lookup import _add_dependencies, _resolve_field_full
 from tableau_local_mcp.worksheet_xml import (
-    _add_dependencies,
     _color_field,
     _datasource_note,
     _first_pane,
@@ -16,7 +16,6 @@ from tableau_local_mcp.worksheet_xml import (
     _set_mark_labels,
     _worksheet_window,
 )
-from tableau_local_mcp.xml_helpers import _resolve_field_full
 
 _DS = (
     "<datasource caption='Sales Data' name='federated.1'>"

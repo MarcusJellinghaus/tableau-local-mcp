@@ -67,13 +67,9 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   `<datasource-dependencies>`, without story-point deltas), `_field_candidates` (the search order
   of the field lookups: columns with a role, then the raw connection columns), `_field_column` (a
   complete column, role and type from the datatype, for a raw connection column),
-  `_dimension_type` (the type of a dimension from its datatype), the field lookups
-  `_resolve_field_full` and `_find_column_in_ds` (both return such a new, detached column for a
-  raw match and never change the datasource; `_resolve_field_full` never raises and tries the
-  plain name, caption before internal name, with and without one bracket pair, before the
-  `prefix:name:suffix` readings, internal name before caption), `_field_info` (the reference and
-  column-instance metadata of a column; the object-id column `[a].[b]` gets its qualifier in the
-  last name, default `cnt`), `_ref_datasource` (the datasource the first name of a reference
+  `_dimension_type` (the type of a dimension from its datatype), the field lookup
+  `_find_column_in_ds` (returns such a new, detached column for a raw match and never changes
+  the datasource), `_ref_datasource` (the datasource the first name of a reference
   chain names: internal name or unique caption), `_pick_datasource` (a datasource by internal
   name or caption, or the only one when none is given; Parameters doesn't count), `_ds_label`
   (a datasource's caption, else its internal name) and the sheet name check `_check_sheet_name`
@@ -106,6 +102,15 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   modules import each other freely; it sits between `tools` and the core modules and imports
   neither `app`, `extract_values` nor `hyper_engine`, so the command starts without the MCP
   app and never loads the Hyper API
+- `field_lookup.py`: look up a field given as tool input and write what a sheet needs to use
+  it: references, column instances, dependencies. `_resolve_field_full` (returns a new,
+  detached column for a raw match and never changes the datasource; never raises and tries the
+  plain name, caption before internal name, with and without one bracket pair, before the
+  `prefix:name:suffix` readings, internal name before caption), `_field_info` (the reference and
+  column-instance metadata of a column; the object-id column `[a].[b]` gets its qualifier in the
+  last name, default `cnt`), `_add_dependencies` (the datasource entry, the view's
+  `<datasource-dependencies>`, the field's column and its column instance, each only when
+  missing) and `_remove_same_field_filters` (replacing same-field filters)
 - `field_refs.py`: field references given as tool input: `_split_field_input` (the whole text
   as a field of the sheet's datasource first, else the first name of a chain as a datasource;
   an unknown one raises), `_resolve_any_field` (lookup in the datasource the input names, for
@@ -137,10 +142,10 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 - `action_xml.py`: building workbook actions and reading what they refer to
 - `action_describe.py`: what an action does (type, activation, sheets, URL, field mappings), for
   the listing tools
-- `worksheet_xml.py`: worksheet helpers shared by the worksheet tools: dependencies, window, uuid,
+- `worksheet_xml.py`: worksheet helpers shared by the worksheet tools: window, uuid,
   mark types, `_datasource_note` (names the datasource a tool picked itself among several),
   table / pane child order, first pane, mark labels, colour field and its palette
-  encoding, title hiding, cards on the window's edges, replacing same-field filters, showing and
+  encoding, title hiding, cards on the window's edges, showing and
   removing a filter's filter box (card and `<slices>` entry)
 - `set_xml.py`: find sets, tell their form, read and write their members. It also holds
   `_change_members`, `_values`, `_line` and `_wrap_in_union`, which only `tableau_modify_set`
@@ -258,7 +263,8 @@ and `xml_helpers`, `field_reading` → `formula_fields`, `field_refs`, `xml_orde
 `formula_fields` may import `field_refs`, `extract_values` → `formula_fields` and
 `formula_text`, `worksheet_view` → `field_reading`, `field_uses`,
 `field_refs`, `xml_helpers`, `xml_order`, `reply_stop` and `formula_text`, `field_refs` →
-`xml_helpers` and `formula_text`,
+`field_lookup`, `xml_helpers` and `formula_text`, `set_xml` and `worksheet_xml` →
+`field_lookup`, `field_lookup` → `xml_helpers`, `xml_order` and `formula_text`,
 `xml_helpers` → `formula_text`.
 `checks` sits in the lowest layer beside `formula_text`: it imports nothing else from the
 package, so it shares no code with the modules that change workbooks; its modules import each

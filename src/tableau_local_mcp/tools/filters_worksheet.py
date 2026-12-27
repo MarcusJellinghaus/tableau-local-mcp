@@ -6,6 +6,11 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_xml import _filter_zones_note, _remove_filter_zones
+from tableau_local_mcp.field_lookup import (
+    _add_dependencies,
+    _field_info,
+    _remove_same_field_filters,
+)
 from tableau_local_mcp.field_refs import _field_matcher, _resolve_sheet_field
 from tableau_local_mcp.filter_groups import _sharing_note
 from tableau_local_mcp.formula_text import _short_ref
@@ -14,14 +19,11 @@ from tableau_local_mcp.replies import _also, _count, _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import (
     _TABLE_ORDER,
-    _add_dependencies,
     _datasource_note,
     _remove_filter_box,
-    _remove_same_field_filters,
     _show_filter_box,
 )
 from tableau_local_mcp.xml_helpers import (
-    _field_info,
     _find_column_in_ds,
     _find_ws_datasource,
     _pick_datasource,

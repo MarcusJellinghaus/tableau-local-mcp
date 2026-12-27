@@ -8,15 +8,12 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_xml import _check_color
+from tableau_local_mcp.field_lookup import _add_dependencies
 from tableau_local_mcp.field_refs import _resolve_sheet_field
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.replies import _mark_note, _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
-from tableau_local_mcp.worksheet_xml import (
-    _add_dependencies,
-    _mark_class,
-    _worksheet_window,
-)
+from tableau_local_mcp.worksheet_xml import _mark_class, _worksheet_window
 from tableau_local_mcp.xml_helpers import (
     _build_shelf,
     _check_sheet_name,

@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from tableau_local_mcp.action_xml import _dashboard_sheets
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_xml import _remove_layout_title, _set_layout_title
+from tableau_local_mcp.field_lookup import _add_dependencies
 from tableau_local_mcp.field_refs import (
     _TABLE_CALC_PREFIXES,
     _check_prefix,
@@ -20,7 +21,6 @@ from tableau_local_mcp.replies import _mark_note, _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import (
     _TABLE_ORDER,
-    _add_dependencies,
     _datasource_note,
     _first_pane,
     _is_hidden,

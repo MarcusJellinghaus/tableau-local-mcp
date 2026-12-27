@@ -11,6 +11,7 @@ from typing import Any
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
+from tableau_local_mcp.field_lookup import _PREFIX_TO_DERIVATION, _resolve_field_full
 from tableau_local_mcp.formula_text import (
     _chain_names,
     _escape_name,
@@ -19,12 +20,7 @@ from tableau_local_mcp.formula_text import (
     _split_chain,
     _unbracket,
 )
-from tableau_local_mcp.xml_helpers import (
-    _PREFIX_TO_DERIVATION,
-    _ds_label,
-    _ref_datasource,
-    _resolve_field_full,
-)
+from tableau_local_mcp.xml_helpers import _ds_label, _ref_datasource
 
 # The prefixes Tableau writes in front of the base prefix for its table calculation
 # types (Tableau Help, "Quick table calculations" and "Table calculation types"):

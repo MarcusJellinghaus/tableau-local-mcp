@@ -3,9 +3,10 @@
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
+from tableau_local_mcp.field_lookup import _resolve_field_full
 from tableau_local_mcp.replies import _count
 from tableau_local_mcp.value_keys import _bare_key, _value_key
-from tableau_local_mcp.xml_helpers import _field_candidates, _resolve_field_full
+from tableau_local_mcp.xml_helpers import _field_candidates
 
 _USER = "{http://www.tableausoftware.com/xml/user}"
 
