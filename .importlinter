@@ -13,7 +13,7 @@ layers =
     __main__
     server
     tools
-    hyper_engine | worksheet_view | extract_values
+    hyper_engine | worksheet_view | extract_values | fingerprint_command
     field_removal
     action_describe | field_uses
     field_reading
