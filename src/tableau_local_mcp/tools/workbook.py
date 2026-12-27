@@ -16,7 +16,7 @@ from tableau_local_mcp.datasource_info import (
     _real_connections,
     _shown_value,
 )
-from tableau_local_mcp.field_columns import _datasource_fields, _field_labels
+from tableau_local_mcp.describe.datasources import FieldInfo, _read_fields
 from tableau_local_mcp.models_common import (
     DatasourceSelector,
     ReadWorkbookInput,
@@ -194,33 +194,27 @@ async def tableau_list_fields(params: DatasourceSelector) -> str:
     tree = _parse_workbook(params.filepath)
     ds, ds_caption = _find_datasource(tree, params.datasource_name)
 
-    fields = _datasource_fields(ds)
+    fields = _read_fields(ds)
     if not fields:
         return f"No columns found in datasource '{ds_caption}'."
-    labels = _field_labels(fields)
 
     if params.name:
         needle = params.name
-        matches = [
-            key
-            for key, col in fields.items()
-            if _matches(needle, col.get("caption") or key, key)
-        ]
+        matches = [f for f in fields if _matches(needle, f.caption, f.key)]
         if not matches:
             return f"No field in '{ds_caption}' matches '{needle}'."
         return _fit(
-            [_field_details(key, fields[key], labels[key]) for key in matches],
+            [_field_details(f) for f in matches],
             head=f"{ds_caption}: {len(matches)} of {len(fields)} fields match '{needle}'",
             hint="name",
         )
 
     groups: dict[str, list[str]] = {}
     formats: dict[str, int] = {}
-    for key, col in fields.items():
-        calculated = "calculated " if _is_calculated(col) else ""
-        group = f"{calculated}{col.get('role', '?')}s, {col.get('datatype', '?')}"
-        groups.setdefault(group, []).append(labels[key])
-        if fmt := _format_of(col):
+    for f in fields:
+        group = f"{'calculated ' if f.calculated else ''}{f.role}s, {f.datatype}"
+        groups.setdefault(group, []).append(f.label)
+        if fmt := f.number_format:
             formats[fmt] = formats.get(fmt, 0) + 1
 
     head = f"{ds_caption}: {len(fields)} fields"
@@ -232,48 +226,20 @@ async def tableau_list_fields(params: DatasourceSelector) -> str:
     return _fit_groups(list(groups.items()), head=head, hint="name")
 
 
-def _format_of(col: etree._Element) -> str:
-    """Return the number format of a field.
-
-    Tableau writes the default-format attribute with a leading '*'; older workbooks may
-    hold <format> children instead.
-
-    Returns:
-        The format without the leading '*', or "" when the field has none.
-    """
-    fmt = col.get("default-format")
-    if fmt:
-        return fmt.removeprefix("*")
-    format_elem = col.find(".//format[@attr='numbers']")
-    if format_elem is None:
-        format_elem = col.find(".//format[@attr='format-string']")
-    return "" if format_elem is None else format_elem.get("value", "")
-
-
-def _is_calculated(col: etree._Element) -> bool:
-    """Tell whether a field has a calculation (a formula, a bin or a group).
-
-    Returns:
-        True for a calculated field.
-    """
-    return col.get("calculation") is not None or col.find("calculation") is not None
-
-
-def _field_details(key: str, col: etree._Element, label: str) -> str:
+def _field_details(field: FieldInfo) -> str:
     """Return the details line of one field.
 
     Returns:
         ``label: internal [name], <calculated >role, datatype<, format F>``.
     """
-    calculated = "calculated " if _is_calculated(col) else ""
     parts = [
-        f"internal {col.get('name') or f'[{key}]'}",
-        f"{calculated}{col.get('role', '?')}",
-        col.get("datatype", "?"),
+        f"internal {field.internal}",
+        f"{'calculated ' if field.calculated else ''}{field.role}",
+        field.datatype,
     ]
-    if fmt := _format_of(col):
+    if fmt := field.number_format:
         parts.append(f"format {_quoted(fmt)}")
-    return f"{_quoted(label)}: {', '.join(parts)}"
+    return f"{_quoted(field.label)}: {', '.join(parts)}"
 
 
 class ModifyConnectionInput(BaseModel):
