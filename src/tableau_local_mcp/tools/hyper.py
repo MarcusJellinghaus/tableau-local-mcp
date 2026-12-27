@@ -312,7 +312,10 @@ class HyperQueryInput(BaseModel):
     )
     limit: int = Field(
         default=100,
-        description="Maximum number of rows to return (safety limit to avoid huge outputs). Default 100, max 10000.",
+        description=(
+            "Maximum number of rows, default 100, max 10000;"
+            " a reply shows at most 1,000 lines."
+        ),
         ge=1,
         le=10000,
     )
@@ -408,7 +411,10 @@ async def tableau_query_hyper(params: HyperQueryInput) -> str:
                 lines += [" | ".join(text for text, _ in row) for row in cells]
                 count = f"{len(rows)} rows"
                 if len(rows) == params.limit:
-                    count += f", limited to {params.limit}; increase limit for more"
+                    count += (
+                        f", limited to {params.limit};"
+                        " for more, aggregate or page with LIMIT/OFFSET"
+                    )
                 lines.append(count)
                 if any(was_cut for row in cells for _, was_cut in row):
                     lines.append(

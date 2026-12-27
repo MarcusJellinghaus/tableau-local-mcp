@@ -332,7 +332,10 @@ def test_query_hyper_limit_applies_when_sql_mentions_limit(
     result = _query(
         credit_limit_hyper, 'SELECT "Credit Limit" FROM "public"."t"', limit=5
     )
-    assert "5 rows, limited to 5; increase limit for more" in result.splitlines()
+    assert (
+        "5 rows, limited to 5; for more, aggregate or page with LIMIT/OFFSET"
+        in result.splitlines()
+    )
 
 
 def test_main_without_project_dir_exits(capsys: pytest.CaptureFixture[str]) -> None:
