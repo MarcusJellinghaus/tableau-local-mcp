@@ -246,10 +246,16 @@ def _analyze_worksheet(
         info["ref_lines"] = lines
 
     # --- Worksheet Formatting (Background/Font) ---
+    # Tableau shows the sheet background of the 'table' rule and ignores one in
+    # 'worksheet'; 'table' also holds band-size, which belongs to row banding.
     ws_formatting = []
     for sr in ws.findall(".//style-rule[@element='worksheet']"):
         for f in sr.findall(".//format"):
-            ws_formatting.append(f"{f.get('attr')}={f.get('value')}")
+            if f.get("attr") != "background-color":
+                ws_formatting.append(f"{f.get('attr')}={f.get('value')}")
+    for sr in ws.findall(".//style-rule[@element='table']"):
+        for f in sr.findall("format[@attr='background-color']"):
+            ws_formatting.append(f"background-color={f.get('value')}")
     for sr in ws.findall(".//style-rule[@element='cell']"):
         for f in sr.findall(".//format"):
             ws_formatting.append(f"cell-{f.get('attr')}={f.get('value')}")

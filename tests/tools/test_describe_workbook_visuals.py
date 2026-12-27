@@ -18,6 +18,10 @@ from tableau_local_mcp.tools.encodings import (
     tableau_add_encoding,
     tableau_set_color_palette,
 )
+from tableau_local_mcp.tools.formatting import (
+    SetWorksheetFormatInput,
+    tableau_set_worksheet_format,
+)
 from tableau_local_mcp.tools.worksheets_combo import (
     CreateComboChartInput,
     tableau_create_combo_chart,
@@ -145,6 +149,22 @@ def test_reports_shared_palette_on_a_sheet_without_an_entry_of_its_own(
 
     lines = _lines(run_tool, path, "Sheet 2")
     assert "color: none:Region:nk, palette tableau10_0" in lines, lines
+
+
+def test_reports_the_background_of_set_worksheet_format(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    path = write_twb(BASE_TWB)
+    run_tool(
+        tableau_set_worksheet_format,
+        SetWorksheetFormatInput,
+        filepath=str(path),
+        worksheet_name="Sheet 1",
+        background_color="#0B0D17",
+    )
+
+    lines = _lines(run_tool, path, "Sheet 1")
+    assert "formatting: background-color=#0B0D17" in lines, lines
 
 
 def test_combo_chart_is_a_dual_axis(

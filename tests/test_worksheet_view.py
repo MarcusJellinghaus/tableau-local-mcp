@@ -267,3 +267,27 @@ def test_detail_block_of_a_blended_sheet() -> None:
     lines = details.splitlines()
     assert lines[0] == "Blend (datasources Sales, Plan)"
     assert "rows: (sum:Amount:qk / [federated.b].[sum:Amount:qk])" in lines
+
+
+def test_formatting_reads_the_background_from_the_table_rule() -> None:
+    """Tableau ignores a worksheet-rule background, so only the table rule's is shown."""
+    style = (
+        "<style>"
+        "<style-rule element='worksheet'>"
+        "<format attr='font-family' value='Arial' />"
+        "<format attr='background-color' value='#FFFFFF' />"
+        "</style-rule>"
+        "<style-rule element='table'>"
+        "<format attr='band-size' scope='rows' value='1' />"
+        "<format attr='background-color' value='#0B0D17' />"
+        "</style-rule>"
+        "<style-rule element='cell'><format attr='color' value='#333333' /></style-rule>"
+        "</style>"
+    )
+    sheet = _sheet("Styled", _REGION, _SUM_AMOUNT).replace("<style />", style)
+    root = _parse(_TWB.replace("<worksheets>", "<worksheets>" + sheet, 1))
+    assert _info("Styled", root)["worksheet_formatting"] == [
+        "font-family=Arial",
+        "background-color=#0B0D17",
+        "cell-color=#333333",
+    ]

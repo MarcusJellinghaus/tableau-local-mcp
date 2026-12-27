@@ -14,7 +14,7 @@ _SHEET_1_STYLE = "//worksheet[@name='Sheet 1']/table/style"
 
 # (option, value, style-rule element, format attr, expected value, scope)
 _WORKSHEET_FORMATS = [
-    ("background_color", "#F5F5F5", "worksheet", "background-color", "#F5F5F5", None),
+    ("background_color", "#F5F5F5", "table", "background-color", "#F5F5F5", None),
     ("font_name", "Arial", "cell", "font-family", "Arial", None),
     ("font_size", "12", "cell", "font-size", "12", None),
     ("font_color", "#333333", "cell", "color", "#333333", None),
@@ -181,8 +181,30 @@ CASES = [
         themes.ApplyThemeInput,
         {"theme_name": "Dark", "background_color": "#0B0D17"},
         xpath=(
-            f"{_SHEET_1_STYLE}/style-rule[@element='pane']"
+            f"{_SHEET_1_STYLE}[style-rule[@element='table']"
+            "/format[@attr='background-color'][@value='#0B0D17']]"
+            "[not(style-rule[@element='worksheet']/format[@attr='background-color'])]"
+            "/style-rule[@element='pane']"
             "/format[@attr='background-color'][@value='#0B0D17'][not(@data-class)]"
+        ),
+    ),
+    Case(
+        "apply_theme-dashboard_background_color",
+        themes.tableau_apply_theme,
+        themes.ApplyThemeInput,
+        {
+            "theme_name": "Dark",
+            "dashboard_name": "Dash",
+            "background_color": "#0B0D17",
+            "dashboard_background_color": "#15151A",
+        },
+        xpath=(
+            "//dashboard[@name='Dash']/style"
+            "[style-rule[@element='table']"
+            "/format[@attr='background-color'][@value='#15151A']]"
+            "[not(style-rule[@element='dashboard'])]"
+            "/style-rule[@element='dash-subtitle']"
+            "/format[@attr='background-color'][@value='#0B0D17']"
         ),
     ),
     Case(

@@ -74,6 +74,20 @@ REPLY_CASES_FORMAT = [
         absent=("Arial", "#333333"),
     ),
     ReplyCase(
+        "set_worksheet_format-background",
+        formatting.tableau_set_worksheet_format,
+        formatting.SetWorksheetFormatInput,
+        {"worksheet_name": "Sheet 1", "background_color": "#0B0D17"},
+        xpath=(
+            "//worksheet[@name='Sheet 1']/table/style"
+            "[not(style-rule[@element='worksheet'])]"
+            "/style-rule[@element='table']"
+            "/format[@attr='background-color'][@value='#0B0D17']"
+        ),
+        expect=("Set format of 'Sheet 1'.",),
+        absent=("#0B0D17", "table"),
+    ),
+    ReplyCase(
         "add_reference_line-id",
         *_REFLINE_AMOUNT,
         setup=(_REFLINE_AMOUNT,),

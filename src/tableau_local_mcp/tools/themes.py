@@ -15,6 +15,7 @@ from tableau_local_mcp.palette_xml import (
 )
 from tableau_local_mcp.replies import _also, _count, _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
+from tableau_local_mcp.xml_order import _DASHBOARD_ORDER, _insert_in_order
 
 
 class ApplyThemeInput(BaseModel):
@@ -38,25 +39,28 @@ class ApplyThemeInput(BaseModel):
     )
     dashboard_name: str | None = Field(
         default=None,
-        description="Dashboard whose background should be set. If omitted, skipped.",
+        description="Dashboard whose background and sheet title areas to colour.",
     )
 
     # -- Colours --
     background_color: str | None = Field(
         default=None,
-        description="Worksheet/pane/cell background, #RRGGBB or #AARRGGBB (e.g. '#0B0D17'). Use #AARRGGBB for transparency.",
+        description=(
+            "Sheet background, #RRGGBB or #AARRGGBB (alpha: transparency); with "
+            "dashboard_name also the sheets' title areas there."
+        ),
     )
     text_color: str | None = Field(
         default=None,
-        description="Default text colour for data cells/labels, #RRGGBB or #AARRGGBB (e.g. '#CCCCCC').",
+        description="Text colour of cells and labels; headers and titles too without header_font_color.",
     )
     header_font_color: str | None = Field(
         default=None,
-        description="Header text colour, #RRGGBB or #AARRGGBB (e.g. '#FFFFFF').",
+        description="Header and title text colour.",
     )
     dashboard_background_color: str | None = Field(
         default=None,
-        description="Dashboard outer background, #RRGGBB or #AARRGGBB (e.g. '#15151A').",
+        description="Dashboard background (needs dashboard_name).",
     )
 
     # -- Fonts --
@@ -97,6 +101,30 @@ class ApplyThemeInput(BaseModel):
             "field; for a text field it applies to every sheet coloured by it."
         ),
     )
+
+
+def _dashboard_style(dash: etree._Element) -> etree._Element:
+    """Find or create the dashboard's <style>, at its place (_DASHBOARD_ORDER).
+
+    Returns:
+        The dashboard's ``<style>`` child.
+    """
+    style = dash.find("style")
+    if style is not None:
+        return style
+    return _insert_in_order(dash, "style", _DASHBOARD_ORDER)
+
+
+def _style_rule(style: etree._Element, element: str) -> etree._Element:
+    """Find or append the ``<style-rule>`` for ``element`` in a ``<style>``.
+
+    Returns:
+        The style rule.
+    """
+    rule = style.find(f"style-rule[@element='{element}']")
+    if rule is None:
+        rule = etree.SubElement(style, "style-rule", element=element)
+    return rule
 
 
 @mcp.tool(
@@ -255,10 +283,10 @@ async def tableau_apply_theme(params: ApplyThemeInput) -> str:
                 r = etree.SubElement(style, "style-rule", element=element)
             return r
 
-        # 2a) Background colour on worksheet, pane, header, cell
+        # 2a) Background colour on table (the sheet), pane, header, cell
         if params.background_color:
             bg = params.background_color
-            for el in ("worksheet", "pane", "header", "cell"):
+            for el in ("table", "pane", "header", "cell"):
                 rule = _get_rule(el)
                 _set_fmt(rule, "background-color", bg)
                 if el in ("pane", "header", "cell"):
@@ -271,9 +299,10 @@ async def tableau_apply_theme(params: ApplyThemeInput) -> str:
                 _set_fmt(_get_rule(el), "color", params.text_color)
 
         # 2c) Header text colour & font
-        if params.header_font_color:
+        hc = params.header_font_color or params.text_color
+        if hc:
             for el in ("header", "title"):
-                _set_fmt(_get_rule(el), "color", params.header_font_color)
+                _set_fmt(_get_rule(el), "color", hc)
         hf = params.header_font_family or params.font_family
         if hf:
             for el in ("header", "title"):
@@ -326,27 +355,20 @@ async def tableau_apply_theme(params: ApplyThemeInput) -> str:
                 ]
             _palette_encoding(root, table, field).set("palette", params.mark_palette)
 
-    # ── Dashboard background ─────────────────────────────────────
-    if params.dashboard_background_color and dash is not None:
-        ds = dash.find("style")
-        if ds is None:
-            # <style> follows <layout-options> or, in its place,
-            # <repository-location> in the schema
-            before = next(
-                (
-                    child
-                    for child in dash
-                    if child.tag in ("layout-options", "repository-location")
-                ),
-                None,
-            )
-            idx = dash.index(before) + 1 if before is not None else 0
-            ds = etree.Element("style")
-            dash.insert(idx, ds)
-        dr = ds.find("style-rule[@element='dashboard']")
-        if dr is None:
-            dr = etree.SubElement(ds, "style-rule", element="dashboard")
-        _set_fmt(dr, "background-color", params.dashboard_background_color)
+    # ── Dashboard background and the sheets' title areas ─────────
+    dash_bg = params.dashboard_background_color
+    title_bg = params.background_color or dash_bg
+    if dash is not None and title_bg:
+        ds = _dashboard_style(dash)
+        if dash_bg:
+            _set_fmt(_style_rule(ds, "table"), "background-color", dash_bg)
+            # Tableau ignores a background in the 'dashboard' rule
+            for old in ds.findall("style-rule[@element='dashboard']"):
+                for fmt in old.findall("format[@attr='background-color']"):
+                    old.remove(fmt)
+                if len(old) == 0:
+                    ds.remove(old)
+        _set_fmt(_style_rule(ds, "dash-subtitle"), "background-color", title_bg)
 
     _store_workbook(params.filepath, tree)
     sheets = _count(len(target_ws), "worksheet") or "no worksheets"

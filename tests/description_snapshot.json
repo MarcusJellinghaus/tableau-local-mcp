@@ -239,19 +239,19 @@
     "tableau_apply_theme": {
       "description": "Apply a comprehensive visual theme across worksheets and dashboards.\n\nPerforms a strict two-pass approach:\n1. **Purge** \u2013 removes all pre-existing background-color, band-color, and\n   color format attrs from targeted style-rules so they don't override the\n   new theme.\n2. **Inject** \u2013 writes fresh, DTD-compliant ``<format>`` tags under the\n   correct ``<style-rule element='...'>`` elements.\n\nOnly uses attribute values that Tableau's DTD accepts (no 'none', no\n'view-size', no 'font-color' \u2013 only 'color' for text).",
       "parameters": {
-        "ApplyThemeInput.background_color": "Worksheet/pane/cell background, #RRGGBB or #AARRGGBB (e.g. '#0B0D17'). Use #AARRGGBB for transparency.",
+        "ApplyThemeInput.background_color": "Sheet background, #RRGGBB or #AARRGGBB (alpha: transparency); with dashboard_name also the sheets' title areas there.",
         "ApplyThemeInput.border_color": "Border/gridline colour, #RRGGBB or #AARRGGBB; '#00000000' hides it.",
-        "ApplyThemeInput.dashboard_background_color": "Dashboard outer background, #RRGGBB or #AARRGGBB (e.g. '#15151A').",
-        "ApplyThemeInput.dashboard_name": "Dashboard whose background should be set. If omitted, skipped.",
+        "ApplyThemeInput.dashboard_background_color": "Dashboard background (needs dashboard_name).",
+        "ApplyThemeInput.dashboard_name": "Dashboard whose background and sheet title areas to colour.",
         "ApplyThemeInput.filepath": "Workbook path, relative to the project folder",
         "ApplyThemeInput.font_family": "Global font family (e.g. 'Tableau Bold', 'Inter').",
-        "ApplyThemeInput.header_font_color": "Header text colour, #RRGGBB or #AARRGGBB (e.g. '#FFFFFF').",
+        "ApplyThemeInput.header_font_color": "Header and title text colour.",
         "ApplyThemeInput.header_font_family": "Header-specific font family override.",
         "ApplyThemeInput.hide_gridlines": "If True, removes all gridlines / zeroline / dropline / refline / table-div strokes.",
         "ApplyThemeInput.mark_color": "Default mark colour, #RRGGBB or #AARRGGBB (e.g. '#00D2D3').",
         "ApplyThemeInput.mark_palette": "Palette name (e.g. 'tableau10_0') for every targeted sheet with a colour field; for a text field it applies to every sheet coloured by it.",
         "ApplyThemeInput.row_band_color": "Alternating row band colour for crosstabs, #RRGGBB or #AARRGGBB (e.g. '#151828').",
-        "ApplyThemeInput.text_color": "Default text colour for data cells/labels, #RRGGBB or #AARRGGBB (e.g. '#CCCCCC').",
+        "ApplyThemeInput.text_color": "Text colour of cells and labels; headers and titles too without header_font_color.",
         "ApplyThemeInput.theme_name": "Human-readable label for the theme (e.g. 'FinTech Dark')",
         "ApplyThemeInput.worksheet_names": "Worksheets to style. If omitted, applies to ALL worksheets."
       }

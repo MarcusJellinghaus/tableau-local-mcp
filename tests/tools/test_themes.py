@@ -68,11 +68,122 @@ def _sheet_backgrounds(path: Path) -> list[etree._Element]:
     return ws.findall("table/style/style-rule/format[@attr='background-color']")
 
 
-def _dashboard_colour(dash: etree._Element) -> str | None:
+def _dashboard_colour(dash: etree._Element, element: str = "table") -> str | None:
     fmt = dash.find(
-        "style/style-rule[@element='dashboard']/format[@attr='background-color']"
+        f"style/style-rule[@element='{element}']/format[@attr='background-color']"
     )
     return None if fmt is None else fmt.get("value")
+
+
+def _sheet_formats(path: Path, attr: str) -> dict[str, list[str | None]]:
+    """Map each style-rule element of Sheet 1 to the values of its formats ``attr``."""
+    ws = _root(path).find(".//worksheet[@name='Sheet 1']")
+    assert ws is not None
+    return {
+        str(rule.get("element")): [f.get("value") for f in found]
+        for rule in ws.findall("table/style/style-rule")
+        if (found := rule.findall(f"format[@attr='{attr}']"))
+    }
+
+
+def test_background_goes_to_table_pane_header_and_cell(workbook: Path) -> None:
+    _apply(workbook, background_color="#111111")
+    assert _sheet_formats(workbook, "background-color") == {
+        "table": ["#111111"],
+        "pane": ["#111111"] * 3,
+        "header": ["#111111"] * 3,
+        "cell": ["#111111"] * 3,
+    }
+
+
+def test_text_colour_without_header_colour_colours_headers_and_titles(
+    workbook: Path,
+) -> None:
+    _apply(workbook, text_color="#CCCCCC")
+    colours = _sheet_formats(workbook, "color")
+    assert colours["header"] == ["#CCCCCC"]
+    assert colours["title"] == ["#CCCCCC"]
+
+
+def test_header_colour_wins_over_text_colour(workbook: Path) -> None:
+    _apply(workbook, text_color="#CCCCCC", header_font_color="#FFFFFF")
+    colours = _sheet_formats(workbook, "color")
+    assert colours["header"] == ["#FFFFFF"]
+    assert colours["title"] == ["#FFFFFF"]
+    assert colours["cell"] == ["#CCCCCC"]
+
+
+def test_dashboard_background_replaces_the_old_dashboard_rule(workbook: Path) -> None:
+    dash = _dashboard(workbook, "Dash")
+    style = dash.find("style")
+    assert style is not None
+    old = etree.SubElement(style, "style-rule", element="dashboard")
+    etree.SubElement(old, "format", attr="background-color", value="#FFFFFF")
+    _apply(workbook, dashboard_name="Dash", dashboard_background_color="#222222")
+    dash = _find_dashboard(workbook, "Dash")
+    assert _dashboard_colour(dash) == "#222222"
+    assert dash.find("style/style-rule[@element='dashboard']") is None
+    assert _dashboard_colour(dash, "dash-subtitle") == "#222222"
+
+
+def test_old_dashboard_rule_keeps_its_other_formats(workbook: Path) -> None:
+    dash = _dashboard(workbook, "Dash")
+    style = dash.find("style")
+    assert style is not None
+    old = etree.SubElement(style, "style-rule", element="dashboard")
+    etree.SubElement(old, "format", attr="background-color", value="#FFFFFF")
+    etree.SubElement(old, "format", attr="font-family", value="Inter")
+    _apply(workbook, dashboard_name="Dash", dashboard_background_color="#222222")
+    rule = _find_dashboard(workbook, "Dash").find(
+        "style/style-rule[@element='dashboard']"
+    )
+    assert rule is not None
+    assert [f.get("attr") for f in rule.findall("format")] == ["font-family"]
+
+
+def test_sheet_background_shades_the_dashboard_titles(workbook: Path) -> None:
+    _dashboard(workbook, "Dash")
+    _apply(
+        workbook,
+        dashboard_name="Dash",
+        background_color="#111111",
+        dashboard_background_color="#222222",
+    )
+    dash = _find_dashboard(workbook, "Dash")
+    assert _dashboard_colour(dash) == "#222222"
+    assert _dashboard_colour(dash, "dash-subtitle") == "#111111"
+
+
+def test_sheet_background_alone_writes_only_the_titles(workbook: Path) -> None:
+    _dashboard(workbook, "Dash")
+    _apply(workbook, dashboard_name="Dash", background_color="#111111")
+    dash = _find_dashboard(workbook, "Dash")
+    assert _dashboard_colour(dash) is None
+    assert _dashboard_colour(dash, "dash-subtitle") == "#111111"
+
+
+def test_existing_title_background_is_updated_not_duplicated(workbook: Path) -> None:
+    dash = _dashboard(workbook, "Dash")
+    style = dash.find("style")
+    assert style is not None
+    rule = etree.SubElement(style, "style-rule", element="dash-subtitle")
+    etree.SubElement(rule, "format", attr="background-color", value="#FFFFFF")
+    _apply(workbook, dashboard_name="Dash", dashboard_background_color="#222222")
+    formats = _find_dashboard(workbook, "Dash").findall(
+        "style/style-rule[@element='dash-subtitle']/format"
+    )
+    assert [(f.get("attr"), f.get("value")) for f in formats] == [
+        ("background-color", "#222222")
+    ]
+
+
+def test_dashboard_without_colour_gets_no_style(workbook: Path) -> None:
+    dash = _dashboard(workbook, "Dash")
+    style = dash.find("style")
+    if style is not None:
+        dash.remove(style)
+    _apply(workbook, dashboard_name="Dash", font_family="Inter")
+    assert _find_dashboard(workbook, "Dash").find("style") is None
 
 
 def test_no_settings_is_an_error_and_changes_nothing(workbook: Path) -> None:

@@ -386,7 +386,7 @@ def _worksheet_formats(
     if params.background_color:
         formats.append(
             (
-                "worksheet",
+                "table",
                 "background-color",
                 _check_color(params.background_color),
                 None,
@@ -444,6 +444,22 @@ def _worksheet_formats(
     return formats
 
 
+def _drop_worksheet_background(table: etree._Element) -> None:
+    """Remove ``background-color`` from the sheet's ``worksheet`` rule.
+
+    Tableau ignores a background there and shows the one of the ``table`` rule, so an
+    old entry would only mislead a reader. The rule's other formats stay; a rule left
+    empty goes.
+    """
+    for rule in table.findall("style/style-rule[@element='worksheet']"):
+        for fmt in rule.findall("format[@attr='background-color']"):
+            rule.remove(fmt)
+        if len(rule) == 0:
+            parent = rule.getparent()
+            if parent is not None:
+                parent.remove(rule)
+
+
 @mcp.tool(
     name="tableau_set_worksheet_format",
     description=(
@@ -469,6 +485,8 @@ async def tableau_set_worksheet_format(params: SetWorksheetFormatInput) -> str:
     tree = _parse_workbook_for_edit(params.filepath)
     _, table = _find_worksheet(tree.getroot(), params.worksheet_name, "table")
 
+    if params.background_color:
+        _drop_worksheet_background(table)
     for element, attr, value, scope in formats:
         _set_format(_table_style_rule(table, element), attr, value, scope=scope)
 
