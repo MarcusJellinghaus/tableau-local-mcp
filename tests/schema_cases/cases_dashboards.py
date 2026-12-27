@@ -327,6 +327,7 @@ _OBJECT_CASES = [
             "layout_tree": {
                 "type": "vert",
                 "children": [
+                    {"type": "title"},
                     {"type": "text", "text": "Header"},
                     {
                         "type": "horz",
@@ -343,7 +344,7 @@ _OBJECT_CASES = [
         xpath=(
             f"/workbook[windows/window[@name='Dash']/viewpoints"
             f"/viewpoint[@name='Sheet 2']]{_DASH}/zones/zone[@param='vert']"
-            "[zone[@type-v2='filter']][zone[@type-v2='empty']]"
+            "[zone[@type-v2='title']][zone[@type-v2='filter']][zone[@type-v2='empty']]"
             "/zone[@param='horz']/zone[@name='Sheet 2']"
         ),
         setup=(_REGION_FILTER,),

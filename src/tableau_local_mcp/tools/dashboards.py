@@ -192,7 +192,6 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
             dash,
             _create_tree(layout, sheets, params.show_title),
             root_zone,
-            allow_title=True,
         )
     else:  # custom
         # Title zone

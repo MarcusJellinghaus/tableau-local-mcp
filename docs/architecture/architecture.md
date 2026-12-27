@@ -190,8 +190,8 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   (`_add_viewpoint`), its `<zoom>` (`_write_zoom`, also used for worksheet windows) and the
   fits a layout needs, merged with the sheet's own (`_apply_fits`)
 - `dashboard_build.py`: the layout-tree builder: a nested tree of containers, worksheets,
-  filters, texts and blanks as a dashboard's zones (`_build_layout`, each node checked and
-  written by `_build_zone`); a core module, so several tool modules can use it
+  filters, texts, titles and blanks as a dashboard's zones (`_build_layout`, each node checked
+  and written by `_build_zone`); a core module, so several tool modules can use it
 - `dashboard_layout_xml.py`: the zone reader and formatter: a dashboard's zones with ids, kinds,
   names and positions, as zone lines for the dashboard and analysis tools
 - `action_xml.py`: building workbook actions and reading what they refer to
