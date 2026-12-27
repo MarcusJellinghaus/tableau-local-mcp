@@ -67,9 +67,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 8: LLM test plan: PAR-05 runs, SET-08 covers a set in use — [step_8.md](./steps/step_8.md)
 
-- [ ] Implementation (test plan + setups)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (test plan + setups)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ## Pull Request
 

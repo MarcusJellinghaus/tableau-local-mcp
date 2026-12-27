@@ -231,6 +231,27 @@ def _five_fields(folder: Path) -> None:
     )
 
 
+def _threshold_in_use(folder: Path) -> None:
+    """Add the parameter Threshold of PAR-01 and the field Big Order that uses it.
+
+    demo.twbx has no Parameters datasource, so it is added before the first datasource of
+    the workbook. The anchor is that datasource's own opening tag: the sheets refer to it
+    by a shorter tag.
+    """
+    parameters = (
+        "<datasource hasconnection='false' inline='true' name='Parameters'>"
+        "<column caption='Threshold' datatype='integer' name='[Parameter 1]' "
+        "param-domain-type='range' role='measure' type='quantitative' value='500'>"
+        "<calculation class='tableau' formula='500' />"
+        "<range granularity='100' max='2000' min='0' /></column></datasource>\n"
+    )
+    first = f"<datasource caption='demo' inline='true' name='{_DS}'"
+    big_order = _field(
+        15, "Big Order", "[Amount] > [Parameters].[Parameter 1]", "boolean"
+    )
+    _edit(folder / "demo.twbx", (first, parameters + first), _fields(big_order))
+
+
 _CORE_MARKETS = (
     "\n<group caption='Core markets' name='[Core markets]' name-style='unqualified' "
     "user:ui-builder='filter-group'>"
@@ -405,7 +426,9 @@ BEFORE: dict[str, Callable[[Path], None]] = {
     "WS-11": _hidden_sheet,
     "FLD-04": _with_fields(_SIZE),
     "FLD-05": _with_fields(_NET, _SIZE),
+    "PAR-05": _threshold_in_use,
     "SET-07": _set_on_sheet,
+    "SET-08": _set_on_sheet,
     "DASH-03": _with_dashboards("Overview"),
     "DASH-04": _with_dashboards("Overview"),
     "DASH-05": _with_dashboards("Overview", "Old"),
