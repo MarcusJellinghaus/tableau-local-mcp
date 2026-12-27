@@ -13,6 +13,7 @@ from tableau_local_mcp.worksheet_xml import (
     _first_pane,
     _mark_class,
     _palette_encoding,
+    _pie_without_angle,
     _set_mark_labels,
     _worksheet_window,
 )
@@ -293,6 +294,31 @@ def test_color_field_returns_first_color_column() -> None:
     )
 
     assert _color_field(table) == "[ds].[none:R:nk]"
+
+
+@pytest.mark.parametrize(
+    ("pane", "expected"),
+    [
+        (
+            "<mark class='Pie'/><encodings><size column='[ds].[sum:A:qk]'/></encodings>",
+            True,
+        ),
+        ("<mark class='Pie'/>", True),
+        (
+            "<mark class='Pie'/><encodings><wedge-size column='[ds].[sum:A:qk]'/></encodings>",
+            False,
+        ),
+        (
+            "<mark class='Bar'/><encodings><size column='[ds].[sum:A:qk]'/></encodings>",
+            False,
+        ),
+    ],
+)
+def test_pie_without_angle(pane: str, expected: bool) -> None:
+    """Only a Pie without a <wedge-size> encoding lacks an angle."""
+    table = etree.fromstring(f"<table><panes><pane>{pane}</pane></panes></table>")
+
+    assert _pie_without_angle(table) is expected
 
 
 def test_palette_encoding_twice_leaves_one_encoding() -> None:

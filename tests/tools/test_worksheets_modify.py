@@ -14,6 +14,7 @@ from schema_cases.cases_worksheets import _no_sheet_2_window
 from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp import state
+from tableau_local_mcp.tools.encodings import AddEncodingInput, tableau_add_encoding
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
     tableau_create_worksheet,
@@ -277,6 +278,45 @@ def test_set_mark_type_unknown_type_is_an_error_and_changes_nothing(
     with pytest.raises(ToolFailure, match="^Invalid mark type 'Blob'"):
         asyncio.run(tableau_set_mark_type(params))
     assert etree.tostring(state.context.workbooks[_check_path(str(workbook))]) == before
+
+
+_NO_ANGLE = "The pie has no angle; add one with tableau_add_encoding (type 'angle')."
+
+
+@pytest.mark.parametrize(
+    ("tool", "model"),
+    [
+        (tableau_set_mark_type, SetMarkTypeInput),
+        (tableau_modify_worksheet, ModifyWorksheetInput),
+    ],
+    ids=["set_mark_type", "modify"],
+)
+@pytest.mark.parametrize("with_angle", [False, True], ids=["no_angle", "angle"])
+def test_pie_notes_a_missing_angle(
+    write_twb: Callable[[str], Path],
+    tool: Callable[..., Coroutine[Any, Any, str]],
+    model: type[BaseModel],
+    with_angle: bool,
+) -> None:
+    """A Pie without <wedge-size> draws no slices; the reply says how to add one."""
+    path = write_twb(BASE_TWB)
+    if with_angle:
+        angle = AddEncodingInput.model_validate(
+            {
+                "filepath": str(path),
+                "worksheet_name": "Sheet 1",
+                "encoding_type": "angle",
+                "field_name": "Amount",
+            }
+        )
+        asyncio.run(tableau_add_encoding(angle))
+    params = model.model_validate(
+        {"filepath": str(path), "worksheet_name": "Sheet 1", "mark_type": "Pie"}
+    )
+    reply = asyncio.run(tool(params))
+
+    assert reply.endswith(_NO_ANGLE) is not with_angle
+    assert ("tableau_add_encoding" in reply) is not with_angle
 
 
 def _sheet_1(path: Path) -> etree._Element:

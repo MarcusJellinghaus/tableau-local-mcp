@@ -18,7 +18,11 @@ from tableau_local_mcp.worksheet_xml import (
     _set_mark_labels,
     _worksheet_window,
 )
-from tableau_local_mcp.xml_helpers import _build_shelf, _check_sheet_name
+from tableau_local_mcp.xml_helpers import (
+    _build_shelf,
+    _check_sheet_name,
+    _is_aggregated_ref,
+)
 from tableau_local_mcp.xml_order import (
     _SHEET_IDS,
     _WORKBOOK_ORDER,
@@ -59,7 +63,9 @@ class CreateWorksheetInput(BaseModel):
     color: str = Field(  # type: ignore[assignment]  # str | None would change the input schema
         None, description="Field name for Color encoding (e.g., 'Profit Ratio')"
     )
-    size: str = Field(None, description="Field name for Size encoding (e.g., 'Sales')")  # type: ignore[assignment]  # str | None would change the input schema
+    size: str = Field(
+        None, description="Field for Size; on a Pie a measure is the angle"
+    )  # type: ignore[assignment]  # str | None would change the input schema
     label: str = Field(None, description="Field name for Label/Text encoding")  # type: ignore[assignment]  # str | None would change the input schema
     detail: list[str] = Field(
         default_factory=list,
@@ -131,7 +137,8 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
 
     Returns:
         One line with the new worksheet's name, and notes on what measure_filter
-        replaced or a mark class written under another name.
+        replaced, a mark class written under another name, or a Pie's size written
+        as its angle.
 
     Raises:
         ToolFailure: If a field cannot be resolved; the message says why.
@@ -299,8 +306,14 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
         enc = etree.SubElement(encodings, "color")
         enc.set("column", resolved[params.color]["qualified_ref"])
     if params.size and params.size in resolved:
-        enc = etree.SubElement(encodings, "size")
-        enc.set("column", resolved[params.size]["qualified_ref"])
+        size_ref = resolved[params.size]["qualified_ref"]
+        # Tableau draws a pie's slices only from <wedge-size>; mark_class is read after
+        # measure_filter, which may have made the mark Text
+        angle = mark_class == "Pie" and _is_aggregated_ref(size_ref)
+        enc = etree.SubElement(encodings, "wedge-size" if angle else "size")
+        enc.set("column", size_ref)
+        if angle:
+            notes.append(f"Pie: size '{params.size}' is the angle.")
     label_written = bool(params.label and params.label in resolved)
     if label_written:
         enc = etree.SubElement(encodings, "text")

@@ -323,6 +323,19 @@ def _first_pane(table: etree._Element) -> etree._Element:
     return pane
 
 
+def _pie_without_angle(table: etree._Element) -> bool:
+    """Whether the table's mark is Pie and no pane has a <wedge-size> encoding.
+
+    Tableau draws a pie's slices only from <wedge-size>; <size> sets the pie's size.
+
+    Returns:
+        True for a Pie sheet without an angle.
+    """
+    panes = table.findall("panes/pane")
+    is_pie = any(p.find("mark[@class='Pie']") is not None for p in panes)
+    return is_pie and table.find("panes/pane/encodings/wedge-size") is None
+
+
 def _set_mark_labels(pane: etree._Element, show: bool) -> None:
     """Show or clear the mark labels of a pane: <format attr='mark-labels-show'>.
 

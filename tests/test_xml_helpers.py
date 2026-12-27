@@ -28,6 +28,7 @@ from tableau_local_mcp.xml_helpers import (
     _find_column_in_ds,
     _find_datasource,
     _find_ws_datasource,
+    _is_aggregated_ref,
 )
 
 
@@ -473,3 +474,24 @@ def test_check_formula_refuses_other_control_characters(
 
     assert code in str(caught.value)
     assert f"position {position}" in str(caught.value)
+
+
+@pytest.mark.parametrize(
+    ("ref", "expected"),
+    [
+        ("[ds].[sum:Amount:qk]", True),
+        ("[ds].[cnt:Product:qk]", True),
+        ("[ds].[ctd:Product:qk]", True),
+        ("[ds].[usr:Calc:qk]", True),
+        ("[ds].[pcto:sum:Amount:qk:2]", True),
+        ("[sum:Amount:qk]", True),
+        ("[ds].[none:Product:nk]", False),
+        ("[ds].[Multiple Values]", False),
+        ("[ds].[:Measure Names]", False),
+        ("[ds].[tdy:Date:qk]", False),
+        ("[ds].[tyr:Date:qk]", False),
+    ],
+)
+def test_is_aggregated_ref(ref: str, expected: bool) -> None:
+    """Aggregations and table calculations over them count; dimensions and dates don't."""
+    assert _is_aggregated_ref(ref) is expected

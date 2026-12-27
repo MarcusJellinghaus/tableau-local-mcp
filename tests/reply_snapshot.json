@@ -34,6 +34,7 @@
   "add_datasource_filter-replace": "Replaced datasource filter on 'Region'; applies to all worksheets of 'Sales'.",
   "add_datasource_filter-replaced": "Replaced datasource filter on 'Region'; applies to all worksheets of 'Sales'.",
   "add_encoding-added_short_field": "Added color sum:Amount:qk on 'Sheet 2'.",
+  "add_encoding-angle": "Added angle sum:Amount:qk on 'Sheet 2'.",
   "add_encoding-color": "Added color none:Region:nk on 'Sheet 2'.",
   "add_encoding-datasource_given": "Added color sum:Amount:qk on 'Sheet 2'.",
   "add_encoding-datasource_note": "Added color sum:Amount:qk on 'Sheet 2'. Datasource: 'Sales'.",

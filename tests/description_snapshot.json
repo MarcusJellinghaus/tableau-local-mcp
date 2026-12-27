@@ -112,11 +112,11 @@
       }
     },
     "tableau_add_encoding": {
-      "description": "Add a field to a worksheet encoding shelf (Color, Size, Label, Detail, Tooltip, Shape). This places a field on the marks card for visual encoding. Color, Size, Label and Shape hold one field, which a new one replaces; Detail and Tooltip hold several.",
+      "description": "Put a field on a marks-card shelf of a worksheet: Color, Size, Angle (a pie's slices; needs a measure), Label, Detail, Tooltip, Shape. Detail and Tooltip hold several fields; the others one, which a new field replaces.",
       "parameters": {
         "AddEncodingInput.aggregation": "Aggregation: 'sum', 'avg', 'min', 'max', 'count', 'countd', 'median', 'none'. Auto-detected if omitted.",
         "AddEncodingInput.datasource_name": "Datasource name (auto-detects from worksheet)",
-        "AddEncodingInput.encoding_type": "Encoding type: 'color', 'size', 'label', 'detail', 'tooltip', 'shape', 'text'",
+        "AddEncodingInput.encoding_type": "color, size, angle (a pie's slices), label, detail, tooltip, shape or text",
         "AddEncodingInput.field_name": "Field to place on the encoding shelf (e.g., 'Profit', 'Category')",
         "AddEncodingInput.filepath": "Workbook path, relative to the project folder",
         "AddEncodingInput.worksheet_name": "Name of the worksheet"
@@ -333,7 +333,7 @@
         "CreateWorksheetInput.mark_type": "Mark type: Automatic, Bar, Line, Area, Circle, Square, Shape, Pie, Gantt Bar, Text, Map, Polygon, Density",
         "CreateWorksheetInput.measure_filter": "Measure field names to show as a Measure Names / Measure Values text grid. Adds Measure Names to Columns, a Measure Names filter, Text = Measure Values, and forces mark type Text.",
         "CreateWorksheetInput.rows": "Fields for the Rows shelf. Use display names ('Sales', 'Category') or qualified refs ('[sum:Sales:qk]'). Nesting: ['Region', 'Category'] puts Region / Category.",
-        "CreateWorksheetInput.size": "Field name for Size encoding (e.g., 'Sales')",
+        "CreateWorksheetInput.size": "Field for Size; on a Pie a measure is the angle",
         "CreateWorksheetInput.title": "Worksheet title text",
         "CreateWorksheetInput.worksheet_name": "Name for the new worksheet"
       }
@@ -593,9 +593,9 @@
       }
     },
     "tableau_remove_encoding": {
-      "description": "Remove a field from a worksheet encoding shelf (Color, Size, Label, Detail, Tooltip, Shape).",
+      "description": "Clear a marks-card shelf of a worksheet (Color, Size, Angle, Label, Detail, Tooltip, Shape).",
       "parameters": {
-        "RemoveEncodingInput.encoding_type": "Encoding to remove: 'color', 'size', 'label', 'detail', 'tooltip', 'shape', 'text'",
+        "RemoveEncodingInput.encoding_type": "color, size, angle (a pie's slices), label, detail, tooltip, shape or text",
         "RemoveEncodingInput.filepath": "Workbook path, relative to the project folder",
         "RemoveEncodingInput.worksheet_name": "Name of the worksheet"
       }

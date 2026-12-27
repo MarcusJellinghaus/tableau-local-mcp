@@ -72,6 +72,7 @@ _ENCODING_CASES = [
         "Region",
         f"{_SHEET_2_ENCODINGS}/shape[@column='[federated.sales].[none:Region:nk]']",
     ),
+    _add_encoding("angle", "Amount", "//pane/encodings/wedge-size[@column]"),
     Case(
         "add_encoding-second_detail",
         encodings.tableau_add_encoding,

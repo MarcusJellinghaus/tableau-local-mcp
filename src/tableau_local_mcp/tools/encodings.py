@@ -24,7 +24,11 @@ from tableau_local_mcp.worksheet_xml import (
     _set_mark_labels,
     _worksheet_window,
 )
-from tableau_local_mcp.xml_helpers import _find_ws_datasource, _table_style_rule
+from tableau_local_mcp.xml_helpers import (
+    _find_ws_datasource,
+    _is_aggregated_ref,
+    _table_style_rule,
+)
 from tableau_local_mcp.xml_order import _WORKBOOK_ORDER, _insert_in_order
 
 # Encoding type -> its element in a pane's <encodings>
@@ -36,6 +40,7 @@ _ENCODING_TAGS = {
     "detail": "lod",
     "tooltip": "tooltip",
     "shape": "shape",
+    "angle": "wedge-size",
 }
 # Shelves that hold several fields; the others hold one
 _REPEATABLE = {"lod", "tooltip"}
@@ -74,7 +79,7 @@ class AddEncodingInput(BaseModel):
     worksheet_name: str = Field(..., description="Name of the worksheet")
     encoding_type: str = Field(
         ...,
-        description="Encoding type: 'color', 'size', 'label', 'detail', 'tooltip', 'shape', 'text'",
+        description="color, size, angle (a pie's slices), label, detail, tooltip, shape or text",
     )
     field_name: str = Field(
         ...,
@@ -92,9 +97,9 @@ class AddEncodingInput(BaseModel):
 @mcp.tool(
     name="tableau_add_encoding",
     description=(
-        "Add a field to a worksheet encoding shelf (Color, Size, Label, Detail, Tooltip, Shape). "
-        "This places a field on the marks card for visual encoding. Color, Size, Label and "
-        "Shape hold one field, which a new one replaces; Detail and Tooltip hold several."
+        "Put a field on a marks-card shelf of a worksheet: Color, Size, Angle (a pie's "
+        "slices; needs a measure), Label, Detail, Tooltip, Shape. Detail and Tooltip hold "
+        "several fields; the others one, which a new field replaces."
     ),
     annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
@@ -108,7 +113,7 @@ async def tableau_add_encoding(params: AddEncodingInput) -> str:
 
     Raises:
         ToolFailure: If the encoding type, aggregation, worksheet or field is not
-            valid; the message says why.
+            valid, or the angle field is not aggregated; the message says why.
     """
     enc_type = params.encoding_type.lower()
     tag = _ENCODING_TAGS.get(enc_type)
@@ -148,6 +153,10 @@ async def tableau_add_encoding(params: AddEncodingInput) -> str:
     if agg is not None and info["column_elem"].get("role") == "measure":
         info = _field_info(info["column_elem"], ds_name, (_AGG_PREFIX[agg],), "qk")
     ref = info["qualified_ref"]
+    if tag == "wedge-size" and not _is_aggregated_ref(ref):
+        raise ToolFailure(
+            f"Angle needs an aggregated measure; '{params.field_name}' is a dimension."
+        )
 
     pane = _first_pane(table)
     encodings = pane.find("encodings")
@@ -190,13 +199,13 @@ class RemoveEncodingInput(BaseModel):
     worksheet_name: str = Field(..., description="Name of the worksheet")
     encoding_type: str = Field(
         ...,
-        description="Encoding to remove: 'color', 'size', 'label', 'detail', 'tooltip', 'shape', 'text'",
+        description="color, size, angle (a pie's slices), label, detail, tooltip, shape or text",
     )
 
 
 @mcp.tool(
     name="tableau_remove_encoding",
-    description="Remove a field from a worksheet encoding shelf (Color, Size, Label, Detail, Tooltip, Shape).",
+    description="Clear a marks-card shelf of a worksheet (Color, Size, Angle, Label, Detail, Tooltip, Shape).",
     annotations=tool_labels(read_only=False, destructive=True, idempotent=True),
 )
 async def tableau_remove_encoding(params: RemoveEncodingInput) -> str:

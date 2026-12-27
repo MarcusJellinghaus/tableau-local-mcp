@@ -5,6 +5,28 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp.formula_text import _escape_name, _unbracket
 
+# Prefixes of aggregated column instances; date truncations (tdy, tyr, …) are not in it
+_AGGREGATIONS = frozenset(
+    {"sum", "avg", "min", "max", "cnt", "ctd", "med", "usr", "attr"}
+)
+
+
+def _is_aggregated_ref(ref: str) -> bool:
+    """Whether a column-instance ref such as ``[ds].[sum:Amount:qk]`` is aggregated.
+
+    Aggregated: the prefix is in ``_AGGREGATIONS``, or the ref is a table calculation
+    over such an aggregation (more than three colon parts, the second in
+    ``_AGGREGATIONS``), and it has a 'qk' part. A continuous date (``tdy:Date:qk``),
+    a dimension (``none:Product:nk``) and ``[Multiple Values]`` are not aggregated.
+
+    Returns:
+        True for an aggregated ref.
+    """
+    parts = ref.rsplit("].[", 1)[-1].strip("[]").split(":")
+    if len(parts) < 3 or "qk" not in parts[2:]:
+        return False
+    return parts[0] in _AGGREGATIONS or (len(parts) > 3 and parts[1] in _AGGREGATIONS)
+
 
 def _pick_datasource(
     root: etree._Element, datasource_name: str | None

@@ -265,6 +265,56 @@ def test_add_encoding_unknown_input_is_an_error(
         run_tool(tableau_add_encoding, AddEncodingInput, filepath=str(path), **call)
 
 
+def test_angle_writes_one_wedge_size(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    """Tableau draws a pie's slices from <wedge-size> in the pane's encodings."""
+    path = write_twb(BASE_TWB)
+    reply = _add_amount(path, run_tool, "angle")
+
+    assert reply == "Added angle sum:Amount:qk on 'Sheet 2'."
+    encodings = _sheet_2(path).find("table/panes/pane/encodings")
+    assert encodings is not None
+    assert [(e.tag, e.get("column")) for e in encodings] == [
+        ("wedge-size", "[federated.sales].[sum:Amount:qk]")
+    ]
+
+
+@pytest.mark.parametrize("field_name", ["Region", "tdy:Order Date:qk"])
+def test_angle_with_a_dimension_is_refused(
+    write_twb: Callable[[str], Path], run_tool: RunTool, field_name: str
+) -> None:
+    """A dimension, also a continuous date, can't be an angle; nothing changes."""
+    path = write_twb(BASE_TWB)
+    before = path.read_bytes()
+    with pytest.raises(
+        ToolFailure,
+        match=rf"^Angle needs an aggregated measure; '{field_name}' is a dimension\.$",
+    ):
+        run_tool(
+            tableau_add_encoding,
+            AddEncodingInput,
+            filepath=str(path),
+            worksheet_name="Sheet 2",
+            encoding_type="angle",
+            field_name=field_name,
+        )
+
+    assert path.read_bytes() == before
+    assert not list(_sheet_2(path).iter("wedge-size"))
+
+
+def test_remove_angle_removes_wedge_size(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(BASE_TWB)
+    _add_amount(path, run_tool, "angle")
+    reply = _remove(path, run_tool, "angle")
+
+    assert reply == "Removed angle from 'Sheet 2'."
+    assert not list(_sheet_2(path).iter("wedge-size"))
+
+
 def test_remove_missing_encoding_is_an_error(
     write_twb: Callable[[str], Path], run_tool: RunTool
 ) -> None:
