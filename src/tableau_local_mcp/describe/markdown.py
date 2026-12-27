@@ -169,11 +169,15 @@ def _set_text(root: etree._Element, ds: etree._Element, s: SetInfo) -> str:
     """Say what a set is made of; references by caption.
 
     Returns:
-        ``manual``, ``top N of <field> by <ranking>``, ``bin of <field>, size <size>``
+        ``manual, field <field>`` (``manual`` without members),
+        ``top N of <field> by <ranking>``, ``bin of <field>, size <size>``
         or the set's function.
     """
     if s.members is not None:
-        return "manual, also holds ranges" if s.mixed else "manual"
+        text = "manual"
+        if s.field:
+            text += f", field {_unbracket(_shown_formula(root, ds, s.field))}"
+        return f"{text}, also holds ranges" if s.mixed else text
     if s.form in ("top", "bottom"):
         field = _unbracket(_shown_formula(root, ds, s.field))
         by_field = _shown_formula(root, ds, s.by_field)

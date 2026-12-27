@@ -16,6 +16,7 @@ from tableau_local_mcp.tools import (
     field_organization,
     field_properties,
     groups_bins,
+    sets,
     workbook,
 )
 
@@ -221,3 +222,63 @@ def test_a_long_alias_list_wraps(run_tool: Run, path: Path) -> None:
     assert len(lines) > 4, lines
     assert all(len(line) <= LINE_CHARS for line in lines), lines
     assert lines[-1].endswith("Value 299 → Alias number 299"), lines
+
+
+def _add_set(run_tool: Run, path: Path, **fields: Any) -> None:
+    _set(run_tool, sets.tableau_add_set, sets.AddSetInput, path, **fields)
+
+
+def _sets(run_tool: Run, path: Path, **fields: str) -> list[str]:
+    reply = run_tool(
+        sets.tableau_list_sets, DatasourceSelector, filepath=str(path), **fields
+    )
+    return reply.splitlines()
+
+
+def test_a_manual_set_names_its_field(run_tool: Run, path: Path) -> None:
+    _add_set(
+        run_tool,
+        path,
+        set_name="Region Set",
+        field_name="Region",
+        members=["East", "West"],
+    )
+
+    assert _sets(run_tool, path, name="Region Set")[1:] == [
+        "Region Set: manual, 2 members",
+        "field: [Region]",
+        "members (2): East, West",
+    ]
+
+
+def test_a_top_n_set_gets_no_field_line(run_tool: Run, path: Path) -> None:
+    _add_set(
+        run_tool,
+        path,
+        set_name="Top Regions",
+        field_name="Region",
+        top_n=3,
+        top_by_field="Amount",
+    )
+
+    lines = _sets(run_tool, path, name="Top Regions")
+
+    assert len(lines) == 2, lines
+    assert not any(line.startswith("field: ") for line in lines), lines
+
+
+def test_the_set_overview_names_no_field_of_a_manual_set(
+    run_tool: Run, path: Path
+) -> None:
+    _add_set(
+        run_tool,
+        path,
+        set_name="Region Set",
+        field_name="Region",
+        members=["East", "West"],
+    )
+
+    assert _sets(run_tool, path) == [
+        "Sales: 1 sets",
+        "Region Set: manual, 2 members",
+    ]

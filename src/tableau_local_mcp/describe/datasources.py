@@ -342,7 +342,8 @@ class SetInfo:
     mixed: bool
     # Top/bottom N
     count: str
-    # Top/bottom: the level; bin: the expression (stored references)
+    # Top/bottom and manual: the level, "" for a manual set without members;
+    # bin: the expression (stored references)
     field: str
     # Top/bottom: the ranking expression
     by_field: str
@@ -413,14 +414,14 @@ def _set_info(s: etree._Element) -> SetInfo:
     }
     form = _set_form(s)
     if form in ("members", "single", "mixed"):
-        members = [_member_value(m.get("member", "")) for m in _member_elems(s)]
+        member_elems = _member_elems(s)
         return SetInfo(
             **info,
             form="manual",
-            members=members,
+            members=[_member_value(m.get("member", "")) for m in member_elems],
             mixed=form == "mixed",
             count="",
-            field="",
+            field=member_elems[0].get("level", "") if member_elems else "",
             by_field="",
             size="",
         )

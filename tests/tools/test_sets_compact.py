@@ -64,6 +64,7 @@ def test_details_of_a_manual_set_show_every_member(
     assert reply.splitlines() == [
         "Sales: 1 of 2 sets match 'manual'",
         f"Manual Regions: manual, {MEMBERS} members",
+        "field: [Region]",
         f"members ({MEMBERS}): {members}",
     ], reply
 

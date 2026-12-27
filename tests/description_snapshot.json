@@ -442,7 +442,7 @@
       }
     },
     "tableau_list_sets": {
-      "description": "List the sets of a datasource, one line each.\n\nA line names the set by the caption tableau_modify_set and tableau_remove_set\ntake, and says what it is: a manual set with its member count, a Top N set\nwith its field and ranking, or a bin. With name, each matching set (by part of\nits caption or internal name, ignoring case and brackets) shows every member.\nA long reply ends after a complete set and says how many are shown.",
+      "description": "List the sets of a datasource, one line each.\n\nA line names the set by the caption tableau_modify_set and tableau_remove_set\ntake, and says what it is: a manual set with its member count, a Top N set\nwith its field and ranking, or a bin. With name, each matching set (by part of\nits caption or internal name, ignoring case and brackets) shows every member\nand the field of a manual set.\nA long reply ends after a complete set and says how many are shown.",
       "parameters": {
         "DatasourceSelector.datasource_name": "Datasource name (auto-selected if only one)",
         "DatasourceSelector.filepath": "Workbook path, relative to the project folder",
