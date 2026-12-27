@@ -25,4 +25,31 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 <!-- Tasks populated from pr_info/steps/ by prepare_task_tracker -->
 
+### Step 1: Find a field's column in the extract ([step_1.md](./steps/step_1.md))
+
+- [ ] Implementation (tests + production code): `extract_values.py` with `ExtractColumn`, `_extract_columns`, `_extract_column`; `.importlinter` layer line; architecture entry
+- [ ] Quality checks — fix all issues
+- [ ] Commit message prepared
+
+### Step 2: The values of a column ([step_2.md](./steps/step_2.md))
+
+- [ ] Implementation (tests + production code): `_values_reply`, `_kind`, `_value_text` in `extract_values.py` after the Hyper probe; architecture entry extended
+- [ ] Quality checks — fix all issues
+- [ ] Commit message prepared
+
+### Step 3: The options of `tableau_describe_hyper_table` ([step_3.md](./steps/step_3.md))
+
+- [ ] Implementation (tests + production code): `field`, `page`, `search` and validator on `HyperTableInput`; `_pick_table`; the `field` branch; description; snapshots regenerated; tool list measured
+- [ ] Quality checks — fix all issues
+- [ ] Commit message prepared
+
+### Step 4: README and the LLM test plan ([step_4.md](./steps/step_4.md))
+
+- [ ] Implementation: `README.md` line; `tests/LLM_TEST_PLAN.md` HYP-09, HYP-02 Check column, Coverage row (values taken from a probe reply)
+- [ ] Quality checks — fix all issues
+- [ ] Commit message prepared
+
 ## Pull Request
+
+- [ ] PR review: review the full branch diff against the base branch and fix the findings
+- [ ] PR summary prepared
