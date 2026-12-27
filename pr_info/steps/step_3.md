@@ -95,6 +95,13 @@ In `tests/tools/test_sorts.py`:
   - expects `ToolFailure`
   - asserts `etree.tostring` of the cached workbook (`state.context.workbooks[...]`) is equal
     before and after the call
+- `test_old_sort_elsewhere_with_declared_manifest_is_allowed`, parametrized over the manifest
+  `<document-format-change-manifest><ManifestByVersion /></document-format-change-manifest>` and
+  `<document-format-change-manifest><SortTagCleanup /></document-format-change-manifest>`,
+  inserted after `<workbook version='18.1'>`. The workbook also has the **other sheet** case's
+  `Sheet 2` with its old `<sort class='computed' …/>`. Sorting `Region` on `Sheet 1` succeeds
+  (reply starts with `Added`), and `etree.tostring` of the manifest is unchanged. This catches a
+  `_refuse_old_sorts` call outside the `_manifest_has` branch (decision 3, entry already there).
 - `test_old_sort_on_the_same_column_is_replaced`: `_twb` with
   `<sort class='natural' column='[{_DS}].[none:Region:nk]' direction='ASC' />`. After `_add`:
   - the reply starts with `Replaced`
