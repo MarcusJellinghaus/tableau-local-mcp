@@ -26,8 +26,10 @@ def field_form_findings(root: etree._Element) -> list[Finding]:
 Reuse `_sheet_refs` and `column_instances` from the same module. Three kinds:
 - `hidden-field`, owner `worksheet '<name>'`: a reference of `_sheet_refs` (shelves,
   filters, sorts, encodings, pages, slices) whose field, read through the sheet's column
-  instances or as named directly, is a `<column hidden='true'>` of its datasource. A
-  grouped field's column, which only sits in the dependencies, is never a sheet reference,
+  instances or as named directly, is a `<column hidden='true'>` of its datasource. The
+  measures the sheet shows through Measure Values count too: the quantitative column
+  instances behind `[Multiple Values]` (as step 5, decision 3, counts them as direct
+  uses). A grouped field's column, which only sits in the dependencies, is never a sheet reference,
   so it isn't reported. Hint: `tableau_hide_field with hidden=false`.
 - `set-name`, owner `datasource '<caption>'`: a set (`group` with
   `user:ui-builder='filter-group'`) whose `name` equals a `<column>` name of the same
@@ -43,6 +45,7 @@ All three have severity `problem`: Tableau shows an empty sheet or hides the set
 for sheet: instances = column_instances([sheet])
     for kind, ref in _sheet_refs(sheet): ds, name = split(ref); base = instances.get((ds, name), f"[{name}]")
         if base is a hidden column of ds: finding hidden-field
+    for each quantitative instance behind [Multiple Values] on the sheet: if its column is a hidden column of ds: finding hidden-field
     for (ds, name), column in instances: if column is a categorical-bin column of ds: finding group-form
 for ds: for set in its filter-group groups: if set name in its column names: finding set-name
 ```
@@ -54,7 +57,8 @@ for ds: for set in its filter-group groups: if set name in its column names: fin
 
 ## TESTS
 
-- New `tests/checks/test_check_field_forms.py`: each rule found once; not reported: a
+- New `tests/checks/test_check_field_forms.py`: each rule found once; a hidden measure
+  that a sheet uses only through Measure Values → `hidden-field`; not reported: a
   hidden field used only as a group's grouped field, through a calculation, or in a set;
   a set named unlike every column; a group in the direct form.
 - Existing samples that hold a set named like a field (e.g. the set `[Name]` in

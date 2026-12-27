@@ -18,6 +18,10 @@ existing tests that expect `usr:` for a row-level formula. Commit once all check
   (modify and reorder), `worksheets_combo.py`, `encodings.py`, `filters_worksheet.py` (both
   add tools), `sorts.py`, `annotations.py` (reference line), `tooltips.py`
 - `tools/sets.py`: the docstring sentence "a calculated measure ranks as it is"
+- wording that must follow `_measure_prefix` (row-level calculations now get `sum:`/`ctd:`,
+  only aggregated ones `usr:`): the `_resolve_field_ref` docstring in `tools/tooltips.py`
+  (the "usr = user calculation (calculated field)" key and the "usr:… for calculated
+  measures" example) and the comment at `tools/sorts.py:167`
 
 ## WHAT
 

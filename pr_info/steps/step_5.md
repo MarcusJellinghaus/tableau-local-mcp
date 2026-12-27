@@ -55,6 +55,10 @@ The sheet list is quoted names, at most 10, then "and N more".
 - Change to hide an unused field:
   - `hide_field-hide` and `hide_field-unhide` (`tests/schema_cases/cases_datasource.py`)
   - their lines in `tests/schema_cases/test_reply_snapshot.py`
+  - the setups of `save_workbook-backup` and `save_workbook-no_backup`
+    (`tests/schema_cases/reply_cases_fields.py:119` and `:134`): they hide `Region`, which
+    Sheet 1 of the base workbook uses on Rows and colour (`tests/schema_cases/schema_case.py:62`,
+    `:66`); they must hide a field no sheet uses
   - `build_field_parts_sample` in `tests/describe_samples.py` (used by
     `tests/describe/test_describe_datasources.py` and `tests/describe/test_describe_markdown.py`)
   - `test_idempotent_hint_matches_a_double_call` (`tests/test_tool_labels.py`)
