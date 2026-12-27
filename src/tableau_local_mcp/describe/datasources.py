@@ -1,12 +1,23 @@
-"""Readers of a datasource's fields and calculated fields, as data for the tools and the command."""
+"""Readers of a datasource's fields, calculated fields, parameters, sets and custom SQL.
+
+They return data for the tools and the command; the callers write the text.
+"""
 
 from dataclasses import dataclass
 
 from lxml import etree
 
+from tableau_local_mcp.datasource_info import _connection_label, _real_connections
 from tableau_local_mcp.field_columns import _datasource_fields, _field_labels
 from tableau_local_mcp.formula_fields import _shown_formula
 from tableau_local_mcp.formula_text import _unbracket
+from tableau_local_mcp.set_xml import (
+    _USER,
+    _member_elems,
+    _member_value,
+    _set_form,
+    _sets,
+)
 
 
 @dataclass(frozen=True)
@@ -216,3 +227,226 @@ def _read_calcs(root: etree._Element, ds: etree._Element) -> list[CalcInfo]:
             )
         )
     return calcs
+
+
+@dataclass(frozen=True)
+class ParameterInfo:
+    """One parameter of the Parameters datasource."""
+
+    # Caption, else internal name
+    caption: str
+    internal: str
+    datatype: str
+    # None when the column has no value attribute
+    value: str | None
+    # param-domain-type, "" when missing
+    domain: str
+    # "" when missing
+    range_min: str
+    range_max: str
+    # The range's granularity, "" when missing
+    step: str
+    # List values in file order
+    values: list[str]
+
+
+@dataclass(frozen=True)
+class SetInfo:
+    """One set of a datasource and what it is made of."""
+
+    caption: str
+    internal: str
+    # "manual", "top", "bottom", "bin", the groupfilter function, or "no definition"
+    form: str
+    # Manual sets only, else None
+    members: list[str] | None
+    # A manual set that also holds ranges
+    mixed: bool
+    # Top/bottom N
+    count: str
+    # Top/bottom: the level; bin: the expression (stored references)
+    field: str
+    # Top/bottom: the ranking expression
+    by_field: str
+    # Bin size
+    size: str
+
+
+@dataclass(frozen=True)
+class CustomSql:
+    """One Custom SQL query of a datasource."""
+
+    # Relation name, "unnamed" when missing
+    name: str
+    # Connection label, "" when the datasource has one connection
+    label: str
+    sql: str
+
+
+@dataclass(frozen=True)
+class InitialSql:
+    """The Initial SQL of one connection; its text may hold passwords."""
+
+    label: str
+    text: str
+
+
+def _read_parameters(params_ds: etree._Element) -> list[ParameterInfo]:
+    """Read the parameters of the Parameters datasource.
+
+    Returns:
+        The parameters, in file order.
+    """
+    params: list[ParameterInfo] = []
+    for col in params_ds.findall("column"):
+        range_elem = col.find("range")
+        bounds = (
+            {} if range_elem is None else {k: str(v) for k, v in range_elem.items()}
+        )
+        params.append(
+            ParameterInfo(
+                caption=col.get("caption") or col.get("name", "?"),
+                internal=col.get("name", "?"),
+                datatype=col.get("datatype", "?"),
+                value=col.get("value"),
+                domain=col.get("param-domain-type", ""),
+                range_min=bounds.get("min", ""),
+                range_max=bounds.get("max", ""),
+                step=bounds.get("granularity", ""),
+                values=[m.get("value", "?") for m in col.iterfind("members/member")],
+            )
+        )
+    return params
+
+
+def _set_info(s: etree._Element) -> SetInfo:
+    """Read one set: manual with members, top or bottom N, bin, or another function.
+
+    Older workbooks of this server kept a Top N set's field and ranking as
+    attributes of the end groupfilter; they are read when the child groupfilters
+    are missing.
+
+    Returns:
+        The set; "?" for a part the form needs but the file lacks.
+    """
+    info = {
+        "caption": s.get("caption") or s.get("name", "?"),
+        "internal": s.get("name", ""),
+    }
+    form = _set_form(s)
+    if form in ("members", "single", "mixed"):
+        members = [_member_value(m.get("member", "")) for m in _member_elems(s)]
+        return SetInfo(
+            **info,
+            form="manual",
+            members=members,
+            mixed=form == "mixed",
+            count="",
+            field="",
+            by_field="",
+            size="",
+        )
+    gf = s.find("groupfilter")
+    func = gf.get("function", "") if gf is not None else ""
+    if gf is not None and func == "end":
+        levels = gf.find(".//groupfilter[@function='level-members']")
+        order = gf.find(".//groupfilter[@function='order']")
+        return SetInfo(
+            **info,
+            form="top" if gf.get("end", "top") == "top" else "bottom",
+            members=None,
+            mixed=False,
+            count=gf.get("count", "?"),
+            field=(
+                levels.get("level", "?") if levels is not None else gf.get("field", "?")
+            ),
+            by_field=(
+                order.get("expression", "?")
+                if order is not None
+                else gf.get(_USER + "ui-filter-by-field", "?")
+            ),
+            size="",
+        )
+    if gf is not None and func == "bucket":
+        size_gf = gf.find("groupfilter")
+        return SetInfo(
+            **info,
+            form="bin",
+            members=None,
+            mixed=False,
+            count="",
+            field=gf.get("expression", "?"),
+            by_field="",
+            size=size_gf.get("expression", "?") if size_gf is not None else "?",
+        )
+    return SetInfo(
+        **info,
+        form=func or "no definition",
+        members=None,
+        mixed=False,
+        count="",
+        field="",
+        by_field="",
+        size="",
+    )
+
+
+def _read_sets(ds: etree._Element) -> list[SetInfo]:
+    """Read the sets of a datasource.
+
+    Returns:
+        The sets, in file order.
+    """
+    return [_set_info(s) for s in _sets(ds)]
+
+
+def _read_custom_sql(
+    ds: etree._Element,
+) -> tuple[list[CustomSql], list[InitialSql]]:
+    """Read a datasource's Custom SQL queries and the Initial SQL of its connections.
+
+    Each query is read once per (connection, name, stripped text), even when
+    <object-graph> repeats it. Queries are labelled by their connection only when
+    the datasource has several connections. A connection's two Initial SQL
+    attributes are joined by a newline, an equal second one dropped.
+
+    Returns:
+        The queries and the Initial SQL, each in file order.
+    """
+    labels = {
+        nc.get("name", ""): _connection_label(nc)
+        for nc in ds.findall("connection/named-connections/named-connection")
+    }
+    conns = _real_connections(ds)
+    keys = dict.fromkeys(
+        (
+            rel.get("connection", ""),
+            rel.get("name") or "unnamed",
+            (rel.text or "").strip(),
+        )
+        for rel in ds.iter("relation")
+        if rel.get("type") == "text" and (rel.text or "").strip()
+    )
+    queries = [
+        CustomSql(
+            name=name,
+            label=labels.get(connection, connection) if len(conns) > 1 else "",
+            sql=sql,
+        )
+        for connection, name, sql in keys
+    ]
+    initial: list[InitialSql] = []
+    for conn in conns:
+        parent = conn.getparent()
+        label = (
+            labels.get(parent.get("name", ""), "")
+            if parent is not None and parent.tag == "named-connection"
+            else ""
+        )
+        values = (
+            conn.get(attr, "").strip() for attr in ("one-time-sql", "initial-sql")
+        )
+        text = "\n".join(dict.fromkeys(v for v in values if v))
+        if text:
+            initial.append(InitialSql(label=label, text=text))
+    return queries, initial

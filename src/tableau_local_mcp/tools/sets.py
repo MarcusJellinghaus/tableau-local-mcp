@@ -6,6 +6,7 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
+from tableau_local_mcp.describe.datasources import SetInfo, _read_sets
 from tableau_local_mcp.field_removal import _remove_unused
 from tableau_local_mcp.models_common import DatasourceSelector, WorkbookPath
 from tableau_local_mcp.replies import _reply
@@ -15,8 +16,6 @@ from tableau_local_mcp.set_xml import (
     _change_members,
     _find_set,
     _listed,
-    _member_elems,
-    _member_value,
     _names,
     _ranking_expression,
     _set_form,
@@ -231,81 +230,56 @@ async def tableau_list_sets(params: DatasourceSelector) -> str:
     if not sets:
         return f"No sets found in datasource '{ds_caption}'."
 
+    infos = _read_sets(ds)
     if params.name:
         needle = params.name
         hits = [
-            s for s in sets if _matches(needle, s.get("caption", ""), s.get("name", ""))
+            info
+            for s, info in zip(sets, infos, strict=True)
+            if _matches(needle, s.get("caption", ""), s.get("name", ""))
         ]
         if not hits:
             return f"No set in '{ds_caption}' matches '{needle}'."
         return _fit(
-            [_set_details(s) for s in hits],
+            [_set_details(info) for info in hits],
             head=f"{ds_caption}: {len(hits)} of {len(sets)} sets match '{needle}'",
             hint="name",
         )
     return _fit(
-        [_set_line(s) for s in sets],
+        [_set_line(info) for info in infos],
         head=f"{ds_caption}: {len(sets)} sets",
         hint="name",
     )
 
 
-def _manual_values(s: etree._Element) -> list[str] | None:
-    """Read the members of a manual set.
-
-    Returns:
-        The member values, or None when the set is not a manual set.
-    """
-    if _set_form(s) not in ("members", "single", "mixed"):
-        return None
-    return [_member_value(m.get("member", "")) for m in _member_elems(s)]
-
-
-def _set_line(s: etree._Element) -> str:
+def _set_line(s: SetInfo) -> str:
     """Write the set's caption and what it is, in one line.
 
     Returns:
         ``<caption>: manual, N members``, ``<caption>: top N of <field> by <ranking>``,
         ``<caption>: bin of <field>, size <size>`` or ``<caption>: <function>``.
     """
-    caption = s.get("caption") or s.get("name", "?")
-    values = _manual_values(s)
-    if values is not None:
-        count = f"{len(values)} member{'' if len(values) == 1 else 's'}"
-        ranges = ", also holds ranges" if _set_form(s) == "mixed" else ""
-        return f"{caption}: manual, {count}{ranges}"
-    gf = s.find("groupfilter")
-    func = gf.get("function", "") if gf is not None else ""
-    if gf is not None and func == "end":
-        direction = "top" if gf.get("end", "top") == "top" else "bottom"
-        # Older workbooks of this tool kept field and ranking as attributes.
-        levels = gf.find(".//groupfilter[@function='level-members']")
-        order = gf.find(".//groupfilter[@function='order']")
-        field = levels.get("level", "?") if levels is not None else gf.get("field", "?")
-        by_field = (
-            order.get("expression", "?")
-            if order is not None
-            else gf.get(_USER + "ui-filter-by-field", "?")
-        )
-        return f"{caption}: {direction} {gf.get('count', '?')} of {field} by {by_field}"
-    if gf is not None and func == "bucket":
-        size_gf = gf.find("groupfilter")
-        size = size_gf.get("expression", "?") if size_gf is not None else "?"
-        return f"{caption}: bin of {gf.get('expression', '?')}, size {size}"
-    return f"{caption}: {func or 'no definition'}"
+    if s.members is not None:
+        count = f"{len(s.members)} member{'' if len(s.members) == 1 else 's'}"
+        ranges = ", also holds ranges" if s.mixed else ""
+        return f"{s.caption}: manual, {count}{ranges}"
+    if s.form in ("top", "bottom"):
+        return f"{s.caption}: {s.form} {s.count} of {s.field} by {s.by_field}"
+    if s.form == "bin":
+        return f"{s.caption}: bin of {s.field}, size {s.size}"
+    return f"{s.caption}: {s.form}"
 
 
-def _set_details(s: etree._Element) -> str:
+def _set_details(s: SetInfo) -> str:
     """Write ``_set_line`` and, for a manual set, every member.
 
     Returns:
         The lines of the set, joined by newlines.
     """
     lines = [_set_line(s)]
-    values = _manual_values(s)
-    if values is not None:
-        lines += _wrap("members", values)
-        if _set_form(s) == "mixed":
+    if s.members is not None:
+        lines += _wrap("members", s.members)
+        if s.mixed:
             lines.append("change it with new_members")
     return "\n".join(lines)
 
