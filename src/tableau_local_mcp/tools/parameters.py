@@ -20,14 +20,15 @@ from tableau_local_mcp.workbook_io import (
     _parse_workbook_for_edit,
     _store_workbook,
 )
-from tableau_local_mcp.xml_helpers import _dependency_copies
+from tableau_local_mcp.xml_helpers import (
+    _NO_PARAMETERS,
+    _dependency_copies,
+    _parameter_column,
+)
 from tableau_local_mcp.xml_order import _insert_in_ds_order
 
 # domain_type input -> param-domain-type in the XML; the schema calls "all" "any"
 _DOMAIN = {"range": "range", "list": "list", "all": "any"}
-
-# A normal reply of the list tool, a failure of the remove and modify tools.
-_NO_PARAMETERS = "No parameters found in this workbook."
 
 
 class ListParametersInput(BaseModel):
@@ -326,32 +327,6 @@ async def tableau_add_parameter(params: AddParameterInput) -> str:
 
     _store_workbook(params.filepath, tree)
     return _reply(f"Added parameter '{params.param_name}' ({internal_name}).")
-
-
-def _parameter_column(
-    root: etree._Element, param_name: str
-) -> tuple[etree._Element, etree._Element]:
-    """Find a parameter by caption or name, ignoring case.
-
-    Returns:
-        The Parameters datasource and the parameter's column.
-
-    Raises:
-        ToolFailure: If the workbook has no parameters or none of that name; the
-            message lists the parameters there are.
-    """
-    params_ds = root.find(".//datasource[@name='Parameters']")
-    if params_ds is None:
-        raise ToolFailure(_NO_PARAMETERS)
-    for col in params_ds.findall("column"):
-        if col.get("caption", col.get("name", "")).lower() == param_name.lower():
-            return params_ds, col
-    available = [
-        col.get("caption", col.get("name", "?")) for col in params_ds.findall("column")
-    ]
-    raise ToolFailure(
-        f"Parameter '{param_name}' not found. Available: {', '.join(available)}"
-    )
 
 
 class RemoveParameterInput(BaseModel):
