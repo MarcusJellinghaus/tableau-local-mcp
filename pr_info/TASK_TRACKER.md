@@ -75,9 +75,9 @@ See [step_6.md](./steps/step_6.md)
 
 See [step_7.md](./steps/step_7.md)
 
-- [ ] Implementation (tests + production code)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (tests + production code)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 8: The "on top" note (decisions 5, 6) and `_TITLE_NOT_SHOWN`
 

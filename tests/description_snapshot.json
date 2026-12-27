@@ -67,6 +67,7 @@
         "AddDashboardContainerInput.dashboard_name": "Name of the dashboard",
         "AddDashboardContainerInput.filepath": "Workbook path, relative to the project folder",
         "AddDashboardContainerInput.h": "Height, 1-100000",
+        "AddDashboardContainerInput.parent_zone_id": "Id of a horz/vert container: the zone goes last, sized along it by w/h",
         "AddDashboardContainerInput.w": "Width, 1-100000",
         "AddDashboardContainerInput.x": "X position, 0-100000",
         "AddDashboardContainerInput.y": "Y position, 0-100000"
@@ -76,9 +77,10 @@
       "description": "Add a quick filter card to a dashboard, exposing a worksheet filter as an interactive control.",
       "parameters": {
         "AddDashboardFilterInput.dashboard_name": "Name of the dashboard",
-        "AddDashboardFilterInput.field_name": "Field name to show as quick filter (e.g., 'Region', 'Category')",
+        "AddDashboardFilterInput.field_name": "Field to show as a quick filter, e.g. 'Region'",
         "AddDashboardFilterInput.filepath": "Workbook path, relative to the project folder",
         "AddDashboardFilterInput.h": "Height, 1-100000",
+        "AddDashboardFilterInput.parent_zone_id": "Id of a horz/vert container: the zone goes last, sized along it by w/h",
         "AddDashboardFilterInput.w": "Width, 1-100000",
         "AddDashboardFilterInput.worksheet_name": "Worksheet that contains the filter",
         "AddDashboardFilterInput.x": "X position, 0-100000",
@@ -95,7 +97,7 @@
         "AddDashboardObjectInput.font_size": "Font size in points, a whole number such as '12'",
         "AddDashboardObjectInput.h": "Height, 1-100000",
         "AddDashboardObjectInput.object_type": "Object type: 'text', 'blank', 'image', 'web', 'title'",
-        "AddDashboardObjectInput.parent_zone_id": "Id of a horz/vert container; the zone goes to its end, sized along it by w or h",
+        "AddDashboardObjectInput.parent_zone_id": "Id of a horz/vert container: the zone goes last, sized along it by w/h",
         "AddDashboardObjectInput.text_content": "For 'text'/'title': the text content (supports <b>, <i> tags)",
         "AddDashboardObjectInput.url": "For 'web'/'image': the URL",
         "AddDashboardObjectInput.w": "Width, 1-100000",

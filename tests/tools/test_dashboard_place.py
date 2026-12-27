@@ -15,11 +15,16 @@ from tableau_local_mcp.tools.dashboard_objects import (
     AddDashboardFilterInput,
     AddDashboardObjectInput,
     tableau_add_dashboard_container,
+    tableau_add_dashboard_filter,
     tableau_add_dashboard_object,
 )
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
     tableau_create_dashboard,
+)
+from tableau_local_mcp.tools.filters_worksheet import (
+    AddWorksheetFilterInput,
+    tableau_add_worksheet_filter,
 )
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
@@ -101,6 +106,39 @@ def _add(run_tool: RunTool, path: Path, **fields: Any) -> str:
     )
 
 
+def _add_filter(run_tool: RunTool, path: Path, **fields: Any) -> str:
+    """Add a Region filter to Sheet 1, then its filter card to dashboard "C"."""
+    run_tool(
+        tableau_add_worksheet_filter,
+        AddWorksheetFilterInput,
+        filepath=str(path),
+        worksheet_name="Sheet 1",
+        field_name="Region",
+        filter_type="categorical",
+        mode="all",
+    )
+    return run_tool(
+        tableau_add_dashboard_filter,
+        AddDashboardFilterInput,
+        filepath=str(path),
+        dashboard_name="C",
+        worksheet_name="Sheet 1",
+        field_name="Region",
+        **fields,
+    )
+
+
+def _add_container(run_tool: RunTool, path: Path, **fields: Any) -> str:
+    return run_tool(
+        tableau_add_dashboard_container,
+        AddDashboardContainerInput,
+        filepath=str(path),
+        dashboard_name="C",
+        container_type="vertical",
+        **fields,
+    )
+
+
 @pytest.fixture
 def two_charts(
     sheet_workbook: Callable[..., Path], run_tool: RunTool
@@ -142,13 +180,7 @@ def _full_column(path: Path) -> etree._Element:
 
 
 def _empty_column(path: Path, run_tool: RunTool) -> str:
-    reply = run_tool(
-        tableau_add_dashboard_container,
-        AddDashboardContainerInput,
-        filepath=str(path),
-        dashboard_name="C",
-        container_type="vertical",
-    )
+    reply = _add_container(run_tool, path)
     zones = _board(path).find("zones")
     assert zones is not None
     new_id = zones.findall("zone")[-1].get("id", "")
@@ -391,3 +423,94 @@ def test_blank_in_a_column_of_texts_gives_no_even_note(
     ]
     assert column.get("layout-strategy-id") is None
     assert _NO_LONGER_EVEN not in reply
+
+
+@pytest.mark.parametrize(
+    ("layout", "direction"), [("vertical", "vert"), ("horizontal", "horz")]
+)
+@pytest.mark.parametrize(
+    ("add", "kind", "type_v2"),
+    [(_add_filter, "filter", "filter"), (_add_container, "container", "layout-flow")],
+    ids=["filter", "container"],
+)
+def test_filter_and_container_go_to_the_end_of_a_container(
+    two_charts: Callable[[str], Path],
+    run_tool: RunTool,
+    schema_errors: SchemaErrors,
+    add: Callable[..., str],
+    kind: str,
+    type_v2: str,
+    layout: str,
+    direction: str,
+) -> None:
+    path = two_charts(layout)
+    flow_id = _flow(path).get("id")
+    reply = add(run_tool, path, parent_zone_id=flow_id)
+    flow = _flow(path)
+    assert flow.get("id") == flow_id
+    one, two, new = flow.findall("zone")
+    assert [one.get("name"), two.get("name")] == ["Sheet 1", "Sheet 2"]
+    assert new.get("type-v2") == type_v2
+    assert reply.startswith(f"Added {kind} zone {new.get('id')} to 'C'.")
+    assert _sizing(new) == (None, None)
+    if kind == "filter" and direction == "vert":
+        # A filter card keeps its own height in a column
+        assert _sizing(one) == ("true", "450")
+        assert flow.get("layout-strategy-id") is None
+    else:
+        assert _sizing(one) == (None, None)
+        assert flow.get("layout-strategy-id") == "distribute-evenly"
+    assert _sizing(two) == (None, None)
+    assert schema_errors(path) == []
+
+
+def test_position_given_to_a_filter_in_a_column_has_no_effect(
+    two_charts: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = two_charts("vertical")
+    flow_id = _flow(path).get("id")
+    reply = _add_filter(run_tool, path, parent_zone_id=flow_id, x=10, y=20)
+    card = _flow(path).findall("zone")[-1]
+    assert card.get("type-v2") == "filter"
+    assert _sizing(card) == (None, None)
+    assert "x and y have no effect in a vert container." in reply
+
+
+def _assert_no_longer_even(path: Path, flow_id: str | None, reply: str) -> None:
+    """The first chart is fixed at its share, the last chart fills the rest."""
+    flow = _flow(path)
+    one, two, new = flow.findall("zone")
+    assert flow.get("layout-strategy-id") is None
+    assert _sizing(one) == ("true", "450")
+    assert _sizing(two) == (None, None)
+    assert _sizing(new) == (None, None)
+    assert f"Container {flow_id} {_NO_LONGER_EVEN}" in reply
+
+
+def test_text_in_an_even_column_makes_it_uneven(
+    two_charts: Callable[[str], Path], run_tool: RunTool, schema_errors: SchemaErrors
+) -> None:
+    path = two_charts("vertical")
+    flow_id = _flow(path).get("id")
+    assert _flow(path).get("layout-strategy-id") == "distribute-evenly"
+    reply = _add(
+        run_tool, path, object_type="text", text_content="Hi", parent_zone_id=flow_id
+    )
+    assert _flow(path).findall("zone")[-1].get("type-v2") == "text"
+    _assert_no_longer_even(path, flow_id, reply)
+    assert schema_errors(path) == []
+
+
+def test_filter_in_a_column_without_sizes_makes_it_uneven(
+    two_charts: Callable[[str], Path], run_tool: RunTool, schema_errors: SchemaErrors
+) -> None:
+    path = two_charts("vertical")
+    flow = _flow(path)
+    del flow.attrib["layout-strategy-id"]
+    flow_id = flow.get("id")
+    count = len(list(_board(path).iter("zone")))
+    reply = _add_filter(run_tool, path, parent_zone_id=flow_id)
+    assert len(list(_board(path).iter("zone"))) == count + 1
+    assert _flow(path).findall("zone")[-1].get("type-v2") == "filter"
+    _assert_no_longer_even(path, flow_id, reply)
+    assert schema_errors(path) == []

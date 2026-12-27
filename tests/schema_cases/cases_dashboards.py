@@ -205,6 +205,14 @@ _OBJECT_CASES = [
         xpath=f"{_DASH}//zone[@type-v2='web'][@url='https://example.com']",
     ),
     Case(
+        "add_dashboard_object-in_container",
+        dashboard_objects.tableau_add_dashboard_object,
+        dashboard_objects.AddDashboardObjectInput,
+        {"dashboard_name": "Dash", "object_type": "blank", "parent_zone_id": "3"},
+        xpath=f"{_DASH}//zone[@id='3']/zone[last()][@type-v2='empty']",
+        setup=(_NO_TITLE_ZONE,),
+    ),
+    Case(
         "add_dashboard_filter-region",
         dashboard_objects.tableau_add_dashboard_filter,
         dashboard_objects.AddDashboardFilterInput,
@@ -214,6 +222,23 @@ _OBJECT_CASES = [
             "[@param='[federated.sales].[none:Region:nk]']"
         ),
         setup=(_REGION_FILTER,),
+    ),
+    Case(
+        "add_dashboard_filter-in_container",
+        dashboard_objects.tableau_add_dashboard_filter,
+        dashboard_objects.AddDashboardFilterInput,
+        {
+            "dashboard_name": "Dash",
+            "worksheet_name": "Sheet 1",
+            "field_name": "Region",
+            "parent_zone_id": "3",
+            "h": 10000,
+        },
+        xpath=(
+            f"{_DASH}//zone[@id='3']/zone[last()][@type-v2='filter']"
+            "[@name='Sheet 1'][@is-fixed='true']"
+        ),
+        setup=(_NO_TITLE_ZONE, _REGION_FILTER),
     ),
     Case(
         "add_dashboard_container-horizontal",

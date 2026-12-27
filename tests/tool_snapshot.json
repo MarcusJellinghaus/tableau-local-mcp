@@ -339,6 +339,9 @@
               "default": 80000,
               "type": "integer"
             },
+            "parent_zone_id": {
+              "type": "string"
+            },
             "w": {
               "default": 80000,
               "type": "integer"
@@ -396,6 +399,9 @@
             "h": {
               "default": 50000,
               "type": "integer"
+            },
+            "parent_zone_id": {
+              "type": "string"
             },
             "w": {
               "default": 20000,

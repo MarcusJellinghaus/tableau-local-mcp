@@ -11,6 +11,7 @@ from tableau_local_mcp.dashboard_xml import (
     _dashboard_size,
     _edge_notes,
     _find_dashboard,
+    _ignored_note,
     _set_fixed_size,
 )
 from tableau_local_mcp.models_common import WorkbookPath
@@ -123,13 +124,7 @@ async def tableau_set_dashboard_layout(params: SetDashboardLayoutInput) -> str:
                 f"Zone {zone_id} is in a {direction} container: only {axis} counts"
                 " there."
             )
-        ignored = [key for key in given if key != axis]
-        if ignored:
-            names = ", ".join(ignored[:-1]) + " and " if len(ignored) > 1 else ""
-            verb = "has" if len(ignored) == 1 else "have"
-            notes.append(
-                f"{names}{ignored[-1]} {verb} no effect in a {direction} container."
-            )
+        notes.append(_ignored_note([key for key in given if key != axis], direction))
         notes += _set_child_size(root, db, target_zone, given[axis])
     notes.append(_edge_notes([target_zone]))
 

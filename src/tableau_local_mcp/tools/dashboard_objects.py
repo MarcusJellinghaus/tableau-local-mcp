@@ -7,12 +7,9 @@ from pydantic import BaseModel, ConfigDict, Field
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_xml import (
     _add_formatted_text,
-    _add_zone,
     _check_color,
     _check_font,
     _check_zone,
-    _dashboard_zones,
-    _edge_notes,
     _find_dashboard,
     _has_text,
     _has_title_zone,
@@ -46,7 +43,7 @@ class AddDashboardObjectInput(BaseModel):
     h: int = Field(default=10000, description="Height, 1-100000")
     parent_zone_id: str | None = Field(
         default=None,
-        description="Id of a horz/vert container; the zone goes to its end, sized along it by w or h",
+        description="Id of a horz/vert container: the zone goes last, sized along it by w/h",
     )
     background_color: str | None = Field(
         default=None, description="Background color (hex)"
@@ -179,12 +176,16 @@ class AddDashboardFilterInput(BaseModel):
     worksheet_name: str = Field(..., description="Worksheet that contains the filter")
     field_name: str = Field(
         ...,
-        description="Field name to show as quick filter (e.g., 'Region', 'Category')",
+        description="Field to show as a quick filter, e.g. 'Region'",
     )
     x: int = Field(default=0, description="X position, 0-100000")
     y: int = Field(default=0, description="Y position, 0-100000")
     w: int = Field(default=20000, description="Width, 1-100000")
     h: int = Field(default=50000, description="Height, 1-100000")
+    parent_zone_id: str | None = Field(
+        default=None,
+        description="Id of a horz/vert container: the zone goes last, sized along it by w/h",
+    )
 
 
 @mcp.tool(
@@ -195,11 +196,15 @@ class AddDashboardFilterInput(BaseModel):
 async def tableau_add_dashboard_filter(params: AddDashboardFilterInput) -> str:
     """Add a quick filter zone for a worksheet field to a dashboard.
 
+    With ``parent_zone_id`` the zone goes to the end of that container, placed and
+    sized by ``_place_zone``.
+
     Returns:
-        One line with the new zone's id, plus a note on a zone over the edge.
+        One line with the new zone's id, plus the notes of ``_place_zone``.
 
     Raises:
-        ToolFailure: If the dashboard or worksheet is not found; the message says why.
+        ToolFailure: If the dashboard or worksheet is not found, or ``_place_zone``
+            refuses the parent or finds no room in it; the message says why.
     """
     tree = _parse_workbook_for_edit(params.filepath)
     root = tree.getroot()
@@ -219,23 +224,20 @@ async def tableau_add_dashboard_filter(params: AddDashboardFilterInput) -> str:
     param = _quick_filter_param(root, ws, params.field_name)
     _check_zone(params.x, params.y, params.w, params.h)
 
-    zones = _dashboard_zones(db)
-    zone = _add_zone(
-        zones,
-        zones,
-        params.x,
-        params.y,
-        params.w,
-        params.h,
+    zone, notes = _place_zone(
+        root,
+        db,
         {"name": params.worksheet_name, "type-v2": "filter", "param": param},
+        (params.x, params.y, params.w, params.h),
+        params.parent_zone_id,
+        params.model_fields_set & {"x", "y", "w", "h"},
     )
     new_id = zone.get("id")
-    notes = _edge_notes([zone])
 
     _store_workbook(params.filepath, tree)
     return _reply(
         f"Added filter zone {new_id} to '{db.get('name', params.dashboard_name)}'.",
-        notes,
+        *notes,
     )
 
 
@@ -253,6 +255,10 @@ class AddDashboardContainerInput(BaseModel):
     y: int = Field(default=0, description="Y position, 0-100000")
     w: int = Field(default=80000, description="Width, 1-100000")
     h: int = Field(default=80000, description="Height, 1-100000")
+    parent_zone_id: str | None = Field(
+        default=None,
+        description="Id of a horz/vert container: the zone goes last, sized along it by w/h",
+    )
 
 
 @mcp.tool(
@@ -263,12 +269,16 @@ class AddDashboardContainerInput(BaseModel):
 async def tableau_add_dashboard_container(params: AddDashboardContainerInput) -> str:
     """Add a horizontal or vertical layout container zone to a dashboard.
 
+    With ``parent_zone_id`` the zone goes to the end of that container, placed and
+    sized by ``_place_zone``.
+
     Returns:
-        One line with the new zone's id, plus a note on a zone over the edge.
+        One line with the new zone's id, plus the notes of ``_place_zone``.
 
     Raises:
-        ToolFailure: If the dashboard is not found or the container type is unknown;
-            the message says why.
+        ToolFailure: If the dashboard is not found, the container type is unknown,
+            or ``_place_zone`` refuses the parent or finds no room in it; the
+            message says why.
     """
     tree = _parse_workbook_for_edit(params.filepath)
     root = tree.getroot()
@@ -282,25 +292,22 @@ async def tableau_add_dashboard_container(params: AddDashboardContainerInput) ->
         raise ToolFailure("container_type must be 'horizontal' or 'vertical'.")
     _check_zone(params.x, params.y, params.w, params.h)
 
-    zones = _dashboard_zones(db)
-    zone = _add_zone(
-        zones,
-        zones,
-        params.x,
-        params.y,
-        params.w,
-        params.h,
+    zone, notes = _place_zone(
+        root,
+        db,
         {
             "is-fixed": "false",
             "type-v2": "layout-flow",
             "param": "horz" if ct == "horizontal" else "vert",
         },
+        (params.x, params.y, params.w, params.h),
+        params.parent_zone_id,
+        params.model_fields_set & {"x", "y", "w", "h"},
     )
     new_id = zone.get("id")
-    notes = _edge_notes([zone])
 
     _store_workbook(params.filepath, tree)
     return _reply(
         f"Added container zone {new_id} to '{db.get('name', params.dashboard_name)}'.",
-        notes,
+        *notes,
     )

@@ -92,6 +92,22 @@ REPLY_CASES_DASHBOARDS = [
         ),
     ),
     ReplyCase(
+        "add_dashboard_object-in_container_notes",
+        dashboard_objects.tableau_add_dashboard_object,
+        dashboard_objects.AddDashboardObjectInput,
+        {
+            "dashboard_name": "Dash",
+            "object_type": "blank",
+            "parent_zone_id": "3",
+            "x": 10,
+        },
+        expect=(
+            "Added blank zone 6 to 'Dash'. x has no effect in a vert container.",
+            "Container 3 is no longer even",
+        ),
+        absent=("reaches over",),
+    ),
+    ReplyCase(
         "add_dashboard_container-zone_id",
         dashboard_objects.tableau_add_dashboard_container,
         dashboard_objects.AddDashboardContainerInput,
