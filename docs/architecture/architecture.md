@@ -6,7 +6,7 @@ An MCP server (stdio). Design and improve Tableau dashboards in local workbook f
 person does in Tableau. Look at data only as far as the design needs it. What belongs in it:
 [Scope](../scope.md).
 
-The server has 82 tools, plus `tableau_query_hyper` with `--allow-sql-queries`. All of them live in
+The server has 83 tools, plus `tableau_query_hyper` with `--allow-sql-queries`. All of them live in
 `src/tableau_local_mcp/tools/<topic>.py`, one module per topic, each with its input models and the
 helpers only it uses. `src/tableau_local_mcp/server.py` holds the registration import and `main()`,
 which also registers `tableau_query_hyper` when the flag is set.

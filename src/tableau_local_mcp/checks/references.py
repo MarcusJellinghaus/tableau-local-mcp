@@ -276,7 +276,9 @@ def action_findings(root: etree._Element, fields: Fields) -> list[Finding]:
     """Return the sheets, dashboards and fields that actions name but that don't exist.
 
     Sources, targets and excluded sheets are checked for the workbook's actions; the
-    fields and the target of a tsl: link also for the actions of datasources.
+    fields and the target of a tsl: link also for the actions of datasources. Those get
+    the kind `datasource-action`, which has no repair hint: tableau_remove_action
+    removes only the workbook's actions.
     """
     sheets = set(names(root, "worksheets/worksheet"))
     dashboards = set(names(root, "dashboards/dashboard"))
@@ -290,12 +292,13 @@ def action_findings(root: etree._Element, fields: Fields) -> list[Finding]:
         if in_workbook:
             unknown |= _unknown_sheets(action, sheets, dashboards, uuids)
         owner = f"action {action.get('caption') or action.get('name')!r}"
-        found += [
-            Finding("problem", "action", owner, f"unknown sheet or dashboard {name!r}")
+        kind = "action" if in_workbook else "datasource-action"
+        messages = [
+            f"unknown sheet or dashboard {name!r}"
             for name in sorted(name for name in unknown if name)
         ]
-        problems = _action_field_problems(action, fields, instances)
-        found += [Finding("problem", "action", owner, p) for p in problems]
+        messages += _action_field_problems(action, fields, instances)
+        found += [Finding("problem", kind, owner, m) for m in messages]
     return found
 
 
