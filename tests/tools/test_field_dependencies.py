@@ -8,7 +8,14 @@ import pytest
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from schema_cases.schema_case import BASE_TWB, COPIES_TWB
 
-from tableau_local_mcp.tools import actions, field_dependencies, groups_bins
+from tableau_local_mcp.tools import (
+    actions,
+    encodings,
+    field_dependencies,
+    filters_worksheet,
+    groups_bins,
+    sorts,
+)
 
 _DS = "federated.region_data"
 _X = "federated.x"
@@ -137,6 +144,68 @@ def test_sample_amount_is_used_through_measure_values(
     reply = _run(run_tool, sample(), "Amount")
 
     assert "Measure Values (sum) (1 sheet): Sheet 1" in reply.split("\n"), reply
+
+
+# Other uses of SUM(Amount) on Sheet 1 of the sample: (tool, input model, kwargs, place)
+_AMOUNT_USES = [
+    pytest.param(
+        sorts.tableau_add_sort,
+        sorts.AddSortInput,
+        {
+            "worksheet_name": "Sheet 1",
+            "field_name": "Product",
+            "sort_type": "field",
+            "sort_by_field": "Amount",
+            "direction": "DESC",
+        },
+        "sort",
+        id="sort",
+    ),
+    pytest.param(
+        filters_worksheet.tableau_add_worksheet_filter,
+        filters_worksheet.AddWorksheetFilterInput,
+        {
+            "worksheet_name": "Sheet 1",
+            "field_name": "Amount",
+            "filter_type": "quantitative",
+            "mode": "min",
+            "min_value": "100",
+        },
+        "filter",
+        id="range_filter",
+    ),
+    pytest.param(
+        encodings.tableau_add_encoding,
+        encodings.AddEncodingInput,
+        {
+            "worksheet_name": "Sheet 1",
+            "encoding_type": "color",
+            "field_name": "Amount",
+            "aggregation": "sum",
+        },
+        "color",
+        id="colour",
+    ),
+]
+
+
+@pytest.mark.parametrize(("tool", "model", "kwargs", "place"), _AMOUNT_USES)
+def test_sample_amount_is_used_by_measure_values_and_its_other_place(
+    sample: Callable[..., Path],
+    run_tool: Callable[..., str],
+    tool: Callable[..., object],
+    model: type,
+    kwargs: dict[str, str],
+    place: str,
+) -> None:
+    path = sample()
+    run_tool(tool, model, filepath=str(path), **kwargs)
+
+    reply = _run(run_tool, path, "Amount")
+
+    assert f"Measure Values (sum), {place} (1 sheet): Sheet 1" in reply.split("\n"), (
+        reply
+    )
 
 
 def test_reply_groups_sheets_by_places(

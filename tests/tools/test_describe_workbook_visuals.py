@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 from schema_cases.schema_case import BASE_TWB
 
+from tableau_local_mcp.tools import filters_worksheet, sorts
 from tableau_local_mcp.tools.annotations import AddTotalsInput, tableau_add_totals
 from tableau_local_mcp.tools.describe_workbook import (
     DescribeWorkbookInput,
@@ -223,6 +224,71 @@ def test_sample_lists_the_measures_behind_multiple_values(
     shown = [line for line in lines if "Measure Values" in line]
     assert shown, lines
     assert all("Measure Values (row count, SUM(Amount))" in line for line in shown)
+
+
+# Other uses of SUM(Amount) on Sheet 1 of the sample: (tool, input model, kwargs, place)
+_AMOUNT_USES = [
+    pytest.param(
+        sorts.tableau_add_sort,
+        sorts.AddSortInput,
+        {
+            "worksheet_name": "Sheet 1",
+            "field_name": "Product",
+            "sort_type": "field",
+            "sort_by_field": "Amount",
+            "direction": "DESC",
+        },
+        "sort",
+        id="sort",
+    ),
+    pytest.param(
+        filters_worksheet.tableau_add_worksheet_filter,
+        filters_worksheet.AddWorksheetFilterInput,
+        {
+            "worksheet_name": "Sheet 1",
+            "field_name": "Amount",
+            "filter_type": "quantitative",
+            "mode": "min",
+            "min_value": "100",
+        },
+        "filter",
+        id="range_filter",
+    ),
+    pytest.param(
+        tableau_add_encoding,
+        AddEncodingInput,
+        {
+            "worksheet_name": "Sheet 1",
+            "encoding_type": "color",
+            "field_name": "Amount",
+            "aggregation": "sum",
+        },
+        "color",
+        id="colour",
+    ),
+]
+
+
+@pytest.mark.parametrize(("tool", "model", "kwargs", "place"), _AMOUNT_USES)
+def test_sample_keeps_both_measures_when_amount_is_also_used(
+    sample: Callable[..., Path],
+    run_tool: Callable[..., str],
+    tool: Callable[..., object],
+    model: type,
+    kwargs: dict[str, str],
+    place: str,
+) -> None:
+    del place
+    path = sample()
+    run_tool(tool, model, filepath=str(path), **kwargs)
+
+    lines = _lines(run_tool, path, "Sheet 1")
+
+    shown = [line for line in lines if "Measure Values" in line]
+    assert shown, lines
+    assert all("Measure Values (row count, SUM(Amount))" in line for line in shown), (
+        lines
+    )
 
 
 def test_measure_names_filter_limits_the_listed_measures(

@@ -31,9 +31,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 2: the sample keeps both measures when Sheet 1 also sorts, filters or colours by Amount — [step_2.md](./steps/step_2.md)
 
-- [ ] Implementation: tool tests for describe, field dependencies and the calculated-field removal refusal on `demo.twbx`
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation: tool tests for describe, field dependencies and the calculated-field removal refusal on `demo.twbx`
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ## Pull Request
 
