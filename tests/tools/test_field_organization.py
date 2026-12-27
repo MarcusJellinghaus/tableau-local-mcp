@@ -365,6 +365,67 @@ def test_folder_same_field_twice_gives_one_entry(
     assert _folder_items(path) == {"F": [("field", "[Amount_1]")]}
 
 
+_NO_TABLES_NOTE = "The field list is no longer grouped by table."
+
+
+def test_folder_turns_off_grouping_by_table(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    layout = (
+        "\n      <layout dim-ordering='alphabetic' measure-ordering='alphabetic' "
+        "show-structure='true' />"
+    )
+    path = write_twb(_sales(_COLUMNS + layout))
+    reply = _organize(run_tool, path, "F", ["Amount"])
+
+    assert reply == f"Set folder 'F'. {_NO_TABLES_NOTE}", reply
+    layouts = _ds(path).findall("layout")
+    assert len(layouts) == 1
+    assert list(layouts[0].attrib.items()) == [
+        ("dim-ordering", "alphabetic"),
+        ("measure-ordering", "alphabetic"),
+        ("show-structure", "false"),
+    ]
+
+
+def test_folder_creates_layout_at_its_schema_place(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    body = _COLUMNS + "\n      <semantic-values />"
+    path = write_twb(_sales(body))
+    reply = _organize(run_tool, path, "F", ["Amount"])
+
+    assert reply == f"Set folder 'F'. {_NO_TABLES_NOTE}", reply
+    ds = _ds(path)
+    assert [child.tag for child in ds] == [
+        "column",
+        "column",
+        "folders-common",
+        "layout",
+        "semantic-values",
+    ]
+    layout = ds.find("layout")
+    assert layout is not None
+    assert list(layout.attrib.items()) == [
+        ("dim-ordering", "alphabetic"),
+        ("measure-ordering", "alphabetic"),
+        ("show-structure", "false"),
+    ]
+
+
+def test_folder_without_grouping_by_table_has_no_note(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    layout = "\n      <layout dim-ordering='alphabetic' show-structure='false' />"
+    path = write_twb(_sales(_COLUMNS + layout))
+    reply = _organize(run_tool, path, "F", ["Amount"])
+
+    assert reply == "Set folder 'F'.", reply
+    layout_elem = _ds(path).find("layout")
+    assert layout_elem is not None
+    assert layout_elem.get("show-structure") == "false"
+
+
 def test_table_calc_lands_in_top_level_datasource(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:

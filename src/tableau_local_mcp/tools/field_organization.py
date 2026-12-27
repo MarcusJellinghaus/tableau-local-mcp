@@ -162,6 +162,27 @@ class OrganizeFoldersInput(BaseModel):
         return v
 
 
+def _show_folders(ds: etree._Element) -> bool:
+    """Make the field list show folders, not tables; True when it showed tables before.
+
+    Sets ``show-structure='false'`` on the datasource's ``<layout>``, creating
+    it when missing: with ``show-structure='true'`` Tableau groups the field
+    list by table and folders don't show. Any value other than ``'false'``
+    counts as showing tables.
+
+    Returns:
+        True when the field list was grouped by table before the call.
+    """
+    layout = ds.find("layout")
+    if layout is None:
+        layout = _insert_in_ds_order(ds, "layout")
+        layout.set("dim-ordering", "alphabetic")
+        layout.set("measure-ordering", "alphabetic")
+    changed = layout.get("show-structure") != "false"
+    layout.set("show-structure", "false")
+    return changed
+
+
 @mcp.tool(
     name="tableau_organize_folders",
     annotations=tool_labels(
@@ -183,8 +204,9 @@ async def tableau_organize_folders(params: OrganizeFoldersInput) -> str:
         params: Contains filepath, datasource_name, folder_name, role, field_names.
 
     Returns:
-        str: One line naming the folder, plus the fields that left it and the
-        folders the given fields were moved from.
+        str: One line naming the folder, plus a note when the field list was
+        grouped by table (Tableau then hides folders), the fields that left
+        the folder and the folders the given fields were moved from.
 
     Raises:
         ToolFailure: If a field is not found; the message says why.
@@ -244,10 +266,12 @@ async def tableau_organize_folders(params: OrganizeFoldersInput) -> str:
         item = etree.SubElement(target_folder, "folder-item")
         item.set("name", name)
         item.set("type", "field")
+    showed_tables = _show_folders(ds)
 
     _store_workbook(params.filepath, tree)
     return _reply(
         f"Set folder '{params.folder_name}'.",
+        "The field list is no longer grouped by table." if showed_tables else "",
         f"No longer in this folder: {', '.join(left)}." if left else "",
         *(
             f"Moved from folder '{old}': {', '.join(fields)}."
