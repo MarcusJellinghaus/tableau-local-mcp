@@ -79,9 +79,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 10: Workbook check rules — [step_10.md](./steps/step_10.md)
 
-- [ ] Implementation (tests + production code)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (tests + production code)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 11: LLM test plan and architecture text — [step_11.md](./steps/step_11.md)
 

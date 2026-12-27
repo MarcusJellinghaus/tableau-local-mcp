@@ -1,7 +1,7 @@
 """Checks that what a workbook refers to exists: fields, datasources, sheets."""
 
 import re
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from urllib.parse import unquote
 
 from lxml import etree
@@ -31,6 +31,9 @@ _SORT_TAGS = (
 )
 # Action params that hold sheet names, captions or a keyword, not fields
 _NOT_FIELD_PARAMS = ("target", "exclude", "field-captions", "special-fields")
+
+# The namespace of Tableau's user: attributes, e.g. user:ui-builder on a set
+_USER = "{http://www.tableausoftware.com/xml/user}"
 
 Fields = dict[str, set[str]]
 _Instances = dict[tuple[str, str], str]
@@ -169,6 +172,87 @@ def sheet_findings(root: etree._Element, fields: Fields) -> list[Finding]:
             else:
                 continue
             found.append(Finding("problem", "column-instance", owner, message))
+    return found
+
+
+def _columns_where(
+    root: etree._Element, test: Callable[[etree._Element], bool]
+) -> Fields:
+    """Return the bracketed names of each top-level datasource's columns that pass test."""
+    return {
+        datasource.get("name", ""): {
+            column.get("name", "")
+            for column in datasource.findall("column")
+            if test(column)
+        }
+        for datasource in root.findall("datasources/datasource")
+    }
+
+
+def _hidden_uses(sheet: etree._Element, hidden: Fields) -> list[str]:
+    """Return the hidden columns a sheet shows, each once, in the order found.
+
+    A sheet shows the fields of its shelves, filters, sorts, encodings and pages, read
+    through its column instances, and, when it shows Measure Values, the measures
+    behind them: its quantitative column instances. A field that only sits in the
+    dependencies, as a group's grouped field or a calculation's input, isn't shown.
+    """
+    instances = column_instances([sheet])
+    shown: dict[tuple[str, str], None] = {}
+    measure_values = False
+    for _, ref in _sheet_refs(sheet):
+        datasource, _, name = ref[1:-1].partition("].[")
+        if not name:
+            continue
+        measure_values |= name == "Multiple Values"
+        shown[(datasource, instances.get((datasource, name), f"[{name}]"))] = None
+    if measure_values:
+        for deps in sheet.iter("datasource-dependencies"):
+            for instance in deps.findall("column-instance[@type='quantitative']"):
+                shown[(deps.get("datasource", ""), instance.get("column", ""))] = None
+    return [
+        column for datasource, column in shown if column in hidden.get(datasource, ())
+    ]
+
+
+def _is_group(column: etree._Element) -> bool:
+    """Return whether a column is a group: Tableau writes it as a categorical bin."""
+    return column.find("calculation[@class='categorical-bin']") is not None
+
+
+def field_form_findings(root: etree._Element) -> list[Finding]:
+    """Return hidden fields used on sheets, sets named like a field and groups behind none:.
+
+    Tableau shows an empty sheet for a hidden field on it and for a group used through
+    a column instance, and hides a set that has the name of a column.
+    """
+    hidden = _columns_where(root, lambda column: column.get("hidden") == "true")
+    groups = _columns_where(root, _is_group)
+    found = []
+    for sheet in root.findall("worksheets/worksheet"):
+        owner = f"worksheet {sheet.get('name')!r}"
+        found += [
+            Finding(
+                "problem",
+                "hidden-field",
+                owner,
+                f"{column} is hidden but used on the sheet",
+            )
+            for column in _hidden_uses(sheet, hidden)
+        ]
+        for (ds_name, name), column in column_instances([sheet]).items():
+            if column in groups.get(ds_name, ()):
+                message = f"group {column} is used as [{name}]"
+                found.append(Finding("problem", "group-form", owner, message))
+    for datasource in root.findall("datasources/datasource"):
+        owner = f"datasource {datasource.get('caption') or datasource.get('name')!r}"
+        columns = set(names(datasource, "column"))
+        for group in datasource.findall("group"):
+            set_name = group.get("name", "")
+            is_set = group.get(f"{_USER}ui-builder") == "filter-group"
+            if is_set and set_name in columns:
+                message = f"set {set_name} has the name of a field"
+                found.append(Finding("problem", "set-name", owner, message))
     return found
 
 
