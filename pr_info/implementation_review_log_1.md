@@ -19,3 +19,17 @@ tasks
 applied
 applied
 applied — this needed one more change in extract_values.py. A field that isn't stored in the .hyper now counts as a calculated field, bin, group or set only if it really is one (it has a <calculation>, is a <group>, or is a parameter). Before, a field from another connection joined into the same live datasource was wrongly refused as a calculated field.
+
+## Round 2 — 2026-12-27
+
+**Findings**:
+
+NO FINDINGS
+
+**Decisions**:
+
+dismiss
+
+**Changes**:
+
+dismiss
