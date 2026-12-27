@@ -135,6 +135,12 @@ run(argv):
   - adding one calculated field changes only its lines (`difflib`: few lines, all naming it);
   - a connection whose caption, server or file name holds a password, user name or token:
     none of it appears; an Initial SQL text doesn't appear;
-  - custom SQL queries appear in full, as code blocks.
+  - custom SQL queries appear in full, as code blocks;
+  - a workbook (built in `tmp_path` from a copy of `demo.twbx`, by the server's tools or XML
+    edits) with a manual set whose members are stored unsorted, a top-N set, a bin with a
+    size, a range parameter with a step and a list parameter: the Sets, bin (under
+    `### Calculated fields`) and Parameters lines appear; the set members are listed sorted
+    by value; the list parameter's values keep file order (not sorted); the references in
+    the top-N set and the bin show by caption, not as stored references (D10, D11).
 - Slow or integration tests: the subprocess cases in
   `tests/describe/test_describe_command.py`.
