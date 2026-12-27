@@ -367,7 +367,10 @@ async def tableau_set_worksheet_title(params: SetWorksheetTitleInput) -> str:
     fonts_given = any(f is not None for f in fonts)
     blank_text = params.title_text is not None and not params.title_text.strip()
     if fonts_given and blank_text:
-        raise ToolFailure("font_name, font_size and font_color need title_text.")
+        raise ToolFailure(
+            "title_text must not be empty with font_name, font_size or font_color;"
+            " leave title_text out to keep the current text."
+        )
     if params.title_text is None and params.hide_title is None and not fonts_given:
         raise ToolFailure("Give title_text, hide_title or a font option.")
 

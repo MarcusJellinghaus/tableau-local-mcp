@@ -338,3 +338,47 @@ def test_sheet_settings_name_the_compute_using_of_each_table_calculation() -> No
         ("compute using <[federated.a].[C2]>", f"<{_COL}>, <{_AMOUNT}>"),
         ("compute using <[federated.a].[C3]>", "<Rows>"),
     ]
+
+
+def _instance(column: str, table_calc: str) -> str:
+    return (
+        f"<column-instance column='[{column}]' derivation='User'"
+        f" name='[usr:{column}:qk]' pivot='key' type='quantitative'>"
+        f"{table_calc}</column-instance>"
+    )
+
+
+def test_the_instance_compute_using_wins_over_the_field_default() -> None:
+    settings = _calc_settings(
+        _calc("C1", f"<table-calc ordering-field='{_COL}' ordering-type='Field' />"),
+        _calc("C2", ""),
+        _instance("C1", "<table-calc ordering-type='Columns' />"),
+        _instance(
+            "C2", f"<table-calc ordering-field='{_AMOUNT}' ordering-type='Field' />"
+        ),
+    )
+
+    assert settings == [
+        ("compute using <[federated.a].[C1]>", "<Columns>"),
+        ("compute using <[federated.a].[C2]>", f"<{_AMOUNT}>"),
+    ]
+
+
+def test_an_instance_without_a_direction_keeps_the_field_default() -> None:
+    settings = _calc_settings(
+        _calc("C1", f"<table-calc ordering-field='{_COL}' ordering-type='Field' />"),
+        _instance("C1", ""),
+    )
+
+    assert settings == [("compute using <[federated.a].[C1]>", f"<{_COL}>")]
+
+
+def test_a_quick_table_calculation_on_a_plain_field_is_not_read() -> None:
+    settings = _calc_settings(
+        "<column name='[Amount]' role='measure' />",
+        "<column-instance column='[Amount]' derivation='Sum' name='[pcto:sum:Amount:qk]'"
+        " pivot='key' type='quantitative'><table-calc ordering-type='Rows' />"
+        "</column-instance>",
+    )
+
+    assert not settings

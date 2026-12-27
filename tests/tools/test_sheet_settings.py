@@ -4,7 +4,9 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from lxml import etree
 
+from tableau_local_mcp import state
 from tableau_local_mcp.reply_stop import LINE_CHARS
 from tableau_local_mcp.tools.annotations import (
     AddReferenceLineInput,
@@ -30,6 +32,7 @@ from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
     tableau_create_worksheet,
 )
+from tableau_local_mcp.workbook_io import _check_path
 
 _REGIONS = ["West", "East", "North", "South"]
 
@@ -256,3 +259,40 @@ def test_table_calculation_on_a_sheet_shows_its_compute_using(
     lines = _lines(run_tool, path, "Sheet 2")
 
     assert f"compute using {internal}: {using}" in lines, lines
+
+
+def test_compute_using_set_on_the_sheet_wins_over_the_field_default(
+    sheet_workbook: Callable[..., Path], run_tool: Callable[..., str]
+) -> None:
+    path = sheet_workbook(["Region"], ["Amount"])
+    added = run_tool(
+        tableau_add_table_calculation,
+        AddTableCalculationInput,
+        filepath=str(path),
+        field_name="Running Total",
+        formula="RUNNING_SUM(SUM([Amount]))",
+        addressing="Region",
+    )
+    internal = added.split("(", 1)[1].split(")", 1)[0].strip("[]")
+    run_tool(
+        tableau_create_worksheet,
+        CreateWorksheetInput,
+        filepath=str(path),
+        worksheet_name="Sheet 2",
+        rows=["Region"],
+        cols=["Running Total"],
+    )
+    # As Tableau writes Compute Using edited on the sheet: on the field's instance
+    root = state.context.workbooks[_check_path(str(path))].getroot()
+    [instance] = [
+        inst
+        for ws in root.iterfind("worksheets/worksheet[@name='Sheet 2']")
+        for inst in ws.iter("column-instance")
+        if inst.get("column") == f"[{internal}]"
+    ]
+    etree.SubElement(instance, "table-calc").set("ordering-type", "Columns")
+
+    lines = _lines(run_tool, path, "Sheet 2")
+
+    assert f"compute using {internal}: Columns" in lines, lines
+    assert f"compute using {internal}: Region" not in lines, lines

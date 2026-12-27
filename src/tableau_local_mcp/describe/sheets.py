@@ -234,9 +234,10 @@ def _sheet_settings(
     Returns:
         One pair per axis with a title or fixed range, in file order: ``axes`` for
         all axes, ``axis <field>`` for one; then ``legends`` when the sheet has a
-        colour, size or shape encoding; then ``compute using <field>`` per table
-        calculation the sheet holds a copy of with a direction; [] for a sheet
-        without a table or without such settings.
+        colour, size or shape encoding; then ``compute using <field>`` per
+        calculation placed on the sheet with a direction, from
+        ``_sheet_compute_using``; [] for a sheet without a table or without such
+        settings.
     """
     table = ws.find("table")
     if table is None:
@@ -258,15 +259,41 @@ def _sheet_settings(
     ]
     if legends := _legends(root, ws, ref):
         settings.append(("legends", legends))
-    # Only the copy of a calculation placed on the sheet; quick table calculations
-    # stored as <column-instance> with their own <table-calc> are not read.
+    return settings + _sheet_compute_using(ws, ref)
+
+
+def _sheet_compute_using(
+    ws: etree._Element, ref: Callable[[str], str]
+) -> list[tuple[str, str]]:
+    """Say along which fields each calculation placed on a sheet computes.
+
+    Tableau writes the sheet's own Compute Using as the ``<table-calc>`` of the
+    field's ``<column-instance>``; it wins over the field's default in the copy of
+    its calculation. Only calculated fields count: quick table calculations on a
+    plain field (e.g. ``pcto:sum:Amount:qk``) are not read.
+
+    Returns:
+        ``(compute using <field>, <field>, …)`` per calculation with a direction, in
+        file order; [] without one.
+    """
+    settings: list[tuple[str, str]] = []
     for deps in ws.iterfind(".//datasource-dependencies"):
         ds_name = deps.get("datasource", "")
+        own: dict[str, list[str]] = {}
+        for inst in deps.iterfind("column-instance"):
+            if using := _compute_using(inst.find("table-calc")):
+                own.setdefault(inst.get("column", ""), using)
         for col in deps.iterfind("column"):
-            if using := _compute_using(col.find("calculation/table-calc")):
-                chain = f"[{ds_name}].{col.get('name', '')}"
+            calc = col.find("calculation")
+            if calc is None:
+                continue
+            name = col.get("name", "")
+            if using := own.get(name) or _compute_using(calc.find("table-calc")):
                 settings.append(
-                    (f"compute using {ref(chain)}", ", ".join(ref(f) for f in using))
+                    (
+                        f"compute using {ref(f'[{ds_name}].{name}')}",
+                        ", ".join(ref(f) for f in using),
+                    )
                 )
     return settings
 
