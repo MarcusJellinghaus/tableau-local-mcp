@@ -27,7 +27,12 @@ For a sheet without a Measure Names filter, the list gets one repair pass:
 2. The sheet's measures: the `<column role='measure'>` copies in its
    `<datasource-dependencies>`, keyed by (datasource, column name). A column without a
    copy is no measure. So a continuous date instance (relative date filter) is never put
-   back, and the existing tests, whose dependencies hold no `<column>` copies, stay valid.
+   back, and the unit tests of `tests/test_field_uses_scan.py`, whose dependencies hold no
+   `<column>` copies, keep their results. `BASE_TWB` Sheet 1 does hold an `[Amount]`
+   `role='measure'` copy with `SUM(Amount)` on cols, so the
+   `measure_values_aggregated_calc` place case in `tests/test_field_uses_places_sheet.py`
+   now also lists `[sum:Amount:qk]`; it still passes because it checks only that its
+   expected use is among the uses found.
 3. A measure that has no instance left in the list gets one of its used instances back:
    the `Sum` one first, else the `User` one (`usr:`, an aggregated calculation), else the
    first in file order. A stable `sorted` with the key
@@ -44,7 +49,7 @@ What follows from it without further changes:
 - describe (overview, details, the `describe` command) lists the measure again
 - `tableau_get_field_dependencies` names the sort and `Measure Values (sum)`
 - removing a calculated field that such a sheet is sorted by is refused as today, and the
-  reply names both uses; `field_removal.py` stays unchanged (decision 4)
+  reply names both uses; `field_removal.py` stays unchanged (decision 4, tested in step 2)
 
 Not part of this change: listing measures from the datasource (decision 2), instances
 left behind after removing a filter or sort, and Measure Names filters that exclude
@@ -58,15 +63,17 @@ Modified:
   updated docstring (the file has 584 of 600 lines; the change needs about 12)
 - `docs/architecture/architecture.md`: the description of `_measure_values`
 - `tests/test_field_uses_scan.py`: unit tests of the repair
-- `tests/tools/test_describe_workbook_visuals.py`: the sample, sorted, still lists both
-  measures
-- `tests/tools/test_field_dependencies.py`: Amount on the sorted sample is used by the
-  sort and by Measure Values
+- `tests/tools/test_describe_workbook_visuals.py`: the sample, sorted, filtered or
+  coloured by Amount, still lists both measures
+- `tests/tools/test_field_dependencies.py`: Amount on that sample is used by Measure
+  Values and by the sort, filter or colour
+- `tests/tools/test_calc_field_remove.py`: removing a calculated field the sample is
+  sorted by is refused, naming the sort and Measure Values
 
 Created: none.
 
 ## Steps
 
 1. Repair pass in `_measure_values`, its unit tests, docstring and architecture doc.
-2. Tool tests on `demo.twbx` sorted by `SUM(Amount)`: describe and field dependencies
-   (case FILT-06).
+2. Tool tests on `demo.twbx` sorted, filtered or coloured by `SUM(Amount)`: describe and
+   field dependencies (case FILT-06); the removal refusal of decision 4.
