@@ -85,7 +85,9 @@ def _child_boxes(box: tuple[int, int, int, int], direction: str,
 content = indices with _is_content; sized = indices with a size; free = the other visible ones
 if not sized and not content: even, extents = length / visible count, return
 px[i] = value (px) or round(value * length / 100) (%, note "20% = 240 px"); rest = length - sum(px)
-if not free: if all sizes are % and abs(sum % - 100) <= 2: the largest % child is kept free
+if not free: if all sizes are % and abs(sum % - 100) <= 2: the largest % child is kept free,
+                 its extent = the rest, length - sum(px of the other children), so the extents
+                 fill the container exactly (sum(extents) == length)
              elif rest < 0: overflow (refuse if exact, else note) elif rest > 0: note empty space
              if content and rest <= 0: note "pixel sizes already fill the column"
 elif rest <= 0: overflow as above
@@ -93,6 +95,9 @@ elif no free child has_sheet: fix every free child at rest / len(free); note "do
 else: kept = last free child with has_sheet; the other free ones fixed at rest / len(free)
 fit = kept is not None and some visible child is fixed or content; content extent = _CONTENT_PX,
 deducted from the kept child's extent (at least 1); content and a computed px → note "approximate"
+normalise: if sum(extents) > length (content without a kept child, or a noted overflow), scale
+every extent by length / sum(extents) (each at least 1), so sum(extents) == length and
+_child_boxes never places a child past the container's edge; fixed sizes stay as computed
 ```
 
 ## DATA
@@ -110,8 +115,15 @@ deducted from the kept child's extent (at least 1); content and a computed px �
 - `[chart, filter 200px, text]` in `horz` → chart kept, text fixed at its share
 - `[chart 900px, column of filters]` and `[filter 200px, text]` in `horz` → all fixed, note
 - 800px + 600px + free chart on 1200 → `ToolFailure` with `exact`, note without
-- percentages summing to 99 % and 101 % → largest kept free; 150 % → overflow
+- percentages summing to 99 % and 101 % → largest kept free, its extent is the rest and
+  `sum(extents) == length`; 150 % → overflow
 - all pixels with empty rest → note; hidden child ignored
+- `vert` on a 900px dashboard: headline + `450px` + `450px` → `sum(extents) == length`, every box
+  of `_child_boxes` within the container, "pixel sizes already fill the column" note
+- `vert`: headline + chart `'20%'` + chart → `"approximate"` note (computed px next to a content
+  child)
+- `[chart, filter, chart]` in `vert` → first chart fixed at its share, last chart kept free,
+  `fit`
 - `_parse_size`: `'200px'`, `' 20.5% '` accepted; `200`, `'0px'`, `'1.5px'`, `'20'`, `True` refused
 - `_reference_size`: fixed, automatic, range with minimum, range with only maximum, half a
   minimum (fallback per dimension)
