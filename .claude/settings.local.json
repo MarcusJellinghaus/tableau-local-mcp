@@ -4,6 +4,7 @@
       "Bash(mcp-coder gh-tool checkout-issue-branch:*)",
       "Bash(mcp-coder watch:*)",
       "Bash(.venv/bin/python tools/tableau_app.py:*)",
+      "Bash(.venv/bin/python tests/llm_test_run.py:*)", 
       "Skill(check_branch_status)",
       "Skill(commit_push)",
       "Skill(discuss)",
