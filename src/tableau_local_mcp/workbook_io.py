@@ -2,6 +2,7 @@
 
 import contextlib
 import copy
+import errno
 import hashlib
 import io
 import os
@@ -18,6 +19,7 @@ from lxml import etree
 from mcp_coder_utils.fs import normalize_path
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
+from tableau_local_mcp.fingerprints import fingerprint_names, remove_fingerprints
 from tableau_local_mcp.state import FileStamp, context
 from tableau_local_mcp.twb_writer import workbook_bytes, xml_parser
 
@@ -42,6 +44,13 @@ _UNREADABLE_ARCHIVE: tuple[type[Exception], ...] = (
 
 # The file types of the workbook tools, lower case
 _WORKBOOK_TYPES = (".twb", ".twbx")
+
+# A failed content check in `strip_fingerprints`: unlike a save, it holds no edits in
+# memory, so the save's message would be wrong.
+_STRIP_CONTENT_CHECK_MESSAGE = (
+    "the file without its fingerprint would not have the same content once written; "
+    "nothing was written"
+)
 
 
 def _unreadable(given: str, exc: Exception) -> ToolFailure:
@@ -308,9 +317,132 @@ def _make_backup(filepath: str) -> str:
     return backup
 
 
+def _write_temp(
+    filepath: str,
+    given: str,
+    tree: etree._ElementTree,
+    content_check_message: str | None = None,
+) -> str:
+    """Build the new file for `tree` as a temp file next to `filepath`; return its path.
+
+    The source is read for its line ending and, for a .twbx, its other entries. The
+    content check runs before the temp file exists. The temp file gets the mode of
+    `filepath`. Deletes the temp file itself if building it fails.
+
+    A failed read of the source or write of the temp file raises OSError.
+
+    Returns:
+        The path of the temp file, in the folder of `filepath`.
+
+    Raises:
+        ToolFailure: If the source archive can't be read, naming it as `given`; or if
+            the content check fails, with `content_check_message`, or with the save's
+            message when it is None.
+    """
+    with _reading_archive(given):
+        source = _read_twb_bytes(filepath)
+    try:
+        data = workbook_bytes(tree, source)
+    except ToolFailure as e:
+        if content_check_message is None:
+            raise
+        raise ToolFailure(content_check_message) from e
+
+    # In the workbook's folder: os.replace doesn't work across drives or file systems.
+    fd, tmp = tempfile.mkstemp(
+        dir=os.path.dirname(filepath),
+        prefix=f"~{os.path.basename(filepath)}.",
+        suffix=".tmp",
+    )
+    try:
+        # Binary mode: fsync on Windows needs a file opened for writing in "wb".
+        # The with block closes the file before the replace and before the clean-up,
+        # since Windows refuses both on an open file (WinError 32).
+        with os.fdopen(fd, "wb") as f:
+            if filepath.lower().endswith(".twbx"):
+                _write_twbx(filepath, given, data, f)
+            else:
+                f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        shutil.copymode(filepath, tmp)
+    except BaseException:
+        # Suppressed, so that the original error reaches the caller.
+        with contextlib.suppress(OSError):
+            os.remove(tmp)
+        raise
+    return tmp
+
+
+def _parse_file(path: str | Path) -> etree._ElementTree:
+    """Parse a .twb or .twbx from disk, without the cache or the project folder check.
+
+    Returns:
+        The parsed workbook tree.
+    """
+    return etree.parse(io.BytesIO(_read_twb_bytes(str(path))), xml_parser())
+
+
+def find_fingerprints(path: str | Path) -> list[str]:
+    """Return the names of the fingerprint attributes and manifest entries in a .twb or .twbx, never the values.
+
+    A file that can't be read raises one of `_UNREADABLE`, ValueError or EOFError.
+
+    Args:
+        path: The workbook file; read as given, not through the project folder.
+
+    Returns:
+        The names, empty when the workbook holds no fingerprint.
+    """
+    return fingerprint_names(_parse_file(path).getroot())
+
+
+def strip_fingerprints(path: str | Path) -> int:
+    """Remove the fingerprint from a .twb or .twbx in place, atomically and without a backup.
+
+    A clean file is not written. The rest of the file is written the way a save writes it.
+    A file that can't be read raises one of `_UNREADABLE`, ValueError or EOFError; a
+    failed write or replace raises OSError.
+
+    Args:
+        path: The workbook file; read and written as given, not through the project folder.
+
+    Returns:
+        How many attributes and entries were removed, 0 when the file was clean.
+
+    Raises:
+        PermissionError: If the file holds a fingerprint and is read-only.
+        ToolFailure: If the content check fails, or the file changed on disk between
+            the read and the replace; the file is left as it is.
+    """
+    filepath = str(path)
+    # Before the parse, so any change after it shows as a different stamp.
+    stamp = _file_stamp(filepath)
+    tree = _parse_file(filepath)
+    removed = remove_fingerprints(tree.getroot())
+    if not removed:
+        return 0
+    # Checked before the temp file exists: Windows can't delete a read-only temp file
+    # (copymode makes it read-only), and on POSIX os.replace would replace a read-only file.
+    if not os.access(filepath, os.W_OK):
+        raise PermissionError(errno.EACCES, "the file is read-only")
+    tmp = _write_temp(filepath, filepath, tree, _STRIP_CONTENT_CHECK_MESSAGE)
+    try:
+        if _file_stamp(filepath) != stamp:
+            raise ToolFailure(
+                "the file changed on disk while it was stripped; nothing was written"
+            )
+        os.replace(tmp, filepath)
+    finally:
+        # After a successful replace the temp file is already gone.
+        with contextlib.suppress(OSError):
+            os.remove(tmp)
+    return removed
+
+
 def _save_workbook_to_disk(
     filepath: str, create_backup: bool, given: str
-) -> tuple[bool, str | None]:
+) -> tuple[bool, str | None, int]:
     """Write the cached workbook for `filepath` (a key from `_check_path`) atomically to that file.
 
     `given` is the path as the caller gave it; a source archive that can no longer be
@@ -321,9 +453,14 @@ def _save_workbook_to_disk(
     cached edits; any other failure keeps them, so the save can be repeated. A tree
     unchanged since the read is not written, makes no backup and stays cached.
 
+    The file is written without Tableau's fingerprint. It is removed from a copy, so the
+    cached tree keeps it and a failed save leaves the cache as it was.
+
     Returns:
-        (written, backup path): written is False when the cached tree is unchanged since
-        the read; the backup path is None when nothing was written or `create_backup` is False.
+        (written, backup path, fingerprint entries removed): written is False when the
+        cached tree is unchanged since the read; the backup path is None when nothing was
+        written or `create_backup` is False; the count is 0 when nothing was written or
+        the workbook held no fingerprint.
 
     Raises:
         ToolFailure: No edits in memory, changed on disk, read-only target, failed content
@@ -340,7 +477,7 @@ def _save_workbook_to_disk(
     # After the disk check, so a file changed on disk is reported even without edits;
     # before the read-only check, so saving an unedited read-only file is no error.
     if _tree_hash(tree) == context.disk_state[filepath][1]:
-        return False, None
+        return False, None, 0
     # Checked before the temp file exists: Windows can't delete a read-only temp file
     # (copymode makes it read-only), and on POSIX os.replace would replace a read-only file.
     if not os.access(filepath, os.W_OK):
@@ -348,32 +485,14 @@ def _save_workbook_to_disk(
             f"'{filepath}' is read-only. Nothing was written and the edits are still "
             "in memory; make the file writable and save again."
         )
+    stripped = copy.deepcopy(tree)
+    removed = remove_fingerprints(stripped.getroot())
     tmp: str | None = None
     backup: str | None = None
     try:
         # Read after the disk check, so the line ending comes from the file the stamp
-        # describes. A content check failure raises here, before any temp file exists.
-        with _reading_archive(given):
-            source = _read_twb_bytes(filepath)
-        data = workbook_bytes(tree, source)
-
-        # In the workbook's folder: os.replace doesn't work across drives or file systems.
-        fd, tmp = tempfile.mkstemp(
-            dir=os.path.dirname(filepath),
-            prefix=f"~{os.path.basename(filepath)}.",
-            suffix=".tmp",
-        )
-        # Binary mode: fsync on Windows needs a file opened for writing in "wb".
-        # The with block closes the file before the replace and before the clean-up,
-        # since Windows refuses both on an open file (WinError 32).
-        with os.fdopen(fd, "wb") as f:
-            if filepath.lower().endswith(".twbx"):
-                _write_twbx(filepath, given, data, f)
-            else:
-                f.write(data)
-            f.flush()
-            os.fsync(f.fileno())
-        shutil.copymode(filepath, tmp)
+        # describes. A content check failure raises before any temp file exists.
+        tmp = _write_temp(filepath, given, stripped)
         _check_unchanged(filepath)
         if create_backup:
             backup = _make_backup(filepath)
@@ -397,4 +516,4 @@ def _save_workbook_to_disk(
                 os.remove(tmp)
 
     _forget_workbook(filepath)
-    return True, backup
+    return True, backup, removed

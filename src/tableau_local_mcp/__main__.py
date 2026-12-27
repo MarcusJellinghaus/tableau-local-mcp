@@ -5,7 +5,10 @@ import sys
 
 # Command name -> the module whose run(argv) -> int carries it out. A command is
 # imported only when it is called, and the server only in server mode.
-_COMMANDS = {"check": "tableau_local_mcp.checks.command"}
+_COMMANDS = {
+    "check": "tableau_local_mcp.checks.command",
+    "fingerprint": "tableau_local_mcp.fingerprint_command",
+}
 
 
 def main(argv: list[str] | None = None) -> None:

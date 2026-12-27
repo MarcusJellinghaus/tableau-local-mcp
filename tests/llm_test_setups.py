@@ -16,6 +16,7 @@ from collections.abc import Callable
 from pathlib import Path
 from xml.sax.saxutils import escape
 
+from check_samples import fingerprint
 from llm_test_sheets import (
     AVERAGE_LINE,
     PRODUCT_GROUP,
@@ -472,6 +473,7 @@ BEFORE: dict[str, Callable[[Path], None]] = {
     "SAVE-04": _plain_twb,
     "SAVE-05": _make_read_only,
     "SAVE-06": _with_fields(_TAX),
+    "SAVE-07": _with(*fingerprint()),
     "FLOW-05": _with(_fields(_NET, _COMMISSION, _SIZE), *bar_sheet("Sheet 2", 1)),
     "FLOW-07": _five_fields,
     "FLOW-08": _two_copies,

@@ -142,6 +142,7 @@ jobs:
           - {name: "pylint", cmd: "pylint --version && pylint --jobs 0 ./src ./tests ./tools"}
           - {name: "import-linter", cmd: "uv pip show import-linter | grep Version && lint-imports"}
           - {name: "vulture", cmd: "vulture --version && vulture src tests vulture_whitelist.py --min-confidence 60"}
+          - {name: "fingerprint", cmd: "git ls-files -z -- ':(icase)*.twb' ':(icase)*.twbx' | xargs -0 -r tableau-local-mcp fingerprint check"}
           - name: "file-size"
             cmd: "mcp-coder check file-size --max-lines 600 --allowlist-file .large-files-allowlist"
             # PyPI releases can lag behind mcp-coder HEAD: install it and its siblings from git, in one call.

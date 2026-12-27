@@ -33,7 +33,16 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   always false.
 - `state.py`: the server context (`context`): project folder, whether SQL queries are enabled
   (`allow_sql_queries`), and caches; cleared in place, never rebound
-- `workbook_io.py`: check paths against the project folder; locate, parse and cache workbooks
+- `workbook_io.py`: check paths against the project folder; locate, parse and cache workbooks;
+  `find_fingerprints` and `strip_fingerprints`, which read and write the path given, not through
+  the project folder or the cache
+- `fingerprints.py`: Tableau's fingerprint, imports nothing from the package: finds
+  (`fingerprint_names`) and removes (`remove_fingerprints`) the 8 root attributes (`author-id`,
+  `machine-id`, `license-type`, `site-id`, each also as `creator-…`) and the
+  `WorkbookFingerprinting` manifest entry, plain or with the prefix
+  `_.fcp.WorkbookFingerprinting.<true|false>...`. Other `_.fcp.*` names stay; names only, never
+  the ID values
+- `fingerprint_command.py`: the command `tableau-local-mcp fingerprint check|strip <files>`
 - `twb_writer.py`: write a workbook tree in Tableau's XML style and check the content is unchanged
 - `csv_workbook.py`: read a CSV file (separator, encoding, header, column types) and build the
   tree and package bytes of a new workbook from it
@@ -216,10 +225,11 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 use them (source, license and limits: `schemas/README.md`).
 
 Imports run one way: `server` → `tools` → core modules, `hyper_engine` → `workbook_io` → `state`,
-`workbook_io` → `twb_writer`, `csv_workbook` → `twb_writer` and `formula_text`,
-`dashboard_xml` → `xml_helpers`, `dashboard_layout_xml` →
-`xml_helpers`, `action_xml` → `xml_helpers`, `action_describe` → `action_xml`, `worksheet_xml` →
-`xml_helpers`, `set_xml` → `xml_helpers` and `value_keys`, `field_columns` → `xml_helpers`,
+`workbook_io` → `twb_writer` and `fingerprints`, `fingerprint_command` → `workbook_io`,
+`csv_workbook` → `twb_writer` and `formula_text`, `dashboard_xml` → `xml_helpers`,
+`dashboard_layout_xml` → `xml_helpers`, `action_xml` → `xml_helpers`, `action_describe` →
+`action_xml`, `worksheet_xml` → `xml_helpers`, `set_xml` → `xml_helpers` and `value_keys`,
+`field_columns` → `xml_helpers`,
 `dashboard_xml`, `dashboard_layout_xml`, `action_xml`, `worksheet_xml` and `field_columns` →
 `xml_order`, `formula_fields` → `xml_helpers` and `formula_text`, `field_uses` → `field_reading`,
 `action_xml`, `set_xml`, `formula_fields`, `field_refs`, `xml_helpers`, `xml_order` and
@@ -233,7 +243,8 @@ and `xml_helpers`, `field_reading` → `formula_fields`, `field_refs`, `xml_orde
 `xml_helpers` → `formula_text`.
 `checks` sits in the lowest layer beside `formula_text`: it imports nothing else from the
 package, so it shares no code with the modules that change workbooks; its modules import each
-other freely.
+other freely. `fingerprints` sits in the same layer, so `checks` can't use it, and `check` doesn't
+report fingerprints.
 Tool modules don't import `server` or each other. No core module imports `server` or `tools`.
 import-linter enforces these rules (`.importlinter`).
 
@@ -273,14 +284,21 @@ import-linter enforces these rules (`.importlinter`).
   2. nothing changed since the read (`_tree_hash` equals the hash stored at parse time) → no write,
      no backup, a reply that is not an error;
   3. the file is read-only → refused;
-  4. `workbook_bytes` (`twb_writer.py`) indents a copy of the tree, writes it in Tableau's style
+  4. a deep copy of the tree loses its fingerprint (`remove_fingerprints`); the cached tree keeps
+     it;
+  5. `workbook_bytes` (`twb_writer.py`) indents a copy of the tree, writes it in Tableau's style
      with the source file's line endings, and checks its output against the copy (c14n2); a
      difference raises before anything is written;
-  5. the complete file is written as a temp file in the workbook's folder (`fsync`, original file
+  6. the complete file is written as a temp file in the workbook's folder (`fsync`, original file
      mode);
-  6. the disk is checked again;
-  7. the optional `.bak` is made (never overwriting one);
-  8. `os.replace`, and only then the cache entry is dropped.
+  7. the disk is checked again;
+  8. the optional `.bak` is made (never overwriting one);
+  9. `os.replace`, and only then the cache entry is dropped.
+
+  Steps 5 and 6 are `_write_temp`, which `strip_fingerprints` shares; it keeps its own read-only
+  check and `os.replace`, with no `.bak` and no cache. Like the save, it guards against a file
+  changed on disk: it records the file's stamp when it reads the file and refuses to replace the
+  file if that stamp has changed before the write.
 - A save error raises `ToolFailure`. Only a failed disk check discards the edits; every other
   failure keeps them.
 - For a `.twbx` (a ZIP) it rebuilds the archive from the source workbook: every entry is written with
@@ -330,12 +348,16 @@ the free text of the docstring.
   Sequences of calls with a reason are pairs in `tests/schema_cases/test_pair_cases.py`, not in
   `CASES`.
 - The server reads and writes only inside `--project-dir`; temp folders and the `--log-file` file
-  are the exceptions. Commands such as `check` have no `--project-dir` and read any path given.
+  are the exceptions. Commands such as `check` have no `--project-dir` and read any path given;
+  `fingerprint strip` also writes it.
 - Paths that are only written into workbook XML (e.g. a connection's `filename`) are not checked.
 - Connection attributes reach a reply only through the allow list of `datasource_info.py`; user
   names, passwords, tokens and connect strings never do.
 - Only `tableau_save_workbook` changes a user's workbook on disk; `tableau_create_workbook` writes a
-  new one and never replaces a file.
+  new one and never replaces a file. The exception is the command `fingerprint strip`, which
+  replaces a file with the same file without its fingerprint. On a file that a running server
+  holds with unsaved edits, it changes the file's stamp, so the server refuses the next save and
+  discards those edits.
 - Children of a datasource, workbook, dashboard, a worksheet's `<table>` (`_TABLE_ORDER`) or
   `<pane>` (`_PANE_ORDER`) follow Tableau's element order: insert through `_insert_in_order`.
 - Filters and sorts in a worksheet's `<view>` go in through `_insert_after_last(view, elem, _VIEW_PRECEDING)`.
