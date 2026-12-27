@@ -10,7 +10,7 @@ from lxml import etree
 
 from .findings import Finding, Severity
 from .read import SCHEMAS_DIR
-from .references import Fields, _instances, _use_problem, names
+from .references import Fields, column_instances, names, use_problem
 
 NEWEST_SCHEMA = "twb_2026.3.0.xsd"
 # Releases with a packaged schema; schema findings of other releases are warnings.
@@ -187,7 +187,7 @@ def zone_findings(root: etree._Element, fields: Fields) -> list[Finding]:
                 elif kind in {"filter", "paramctrl"}:
                     used = [sheets[name]] if name in sheets else sheets.values()
                     param = zone.get("param", "")
-                    problem = _use_problem(param, fields, _instances(used))
+                    problem = use_problem(param, fields, column_instances(used))
                     if problem:
                         messages.append(f"{at} ({kind}): {problem}")
                 if collection is own_zones and collection.get("is-pixels") != "true":

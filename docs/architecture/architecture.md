@@ -260,7 +260,8 @@ import-linter enforces these rules (`.importlinter`).
   `context.disk_state` directly, never through `_parse_workbook` or `_check_unchanged`: it caches
   nothing and never discards edits. Edits exist when the cached tree's `_tree_hash` differs from
   the stored one; then it checks the tree in memory, with the package of the file on disk, and
-  compares with the file's findings only while the file's stamp is unchanged.
+  compares with the file's findings only while the file's stamp is unchanged; otherwise it reads
+  only the file's entry names, and a file it can't open counts as missing.
 - Hyper extracts are extracted only through the path `ZipFile.extract` returns, never by joining the
   raw entry name.
 - `tableau_save_workbook` writes through `_save_workbook_to_disk` (`workbook_io.py`), atomically, in

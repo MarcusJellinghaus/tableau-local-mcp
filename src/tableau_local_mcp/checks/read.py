@@ -61,19 +61,49 @@ def clean_fcp(root: etree._Element) -> etree._Element:
     return copy
 
 
+def _first_twb(archive: zipfile.ZipFile) -> tuple[str | None, list[Finding]]:
+    """Pick the .twb entry that is read: the first one, as the server reads it.
+
+    Returns:
+        Its name (None when there is none) and a package finding unless the archive
+        holds exactly one .twb.
+    """
+    names = [n for n in archive.namelist() if n.lower().endswith(".twb")]
+    first = names[0] if names else None
+    if len(names) == 1:
+        return first, []
+    message = f"the package must hold one .twb, found {names}"
+    return first, [Finding("problem", "package", "package", message)]
+
+
 def read_twb(path: Path) -> bytes:
-    """Return the workbook XML of a .twb or .twbx.
+    """Return the workbook XML of a .twb, or of the first .twb in a .twbx.
 
     Raises:
-        ValueError: If a .twbx doesn't hold exactly one .twb.
+        ValueError: If a .twbx holds no .twb.
     """
     if path.suffix.lower() != ".twbx":
         return path.read_bytes()
     with zipfile.ZipFile(path) as archive:
-        names = [n for n in archive.namelist() if n.lower().endswith(".twb")]
-        if len(names) != 1:
-            raise ValueError(f"the archive must hold one .twb, found {names}")
-        return archive.read(names[0])
+        name, _ = _first_twb(archive)
+        if name is None:
+            raise ValueError("the archive holds no .twb")
+        return archive.read(name)
+
+
+def package_entries(path: Path) -> list[str] | None:
+    """Return the entry names of a .twbx without checking it; an OSError propagates.
+
+    Returns:
+        The names; None for a .twb or a damaged archive.
+    """
+    if path.suffix.lower() != ".twbx":
+        return None
+    try:
+        with zipfile.ZipFile(path) as archive:
+            return archive.namelist()
+    except DAMAGE_ERRORS:
+        return None
 
 
 def _unreadable(error: Exception) -> Finding:
@@ -147,13 +177,11 @@ def read_package(path: Path) -> _Read:
             with zipfile.ZipFile(path) as archive:
                 entries = archive.namelist()
                 found += archive_findings(archive)
-                names = [n for n in entries if n.lower().endswith(".twb")]
-                if len(names) != 1:
-                    message = f"the package must hold one .twb, found {names}"
-                    found.append(Finding("problem", "package", "package", message))
-                if not names:
+                name, twb_found = _first_twb(archive)
+                found += twb_found
+                if name is None:
                     return None, entries, found
-                data = archive.read(names[0])
+                data = archive.read(name)
         else:
             data = path.read_bytes()
         return _parse(data, found), entries, found

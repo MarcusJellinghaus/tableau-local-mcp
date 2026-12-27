@@ -2,12 +2,11 @@
 
 from pathlib import Path
 
-from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.checks.findings import Finding
-from tableau_local_mcp.checks.read import read_package
+from tableau_local_mcp.checks.read import package_entries, read_package
 from tableau_local_mcp.checks.report import compare, report
 from tableau_local_mcp.checks.run import check_root
 from tableau_local_mcp.models_common import ReadWorkbookInput
@@ -42,6 +41,21 @@ def _promote(found: list[Finding]) -> list[Finding]:
     ]
 
 
+def _entries_if_readable(key: str) -> list[str] | None:
+    """Return the entry names of the file on disk, for the data-file check.
+
+    Used when the file changed or was removed since it was read: a file that can't be
+    opened then counts as missing, so the edits are still checked.
+
+    Returns:
+        The names; None for a .twb, or a file that is missing, damaged or unreadable.
+    """
+    try:
+        return package_entries(Path(key))
+    except OSError:
+        return None
+
+
 @mcp.tool(
     name="tableau_check_workbook",
     description=(
@@ -58,8 +72,9 @@ async def tableau_check_workbook(params: ReadWorkbookInput) -> str:
 
     The cache is read directly and never changed: nothing is parsed into it, and edits
     are kept even when the file changed on disk. The package checks always use the file
-    on disk, since a save keeps its other entries. A damaged zip or XML is a reported
-    problem, not a failure.
+    on disk, since a save keeps its other entries. When the file changed or was removed
+    while there are edits, only its entry names are read and only the edits are checked.
+    A damaged zip or XML is a reported problem, not a failure.
 
     Args:
         params (ReadWorkbookInput): Contains filepath to the .twb or .twbx file.
@@ -70,25 +85,25 @@ async def tableau_check_workbook(params: ReadWorkbookInput) -> str:
         compared.
 
     Raises:
-        ToolFailure: If the path is refused, the type is wrong, the file doesn't exist
-            and there are no edits, or the file can't be opened.
+        ToolFailure: If the path is refused, the type is wrong, or the file is missing
+            or can't be opened; not when there are edits and the file changed or was
+            removed since it was read.
     """
     given = params.filepath
     key = _check_path(given)
     tree = context.workbooks.get(key)
     edited = tree is not None and _tree_hash(tree) != context.disk_state[key][1]
     stamp = _file_stamp(key)
-    if stamp is None and not edited:
+    if tree is not None and edited and stamp != context.disk_state[key][0]:
+        memory = check_root(tree.getroot(), _entries_if_readable(key))
+        return report(memory, note=NO_COMPARISON)
+    if stamp is None:
         raise ToolFailure(f"File not found: {given}")
-    root: etree._Element | None = None
-    entries: list[str] | None = None
-    file_found: list[Finding] = []
-    if stamp is not None:
-        try:
-            root, entries, file_found = read_package(Path(key))
-        except OSError as e:
-            failure = _unreadable(given, e)
-            raise failure from e
+    try:
+        root, entries, file_found = read_package(Path(key))
+    except OSError as e:
+        failure = _unreadable(given, e)
+        raise failure from e
     disk = _promote(file_found) + (
         check_root(root, entries) if root is not None else []
     )
@@ -98,7 +113,5 @@ async def tableau_check_workbook(params: ReadWorkbookInput) -> str:
     memory = [f for f in file_found if f.kind == "package"] + check_root(
         tree.getroot(), entries
     )
-    if stamp != context.disk_state[key][0]:
-        return report(memory, note=NO_COMPARISON)
     new, old = compare(disk, memory)
     return report(old, new)

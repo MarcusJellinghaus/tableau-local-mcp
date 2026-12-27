@@ -13,6 +13,7 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from tableau_local_mcp import state
 from tableau_local_mcp.checks.report import CLEAN
 from tableau_local_mcp.models_common import ReadWorkbookInput
+from tableau_local_mcp.tools import workbook_check
 from tableau_local_mcp.tools.workbook_check import (
     NO_COMPARISON,
     tableau_check_workbook,
@@ -169,6 +170,29 @@ def test_file_removed_from_disk_checks_memory_and_keeps_edits(
     _edit(path, _add_column("A", "SUM([Gone])"))
     before = _cached(path)
     path.unlink()
+    reply = _check(run_tool, path)
+    assert _has(_section(reply, "Problems:"), GONE)
+    assert reply.splitlines()[-1] == NO_COMPARISON
+    assert _cached(path) == before
+
+
+def test_file_changed_and_unreadable_checks_memory_and_keeps_edits(
+    damage: Damage, run_tool: RunTool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = damage()
+    _edit(path, _add_column("A", "SUM([Gone])"))
+    before = _cached(path)
+    stat = path.stat()
+    os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns + 10**9))
+
+    def _locked(_: Path) -> None:
+        raise PermissionError("locked")
+
+    def _no_full_check(_: Path) -> None:
+        raise AssertionError("the changed file was checked in full")
+
+    monkeypatch.setattr(workbook_check, "package_entries", _locked)
+    monkeypatch.setattr(workbook_check, "read_package", _no_full_check)
     reply = _check(run_tool, path)
     assert _has(_section(reply, "Problems:"), GONE)
     assert reply.splitlines()[-1] == NO_COMPARISON

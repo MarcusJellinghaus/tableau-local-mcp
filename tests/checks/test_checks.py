@@ -10,7 +10,7 @@ from check_samples import DS, FIRST_INSTANCE, ROWS, SAMPLE, TABLE, Damage
 
 from tableau_local_mcp.checks.findings import Finding, problems
 from tableau_local_mcp.checks.package import package_changes
-from tableau_local_mcp.checks.read import read_twb
+from tableau_local_mcp.checks.read import read_package, read_twb
 from tableau_local_mcp.checks.run import check_file
 
 
@@ -49,6 +49,18 @@ def test_plain_twb_is_clean(tmp_path: Path) -> None:
     path.write_bytes(read_twb(SAMPLE))
     assert check_file(path) == []
     assert package_changes(path, SAMPLE) == []
+
+
+def test_read_twb_and_read_package_take_the_first_of_two_twb(tmp_path: Path) -> None:
+    path = tmp_path / "two.twbx"
+    shutil.copyfile(SAMPLE, path)
+    with zipfile.ZipFile(path, "a") as archive:
+        archive.writestr("other.twb", "<workbook />")
+    root, _, found = read_package(path)
+    assert root is not None
+    assert read_twb(path) == read_twb(SAMPLE)
+    assert root.tag == "workbook" and len(root) > 0
+    assert [f.kind for f in found] == ["package"]
 
 
 def test_filter_dashboard_and_actions_are_clean(damage_rich: Damage) -> None:

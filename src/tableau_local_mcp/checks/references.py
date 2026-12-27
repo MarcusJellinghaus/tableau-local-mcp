@@ -62,7 +62,7 @@ def _is_built_in(name: str) -> bool:
     return name in {":Measure Names", "Multiple Values"} or name.endswith("(generated)")
 
 
-def _instances(sheets: Iterable[etree._Element]) -> _Instances:
+def column_instances(sheets: Iterable[etree._Element]) -> _Instances:
     """Return the field of each column instance of the sheets, by (datasource, name)."""
     return {
         (deps.get("datasource", ""), i.get("name", "")[1:-1]): i.get("column", "")
@@ -72,7 +72,7 @@ def _instances(sheets: Iterable[etree._Element]) -> _Instances:
     }
 
 
-def _use_problem(ref: str, fields: Fields, instances: _Instances) -> str | None:
+def use_problem(ref: str, fields: Fields, instances: _Instances) -> str | None:
     """Return what is wrong with a [datasource].[field] a sheet or zone uses; None if fine."""
     datasource, _, name = ref[1:-1].partition("].[")
     if not name:
@@ -144,9 +144,9 @@ def sheet_findings(root: etree._Element, fields: Fields) -> list[Finding]:
     found = []
     for sheet in root.findall("worksheets/worksheet"):
         owner = f"worksheet {sheet.get('name')!r}"
-        instances = _instances([sheet])
+        instances = column_instances([sheet])
         for kind, ref in _sheet_refs(sheet):
-            problem = _use_problem(ref, fields, instances)
+            problem = use_problem(ref, fields, instances)
             if problem:
                 found.append(Finding("problem", kind, owner, problem))
         for filt in sheet.iter("filter"):
@@ -209,7 +209,7 @@ def datasource_filter_findings(root: etree._Element, fields: Fields) -> list[Fin
     A datasource filter names its field without the datasource; a level may also be
     a column instance of a worksheet.
     """
-    instances = _instances(root.findall("worksheets/worksheet"))
+    instances = column_instances(root.findall("worksheets/worksheet"))
     found = []
     for datasource in root.findall("datasources/datasource"):
         name = datasource.get("name", "")
@@ -227,7 +227,7 @@ def datasource_filter_findings(root: etree._Element, fields: Fields) -> list[Fin
 
 def set_findings(root: etree._Element, fields: Fields) -> list[Finding]:
     """Return the levels of sets and groups that their datasource lacks."""
-    instances = _instances(root.findall("worksheets/worksheet"))
+    instances = column_instances(root.findall("worksheets/worksheet"))
     found = []
     for datasource in root.findall("datasources/datasource"):
         name = datasource.get("name", "")
@@ -254,7 +254,7 @@ def _action_field_problems(
         if param.get("name") not in _NOT_FIELD_PARAMS
     ]
     problems = (
-        _use_problem(ref, fields, instances)
+        use_problem(ref, fields, instances)
         for text in texts
         for ref in _REF.findall(text)
         if "].[" in ref
@@ -281,7 +281,7 @@ def action_findings(root: etree._Element, fields: Fields) -> list[Finding]:
     sheets = set(names(root, "worksheets/worksheet"))
     dashboards = set(names(root, "dashboards/dashboard"))
     uuids = {s.get("uuid", "") for s in root.iter("simple-id")}
-    instances = _instances(root.findall("worksheets/worksheet"))
+    instances = column_instances(root.findall("worksheets/worksheet"))
     actions = [(a, True) for a in root.findall("actions/*")]
     actions += [(a, False) for a in root.findall("datasources/datasource/actions/*")]
     found = []
