@@ -32,4 +32,4 @@ None.
 
 ## Note
 
-Tableau fingerprint attributes (`_.fcp.WorkbookFingerprinting...`) were removed from `demo.twb`. Strip them again after re-saving in Tableau.
+`demo.twb` has no Tableau fingerprint; after re-saving in Tableau, run `tableau-local-mcp fingerprint strip tests/sample_workbooks/basic/demo.twbx` (CI checks it).

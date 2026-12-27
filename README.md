@@ -223,7 +223,7 @@ Add the server to your Claude Desktop configuration file:
 }
 ```
 
-The server opens and writes files only inside the `--project-dir` folder; the one exception is the log file from `--log-file` (see [Logging](#logging)). The `check` command reads any path you give it (see [Check workbooks from the command line](#check-workbooks-from-the-command-line)). `--project-dir` is required: an existing client configuration without it stops working until you add it.
+The server opens and writes files only inside the `--project-dir` folder; the one exception is the log file from `--log-file` (see [Logging](#logging)). The `check` and `fingerprint` commands read any path you give them, and `fingerprint strip` also writes it (see [Check workbooks from the command line](#check-workbooks-from-the-command-line) and [Remove Tableau's fingerprint](#remove-tableaus-fingerprint)). `--project-dir` is required: an existing client configuration without it stops working until you add it.
 
 > **Tip**: Claude Desktop doesn't see an activated virtual environment, so point `command` to the full, absolute path of the command. On macOS/Linux:
 > ```json
@@ -288,6 +288,35 @@ A clean result doesn't prove that Tableau opens the file.
 
 ---
 
+## Remove Tableau's fingerprint
+
+Tableau writes a device and author fingerprint into every workbook it saves: IDs of the machine, author, license and site as attributes of the root `<workbook>` element, plus a `WorkbookFingerprinting` entry in its format manifest. It adds them again on every save in Tableau.
+
+`tableau-local-mcp fingerprint check <files>` names them; `tableau-local-mcp fingerprint strip <files>` removes them in place. Both print names only, never the ID values, and need no `--project-dir`:
+
+```
+$ tableau-local-mcp fingerprint check Sales.twbx
+Sales.twbx: _.fcp.WorkbookFingerprinting.true...author-id
+Sales.twbx: _.fcp.WorkbookFingerprinting.true...machine-id
+Sales.twbx: WorkbookFingerprinting
+$ tableau-local-mcp fingerprint strip Sales.twbx
+Sales.twbx: removed 3 fingerprint entries
+```
+
+Exit codes:
+
+- `check`: `0` no fingerprint, `1` a fingerprint found.
+- `strip`: `0` done.
+- Both: `2` for a usage error, or a file that is missing, a folder, not a `.twb`/`.twbx`, can't be read or can't be written (read-only included), with one line on stderr. The other files are still handled. Unlike `check`, a damaged zip or XML exits `2` here, not `1`.
+
+`strip` writes the file atomically and makes no `.bak`: a backup would keep the IDs. A file without a fingerprint is not written.
+
+`tableau_save_workbook` removes the fingerprint on every save that writes and says so in its reply. A save without edits writes nothing, so a fingerprint stays: use `fingerprint strip` for it.
+
+Don't run `fingerprint strip` on a workbook that a running server holds with unsaved edits: the file changes on disk, so the server refuses the next save and discards those edits.
+
+---
+
 ## Usage Examples
 
 Once configured, you can interact with Tableau workbooks through natural language in Claude:
@@ -340,7 +369,7 @@ Claude Desktop ←→ MCP Protocol (stdio) ←→ src/tableau_local_mcp/
 
 - **Save workflow**: All modification tools operate in memory. Call `tableau_save_workbook` to persist changes to disk. If a save fails, the file on disk is unchanged and the edits stay in memory, so the save can be repeated. The one exception: if the workbook was changed or removed on disk since it was read, the save is refused and the edits are discarded. The one tool that writes without `tableau_save_workbook` is `tableau_create_workbook`, which only creates new files.
 - **Datasource auto-selection**: If a workbook has only one datasource, it's automatically selected. Otherwise, the tool prompts you to specify which one.
-- **Paths inside the project folder**: Workbook and extract paths must lie inside the `--project-dir` folder. Relative paths count from it; `..` and links leading outside it are refused. The `check` command reads any path you give it.
+- **Paths inside the project folder**: Workbook and extract paths must lie inside the `--project-dir` folder. Relative paths count from it; `..` and links leading outside it are refused. The `check` and `fingerprint` commands read any path you give them; `fingerprint strip` also writes it.
 - **Close the workbook in Tableau first**: Before Claude edits a workbook, close it in Tableau. Tableau doesn't see the saved changes, and its own save would overwrite them.
 - **Backup by default**: `tableau_save_workbook` creates a `.bak` backup before the workbook is replaced. If the replace fails, that backup is deleted again. Disable with `create_backup: false`. No backup is made when nothing changed, because nothing is written.
 - **Windows: workbook open elsewhere**: A save can fail while another program has the workbook open, depending on how that program opens the file. The edits stay in memory: close the program and save again.
@@ -355,7 +384,7 @@ Claude Desktop ←→ MCP Protocol (stdio) ←→ src/tableau_local_mcp/
 tableau-local-mcp/
 ├── src/tableau_local_mcp/
 │   ├── __init__.py        # Package marker
-│   ├── __main__.py        # Entry point: runs a command (check) or the server
+│   ├── __main__.py        # Entry point: runs a command (check, fingerprint) or the server
 │   ├── server.py          # Server: registers the tools, runs over stdio
 │   ├── app.py             # FastMCP instance the tools register on
 │   ├── state.py           # Server context: project folder and caches
@@ -364,6 +393,8 @@ tableau-local-mcp/
 │   ├── hyper_engine.py    # Hyper process and .hyper extract paths
 │   ├── xml_helpers.py     # Shared XML lookups
 │   ├── models_common.py   # Input models and path types shared by several tools
+│   ├── fingerprints.py    # Finds and removes Tableau's fingerprint in a workbook tree
+│   ├── fingerprint_command.py  # The fingerprint check / strip command
 │   ├── checks/            # Workbook checker: the check tool, the check command, the tests
 │   └── tools/             # 83 tools (+ tableau_query_hyper with --allow-sql-queries), one module per topic
 ├── tests/              # pytest suite
