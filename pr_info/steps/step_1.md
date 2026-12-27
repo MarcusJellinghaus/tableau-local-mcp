@@ -71,8 +71,10 @@ def _child_boxes(box: tuple[int, int, int, int], direction: str,
 - Hidden children: `fixed=None`, extent 0, never free, never kept.
 - `_plan` raises `ToolFailure` when the sizes overflow and `exact` is true; the message names
   the sum and the container's pixels.
-- `_reference_size`: per dimension: `min == max` → that value; else the minimum, else the
-  maximum, else `_FALLBACK`. `exact` only when both dimensions are fixed. `note` e.g.
+- `_reference_size`: per dimension: fixed (the same check as `_fixed_dimension` in
+  `dashboard_xml.py`: `sizing-mode` not `automatic`/`range`, `min == max`, digits) → that
+  value; else the minimum, else the maximum, else `_FALLBACK`. `exact` only when both
+  dimensions are fixed; a `range` or `automatic` size is never exact, even with `min == max`. `note` e.g.
   `"Pixels computed for 1200×900, the dashboard's minimum size."` (wording per source).
 - `_child_boxes`: shares of the whole dashboard. Along the direction, child `i` starts at
   `start + floor(box_len * sum(extents[:i]) / length)`; its length runs to the next start, the
@@ -126,7 +128,8 @@ _child_boxes never places a child past the container's edge; fixed sizes stay as
   `fit`
 - `_parse_size`: `'200px'`, `' 20.5% '` accepted; `200`, `'0px'`, `'1.5px'`, `'20'`, `True` refused
 - `_reference_size`: fixed, automatic, range with minimum, range with only maximum, half a
-  minimum (fallback per dimension)
+  minimum (fallback per dimension), `sizing-mode='range'` with equal bounds → those values,
+  `exact` false
 - `_child_boxes`: two halves `50000/50000`, three children sum to the container's length
 
 Slow or integration tests: none.

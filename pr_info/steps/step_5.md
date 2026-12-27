@@ -71,9 +71,12 @@ for run in reversed(_free_runs(direction, specs)): kids[run] = [_Inner(direction
 plan = _plan(direction, specs, length[along], ref.exact)          # may raise on a fixed dashboard
 boxes = _child_boxes(box, direction, plan.extents, length[along])
 along[i] = plan.extents[i] + _CONTENT_PX * (number of content children) if i == plan.kept_free
+           else plan.fixed[i] if plan.fixed[i] is not None   # its computed pixels, not the
+                                                             # normalised extent (decision 2)
            else plan.extents[i]     # the kept child's full length: content counts as 0 (decision 2)
 build each kid in its box with lengths (along[i] along, length[other] across)
-# plan.extents (with _CONTENT_PX taken off) only feed _child_boxes, i.e. the w/h shares
+# plan.extents (with _CONTENT_PX taken off, possibly normalised) only feed _child_boxes,
+# i.e. the w/h shares
 _write_sizes(zone, plan, kid zones); if plan.fit: built.fits[s] |= {dim} for s in _sheets_in(kept zone)
 built.notes += plan.notes
 ```
@@ -96,6 +99,8 @@ built.notes += plan.notes
   (`distribute-evenly`, reply names it), filter `fixed-size='200'`, both charts `fit-width`
 - headline + `vert[chart '50%', chart]` on a fixed 1200×900 dashboard: the `50%` chart gets
   `fixed-size='450'` (the headline counts as 0, not `_CONTENT_PX`)
+- headline + `vert '450px'[chart '50%', chart]` + `'450px'` on a fixed 900px dashboard: the
+  `50%` chart gets `fixed-size='225'` (built against the fixed 450 px, not the normalised extent)
 - `[chart, filter '200px', text]` in `horz`: text fixed, chart free
 - `[chart '900px', vert of filters]`: all fixed, note
 - 800px + 600px + chart: refused on a fixed dashboard, noted on an automatic one

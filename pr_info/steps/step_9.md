@@ -32,8 +32,10 @@ def _remove_zones(zones: Iterable[etree._Element]) -> None
   true/1), not content (`_is_content` with its `_zone_kind`).
 - `_remove_zones` decides `_is_free` for each zone before removing it, removes all zones, then
   repairs each container that lost a free child once.
-- `_repair_container` acts only when the container is in flow, not even and has no free child
-  left. It clears `is-fixed`/`fixed-size` on the last visible child that contains a sheet and
+- `_repair_container` acts only when the container itself is a `horz`/`vert` flow container
+  (`_zone_kind(container)` in `horz`/`vert`) with no `<zones>` ancestor whose `is-pixels` is
+  true/1, is not even and has no free child left. This is not `_in_flow(container)`, which
+  tests the container's parent. It clears `is-fixed`/`fixed-size` on the last visible child that contains a sheet and
   gives its sheets the fit of the container's direction (`_apply_fits`, the dashboard's name and
   root from the container's ancestors), also when the child has no siblings left. No such child
   → nothing changes. Device layouts go the same way.

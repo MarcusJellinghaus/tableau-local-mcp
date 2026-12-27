@@ -11,6 +11,7 @@ Read `pr_info/steps/summary.md` and issue #177 ("Decisions" 6), then implement t
 - `src/tableau_local_mcp/tools/dashboards.py`: `tableau_modify_dashboard` (`new_width` /
   `new_height`)
 - `src/tableau_local_mcp/tools/dashboard_layout.py`: `tableau_set_dashboard_size`
+- `docs/architecture/architecture.md`: import rule `dashboard_sizing` → `xml_order`, `replies`
 - Tests: new cases in `tests/tools/test_dashboard_container_sizes.py`
 
 ## WHAT
@@ -33,7 +34,11 @@ n = number of zones in db.iter("zone") with is-fixed in ("true", "1") and a fixe
 return "" if n == 0 else f"{_count(n, 'zone')} keep their fixed size in pixels."
 ```
 
-(`_count` comes from `replies.py`, which sits in a lower layer.)
+(`_count` comes from `replies.py`, which sits in a lower layer, so `.importlinter` already
+allows it.) This step also updates the documented import rule: the `dashboard_sizing.py`
+bullet in `summary.md` ("imports only `xml_order`") and the rule in
+`docs/architecture/architecture.md` from step 1 become `dashboard_sizing` → `xml_order`,
+`replies`.
 
 ## DATA
 

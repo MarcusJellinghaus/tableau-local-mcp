@@ -36,7 +36,8 @@ implement it with the simplifications agreed in the plan review:
 
 1. **New core module `dashboard_sizing.py`** (layer `field_refs | dashboard_sizing`, i.e. below
    `dashboard_xml` and above `xml_order`, as the issue's constraints require). It imports only
-   `xml_order` (`_zone_kind`) and `lxml`/`mcp_coder_utils`. It holds:
+   `xml_order` (`_zone_kind`), `replies` (`_count`, from step 8) and `lxml`/`mcp_coder_utils`.
+   It holds:
    - `Size`, `Child`, `Plan` dataclasses and `_parse_size`;
    - the pure planner: `_free_runs` (adjacent free children that go into an inner even
      container) and `_plan` (decisions 1–4);
