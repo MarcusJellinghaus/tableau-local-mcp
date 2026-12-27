@@ -22,7 +22,7 @@ A pair is a Case: setup holds the earlier calls, the case's call is the last one
 it is in says whether the last call succeeds or is refused.
 """
 
-SUCCEEDS: list[Case] = [...]  # 6 pairs
+SUCCEEDS: list[Case] = [...]  # 5 pairs
 REFUSED: list[Case] = [...]   # 5 pairs, the last call raises ToolFailure
 
 @pytest.mark.parametrize(
@@ -49,16 +49,18 @@ SUCCEEDS:
    `tableau_add_dashboard_filter` (Dash, Sheet 1, Region); last `tableau_remove_worksheet_filter`
    (Sheet 1, Region). `xpath="/workbook[not(//zone[@type-v2='filter'])]"`: the checker can't see
    a filter zone without its filter.
-2. `add_action-remove_action`: setup `_SHEET_2_ON_DASH`, `_FILTER_ACTION`; last
-   `tableau_remove_action` `{"action_name": "A"}`.
-3. `rename_worksheet-remove_worksheet`: setup `tableau_rename_worksheet` Sheet 1 -> "Main"; last
+2. `rename_worksheet-remove_worksheet`: setup `tableau_rename_worksheet` Sheet 1 -> "Main"; last
    `tableau_remove_worksheet` "Main" (it is on Dash).
-4. `rename_worksheet-remove_worksheet-action`: as 3, setup starts with `_SHEET_2_ON_DASH`,
+3. `rename_worksheet-remove_worksheet-action`: as 2, setup starts with `_SHEET_2_ON_DASH`,
    `_FILTER_ACTION` (source Sheet 1).
-5. `rename_dashboard-remove_dashboard`: setup `tableau_rename_dashboard` Dash -> "Board"; last
+4. `rename_dashboard-remove_dashboard`: setup `tableau_rename_dashboard` Dash -> "Board"; last
    `tableau_remove_dashboard` "Board".
-6. `rename_dashboard-remove_dashboard-action`: as 5, setup starts with `_SHEET_2_ON_DASH`,
+5. `rename_dashboard-remove_dashboard-action`: as 4, setup starts with `_SHEET_2_ON_DASH`,
    `_FILTER_ACTION`.
+
+No plain "add, then remove" pair: the existing `CASES` (`remove_action-*`,
+`remove_worksheet_filter-*`, `remove_sort-*`) already run an add in their setup and the remove as
+their call, and step 1 makes the checker judge them.
 
 REFUSED:
 1. `create_worksheet-create_dashboard_same_name`: setup `tableau_create_worksheet`
@@ -113,7 +115,7 @@ with a reason are in `tests/schema_cases/test_pair_cases.py`, not in `CASES`.
 
 ## TESTS
 
-- New: `tests/schema_cases/test_pair_cases.py` (11 parametrised runs).
+- New: `tests/schema_cases/test_pair_cases.py` (10 parametrised runs).
 - Slow or integration tests: none.
 - Precondition: every pair passes (measured on `main` 2f262b3). If a setup call fails or a last
   call does not end as its list states, fix the pair's arguments; if the workbook has a finding

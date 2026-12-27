@@ -48,12 +48,11 @@ All changes are in the tests and one sentence of the architecture doc. No produc
    and no before/after comparison is needed. The checker validates the schema with the same
    XSD, so pairs don't call `schema_errors`.
 
-## Pairs (11)
+## Pairs (10)
 
 | Id | Calls | Last call |
 |---|---|---|
 | `filter-card-remove_filter` | worksheet filter -> dashboard filter -> remove the worksheet filter; xpath: no filter zone left | succeeds |
-| `add_action-remove_action` | Sheet 2 on Dash, add action -> remove it | succeeds |
 | `rename_worksheet-remove_worksheet` | rename Sheet 1 -> remove it | succeeds |
 | `rename_worksheet-remove_worksheet-action` | same, with a filter action on Dash | succeeds |
 | `rename_dashboard-remove_dashboard` | rename Dash -> remove it | succeeds |
@@ -64,7 +63,11 @@ All changes are in the tests and one sentence of the architecture doc. No produc
 | `parameter-in_formula-remove` | parameter -> calculated field using it -> remove the parameter | refused |
 | `set-in_formula-remove` | set -> calculated field using it -> remove the set | refused |
 
-6 pairs in `SUCCEEDS`, 5 in `REFUSED`.
+5 pairs in `SUCCEEDS`, 5 in `REFUSED`.
+
+No plain "add, then remove" pair: the existing `CASES` (`remove_action-*`,
+`remove_worksheet_filter-*`, `remove_sort-*`) already run that sequence, and step 1 makes the
+checker judge them.
 
 A set is "used" only through a formula: `tableau_add_encoding` and `tableau_modify_worksheet`
 refuse a set.

@@ -19,7 +19,8 @@ from tableau_local_mcp.checks.report import compare
 from tableau_local_mcp.checks.run import check_root
 
 # Case id -> the open issue whose bug makes the checker find something after the call.
-# The mark applies to this test only; a fix of the bug has to remove its entry.
+# The mark applies to this test only. A strict xfail covers the whole test, so it also hides a
+# schema or xpath failure of that case: remove the entry as soon as the checker bug is fixed.
 CHECKER_BUGS: dict[str, int] = {}
 
 
@@ -49,16 +50,17 @@ before = etree.tostring(tree_before); found_before = check_root(tree_before.getr
 reply = run_call(...); tree = cached tree
 assert XML changed; assert schema_errors(path) == []; xpath check (unchanged)
 new, _ = compare(found_before, check_root(tree.getroot()))
-assert [f.text for f in new] == [], reply
+assert [f.text for f in new] == [], f"checker found new findings; reply: {reply}"
 ```
 
-Run the checker assertion last, so a schema failure still shows first.
+Run the checker assertion last, so a schema failure still shows first. Its own message
+(`checker found new findings`) tells a checker failure apart from the schema and xpath ones.
 
 ## DATA
 
 - `check_root` -> `list[Finding]`; `compare(before, after)` -> `(new, old)`, both `list[Finding]`.
-- The assertion message lists `Finding.text` ("owner: message") of every new finding, all
-  severities.
+- The assertion compares the `Finding.text` ("owner: message") of every new finding, all
+  severities, so pytest shows them in the diff; the message names the checker and the reply.
 
 ## Docs
 
