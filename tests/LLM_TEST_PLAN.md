@@ -376,11 +376,7 @@ Shows what no file check can: that Tableau opens the workbook and draws what was
 
 ## Steps
 
-1. **Create the workbooks** with part 1, on any system. On a Mac: `.venv/bin/python tests/llm_test_run.py CALC-03 WS-01 …`. If that wasn't the Mac, copy the run folder there.
-2. **Ask once.** Claude says that it will open Tableau and that the person can keep working but must leave the Tableau window alone. Then it asks for access.
-3. **Look, one case at a time.** Claude opens `<case id>/files/demo.twbx` from the run folder with `.venv/bin/python tools/tableau_app.py open <file>`, compares it with the list below, and quits Tableau before the next case. If the person has Tableau open, Claude asks them to close it first.
-4. **Tidy up.** Never save or publish from Tableau, never close the person's own workbooks. At the end `tools/tableau_app.py status` says "not running".
-5. **Report** one line per case: OK, or what is wrong. A bug becomes an issue. Its fix goes through the normal workflow and gets a pytest test that checks the file.
+Run `/tableau_ui_test <issue number>` for one check or `/tableau_ui_test <run name> <case IDs>` for a test run. The skill `.claude/skills/tableau_ui_test/SKILL.md` covers how to get started, how to drive Tableau, the tracker, the issues and the second round. The fix of a bug goes through the normal workflow and gets a pytest test that checks the file.
 
 ## What must be visible
 
@@ -401,14 +397,3 @@ Later, when `tests/llm_test_setups.py` has their setups:
 - `LOOK-01`: bars coloured by product, amounts shown on them
 - `LOOK-04`: average line with its label, axis from 0 to 20,000 with its title
 - `DASH-07`: headline, narrow filter column, chart; the filter changes the chart
-
-## Tableau Public under computer use
-
-- Switch computer use on with `/mcp` before the session needs it. Only one Claude session on the Mac can use it at a time.
-- Tableau starts a new copy per file, and computer use reaches only the first one. So quit through the menu **Tableau Public > Quit** before opening the next file; `tools/tableau_app.py open` refuses otherwise.
-- Keep a part of the Tableau window visible, and no terminal in full-screen mode: a fully covered window or one on another desktop isn't redrawn, and the screenshot shows the old sheet.
-- Keep the screen from locking: on a locked screen nothing can be clicked or closed. Before a long run, the person starts `caffeinate -d -t 10800` in a separate terminal (3 hours, Ctrl+C stops it) and plugs in the charger.
-- If a file doesn't open, take a screenshot of the window "Unable to complete action": it has the details. Tableau's log hides them.
-- Switch sheets through the **Window** menu. Background clicks on sheet tabs and filter boxes have no effect, although they are reported as done.
-- Wait about 3 seconds before a screenshot: Tableau animates changes, and labels appear last.
-- Clicking a filter box needs full-screen control for a few seconds. Only DASH-07 needs it.
