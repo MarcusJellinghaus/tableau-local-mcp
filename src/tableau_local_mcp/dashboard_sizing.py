@@ -413,7 +413,8 @@ def _set_child_size(
     fixed siblings of other containers keep their pixels. The last free sibling
     holding a sheet fills the rest, the other free ones are fixed at their share.
     No container is created. Sizes overflowing a fixed-size dashboard fail with
-    the ``ToolFailure`` of ``_plan`` before anything is written.
+    the ``ToolFailure`` of ``_plan`` before anything is written. A hidden zone
+    takes no room: it gets its fixed size and share, its siblings stay as they are.
 
     Returns:
         The notes for the reply: the planner's, the reference size's and the fit's.
@@ -424,6 +425,11 @@ def _set_child_size(
         return []
     ref = _reference_size(db.find("size"))
     dim = ref.width if direction == "horz" else ref.height
+    if _is_hidden(zone):
+        zone.set("is-fixed", "true")
+        zone.set("fixed-size", str(max(1, round(share * dim / _WHOLE))))
+        zone.set("w" if direction == "horz" else "h", str(share))
+        return [ref.note] if ref.note else []
     box = _digits(container) or (0, 0, _WHOLE, _WHOLE)
     length = max(1.0, (box[2] if direction == "horz" else box[3]) * dim / _WHOLE)
     children = container.findall("zone")

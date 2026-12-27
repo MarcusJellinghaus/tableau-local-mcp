@@ -290,6 +290,24 @@ def test_fixed_siblings_keep_their_pixels(
     _clean(workbook, schema_errors)
 
 
+def test_hidden_zone_gets_its_size_and_leaves_its_siblings(
+    workbook: Path, run_tool: RunTool
+) -> None:
+    _add_sheet(workbook, run_tool, "Sheet 3")
+    sheets = ["Sheet 1", "Sheet 2", "Sheet 3"]
+    _create(workbook, run_tool, "horizontal", sheets, False)
+    _, _, one, two, three = _zones(workbook)
+    two.set("hidden", "true")
+    before = [(_sizing(z), _box(z)) for z in (one, three)]
+    reply = _set_layout(workbook, run_tool, "Sheet 2", w=20000)
+    _, row, one, two, three = _zones(workbook)
+    assert _sizing(row) == _EVEN
+    assert _sizing(two) == (None, "true", "240")
+    assert two.get("w") == "20000"
+    assert [(_sizing(z), _box(z)) for z in (one, three)] == before
+    assert reply == "Changed zone 5 on 'C'."
+
+
 def test_only_free_child_is_fixed_and_the_rest_stays_empty(
     workbook: Path, run_tool: RunTool, schema_errors: SchemaErrors
 ) -> None:
