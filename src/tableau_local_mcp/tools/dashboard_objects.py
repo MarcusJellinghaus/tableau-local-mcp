@@ -35,7 +35,7 @@ class AddDashboardObjectInput(BaseModel):
     )
     text_content: str | None = Field(
         default=None,
-        description="For 'text'/'title': the text content (supports <b>, <i> tags)",
+        description="For 'text'/'title': the text (<b>, <i> allowed)",
     )
     url: str | None = Field(default=None, description="For 'web'/'image': the URL")
     x: int = Field(default=0, description="X position, 0-100000")
@@ -49,7 +49,7 @@ class AddDashboardObjectInput(BaseModel):
         default=None, description="Background color (hex)"
     )
     font_size: str | None = Field(
-        default=None, description="Font size in points, a whole number such as '12'"
+        default=None, description="Font size in whole points, e.g. '12'"
     )
     font_color: str | None = Field(default=None, description="Font color as #RRGGBB")
 
@@ -190,7 +190,7 @@ class AddDashboardFilterInput(BaseModel):
     h: int = Field(default=50000, description="Height, 1-100000")
     parent_zone_id: str | None = Field(
         default=None,
-        description="Id of a horz/vert container: the zone goes last, sized along it by w/h",
+        description="Id of a horz/vert container: added last, sized by w/h along it",
     )
 
 
@@ -275,7 +275,7 @@ class AddDashboardContainerInput(BaseModel):
     h: int = Field(default=80000, description="Height, 1-100000")
     parent_zone_id: str | None = Field(
         default=None,
-        description="Id of a horz/vert container: the zone goes last, sized along it by w/h",
+        description="Id of a horz/vert container: added last, sized by w/h along it",
     )
 
 
