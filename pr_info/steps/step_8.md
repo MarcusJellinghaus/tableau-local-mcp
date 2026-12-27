@@ -59,6 +59,8 @@ root, entries, file_found = read_package(Path(key)) if exists(key) else (None, N
 disk = promote(file_found) + (check_root(root, entries) if root is not None else [])
 if not edited: return report(disk)
 memory = [f for f in file_found if f.kind == "package"] + check_root(tree.getroot(), entries)
+    # file_found's `package` findings include the "must hold one .twb" finding (step 1),
+    # so it is in disk and memory alike and `compare` counts it as old, never as fixed
 if _file_stamp(key) != context.disk_state[key][0]: return report(memory, note=NO_COMPARISON)
 new, old = compare(disk, memory); return report(old, new)
 ```
@@ -72,7 +74,9 @@ Reply text from `report` (step 7).
 ## TESTS
 
 `tests/tools/test_workbook_check_tool.py`:
-- the sample and a prepared dashboard (`damage_rich`-style XML, or a dashboard made with
+- damaged and prepared workbooks come from the `damage`/`damage_rich` fixtures in
+  `tests/conftest.py` and the snippets of `tests/check_samples.py` (step 1);
+- the sample and a prepared dashboard (`damage_rich()`, or a dashboard made with
   `tableau_create_dashboard`) → `No problems found`;
 - a problem only in memory (an edit that breaks a formula reference) → under
   `From the unsaved edits:`; only on disk and fixed by the edit → not listed; in both →
@@ -82,7 +86,9 @@ Reply text from `report` (step 7).
 - broken zip, broken XML, a file only the server refuses → a reported problem, not an
   error;
 - missing file, `.xlsx`, a path outside the project folder → `ToolFailure`;
-- a `.twbx` with two `.twb` entries → the package problem is reported;
+- a `.twbx` with two `.twb` entries → the package problem is reported, without edits
+  under `Problems:` and, after an edit to the first `.twb`, under
+  `Already in the file on disk:` (not dropped as fixed);
 - the cached tree is unchanged by the call.
 - Updated: tool counts, snapshots; `tests/test_tool_labels.py` and
   `tests/test_instructions.py` need no change and must pass.

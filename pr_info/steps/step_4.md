@@ -60,8 +60,8 @@ for action in root.findall("actions/*") (and datasource actions):
 
 ## TESTS
 
-`tests/checks/test_check_references.py`, with `damage`/`damage_rich` from
-`tests/checks/conftest.py`:
+`tests/checks/test_check_references.py`, with the `damage`/`damage_rich` fixtures from
+`tests/conftest.py` and the snippets of `tests/check_samples.py`:
 - one damaged workbook per row of the table above (unknown field on pages, datasource
   filter `[Gone]`, unknown filter level, unknown set level, unknown field in a filter
   action's `tsl:` link, in a URL action placeholder, in a highlight action param,

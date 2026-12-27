@@ -76,7 +76,7 @@ Created:
 | `src/tableau_local_mcp/checks/report.py` | `HINTS`, `compare`, `group_lines`, `report` |
 | `src/tableau_local_mcp/checks/command.py` | `run(argv) -> int` for `check` |
 | `src/tableau_local_mcp/tools/workbook_check.py` | `tableau_check_workbook` |
-| `tests/checks/conftest.py` | `SAMPLE`, `damage`, `damage_rich` fixtures and XML snippets |
+| `tests/check_samples.py` | `SAMPLE`, `DS`, `TABLE` and the XML snippets, imported directly |
 | `tests/checks/test_checks.py` | the moved `tests/test_workbook_check.py` |
 | `tests/checks/test_check_fcp.py`, `test_check_severity.py`, `test_check_references.py`, `test_check_data_files.py`, `test_check_server_parser.py`, `test_check_report.py`, `test_check_hints.py`, `test_check_command.py` | new tests |
 | `tests/tools/test_workbook_check_tool.py` | tests of the MCP tool |
@@ -93,6 +93,7 @@ Modified:
   `tests/tools/test_calc_field_modify.py`, `tests/tools/test_calc_field_modify_copies.py`,
   `tests/tools/test_sorts.py`, `tests/tools/test_table_calc_formulas.py`,
   `tests/tools/test_workbook.py` (imports)
+- `tests/conftest.py` (the `damage`/`damage_rich` fixtures, built on `tests/check_samples.py`)
 - `tests/test_server.py`, `tests/test_mcp_client.py` (tool count),
   `tests/tool_snapshot.json`, `tests/description_snapshot.json`
 - `README.md`, `docs/architecture/architecture.md`,

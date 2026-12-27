@@ -60,7 +60,18 @@ return "problem" if release in _PACKAGED_RELEASES else "warning"
   `[n]`; the same damage after a second worksheet is inserted before it gives the same
   `key`.
 
-Change the schema cases in `tests/checks/test_checks.py` only as far as the sample's own
-`source-build` requires (read it first; assert on `kind == "schema"`).
+The fixtures' `source-build` values (read from the files):
+- `tests/sample_workbooks/basic/demo.twbx`: `2026.3.3 (20263.26.1214.1327)` → release
+  2026.3, packaged: its schema findings stay **problems**. So the schema cases in
+  `tests/checks/test_checks.py`, the `damage`/`damage_rich` fixtures and the tool tests
+  of step 1 (`check_file(path) == []`) are unchanged by this step.
+- `0.0.0 (0000.0.0.0)`: `SCHEMA_TWB` (`tests/conftest.py`), `BASE_TWB`
+  (`tests/schema_cases/schema_case.py`), `tests/compact_workbook.py`,
+  `tests/sheet_name_clash.py`, `tests/two_datasources.py` → release 0.0, outside the
+  packaged ones: their schema findings become **warnings**. None of them is run through
+  the checker today; a test that does so later asserts `check_file(path) == []`
+  (warnings included), so schema damage still fails it.
+- `test_other_xml_is_a_problem_not_an_exception` in `tests/checks/test_checks.py`
+  (`<html>`, no `source-build`) keeps a schema **problem**.
 
 Slow or integration tests: none.

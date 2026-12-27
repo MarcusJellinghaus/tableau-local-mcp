@@ -76,7 +76,8 @@ return new, old
 - `note` appears as the last line.
 
 `tests/checks/test_check_hints.py`, one test per `HINTS` entry: build the damaged
-workbook (reuse the fixtures in `tests/checks/conftest.py`), confirm the finding of that
+workbook (reuse the `damage`/`damage_rich` fixtures in `tests/conftest.py` and the
+snippets of `tests/check_samples.py`), confirm the finding of that
 kind, run the hinted tool through the `run_tool` fixture on it, then `check_root` on the
 cached tree has no finding of that kind. One more test asserts that the kinds `zone` and
 `window` have no hint.

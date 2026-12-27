@@ -14,7 +14,8 @@ returns, not what it finds, with two exceptions listed under DATA.
 
 - New: `src/tableau_local_mcp/checks/__init__.py` (docstring only), `findings.py`,
   `read.py`, `structure.py`, `references.py`, `package.py`, `run.py`.
-- New: `tests/checks/conftest.py`, `tests/checks/test_checks.py`.
+- New: `tests/check_samples.py`, `tests/checks/test_checks.py`; the `damage`/`damage_rich`
+  fixtures go into `tests/conftest.py`.
 - Delete: `tests/workbook_check.py`, `tests/test_workbook_check.py`.
 - Change imports in: `tests/llm_test_run.py`, `tests/llm_test_setups.py`,
   `tests/test_field_uses_scan.py`, `tests/test_llm_test_run.py`,
@@ -82,11 +83,17 @@ original comparison, decision 16: `[]` unless both are `.twbx`).
   `can't read the file: <reason>`. The reason is `XMLSyntaxError.msg` or `str(error)`,
   never a path.
 - `check_root` returns all findings in order, duplicates kept (no `dict.fromkeys`).
-- `tests/llm_test_run.check_files` becomes
-  `[f.text for f in problems(check_file(path))] + (package_changes(path, old) if old.exists() else [])`.
-- Tests that did `check_workbook(path, SAMPLE) == []` assert
-  `problems(check_file(path)) == []` and `package_changes(path, SAMPLE) == []`.
-  `test_llm_test_run.test_prepared_workbook_is_valid` counts problems only.
+- `tests/llm_test_run.check_files` lists every finding, warnings included:
+  `[f"{f.severity}: {f.text}" for f in check_file(path)] + (package_changes(path, old) if old.exists() else [])`.
+- The tool tests that did `check_workbook(path, SAMPLE) == []` (`test_sorts`,
+  `test_workbook`, `test_calc_field_formulas`, `test_calc_field_modify`,
+  `test_calc_field_modify_copies`, `test_table_calc_formulas`) assert
+  `check_file(path) == []` (no finding at all, warnings included) and
+  `package_changes(path, SAMPLE) == []`. The sample gives no finding, so a schema
+  finding that a later step turns into a warning still fails them.
+- `test_llm_test_run.test_prepared_workbook_is_valid` asserts `check_file(path) == []`
+  for every case except HYP-08, whose live `demo.csv` is not packed once the extract is
+  taken out (a warning from step 5): HYP-08 alone asserts `problems(check_file(path)) == []`.
 
 ## ALGORITHM
 
@@ -95,7 +102,10 @@ check_file(path):
     root, entries, found = read_package(path)
     return found if root is None else found + check_root(root)
 read_package(path):
-    if .twbx: open zip → archive_findings; one .twb else unreadable finding
+    if .twbx: open zip → archive_findings
+        no .twb → package finding "the package must hold one .twb, found []", root None
+        two or more → package finding naming them, then parse the first .twb entry
+                      (namelist order, as the server's _twb_entry_name), so its tree is checked
     parse bytes → root; damage error → (None, entries, found + [unreadable])
 check_root(root): fields = fields_by_datasource(root); concat all *_findings
 ```
@@ -108,9 +118,18 @@ check_root(root): fields = fields_by_datasource(root); concat all *_findings
 
 ## TESTS
 
-- `tests/checks/conftest.py`: `SAMPLE`, `DS`, `TABLE`, the XML snippets and the
-  `damage`/`damage_rich` fixtures from the old test module.
+- `tests/check_samples.py` (new helper module, imported directly with
+  `from check_samples import …`, like `llm_test_setups`): `SAMPLE`, `DS`, `TABLE`, the
+  XML snippets (`ROWS`, `PARAMETERS`, `FILTER`, `ACTIONS`, `DASHBOARD`,
+  `DASHBOARD_WINDOW`, …), `Damage` and the `_replace`/`_write` helpers from the old test
+  module. Not in a `conftest.py`: `tests/` has no `__init__.py`, so
+  `from conftest import …` resolves to `tests/conftest.py`.
+- `tests/conftest.py`: the `damage`/`damage_rich` fixtures, built on `check_samples`, so
+  `tests/checks/` and `tests/tools/` both see them.
 - `tests/checks/test_checks.py`: the old tests adapted to findings (assert on `kind` and
-  `message`), plus: a missing file raises `OSError`; equal findings are kept twice.
+  `message`), plus: a missing file raises `OSError`; equal findings are kept twice;
+  a `.twbx` with a second `.twb` gives one `package` finding and nothing else (the
+  first `.twb`, the clean sample, is still checked); a `.twbx` without a `.twb` gives
+  one `package` finding.
 - Changed test modules listed under WHERE.
 - Slow or integration tests: none.
