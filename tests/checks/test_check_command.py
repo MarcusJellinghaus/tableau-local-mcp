@@ -62,7 +62,9 @@ def test_warnings_only_exit_0(
 def test_file_only_the_server_refuses_exits_0(
     damage: Damage, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    path = str(damage(("caption='demo'", f"caption='{BIG}'")))
+    # A CDATA section over the limit: every libxml2 version refuses it
+    thumbnail = "<thumbnail height='248' name='Sheet 1' width='288'>"
+    path = str(damage((thumbnail, f"{thumbnail}<![CDATA[{BIG}]]>")))
     assert run([path]) == 0
     (out,) = capsys.readouterr().out.splitlines()
     assert out.startswith(f"{path}: warning: workbook: the server can't read this file")
