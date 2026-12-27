@@ -144,7 +144,7 @@ This MCP Server provides an extensive set of 82 tools, plus `tableau_query_hyper
 
 ### Hyper Data Query Tools
 - `tableau_list_hyper_tables`: One line per table of a .hyper extract, as `"Extract"."Extract": 5 columns, 1,000 rows`; a .twbx with several extracts gets one heading per extract.
-- `tableau_describe_hyper_table`: One line per column of a table, as `Amount: DOUBLE, nullable`, then the first 3 rows with cells separated by ` | `; cells longer than 40 characters are cut and marked with `…`.
+- `tableau_describe_hyper_table`: One line per column of a table, as `Amount: DOUBLE, nullable`, then the first 3 rows with cells separated by ` | `; cells longer than 40 characters are cut and marked with `…`. With `field`, the values of one field instead: 20 at a time, most rows first (`page` for more, `search` for values containing a text), or the smallest and largest value of a date or number field; stored values from the whole extract, filters not applied.
 - `tableau_query_hyper`: Run a SQL query against a Tableau Hyper extract file. The reply is a header line and one line per row, cells separated by ` | `, numbers unrounded; cells longer than 50 characters are cut and marked with `…`. Registered only with `--allow-sql-queries`.
 
 </details>
