@@ -43,7 +43,7 @@ In this order. Stop at the first point that fails and tell the user what to do.
 
 ```
 # <run name>
-Epic: #N | Issues: 4 of 30 | Code: <sha> | Tableau: <version>
+Epic: #N | New issues since the last stock-taking: 4 of 10 | Code: <sha> | Tableau: <version>
 Next: <the one next step>
 
 | Case | Must be visible | Workbook | Round 1 | Issue | Round 2 |
@@ -60,11 +60,11 @@ States: `todo`, `ok`, `wrong: <what is seen>`, `not testable: <why>`. "The file 
 
 ## 4. Run
 
-1. **Create the workbooks:** `.venv/bin/python tests/llm_test_run.py <case IDs>`, at most 20 cases per batch, so that a stop at 30 issues wastes little.
+1. **Create the workbooks:** `.venv/bin/python tests/llm_test_run.py <case IDs>`, at most 20 cases per batch. Don't read the run's `summary.md` in full, it is long: the runner's own output has one line per case. Search it for `Trouble` or read the part of a single case.
 2. **Look at one case at a time:**
    1. `.venv/bin/python tools/tableau_app.py open <file>`
-   2. Loading takes up to 30 seconds: wait until no "Opening workbook" window is listed, then 3 more seconds for the labels. Take a screenshot and compare it with "must be visible".
-   3. Quit through the menu **Tableau Public > Quit**. In the save dialog choose "Don't Save".
+   2. Loading takes 20 to 25 seconds. Judge by the drawn sheet: the entry "Opening workbook" can stay in the window list after loading. Take a screenshot and compare it with "must be visible".
+   3. Quit through the menu **Tableau Public > Quit**. In the save dialog choose "Don't Save". Wait 7 seconds before the next file: Tableau takes a while to end.
    4. Update the tracker and write one line in the chat.
    **Use a subagent for this step** in a test run; screenshots then don't fill the main session. A single check can be done directly.
    - One `general-purpose` agent at a time, never two: they would share one Tableau. About 8 cases per agent. The main session leaves Tableau alone meanwhile.
@@ -83,13 +83,18 @@ States: `todo`, `ok`, `wrong: <what is seen>`, `not testable: <why>`. "The file 
 - Say what was seen in Tableau and what was only read in the file.
 - **Test run:** at the first finding create the epic "Issues found in UI test run <run name>" with the label `Epic`, assigned to `@me`, as `/epic_run` expects. Link every issue with `github_subissue_add`.
 - **Single check:** no epic. A new problem becomes one issue.
-- New issues get `status-01:created` and no assignee. Never approve them here.
-- **Stop at 30 issues** in the epic. Finish the open case, leave the rest at `todo`, report.
+- New issues get no assignee, and no status: GitHub sets `status-01:created` by itself. Never approve them here.
+- **Take stock** after 10 new issues or 20 cases looked at, whichever comes first (section 6).
 - Safety problems (data loss, access outside the project folder) stop the run at once.
 
-## 6. Hand over to `/epic_run`
+## 6. Take stock
 
-Report: cases ok, wrong and left, the epic, and the usage. Then ask the user to start `/epic_run <epic>`; Claude can't start it. Set the tracker's `Next:` line to "round 2 after /epic_run".
+1. Finish the open case and quit Tableau. Leave the rest at `todo`.
+2. Bring the tracker up to date, so that a new session can go on from it alone: results, issues, notes, and the `Next:` line.
+3. Report: cases ok, wrong and left, the epic, and the usage.
+4. Recommend one next step:
+   - **10 new issues** → fix first: the user starts `/epic_run <epic>` (Claude can't start it), then the second round. `Next:` is "round 2 after /epic_run".
+   - **Fewer** → go on with the `todo` rows: the user types `/compact` or `/clear`, then `/tableau_ui_test <run name>`.
 
 ## 7. Second round
 
@@ -110,7 +115,7 @@ No release or deployment is needed: the runner starts the server from `src/` of 
    A row whose issue is still open stays as it is.
 3. Create the workbooks **again**. The old files were written by the old code.
 4. `ok` → done. Still wrong → comment on the closed issue with what is seen and ask the user whether to reopen it.
-5. New findings go into the same epic, and the limit of 30 still counts.
+5. New findings go into the same epic, and section 6 still holds.
 6. The run is finished when no row is `todo` and no `wrong` row has an open issue.
 
 ## Driving Tableau
