@@ -1,8 +1,9 @@
-"""The check the remove tools run before they remove a field, parameter or set.
+"""Removing a calculated field, parameter or set: the check first, then the clean-up.
 
 A calculated field, parameter or set that a direct use with role ``use`` still names is not
 removed: the error says by kind and caption what has to be removed or changed first, marks
-every place no tool can change, and names the one tool or way that helps.
+every place no tool can change, and names the one tool or way that helps. Something unused
+is removed together with its copies and the entries that only describe or organise it.
 """
 
 from lxml import etree
@@ -14,11 +15,20 @@ from tableau_local_mcp.field_reading import (
     _ENCODINGS,
     _FIELD_PLACES,
     _all_fields,
+    _field_names,
+    _instance_columns,
+    _resolve_chain,
 )
-from tableau_local_mcp.field_uses import _find_uses, _Use
+from tableau_local_mcp.field_uses import (
+    _accepted_owners,
+    _field_of,
+    _find_uses,
+    _sheet_datasource,
+    _Use,
+)
 from tableau_local_mcp.formula_fields import _PARAMETERS, _is_calculated_field
 from tableau_local_mcp.set_xml import _set_form, _sets
-from tableau_local_mcp.xml_helpers import _ds_label
+from tableau_local_mcp.xml_helpers import _dependency_copies, _ds_label
 
 # The place of the values a story point stores; the tools leave them, so they never refuse
 _STORY_POINT_VALUE = "story point value"
@@ -255,3 +265,159 @@ def _refuse_if_used(
     if blocking:
         raise ToolFailure(_refusal(root, ds, elem, blocking))
     return uses
+
+
+# The entries that only describe or organise a field, found from the root: the path and
+# the attribute holding the reference ("" = element text)
+_CLEANUP: tuple[tuple[str, str], ...] = (
+    (".//folder-item", "name"),
+    (".//drill-path/field", ""),
+    (".//default-sorts/*", "column"),
+    (
+        ".//style-rule/format",
+        "field",
+    ),  # number format, width, height, display, format: …
+    (
+        ".//style-rule/encoding",
+        "field",
+    ),  # default colours, colours on a sheet, axis range
+    (".//windows//card", "param"),
+    (".//windows//highlight/color-one-way/field", ""),
+)
+
+# The subtrees holding what a story point saved; the clean-up leaves them
+_DELTAS = frozenset({"currentDeltas", "capturedDeltas"})
+
+# The kinds of the "organised in" uses the reply names, in this order
+_ORGANISERS = ("folder", "hierarchy")
+
+
+def _own_datasource(
+    root: etree._Element, elem: etree._Element
+) -> etree._Element | None:
+    """Return the datasource the bare chains of an element belong to.
+
+    Returns:
+        The nearest top-level datasource around the element, else the datasource of the
+        worksheet around it, else None.
+    """
+    datasources = root.find("datasources")
+    for ancestor in elem.iterancestors("datasource"):
+        if datasources is not None and ancestor.getparent() is datasources:
+            return ancestor
+    sheet = next(elem.iterancestors("worksheet"), None)
+    return _sheet_datasource(root, sheet) if sheet is not None else None
+
+
+def _kept(elem: etree._Element, target: etree._Element) -> bool:
+    """Tell whether the clean-up leaves an element alone.
+
+    Returns:
+        True inside a story point's values and inside the removed element itself.
+    """
+    return elem is target or any(
+        a is target or a.tag in _DELTAS for a in elem.iterancestors()
+    )
+
+
+def _set_beside_field(ds: etree._Element, elem: etree._Element) -> bool:
+    """Tell whether an element is a set that shares its stored name with a field.
+
+    Returns:
+        True for a ``<group>`` whose references must name the set itself.
+    """
+    accepted = _accepted_owners(ds, _field_of(ds, elem))
+    return elem.tag == "group" and accepted == {"set", "both"}
+
+
+def _remove_with_copies(
+    root: etree._Element, ds: etree._Element, elem: etree._Element
+) -> None:
+    """Remove the copies of a field and the entries that only describe or organise it.
+
+    A reference counts when it names the field's datasource and stored name with an owner
+    the field accepts. Folder items, hierarchy fields and default sorts store the bare
+    name, which a field and a set of the same name share; for such a set these entries
+    are the field's and stay. Story-point values stay, and so do an emptied
+    ``<datasource-dependencies>`` or ``<style-rule>``; an emptied ``<default-sorts>``
+    goes, as the schema wants at least one sort. ``elem`` itself is not removed.
+    """
+    field = _field_of(ds, elem)
+    ds_name = ds.get("name", "")
+    accepted = _accepted_owners(ds, field)
+    shared = _set_beside_field(ds, elem)
+    names = _field_names(root)
+    instances = _instance_columns(root)
+
+    def names_field(chain: str, own: etree._Element | None) -> bool:
+        found = _resolve_chain(root, chain.strip(), own, names, instances)
+        if found is None:
+            return False
+        found_ds, name, owner = found
+        if (found_ds, name) != (ds_name, field.name) or owner not in accepted:
+            return False
+        return not (shared and owner == "both")
+
+    deps = [
+        d
+        for d in root.iter("datasource-dependencies")
+        if d.get("datasource") == ds_name
+    ]
+    candidates = [i for d in deps for i in d.findall("column-instance")]
+    candidates += ds.findall("column-instance")
+    targets = [i for i in candidates if names_field(i.get("name", ""), ds)]
+    for path, attr in _CLEANUP:
+        for entry in root.iterfind(path):
+            value = entry.get(attr, "") if attr else entry.text or ""
+            if value and names_field(value, _own_datasource(root, entry)):
+                targets.append(entry)
+    if elem.tag != "group":
+        targets += _dependency_copies(root, ds_name, field.name)
+    emptied: list[etree._Element] = []
+    for target in dict.fromkeys(targets):
+        parent = target.getparent()
+        if parent is None or _kept(target, elem):
+            continue
+        parent.remove(target)
+        if parent.tag == "default-sorts" and len(parent) == 0:
+            emptied.append(parent)
+    for sorts in emptied:
+        holder = sorts.getparent()
+        if holder is not None:
+            holder.remove(sorts)
+
+
+def _organiser_note(uses: list[_Use]) -> str:
+    """Return the line that names the folders and hierarchies a field was removed from.
+
+    Returns:
+        ``Also removed from folder 'Money' and hierarchy 'Geo'.``: folders first, then
+        hierarchies, each in use order and once; "" when there are none.
+    """
+    items = [
+        f"{kind} '{use.name}'"
+        for kind in _ORGANISERS
+        for use in uses
+        if use.role == "organised in" and use.kind == kind
+    ]
+    items = list(dict.fromkeys(items))
+    return f"Also removed from {_join(items)}." if items else ""
+
+
+def _remove_unused(
+    root: etree._Element, ds: etree._Element, elem: etree._Element
+) -> str:
+    """Remove a field, parameter or set nothing uses, with its copies and entries.
+
+    The check runs first: the ToolFailure of ``_refuse_if_used`` leaves the workbook
+    unchanged.
+
+    Returns:
+        The folder and hierarchy line of ``_organiser_note``, or "". A set that shares
+        its name with a field leaves the field's folders and hierarchies, so it gets "".
+    """
+    uses = _refuse_if_used(root, ds, elem)
+    shared = _set_beside_field(ds, elem)
+    _remove_with_copies(root, ds, elem)
+    ds.remove(elem)
+    return "" if shared else _organiser_note(uses)

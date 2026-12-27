@@ -294,6 +294,117 @@ TARGETS = (
 with_targets = replace_once(DATASOURCES_END, TARGETS + DATASOURCES_END)
 
 
+NET_KEY = f"[{SALES}].[none:Net:nk]"
+SUM_AMOUNT = f"[{SALES}].[sum:Amount:qk]"
+
+# Net's copy and instance in the Sales dependencies of Sheet 1, and its instance in Sales
+net_off_its_sheet = edits(
+    with_net, in_sales(NET_INSTANCE), in_sheet_1_deps(NET + NET_INSTANCE)
+)
+
+WINDOW_2 = "<window class='worksheet' hidden='true' name='Sheet 2'>"
+MARKS_CARD = "<card type='marks' />"
+WINDOW_1_CARDS_END = "      </cards>"
+
+
+def in_window_1(old: str, new: str) -> Edit:
+    """Return an edit that replaces ``old`` once inside the window of "Sheet 1"."""
+
+    def edit(text: str) -> str:
+        head, sep, rest = text.partition(WINDOW_2)
+        start = head.index("<windows>")
+        return head[:start] + _replace_once(head[start:], old, new) + sep + rest
+
+    return edit
+
+
+def in_sheet_1_style(xml: str) -> Edit:
+    """Return an edit that fills the table style of "Sheet 1" with style rules."""
+    return in_sheet_1("<style />", f"<style>{xml}</style>")
+
+
+def window_highlight(fields: str) -> Edit:
+    """Return an edit that adds a highlight of ``fields`` to the window of "Sheet 1"."""
+    return in_window_1(
+        WINDOW_1_CARDS_END,
+        f"{WINDOW_1_CARDS_END}<viewpoint><highlight><color-one-way>{fields}"
+        "</color-one-way></highlight></viewpoint>",
+    )
+
+
+def colours(field: str) -> str:
+    """Return the colour encoding of a style rule for ``field``."""
+    return (
+        f"<encoding attr='color' field='{field}' type='palette'><map to='#4e79a7'>"
+        "<bucket>&quot;East&quot;</bucket></map></encoding>"
+    )
+
+
+def number_format(field: str) -> str:
+    """Return a number format of a style rule for ``field``."""
+    return f"<format attr='text-format' field='{field}' value='n#,##0' />"
+
+
+REGION_DEFAULT_SORT = (
+    "<computed-sort column='[Region]' direction='DESC' using='[Amount]' />"
+)
+
+
+def geo_and_money(name: str) -> str:
+    """Return a hierarchy Geo and a folder Money of Sales that hold the field ``name``."""
+    return (
+        "<drill-paths><drill-path name='Geo'><field>[Region]</field>"
+        f"<field>{name}</field></drill-path></drill-paths>"
+        "<folders-common><folder name='Money'>"
+        f"<folder-item name='{name}' type='field' /></folder></folders-common>"
+    )
+
+
+# A field Name and a set over Region that shares its stored name [Name]
+NAME_FIELD = (
+    "<column caption='Name' datatype='string' name='[Name]' role='dimension' "
+    "type='nominal' />"
+)
+NAME_SET = (
+    "<group caption='Name Set' name='[Name]' name-style='unqualified' "
+    "user:ui-builder='filter-group'><groupfilter function='member' level='[Region]' "
+    "member='&quot;East&quot;' /></group>"
+)
+NAME_FIELD_INSTANCE = (
+    "<column-instance column='[Name]' derivation='None' name='[none:Name:nk]' "
+    "pivot='key' type='nominal' />"
+)
+NAME_SET_INSTANCE = (
+    "<column-instance column='[Name]' derivation='InOut' name='[io:Name:nk]' "
+    "pivot='key' type='nominal' />"
+)
+NAME_FOLDER = (
+    "<folders-common><folder name='People'>"
+    "<folder-item name='[Name]' type='field' /></folder></folders-common>"
+)
+NAME_DEFAULT_SORT = (
+    "<default-sorts><computed-sort column='[Name]' direction='DESC' using='[Amount]' />"
+    "</default-sorts>"
+)
+
+# The parameter Threshold left as a copy in the dependencies of Sheet 1
+THRESHOLD_COPY = (
+    "<column caption='Threshold' datatype='integer' name='[Parameter 1]' "
+    "param-domain-type='range' role='measure' type='quantitative' value='10'>"
+    "<calculation class='tableau' formula='10' />"
+    "<range granularity='1' max='100' min='0' /></column>"
+)
+
+
+def sheet_1_parameter_deps(xml: str) -> Edit:
+    """Return an edit that adds Parameters dependencies holding ``xml`` to "Sheet 1"."""
+    return in_sheet_1(
+        DEPS_END,
+        f"{DEPS_END}<datasource-dependencies datasource='{PARAMETERS}'>{xml}"
+        "</datasource-dependencies>",
+    )
+
+
 def book(*steps: Edit) -> etree._Element:
     """Return the root of BASE_TWB changed by ``steps``."""
     return etree.fromstring(edits(*steps)(BASE_TWB).encode("utf-8"))

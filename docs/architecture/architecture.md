@@ -142,7 +142,14 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   captions only, at most 10 names per kind, every place outside the fixed table
   `_CHANGEABLE` marked "no tool can change it", and one hint chosen by the element. An
   action use is changeable only for a workbook-level action whose caption no datasource
-  action has
+  action has. `_remove_unused` is the one entry point of the remove tools: check, then
+  `_remove_with_copies`, then the element itself. The clean-up removes the field's
+  `<column>` copies (`_dependency_copies`), its column instances, and every entry of the
+  table `_CLEANUP` (folder items, hierarchy fields, default sorts, formats, colours, window
+  cards and highlights) whose reference `_resolve_chain` resolves to the field; an emptied
+  `<default-sorts>` goes. A set that shares its stored name with a field takes only `InOut`
+  instances, and leaves the bare-name entries to the field. Story-point values stay. The
+  reply line names the folders and hierarchies the field was removed from
 - `models_common.py`: input models and path types shared by several tools
 - `datasource_info.py`: what a datasource reads from: its real connections, and which connection
   values a reply may show (user name hidden, paths cut to the file name); extract state; number
