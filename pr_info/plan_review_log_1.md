@@ -35,3 +35,26 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-27
+
+**Findings**:
+
+pr_info/steps/step_3.md:122 — high — Step 3 adds the new tool (about 1,410 characters) while all five old tools stay, and says the tool list must stay under `TOOL_LIST_LIMIT` (88,000). The plan does not check that there is room. #194 says only 1,544 characters were left before #192, and #192, #220 and #221 have merged since then, so 81 tools will likely go over the limit and step 3's own test fails. Measure the margin, or let step 3 raise the limit for now and set it back in step 4 when the five tools go (76 tools).
+pr_info/steps/step_3.md:93 — medium — The new tool's tests go into a new `tests/tools/test_set_field_properties.py`, and step 4 (`pr_info/steps/step_4.md:46`) deletes `tests/tools/test_field_properties.py`. That leaves `tools/field_properties.py` with no test file of the same name, which breaks the "test structure mirrors source structure" principle. The old file is under 450 lines, so put the new tests there in step 3 and remove the old-tool tests from it in step 4.
+pr_info/steps/step_2.md:75 — low — `holders` takes every affected action, shared ones included. A shared action keeps its link unchanged, so if only its link holds the old name, a new name with `,` `<` `>` `[` `]` is refused although that action does not change. The issue refuses such names only when an action that must change holds the old name. Count a shared action as a holder only through its `field-captions`.
+
+**Decisions**:
+
+tasks
+
+- pr_info/steps/step_3.md (~line 122): step 3 adds the new tool while the five old tools stay (81 tools), and the tool list may go over `TOOL_LIST_LIMIT` (88,000). Make step 3 raise `TOOL_LIST_LIMIT` for now so that 81 tools fit, and make step 4 set it back to 88,000 once the five old tools are removed (76 tools). Add a check in step 4 that the 76-tool list fits under 88,000.
+- pr_info/steps/step_3.md (~line 93) and pr_info/steps/step_4.md (~line 46): put the tests for `tableau_set_field_properties` in the existing `tests/tools/test_field_properties.py` in step 3, not in a new `test_set_field_properties.py`. In step 4, remove only the old-tool tests from that file instead of deleting it, so it keeps mirroring `tools/field_properties.py`.
+- pr_info/steps/step_2.md (~line 75): count a shared action as a holder only through its `field-captions`, not through its unchanged link, so a new name with `,` `<` `>` `[` `]` is refused only when an action that must change holds the old name. Add a test: a shared action whose link holds the old name, renamed to a name with a special character, succeeds.
+
+**Changes**:
+
+applied
+applied
+applied
+applied
