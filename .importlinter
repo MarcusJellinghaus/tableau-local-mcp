@@ -19,7 +19,7 @@ layers =
     action_describe | field_uses
     field_reading
     workbook_io | dashboard_xml | dashboard_layout_xml | action_xml | worksheet_xml | set_xml | field_columns | formula_fields | csv_workbook
-    field_refs
+    field_refs | dashboard_sizing
     field_lookup
     app | state | xml_helpers | value_keys | xml_order | models_common | twb_writer | datasource_info | sheet_refs | replies | reply_stop | filter_groups | filter_xml
     formula_text | checks | fingerprints

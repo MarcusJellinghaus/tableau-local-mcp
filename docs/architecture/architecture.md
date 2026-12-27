@@ -159,6 +159,12 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 - `dashboard_xml.py`: dashboard lookups and zone, size, title and filter helpers, the range
   checks for sizes and zones, removing a filter's filter zones on dashboards and stories
   (`_remove_filter_zones`) and the reply item naming them (`_filter_zones_note`)
+- `dashboard_sizing.py`: sizes of the children of dashboard containers, as Tableau respects
+  them (it ignores `w`/`h` inside a flow container): the `size` input (`_parse_size`), the
+  planner deciding per container between `distribute-evenly`, fixed pixels and the child that
+  fills the rest with its fit (`_plan`, `_free_runs`), the pixel size computed values refer to
+  (`_reference_size`) and the children's `x/y/w/h` shares of the whole dashboard
+  (`_child_boxes`)
 - `dashboard_layout_xml.py`: the zone reader and formatter: a dashboard's zones with ids, kinds,
   names and positions, as zone lines for the dashboard and analysis tools
 - `action_xml.py`: building workbook actions and reading what they refer to
@@ -282,7 +288,8 @@ Imports run one way: `server` → `tools` → `describe` → core modules, `hype
 `action_xml`, `worksheet_xml` → `xml_helpers`, `set_xml` → `xml_helpers` and `value_keys`,
 `field_columns` → `xml_helpers`,
 `dashboard_xml`, `dashboard_layout_xml`, `action_xml`, `worksheet_xml` and `field_columns` →
-`xml_order`, `formula_fields` → `xml_helpers` and `formula_text`, `field_uses` → `field_reading`,
+`xml_order`, `dashboard_sizing` → `xml_order`, `formula_fields` → `xml_helpers` and
+`formula_text`, `field_uses` → `field_reading`,
 `action_xml`, `field_lookup`, `formula_fields`, `field_refs`, `xml_helpers`, `xml_order` and
 `formula_text`, `field_removal` → `field_uses`, `field_reading`, `field_lookup`, `formula_fields`,
 `set_xml` and `xml_helpers`, `field_reading` → `formula_fields`, `field_refs`, `xml_order` and
