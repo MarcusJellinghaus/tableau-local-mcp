@@ -28,3 +28,29 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-27
+
+**Findings**:
+
+`pr_info/steps/step_2.md:60` — high — Test 3 says the first line of the refusal holds both `Measure Values (sum)` and `sort`, and that assertion will fail. In `field_removal.py`, `Measure Values (sum)` is not in `_SHEET_PLACES`, so it is not in `_CHANGEABLE`. The use therefore goes to the `fixed` list, which is printed on the second line as `Sheet 'Sheet 1' (Measure Values (sum)): no tool can change it.` The first line is only `Can't remove 'Double': first remove it from sheet 'Sheet 1' (sort).` (analytical). Because `field_removal.py` must stay unchanged (decision 4), the test should assert `sheet 'Sheet 1' (sort)` on the first line and `Measure Values (sum)` on the second.
+`pr_info/steps/summary.md:51` — medium — "the reply names both uses" should say where each one appears: the sort in the "first remove it from" line, Measure Values in the "no tool can change it" note. Otherwise step 2 inherits the wrong expectation above.
+`pr_info/steps/summary.md:63` — medium — `field_uses.py` is at 584 of 600 lines. The new repair code (about 12 lines) plus the longer docstring leaves almost no room. The plan gives no fallback if the file-size check fails, for example a shorter list comprehension for `measures` and `covered`, or a tighter docstring. Add a one-line instruction for that case, so the implementer doesn't add an allowlist entry or a new module, which the summary rules out ("Created: none").
+`pr_info/steps/step_1.md:78` — low — The issue's Tests section lists "sorted by the average" and "continuous date filter" right after the `demo.twbx` cases. The plan covers both only with synthetic-XML unit tests. Either say that unit-level coverage is meant to be enough for these two, or add them to the parametrized tool tests in step 2.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_2.md (Test 3, around line 60), fix the expected refusal reply. `Measure Values (sum)` is not in `_CHANGEABLE` and `field_removal.py` stays unchanged, so it lands in the `fixed` list. Assert that the first line is `Can't remove 'Double': first remove it from sheet 'Sheet 1' (sort).` and that the second line contains `Sheet 'Sheet 1' (Measure Values (sum)): no tool can change it.`
+- In pr_info/steps/summary.md (around line 51), replace 'the reply names both uses' with where each use appears: the sort in the 'first remove it from' line, and Measure Values in the 'no tool can change it' note.
+- In pr_info/steps/summary.md (around line 63), add a one-line fallback for the case where `field_uses.py` goes over the 600-line limit. Shorten the `measures`/`covered` comprehensions and tighten the docstring. Do not add an allowlist entry or a new module.
+- In pr_info/steps/step_1.md (around line 78), state explicitly that the synthetic-XML unit tests are enough for the 'sorted by the average' and 'continuous date filter' cases from the issue's Tests section, so no `demo.twbx` tool test is added for them.
+
+**Changes**:
+
+applied
+applied
+applied
+applied
+applied
