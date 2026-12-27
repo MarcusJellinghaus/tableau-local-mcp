@@ -14,7 +14,7 @@ from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_build import Built, _build_layout
 from tableau_local_mcp.dashboard_fits import _add_viewpoint, _apply_fits
 from tableau_local_mcp.dashboard_layout_xml import _format_zone_block, _read_dashboard
-from tableau_local_mcp.dashboard_sizing import _resize_note
+from tableau_local_mcp.dashboard_sizing import _remove_zones, _resize_note
 from tableau_local_mcp.dashboard_xml import (
     _add_zone,
     _check_dashboard_size,
@@ -389,8 +389,7 @@ async def tableau_modify_dashboard(params: ModifyDashboardInput) -> str:
             removed_note = (
                 f"Removed zone {params.remove_zone_id} and {inside} inside it."
             )
-        if (parent := target.getparent()) is not None:
-            parent.remove(target)
+        _remove_zones([target])
         changed = True
 
     # Title

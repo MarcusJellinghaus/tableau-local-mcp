@@ -1,9 +1,34 @@
-"""Shared helpers of dashboard_xml: colour and size checks."""
+"""Shared helpers of dashboard_xml: colour and size checks, filter zone removal."""
 
 import pytest
+from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
-from tableau_local_mcp.dashboard_xml import _check_color, _check_dashboard_size
+from tableau_local_mcp.dashboard_xml import (
+    _check_color,
+    _check_dashboard_size,
+    _remove_filter_zones,
+)
+
+
+def test_removing_the_free_filter_card_of_a_row_repairs_the_row() -> None:
+    root = etree.fromstring(
+        "<workbook><dashboards><dashboard name='D'><zones>"
+        "<zone id='1' type-v2='layout-flow' param='horz'>"
+        "<zone id='2' name='S' is-fixed='true' fixed-size='900'/>"
+        "<zone id='3' name='S' type-v2='filter' param='[ds].[none:Region:nk]'/>"
+        "</zone></zones></dashboard></dashboards>"
+        "<windows><window class='dashboard' name='D'><active/></window></windows>"
+        "</workbook>"
+    )
+    labels = _remove_filter_zones(root, "S", "[ds].[none:Region:nk]")
+    assert labels == ["dashboard 'D'"]
+    sheet = root.find(".//zone[@id='2']")
+    assert sheet is not None
+    assert (sheet.get("is-fixed"), sheet.get("fixed-size")) == (None, None)
+    assert root.find(".//zone[@id='3']") is None
+    zoom = root.find(".//viewpoint[@name='S']/zoom")
+    assert zoom is not None and zoom.get("type") == "fit-width"
 
 
 @pytest.mark.parametrize("value", [None, 1, 2147483647])

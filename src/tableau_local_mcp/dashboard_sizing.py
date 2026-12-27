@@ -9,6 +9,7 @@ viewpoint). The planner here decides, per container, which of these to write.
 
 import math
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
@@ -99,7 +100,7 @@ def _is_content(direction: str, child: Child) -> bool:
     return direction == "vert" and child.kind in _TEXT_LIKE and child.size is None
 
 
-def _is_free(direction: str, child: Child) -> bool:
+def _is_free_child(direction: str, child: Child) -> bool:
     return not child.hidden and child.size is None and not _is_content(direction, child)
 
 
@@ -116,7 +117,7 @@ def _free_runs(direction: str, children: list[Child]) -> list[range]:
     runs: list[range] = []
     start: int | None = None
     for i, child in enumerate([*children, None]):
-        if child is not None and _is_free(direction, child):
+        if child is not None and _is_free_child(direction, child):
             if start is None:
                 start = i
             continue
@@ -160,7 +161,7 @@ def _plan(direction: str, children: list[Child], length: float, exact: bool) -> 
     visible = [i for i, c in enumerate(children) if not c.hidden]
     content = [i for i in visible if _is_content(direction, children[i])]
     sized = [i for i in visible if children[i].size is not None]
-    free = [i for i in visible if _is_free(direction, children[i])]
+    free = [i for i in visible if _is_free_child(direction, children[i])]
     fixed: list[int | None] = [None] * count
     extents = [0.0] * count
     notes: list[str] = []
@@ -515,6 +516,70 @@ def _set_child_size(
         }
         notes.append(_apply_fits(root, db.get("name", ""), needs))
     return [note for note in notes if note]
+
+
+def _is_free(zone: etree._Element) -> bool:
+    """Tell a child that fills the rest of a flow container: visible, not fixed, not content.
+
+    Returns:
+        False also outside a flow and in an even container.
+    """
+    direction, container = _in_flow(zone), zone.getparent()
+    if (
+        direction is None
+        or container is None
+        or container.get("layout-strategy-id") == _EVEN
+    ):
+        return False
+    if _is_hidden(zone) or zone.get("is-fixed") in _TRUE:
+        return False
+    return not _is_content(direction, Child(_zone_kind(zone), None, False))
+
+
+def _repair_container(container: etree._Element) -> None:
+    """Let the last child with a sheet fill a flow container that has no free child left.
+
+    Its ``is-fixed``/``fixed-size`` are cleared and its sheets get the fit of the
+    container's direction, also without siblings. Even containers, those under
+    ``<zones is-pixels='true'>``, those with a free child and those without a sheet
+    stay as they are.
+    """
+    direction = _zone_kind(container)
+    if (
+        direction not in _DIMENSION
+        or container.get("layout-strategy-id") == _EVEN
+        or any(z.get("is-pixels") in _TRUE for z in container.iterancestors("zones"))
+    ):
+        return
+    children = [child for child in container.findall("zone") if not _is_hidden(child)]
+    if any(_is_free(child) for child in children):
+        return
+    keep = next((child for child in reversed(children) if _sheets_in(child)), None)
+    db = next(container.iterancestors("dashboard"), None)
+    if keep is None or db is None:
+        return
+    _clear_fixed(keep)
+    needs = {sheet: {_DIMENSION[direction]} for sheet in _sheets_in(keep)}
+    _apply_fits(container.getroottree().getroot(), db.get("name", ""), needs)
+
+
+def _remove_zones(zones: Iterable[etree._Element]) -> None:
+    """Remove zones, then repair each container that lost a free child, once.
+
+    Whether a zone was free is decided before any zone goes, so several zones of
+    one container are judged on the container as it was.
+    """
+    targets = list(zones)
+    lost_free: dict[etree._Element, bool] = {}
+    for zone in targets:
+        if (parent := zone.getparent()) is not None:
+            lost_free[parent] = lost_free.get(parent, False) or _is_free(zone)
+    for zone in targets:
+        if (parent := zone.getparent()) is not None:
+            parent.remove(zone)
+    for container, lost in lost_free.items():
+        if lost:
+            _repair_container(container)
 
 
 def _resize_note(db: etree._Element) -> str:

@@ -1,11 +1,14 @@
 """The XML writers of dashboard container sizes: sizes, boxes, sheets and fits."""
 
+import pytest
 from lxml import etree
 
+from tableau_local_mcp import dashboard_sizing
 from tableau_local_mcp.dashboard_fits import _add_viewpoint, _apply_fits, _write_zoom
 from tableau_local_mcp.dashboard_sizing import (
     Plan,
     _move_zone,
+    _remove_zones,
     _resize_note,
     _sheets_in,
     _write_sizes,
@@ -170,3 +173,144 @@ def test_resize_note_counts_fixed_zones_of_the_dashboard_and_its_devices() -> No
 def test_resize_note_is_empty_without_fixed_zones() -> None:
     db = etree.fromstring("<dashboard><zones><zone name='A'/></zones></dashboard>")
     assert _resize_note(db) == ""
+
+
+def _board(container: str, pixels: bool = False) -> etree._Element:
+    is_pixels = " is-pixels='true'" if pixels else ""
+    return etree.fromstring(
+        "<workbook><dashboards><dashboard name='D'>"
+        f"<zones{is_pixels}>{container}</zones></dashboard></dashboards>"
+        "<windows><window class='dashboard' name='D'><active/></window></windows>"
+        "</workbook>"
+    )
+
+
+def _zone(root: etree._Element, zone_id: str) -> etree._Element:
+    zone = root.find(f".//zone[@id='{zone_id}']")
+    assert zone is not None
+    return zone
+
+
+def _fixed(zone: etree._Element) -> tuple[str | None, str | None]:
+    return zone.get("is-fixed"), zone.get("fixed-size")
+
+
+def _remove(root: etree._Element, *zone_ids: str) -> None:
+    _remove_zones([_zone(root, i) for i in zone_ids])
+
+
+def test_removing_the_free_child_frees_the_last_sheet_and_fits_it() -> None:
+    root = _board(
+        "<zone id='1' type-v2='layout-flow' param='horz'>"
+        "<zone id='2' name='A' is-fixed='true' fixed-size='200'/><zone id='3' name='B'/>"
+        "</zone>"
+    )
+    _remove(root, "3")
+    assert _fixed(_zone(root, "2")) == (None, None)
+    assert _zoom_of(root, "A") == "fit-width"
+
+
+def test_removing_the_free_child_of_a_column_fits_the_height() -> None:
+    root = _board(
+        "<zone id='1' type-v2='layout-flow' param='vert'>"
+        "<zone id='2' name='A' is-fixed='1' fixed-size='200'/>"
+        "<zone id='3' type-v2='text' is-fixed='true' fixed-size='50'/>"
+        "<zone id='4' name='B'/></zone>"
+    )
+    _remove(root, "4")
+    assert _fixed(_zone(root, "2")) == (None, None)
+    assert _fixed(_zone(root, "3")) == ("true", "50")
+    assert _zoom_of(root, "A") == "fit-height"
+
+
+_ALL_FIXED = (
+    "<zone id='1' type-v2='layout-flow' param='horz'>"
+    "<zone id='2' name='A' is-fixed='true' fixed-size='200'/>"
+    "<zone id='3' name='B' is-fixed='true' fixed-size='300'/></zone>"
+)
+
+
+def test_removing_a_fixed_child_repairs_nothing() -> None:
+    root = _board(_ALL_FIXED)
+    _remove(root, "3")
+    assert _fixed(_zone(root, "2")) == ("true", "200")
+    assert root.find(".//viewpoint") is None
+
+
+@pytest.mark.parametrize(
+    "container",
+    [
+        # even: the free child's removal leaves nothing to repair
+        "<zone id='1' type-v2='layout-flow' param='horz' layout-strategy-id="
+        "'distribute-evenly'><zone id='2' name='A'/><zone id='3' name='B'/></zone>",
+        # another free child is left
+        "<zone id='1' type-v2='layout-flow' param='horz'>"
+        "<zone id='2' name='A' is-fixed='true' fixed-size='200'/>"
+        "<zone id='4' name='C'/><zone id='3' name='B'/></zone>",
+        # no sheet is left
+        "<zone id='1' type-v2='layout-flow' param='horz'>"
+        "<zone id='2' type-v2='text' is-fixed='true' fixed-size='200'/>"
+        "<zone id='3' name='B'/></zone>",
+        # an unsized headline in a column is content, not free
+        "<zone id='1' type-v2='layout-flow' param='vert'>"
+        "<zone id='3' type-v2='text'/><zone id='2' name='B' is-fixed='true'"
+        " fixed-size='300'/></zone>",
+    ],
+    ids=["even", "free_child_left", "no_sheet", "content_not_free"],
+)
+def test_removal_without_repair_changes_nothing_else(container: str) -> None:
+    expected = _board(container)
+    plain = _zone(expected, "3")
+    parent = plain.getparent()
+    assert parent is not None
+    parent.remove(plain)
+    root = _board(container)
+    _remove(root, "3")
+    assert etree.tostring(root) == etree.tostring(expected)
+
+
+def test_removing_the_free_child_under_pixel_zones_repairs_nothing() -> None:
+    root = _board(
+        "<zone id='1' type-v2='layout-flow' param='horz'>"
+        "<zone id='2' name='A' is-fixed='true' fixed-size='200'/><zone id='3' name='B'/>"
+        "</zone>",
+        pixels=True,
+    )
+    _remove(root, "3")
+    assert _fixed(_zone(root, "2")) == ("true", "200")
+
+
+def test_removing_two_free_children_repairs_the_container_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = _board(
+        "<zone id='1' type-v2='layout-flow' param='horz'>"
+        "<zone id='2' name='A' is-fixed='true' fixed-size='200'/>"
+        "<zone id='3' name='B'/><zone id='4' name='B'/></zone>"
+    )
+    calls: list[etree._Element] = []
+    repair = dashboard_sizing._repair_container
+
+    def counted(container: etree._Element) -> None:
+        calls.append(container)
+        repair(container)
+
+    monkeypatch.setattr(dashboard_sizing, "_repair_container", counted)
+    _remove(root, "3", "4")
+    assert calls == [_zone(root, "1")]
+    assert _fixed(_zone(root, "2")) == (None, None)
+    assert _zoom_of(root, "A") == "fit-width"
+
+
+def test_repair_frees_the_last_sheet_holding_child_and_fits_its_sheets() -> None:
+    root = _board(
+        "<zone id='1' type-v2='layout-flow' param='horz'>"
+        "<zone id='2' type-v2='layout-flow' param='vert' is-fixed='true'"
+        " fixed-size='400'><zone id='5' name='A'/><zone id='6' name='C'/></zone>"
+        "<zone id='7' type-v2='text' is-fixed='true' fixed-size='100'/>"
+        "<zone id='3' name='B'/></zone>"
+    )
+    _remove(root, "3")
+    assert _fixed(_zone(root, "2")) == (None, None)
+    assert _fixed(_zone(root, "7")) == ("true", "100")
+    assert _zoom_of(root, "A") == _zoom_of(root, "C") == "fit-width"

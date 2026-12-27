@@ -6,6 +6,7 @@ from collections.abc import Iterable
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
+from tableau_local_mcp.dashboard_sizing import _remove_zones
 from tableau_local_mcp.field_refs import _field_matcher
 from tableau_local_mcp.xml_helpers import _find_ws_datasource
 from tableau_local_mcp.xml_order import _DASHBOARD_ORDER, _insert_in_order, _zone_kind
@@ -366,13 +367,15 @@ def _remove_filter_zones(root: etree._Element, ws_name: str, column: str) -> lis
     Every dashboard and story is searched, device layouts and nested containers
     included. A zone goes only when its kind is ``filter``, so a worksheet's other
     zones and other sheets' filter cards on the same field stay. Containers left
-    empty stay as they are.
+    empty stay as they are; one that lost its free child is repaired by
+    ``_remove_zones``.
 
     Returns:
         One label per removed zone, in document order: ``"dashboard '<name>'"`` or
         ``"story '<name>'"``.
     """
     labels = []
+    removed = []
     for zone in list(root.iter("zone")):
         if (
             zone.get("name") != ws_name
@@ -386,7 +389,8 @@ def _remove_filter_zones(root: etree._Element, ws_name: str, column: str) -> lis
             continue
         story = "storyboard" in (board.get("type"), board.get("type-v2"))
         labels.append(f"{'story' if story else 'dashboard'} '{board.get('name', '')}'")
-        parent.remove(zone)
+        removed.append(zone)
+    _remove_zones(removed)
     return labels
 
 

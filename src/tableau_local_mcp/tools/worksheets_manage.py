@@ -14,6 +14,7 @@ from tableau_local_mcp.action_xml import (
 )
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_fits import _write_zoom
+from tableau_local_mcp.dashboard_sizing import _remove_zones
 from tableau_local_mcp.dashboard_xml import _set_layout_title
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.replies import _also, _count, _reply
@@ -217,16 +218,19 @@ async def tableau_remove_worksheet(params: RemoveWorksheetInput) -> str:
 
     # Dashboards and stories that lost a zone, in document order
     boards: dict[str, str] = {}
-    zones = 0
-    for zone in [z for z in root.findall(".//zone") if z.get("name") == name]:
+    targets = [
+        z
+        for z in root.findall(".//zone")
+        if z.get("name") == name and z.getparent() is not None
+    ]
+    for zone in targets:
         board = next(zone.iterancestors("dashboard"), None)
         if board is not None:
             kind = "story" if board.get("type") == "storyboard" else "dashboard"
             boards[board.get("name", "")] = kind
-        parent = zone.getparent()
-        if parent is not None:
-            parent.remove(zone)
-            zones += 1
+    zones = len(targets)
+    # All at once, so each container is repaired once, after its last removal
+    _remove_zones(targets)
 
     for vp in root.findall(".//viewpoint"):
         if vp.get("name") == name:
