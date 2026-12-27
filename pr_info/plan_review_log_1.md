@@ -37,3 +37,23 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-27
+
+**Findings**:
+
+`pr_info/steps/step_6.md:42` — medium — Contradiction: `_set_details` is told to show `s.field` "as `_set_line` already shows the field of a Top N set". That value is the stored column name `[Region]`, because `tableau_add_set` writes `level` from `field_col.get("name")`. But DATA (`step_6.md:58`) and TESTS (`step_6.md:67`) expect `field: Region`. Say whether the tool unbrackets the name, or change the expected text to `field: [Region]`.
+`pr_info/steps/step_5.md:78` — medium — TESTS has no case where `name` matches several fields and checks that each match gets its detail lines. The issue requires this ("every match gets the extra details", analysis decision 3), and HOW (`step_5.md:58`) claims it, but no test covers it.
+
+**Decisions**:
+
+tasks
+
+- Fix the contradiction in pr_info/steps/step_6.md. `SetInfo.field` holds the stored column name `[Region]`, because `tableau_add_set` writes `level` from `field_col.get("name")`. Choose one: (a) say in step 6 at line 42 that `_set_details` / `_set_line` strip the brackets before showing the field, or (b) change the expected text in DATA (line 58) and TESTS (line 67) to `field: [Region]`. Every place in the step must give the same expected output.
+- In pr_info/steps/step_5.md TESTS (around line 78), add a test where `name` matches several fields. It must check that every match gets its own detail lines, as HOW (line 58) and the issue's analysis decision 3 require.
+
+**Changes**:
+
+applied
+applied
+applied
