@@ -7,18 +7,23 @@ then the code, then make all checks pass. One commit.
 
 ## WHERE
 
-- `src/tableau_local_mcp/describe/field_parts.py` — new `_compute_using`, `_detail_lines`;
-  first docstring line no longer says "only the command shows"
+- `src/tableau_local_mcp/describe/sheets.py` — new `_compute_using` (also used by step 10;
+  `describe/sheets.py` never imports `field_parts` or `markdown_sheets`, which import it)
+- `src/tableau_local_mcp/describe/field_parts.py` — new `_detail_lines`, which imports
+  `_compute_using` from `describe/sheets.py`; first docstring line no longer says "only
+  the command shows"
 - `src/tableau_local_mcp/tools/workbook.py` — `tableau_list_fields` (with `name`)
 - `src/tableau_local_mcp/tools/calc_fields.py` — `tableau_list_calculated_fields` (with
   `name`)
 - `docs/architecture/architecture.md` — `describe/field_parts.py` sentence
-- New `tests/tools/test_field_details.py`; `tests/describe/` test for `_compute_using`
+- New `tests/tools/test_field_details.py`; `tests/describe/test_describe_sheets.py` for
+  `_compute_using`
 - `tests/description_snapshot.json` (regenerated)
 
 ## WHAT
 
 ```python
+# describe/sheets.py
 def _compute_using(table_calc: etree._Element | None) -> list[str]:
     """The fields a table calculation computes along, as stored chains.
 
@@ -27,6 +32,7 @@ def _compute_using(table_calc: etree._Element | None) -> list[str]:
         else ``[ordering-type]`` when it is set and not ``Field``; [] without one.
     """
 
+# describe/field_parts.py
 def _detail_lines(root: etree._Element, ds: etree._Element, key: str) -> list[str]:
     """The details of one field that are set: hidden, folder, description, aliases,
     group members, compute using; [] when none is set or the field has no column."""
@@ -77,6 +83,9 @@ compute using: Category, Region
   `tableau_list_fields` and `tableau_list_calculated_fields` show the same detail lines
   for a group; a field with none of them → reply as short as today; an overview without
   `name` unchanged; a long alias list wraps (no line over `LINE_CHARS`).
-- `_compute_using` on `ordering-field`, `<order>` children, `ordering-type='Rows'`, none.
-- Regenerate `tests/description_snapshot.json`, tool list under `TOOL_LIST_LIMIT`.
+- `tests/describe/test_describe_sheets.py`: `_compute_using` on `ordering-field`,
+  `<order>` children, `ordering-type='Rows'`, none.
+- Regenerate `tests/description_snapshot.json`, tool list under `TOOL_LIST_LIMIT`. The
+  1,544-character budget is shared across epic #195; if the added words don't fit, stop
+  and ask the owner instead of raising the limit.
 - Slow / integration: `tests/test_tool_snapshot.py`, `tests/test_mcp_client.py`.

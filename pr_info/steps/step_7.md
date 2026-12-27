@@ -21,14 +21,14 @@ In `_analyze_worksheet`:
 
 ```python
 # sort dict
-"order": [_bare(b.text or "") for b in sort.iterfind("dictionary/bucket")]
+"order": [_bare_key(b.text or "") for b in sort.iterfind("dictionary/bucket")]
          if sort.tag == "manual-sort" else [],
 # reference line dict
 "label": rl.get("label", ""),
 ```
 
-`_bare` strips one outer pair of `"` (a small local helper; `worksheet_view` can't import
-`describe`).
+`_bare_key` comes from `value_keys` (a lower layer `worksheet_view` may import); it strips
+one outer pair of `"` or `#`. No new helper.
 
 ## ALGORITHM
 
@@ -60,5 +60,7 @@ Command: `- sort Region (4): West, East, North, South`.
   its direction; `tableau_add_reference_line` with `label_text` → label text shown; a
   sheet without them → details as today; a long manual order wraps.
 - `tests/describe/test_describe_markdown_sheets.py`: the same for the command.
-- Regenerate `tests/description_snapshot.json`, tool list under `TOOL_LIST_LIMIT`.
+- Regenerate `tests/description_snapshot.json`, tool list under `TOOL_LIST_LIMIT`. The
+  1,544-character budget is shared across epic #195; if the added words don't fit, stop
+  and ask the owner instead of raising the limit.
 - Slow / integration: `tests/test_tool_snapshot.py`, `tests/test_mcp_client.py`.

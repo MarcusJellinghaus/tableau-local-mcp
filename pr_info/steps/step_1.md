@@ -41,5 +41,7 @@ direction was passed. Natural and field sorts are unchanged.
   - manual sort with `direction='DESC'` → stored `DESC`
   - natural sort without `direction` → still `DESC`
 - Regenerate `tests/description_snapshot.json` with `UPDATE_TOOL_SNAPSHOT=1`, review the
-  diff, rerun without the variable; the tool list stays under `TOOL_LIST_LIMIT`.
+  diff, rerun without the variable; the tool list stays under `TOOL_LIST_LIMIT`. The
+  1,544-character budget is shared across epic #195; if the added words don't fit, stop
+  and ask the owner instead of raising the limit.
 - Slow / integration: `tests/test_tool_snapshot.py`, `tests/test_mcp_client.py`.

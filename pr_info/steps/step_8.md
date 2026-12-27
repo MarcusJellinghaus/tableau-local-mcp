@@ -19,7 +19,7 @@ then the code, then make all checks pass. One commit.
 
 ```python
 def _sheet_settings(
-    root: etree._Element, ws: etree._Element, ref: Callable[[str], str]
+    ws: etree._Element, ref: Callable[[str], str]
 ) -> list[tuple[str, str]]:
     """The settings of a sheet that can only be written elsewhere, as (label, value).
 
@@ -29,7 +29,8 @@ def _sheet_settings(
     """
 ```
 
-`root` is unused in this step and used from step 9 on (legend cards in the windows).
+No `root` parameter in this step: the axis part doesn't need it. Step 9 adds it for the
+legend cards in the windows.
 
 ## ALGORITHM (axis part)
 
@@ -66,5 +67,7 @@ Command: `- axis SUM(Amount): title "Revenue", range 0.0 to 1000.0`.
 - `tests/tools/test_sheet_settings.py`: `tableau_set_axis` title and range → read back with
   `tableau_describe_workbook` `name`; a sheet without axis settings → details as today.
 - `tests/describe/test_describe_markdown_sheets.py`: the command shows the same.
-- Regenerate `tests/description_snapshot.json`, tool list under `TOOL_LIST_LIMIT`.
+- Regenerate `tests/description_snapshot.json`, tool list under `TOOL_LIST_LIMIT`. The
+  1,544-character budget is shared across epic #195; if the added words don't fit, stop
+  and ask the owner instead of raising the limit.
 - Slow / integration: `tests/test_tool_snapshot.py`, `tests/test_mcp_client.py`.

@@ -1,8 +1,9 @@
 # Summary — #194 Show the details of a field and the settings of a sheet, and fix misleading replies
 
 Issue: #194 (epic #195). Read the issue first; its decisions are binding. This plan is the
-KISS version agreed in the discussion: no new module, no new import layer, no new reply
-texts, one shared formatter for field details.
+KISS version agreed in the discussion: no new module, no new import layer, one shared
+formatter for field details. One reply text changes: the title error
+`Give title_text, hide_title or both.` becomes `Give title_text, hide_title or a font option.`
 
 ## Goal
 
@@ -28,8 +29,12 @@ texts, one shared formatter for field details.
   which already holds the worksheet readers shared by the tool and the command. Both
   callers (`tools/describe_workbook.py`, `describe/markdown_sheets.py`) may import
   `describe`. `.importlinter` stays unchanged.
-- **`describe/sheets.py` gets `_sheet_settings(root, ws, ref) -> list[tuple[str, str]]`**:
-  `(label, value)` pairs. Field names go through the callback `ref`, so the tool shows the
+- **`describe/sheets.py` gets `_sheet_settings(ws, ref) -> list[tuple[str, str]]`**
+  (step 8; step 9 adds `root` for the legend cards in the windows): `(label, value)` pairs.
+  It also gets `_compute_using(table_calc) -> list[str]` (step 5), which reads both stored
+  forms (`ordering-field`, `<order field=…>` children) and is used for fields and for
+  sheets. `describe/sheets.py` never imports `describe/field_parts.py` or
+  `describe/markdown_sheets.py`: both import from it, so that would be an import cycle. Field names go through the callback `ref`, so the tool shows the
   short form (`_short_ref`) and the command shows captions (`_readable_ref`). The tool
   writes `label: value`, the command `- label: value`. A sheet without these settings gets
   `[]`, so its reply is as short as today.
@@ -37,10 +42,10 @@ texts, one shared formatter for field details.
   line changes). New:
   - `_detail_lines(root, ds, key) -> list[str]` — the one formatter for the details of a
     field, used by `tableau_list_fields` and `tableau_list_calculated_fields`, so both show
-    the same lines.
-  - `_compute_using(table_calc) -> list[str]` — reads both stored forms
-    (`ordering-field`, `<order field=…>` children); used for fields and for sheets.
-  - `_set_field(root, ds, group) -> str` — the field a manual set is based on.
+    the same lines. It imports `_compute_using` from `describe/sheets.py`.
+- **`describe/datasources.py`**: `_set_info` fills `SetInfo.field` for a manual set from
+  the `level` of its first member, so `_set_details` (tool) and `_set_text` (command) show
+  it the way they already show the field of a Top N set.
 - **`worksheet_view.py`** (below `describe`) gets only two more keys in
   `_analyze_worksheet`: `order` of a manual sort, `label` of a reference line. Its detail
   formatter and the command's `_analysis_lines` show them. Long manual orders, members and
@@ -49,11 +54,14 @@ texts, one shared formatter for field details.
   `_hint` keeps today's condition (all uses are formulas, element is a group, bin or
   parameter) and only picks a parameter-specific text.
 - **`tools/worksheets_manage.py`**: a private `_restyle_title` sets fonts on the existing
-  runs; the replies stay `Set title of …` / `Set and hid title of …` (no new reply text,
-  `tests/reply_snapshot.json` unchanged).
+  runs; the success replies stay `Set title of …` / `Set and hid title of …`
+  (`tests/reply_snapshot.json` unchanged). Changed reply text: the error for a call
+  without `title_text`, `hide_title` or a font option becomes
+  `Give title_text, hide_title or a font option.`
 - Tool descriptions change → `tests/description_snapshot.json` is regenerated
   (`UPDATE_TOOL_SNAPSHOT=1`); the tool list must stay under `TOOL_LIST_LIMIT` in
-  `tests/test_mcp_client.py` (raise it in the same step if the added words need it).
+  `tests/test_mcp_client.py`. The 1,544-character budget is shared across epic #195; if
+  the added words don't fit, stop and ask the owner instead of raising the limit.
 
 ## Files to modify
 
@@ -62,15 +70,16 @@ texts, one shared formatter for field details.
 | `src/tableau_local_mcp/tools/sorts.py` | 1 |
 | `src/tableau_local_mcp/field_removal.py` | 2, 3 |
 | `src/tableau_local_mcp/tools/worksheets_manage.py` | 4 |
-| `src/tableau_local_mcp/describe/field_parts.py` | 5, 6 |
+| `src/tableau_local_mcp/describe/field_parts.py` | 5 |
+| `src/tableau_local_mcp/describe/datasources.py` (`_set_info`) | 6 |
 | `src/tableau_local_mcp/tools/workbook.py` (`tableau_list_fields`) | 5 |
 | `src/tableau_local_mcp/tools/calc_fields.py` | 5 |
 | `src/tableau_local_mcp/tools/sets.py` | 6 |
 | `src/tableau_local_mcp/describe/markdown.py` | 6 |
 | `src/tableau_local_mcp/worksheet_view.py` | 7 |
-| `src/tableau_local_mcp/describe/markdown_sheets.py` | 7, 8 |
-| `src/tableau_local_mcp/describe/sheets.py` | 8, 9, 10 |
-| `src/tableau_local_mcp/tools/describe_workbook.py` | 8 (+ docstring 9, 10) |
+| `src/tableau_local_mcp/describe/markdown_sheets.py` | 7, 8, 9 |
+| `src/tableau_local_mcp/describe/sheets.py` | 5, 8, 9, 10 |
+| `src/tableau_local_mcp/tools/describe_workbook.py` | 8, 9 (+ docstring 10) |
 | `docs/architecture/architecture.md` | 5, 6, 7, 8 |
 | `tests/description_snapshot.json` | every step that changes a tool description |
 | `tests/test_field_removal_refusal.py`, `tests/removal_samples.py` | 2, 3 |
@@ -103,5 +112,5 @@ No source module, package or import-linter layer is created.
 ## Notes
 
 - File-size limit 600 lines: `worksheet_view.py` (533), `describe/datasources.py` (530,
-  not touched), `tools/sets.py` (523). Keep additions small.
+  one small change in `_set_info`, step 6), `tools/sets.py` (523). Keep additions small.
 - #191 edits the same sheet readers; whichever merges second rebases.

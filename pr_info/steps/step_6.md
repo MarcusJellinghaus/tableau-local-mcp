@@ -7,36 +7,48 @@ then the code, then make all checks pass. One commit.
 
 ## WHERE
 
-- `src/tableau_local_mcp/describe/field_parts.py` — new `_set_field`
-- `src/tableau_local_mcp/tools/sets.py` — `tableau_list_sets`, `_set_details` (file at
-  523 lines: keep the change small)
-- `src/tableau_local_mcp/describe/markdown.py` — `_set_text`, `_set_lines`
-- `docs/architecture/architecture.md` — `describe/field_parts.py` sentence
+- `src/tableau_local_mcp/describe/datasources.py` — `_set_info` (file at 530 lines: keep
+  the change small)
+- `src/tableau_local_mcp/tools/sets.py` — `_set_details` (file at 523 lines: keep the
+  change small)
+- `src/tableau_local_mcp/describe/markdown.py` — `_set_text`
+- `docs/architecture/architecture.md` — if it describes what `SetInfo.field` holds
 - `tests/tools/test_field_details.py`, `tests/describe/test_describe_markdown.py`
 - `tests/description_snapshot.json` (regenerated)
 
 ## WHAT
 
-```python
-def _set_field(root: etree._Element, ds: etree._Element, group: etree._Element) -> str:
-    """The field a manual set is based on, by caption where it leads back.
+No new function. `_set_info` fills `SetInfo.field` for a manual set, which today gets
+`field=""`:
 
-    Returns:
-        The ``level`` of its first member through ``_shown_formula``, unbracketed;
-        "" for a set without members.
-    """
+```python
+members = _member_elems(s)
+return SetInfo(
+    **info,
+    form="manual",
+    members=[_member_value(m.get("member", "")) for m in members],
+    mixed=form == "mixed",
+    count="",
+    field=members[0].get("level", "") if members else "",
+    by_field="",
+    size="",
+)
 ```
 
-Uses `set_xml._member_elems`, `formula_fields._shown_formula`, `formula_text._unbracket`.
+`field` is the stored chain, as for a Top N set; "" for a set without members.
 
 ## HOW
 
-- `tableau_list_sets` with `name`: `hits` keeps the `<group>` element with its `SetInfo`
-  (already zipped); `_set_details(info, field)` adds `field: <caption>` after the first
-  line for a manual set (`info.members is not None`) when `field` is not empty. The
-  overview line is unchanged.
-- Command: `_set_lines` zips `_sets(ds)` with `_read_sets(ds)` (same order); `_set_text`
-  writes `manual, field <caption>` (and `manual, field <caption>, also holds ranges`).
+- `tableau_list_sets` with `name`: `_set_details(s)` adds `field: <field>` after the
+  first line for a manual set (`s.members is not None`) when `s.field` is not empty,
+  shown as `_set_line` already shows the field of a Top N set. The overview line
+  (`_set_line`) is unchanged.
+- Command: `_set_text` writes `manual, field <caption>` (and
+  `manual, field <caption>, also holds ranges`) with
+  `_unbracket(_shown_formula(root, ds, s.field))`, the same path it already uses for
+  the field of a Top N set; plain `manual` when `s.field` is empty.
+- Check the other readers of `SetInfo.field` (`find_references`): none may rely on it
+  being "" for a manual set.
 - Docstring of `tableau_list_sets`: "… shows every member and the field of a manual set".
 
 ## DATA
@@ -55,6 +67,8 @@ Command: `- Region Set: manual, field Region`
   `field: Region` with `name`; a Top N set shows no `field:` line; the overview unchanged.
 - `tests/describe/test_describe_markdown.py`: expected set lines gain `, field <caption>`;
   update every existing expectation with a manual set.
-- Regenerate `tests/description_snapshot.json`, tool list under `TOOL_LIST_LIMIT`.
+- Regenerate `tests/description_snapshot.json`, tool list under `TOOL_LIST_LIMIT`. The
+  1,544-character budget is shared across epic #195; if the added words don't fit, stop
+  and ask the owner instead of raising the limit.
 - Slow / integration: `tests/test_tool_snapshot.py`, `tests/test_mcp_client.py`,
   `tests/describe/test_describe_command.py`.

@@ -53,9 +53,10 @@ font-only call with hide_title None     -> visibility left alone
 
 ## HOW
 
-Replies stay the existing ones: any write → `Set title of '<name>'.`, with `hide_title`
-→ `Set and hid title of '<name>'.` (no new reply text; `tests/reply_snapshot.json`
-unchanged). Bold, italics and separate runs stay because only attributes are set.
+Success replies stay the existing ones: any write → `Set title of '<name>'.`, with
+`hide_title` → `Set and hid title of '<name>'.` (`tests/reply_snapshot.json` unchanged).
+One error text changes: `Give title_text, hide_title or both.` becomes
+`Give title_text, hide_title or a font option.` Bold, italics and separate runs stay because only attributes are set.
 Update the docstring's rules and the tool description ("font options alone change the
 font and keep the text").
 
@@ -69,6 +70,8 @@ fonts.
 - `tests/tools/test_titles_and_texts.py`: `test_font_options_without_text_are_an_error`
   keeps only the cases with an empty or blank `title_text`
   (`empty-text`, `blank-hide`, `blank-show`).
+- `tests/tools/test_titles_and_texts.py`: `test_set_title_without_text_or_hide_title_is_an_error`
+  (line 381) asserts the new error text `"Give title_text, hide_title or a font option."`.
 - `tests/tools/test_title_fonts.py`:
   - font only on a title with bold and italic runs → text, runs and bold/italic kept,
     font set on every run
@@ -79,5 +82,6 @@ fonts.
   - bad font size with font only → error, workbook unchanged
   - result passes the schema and adds no checker finding
 - Regenerate `tests/description_snapshot.json` (`UPDATE_TOOL_SNAPSHOT=1`), tool list under
-  `TOOL_LIST_LIMIT`.
+  `TOOL_LIST_LIMIT`. The 1,544-character budget is shared across epic #195; if the added
+  words don't fit, stop and ask the owner instead of raising the limit.
 - Slow / integration: `tests/test_tool_snapshot.py`, `tests/test_mcp_client.py`.

@@ -16,7 +16,9 @@ then the code, then make all checks pass. One commit.
 ## WHAT
 
 `_sheet_settings` adds one pair per table calculation the sheet holds a copy of, using
-`describe.field_parts._compute_using` (step 5).
+`_compute_using` (step 5), which lives in the same module `describe/sheets.py`.
+`describe/sheets.py` never imports `describe/field_parts.py` or
+`describe/markdown_sheets.py`: both import from it, so that would be an import cycle.
 
 ## ALGORITHM
 
@@ -33,7 +35,9 @@ for deps in ws.iterfind(".//datasource-dependencies"):
 ## HOW
 
 A sheet only holds a copy when the field is placed on it, which is what the details
-show. An `ordering-type` word without fields (e.g. `Rows`) passes through `ref`
+show. Out of scope for this step: quick table calculations that Tableau writes as
+`<column-instance>` children with their own `<table-calc>` (e.g. `pcto:` instances);
+only `column/calculation/table-calc` is read. An `ordering-type` word without fields (e.g. `Rows`) passes through `ref`
 unchanged. Wiring is the one from step 8. Docstring of `tableau_describe_workbook`: add
 "compute using".
 
@@ -50,5 +54,7 @@ command (captions): `- compute using Running Total: Category, Region`.
   (one and two fields), placed on a sheet → read back with `tableau_describe_workbook`
   `name`; a sheet without table calculations → details as today.
 - `tests/describe/test_describe_markdown_sheets.py`: the command line.
-- Regenerate `tests/description_snapshot.json`, tool list under `TOOL_LIST_LIMIT`.
+- Regenerate `tests/description_snapshot.json`, tool list under `TOOL_LIST_LIMIT`. The
+  1,544-character budget is shared across epic #195; if the added words don't fit, stop
+  and ask the owner instead of raising the limit.
 - Slow / integration: `tests/test_tool_snapshot.py`, `tests/test_mcp_client.py`.
