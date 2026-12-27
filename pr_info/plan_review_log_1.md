@@ -34,3 +34,26 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-27
+
+**Findings**:
+
+pr_info/steps/step_5.md:55 — high — The list of existing tests to change misses two reply cases that will break. `tests/schema_cases/reply_cases_fields.py:119` and `:134` (`save_workbook-backup` and `save_workbook-no_backup`) hide `Region` as setup. In the schema-case base workbook, Sheet 1 has `Region` on Rows and on colour (`tests/schema_cases/schema_case.py:62`, `:66`). Once this step lands, both setups are refused. They must hide an unused field instead.
+pr_info/steps/step_10.md:27 — medium — The `hidden-field` rule only reads `_sheet_refs` (shelves, filters, sorts, encodings, pages, slices). A hidden measure that a sheet shows only through Measure Values is therefore never reported. Step 5 (decision 3) counts Measure Values as a direct use, and the sheet breaks the same way. Include the Measure Values measures (the quantitative column instances behind `[Multiple Values]`), or state that they are left out on purpose, and add a test.
+pr_info/steps/step_3.md:19 — low — After this step, `_resolve_field_ref` in `tools/tooltips.py` (docstring lines 87 and 95: "usr = user calculation (calculated field)", "usr:… for calculated measures") and the comment at `tools/sorts.py:167` are wrong. Row-level calculations get `sum:`/`ctd:`. Add both to WHERE so the wording follows `_measure_prefix`.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_5.md (around line 55), add `tests/schema_cases/reply_cases_fields.py:119` and `:134` (`save_workbook-backup` and `save_workbook-no_backup`) to the existing tests that change. Both hide `Region` as setup, but Sheet 1 of the base workbook uses `Region` on Rows and colour (`tests/schema_cases/schema_case.py:62`, `:66`). After this step that hide is refused, so the setups must hide a field no sheet uses.
+- In pr_info/steps/step_10.md (around line 27), have the `hidden-field` rule also check the measures a sheet shows through Measure Values: the quantitative column instances behind `[Multiple Values]`. This matches step 5 decision 3, which counts Measure Values as a direct use. Add a TESTS item for a hidden measure that a sheet uses only through Measure Values.
+- In pr_info/steps/step_3.md WHERE (around line 19), add two places whose wording must follow `_measure_prefix`: the `_resolve_field_ref` docstring in `tools/tooltips.py` (lines 87 and 95, which say `usr` is used for calculated fields and measures) and the comment at `tools/sorts.py:167`. Row-level calculations now get `sum:`/`ctd:`.
+
+**Changes**:
+
+applied
+applied
+applied
+applied
