@@ -66,6 +66,11 @@ def _is_relative(path: str) -> bool:
     )
 
 
+def _relative_paths(paths: list[str]) -> list[str]:
+    """Return the paths that point into the package, tidied, each once, in order."""
+    return list(dict.fromkeys(_tidy(p) for p in paths if _is_relative(p)))
+
+
 def _live_paths(datasource: etree._Element) -> list[str]:
     """Return the files of the datasource's own connections, joined to their directory."""
     paths = []
@@ -87,17 +92,18 @@ def data_file_findings(root: etree._Element, entries: list[str]) -> list[Finding
 
     An enabled extract replaces the live files of its datasource, so a datasource with
     one is checked for the extract only. Absolute paths point outside the package on
-    purpose and URLs are fetched, so neither is checked.
+    purpose and URLs are fetched, so neither is checked. Tableau Public refuses a
+    datasource without an extract, so one that reads a packed live file is reported.
 
     Returns:
-        A problem per missing extract, a warning per missing live file or image.
+        A problem per missing extract, a warning per missing live file or image, and a
+        warning per packed live file of a datasource without an enabled extract.
     """
     packed = {_tidy(entry).casefold() for entry in entries}
     found = []
 
     def missing(paths: list[str]) -> list[str]:
-        tidy = [_tidy(p) for p in paths if _is_relative(p)]
-        return [p for p in dict.fromkeys(tidy) if p.casefold() not in packed]
+        return [p for p in _relative_paths(paths) if p.casefold() not in packed]
 
     for datasource in root.findall("datasources/datasource"):
         owner = (
@@ -115,11 +121,24 @@ def data_file_findings(root: etree._Element, entries: list[str]) -> list[Finding
                 for p in missing([d for d in dbnames if d])
             ]
         else:
+            paths = _live_paths(datasource)
             found += [
                 Finding(
                     "warning", "data-file", owner, f"file {p} is not in the package"
                 )
-                for p in missing(_live_paths(datasource))
+                for p in missing(paths)
+            ]
+            found += [
+                Finding(
+                    "warning",
+                    "data-file",
+                    owner,
+                    f"reads the packed file {p} without an extract; Tableau Public "
+                    "refuses such a workbook. Create it again with "
+                    "tableau_create_workbook.",
+                )
+                for p in _relative_paths(paths)
+                if p.casefold() in packed
             ]
     for dashboard in root.findall("dashboards/dashboard"):
         owner = f"dashboard {dashboard.get('name')!r}"

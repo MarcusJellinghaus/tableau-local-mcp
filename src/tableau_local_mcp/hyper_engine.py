@@ -5,9 +5,22 @@ import os
 import shutil
 import tempfile
 import zipfile
+from datetime import date
+from pathlib import Path
 
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from tableauhyperapi import HyperException, HyperProcess, Telemetry
+from tableauhyperapi import (
+    Connection,
+    CreateMode,
+    HyperException,
+    HyperProcess,
+    Inserter,
+    Nullability,
+    SqlType,
+    TableDefinition,
+    TableName,
+    Telemetry,
+)
 
 from tableau_local_mcp.state import FileStamp, context
 from tableau_local_mcp.workbook_io import (
@@ -105,6 +118,59 @@ def _hyper_failure(
     if query:
         return ToolFailure(f"The query on {where} failed: {text}")
     return ToolFailure(f"Hyper could not read {where}: {text}")
+
+
+def _extract_bytes(
+    given: str,
+    names: list[str],
+    types: list[str],
+    rows: list[tuple[str | float | date | None, ...]],
+) -> bytes:
+    """Return the bytes of a new .hyper file with the rows in table "Extract"."Extract".
+
+    One nullable column per name, in the given order: `date` is DATE, `real` DOUBLE and
+    `string` TEXT collated `en_GB`. The file is built in its own folder in the server's
+    temp folder, read after the connection is closed, and the folder is deleted also
+    after an error. `given` is the target workbook as the caller wrote it; the failure
+    names it.
+
+    Returns:
+        The bytes of the .hyper file.
+
+    Raises:
+        ToolFailure: If Hyper fails while building the file; the message holds no path,
+            so no temporary folder reaches the caller.
+    """
+    sql = {"date": SqlType.date(), "real": SqlType.double(), "string": SqlType.text()}
+    columns = [
+        TableDefinition.Column(
+            name,
+            sql[kind],
+            Nullability.NULLABLE,
+            collation="en_GB" if kind == "string" else None,
+        )
+        for name, kind in zip(names, types, strict=True)
+    ]
+    table = TableDefinition(TableName("Extract", "Extract"), columns)
+    with tempfile.TemporaryDirectory(
+        dir=_server_temp_dir(), ignore_cleanup_errors=True
+    ) as folder:
+        path = os.path.join(folder, "extract.hyper")
+        try:
+            with (
+                _get_hyper_process() as hyper,
+                Connection(hyper.endpoint, path, CreateMode.CREATE_AND_REPLACE) as conn,
+            ):
+                conn.catalog.create_schema("Extract")
+                conn.catalog.create_table(table)
+                with Inserter(conn, table) as inserter:
+                    inserter.add_rows(rows)
+                    inserter.execute()
+        except HyperException:
+            raise ToolFailure(
+                f"Could not build the extract for '{given}'; nothing was written."
+            ) from None
+        return Path(path).read_bytes()
 
 
 def _extract_names(filepath: str) -> list[str]:

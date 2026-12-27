@@ -83,15 +83,32 @@ def test_absolute_live_file_is_not_checked(damage: Damage, directory: str) -> No
     assert check_file(path) == []
 
 
+def _packed_without_extract(path: str) -> Finding:
+    return Finding(
+        "warning",
+        "data-file",
+        "datasource 'demo'",
+        f"reads the packed file {path} without an extract; Tableau Public refuses such"
+        " a workbook. Create it again with tableau_create_workbook.",
+    )
+
+
 @pytest.mark.parametrize("entry", ["Data/demo.csv", "data/DEMO.csv", "./Data/demo.csv"])
-def test_packed_live_file_is_clean(tmp_path: Path, entry: str) -> None:
+def test_packed_live_file_is_a_warning(tmp_path: Path, entry: str) -> None:
     xml = _xml((EXTRACT_ON, EXTRACT_OFF), (DIRECTORY, "directory='Data'"))
-    assert check_file(_write(tmp_path / "copy.twbx", xml, add=(entry,))) == []
+    path = _write(tmp_path / "copy.twbx", xml, add=(entry,))
+    assert check_file(path) == [_packed_without_extract("Data/demo.csv")]
 
 
-def test_live_file_with_backslashes_is_clean(tmp_path: Path) -> None:
+def test_live_file_with_backslashes_is_a_warning(tmp_path: Path) -> None:
     xml = _xml((EXTRACT_ON, EXTRACT_OFF), (DIRECTORY, "directory='Data\\Sub'"))
     path = _write(tmp_path / "copy.twbx", xml, add=("Data/Sub/demo.csv",))
+    assert check_file(path) == [_packed_without_extract("Data/Sub/demo.csv")]
+
+
+def test_packed_live_file_next_to_an_extract_is_clean(tmp_path: Path) -> None:
+    xml = _xml((DIRECTORY, "directory='Data'"))
+    path = _write(tmp_path / "copy.twbx", xml, add=("Data/demo.csv",))
     assert check_file(path) == []
 
 

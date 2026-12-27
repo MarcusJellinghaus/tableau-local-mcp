@@ -2,6 +2,7 @@
 
 import contextlib
 import os
+from datetime import datetime
 from pathlib import Path
 
 from mcp_coder_utils.tool_wrapper import ToolFailure
@@ -11,11 +12,14 @@ from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.csv_workbook import (
     _build_workbook,
     _column_types,
+    _extract_entry,
     _package_bytes,
     _package_name,
     _read_csv,
+    _typed_rows,
 )
 from tableau_local_mcp.field_columns import _datasource_fields, _field_labels
+from tableau_local_mcp.hyper_engine import _extract_bytes
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.replies import _reply
 from tableau_local_mcp.reply_stop import _fit_groups
@@ -118,11 +122,20 @@ async def tableau_create_workbook(params: CreateWorkbookInput) -> str:
         raise failure from None
     separator, header, rows = _read_csv(params.csv_path, data)
     types, unrecognised = _column_types(header, rows)
+    typed = _typed_rows(types, rows)
+    hyper = _extract_bytes(params.filepath, header, types, typed)
+    counts = [len({row[i] for row in typed} - {None}) for i in range(len(header))]
     name = _package_name(source)
     caption = Path(source).stem
-    tree = _build_workbook(caption, name, header, types, separator)
+    tree = _build_workbook(
+        caption, name, header, types, separator, counts, datetime.now()
+    )
     package = _package_bytes(
-        f"{Path(target).stem}.twb", workbook_bytes(tree, b""), f"Data/{name}", data
+        [
+            (f"{Path(target).stem}.twb", workbook_bytes(tree, b"")),
+            (f"Data/{name}", data),
+            (_extract_entry(name), hyper),
+        ]
     )
     _write_new_file(target, params.filepath, package)
     # A cached tree with unsaved edits for this path would win over the new file.

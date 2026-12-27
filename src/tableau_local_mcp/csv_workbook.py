@@ -3,11 +3,12 @@
 import copy
 import csv
 import io
+import math
 import re
 import secrets
 import string
 import zipfile
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from uuid import uuid4
 
@@ -17,9 +18,9 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from tableau_local_mcp.formula_text import _escape_name
 from tableau_local_mcp.twb_writer import xml_parser
 
-# The sample workbook's structure without its extract and thumbnails. Version 18.1 with these
-# manifest entries and this source-build is the only combination known to open in Tableau.
-# The values that change per workbook are set by _build_workbook.
+# The sample workbook's structure, its extract included, without its thumbnails. Version
+# 18.1 with these manifest entries and this source-build is the only combination known to
+# open in Tableau. The values that change per workbook are set by _build_workbook.
 _TEMPLATE = """<?xml version='1.0' encoding='utf-8' ?>
 
 <!-- build 20263.26.1214.1327                               -->
@@ -72,6 +73,12 @@ _TEMPLATE = """<?xml version='1.0' encoding='utf-8' ?>
       </connection>
       <aliases enabled='yes' />
       <column datatype='table' role='measure' type='quantitative' />
+      <extract count='-1' enabled='true' object-id='' units='records' user-specific='false'>
+        <connection access_mode='readonly' author-locale='en_US' class='hyper' dbname='' default-settings='hyper' schema='Extract' sslmode='' tablename='Extract' update-time='' username='tableau_internal_user'>
+          <relation name='Extract' table='[Extract].[Extract]' type='table' />
+          <metadata-records />
+        </connection>
+      </extract>
       <layout dim-ordering='alphabetic' measure-ordering='alphabetic' show-structure='true' />
       <semantic-values>
         <semantic-value key='[Country].[Name]' value='&quot;United States&quot;' />
@@ -81,6 +88,9 @@ _TEMPLATE = """<?xml version='1.0' encoding='utf-8' ?>
         <objects>
           <object>
             <properties context='' />
+            <properties context='extract'>
+              <relation name='Extract' table='[Extract].[Extract]' type='table' />
+            </properties>
           </object>
         </objects>
       </object-graph>
@@ -212,7 +222,7 @@ def _read_csv(given: str, data: bytes) -> tuple[str, list[str], list[list[str]]]
     `given` is the path as the caller wrote it; every refusal names it.
 
     Returns:
-        The separator, the header row and the data rows.
+        The separator, the header row and the data rows; blank lines are skipped.
 
     Raises:
         ToolFailure: If the bytes are not UTF-8 or not readable as CSV, or the header row
@@ -246,7 +256,8 @@ def _read_csv(given: str, data: bytes) -> tuple[str, list[str], list[list[str]]]
                 f"'{name}': column names must be unique, ignoring letter case"
             )
         seen[key] = name
-    return separator, header, rows[1:]
+    # csv.reader gives an empty list for a blank line; it holds no data row.
+    return separator, header, [row for row in rows[1:] if row]
 
 
 def _is_date(value: str) -> bool:
@@ -264,9 +275,10 @@ def _column_types(
     """Return one datatype per column and the columns whose format isn't recognised.
 
     A column is `date` or `real` only if every non-empty value fits; otherwise `string`.
-    A missing cell of a short row counts as empty; extra cells are ignored. A text column
-    is named as unrecognised when all its values look like numbers or dates, unless all
-    are integers: then leading zeros keep it text on purpose.
+    A number too large for a float, which would become `inf`, keeps the column `string`:
+    the extract can't hold it. A missing cell of a short row counts as empty; extra cells
+    are ignored. A text column is named as unrecognised when all its values look like
+    numbers or dates, unless all are integers: then leading zeros keep it text on purpose.
     """
     types: list[str] = []
     unrecognised: list[str] = []
@@ -275,7 +287,9 @@ def _column_types(
         filled = [v for v in values if v.strip()]
         if filled and all(_DATE.fullmatch(v) and _is_date(v) for v in filled):
             types.append("date")
-        elif filled and all(_REAL.fullmatch(v) for v in filled):
+        elif filled and all(
+            _REAL.fullmatch(v) and math.isfinite(float(v)) for v in filled
+        ):
             types.append("real")
         else:
             types.append("string")
@@ -286,6 +300,35 @@ def _column_types(
             ):
                 unrecognised.append(name)
     return types, unrecognised
+
+
+def _typed_value(datatype: str, cell: str) -> str | float | date | None:
+    """Return one cell as the extract stores it in a column of `datatype`."""
+    if cell == "" or (datatype != "string" and not cell.strip()):
+        return None
+    if datatype == "date":
+        return date.fromisoformat(cell)
+    if datatype == "real":
+        return float(cell)
+    return cell
+
+
+def _typed_rows(
+    types: list[str], rows: list[list[str]]
+) -> list[tuple[str | float | date | None, ...]]:
+    """Return each row with one value per column, as the extract stores it.
+
+    Empty and missing cells are null in every column; cells of only spaces are null in
+    `date` and `real` columns and kept as they are in `string` columns. Extra cells are
+    dropped.
+    """
+    return [
+        tuple(
+            _typed_value(datatype, row[i] if i < len(row) else "")
+            for i, datatype in enumerate(types)
+        )
+        for row in rows
+    ]
 
 
 def _package_name(csv_path: str) -> str:
@@ -345,10 +388,56 @@ def _one(root: etree._Element, path: str) -> etree._Element:
     return found
 
 
+def _extract_entry(package_name: str) -> str:
+    """Return the extract's entry in the package: `Data/Extracts/<stem>.hyper`."""
+    return f"Data/Extracts/{package_name.removesuffix('.csv')}.hyper"
+
+
+def _update_time(moment: datetime) -> str:
+    """Return `moment` as `MM/DD/YYYY hh:mm:ss AM/PM`.
+
+    `%p` would follow the system's language; AM and PM are added by hand, so they are
+    English on every system.
+    """
+    return moment.strftime("%m/%d/%Y %I:%M:%S ") + ("AM" if moment.hour < 12 else "PM")
+
+
+def _extract_records(
+    parent: etree._Element,
+    csv_records: list[etree._Element],
+    package_name: str,
+    counts: list[int],
+) -> None:
+    """Append the extract's metadata record of each column to `parent`.
+
+    Each is a copy of the column's CSV record, with the parent `[Extract]`, the family
+    after the ordinal and the approximate count of distinct values after the aggregation.
+    """
+    for csv_record, count in zip(csv_records, counts, strict=True):
+        record = copy.deepcopy(csv_record)
+        _one(record, "parent-name").text = "[Extract]"
+        family = etree.Element("family")
+        family.text = package_name
+        _one(record, "ordinal").addnext(family)
+        approx = etree.Element("approx-count")
+        approx.text = str(count)
+        _one(record, "aggregation").addnext(approx)
+        parent.append(record)
+
+
 def _build_workbook(
-    caption: str, package_name: str, header: list[str], types: list[str], separator: str
+    caption: str,
+    package_name: str,
+    header: list[str],
+    types: list[str],
+    separator: str,
+    counts: list[int],
+    created: datetime,
 ) -> etree._ElementTree:
     """Build the tree of a new workbook with one datasource on the packed CSV file.
+
+    The datasource reads the extract `_extract_entry(package_name)`; the CSV file stays
+    its live connection.
 
     Args:
         caption: The datasource's caption.
@@ -356,6 +445,8 @@ def _build_workbook(
         header: The column names.
         types: The datatype of each column: `date`, `real` or `string`.
         separator: The CSV file's field separator.
+        counts: The number of distinct non-null values of each column.
+        created: The moment the extract was made, in local time.
 
     Returns:
         A new tree; nothing is written to disk.
@@ -399,14 +490,23 @@ def _build_workbook(
             {"datatype": datatype, "name": name, "ordinal": str(ordinal)},
         )
         _column_record(records, name, datatype, ordinal, package_name, object_id)
-    _one(obj, "properties").append(copy.deepcopy(relation))
+    _one(obj, "properties[@context='']").append(copy.deepcopy(relation))
+    extract = _one(ds, "extract/connection")
+    extract.set("dbname", _extract_entry(package_name))
+    extract.set("update-time", _update_time(created))
+    _extract_records(
+        _one(extract, "metadata-records"),
+        records.findall("metadata-record[@class='column']"),
+        package_name,
+        counts,
+    )
     return tree
 
 
-def _package_bytes(twb_name: str, twb: bytes, csv_entry: str, csv_data: bytes) -> bytes:
-    """Return the bytes of a `.twbx` holding the workbook first, then the CSV file."""
+def _package_bytes(entries: list[tuple[str, bytes]]) -> bytes:
+    """Return the bytes of a `.twbx` holding the entries in the given order."""
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
-        archive.writestr(twb_name, twb)
-        archive.writestr(csv_entry, csv_data)
+        for name, data in entries:
+            archive.writestr(name, data)
     return buffer.getvalue()
