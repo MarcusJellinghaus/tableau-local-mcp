@@ -158,6 +158,23 @@ def test_show_gridlines_with_field_keeps_the_other_direction_hidden(
     assert _gridline_formats(workbook) == _pair("cols")
 
 
+@pytest.mark.parametrize("off_field", [None, "Amount"])
+def test_custom_stroke_size_of_the_other_direction_stays(
+    workbook: Path, off_field: str | None
+) -> None:
+    custom = {"attr": "stroke-size", "scope": "cols", "value": "2"}
+    _add_style(
+        workbook,
+        "<style-rule element='gridline'>"
+        "<format attr='stroke-size' scope='cols' value='2'/>"
+        "</style-rule>",
+    )
+    _set_axis(workbook, field_name="Amount", hide_gridlines=True)
+    assert _gridline_formats(workbook) == [custom, *_pair("rows")]
+    _set_axis(workbook, field_name=off_field, hide_gridlines=False)
+    assert _gridline_formats(workbook) == [custom]
+
+
 @pytest.mark.parametrize("field", [None, "Amount"])
 def test_hide_gridlines_drops_old_axis_lines(workbook: Path, field: str | None) -> None:
     _add_style(workbook, _OLD_AXIS_LINES)

@@ -299,26 +299,24 @@ class AddAnnotationInput(BaseModel):
     rows_position: list[str | float] | None = Field(
         default=None,
         description=(
-            "Where the note sits on Rows, from top to bottom: one or two values of the "
-            "text field there, or two numbers of its measure axis (larger at the top). "
-            "Needed when Rows holds a field."
+            "Note's place on Rows, from top to bottom: one or two values of its text "
+            "field, or two numbers of its measure axis. Needed when Rows holds a field."
         ),
     )
     cols_position: list[str | float] | None = Field(
         default=None,
         description=(
-            "Where the note sits on Columns, from left to right: one or two values of the "
-            "text field there, or two numbers of its measure axis. Needed when Columns "
-            "holds a field."
+            "Note's place on Columns, from left to right: one or two values of its text "
+            "field, or two numbers of its measure axis. Needed when Columns holds a field."
         ),
     )
     x: float | None = Field(
         default=None,
-        description="Text position inside the note's box, 0.0–1.0, default 0.5",
+        description="Text position in the note, 0–1, default 0.5",
     )
     y: float | None = Field(
         default=None,
-        description="Text position inside the note's box, 0.0–1.0, default 0.5",
+        description="Text position in the note, 0–1, default 0.5",
     )
     font_size: str | None = Field(default=None, description="Font size (e.g., '10')")
     font_color: str | None = Field(default=None, description="Font color hex")
@@ -326,10 +324,7 @@ class AddAnnotationInput(BaseModel):
 
 @mcp.tool(
     name="tableau_add_annotation",
-    description=(
-        "Add an area note to a worksheet, tied to Rows/Columns values via "
-        "rows_position and cols_position."
-    ),
+    description="Add an area note to a worksheet at the Rows/Columns values given.",
     annotations=tool_labels(read_only=False, destructive=False, idempotent=False),
 )
 async def tableau_add_annotation(params: AddAnnotationInput) -> str:

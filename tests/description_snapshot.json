@@ -25,18 +25,18 @@
       }
     },
     "tableau_add_annotation": {
-      "description": "Add an area note to a worksheet, tied to Rows/Columns values via rows_position and cols_position.",
+      "description": "Add an area note to a worksheet at the Rows/Columns values given.",
       "parameters": {
         "AddAnnotationInput.annotation_type": "Only 'area' is supported",
-        "AddAnnotationInput.cols_position": "Where the note sits on Columns, from left to right: one or two values of the text field there, or two numbers of its measure axis. Needed when Columns holds a field.",
+        "AddAnnotationInput.cols_position": "Note's place on Columns, from left to right: one or two values of its text field, or two numbers of its measure axis. Needed when Columns holds a field.",
         "AddAnnotationInput.filepath": "Workbook path, relative to the project folder",
         "AddAnnotationInput.font_color": "Font color hex",
         "AddAnnotationInput.font_size": "Font size (e.g., '10')",
-        "AddAnnotationInput.rows_position": "Where the note sits on Rows, from top to bottom: one or two values of the text field there, or two numbers of its measure axis (larger at the top). Needed when Rows holds a field.",
+        "AddAnnotationInput.rows_position": "Note's place on Rows, from top to bottom: one or two values of its text field, or two numbers of its measure axis. Needed when Rows holds a field.",
         "AddAnnotationInput.text": "Annotation text. Use <field> for dynamic refs.",
         "AddAnnotationInput.worksheet_name": "Name of the worksheet",
-        "AddAnnotationInput.x": "Text position inside the note's box, 0.0\u20131.0, default 0.5",
-        "AddAnnotationInput.y": "Text position inside the note's box, 0.0\u20131.0, default 0.5"
+        "AddAnnotationInput.x": "Text position in the note, 0\u20131, default 0.5",
+        "AddAnnotationInput.y": "Text position in the note, 0\u20131, default 0.5"
       }
     },
     "tableau_add_bin": {
@@ -241,7 +241,7 @@
     "tableau_apply_theme": {
       "description": "Apply a comprehensive visual theme across worksheets and dashboards.\n\nPerforms a strict two-pass approach:\n1. **Purge** \u2013 removes all pre-existing background-color, band-color, and\n   color format attrs from targeted style-rules so they don't override the\n   new theme.\n2. **Inject** \u2013 writes fresh, DTD-compliant ``<format>`` tags under the\n   correct ``<style-rule element='...'>`` elements.\n\nOnly uses attribute values that Tableau's DTD accepts (no 'none', no\n'view-size', no 'font-color' \u2013 only 'color' for text).",
       "parameters": {
-        "ApplyThemeInput.background_color": "Sheet background, #RRGGBB or #AARRGGBB (alpha: transparency); with dashboard_name also the sheets' title areas there.",
+        "ApplyThemeInput.background_color": "Sheet background, #RRGGBB or #AARRGGBB; with dashboard_name also its sheet title areas.",
         "ApplyThemeInput.border_color": "Border/gridline colour, #RRGGBB or #AARRGGBB; '#00000000' hides it.",
         "ApplyThemeInput.dashboard_background_color": "Dashboard background (needs dashboard_name).",
         "ApplyThemeInput.dashboard_name": "Dashboard whose background and sheet title areas to colour.",
@@ -683,12 +683,12 @@
     "tableau_set_axis": {
       "description": "Set axis title, subtitle, range, visibility, gridlines and tick marks.",
       "parameters": {
-        "SetAxisInput.field_name": "Measure on Rows or Columns whose axis to set (e.g., 'Sales'); needed for fixed_range_*. If omitted, formats apply to all axes.",
+        "SetAxisInput.field_name": "Measure on Rows or Columns whose axis to set; needed for fixed_range_*. Else all axes.",
         "SetAxisInput.filepath": "Workbook path, relative to the project folder",
         "SetAxisInput.fixed_range_max": "Fixed axis maximum value",
         "SetAxisInput.fixed_range_min": "Fixed axis minimum value",
         "SetAxisInput.hide_axis": "Hide the entire axis",
-        "SetAxisInput.hide_gridlines": "Hide gridlines: with field_name only that field's direction (rows or columns), else the whole sheet",
+        "SetAxisInput.hide_gridlines": "Hide gridlines: of field_name's direction, else all",
         "SetAxisInput.subtitle": "Axis subtitle",
         "SetAxisInput.tick_color": "Tick mark color (#RRGGBB)",
         "SetAxisInput.title": "Axis title (empty string '' to hide)",

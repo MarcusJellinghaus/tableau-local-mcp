@@ -337,6 +337,8 @@ def _pie_without_angle(table: etree._Element) -> bool:
 
 
 _GRID_DIRECTIONS = frozenset({"rows", "cols"})
+# (attr, value) of a gridline format that hides the lines
+_GRID_HIDING = frozenset({("line-visibility", "off"), ("stroke-size", "0")})
 
 
 def _hidden_gridlines(table: etree._Element) -> set[str]:
@@ -351,10 +353,7 @@ def _hidden_gridlines(table: etree._Element) -> set[str]:
     """
     hidden: set[str] = set()
     for fmt in table.iterfind("style/style-rule[@element='gridline']/format"):
-        if (fmt.get("attr"), fmt.get("value")) not in (
-            ("line-visibility", "off"),
-            ("stroke-size", "0"),
-        ):
+        if (fmt.get("attr"), fmt.get("value")) not in _GRID_HIDING:
             continue
         scope = fmt.get("scope")
         if scope is None:

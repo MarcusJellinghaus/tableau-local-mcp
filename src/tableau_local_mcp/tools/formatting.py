@@ -12,7 +12,11 @@ from tableau_local_mcp.field_refs import _check_prefix, _resolve_any_field
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.replies import _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
-from tableau_local_mcp.worksheet_xml import _hidden_gridlines
+from tableau_local_mcp.worksheet_xml import (
+    _GRID_DIRECTIONS,
+    _GRID_HIDING,
+    _hidden_gridlines,
+)
 from tableau_local_mcp.xml_helpers import (
     _find_datasource,
     _find_ws_datasource,
@@ -112,8 +116,8 @@ class SetAxisInput(BaseModel):
     field_name: str | None = Field(
         default=None,
         description=(
-            "Measure on Rows or Columns whose axis to set (e.g., 'Sales'); needed "
-            "for fixed_range_*. If omitted, formats apply to all axes."
+            "Measure on Rows or Columns whose axis to set; needed for fixed_range_*. "
+            "Else all axes."
         ),
     )
     title: str | None = Field(
@@ -129,10 +133,7 @@ class SetAxisInput(BaseModel):
     hide_axis: bool | None = Field(default=None, description="Hide the entire axis")
     hide_gridlines: bool | None = Field(
         default=None,
-        description=(
-            "Hide gridlines: with field_name only that field's direction (rows or "
-            "columns), else the whole sheet"
-        ),
+        description="Hide gridlines: of field_name's direction, else all",
     )
     tick_color: str | None = Field(
         default=None, description="Tick mark color (#RRGGBB)"
@@ -201,9 +202,6 @@ def _find_space_encoding(
     return None
 
 
-_GRID_ATTRS = ("stroke-size", "line-visibility")
-
-
 def _remove_if_empty(rule: etree._Element) -> None:
     """Remove a style rule that has no children left."""
     parent = rule.getparent()
@@ -212,16 +210,19 @@ def _remove_if_empty(rule: etree._Element) -> None:
 
 
 def _write_gridlines(table: etree._Element, hidden: set[str]) -> None:
-    """Replace the gridline rule's stroke-size/line-visibility formats by the given set.
+    """Replace the gridline rule's hiding formats by the given set of directions.
 
     Tableau hides grid lines only with ``stroke-size='0'`` and
     ``line-visibility='off'`` in the ``gridline`` rule. Both directions give one
-    unscoped pair, one direction a pair with its ``scope``, none no pair; a rule left
-    empty goes.
+    unscoped pair, one direction a pair with its ``scope``, none no pair. Only
+    hiding formats (unscoped, rows or cols) are removed first, so other formats,
+    such as a user's ``stroke-size='2'``, stay; a rule left empty goes.
     """
     for rule in table.findall("style/style-rule[@element='gridline']"):
         for fmt in rule.findall("format"):
-            if fmt.get("attr") in _GRID_ATTRS:
+            hides = (fmt.get("attr"), fmt.get("value")) in _GRID_HIDING
+            scope = fmt.get("scope")
+            if hides and (scope is None or scope in _GRID_DIRECTIONS):
                 rule.remove(fmt)
         _remove_if_empty(rule)
     if not hidden:

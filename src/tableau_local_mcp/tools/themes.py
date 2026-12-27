@@ -46,8 +46,8 @@ class ApplyThemeInput(BaseModel):
     background_color: str | None = Field(
         default=None,
         description=(
-            "Sheet background, #RRGGBB or #AARRGGBB (alpha: transparency); with "
-            "dashboard_name also the sheets' title areas there."
+            "Sheet background, #RRGGBB or #AARRGGBB; with dashboard_name also its "
+            "sheet title areas."
         ),
     )
     text_color: str | None = Field(
