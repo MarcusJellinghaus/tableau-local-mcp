@@ -413,21 +413,29 @@ def _fixed_px(zone: etree._Element) -> int | None:
 
 
 def _set_child_size(
-    root: etree._Element, db: etree._Element, zone: etree._Element, share: int
+    root: etree._Element,
+    db: etree._Element,
+    zone: etree._Element,
+    share: int | None,
+    refuse: bool = True,
 ) -> list[str]:
     """Fix a child of a flow container at ``share`` along the container's direction.
 
     ``share`` is a ``w`` or ``h`` share of the whole dashboard, converted to pixels
-    of the reference size. In an even container, and in one with neither
-    ``distribute-evenly`` nor a fixed child, the siblings become free children;
-    fixed siblings of other containers keep their pixels. The last free sibling
-    holding a sheet fills the rest, the other free ones are fixed at their share.
-    No container is created. Sizes overflowing a fixed-size dashboard fail with
-    the ``ToolFailure`` of ``_plan`` before anything is written. A hidden zone
-    takes no room: it gets its fixed size and share, its siblings stay as they are.
+    of the reference size. ``share=None`` gives the zone no size: the planner
+    treats it as a free child, or as content when it keeps its own height in a
+    column. In an even container, and in one with neither ``distribute-evenly``
+    nor a fixed child, the siblings become free children; fixed siblings of other
+    containers keep their pixels. The last free sibling holding a sheet fills the
+    rest, the other free ones are fixed at their share. No container is created.
+    Sizes overflowing a fixed-size dashboard fail with the ``ToolFailure`` of
+    ``_plan`` before anything is written; ``refuse=False`` turns that refusal into
+    a note. A hidden zone with a share takes no room: it gets its fixed size and
+    share, its siblings stay as they are.
 
     Returns:
-        The notes for the reply: the planner's, the reference size's and the fit's.
+        The notes for the reply: the planner's, the reference size's (only when
+        pixels were written) and the fit's.
     """
     container = zone.getparent()
     direction = _in_flow(zone)
@@ -435,7 +443,7 @@ def _set_child_size(
         return []
     ref = _reference_size(db.find("size"))
     dim = ref.width if direction == "horz" else ref.height
-    if _is_hidden(zone):
+    if _is_hidden(zone) and share is not None:
         zone.set("is-fixed", "true")
         zone.set("fixed-size", str(max(1, round(share * dim / _WHOLE))))
         zone.set("w" if direction == "horz" else "h", str(share))
@@ -450,19 +458,21 @@ def _set_child_size(
     for child in children:
         size: Size | None = None
         if child is zone:
-            size = Size(max(1, round(share * dim / _WHOLE)), "px")
+            if share is not None:
+                size = Size(max(1, round(share * dim / _WHOLE)), "px")
         elif not even and (px := _fixed_px(child)) is not None:
             size = Size(px, "px")
         specs.append(
             Child(_zone_kind(child), size, bool(_sheets_in(child)), _is_hidden(child))
         )
-    plan = _plan(direction, specs, length, ref.exact)
+    plan = _plan(direction, specs, length, ref.exact and refuse)
     _write_sizes(container, plan, children)
     boxes = _child_boxes(box, direction, plan.extents, length)
     for child, child_box in zip(children, boxes, strict=True):
         if not _is_hidden(child):
             _move_zone(child, child_box)
-    notes = [*plan.notes, ref.note]
+    fixed_any = any(px is not None for px in plan.fixed)  # pixels were written
+    notes = [*plan.notes, ref.note if fixed_any else ""]
     if plan.fit and plan.kept_free is not None:
         needs = {
             sheet: {_DIMENSION[direction]}
