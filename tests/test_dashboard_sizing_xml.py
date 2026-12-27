@@ -195,8 +195,8 @@ def _fixed(zone: etree._Element) -> tuple[str | None, str | None]:
     return zone.get("is-fixed"), zone.get("fixed-size")
 
 
-def _remove(root: etree._Element, *zone_ids: str) -> None:
-    _remove_zones([_zone(root, i) for i in zone_ids])
+def _remove(root: etree._Element, *zone_ids: str) -> list[str]:
+    return _remove_zones([_zone(root, i) for i in zone_ids])
 
 
 def test_removing_the_free_child_frees_the_last_sheet_and_fits_it() -> None:
@@ -205,9 +205,29 @@ def test_removing_the_free_child_frees_the_last_sheet_and_fits_it() -> None:
         "<zone id='2' name='A' is-fixed='true' fixed-size='200'/><zone id='3' name='B'/>"
         "</zone>"
     )
-    _remove(root, "3")
+    assert _remove(root, "3") == ["Fit on this dashboard: 'A' Fit Width."]
     assert _fixed(_zone(root, "2")) == (None, None)
     assert _zoom_of(root, "A") == "fit-width"
+
+
+def test_repair_on_a_dashboard_without_a_window_says_no_fit_was_set() -> None:
+    root = _board(
+        "<zone id='1' type-v2='layout-flow' param='horz'>"
+        "<zone id='2' name='A' is-fixed='true' fixed-size='200'/><zone id='3' name='B'/>"
+        "</zone>"
+    )
+    windows = root.find("windows")
+    assert windows is not None
+    root.remove(windows)
+    assert _remove(root, "3") == [
+        "Dashboard 'D' has no window, so no fit was set for 'A'."
+    ]
+    assert _fixed(_zone(root, "2")) == (None, None)
+
+
+def test_removal_without_repair_has_no_notes() -> None:
+    root = _board(_ALL_FIXED)
+    assert _remove(root, "3") == []
 
 
 def test_removing_the_free_child_of_a_column_fits_the_height() -> None:
@@ -291,9 +311,9 @@ def test_removing_two_free_children_repairs_the_container_once(
     calls: list[etree._Element] = []
     repair = dashboard_sizing._repair_container
 
-    def counted(container: etree._Element) -> None:
+    def counted(container: etree._Element) -> str:
         calls.append(container)
-        repair(container)
+        return repair(container)
 
     monkeypatch.setattr(dashboard_sizing, "_repair_container", counted)
     _remove(root, "3", "4")

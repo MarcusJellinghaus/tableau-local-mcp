@@ -230,7 +230,7 @@ async def tableau_remove_worksheet(params: RemoveWorksheetInput) -> str:
             boards[board.get("name", "")] = kind
     zones = len(targets)
     # All at once, so each container is repaired once, after its last removal
-    _remove_zones(targets)
+    repairs = _remove_zones(targets)
 
     for vp in root.findall(".//viewpoint"):
         if vp.get("name") == name:
@@ -269,6 +269,7 @@ async def tableau_remove_worksheet(params: RemoveWorksheetInput) -> str:
                 preview,
             ],
         ),
+        *repairs,
     )
 
 

@@ -351,7 +351,7 @@ def test_values_across_a_column_get_a_note(
 def test_size_filling_a_fixed_row_is_refused(workbook: Path, run_tool: RunTool) -> None:
     _create(workbook, run_tool, "horizontal", ["Sheet 1", "Sheet 2"], False)
     before = _xml(workbook)
-    with pytest.raises(ToolFailure, match="more than the container's 1200 px"):
+    with pytest.raises(ToolFailure, match="fill all 1200 px: no room for a child"):
         _set_layout(workbook, run_tool, "Sheet 1", w=100000)
     assert _xml(workbook) == before
 
@@ -504,7 +504,9 @@ def test_removing_the_free_zone_lets_the_fixed_sheet_fill_the_row(
     _, row, one = _zones(workbook)
     assert _sizing(row) == _sizing(one) == _NONE
     assert _zoom(workbook, "Sheet 1") == "fit-width"
-    assert reply == "Modified dashboard 'C'."
+    assert reply == (
+        "Modified dashboard 'C'. Fit on this dashboard: 'Sheet 1' Fit Width."
+    )
     _clean(workbook, schema_errors)
 
 
@@ -549,17 +551,20 @@ def test_removing_a_worksheet_repairs_each_container_once_also_on_the_phone(
     repaired: list[etree._Element] = []
     repair = dashboard_sizing._repair_container
 
-    def counted(container: etree._Element) -> None:
+    def counted(container: etree._Element) -> str:
         repaired.append(container)
-        repair(container)
+        return repair(container)
 
     monkeypatch.setattr(dashboard_sizing, "_repair_container", counted)
-    run_tool(
+    reply = run_tool(
         tableau_remove_worksheet,
         RemoveWorksheetInput,
         filepath=str(workbook),
         worksheet_name="Sheet 3",
     )
+    # The phone's repair finds the fit already set: the reply names it once
+    assert reply.endswith(" Fit on this dashboard: 'Sheet 2' Fit Width.")
+    assert reply.count("Fit on this dashboard") == 1
     assert [z.get("param") for z in repaired] == ["horz", "horz"]
     assert repaired[0].getparent() is not repaired[1].getparent()
     db = _root(workbook).find("./dashboards/dashboard[@name='C']")

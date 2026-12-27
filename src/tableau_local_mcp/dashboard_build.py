@@ -14,16 +14,17 @@ from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp.dashboard_fits import _add_viewpoint
+from tableau_local_mcp.dashboard_reference import RefSize, _reference_size
 from tableau_local_mcp.dashboard_sizing import (
     _CONTENT_PX,
+    _DIMENSION,
+    _WHOLE,
     Child,
-    RefSize,
     _child_boxes,
     _free_runs,
     _is_content,
     _parse_size,
     _plan,
-    _reference_size,
     _sheets_in,
     _write_sizes,
 )
@@ -49,9 +50,7 @@ _NODE_TYPES = ", ".join(_NODE_KEYS)
 # Only tableau_create_dashboard passes a title node: the dashboard title's zone
 _TITLE = "title"
 _BOX_KEYS = ("x", "y", "w", "h")
-_ROOT_BOX = (0, 0, 100000, 100000)
-_ZONE_MAX = 100000
-_DIMENSION = {"horz": "width", "vert": "height"}
+_ROOT_BOX = (0, 0, _WHOLE, _WHOLE)
 _ARRANGED = {"horz": "side by side", "vert": "one above the other"}
 
 
@@ -333,7 +332,7 @@ def _build_zone(
         f"{path}: computed ",
     )
     if length is None:
-        length = (ctx.ref.width * w / _ZONE_MAX, ctx.ref.height * h / _ZONE_MAX)
+        length = (ctx.ref.width * w / _WHOLE, ctx.ref.height * h / _WHOLE)
     if kind not in ("vert", "horz"):
         return _build_leaf(node, kind, parent, ctx, (x, y, w, h))
     zone = _add_zone(

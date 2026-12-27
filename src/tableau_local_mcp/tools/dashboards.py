@@ -389,7 +389,7 @@ async def tableau_modify_dashboard(params: ModifyDashboardInput) -> str:
             removed_note = (
                 f"Removed zone {params.remove_zone_id} and {inside} inside it."
             )
-        _remove_zones([target])
+        removed_note = _reply(removed_note, *_remove_zones([target]))
         changed = True
 
     # Title

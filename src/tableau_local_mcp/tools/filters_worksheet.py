@@ -286,10 +286,13 @@ async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
         view, qualified_ref, legacy_ref=_legacy_ref(info)
     )
     zones: list[str] = []
+    repairs: list[str] = []
     for old in removed:
         if (old_ref := old.get("column", "")) != qualified_ref:
             _remove_filter_box(root, params.worksheet_name, view, old_ref)
-            zones += _remove_filter_zones(root, params.worksheet_name, old_ref)
+            labels, notes = _remove_filter_zones(root, params.worksheet_name, old_ref)
+            zones += labels
+            repairs += notes
     _insert_after_last(view, filt, _VIEW_PRECEDING)
     if mode == "all":
         _show_filter_box(root, params.worksheet_name, view, filt.get("column", ""))
@@ -303,6 +306,7 @@ async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
         *notes,
         _sharing_note(root, params.worksheet_name, removed, replaced=True),
         _also("removed", [_filter_zones_note(zones)]),
+        *repairs,
     )
 
 
@@ -342,17 +346,17 @@ async def tableau_remove_worksheet_filter(params: RemoveWorksheetFilterInput) ->
     matches = _field_matcher(root, ds, params.field_name or "")
     removed: list[etree._Element] = []
     zones: list[str] = []
+    repairs: list[str] = []
     for filt in ws.findall(".//filter"):
         if params.field_name and not matches(filt.get("column", "")):
             continue
         parent = filt.getparent()
         if parent is not None:
-            _remove_filter_box(
-                root, params.worksheet_name, parent, filt.get("column", "")
-            )
-            zones += _remove_filter_zones(
-                root, params.worksheet_name, filt.get("column", "")
-            )
+            column = filt.get("column", "")
+            _remove_filter_box(root, params.worksheet_name, parent, column)
+            labels, notes = _remove_filter_zones(root, params.worksheet_name, column)
+            zones += labels
+            repairs += notes
             parent.remove(filt)
         removed.append(filt)
 
@@ -364,6 +368,7 @@ async def tableau_remove_worksheet_filter(params: RemoveWorksheetFilterInput) ->
         f"Removed {_count(len(removed), 'filter')} from '{params.worksheet_name}'.",
         _sharing_note(root, params.worksheet_name, removed, replaced=False),
         _also("removed", [_filter_zones_note(zones)]),
+        *repairs,
     )
 
 
@@ -478,10 +483,13 @@ async def tableau_add_relative_date_filter(params: AddRelativeDateFilterInput) -
         view = _insert_in_order(table, "view", _TABLE_ORDER)
     removed = _remove_same_field_filters(view, qualified)
     zones: list[str] = []
+    repairs: list[str] = []
     for old in removed:
         if (old_ref := old.get("column", "")) != qualified:
             _remove_filter_box(root, params.worksheet_name, view, old_ref)
-            zones += _remove_filter_zones(root, params.worksheet_name, old_ref)
+            labels, notes = _remove_filter_zones(root, params.worksheet_name, old_ref)
+            zones += labels
+            repairs += notes
     _insert_after_last(view, filt, _VIEW_PRECEDING)
     notes = _add_dependencies(view, ds, [info])
 
@@ -493,5 +501,6 @@ async def tableau_add_relative_date_filter(params: AddRelativeDateFilterInput) -
         *notes,
         _sharing_note(root, params.worksheet_name, removed, replaced=True),
         _also("removed", [_filter_zones_note(zones)]),
+        *repairs,
         _datasource_note(root, params.datasource_name, ds),
     )

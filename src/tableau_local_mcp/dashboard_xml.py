@@ -6,6 +6,7 @@ from collections.abc import Iterable
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
+from tableau_local_mcp.dashboard_reference import _fixed_value
 from tableau_local_mcp.dashboard_sizing import _remove_zones
 from tableau_local_mcp.field_refs import _field_matcher
 from tableau_local_mcp.xml_helpers import _find_ws_datasource
@@ -156,20 +157,6 @@ def _edge_notes(zones: Iterable[etree._Element]) -> str:
     return " ".join(lines)
 
 
-def _fixed_dimension(size: etree._Element, dim: str) -> int | None:
-    """Read the current fixed value of ``dim`` ("width" or "height").
-
-    Returns:
-        The value when the size is fixed in that dimension (min equals max), else None.
-    """
-    if size.get("sizing-mode") in ("automatic", "range"):
-        return None
-    lo, hi = size.get("min" + dim), size.get("max" + dim)
-    if hi is None or lo != hi or not hi.isdigit():
-        return None
-    return int(hi)
-
-
 def _set_fixed_size(
     size: etree._Element, width: int | None, height: int | None
 ) -> tuple[int, int]:
@@ -181,8 +168,8 @@ def _set_fixed_size(
     Raises:
         ToolFailure: If a dimension is missing and the dashboard has no fixed value for it.
     """
-    w = width if width is not None else _fixed_dimension(size, "width")
-    h = height if height is not None else _fixed_dimension(size, "height")
+    w = width if width is not None else _fixed_value(size, "width")
+    h = height if height is not None else _fixed_value(size, "height")
     if w is None or h is None:
         raise ToolFailure(
             "The dashboard has no fixed size to keep; give both width and height."
@@ -361,7 +348,9 @@ def _quick_filter_param(
 _MAX_BOARDS = 10  # boards the reply names before "N more"
 
 
-def _remove_filter_zones(root: etree._Element, ws_name: str, column: str) -> list[str]:
+def _remove_filter_zones(
+    root: etree._Element, ws_name: str, column: str
+) -> tuple[list[str], list[str]]:
     """Remove the filter zones of ``ws_name`` whose ``param`` is exactly ``column``.
 
     Every dashboard and story is searched, device layouts and nested containers
@@ -372,7 +361,7 @@ def _remove_filter_zones(root: etree._Element, ws_name: str, column: str) -> lis
 
     Returns:
         One label per removed zone, in document order: ``"dashboard '<name>'"`` or
-        ``"story '<name>'"``.
+        ``"story '<name>'"``; and the repairs' notes for the reply.
     """
     labels = []
     removed = []
@@ -390,8 +379,7 @@ def _remove_filter_zones(root: etree._Element, ws_name: str, column: str) -> lis
         story = "storyboard" in (board.get("type"), board.get("type-v2"))
         labels.append(f"{'story' if story else 'dashboard'} '{board.get('name', '')}'")
         removed.append(zone)
-    _remove_zones(removed)
-    return labels
+    return labels, _remove_zones(removed)
 
 
 def _filter_zones_note(labels: list[str]) -> str:

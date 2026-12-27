@@ -17,12 +17,12 @@ from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp.dashboard_fits import _apply_fits
+from tableau_local_mcp.dashboard_reference import _reference_size
 from tableau_local_mcp.replies import _count
 from tableau_local_mcp.xml_order import _zone_kind
 
 _TEXT_LIKE = ("text", "title", "filter")
 _CONTENT_PX = 50  # nominal height of a content child, only for its w/h share
-_FALLBACK = (1200, 900)  # reference size when the dashboard gives none
 
 _PX = re.compile(r"(\d+)px")
 _PERCENT = re.compile(r"(\d+(?:\.\d+)?)%")
@@ -57,16 +57,6 @@ class Plan:
     kept_free: int | None  # index of the child that fills the rest
     fit: bool  # the kept free child's sheets need the fit of this direction
     notes: list[str]
-
-
-@dataclass(frozen=True)
-class RefSize:
-    """The pixel size every computed value of a dashboard refers to."""
-
-    width: int
-    height: int
-    exact: bool  # the dashboard size is fixed
-    note: str  # "" when exact, else which size the pixels were computed for
 
 
 def _parse_size(value: Any, path: str) -> Size:
@@ -132,7 +122,7 @@ def _px(value: float) -> str:
 
 
 def _overflow(total: float, length: float, exact: bool) -> str:
-    """Refuse sizes larger than the container, or word the note.
+    """Refuse sizes that leave no room in the container, or word the note.
 
     Returns:
         The note, when the dashboard size isn't fixed.
@@ -140,9 +130,16 @@ def _overflow(total: float, length: float, exact: bool) -> str:
     Raises:
         ToolFailure: On a fixed-size dashboard.
     """
-    text = f"The sizes add up to {_px(total)}, more than the container's {_px(length)}"
+    if total > length:
+        text = (
+            f"The sizes add up to {_px(total)}, more than the container's {_px(length)}"
+        )
+        fix = "make them smaller or leave a child without a size"
+    else:
+        text = f"The sizes fill all {_px(length)}: no room for a child without a size"
+        fix = "make them smaller"
     if exact:
-        raise ToolFailure(text + "; make them smaller or leave a child without a size.")
+        raise ToolFailure(f"{text}; {fix}.")
     return text + "; Tableau may cut children off when the dashboard is that small."
 
 
@@ -249,65 +246,6 @@ def _plan(direction: str, children: list[Child], length: float, exact: bool) -> 
             for i, extent in enumerate(extents)
         ]
     return Plan(False, fixed, extents, kept, fit, notes)
-
-
-def _fixed_value(size: etree._Element, dim: str) -> int | None:
-    if size.get("sizing-mode") in ("automatic", "range"):
-        return None
-    lo, hi = size.get("min" + dim), size.get("max" + dim)
-    if hi is None or lo != hi or not hi.isdigit():
-        return None
-    return int(hi)
-
-
-def _bound(size: etree._Element, key: str) -> int | None:
-    value = size.get(key)
-    if value is None or not value.isdigit() or int(value) <= 0:
-        return None
-    return int(value)
-
-
-_SOURCES = {
-    "fixed": "the dashboard's fixed size",
-    "minimum": "the dashboard's minimum size",
-    "maximum": "the dashboard's maximum size",
-    "default": "the default size, since the dashboard gives none",
-}
-
-
-def _dimension(size: etree._Element | None, dim: str, fallback: int) -> tuple[int, str]:
-    if size is None:
-        return fallback, "default"
-    fixed = _fixed_value(size, dim)
-    if fixed is not None:
-        return fixed, "fixed"
-    for key, source in (("min" + dim, "minimum"), ("max" + dim, "maximum")):
-        value = _bound(size, key)
-        if value is not None:
-            return value, source
-    return fallback, "default"
-
-
-def _reference_size(size: etree._Element | None) -> RefSize:
-    """Pick the pixel size computed values refer to: fixed, else minimum, maximum, default.
-
-    Each dimension is read on its own, so half a minimum falls back per dimension.
-
-    Returns:
-        The reference size; exact only when both dimensions are fixed.
-    """
-    width, w_source = _dimension(size, "width", _FALLBACK[0])
-    height, h_source = _dimension(size, "height", _FALLBACK[1])
-    if w_source == h_source == "fixed":
-        return RefSize(width, height, True, "")
-    if w_source == h_source:
-        note = f"Pixels computed for {width}×{height}, {_SOURCES[w_source]}."
-    else:
-        note = (
-            f"Pixels computed for {width}×{height}: the width from "
-            f"{_SOURCES[w_source]}, the height from {_SOURCES[h_source]}."
-        )
-    return RefSize(width, height, False, note)
 
 
 def _child_boxes(
@@ -536,13 +474,17 @@ def _is_free(zone: etree._Element) -> bool:
     return not _is_content(direction, Child(_zone_kind(zone), None, False))
 
 
-def _repair_container(container: etree._Element) -> None:
+def _repair_container(container: etree._Element) -> str:
     """Let the last child with a sheet fill a flow container that has no free child left.
 
     Its ``is-fixed``/``fixed-size`` are cleared and its sheets get the fit of the
     container's direction, also without siblings. Even containers, those under
     ``<zones is-pixels='true'>``, those with a free child and those without a sheet
     stay as they are.
+
+    Returns:
+        The note of ``_apply_fits``: the fits set, or the sheets left without one
+        since the dashboard has no window; ``""`` when nothing changed.
     """
     direction = _zone_kind(container)
     if (
@@ -550,24 +492,27 @@ def _repair_container(container: etree._Element) -> None:
         or container.get("layout-strategy-id") == _EVEN
         or any(z.get("is-pixels") in _TRUE for z in container.iterancestors("zones"))
     ):
-        return
+        return ""
     children = [child for child in container.findall("zone") if not _is_hidden(child)]
     if any(_is_free(child) for child in children):
-        return
+        return ""
     keep = next((child for child in reversed(children) if _sheets_in(child)), None)
     db = next(container.iterancestors("dashboard"), None)
     if keep is None or db is None:
-        return
+        return ""
     _clear_fixed(keep)
     needs = {sheet: {_DIMENSION[direction]} for sheet in _sheets_in(keep)}
-    _apply_fits(container.getroottree().getroot(), db.get("name", ""), needs)
+    return _apply_fits(container.getroottree().getroot(), db.get("name", ""), needs)
 
 
-def _remove_zones(zones: Iterable[etree._Element]) -> None:
+def _remove_zones(zones: Iterable[etree._Element]) -> list[str]:
     """Remove zones, then repair each container that lost a free child, once.
 
     Whether a zone was free is decided before any zone goes, so several zones of
     one container are judged on the container as it was.
+
+    Returns:
+        The repairs' notes for the reply, each once; empty when nothing was repaired.
     """
     targets = list(zones)
     lost_free: dict[etree._Element, bool] = {}
@@ -577,9 +522,8 @@ def _remove_zones(zones: Iterable[etree._Element]) -> None:
     for zone in targets:
         if (parent := zone.getparent()) is not None:
             parent.remove(zone)
-    for container, lost in lost_free.items():
-        if lost:
-            _repair_container(container)
+    notes = [_repair_container(c) for c, lost in lost_free.items() if lost]
+    return list(dict.fromkeys(note for note in notes if note))
 
 
 def _resize_note(db: etree._Element) -> str:

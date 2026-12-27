@@ -4,17 +4,15 @@ import pytest
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
+from tableau_local_mcp.dashboard_reference import _FALLBACK, RefSize, _reference_size
 from tableau_local_mcp.dashboard_sizing import (
     _CONTENT_PX,
-    _FALLBACK,
     Child,
-    RefSize,
     Size,
     _child_boxes,
     _free_runs,
     _parse_size,
     _plan,
-    _reference_size,
 )
 
 
@@ -241,6 +239,21 @@ def test_percentages_over_the_container_overflow() -> None:
     assert plan.fixed == [1200, 600]
     assert any("1800" in note for note in plan.notes)
     assert sum(plan.extents) == pytest.approx(1200)
+
+
+def test_sizes_filling_the_container_leave_no_room_for_a_free_child() -> None:
+    children = [_chart("700px"), _chart("500px"), _chart()]
+    with pytest.raises(ToolFailure) as refused:
+        _plan("horz", children, 1200, exact=True)
+    assert str(refused.value) == (
+        "The sizes fill all 1200 px: no room for a child without a size;"
+        " make them smaller."
+    )
+    plan = _plan("horz", children, 1200, exact=False)
+    assert plan.notes[0].startswith(
+        "The sizes fill all 1200 px: no room for a child without a size;"
+    )
+    assert not any("more than" in note for note in plan.notes)
 
 
 def test_pixels_leaving_space_empty_are_noted() -> None:
