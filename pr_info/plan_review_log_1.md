@@ -58,3 +58,20 @@ applied
 applied
 applied
 applied
+
+## Round 3 — 2026-12-27
+
+**Findings**:
+
+pr_info/steps/step_13.md:32 — high — The new PAR-06 check text contains "Setup:", but step 13 adds no `"PAR-06"` entry to `tests/llm_test_setups.py`, and that file is not in WHERE. `Case.refusal()` in `tests/llm_test_run.py` then returns "needs a setup that llm_test_setups.py doesn't have yet". That makes `test_setups_belong_to_cases_that_ask_for_one` in `tests/test_llm_test_run.py` fail, which contradicts the step's TESTS item ("No new tests … must keep passing"). Fix: add `tests/llm_test_setups.py` to WHERE with a PAR-06 setup (Threshold plus the Overview dashboard, from the existing `_threshold`/`_overview` helpers), and name `tests/test_llm_test_run.py` in TESTS.
+
+**Decisions**:
+
+tasks
+
+- pr_info/steps/step_13.md — add `tests/llm_test_setups.py` to WHERE and plan a `"PAR-06"` setup entry there: the Threshold parameter plus the Overview dashboard, built from the existing `_threshold`/`_overview` helpers. Without it, `Case.refusal()` refuses PAR-06 and `test_setups_belong_to_cases_that_ask_for_one` fails. Name `tests/test_llm_test_run.py` in the TESTS item as a test that must keep passing.
+
+**Changes**:
+
+applied
+applied
