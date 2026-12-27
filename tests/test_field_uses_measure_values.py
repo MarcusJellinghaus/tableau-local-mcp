@@ -158,6 +158,31 @@ def test_measure_values_add_no_other_instance(view: str) -> None:
     assert _measure_values(root, _sheet_1(root)) == [("federated.x", "[sum:Amount:qk]")]
 
 
+_USR_INSTANCE = (
+    "<column-instance column='[Amount]' derivation='User' "
+    "name='[usr:Amount:qk]' pivot='key' type='quantitative' />"
+)
+
+
+@pytest.mark.parametrize(
+    ("kept", "expected"),
+    [(_instance("Sum"), "[sum:Amount:qk]"), (_USR_INSTANCE, "[usr:Amount:qk]")],
+    ids=["sum", "usr"],
+)
+def test_measure_values_keep_the_sum_or_usr_instance_of_a_used_measure(
+    kept: str, expected: str
+) -> None:
+    root = _book(
+        view=(
+            _deps(_column("Amount"), _instance("Avg"), kept, _REGION_INSTANCE)
+            + "<computed-sort column='[federated.x].[none:Region:nk]' direction='DESC' "
+            f"using='[federated.x].{expected}' />"
+        ),
+        table=_panes(_MULTIPLE_TEXT) + "<rows>[federated.x].[avg:Amount:qk]</rows>",
+    )
+    assert _measure_values(root, _sheet_1(root)) == [("federated.x", expected)]
+
+
 def test_measure_values_of_the_sample(tmp_path: Path) -> None:
     path = tmp_path / "demo.twbx"
     shutil.copyfile(SAMPLE, path)
