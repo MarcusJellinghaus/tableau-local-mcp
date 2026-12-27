@@ -41,3 +41,17 @@ tasks
 applied
 applied
 applied
+
+## Round 3 — 2026-12-27
+
+**Findings**:
+
+`docs/architecture/architecture.md:325` — low — The unchanged line "its tests run `check_workbook`" names a function this PR removed with `tests/workbook_check.py`; it should name `check_file` / `package_changes` from `tableau_local_mcp.checks`.
+
+**Decisions**:
+
+dismiss
+
+**Changes**:
+
+dismiss
