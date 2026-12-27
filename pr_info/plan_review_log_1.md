@@ -28,3 +28,35 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-27
+
+**Findings**:
+
+pr_info/steps/step_6.md:96 — high — `_worksheet_section` is the core of this step, but no TESTS item covers its main lines: shelves and marks in file order, sorts, reference lines without an id (D10), the `hidden` line, the `datasource` line only when there are several datasources, and datasource filters under `### Filters`. The order of sheets, dashboards and actions by name (D11) is untested too. The step 4 tool tests don't exercise the command, so for the command these D5 parts are untested.
+pr_info/steps/step_7.md:42 — medium — HOW applies `_readable_text` inside the field reader in `describe/datasources.py`, but step 6 defines it in `describe/markdown.py`, which imports `datasources.py`. That makes an import cycle and mixes reading with writing (#96). The reader should return the `_runs_text` result, and the Markdown writer should apply `_readable_text`.
+pr_info/steps/step_8.md:26 — medium — HOW applies `_readable_text` inside the `describe/sheets.py` reader, while the ALGORITHM (line 41) returns only `_runs_text`. `sheets.py` can't import `markdown.py` without a cycle. The step should say that the writer applies `_readable_text` to the annotation text.
+pr_info/steps/step_7.md:94 — medium — D11 says aliases, groups and group members are sorted by value, but no TESTS item checks that order. "Each part appears / changes" doesn't catch unsorted output, which would break the stable-diff goal.
+pr_info/steps/summary.md:31 — low — The summary says `_overview_line`, `_detail_block`, `_format_zone_block` and `_read_dashboard` move from `tools/analysis_visuals.py`. They already live in `worksheet_view.py` and `dashboard_layout_xml.py`; only `_match` and `_fit_overview` move. Moving the others into `tools` would make them unusable for the command.
+pr_info/steps/step_5.md:95 — low — `_Parser` has no `description=` help text naming the exit codes, as `checks/command.py` has. The planning principles say commands are documented in their CLI help text.
+
+**Decisions**:
+
+tasks
+
+- pr_info/steps/step_6.md (~line 96): add TESTS items for `_worksheet_section` in the command output. Cover shelves and marks in file order, sorts, reference lines with no id (D10), the `hidden` line, the `datasource` line shown only when there are several datasources, and datasource filters under `### Filters`. Also add a TESTS item that checks sheets, dashboards and actions come out sorted by name (D11).
+- pr_info/steps/step_7.md (~line 42): change HOW so the field reader in `describe/datasources.py` returns only the `_runs_text` result. The Markdown writer in `describe/markdown.py` then applies `_readable_text`. This avoids the datasources→markdown import cycle and keeps reading apart from writing.
+- pr_info/steps/step_8.md (~line 26): make HOW match the ALGORITHM (line 41). The `describe/sheets.py` reader returns only `_runs_text`, and the Markdown writer applies `_readable_text` to the annotation text. `sheets.py` must not import `markdown.py`.
+- pr_info/steps/step_7.md (~line 94): add a TESTS item that feeds aliases, groups and group members in unsorted file order. It checks the output lists them sorted by value (D11).
+- pr_info/steps/summary.md (~line 31): correct the list of moved helpers. Only `_match` and `_fit_overview` move from `tools/analysis_visuals.py`. `_overview_line`, `_detail_block`, `_format_zone_block` and `_read_dashboard` already live in `worksheet_view.py` and `dashboard_layout_xml.py` and stay there.
+- pr_info/steps/step_5.md (~line 95): give `_Parser` a `description=` help text that names the exit codes, following `checks/command.py`.
+
+**Changes**:
+
+applied
+applied
+applied
+applied
+applied
+applied
+applied
