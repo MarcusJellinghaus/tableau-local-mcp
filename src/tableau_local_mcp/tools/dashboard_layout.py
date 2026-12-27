@@ -314,13 +314,24 @@ class SetDashboardLayoutInput(BaseModel):
     )
     x: int | None = Field(default=None, description="New X, 0-100000")
     y: int | None = Field(default=None, description="New Y, 0-100000")
-    w: int | None = Field(default=None, description="New width, 1-100000")
-    h: int | None = Field(default=None, description="New height, 1-100000")
+    w: int | None = Field(
+        default=None,
+        description="New width, 1-100000; in a horz container a fixed pixel width",
+    )
+    h: int | None = Field(
+        default=None,
+        description="New height, 1-100000; in a vert container a fixed pixel height",
+    )
 
 
 @mcp.tool(
     name="tableau_set_dashboard_layout",
-    description="Reposition or resize a zone in a dashboard. Specify zone by ID or worksheet name.",
+    description=(
+        "Reposition or resize a zone in a dashboard. Specify zone by ID or worksheet"
+        " name. In a horz/vert container only the value along it counts (w in a"
+        " row, h in a column) and becomes a fixed pixel size; the siblings share"
+        " the rest."
+    ),
     annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
 async def tableau_set_dashboard_layout(params: SetDashboardLayoutInput) -> str:

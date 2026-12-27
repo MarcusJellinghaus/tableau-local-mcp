@@ -502,7 +502,8 @@ def _repair_container(container: etree._Element) -> str:
         return ""
     _clear_fixed(keep)
     needs = {sheet: {_DIMENSION[direction]} for sheet in _sheets_in(keep)}
-    return _apply_fits(container.getroottree().getroot(), db.get("name", ""), needs)
+    root = container.getroottree().getroot()
+    return _apply_fits(root, db.get("name", ""), needs, named=True)
 
 
 def _remove_zones(zones: Iterable[etree._Element]) -> list[str]:

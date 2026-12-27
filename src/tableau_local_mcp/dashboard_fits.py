@@ -81,13 +81,18 @@ _FIT_WORDS = {
 
 
 def _apply_fits(
-    root: etree._Element, dashboard_name: str, needs: dict[str, set[str]]
+    root: etree._Element,
+    dashboard_name: str,
+    needs: dict[str, set[str]],
+    named: bool = False,
 ) -> str:
     """Let sheets stretch on a dashboard: the fit each one needs, merged with its own.
 
     ``needs`` maps a sheet to the directions it must fill, ``{"width"}``,
     ``{"height"}`` or both. A fit the sheet already has on the dashboard is kept
     when it covers them; else both are combined, width and height to Entire View.
+    With ``named``, the note names the dashboard, for replies of tools that can
+    change several dashboards.
 
     Returns:
         The note naming each sheet whose fit was set, and the sheets left without
@@ -109,7 +114,8 @@ def _apply_fits(
         set_fits.append(f"'{sheet}' {_FIT_WORDS[zoom_type]}")
     notes = []
     if set_fits:
-        notes.append("Fit on this dashboard: " + ", ".join(set_fits) + ".")
+        board = f"dashboard '{dashboard_name}'" if named else "this dashboard"
+        notes.append(f"Fit on {board}: " + ", ".join(set_fits) + ".")
     if no_window:
         notes.append(
             f"Dashboard '{dashboard_name}' has no window, so no fit was set for "

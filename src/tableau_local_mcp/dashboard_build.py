@@ -81,7 +81,8 @@ class _Context:
     ref: RefSize
     built: Built
     allow_title: bool = False  # the internal title node is accepted
-    computed: bool = False  # a pixel size was computed and written
+    # a computed pixel size, or a note on a container's pixels, uses the reference
+    uses_ref: bool = False
 
 
 def _tree_worksheet(root: etree._Element, name: Any) -> etree._Element:
@@ -217,11 +218,13 @@ def _build_children(
         kid_length = (kid_along, length[1]) if along == 0 else (length[0], kid_along)
         kid_zones.append(_build_zone(kid, zone, ctx, boxes[i], kid_length, paths[i]))
     _write_sizes(zone, plan, kid_zones)
-    if any(
+    # Given pixels are taken as they are; the plan's notes speak of the
+    # container's pixels, which come from the reference size
+    if plan.notes or any(
         value is not None and (spec.size is None or spec.size.unit == "%")
         for value, spec in zip(plan.fixed, specs, strict=True)
     ):
-        ctx.computed = True  # given pixels are taken as they are
+        ctx.uses_ref = True
     if plan.fit and plan.kept_free is not None:
         for sheet in _sheets_in(kid_zones[plan.kept_free]):
             ctx.built.fits.setdefault(sheet, set()).add(_DIMENSION[direction])
@@ -378,6 +381,6 @@ def _build_layout(
         root, _dashboard_zones(db), db.get("name", ""), ref, Built(), allow_title
     )
     _build_zone(node, parent, ctx, _ROOT_BOX, None, "layout_tree")
-    if ctx.computed and ref.note:
+    if ctx.uses_ref and ref.note:
         ctx.built.notes.append(ref.note)
     return ctx.built

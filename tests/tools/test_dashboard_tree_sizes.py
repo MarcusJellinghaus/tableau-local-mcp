@@ -371,6 +371,11 @@ def test_no_room_for_a_free_child_is_noted_on_an_automatic_dashboard(
     layout = _flow("horz", _blank("800px"), _blank("600px"), _sheet("Sheet 1"))
     reply = _build(workbook, run_tool, layout)
     assert "add up to 1400 px" in _notes(reply), reply
+    # The container's 1200 px are the reference size, a guess on this dashboard
+    assert (
+        "Pixels computed for 1200×900, the default size, since the dashboard"
+        " gives none." in _notes(reply)
+    ), reply
 
 
 @pytest.mark.parametrize(

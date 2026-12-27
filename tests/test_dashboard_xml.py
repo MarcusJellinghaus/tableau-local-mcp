@@ -23,7 +23,7 @@ def test_removing_the_free_filter_card_of_a_row_repairs_the_row() -> None:
     )
     labels, notes = _remove_filter_zones(root, "S", "[ds].[none:Region:nk]")
     assert labels == ["dashboard 'D'"]
-    assert notes == ["Fit on this dashboard: 'S' Fit Width."]
+    assert notes == ["Fit on dashboard 'D': 'S' Fit Width."]
     sheet = root.find(".//zone[@id='2']")
     assert sheet is not None
     assert (sheet.get("is-fixed"), sheet.get("fixed-size")) == (None, None)

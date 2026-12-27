@@ -706,12 +706,12 @@
       }
     },
     "tableau_set_dashboard_layout": {
-      "description": "Reposition or resize a zone in a dashboard. Specify zone by ID or worksheet name.",
+      "description": "Reposition or resize a zone in a dashboard. Specify zone by ID or worksheet name. In a horz/vert container only the value along it counts (w in a row, h in a column) and becomes a fixed pixel size; the siblings share the rest.",
       "parameters": {
         "SetDashboardLayoutInput.dashboard_name": "Name of the dashboard",
         "SetDashboardLayoutInput.filepath": "Workbook path, relative to the project folder",
-        "SetDashboardLayoutInput.h": "New height, 1-100000",
-        "SetDashboardLayoutInput.w": "New width, 1-100000",
+        "SetDashboardLayoutInput.h": "New height, 1-100000; in a vert container a fixed pixel height",
+        "SetDashboardLayoutInput.w": "New width, 1-100000; in a horz container a fixed pixel width",
         "SetDashboardLayoutInput.x": "New X, 0-100000",
         "SetDashboardLayoutInput.y": "New Y, 0-100000",
         "SetDashboardLayoutInput.zone_id": "Zone ID to reposition/resize. Get from tableau_describe_workbook.",

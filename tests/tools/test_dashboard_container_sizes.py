@@ -505,7 +505,7 @@ def test_removing_the_free_zone_lets_the_fixed_sheet_fill_the_row(
     assert _sizing(row) == _sizing(one) == _NONE
     assert _zoom(workbook, "Sheet 1") == "fit-width"
     assert reply == (
-        "Modified dashboard 'C'. Fit on this dashboard: 'Sheet 1' Fit Width."
+        "Modified dashboard 'C'. Fit on dashboard 'C': 'Sheet 1' Fit Width."
     )
     _clean(workbook, schema_errors)
 
@@ -563,8 +563,8 @@ def test_removing_a_worksheet_repairs_each_container_once_also_on_the_phone(
         worksheet_name="Sheet 3",
     )
     # The phone's repair finds the fit already set: the reply names it once
-    assert reply.endswith(" Fit on this dashboard: 'Sheet 2' Fit Width.")
-    assert reply.count("Fit on this dashboard") == 1
+    assert reply.endswith(" Fit on dashboard 'C': 'Sheet 2' Fit Width.")
+    assert reply.count("Fit on dashboard") == 1
     assert [z.get("param") for z in repaired] == ["horz", "horz"]
     assert repaired[0].getparent() is not repaired[1].getparent()
     db = _root(workbook).find("./dashboards/dashboard[@name='C']")
@@ -576,4 +576,41 @@ def test_removing_a_worksheet_repairs_each_container_once_also_on_the_phone(
         assert _sizing(one) == (None, "true", "240")
         assert _sizing(two) == _NONE
     assert _zoom(workbook, "Sheet 2") == "fit-width"
+    _clean(workbook, schema_errors)
+
+
+def test_removing_a_worksheet_names_each_repaired_dashboard(
+    workbook: Path, run_tool: RunTool, schema_errors: SchemaErrors
+) -> None:
+    for board in ("C", "D"):
+        run_tool(
+            tableau_create_dashboard,
+            CreateDashboardInput,
+            filepath=str(workbook),
+            dashboard_name=board,
+            worksheets=[{"worksheet_name": "Sheet 1"}, {"worksheet_name": "Sheet 2"}],
+            layout="horizontal",
+            show_title=False,
+        )
+        run_tool(
+            tableau_set_dashboard_layout,
+            SetDashboardLayoutInput,
+            filepath=str(workbook),
+            dashboard_name=board,
+            zone_name="Sheet 1",
+            w=25000,
+        )
+    reply = run_tool(
+        tableau_remove_worksheet,
+        RemoveWorksheetInput,
+        filepath=str(workbook),
+        worksheet_name="Sheet 2",
+    )
+    # The same sheet gets the same fit on both: each dashboard's note survives
+    assert "Fit on dashboard 'C': 'Sheet 1' Fit Width." in reply
+    assert "Fit on dashboard 'D': 'Sheet 1' Fit Width." in reply
+    for board in ("C", "D"):
+        assert _zoom(workbook, "Sheet 1", board) == "fit-width"
+        _, row, one = _zones(workbook, board)
+        assert _sizing(row) == _sizing(one) == _NONE
     _clean(workbook, schema_errors)

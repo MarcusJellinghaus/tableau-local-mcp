@@ -205,7 +205,7 @@ def test_removing_the_free_child_frees_the_last_sheet_and_fits_it() -> None:
         "<zone id='2' name='A' is-fixed='true' fixed-size='200'/><zone id='3' name='B'/>"
         "</zone>"
     )
-    assert _remove(root, "3") == ["Fit on this dashboard: 'A' Fit Width."]
+    assert _remove(root, "3") == ["Fit on dashboard 'D': 'A' Fit Width."]
     assert _fixed(_zone(root, "2")) == (None, None)
     assert _zoom_of(root, "A") == "fit-width"
 
