@@ -51,3 +51,17 @@ applied
 applied
 applied
 applied
+
+## Round 3 — 2026-12-27
+
+**Findings**:
+
+`src/tableau_local_mcp/describe/command.py:79` — medium — Reading the file catches only `_UNREADABLE`. A damaged `.twbx` can also raise `ValueError` or `EOFError` while it is unzipped, which the repo already knows: `workbook_io.find_fingerprints` documents it, `fingerprint_command._FAILED` and `checks/package.DAMAGE_ERRORS` catch both. So such a file gives a traceback and exit 1, where decision 9 asks for exit 2 and one line on stderr. Fix: catch `(*_UNREADABLE, ValueError, EOFError)` around the read and parse, as `fingerprint_command` does. Analytical, not probed.
+
+**Decisions**:
+
+dismiss
+
+**Changes**:
+
+dismiss
