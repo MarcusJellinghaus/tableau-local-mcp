@@ -16,6 +16,7 @@ from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp.dashboard_fits import _apply_fits
+from tableau_local_mcp.replies import _count
 from tableau_local_mcp.xml_order import _zone_kind
 
 _TEXT_LIKE = ("text", "title", "filter")
@@ -514,3 +515,19 @@ def _set_child_size(
         }
         notes.append(_apply_fits(root, db.get("name", ""), needs))
     return [note for note in notes if note]
+
+
+def _resize_note(db: etree._Element) -> str:
+    """Name the zones a new dashboard size leaves at their pixels.
+
+    Counts the fixed zones of the dashboard and of its device layouts: Tableau keeps
+    their ``fixed-size`` when the dashboard grows or shrinks.
+
+    Returns:
+        ``"<n> zones keep their fixed size in pixels."``; ``""`` without a fixed zone.
+    """
+    n = sum(1 for zone in db.iter("zone") if _fixed_px(zone) is not None)
+    if n == 0:
+        return ""
+    verb = "keeps its" if n == 1 else "keep their"
+    return f"{_count(n, 'zone')} {verb} fixed size in pixels."

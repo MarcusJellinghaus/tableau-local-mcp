@@ -13,12 +13,16 @@ from tableau_local_mcp import state
 from tableau_local_mcp.checks.findings import problems
 from tableau_local_mcp.checks.run import check_root
 from tableau_local_mcp.tools.dashboard_layout import (
+    SetDashboardDeviceInput,
     SetDashboardLayoutInput,
     tableau_set_dashboard_layout,
+    tableau_set_dashboard_size,
 )
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
+    ModifyDashboardInput,
     tableau_create_dashboard,
+    tableau_modify_dashboard,
 )
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
@@ -395,3 +399,85 @@ def test_zone_outside_a_flow_takes_the_values_as_given(
     assert _box(zone) == ("100", "200", "9000", "8000")
     assert _sizing(zone) == _NONE
     assert reply == f"Changed zone {zone.get('id')} on 'C'."
+
+
+_KEEP = "1 zone keeps its fixed size in pixels."
+
+
+def _resize(path: Path, run_tool: RunTool) -> str:
+    return run_tool(
+        tableau_modify_dashboard,
+        ModifyDashboardInput,
+        filepath=str(path),
+        dashboard_name="C",
+        new_width=800,
+        new_height=600,
+    )
+
+
+def test_resize_with_a_fixed_child_notes_that_its_pixels_stay(
+    workbook: Path, run_tool: RunTool
+) -> None:
+    _create(workbook, run_tool, "horizontal", ["Sheet 1", "Sheet 2"], False)
+    _set_layout(workbook, run_tool, "Sheet 1", w=25000)
+    reply = _resize(workbook, run_tool)
+    assert reply == f"Modified dashboard 'C'. Size fixed 800×600. {_KEEP}"
+    assert _sizing(_zones(workbook)[2]) == (None, "true", "300")
+
+
+def test_resize_without_fixed_children_has_no_note(
+    workbook: Path, run_tool: RunTool
+) -> None:
+    _create(workbook, run_tool, "horizontal", ["Sheet 1", "Sheet 2"], False)
+    reply = _resize(workbook, run_tool)
+    assert reply == "Modified dashboard 'C'. Size fixed 800×600."
+
+
+def test_title_change_alone_has_no_resize_note(
+    workbook: Path, run_tool: RunTool
+) -> None:
+    _create(workbook, run_tool, "horizontal", ["Sheet 1", "Sheet 2"], False)
+    _set_layout(workbook, run_tool, "Sheet 1", w=25000)
+    reply = run_tool(
+        tableau_modify_dashboard,
+        ModifyDashboardInput,
+        filepath=str(workbook),
+        dashboard_name="C",
+        title="",
+    )
+    assert "fixed size in pixels" not in reply
+
+
+@pytest.mark.parametrize(
+    ("size_type", "desc"),
+    [("automatic", "automatic"), ("fixed", "fixed 800×600")],
+)
+def test_set_size_with_a_fixed_child_notes_that_its_pixels_stay(
+    workbook: Path, run_tool: RunTool, size_type: str, desc: str
+) -> None:
+    _create(workbook, run_tool, "horizontal", ["Sheet 1", "Sheet 2"], False)
+    _set_layout(workbook, run_tool, "Sheet 1", w=25000)
+    reply = run_tool(
+        tableau_set_dashboard_size,
+        SetDashboardDeviceInput,
+        filepath=str(workbook),
+        dashboard_name="C",
+        size_type=size_type,
+        width=800,
+        height=600,
+    )
+    assert reply == f"Set size of 'C' to {desc}. {_KEEP}"
+
+
+def test_set_size_without_fixed_children_has_no_note(
+    workbook: Path, run_tool: RunTool
+) -> None:
+    _create(workbook, run_tool, "horizontal", ["Sheet 1", "Sheet 2"], False)
+    reply = run_tool(
+        tableau_set_dashboard_size,
+        SetDashboardDeviceInput,
+        filepath=str(workbook),
+        dashboard_name="C",
+        size_type="automatic",
+    )
+    assert reply == "Set size of 'C' to automatic."

@@ -6,6 +6,7 @@ from tableau_local_mcp.dashboard_fits import _add_viewpoint, _apply_fits, _write
 from tableau_local_mcp.dashboard_sizing import (
     Plan,
     _move_zone,
+    _resize_note,
     _sheets_in,
     _write_sizes,
 )
@@ -151,3 +152,21 @@ def test_apply_fits_notes_a_dashboard_without_window() -> None:
     note = _apply_fits(root, "D", {"Sales": {"width"}})
     assert "no window" in note
     assert "'Sales'" in note
+
+
+def test_resize_note_counts_fixed_zones_of_the_dashboard_and_its_devices() -> None:
+    db = etree.fromstring(
+        "<dashboard><zones><zone type-v2='layout-flow' param='horz'>"
+        "<zone name='A' is-fixed='true' fixed-size='200'/>"
+        "<zone name='B' is-fixed='false' fixed-size='100'/>"
+        "<zone name='C' is-fixed='true'/></zone></zones>"
+        "<devicelayouts><devicelayout name='Phone'><zones>"
+        "<zone name='A' is-fixed='1' fixed-size='120'/></zones></devicelayout>"
+        "</devicelayouts></dashboard>"
+    )
+    assert _resize_note(db) == "2 zones keep their fixed size in pixels."
+
+
+def test_resize_note_is_empty_without_fixed_zones() -> None:
+    db = etree.fromstring("<dashboard><zones><zone name='A'/></zones></dashboard>")
+    assert _resize_note(db) == ""

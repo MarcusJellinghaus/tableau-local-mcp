@@ -14,6 +14,7 @@ from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_build import Built, _build_layout
 from tableau_local_mcp.dashboard_fits import _add_viewpoint, _apply_fits
 from tableau_local_mcp.dashboard_layout_xml import _format_zone_block, _read_dashboard
+from tableau_local_mcp.dashboard_sizing import _resize_note
 from tableau_local_mcp.dashboard_xml import (
     _add_zone,
     _check_dashboard_size,
@@ -401,6 +402,9 @@ async def tableau_modify_dashboard(params: ModifyDashboardInput) -> str:
 
     if not changed:
         raise ToolFailure("No changes specified.")
+    if size_note:
+        # Counted after the removal, which may take a fixed zone with it
+        size_note = _reply(size_note, _resize_note(db))
 
     _store_workbook(params.filepath, tree)
     return _reply(

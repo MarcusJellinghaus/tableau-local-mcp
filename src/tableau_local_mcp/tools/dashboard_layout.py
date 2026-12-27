@@ -5,7 +5,7 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
-from tableau_local_mcp.dashboard_sizing import _in_flow, _set_child_size
+from tableau_local_mcp.dashboard_sizing import _in_flow, _resize_note, _set_child_size
 from tableau_local_mcp.dashboard_xml import (
     _add_formatted_text,
     _add_zone,
@@ -516,4 +516,7 @@ async def tableau_set_dashboard_size(params: SetDashboardDeviceInput) -> str:
         raise ToolFailure("size_type must be 'fixed', 'automatic', or 'range'.")
 
     _store_workbook(params.filepath, tree)
-    return _reply(f"Set size of '{db.get('name', params.dashboard_name)}' to {desc}.")
+    return _reply(
+        f"Set size of '{db.get('name', params.dashboard_name)}' to {desc}.",
+        _resize_note(db),
+    )

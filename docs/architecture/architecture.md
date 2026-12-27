@@ -167,7 +167,8 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   (`_child_boxes`); the writers setting and clearing `layout-strategy-id`, `is-fixed` and
   `fixed-size` (`_write_sizes`) and moving a zone with its descendants (`_move_zone`); the
   sheets a zone shows (`_sheets_in`); the size of a child of a flow container set by
-  `tableau_set_dashboard_layout` (`_in_flow`, `_set_child_size`)
+  `tableau_set_dashboard_layout` (`_in_flow`, `_set_child_size`); the note that a new
+  dashboard size leaves fixed zones at their pixels (`_resize_note`)
 - `dashboard_fits.py`: the fits of sheets on a dashboard: a sheet's viewpoint on a dashboard
   (`_add_viewpoint`), its `<zoom>` (`_write_zoom`, also used for worksheet windows) and the
   fits a layout needs, merged with the sheet's own (`_apply_fits`)
@@ -297,8 +298,9 @@ Imports run one way: `server` → `tools` → `describe` → core modules, `hype
 `action_xml`, `worksheet_xml` → `xml_helpers`, `set_xml` → `xml_helpers` and `value_keys`,
 `field_columns` → `xml_helpers`,
 `dashboard_xml`, `dashboard_layout_xml`, `action_xml`, `worksheet_xml` and `field_columns` →
-`xml_order`, `dashboard_sizing` → `dashboard_fits` and `xml_order`, `dashboard_build` →
-`dashboard_xml`, `dashboard_sizing`, `dashboard_fits` and `xml_order`, `formula_fields` →
+`xml_order`, `dashboard_sizing` → `dashboard_fits`, `xml_order` and `replies`,
+`dashboard_build` → `dashboard_xml`, `dashboard_sizing`, `dashboard_fits` and `xml_order`,
+`formula_fields` →
 `xml_helpers` and `formula_text`, `field_uses` → `field_reading`,
 `action_xml`, `field_lookup`, `formula_fields`, `field_refs`, `xml_helpers`, `xml_order` and
 `formula_text`, `field_removal` → `field_uses`, `field_reading`, `field_lookup`, `formula_fields`,
