@@ -23,3 +23,23 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-27
+
+**Findings**:
+
+pr_info/steps/step_1.md:87 — medium — `check_files` calls `package_changes(path, old)` whenever `old` exists. `package_changes` opens both zips, but nothing covers the case where the new file is broken. So the existing test in `tests/test_llm_test_run.py` (writes `b"broken"` to `new/demo.twbx`, then calls `check_files`) would get an uncaught `BadZipFile` instead of a line. Step 1 also says the reason text never includes the error type, while that test asserts `"BadZipFile" in check_files(new, old)[0]`, and the step lists the module only for import changes. Fix: make `package_changes` return `[]` when either archive can't be read, because `check_file` already reports it. Adapt that assertion to the new `can't read the file:` message.
+pr_info/steps/step_8.md:84 — low — Decision 11 covers a file that was "changed or removed" on disk while edits are in memory. The TESTS item covers only "changed". Add the removed-file case: the memory is checked, the `NO_COMPARISON` note is shown, there is no `ToolFailure`, and the edits stay cached.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_1.md (around line 87), make `package_changes(path, old)` return `[]` when either archive can't be read, because `check_file` already reports the unreadable file. List tests/test_llm_test_run.py as changed beyond imports: the test that writes `b"broken"` to new/demo.twbx and calls `check_files` must now assert the new `can't read the file:` message, not `"BadZipFile"`. That keeps it consistent with the rule that reason text never includes the error type.
+- In pr_info/steps/step_8.md (around line 84), add a test for decision 11's removed-file case: the file is deleted from disk while edits are in memory. Assert that the in-memory workbook is checked, the `NO_COMPARISON` note is shown, no `ToolFailure` is raised, and the edits stay cached.
+
+**Changes**:
+
+applied
+applied
+applied
