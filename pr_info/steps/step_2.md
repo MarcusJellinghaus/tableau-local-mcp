@@ -93,8 +93,11 @@ Write first:
     when the entry is missing.
 - **`tests/checks/test_check_hints.py`.** `test_date_filter`:
   - `_hinted("date-filter", tableau_add_relative_date_filter)`;
-  - `_repaired(...)` on the damaged sample with a `period-type-v2` filter on Order Date, running
-    the tool with `field_name="Order Date"`, `period_type="months"`, `range_type="current"`.
+  - `_repaired(...)` on the damaged sample with a `period-type-v2` filter on column
+    `[{DS}].[none:Order Date:qk]` (`DS` from `check_samples`), running the tool with
+    `field_name="Order Date"`, `period_type="months"`, `range_type="current"`. The column must
+    have the field and derivation the tool writes, so the tool replaces that filter; any other
+    derivation leaves it in place and the `date-filter` finding stays.
 - **New `tests/tools/test_manifest_forms.py`.** The tool on `damage()`:
   - Sheet 1's filter has `period-type='month'` and no `period-type-v2`;
   - `check_root` of the cached tree has no `schema` or `date-filter` finding;

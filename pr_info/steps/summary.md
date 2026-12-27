@@ -83,6 +83,7 @@ Modified, docs:
 - `tests/LLM_TEST_PLAN.md` (DASH-04 check; new density case WS-12)
 
 Modified, tests:
+- `tests/check_samples.py`: `write_undeclared_sample`, the 18.1 sample without id entries and ids
 - `tests/test_xml_order.py`, `tests/test_worksheet_xml.py`
 - `tests/checks/test_check_hints.py`, `tests/checks/test_checks.py` (range size rule)
 - `tests/describe/test_describe_sheets.py`

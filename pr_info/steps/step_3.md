@@ -112,9 +112,12 @@ Write first:
 - **`tests/test_worksheet_xml.py::test_worksheet_window_creates_full_window`.** The root has no
   manifest → assert no `<simple-id>`. Add one test: with `<ManifestByVersion />` the new window has
   one.
-- **`tests/checks/test_check_manifest.py`.** The helper writes an undeclared 18.1 sample: the
+- **`tests/check_samples.py`** (shared test material, next to `write_sample` / `sample_xml`):
+  a helper `write_undeclared_sample(path: Path) -> Path` writes an undeclared 18.1 sample: the
   sample XML with both id entries and every `<simple-id … />` removed by `re.sub`, saved with
-  `write_sample`.
+  `write_sample`. `tests/checks/test_check_manifest.py` and `tests/tools/test_manifest_forms.py`
+  both import it from there; no test module imports another.
+- **`tests/checks/test_check_manifest.py`.** Uses `write_undeclared_sample`.
   - The undeclared sample is clean: `check_file(path) == []`. This is the regression for the
     schema false alarm.
   - Only `<SheetIdentifierTracking />` removed (ids stay) → one `simple-id` finding naming
@@ -123,7 +126,8 @@ Write first:
   - The unmodified sample has no `simple-id` finding.
 - **`tests/checks/test_check_hints.py`.** Add `"simple-id"` to the parametrization of
   `test_zone_and_window_have_no_hint`.
-- **`tests/tools/test_manifest_forms.py`.** On the undeclared sample, run:
+- **`tests/tools/test_manifest_forms.py`.** On the undeclared sample (`write_undeclared_sample`
+  from `check_samples`), run:
   - `tableau_create_worksheet`, `tableau_duplicate_worksheet`, `tableau_create_combo_chart`;
   - `tableau_create_dashboard` with Sheet 1.
 
