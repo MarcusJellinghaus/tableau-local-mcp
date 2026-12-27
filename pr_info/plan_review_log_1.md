@@ -43,3 +43,20 @@ tasks
 applied
 applied
 applied
+
+## Round 3 — 2026-12-27
+
+**Findings**:
+
+pr_info/steps/step_1.md:101 — medium — Today `test_prepared_workbook_is_valid` expects findings for the damaged cases DMG-01, DMG-02 and DMG-05, and compares each prepared file with `SAMPLE`. The plan says to assert `check_file(path) == []` for "every case except HYP-08". That contradicts the damaged cases, and it silently drops the `package_changes(path, SAMPLE)` comparison. State that the damaged cases must still give problems and that `package_changes(path, SAMPLE) == []` stays for every case except HYP-08.
+pr_info/steps/step_5.md:62 — medium — The test "extract switched off → one warning for `demo.csv`; with an absolute `directory` → nothing" only works if the sample's textscan `directory` is relative or missing. Tableau usually writes an absolute directory, and the plan never states the sample's actual value. The step 1 HYP-08 special case (`step_1.md:102`) rests on the same assumption. Read the value from `demo.twb` and set the expected outcome from it.
+pr_info/steps/step_8.md:49 — medium — `ToolFailure(f"Could not read '{given}': {reason}")` doesn't say how `reason` is built from an `OSError`. `str(OSError)` contains the resolved path, which breaks the constraint "Name paths as they were given". Reuse `workbook_io._unreadable(given, error)`, which uses `strerror`. Apply the same rule to the stderr line of the command (`step_9.md:48`).
+pr_info/steps/step_4.md:24 — medium — Decision 3 asks for `groupfilter` levels in "filters", but the plan checks them only in worksheet filters ("pages and filter levels go into sheet_findings", line 33). Datasource filters (`datasources/datasource/filter//groupfilter[@level]`) are left out. If they were added under kind `filter`, they would get the worksheet hint `tableau_remove_worksheet_filter`, which is the wrong tool for them. Name the kind for datasource-filter levels (e.g. `datasource-filter`) and add one damaged-workbook test.
+
+**Decisions**:
+
+dismiss
+
+**Changes**:
+
+dismiss
