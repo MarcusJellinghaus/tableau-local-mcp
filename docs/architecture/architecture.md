@@ -2,8 +2,9 @@
 
 `/implementation_review` checks changes against this file.
 
-An MCP server (stdio) that lets an AI assistant read, modify and query Tableau workbooks on the local
-disk.
+An MCP server (stdio). Design and improve Tableau dashboards in local workbook files, the way a
+person does in Tableau. Look at data only as far as the design needs it. What belongs in it:
+[Scope](../scope.md).
 
 The server has 81 tools, plus `tableau_query_hyper` with `--allow-sql-queries`. All of them live in
 `src/tableau_local_mcp/tools/<topic>.py`, one module per topic, each with its input models and the

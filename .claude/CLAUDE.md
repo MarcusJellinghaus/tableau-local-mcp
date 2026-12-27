@@ -1,6 +1,6 @@
 ## About this repo
 
-`tableau-local-mcp` is an MCP server that reads, modifies and queries local Tableau workbooks (`.twb`, `.twbx`, `.hyper`). It is a fork of `Evgenzh2007/tableau-local-mcp`. Issues, branches and PRs belong in `MarcusJellinghaus/tableau-local-mcp`, never in the upstream repository.
+`tableau-local-mcp` is an MCP server for local Tableau workbooks (`.twb`, `.twbx`, `.hyper`). Design and improve Tableau dashboards in local workbook files, the way a person does in Tableau. Look at data only as far as the design needs it. What belongs in it: [Scope](../docs/scope.md). It is a fork of `Evgenzh2007/tableau-local-mcp`. Issues, branches and PRs belong in `MarcusJellinghaus/tableau-local-mcp`, never in the upstream repository.
 
 `src/tableau_local_mcp/server.py` is the entry point; the tools live in `src/tableau_local_mcp/tools/<topic>.py`, one module per topic.
 
