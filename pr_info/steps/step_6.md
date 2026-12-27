@@ -51,4 +51,13 @@ datasource 'Y'. ...") apart from the existing set message.
   - an existing set name → the `tableau_modify_set` message
   - set, group and bin named `Size [cm]` → stored as `[Size [cm]]]` and the file passes
     the schema
+- Change, for the `_check_new_field_name` wording:
+  - `tests/tools/test_groups_bins.py:94` expects "A group named 'G' already exists"; it
+    now expects "A field named 'G' already exists in datasource …"
+  - `tests/tools/test_sets.py`, `test_add_set_name_clash_is_an_error_and_changes_nothing`,
+    case `group_not_a_set` (a `<group>` that is no set): it expects "A set named 'S'
+    already exists in 'Sales'."; it now expects "A field named 'S' already exists in
+    datasource 'Sales'." The case `set` keeps the old message with `tableau_modify_set`.
+  - No bin test and no schema pair case (`tests/schema_cases/test_pair_cases.py`) holds
+    the old group or bin wording.
 - Slow or integration tests: `tests/schema_cases/` (the cases of these three tools).

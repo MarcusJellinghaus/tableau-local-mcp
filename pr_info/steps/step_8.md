@@ -25,6 +25,14 @@ def _is_group(col: etree._Element) -> bool:
 - `_field_info` for a group: the direct form whatever the prefixes, so `[none:<group>:nk]`
   given as input also writes `[<group>]` (decision 7). `qualified_name` is the column's
   stored name, `qualified_ref` is `[<ds>].[<group>]`, derivation `None`, type `nominal`.
+  The other keys keep the dimension values, so `_check_prefix(info["prefix"])` in
+  `_resolve_sheet_field` and `tableau_modify_worksheet` accepts a group:
+  `prefixes=("none",)`, `prefix="none"`, `base_prefix="none"`, `suffix="nk"`,
+  `explicit=bool(prefixes)` as given, `note=""`.
+- A group given with prefixes (e.g. `[none:<group>:nk]`) sets `typed_name` to the form as
+  typed (`[none:<group>:nk]`), as step 3 does for a corrected prefix; no reply note. So
+  `_field_matcher` (which matches `qualified_name` or `typed_name` for explicit input)
+  still finds old `[none:G:nk]` filters and sorts. Without prefixes `typed_name` is `""`.
 - `_add_dependencies`:
   - write no `<column-instance>` when `qualified_name` equals the column's name (the
     direct form)
@@ -49,7 +57,10 @@ def key(ref):
 
 ## DATA
 
-Group info: `qualified_name='[<group>]'`, `qualified_ref='[<ds>].[<group>]'`. Group
+Group info: `qualified_name='[<group>]'`, `qualified_ref='[<ds>].[<group>]'`,
+`prefixes=("none",)`, `prefix='none'`, `base_prefix='none'`, `suffix='nk'`,
+`derivation='None'`, `ci_type='nominal'`, `note=''`, `typed_name='[none:<group>:nk]'` for a
+typed form, else `''`. Group
 filter: `column='[ds].[<group>]'`, `level='[<group>]'`, `member='"<label>"'`.
 
 ## TESTS
@@ -59,7 +70,10 @@ filter: `column='[ds].[<group>]'`, `level='[<group>]'`, `member='"<label>"'`.
   - `tableau_create_worksheet` with a group on Rows and on colour → `[ds].[<group>]`, the
     group's `<column>` with its `<calculation>` and the grouped field's column in the
     dependencies, no column instance of the group
-  - input `[none:<group>:nk]` → the direct form
+  - input `[none:<group>:nk]` → the direct form; `_resolve_sheet_field` and
+    `tableau_modify_worksheet` accept it (no unknown-prefix refusal)
+  - `tableau_remove_worksheet_filter` and `tableau_remove_sort` with the typed input
+    `[none:<group>:nk]` remove an old `[ds].[none:<group>:nk]` filter and sort
   - `tableau_add_encoding`, `tableau_modify_worksheet`, `tableau_reorder_shelves` with a group
   - `tableau_add_worksheet_filter` on a group → level and member as above; a new group
     filter replaces an old `[none:<group>:nk]` filter and a direct one

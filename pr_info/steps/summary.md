@@ -61,7 +61,9 @@ keeps the prefixes of sheets that use the field (decision 15).
 
 Created:
 - `src/tableau_local_mcp/field_lookup.py`
-- tests: `tests/test_formula_aggregate.py`, `tests/tools/test_measure_prefixes.py`,
+- `src/tableau_local_mcp/filter_xml.py` (step 7: `_member` and `_categorical_filter` move
+  out of `tools/filters_worksheet.py`, which is close to 600 lines)
+- tests: `tests/test_filter_xml.py`, `tests/test_formula_aggregate.py`, `tests/tools/test_measure_prefixes.py`,
   `tests/tools/test_hidden_fields.py`, `tests/tools/test_new_field_names.py`,
   `tests/tools/test_sets_on_sheets.py`, `tests/tools/test_groups_on_sheets.py`,
   `tests/checks/test_check_field_forms.py`
@@ -71,7 +73,7 @@ Modified:
   `set_xml.py`, `field_refs.py`
 - `src/tableau_local_mcp/checks/references.py`, `checks/run.py`, `checks/report.py`
 - tools: `field_properties.py`, `field_organization.py`, `sets.py`, `groups_bins.py`,
-  `sorts.py`, `encodings.py`, `tooltips.py`, `annotations.py`, `filters_worksheet.py`,
+  `sorts.py`, `encodings.py`, `tooltips.py`, `annotations.py`, `actions.py`, `filters_worksheet.py`,
   `worksheets_create.py`, `worksheets_modify.py`, `worksheets_combo.py` (and every module
   whose imports the move in step 1 rewrites)
 - `.importlinter`, `docs/architecture/architecture.md`, `tests/LLM_TEST_PLAN.md`,

@@ -91,7 +91,9 @@ The `_field_info` dict gains two keys:
     `sort_aggregation='avg'` given → `usr:` and a note
   - Top N set (`tableau_add_set`, `tableau_modify_set` with `new_top_by_field`): row-level
     → `SUM([..])`, aggregated → `[..]`, text → `COUNTD([..])`
-  - `tableau_remove_worksheet_filter` still removes an old `usr:` filter on a row-level field
+  - `tableau_remove_worksheet_filter` with the typed input `usr:<field>:qk` (not the plain
+    name, which matches any prefix anyway) still removes an old `[ds].[usr:<field>:qk]`
+    filter on a row-level field, through `typed_name`
 - Change: `tests/test_field_lookup.py`, `tests/test_field_refs.py`,
   `tests/tools/test_dashboard_filter.py`, `tests/tools/test_field_refs_writing.py`, and any
   other test that expected `usr:` for a row-level formula.
