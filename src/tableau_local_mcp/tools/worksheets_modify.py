@@ -13,7 +13,11 @@ from tableau_local_mcp.dashboard_xml import _remove_layout_title, _set_layout_ti
 from tableau_local_mcp.field_lookup import _add_dependencies, _same_field
 from tableau_local_mcp.field_reading import _instance_columns, _instance_label
 from tableau_local_mcp.field_refs import _resolve_sheet_field, _shelf_ref
-from tableau_local_mcp.filter_xml import _measure_groupfilter, _measure_sort
+from tableau_local_mcp.filter_xml import (
+    _measure_groupfilter,
+    _measure_sort,
+    _shown_measure_order,
+)
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.replies import _mark_note, _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
@@ -148,8 +152,9 @@ def _measure_note(
 ) -> str:
     """Describe how the measures of a table changed, by readable name.
 
-    ``old`` is None when the filter wasn't a plain list of members (an except or all
-    form): its members don't tell what the table showed, so only the new list is named.
+    ``old`` is the measures in the order the table showed them, None when the filter
+    wasn't a plain list of members (an except or all form): its members don't tell
+    what the table showed, so only the new list is named.
 
     Returns:
         The note for the reply.
@@ -227,11 +232,17 @@ def _set_measures(
         )
     infos = _measure_infos(root, ds, fields)
     refs = [str(i["qualified_ref"]) for i in infos]
+    prefix = f"[{ds_name}]."
+
+    def label(ref: str) -> str:
+        instance = ref[len(prefix) :] if ref.startswith(prefix) else ref
+        return _instance_label(root, ds_name, instance, _instance_columns(root))
 
     members = [g for g in filt.iter("groupfilter") if g.get("function") == "member"]
     top = filt.find("groupfilter")
     plain = top is not None and top.get("function") in ("union", "member")
-    old = [str(g.get("member", "")).strip('"') for g in members] if plain else None
+    shown = [str(g.get("member", "")).strip('"') for g in members]
+    old = _shown_measure_order(view, column, shown, label) if plain else None
     level = members[0].get("level", _MEASURE_NAMES) if members else _MEASURE_NAMES
 
     if not _manifest_has(root, "SortTagCleanup"):
@@ -247,13 +258,6 @@ def _set_measures(
     _insert_after_last(view, _measure_sort(column, refs), _VIEW_PRECEDING)
 
     notes = _add_dependencies(view, ds, infos)
-    instances = _instance_columns(root)
-    prefix = f"[{ds_name}]."
-
-    def label(ref: str) -> str:
-        instance = ref[len(prefix) :] if ref.startswith(prefix) else ref
-        return _instance_label(root, ds_name, instance, instances)
-
     return [*notes, _measure_note(old, refs, label)]
 
 

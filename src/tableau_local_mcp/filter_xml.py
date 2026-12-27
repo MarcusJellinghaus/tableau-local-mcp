@@ -4,6 +4,8 @@ Also the Measure Names XML of a table: the filter's members and the order of the
 measures.
 """
 
+from collections.abc import Callable
+
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
@@ -173,3 +175,25 @@ def _measure_sort(column: str, refs: list[str]) -> etree._Element:
         The ``<manual-sort>`` on the Measure Names column ``column``.
     """
     return _manual_sort(column, refs)
+
+
+def _shown_measure_order(
+    view: etree._Element, column: str, members: list[str], key: Callable[[str], str]
+) -> list[str]:
+    """Order the members of a Measure Names filter as the table shows its columns.
+
+    The members don't set the order: the ``<manual-sort>`` on ``column`` does, its
+    buckets first and in their order. Tableau shows the other measures alphabetically,
+    here by ``key`` ignoring case.
+
+    Returns:
+        The members, each once, in the order of the table's columns.
+    """
+    buckets: list[str] = []
+    for sort_elem in view.findall("manual-sort"):
+        if sort_elem.get("column") == column:
+            buckets = [str(b.text or "").strip('"') for b in sort_elem.iter("bucket")]
+    unique = list(dict.fromkeys(members))
+    named = [b for b in dict.fromkeys(buckets) if b in unique]
+    rest = sorted((m for m in unique if m not in named), key=lambda m: key(m).lower())
+    return named + rest

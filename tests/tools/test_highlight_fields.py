@@ -215,27 +215,44 @@ def test_field_no_sheet_uses_is_accepted_with_a_note(action_workbook: Path) -> N
     assert _params(action_workbook)["field-captions"] == "Region,Segment"
 
 
-def test_sources_on_different_datasources_are_refused(action_workbook: Path) -> None:
-    sales = _root(action_workbook).find("./datasources/datasource")
+def _add_other_sheet(path: Path, cols: list[str]) -> None:
+    """Add sheet 'Other' on a copy of the datasource, as 'federated.other', to Dash."""
+    sales = _root(path).find("./datasources/datasource")
     assert sales is not None
     other = copy.deepcopy(sales)
     other.set("name", "federated.other")
     sales.addnext(other)
     params = CreateWorksheetInput.model_validate(
         {
-            "filepath": str(action_workbook),
+            "filepath": str(path),
             "worksheet_name": "Other",
             "rows": [],
-            "cols": ["Region"],
+            "cols": cols,
             "datasource_name": "federated.other",
         }
     )
     assert "Created worksheet" in asyncio.run(tableau_create_worksheet(params))
-    db = _root(action_workbook).find("./dashboards/dashboard[@name='Dash']")
+    db = _root(path).find("./dashboards/dashboard[@name='Dash']")
     assert db is not None
     zones = db.find("zones")
     assert zones is not None
     _add_zone(zones[0], zones, 0, 0, 100, 100, {"name": "Other"})
+
+
+def test_target_on_another_datasource_that_uses_the_field_gives_no_note(
+    action_workbook: Path,
+) -> None:
+    _column(action_workbook, "Segment")
+    _add_other_sheet(action_workbook, ["Segment"])
+    reply = _try_add(
+        action_workbook, target_worksheets=["Other"], highlight_fields=["Segment"]
+    )
+    assert reply == "Added action 'A'.", reply
+    assert _params(action_workbook)["field-captions"] == "Segment"
+
+
+def test_sources_on_different_datasources_are_refused(action_workbook: Path) -> None:
+    _add_other_sheet(action_workbook, ["Region"])
     before = _snapshot(action_workbook)
     with pytest.raises(
         ToolFailure,

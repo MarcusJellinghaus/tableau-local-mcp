@@ -241,7 +241,7 @@ def _highlight_captions(
     its name without one, is written; a date only as a date part, e.g. ``MONTH(Order
     Date)`` for ``mn:Order Date:ok``. Tableau splits ``field-captions`` at commas, so a
     caption with one cannot be written. A note names each field that no source or
-    target sheet has in its view.
+    target sheet has in its view, by caption, in whatever datasource the sheet uses.
 
     Returns:
         The captions without duplicates, in input order, and the notes.
@@ -255,13 +255,12 @@ def _highlight_captions(
     worksheets = {
         ws.get("name", ""): ws for ws in root.findall("./worksheets/worksheet")
     }
+    # A highlight matches fields by caption, so sheets on other datasources count too
     used = {
-        col.get("name")
+        col.get("caption") or str(col.get("name", ""))[1:-1]
         for name in sources + targets
         if name in worksheets
-        for deps in worksheets[name].findall("table/view/datasource-dependencies")
-        if deps.get("datasource") == ds_name
-        for col in deps.findall("column")
+        for col in worksheets[name].findall("table/view/datasource-dependencies/column")
     }
     captions: list[str] = []
     notes: list[str] = []
@@ -293,7 +292,7 @@ def _highlight_captions(
         if caption in captions:
             continue
         captions.append(caption)
-        if col.get("name") not in used:
+        if label not in used:
             notes.append(
                 f"No source or target sheet uses '{label}', so the highlight has"
                 " no effect there yet."

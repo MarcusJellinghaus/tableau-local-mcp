@@ -206,6 +206,59 @@ def test_same_list_is_unchanged(
     assert _buckets(path) == _quoted(_AMOUNT, _NET)
 
 
+@pytest.mark.parametrize(
+    ("measures", "note"),
+    [
+        (["Amount", "Net Amount"], "The measures are unchanged."),
+        (
+            ["Net Amount", "Amount"],
+            "Only the order of the measures changed: SUM(Net Amount), SUM(Amount).",
+        ),
+    ],
+)
+def test_without_manual_sort_the_old_order_is_alphabetical(
+    write_twb: Callable[[str], Path],
+    run_tool: RunTool,
+    measures: list[str],
+    note: str,
+) -> None:
+    """Without a manual sort Tableau shows the measures alphabetically, not as listed."""
+    path = _grid(write_twb, run_tool, ["Net Amount", "Amount"])
+    view = _view(path)
+    for sort in view.findall("manual-sort"):
+        view.remove(sort)
+
+    reply = _modify(run_tool, path, measure_filter=measures)
+
+    assert reply == f"Modified worksheet 'Grid'. {note}"
+
+
+@pytest.mark.parametrize(
+    ("measures", "note"),
+    [
+        (["Net Amount", "Amount"], "The measures are unchanged."),
+        (
+            ["Amount", "Net Amount"],
+            "Only the order of the measures changed: SUM(Amount), SUM(Net Amount).",
+        ),
+    ],
+)
+def test_manual_sort_sets_the_old_order(
+    write_twb: Callable[[str], Path],
+    run_tool: RunTool,
+    measures: list[str],
+    note: str,
+) -> None:
+    """The buckets of the manual sort, not the filter's members, give the old order."""
+    path = _grid(write_twb, run_tool, ["Amount", "Net Amount"])
+    buckets = _view(path).findall("manual-sort/dictionary/bucket")
+    buckets[0].text, buckets[1].text = buckets[1].text, buckets[0].text
+
+    reply = _modify(run_tool, path, measure_filter=measures)
+
+    assert reply == f"Modified worksheet 'Grid'. {note}"
+
+
 def test_new_measure_gets_its_dependencies(
     write_twb: Callable[[str], Path], run_tool: RunTool
 ) -> None:
