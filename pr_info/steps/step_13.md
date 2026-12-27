@@ -10,6 +10,7 @@
 
 - `README.md`
 - `tests/LLM_TEST_PLAN.md`
+- `tests/llm_test_setups.py`: the setup of the new case PAR-06
 - `docs/architecture/architecture.md`: only what steps 1–12 left out
 
 ## WHAT
@@ -39,6 +40,14 @@
 - No section for the manual checks in Tableau: they are open items for the owner
   (`summary.md`).
 
+`tests/llm_test_setups.py`:
+
+- PAR-06 says "Setup:", so it needs an entry in `BEFORE`; without one, `Case.refusal()`
+  refuses it and `test_setups_belong_to_cases_that_ask_for_one` fails. Add
+  `"PAR-06": _with(THRESHOLD, _fields(_BIG_ORDER), *_dashboards("Overview"))`, the
+  Threshold parameter of `_threshold` plus the Overview dashboard of `_overview`, next to
+  the other `PAR-*` entries.
+
 `docs/architecture/architecture.md`: check that these entries describe the new behaviour:
 
 - `xml_helpers.py`
@@ -64,4 +73,6 @@ None.
 
 - No new tests. If a test reads `README.md` or `LLM_TEST_PLAN.md` (for example a check
   that every LLM case is in the coverage table), it must keep passing.
+- `tests/test_llm_test_run.py` must keep passing, in particular
+  `test_setups_belong_to_cases_that_ask_for_one` (PAR-06 has its setup).
 - Slow or integration tests: none.
