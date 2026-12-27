@@ -12,8 +12,8 @@ from tableau_local_mcp.action_xml import (
 )
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_build import Built, _build_layout
+from tableau_local_mcp.dashboard_fits import _add_viewpoint, _apply_fits
 from tableau_local_mcp.dashboard_layout_xml import _format_zone_block, _read_dashboard
-from tableau_local_mcp.dashboard_sizing import _add_viewpoint, _apply_fits
 from tableau_local_mcp.dashboard_xml import (
     _add_zone,
     _check_dashboard_size,

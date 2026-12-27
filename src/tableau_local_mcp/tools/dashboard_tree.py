@@ -7,8 +7,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_build import _build_layout
+from tableau_local_mcp.dashboard_fits import _apply_fits
 from tableau_local_mcp.dashboard_layout_xml import _format_zone_block, _read_dashboard
-from tableau_local_mcp.dashboard_sizing import _apply_fits
 from tableau_local_mcp.dashboard_xml import (
     _dashboard_zones,
     _edge_notes,

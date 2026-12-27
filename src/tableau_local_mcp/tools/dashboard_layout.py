@@ -5,6 +5,7 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
+from tableau_local_mcp.dashboard_sizing import _in_flow, _set_child_size
 from tableau_local_mcp.dashboard_xml import (
     _add_formatted_text,
     _add_zone,
@@ -326,14 +327,19 @@ async def tableau_set_dashboard_layout(params: SetDashboardLayoutInput) -> str:
     """Move or resize a dashboard zone found by ID or name.
 
     A name finds the zone showing that worksheet first (not its filter cards or
-    legends), else the first zone with the name.
+    legends), else the first zone with the name. In a ``horz`` or ``vert``
+    container only ``w`` or ``h`` counts: it becomes a fixed pixel size, and the
+    siblings share the rest.
 
     Returns:
-        One line with the changed zone's id, plus a note on a zone over the edge.
+        One line with the changed zone's id, plus notes on values without effect,
+        the sizes and fits written in a container, and a zone over the edge.
 
     Raises:
         ToolFailure: If the dashboard or zone is not found, not exactly one of zone_id
-            and zone_name is given, or no change is given; the message says why.
+            and zone_name is given, no change is given, a zone in a container lacks
+            the value along it, or its size overflows a fixed-size dashboard; the
+            message says why.
     """
     tree = _parse_workbook_for_edit(params.filepath)
     root = tree.getroot()
@@ -372,15 +378,34 @@ async def tableau_set_dashboard_layout(params: SetDashboardLayoutInput) -> str:
     }
     if not given:
         raise ToolFailure("No layout changes specified.")
-    for key, value in given.items():
-        target_zone.set(key, str(value))
-    notes = _edge_notes([target_zone])
+    zone_id = target_zone.get("id", identifier)
+    direction = _in_flow(target_zone)
+    notes: list[str] = []
+    if direction is None:
+        for key, value in given.items():
+            target_zone.set(key, str(value))
+    else:
+        # Tableau sizes a child of a container only along the container
+        axis = "w" if direction == "horz" else "h"
+        if axis not in given:
+            raise ToolFailure(
+                f"Zone {zone_id} is in a {direction} container: only {axis} counts"
+                " there."
+            )
+        ignored = [key for key in given if key != axis]
+        if ignored:
+            names = ", ".join(ignored[:-1]) + " and " if len(ignored) > 1 else ""
+            verb = "has" if len(ignored) == 1 else "have"
+            notes.append(
+                f"{names}{ignored[-1]} {verb} no effect in a {direction} container."
+            )
+        notes += _set_child_size(root, db, target_zone, given[axis])
+    notes.append(_edge_notes([target_zone]))
 
     _store_workbook(params.filepath, tree)
     return _reply(
-        f"Changed zone {target_zone.get('id', identifier)}"
-        f" on '{db.get('name', params.dashboard_name)}'.",
-        notes,
+        f"Changed zone {zone_id} on '{db.get('name', params.dashboard_name)}'.",
+        *notes,
     )
 
 

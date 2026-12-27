@@ -15,6 +15,7 @@ from typing import Any
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
+from tableau_local_mcp.dashboard_fits import _apply_fits
 from tableau_local_mcp.xml_order import _zone_kind
 
 _TEXT_LIKE = ("text", "title", "filter")
@@ -430,112 +431,86 @@ def _sheets_in(zone: etree._Element) -> list[str]:
     return names
 
 
-def _add_viewpoint(
-    root: etree._Element, dashboard_name: str, sheet: str
-) -> etree._Element | None:
-    """Add ``<viewpoint name=sheet>`` to the dashboard's window, once.
+_DIMENSION = {"horz": "width", "vert": "height"}
+_WHOLE = 100000  # a zone share covering the whole dashboard
 
-    ``<viewpoints>`` is created as the window's first child when missing, as the
-    schema orders it.
+
+def _in_flow(zone: etree._Element) -> str | None:
+    """Tell whether Tableau sizes a zone by its container's flow.
+
+    Zones under ``<zones is-pixels='true'>`` keep their own values.
 
     Returns:
-        The sheet's viewpoint, existing or new; None when the dashboard has no window.
+        ``"horz"`` or ``"vert"``, the direction of the zone's container; None when
+        the zone isn't the child of a flow container.
     """
-    win = next(
-        (
-            w
-            for w in root.findall("./windows/window")
-            if w.get("class") == "dashboard" and w.get("name") == dashboard_name
-        ),
-        None,
-    )
-    if win is None:
+    parent = zone.getparent()
+    if parent is None or parent.tag != "zone":
         return None
-    vps = win.find("viewpoints")
-    if vps is None:
-        vps = etree.Element("viewpoints")
-        win.insert(0, vps)
-    for vp in vps.findall("viewpoint"):
-        if vp.get("name") == sheet:
-            return vp
-    return etree.SubElement(vps, "viewpoint", name=sheet)
+    direction = _zone_kind(parent)
+    if direction not in _DIMENSION:
+        return None
+    if any(zones.get("is-pixels") in _TRUE for zones in zone.iterancestors("zones")):
+        return None
+    return direction
 
 
-def _write_zoom(vp: etree._Element, zoom_type: str | None) -> bool:
-    """Write ``<zoom type=…/>`` in a viewpoint, or remove it for ``None``.
-
-    A new ``<zoom>`` goes after an optional ``<current-page>``, else first.
-
-    Returns:
-        Whether the viewpoint changed.
-    """
-    zoom = vp.find("zoom")
-    if zoom_type is None:
-        if zoom is None:
-            return False
-        vp.remove(zoom)
-        return True
-    if zoom is None:
-        zoom = etree.Element("zoom")
-        page = vp.find("current-page")
-        if page is not None:
-            page.addnext(zoom)
-        else:
-            vp.insert(0, zoom)
-    elif zoom.get("type") == zoom_type:
-        return False
-    zoom.set("type", zoom_type)
-    return True
+def _fixed_px(zone: etree._Element) -> int | None:
+    value = zone.get("fixed-size", "")
+    if zone.get("is-fixed") in _TRUE and value.isdigit():
+        return int(value)
+    return None
 
 
-_COVERS: dict[str | None, frozenset[str]] = {
-    None: frozenset(),
-    "fit-width": frozenset({"width"}),
-    "fit-height": frozenset({"height"}),
-    "entire-view": frozenset({"width", "height"}),
-}
-_ZOOM_FOR = {dims: zoom for zoom, dims in _COVERS.items() if zoom is not None}
-_FIT_WORDS = {
-    "fit-width": "Fit Width",
-    "fit-height": "Fit Height",
-    "entire-view": "Entire View",
-}
+def _set_child_size(
+    root: etree._Element, db: etree._Element, zone: etree._Element, share: int
+) -> list[str]:
+    """Fix a child of a flow container at ``share`` along the container's direction.
 
-
-def _apply_fits(
-    root: etree._Element, dashboard_name: str, needs: dict[str, set[str]]
-) -> str:
-    """Let sheets stretch on a dashboard: the fit each one needs, merged with its own.
-
-    ``needs`` maps a sheet to the directions it must fill, ``{"width"}``,
-    ``{"height"}`` or both. A fit the sheet already has on the dashboard is kept
-    when it covers them; else both are combined, width and height to Entire View.
+    ``share`` is a ``w`` or ``h`` share of the whole dashboard, converted to pixels
+    of the reference size. In an even container, and in one with neither
+    ``distribute-evenly`` nor a fixed child, the siblings become free children;
+    fixed siblings of other containers keep their pixels. The last free sibling
+    holding a sheet fills the rest, the other free ones are fixed at their share.
+    No container is created. Sizes overflowing a fixed-size dashboard fail with
+    the ``ToolFailure`` of ``_plan`` before anything is written.
 
     Returns:
-        The note naming each sheet whose fit was set, and the sheets left without
-        one since the dashboard has no window; "" when nothing changed.
+        The notes for the reply: the planner's, the reference size's and the fit's.
     """
-    set_fits: list[str] = []
-    no_window: list[str] = []
-    for sheet, dims in needs.items():
-        vp = _add_viewpoint(root, dashboard_name, sheet)
-        if vp is None:
-            no_window.append(f"'{sheet}'")
-            continue
-        zoom = vp.find("zoom")
-        have = _COVERS.get(zoom.get("type") if zoom is not None else None, frozenset())
-        if dims <= have:
-            continue
-        zoom_type = _ZOOM_FOR[frozenset(have | dims)]
-        _write_zoom(vp, zoom_type)
-        set_fits.append(f"'{sheet}' {_FIT_WORDS[zoom_type]}")
-    notes = []
-    if set_fits:
-        notes.append("Fit on this dashboard: " + ", ".join(set_fits) + ".")
-    if no_window:
-        notes.append(
-            f"Dashboard '{dashboard_name}' has no window, so no fit was set for "
-            + ", ".join(no_window)
-            + "."
+    container = zone.getparent()
+    direction = _in_flow(zone)
+    if container is None or direction is None:
+        return []
+    ref = _reference_size(db.find("size"))
+    dim = ref.width if direction == "horz" else ref.height
+    box = _digits(container) or (0, 0, _WHOLE, _WHOLE)
+    length = max(1.0, (box[2] if direction == "horz" else box[3]) * dim / _WHOLE)
+    children = container.findall("zone")
+    even = container.get("layout-strategy-id") == _EVEN or not any(
+        _fixed_px(child) is not None for child in children if not _is_hidden(child)
+    )
+    specs = []
+    for child in children:
+        size: Size | None = None
+        if child is zone:
+            size = Size(max(1, round(share * dim / _WHOLE)), "px")
+        elif not even and (px := _fixed_px(child)) is not None:
+            size = Size(px, "px")
+        specs.append(
+            Child(_zone_kind(child), size, bool(_sheets_in(child)), _is_hidden(child))
         )
-    return " ".join(notes)
+    plan = _plan(direction, specs, length, ref.exact)
+    _write_sizes(container, plan, children)
+    boxes = _child_boxes(box, direction, plan.extents, length)
+    for child, child_box in zip(children, boxes, strict=True):
+        if not _is_hidden(child):
+            _move_zone(child, child_box)
+    notes = [*plan.notes, ref.note]
+    if plan.fit and plan.kept_free is not None:
+        needs = {
+            sheet: {_DIMENSION[direction]}
+            for sheet in _sheets_in(children[plan.kept_free])
+        }
+        notes.append(_apply_fits(root, db.get("name", ""), needs))
+    return [note for note in notes if note]

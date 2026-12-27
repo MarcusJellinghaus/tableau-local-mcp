@@ -13,11 +13,11 @@ from typing import Any
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
+from tableau_local_mcp.dashboard_fits import _add_viewpoint
 from tableau_local_mcp.dashboard_sizing import (
     _CONTENT_PX,
     Child,
     RefSize,
-    _add_viewpoint,
     _child_boxes,
     _free_runs,
     _is_content,

@@ -2,14 +2,12 @@
 
 from lxml import etree
 
+from tableau_local_mcp.dashboard_fits import _add_viewpoint, _apply_fits, _write_zoom
 from tableau_local_mcp.dashboard_sizing import (
     Plan,
-    _add_viewpoint,
-    _apply_fits,
     _move_zone,
     _sheets_in,
     _write_sizes,
-    _write_zoom,
 )
 
 

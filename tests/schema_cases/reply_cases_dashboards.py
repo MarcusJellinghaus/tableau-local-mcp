@@ -9,8 +9,10 @@ from schema_cases.schema_case import Call, ReplyCase
 from tableau_local_mcp.tools import actions, dashboard_layout, dashboards
 
 
-def _move_zone(dashboard: str, pattern: str) -> Callable[[str], Call]:
-    """Return a builder of a call that moves the zone whose id pattern finds in the reply."""
+def _move_zone(
+    dashboard: str, pattern: str, key: str = "x", value: int = 100
+) -> Callable[[str], Call]:
+    """Return a builder of a call that sets key of the zone whose id pattern finds."""
 
     def build(reply: str) -> Call:
         match = re.search(pattern, reply, re.MULTILINE)
@@ -18,7 +20,7 @@ def _move_zone(dashboard: str, pattern: str) -> Callable[[str], Call]:
         return (
             dashboard_layout.tableau_set_dashboard_layout,
             dashboard_layout.SetDashboardLayoutInput,
-            {"dashboard_name": dashboard, "zone_id": match[1], "x": 100},
+            {"dashboard_name": dashboard, "zone_id": match[1], key: value},
         )
 
     return build
@@ -54,7 +56,8 @@ REPLY_CASES_DASHBOARDS = [
             "Fit on this dashboard: 'Sheet 1' Fit Height, 'Sheet 2' Fit Height.",
         ),
         absent=("**", "Layout:", "saved"),
-        then=_move_zone("D2", r"^\s*(\d+) worksheet Sheet 2 "),
+        # Sheet 2 is in a column: only its height counts there
+        then=_move_zone("D2", r"^\s*(\d+) worksheet Sheet 2 ", "h", 40000),
     ),
     ReplyCase(
         "create_dashboard-title_not_shown",
@@ -94,12 +97,12 @@ REPLY_CASES_DASHBOARDS = [
         "set_dashboard_layout-by_name_shows_id",
         dashboard_layout.tableau_set_dashboard_layout,
         dashboard_layout.SetDashboardLayoutInput,
-        {"dashboard_name": "Dash", "zone_name": "Sheet 1", "y": 60000},
+        {"dashboard_name": "Dash", "zone_name": "Sheet 1", "y": 60000, "h": 50000},
         expect=(
-            "Changed zone 5 on 'Dash'. Zone 5 reaches over the bottom edge"
-            " (y + h = 154000 > 100000).",
+            "Changed zone 5 on 'Dash'. y has no effect in a vert container."
+            " 450 px of the container's 900 px stay empty.",
         ),
-        absent=("Y →",),
+        absent=("Y →", "reaches over"),
     ),
     ReplyCase(
         "set_dashboard_size-width_only",

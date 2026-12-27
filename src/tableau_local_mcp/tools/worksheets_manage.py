@@ -13,7 +13,7 @@ from tableau_local_mcp.action_xml import (
     _workbook_actions,
 )
 from tableau_local_mcp.app import mcp, tool_labels
-from tableau_local_mcp.dashboard_sizing import _write_zoom
+from tableau_local_mcp.dashboard_fits import _write_zoom
 from tableau_local_mcp.dashboard_xml import _set_layout_title
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.replies import _also, _count, _reply

@@ -239,8 +239,11 @@ _OBJECT_CASES = [
         "set_dashboard_layout-by_name",
         dashboard_layout.tableau_set_dashboard_layout,
         dashboard_layout.SetDashboardLayoutInput,
-        {"dashboard_name": "Dash", "zone_name": "Sheet 1", "x": 100, "w": 9000},
-        xpath=f"{_DASH}//zone[@name='Sheet 1'][@x='100'][@w='9000']",
+        {"dashboard_name": "Dash", "zone_name": "Sheet 1", "h": 60000},
+        xpath=(
+            f"{_DASH}//zone[@param='vert'][not(@layout-strategy-id)]"
+            "/zone[@name='Sheet 1'][@is-fixed='true'][@fixed-size='540'][@h='60000']"
+        ),
     ),
     Case(
         "set_dashboard_size-fixed",

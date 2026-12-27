@@ -18,6 +18,10 @@ from tableau_local_mcp.tools.dashboard_layout import (
     tableau_add_dashboard_filter,
     tableau_set_dashboard_layout,
 )
+from tableau_local_mcp.tools.dashboards import (
+    CreateDashboardInput,
+    tableau_create_dashboard,
+)
 from tableau_local_mcp.tools.filters_worksheet import (
     AddWorksheetFilterInput,
     tableau_add_worksheet_filter,
@@ -68,7 +72,36 @@ def card_workbook(dashboard_workbook: Path, run_tool: RunTool) -> tuple[Path, st
     Returns:
         (path, sheet zone id, card zone id).
     """
-    path = dashboard_workbook
+    return _add_card(dashboard_workbook, run_tool)
+
+
+@pytest.fixture
+def floating_card_workbook(
+    sheet_workbook: Callable[..., Path], run_tool: RunTool
+) -> tuple[Path, str, str]:
+    """Dashboard "D" with Sheet 1 floating, outside any container, and a Region card.
+
+    Returns:
+        (path, sheet zone id, card zone id).
+    """
+    path = sheet_workbook(["Amount"], ["Region"])
+    run_tool(
+        tableau_create_dashboard,
+        CreateDashboardInput,
+        filepath=str(path),
+        dashboard_name="D",
+        worksheets=[{"worksheet_name": "Sheet 1"}],
+        layout="custom",
+    )
+    return _add_card(path, run_tool)
+
+
+def _add_card(path: Path, run_tool: RunTool) -> tuple[Path, str, str]:
+    """Add a Region filter card of Sheet 1 to dashboard D.
+
+    Returns:
+        (path, sheet zone id, card zone id).
+    """
     run_tool(
         tableau_add_worksheet_filter,
         AddWorksheetFilterInput,
@@ -213,9 +246,9 @@ def _add_second_card(path: Path, run_tool: RunTool) -> str:
 
 @pytest.mark.parametrize("sheet_zone", ["kept", "removed"])
 def test_zone_name_moves_the_sheet_zone_first(
-    card_workbook: tuple[Path, str, str], run_tool: RunTool, sheet_zone: str
+    floating_card_workbook: tuple[Path, str, str], run_tool: RunTool, sheet_zone: str
 ) -> None:
-    path, sheet_id, card_id = card_workbook
+    path, sheet_id, card_id = floating_card_workbook
     if sheet_zone == "kept":
         _zone(path, sheet_id).addprevious(_zone(path, card_id))
         moved_id, kept_ids = sheet_id, [card_id]

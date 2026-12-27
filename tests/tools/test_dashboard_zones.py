@@ -416,7 +416,7 @@ def test_zone_id_of_the_create_reply_works_in_other_tools(
         filepath=str(path),
         dashboard_name="New",
         zone_id=zone_id,
-        x=1000,
+        h=50000,
     )
     assert moved.startswith(f"Changed zone {zone_id} on 'New'."), moved
     removed = run_tool(
@@ -459,7 +459,7 @@ def test_build_layout_tree_reply_lists_the_new_zones(
         filepath=str(dashboard_workbook),
         dashboard_name="D",
         zone_id=zone_id,
-        y=1000,
+        w=50000,
     )
     assert moved.startswith(f"Changed zone {zone_id} on 'D'."), moved
     removed = run_tool(
