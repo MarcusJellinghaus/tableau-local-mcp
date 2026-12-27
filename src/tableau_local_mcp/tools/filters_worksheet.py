@@ -5,10 +5,11 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
+from tableau_local_mcp.dashboard_xml import _filter_zones_note, _remove_filter_zones
 from tableau_local_mcp.field_refs import _field_matcher, _resolve_sheet_field
 from tableau_local_mcp.formula_text import _short_ref
 from tableau_local_mcp.models_common import WorkbookPath
-from tableau_local_mcp.replies import _count, _reply
+from tableau_local_mcp.replies import _also, _count, _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import (
     _TABLE_ORDER,
@@ -22,6 +23,7 @@ from tableau_local_mcp.xml_helpers import (
     _field_info,
     _find_column_in_ds,
     _find_ws_datasource,
+    _pick_datasource,
 )
 from tableau_local_mcp.xml_order import (
     _VIEW_PRECEDING,
@@ -178,43 +180,6 @@ def _check_unused_inputs(params: AddWorksheetFilterInput) -> None:
     )
 
 
-def _pick_datasource(
-    root: etree._Element, datasource_name: str | None
-) -> etree._Element:
-    """Pick the datasource by name or caption, or the only one when no name is given.
-
-    Returns:
-        The ``<datasource>`` element.
-
-    Raises:
-        ToolFailure: If there is no datasource, the name is not found, or several
-            datasources exist and no name is given; the message lists them.
-    """
-    datasources = [
-        ds
-        for ds in root.findall("./datasources/datasource")
-        if ds.get("name", "") != "Parameters"
-    ]
-    if not datasources:
-        raise ToolFailure("No datasources found in workbook.")
-    names = [f"{ds.get('caption', '')} ({ds.get('name', '')})" for ds in datasources]
-
-    if datasource_name:
-        for ds in datasources:
-            if (
-                ds.get("name") == datasource_name
-                or ds.get("caption") == datasource_name
-            ):
-                return ds
-        raise ToolFailure(f"Datasource not found. Available: {', '.join(names)}")
-    if len(datasources) == 1:
-        return datasources[0]
-    raise ToolFailure(
-        "Multiple datasources. Please specify datasource_name. "
-        f"Available: {', '.join(names)}"
-    )
-
-
 def _categorical_filter(
     params: AddWorksheetFilterInput,
     mode: str,
@@ -361,7 +326,8 @@ async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
 
     Returns:
         One line: added or replaced, the resolved field in short form
-        (``none:Region:nk``) and the worksheet.
+        (``none:Region:nk``) and the worksheet, plus the dashboards and stories
+        whose filter cards of the replaced filter were removed.
 
     Raises:
         ToolFailure: If the inputs don't fit, or the worksheet, datasource or field
@@ -405,9 +371,11 @@ async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
     if view is None:
         view = _insert_in_order(table, "view", _TABLE_ORDER)
     removed = _remove_same_field_filters(view, qualified_ref)
+    zones: list[str] = []
     for old in removed:
         if old != qualified_ref:
             _remove_filter_box(root, params.worksheet_name, view, old)
+            zones += _remove_filter_zones(root, params.worksheet_name, old)
     _insert_after_last(view, filt, _VIEW_PRECEDING)
     if mode == "all":
         _show_filter_box(root, params.worksheet_name, view, filt.get("column", ""))
@@ -417,7 +385,8 @@ async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
 
     verb = "Replaced" if removed else "Added"
     return _reply(
-        f"{verb} filter {_short_ref(qualified_ref)} on '{params.worksheet_name}'."
+        f"{verb} filter {_short_ref(qualified_ref)} on '{params.worksheet_name}'.",
+        _also("removed", [_filter_zones_note(zones)]),
     )
 
 
@@ -441,7 +410,8 @@ async def tableau_remove_worksheet_filter(params: RemoveWorksheetFilterInput) ->
     """Remove filters from a worksheet.
 
     Returns:
-        One line: the number of removed filters and the worksheet.
+        One line: the number of removed filters, the worksheet, and the dashboards
+        and stories whose filter cards were removed.
 
     Raises:
         ToolFailure: If the worksheet is not found or no filter matches; the
@@ -454,6 +424,7 @@ async def tableau_remove_worksheet_filter(params: RemoveWorksheetFilterInput) ->
 
     matches = _field_matcher(root, ds, params.field_name or "")
     removed = 0
+    zones: list[str] = []
     for filt in ws.findall(".//filter"):
         if params.field_name and not matches(filt.get("column", "")):
             continue
@@ -461,6 +432,9 @@ async def tableau_remove_worksheet_filter(params: RemoveWorksheetFilterInput) ->
         if parent is not None:
             _remove_filter_box(
                 root, params.worksheet_name, parent, filt.get("column", "")
+            )
+            zones += _remove_filter_zones(
+                root, params.worksheet_name, filt.get("column", "")
             )
             parent.remove(filt)
         removed += 1
@@ -470,7 +444,8 @@ async def tableau_remove_worksheet_filter(params: RemoveWorksheetFilterInput) ->
 
     _store_workbook(params.filepath, tree)
     return _reply(
-        f"Removed {_count(removed, 'filter')} from '{params.worksheet_name}'."
+        f"Removed {_count(removed, 'filter')} from '{params.worksheet_name}'.",
+        _also("removed", [_filter_zones_note(zones)]),
     )
 
 
@@ -512,8 +487,9 @@ async def tableau_add_relative_date_filter(params: AddRelativeDateFilterInput) -
     The new filter replaces a filter of the view on the same field and derivation.
 
     Returns:
-        One line: added or replaced, the field and the worksheet, plus the datasource
-        the tool picked among several.
+        One line: added or replaced, the field and the worksheet, plus the dashboards
+        and stories whose filter cards of the replaced filter were removed and the
+        datasource the tool picked among several.
 
     Raises:
         ToolFailure: If the period or range is invalid, or the worksheet or date
@@ -581,9 +557,11 @@ async def tableau_add_relative_date_filter(params: AddRelativeDateFilterInput) -
     if view is None:
         view = _insert_in_order(table, "view", _TABLE_ORDER)
     removed = _remove_same_field_filters(view, qualified)
+    zones: list[str] = []
     for old in removed:
         if old != qualified:
             _remove_filter_box(root, params.worksheet_name, view, old)
+            zones += _remove_filter_zones(root, params.worksheet_name, old)
     _insert_after_last(view, filt, _VIEW_PRECEDING)
     _add_dependencies(view, ds, [info])
 
@@ -592,5 +570,6 @@ async def tableau_add_relative_date_filter(params: AddRelativeDateFilterInput) -
     return _reply(
         f"{verb} relative date filter of '{params.field_name}' on "
         f"'{params.worksheet_name}'.",
+        _also("removed", [_filter_zones_note(zones)]),
         _datasource_note(root, params.datasource_name, ds),
     )

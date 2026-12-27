@@ -61,8 +61,9 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   `prefix:name:suffix` readings, internal name before caption), `_field_info` (the reference and
   column-instance metadata of a column; the object-id column `[a].[b]` gets its qualifier in the
   last name, default `cnt`), `_ref_datasource` (the datasource the first name of a reference
-  chain names: internal name or unique caption), `_ds_label` (a datasource's caption, else its
-  internal name) and the sheet name check `_check_sheet_name`
+  chain names: internal name or unique caption), `_pick_datasource` (a datasource by internal
+  name or caption, or the only one when none is given; Parameters doesn't count), `_ds_label`
+  (a datasource's caption, else its internal name) and the sheet name check `_check_sheet_name`
 - `formula_text.py`: formula text only, imports nothing from the package: `_split_formula` (one
   regex cuts a formula into code, strings, comments and reference chains; an unclosed bracket,
   quote or comment raises `ToolFailure`), `_chain_names`, `_is_name_chain`, `_escape_name` (a name
@@ -93,8 +94,9 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   dashboard, the tags before a filter or sort in a `<view>` (`_VIEW_PRECEDING`, `_SORT_TAGS`), the
   insert helpers `_insert_in_order`, `_insert_in_ds_order` and `_insert_after_last`, the manifest
   helpers `_manifest_has` and `_add_manifest_entry`, and the dashboard zone kinds (`_zone_kind`)
-- `dashboard_xml.py`: dashboard lookups and zone, size, title and filter helpers, and the range
-  checks for sizes and zones
+- `dashboard_xml.py`: dashboard lookups and zone, size, title and filter helpers, the range
+  checks for sizes and zones, removing a filter's filter zones on dashboards and stories
+  (`_remove_filter_zones`) and the reply item naming them (`_filter_zones_note`)
 - `dashboard_layout_xml.py`: the zone reader and formatter: a dashboard's zones with ids, kinds,
   names and positions, as zone lines for the dashboard and analysis tools
 - `action_xml.py`: building workbook actions and reading what they refer to

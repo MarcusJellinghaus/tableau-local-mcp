@@ -6,7 +6,12 @@ from typing import Any
 from schema_cases.reply_cases_worksheets import _with_targets
 from schema_cases.schema_case import Call, ReplyCase
 
-from tableau_local_mcp.tools import filters_datasource, filters_worksheet, sorts
+from tableau_local_mcp.tools import (
+    dashboard_layout,
+    filters_datasource,
+    filters_worksheet,
+    sorts,
+)
 
 _REGION_FILTER: dict[str, Any] = {
     "worksheet_name": "Sheet 1",
@@ -39,6 +44,18 @@ _LAST_3_MONTHS: dict[str, Any] = {
     "range_type": "last",
     "range_n": 3,
 }
+
+_ORDER_DATE_ALL: dict[str, Any] = {
+    "worksheet_name": "Sheet 1",
+    "field_name": "Order Date",
+    "mode": "all",
+}
+
+_ORDER_DATE_CARD_CALL: Call = (
+    dashboard_layout.tableau_add_dashboard_filter,
+    dashboard_layout.AddDashboardFilterInput,
+    {"dashboard_name": "Dash", "worksheet_name": "Sheet 1", "field_name": "Order Date"},
+)
 
 _DATASOURCE_FILTER: dict[str, Any] = {
     "field_name": "Region",
@@ -86,6 +103,28 @@ REPLY_CASES_FILTERS = [
         expect=("Removed 2 filters from 'Sheet 1'.",),
     ),
     ReplyCase(
+        "remove_worksheet_filter-dashboard_zone",
+        filters_worksheet.tableau_remove_worksheet_filter,
+        filters_worksheet.RemoveWorksheetFilterInput,
+        {"worksheet_name": "Sheet 1", "field_name": "Region"},
+        setup=(
+            _REGION_FILTER_CALL,
+            (
+                dashboard_layout.tableau_add_dashboard_filter,
+                dashboard_layout.AddDashboardFilterInput,
+                {
+                    "dashboard_name": "Dash",
+                    "worksheet_name": "Sheet 1",
+                    "field_name": "Region",
+                },
+            ),
+        ),
+        expect=(
+            "Removed 1 filter from 'Sheet 1'."
+            " Also removed: filter card from dashboard 'Dash'.",
+        ),
+    ),
+    ReplyCase(
         "add_relative_date_filter-added",
         filters_worksheet.tableau_add_relative_date_filter,
         filters_worksheet.AddRelativeDateFilterInput,
@@ -106,6 +145,39 @@ REPLY_CASES_FILTERS = [
             ),
         ),
         expect=("Replaced relative date filter of 'Order Date' on 'Sheet 1'.",),
+    ),
+    ReplyCase(
+        "add_relative_date_filter-replaced_zone",
+        filters_worksheet.tableau_add_relative_date_filter,
+        filters_worksheet.AddRelativeDateFilterInput,
+        _LAST_3_MONTHS,
+        setup=(
+            (
+                filters_worksheet.tableau_add_worksheet_filter,
+                filters_worksheet.AddWorksheetFilterInput,
+                _ORDER_DATE_ALL,
+            ),
+            _ORDER_DATE_CARD_CALL,
+        ),
+        expect=(
+            "Replaced relative date filter of 'Order Date' on 'Sheet 1'."
+            " Also removed: filter card from dashboard 'Dash'.",
+        ),
+    ),
+    ReplyCase(
+        "add_worksheet_filter-replaced_zone",
+        filters_worksheet.tableau_add_worksheet_filter,
+        filters_worksheet.AddWorksheetFilterInput,
+        _ORDER_DATE_ALL,
+        setup=(
+            (
+                filters_worksheet.tableau_add_relative_date_filter,
+                filters_worksheet.AddRelativeDateFilterInput,
+                _LAST_3_MONTHS,
+            ),
+            _ORDER_DATE_CARD_CALL,
+        ),
+        expect=("Also removed: filter card from dashboard 'Dash'.",),
     ),
     ReplyCase(
         "add_relative_date_filter-datasource_note",
