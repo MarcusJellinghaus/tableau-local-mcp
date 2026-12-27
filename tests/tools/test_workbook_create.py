@@ -9,10 +9,18 @@ from typing import Any
 
 import pytest
 from mcp_coder_utils.tool_wrapper import ToolFailure
+from tableauhyperapi import HyperException
+from tableauhyperapi.hyperexception import ContextId
 
+from tableau_local_mcp import hyper_engine
 from tableau_local_mcp.checks.run import check_file
 from tableau_local_mcp.models_common import DatasourceSelector
-from tableau_local_mcp.tools import describe_workbook, workbook, workbook_create
+from tableau_local_mcp.tools import (
+    describe_workbook,
+    hyper,
+    workbook,
+    workbook_create,
+)
 from tableau_local_mcp.tools.calc_fields import (
     AddCalculatedFieldInput,
     tableau_add_calculated_field,
@@ -63,7 +71,11 @@ def test_end_to_end(tmp_path: Path, run_tool: Callable[..., str]) -> None:
 
     assert check_file(path) == []
     with zipfile.ZipFile(path) as archive:
-        assert archive.namelist() == ["sales.twb", "Data/sales.csv"]
+        assert archive.namelist() == [
+            "sales.twb",
+            "Data/sales.csv",
+            "Data/Extracts/sales.hyper",
+        ]
         assert archive.read("Data/sales.csv") == SALES
 
     created = run_tool(
@@ -204,6 +216,97 @@ def test_semicolons_empty_cells_and_postcodes(
         assert archive.read("Data/Places 2025.csv") == data
         twb = archive.read("places.twb").decode()
     assert "separator=';'" in twb
+
+
+# Within the first 3 data rows: a cell of only spaces in a number and in a text column,
+# and empty cells; then a blank line.
+_ROUND_TRIP = (
+    "Order Date;Size [cm];Größe €;Note\n"
+    "2025-01-14;  ;x;  \n"
+    ";12.5;y;North\n"
+    "2025-01-16;3;x;\n"
+    "\n"
+    "2025-01-17;4;z;South\n"
+).encode()
+
+
+def test_extract_round_trip(tmp_path: Path, run_tool: Callable[..., str]) -> None:
+    (tmp_path / "data.csv").write_bytes(_ROUND_TRIP)
+    path = tmp_path / "data.twbx"
+
+    _create(run_tool, "data.twbx", "data.csv")
+
+    assert check_file(path) == []
+    tables = run_tool(
+        hyper.tableau_list_hyper_tables, hyper.HyperFileInput, filepath="data.twbx"
+    )
+    described = run_tool(
+        hyper.tableau_describe_hyper_table,
+        hyper.HyperTableInput,
+        filepath="data.twbx",
+    )
+    values = run_tool(
+        hyper.tableau_describe_hyper_table,
+        hyper.HyperTableInput,
+        filepath="data.twbx",
+        field="Größe €",
+    )
+
+    assert tables.startswith('"Extract"."Extract": 4 columns, 4 rows\n'), tables
+    lines = described.splitlines()
+    assert lines[:5] == [
+        '"Extract"."Extract": 4 rows, 4 columns',
+        "Order Date: DATE, nullable",
+        "Size [cm]: DOUBLE, nullable",
+        "Größe €: TEXT, nullable",
+        "Note: TEXT, nullable",
+    ], described
+    assert lines[5:9] == [
+        "samples (first 3 rows):",
+        "Order Date | Size [cm] | Größe € | Note",
+        "2025-01-14 | NULL | x |   ",
+        "NULL | 12.5 | y | North",
+    ], described
+    assert lines[9] == "2025-01-16 | 3.0 | x | NULL", described
+    assert values == "Größe €: values 1-3 of 3, most rows first\nx\ny\nz", values
+
+
+def test_header_only_csv_gives_an_empty_extract(
+    tmp_path: Path, run_tool: Callable[..., str]
+) -> None:
+    (tmp_path / "empty.csv").write_bytes(b"Region,Amount\n")
+    path = tmp_path / "empty.twbx"
+
+    _create(run_tool, "empty.twbx", "empty.csv")
+
+    assert check_file(path) == []
+    tables = run_tool(
+        hyper.tableau_list_hyper_tables, hyper.HyperFileInput, filepath="empty.twbx"
+    )
+    assert tables.startswith('"Extract"."Extract": 2 columns, 0 rows\n'), tables
+
+
+class _FailingInserter:
+    """Stands in for Inserter: using it raises HyperException naming the temp folder."""
+
+    def __init__(self, connection: Any, table: Any) -> None:
+        del connection, table  # Inserter's signature; unused by the stand-in
+        raise HyperException(
+            ContextId(0), f"cannot write {hyper_engine._server_temp_dir()}"
+        )
+
+
+def test_failed_extract_build_writes_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "sales.csv").write_bytes(SALES)
+    monkeypatch.setattr(hyper_engine, "Inserter", _FailingInserter)
+
+    message = _refused("new.twbx", "sales.csv")
+
+    assert message == "Could not build the extract for 'new.twbx'; nothing was written."
+    assert hyper_engine._server_temp_dir() not in message
+    assert not (tmp_path / "new.twbx").exists()
 
 
 def test_existing_target_is_left_unchanged(tmp_path: Path) -> None:

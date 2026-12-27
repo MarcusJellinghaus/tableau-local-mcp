@@ -138,7 +138,7 @@ This MCP Server provides an extensive set of 80 tools, plus `tableau_query_hyper
 - `tableau_list_custom_sql`: List the Custom SQL queries, and whether there is Initial SQL.
 - `tableau_check_workbook`: Check a workbook for damage, its unsaved edits included: one line per problem with the tool that fixes it, problems from the edits apart from those already in the file.
 - `tableau_save_workbook`: Save a modified workbook back to disk.
-- `tableau_create_workbook`: Create a new `.twbx` from one CSV file, with one datasource and an empty sheet; written at once, never over an existing file.
+- `tableau_create_workbook`: Create a new `.twbx` from one CSV file, with one datasource and an empty sheet; written at once, never over an existing file. It also writes an extract with the CSV's rows, which Tableau Public needs; numbers are stored as real, so ids of 17 or more digits lose precision.
 
 ### Hyper Data Query Tools
 - `tableau_list_hyper_tables`: One line per table of a .hyper extract, as `"Extract"."Extract": 5 columns, 1,000 rows`; a .twbx with several extracts gets one heading per extract.
@@ -440,7 +440,7 @@ tableau-local-mcp/
 - **Python 3.11+** — server runtime
 - **[MCP SDK](https://github.com/modelcontextprotocol/python-sdk)** (`mcp`) — Model Context Protocol framework
 - **[lxml](https://lxml.de/)** — fast XML parsing and manipulation
-- **[Tableau Hyper API](https://help.tableau.com/current/api/hyper_api/en-us/index.html)** — reads `.hyper` extract files; SQL queries on them with `--allow-sql-queries`
+- **[Tableau Hyper API](https://help.tableau.com/current/api/hyper_api/en-us/index.html)** — reads and writes `.hyper` extract files; SQL queries on them with `--allow-sql-queries`
 - **[Pydantic](https://docs.pydantic.dev/)** — input validation and schema definitions
 
 ---

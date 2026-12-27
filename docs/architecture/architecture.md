@@ -44,9 +44,11 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   the ID values
 - `fingerprint_command.py`: the command `tableau-local-mcp fingerprint check|strip <files>`
 - `twb_writer.py`: write a workbook tree in Tableau's XML style and check the content is unchanged
-- `csv_workbook.py`: read a CSV file (separator, encoding, header, column types) and build the
-  tree and package bytes of a new workbook from it
-- `hyper_engine.py`: the Hyper process and `.hyper` extract paths
+- `csv_workbook.py`: read a CSV file (separator, encoding, header, column types, typed cells
+  with nulls) and build the tree, with its extract XML, and the package bytes of a new
+  workbook from it
+- `hyper_engine.py`: the Hyper process and `.hyper` extract paths; `_extract_bytes` builds a
+  new `.hyper` file from typed rows and returns its bytes
 - `extract_values.py`: a field's values in the extract. `_extract_column` finds the field's
   extract column (`ExtractColumn`: label, table, column) through the column metadata records
   of the hyper connections whose `dbname` is the extract entry (`_extract_columns`; the
@@ -350,10 +352,14 @@ import-linter enforces these rules (`.importlinter`).
   temp path (`_hyper_failure` in `hyper_engine.py`).
 - Modifying tools change a deep copy of the cached tree and store it through `_store_workbook` only
   on success, so a call that fails or changes nothing leaves the cached workbook as it was. Nothing
-  is written to disk. `tableau_create_workbook` is the exception: it builds the package in memory
-  and writes it with `open(…, "xb")`, so an existing file is never replaced, and deletes a partial
+  is written to disk. `tableau_create_workbook` is the exception. Its order of work: read the
+  CSV, its column types, its typed rows, the extract's bytes (`_extract_bytes`), the tree, the
+  package in memory (`<stem>.twb`, `Data/<name>.csv`, `Data/Extracts/<name>.hyper`). It writes
+  the package with `open(…, "xb")`, so an existing file is never replaced, and deletes a partial
   file after an error. It then clears the cache entry of the target path, so a stale cached tree
-  with unsaved edits can't win over the new file.
+  with unsaved edits can't win over the new file. `_extract_bytes` builds the `.hyper` in its
+  own folder in the server's temp folder, deleted also after an error; a Hyper error while
+  building becomes its own message, naming the target and no path.
 - The changed-on-disk check compares the file's mtime and size (`_file_stamp`).
 - `tableau_check_workbook` (`tools/workbook_check.py`) reads `context.workbooks` and
   `context.disk_state` directly, never through `_parse_workbook` or `_check_unchanged`: it caches

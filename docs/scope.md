@@ -12,6 +12,8 @@ This server lets an AI assistant design Tableau dashboards the way a person does
 | Look at the data for the design: columns and types, a few rows, the values of a filter, the range of a date | Publishing, users and permissions on Tableau Server |
 | Protection: project folder, backup, checks | Taste: which chart is best, company style. The LLM and the user decide that |
 
+Creating a workbook from a CSV file writes its first extract; refreshing extracts stays outside.
+
 ## Rules for a new tool
 
 1. A person would do it in Tableau's design view, or it protects or explains the workbook.
