@@ -1,5 +1,7 @@
 """MCP tools that add and remove worksheet filters, including relative date filters."""
 
+from typing import Any
+
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field
@@ -9,6 +11,7 @@ from tableau_local_mcp.dashboard_xml import _filter_zones_note, _remove_filter_z
 from tableau_local_mcp.field_lookup import (
     _add_dependencies,
     _field_info,
+    _is_aggregated,
     _legacy_ref,
     _remove_same_field_filters,
 )
@@ -121,6 +124,13 @@ class AddWorksheetFilterInput(BaseModel):
         default=None,
         description="Datasource name. If omitted and only one datasource exists, it is used automatically.",
     )
+    apply_to: str = Field(
+        default="total",
+        description=(
+            "For quantitative filters on a measure: 'total' filters the total per mark, "
+            "'rows' filters single rows (e.g. single orders) before they are added up."
+        ),
+    )
 
 
 # (filter_type, mode) -> the inputs that kind of filter uses
@@ -135,14 +145,14 @@ _USED_INPUTS: dict[tuple[str, str], set[str]] = {
 
 
 def _check_unused_inputs(params: AddWorksheetFilterInput) -> None:
-    """Reject an unknown filter_type or mode, then inputs that kind of filter doesn't use.
+    """Reject an unknown filter_type, mode or apply_to, then inputs the filter doesn't use.
 
-    filter_type and mode are compared in lower case; an empty list or text counts
-    as not given.
+    filter_type, mode and apply_to are compared in lower case; an empty list or text
+    counts as not given.
 
     Raises:
-        ToolFailure: If filter_type or mode is unknown, or an input is not used by
-            that kind of filter; the message says why.
+        ToolFailure: If filter_type, mode or apply_to is unknown, or an input is not
+            used by that kind of filter; the message says why.
     """
     filter_type, mode = params.filter_type.lower(), params.mode.lower()
     modes = [m for t, m in _USED_INPUTS if t == filter_type]
@@ -153,6 +163,13 @@ def _check_unused_inputs(params: AddWorksheetFilterInput) -> None:
     if mode not in modes:
         raise ToolFailure(
             f"Unknown mode '{mode}' for {filter_type} filter. Use: {', '.join(modes)}"
+        )
+    apply_to = params.apply_to.lower()
+    if apply_to not in ("total", "rows"):
+        raise ToolFailure(f"Unknown apply_to '{apply_to}'. Use 'total' or 'rows'.")
+    if apply_to == "rows" and filter_type == "categorical":
+        raise ToolFailure(
+            "apply_to 'rows' is not used by categorical filters; omit it."
         )
     given = {
         "values": params.values,
@@ -211,6 +228,73 @@ def _quantitative_filter(
     return filt
 
 
+def _is_measure(col: etree._Element) -> bool:
+    """Tell whether a resolved field is a measure column, not a set, group or dimension.
+
+    Returns:
+        True for a ``<column>`` with role measure.
+    """
+    return col.tag == "column" and col.get("role") == "measure"
+
+
+def _row_info(info: dict[str, Any], ds_name: str, field_name: str) -> dict[str, Any]:
+    """Return the info of a filter on single rows: the measure as [none:<field>:qk].
+
+    A dimension, group, set or date has no total to filter, so its info stays.
+
+    Returns:
+        The info of the row form for a number measure; ``info`` unchanged otherwise.
+
+    Raises:
+        ToolFailure: If the field has a typed prefix, is aggregated or is not a
+            number; the message says why.
+    """
+    col = info["column_elem"]
+    if info["explicit"]:
+        raise ToolFailure(
+            f"apply_to 'rows' takes the plain field name; '{field_name}' has a prefix. "
+            "none:<field>:qk alone already filters single rows."
+        )
+    if not _is_measure(col):
+        return info
+    label = col.get("caption") or str(info["internal_name"])
+    if _is_aggregated(col):
+        raise ToolFailure(
+            f"'{label}' is already aggregated, so it can't filter single rows."
+        )
+    if col.get("datatype") not in ("real", "integer"):
+        raise ToolFailure(f"'{label}' is not a number, so it can't filter single rows.")
+    return _field_info(col, ds_name, ("none",), "qk")
+
+
+def _kind_notes(view: etree._Element, info: dict[str, Any], ds_name: str) -> list[str]:
+    """Say what a quantitative filter on a measure filters, and name the other kind that stays.
+
+    Returns:
+        "It filters single rows." or "It filters the total per mark.", plus the
+        sentence about the view's filter of the other kind on the same field; [] for
+        a field that is no measure.
+    """
+    col = info["column_elem"]
+    if not _is_measure(col):
+        return []
+    rows = info["base_prefix"] == "none"
+    text = "It filters single rows." if rows else "It filters the total per mark."
+    if _is_aggregated(col):
+        return [text]
+    if rows:
+        other = _field_info(col, ds_name)
+    else:
+        other = _field_info(col, ds_name, ("none",), "qk")
+    other_ref = str(other["qualified_ref"])
+    if other_ref == info["qualified_ref"]:
+        return [text]
+    if not any(f.get("column") == other_ref for f in view.findall("filter")):
+        return [text]
+    kind = "the total" if rows else "single rows"
+    return [text, f"The filter {_short_ref(other_ref)} on {kind} stays."]
+
+
 @mcp.tool(
     name="tableau_add_worksheet_filter",
     annotations=tool_labels(
@@ -235,7 +319,8 @@ async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
 
     Returns:
         One line: added or replaced, the resolved field in short form
-        (``none:Region:nk``) and the worksheet, plus the other sheets that keep
+        (``none:Region:nk``) and the worksheet, for a measure range whether it
+        filters single rows or the total, plus the other sheets that keep
         the replaced filter's shared filter group and the dashboards and stories
         whose filter cards of the replaced filter were removed.
 
@@ -263,6 +348,9 @@ async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
         raise ToolFailure(
             f"Could not resolve field '{params.field_name}' in datasource."
         )
+    ds_name = ds_elem.get("name", "")
+    if params.apply_to.lower() == "rows":
+        info = _row_info(info, ds_name, params.field_name)
 
     qualified_ref = str(info["qualified_ref"])
     qualified_name = str(info["qualified_name"])
@@ -297,6 +385,8 @@ async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
     if mode == "all":
         _show_filter_box(root, params.worksheet_name, view, filt.get("column", ""))
     notes = _add_dependencies(view, ds_elem, [info])
+    if filter_type == "quantitative":
+        notes += _kind_notes(view, info, ds_name)
 
     _store_workbook(params.filepath, tree)
 

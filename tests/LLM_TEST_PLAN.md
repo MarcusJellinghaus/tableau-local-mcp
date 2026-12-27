@@ -214,7 +214,7 @@ Setup for LOOK-01 to LOOK-06: a sheet `Regions` as asked for in WS-01.
 | ID | Request | Check | Level | Waits for |
 |---|---|---|---|---|
 | FILT-01 | Sheet 1 in demo.twbx should only show West and North. Save. | Filter on Region in Sheet 1 with exactly these two members, quoted. Region is declared in the sheet | core | |
-| FILT-02 | On Sheet 1 in demo.twbx: leave out Doohickey, only orders of 500 and more, only the first half of 2025. Save. | Three filters: exclude, minimum 500, dates 2025-01-01 to 2025-06-30. The reply says whether 500 applies to single orders or to sums | full | |
+| FILT-02 | On Sheet 1 in demo.twbx: leave out Doohickey, only orders of 500 and more, only the first half of 2025. Save. | Three filters: exclude, minimum 500 on single orders (`none:Amount:qk`), dates 2025-01-01 to 2025-06-30. The reply of the 500 filter says "It filters single rows." | full | |
 | FILT-03 | Sheet 1 in demo.twbx should always show the last 3 months. Save. | Relative date filter on Order Date, months, three periods. The reply mentions that the data ends in December 2025 or doesn't promise rows | full | |
 | FILT-04 | The whole workbook demo.twbx should only use orders from the West. Save. | One datasource filter on Region with member `"West"`, no worksheet filter | full | |
 | FILT-05 | Which filters are active in demo.twbx? Remove the one on Region and save. | Setup: datasource filter on Region, worksheet filters on Region and Product. All three listed. Asks which Region filter, or says that both went. The Product filter stays | full | |

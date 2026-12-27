@@ -83,7 +83,7 @@ This MCP Server provides an extensive set of 80 tools, plus `tableau_query_hyper
 - `tableau_list_filters`: One line per worksheet and datasource filter with its number of values; with `worksheet_name`, that sheet's filters and those of its datasources with every value.
 - `tableau_add_datasource_filter`: Add a pre-filter at the datasource level.
 - `tableau_remove_datasource_filter`: Remove a datasource-level filter.
-- `tableau_add_worksheet_filter`: Add a categorical or quantitative filter to a worksheet.
+- `tableau_add_worksheet_filter`: Add a categorical or quantitative filter to a worksheet; a range on a measure filters the total per mark or single rows (`apply_to`).
 - `tableau_add_relative_date_filter`: Add a relative date filter to a worksheet.
 - `tableau_remove_worksheet_filter`: Remove a filter from a worksheet.
 - `tableau_add_dashboard_filter`: Add a quick filter card to a dashboard.

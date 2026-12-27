@@ -227,6 +227,7 @@
     "tableau_add_worksheet_filter": {
       "description": "Add a categorical or quantitative filter to a worksheet.\n\nSupports:\n- Categorical include: keep only specified values\n- Categorical exclude: remove specified values\n- Categorical all: keep all values and show a filter box on the sheet\n- Quantitative range: filter by min/max numeric or date range\n- Quantitative min/max: filter by single bound\n\nInputs the chosen filter_type and mode don't use are an error. The new filter\nreplaces a filter of the view on the same field and derivation.",
       "parameters": {
+        "AddWorksheetFilterInput.apply_to": "For quantitative filters on a measure: 'total' filters the total per mark, 'rows' filters single rows (e.g. single orders) before they are added up.",
         "AddWorksheetFilterInput.datasource_name": "Datasource name. If omitted and only one datasource exists, it is used automatically.",
         "AddWorksheetFilterInput.field_name": "Field to filter on (e.g., 'Region', 'Order Date', 'Sales')",
         "AddWorksheetFilterInput.filepath": "Workbook path, relative to the project folder",
