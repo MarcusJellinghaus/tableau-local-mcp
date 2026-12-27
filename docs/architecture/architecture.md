@@ -192,6 +192,9 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 - `replies.py`: the reply of a changing tool: `_reply` (head sentence and notes on one line),
   `_also`, `_count`, `_mark_note` (a mark class written under another name than the given
   mark type)
+- `filter_groups.py`: the other worksheets that share a removed filter through its
+  `filter-group` number, as the reply note of the filter tools (`_sharing_note`); imports
+  nothing from the package
 - `reply_stop.py`: the stopping point of the reading tools, imports nothing from the package:
   `_fit` (complete entries until the next would pass the limit, then `N of M shown, filter by
   <param>`; the first entry is always whole), `_fit_groups` (the same for grouped name lists,
