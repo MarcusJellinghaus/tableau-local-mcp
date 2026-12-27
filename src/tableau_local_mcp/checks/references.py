@@ -2,6 +2,7 @@
 
 import re
 from collections.abc import Iterable
+from urllib.parse import unquote
 
 from lxml import etree
 
@@ -28,6 +29,8 @@ _SORT_TAGS = (
     "sort",
     "shelf-sort-v2",
 )
+# Action params that hold sheet names, captions or a keyword, not fields
+_NOT_FIELD_PARAMS = ("target", "exclude", "field-captions", "special-fields")
 
 Fields = dict[str, set[str]]
 _Instances = dict[tuple[str, str], str]
@@ -97,7 +100,43 @@ def _sheet_refs(sheet: etree._Element) -> list[tuple[str, str]]:
         (kind, e.get(name, "")) for kind, e in tagged for name in _FIELD_ATTRIBUTES
     ]
     texts += [("shelf", e.text or "") for e in sheet.iter("rows", "cols")]
+    pages = sheet.findall("table/pages") + sheet.findall("table/pages/column")
+    texts += [("pages", e.text or "") for e in pages]
     return [(kind, ref) for kind, text in texts for ref in _REF.findall(text)]
+
+
+def _bare_problem(
+    name: str, datasource: str, fields: Fields, instances: _Instances
+) -> str | None:
+    """Return what is wrong with a field named without its datasource; None if fine.
+
+    The name has no outer brackets. It is fine as a field of the datasource, as the
+    name of a column instance of that datasource, or as a field Tableau provides.
+    """
+    if (
+        _is_built_in(name)
+        or name in fields.get(datasource, set())
+        or (datasource, name) in instances
+    ):
+        return None
+    return f"[{name}] is used but not declared"
+
+
+def _level_problems(
+    element: etree._Element, datasource: str, fields: Fields, instances: _Instances
+) -> list[str]:
+    """Return what is wrong with the levels of the groupfilters in an element."""
+    problems = (
+        _bare_problem(_unbracket(g.get("level", "")), datasource, fields, instances)
+        for g in element.iter("groupfilter")
+        if g.get("level") is not None
+    )
+    return [problem for problem in problems if problem]
+
+
+def _unbracket(name: str) -> str:
+    """Return a [name] without its outer brackets; any other text as it is."""
+    return name[1:-1] if name.startswith("[") and name.endswith("]") else name
 
 
 def sheet_findings(root: etree._Element, fields: Fields) -> list[Finding]:
@@ -110,6 +149,12 @@ def sheet_findings(root: etree._Element, fields: Fields) -> list[Finding]:
             problem = _use_problem(ref, fields, instances)
             if problem:
                 found.append(Finding("problem", kind, owner, problem))
+        for filt in sheet.iter("filter"):
+            datasource, _, name = filt.get("column", "")[1:-1].partition("].[")
+            # A filter on an unknown datasource is found by its column.
+            if name and datasource in fields:
+                problems = _level_problems(filt, datasource, fields, instances)
+                found += [Finding("problem", "filter", owner, p) for p in problems]
         for shelf in sheet.iter("rows", "cols"):
             rest = _REF.sub("", shelf.text or "").strip(_SHELF_OPERATORS)
             if rest:
@@ -158,33 +203,121 @@ def formula_findings(root: etree._Element, fields: Fields) -> list[Finding]:
     return found
 
 
-def action_findings(root: etree._Element) -> list[Finding]:
-    """Return the sheets and dashboards that actions name but that don't exist."""
+def datasource_filter_findings(root: etree._Element, fields: Fields) -> list[Finding]:
+    """Return the datasource filters on a field, or with a level, the datasource lacks.
+
+    A datasource filter names its field without the datasource; a level may also be
+    a column instance of a worksheet.
+    """
+    instances = _instances(root.findall("worksheets/worksheet"))
+    found = []
+    for datasource in root.findall("datasources/datasource"):
+        name = datasource.get("name", "")
+        owner = f"datasource {datasource.get('caption') or name!r}"
+        for filt in datasource.findall("filter[@column]"):
+            column = _unbracket(filt.get("column", ""))
+            problem = _bare_problem(column, name, fields, {})
+            problems = [problem] if problem else []
+            problems += _level_problems(filt, name, fields, instances)
+            found += [
+                Finding("problem", "datasource-filter", owner, p) for p in problems
+            ]
+    return found
+
+
+def set_findings(root: etree._Element, fields: Fields) -> list[Finding]:
+    """Return the levels of sets and groups that their datasource lacks."""
+    instances = _instances(root.findall("worksheets/worksheet"))
+    found = []
+    for datasource in root.findall("datasources/datasource"):
+        name = datasource.get("name", "")
+        for group in datasource.findall("group"):
+            owner = f"field {group.get('caption') or group.get('name')!r}"
+            problems = _level_problems(group, name, fields, instances)
+            found += [Finding("problem", "set", owner, p) for p in problems]
+    return found
+
+
+def _action_field_problems(
+    action: etree._Element, fields: Fields, instances: _Instances
+) -> list[str]:
+    """Return what is wrong with the [datasource].[field] chains of an action.
+
+    They are read from the percent-decoded link and from the params that don't hold
+    sheet names or captions. A placeholder without a datasource (<Product>) is a
+    caption and is not checked.
+    """
+    texts = [unquote(link.get("expression", "")) for link in action.iter("link")]
+    texts += [
+        param.get("value", "")
+        for param in action.iter("param")
+        if param.get("name") not in _NOT_FIELD_PARAMS
+    ]
+    problems = (
+        _use_problem(ref, fields, instances)
+        for text in texts
+        for ref in _REF.findall(text)
+        if "].[" in ref
+    )
+    return [problem for problem in problems if problem]
+
+
+def _link_sheets(action: etree._Element) -> set[str]:
+    """Return the decoded sheet or dashboard names between tsl: and ? of the links."""
+    expressions = [link.get("expression", "") for link in action.iter("link")]
+    return {
+        unquote(e[len("tsl:") : e.index("?")])
+        for e in expressions
+        if e.startswith("tsl:") and "?" in e
+    }
+
+
+def action_findings(root: etree._Element, fields: Fields) -> list[Finding]:
+    """Return the sheets, dashboards and fields that actions name but that don't exist.
+
+    Sources, targets and excluded sheets are checked for the workbook's actions; the
+    fields and the target of a tsl: link also for the actions of datasources.
+    """
     sheets = set(names(root, "worksheets/worksheet"))
     dashboards = set(names(root, "dashboards/dashboard"))
     uuids = {s.get("uuid", "") for s in root.iter("simple-id")}
+    instances = _instances(root.findall("worksheets/worksheet"))
+    actions = [(a, True) for a in root.findall("actions/*")]
+    actions += [(a, False) for a in root.findall("datasources/datasource/actions/*")]
     found = []
-    for action in root.findall("actions/*"):
-        sources = action.findall("source")
-        excluded = action.findall("source/exclude-sheet")
-        unknown = {s.get("worksheet", "") for s in sources} - sheets
-        unknown |= {s.get("dashboard", "") for s in sources} - dashboards
-        unknown |= {s.get("name", "") for s in excluded} - sheets
-        params = action.findall("params/param")
-        for command in action.findall("command"):
-            # The target of tsl-navigate is a browser window.
-            if command.get("command") != "tsc:tsl-navigate":
-                params += command.findall("param")
-        for param in params:
-            value = param.get("value", "")
-            if param.get("name") == "target":
-                unknown |= {value} - sheets - dashboards - uuids
-            # The list is comma-separated, so a name with a comma can't be told apart.
-            if param.get("name") == "exclude" and not any("," in s for s in sheets):
-                unknown |= set(value.split(",")) - sheets
+    for action, in_workbook in actions:
+        unknown = _link_sheets(action) - sheets - dashboards
+        if in_workbook:
+            unknown |= _unknown_sheets(action, sheets, dashboards, uuids)
         owner = f"action {action.get('caption') or action.get('name')!r}"
         found += [
             Finding("problem", "action", owner, f"unknown sheet or dashboard {name!r}")
             for name in sorted(name for name in unknown if name)
         ]
+        problems = _action_field_problems(action, fields, instances)
+        found += [Finding("problem", "action", owner, p) for p in problems]
     return found
+
+
+def _unknown_sheets(
+    action: etree._Element, sheets: set[str], dashboards: set[str], uuids: set[str]
+) -> set[str]:
+    """Return the sources, targets and excluded sheets of an action that don't exist."""
+    sources = action.findall("source")
+    excluded = action.findall("source/exclude-sheet")
+    unknown = {s.get("worksheet", "") for s in sources} - sheets
+    unknown |= {s.get("dashboard", "") for s in sources} - dashboards
+    unknown |= {s.get("name", "") for s in excluded} - sheets
+    params = action.findall("params/param")
+    for command in action.findall("command"):
+        # The target of tsl-navigate is a browser window.
+        if command.get("command") != "tsc:tsl-navigate":
+            params += command.findall("param")
+    for param in params:
+        value = param.get("value", "")
+        if param.get("name") == "target":
+            unknown |= {value} - sheets - dashboards - uuids
+        # The list is comma-separated, so a name with a comma can't be told apart.
+        if param.get("name") == "exclude" and not any("," in s for s in sheets):
+            unknown |= set(value.split(",")) - sheets
+    return unknown

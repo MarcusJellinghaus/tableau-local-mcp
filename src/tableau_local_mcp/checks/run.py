@@ -8,8 +8,10 @@ from .findings import Finding
 from .read import clean_fcp, read_package
 from .references import (
     action_findings,
+    datasource_filter_findings,
     fields_by_datasource,
     formula_findings,
+    set_findings,
     sheet_findings,
 )
 from .structure import manifest_findings, name_findings, schema_findings, zone_findings
@@ -30,8 +32,10 @@ def check_root(root: etree._Element) -> list[Finding]:
         *name_findings(root),
         *sheet_findings(root, fields),
         *formula_findings(root, fields),
+        *datasource_filter_findings(root, fields),
+        *set_findings(root, fields),
         *zone_findings(root, fields),
-        *action_findings(root),
+        *action_findings(root, fields),
         *manifest_findings(root),
     ]
 
