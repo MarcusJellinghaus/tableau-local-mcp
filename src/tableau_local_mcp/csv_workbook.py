@@ -168,6 +168,42 @@ def _separator(text: str) -> str:
     return best[0] if most > 1 and len(best) == 1 else ","
 
 
+def _is_xml_char(char: str) -> bool:
+    """Return whether XML 1.0 can hold the character; lxml refuses the others."""
+    code = ord(char)
+    return (
+        char in "\t\n\r"
+        or 0x20 <= code <= 0xD7FF
+        or 0xE000 <= code <= 0xFFFD
+        or code >= 0x10000
+    )
+
+
+def _check_column_name(given: str, number: int, name: str) -> None:
+    """Refuse a column name the workbook can't hold or the other tools can't find.
+
+    Raises:
+        ToolFailure: If the name is empty, holds a character XML can't hold, or starts
+            or ends with whitespace, which the tools' inputs strip.
+    """
+    if not name.strip():
+        raise ToolFailure(
+            f"'{given}' has an empty column name in column {number}: "
+            "every column of the first row needs a name"
+        )
+    if not all(_is_xml_char(char) for char in name):
+        raise ToolFailure(
+            f"'{given}' has the column name {name!r} in column {number} with a character "
+            "a workbook can't hold, such as a control character: remove it from the "
+            "first row"
+        )
+    if name != name.strip():
+        raise ToolFailure(
+            f"'{given}' has the column name '{name}' in column {number} with spaces at "
+            "the start or end: remove them from the first row"
+        )
+
+
 def _read_csv(given: str, data: bytes) -> tuple[str, list[str], list[list[str]]]:
     """Decode and parse a CSV file's bytes into its separator, header and data rows.
 
@@ -178,7 +214,8 @@ def _read_csv(given: str, data: bytes) -> tuple[str, list[str], list[list[str]]]
 
     Raises:
         ToolFailure: If the bytes are not UTF-8 or not readable as CSV, or the header row
-            is missing or has an empty or duplicate name (ignoring letter case).
+            is missing or has a name refused by `_check_column_name` or a duplicate name
+            (ignoring letter case).
     """
     try:
         text = data.decode("utf-8-sig")
@@ -198,11 +235,7 @@ def _read_csv(given: str, data: bytes) -> tuple[str, list[str], list[list[str]]]
     header = rows[0]
     seen: dict[str, str] = {}
     for number, name in enumerate(header, start=1):
-        if not name.strip():
-            raise ToolFailure(
-                f"'{given}' has an empty column name in column {number}: "
-                "every column of the first row needs a name"
-            )
+        _check_column_name(given, number, name)
         # Field lookups fall back to ignoring letter case, so such names would clash.
         key = name.lower()
         if key in seen:

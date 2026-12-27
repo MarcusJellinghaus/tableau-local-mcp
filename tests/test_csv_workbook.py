@@ -83,6 +83,30 @@ def test_empty_header_name_is_refused() -> None:
     assert "'a.csv' has an empty column name in column 2" in str(info.value)
 
 
+def test_header_name_with_outer_spaces_is_refused() -> None:
+    """Tool inputs strip whitespace, so ` Amount` could not be found by the other tools."""
+    with pytest.raises(ToolFailure) as info:
+        _read_csv("a.csv", b"Region, Amount\nNorth, 12\n")
+
+    assert str(info.value) == (
+        "'a.csv' has the column name ' Amount' in column 2 with spaces at the start "
+        "or end: remove them from the first row"
+    )
+
+
+@pytest.mark.parametrize("char", ["\x00", "\x0b", "\x1f", chr(0xFFFE)])
+def test_header_name_with_a_non_xml_character_is_refused(char: str) -> None:
+    name = f"Am{char}ount"
+
+    with pytest.raises(ToolFailure) as info:
+        _read_csv("a.csv", f"Region,{name}\nNorth,12\n".encode())
+
+    assert str(info.value).startswith(
+        f"'a.csv' has the column name {name!r} in column 2 with a character a "
+        "workbook can't hold"
+    )
+
+
 def test_duplicate_header_names_are_refused_ignoring_case() -> None:
     with pytest.raises(ToolFailure) as info:
         _read_csv("a.csv", b"Amount,Region,amount\n1,North,2\n")

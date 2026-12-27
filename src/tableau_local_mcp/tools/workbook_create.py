@@ -20,7 +20,25 @@ from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.replies import _reply
 from tableau_local_mcp.reply_stop import _fit_groups
 from tableau_local_mcp.twb_writer import workbook_bytes
-from tableau_local_mcp.workbook_io import _check_path, _unreadable
+from tableau_local_mcp.workbook_io import _check_path, _forget_workbook, _unreadable
+
+# The most unrecognised columns the reply's first line names; the rest are counted.
+_MAX_NAMED = 10
+
+
+def _kept_note(unrecognised: list[str]) -> str:
+    """Name the columns kept as text, the first `_MAX_NAMED` of them, then count the rest.
+
+    Returns:
+        The note, or `""` without such columns.
+    """
+    if not unrecognised:
+        return ""
+    names = ", ".join(unrecognised[:_MAX_NAMED])
+    more = len(unrecognised) - _MAX_NAMED
+    if more > 0:
+        names += f" and {more} more"
+    return f"Kept as text, number or date format not recognised: {names}."
 
 
 class CreateWorkbookInput(BaseModel):
@@ -107,6 +125,8 @@ async def tableau_create_workbook(params: CreateWorkbookInput) -> str:
         f"{Path(target).stem}.twb", workbook_bytes(tree, b""), f"Data/{name}", data
     )
     _write_new_file(target, params.filepath, package)
+    # A cached tree with unsaved edits for this path would win over the new file.
+    _forget_workbook(target)
 
     ds = tree.getroot().find("datasources/datasource")
     fields = _datasource_fields(ds) if ds is not None else {}
@@ -115,16 +135,11 @@ async def tableau_create_workbook(params: CreateWorkbookInput) -> str:
     for key, col in fields.items():
         group = f"{col.get('role', '?')}s, {col.get('datatype', '?')}"
         groups.setdefault(group, []).append(labels[key])
-    kept = (
-        f"Kept as text, number or date format not recognised: {', '.join(unrecognised)}."
-        if unrecognised
-        else ""
-    )
     head = _reply(
         f"Created '{params.filepath}' from '{params.csv_path}': datasource "
         f"'{caption}', sheet 'Sheet 1'.",
         "The CSV was copied into the workbook; later changes to it don't reach it.",
-        kept,
+        _kept_note(unrecognised),
     )
     return _fit_groups(
         list(groups.items()), head=f"{head}\n{caption}: {len(fields)} fields", hint=""

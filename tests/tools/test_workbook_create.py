@@ -29,6 +29,7 @@ from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
     tableau_create_worksheet,
 )
+from tableau_local_mcp.workbook_io import _parse_workbook
 
 SALES = (
     b"Order Date,Region,Product,Amount,Price\n"
@@ -140,6 +141,44 @@ def test_reply_names_no_column_when_all_are_recognised(
         "don't reach it.\nsales: 2 fields\n"
         "dimensions, string (1): Region\nmeasures, real (1): Amount"
     ), reply
+
+
+def test_reply_names_at_most_ten_unrecognised_columns(
+    tmp_path: Path, run_tool: Callable[..., str]
+) -> None:
+    names = [f"col{i:02}" for i in range(1, 31)]
+    data = ";".join(names) + "\n" + ";".join(["1,5"] * 30) + "\n"
+    (tmp_path / "wide.csv").write_bytes(data.encode())
+
+    reply = _create(run_tool, "wide.twbx", "wide.csv")
+
+    first = reply.split("\n", 1)[0]
+    assert first.endswith(f"not recognised: {', '.join(names[:10])} and 20 more."), (
+        first
+    )
+    assert "col11" not in first, first
+
+
+def test_new_file_replaces_a_stale_cached_tree(
+    tmp_path: Path, run_tool: Callable[..., str]
+) -> None:
+    """Unsaved edits cached for a removed file must not hide the new file."""
+    (tmp_path / "old.csv").write_bytes(b"Region,Amount\nNorth,12\n")
+    (tmp_path / "new.csv").write_bytes(b"City,Size\nBonn,3\n")
+    _create(run_tool, "x.twbx", "old.csv")
+    run_tool(
+        tableau_add_calculated_field,
+        AddCalculatedFieldInput,
+        filepath="x.twbx",
+        field_name="Double",
+        formula="[Amount] * 2",
+    )
+    (tmp_path / "x.twbx").unlink()
+
+    _create(run_tool, "x.twbx", "new.csv")
+
+    ds = _parse_workbook("x.twbx").getroot().find("datasources/datasource")
+    assert ds is not None and ds.get("caption") == "new"
 
 
 def test_semicolons_empty_cells_and_postcodes(

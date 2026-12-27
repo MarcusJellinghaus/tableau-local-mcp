@@ -224,7 +224,8 @@ import-linter enforces these rules (`.importlinter`).
   on success, so a call that fails or changes nothing leaves the cached workbook as it was. Nothing
   is written to disk. `tableau_create_workbook` is the exception: it builds the package in memory
   and writes it with `open(…, "xb")`, so an existing file is never replaced, and deletes a partial
-  file after an error. The cache is not touched.
+  file after an error. It then clears the cache entry of the target path, so a stale cached tree
+  with unsaved edits can't win over the new file.
 - The changed-on-disk check compares the file's mtime and size (`_file_stamp`).
 - Hyper extracts are extracted only through the path `ZipFile.extract` returns, never by joining the
   raw entry name.
