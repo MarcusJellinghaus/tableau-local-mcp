@@ -81,7 +81,7 @@ An issue number means: its fix must be merged first.
 
 Two related issues block no case. #88: a failed call is one the client reports as an error (`isError`). #89: maximum reply size and server instructions; rerun the `core` cases after it.
 
-Of the command-line tools of #14, `check` is also the MCP tool `tableau_check_workbook` (case DMG-06). `describe` is not an MCP tool, so no case covers it.
+Of the command-line tools of #14, `check` is also the MCP tool `tableau_check_workbook` (case DMG-06). `describe` is a command only (`tableau-local-mcp describe <file>`), not an MCP tool, so no case covers it; the MCP tool `tableau_describe_workbook` gives the short form.
 
 Missing sample workbooks:
 

@@ -220,7 +220,7 @@ Add the server to your Claude Desktop configuration file:
 }
 ```
 
-The server opens and writes files only inside the `--project-dir` folder; the one exception is the log file from `--log-file` (see [Logging](#logging)). The `check` and `fingerprint` commands read any path you give them, and `fingerprint strip` also writes it (see [Check workbooks from the command line](#check-workbooks-from-the-command-line) and [Remove Tableau's fingerprint](#remove-tableaus-fingerprint)). `--project-dir` is required: an existing client configuration without it stops working until you add it.
+The server opens and writes files only inside the `--project-dir` folder; the one exception is the log file from `--log-file` (see [Logging](#logging)). The `check`, `describe` and `fingerprint` commands read any path you give them, and `fingerprint strip` also writes it (see [Check workbooks from the command line](#check-workbooks-from-the-command-line), [Describe a workbook from the command line](#describe-a-workbook-from-the-command-line) and [Remove Tableau's fingerprint](#remove-tableaus-fingerprint)). `--project-dir` is required: an existing client configuration without it stops working until you add it.
 
 > **Tip**: Claude Desktop doesn't see an activated virtual environment, so point `command` to the full, absolute path of the command. On macOS/Linux:
 > ```json
@@ -282,6 +282,35 @@ Exit codes:
 - `2`: a usage error, or a file that is missing, a folder, not a `.twb`/`.twbx`, or can't be opened (one line on stderr). The other files are still checked.
 
 A clean result doesn't prove that Tableau opens the file.
+
+## Describe a workbook from the command line
+
+`tableau-local-mcp describe <file>` writes the full description of a saved `.twb` or `.twbx` as Markdown to stdout, without starting the server and without `--project-dir`. Commit its output next to the workbook, and a pull request shows the design changes in readable form:
+
+```bash
+tableau-local-mcp describe Sales.twbx > Sales.md
+```
+
+```
+# Sales.twbx
+
+Saved by Tableau 2026.1.0, file format 18.1
+
+## Datasource demo
+- connection: textscan demo.csv
+- extract: on
+
+### Fields
+- Amount: measure, real, format "#,##0.00"
+- Profit Ratio: calculated measure, real
+```
+
+One item per line, never cut, in a stable order: what has an order in the workbook (the values of a parameter list) keeps it, set members are sorted by value, everything else by name. So the same workbook gives the same text, and one new field adds only a few lines. Formulas and Custom SQL are code blocks. Connection secrets and the text of an Initial SQL are never written. The output is UTF-8 with LF line ends on every OS.
+
+Exit codes:
+
+- `0`: the description is written.
+- `2`: a usage error, or a file that is missing, a folder, not a `.twb`/`.twbx`, or damaged (one line on stderr, nothing on stdout).
 
 ---
 
@@ -366,7 +395,7 @@ Claude Desktop ←→ MCP Protocol (stdio) ←→ src/tableau_local_mcp/
 
 - **Save workflow**: All modification tools operate in memory. Call `tableau_save_workbook` to persist changes to disk. If a save fails, the file on disk is unchanged and the edits stay in memory, so the save can be repeated. The one exception: if the workbook was changed or removed on disk since it was read, the save is refused and the edits are discarded. The one tool that writes without `tableau_save_workbook` is `tableau_create_workbook`, which only creates new files.
 - **Datasource auto-selection**: If a workbook has only one datasource, it's automatically selected. Otherwise, the tool prompts you to specify which one.
-- **Paths inside the project folder**: Workbook and extract paths must lie inside the `--project-dir` folder. Relative paths count from it; `..` and links leading outside it are refused. The `check` and `fingerprint` commands read any path you give them; `fingerprint strip` also writes it.
+- **Paths inside the project folder**: Workbook and extract paths must lie inside the `--project-dir` folder. Relative paths count from it; `..` and links leading outside it are refused. The `check`, `describe` and `fingerprint` commands read any path you give them; `fingerprint strip` also writes it.
 - **Close the workbook in Tableau first**: Before Claude edits a workbook, close it in Tableau. Tableau doesn't see the saved changes, and its own save would overwrite them.
 - **Backup by default**: `tableau_save_workbook` creates a `.bak` backup before the workbook is replaced. If the replace fails, that backup is deleted again. Disable with `create_backup: false`. No backup is made when nothing changed, because nothing is written.
 - **Windows: workbook open elsewhere**: A save can fail while another program has the workbook open, depending on how that program opens the file. The edits stay in memory: close the program and save again.
@@ -381,7 +410,7 @@ Claude Desktop ←→ MCP Protocol (stdio) ←→ src/tableau_local_mcp/
 tableau-local-mcp/
 ├── src/tableau_local_mcp/
 │   ├── __init__.py        # Package marker
-│   ├── __main__.py        # Entry point: runs a command (check, fingerprint) or the server
+│   ├── __main__.py        # Entry point: runs a command (check, describe, fingerprint) or the server
 │   ├── server.py          # Server: registers the tools, runs over stdio
 │   ├── app.py             # FastMCP instance the tools register on
 │   ├── state.py           # Server context: project folder and caches
@@ -393,6 +422,7 @@ tableau-local-mcp/
 │   ├── fingerprints.py    # Finds and removes Tableau's fingerprint in a workbook tree
 │   ├── fingerprint_command.py  # The fingerprint check / strip command
 │   ├── checks/            # Workbook checker: the check tool, the check command, the tests
+│   ├── describe/          # Readers of a workbook's design, the describe command
 │   └── tools/             # 80 tools (+ tableau_query_hyper with --allow-sql-queries), one module per topic
 ├── tests/              # pytest suite
 ├── tools/              # read_github_deps.py: GitHub install specs for CI

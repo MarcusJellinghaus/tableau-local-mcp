@@ -95,7 +95,11 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   reads a worksheet's filters (`_read_filter` into `_FilterValues`, `_sheet_filters`) and its
   tooltip (`_read_tooltip` into `_Tooltip`). `describe/datasources.py` reads fields,
   calculated fields, parameters, sets and custom SQL into dataclasses, and names connections
-  (`_connection_text`) and datasources (`_datasource_names`). Its modules import each other
+  (`_connection_text`) and datasources (`_datasource_names`). `describe/markdown.py` writes the
+  command's Markdown (`_describe_markdown`): one item per line, never cut, in file order where
+  the order is part of the design, else by name. `describe/command.py` is the command; it
+  reads the file with `workbook_io._read_twb_bytes` and `twb_writer.xml_parser`, as the server
+  does, and writes UTF-8 with LF line ends. Its modules import each other
   freely; it sits between `tools` and the core modules and imports neither `app`,
   `extract_values` nor `hyper_engine`, so the command starts without the MCP app and never
   loads the Hyper API
@@ -357,8 +361,8 @@ the free text of the docstring.
   Sequences of calls with a reason are pairs in `tests/schema_cases/test_pair_cases.py`, not in
   `CASES`.
 - The server reads and writes only inside `--project-dir`; temp folders and the `--log-file` file
-  are the exceptions. Commands such as `check` have no `--project-dir` and read any path given;
-  `fingerprint strip` also writes it.
+  are the exceptions. The commands `check`, `describe` and `fingerprint` have no `--project-dir`
+  and read any path given; `fingerprint strip` also writes it.
 - Paths that are only written into workbook XML (e.g. a connection's `filename`) are not checked.
 - Connection attributes reach a reply only through the allow list of `datasource_info.py`; user
   names, passwords, tokens and connect strings never do.
@@ -382,5 +386,6 @@ the free text of the docstring.
   parameters or the message. Argument validation errors get no line.
 - The reply limit of `add_tool` is a safety net behind the stopping point of `reply_stop.py`;
   its limits stay above `STOP_CHARS` and `STOP_LINES`.
-- Nothing is printed or logged to stdout: it carries the MCP protocol. Commands such as `check`
-  run without the server and print their results to stdout.
+- Nothing is printed or logged to stdout: it carries the MCP protocol. The commands `check` and
+  `describe` run without the server and print their results to stdout; `describe` sets UTF-8
+  and LF line ends, so its output is the same bytes on every OS.
