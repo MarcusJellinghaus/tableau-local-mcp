@@ -204,6 +204,10 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   (`_palette_encoding`); a custom palette's colours in the workbook's `<preferences>`
   (`_workbook_palette`), named after the field (`_palette_name`). `_sheets_coloured_by` names
   the sheets sharing a colour field, `_sheet_palettes` reads the palettes a sheet shows
+- `annotation_xml.py`: the `<top-left>` and `<bottom-right>` corners of an area note
+  (`_add_corners`), tied to values on Rows and Columns; `_shelf_field` classifies a shelf as
+  empty, one text field or one aggregated measure and refuses every other shelf with its
+  reason (several fields, Measure Names/Values, set, group, bin, date, …)
 - `set_xml.py`: tell the form of sets, read and write their members (`field_lookup` finds
   them). It also holds
   `_change_members`, `_values`, `_line` and `_wrap_in_union`, which only `tableau_modify_set`
@@ -318,7 +322,8 @@ Imports run one way: `server` → `tools` → `describe` → core modules, `hype
 `action_xml`, `worksheet_xml` → `xml_helpers`, `set_xml` → `xml_helpers` and `value_keys`,
 `field_columns` → `xml_helpers`, `palette_xml` → `xml_helpers` (`_table_style_rule`,
 `_ref_datasource`, `_field_caption`, `_ds_label`) and `formula_text` (`_split_chain`,
-`_unbracket`),
+`_unbracket`), `annotation_xml` → `xml_helpers` (`_AGGREGATIONS`, `_find_column_in_ds`),
+`formula_text` (`_is_name_chain`, `_split_chain`, `_unbracket`) and `value_keys`,
 `dashboard_xml`, `dashboard_layout_xml`, `action_xml`, `worksheet_xml`, `palette_xml` and
 `field_columns` → `xml_order` (`palette_xml`: `_insert_in_order`, `_insert_in_ds_order`),
 `dashboard_xml` → `dashboard_sizing` and `dashboard_reference`,
