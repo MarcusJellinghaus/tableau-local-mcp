@@ -365,3 +365,24 @@ def test_dashboard_title_needs_a_title_zone() -> None:
     assert not any(
         line.startswith("- title") for line in _section(gone, "## Dashboard D")
     )
+
+
+def test_even_container_and_fixed_child_are_named() -> None:
+    zones = (
+        "<zone h='100000' id='3' layout-strategy-id='distribute-evenly'"
+        " param='horz' type-v2='layout-flow' w='100000' x='0' y='0'>"
+        "<zone h='100000' id='4' name='A' w='50000' x='0' y='0' />"
+        "</zone>"
+        "<zone h='100000' id='5' param='horz' type-v2='layout-flow' w='100000'"
+        " x='0' y='0'>"
+        "<zone fixed-size='200' h='100000' id='6' is-fixed='true' name='A'"
+        " w='16667' x='0' y='0' />"
+        "</zone>"
+    )
+    text = _markdown(_workbook(_sheet("A"), dashboards=_dashboard(zones)))
+
+    lines = _section(text, "## Dashboard D")
+    assert "  - horz 0,0 100000×100000 even" in lines
+    assert "    - worksheet A 0,0 50000×100000" in lines
+    assert "  - horz 0,0 100000×100000" in lines
+    assert "    - worksheet A 0,0 16667×100000 fixed 200px" in lines

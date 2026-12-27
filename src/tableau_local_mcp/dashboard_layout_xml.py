@@ -14,6 +14,9 @@ class Zone:
     """One zone of a dashboard, with values as in the file.
 
     ``depth`` is 0 for a child of ``<zones>``; ``name`` is "" when the zone has none.
+    ``even`` is True for a container with ``layout-strategy-id='distribute-evenly'``;
+    ``fixed`` is the zone's ``fixed-size`` in pixels, "" when it isn't fixed or sits
+    in an even container, where Tableau ignores it.
     """
 
     depth: int
@@ -25,6 +28,8 @@ class Zone:
     w: str
     h: str
     hidden: bool
+    even: bool = False
+    fixed: str = ""
 
 
 @dataclass(frozen=True)
@@ -156,9 +161,12 @@ def _read_dashboard(root: etree._Element, db: etree._Element) -> DashboardLayout
     """
     zones: list[Zone] = []
 
-    def walk(parent: etree._Element, depth: int) -> None:
+    def walk(parent: etree._Element, depth: int, parent_even: bool) -> None:
         for zone in parent.findall("zone"):
             kind = _zone_kind(zone)
+            even = zone.get("layout-strategy-id") == "distribute-evenly"
+            size = zone.get("fixed-size", "")
+            fixed = zone.get("is-fixed") in _TRUE and size.isdigit() and not parent_even
             zones.append(
                 Zone(
                     depth=depth,
@@ -171,13 +179,15 @@ def _read_dashboard(root: etree._Element, db: etree._Element) -> DashboardLayout
                     h=zone.get("h", "?"),
                     hidden=zone.get("hidden") in _TRUE
                     or zone.get("hidden-by-user") in _TRUE,
+                    even=even,
+                    fixed=size if fixed else "",
                 )
             )
-            walk(zone, depth + 1)
+            walk(zone, depth + 1, even)
 
     own = db.find("zones")
     if own is not None:
-        walk(own, 0)
+        walk(own, 0, False)
     device_layouts = []
     for dl in db.findall("devicelayouts/devicelayout"):
         dl_zones = dl.find("zones")
@@ -209,6 +219,9 @@ def _zone_line(zone: Zone) -> str:
     Title and text zones show their text in double quotes; a title without text
     shows ``(dashboard name)``, since Tableau then shows the dashboard's name.
 
+    After ``w×h`` come ``even`` for a container that sizes its children evenly and
+    ``fixed <n>px`` for a zone of a fixed pixel size.
+
     Returns:
         The line, with ``hidden`` at its end for a hidden zone.
     """
@@ -223,6 +236,8 @@ def _zone_line(zone: Zone) -> str:
         shown,
         f"{zone.x},{zone.y}",
         f"{zone.w}×{zone.h}",
+        "even" if zone.even else "",
+        f"fixed {zone.fixed}px" if zone.fixed else "",
         "hidden" if zone.hidden else "",
     )
     return "  " * zone.depth + " ".join(part for part in parts if part)

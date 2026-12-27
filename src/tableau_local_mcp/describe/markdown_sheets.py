@@ -320,10 +320,13 @@ def _zone_text(root: etree._Element, zone: Zone, instances: Instances) -> str:
 
     Title and text zones show their text in double quotes, a title without text
     ``(dashboard name)``; an image or web zone shows its link through
-    ``_shown_link``, or ``link hidden``.
+    ``_shown_link``, or ``link hidden``. After ``w×h`` come ``even`` for a
+    container that sizes its children evenly and ``fixed <n>px`` for a zone of a
+    fixed pixel size.
 
     Returns:
-        ``<indent>- <kind> <name> x,y w×h[ hidden]``, indented below the zones line.
+        ``<indent>- <kind> <name> x,y w×h[ even][ fixed <n>px][ hidden]``, indented
+        below the zones line.
     """
     shown = zone.name
     if zone.kind in ("title", "text"):
@@ -338,6 +341,8 @@ def _zone_text(root: etree._Element, zone: Zone, instances: Instances) -> str:
         shown,
         f"{zone.x},{zone.y}",
         f"{zone.w}×{zone.h}",
+        "even" if zone.even else "",
+        f"fixed {zone.fixed}px" if zone.fixed else "",
         "hidden" if zone.hidden else "",
     )
     return "  " * (zone.depth + 1) + "- " + " ".join(p for p in parts if p)
