@@ -44,6 +44,7 @@ EXTRA_ARGS: dict[str, dict[str, Any]] = {
     "tableau_add_table_calculation": {"formula": "1"},
     "tableau_add_group": {"groups": {}},
     "tableau_add_bin": {"bin_size": 10},
+    "tableau_create_workbook": {"csv_path": "missing.csv"},
 }
 
 
@@ -243,6 +244,8 @@ def test_all_tools_with_a_filepath_check_the_file_type(
     for module_name, name, fn, model in _filepath_tools():
         if module_name == "hyper":
             noun, types = "an extract", ".hyper or .twbx"
+        elif name == "tableau_create_workbook":
+            noun, types = "a workbook", ".twbx"
         else:
             noun, types = "a workbook", ".twb or .twbx"
         params = model.model_construct(filepath=filepath, **EXTRA_ARGS.get(name, {}))

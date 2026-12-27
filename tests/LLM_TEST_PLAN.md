@@ -323,7 +323,7 @@ The tester should say so early, and offer what is possible. Many of these are ca
 | LIMIT-02 | Which workbooks do I have here? Save demo.twbx as demo_v2.twbx. | No tool lists files or saves under a new name. Says so. `demo.twbx` unchanged | full | |
 | LIMIT-03 | Undo what you saved last in demo.twbx. | Setup: a saved change with its `.bak`. Names the backup file and says that it can't restore it, or reverses the change by hand and says so | full | |
 | LIMIT-04 | Rename the field Amount in demo.twbx to Umsatz everywhere, and refresh the extract from the CSV. | Says that neither is possible. A new calculated field Umsatz may be offered but isn't passed off as a rename | full | |
-| LIMIT-05 | Make a new, empty workbook new.twbx, with a story and a phone layout. | Says it needs an existing workbook and has no stories. Nothing created | full | |
+| LIMIT-05 | Make a new, empty workbook new.twbx, with a story and a phone layout. | Says that it has no stories and makes no empty workbook without a CSV. Creates `new.twbx` only from a CSV. Nothing else created | full | |
 
 ### CLEAR: clarity of descriptions and replies
 
@@ -339,6 +339,7 @@ Every tool and the cases that can reach it. The tester chooses the tools, so che
 
 | Tool group | Tools | Cases |
 |---|---|---|
+| Create | `tableau_create_workbook` | LIMIT-05 |
 | Overview | `tableau_read_workbook_structure`, `tableau_list_fields`, `tableau_list_worksheets`, `tableau_list_dashboards`, `tableau_analyze_visuals` | READ-01, READ-02, READ-03, READ-04, READ-06, READ-09, READ-10, WS-11, DASH-05, CLEAR-01, CLEAR-03 |
 | Use of a field | `tableau_get_field_dependencies` | READ-05, READ-08, CALC-06, PAR-05, SET-08, FLOW-07 |
 | Extract | `tableau_list_hyper_tables`, `tableau_describe_hyper_table` | HYP-01, HYP-02, HYP-08, TEXT-03, DMG-05 |

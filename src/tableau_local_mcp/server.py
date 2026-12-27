@@ -34,6 +34,7 @@ from tableau_local_mcp.tools import (  # noqa: F401
     themes,
     tooltips,
     workbook,
+    workbook_create,
     worksheets_combo,
     worksheets_create,
     worksheets_manage,

@@ -6,7 +6,7 @@ An MCP server (stdio). Design and improve Tableau dashboards in local workbook f
 person does in Tableau. Look at data only as far as the design needs it. What belongs in it:
 [Scope](../scope.md).
 
-The server has 81 tools, plus `tableau_query_hyper` with `--allow-sql-queries`. All of them live in
+The server has 82 tools, plus `tableau_query_hyper` with `--allow-sql-queries`. All of them live in
 `src/tableau_local_mcp/tools/<topic>.py`, one module per topic, each with its input models and the
 helpers only it uses. `src/tableau_local_mcp/server.py` holds the registration import and `main()`,
 which also registers `tableau_query_hyper` when the flag is set.
@@ -31,6 +31,8 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   (`allow_sql_queries`), and caches; cleared in place, never rebound
 - `workbook_io.py`: check paths against the project folder; locate, parse and cache workbooks
 - `twb_writer.py`: write a workbook tree in Tableau's XML style and check the content is unchanged
+- `csv_workbook.py`: read a CSV file (separator, encoding, header, column types) and build the
+  tree and package bytes of a new workbook from it
 - `hyper_engine.py`: the Hyper process and `.hyper` extract paths
 - `xml_helpers.py`: shared XML lookups, `_own_columns` (a datasource's columns without the copies in
   `<datasource-dependencies>`), `_dependency_copies` (the copies of a field in every
@@ -186,7 +188,8 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 (source, license and limits: `schemas/README.md`).
 
 Imports run one way: `server` → `tools` → core modules, `hyper_engine` → `workbook_io` → `state`,
-`workbook_io` → `twb_writer`, `dashboard_xml` → `xml_helpers`, `dashboard_layout_xml` →
+`workbook_io` → `twb_writer`, `csv_workbook` → `twb_writer` and `formula_text`,
+`dashboard_xml` → `xml_helpers`, `dashboard_layout_xml` →
 `xml_helpers`, `action_xml` → `xml_helpers`, `action_describe` → `action_xml`, `worksheet_xml` →
 `xml_helpers`, `set_xml` → `xml_helpers` and `value_keys`, `field_columns` → `xml_helpers`,
 `dashboard_xml`, `dashboard_layout_xml`, `action_xml`, `worksheet_xml` and `field_columns` →
@@ -208,7 +211,8 @@ import-linter enforces these rules (`.importlinter`).
   one resolved path that is the key in all caches, whatever spelling the caller used. A refused path
   raises `ToolFailure` naming the project folder. After the resolve, `_check_path` checks the file
   type on the resolved path, in any letter case: `.twb`/`.twbx`, for the Hyper tools
-  `.hyper`/`.twbx`; a `.bak` gets its own message. Order: path, type, existence. A wrong type
+  `.hyper`/`.twbx`, for the CSV argument of `tableau_create_workbook` `.csv`; a `.bak` of a
+  workbook or extract gets its own message. Order: path, type, existence. A wrong type
   raises `ToolFailure` naming the path as given.
 - A tool call parses the workbook into an `lxml` tree and caches it in `context.workbooks`. The
   `.twb` of a `.twbx` is read with `ZipFile.read` and parsed from memory, never extracted.
@@ -218,7 +222,10 @@ import-linter enforces these rules (`.importlinter`).
   temp path (`_hyper_failure` in `hyper_engine.py`).
 - Modifying tools change a deep copy of the cached tree and store it through `_store_workbook` only
   on success, so a call that fails or changes nothing leaves the cached workbook as it was. Nothing
-  is written to disk.
+  is written to disk. `tableau_create_workbook` is the exception: it builds the package in memory
+  and writes it with `open(…, "xb")`, so an existing file is never replaced, and deletes a partial
+  file after an error. It then clears the cache entry of the target path, so a stale cached tree
+  with unsaved edits can't win over the new file.
 - The changed-on-disk check compares the file's mtime and size (`_file_stamp`).
 - Hyper extracts are extracted only through the path `ZipFile.extract` returns, never by joining the
   raw entry name.
@@ -279,13 +286,15 @@ the free text of the docstring.
 - A changing tool replies through `_reply`: one sentence with what changed and its name, then
   only what the caller did not send and needs next (new ids, internal names, counts, side
   effects, warnings). It never repeats inputs. Every new changing tool gets a case in
-  `tests/schema_cases` and a line in the reply snapshot.
+  `tests/schema_cases` and a line in the reply snapshot. The exception is
+  `tableau_create_workbook`: it starts from no workbook, so its tests run `check_workbook`.
 - The server reads and writes only inside `--project-dir`; temp folders and the `--log-file` file
   are the exceptions.
 - Paths that are only written into workbook XML (e.g. a connection's `filename`) are not checked.
 - Connection attributes reach a reply only through the allow list of `datasource_info.py`; user
   names, passwords, tokens and connect strings never do.
-- Only `tableau_save_workbook` writes a user's workbook.
+- Only `tableau_save_workbook` changes a user's workbook on disk; `tableau_create_workbook` writes a
+  new one and never replaces a file.
 - Children of a datasource, workbook, dashboard, a worksheet's `<table>` (`_TABLE_ORDER`) or
   `<pane>` (`_PANE_ORDER`) follow Tableau's element order: insert through `_insert_in_order`.
 - Filters and sorts in a worksheet's `<view>` go in through `_insert_after_last(view, elem, _VIEW_PRECEDING)`.

@@ -30,9 +30,9 @@ def test_every_tool_has_all_labels_and_read_only_matches(
             labels.openWorldHint,
         )
         assert None not in hints, tool.name
-        expected = tool.name not in modifying_tools and tool.name != (
-            "tableau_save_workbook"
-        )
+        # These write to disk directly, without _store_workbook(.
+        writing = ("tableau_save_workbook", "tableau_create_workbook")
+        expected = tool.name not in modifying_tools and tool.name not in writing
         assert labels.readOnlyHint == expected, tool.name
 
 
