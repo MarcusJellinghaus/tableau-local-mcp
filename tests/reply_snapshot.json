@@ -186,6 +186,7 @@
   "remove_reference_line-by_id": "Removed 1 reference line from 'Sheet 1'.",
   "remove_reference_line-count": "Removed 2 reference lines from 'Sheet 1'.",
   "remove_set-manual": "Removed set 'S'.",
+  "remove_set-with_instance": "Removed set 'Region Set'.",
   "remove_sort-all": "Removed 1 sort from 'Sheet 1'.",
   "remove_sort-count": "Removed 1 sort from 'Sheet 1'.",
   "remove_sort-one_field": "Removed 1 sort from 'Sheet 1'.",

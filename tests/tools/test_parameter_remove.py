@@ -184,7 +184,7 @@ def test_new_parameter_does_not_take_over_a_formula_of_a_removed_one(
         current_value="5",
     )
 
-    assert "- **Internal:** `[Parameter 2]`" in reply, reply
+    assert reply == "Added parameter 'Threshold' ([Parameter 2]).", reply
     root = _root(orphan)
     added = root.find(".//datasource[@name='Parameters']/column[@caption='Threshold']")
     assert added is not None and added.get("name") == "[Parameter 2]"

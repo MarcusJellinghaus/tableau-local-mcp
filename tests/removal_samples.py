@@ -189,6 +189,10 @@ CONDITION_SET = region_set(
     "<groupfilter function='level-members' level='[Region]' /></groupfilter>"
 )
 IN_SET = calc("In Set", "[In Set]", "IF [Region Set] THEN 1 END")
+REGION_SET_INSTANCE = (
+    "<column-instance column='[Region Set]' derivation='InOut' "
+    "name='[io:Region Set:nk]' pivot='key' type='nominal' />"
+)
 
 REGION_GROUP = (
     "<column caption='Region (group)' datatype='string' name='[Region (group)]' "

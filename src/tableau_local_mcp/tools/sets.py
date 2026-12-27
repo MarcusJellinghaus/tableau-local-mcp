@@ -6,6 +6,7 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
+from tableau_local_mcp.field_removal import _remove_unused
 from tableau_local_mcp.models_common import DatasourceSelector, WorkbookPath
 from tableau_local_mcp.replies import _reply
 from tableau_local_mcp.set_xml import (
@@ -301,6 +302,8 @@ class RemoveSetInput(BaseModel):
 async def tableau_remove_set(params: RemoveSetInput) -> str:
     """Remove a set from a datasource.
 
+    A set still in use is not removed; the error says where it is used.
+
     Args:
         params: Contains filepath, datasource_name, and set_name.
 
@@ -308,21 +311,19 @@ async def tableau_remove_set(params: RemoveSetInput) -> str:
         str: One line naming the removed set.
 
     Raises:
-        ToolFailure: If the set is not found; the message says why.
+        ToolFailure: If the set is not found or still in use; the message says why.
     """
     tree = _parse_workbook_for_edit(params.filepath)
     ds, ds_caption = _find_datasource(tree, params.datasource_name)
-
-    for grp in ds.findall("group"):
-        caption = grp.get("caption", grp.get("name", ""))
-        if caption.lower() == params.set_name.lower():
-            ds.remove(grp)
-            _store_workbook(params.filepath, tree)
-            return _reply(f"Removed set '{caption}'.")
-
-    raise ToolFailure(
-        f"Set '{params.set_name}' not found in datasource '{ds_caption}'."
-    )
+    group = _find_set(ds, params.set_name)
+    if group is None:
+        raise ToolFailure(
+            f"Set '{params.set_name}' not found in datasource '{ds_caption}'."
+        )
+    caption = group.get("caption") or group.get("name", "").strip("[]")
+    note = _remove_unused(tree.getroot(), ds, group)
+    _store_workbook(params.filepath, tree)
+    return _reply(f"Removed set '{caption}'.", note)
 
 
 class ModifySetInput(BaseModel):

@@ -1,11 +1,25 @@
 """Schema cases of removing a field together with the entries that describe it."""
 
-from removal_samples import SPARE, SPARE_FOLDER, edits, in_sales, number_format
+from removal_samples import (
+    MANUAL_SET,
+    REGION_SET_INSTANCE,
+    SPARE,
+    SPARE_FOLDER,
+    edits,
+    in_sales,
+    in_sheet_1_deps,
+    number_format,
+)
 from schema_cases.schema_case import Case, parameter_copies
 
-from tableau_local_mcp.tools import calc_fields, parameters
+from tableau_local_mcp.tools import calc_fields, parameters, sets
 
 _SALES = "//datasources/datasource[@name='federated.sales']"
+
+# The unused manual set Region Set, with its InOut instance in the dependencies of Sheet 1
+_REGION_SET_ON_SHEET_DEPS = edits(
+    in_sales(MANUAL_SET), in_sheet_1_deps(REGION_SET_INSTANCE)
+)
 
 # The unused field Spare in a folder, with a default sort and a number format
 _SPARE_DESCRIBED = edits(
@@ -43,5 +57,16 @@ CASES = [
             "[not(//datasource-dependencies[@datasource='Parameters']/*)]"
         ),
         prepare=parameter_copies,
+    ),
+    Case(
+        "remove_set-with_instance",
+        sets.tableau_remove_set,
+        sets.RemoveSetInput,
+        {"set_name": "Region Set"},
+        xpath=(
+            f"/workbook[{_SALES}[not(group)]]"
+            "[not(//column-instance[@column='[Region Set]'])]"
+        ),
+        prepare=_REGION_SET_ON_SHEET_DEPS,
     ),
 ]
