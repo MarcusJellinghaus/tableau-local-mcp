@@ -61,3 +61,20 @@ applied
 applied
 applied
 applied
+
+## Round 3 — 2026-12-27
+
+**Findings**:
+
+pr_info/steps/step_3.md:86 — high — The plan has the palette tool name a custom palette after the datasource encoding has already been replaced. `tableau_set_color_palette` makes the encoding first (`enc = _palette_encoding(...)`, which removes this field's datasource encoding) and only then calls `_palette_name` (line 86). By then `_palette_name` can no longer see the field's own palette (ALGORITHM line 116). So a second call with custom colours finds `Product` taken, names the palette `Product (<ds label>)` and leaves the first palette behind. That breaks final-round decision 7 and `test_custom_dimension_colors_twice_leave_one_palette` (TESTS line 142). The HOW should say to call `_palette_name` before `_palette_encoding` replaces the encoding. TESTS should also add a check that a second call on the same field keeps the name `Product`.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_3.md HOW (around line 86): in `tableau_set_color_palette`, call `_palette_name` before `_palette_encoding` replaces the field's datasource encoding. That way `_palette_name` (ALGORITHM around line 116) still sees the field's own palette and reuses its name. In TESTS (around line 142), extend `test_custom_dimension_colors_twice_leave_one_palette`, or add a test next to it, so it checks that a second call with custom colours on the same field keeps the palette name `Product`, does not create `Product (<ds label>)`, and leaves only one palette.
+
+**Changes**:
+
+applied
+applied
