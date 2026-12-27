@@ -16,3 +16,22 @@ tasks
 
 applied
 applied
+
+## Round 2 — 2026-12-27
+
+**Findings**:
+
+Diff reviewed; one gap: the "sum or `usr:` first" rule is never exercised by a test.
+
+src/tableau_local_mcp/field_uses.py:227 — medium — The rule that picks the `Sum`, else `User` (`usr:`), instance when every instance of a measure is used (decision 1) has no test. Every repair test has a single used instance, or an unused sum next to it. Dropping `rank` and taking plain file order would still pass the whole suite. Add a unit case to `tests/test_field_uses_measure_values.py` where both are used and `Avg` comes before `Sum` in file order (e.g. `AVG(Amount)` on rows, sort by `SUM(Amount)`); expect `[sum:Amount:qk]`. Add a matching case for `usr:` against another derivation.
+
+**Decisions**:
+
+tasks
+
+- In tests/test_field_uses_measure_values.py, add a unit case for the preference rule at src/tableau_local_mcp/field_uses.py:227. Use one measure where every instance is used and the `Avg` instance comes before the `Sum` instance in file order, e.g. `AVG(Amount)` on rows and the sheet sorted by `SUM(Amount)`. Assert that the repair picks `[sum:Amount:qk]`. Add a second case where a `usr:` instance and another non-sum derivation (e.g. `avg`) are both used, the other derivation comes first in file order, and there is no `sum` instance. Assert that the `usr:` instance is picked. Both cases must fail if the ranking is replaced by plain file order.
+
+**Changes**:
+
+applied
+applied
