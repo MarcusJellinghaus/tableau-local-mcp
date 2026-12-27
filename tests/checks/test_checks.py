@@ -58,8 +58,12 @@ def test_filter_dashboard_and_actions_are_clean(damage_rich: Damage) -> None:
 @pytest.mark.parametrize(
     ("replacement", "kind", "part"),
     [
-        (("<style />", "<nonsense />"), "schema", "workbook: line "),
-        (("<window class='worksheet'", "<window class='sheet'"), "schema", "line "),
+        (("<style />", "<nonsense />"), "schema", "Element 'nonsense'"),
+        (
+            ("<window class='worksheet'", "<window class='sheet'"),
+            "schema",
+            "workbook: /workbook/windows/window: Element 'window', attribute 'class'",
+        ),
         (
             ("<worksheet name='Sheet 1'", "<worksheet name='New'"),
             "window",
@@ -471,4 +475,9 @@ def test_package_without_twb_is_one_finding(tmp_path: Path) -> None:
 def test_other_xml_is_a_finding_not_an_exception(tmp_path: Path) -> None:
     path = tmp_path / "other.twb"
     path.write_text("<html><!-- [x] --></html>", encoding="utf-8")
-    assert check_file(path)[0].kind == "schema"
+    found = check_file(path)[0]
+    assert (found.kind, found.severity, found.owner) == (
+        "schema",
+        "problem",
+        "workbook",
+    )

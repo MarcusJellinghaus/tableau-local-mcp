@@ -1,5 +1,6 @@
 """Checks of a workbook's structure: schema, names and windows, zones, manifest."""
 
+import re
 from collections import Counter
 from collections.abc import Iterable
 from functools import cache
@@ -7,11 +8,20 @@ from typing import Any
 
 from lxml import etree
 
-from .findings import Finding
+from .findings import Finding, Severity
 from .read import SCHEMAS_DIR
 from .references import Fields, _instances, _use_problem, names
 
 NEWEST_SCHEMA = "twb_2026.3.0.xsd"
+# Releases with a packaged schema; schema findings of other releases are warnings.
+_PACKAGED_RELEASES = frozenset({"2026.1", "2026.2", "2026.3"})
+# (list tag, item tag) under the root -> the owner kind of a schema finding inside it
+_OWNERS = {
+    ("worksheets", "worksheet"): "worksheet",
+    ("dashboards", "dashboard"): "dashboard",
+    ("datasources", "datasource"): "datasource",
+}
+_POSITION = re.compile(r"\[\d+\]")
 
 # Sort tags of the new format; Tableau opens them only when the manifest declares them
 _NEW_SORT_TAGS = ("computed-sort", "manual-sort", "natural-sort", "alphabetic-sort")
@@ -49,15 +59,52 @@ def _schema() -> etree.XMLSchema:
     return etree.XMLSchema(xsd)
 
 
+def _schema_severity(root: etree._Element) -> Severity:
+    """Return "warning" when source-build names a release no packaged schema describes.
+
+    Such a file may follow an older or newer schema than the one it is checked against.
+    A missing or unreadable source-build keeps schema findings problems.
+    """
+    match = re.match(r"(\d+)\.(\d+)", root.get("source-build") or "")
+    if match is None:
+        return "problem"
+    release = f"{int(match[1])}.{int(match[2])}"
+    return "problem" if release in _PACKAGED_RELEASES else "warning"
+
+
+def _owner(element: etree._Element) -> str:
+    """Return the top-level worksheet, dashboard or datasource holding element, or workbook."""
+    chain = [element, *element.iterancestors()]  # from element up to the root
+    if len(chain) >= 3:
+        item, collection = chain[-3], chain[-2]
+        kind = _OWNERS.get((str(collection.tag), str(item.tag)))
+        if kind is not None:
+            return f"{kind} {item.get('name')!r}"
+    return "workbook"
+
+
 def schema_findings(root: etree._Element) -> list[Finding]:
-    """Return the errors of the newest schema; it also accepts workbooks with version 18.1."""
+    """Return the errors of the newest schema; it also accepts workbooks with version 18.1.
+
+    A finding names its element by path without positions and holds no line number, so a
+    file and the same tree changed in memory give the same finding.
+    """
     schema = _schema()
     schema.validate(root)
+    severity = _schema_severity(root)
     error_log: Any = schema.error_log  # lxml-stubs doesn't know it is iterable
-    return [
-        Finding("problem", "schema", "workbook", f"line {error.line}: {error.message}")
-        for error in error_log
-    ]
+    found = []
+    for error in error_log:
+        path = error.path or ""
+        try:
+            hits = root.xpath(path) if path else []
+        except etree.XPathError:
+            hits = []  # e.g. a prefix the path uses but xpath() doesn't know
+        element = hits[0] if isinstance(hits, list) and hits else None
+        owner = _owner(element) if isinstance(element, etree._Element) else "workbook"
+        message = f"{_POSITION.sub('', path)}: {error.message}"
+        found.append(Finding(severity, "schema", owner, message))
+    return found
 
 
 def _duplicates(kind: str, values: Iterable[str | None]) -> list[str]:
