@@ -80,6 +80,34 @@ DASHBOARD_WINDOW = """
   <simple-id uuid='{22222222-2222-4222-8222-222222222222}' />
 </window>"""
 
+FINGERPRINT_ID = "0f1e2d3c4b5a69788796a5b4c3d2e1f0"  # dummy
+_FINGERPRINT_ATTRIBUTES = (
+    "author-id",
+    "creator-author-id",
+    "machine-id",
+    "creator-machine-id",
+    "license-type",
+    "creator-license-type",
+    "site-id",
+    "creator-site-id",
+)
+
+
+def fingerprint(prefixed: bool = True) -> tuple[tuple[str, str], tuple[str, str]]:
+    """Return the (old, new) replacements that put all 8 attributes and the manifest entry into the sample XML."""
+    prefix = "_.fcp.WorkbookFingerprinting.true..." if prefixed else ""
+    attributes = " ".join(
+        f"{prefix}{name}='{FINGERPRINT_ID}'" for name in _FINGERPRINT_ATTRIBUTES
+    )
+    return (
+        ("<workbook ", f"<workbook {attributes} "),
+        (
+            "<document-format-change-manifest>",
+            f"<document-format-change-manifest>\n    <{prefix}WorkbookFingerprinting />",
+        ),
+    )
+
+
 # damage(*(old, new)) -> the path of a damaged copy of the sample
 Damage = Callable[..., Path]
 
