@@ -9,6 +9,7 @@ from tableau_local_mcp.dashboard_xml import _filter_zones_note, _remove_filter_z
 from tableau_local_mcp.field_lookup import (
     _add_dependencies,
     _field_info,
+    _legacy_ref,
     _remove_same_field_filters,
 )
 from tableau_local_mcp.field_refs import _field_matcher, _resolve_sheet_field
@@ -281,7 +282,9 @@ async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
     view = table.find("view")
     if view is None:
         view = _insert_in_order(table, "view", _TABLE_ORDER)
-    removed = _remove_same_field_filters(view, qualified_ref)
+    removed = _remove_same_field_filters(
+        view, qualified_ref, legacy_ref=_legacy_ref(info)
+    )
     zones: list[str] = []
     for old in removed:
         if (old_ref := old.get("column", "")) != qualified_ref:

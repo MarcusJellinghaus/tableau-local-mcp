@@ -118,12 +118,14 @@ async def tableau_add_set(params: AddSetInput) -> str:
     _check_unused_inputs(params)
     ds, ds_caption = _find_datasource(tree, params.datasource_name)
 
-    if _find_set(ds, params.set_name) is not None:
+    # Stripped like _check_new_field_name does, so " S " finds the set S
+    set_name = params.set_name.strip()
+    if set_name and _find_set(ds, set_name) is not None:
         raise ToolFailure(
-            f"A set named '{params.set_name}' already exists in "
+            f"A set named '{set_name}' already exists in "
             f"'{ds_caption}'. To change it, use tableau_modify_set."
         )
-    caption = _check_new_field_name(ds, params.set_name, ds_caption)
+    caption = _check_new_field_name(ds, set_name, ds_caption)
 
     if params.top_direction not in ("top", "bottom") and not (
         params.members and not params.top_direction

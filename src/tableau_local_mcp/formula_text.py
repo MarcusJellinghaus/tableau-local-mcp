@@ -69,6 +69,8 @@ _TABLE_CALCS = frozenset(
     }
 )
 _TABLE_CALC_STARTS = ("RUNNING_", "WINDOW_", "RANK", "SCRIPT_")
+# The pass-through aggregates RAWSQLAGG_BOOL, _DATE, _DATETIME, _INT, _REAL and _STR
+_AGGREGATE_STARTS = ("RAWSQLAGG_",)
 _CALL_RE = re.compile(r"\b([A-Za-z_]+)\s*\(")
 
 
@@ -164,7 +166,7 @@ def _is_aggregating_call(name: str, flat: str, open_paren: int) -> bool:
     return (
         upper in _AGGREGATES
         or upper in _TABLE_CALCS
-        or upper.startswith(_TABLE_CALC_STARTS)
+        or upper.startswith(_TABLE_CALC_STARTS + _AGGREGATE_STARTS)
     )
 
 

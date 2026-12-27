@@ -125,16 +125,20 @@ def test_set_named_like_a_field_leaves_a_single_field_of_that_name(
     assert [e.tag for e in sales if e.get("name") == "[Region]"] == ["column"]
 
 
+@pytest.mark.parametrize(
+    ("given", "named"), [("s", "s"), (" S ", "S")], ids=["other-case", "outer-spaces"]
+)
 def test_existing_set_name_points_to_modify_set(
-    write_twb: Callable[[str], Path], run_tool: RunTool
+    write_twb: Callable[[str], Path], run_tool: RunTool, given: str, named: str
 ) -> None:
     path = write_twb(with_sales(set_group("S", union_filter('"West"'))))
 
     with pytest.raises(ToolFailure) as info:
-        run_tool(*_SET_TOOL, filepath=str(path), **_set_args("s"))
+        run_tool(*_SET_TOOL, filepath=str(path), **_set_args(given))
 
     assert str(info.value) == (
-        "A set named 's' already exists in 'Sales'. To change it, use tableau_modify_set."
+        f"A set named '{named}' already exists in 'Sales'. "
+        "To change it, use tableau_modify_set."
     )
 
 

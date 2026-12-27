@@ -510,3 +510,37 @@ def test_remove_filter_by_typed_form_finds_old_usr_filter(
     )
     assert reply.startswith("Removed 1 filter")
     assert _sheet(path, "Sheet 1").find("table/view/filter") is None
+
+
+@pytest.mark.parametrize(
+    ("field", "kept"),
+    [("Net Amount", False), ("Profit Ratio", True)],
+    ids=["row-level-replaces-usr", "aggregated-keeps-other-filter"],
+)
+def test_new_filter_replaces_an_old_usr_filter_of_a_row_level_field(
+    run_tool: RunTool, write_twb: Callable[[str], Path], field: str, kept: bool
+) -> None:
+    """An older version wrote usr: for a row-level calculation; the new filter replaces it."""
+    old = f"{_DS}[usr:Calculation_1:qk]"
+    filters = (
+        f"\n          <filter class='quantitative' column='{old}'"
+        " included-values='in-range'><min>1</min></filter>"
+    )
+    path = write_twb(_xml(filters))
+    reply = run_tool(
+        tableau_add_worksheet_filter,
+        AddWorksheetFilterInput,
+        filepath=str(path),
+        worksheet_name="Sheet 1",
+        field_name=field,
+        filter_type="quantitative",
+        mode="range",
+        min_value="1",
+        max_value="5",
+    )
+    columns = [
+        f.get("column") for f in _sheet(path, "Sheet 1").findall("table/view/filter")
+    ]
+    new = _NET if field == "Net Amount" else _RATIO
+    assert columns == ([old, new] if kept else [new])
+    assert reply.startswith("Added" if kept else "Replaced")

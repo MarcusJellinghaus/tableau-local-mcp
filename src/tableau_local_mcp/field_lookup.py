@@ -489,8 +489,34 @@ def _add_dependencies(
     return notes
 
 
+def _legacy_ref(info: dict[str, Any]) -> str:
+    """Return the ref older versions wrote for a per-row calculated measure: ``usr:``.
+
+    They gave every calculated measure the base prefix ``usr``, which Tableau shows as
+    a broken sheet for a per-row one; a new filter on the field replaces such a filter.
+
+    Returns:
+        The field's qualified ref with base prefix ``usr``, or "" when the field is no
+        calculated measure or is aggregated, so its own ref already has ``usr``.
+    """
+    col = info["column_elem"]
+    if (
+        col.tag != "column"
+        or col.get("role") != "measure"
+        or col.find(".//calculation") is None
+    ):
+        return ""
+    prefixes = (*info["prefixes"][:-1], "usr")
+    # _field_info corrects usr on a per-row field and keeps the typed form
+    typed = str(_field_info(col, "", prefixes, info["suffix"])["typed_name"])
+    if not typed:
+        return ""
+    ds_part = str(info["qualified_ref"])[: -len(str(info["qualified_name"]))]
+    return ds_part + typed
+
+
 def _remove_same_field_filters(
-    view: etree._Element, column_ref: str
+    view: etree._Element, column_ref: str, *, legacy_ref: str = ""
 ) -> list[etree._Element]:
     """Remove filters on the same datasource and prefix:name as column_ref, any suffix.
 
@@ -498,7 +524,8 @@ def _remove_same_field_filters(
     ``none:`` filter goes whatever its suffix, while date-part filters on the
     same field (``yr:``, ``mn:`` ...) stay. A direct reference ``[ds].[X]`` is the
     same field as ``[ds].[none:X:<suffix>]``, so a group's filter replaces one
-    written ``[none:<group>:nk]``, a form Tableau shows as a broken sheet.
+    written ``[none:<group>:nk]``, a form Tableau shows as a broken sheet. A filter
+    on ``legacy_ref`` (``_legacy_ref``) goes too, for the same reason.
 
     Returns:
         The removed ``<filter>`` elements, so callers can remove their filter
@@ -509,10 +536,10 @@ def _remove_same_field_filters(
         base = ref.rsplit(":", 1)[0] if ref.count(":") >= 2 else ref[:-1]
         return base.replace("].[none:", "].[", 1)
 
-    wanted = key(column_ref)
+    wanted = {key(ref) for ref in (column_ref, legacy_ref) if ref}
     removed: list[etree._Element] = []
     for filt in view.findall("filter"):
-        if key(filt.get("column", "")) == wanted:
+        if key(filt.get("column", "")) in wanted:
             view.remove(filt)
             removed.append(filt)
     return removed

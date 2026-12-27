@@ -22,6 +22,12 @@ def _never(_ref: str) -> bool:
         "RUNNING_AVG(SUM([a]))",
         "INDEX()",
         "RANK_DENSE(SUM([a]))",
+        'RAWSQLAGG_REAL("SUM(%1)", [Amount])',
+        'rawsqlagg_str("MAX(%1)", [Name])',
+        'RAWSQLAGG_BOOL("MAX(%1) > 0", [a])',
+        'RAWSQLAGG_DATE("MAX(%1)", [d])',
+        'RAWSQLAGG_DATETIME("MAX(%1)", [d])',
+        'RAWSQLAGG_INT("COUNT(%1)", [a])',
     ],
 )
 def test_aggregated_formulas(formula: str) -> None:
@@ -37,6 +43,7 @@ def test_aggregated_formulas(formula: str) -> None:
         "{FIXED [Region] : SUM([Amount])}",
         '"SUM(" + [Name]',
         "// SUM([a])",
+        'RAWSQL_REAL("%1 * 2", [a])',
     ],
 )
 def test_row_level_formulas(formula: str) -> None:
