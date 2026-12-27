@@ -85,6 +85,13 @@ original comparison, decision 16: `[]` unless both are `.twbx`).
 - `check_root` returns all findings in order, duplicates kept (no `dict.fromkeys`).
 - `tests/llm_test_run.check_files` lists every finding, warnings included:
   `[f"{f.severity}: {f.text}" for f in check_file(path)] + (package_changes(path, old) if old.exists() else [])`.
+- `package_changes(path, original)` returns `[]` when either archive can't be read
+  (`BadZipFile` and the other damage errors): `check_file` already reports the
+  unreadable file, so `check_files` gets one `can't read the file:` line, not an
+  exception.
+- `tests/test_llm_test_run.py` changes beyond imports: the test that writes `b"broken"`
+  to `new/demo.twbx` and calls `check_files` asserts the `can't read the file:` message
+  instead of `"BadZipFile"` (the reason never names the error type).
 - The tool tests that did `check_workbook(path, SAMPLE) == []` (`test_sorts`,
   `test_workbook`, `test_calc_field_formulas`, `test_calc_field_modify`,
   `test_calc_field_modify_copies`, `test_table_calc_formulas`) assert
@@ -131,5 +138,6 @@ check_root(root): fields = fields_by_datasource(root); concat all *_findings
   a `.twbx` with a second `.twb` gives one `package` finding and nothing else (the
   first `.twb`, the clean sample, is still checked); a `.twbx` without a `.twb` gives
   one `package` finding.
+- `package_changes` with a broken new or original archive returns `[]`, no exception.
 - Changed test modules listed under WHERE.
 - Slow or integration tests: none.

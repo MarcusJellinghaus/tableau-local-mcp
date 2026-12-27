@@ -83,6 +83,9 @@ Reply text from `report` (step 7).
   under `Already in the file on disk:`;
 - the file changed on disk while edits are in memory → memory checked, the note line,
   and the edits are still cached afterwards;
+- the file deleted from disk while edits are in memory → no `ToolFailure`, the
+  in-memory workbook is checked, the `NO_COMPARISON` note line is shown, and the edits
+  are still cached afterwards;
 - broken zip, broken XML, a file only the server refuses → a reported problem, not an
   error;
 - missing file, `.xlsx`, a path outside the project folder → `ToolFailure`;
