@@ -58,7 +58,7 @@ This MCP Server provides an extensive set of 76 tools, plus `tableau_query_hyper
 - `tableau_list_parameters`: One line per parameter (type, current value, range or number of list values); with `name`, the internal name and every list value of the matching parameters.
 - `tableau_add_parameter`: Add a new parameter to a Tableau workbook.
 - `tableau_modify_parameter`: Modify an existing parameter's value, range, or allowed values.
-- `tableau_remove_parameter`: Remove a parameter from a Tableau workbook.
+- `tableau_remove_parameter`: Remove a parameter from a Tableau workbook, with its parameter controls on dashboards. Any other use still refuses.
 - `tableau_add_table_calculation`: Add a table calculation field to a datasource.
 
 ### Sets, Groups, and Bins
@@ -82,7 +82,7 @@ This MCP Server provides an extensive set of 76 tools, plus `tableau_query_hyper
 - `tableau_add_worksheet_filter`: Add a categorical or quantitative filter to a worksheet; a range on a measure filters the total per mark or single rows (`apply_to`).
 - `tableau_add_relative_date_filter`: Add a relative date filter to a worksheet.
 - `tableau_remove_worksheet_filter`: Remove a filter from a worksheet.
-- `tableau_add_dashboard_filter`: Add a quick filter card to a dashboard.
+- `tableau_add_dashboard_filter`: Add a quick filter card, or with `parameter_name` a parameter control, to a dashboard. `parent_zone_id` puts it at the end of a `horz`/`vert` container; without it, it lies on top of the layout.
 - `tableau_list_actions`: One line per action: type, activation, source and target sheets, what it sets, field mappings or a highlight's fields, URL and clearing.
 - `tableau_add_action`: Add a filter, highlight, or URL action to a dashboard; a highlight can light up only chosen fields.
 - `tableau_remove_action`: Remove an action from the workbook by name.
@@ -122,9 +122,9 @@ This MCP Server provides an extensive set of 76 tools, plus `tableau_query_hyper
 - `tableau_rename_dashboard`: Rename a dashboard and update its window, preview image and actions.
 - `tableau_remove_dashboard`: Remove a dashboard with its window, device layouts, preview image and the actions that name it.
 - `tableau_modify_dashboard`: Edit dashboard layout configuration.
-- `tableau_add_dashboard_object`: Add objects (text, image, web page) to a dashboard.
-- `tableau_add_dashboard_container`: Add horizontal/vertical layout containers.
-- `tableau_build_layout_tree`: Rebuild a dashboard's layout using a hierarchical tree. Children of a container share it evenly; a child's `size` changes that: `'200px'` stays fixed, `'20%'` is converted to pixels, children without a size take the rest. Only the root takes `x`/`y`/`w`/`h`. In a column, a text or filter without a size keeps its own height. Example, a 200 px filter column beside two charts of equal width: `{'type': 'horz', 'children': [{'type': 'filter', 'worksheet': 'Sales', 'field': 'Region', 'size': '200px'}, {'type': 'worksheet', 'name': 'Sales'}, {'type': 'worksheet', 'name': 'Profit'}]}`
+- `tableau_add_dashboard_object`: Add objects (text, title, blank, image, web page) to a dashboard. `parent_zone_id` puts it at the end of a `horz`/`vert` container; without it, it lies on top of the layout.
+- `tableau_add_dashboard_container`: Add horizontal/vertical layout containers; `parent_zone_id` as above.
+- `tableau_build_layout_tree`: Rebuild a dashboard's layout using a hierarchical tree. Children of a container share it evenly; a child's `size` changes that: `'200px'` stays fixed, `'20%'` is converted to pixels, children without a size take the rest. Only the root takes `x`/`y`/`w`/`h`. In a column, a text, title, filter, parameter control or legend without a size keeps its own height. A `title` node (at most one) shows the stored title, else the dashboard's name; a `parameter` node (`name`) shows a parameter control. Example, a 200 px filter column beside two charts of equal width: `{'type': 'horz', 'children': [{'type': 'filter', 'worksheet': 'Sales', 'field': 'Region', 'size': '200px'}, {'type': 'worksheet', 'name': 'Sales'}, {'type': 'worksheet', 'name': 'Profit'}]}`
 - `tableau_set_dashboard_layout`: Reposition or resize a zone in a dashboard.
 - `tableau_set_dashboard_size`: Set the dashboard size constraints.
 

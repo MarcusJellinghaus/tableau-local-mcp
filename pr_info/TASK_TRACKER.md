@@ -123,9 +123,9 @@ See [step_12.md](./steps/step_12.md)
 
 See [step_13.md](./steps/step_13.md)
 
-- [ ] Implementation (docs)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (docs)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ## Pull Request
 

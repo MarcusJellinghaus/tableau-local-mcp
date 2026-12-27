@@ -172,19 +172,26 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   checks for sizes and zones, removing the zones of one kind and `param` on dashboards and
   stories, such as a filter's filter cards or a parameter's controls (`_remove_board_zones`,
   through `_remove_zones`, so containers that lost their free child are repaired) and the
-  reply item naming their boards (`_board_zones_note`)
+  reply item naming their boards (`_board_zones_note`); placing the zone of the three add tools
+  (`_place_zone`: on top of the layout with a note when other zones exist, or at the end of the
+  `horz`/`vert` container `parent_zone_id` names, sized by `_set_child_size`, with the notes of
+  values without effect, a hidden container, a 1 px child and a container no longer even) and
+  the note naming values Tableau ignores in a flow container (`_ignored_note`, also used by
+  `tableau_set_dashboard_layout`)
 - `dashboard_sizing.py`: sizes of the children of dashboard containers, as Tableau respects
   them (it ignores `w`/`h` inside a flow container): the `size` input (`_parse_size`), the
   planner deciding per container between `distribute-evenly`, fixed pixels and the child that
   fills the rest with its fit (`_plan`, `_free_runs`) and the children's `x/y/w/h` shares of
   the whole dashboard
-  (`_child_boxes`); the writers setting and clearing `layout-strategy-id`, `is-fixed` and
-  `fixed-size` (`_write_sizes`) and moving a zone with its descendants (`_move_zone`); the
-  sheets a zone shows (`_sheets_in`); the size of a child of a flow container set by
-  `tableau_set_dashboard_layout` (`_in_flow`, `_set_child_size`); removing zones and
-  repairing each container that lost the child filling the rest, with the notes of the fits
-  set (`_remove_zones`, `_is_free`, `_repair_container`); the note that a new dashboard size
-  leaves fixed zones at their pixels (`_resize_note`)
+  (`_child_boxes`); in a column, a text, title, filter card, parameter control or legend
+  without a size keeps its own height (`_TEXT_LIKE`, `_is_content`); the writers setting and
+  clearing `layout-strategy-id`, `is-fixed` and `fixed-size` (`_write_sizes`) and moving a
+  zone with its descendants (`_move_zone`); the sheets a zone shows (`_sheets_in`); the size
+  of a child of a flow container set by `tableau_set_dashboard_layout`, or of a new child
+  without a size (`share=None`) placed by the add tools (`_in_flow`, `_set_child_size`);
+  removing zones and repairing each container that lost the child filling the rest, with the
+  notes of the fits set (`_remove_zones`, `_is_free`, `_repair_container`); the note that a
+  new dashboard size leaves fixed zones at their pixels (`_resize_note`)
 - `dashboard_reference.py`: a dashboard's size in pixels: its fixed value in a dimension
   (`_fixed_value`) and the size every computed pixel value refers to (`_reference_size`)
 - `dashboard_fits.py`: the fits of sheets on a dashboard: a sheet's viewpoint on a dashboard
