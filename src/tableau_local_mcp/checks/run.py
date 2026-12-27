@@ -5,7 +5,7 @@ from pathlib import Path
 from lxml import etree
 
 from .findings import Finding
-from .read import read_package
+from .read import clean_fcp, read_package
 from .references import (
     action_findings,
     fields_by_datasource,
@@ -16,11 +16,14 @@ from .structure import manifest_findings, name_findings, schema_findings, zone_f
 
 
 def check_root(root: etree._Element) -> list[Finding]:
-    """Run every check on a workbook tree.
+    """Run every check on a copy of a workbook tree with its `_.fcp.` names cleaned.
+
+    The tree itself is not changed: the MCP tool passes its cached tree.
 
     Returns:
         All findings, in order; equal findings are kept.
     """
+    root = clean_fcp(root)
     fields = fields_by_datasource(root)
     return [
         *schema_findings(root),

@@ -1,6 +1,8 @@
 """Read a workbook file once: the archive, its one .twb, and the parsed XML."""
 
+import re
 import zipfile
+from copy import deepcopy
 from pathlib import Path
 
 from lxml import etree
@@ -11,6 +13,52 @@ from .package import DAMAGE_ERRORS, archive_findings
 SCHEMAS_DIR = Path(__file__).parents[1] / "schemas"
 
 _Read = tuple[etree._Element | None, list[str] | None, list[Finding]]
+
+# A feature-flag prefix Tableau writes before element and attribute names
+_FCP = re.compile(r"_\.fcp\.[A-Za-z0-9_]+\.(true|false)\.\.\.")
+
+
+def _drop(element: etree._Element) -> None:
+    """Remove an element from its parent; the text after it stays where it was."""
+    parent = element.getparent()
+    if parent is None:
+        return
+    if element.tail:
+        previous = element.getprevious()
+        if previous is not None:
+            previous.tail = (previous.tail or "") + element.tail
+        else:
+            parent.text = (parent.text or "") + element.tail
+    parent.remove(element)
+
+
+def clean_fcp(root: etree._Element) -> etree._Element:
+    """Return a copy without `false` feature-flag names and with `true` ones unprefixed.
+
+    Tableau reads a workbook this way, so the checks see what Tableau sees. Only element
+    and attribute names are cleaned, not attribute values or text; the root is not
+    changed.
+
+    Returns:
+        The cleaned copy.
+    """
+    copy = deepcopy(root)
+    # Elements only: comments and processing instructions have no name to clean.
+    for element in list(copy.iter(etree.Element)):
+        match = _FCP.match(element.tag)
+        if match and match.group(1) == "false":
+            _drop(element)
+            continue
+        if match:
+            element.tag = element.tag[match.end() :]
+        for name in list(element.attrib):
+            match = _FCP.match(str(name))
+            if not match:
+                continue
+            value = element.attrib.pop(name)
+            if match.group(1) == "true":
+                element.set(str(name)[match.end() :], value)
+    return copy
 
 
 def read_twb(path: Path) -> bytes:
