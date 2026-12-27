@@ -1,0 +1,111 @@
+# Step 4: the tool `tableau_create_workbook`
+
+## LLM prompt
+
+Read `pr_info/steps/summary.md`, issue #144 (Expected, Constraints, Tests) and this file.
+Implement step 4 only, test first: add the input model and the tool to
+`src/tableau_local_mcp/tools/workbook_create.py`, register the module, add the clause to the
+server instructions, and update the guard tests and both tool snapshots. Run the project's
+checks, then make one commit.
+
+## WHERE
+
+- `src/tableau_local_mcp/tools/workbook_create.py`
+- `src/tableau_local_mcp/server.py`: add `workbook_create` to the `tools` import list
+- `src/tableau_local_mcp/app.py`: `INSTRUCTIONS`
+- `tests/tools/test_workbook_create.py`
+- `tests/test_tool_labels.py`, `tests/test_project_dir.py`, `tests/test_mcp_client.py`
+- `tests/tool_snapshot.json`, `tests/description_snapshot.json` (regenerate with
+  `env_vars={"UPDATE_TOOL_SNAPSHOT": "1"}`, review the diff, rerun without it)
+
+## WHAT
+
+```python
+class CreateWorkbookInput(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    filepath: WorkbookPath  # the new .twbx
+    csv_path: str = Field(..., min_length=1,
+        description="CSV file to copy into the workbook, relative to the project folder")
+
+@mcp.tool(
+    name="tableau_create_workbook",
+    annotations=tool_labels(read_only=False, destructive=False, idempotent=True,
+                            title="Create Workbook from CSV"),
+)
+async def tableau_create_workbook(params: CreateWorkbookInput) -> str
+
+def _write_new_file(path: str, given: str, data: bytes) -> None
+```
+
+- Labels: never replaces a file (not destructive); a repeated call is refused and changes
+  nothing (idempotent).
+- Docstring, short (the tool list is near `TOOL_LIST_LIMIT`), without `tableau_save_workbook`:
+  creates a new `.twbx` from one UTF-8 CSV with one datasource and an empty `Sheet 1`; the file
+  is written at once and never replaces an existing file; a column is a date only for
+  `YYYY-MM-DD`, a number only for plain numbers such as `1846.50`, else text.
+- `_write_new_file`: `open(path, "xb")`; `FileExistsError` → the "exists" refusal; any other
+  `OSError` → delete the file if this call created it, then `ToolFailure` naming `given` and
+  `e.strerror`.
+- `INSTRUCTIONS` in `app.py`: after "Edits stay in memory until tableau_save_workbook writes
+  them." add "tableau_create_workbook writes its new file at once."
+
+## ALGORITHM
+
+```
+target = _check_path(params.filepath, (".twbx",)); source = _check_path(params.csv_path, (".csv",))
+if os.path.exists(target): raise ToolFailure(f"'{params.filepath}' exists already: nothing was written. Choose a new name.")
+if not os.path.isfile(source): raise ToolFailure(f"File not found: {params.csv_path}")
+separator, header, rows = _read_csv(params.csv_path, source); types, unrecognised = _column_types(header, rows)
+tree = _build_workbook(Path(source).stem, _package_name(source), header, types, separator)
+_write_new_file(target, params.filepath, _package_bytes(f"{Path(target).stem}.twb", workbook_bytes(tree, b""), f"Data/{name}", raw csv bytes))
+```
+
+The CSV bytes are read once and used both for `_read_csv` and the package, so the copy equals
+what was checked (let `_read_csv` take the bytes, or return them, whichever is simpler).
+
+## DATA
+
+The reply: a `_reply` line, then the field list.
+
+```
+Created 'sales.twbx' from 'sales.csv': datasource 'sales', sheet 'Sheet 1'. The CSV was copied into the workbook; later changes to it don't reach it. Kept as text, number or date format not recognised: Price.
+sales: 4 fields
+dimensions, date (1): Order Date
+dimensions, string (2): Region, Product
+measures, real (1): Amount
+```
+
+The field list comes from `_datasource_fields(ds)` and `_field_labels` of the built tree,
+grouped as `f"{role}s, {datatype}"` in datasource order, through `_fit_groups(groups, head=…,
+hint="")`. The "Kept as text" sentence is left out when no column is named.
+
+## TESTS
+
+`tests/tools/test_workbook_create.py`:
+
+- end to end: create `sales.twbx` from a CSV; `check_workbook` is empty; the packed CSV equals
+  the original byte for byte; then `tableau_create_worksheet` (Amount by Region),
+  `tableau_add_calculated_field`, `tableau_create_dashboard`, `tableau_save_workbook`;
+  `check_workbook` again empty; `tableau_read_workbook_structure` and `tableau_list_fields` on
+  the saved file
+- the reply: fields with type and role, the copy sentence, the unrecognised column named
+  (decimal commas), not named when all columns are recognised
+- semicolon CSV, empty cells, postcodes `01234` stay text with their zeros
+- refused: an existing target (bytes unchanged afterwards), a missing CSV, a Latin-1 CSV,
+  empty and duplicate header names, a target and a CSV path outside the project folder, a
+  `.twb` target, a CSV path that isn't `.csv`; after each refusal no target file exists
+- a write error (monkeypatch the write to raise `OSError`) leaves no partial file
+
+Guard tests:
+
+- `tests/test_tool_labels.py`: `tableau_create_workbook` joins `tableau_save_workbook` as a
+  writing tool without `_store_workbook(`
+- `tests/test_project_dir.py`: `EXTRA_ARGS["tableau_create_workbook"] = {"csv_path":
+  "missing.csv"}`; in `test_all_tools_with_a_filepath_check_the_file_type` the new tool expects
+  `a workbook` / `.twbx`
+- `tests/test_mcp_client.py`: `EXPECTED_TOOL_COUNT = 82`; if `test_tool_list_size_budget` fails,
+  first shorten the docstring and field description, then raise `TOOL_LIST_LIMIT` to the
+  measured size plus 5%
+- `tests/test_instructions.py` passes unchanged
+
+Slow or integration tests: none.
