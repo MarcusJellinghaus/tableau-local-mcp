@@ -95,7 +95,9 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   reads a worksheet's filters (`_read_filter` into `_FilterValues`, `_sheet_filters`) and its
   tooltip (`_read_tooltip` into `_Tooltip`). `describe/datasources.py` reads fields,
   calculated fields, parameters, sets and custom SQL into dataclasses, and names connections
-  (`_connection_text`) and datasources (`_datasource_names`). `describe/markdown.py` writes the
+  (`_connection_text`) and datasources (`_datasource_names`). `describe/field_parts.py` reads
+  what only the command shows of a field: hidden flag, description, aliases (also of parameter
+  values), folder, group members, and hierarchies in a folder. `describe/markdown.py` writes the
   command's Markdown (`_describe_markdown`): one item per line, never cut, in file order where
   the order is part of the design, else by name; `describe/markdown_sheets.py` writes its
   worksheet, dashboard and action sections, fields by caption and zones without ids.

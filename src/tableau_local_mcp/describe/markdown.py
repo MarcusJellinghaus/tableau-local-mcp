@@ -16,6 +16,7 @@ from tableau_local_mcp.describe.datasources import (
     FieldInfo,
     ParameterInfo,
     SetInfo,
+    _calc_columns,
     _connection_text,
     _datasource_names,
     _read_calcs,
@@ -24,12 +25,20 @@ from tableau_local_mcp.describe.datasources import (
     _read_parameters,
     _read_sets,
 )
+from tableau_local_mcp.describe.field_parts import (
+    FieldParts,
+    _field_parts,
+    _group_members,
+    _hierarchies_in_folders,
+    _parameter_aliases,
+)
 from tableau_local_mcp.describe.markdown_sheets import (
     Instances,
     T,
     _actions_section,
     _dashboard_section,
     _datasource_filter_lines,
+    _readable_text,
     _sorted_by_name,
     _unquoted,
     _worksheet_section,
@@ -67,25 +76,69 @@ def _section(heading: str, lines: list[str]) -> list[str]:
     return ["", heading, *lines] if lines else []
 
 
-def _field_line(field: FieldInfo) -> str:
-    """Write one field with its role, type and number format.
+def _field_lines(
+    field: FieldInfo, parts: FieldParts | None, description: str
+) -> list[str]:
+    """Write one field with its role, type, number format, hidden flag and folder.
+
+    Args:
+        field: The field.
+        parts: Its hidden flag, aliases and folder; None for none.
+        description: Its description as it is shown, "" for none.
 
     Returns:
-        ``- <label>: [calculated ]<role>, <type>[, format "<format>"]``.
+        ``- <label>: [calculated ]<role>, <type>[, format "<format>"][, hidden]
+        [, folder <folder>]``, then the description and one line per alias.
     """
     role = f"calculated {field.role}" if field.calculated else field.role
-    parts = [role, field.datatype]
+    items = [role, field.datatype]
     if field.number_format:
-        parts.append(f'format "{field.number_format}"')
-    return f"- {field.label}: {', '.join(parts)}"
+        items.append(f'format "{field.number_format}"')
+    if parts is not None and parts.hidden:
+        items.append("hidden")
+    if parts is not None and parts.folder:
+        items.append(f"folder {parts.folder}")
+    lines = [f"- {field.label}: {', '.join(items)}"]
+    if description:
+        lines.append(f'  - description: "{description}"')
+    if parts is not None:
+        lines += [f"  - alias {value} → {alias}" for value, alias in parts.aliases]
+    return lines
 
 
-def _calc_lines(root: etree._Element, ds: etree._Element, calc: CalcInfo) -> list[str]:
+def _fields_lines(
+    root: etree._Element, ds: etree._Element, instances: Instances
+) -> list[str]:
+    """Write the fields of a datasource by name, then its hierarchies in a folder.
+
+    Returns:
+        The lines of each field, then one line per hierarchy in a folder, by name.
+    """
+    fields = _read_fields(ds)
+    parts = _field_parts(ds, fields)
+    lines: list[str] = []
+    for field in _sorted_by_name(fields, lambda f: f.caption, lambda f: f.internal):
+        part = parts.get(field.key)
+        description = _readable_text(root, part.description, instances) if part else ""
+        lines += _field_lines(field, part, description)
+    labels = {f.key: f.label for f in fields}
+    for name, members, folder in _hierarchies_in_folders(ds):
+        shown = ", ".join(labels.get(_unbracket(m), _unbracket(m)) for m in members)
+        lines.append(f"- {name}: hierarchy of {shown}, folder {folder}")
+    return lines
+
+
+def _calc_lines(
+    root: etree._Element,
+    ds: etree._Element,
+    calc: CalcInfo,
+    groups: list[tuple[str, list[str]]],
+) -> list[str]:
     """Write one calculated field, bin or group under its own heading.
 
     Returns:
         The ``####`` heading, the type line and, for a calculated field, the formula
-        as a code block.
+        as a code block; for a group one line per group with its members below.
     """
     parts = [calc.datatype]
     if calc.kind != "calculated":
@@ -95,6 +148,8 @@ def _calc_lines(root: etree._Element, ds: etree._Element, calc: CalcInfo) -> lis
     lines = [f"#### {calc.label}", f"- {', '.join(parts)}"]
     if calc.kind == "calculated":
         lines += ["```", calc.formula, "```"]
+    for group, members in groups:
+        lines += [f"- {group}", *(f"  - {m}" for m in members)]
     return lines
 
 
@@ -166,14 +221,18 @@ def _datasource_section(
     lines += [f"- connection: {_connection_text(c)}" for c in info.connections]
     if info.extract is not None:
         lines.append(f"- extract: {'on' if info.extract else 'off'}")
-    fields = _sorted_by_name(
-        _read_fields(ds), lambda f: f.caption, lambda f: f.internal
-    )
-    lines += _section("### Fields", [_field_line(f) for f in fields])
+    lines += _section("### Fields", _fields_lines(root, ds, instances))
+    # _read_calcs reads the columns of _calc_columns in the same order
     calcs = _sorted_by_name(
-        _read_calcs(root, ds), lambda c: c.label, lambda c: c.internal
+        zip(_read_calcs(root, ds), _calc_columns(ds), strict=True),
+        lambda pair: pair[0].label,
+        lambda pair: pair[0].internal,
     )
-    calc_lines = [line for calc in calcs for line in _calc_lines(root, ds, calc)]
+    calc_lines = [
+        line
+        for calc, col in calcs
+        for line in _calc_lines(root, ds, calc, _group_members(col))
+    ]
     lines += _section("### Calculated fields", calc_lines)
     lines += _section("### Sets", _set_lines(root, ds))
     lines += _section("### Filters", _datasource_filter_lines(root, ds, instances))
@@ -181,11 +240,14 @@ def _datasource_section(
     return lines
 
 
-def _parameter_lines(param: ParameterInfo, label: str) -> list[str]:
+def _parameter_lines(
+    param: ParameterInfo, label: str, aliases: list[tuple[str, str]]
+) -> list[str]:
     """Write one parameter: type, value, range or list, and the list values in file order.
 
     Returns:
-        The parameter's line, then one indented line per list value.
+        The parameter's line, then one indented line per list value, then one per
+        value alias, sorted by value.
     """
     parts = [param.datatype]
     if param.value is not None:
@@ -199,6 +261,7 @@ def _parameter_lines(param: ParameterInfo, label: str) -> list[str]:
     return [
         f"- {label}: {', '.join(parts)}",
         *(f"  - {_unquoted(v)}" for v in param.values),
+        *(f"  - alias {value} → {alias}" for value, alias in aliases),
     ]
 
 
@@ -208,17 +271,20 @@ def _parameters_section(root: etree._Element) -> list[str]:
     Returns:
         The blank line, the heading and the parameter lines; [] without parameters.
     """
-    params = [
-        p
-        for ds in root.findall("./datasources/datasource")
-        if ds.get("name") == _PARAMETERS
-        for p in _read_parameters(ds)
-    ]
+    params: list[ParameterInfo] = []
+    aliases: dict[int, list[tuple[str, str]]] = {}
+    for ds in root.findall("./datasources/datasource"):
+        if ds.get("name") != _PARAMETERS:
+            continue
+        # _read_parameters reads the same columns in the same order
+        for col, param in zip(ds.findall("column"), _read_parameters(ds), strict=True):
+            params.append(param)
+            aliases[id(param)] = _parameter_aliases(col)
     labels = _labels(params, lambda p: p.caption, lambda p: p.internal)
     lines = [
         line
         for p in _sorted_by_name(params, lambda p: p.caption, lambda p: p.internal)
-        for line in _parameter_lines(p, labels[id(p)])
+        for line in _parameter_lines(p, labels[id(p)], aliases[id(p)])
     ]
     return _section("## Parameters", lines)
 

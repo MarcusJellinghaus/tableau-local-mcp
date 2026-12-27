@@ -4,10 +4,13 @@ import asyncio
 import difflib
 import io
 import shutil
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 from check_samples import SAMPLE, replace_once, sample_xml
+from describe_samples import build_field_parts_sample, organize_folder
 from lxml import etree
 from set_samples import set_group, union_filter
 
@@ -19,6 +22,7 @@ from tableau_local_mcp.tools.calc_fields import (
 )
 from tableau_local_mcp.tools.workbook import SaveWorkbookInput, tableau_save_workbook
 from tableau_local_mcp.twb_writer import xml_parser
+from tableau_local_mcp.workbook_io import _parse_workbook
 
 DS = "federated.07fu49913oy1311csguh715cu05l"
 EXTRACT = "<extract count"
@@ -276,3 +280,168 @@ def test_sets_bins_and_parameters() -> None:
         "\n## Worksheet Sheet 1\n"
     ) in text
     assert "Calculation_1" not in text
+
+
+def _block(text: str, heading: str) -> list[str]:
+    return text.split(f"{heading}\n")[1].split("\n\n")[0].splitlines()
+
+
+def _prepared_text(path: Path) -> str:
+    return _describe_markdown(_parse_workbook(str(path)).getroot(), "demo.twbx")
+
+
+def test_field_parts_of_the_prepared_workbook(
+    tmp_path: Path, run_tool: Callable[..., str]
+) -> None:
+    text = _prepared_text(build_field_parts_sample(tmp_path, run_tool))
+
+    assert _block(text, "### Fields") == [
+        "- Amount: measure, real, hidden",
+        '  - description: "Amount in EUR"',
+        "- Order Date: dimension, date, folder Geography",
+        "- Product: dimension, string, hidden",
+        "- Region: dimension, string, folder Geography",
+        '  - description: "Sales region of the order"',
+        "  - alias East → Eastern",
+        "  - alias West → Western",
+        "- Region Group: calculated dimension, string",
+        "- Places: hierarchy of Region, Product, folder Geography",
+    ]
+    assert _block(text, "### Calculated fields") == [
+        "#### Region Group",
+        "- string, group of Region",
+        "- East+",
+        "  - East",
+        "  - North",
+        "- Other",
+    ]
+    assert _block(text, "## Parameters") == [
+        '- Level: string, value "Low", list',
+        "  - Low",
+        "  - High",
+        "  - alias High → Hoch",
+        "  - alias Low → Niedrig",
+    ]
+
+
+def test_organizing_the_folder_again_in_another_order_changes_nothing(
+    tmp_path: Path, run_tool: Callable[..., str]
+) -> None:
+    path = build_field_parts_sample(tmp_path, run_tool)
+    before = _prepared_text(path)
+
+    organize_folder(run_tool, path, ["Order Date", "Region"])
+
+    assert _prepared_text(path) == before
+
+
+def _parts_xml(
+    *,
+    hidden: str = "true",
+    description: str = "Sales region",
+    alias: str = "Eastern",
+    folder: str = "Geography",
+    member: str = "North",
+    hierarchy: str = "Places",
+    parameter_alias: str = "Hoch",
+) -> str:
+    # Aliases, groups and group members stand in the file unsorted
+    region = (
+        f"<column caption='Region' datatype='string' hidden='{hidden}' name='[Region]'"
+        " role='dimension' type='nominal'><aliases>"
+        "<alias key='&quot;West&quot;' value='Western' />"
+        f"<alias key='&quot;East&quot;' value='{alias}' /></aliases>"
+        f"<desc><formatted-text><run>{description}</run></formatted-text></desc>"
+        "</column>"
+    )
+    group = (
+        "<column caption='Region Group' datatype='string' name='[Region Group]'"
+        " role='dimension' type='nominal'>"
+        "<calculation class='categorical-bin' column='[Region]' new-bin='true'>"
+        "<bin value='&quot;West+&quot;'><value>&quot;West&quot;</value></bin>"
+        f"<bin value='&quot;East+&quot;'><value>&quot;{member}&quot;</value>"
+        "<value>&quot;East&quot;</value></bin></calculation></column>"
+    )
+    places = (
+        f"<drill-paths><drill-path name='{hierarchy}'><field>[Region]</field>"
+        "<field>[Product]</field></drill-path></drill-paths>"
+        f"<folders-common><folder name='{folder}'>"
+        "<folder-item name='[Region]' type='field' />"
+        f"<folder-item name='[{hierarchy}]' type='drillpath' /></folder></folders-common>"
+    )
+    parameters = (
+        "<datasource hasconnection='false' inline='true' name='Parameters'"
+        " version='18.1'><column caption='Level' datatype='string'"
+        " name='[Parameter 1]' param-domain-type='list' role='dimension'"
+        " type='nominal' value='&quot;Low&quot;'>"
+        "<calculation class='tableau' formula='&quot;Low&quot;' />"
+        f"<aliases><alias key='&quot;High&quot;' value='{parameter_alias}' /></aliases>"
+        "<members><member value='&quot;Low&quot;' /><member value='&quot;High&quot;' />"
+        "</members></column></datasource>"
+    )
+    return _with(
+        ("<datasources>", f"<datasources>{parameters}"),
+        (EXTRACT, region + group + places + EXTRACT),
+    )
+
+
+def test_new_parts_are_listed_sorted_by_value() -> None:
+    text = _markdown(_parts_xml())
+
+    assert _block(text, "### Fields") == [
+        "- Amount: measure, real",
+        "- Order Date: dimension, date",
+        "- Product: dimension, string",
+        "- Region: dimension, string, hidden, folder Geography",
+        '  - description: "Sales region"',
+        "  - alias East → Eastern",
+        "  - alias West → Western",
+        "- Region Group: calculated dimension, string",
+        "- Places: hierarchy of Region, Product, folder Geography",
+    ]
+    assert _block(text, "### Calculated fields")[2:] == [
+        "- East+",
+        "  - East",
+        "  - North",
+        "- West+",
+        "  - West",
+    ]
+    assert _block(text, "## Parameters")[-1] == "  - alias High → Hoch"
+
+
+@pytest.mark.parametrize(
+    ("change", "line"),
+    [
+        ({"hidden": "false"}, "- Region: dimension, string, hidden, folder Geography"),
+        ({"description": "Sales area"}, '  - description: "Sales region"'),
+        ({"alias": "Ost"}, "  - alias East → Eastern"),
+        ({"folder": "Areas"}, "- Region: dimension, string, hidden, folder Geography"),
+        ({"member": "South"}, "  - North"),
+        (
+            {"hierarchy": "Spots"},
+            "- Places: hierarchy of Region, Product, folder Geography",
+        ),
+        ({"parameter_alias": "Oben"}, "  - alias High → Hoch"),
+    ],
+    ids=["hidden", "description", "alias", "folder", "member", "hierarchy", "param"],
+)
+def test_each_new_part_changes_the_output(change: dict[str, Any], line: str) -> None:
+    before = _markdown(_parts_xml()).splitlines()
+    after = _markdown(_parts_xml(**change)).splitlines()
+
+    assert line in before
+    assert line not in after
+
+
+def test_a_dependency_copy_with_another_caption_and_description_is_not_read() -> None:
+    copy = (
+        f"<datasource-dependencies datasource='{DS}'>"
+        "<column caption='Copied Region' datatype='string' name='[Region]'"
+        " role='dimension' type='nominal'><desc><formatted-text>"
+        "<run>Copied text</run></formatted-text></desc></column>"
+        "</datasource-dependencies>"
+    )
+    text = _markdown(_with(("<object-graph>", f"{copy}<object-graph>")))
+
+    assert "- Region: dimension, string" in _block(text, "### Fields")
+    assert "Copied" not in text

@@ -25,10 +25,23 @@ from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
     tableau_create_dashboard,
 )
+from tableau_local_mcp.tools.field_organization import (
+    AddAliasInput,
+    OrganizeFoldersInput,
+    tableau_add_alias,
+    tableau_organize_folders,
+)
+from tableau_local_mcp.tools.field_properties import (
+    HideFieldInput,
+    SetFieldDescriptionInput,
+    tableau_hide_field,
+    tableau_set_field_description,
+)
 from tableau_local_mcp.tools.filters_worksheet import (
     AddWorksheetFilterInput,
     tableau_add_worksheet_filter,
 )
+from tableau_local_mcp.tools.groups_bins import AddGroupInput, tableau_add_group
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
     tableau_create_worksheet,
@@ -170,3 +183,105 @@ def build_dashboard_sample(tmp_path: Path, run_tool: RunTool) -> Path:
         target_worksheets=["Products"],
     )
     return path
+
+
+# Variants of the XSD our tools never write: hidden='1', a description of several
+# runs, an empty <aliases/>, a hierarchy in a folder as a drillpath item, and the
+# value aliases of a parameter in both forms
+_AMOUNT = (
+    "<column datatype='real' hidden='1' name='[Amount]' role='measure'"
+    " type='quantitative'><aliases />"
+    "<desc><formatted-text><run>Amount in </run><run>EUR</run></formatted-text></desc>"
+    "</column>"
+)
+_PLACES = (
+    "<drill-paths><drill-path name='Places'><field>[Region]</field>"
+    "<field>[Product]</field></drill-path></drill-paths>"
+    "<folders-common><folder name='Geography'>"
+    "<folder-item name='[Places]' type='drillpath' /></folder></folders-common>"
+)
+_PARAMETERS = (
+    "<datasource hasconnection='false' inline='true' name='Parameters' version='26.3'>"
+    "<column caption='Level' datatype='string' name='[Parameter 1]'"
+    " param-domain-type='list' role='dimension' type='nominal' value='&quot;Low&quot;'>"
+    "<calculation class='tableau' formula='&quot;Low&quot;' />"
+    "<aliases><alias key='&quot;High&quot;' value='Hoch' /></aliases>"
+    "<members><member alias='Niedrig' value='&quot;Low&quot;' />"
+    "<member value='&quot;High&quot;' /></members></column></datasource>"
+)
+
+
+def build_field_parts_sample(tmp_path: Path, run_tool: RunTool) -> Path:
+    """Build a workbook with a hidden field, descriptions, aliases, a folder and a group.
+
+    Through the server's tools: Product hidden; Region with a description, the
+    aliases East → Eastern and West → Western, and in folder Geography with Order
+    Date; group "Region Group" of Region with East+ (North, East) and Other (no
+    values). By XML edits: Amount hidden='1' with a description of two runs and an
+    empty <aliases/>; hierarchy Places (Region, Product) in folder Geography; list
+    parameter Level with aliases of Low and High.
+
+    Returns:
+        The path of the prepared workbook, in memory only.
+    """
+    path = copy_sample(tmp_path)
+    _edit(
+        path,
+        ("<aliases enabled='yes' />", f"<aliases enabled='yes' />{_AMOUNT}"),
+        ("<extract count", f"{_PLACES}<extract count"),
+        ("<datasources>", f"<datasources>{_PARAMETERS}"),
+    )
+    filepath = str(path)
+    _ok(
+        run_tool(
+            tableau_hide_field, HideFieldInput, filepath=filepath, field_name="Product"
+        ),
+        "Hid field",
+    )
+    _ok(
+        run_tool(
+            tableau_set_field_description,
+            SetFieldDescriptionInput,
+            filepath=filepath,
+            field_name="Region",
+            description="Sales region of the order",
+        ),
+        "Set description",
+    )
+    _ok(
+        run_tool(
+            tableau_add_alias,
+            AddAliasInput,
+            filepath=filepath,
+            field_name="Region",
+            aliases={"West": "Western", "East": "Eastern"},
+        ),
+        "Updated aliases",
+    )
+    organize_folder(run_tool, path, ["Region", "Order Date"])
+    _ok(
+        run_tool(
+            tableau_add_group,
+            AddGroupInput,
+            filepath=filepath,
+            group_name="Region Group",
+            field_name="Region",
+            groups={"Other": [], "East+": ["North", "East"]},
+        ),
+        "Added group",
+    )
+    return path
+
+
+def organize_folder(run_tool: RunTool, path: Path, fields: list[str]) -> None:
+    """Set the fields of folder Geography with tableau_organize_folders."""
+    _ok(
+        run_tool(
+            tableau_organize_folders,
+            OrganizeFoldersInput,
+            filepath=str(path),
+            folder_name="Geography",
+            field_names=fields,
+        ),
+        "Set folder",
+    )

@@ -1,6 +1,10 @@
 """Tests for the readers of a datasource's fields, parameters, sets and custom SQL."""
 
+from collections.abc import Callable
+from pathlib import Path
+
 from check_samples import sample_xml
+from describe_samples import build_field_parts_sample
 from lxml import etree
 from set_samples import MIXED, set_group, top_set, union_filter
 
@@ -17,6 +21,15 @@ from tableau_local_mcp.describe.datasources import (
     _read_parameters,
     _read_sets,
 )
+from tableau_local_mcp.describe.field_parts import (
+    FieldParts,
+    _field_parts,
+    _folders,
+    _group_members,
+    _hierarchies_in_folders,
+    _parameter_aliases,
+)
+from tableau_local_mcp.workbook_io import _parse_workbook
 
 _CALCS = """<workbook version='18.1'>
   <datasources>
@@ -372,3 +385,118 @@ def test_a_caption_holding_a_password_is_hidden_in_the_label() -> None:
 
     assert queries == [CustomSql(name="Q", label="pg.1", sql="SELECT 1")]
     assert initial == [InitialSql(label="pg.1", text="SET ROLE a")]
+
+
+def _prepared(
+    tmp_path: Path, run_tool: Callable[..., str]
+) -> tuple[etree._Element, etree._Element]:
+    root = _parse_workbook(str(build_field_parts_sample(tmp_path, run_tool))).getroot()
+    ds = root.find("./datasources/datasource[@caption='demo']")
+    params = root.find("./datasources/datasource[@name='Parameters']")
+    assert ds is not None and params is not None
+    return ds, params
+
+
+def test_field_parts_of_the_prepared_workbook(
+    tmp_path: Path, run_tool: Callable[..., str]
+) -> None:
+    ds, _ = _prepared(tmp_path, run_tool)
+
+    parts = _field_parts(ds, _read_fields(ds))
+
+    assert parts["Amount"] == FieldParts(
+        hidden=True, description="Amount in EUR", aliases=[], folder=""
+    )
+    assert parts["Product"] == FieldParts(
+        hidden=True, description="", aliases=[], folder=""
+    )
+    assert parts["Region"] == FieldParts(
+        hidden=False,
+        description="Sales region of the order",
+        aliases=[("East", "Eastern"), ("West", "Western")],
+        folder="Geography",
+    )
+    assert parts["Order Date"].folder == "Geography"
+    assert parts["Region Group"] == FieldParts(
+        hidden=False, description="", aliases=[], folder=""
+    )
+
+
+def test_groups_hierarchies_and_parameter_aliases_of_the_prepared_workbook(
+    tmp_path: Path, run_tool: Callable[..., str]
+) -> None:
+    ds, params = _prepared(tmp_path, run_tool)
+    group = ds.find("column[@name='[Region Group]']")
+    level = params.find("column")
+    assert group is not None and level is not None
+
+    assert _group_members(group) == [("East+", ["East", "North"]), ("Other", [])]
+    assert _hierarchies_in_folders(ds) == [
+        ("Places", ["[Region]", "[Product]"], "Geography")
+    ]
+    assert _parameter_aliases(level) == [("High", "Hoch"), ("Low", "Niedrig")]
+
+
+_PARTS = """<datasource caption='Sales' name='federated.sales'>
+  <column caption='Day' datatype='date' hidden='true' name='[Day]' role='dimension' type='ordinal'>
+    <aliases><alias key='#2025-02-01#' value='Feb' /><alias key='#2025-01-01#' value='Jan' /></aliases>
+  </column>
+  <column caption='Region' datatype='string' hidden='false' name='[Region]' role='dimension' type='nominal'>
+    <desc><formatted-text><run>Line one&#198;&#10;</run><run>line two</run></formatted-text></desc>
+  </column>
+  <column caption='Amount' datatype='real' name='[Amount]' role='measure' type='quantitative' />
+  <folders-common>
+    <folder name='Money'><folder-item name='[Amount]' type='field' /></folder>
+    <folder name='Odd'><folder-item name='[Day]' type='unknown' /></folder>
+  </folders-common>
+  <datasource-dependencies datasource='federated.sales'>
+    <column caption='Copy' datatype='real' hidden='true' name='[Amount]' role='measure' type='quantitative'>
+      <desc><formatted-text><run>Not this one</run></formatted-text></desc>
+    </column>
+  </datasource-dependencies>
+</datasource>"""
+
+
+def test_field_parts_of_xsd_variants_and_not_of_the_dependency_copy() -> None:
+    ds = etree.fromstring(_PARTS)
+
+    parts = _field_parts(ds, _read_fields(ds))
+
+    assert parts == {
+        "Day": FieldParts(
+            hidden=True,
+            description="",
+            aliases=[("2025-01-01", "Jan"), ("2025-02-01", "Feb")],
+            folder="",
+        ),
+        "Region": FieldParts(
+            hidden=False, description="Line one line two", aliases=[], folder=""
+        ),
+        "Amount": FieldParts(hidden=False, description="", aliases=[], folder="Money"),
+    }
+    assert _folders(ds) == {"Amount": "Money"}
+    assert [f.caption for f in _read_fields(ds)] == ["Day", "Region", "Amount"]
+
+
+def test_a_hierarchy_in_no_folder_and_a_column_that_is_no_group() -> None:
+    ds = etree.fromstring(
+        "<datasource name='x'><column name='[A]' role='dimension'>"
+        "<calculation class='tableau' formula='1' /></column>"
+        "<drill-paths><drill-path name='Loose'><field>[A]</field></drill-path>"
+        "</drill-paths></datasource>"
+    )
+    col = ds.find("column")
+    assert col is not None
+
+    assert _hierarchies_in_folders(ds) == []
+    assert _group_members(col) == []
+
+
+def test_a_parameter_alias_in_aliases_wins_over_the_member_attribute() -> None:
+    col = etree.fromstring(
+        "<column name='[Parameter 1]'><aliases><alias key='1' value='One' /></aliases>"
+        "<members><member alias='Uno' value='1' /><member alias='Two' value='2' />"
+        "<member value='3' /></members></column>"
+    )
+
+    assert _parameter_aliases(col) == [("1", "One"), ("2", "Two")]
