@@ -23,8 +23,10 @@ from tableau_local_mcp.xml_helpers import (
 from tableau_local_mcp.xml_order import (
     _SORT_TAGS,
     _VIEW_PRECEDING,
+    _add_manifest_entry,
     _insert_after_last,
     _insert_in_order,
+    _manifest_has,
 )
 
 # Aggregation of a sort-by field → derivation prefix of its column reference
@@ -86,7 +88,9 @@ class AddSortInput(BaseModel):
 async def tableau_add_sort(params: AddSortInput) -> str:
     """Add a sort to a worksheet.
 
-    The new sort replaces every sort of the view on the same column.
+    The new sort replaces every sort of the view on the same column. The workbook's
+    manifest gets ``<SortTagCleanup />``, which Tableau needs to open the new sort
+    elements.
 
     Returns:
         One line: added or replaced, the field and the worksheet, plus the datasource
@@ -185,6 +189,9 @@ async def tableau_add_sort(params: AddSortInput) -> str:
             f"Unknown sort_type '{params.sort_type}'. "
             "Use 'natural', 'field', or 'manual'."
         )
+
+    if not _manifest_has(root, "SortTagCleanup"):
+        _add_manifest_entry(root, "SortTagCleanup")
 
     view = table.find("view")
     if view is None:

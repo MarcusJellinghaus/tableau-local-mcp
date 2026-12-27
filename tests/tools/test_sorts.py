@@ -1,15 +1,19 @@
 """Tests for the tools that add and remove worksheet sorts."""
 
+import asyncio
+import shutil
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from llm_test_setups import SAMPLE
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from schema_cases.schema_case import BASE_TWB
+from workbook_check import check_workbook
 
 from tableau_local_mcp import state
-from tableau_local_mcp.tools import sorts, worksheets_modify
+from tableau_local_mcp.tools import sorts, workbook, worksheets_modify
 from tableau_local_mcp.workbook_io import _check_path
 from tableau_local_mcp.xml_order import _SORT_TAGS
 
@@ -246,6 +250,80 @@ def test_sort_column_is_the_shelf_ref(
         for ci in sheet.findall("table/view/datasource-dependencies/column-instance")
         if ci.get("name") == instance
     ] == [instance]
+
+
+# --- the workbook's manifest -------------------------------------------------
+
+_MANIFEST = "document-format-change-manifest"
+
+
+def _root(path: Path) -> etree._Element:
+    return state.context.workbooks[_check_path(str(path))].getroot()
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"sort_type": "natural"},
+        {"sort_type": "field", "sort_by_field": "Amount"},
+        {"sort_type": "manual", "manual_order": ["b", "a"]},
+    ],
+    ids=["natural", "field", "manual"],
+)
+def test_sort_on_18_1_sample_declares_the_new_format(
+    tmp_path: Path, run_tool: Callable[..., str], fields: dict[str, object]
+) -> None:
+    """Tableau opens the new sort elements in an 18.1 file only with SortTagCleanup."""
+    path = tmp_path / "demo.twbx"
+    shutil.copyfile(SAMPLE, path)
+    for _ in range(2):
+        _add(run_tool, path, field_name="Product", **fields)
+
+    manifest = _root(path).find(_MANIFEST)
+    assert manifest is not None
+    tags = [child.tag for child in manifest if isinstance(child.tag, str)]
+    assert tags.count("SortTagCleanup") == 1
+    assert tags == sorted(tags)
+
+    reply = asyncio.run(
+        workbook.tableau_save_workbook(
+            workbook.SaveWorkbookInput(filepath=str(path), create_backup=False)
+        )
+    )
+    assert reply.startswith("Workbook saved"), reply
+    assert check_workbook(path, SAMPLE) == []
+
+
+def test_manifest_by_version_is_left_unchanged(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    path = write_twb(
+        _twb("").replace(
+            "<workbook version='18.1'>",
+            "<workbook version='18.1'>\n  <document-format-change-manifest>"
+            "<ManifestByVersion /></document-format-change-manifest>",
+        )
+    )
+    manifest = etree.fromstring(path.read_bytes()).find(_MANIFEST)
+    assert manifest is not None
+    before = etree.tostring(manifest, with_tail=False)
+
+    _add(run_tool, path)
+
+    after = _root(path).find(_MANIFEST)
+    assert after is not None
+    assert etree.tostring(after, with_tail=False) == before
+
+
+def test_workbook_without_manifest_gets_one(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    path = write_twb(_twb(""))
+    _add(run_tool, path)
+
+    first = _root(path)[0]
+    assert first.tag == _MANIFEST
+    assert [child.tag for child in first] == ["SortTagCleanup"]
 
 
 # --- tableau_remove_sort ----------------------------------------------------
