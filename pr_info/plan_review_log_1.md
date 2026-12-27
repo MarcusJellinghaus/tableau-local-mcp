@@ -78,3 +78,23 @@ tasks
 
 applied
 applied
+
+## Round 4 — 2026-12-27
+
+**Findings**:
+
+pr_info/steps/step_5.md:128 — high — This UTF-8 test puts the emoji in a sheet name, but the step 5 output has no sheet sections yet (they come in step 6). The emoji never reaches stdout, so the test passes without checking UTF-8. Put the non-ASCII character in something step 5 prints: the file name in the `#` title, a datasource caption or a parameter value.
+pr_info/steps/step_5.md:135 — high — This test asks that every changed line names the new calculated field, which the planned output can't satisfy. Under `### Calculated fields` (lines 57–62), one new field adds the type line `- real`, two lines of three backticks and the formula line. None of these can name the field itself. Change the assertion to a few added lines, nothing removed, and the field's own lines (`### Fields` item and `####` heading) present.
+
+**Decisions**:
+
+tasks
+
+- pr_info/steps/step_5.md (~line 128): move the non-ASCII character (emoji) in the UTF-8 test to something step 5 already prints, such as the file name in the `#` title, a datasource caption or a parameter value. The test must check that this text reaches stdout as UTF-8. Don't put it in a sheet name: sheet sections only arrive in step 6.
+- pr_info/steps/step_5.md (~line 135): change the new-calculated-field diff assertion. It should check that only a few lines were added and none removed, and that the field's own lines are present: its `### Fields` item and its `####` heading. Drop the rule that every changed line names the field, because the type line, the code fences and the formula line under `### Calculated fields` can't name it.
+
+**Changes**:
+
+applied
+applied
+applied
