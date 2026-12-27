@@ -1648,12 +1648,24 @@
             "extract_name": {
               "type": "string"
             },
+            "field": {
+              "type": "string"
+            },
             "filepath": {
               "minLength": 1,
               "type": "string"
             },
+            "page": {
+              "default": 1,
+              "minimum": 1,
+              "type": "integer"
+            },
             "schema_name": {
               "default": "Extract",
+              "type": "string"
+            },
+            "search": {
+              "minLength": 1,
               "type": "string"
             },
             "table_name": {

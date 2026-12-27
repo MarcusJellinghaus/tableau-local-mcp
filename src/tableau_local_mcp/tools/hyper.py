@@ -8,10 +8,11 @@ from typing import Annotated
 
 from mcp.types import ToolAnnotations
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from tableauhyperapi import Connection, HyperException, HyperProcess, TableName
 
 from tableau_local_mcp.app import mcp
+from tableau_local_mcp.extract_values import _extract_column, _values_reply
 from tableau_local_mcp.hyper_engine import (
     _HYPER_TYPES,
     _datasource_labels,
@@ -24,7 +25,7 @@ from tableau_local_mcp.hyper_engine import (
     _unpack,
 )
 from tableau_local_mcp.state import context
-from tableau_local_mcp.workbook_io import _check_path
+from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 
 # Possessive and atomic groups: Hyper's block comments don't nest and its line comments end
 # only at \r or \n, so a backtracking match could skip a statement hidden inside a "comment".
@@ -187,6 +188,93 @@ class HyperTableInput(BaseModel):
         description="Schema name (default: 'Extract', which is Tableau's default schema for extracts).",
     )
     extract_name: ExtractName = None
+    field: str | None = Field(
+        default=None,
+        description=(
+            "Show this field's values instead of the columns: caption, internal name or "
+            "extract column; for a .hyper the column."
+        ),
+    )
+    page: int = Field(default=1, ge=1, description="Page of 20 values; needs field.")
+    search: str | None = Field(
+        default=None,
+        min_length=1,
+        description="Only values containing this text, ignoring case; text fields; needs field.",
+    )
+
+    @model_validator(mode="after")
+    def _options_need_field(self) -> "HyperTableInput":
+        """Refuse page above 1 or search without field.
+
+        Returns:
+            The input, unchanged.
+
+        Raises:
+            ValueError: page or search is given without field.
+        """
+        if self.field is None and (self.page > 1 or self.search is not None):
+            raise ValueError(
+                "page and search need field: name the field whose values to show."
+            )
+        return self
+
+
+def _pick_table(conn: Connection, schema: str, table_name: str | None) -> TableName:
+    """Choose the table to describe: `table_name`, or the only table of `schema`.
+
+    Returns:
+        The table.
+
+    Raises:
+        ToolFailure: The schema has no tables, holds several and no `table_name` is
+            given, or has no table of that name.
+    """
+    all_tables = conn.catalog.get_table_names(schema)
+    if not all_tables:
+        raise ToolFailure(f"No tables found in schema '{schema}'.")
+    names = ", ".join(str(t) for t in all_tables)
+    if table_name is None:
+        if len(all_tables) == 1:
+            return all_tables[0]
+        raise ToolFailure(
+            f"Multiple tables found in schema '{schema}'. "
+            f"Please specify table_name. Available: {names}"
+        )
+    target = TableName(schema, table_name)
+    if not conn.catalog.has_table(target):
+        raise ToolFailure(
+            f"Table '{table_name}' not found in schema '{schema}'. Available: {names}"
+        )
+    return target
+
+
+def _field_values(conn: Connection, params: HyperTableInput, entry: str | None) -> str:
+    """The reply for `params.field`: its values, from the workbook's extract or the .hyper.
+
+    In a .twbx the workbook names the field's table and column; in a .hyper the field
+    is a column of the chosen table.
+
+    Returns:
+        The `_values_reply` text.
+
+    Raises:
+        ToolFailure: The field can't be found or its values can't be shown.
+    """
+    field = params.field or ""
+    if entry is not None:
+        root = _parse_workbook(params.filepath).getroot()
+        col = _extract_column(root, entry, field, params.table_name)
+        label, table, column = col.label, col.table, col.column
+    else:
+        table = _pick_table(conn, params.schema_name or "Extract", params.table_name)
+        columns = conn.catalog.get_table_definition(table).columns
+        if all(c.name.unescaped != field for c in columns):
+            available = ", ".join(c.name.unescaped for c in columns)
+            raise ToolFailure(
+                f"No column '{field}' in table {table}. Available: {available}"
+            )
+        label, column = field, field
+    return _values_reply(conn, label, table, column, params.page, params.search)
 
 
 @mcp.tool(
@@ -207,19 +295,24 @@ async def tableau_describe_hyper_table(params: HyperTableInput) -> str:
     separated by ` | `, NULL for a missing value; a cell longer than 40 characters
     is cut and ends with `…`, and a closing line says so.
 
+    With field: for a text or yes/no field its values, 20 at a time, most rows
+    first; for a date or number field the smallest and largest; with the number
+    of different values. Values are the stored ones, not aliases, from the whole
+    extract: datasource and sheet filters are not applied. For dashboard design,
+    not for data analysis: no sums or other conditions.
+
     A .twbx with several extracts needs extract_name; without it, the reply is
     an error that lists the names.
 
     Args:
         params (HyperTableInput): Contains filepath, optional table_name,
-            schema_name and extract_name.
+            schema_name, extract_name, field, page and search.
 
     Returns:
-        str: The table line, one line per column, then the sample rows.
-
-    Raises:
-        ToolFailure: If the schema has no tables, the table is missing or not chosen
-            among several, or Hyper can't read the file; the message says why.
+        str: The table line, one line per column, then the sample rows; with
+            field, the field's values. A missing or unchosen table, a field that
+            can't be found or shown, and a file Hyper can't read raise ToolFailure
+            from `_pick_table`, `_field_values` and `_hyper_failure`.
     """
     hyper_path, entry = _resolve_hyper_path(params.filepath, params.extract_name)
     try:
@@ -227,31 +320,10 @@ async def tableau_describe_hyper_table(params: HyperTableInput) -> str:
             _get_hyper_process() as hyper,
             Connection(endpoint=hyper.endpoint, database=hyper_path) as conn,
         ):
+            if params.field is not None:
+                return _field_values(conn, params, entry)
             schema = params.schema_name or "Extract"
-
-            # Find the table
-            all_tables = conn.catalog.get_table_names(schema)
-            if not all_tables:
-                raise ToolFailure(f"No tables found in schema '{schema}'.")
-
-            if params.table_name is None:
-                if len(all_tables) == 1:
-                    target_table = all_tables[0]
-                else:
-                    names = [str(t) for t in all_tables]
-                    raise ToolFailure(
-                        f"Multiple tables found in schema '{schema}'. "
-                        f"Please specify table_name. Available: {', '.join(names)}"
-                    )
-            else:
-                target_table = TableName(schema, params.table_name)
-                # Verify it exists
-                if not conn.catalog.has_table(target_table):
-                    names = [str(t) for t in all_tables]
-                    raise ToolFailure(
-                        f"Table '{params.table_name}' not found in schema '{schema}'. "
-                        f"Available: {', '.join(names)}"
-                    )
+            target_table = _pick_table(conn, schema, params.table_name)
 
             table_def = conn.catalog.get_table_definition(target_table)
             row_count = conn.execute_scalar_query(

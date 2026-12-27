@@ -151,7 +151,12 @@ enable = ["R0401"]
 
 [tool.vulture]
 # Ignore by rule, so new tools and validators need no whitelist entry.
-ignore_decorators = ["@mcp.tool", "@field_validator", "@pytest.fixture"]
+ignore_decorators = [
+    "@mcp.tool",
+    "@field_validator",
+    "@model_validator",
+    "@pytest.fixture",
+]
 ignore_names = ["model_config", "cls"]
 
 # Run as `deptry src`: deptry's default excludes skip tests/ anyway.

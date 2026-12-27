@@ -341,11 +341,14 @@
       }
     },
     "tableau_describe_hyper_table": {
-      "description": "Show the columns of a table in a Hyper extract, one line per column.\n\nThe first line reads `\"Extract\".\"Extract\": 1,000 rows, 5 columns`; each column\nline reads `Amount: DOUBLE, nullable`. The first 3 rows follow, cells\nseparated by ` | `, NULL for a missing value; a cell longer than 40 characters\nis cut and ends with `\u2026`, and a closing line says so.\n\nA .twbx with several extracts needs extract_name; without it, the reply is\nan error that lists the names.",
+      "description": "Show the columns of a table in a Hyper extract, one line per column.\n\nThe first line reads `\"Extract\".\"Extract\": 1,000 rows, 5 columns`; each column\nline reads `Amount: DOUBLE, nullable`. The first 3 rows follow, cells\nseparated by ` | `, NULL for a missing value; a cell longer than 40 characters\nis cut and ends with `\u2026`, and a closing line says so.\n\nWith field: for a text or yes/no field its values, 20 at a time, most rows\nfirst; for a date or number field the smallest and largest; with the number\nof different values. Values are the stored ones, not aliases, from the whole\nextract: datasource and sheet filters are not applied. For dashboard design,\nnot for data analysis: no sums or other conditions.\n\nA .twbx with several extracts needs extract_name; without it, the reply is\nan error that lists the names.",
       "parameters": {
         "HyperTableInput.extract_name": "Exact name of the .hyper inside a .twbx, as tableau_list_hyper_tables shows it. If omitted, the only extract is used; with several, the reply is an error listing their names.",
+        "HyperTableInput.field": "Show this field's values instead of the columns: caption, internal name or extract column; for a .hyper the column.",
         "HyperTableInput.filepath": "Path to a .hyper or .twbx file, relative to the project folder",
+        "HyperTableInput.page": "Page of 20 values; needs field.",
         "HyperTableInput.schema_name": "Schema name (default: 'Extract', which is Tableau's default schema for extracts).",
+        "HyperTableInput.search": "Only values containing this text, ignoring case; text fields; needs field.",
         "HyperTableInput.table_name": "Table name to describe. If omitted and only one table exists, it is used automatically."
       }
     },

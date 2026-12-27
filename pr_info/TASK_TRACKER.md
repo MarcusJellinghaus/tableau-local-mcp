@@ -39,9 +39,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 3: The options of `tableau_describe_hyper_table` ([step_3.md](./steps/step_3.md))
 
-- [ ] Implementation (tests + production code): `field`, `page`, `search` and validator on `HyperTableInput`; `_pick_table`; the `field` branch; description; snapshots regenerated; tool list measured
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (tests + production code): `field`, `page`, `search` and validator on `HyperTableInput`; `_pick_table`; the `field` branch; description; snapshots regenerated; tool list measured
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 4: README and the LLM test plan ([step_4.md](./steps/step_4.md))
 
