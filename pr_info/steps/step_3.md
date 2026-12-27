@@ -35,6 +35,7 @@ with all project checks passing and one commit.
   ```python
   def _set_measures(
       root: etree._Element, ws: etree._Element, view: etree._Element, fields: list[str],
+      datasource_name: str | None,
   ) -> list[str]:
       """Replace the measures of the sheet's Measure Names filter and their order; return the reply notes.
 
@@ -55,7 +56,10 @@ The datasource of the measures is the one named in the Measure Names filter's co
 (`[ds].[:Measure Names]`), not `_find_ws_datasource(root, ws, params.datasource_name)`:
 `_set_measures` finds the filter first, then looks up the top-level `<datasource>` whose
 `name` is the column's first bracketed part, so the members always come from the filter's
-datasource.
+datasource. A given `datasource_name` that names another datasource (compared by name and
+caption, as `_find_ws_datasource` does) is refused, not ignored:
+`"measure_filter uses datasource '<filter ds>' of the Measure Names filter, not '<given ds>'."`
+`_set_measures` therefore also takes `datasource_name: str | None`.
 
 Imports: `_measure_groupfilter`, `_measure_sort` (`filter_xml`); `_refuse_old_sorts`
 (`worksheet_xml`); `_same_field`, `_add_dependencies` (`field_lookup`); `_SORT_TAGS`,
@@ -68,6 +72,7 @@ Imports: `_measure_groupfilter`, `_measure_sort` (`filter_xml`); `_refuse_old_so
 filt = first view filter whose column ends with "[:Measure Names]"
 if filt is None: refuse "'<sheet>' has no Measure Names filter. Build the table with tableau_create_worksheet and measure_filter."
 ds = the top-level <datasource> whose name is the first bracketed part of filt's column
+if datasource_name and datasource_name matches neither ds's name nor its caption: refuse "measure_filter uses datasource '<ds caption>' of the Measure Names filter, not '<datasource_name>'."
 infos = resolve each field in ds (_resolve_sheet_field); unknown → "Field '<f>' not found in datasource."; ci_type != quantitative → dimension refusal (as in step 2); drop duplicate refs
 old = member refs of filt (groupfilter function='member', quotes stripped) ; plain = filt's first groupfilter has function 'union' or 'member'
 if not SortTagCleanup: _refuse_old_sorts(root, ws, filt column); _add_manifest_entry(root, "SortTagCleanup")
@@ -104,9 +109,10 @@ with `measure_filter`):
   Names filter (message names `tableau_create_worksheet` and `measure_filter`).
 - duplicates written once.
 - the same measures in the same order → reply "The measures are unchanged."
-- a sheet with several datasources (e.g. a field of a second datasource on a shelf): the
-  new members come from the datasource of the Measure Names filter's column, even when
-  `datasource_name` names the other one.
+- a sheet with several datasources (e.g. a field of a second datasource on a shelf): without
+  `datasource_name` (or with the filter's own one), the new members come from the datasource
+  of the Measure Names filter's column; with `datasource_name` naming the other datasource,
+  the call is refused, the message names both datasources, and the workbook is unchanged.
 - an unknown input (e.g. `measure_filters`) is refused (`extra="forbid"`).
 - "No changes specified" message lists `measure_filter`.
 

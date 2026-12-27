@@ -35,8 +35,11 @@ the save description, so any order of merging stays under the limit. Do not rais
   create and modify:
   - `_measure_groupfilter(level, refs)`: the `<groupfilter function='union' user:op='manual'>`
     with one member per ref, quoted, in the given order.
-  - `_measure_sort(column, refs)`: `<manual-sort column=… direction='ASC'><dictionary>` with
-    one `<bucket>` per quoted ref, in the same order.
+  - `_manual_sort(column, values, direction="ASC")`: the one `<manual-sort><dictionary>`
+    builder, one `<bucket>` per quoted value, in order. Extracted from the manual branch of
+    `tableau_add_sort` (or #194's helper, if #194 merged first), used by `tableau_add_sort`
+    and `_measure_sort`.
+  - `_measure_sort(column, refs)`: `_manual_sort(column, refs)` for the Measure Names order.
 - **`_refuse_old_sorts` moves** from `tools/sorts.py` to `worksheet_xml.py` (with
   `move_symbol`), so every tool that writes a sort follows one rule: a workbook without
   `SortTagCleanup` that still holds old-format `<sort>` elements is refused, because Tableau
@@ -79,9 +82,10 @@ the save description, so any order of merging stays under the limit. Do not rais
 Modified (source):
 
 - `src/tableau_local_mcp/tools/filters_worksheet.py`: `apply_to` (step 1)
-- `src/tableau_local_mcp/filter_xml.py`: `_measure_groupfilter`, `_measure_sort` (step 2)
+- `src/tableau_local_mcp/filter_xml.py`: `_measure_groupfilter`, `_manual_sort`, `_measure_sort` (step 2)
 - `src/tableau_local_mcp/worksheet_xml.py`: receives `_refuse_old_sorts` (step 2)
-- `src/tableau_local_mcp/tools/sorts.py`: imports `_refuse_old_sorts` (step 2)
+- `src/tableau_local_mcp/tools/sorts.py`: imports `_refuse_old_sorts`; manual sort through
+  `_manual_sort` (step 2)
 - `src/tableau_local_mcp/tools/worksheets_create.py`: order, duplicates, dimensions (step 2)
 - `src/tableau_local_mcp/tools/worksheets_modify.py`: `measure_filter`, `extra="forbid"` (step 3)
 - `src/tableau_local_mcp/action_xml.py`: `_side_datasource` message (step 4)

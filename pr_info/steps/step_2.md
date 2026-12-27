@@ -9,15 +9,16 @@ checks passing and one commit.
 
 ## WHERE
 
-- `src/tableau_local_mcp/filter_xml.py`: two new helpers (the module keeps importing nothing
+- `src/tableau_local_mcp/filter_xml.py`: the new helpers (the module keeps importing nothing
   from the package)
 - `src/tableau_local_mcp/worksheet_xml.py`: receives `_refuse_old_sorts`
-- `src/tableau_local_mcp/tools/sorts.py`: imports it from there
+- `src/tableau_local_mcp/tools/sorts.py`: imports `_refuse_old_sorts` from there; the manual
+  branch of `tableau_add_sort` builds its `<manual-sort>` with the shared `_manual_sort`
 - `src/tableau_local_mcp/tools/worksheets_create.py`
 - New test file `tests/tools/test_measure_order.py`
 - `tests/schema_cases/cases_worksheets.py`, `tests/reply_snapshot.json` (if a reply changes),
   `tests/tool_snapshot.json`, `tests/description_snapshot.json`
-- `docs/architecture/architecture.md`: `filter_xml.py` entry (the two helpers),
+- `docs/architecture/architecture.md`: `filter_xml.py` entry (the new helpers),
   `worksheet_xml.py` entry (`_refuse_old_sorts`)
 - `README.md`: the line on `measure_filter` of `tableau_create_worksheet`
 
@@ -28,9 +29,24 @@ checks passing and one commit.
 def _measure_groupfilter(level: str, refs: list[str]) -> etree._Element:
     """Build the detached <groupfilter function='union' user:op='manual'> of a Measure Names filter."""
 
+def _manual_sort(column: str, values: list[str], direction: str = "ASC") -> etree._Element:
+    """Build a detached <manual-sort> on column with one quoted <bucket> per value, in order."""
+
 def _measure_sort(column: str, refs: list[str]) -> etree._Element:
     """Build the detached <manual-sort> that shows the measures in the order of refs."""
 ```
+
+- **One `<manual-sort>` builder.** First check whether #194 has merged (its commit on
+  `origin/main`, read with the `git` tool, or the issue state with `github_issue_view`).
+  - Merged: reuse #194's manual-sort helper. If it lives in a tool module, move it with
+    `move_symbol` into `filter_xml.py` as `_manual_sort` (it must import nothing from the
+    package), since tool modules can't import each other.
+  - Not merged: extract `_manual_sort` from the manual branch of `tableau_add_sort` in
+    `tools/sorts.py` (the inline `manual-sort` / `dictionary` / `bucket` code with
+    `f'"{val}"'`) into `filter_xml.py`, and call it there:
+    `sort_elem = _manual_sort(qualified, params.manual_order, direction)`.
+  - Either way `_measure_sort` only calls `_manual_sort(column, refs)`; no second copy of the
+    bucket code.
 
 - Move `_refuse_old_sorts(root, ws, qualified)` from `tools/sorts.py` to `worksheet_xml.py`
   with the refactoring tool (`move_symbol`), unchanged. `worksheet_xml` already imports
@@ -68,8 +84,9 @@ for name in params.measure_filter:
 `_measure_groupfilter`: `union` groupfilter with `user:op='manual'`, then per ref a child
 `groupfilter function='member' level=<level> member='"<ref>"'` (lxml escapes the quotes).
 
-`_measure_sort`: `<manual-sort column=<column> direction='ASC'>`, child `<dictionary>`, per
-ref a `<bucket>` with text `"<ref>"`.
+`_manual_sort`: `<manual-sort column=<column> direction=<direction>>`, child `<dictionary>`,
+per value a `<bucket>` with text `"<value>"`. `_measure_sort(column, refs)` returns
+`_manual_sort(column, refs)`.
 
 ## DATA
 
@@ -95,6 +112,9 @@ and `<SortTagCleanup />` in the manifest (not added with `<ManifestByVersion />`
   of `_refuse_old_sorts`, nothing changes.
 - `tableau_add_sort` still refuses old sorts (existing tests in `tests/tools/test_sorts.py`
   pass after the move).
+- `tableau_add_sort` with a manual order writes the same `<manual-sort>` as before through
+  `_manual_sort` (column, direction, quoted buckets in the given order; existing manual-sort
+  tests in `tests/tools/test_sorts.py` pass unchanged).
 
 Schema case in `cases_worksheets.py`: create with `measure_filter` on an old manifest
 (`_old_manifest`-style prepare), xpath on the `<manual-sort>`; it must pass the schema and the
