@@ -71,12 +71,10 @@ def test_lists_computed_and_natural_sorts(
         worksheet_name="Sheet 1",
     )
 
-    assert "**Sorts:**" in reply, reply
-    sorts_block = reply.split("**Sorts:**", 1)[1]
     assert (
-        f"- `[{_DS}].[none:Region:nk]` DESC (by: [{_DS}].[sum:Sales:qk])" in sorts_block
-    )
-    assert f"- `[{_DS}].[none:Category:nk]` ASC" in sorts_block
+        "sorts: none:Region:nk descending by sum:Sales:qk, none:Category:nk ascending"
+        in reply.splitlines()
+    ), reply
 
 
 def test_image_and_web_zones_show_their_urls(
@@ -99,22 +97,26 @@ def test_image_and_web_zones_show_their_urls(
         dashboard_name="D",
     )
 
-    zone_block = reply.split("## Dashboards", 1)[1]
-    assert f" image {IMAGE_URL} " in zone_block, reply
-    assert f" web {WEB_URL} " in zone_block, reply
+    assert f" image {IMAGE_URL} " in reply, reply
+    assert f" web {WEB_URL} " in reply, reply
 
 
 @pytest.mark.parametrize(
     ("sheet", "colors", "palette_name", "reported"),
     [
-        ("Sheet 1", None, "tableau10_0", "[none:Region:nk]` -> tableau10_0"),
+        ("Sheet 1", None, "tableau10_0", "color: none:Region:nk, palette tableau10_0"),
         (
             "Sheet 1",
             ["#FF0000", "#0000FF"],
             None,
-            "[none:Region:nk]` -> Sheet 1 Region",
+            "color: none:Region:nk, palette Sheet 1 Region",
         ),
-        ("Sheet 2", ["#FF0000", "#0000FF"], None, "[sum:Amount:qk]` -> Custom"),
+        (
+            "Sheet 2",
+            ["#FF0000", "#0000FF"],
+            None,
+            "color: sum:Amount:qk, palette Custom",
+        ),
     ],
     ids=["palette_name", "custom_dimension", "custom_measure"],
 )
@@ -152,8 +154,7 @@ def test_reports_palette_of_set_color_palette(
         worksheet_name=sheet,
     )
 
-    assert "**color_palettes:**" in reply, reply
-    assert reported in reply.split("**color_palettes:**", 1)[1], reply
+    assert reported in reply.splitlines(), reply
 
 
 def test_combo_chart_is_a_dual_axis(
@@ -177,8 +178,9 @@ def test_combo_chart_is_a_dual_axis(
         worksheet_name="Combo",
     )
 
-    assert "**Dual Axis Detected**" in reply, reply
-    assert "Multiple panes" not in reply
+    marks = next(line for line in reply.splitlines() if line.startswith("marks: "))
+    assert marks.endswith(", dual axis"), reply
+    assert "multiple panes" not in reply
 
 
 def test_reports_both_grand_totals(
@@ -201,7 +203,7 @@ def test_reports_both_grand_totals(
         worksheet_name="Sheet 1",
     )
 
-    assert "**Totals:** Grand Total (Row), Grand Total (Column)" in reply, reply
+    assert "totals: Grand Total (Row), Grand Total (Column)" in reply.splitlines()
 
 
 def test_two_panes_without_fold_are_separate_axes(
@@ -220,8 +222,8 @@ def test_two_panes_without_fold_are_separate_axes(
         worksheet_name="Sheet 1",
     )
 
-    assert "**Multiple panes (separate axes)**" in reply, reply
-    assert "Dual Axis" not in reply
+    assert "marks: Bar/Line, multiple panes" in reply.splitlines(), reply
+    assert "dual axis" not in reply
 
 
 def _analyze(run_tool: Callable[..., str], path: Path, sheet: str) -> list[str]:
@@ -280,9 +282,9 @@ def test_sample_lists_the_measures_behind_multiple_values(
 ) -> None:
     lines = _analyze(run_tool, sample(), "Sheet 1")
 
-    shown = [line for line in lines if "[Multiple Values]" in line]
+    shown = [line for line in lines if "Measure Values" in line]
     assert shown, lines
-    assert all(line.endswith("` (row count, SUM(Amount))") for line in shown), lines
+    assert all("Measure Values (row count, SUM(Amount))" in line for line in shown)
 
 
 def test_measure_names_filter_limits_the_listed_measures(
@@ -297,7 +299,7 @@ def test_measure_names_filter_limits_the_listed_measures(
 
     lines = _analyze(run_tool, path, "MV")
 
-    assert f"- **text:** `{_MV}` (SUM(Sales))" in lines, lines
+    assert "label: Measure Values (SUM(Sales))" in lines, lines
 
 
 @pytest.mark.parametrize(
@@ -306,15 +308,15 @@ def test_measure_names_filter_limits_the_listed_measures(
         pytest.param(
             f"({_REGION} / {_MV})",
             _REGION,
-            f"**Rows:** `({_REGION} / {_MV})` (SUM(Sales), SUM(Profit))",
-            f"**Columns:** `{_REGION}`",
+            "rows: (none:Region:nk / Measure Values (SUM(Sales), SUM(Profit)))",
+            "columns: none:Region:nk",
             id="rows",
         ),
         pytest.param(
             _REGION,
             _MV,
-            f"**Columns:** `{_MV}` (SUM(Sales), SUM(Profit))",
-            f"**Rows:** `{_REGION}`",
+            "columns: Measure Values (SUM(Sales), SUM(Profit))",
+            "rows: none:Region:nk",
             id="cols",
         ),
     ],
@@ -356,7 +358,7 @@ def test_aggregated_calc_is_listed_by_its_caption(
 
     lines = _analyze(run_tool, write_twb(twb), "MV")
 
-    assert f"- **text:** `{_MV}` (SUM(Sales), SUM(Profit), Margin)" in lines, lines
+    assert "label: Measure Values (SUM(Sales), SUM(Profit), Margin)" in lines, lines
 
 
 def test_sheet_without_measure_values_lists_no_measures(
@@ -364,8 +366,8 @@ def test_sheet_without_measure_values_lists_no_measures(
 ) -> None:
     lines = _analyze(run_tool, write_twb(_TWB), "Sheet 1")
 
-    assert f"**Rows:** `{_REGION}`" in lines, lines
-    assert f"**Columns:** `[{_DS}].[sum:Sales:qk]`" in lines, lines
+    assert "rows: none:Region:nk" in lines, lines
+    assert "columns: sum:Sales:qk" in lines, lines
     assert not any("SUM(" in line for line in lines), lines
 
 

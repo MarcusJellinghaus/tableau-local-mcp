@@ -1,6 +1,5 @@
 """MCP tools for workbook actions."""
 
-import os
 from typing import Any
 
 from lxml import etree
@@ -24,6 +23,7 @@ from tableau_local_mcp.app import mcp
 from tableau_local_mcp.field_refs import _resolve_sheet_field
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.replies import _reply
+from tableau_local_mcp.reply_stop import _fit, _quoted
 from tableau_local_mcp.workbook_io import (
     _parse_workbook,
     _parse_workbook_for_edit,
@@ -389,6 +389,59 @@ async def tableau_remove_action(params: RemoveActionInput) -> str:
     )
 
 
+_TYPE_NAMES = {
+    "filter": "Filter",
+    "highlight": "Highlight",
+    "url": "URL",
+    "go-to-sheet": "Go to Sheet",
+    "parameter": "Change Parameter",
+    "set": "Change Set Values",
+}
+_ACTIVATION_NAMES = {
+    "on-select": "On Select",
+    "on-hover": "On Hover",
+    "menu": "On Menu",
+}
+_CLEARING_NAMES = {
+    "SA_CLEAR_ON_NEW": "Clear on new selection",
+    "SA_KEEP": "Keep selection",
+    "SA_CLEAR": "Clear all",
+}
+
+
+def _action_line(desc: dict[str, Any], clearing: str) -> str:
+    """Write what an action does, as the part of its line after the name.
+
+    Sheet and field names go through ``_quoted``, so a name holding a comma
+    stays apart from the list it is in.
+
+    Args:
+        desc: The action as ``_describe_action`` reads it.
+        clearing: The action's ``clearing`` attribute, "" when it has none.
+
+    Returns:
+        The parts joined with ``; ``, empty ones left out.
+    """
+    action_type = desc["type"]
+    kind = _TYPE_NAMES.get(action_type.lower(), action_type) or "unknown"
+    activation = desc["activation"]
+    head = [kind, _ACTIVATION_NAMES.get(activation, activation)]
+    sheets = ", ".join(_quoted(name) for name in desc["sources"])
+    if desc["targets"]:
+        targets = ", ".join(_quoted(name) for name in desc["targets"])
+        sheets = f"{sheets} → {targets}".strip()
+    parts = [", ".join(part for part in head if part), sheets]
+    parts += [f"{label} {value}" for label, value in desc["details"]]
+    if desc["mappings"]:
+        pairs = (f"{_quoted(src)} → {_quoted(dst)}" for src, dst in desc["mappings"])
+        parts.append(f"fields {', '.join(pairs)}")
+    if desc["url"]:
+        parts.append(f"url {desc['url']}")
+    if clearing:
+        parts.append(f"clearing {_CLEARING_NAMES.get(clearing, clearing)}")
+    return "; ".join(part for part in parts if part)
+
+
 class ListActionsInput(BaseModel):
     """Input for listing all workbook actions."""
 
@@ -405,78 +458,39 @@ class ListActionsInput(BaseModel):
         idempotentHint=True,
         openWorldHint=False,
     ),
+    description=(
+        "List the workbook's actions, one line each: name (as tableau_remove_action"
+        " takes it), type, activation, sources → targets, what it sets, field"
+        " mappings, URL and clearing."
+    ),
 )
 async def tableau_list_actions(params: ListActionsInput) -> str:
-    """List all actions in a Tableau workbook with full details.
+    """List the workbook's actions, one line each.
 
     Lists the filter, highlight, URL, go-to-sheet, change-parameter and
-    change-set-values actions of the workbook, not those of a datasource. For
-    each action displays: name, type, activation (hover/select/menu), source and
-    target worksheets/dashboards, and field mappings or URL templates. A
-    parameter action shows its parameter and source field, a set action its
-    set; any other param is shown as ``name: value``.
+    change-set-values actions of the workbook, not those of a datasource. Each
+    line reads ``<name>: <type>, <activation>; <sources> → <targets>`` followed
+    by what the action sets (``Parameter Rate``, ``Set Top``, any other param as
+    ``<name> <value>``), ``fields <source> → <target>``, ``url <url>`` and
+    ``clearing <text>``, each part left out when empty. The name is the one
+    ``tableau_remove_action`` takes; an action without one reads ``Action <i>``.
 
     Args:
         params: Contains filepath to the workbook.
 
     Returns:
-        str: Markdown-formatted list of all actions with details.
+        str: A count line, then one line per action, ending in ``N of M shown``
+        when the stopping point is reached.
     """
-    tree = _parse_workbook(params.filepath)
-    root = tree.getroot()
-    lines = [f"# Actions in `{os.path.basename(params.filepath)}`\n"]
+    root = _parse_workbook(params.filepath).getroot()
 
     all_actions = _workbook_actions(root)
     if not all_actions:
         return "No actions found in this workbook."
 
-    type_map = {
-        "filter": "Filter",
-        "highlight": "Highlight",
-        "url": "URL",
-        "go-to-sheet": "Go to Sheet",
-        "parameter": "Change Parameter",
-        "set": "Change Set Values",
-    }
-    act_map = {
-        "on-select": "On Select",
-        "on-hover": "On Hover",
-        "menu": "On Menu",
-    }
+    lines: list[str] = []
     for i, action in enumerate(all_actions, 1):
         desc = _describe_action(root, action)
-        action_type = desc["type"]
-        readable_type = type_map.get(action_type.lower(), action_type) or "unknown"
-
-        lines.append(f"## {i}. {desc['name'] or f'Action {i}'}")
-        lines.append(f"**Type:** {readable_type}")
-
-        activation = desc["activation"]
-        if activation:
-            lines.append(f"**Activation:** {act_map.get(activation, activation)}")
-        if desc["sources"]:
-            lines.append(f"**Source:** {', '.join(desc['sources'])}")
-        if desc["targets"]:
-            lines.append(f"**Target:** {', '.join(desc['targets'])}")
-        for label, value in desc["details"]:
-            lines.append(f"**{label}:** `{value}`")
-        if desc["mappings"]:
-            lines.append("**Field Mappings:**")
-            for src_field, dst_field in desc["mappings"]:
-                lines.append(f"  - `{src_field}` → `{dst_field}`")
-        if desc["url"]:
-            lines.append(f"**URL:** `{desc['url']}`")
-
-        clearing = action.get("clearing", "")
-        if clearing:
-            clear_map = {
-                "SA_CLEAR_ON_NEW": "Clear on new selection",
-                "SA_KEEP": "Keep selection",
-                "SA_CLEAR": "Clear all",
-            }
-            lines.append(f"**Clearing:** {clear_map.get(clearing, clearing)}")
-
-        lines.append("")
-
-    lines.append(f"**Total actions:** {len(all_actions)}")
-    return "\n".join(lines)
+        parts = _action_line(desc, action.get("clearing", ""))
+        lines.append(f"{desc['name'] or f'Action {i}'}: {parts}")
+    return _fit(lines, head=f"{len(all_actions)} actions")

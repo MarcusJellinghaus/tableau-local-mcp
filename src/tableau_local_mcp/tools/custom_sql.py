@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.datasource_info import _real_connections
 from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.reply_stop import _fit
 from tableau_local_mcp.workbook_io import _parse_workbook
 
 
@@ -93,6 +94,7 @@ async def tableau_list_custom_sql(params: CustomSqlInput) -> str:
 
     Returns:
         str: Per datasource its label line, its queries and its Initial SQL lines;
+        a long reply ends after a complete datasource with "N of M shown".
         "No Custom SQL or Initial SQL found." when there are none.
     """
     root = _parse_workbook(params.filepath).getroot()
@@ -101,4 +103,6 @@ async def tableau_list_custom_sql(params: CustomSqlInput) -> str:
         for ds in root.findall("./datasources/datasource")
         if (section := _datasource_section(ds, params.show_initial_sql))
     ]
-    return "\n\n".join(sections) or "No Custom SQL or Initial SQL found."
+    if not sections:
+        return "No Custom SQL or Initial SQL found."
+    return _fit(sections, sep="\n\n")

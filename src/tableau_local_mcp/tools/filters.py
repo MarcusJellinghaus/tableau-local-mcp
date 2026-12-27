@@ -1,6 +1,6 @@
 """MCP tool that lists the worksheet and datasource filters of a workbook."""
 
-import os
+from dataclasses import dataclass
 
 from lxml import etree
 from mcp.types import ToolAnnotations
@@ -8,8 +8,14 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
+from tableau_local_mcp.field_reading import _instance_columns
+from tableau_local_mcp.field_uses import _sheet_datasource
+from tableau_local_mcp.formula_text import _split_chain
 from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.reply_stop import _fit, _wrap
 from tableau_local_mcp.workbook_io import _parse_workbook
+from tableau_local_mcp.worksheet_view import _readable_ref, _short_ref
+from tableau_local_mcp.xml_helpers import _ds_label
 
 
 class ListFiltersInput(BaseModel):
@@ -23,78 +29,168 @@ class ListFiltersInput(BaseModel):
     )
 
 
-def _parse_filter_element(filt: etree._Element) -> dict[str, str]:
-    """Parse a <filter> element into a readable dict.
+@dataclass(frozen=True)
+class _FilterValues:
+    """What a ``<filter>`` keeps, every value included."""
+
+    kind: str
+    included: list[str]
+    excluded: list[str]
+    # Settings beside the value lists: range, relative date, nulls, …
+    other: list[str]
+
+
+def _members(groupfilter: etree._Element) -> list[str]:
+    """Return the members a groupfilter names, itself or through its union.
 
     Returns:
-        The filter's column, class and Markdown details.
+        The stored member values, in document order.
     """
-    info: dict[str, str] = {
-        "column": filt.get("column", "?"),
-        "class": filt.get("class", "?"),
-    }
+    if groupfilter.get("function") == "union":
+        return [
+            m for sub in groupfilter.findall("groupfilter") if (m := sub.get("member"))
+        ]
+    member = groupfilter.get("member")
+    return [member] if member else []
 
-    details_parts = []
+
+def _read_filter(filt: etree._Element) -> _FilterValues:
+    """Read a ``<filter>`` element into its values, nothing cut.
+
+    Returns:
+        The filter's class, included and excluded values and its other settings.
+    """
+    included: list[str] = []
+    excluded: list[str] = []
+    other: list[str] = []
 
     gf = filt.find("groupfilter")
     if gf is not None:
         func = gf.get("function", "")
-        if func == "member":
-            details_parts.append(f"Single value: `{gf.get('member', '?')}`")
-        elif func == "union":
-            members = []
-            for sub_gf in gf.findall("groupfilter"):
-                m = sub_gf.get("member")
-                if m:
-                    members.append(m)
-            if members:
-                shown = members[:10]
-                details_parts.append(
-                    f"Include ({len(members)} values): {', '.join(f'`{m}`' for m in shown)}"
-                )
-                if len(members) > 10:
-                    details_parts.append(f"  _...and {len(members) - 10} more_")
+        if func in ("member", "union"):
+            included = _members(gf)
         elif func == "level-members":
-            level = gf.get("level", "?")
-            details_parts.append(f"All members of level: `{level}`")
+            other.append(f"all members of {gf.get('level', '?')}")
         elif func == "except":
-            inner = gf.findall("groupfilter")
-            excluded = []
-            for ig in inner:
-                if ig.get("function") == "union":
-                    for sub in ig.findall("groupfilter"):
-                        m = sub.get("member")
-                        if m:
-                            excluded.append(m)
-                elif member := ig.get("member"):
-                    excluded.append(member)
-            if excluded:
-                details_parts.append(
-                    f"Exclude ({len(excluded)} values): {', '.join(f'`{m}`' for m in excluded[:10])}"
-                )
+            excluded = [
+                m for inner in gf.findall("groupfilter") for m in _members(inner)
+            ]
         elif func:
-            details_parts.append(f"Function: `{func}`")
+            other.append(f"function {func}")
 
-    min_elem = filt.find("min")
-    max_elem = filt.find("max")
-    if min_elem is not None or max_elem is not None:
-        min_val = min_elem.text if min_elem is not None and min_elem.text else "?"
-        max_val = max_elem.text if max_elem is not None and max_elem.text else "?"
-        details_parts.append(f"Range: {min_val} to {max_val}")
+    low = filt.findtext("min")
+    high = filt.findtext("max")
+    if low and high:
+        other.append(f"range {low} to {high}")
+    elif low:
+        other.append(f"min {low}")
+    elif high:
+        other.append(f"max {high}")
 
     if filt.get("class") == "relative-date":
-        details_parts.append(
-            f"Relative date: {filt.get('period-type-v2', '?')}, periods "
+        other.append(
+            f"relative date {filt.get('period-type-v2', '?')}, periods "
             f"{filt.get('first-period', '?')} to {filt.get('last-period', '?')}, "
-            f"include future: {filt.get('include-future', '?')}"
+            f"include future {filt.get('include-future', '?')}"
         )
 
     include_null = filt.get("include-null", "")
     if include_null:
-        details_parts.append(f"Include nulls: {include_null}")
+        other.append(f"include nulls {include_null}")
 
-    info["details"] = "\n  - ".join(details_parts) if details_parts else ""
-    return info
+    return _FilterValues(filt.get("class", "?"), included, excluded, other)
+
+
+def _count(number: int) -> str:
+    """Write a number of values.
+
+    Returns:
+        ``1 value`` or ``N values``.
+    """
+    return f"{number} value" if number == 1 else f"{number} values"
+
+
+def _filter_line(field: str, values: _FilterValues) -> str:
+    """Write a filter for the overview, its value lists as counts.
+
+    Returns:
+        E.g. ``Region (categorical, 12 values)``.
+    """
+    parts = [values.kind]
+    if values.included:
+        parts.append(_count(len(values.included)))
+    if values.excluded:
+        parts.append(f"excludes {_count(len(values.excluded))}")
+    parts += values.other
+    return f"{field} ({', '.join(parts)})"
+
+
+def _filter_details(field: str, values: _FilterValues) -> str:
+    """Write a filter with every included and excluded value.
+
+    Returns:
+        ``field (kind)``, then the include and exclude lists and the other settings,
+        one per line.
+    """
+    lines = [f"{field} ({values.kind})"]
+    if values.included:
+        lines += _wrap("include", values.included)
+    if values.excluded:
+        lines += _wrap("exclude", values.excluded)
+    lines += values.other
+    return "\n".join(lines)
+
+
+def _sheet_filters(ws: etree._Element) -> list[etree._Element]:
+    """Return the filters of a worksheet's view.
+
+    Returns:
+        The ``<filter>`` elements of its table; empty for a sheet without a table.
+    """
+    table = ws.find(".//table")
+    return [] if table is None else table.findall(".//filter")
+
+
+def _sheet_details(
+    root: etree._Element,
+    ws: etree._Element,
+    ds_items: list[tuple[str, str, etree._Element]],
+) -> str:
+    """Write the filters one worksheet sees, every value included.
+
+    Args:
+        root: The workbook.
+        ws: The worksheet.
+        ds_items: (datasource name, caption, filter) for every datasource filter.
+
+    Returns:
+        The filters of the datasources the sheet uses, then the sheet's own filters,
+        set apart by a blank line; a line saying so when the sheet has none.
+    """
+    used = {d.get("datasource") for d in ws.findall(".//datasource-dependencies")}
+    blocks = [
+        f"datasource {caption}: "
+        + _filter_details(
+            _short_ref(ds_name, filt.get("column", "?"), []), _read_filter(filt)
+        )
+        for ds_name, caption, filt in ds_items
+        if ds_name in used
+    ]
+    own = _sheet_datasource(root, ws)
+    own_ds = own.get("name", "") if own is not None else ""
+    sheet = ws.get("name", "unnamed")
+    filters = _sheet_filters(ws)
+    blocks += [
+        f"{sheet}: "
+        + _filter_details(
+            _short_ref(own_ds, filt.get("column", "?"), []), _read_filter(filt)
+        )
+        for filt in filters
+    ]
+    if not filters:
+        blocks.append(f"{sheet} has no filters.")
+    # No hint: worksheet_name is already given, nothing narrows the reply further.
+    return _fit(blocks, sep="\n\n")
 
 
 @mcp.tool(
@@ -108,83 +204,62 @@ def _parse_filter_element(filt: etree._Element) -> dict[str, str]:
     ),
 )
 async def tableau_list_filters(params: ListFiltersInput) -> str:
-    """List all filters across worksheets and datasources in a workbook.
+    """List the worksheet and datasource filters of a workbook.
 
-    Shows worksheet-level filters (quick filters, categorical, range, relative
-    date, etc.) and datasource-level filters. For each filter displays the
-    field, filter type, and current values/settings.
+    Without worksheet_name: one line per filter, its owner, field, class and the
+    number of included or excluded values. With worksheet_name: that sheet's
+    filters and those of the datasources it uses, with every value.
 
     Args:
         params: Contains filepath and optional worksheet_name to narrow scope.
 
     Returns:
-        str: Markdown-formatted list of all filters with their configurations.
+        str: One line per filter, or the named sheet's filters in full.
 
     Raises:
         ToolFailure: If the named worksheet is not found; the message says why.
     """
-    tree = _parse_workbook(params.filepath)
-    root = tree.getroot()
-    lines = [f"# Filters in `{os.path.basename(params.filepath)}`\n"]
+    root = _parse_workbook(params.filepath).getroot()
 
-    # --- Datasource-level filters ---
-    ds_filters = []
-    for ds in root.findall(".//datasource"):
-        ds_name = ds.get("name", "")
-        if ds_name == "Parameters":
-            continue
-        ds_caption = ds.get("caption", ds_name)
-        for filt in ds.findall("./filter"):
-            ds_filters.append((ds_caption, filt))
+    ds_items = [
+        (ds.get("name", ""), _ds_label(ds), filt)
+        for ds in root.findall("./datasources/datasource")
+        if ds.get("name", "") != "Parameters"
+        for filt in ds.findall("./filter")
+    ]
+    # Direct children only: a story holds nested copies of its sheets
+    worksheets = root.findall("./worksheets/worksheet")
 
-    if ds_filters:
-        lines.append("## Datasource-Level Filters\n")
-        for ds_cap, filt in ds_filters:
-            f_info = _parse_filter_element(filt)
-            lines.append(f"- **{f_info['column']}** ({ds_cap})")
-            lines.append(f"  - Type: {f_info['class']}")
-            if f_info.get("details"):
-                lines.append(f"  - {f_info['details']}")
-        lines.append("")
-
-    # --- Worksheet-level filters ---
-    worksheets = root.findall(".//worksheet")
     if params.worksheet_name:
-        worksheets = [
-            ws
-            for ws in worksheets
-            if ws.get("name", "").lower() == params.worksheet_name.lower()
-        ]
-        if not worksheets:
-            available = [ws.get("name", "?") for ws in root.findall(".//worksheet")]
+        wanted = params.worksheet_name.lower()
+        chosen = [ws for ws in worksheets if ws.get("name", "").lower() == wanted]
+        if not chosen:
+            available = [ws.get("name", "?") for ws in worksheets]
             raise ToolFailure(
                 f"Worksheet '{params.worksheet_name}' not found. "
                 f"Available: {', '.join(available)}"
             )
+        return _sheet_details(root, chosen[0], ds_items)
 
-    ws_with_filters = False
-    for ws in worksheets:
-        ws_name = ws.get("name", "unnamed")
-        table = ws.find(".//table")
-        if table is None:
-            continue
+    instances = _instance_columns(root)
 
-        filters = table.findall(".//filter")
-        if not filters:
-            continue
+    def line(owner: str, filt: etree._Element, ds_name: str = "") -> str:
+        column = filt.get("column", "?")
+        # A datasource filter names its column without the datasource part.
+        if ds_name and column.startswith("[") and _split_chain(column) is None:
+            column = f"[{ds_name}].{column}"
+        field = _readable_ref(root, column, instances, [])
+        return f"{owner}: {_filter_line(field, _read_filter(filt))}"
 
-        ws_with_filters = True
-        lines.append(f"## Worksheet: {ws_name} ({len(filters)} filters)\n")
-
-        for filt in filters:
-            f_info = _parse_filter_element(filt)
-            lines.append(f"### `{f_info['column']}`")
-            lines.append(f"- **Type:** {f_info['class']}")
-            if f_info.get("details"):
-                lines.append(f"- {f_info['details']}")
-            lines.append("")
-
-    if not ws_with_filters and not ds_filters:
-        lines.append("_No filters found in this workbook._")
-
-    return "\n".join(lines)
+    lines = [
+        line(f"datasource {caption}", filt, ds_name)
+        for ds_name, caption, filt in ds_items
+    ]
+    lines += [
+        line(ws.get("name", "unnamed"), filt)
+        for ws in worksheets
+        for filt in _sheet_filters(ws)
+    ]
+    if not lines:
+        return "No filters found in this workbook."
+    return _fit(lines, head=f"{len(lines)} filters", hint="worksheet_name")

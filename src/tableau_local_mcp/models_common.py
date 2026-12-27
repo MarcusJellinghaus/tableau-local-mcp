@@ -25,6 +25,9 @@ class DatasourceSelector(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
     filepath: WorkbookPath
     datasource_name: str | None = Field(
+        default=None, description="Datasource name (auto-selected if only one)"
+    )
+    name: str | None = Field(
         default=None,
-        description="Name of the datasource to target. If omitted and there is only one datasource, it will be used automatically. Otherwise lists available datasources.",
+        description="Show details of the items whose caption or internal name contains this text",
     )

@@ -139,7 +139,7 @@ def test_worksheet_zone_is_counted_as_worksheet(
     listing = run_tool(
         tableau_list_dashboards, ListDashboardsInput, filepath=str(dashboard_workbook)
     )
-    assert "1 worksheet zones" in listing, listing
+    assert ", 1 sheets" in listing, listing
 
 
 def test_filter_zone_param_is_worksheet_filter_column(

@@ -15,13 +15,14 @@ from tableau_local_mcp.datasource_info import (
     _real_connections,
     _shown_value,
 )
-from tableau_local_mcp.formula_text import _unbracket
+from tableau_local_mcp.field_columns import _datasource_fields, _field_labels
 from tableau_local_mcp.models_common import (
     DatasourceSelector,
     ReadWorkbookInput,
     WorkbookPath,
 )
 from tableau_local_mcp.replies import _count, _reply
+from tableau_local_mcp.reply_stop import _fit, _fit_groups, _matches, _quoted
 from tableau_local_mcp.workbook_io import (
     _check_path,
     _parse_workbook,
@@ -29,11 +30,7 @@ from tableau_local_mcp.workbook_io import (
     _save_workbook_to_disk,
     _store_workbook,
 )
-from tableau_local_mcp.xml_helpers import (
-    _field_candidates,
-    _field_column,
-    _find_datasource,
-)
+from tableau_local_mcp.xml_helpers import _find_datasource
 
 
 @mcp.tool(
@@ -176,64 +173,106 @@ def _datasource_lines(info: DatasourceInfo) -> list[str]:
     ),
 )
 async def tableau_list_fields(params: DatasourceSelector) -> str:
-    """List all fields (columns) in a specific datasource of a Tableau workbook.
+    """List the fields of a datasource: an overview, or the details of the fields named.
 
-    Shows field name, data type, role (dimension/measure), and whether it is a calculated field.
-    Each field appears once, by its internal name; a field stored only as a raw connection
-    column is shown with the role and type Tableau gives it by default.
+    Without `name`: the field names grouped by role and data type, calculated fields in
+    groups of their own, and one line counting the fields per number format. With `name`:
+    each field whose caption or internal name contains it, with its internal name, role,
+    data type, whether it is calculated, and its number format. Fields with equal captions
+    show their internal names. Each field appears once; a field stored only as a raw
+    connection column has the role and type Tableau gives it by default. Formulas are
+    listed by tableau_list_calculated_fields.
 
     Args:
-        params (DatasourceSelector): Contains filepath and optional datasource_name.
+        params (DatasourceSelector): filepath, optional datasource_name and name.
 
     Returns:
-        str: Markdown-formatted table of all fields.
+        str: Plain lines; a long reply ends after a complete name with "N of M shown,
+        filter by name".
     """
     tree = _parse_workbook(params.filepath)
     ds, ds_caption = _find_datasource(tree, params.datasource_name)
 
-    # Columns with a role come first, so they win over the raw copy of a field.
-    fields: dict[str, etree._Element] = {}
-    for candidate in _field_candidates(ds):
-        if candidate.get("datatype") == "table":
-            continue  # the internal table object, not a field
-        field = candidate if candidate.get("role") else _field_column(candidate)
-        fields.setdefault(_unbracket(field.get("name", "")), field)
+    fields = _datasource_fields(ds)
     if not fields:
         return f"No columns found in datasource '{ds_caption}'."
+    labels = _field_labels(fields)
 
-    lines = [f"# Fields in '{ds_caption}'\n"]
-    lines.append("| # | Name | Data Type | Role | Calculated | Format |")
-    lines.append("|---|------|-----------|------|------------|--------|")
-
-    for i, (key, col) in enumerate(fields.items(), 1):
-        name = col.get("caption") or key
-        dtype = col.get("datatype", "?")
-        role = col.get("role", "?")
-        has_calc = (
-            "Yes"
-            if col.get("calculation") is not None or col.find("calculation") is not None
-            else "No"
+    if params.name:
+        needle = params.name
+        matches = [
+            key
+            for key, col in fields.items()
+            if _matches(needle, col.get("caption") or key, key)
+        ]
+        if not matches:
+            return f"No field in '{ds_caption}' matches '{needle}'."
+        return _fit(
+            [_field_details(key, fields[key], labels[key]) for key in matches],
+            head=f"{ds_caption}: {len(matches)} of {len(fields)} fields match '{needle}'",
+            hint="name",
         )
 
-        # Tableau writes the default-format attribute with a leading '*';
-        # older workbooks may hold <format> children instead.
-        default_format = "-"
-        fmt = col.get("default-format")
-        if fmt:
-            default_format = f"`{fmt.removeprefix('*')}`"
-        else:
-            format_elem = col.find(".//format[@attr='numbers']")
-            if format_elem is None:
-                format_elem = col.find(".//format[@attr='format-string']")
-            if format_elem is not None:
-                default_format = f"`{format_elem.get('value')}`"
+    groups: dict[str, list[str]] = {}
+    formats: dict[str, int] = {}
+    for key, col in fields.items():
+        calculated = "calculated " if _is_calculated(col) else ""
+        group = f"{calculated}{col.get('role', '?')}s, {col.get('datatype', '?')}"
+        groups.setdefault(group, []).append(labels[key])
+        if fmt := _format_of(col):
+            formats[fmt] = formats.get(fmt, 0) + 1
 
-        lines.append(
-            f"| {i} | {name} | {dtype} | {role} | {has_calc} | {default_format} |"
+    head = f"{ds_caption}: {len(fields)} fields"
+    if formats:
+        ranked = sorted(formats.items(), key=lambda item: -item[1])
+        head += "\nnumber formats: " + ", ".join(
+            f"{_quoted(f)} ({n})" for f, n in ranked
         )
+    return _fit_groups(list(groups.items()), head=head, hint="name")
 
-    lines.append(f"\n**Total fields:** {len(fields)}")
-    return "\n".join(lines)
+
+def _format_of(col: etree._Element) -> str:
+    """Return the number format of a field.
+
+    Tableau writes the default-format attribute with a leading '*'; older workbooks may
+    hold <format> children instead.
+
+    Returns:
+        The format without the leading '*', or "" when the field has none.
+    """
+    fmt = col.get("default-format")
+    if fmt:
+        return fmt.removeprefix("*")
+    format_elem = col.find(".//format[@attr='numbers']")
+    if format_elem is None:
+        format_elem = col.find(".//format[@attr='format-string']")
+    return "" if format_elem is None else format_elem.get("value", "")
+
+
+def _is_calculated(col: etree._Element) -> bool:
+    """Tell whether a field has a calculation (a formula, a bin or a group).
+
+    Returns:
+        True for a calculated field.
+    """
+    return col.get("calculation") is not None or col.find("calculation") is not None
+
+
+def _field_details(key: str, col: etree._Element, label: str) -> str:
+    """Return the details line of one field.
+
+    Returns:
+        ``label: internal [name], <calculated >role, datatype<, format F>``.
+    """
+    calculated = "calculated " if _is_calculated(col) else ""
+    parts = [
+        f"internal {col.get('name') or f'[{key}]'}",
+        f"{calculated}{col.get('role', '?')}",
+        col.get("datatype", "?"),
+    ]
+    if fmt := _format_of(col):
+        parts.append(f"format {_quoted(fmt)}")
+    return f"{_quoted(label)}: {', '.join(parts)}"
 
 
 class ModifyConnectionInput(BaseModel):

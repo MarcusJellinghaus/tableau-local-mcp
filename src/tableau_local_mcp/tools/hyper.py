@@ -1,7 +1,6 @@
 """MCP tools that list, describe and query Hyper extracts."""
 
 import itertools
-import os
 import re
 import shutil
 import tempfile
@@ -34,6 +33,11 @@ _FIRST_KEYWORD = re.compile(
 )
 _EXTERNAL = re.compile(r"\bexternal\b", re.IGNORECASE)
 _UNICODE_ESCAPE = re.compile(r"u&[\"']", re.IGNORECASE)
+
+# Longest sample cell of tableau_describe_hyper_table before it is cut
+_SAMPLE_CHARS = 40
+# Longest cell of tableau_query_hyper before it is cut
+_CELL_CHARS = 50
 
 HyperPath = Annotated[
     str,
@@ -74,11 +78,13 @@ class HyperFileInput(BaseModel):
     ),
 )
 async def tableau_list_hyper_tables(params: HyperFileInput) -> str:
-    """List all tables and schemas in a .hyper extract file.
+    """List the tables of a .hyper extract file, one line per table.
 
-    Works with both .hyper files directly and .twbx files. For a .twbx with
-    several extracts, the tables are grouped by file; each heading shows the
-    entry name to pass as extract_name and the datasources that use it.
+    Works with both .hyper files directly and .twbx files. Each line reads
+    `"Extract"."Extract": 5 columns, 1,000 rows`: the schema and table names as
+    a query writes them. For a .twbx with several extracts, a heading line
+    `Extract '<entry>' (<datasources>):` comes before each file's tables; the
+    entry is the extract_name to pass.
 
     This is the first tool to call when exploring data in a Tableau extract.
     It shows you which tables are available so you can then use
@@ -88,7 +94,7 @@ async def tableau_list_hyper_tables(params: HyperFileInput) -> str:
         params (HyperFileInput): Contains filepath to .hyper or .twbx file.
 
     Returns:
-        str: Markdown list of all schemas and tables found in the extract.
+        str: One line per table, then a line naming the tools to call next.
     """
     names = _extract_names(params.filepath)
     # (entry, heading, path); the heading is shown only for several extracts
@@ -107,7 +113,7 @@ async def tableau_list_hyper_tables(params: HyperFileInput) -> str:
         hyper_path, entry = _resolve_hyper_path(params.filepath)
         files = [(entry, None, hyper_path)]
 
-    lines = [f"# Tables in '{os.path.basename(params.filepath)}'\n"]
+    lines: list[str] = []
     total_tables = 0
     # The entry and path being read, so a failure names the extract
     current: tuple[str | None, str | None] = (None, None)
@@ -115,12 +121,12 @@ async def tableau_list_hyper_tables(params: HyperFileInput) -> str:
         with _get_hyper_process() as hyper:
             for entry, heading, hyper_path in files:
                 current = (entry, hyper_path)
-                if heading:
-                    lines.append(f"## Extract: {heading}\n")
                 file_lines, count = _file_table_lines(hyper, hyper_path)
-                lines += file_lines
-                if heading and count == 0:
-                    lines.append("_no tables_\n")
+                if heading:
+                    lines.append(f"Extract {heading}:")
+                    lines += [f"  {line}" for line in file_lines] or ["  no tables"]
+                else:
+                    lines += file_lines
                 total_tables += count
     except HyperException as e:
         read_entry, read_path = current
@@ -130,14 +136,10 @@ async def tableau_list_hyper_tables(params: HyperFileInput) -> str:
     if total_tables == 0:
         return "No tables found in this Hyper file."
 
-    lines.append(f"\n**Total:** {total_tables} table(s)")
+    hint = "Columns: tableau_describe_hyper_table"
     if context.allow_sql_queries:
-        lines.append(
-            "\n_Use `tableau_describe_hyper_table` to see columns, "
-            "or `tableau_query_hyper` to run SQL queries._"
-        )
-    else:
-        lines.append("\n_Use `tableau_describe_hyper_table` to see columns._")
+        hint += "; SQL: tableau_query_hyper"
+    lines.append(hint)
     return "\n".join(lines)
 
 
@@ -152,30 +154,23 @@ def _file_table_lines(hyper: HyperProcess, hyper_path: str) -> tuple[list[str], 
 
 
 def _table_lines(conn: Connection) -> tuple[list[str], int]:
-    """The "## Schema" and table lines of one Hyper file, and its table count.
+    """One line per table of one Hyper file: `"schema"."table": N columns, M rows`.
+
+    `str(TableName)` gives the quoted `"schema"."table"` form a query uses.
 
     Returns:
-        The lines, and the number of tables they list.
+        The lines, one per table.
     """
     catalog = conn.catalog
     lines: list[str] = []
-    total_tables = 0
     for schema in catalog.get_schema_names():
-        tables = catalog.get_table_names(schema)
-        if tables:
-            lines.append(f"## Schema: `{schema}`\n")
-            for table in tables:
-                table_def = catalog.get_table_definition(table)
-                col_count = len(table_def.columns)
-                row_count_result = conn.execute_scalar_query(
-                    f"SELECT COUNT(*) FROM {table}"  # noqa: S608  # TableName escapes the name
-                )
-                lines.append(
-                    f"- **{table.name}** — {col_count} columns, "
-                    f"{row_count_result:,} rows"
-                )
-                total_tables += 1
-    return lines, total_tables
+        for table in catalog.get_table_names(schema):
+            columns = len(catalog.get_table_definition(table).columns)
+            rows = conn.execute_scalar_query(
+                f"SELECT COUNT(*) FROM {table}"  # noqa: S608  # TableName escapes the name
+            )
+            lines.append(f"{table}: {columns} columns, {rows:,} rows")
+    return lines, len(lines)
 
 
 class HyperTableInput(BaseModel):
@@ -205,10 +200,12 @@ class HyperTableInput(BaseModel):
     ),
 )
 async def tableau_describe_hyper_table(params: HyperTableInput) -> str:
-    """Show column names, data types, and nullability for a table in a Hyper extract.
+    """Show the columns of a table in a Hyper extract, one line per column.
 
-    Also returns the total row count and sample values for each column.
-    Use this to understand the data structure.
+    The first line reads `"Extract"."Extract": 1,000 rows, 5 columns`; each column
+    line reads `Amount: DOUBLE, nullable`. The first 3 rows follow, cells
+    separated by ` | `, NULL for a missing value; a cell longer than 40 characters
+    is cut and ends with `…`, and a closing line says so.
 
     A .twbx with several extracts needs extract_name; without it, the reply is
     an error that lists the names.
@@ -218,7 +215,7 @@ async def tableau_describe_hyper_table(params: HyperTableInput) -> str:
             schema_name and extract_name.
 
     Returns:
-        str: Markdown table of column details with sample data.
+        str: The table line, one line per column, then the sample rows.
 
     Raises:
         ToolFailure: If the schema has no tables, the table is missing or not chosen
@@ -261,40 +258,35 @@ async def tableau_describe_hyper_table(params: HyperTableInput) -> str:
                 f"SELECT COUNT(*) FROM {target_table}"  # noqa: S608  # TableName escapes the name
             )
 
-            lines = [
-                f"# Table: `{target_table}`\n",
-                f"**Rows:** {row_count:,}\n",
-                "| # | Column | Type | Nullable |",
-                "|---|--------|------|----------|",
-            ]
+            columns = table_def.columns
+            lines = [f"{target_table}: {row_count:,} rows, {len(columns)} columns"]
+            for col in columns:
+                nullable = col.nullability == col.nullability.NULLABLE
+                null_text = "nullable" if nullable else "not null"
+                lines.append(f"{col.name.unescaped}: {col.type}, {null_text}")
 
-            for i, col in enumerate(table_def.columns, 1):
-                nullable = (
-                    "Yes" if col.nullability == col.nullability.NULLABLE else "No"
-                )
-                lines.append(f"| {i} | {col.name} | {col.type} | {nullable} |")
-
-            # Sample values (first 3 rows)
-            lines.append("\n## Sample Data (first 3 rows)\n")
-            col_names = [col.name.unescaped for col in table_def.columns]
             sample_query = f"SELECT * FROM {target_table} LIMIT 3"  # noqa: S608  # TableName escapes the name
             rows = list(conn.execute_list_query(sample_query))
-
+            any_cut = False
             if rows:
-                # Header
-                lines.append("| " + " | ".join(col_names) + " |")
-                lines.append("|" + "|".join(["---"] * len(col_names)) + "|")
+                lines.append("samples (first 3 rows):")
+                lines.append(" | ".join(col.name.unescaped for col in columns))
                 for row in rows:
-                    vals = [str(v) if v is not None else "NULL" for v in row]
-                    # Truncate long values
-                    vals = [v[:40] + "..." if len(v) > 40 else v for v in vals]
-                    lines.append("| " + " | ".join(vals) + " |")
+                    cells = []
+                    for value in row:
+                        cell, was_cut = _cell_text(
+                            "NULL" if value is None else str(value), _SAMPLE_CHARS
+                        )
+                        any_cut = any_cut or was_cut
+                        cells.append(cell)
+                    lines.append(" | ".join(cells))
+            if any_cut:
+                lines.append(
+                    f"cells longer than {_SAMPLE_CHARS} characters are cut, marked with …"
+                )
 
             if context.allow_sql_queries:
-                lines.append(
-                    f"\n_Run SQL queries with `tableau_query_hyper`. "
-                    f"Use `FROM {target_table}` in your queries._"
-                )
+                lines.append(f"SQL: tableau_query_hyper, FROM {target_table}")
             return "\n".join(lines)
 
     except HyperException as e:
@@ -358,12 +350,14 @@ async def tableau_query_hyper(params: HyperQueryInput) -> str:
     changed. At most 'limit' rows (default 100) are returned, even if the query has
     its own larger LIMIT.
 
+    The reply is a header line, then one line per row, cells separated by ` | `.
+    Numbers are not rounded; a cell over 50 characters is cut and ends with `…`.
+
     A .twbx with several extracts needs extract_name; without it, the reply is
     an error that lists the names.
 
     Examples:
         - SELECT "Category", SUM("Sales") as total FROM "Extract"."Extract" GROUP BY "Category"
-        - SELECT "Customer Name", "Sales" FROM "Extract"."Extract" WHERE "Region" = 'West' ORDER BY "Sales" DESC
         - SELECT COUNT(*) FROM "Extract"."Extract" WHERE "Profit" < 0
 
     Args:
@@ -371,7 +365,7 @@ async def tableau_query_hyper(params: HyperQueryInput) -> str:
             optional extract_name.
 
     Returns:
-        str: Query results as a Markdown table, plus row count and query info.
+        str: The header line, one line per row, then the row count.
 
     Raises:
         ToolFailure: If the query is refused, the extract can't be copied for it, or
@@ -409,24 +403,17 @@ async def tableau_query_hyper(params: HyperQueryInput) -> str:
                 if not rows:
                     return "Query returned 0 rows."
 
-                # Format as Markdown table
-                lines = ["# Query Results\n"]
-                lines.append(f"**Rows returned:** {len(rows)}")
+                cells = [[_format_cell(v) for v in row] for row in rows]
+                lines = [" | ".join(col_names)]
+                lines += [" | ".join(text for text, _ in row) for row in cells]
+                count = f"{len(rows)} rows"
                 if len(rows) == params.limit:
+                    count += f", limited to {params.limit}; increase limit for more"
+                lines.append(count)
+                if any(was_cut for row in cells for _, was_cut in row):
                     lines.append(
-                        f"_(Results limited to {params.limit} rows. Increase `limit` for more.)_"
+                        f"cells longer than {_CELL_CHARS} characters are cut, marked with …"
                     )
-                lines.append("")
-
-                # Header
-                lines.append("| " + " | ".join(col_names) + " |")
-                lines.append("|" + "|".join(["---"] * len(col_names)) + "|")
-
-                # Data rows
-                for row in rows:
-                    lines.append("| " + " | ".join(_format_cell(v) for v in row) + " |")
-
-                lines.append(f"\n**Query:** `{params.sql}`")
                 return "\n".join(lines)
 
     except OSError as e:
@@ -484,22 +471,47 @@ def _check_sql(sql: str) -> str | None:
     return None
 
 
-def _format_cell(value: object) -> str:
-    """Format one query result value for the Markdown table.
-
-    No thousands separators: a year or an id must read as written. Booleans are checked
-    before int because bool is a subclass of int.
+def _cut(text: str, limit: int) -> tuple[str, bool]:
+    """Cut `text` to `limit` characters, marked with a trailing `…`.
 
     Returns:
-        The cell text.
+        The text, and whether it was cut.
+    """
+    if len(text) > limit:
+        return text[:limit] + "…", True
+    return text, False
+
+
+def _cell_text(text: str, limit: int) -> tuple[str, bool]:
+    r"""Cut `text` with `_cut`, then escape what would break a pipe-separated row.
+
+    A line break would end the row and a `|` would read as a cell border, so they
+    are written as `\n`, `\r` and `\|`. The cut comes first, so it never splits
+    an escape.
+
+    Returns:
+        The cell text, and whether it was cut.
+    """
+    cut, was_cut = _cut(text, limit)
+    escaped = cut.replace("\r", "\\r").replace("\n", "\\n").replace("|", "\\|")
+    return escaped, was_cut
+
+
+def _format_cell(value: object) -> tuple[str, bool]:
+    """Format one query result value as a cell of a pipe-separated row.
+
+    No thousands separators: a year or an id must read as written. Numbers are not
+    rounded: `str` of a float is its shortest exact form, and a Decimal prints as stored.
+    Booleans are checked before int because bool is a subclass of int. Only text is cut
+    and escaped, with `_cell_text`.
+
+    Returns:
+        The cell text, and whether it was cut.
     """
     if value is None:
-        return "NULL"
+        return "NULL", False
     if isinstance(value, bool):
-        return "true" if value else "false"
-    if isinstance(value, float):
-        return f"{value:.2f}"
-    if isinstance(value, int):
-        return str(value)
-    text = str(value)
-    return text[:50] + "..." if len(text) > 50 else text
+        return ("true" if value else "false"), False
+    if isinstance(value, int | float):
+        return str(value), False
+    return _cell_text(str(value), _CELL_CHARS)

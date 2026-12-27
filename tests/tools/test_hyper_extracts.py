@@ -37,34 +37,19 @@ LABELLED_TWB = """<?xml version='1.0' encoding='utf-8'?>
   </datasources>
 </workbook>
 """
-CREDIT_REPLY = (
-    "# Tables in '{name}'\n\n"
-    '## Schema: `"public"`\n\n'
-    '- **"t"** — 1 columns, 50 rows\n\n'
-    "**Total:** 1 table(s)\n\n"
-    "_Use `tableau_describe_hyper_table` to see columns._"
-)
+CREDIT_REPLY = '"public"."t": 1 columns, 50 rows\nColumns: tableau_describe_hyper_table'
+HEADING_A = f"Extract '{A}' (Orders):"
+HEADING_B = f"Extract '{B}' (People):"
 DESCRIBE_REPLY = (
-    '# Table: `"public"."t"`\n\n'
-    "**Rows:** 50\n\n"
-    "| # | Column | Type | Nullable |\n"
-    "|---|--------|------|----------|\n"
-    '| 1 | "Credit Limit" | INT | Yes |\n\n'
-    "## Sample Data (first 3 rows)\n\n"
-    "| Credit Limit |\n"
-    "|---|\n"
-    "| 1 |\n"
-    "| 2 |\n"
-    "| 3 |"
+    '"public"."t": 50 rows, 1 columns\n'
+    "Credit Limit: INT, nullable\n"
+    "samples (first 3 rows):\n"
+    "Credit Limit\n"
+    "1\n"
+    "2\n"
+    "3"
 )
-QUERY_REPLY = (
-    "# Query Results\n\n"
-    "**Rows returned:** 1\n\n"
-    "| n |\n"
-    "|---|\n"
-    "| 50 |\n\n"
-    '**Query:** `SELECT COUNT(*) AS n FROM "public"."t"`'
-)
+QUERY_REPLY = "n\n50\n1 rows"
 
 
 def _list(run_tool: Callable[..., str], path: Path) -> str:
@@ -78,8 +63,8 @@ def test_list_one_extract_reply_unchanged(
     """A .hyper or a single-extract .twbx lists its tables without a file heading."""
     path: Path = request.getfixturevalue(fixture)
     reply = _list(run_tool, path)
-    assert reply == CREDIT_REPLY.format(name=path.name)
-    assert "## Extract:" not in reply
+    assert reply == CREDIT_REPLY
+    assert "Extract '" not in reply
 
 
 def test_list_two_extracts_grouped_by_file(
@@ -98,18 +83,13 @@ def test_list_two_extracts_grouped_by_file(
 
     lines = _list(run_tool, path).splitlines()
 
-    assert lines.index(f"## Extract: '{A}' (Orders)") < lines.index(
-        '- **"Orders"** — 1 columns, 3 rows'
-    )
-    assert lines.index('- **"Orders"** — 1 columns, 3 rows') < lines.index(
-        f"## Extract: '{B}' (People)"
-    )
-    assert lines.index(f"## Extract: '{B}' (People)") < lines.index(
-        '- **"People"** — 1 columns, 2 rows'
-    )
-    assert lines.count('## Schema: `"Extract"`') == 2
-    assert "**Total:** 2 table(s)" in lines
-    assert "_no tables_" not in lines
+    assert lines == [
+        HEADING_A,
+        '  "Extract"."Orders": 1 columns, 3 rows',
+        HEADING_B,
+        '  "Extract"."People": 1 columns, 2 rows',
+        "Columns: tableau_describe_hyper_table",
+    ]
 
 
 def test_list_extract_without_tables(
@@ -118,7 +98,7 @@ def test_list_extract_without_tables(
     make_twbx: Callable[..., Path],
     run_tool: Callable[..., str],
 ) -> None:
-    """An empty file says so under its heading; the total counts the other file."""
+    """An empty file says so under its heading; the other file's tables are listed."""
     orders = make_hyper("a.hyper", "Orders", "Amount", [1, 2, 3])
     empty = make_hyper("b.hyper", None)
     path = make_twbx(
@@ -129,10 +109,10 @@ def test_list_extract_without_tables(
 
     lines = _list(run_tool, path).splitlines()
 
-    heading = lines.index(f"## Extract: '{B}' (People)")
-    assert "_no tables_" in lines[heading:]
-    assert "_no tables_" not in lines[:heading]
-    assert "**Total:** 1 table(s)" in lines
+    heading = lines.index(HEADING_B)
+    assert lines[heading + 1] == "  no tables"
+    assert "  no tables" not in lines[:heading]
+    assert '  "Extract"."Orders": 1 columns, 3 rows' in lines[:heading]
 
 
 def test_list_extracts_all_without_tables(
@@ -186,9 +166,9 @@ def test_list_headings_without_workbook_captions(
 
     lines = _list(run_tool, path).splitlines()
 
-    assert f"## Extract: '{A}'" in lines, lines
-    assert f"## Extract: '{B}'" in lines, lines
-    assert "**Total:** 2 table(s)" in lines
+    assert f"Extract '{A}':" in lines, lines
+    assert f"Extract '{B}':" in lines, lines
+    assert lines.count('  "Extract"."Orders": 1 columns, 3 rows') == 2, lines
 
 
 def test_list_survives_workbook_change_mid_listing(
@@ -211,7 +191,9 @@ def test_list_survives_workbook_change_mid_listing(
 
     reply = _list(run_tool, two_tables_twbx)
 
-    assert "**Total:** 2 table(s)" in reply.splitlines(), reply
+    lines = reply.splitlines()
+    assert '  "Extract"."Orders": 1 columns, 3 rows' in lines, reply
+    assert '  "Extract"."People": 1 columns, 2 rows' in lines, reply
 
 
 def _describe(run_tool: Callable[..., str], path: Path, **fields: str) -> str:
@@ -244,7 +226,7 @@ def two_tables_twbx(
 
 @pytest.mark.parametrize(
     ("entry", "table", "column"),
-    [(A, '"Extract"."Orders"', '"Amount"'), (B, '"Extract"."People"', '"Age"')],
+    [(A, '"Extract"."Orders"', "Amount"), (B, '"Extract"."People"', "Age")],
 )
 def test_describe_each_extract_by_name(
     entry: str,
@@ -254,15 +236,15 @@ def test_describe_each_extract_by_name(
     run_tool: Callable[..., str],
 ) -> None:
     reply = _describe(run_tool, two_tables_twbx, extract_name=entry)
-    assert reply.startswith(f"# Table: `{table}`"), reply
-    assert f"| 1 | {column} | INT | Yes |" in reply.splitlines(), reply
+    assert reply.startswith(f"{table}: "), reply
+    assert f"{column}: INT, nullable" in reply.splitlines(), reply
 
 
 @pytest.mark.parametrize(
     ("entry", "sql", "expected"),
     [
-        (A, 'SELECT SUM("Amount") AS s FROM "Extract"."Orders"', "| 6 |"),
-        (B, 'SELECT SUM("Age") AS s FROM "Extract"."People"', "| 90 |"),
+        (A, 'SELECT SUM("Amount") AS s FROM "Extract"."Orders"', "6"),
+        (B, 'SELECT SUM("Age") AS s FROM "Extract"."People"', "90"),
     ],
 )
 def test_query_each_extract_by_name(
@@ -308,9 +290,10 @@ def test_same_table_in_both_extracts_reads_the_chosen_one(
 
     for entry, rows, total in [(A, "3", "6"), (B, "2", "30")]:
         describe = _describe(run_tool, path, extract_name=entry)
-        assert f"**Rows:** {rows}" in describe.splitlines(), describe
+        table_line = describe.splitlines()[0]
+        assert table_line == f'"Extract"."Extract": {rows} rows, 1 columns', describe
         query = _query(run_tool, path, sql, extract_name=entry)
-        assert f"| {total} |" in query.splitlines(), query
+        assert total in query.splitlines(), query
 
 
 @pytest.mark.parametrize("fixture", ["two_tables_twbx", "rich_twbx_path"])

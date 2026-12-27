@@ -1,10 +1,12 @@
 """Tests for tableau_list_custom_sql in tools/custom_sql.py."""
 
+import re
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
+from tableau_local_mcp.reply_stop import STOP_CHARS
 from tableau_local_mcp.tools.custom_sql import CustomSqlInput, tableau_list_custom_sql
 
 _HIDDEN = "may hold passwords; show_initial_sql=true shows it"
@@ -178,3 +180,26 @@ def test_query_without_connection_attribute_has_no_brackets(
     assert reply == (
         "Sales:\nNoConn:\n```sql\nSELECT 1\n```\nWithConn (db1):\n```sql\nSELECT 2\n```"
     ), reply
+
+
+def test_long_reply_ends_after_a_complete_datasource(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    count = 40
+    columns = ", ".join(f"col_{n}" for n in range(150))
+    sql = " ".join(["SELECT", columns, "FROM", "t"])
+    datasources = [
+        _federated(_named("pg.1", "db1"), _query("Q", sql), f"Ds{n:02d}")
+        for n in range(count)
+    ]
+
+    reply = _list(write_twb, run_tool, _workbook(*datasources))
+
+    *sections, stop = reply.split("\n\n")
+    match = re.fullmatch(r"(\d+) of (\d+) shown", stop)
+    assert match, stop
+    assert int(match[1]) == len(sections) < count, stop
+    assert int(match[2]) == count, stop
+    for n, section in enumerate(sections):
+        assert section == f"Ds{n:02d}:\nQ:\n```sql\n{sql}\n```", section
+    assert len(reply) <= STOP_CHARS, len(reply)

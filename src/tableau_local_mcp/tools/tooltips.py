@@ -1,6 +1,6 @@
 """MCP tools for worksheet tooltips."""
 
-import os
+from dataclasses import dataclass
 from typing import Any
 
 from lxml import etree
@@ -24,6 +24,7 @@ from tableau_local_mcp.formula_text import (
 )
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.replies import _reply
+from tableau_local_mcp.reply_stop import _fit, _fit_groups
 from tableau_local_mcp.workbook_io import (
     _parse_workbook,
     _parse_workbook_for_edit,
@@ -326,6 +327,72 @@ def _extract_tooltip_text(elem: etree._Element) -> str:
     return "".join(parts)
 
 
+@dataclass(frozen=True)
+class _Tooltip:
+    """What a worksheet's tooltip is, read from its XML."""
+
+    kind: str  # "custom", "default" or "no view"
+    text: str  # the tooltip text, "" unless custom
+    viz: list[str]  # the sheets embedded through Viz in Tooltip
+
+
+def _formatted_tooltip(formatted: etree._Element | None) -> _Tooltip:
+    """Read a custom tooltip from its formatted text, which may be missing.
+
+    Returns:
+        A custom tooltip with its stripped text and its Viz in Tooltip sheets.
+    """
+    if formatted is None:
+        return _Tooltip("custom", "", [])
+    viz = [
+        run.get("vizref", "") for run in formatted.iter("run") if run.get("vizref", "")
+    ]
+    return _Tooltip("custom", _extract_tooltip_text(formatted).strip(), viz)
+
+
+def _read_tooltip(ws: etree._Element) -> _Tooltip:
+    """Read a worksheet's tooltip.
+
+    A ``<customized-tooltip>`` is custom, even when empty. Without one, the first
+    ``<tooltip>`` encoding with formatted text is custom when that text is not
+    empty. A sheet with a table and neither has the default tooltip; a sheet
+    without a table has no view.
+
+    Returns:
+        The tooltip of the sheet.
+    """
+    custom = ws.find(".//customized-tooltip")
+    if custom is not None:
+        return _formatted_tooltip(custom.find("formatted-text"))
+    for enc in ws.iter("tooltip"):
+        formatted = enc.find("formatted-text")
+        if formatted is not None:
+            if _extract_tooltip_text(formatted).strip():
+                return _formatted_tooltip(formatted)
+            break
+    if ws.find(".//table") is None:
+        return _Tooltip("no view", "", [])
+    return _Tooltip("default", "", [])
+
+
+def _tooltip_details(name: str, tip: _Tooltip) -> str:
+    """Write the details of one sheet's tooltip.
+
+    Returns:
+        ``<name>: <kind> tooltip``, for a custom one followed by its text, or
+        ``(empty)``, and its Viz in Tooltip sheets; ``<name>: no view`` for a
+        sheet without a view.
+    """
+    if tip.kind == "no view":
+        return f"{name}: no view"
+    lines = [f"{name}: {tip.kind} tooltip"]
+    if tip.kind == "custom":
+        lines.append(tip.text or "(empty)")
+        if tip.viz:
+            lines.append(f"Viz in Tooltip: {', '.join(tip.viz)}")
+    return "\n".join(lines)
+
+
 @mcp.tool(
     name="tableau_list_tooltips",
     annotations=ToolAnnotations(
@@ -337,105 +404,52 @@ def _extract_tooltip_text(elem: etree._Element) -> str:
     ),
 )
 async def tableau_list_tooltips(params: ListTooltipsInput) -> str:
-    """Extract and display tooltip configurations for all worksheets.
+    """Tell which worksheets have a custom tooltip; show one sheet's tooltip.
 
-    Shows the tooltip text content for each worksheet, including field
-    references (e.g., <[Sales]>), HTML formatting, and whether the tooltip
-    is customized or uses Tableau's default (automatic) tooltip.
-
-    Also detects Viz in Tooltip configurations where a worksheet is
-    embedded inside another worksheet's tooltip.
+    Without worksheet_name: how many sheets use the default tooltip, and the
+    names of those with a custom tooltip or no view. With worksheet_name
+    (case-insensitive): its tooltip text and Viz in Tooltip sheets. Copies in
+    a story are not counted.
 
     Args:
         params: Contains filepath and optional worksheet_name.
 
     Returns:
-        str: Markdown-formatted list of all tooltips.
+        str: The tooltip summary, or the tooltip of the named worksheet.
 
     Raises:
-        ToolFailure: If the named worksheet is not found; the message says why.
+        ToolFailure: If the named worksheet is not found; the message lists the
+            worksheets.
     """
-    tree = _parse_workbook(params.filepath)
-    root = tree.getroot()
-    lines = [f"# Tooltips in `{os.path.basename(params.filepath)}`\n"]
+    root = _parse_workbook(params.filepath).getroot()
+    worksheets = root.findall("./worksheets/worksheet")
+    tips = [(ws.get("name", "unnamed"), _read_tooltip(ws)) for ws in worksheets]
 
-    worksheets = root.findall(".//worksheet")
     if params.worksheet_name:
-        worksheets = [
-            ws
-            for ws in worksheets
-            if ws.get("name", "").lower() == params.worksheet_name.lower()
-        ]
-        if not worksheets:
-            available = [ws.get("name", "?") for ws in root.findall(".//worksheet")]
+        wanted = params.worksheet_name.lower()
+        matched = [(name, tip) for name, tip in tips if name.lower() == wanted]
+        if not matched:
+            available = [ws.get("name", "?") for ws in worksheets]
             raise ToolFailure(
                 f"Worksheet '{params.worksheet_name}' not found. "
                 f"Available: {', '.join(available)}"
             )
+        # No hint: worksheet_name is already given, nothing narrows the reply further.
+        return _fit([_tooltip_details(name, tip) for name, tip in matched], sep="\n\n")
 
-    for ws in worksheets:
-        ws_name = ws.get("name", "unnamed")
-        lines.append(f"## {ws_name}\n")
-
-        # Look for customized-tooltip in multiple locations
-        tooltip_found = False
-
-        # Path 1: <table><pane><customized-tooltip>
-        for ct in ws.findall(".//customized-tooltip"):
-            tooltip_found = True
-            formatted = ct.find("formatted-text")
-            if formatted is not None:
-                text = _extract_tooltip_text(formatted)
-                if text.strip():
-                    lines.append(f"**Customized tooltip:**\n```\n{text.strip()}\n```\n")
-                else:
-                    lines.append("**Customized tooltip:** _(empty)_\n")
-
-                # Check for Viz in Tooltip references
-                for run in formatted.findall(".//run"):
-                    viz_ref = run.get("vizref", "")
-                    if viz_ref:
-                        lines.append(
-                            f"**Viz in Tooltip:** Embeds worksheet `{viz_ref}`\n"
-                        )
-            else:
-                lines.append("**Customized tooltip:** _(no formatted text)_\n")
-            break  # Only first customized-tooltip per worksheet
-
-        # Path 2: Check tooltip encoding attributes
-        if not tooltip_found:
-            for enc in ws.findall(".//tooltip"):
-                formatted = enc.find("formatted-text")
-                if formatted is not None:
-                    text = _extract_tooltip_text(formatted)
-                    if text.strip():
-                        tooltip_found = True
-                        lines.append(
-                            f"**Tooltip encoding:**\n```\n{text.strip()}\n```\n"
-                        )
-                    break
-
-        # Path 3: Check for tooltip style attributes
-        if not tooltip_found:
-            table = ws.find(".//table")
-            if table is not None:
-                # Check if tooltip is responsive/auto
-                tooltip_style = None
-                for style in ws.findall(".//style-rule"):
-                    element = style.get("element", "")
-                    if "tooltip" in element.lower():
-                        tooltip_style = element
-                        break
-
-                if tooltip_style:
-                    lines.append(
-                        f"**Tooltip style:** `{tooltip_style}` (default/automatic)\n"
-                    )
-                else:
-                    lines.append(
-                        "**Default tooltip** _(automatic — Tableau generates from visible fields)_\n"
-                    )
-            else:
-                lines.append("**No table/view** _(tooltip not applicable)_\n")
-
-    return "\n".join(lines)
+    custom = [name for name, tip in tips if tip.kind == "custom"]
+    no_view = [name for name, tip in tips if tip.kind == "no view"]
+    total = len(tips)
+    if not custom and not no_view:
+        return f"{total} worksheets, all with the default tooltip"
+    groups = [
+        (label, names)
+        for label, names in (("custom tooltip", custom), ("no view", no_view))
+        if names
+    ]
+    default = total - len(custom) - len(no_view)
+    return _fit_groups(
+        groups,
+        head=f"{total} worksheets, {default} with the default tooltip",
+        hint="worksheet_name",
+    )

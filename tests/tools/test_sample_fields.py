@@ -1,5 +1,6 @@
 """Field lookups on a copy of the sample workbook, whose CSV fields live only in <connection>."""
 
+import re
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -396,12 +397,16 @@ def test_role_change_shows_in_references(
 
 
 def _field_rows(run_tool: Run, path: Path) -> list[tuple[str, str]]:
-    """The (name, role) of each row of tableau_list_fields."""
+    """The (name, role) of each name in the groups of tableau_list_fields, in reply order."""
     reply = run_tool(
         workbook.tableau_list_fields, DatasourceSelector, filepath=str(path)
     )
-    rows = [line.split(" | ") for line in reply.splitlines() if line.startswith("| ")]
-    return [(row[1], row[3]) for row in rows[1:]]  # rows[0] is the header
+    rows: list[tuple[str, str]] = []
+    for line in reply.splitlines():
+        group = re.fullmatch(r"(?:calculated )?(\w+)s, \w+ \(\d+\): (.*)", line)
+        if group:
+            rows += [(name, group[1]) for name in group[2].split(", ")]
+    return rows
 
 
 def test_list_fields_lists_each_field_once(
@@ -448,7 +453,7 @@ def test_list_fields_keeps_calculated_field_with_same_shown_name(
     names = [name for name, _ in _field_rows(run_tool, path)]
 
     assert len(names) == 5, names
-    assert names.count("Amount") == 2, names
+    assert {"Amount [Amount]", "Amount [Calculation_TC_Amount]"} <= set(names), names
 
 
 def test_list_fields_name_with_bracket_is_one_field(

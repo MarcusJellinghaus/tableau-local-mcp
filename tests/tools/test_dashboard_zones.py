@@ -71,7 +71,7 @@ def test_list_dashboards_counts_visual_zones_not_old_filter_zones(
 ) -> None:
     path = write_twb(_TWB)
     reply = run_tool(tableau_list_dashboards, ListDashboardsInput, filepath=str(path))
-    assert "- **D** (1200×900, 1 worksheet zones, 3 total zones)" in reply, reply
+    assert reply == "1 dashboards\nD 1200×900, 3 zones, 1 sheets", reply
 
 
 _ZONES_TWB = f"""<?xml version='1.0' encoding='utf-8'?>
@@ -217,10 +217,7 @@ def test_dashboard_name_shows_only_its_zone_block(
 ) -> None:
     reply = _analyze(run_tool, zones_workbook, dashboard_name="D")
 
-    assert "## Dashboards (1)\n\n" in reply, reply
-    assert reply.split("## Dashboards (1)\n\n", 1)[1].strip() == _D_BLOCK
-    assert "## Worksheets" not in reply
-    assert "## Actions" not in reply
+    assert reply == _D_BLOCK, reply
 
 
 def test_zone_id_of_the_reply_works_in_set_dashboard_layout(
@@ -251,11 +248,10 @@ def test_worksheet_name_shows_only_that_worksheet(
 ) -> None:
     reply = _analyze(run_tool, zones_workbook, worksheet_name="Sheet 2")
 
-    assert "## Worksheets (1)" in reply, reply
-    assert "### 📊 Sheet 2" in reply
+    assert reply.startswith("Sheet 2 (datasource Orders)\n"), reply
     assert "Sheet 1" not in reply
-    assert "## Dashboards" not in reply
-    assert "## Actions" not in reply
+    assert "zones" not in reply
+    assert "actions" not in reply
 
 
 def test_both_names_show_both_without_actions(
@@ -265,11 +261,10 @@ def test_both_names_show_both_without_actions(
         run_tool, zones_workbook, worksheet_name="Sheet 2", dashboard_name="D"
     )
 
-    assert "## Worksheets (1)" in reply, reply
-    assert "### 📊 Sheet 2" in reply
-    assert "## Dashboards (1)" in reply
-    assert _D_BLOCK in reply
-    assert "## Actions" not in reply
+    details, zones = reply.split("\n\n")
+    assert details.startswith("Sheet 2 (datasource Orders)\n"), reply
+    assert zones == _D_BLOCK
+    assert "actions" not in reply
 
 
 def test_no_name_shows_overview_lines_and_actions(
@@ -277,24 +272,26 @@ def test_no_name_shows_overview_lines_and_actions(
 ) -> None:
     reply = _analyze(run_tool, zones_workbook)
 
-    assert "## Worksheets (2)" in reply, reply
-    assert "## Dashboards (7)" in reply
+    sheets, dashboards, actions = reply.split("\n\n")
+    assert [line.split(":", 1)[0] for line in sheets.splitlines()] == [
+        "Sheet 1",
+        "Sheet 2",
+    ], reply
     assert "Story Sheet" not in reply
     assert "Story Dash" not in reply
-    lines = reply.splitlines()
-    assert "D 1200×900, 10 zones, 2 sheets" in lines
-    assert "Auto automatic, 1 zones, 1 sheets" in lines
-    assert "Range 500-1000 × any, 0 zones, 0 sheets" in lines
-    assert "Story 1 (story) 1016×964, 1 zones, 0 sheets" in lines
-    assert (
-        "Call again with dashboard_name to list a dashboard's zones"
-        " with ids and positions."
-    ) in lines
-    assert "## Actions (1)" in reply
-    assert "zones id kind name" not in reply
+    assert dashboards.splitlines() == [
+        "D 1200×900, 10 zones, 2 sheets",
+        "Auto automatic, 1 zones, 1 sheets",
+        "Range 500-1000 × any, 0 zones, 0 sheets",
+        "Story 1 (story) 1016×964, 1 zones, 0 sheets",
+        " Spaced  automatic, 0 zones, 0 sheets",
+        "Sales automatic, 0 zones, 0 sheets",
+        "sales automatic, 0 zones, 0 sheets",
+    ]
+    assert actions == "1 actions: see tableau_list_actions"
 
 
-def test_no_name_without_dashboards_has_no_dashboards_section(
+def test_no_name_without_dashboards_lists_only_the_sheet(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     no_dashboards = re.sub(r"\s*<dashboards>.*</dashboards>", "", _TWB, flags=re.S)
@@ -302,18 +299,15 @@ def test_no_name_without_dashboards_has_no_dashboards_section(
 
     reply = _analyze(run_tool, path)
 
-    assert "## Worksheets (1)" in reply, reply
-    assert "## Dashboards" not in reply
-    assert "dashboard_name" not in reply
+    assert reply.splitlines() == ["Sheet 1: none:Region:nk; automatic"], reply
 
 
 def test_story_name_shows_its_own_zone_block(
     zones_workbook: Path, run_tool: Callable[..., str]
 ) -> None:
-    reply = _analyze(run_tool, zones_workbook, dashboard_name="Story 1")
+    block = _analyze(run_tool, zones_workbook, dashboard_name="Story 1")
 
-    block = reply.split("## Dashboards (1)\n\n", 1)[1].strip()
-    assert block.startswith("Story 1 (story) "), reply
+    assert block.startswith("Story 1 (story) "), block
     assert block.splitlines()[1:] == ["1 flipboard 0,0 100000×100000"]
 
 
@@ -335,9 +329,8 @@ def test_dashboard_name_matching(
 ) -> None:
     reply = _analyze(run_tool, zones_workbook, dashboard_name=called)
 
-    assert f"## Dashboards ({len(headers)})" in reply, reply
     shown = [ln for ln in reply.splitlines() if "zones id kind name" in ln]
-    assert [ln.split(",", 1)[0] for ln in shown] == headers
+    assert [ln.split(",", 1)[0] for ln in shown] == headers, reply
 
 
 @pytest.mark.parametrize(

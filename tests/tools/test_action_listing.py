@@ -1,9 +1,8 @@
-"""Listing actions: both listing tools show the sheets, activation, URL and mappings."""
+"""Listing actions: the line of each shows its sheets, activation, URL and mappings."""
 
 import asyncio
 import re
 from collections.abc import Callable
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -44,73 +43,16 @@ from tableau_local_mcp.xml_order import (
 )
 
 
-@dataclass(frozen=True)
-class Tool:
-    """One listing tool and the line formats its reply uses."""
-
-    run: Callable[[Path], str]
-    sources: str
-    targets: str
-    menu: str
-    filter_type: str
-    url_type: str
-    url: str
-    mappings: str
-    go_type: str
-    parameter_type: str
-    set_type: str
-    detail: str
-    total: str
-
-
 def _list(path: Path) -> str:
     params = ListActionsInput.model_validate({"filepath": str(path)})
     reply: str = asyncio.run(tableau_list_actions(params))
     return reply
 
 
-def _analyze(path: Path) -> str:
-    params = AnalyzeVisualsInput.model_validate({"filepath": str(path)})
-    reply: str = asyncio.run(tableau_analyze_visuals(params))
-    return reply
-
-
-LIST = Tool(
-    run=_list,
-    sources="**Source:** {}",
-    targets="**Target:** {}",
-    menu="**Activation:** On Menu",
-    filter_type="**Type:** Filter",
-    url_type="**Type:** URL",
-    url="**URL:** `{}`",
-    mappings="**Field Mappings:**\n  - `{}` → `{}`",
-    go_type="**Type:** Go to Sheet",
-    parameter_type="**Type:** Change Parameter",
-    set_type="**Type:** Change Set Values",
-    detail="**{}:** `{}`",
-    total="**Total actions:** {}",
-)
-ANALYZE = Tool(
-    run=_analyze,
-    sources="  - Sources: {}",
-    targets="  - Targets: {}",
-    menu="  - Activation: menu",
-    filter_type="(type: filter)",
-    url_type="(type: url)",
-    url="  - URL: `{}`",
-    mappings="  - Field mappings: `{}` → `{}`",
-    go_type="(type: go-to-sheet)",
-    parameter_type="(type: parameter)",
-    set_type="(type: set)",
-    detail="  - {}: `{}`",
-    total="## Actions ({})",
-)
-TOOLS = pytest.mark.parametrize("tool", [LIST, ANALYZE], ids=["list", "analyze"])
-
-
-def _has_line(reply: str, line: str) -> bool:
-    """Tell whether ``line`` is a whole line of ``reply``, not just its start."""
-    return f"\n{line}\n" in f"\n{reply}\n"
+def _parts(reply: str, name: str) -> list[str]:
+    """Split the line of action ``name`` after ``<name>: `` at ``; ``."""
+    line = next(line for line in reply.splitlines() if line.startswith(f"{name}: "))
+    return line.removeprefix(f"{name}: ").split("; ")
 
 
 def _root(path: Path) -> etree._Element:
@@ -223,69 +165,36 @@ def four_actions(action_workbook: Path) -> Path:
     return path
 
 
-def _section(reply: str, name: str) -> str:
-    """Return the part of ``reply`` from the line naming action ``name`` to the next action."""
-    lines = reply.split("\n")
-    start = next(
-        i
-        for i, line in enumerate(lines)
-        if line.endswith(f". {name}") or line.startswith(f"- **{name}** ")
-    )
-    end = next(
-        (
-            i
-            for i in range(start + 1, len(lines))
-            if lines[i].startswith(("## ", "- **", "**Total actions:**"))
-        ),
-        len(lines),
-    )
-    return "\n".join(lines[start:end])
+def test_all_four_types_are_listed(four_actions: Path) -> None:
+    reply = _list(four_actions)
+    assert _parts(reply, "Filt")[0] == "Filter, On Select"
+    assert _parts(reply, "Go")[0] == "Go to Sheet, On Select"
+    assert _parts(reply, "SetP")[0] == "Change Parameter, On Select"
+    assert _parts(reply, "SetS")[0] == "Change Set Values, On Select"
 
 
-@TOOLS
-def test_all_four_types_are_listed(four_actions: Path, tool: Tool) -> None:
-    reply = tool.run(four_actions)
-    assert tool.filter_type in _section(reply, "Filt")
-    assert tool.go_type in _section(reply, "Go")
-    assert tool.parameter_type in _section(reply, "SetP")
-    assert tool.set_type in _section(reply, "SetS")
+def test_go_to_sheet_shows_source_and_target(four_actions: Path) -> None:
+    assert _parts(_list(four_actions), "Go")[1] == "Sheet 1 → Sheet 4"
 
 
-@TOOLS
-def test_go_to_sheet_shows_source_and_target(four_actions: Path, tool: Tool) -> None:
-    section = _section(tool.run(four_actions), "Go")
-    assert _has_line(section, tool.sources.format("Sheet 1"))
-    assert _has_line(section, tool.targets.format("Sheet 4"))
+def test_parameter_and_set_actions_show_their_details(four_actions: Path) -> None:
+    reply = _list(four_actions)
+    assert _parts(reply, "SetP")[2:] == [
+        "Field [federated.sales].[none:Region:nk]",
+        "Parameter Rate",
+        "extra-thing 42",
+    ]
+    assert _parts(reply, "SetS")[2:] == ["Set Top"]
 
 
-@TOOLS
-def test_parameter_and_set_actions_show_their_details(
-    four_actions: Path, tool: Tool
-) -> None:
-    reply = tool.run(four_actions)
-    parameter = _section(reply, "SetP")
-    assert _has_line(parameter, tool.detail.format("Parameter", "Rate"))
-    assert _has_line(
-        parameter,
-        tool.detail.format("Field", "[federated.sales].[none:Region:nk]"),
-    )
-    assert _has_line(parameter, tool.detail.format("extra-thing", "42"))
-    assert _has_line(_section(reply, "SetS"), tool.detail.format("Set", "Top"))
-
-
-@TOOLS
-def test_unknown_nav_target_is_shown_as_written(
-    action_workbook: Path, tool: Tool
-) -> None:
+def test_unknown_nav_target_is_shown_as_written(action_workbook: Path) -> None:
     _hand_action(
         action_workbook, "nav-action", "Go", "[Action1_GO]", [("target", "Nowhere")]
     )
-    reply = tool.run(action_workbook)
-    assert _has_line(reply, tool.targets.format("Nowhere"))
+    assert _parts(_list(action_workbook), "Go")[1] == "Sheet 1 → Nowhere"
 
 
-@TOOLS
-def test_unknown_reference_is_shown_as_written(four_actions: Path, tool: Tool) -> None:
+def test_unknown_reference_is_shown_as_written(four_actions: Path) -> None:
     _hand_action(
         four_actions,
         "edit-parameter-action",
@@ -293,18 +202,15 @@ def test_unknown_reference_is_shown_as_written(four_actions: Path, tool: Tool) -
         "[Action5_M]",
         [("target-parameter", "[Parameters].[Parameter 9]")],
     )
-    section = _section(tool.run(four_actions), "Missing")
-    assert _has_line(
-        section, tool.detail.format("Parameter", "[Parameters].[Parameter 9]")
-    )
+    parts = _parts(_list(four_actions), "Missing")
+    assert "Parameter [Parameters].[Parameter 9]" in parts, parts
 
 
-@TOOLS
-def test_datasource_action_is_not_listed(four_actions: Path, tool: Tool) -> None:
+def test_datasource_action_is_not_listed(four_actions: Path) -> None:
     _ds_action(four_actions)
-    reply = tool.run(four_actions)
+    reply = _list(four_actions)
     assert "DsAct" not in reply
-    assert _has_line(reply, tool.total.format(4))
+    assert reply.splitlines()[0] == "4 actions", reply
 
 
 def _remove(path: Path, name: str) -> str:
@@ -387,22 +293,19 @@ def test_field_search_finds_datasource_action_of_any_tag(four_actions: Path) -> 
     assert "DsParam" in refs
 
 
-@TOOLS
-def test_several_sources_are_listed(action_workbook: Path, tool: Tool) -> None:
+def test_several_sources_are_listed(action_workbook: Path) -> None:
     _add(
         action_workbook,
         source_worksheets=["Sheet 1", "Sheet 2"],
         target_worksheets=["Sheet 3"],
     )
-    reply = tool.run(action_workbook)
-    assert _has_line(reply, tool.sources.format("Sheet 1, Sheet 2"))
-    assert "[Dashboard]" not in reply
-    assert tool.sources.format("Dash") not in reply
+    reply = _list(action_workbook)
+    assert _parts(reply, "A")[1] == "Sheet 1, Sheet 2 → Sheet 3"
+    assert "Dash" not in reply
 
 
-@TOOLS
 def test_dashboard_source_without_exclude_sheet_lists_all_sheets(
-    action_workbook: Path, tool: Tool
+    action_workbook: Path,
 ) -> None:
     root = _root(action_workbook)
     actions = etree.SubElement(root, "actions")
@@ -411,59 +314,50 @@ def test_dashboard_source_without_exclude_sheet_lists_all_sheets(
     etree.SubElement(action, "source", dashboard="Dash", type="sheet")
     command = etree.SubElement(action, "command", command="tsc:brush")
     etree.SubElement(command, "param", name="target", value="Dash")
-    reply = tool.run(action_workbook)
-    assert _has_line(reply, tool.sources.format("Sheet 1, Sheet 2, Sheet 3"))
-    assert _has_line(reply, tool.targets.format("Sheet 1, Sheet 2, Sheet 3"))
+    sheets = "Sheet 1, Sheet 2, Sheet 3"
+    assert _parts(_list(action_workbook), "H")[1] == f"{sheets} → {sheets}"
 
 
-@TOOLS
 @pytest.mark.parametrize(
     "targets", [["Sheet 2"], ["Sheet 2", "Sheet 3"], ["Sheet 1", "Sheet 2", "Sheet 3"]]
 )
 def test_targets_are_dashboard_sheets_minus_exclude(
-    action_workbook: Path, tool: Tool, targets: list[str]
+    action_workbook: Path, targets: list[str]
 ) -> None:
     _add(action_workbook, target_worksheets=targets)
-    reply = tool.run(action_workbook)
-    assert _has_line(reply, tool.targets.format(", ".join(targets)))
+    parts = _parts(_list(action_workbook), "A")
+    assert parts[1] == f"Sheet 1 → {', '.join(targets)}"
 
 
-@TOOLS
-def test_on_menu_is_shown_as_menu(action_workbook: Path, tool: Tool) -> None:
+def test_on_menu_is_shown_as_menu(action_workbook: Path) -> None:
     _add(action_workbook, activation="on-menu")
-    reply = tool.run(action_workbook)
-    assert tool.menu in reply
+    reply = _list(action_workbook)
+    assert _parts(reply, "A")[0] == "Filter, On Menu"
     assert "explicit" not in reply
 
 
-@TOOLS
-def test_url_link_shows_url_and_no_mapping(action_workbook: Path, tool: Tool) -> None:
+def test_url_link_shows_url_and_no_mapping(action_workbook: Path) -> None:
     _add(
         action_workbook,
         action_type="url",
         url="https://example.com/<Region>",
         target_worksheets=None,
     )
-    reply = tool.run(action_workbook)
-    assert tool.url_type in reply
-    assert tool.url.format("https://example.com/<Region>") in reply
-    assert "ield mappings" not in reply.lower()
-    assert "`?` → `?`" not in reply
+    assert _parts(_list(action_workbook), "A") == [
+        "URL, On Select",
+        "Sheet 1",
+        "url https://example.com/<Region>",
+    ]
 
 
-@TOOLS
-def test_filter_mapping_is_shown(action_workbook: Path, tool: Tool) -> None:
+def test_filter_mapping_is_shown(action_workbook: Path) -> None:
     _add(action_workbook, field_mappings={"Region": "Order Date"})
-    reply = tool.run(action_workbook)
-    assert tool.filter_type in reply
-    assert (
-        tool.mappings.format(
-            "[federated.sales].[none:Region:nk]",
-            "[federated.sales].[none:Order Date:ok]",
-        )
-        in reply
-    )
-    assert "URL" not in reply
+    assert _parts(_list(action_workbook), "A") == [
+        "Filter, On Select",
+        "Sheet 1 → Sheet 2",
+        "fields [federated.sales].[none:Region:nk]"
+        " → [federated.sales].[none:Order Date:ok]",
+    ]
 
 
 @pytest.mark.parametrize("field", ["worksheet_name", "dashboard_name"])
@@ -500,10 +394,7 @@ def test_mappings_with_ampersand_read_back_as_written(
     assert _link_mappings(action) == pairs
 
 
-@TOOLS
-def test_filter_mapping_with_ampersand_is_shown(
-    action_workbook: Path, tool: Tool
-) -> None:
+def test_filter_mapping_with_ampersand_is_shown(action_workbook: Path) -> None:
     column = _insert_in_ds_order(
         _datasource(action_workbook, "federated.sales"), "column"
     )
@@ -513,11 +404,8 @@ def test_filter_mapping_with_ampersand_is_shown(
     column.set("role", "dimension")
     column.set("type", "nominal")
     _add(action_workbook, field_mappings={"R&D": "Region"})
-    reply = tool.run(action_workbook)
-    assert (
-        tool.mappings.format(
-            "[federated.sales].[none:R&D:nk]", "[federated.sales].[none:Region:nk]"
-        )
-        in reply
+    reply = _list(action_workbook)
+    assert _parts(reply, "A")[2] == (
+        "fields [federated.sales].[none:R&D:nk] → [federated.sales].[none:Region:nk]"
     )
     assert "~na>" not in reply

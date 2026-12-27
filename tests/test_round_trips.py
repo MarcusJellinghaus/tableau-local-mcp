@@ -115,7 +115,7 @@ def test_twbx_round_trip_keeps_hyper_extract(
             hyper_tools.HyperQueryInput(filepath=str(rich_twbx_path), sql=COUNT_SQL)
         )
     )
-    assert "| 50 |" in result
+    assert "50" in result.splitlines()
 
 
 def test_create_worksheet_unknown_measure_filter(rich_twb_path: Path) -> None:

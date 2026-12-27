@@ -44,26 +44,26 @@ This MCP Server provides an extensive set of 81 tools, plus `tableau_query_hyper
 
 ### Metadata & Inspection Tools
 - `tableau_read_workbook_structure`: Parse and display the full structure of a Tableau Workbook (.twb or .twbx) file.
-- `tableau_list_fields`: List all fields (columns) in a specific datasource of a Tableau workbook.
-- `tableau_list_worksheets`: List all worksheets in a workbook with basic info (name, hidden, mark type, datasource).
-- `tableau_list_dashboards`: List all dashboards in a workbook with size and zone info.
-- `tableau_analyze_visuals`: Analyze the visual configuration of worksheets and dashboards in a Tableau workbook.
+- `tableau_list_fields`: List a datasource's field names, grouped by role and data type, with a count per number format; `name` shows each matching field's internal name, role, type and format.
+- `tableau_list_worksheets`: One line per worksheet: name, hidden, mark type and the datasource caption (the internal name added where captions repeat).
+- `tableau_list_dashboards`: List the dashboards and stories, one line each: name, size, number of zones and of worksheet zones.
+- `tableau_analyze_visuals`: One readable line per worksheet (shelves, marks, encodings, filters) and per dashboard, plus the action count; with `worksheet_name`, that sheet's details with fields in short form and reference line ids; with `dashboard_name`, its zones with ids and positions.
 - `tableau_get_field_dependencies`: List every place a field, parameter or set is used, also through formulas; an unknown name is an error.
-- `tableau_list_tooltips`: Extract and display tooltip configurations for all worksheets.
+- `tableau_list_tooltips`: One line with how many worksheets use the default tooltip, plus the names of those with a custom tooltip or no view; with `worksheet_name`, that sheet's tooltip text and Viz in Tooltip sheets.
 
 ### Calculated Fields & Parameters
-- `tableau_list_calculated_fields`: List all calculated fields and their formulas in a datasource.
+- `tableau_list_calculated_fields`: List the names of a datasource's calculated fields, bins and groups; with `name`, the internal name, type and full formula of each match.
 - `tableau_add_calculated_field`: Add a new calculated field to a datasource in a Tableau workbook.
 - `tableau_modify_calculated_field`: Change the formula of an existing calculated field; its name, settings and uses stay.
 - `tableau_remove_calculated_field`: Remove a calculated field from a datasource.
-- `tableau_list_parameters`: List all parameters defined in a Tableau workbook with their values and types.
+- `tableau_list_parameters`: One line per parameter (type, current value, range or number of list values); with `name`, the internal name and every list value of the matching parameters.
 - `tableau_add_parameter`: Add a new parameter to a Tableau workbook.
 - `tableau_modify_parameter`: Modify an existing parameter's value, range, or allowed values.
 - `tableau_remove_parameter`: Remove a parameter from a Tableau workbook.
 - `tableau_add_table_calculation`: Add a table calculation field to a datasource.
 
 ### Sets, Groups, and Bins
-- `tableau_list_sets`: List all sets defined in a datasource.
+- `tableau_list_sets`: One line per set (manual with its member count, Top N, bin); with `name`, every member of the matching sets.
 - `tableau_add_set`: Add a set to a datasource in a Tableau workbook.
 - `tableau_modify_set`: Change the members or Top N settings of an existing set in place.
 - `tableau_remove_set`: Remove a set from a datasource.
@@ -81,14 +81,14 @@ This MCP Server provides an extensive set of 81 tools, plus `tableau_query_hyper
 - `tableau_set_geo_role`: Assign geographic roles to fields.
 
 ### Filters & Actions
-- `tableau_list_filters`: List all filters across worksheets and datasources in a workbook.
+- `tableau_list_filters`: One line per worksheet and datasource filter with its number of values; with `worksheet_name`, that sheet's filters and those of its datasources with every value.
 - `tableau_add_datasource_filter`: Add a pre-filter at the datasource level.
 - `tableau_remove_datasource_filter`: Remove a datasource-level filter.
 - `tableau_add_worksheet_filter`: Add a categorical or quantitative filter to a worksheet.
 - `tableau_add_relative_date_filter`: Add a relative date filter to a worksheet.
 - `tableau_remove_worksheet_filter`: Remove a filter from a worksheet.
 - `tableau_add_dashboard_filter`: Add a quick filter card to a dashboard.
-- `tableau_list_actions`: List all actions in a Tableau workbook with full details.
+- `tableau_list_actions`: One line per action: type, activation, source and target sheets, what it sets, field mappings, URL and clearing.
 - `tableau_add_action`: Add a filter, highlight, or URL action to a dashboard.
 - `tableau_remove_action`: Remove an action from the workbook by name.
 
@@ -140,9 +140,9 @@ This MCP Server provides an extensive set of 81 tools, plus `tableau_query_hyper
 - `tableau_save_workbook`: Save a modified workbook back to disk.
 
 ### Hyper Data Query Tools
-- `tableau_list_hyper_tables`: List all tables and schemas in a .hyper extract file.
-- `tableau_describe_hyper_table`: Show column names, data types, and nullability for a table.
-- `tableau_query_hyper`: Run a SQL query against a Tableau Hyper extract file. Registered only with `--allow-sql-queries`.
+- `tableau_list_hyper_tables`: One line per table of a .hyper extract, as `"Extract"."Extract": 5 columns, 1,000 rows`; a .twbx with several extracts gets one heading per extract.
+- `tableau_describe_hyper_table`: One line per column of a table, as `Amount: DOUBLE, nullable`, then the first 3 rows with cells separated by ` | `; cells longer than 40 characters are cut and marked with `…`.
+- `tableau_query_hyper`: Run a SQL query against a Tableau Hyper extract file. The reply is a header line and one line per row, cells separated by ` | `, numbers unrounded; cells longer than 50 characters are cut and marked with `…`. Registered only with `--allow-sql-queries`.
 
 </details>
 

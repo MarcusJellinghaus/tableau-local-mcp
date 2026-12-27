@@ -11,8 +11,9 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.field_removal import _remove_unused
-from tableau_local_mcp.models_common import ReadWorkbookInput, WorkbookPath
+from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.replies import _reply
+from tableau_local_mcp.reply_stop import _fit, _matches, _wrap
 from tableau_local_mcp.workbook_io import (
     _parse_workbook,
     _parse_workbook_for_edit,
@@ -28,6 +29,17 @@ _DOMAIN = {"range": "range", "list": "list", "all": "any"}
 _NO_PARAMETERS = "No parameters found in this workbook."
 
 
+class ListParametersInput(BaseModel):
+    """Input for listing a workbook's parameters."""
+
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    filepath: WorkbookPath
+    name: str | None = Field(
+        default=None,
+        description="Show details of the items whose caption or internal name contains this text",
+    )
+
+
 @mcp.tool(
     name="tableau_list_parameters",
     annotations=ToolAnnotations(
@@ -38,59 +50,118 @@ _NO_PARAMETERS = "No parameters found in this workbook."
         openWorldHint=False,
     ),
 )
-async def tableau_list_parameters(params: ReadWorkbookInput) -> str:
-    """List all parameters defined in a Tableau workbook with their values and types.
+async def tableau_list_parameters(params: ListParametersInput) -> str:
+    """List a workbook's parameters, one line each.
+
+    Shown by the caption the other parameter tools take. With name, matches show
+    every value.
 
     Args:
-        params (ReadWorkbookInput): Contains filepath to the workbook.
+        params: Contains filepath and optional name.
 
     Returns:
-        str: Markdown-formatted list of parameters.
+        str: One line per parameter, or the details of the matching parameters.
     """
     tree = _parse_workbook(params.filepath)
-    root = tree.getroot()
-    params_ds = root.find(".//datasource[@name='Parameters']")
+    params_ds = tree.getroot().find(".//datasource[@name='Parameters']")
     if params_ds is None:
         return _NO_PARAMETERS
-
-    columns = params_ds.findall(".//column")
-    if not columns:
+    cols = params_ds.findall("column")
+    if not cols:
         return "Parameters datasource exists but contains no parameters."
 
-    lines = ["# Workbook Parameters\n"]
-    for col in columns:
-        name = col.get("caption", col.get("name", "?"))
-        dtype = col.get("datatype", "?")
-        value = col.get("value", "N/A")
-        param_domain = col.get("param-domain-type", "")
-        lines.append(f"### {name}")
-        lines.append(f"- **Type:** {dtype}")
-        if value != "N/A":
-            lines.append(f"- **Current Value:** {value}")
-        if param_domain:
-            lines.append(f"- **Domain:** {param_domain}")
+    if params.name:
+        needle = params.name
+        hits = [
+            c for c in cols if _matches(needle, c.get("caption", ""), c.get("name", ""))
+        ]
+        if not hits:
+            return f"No parameter matches '{needle}'."
+        return _fit(
+            [_parameter_details(c) for c in hits],
+            head=f"{len(hits)} of {len(cols)} parameters match '{needle}'",
+            hint="name",
+        )
+    return _fit(
+        [_parameter_line(c) for c in cols],
+        head=f"{len(cols)} parameters",
+        hint="name",
+    )
 
-        # Check for range constraints
-        range_elem = col.find("range")
-        if range_elem is not None:
-            rmin = range_elem.get("min", "")
-            rmax = range_elem.get("max", "")
-            granularity = range_elem.get("granularity", "")
-            if rmin or rmax:
-                lines.append(f"- **Range:** {rmin} to {rmax}")
-            if granularity:
-                lines.append(f"- **Step Size:** {granularity}")
 
-        # Check for list members
-        members = col.findall(".//member")
-        if members:
-            vals = [m.get("value", "?") for m in members[:10]]
-            lines.append(f"- **Allowed Values:** {', '.join(vals)}")
-            if len(members) > 10:
-                lines.append(f"  _(and {len(members) - 10} more)_")
+def _range_text(col: etree._Element) -> str:
+    """Write the parameter's range bounds.
 
-        lines.append("")
+    Returns:
+        ``range <min> to <max>``, or "" when the column has no bounds.
+    """
+    range_elem = col.find("range")
+    if range_elem is None or not (range_elem.get("min") or range_elem.get("max")):
+        return ""
+    return f"range {range_elem.get('min', '')} to {range_elem.get('max', '')}"
 
+
+def _step(col: etree._Element) -> str:
+    """Read the parameter's step size.
+
+    Returns:
+        The range's granularity, or "" when it has none.
+    """
+    range_elem = col.find("range")
+    return range_elem.get("granularity", "") if range_elem is not None else ""
+
+
+def _list_values(col: etree._Element) -> list[str]:
+    """Read the parameter's list values, as written in the workbook.
+
+    Returns:
+        The member values, in order.
+    """
+    return [m.get("value", "?") for m in col.iterfind("members/member")]
+
+
+def _parameter_line(col: etree._Element) -> str:
+    """Write the parameter's caption, type, value and domain in one line.
+
+    Returns:
+        ``<caption>: <type>, <value>`` followed by ``range <min> to <max> step <step>``
+        or ``list of N values`` when the parameter has one.
+    """
+    parts = [col.get("datatype", "?")]
+    if col.get("value") is not None:
+        parts.append(col.get("value", ""))
+    bounds = _range_text(col)
+    if bounds:
+        step = _step(col)
+        parts.append(f"{bounds} step {step}" if step else bounds)
+    values = _list_values(col)
+    if values:
+        parts.append(f"list of {len(values)} value{'' if len(values) == 1 else 's'}")
+    caption = col.get("caption") or col.get("name", "?")
+    return f"{caption}: {', '.join(parts)}"
+
+
+def _parameter_details(col: etree._Element) -> str:
+    """Write the parameter's internal name, type, value, domain and every list value.
+
+    Returns:
+        The lines of the parameter, joined by newlines.
+    """
+    caption = col.get("caption") or col.get("name", "?")
+    parts = [f"internal {col.get('name', '?')}", col.get("datatype", "?")]
+    if col.get("value") is not None:
+        parts.append(f"current {col.get('value')}")
+    if col.get("param-domain-type"):
+        parts.append(f"domain {col.get('param-domain-type')}")
+    bounds = _range_text(col)
+    if bounds:
+        parts.append(bounds)
+    if _step(col):
+        parts.append(f"step {_step(col)}")
+    lines = [f"{caption}: {', '.join(parts)}"]
+    values = _list_values(col)
+    if values:
+        lines += _wrap("values", values)
     return "\n".join(lines)
 
 
