@@ -4,6 +4,7 @@ A pair is a Case: setup holds the earlier calls, the case's call is the last one
 it is in says whether the last call succeeds or is refused.
 """
 
+import re
 from pathlib import Path
 from typing import Any
 
@@ -100,107 +101,130 @@ SUCCEEDS: list[Case] = [
     ),
 ]
 
-REFUSED: list[Case] = [
-    Case(
-        "create_worksheet-create_dashboard_same_name",
-        dashboards.tableau_create_dashboard,
-        dashboards.CreateDashboardInput,
-        {"dashboard_name": "overview"},
-        setup=(
-            (
-                worksheets_create.tableau_create_worksheet,
-                worksheets_create.CreateWorksheetInput,
-                _OVERVIEW_WORKSHEET,
+# Each refused pair with the start of its refusal, so a refusal for another reason
+# (e.g. "not found") fails the test
+REFUSED: list[tuple[Case, str]] = [
+    (
+        Case(
+            "create_worksheet-create_dashboard_same_name",
+            dashboards.tableau_create_dashboard,
+            dashboards.CreateDashboardInput,
+            {"dashboard_name": "overview"},
+            setup=(
+                (
+                    worksheets_create.tableau_create_worksheet,
+                    worksheets_create.CreateWorksheetInput,
+                    _OVERVIEW_WORKSHEET,
+                ),
             ),
         ),
+        "A worksheet named 'Overview' already exists.",
     ),
-    Case(
-        "create_dashboard-create_worksheet_same_name",
-        worksheets_create.tableau_create_worksheet,
-        worksheets_create.CreateWorksheetInput,
-        _OVERVIEW_WORKSHEET,
-        setup=(
-            (
-                dashboards.tableau_create_dashboard,
-                dashboards.CreateDashboardInput,
-                {"dashboard_name": "Overview"},
+    (
+        Case(
+            "create_dashboard-create_worksheet_same_name",
+            worksheets_create.tableau_create_worksheet,
+            worksheets_create.CreateWorksheetInput,
+            _OVERVIEW_WORKSHEET,
+            setup=(
+                (
+                    dashboards.tableau_create_dashboard,
+                    dashboards.CreateDashboardInput,
+                    {"dashboard_name": "Overview"},
+                ),
             ),
         ),
+        "A dashboard named 'Overview' already exists.",
     ),
-    Case(
-        "calculated_field-on_color-remove",
-        calc_fields.tableau_remove_calculated_field,
-        calc_fields.RemoveCalculatedFieldInput,
-        {"field_name": "Double"},
-        setup=(
-            (
-                calc_fields.tableau_add_calculated_field,
-                calc_fields.AddCalculatedFieldInput,
-                {"field_name": "Double", "formula": "[Amount] * 2"},
-            ),
-            (
-                encodings.tableau_add_encoding,
-                encodings.AddEncodingInput,
-                {
-                    "worksheet_name": "Sheet 2",
-                    "encoding_type": "color",
-                    "field_name": "Double",
-                },
+    (
+        Case(
+            "calculated_field-on_color-remove",
+            calc_fields.tableau_remove_calculated_field,
+            calc_fields.RemoveCalculatedFieldInput,
+            {"field_name": "Double"},
+            setup=(
+                (
+                    calc_fields.tableau_add_calculated_field,
+                    calc_fields.AddCalculatedFieldInput,
+                    {"field_name": "Double", "formula": "[Amount] * 2"},
+                ),
+                (
+                    encodings.tableau_add_encoding,
+                    encodings.AddEncodingInput,
+                    {
+                        "worksheet_name": "Sheet 2",
+                        "encoding_type": "color",
+                        "field_name": "Double",
+                    },
+                ),
             ),
         ),
+        "Can't remove 'Double'",
     ),
-    Case(
-        "parameter-in_formula-remove",
-        parameters.tableau_remove_parameter,
-        parameters.RemoveParameterInput,
-        {"param_name": "Limit"},
-        setup=(
-            (
-                parameters.tableau_add_parameter,
-                parameters.AddParameterInput,
-                {"param_name": "Limit", "datatype": "integer", "current_value": "5"},
-            ),
-            (
-                calc_fields.tableau_add_calculated_field,
-                calc_fields.AddCalculatedFieldInput,
-                # BASE_TWB has [Parameter 1], so Limit becomes [Parameter 2]
-                {
-                    "field_name": "Scaled",
-                    "formula": "[Amount] * [Parameters].[Parameter 2]",
-                },
+    (
+        Case(
+            "parameter-in_formula-remove",
+            parameters.tableau_remove_parameter,
+            parameters.RemoveParameterInput,
+            {"param_name": "Limit"},
+            setup=(
+                (
+                    parameters.tableau_add_parameter,
+                    parameters.AddParameterInput,
+                    {
+                        "param_name": "Limit",
+                        "datatype": "integer",
+                        "current_value": "5",
+                    },
+                ),
+                (
+                    calc_fields.tableau_add_calculated_field,
+                    calc_fields.AddCalculatedFieldInput,
+                    # BASE_TWB has [Parameter 1], so Limit becomes [Parameter 2]
+                    {
+                        "field_name": "Scaled",
+                        "formula": "[Amount] * [Parameters].[Parameter 2]",
+                    },
+                ),
             ),
         ),
+        "Can't remove 'Limit'",
     ),
-    Case(
-        "set-in_formula-remove",
-        sets.tableau_remove_set,
-        sets.RemoveSetInput,
-        {"set_name": "S"},
-        # A set is used only through a formula: add_encoding and modify_worksheet refuse a set
-        setup=(
-            (
-                sets.tableau_add_set,
-                sets.AddSetInput,
-                {"set_name": "S", "field_name": "Region", "members": ["East"]},
-            ),
-            (
-                calc_fields.tableau_add_calculated_field,
-                calc_fields.AddCalculatedFieldInput,
-                {"field_name": "In S", "formula": "IF [S] THEN 1 ELSE 0 END"},
+    (
+        Case(
+            "set-in_formula-remove",
+            sets.tableau_remove_set,
+            sets.RemoveSetInput,
+            {"set_name": "S"},
+            # A set is used only through a formula: add_encoding and modify_worksheet refuse a set
+            setup=(
+                (
+                    sets.tableau_add_set,
+                    sets.AddSetInput,
+                    {"set_name": "S", "field_name": "Region", "members": ["East"]},
+                ),
+                (
+                    calc_fields.tableau_add_calculated_field,
+                    calc_fields.AddCalculatedFieldInput,
+                    {"field_name": "In S", "formula": "IF [S] THEN 1 ELSE 0 END"},
+                ),
             ),
         ),
+        "Can't remove 'S'",
     ),
 ]
 
 
 @pytest.mark.parametrize(
-    ("case", "refused"),
+    ("case", "refusal"),
     [
-        *(pytest.param(case, False, id=case.id) for case in SUCCEEDS),
-        *(pytest.param(case, True, id=case.id) for case in REFUSED),
+        *(pytest.param(case, None, id=case.id) for case in SUCCEEDS),
+        *(pytest.param(case, refusal, id=case.id) for case, refusal in REFUSED),
     ],
 )
-def test_pair_leaves_no_findings(case: Case, refused: bool, tmp_path: Path) -> None:
+def test_pair_leaves_no_findings(
+    case: Case, refusal: str | None, tmp_path: Path
+) -> None:
     """The last call ends as its list states, and the checker finds nothing afterwards.
 
     BASE_TWB has no findings, so any finding comes from the calls.
@@ -208,8 +232,8 @@ def test_pair_leaves_no_findings(case: Case, refused: bool, tmp_path: Path) -> N
     path = tmp_path / "pair.twb"
     filepath = start_case(case, path)
     args = {**filepath, **case.args}
-    if refused:
-        with pytest.raises(ToolFailure):
+    if refusal is not None:
+        with pytest.raises(ToolFailure, match=f"^{re.escape(refusal)}"):
             run_call(case.tool, case.model, args)
     else:
         run_call(case.tool, case.model, args)
