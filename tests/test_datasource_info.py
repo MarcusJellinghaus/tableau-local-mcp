@@ -6,6 +6,7 @@ from lxml import etree
 from tableau_local_mcp.datasource_info import (
     ConnectionInfo,
     DatasourceInfo,
+    _connection_label,
     _read_datasource,
     _real_connections,
     _safe_path,
@@ -30,6 +31,39 @@ def test_safe_path(value: str, expected: str) -> None:
     assert _safe_path(value) == expected
 
 
+# Value and expected result, the same for each path attribute.
+_PATH_ATTR_CASES = [
+    ("postgresql://user:SECRET@host/db", "db"),
+    ("postgresql://user:SECRET@host", "host"),
+    ("postgresql://host/db?user=u&password=SECRET", ""),
+    ("jdbc:sqlserver://host:1433;databaseName=db;password=SECRET", ""),
+    ("Server=host;Database=db;Pwd=SECRET", ""),
+    ("user:SECRET@host", ""),
+    ("https://host/f.csv?sv=1&sig=SECRET", ""),
+    ("AccountName=x;AccountKey=SECRET", ""),
+    ("postgresql://user:SEC/RET@host", "host"),
+    ("postgresql://user:SE@CRET@host/db", "db"),
+    ("postgresql://user:SE;CRET@host/db", "db"),
+    ("postgresql://user:SE?CRET@host/db", ""),
+    ("postgresql://host/db?password=SEC/RET", ""),
+    ("Server=h;Pwd=SE;CRET", ""),
+    ("user:SEC/RET@host", ""),
+    ("PASSWORD = SECRET", ""),
+    ("User Id=me", ""),
+    ("uid =me", ""),
+    ("Server=h;client_secret=SECRET", ""),
+    ("Server=h;db_password=SECRET", ""),
+]
+
+# Value and expected result, the same for each attribute that is not a path.
+_OTHER_ATTR_CASES = [
+    ("postgresql://user:SECRET@host/db", "host/db"),
+    ("postgresql://user:SECRET@host", "host"),
+    ("Server=host;Database=db;Pwd=SECRET", ""),
+    ("user:SECRET@host", ""),
+]
+
+
 @pytest.mark.parametrize(
     ("attr", "value", "expected"),
     [
@@ -40,10 +74,60 @@ def test_safe_path(value: str, expected: str) -> None:
         ("server", "\\\\host\\marker\\demo.mdb", "demo.mdb"),
         ("port", "5432", "5432"),
         ("filename", "Data/demo.csv", "Data/demo.csv"),
+    ]
+    + [
+        (attr, value, expected)
+        for attr in ("server", "dbname", "filename")
+        for value, expected in _PATH_ATTR_CASES
+    ]
+    + [
+        (attr, value, expected)
+        for attr in ("caption", "site", "port", "server-ds-friendly-name")
+        for value, expected in _OTHER_ATTR_CASES
+    ]
+    + [
+        # An "@" hides the value, except in a file name or caption without a ":"
+        # before it; there a "user/SECRET@orcl" is still shown, an accepted limit.
+        ("server", "admin@host", ""),
+        ("dbname", "user/SECRET@orcl", ""),
+        ("port", "u@5432", ""),
+        ("filename", "a:SECRET@host", ""),
+        ("filename", "report@2024.csv", "report@2024.csv"),
+        ("filename", "Data/me@corp.com/x.csv", "Data/me@corp.com/x.csv"),
+        ("filename", "C:\\Users\\me@corp\\x.csv", "x.csv"),
+        ("caption", "me@corp.com", "me@corp.com"),
+        # Plain values are shown.
+        ("filename", "sales=2024.csv", "sales=2024.csv"),
+        ("filename", "a;b.csv", "a;b.csv"),
+        ("dbname", "a;b.csv", "a;b.csv"),
+        ("filename", "design=2.csv", "design=2.csv"),
+        ("filename", "guid=1.csv", "guid=1.csv"),
+        ("server", "tcp:host,1433", "tcp:host,1433"),
+        ("server", "[::1]", "[::1]"),
+        ("server", "project:region:instance", "project:region:instance"),
+        ("server", "db.example.com", "db.example.com"),
+        ("dbname", "postgresql://host/db?sslmode=require", "db"),
     ],
 )
 def test_shown_value(attr: str, value: str, expected: str) -> None:
     assert _shown_value(attr, value) == expected
+
+
+@pytest.mark.parametrize(
+    ("xml", "expected"),
+    [
+        (
+            "<named-connection caption='postgresql://user:SECRET@host/db' "
+            "name='pg.1'/>",
+            "host/db",
+        ),
+        ("<named-connection caption='Server=h;Pwd=SECRET' name='pg.1'/>", "pg.1"),
+        ("<named-connection name='pg.1'/>", "pg.1"),
+        ("<named-connection caption='Orders' name='pg.1'/>", "Orders"),
+    ],
+)
+def test_connection_label(xml: str, expected: str) -> None:
+    assert _connection_label(etree.fromstring(xml)) == expected
 
 
 def _ds(inner: str) -> etree._Element:

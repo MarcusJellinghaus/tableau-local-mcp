@@ -303,6 +303,30 @@ def test_structure_hides_secrets_and_user_folders(
     assert "marker" not in reply, reply
 
 
+def test_structure_hides_embedded_secrets(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    ds = (
+        "<datasource caption='Sales' name='federated.x'>"
+        "<repository-location id='Sales' site='u:marker@host' />"
+        "<connection class='sqlproxy' "
+        "server='postgresql://u:marker@tableau.example.com' "
+        "dbname='Sales' server-ds-friendly-name='Sales;pwd=marker' />"
+        "</datasource>"
+    )
+    path = write_twb(_workbook(ds))
+
+    reply = run_tool(
+        wb.tableau_read_workbook_structure, ReadWorkbookInput, filepath=str(path)
+    )
+
+    assert (
+        "Sales (federated.x): published datasource Sales, tableau.example.com"
+        in reply.splitlines()
+    ), reply
+    assert "marker" not in reply, reply
+
+
 def _amount_details(run_tool: Callable[..., str], path: Path) -> str:
     reply = run_tool(
         wb.tableau_list_fields,
@@ -499,3 +523,30 @@ def test_modify_connection_empty_old_value_is_not_set(
     reply = _modify(write_twb, run_tool, connection, port="5432")
 
     assert reply == "Modified connection of 'Sales': port (not set) → '5432'.", reply
+
+
+def test_modify_connection_reply_hides_embedded_secrets(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    connection = (
+        "<connection class='postgres' server='postgresql://u:oldmarker@olddb' />"
+    )
+    twb = _TWB.replace("<connection class='federated' />", connection)
+    assert connection in twb
+    path = write_twb(twb)
+
+    reply = run_tool(
+        wb.tableau_modify_connection,
+        wb.ModifyConnectionInput,
+        filepath=str(path),
+        datasource_name="Sales",
+        server="postgresql://u:marker@host",
+    )
+
+    assert reply == "Modified connection of 'Sales': server 'olddb' → 'host'.", reply
+    assert "marker" not in reply, reply
+    saved = _parse_workbook(str(path)).find(".//datasource[@name='federated.sales']")
+    assert saved is not None
+    conn = saved.find("connection")
+    assert conn is not None
+    assert conn.get("server") == "postgresql://u:marker@host"
