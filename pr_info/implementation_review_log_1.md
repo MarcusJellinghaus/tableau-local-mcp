@@ -19,3 +19,20 @@ tasks
 applied
 applied
 applied
+
+## Round 2 — 2026-12-27
+
+**Findings**:
+
+`docs/architecture/architecture.md:300` — low — The doc says `strip_fingerprints` runs "with no disk check". Since round 1 it compares the file's stamp before replacing it (`workbook_io.py:431`), so that statement is now wrong.
+
+**Decisions**:
+
+tasks
+
+- In docs/architecture/architecture.md around line 300, remove the claim that strip_fingerprints runs "with no disk check". Say instead that it records the file's stamp when it reads the file, and refuses to replace the file if that stamp has changed before the write (the same guard the save path uses).
+
+**Changes**:
+
+applied
+applied
