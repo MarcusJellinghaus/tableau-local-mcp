@@ -75,7 +75,7 @@ Created:
 - `tests/describe/test_describe_datasources.py`
 - `tests/describe/test_describe_markdown.py`
 - `tests/describe/test_describe_command.py`
-- `tests/tools/test_describe_workbook.py`
+- `tests/tools/test_describe_workbook.py`, `tests/tools/test_describe_workbook_details.py`
 
 Modified:
 
@@ -96,6 +96,9 @@ Modified:
 Deleted:
 
 - `src/tableau_local_mcp/tools/analysis_visuals.py`
+- `dashboard_layout_xml._format_dashboard_overview` and its tests in
+  `tests/test_dashboard_layout_xml.py`
 - `tests/tools/test_analysis_visuals.py`, `tests/tools/test_analysis_visuals_compact.py` and
-  `tests/tools/test_sheet_lists_compact.py` (their cases move to
-  `tests/tools/test_describe_workbook.py`)
+  `tests/tools/test_sheet_lists_compact.py` (their cases move to the two describe-workbook
+  test files; the `tableau_list_actions` cases of `test_sheet_lists_compact.py` move to
+  `tests/tools/test_action_listing.py`)

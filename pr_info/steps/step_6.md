@@ -32,7 +32,10 @@ def _readable_text(root, text, instances) -> str: ...   # formatted text on one 
   (`_readable_ref`, `_shelf`, `_marks`, `_encodings`); filters through `_read_filter`,
   `_shared_sheets`; tooltips through `_read_tooltip`. Datasource filters go into their
   datasource's section (`### Filters`), as `tableau_list_filters` shows them.
-- Dashboards: `_read_dashboard`; zone lines like `_zone_line`, but without the id (D10),
+- Dashboards: `_read_dashboard`; the `title:` line only when `_has_title_zone(db)` and the
+  title text (`_readable_text` of `layout-options/title`) is not empty, as the tool's
+  overview does (issue: "A dashboard title is shown only when the dashboard has a title
+  zone"); zone lines like `_zone_line`, but without the id (D10),
   nested as Markdown list items, position and size kept. Image and web zones show
   `_shown_link(name)` or `link hidden`. Device layouts: one line each, name and zone count.
 - Actions: `_describe_action`; sources, targets, details; field mappings by caption
@@ -107,5 +110,8 @@ _shown_link(link):
     run text does; Viz in Tooltip sheet names appear; Tableau's `Æ` line break is a space;
   - a text holding `[draft]` keeps it; `<[ds].[sum:Amount:qk]>` becomes `SUM(Amount)`;
   - filter values sorted; moving a zone changes its line; renumbering zone ids changes
-    nothing.
+    nothing;
+  - a dashboard title: with a title zone and a stored title, the section has the
+    `title: "…"` line; the same dashboard with the title zone removed (XML edit), the title
+    still stored in `layout-options`, has no `title:` line.
 - Slow or integration tests: none.

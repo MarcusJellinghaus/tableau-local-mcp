@@ -17,6 +17,8 @@ instead of in `describe/sheets.py`, and import it from there.
 
 - Create `src/tableau_local_mcp/tools/describe_workbook.py`.
 - Delete `src/tableau_local_mcp/tools/analysis_visuals.py`.
+- Change `src/tableau_local_mcp/dashboard_layout_xml.py` (delete
+  `_format_dashboard_overview`, see HOW).
 - Change `src/tableau_local_mcp/describe/sheets.py` (`_shared_sheets`),
   `src/tableau_local_mcp/describe/datasources.py` (moved `_connection_text`,
   `_datasource_names`).
@@ -89,6 +91,11 @@ Returns (hidden, datasource Returns): …
   calculated` left out when 0; `; N parameter(s)` left out when 0.
 - Cut with `_fit_overview(groups, tail, "name", head=…)`; empty workbook: "No worksheets,
   dashboards or actions." as today.
+- `dashboard_layout_xml._format_dashboard_overview` loses its only callers
+  (`analysis_visuals.py`, `tableau_list_dashboards`), and its form (`<name> W×H, N zones, M
+  sheets`) is not the new dashboard line. Delete it, together with its two tests in
+  `tests/test_dashboard_layout_xml.py` (the story case and the `Overview 1200×900, 3 zones,
+  1 sheets` case), so vulture finds no dead code.
 
 With `name`: `_match` on top-level worksheets and on dashboards (stories included); both when
 both match (D4). A worksheet: `_detail_block(root, info, measures)` plus, when its filters are
@@ -119,17 +126,31 @@ The tool returns text. `_shared_sheets` returns sheet names in document order.
   action, through the server's tools (`run_tool` fixture: `tableau_create_worksheet`,
   `tableau_create_dashboard`, `tableau_build_layout_tree`, `tableau_add_dashboard_filter`,
   `tableau_add_action`). Nothing is committed.
-- `tests/tools/test_describe_workbook.py` (new): the overview of `demo.twbx` and of the
-  prepared dashboard (lines as above, the issue's example form); a hidden sheet; the
-  datasource label only with several datasources, the internal name when captions repeat;
-  title only with a title zone; details of a sheet (reference line ids, sorts, short-form
-  fields), of a dashboard (zone ids, positions, action lines); a sheet and a
-  dashboard of one name both shown; shared filters on two sheets; unknown name fails; a cut
-  overview ends with "filter by name". Port here every case of
-  `tests/tools/test_analysis_visuals.py`, `test_analysis_visuals_compact.py`,
-  `test_sheet_lists_compact.py` and the structure cases of `tests/tools/test_workbook.py`
-  (release line, connections, extract state, secrets hidden, parameters), then delete the
-  three files; that proves everything the removed tools showed is still there.
+- The tests of the new tool are split over two files, so neither passes 600 lines:
+  - `tests/tools/test_describe_workbook.py` (new), the overview: `demo.twbx` and the
+    prepared dashboard (lines as above, the issue's example form); a hidden sheet; the
+    datasource label only with several datasources, the internal name when captions
+    repeat; title only with a title zone; a cut overview ends with "filter by name". Ported
+    here: the structure cases of `tests/tools/test_workbook.py` (release line, connections,
+    extract state, secrets hidden, parameters; removed from that file) and the worksheet
+    and dashboard cases of `tests/tools/test_sheet_lists_compact.py`.
+  - `tests/tools/test_describe_workbook_details.py` (new), the details: a sheet
+    (reference line ids, sorts, short-form fields), a dashboard (zone ids, positions,
+    action lines); a sheet and a dashboard of one name both shown; shared filters on two
+    sheets; unknown name fails. Ported here: every case of
+    `tests/tools/test_analysis_visuals.py` and `tests/tools/test_analysis_visuals_compact.py`.
+  - The `tableau_list_actions` cases of `test_sheet_lists_compact.py` (`_action_dashboard`,
+    `_filter_action`, `_actions_workbook`, `_actions`, `_REGION`, `_MAPPING`,
+    `_FOUR_ACTIONS` and the tests after them, about line 187 to the end) test a tool that
+    stays: move them unchanged to `tests/tools/test_action_listing.py` (or, if that file
+    would pass 600 lines, to a new `tests/tools/test_action_listing_compact.py`), together
+    with the helpers and imports they need (`_workbook`, `_sheet`, the import of
+    `action_xml._mapping_expression`); `_workbook` and `_sheet` are then copied, as the
+    overview cases need them too. They go
+    neither into the describe-workbook tests nor away.
+  - Only then delete `test_analysis_visuals.py`, `test_analysis_visuals_compact.py` and
+    `test_sheet_lists_compact.py`; the ported cases prove everything the removed tools
+    showed is still there.
 - `tests/describe/test_describe_sheets.py`: `_shared_sheets` (group shared by three sheets, a
   number only one sheet has, no number, story copies ignored).
 - Change the tests that call a removed tool: `tests/test_csv_workbook.py`,

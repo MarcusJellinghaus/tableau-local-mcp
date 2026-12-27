@@ -92,8 +92,12 @@ SELECT …
 ## ALGORITHM
 
 ```
+class _Parser(argparse.ArgumentParser):
+    def error(self, message):            # argparse's own prints usage + error: two lines
+        print(f"{self.prog}: {message}", file=stderr); raise SystemExit(2)   # one line
+
 run(argv):
-    args = argparse(prog="tableau-local-mcp describe").parse_args(argv)   # usage error: exit 2
+    args = _Parser(prog="tableau-local-mcp describe").parse_args(argv)   # usage error: exit 2
     reason = missing / folder / not .twb or .twbx, as checks/command.py
     if reason: print(f"{given}: {reason}", file=stderr); return 2
     try: root = etree.parse(BytesIO(_read_twb_bytes(path)), xml_parser()).getroot()
@@ -112,7 +116,8 @@ run(argv):
   - exit 0 on `demo.twbx` and on a `.twb`; stdout holds the Markdown, stderr is empty;
   - exit 2 with one stderr line and empty stdout for: a missing file, a folder, a `.csv`, a
     `.twb` with broken XML, a `.twbx` that is no ZIP, a `.twbx` without a `.twb`, no
-    argument, two arguments;
+    argument, two arguments (these two through `_Parser.error`: `run` raises
+    `SystemExit(2)`, and stderr is the one line `tableau-local-mcp describe: <message>`);
   - through a subprocess (`python -m tableau_local_mcp describe <file>`, without
     `PYTHONIOENCODING`/`PYTHONUTF8`, as `tests/checks/test_check_command.py` does): stdout
     bytes are UTF-8 (a sheet name with an emoji) with LF only, no `\r`;
