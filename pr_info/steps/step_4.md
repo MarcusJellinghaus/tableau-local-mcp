@@ -14,7 +14,8 @@ checks, then make one commit.
 - `src/tableau_local_mcp/server.py`: add `workbook_create` to the `tools` import list
 - `src/tableau_local_mcp/app.py`: `INSTRUCTIONS`
 - `tests/tools/test_workbook_create.py`
-- `tests/test_tool_labels.py`, `tests/test_project_dir.py`, `tests/test_mcp_client.py`
+- `tests/test_tool_labels.py`, `tests/test_project_dir.py`, `tests/test_mcp_client.py`,
+  `tests/test_server.py`
 - `tests/tool_snapshot.json`, `tests/description_snapshot.json` (regenerate with
   `env_vars={"UPDATE_TOOL_SNAPSHOT": "1"}`, review the diff, rerun without it)
 
@@ -55,13 +56,15 @@ def _write_new_file(path: str, given: str, data: bytes) -> None
 target = _check_path(params.filepath, (".twbx",)); source = _check_path(params.csv_path, (".csv",))
 if os.path.exists(target): raise ToolFailure(f"'{params.filepath}' exists already: nothing was written. Choose a new name.")
 if not os.path.isfile(source): raise ToolFailure(f"File not found: {params.csv_path}")
-separator, header, rows = _read_csv(params.csv_path, source); types, unrecognised = _column_types(header, rows)
-tree = _build_workbook(Path(source).stem, _package_name(source), header, types, separator)
-_write_new_file(target, params.filepath, _package_bytes(f"{Path(target).stem}.twb", workbook_bytes(tree, b""), f"Data/{name}", raw csv bytes))
+data = Path(source).read_bytes()
+separator, header, rows = _read_csv(params.csv_path, data); types, unrecognised = _column_types(header, rows)
+name = _package_name(source)
+tree = _build_workbook(Path(source).stem, name, header, types, separator)
+_write_new_file(target, params.filepath, _package_bytes(f"{Path(target).stem}.twb", workbook_bytes(tree, b""), f"Data/{name}", data))
 ```
 
-The CSV bytes are read once and used both for `_read_csv` and the package, so the copy equals
-what was checked (let `_read_csv` take the bytes, or return them, whichever is simpler).
+The CSV file is read once; the same `data` bytes go to `_read_csv` and into the package, so
+the copy equals what was checked.
 
 ## DATA
 
@@ -94,7 +97,10 @@ hint="")`. The "Kept as text" sentence is left out when no column is named.
 - refused: an existing target (bytes unchanged afterwards), a missing CSV, a Latin-1 CSV,
   empty and duplicate header names, a target and a CSV path outside the project folder, a
   `.twb` target, a CSV path that isn't `.csv`; after each refusal no target file exists
-- a write error (monkeypatch the write to raise `OSError`) leaves no partial file
+- a write error leaves no partial file: monkeypatch `open` in the tool module so that it
+  creates the target file for real, then returns a file object whose `write()` raises
+  `OSError`; the call fails with a `ToolFailure` naming the target, and afterwards the target
+  file no longer exists
 
 Guard tests:
 
@@ -106,6 +112,8 @@ Guard tests:
 - `tests/test_mcp_client.py`: `EXPECTED_TOOL_COUNT = 82`; if `test_tool_list_size_budget` fails,
   first shorten the docstring and field description, then raise `TOOL_LIST_LIMIT` to the
   measured size plus 5%
+- `tests/test_server.py`: `EXPECTED_TOOL_COUNT = 82`; both count checks use it, the one
+  without the query tool (82) and the one with it (`EXPECTED_TOOL_COUNT + 1`, 83)
 - `tests/test_instructions.py` passes unchanged
 
 Slow or integration tests: none.

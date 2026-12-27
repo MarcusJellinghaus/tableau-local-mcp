@@ -53,6 +53,7 @@ Modified:
 - `tests/test_tool_labels.py`: the new tool writes without `_store_workbook(`
 - `tests/test_project_dir.py`: `EXTRA_ARGS` and the type message of the new tool
 - `tests/test_mcp_client.py`: `EXPECTED_TOOL_COUNT`, `TOOL_LIST_LIMIT` if needed
+- `tests/test_server.py`: `EXPECTED_TOOL_COUNT`
 - `tests/tool_snapshot.json`, `tests/description_snapshot.json`: regenerated
 - `README.md`: tool list and counts
 - `docs/architecture/architecture.md`: tool count, the write rule, data flow, schema-case note

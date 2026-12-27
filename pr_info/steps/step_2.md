@@ -17,18 +17,21 @@ project's checks, then make one commit.
 
 ```python
 _SEPARATORS = (",", ";", "\t", "|")
-_REAL = re.compile(r"-?(0|[1-9]\d*)(\.\d+)?")        # fullmatch; 1846.50, 12, -3, 0.5
-_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")              # fullmatch, then date.fromisoformat
-_NUMBER_OR_DATE_LIKE = re.compile(r"[\d\s.,:/'+\-]*\d[\d\s.,:/'+\-]*")  # fullmatch
+_REAL = re.compile(r"-?(0|[1-9][0-9]*)(\.[0-9]+)?")  # fullmatch; 1846.50, 12, -3, 0.5
+_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")    # fullmatch, then date.fromisoformat
+_NUMBER_OR_DATE_LIKE = re.compile(r"[0-9\s.,:/'+\-]*[0-9][0-9\s.,:/'+\-]*")  # fullmatch
 
-def _read_csv(given: str, path: str) -> tuple[str, list[str], list[list[str]]]
+def _read_csv(given: str, data: bytes) -> tuple[str, list[str], list[list[str]]]
 def _separator(text: str) -> str
 def _column_types(header: list[str], rows: list[list[str]]) -> tuple[list[str], list[str]]
 def _package_name(csv_path: str) -> str
 ```
 
-- `_read_csv`: returns `(separator, header, data rows)`. Refusals raise `ToolFailure` naming
-  `given` (the path as the caller wrote it):
+- Digits are ASCII only (`[0-9]`, not `\d`), so values with other digits such as `١٢` stay
+  text.
+- `_read_csv`: decodes and parses the CSV file's bytes `data` (the caller reads the file once);
+  returns `(separator, header, data rows)`. Refusals raise `ToolFailure` naming `given` (the
+  path as the caller wrote it):
   - not UTF-8 (`UnicodeDecodeError` from decoding with `utf-8-sig`): say it is not UTF-8 and
     that it must be saved as UTF-8; a UTF-16 file fails here too;
   - `csv.Error` (this includes the field size limit): `Could not read '<given>' as CSV: <reason>`;
@@ -66,7 +69,7 @@ _column_types, per column i:
 
 ## TESTS
 
-`tests/tools/test_workbook_create.py` (CSV files written in `tmp_path`):
+`tests/tools/test_workbook_create.py` (`_read_csv` gets the CSV content as bytes, no files):
 
 - separators: comma, semicolon, tab, pipe; a quoted header `"a,b";c` splits by `;`; a tie and a
   single column give the comma
@@ -76,7 +79,8 @@ _column_types, per column i:
 - special names kept as given: `Größe €`, `Size [cm]`, `a,b` (quoted), `R&D 'x' "y"` (quoted)
 - types: `1846.50`, `12`, `-3` → real; `2025-01-14` → date; text for `01234` (postcode),
   `1e5`, `nan`, `1_000`, `20250114`, `1.846,50`, `14.01.2025`, `2025-01-14 10:00`, `true`,
-  `2025-02-30`; empty cells ignored; an all-empty column → string, not named
+  `2025-02-30`, non-ASCII digits `١٢` and `٢٠٢٥-٠١-١٤` (neither real nor date); empty cells
+  ignored; an all-empty column → string, not named
 - unrecognised names: `1.846,50` and `14.01.2025` columns named, a text column of words not named
 - `_package_name` with spaces, brackets, `€`, umlauts
 
