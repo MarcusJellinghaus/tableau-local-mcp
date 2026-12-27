@@ -80,6 +80,29 @@ def test_tools_match_snapshot_without_sql_queries() -> None:
     assert _current() == expected
 
 
+def _parameter_descriptions(schema: dict[str, Any]) -> dict[str, str | None]:
+    """{"Model.field": description or None} for every property of the schema's $defs.
+
+    The outer `params` property sits outside $defs and is skipped.
+    """
+    descriptions: dict[str, str | None] = {}
+    for model, definition in schema.get("$defs", {}).items():
+        for field, field_schema in definition.get("properties", {}).items():
+            descriptions[f"{model}.{field}"] = field_schema.get("description")
+    return descriptions
+
+
+def test_every_parameter_has_a_description() -> None:
+    hyper.enable_query_tool()
+    missing = [
+        f"{tool.name}: {key}"
+        for tool in asyncio.run(app.mcp.list_tools())
+        for key, text in _parameter_descriptions(tool.inputSchema).items()
+        if not text
+    ]
+    assert missing == []
+
+
 def test_strip_keeps_parameter_named_title() -> None:
     schema = {
         "title": "Model",

@@ -35,7 +35,9 @@ class CreateComboChartInput(BaseModel):
     worksheet_name: str = Field(
         ..., description="Name of the new combo chart worksheet", min_length=1
     )
-    datasource_name: str | None = Field(default=None)
+    datasource_name: str | None = Field(
+        default=None, description="Datasource name (auto-selected if only one)"
+    )
     dimensions: list[str] = Field(
         ...,
         description="List of dimension fields for the columns shelf (e.g., ['Order Date'])",
