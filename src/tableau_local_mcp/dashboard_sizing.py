@@ -21,7 +21,15 @@ from tableau_local_mcp.dashboard_reference import _reference_size
 from tableau_local_mcp.replies import _count
 from tableau_local_mcp.xml_order import _zone_kind
 
-_TEXT_LIKE = ("text", "title", "filter")
+_TEXT_LIKE = (
+    "text",
+    "title",
+    "filter",
+    "parameter",
+    "color-legend",
+    "size-legend",
+    "shape-legend",
+)
 _CONTENT_PX = 50  # nominal height of a content child, only for its w/h share
 
 _PX = re.compile(r"(\d+)px")
@@ -82,7 +90,9 @@ def _parse_size(value: Any, path: str) -> Size:
 
 
 def _is_content(direction: str, child: Child) -> bool:
-    """Tell an unsized headline, title or filter in a column: it keeps its height.
+    """Tell an unsized headline, title, filter, parameter control or legend in a column.
+
+    Such a child keeps its own height.
 
     Returns:
         True for such a child.
