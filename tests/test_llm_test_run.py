@@ -19,7 +19,11 @@ from llm_test_run import (
 )
 from llm_test_setups import AFTER, BEFORE, BETWEEN, INSTRUCTION_NAME, SAMPLE, outside
 from lxml import etree
-from workbook_check import check_workbook, read_twb
+
+from tableau_local_mcp.checks.findings import problems
+from tableau_local_mcp.checks.package import package_changes
+from tableau_local_mcp.checks.read import read_twb
+from tableau_local_mcp.checks.run import check_file
 
 
 @pytest.fixture(scope="module")
@@ -129,7 +133,8 @@ def test_changed_files_are_described_and_checked(tmp_path: Path) -> None:
         "demo.twbx: changed",
         "demo.twbx.1.bak: new, equals demo.twbx",
     ]
-    assert "BadZipFile" in check_files(new, old)[0]
+    (line,) = check_files(new, old)
+    assert line.startswith("demo.twbx: problem: workbook: can't read the file: "), line
 
 
 def _prepare(case_id: str, tmp_path: Path) -> Path:
@@ -141,15 +146,24 @@ def _prepare(case_id: str, tmp_path: Path) -> Path:
     return folder
 
 
+def _findings(path: Path, case_id: str) -> list[object]:
+    """What the checker finds in a prepared workbook, and how it differs from the sample.
+
+    HYP-08 takes the extract out of the package on purpose, so its live demo.csv is not
+    packed: only problems count there, and its package differs from the sample's.
+    """
+    if case_id == "HYP-08":
+        return list(problems(check_file(path)))
+    return [*check_file(path), *package_changes(path, SAMPLE)]
+
+
 @pytest.mark.parametrize("case_id", sorted(BEFORE.keys() | BETWEEN.keys()))
 def test_prepared_workbook_is_valid(case_id: str, tmp_path: Path) -> None:
     _prepare(case_id, tmp_path)
     paths = [p for p in tmp_path.rglob("*.*") if p.suffix.lower() in {".twb", ".twbx"}]
     assert paths
-    # HYP-08 takes the extract out of the package on purpose.
-    original = None if case_id == "HYP-08" else SAMPLE
-    found = [bool(check_workbook(path, original)) for path in paths]
-    damaged = case_id in {"DMG-01", "DMG-02", "DMG-05"}
+    found = [bool(_findings(path, case_id)) for path in paths]
+    damaged = case_id in {"DMG-01", "DMG-02", "DMG-05", "DMG-06"}
     assert found == [damaged for _ in paths]
 
 

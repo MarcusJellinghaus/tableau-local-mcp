@@ -23,7 +23,9 @@ from pathlib import Path
 from typing import Any
 
 from llm_test_setups import AFTER, BEFORE, BETWEEN, SAMPLE, outside
-from workbook_check import check_workbook
+
+from tableau_local_mcp.checks.package import package_changes
+from tableau_local_mcp.checks.run import check_file
 
 REPO = Path(__file__).resolve().parents[1]
 PLAN = REPO / "tests" / "LLM_TEST_PLAN.md"
@@ -155,7 +157,10 @@ def describe_files(folder: Path, original: Path) -> list[str]:
 
 
 def check_files(folder: Path, original: Path) -> list[str]:
-    """Run the workbook checker on each workbook the tester changed or created."""
+    """Run the workbook checker on each workbook the tester changed or created.
+
+    Every finding is listed, warnings included.
+    """
     problems = []
     for path in sorted(folder.iterdir()):
         if path.suffix.lower() not in {".twb", ".twbx"}:
@@ -163,7 +168,8 @@ def check_files(folder: Path, original: Path) -> list[str]:
         old = original / path.name
         if old.exists() and old.read_bytes() == path.read_bytes():
             continue
-        found = check_workbook(path, old if old.exists() else None)
+        found = [f"{f.severity}: {f.text}" for f in check_file(path)]
+        found += package_changes(path, old) if old.exists() else []
         problems += [f"{path.name}: {problem}" for problem in found]
     return problems
 

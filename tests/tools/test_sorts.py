@@ -10,9 +10,10 @@ from llm_test_setups import SAMPLE
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from schema_cases.schema_case import BASE_TWB
-from workbook_check import check_workbook
 
 from tableau_local_mcp import state
+from tableau_local_mcp.checks.package import package_changes
+from tableau_local_mcp.checks.run import check_file
 from tableau_local_mcp.tools import sorts, workbook, worksheets_modify
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 from tableau_local_mcp.xml_order import _SORT_TAGS
@@ -291,7 +292,8 @@ def test_sort_on_18_1_sample_declares_the_new_format(
         )
     )
     assert reply.startswith("Workbook saved"), reply
-    assert check_workbook(path, SAMPLE) == []
+    assert check_file(path) == []
+    assert package_changes(path, SAMPLE) == []
 
 
 def test_manifest_by_version_is_left_unchanged(

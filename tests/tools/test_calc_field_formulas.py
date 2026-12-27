@@ -9,8 +9,9 @@ import pytest
 from llm_test_setups import SAMPLE
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from workbook_check import check_workbook
 
+from tableau_local_mcp.checks.package import package_changes
+from tableau_local_mcp.checks.run import check_file
 from tableau_local_mcp.models_common import DatasourceSelector
 from tableau_local_mcp.tools import calc_fields as cf
 from tableau_local_mcp.tools import groups_bins, workbook
@@ -124,7 +125,8 @@ def test_formula_using_a_new_field_gets_its_internal_name(
     assert _formula(path, "Large order") == expected
     assert reply == "Added calculated field 'Large order' ([Calculation_Large_order])."
     _save(path)
-    assert check_workbook(path, SAMPLE) == []
+    assert check_file(path) == []
+    assert package_changes(path, SAMPLE) == []
 
 
 def test_unknown_field_is_refused(sample: Callable[..., Path], run_tool: Run) -> None:
@@ -172,7 +174,8 @@ def test_names_that_sanitize_alike_get_different_internal_names(
     for reply, name in zip(replies, internal, strict=True):
         assert f"({name})" in reply, reply
     _save(path)
-    assert check_workbook(path, SAMPLE) == []
+    assert check_file(path) == []
+    assert package_changes(path, SAMPLE) == []
 
 
 _OTHER_END = "Use a different name."

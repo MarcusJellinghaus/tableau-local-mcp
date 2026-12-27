@@ -6,10 +6,14 @@ An MCP server (stdio). Design and improve Tableau dashboards in local workbook f
 person does in Tableau. Look at data only as far as the design needs it. What belongs in it:
 [Scope](../scope.md).
 
-The server has 82 tools, plus `tableau_query_hyper` with `--allow-sql-queries`. All of them live in
+The server has 83 tools, plus `tableau_query_hyper` with `--allow-sql-queries`. All of them live in
 `src/tableau_local_mcp/tools/<topic>.py`, one module per topic, each with its input models and the
 helpers only it uses. `src/tableau_local_mcp/server.py` holds the registration import and `main()`,
 which also registers `tableau_query_hyper` when the flag is set.
+
+`__main__.py` dispatches: a first argument named in `_COMMANDS` (command name → module path)
+imports that module only then and exits with its `run(argv)`; anything else imports `server` and
+runs it. So a command doesn't pay for importing the server.
 
 A tool registers on the `FastMCP` instance when its module is imported; `server.py` imports all
 tool modules. The exception is `tableau_query_hyper`: it has no `@mcp.tool` decorator, and `main()`
@@ -73,6 +77,10 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   then one per leading table-calc prefix moved out of the name; a one-name chain loses its
   brackets, a longer chain carries the qualifier in its last name, a trailing `:<digits>` is the
   number)
+- `checks/`: the workbook checker; imports nothing else from the package. `check_file` and
+  `check_root` return `Finding` objects (severity, kind, owner, message); `tableau_check_workbook`
+  and the tests judge workbooks with it, and `package_changes` compares a `.twbx` with the file
+  it was made from. `checks/command.py` is the command `tableau-local-mcp check <files>`
 - `field_refs.py`: field references given as tool input: `_split_field_input` (the whole text
   as a field of the sheet's datasource first, else the first name of a chain as a datasource;
   an unknown one raises), `_resolve_any_field` (lookup in the datasource the input names, for
@@ -201,8 +209,8 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   the long form `[ds].[…]`) and `_readable_ref` (the readable name, Measure Values with its
   measures). Shelves keep their stored nesting ` / `, crossing ` * ` and parentheses
 
-`schemas/` holds Tableau's published XSD files for the `.twb` format; only the tests use them so far
-(source, license and limits: `schemas/README.md`).
+`schemas/` holds Tableau's published XSD files for the `.twb` format; `checks/` and the tests
+use them (source, license and limits: `schemas/README.md`).
 
 Imports run one way: `server` → `tools` → core modules, `hyper_engine` → `workbook_io` → `state`,
 `workbook_io` → `twb_writer`, `csv_workbook` → `twb_writer` and `formula_text`,
@@ -220,6 +228,9 @@ and `xml_helpers`, `field_reading` → `formula_fields`, `field_refs`, `xml_orde
 `field_refs`, `xml_helpers`, `xml_order`, `reply_stop` and `formula_text`, `field_refs` →
 `xml_helpers` and `formula_text`,
 `xml_helpers` → `formula_text`.
+`checks` sits in the lowest layer beside `formula_text`: it imports nothing else from the
+package, so it shares no code with the modules that change workbooks; its modules import each
+other freely.
 Tool modules don't import `server` or each other. No core module imports `server` or `tools`.
 import-linter enforces these rules (`.importlinter`).
 
@@ -245,6 +256,12 @@ import-linter enforces these rules (`.importlinter`).
   file after an error. It then clears the cache entry of the target path, so a stale cached tree
   with unsaved edits can't win over the new file.
 - The changed-on-disk check compares the file's mtime and size (`_file_stamp`).
+- `tableau_check_workbook` (`tools/workbook_check.py`) reads `context.workbooks` and
+  `context.disk_state` directly, never through `_parse_workbook` or `_check_unchanged`: it caches
+  nothing and never discards edits. Edits exist when the cached tree's `_tree_hash` differs from
+  the stored one; then it checks the tree in memory, with the package of the file on disk, and
+  compares with the file's findings only while the file's stamp is unchanged; otherwise it reads
+  only the file's entry names, and a file it can't open counts as missing.
 - Hyper extracts are extracted only through the path `ZipFile.extract` returns, never by joining the
   raw entry name.
 - `tableau_save_workbook` writes through `_save_workbook_to_disk` (`workbook_io.py`), atomically, in
@@ -307,7 +324,7 @@ the free text of the docstring.
   `tests/schema_cases` and a line in the reply snapshot. The exception is
   `tableau_create_workbook`: it starts from no workbook, so its tests run `check_workbook`.
 - The server reads and writes only inside `--project-dir`; temp folders and the `--log-file` file
-  are the exceptions.
+  are the exceptions. Commands such as `check` have no `--project-dir` and read any path given.
 - Paths that are only written into workbook XML (e.g. a connection's `filename`) are not checked.
 - Connection attributes reach a reply only through the allow list of `datasource_info.py`; user
   names, passwords, tokens and connect strings never do.
@@ -328,4 +345,5 @@ the free text of the docstring.
   parameters or the message. Argument validation errors get no line.
 - The reply limit of `add_tool` is a safety net behind the stopping point of `reply_stop.py`;
   its limits stay above `STOP_CHARS` and `STOP_LINES`.
-- Nothing is printed or logged to stdout: it carries the MCP protocol.
+- Nothing is printed or logged to stdout: it carries the MCP protocol. Commands such as `check`
+  run without the server and print their results to stdout.

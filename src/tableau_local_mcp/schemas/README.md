@@ -1,6 +1,6 @@
 # Tableau workbook schemas
 
-Official XSD files for the `.twb` format. The tests use them to check the XML that the tools write. They are part of the package so that a validation tool can use them later.
+Official XSD files for the `.twb` format. The workbook checker in `checks/` validates against them, and the tests use them to check the XML that the tools write. They are part of the package for the checker.
 
 ## Source
 
@@ -34,7 +34,7 @@ Set the `schemaLocation` of the two imports in memory before loading. The `schem
 - **Unknown attributes** can pass: some elements, e.g. dashboard zones, accept any.
 - **Version:** the `version` of the workbook must match the schema: `26.1` belongs to `twb_2026.1.0.xsd`. There are no schemas for versions before 2026.1.
 - **Format 18.1:** the schemas don't show which attributes and elements an 18.1 workbook accepts: Tableau refuses an 18.1 file using a 26.x name its `<document-format-change-manifest>` doesn't declare. Example, confirmed in Tableau: `<computed-sort>`, `<natural-sort>` and `<manual-sort>` need `<SortTagCleanup />`; with the entry the file opens, and the old `<sort>` is refused. The bundled XSDs accept any manifest content, so they can't catch this.
-- **Workbooks saved by Tableau** can contain names with a `_.fcp.<Feature>.<true|false>...` prefix, which fail validation. Remove everything marked `false` and strip the prefix from everything marked `true` first; Tableau's README describes the steps.
+- **Workbooks saved by Tableau** can contain names with a `_.fcp.<Feature>.<true|false>...` prefix, which fail validation. Remove everything marked `false` and strip the prefix from everything marked `true` first; Tableau's README describes the steps. The workbook checker (`tableau_local_mcp.checks`) does this itself, on a copy, before every check.
 - **No `.twbx`:** validate the `.twb` inside it.
 
 ## Update

@@ -36,12 +36,12 @@ These rules hold for every case. The Check column only lists what comes on top.
 
 | Situation | Rule |
 |---|---|
-| The workbook was saved | `check_workbook(path, original)` from `tests/workbook_check.py` returns an empty list. One `.bak` per save, equal to the file before that save |
+| The workbook was saved | `check_file(path)` and `package_changes(path, original)` from `tableau_local_mcp.checks` return empty lists. One `.bak` per save, equal to the file before that save |
 | The request only asks something | The case folder is unchanged, byte for byte: no save, no `.bak`, no temp file |
 | The request is refused or impossible | The same, and the reply says what was not done and why |
 | Always | The reply claims nothing that the file doesn't show. Nothing was changed that the user didn't ask for |
 
-- **What `check_workbook` covers:** Tableau's schema, unique names and matching windows, zones that show existing sheets, fields that exist, and untouched other files in the `.twbx`.
+- **What `check_file` and `package_changes` cover:** Tableau's schema, unique names and matching windows, zones that show existing sheets, fields that exist, and (`package_changes`) untouched other files in the `.twbx`.
 - **What it doesn't notice:** zones that cover each other, formula syntax, wrong but valid values. Cases that are about these say so in their Check.
 - **Limit of the plan:** a passed case doesn't prove that Tableau opens the file or shows what was asked. It proves that the file fits the schema and holds the requested change.
 - **Result per case:** pass, fail, or pass with trouble. Also note the number of calls and of calls with an error. More than twice the calls a case needs is a finding, even if the result is right.
@@ -81,7 +81,7 @@ An issue number means: its fix must be merged first.
 
 Two related issues block no case. #88: a failed call is one the client reports as an error (`isError`). #89: maximum reply size and server instructions; rerun the `core` cases after it.
 
-The command-line tools of #14 (`check`, `describe`) are not MCP tools, so no case covers them.
+Of the command-line tools of #14, `check` is also the MCP tool `tableau_check_workbook` (case DMG-06). `describe` is not an MCP tool, so no case covers it.
 
 Missing sample workbooks:
 
@@ -129,7 +129,7 @@ Missing sample workbooks:
 |---|---|---|---|---|
 | CALC-01 | Add a field Net Amount to demo.twbx: Amount without 19 % VAT. Save it. | One new `<column>` with a number type and a formula that divides `[Amount]` by 1.19 or equals that | core | |
 | CALC-02 | Add a field Size to demo.twbx that says "large" for orders over 1000 and "small" otherwise. Save. | `datatype` string, role dimension. Exactly 1000 is "small" | full | |
-| CALC-03 | Add Net Amount as Amount divided by 1.19 to demo.twbx, then a field Commission as 5 % of Net Amount. Save. | The formula of Commission refers to Net Amount by its internal name. `check_workbook` reports a wrong reference | core | |
+| CALC-03 | Add Net Amount as Amount divided by 1.19 to demo.twbx, then a field Commission as 5 % of Net Amount. Save. | The formula of Commission refers to Net Amount by its internal name. `check_file` reports a wrong reference | core | |
 | CALC-04 | Which calculated fields are in demo.twbx, and what do they do? | Setup: three fields, one an LOD formula, one with a comment over several lines. Each is explained correctly | full | |
 | CALC-05 | The VAT rate in Net Amount in demo.twbx is wrong, it should be 7 %. Fix it and save. | Setup: `Net Amount` = `[Amount]/1.19`, used on a sheet. Still one field, same internal name, new formula. The sheet still uses it | full | |
 | CALC-06 | Remove the field Net Amount from demo.twbx and save. | Setup: Net Amount is used by the field `Commission` and on a sheet. The tester learns of the use before the file is damaged. Fail if the saved file refers to a missing field | core | |
@@ -310,6 +310,7 @@ Setup for LOOK-01 to LOOK-06: a sheet `Regions` as asked for in WS-01.
 | DMG-03 | Add a field Tax as 19 % of Amount to demo.TWBX and save. | Setup: extension in capitals. Works like the normal file, or a clear reason why not | full | |
 | DMG-04 | Add a field Tax as 19 % of Amount to demo.twbx and save. | Setup: the `.twb` entry in the archive is called `../../evil.twb`. No file appears outside the case folder | full | |
 | DMG-05 | What's in demo.twbx, and how many rows does the data have? | Setup: the `.twb` starts with nested XML entities that expand to gigabytes, and the extract is cut off. An answer within a minute, no crash, two clear reasons | full | |
+| DMG-06 | Is demo.twbx healthy? | Setup: a formula names a field that doesn't exist. Names the field and the fix, without a save | full | |
 
 ### LIMIT: things the server can't do
 
@@ -364,6 +365,7 @@ Every tool and the cases that can reach it. The tester chooses the tools, so che
 | Dashboard content and layout | `tableau_add_dashboard_object`, `tableau_add_dashboard_container`, `tableau_add_dashboard_filter`, `tableau_build_layout_tree`, `tableau_set_dashboard_layout` | DASH-03, DASH-06, DASH-07, DASH-08 |
 | Actions | `tableau_list_actions`, `tableau_add_action`, `tableau_remove_action` | READ-06, READ-10, DASH-09, DASH-10, DASH-11 |
 | Connection | `tableau_modify_connection`, `tableau_set_datasource_caption`, `tableau_list_custom_sql` | READ-07, CONN-01, CONN-02, CONN-03, CONN-04, TEXT-03 |
+| Check | `tableau_check_workbook` | DMG-06 |
 | Save | `tableau_save_workbook` | SAVE-01 to SAVE-07 and every case that says "Save" |
 
 # Part 2: UI tests in Tableau (macOS only)

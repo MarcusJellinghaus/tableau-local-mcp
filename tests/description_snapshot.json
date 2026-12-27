@@ -272,6 +272,12 @@
         "BuildLayoutTreeInput.layout_tree": "Root container as a dict. Node types: 'vert' / 'horz' (with 'children'), 'worksheet' ('name'), 'filter' ('worksheet' and 'field'; the worksheet must filter on the field), 'text' ('text'), 'blank'. Optional x/y (0\u2013100000) and w/h (1\u2013100000): without them the root fills the dashboard and children split their parent evenly. Example: {'type': 'vert', 'children': [{'type': 'worksheet', 'name': 'Sales'}, {'type': 'filter', 'worksheet': 'Sales', 'field': 'Region'}]}"
       }
     },
+    "tableau_check_workbook": {
+      "description": "Check a workbook for damage: schema, names, windows, zones, unknown fields, missing data files. Checks the unsaved edits if there are any, else the file, and lists problems the edits caused apart from those already in the file.",
+      "parameters": {
+        "ReadWorkbookInput.filepath": "Workbook path, relative to the project folder"
+      }
+    },
     "tableau_convert_field_role": {
       "description": "Convert a field between dimension and measure roles. Equivalent to dragging a field between Dimensions and Measures in Tableau.",
       "parameters": {

@@ -16,6 +16,17 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from check_samples import (
+    ACTIONS,
+    DASHBOARD,
+    DASHBOARD_WINDOW,
+    FILTER,
+    PARAMETERS,
+    Damage,
+    replace_once,
+    sample_xml,
+    write_sample,
+)
 from lxml import etree
 from mcp.server.fastmcp.exceptions import ToolError
 from pydantic import BaseModel
@@ -324,3 +335,33 @@ def rich_twbx_path(tmp_path: Path, session_credit_hyper: Path) -> Path:
         archive.writestr("rich.twb", RICH_TWB)
         archive.write(session_credit_hyper, "Data/Extracts/rich.hyper")
     return path
+
+
+@pytest.fixture
+def damage(tmp_path: Path) -> Damage:
+    """Write tmp_path / "copy.twbx": the sample with (old, new) replacements in its XML."""
+
+    def _damage(*replacements: tuple[str, str]) -> Path:
+        xml = sample_xml()
+        for old, new in replacements:
+            xml = replace_once(xml, old, new)
+        return write_sample(tmp_path / "copy.twbx", xml)
+
+    return _damage
+
+
+@pytest.fixture
+def damage_rich(damage: Damage) -> Damage:
+    """Like damage, on a sample with a parameter, filter, dashboard and actions."""
+
+    def _damage(*replacements: tuple[str, str]) -> Path:
+        return damage(
+            ("<datasources>", f"<datasources>{PARAMETERS}"),
+            ("</datasources>", f"</datasources>{ACTIONS}"),
+            ("</datasource-dependencies>", f"</datasource-dependencies>{FILTER}"),
+            ("</worksheets>", f"</worksheets>{DASHBOARD}"),
+            ("</windows>", f"{DASHBOARD_WINDOW}</windows>"),
+            *replacements,
+        )
+
+    return _damage

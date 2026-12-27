@@ -31,6 +31,12 @@ CLIENT_CASES: list[tuple[str, str, dict[str, Any], str]] = [
         "not found",
     ),
     (
+        "workbook_check",
+        "tableau_check_workbook",
+        {"filepath": "missing.twb"},
+        "File not found",
+    ),
+    (
         "hyper",
         "tableau_list_hyper_tables",
         {"filepath": "missing.hyper"},

@@ -28,7 +28,8 @@ from llm_test_sheets import (
     region_set,
 )
 from llm_test_sheets import DS as _DS
-from workbook_check import read_twb
+
+from tableau_local_mcp.checks.read import read_twb
 
 SAMPLE = Path(__file__).parent / "sample_workbooks" / "basic" / "demo.twbx"
 
@@ -486,6 +487,8 @@ BEFORE: dict[str, Callable[[Path], None]] = {
     "DMG-03": _capital_extension,
     "DMG-04": _entry_name_leads_out,
     "DMG-05": _entity_bomb,
+    # Cost is no field of the sample
+    "DMG-06": _with_fields(_field(16, "Margin", "[Amount] - [Cost]")),
     "LIMIT-03": _saved_change,
 }
 BETWEEN: dict[str, Callable[[Path], None]] = {"SAVE-03": _rename_sheet}
