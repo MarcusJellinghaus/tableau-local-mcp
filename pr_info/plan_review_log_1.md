@@ -16,3 +16,20 @@ tasks
 
 applied
 applied
+
+## Round 2 — 2026-12-27
+
+**Findings**:
+
+`pr_info/steps/step_1.md:24` — medium — The leading `\b` in `_SECRET_KEY` only matches a key at a word boundary. Because `_` counts as a word character, keys such as `access_token=`, `client_secret=`, `db_password=` and `sas_token=` are not matched, so `Server=h;client_secret=SECRET` would be shown in full. That breaks the issue's "key followed by `=` anywhere" and "when in doubt, hide" rules. Fix: replace `\b` with `(?<![a-z0-9])` (with IGNORECASE it also covers upper case). Plain values like `design=2.csv` and `guid=…` stay visible. Add at least one TESTS case, e.g. `Server=h;client_secret=SECRET` → `""`.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_1.md (around line 24), replace the leading `\b` in the `_SECRET_KEY` pattern with `(?<![a-z0-9])` (keep IGNORECASE). Underscore-prefixed keys such as `client_secret=`, `access_token=`, `db_password=` and `sas_token=` then match, while plain values such as `design=2.csv` and `guid=...` stay visible. Add at least one TESTS case, e.g. `Server=h;client_secret=SECRET` -> `""`.
+
+**Changes**:
+
+applied
+applied
