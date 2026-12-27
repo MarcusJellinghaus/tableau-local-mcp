@@ -5,6 +5,10 @@ output schemas are not part of the snapshot. The snapshot holds every tool, incl
 `tableau_query_hyper`, so it is generated with SQL queries enabled, as
 `test_tools_match_snapshot` does. Regenerate `tool_snapshot.json` with
 `UPDATE_TOOL_SNAPSHOT=1`, review the diff, then rerun without the variable.
+
+The server instructions, tool descriptions and parameter descriptions are guarded by a
+second snapshot, `description_snapshot.json`, so wording changes and interface changes
+show up in separate diffs. The same variable regenerates it.
 """
 
 import asyncio
@@ -20,6 +24,7 @@ from tableau_local_mcp import app, server  # noqa: F401
 from tableau_local_mcp.tools import hyper
 
 SNAPSHOT = Path(__file__).with_name("tool_snapshot.json")
+DESCRIPTION_SNAPSHOT = Path(__file__).with_name("description_snapshot.json")
 
 _ANNOTATION_KEYS = {"description", "title"}
 
@@ -59,19 +64,23 @@ def _snapshot() -> dict[str, Any]:
     return snapshot
 
 
-def test_tools_match_snapshot() -> None:
-    hyper.enable_query_tool()
-    current = _current()
+def _match_snapshot(path: Path, current: dict[str, Any]) -> None:
+    """Compare current with the JSON file; with UPDATE_TOOL_SNAPSHOT=1 write it and fail."""
     if os.environ.get("UPDATE_TOOL_SNAPSHOT") == "1":
-        SNAPSHOT.write_text(
+        path.write_text(
             json.dumps(current, indent=2, sort_keys=True) + "\n",
             encoding="utf-8",
             newline="\n",
         )
         pytest.fail(
-            "Wrote tests/tool_snapshot.json: review the diff, then rerun without UPDATE_TOOL_SNAPSHOT."
+            f"Wrote tests/{path.name}: review the diff, then rerun without UPDATE_TOOL_SNAPSHOT."
         )
-    assert current == _snapshot()
+    assert current == json.loads(path.read_text(encoding="utf-8"))
+
+
+def test_tools_match_snapshot() -> None:
+    hyper.enable_query_tool()
+    _match_snapshot(SNAPSHOT, _current())
 
 
 def test_tools_match_snapshot_without_sql_queries() -> None:
@@ -101,6 +110,25 @@ def test_every_parameter_has_a_description() -> None:
         if not text
     ]
     assert missing == []
+
+
+def _descriptions() -> dict[str, Any]:
+    """The instructions, tool descriptions and parameter descriptions clients get."""
+    return {
+        "instructions": app.mcp.instructions,
+        "tools": {
+            tool.name: {
+                "description": tool.description,
+                "parameters": _parameter_descriptions(tool.inputSchema),
+            }
+            for tool in asyncio.run(app.mcp.list_tools())
+        },
+    }
+
+
+def test_descriptions_match_snapshot() -> None:
+    hyper.enable_query_tool()
+    _match_snapshot(DESCRIPTION_SNAPSHOT, _descriptions())
 
 
 def test_strip_keeps_parameter_named_title() -> None:
