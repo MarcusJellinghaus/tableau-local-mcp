@@ -1,0 +1,121 @@
+"""Tests for the readers of a worksheet's filters and tooltip."""
+
+from lxml import etree
+
+from tableau_local_mcp.describe.sheets import (
+    _FilterValues,
+    _read_filter,
+    _read_tooltip,
+    _sheet_filters,
+    _Tooltip,
+)
+
+_COL = "[federated.a].[none:Region:nk]"
+
+
+def _filter(xml: str) -> _FilterValues:
+    return _read_filter(etree.fromstring(xml))
+
+
+def test_member_filter_includes_its_member() -> None:
+    values = _filter(
+        f"<filter class='categorical' column='{_COL}'>"
+        "<groupfilter function='member' level='[none:Region:nk]' member='&quot;East&quot;' />"
+        "</filter>"
+    )
+
+    assert values == _FilterValues("categorical", ['"East"'], [], [])
+
+
+def test_union_filter_includes_every_member_in_order() -> None:
+    values = _filter(
+        f"<filter class='categorical' column='{_COL}'>"
+        "<groupfilter function='union'>"
+        "<groupfilter function='member' member='&quot;West&quot;' />"
+        "<groupfilter function='member' member='&quot;East&quot;' />"
+        "</groupfilter></filter>"
+    )
+
+    assert values == _FilterValues("categorical", ['"West"', '"East"'], [], [])
+
+
+def test_except_filter_excludes_its_members() -> None:
+    values = _filter(
+        f"<filter class='categorical' column='{_COL}'>"
+        "<groupfilter function='except'>"
+        "<groupfilter function='level-members' level='[none:Region:nk]' />"
+        "<groupfilter function='union'>"
+        "<groupfilter function='member' member='&quot;North&quot;' />"
+        "<groupfilter function='member' member='&quot;South&quot;' />"
+        "</groupfilter></groupfilter></filter>"
+    )
+
+    assert values == _FilterValues("categorical", [], ['"North"', '"South"'], [])
+
+
+def test_range_filter_keeps_its_bounds_and_nulls() -> None:
+    values = _filter(
+        "<filter class='quantitative' column='[federated.a].[sum:Amount:qk]' "
+        "include-null='false'><min>10</min><max>200</max></filter>"
+    )
+
+    assert values == _FilterValues(
+        "quantitative", [], [], ["range 10 to 200", "include nulls false"]
+    )
+
+
+def test_relative_date_filter_keeps_its_periods() -> None:
+    values = _filter(
+        "<filter class='relative-date' column='[federated.a].[none:Order Date:qk]' "
+        "first-period='-2' include-future='true' last-period='0' "
+        "period-type-v2='month' />"
+    )
+
+    assert values == _FilterValues(
+        "relative-date",
+        [],
+        [],
+        ["relative date month, periods -2 to 0, include future true"],
+    )
+
+
+def test_sheet_filters_are_those_of_the_table() -> None:
+    ws = etree.fromstring(
+        "<worksheet name='S'><table><view>"
+        f"<filter class='categorical' column='{_COL}' />"
+        "</view></table></worksheet>"
+    )
+
+    assert [f.get("column") for f in _sheet_filters(ws)] == [_COL]
+    assert not _sheet_filters(etree.fromstring("<worksheet name='S' />"))
+
+
+def _tooltip(body: str) -> _Tooltip:
+    return _read_tooltip(etree.fromstring(f"<worksheet name='S'>{body}</worksheet>"))
+
+
+def test_custom_tooltip_has_its_text_and_viz_sheets() -> None:
+    tip = _tooltip(
+        "<table><panes><pane><customized-tooltip><formatted-text>"
+        "<run bold='true'>Sales: </run><run>&lt;[federated.a].[sum:Amount:qk]&gt;</run>"
+        "<run vizref='Detail'>&lt;Sheet name=&quot;Detail&quot;&gt;</run>"
+        "</formatted-text></customized-tooltip></pane></panes></table>"
+    )
+
+    assert tip.kind == "custom"
+    assert tip.text == ('Sales: <[federated.a].[sum:Amount:qk]><Sheet name="Detail">')
+    assert tip.viz == ["Detail"]
+
+
+def test_empty_custom_tooltip_is_custom() -> None:
+    tip = _tooltip("<table><panes><pane><customized-tooltip /></pane></panes></table>")
+
+    assert tip == _Tooltip("custom", "", [])
+
+
+def test_sheet_with_a_table_and_no_tooltip_has_the_default() -> None:
+    assert _tooltip("<table />") == _Tooltip("default", "", [])
+
+
+def test_sheet_without_a_table_has_no_view() -> None:
+    assert _tooltip("") == _Tooltip("no view", "", [])

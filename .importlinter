@@ -13,6 +13,7 @@ layers =
     __main__
     server
     tools
+    describe
     hyper_engine | worksheet_view | extract_values | fingerprint_command
     field_removal
     action_describe | field_uses
@@ -28,6 +29,16 @@ name = Tool modules don't import each other
 type = independence
 modules =
     tableau_local_mcp.tools.*
+
+[importlinter:contract:describe-light]
+name = describe loads neither the MCP app nor the Hyper API
+type = forbidden
+source_modules =
+    tableau_local_mcp.describe
+forbidden_modules =
+    tableau_local_mcp.app
+    tableau_local_mcp.extract_values
+    tableau_local_mcp.hyper_engine
 
 
 

@@ -90,6 +90,12 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   `check_root` return `Finding` objects (severity, kind, owner, message); `tableau_check_workbook`
   and the tests judge workbooks with it, and `package_changes` compares a `.twbx` with the file
   it was made from. `checks/command.py` is the command `tableau-local-mcp check <files>`
+- `describe/`: the readers of what a workbook shows and how it is built, as data the reading
+  tools and the command `tableau-local-mcp describe <file>` both format. `describe/sheets.py`
+  reads a worksheet's filters (`_read_filter` into `_FilterValues`, `_sheet_filters`) and its
+  tooltip (`_read_tooltip` into `_Tooltip`). Its modules import each other freely; it sits
+  between `tools` and the core modules and imports neither `app`, `extract_values` nor
+  `hyper_engine`, so the command starts without the MCP app and never loads the Hyper API
 - `field_refs.py`: field references given as tool input: `_split_field_input` (the whole text
   as a field of the sheet's datasource first, else the first name of a chain as a datasource;
   an unknown one raises), `_resolve_any_field` (lookup in the datasource the input names, for
@@ -224,9 +230,9 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 `schemas/` holds Tableau's published XSD files for the `.twb` format; `checks/` and the tests
 use them (source, license and limits: `schemas/README.md`).
 
-Imports run one way: `server` → `tools` → core modules, `hyper_engine` → `workbook_io` → `state`,
-`workbook_io` → `twb_writer` and `fingerprints`, `fingerprint_command` → `workbook_io`,
-`csv_workbook` → `twb_writer` and `formula_text`, `dashboard_xml` → `xml_helpers`,
+Imports run one way: `server` → `tools` → `describe` → core modules, `hyper_engine` →
+`workbook_io` → `state`, `workbook_io` → `twb_writer` and `fingerprints`, `fingerprint_command` →
+`workbook_io`, `csv_workbook` → `twb_writer` and `formula_text`, `dashboard_xml` → `xml_helpers`,
 `dashboard_layout_xml` → `xml_helpers`, `action_xml` → `xml_helpers`, `action_describe` →
 `action_xml`, `worksheet_xml` → `xml_helpers`, `set_xml` → `xml_helpers` and `value_keys`,
 `field_columns` → `xml_helpers`,

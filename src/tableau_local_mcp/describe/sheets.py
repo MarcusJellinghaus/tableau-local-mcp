@@ -1,0 +1,151 @@
+"""Readers of a worksheet's filters and tooltip, as data for the tools and the command."""
+
+from dataclasses import dataclass
+
+from lxml import etree
+
+
+@dataclass(frozen=True)
+class _FilterValues:
+    """What a ``<filter>`` keeps, every value included."""
+
+    kind: str
+    included: list[str]
+    excluded: list[str]
+    # Settings beside the value lists: range, relative date, nulls, …
+    other: list[str]
+
+
+def _members(groupfilter: etree._Element) -> list[str]:
+    """Return the members a groupfilter names, itself or through its union.
+
+    Returns:
+        The stored member values, in document order.
+    """
+    if groupfilter.get("function") == "union":
+        return [
+            m for sub in groupfilter.findall("groupfilter") if (m := sub.get("member"))
+        ]
+    member = groupfilter.get("member")
+    return [member] if member else []
+
+
+def _read_filter(filt: etree._Element) -> _FilterValues:
+    """Read a ``<filter>`` element into its values, nothing cut.
+
+    Returns:
+        The filter's class, included and excluded values and its other settings.
+    """
+    included: list[str] = []
+    excluded: list[str] = []
+    other: list[str] = []
+
+    gf = filt.find("groupfilter")
+    if gf is not None:
+        func = gf.get("function", "")
+        if func in ("member", "union"):
+            included = _members(gf)
+        elif func == "level-members":
+            other.append(f"all members of {gf.get('level', '?')}")
+        elif func == "except":
+            excluded = [
+                m for inner in gf.findall("groupfilter") for m in _members(inner)
+            ]
+        elif func:
+            other.append(f"function {func}")
+
+    low = filt.findtext("min")
+    high = filt.findtext("max")
+    if low and high:
+        other.append(f"range {low} to {high}")
+    elif low:
+        other.append(f"min {low}")
+    elif high:
+        other.append(f"max {high}")
+
+    if filt.get("class") == "relative-date":
+        other.append(
+            f"relative date {filt.get('period-type-v2', '?')}, periods "
+            f"{filt.get('first-period', '?')} to {filt.get('last-period', '?')}, "
+            f"include future {filt.get('include-future', '?')}"
+        )
+
+    include_null = filt.get("include-null", "")
+    if include_null:
+        other.append(f"include nulls {include_null}")
+
+    return _FilterValues(filt.get("class", "?"), included, excluded, other)
+
+
+def _sheet_filters(ws: etree._Element) -> list[etree._Element]:
+    """Return the filters of a worksheet's view.
+
+    Returns:
+        The ``<filter>`` elements of its table; empty for a sheet without a table.
+    """
+    table = ws.find(".//table")
+    return [] if table is None else table.findall(".//filter")
+
+
+def _extract_tooltip_text(elem: etree._Element) -> str:
+    """Recursively extract text from a formatted-text or run element.
+
+    Returns:
+        The text of `elem` and all its descendants, tails included.
+    """
+    parts = []
+    if elem.text:
+        parts.append(elem.text)
+    for child in elem:
+        parts.append(_extract_tooltip_text(child))
+        if child.tail:
+            parts.append(child.tail)
+    return "".join(parts)
+
+
+@dataclass(frozen=True)
+class _Tooltip:
+    """What a worksheet's tooltip is, read from its XML."""
+
+    kind: str  # "custom", "default" or "no view"
+    text: str  # the tooltip text, "" unless custom
+    viz: list[str]  # the sheets embedded through Viz in Tooltip
+
+
+def _formatted_tooltip(formatted: etree._Element | None) -> _Tooltip:
+    """Read a custom tooltip from its formatted text, which may be missing.
+
+    Returns:
+        A custom tooltip with its stripped text and its Viz in Tooltip sheets.
+    """
+    if formatted is None:
+        return _Tooltip("custom", "", [])
+    viz = [
+        run.get("vizref", "") for run in formatted.iter("run") if run.get("vizref", "")
+    ]
+    return _Tooltip("custom", _extract_tooltip_text(formatted).strip(), viz)
+
+
+def _read_tooltip(ws: etree._Element) -> _Tooltip:
+    """Read a worksheet's tooltip.
+
+    A ``<customized-tooltip>`` is custom, even when empty. Without one, the first
+    ``<tooltip>`` encoding with formatted text is custom when that text is not
+    empty. A sheet with a table and neither has the default tooltip; a sheet
+    without a table has no view.
+
+    Returns:
+        The tooltip of the sheet.
+    """
+    custom = ws.find(".//customized-tooltip")
+    if custom is not None:
+        return _formatted_tooltip(custom.find("formatted-text"))
+    for enc in ws.iter("tooltip"):
+        formatted = enc.find("formatted-text")
+        if formatted is not None:
+            if _extract_tooltip_text(formatted).strip():
+                return _formatted_tooltip(formatted)
+            break
+    if ws.find(".//table") is None:
+        return _Tooltip("no view", "", [])
+    return _Tooltip("default", "", [])
