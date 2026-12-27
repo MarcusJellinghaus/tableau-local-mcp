@@ -4,7 +4,7 @@ References, column instances, dependencies.
 """
 
 import copy
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from typing import Any
 
 from lxml import etree
@@ -515,21 +515,18 @@ def _legacy_ref(info: dict[str, Any]) -> str:
     return ds_part + typed
 
 
-def _remove_same_field_filters(
-    view: etree._Element, column_ref: str, *, legacy_ref: str = ""
-) -> list[etree._Element]:
-    """Remove filters on the same datasource and prefix:name as column_ref, any suffix.
+def _same_field(column_ref: str, *, legacy_ref: str = "") -> Callable[[str], bool]:
+    """Tell which stored refs name the same datasource and prefix:name as column_ref.
 
-    A new filter replaces an old one on the same field and derivation, so a
-    ``none:`` filter goes whatever its suffix, while date-part filters on the
-    same field (``yr:``, ``mn:`` ...) stay. A direct reference ``[ds].[X]`` is the
-    same field as ``[ds].[none:X:<suffix>]``, so a group's filter replaces one
-    written ``[none:<group>:nk]``, a form Tableau shows as a broken sheet. A filter
-    on ``legacy_ref`` (``_legacy_ref``) goes too, for the same reason.
+    The suffix doesn't count, so a ``none:`` ref matches whatever its suffix, while
+    date parts of the same field (``yr:``, ``mn:`` ...) don't match each other. A
+    direct reference ``[ds].[X]`` is the same field as ``[ds].[none:X:<suffix>]``, so
+    a group's ref matches one written ``[none:<group>:nk]``, a form Tableau shows as a
+    broken sheet. A ref matching ``legacy_ref`` (``_legacy_ref``) counts too, for the
+    same reason.
 
     Returns:
-        The removed ``<filter>`` elements, so callers can remove their filter
-        boxes and name the sheets that share them.
+        A test that takes a stored ref and returns True when it names that field.
     """
 
     def key(ref: str) -> str:
@@ -537,9 +534,25 @@ def _remove_same_field_filters(
         return base.replace("].[none:", "].[", 1)
 
     wanted = {key(ref) for ref in (column_ref, legacy_ref) if ref}
+    return lambda ref: key(ref) in wanted
+
+
+def _remove_same_field_filters(
+    view: etree._Element, column_ref: str, *, legacy_ref: str = ""
+) -> list[etree._Element]:
+    """Remove the filters on the same field and derivation as column_ref (``_same_field``).
+
+    A new filter replaces an old one on the same field and derivation, also one in a
+    form Tableau shows as a broken sheet.
+
+    Returns:
+        The removed ``<filter>`` elements, so callers can remove their filter
+        boxes and name the sheets that share them.
+    """
+    same = _same_field(column_ref, legacy_ref=legacy_ref)
     removed: list[etree._Element] = []
     for filt in view.findall("filter"):
-        if key(filt.get("column", "")) in wanted:
+        if same(filt.get("column", "")):
             view.remove(filt)
             removed.append(filt)
     return removed

@@ -283,6 +283,20 @@ def test_removing_an_old_sort_by_the_typed_old_form(
     assert _view(old_forms, "Sheet 1").find("natural-sort") is None
 
 
+def test_group_sort_replaces_an_old_sort(run_tool: RunTool, old_forms: Path) -> None:
+    reply = run_tool(
+        sorts.tableau_add_sort,
+        sorts.AddSortInput,
+        filepath=str(old_forms),
+        **_SHEET_1,
+        field_name="Area",
+    )
+
+    assert reply.startswith("Replaced sort of 'Area' on 'Sheet 1'."), reply
+    sorts_left = _view(old_forms, "Sheet 1").findall("natural-sort")
+    assert [s.get("column") for s in sorts_left] == [_REF]
+
+
 def test_natural_sort_on_a_group(
     run_tool: RunTool, path: Path, schema_errors: Callable[[Path], list[str]]
 ) -> None:

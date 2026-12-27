@@ -517,7 +517,12 @@ _INDIRECT: list[tuple[list[tuple[Any, Any, dict[str, Any]]], str]] = [
                     "field_name": "Category",
                     "groups": {"Main": ["A"]},
                 },
-            )
+            ),
+            (
+                tableau_modify_worksheet,
+                ModifyWorksheetInput,
+                {**_SHEET_1, "add_rows": ["Kinds"]},
+            ),
         ],
         "Category",
     ),
@@ -527,7 +532,12 @@ _INDIRECT: list[tuple[list[tuple[Any, Any, dict[str, Any]]], str]] = [
                 tableau_add_set,
                 AddSetInput,
                 {"set_name": "Some", "field_name": "Category", "members": ["A"]},
-            )
+            ),
+            (
+                tableau_modify_worksheet,
+                ModifyWorksheetInput,
+                {**_SHEET_1, "add_rows": ["Some"]},
+            ),
         ],
         "Category",
     ),
@@ -547,6 +557,22 @@ def test_field_no_sheet_uses_directly_is_hidden(
         run_tool(tool, model, filepath=str(wide_path), **fields)
     assert _hide(run_tool, wide_path, field) == f"Hid field '{field}'."
     assert _is_hidden(wide_path, field)
+
+
+def test_grouped_field_copied_into_a_sheet_is_hidden(
+    run_tool: RunTool, wide_path: Path
+) -> None:
+    """The copy of a group's field in a sheet's dependencies is no direct use."""
+    for tool, model, fields in _INDIRECT[1][0]:
+        run_tool(tool, model, filepath=str(wide_path), **fields)
+    deps = _parse_workbook(str(wide_path)).find(
+        ".//worksheet[@name='Sheet 1']/table/view/datasource-dependencies"
+    )
+    assert deps is not None
+    assert deps.find("column[@name='[Category]']") is not None
+
+    assert _hide(run_tool, wide_path, "Category") == "Hid field 'Category'."
+    assert _is_hidden(wide_path, "Category")
 
 
 def test_unhiding_a_used_field_is_taken(run_tool: RunTool, wide_path: Path) -> None:

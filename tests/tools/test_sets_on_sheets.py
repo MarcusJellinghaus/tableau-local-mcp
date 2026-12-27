@@ -1,7 +1,8 @@
 """Sets on sheets: written ``[ds].[io:<set>:nk]`` with one ``InOut`` column instance.
 
 A plain name means the field when a set has the same name; ``[io:<set>:nk]`` names the
-set. A set filter takes In or Out. Reference lines and action mappings refuse a set.
+set. A set filter takes In or Out. Reference lines, action mappings and sort-by fields
+refuse a set.
 """
 
 from collections.abc import Callable
@@ -195,6 +196,25 @@ def test_natural_sort_on_a_set(
     assert sort.get("column") == _REF
     _assert_set_dependency(path, "Sheet 1")
     _assert_valid(path, schema_errors)
+
+
+def test_set_as_sort_by_field_is_refused(run_tool: RunTool, path: Path) -> None:
+    before = etree.tostring(_parse_workbook(str(path)))
+    with pytest.raises(ToolFailure) as info:
+        run_tool(
+            sorts.tableau_add_sort,
+            sorts.AddSortInput,
+            filepath=str(path),
+            **_SHEET_1,
+            field_name="Region",
+            sort_type="field",
+            sort_by_field="Big",
+        )
+    assert str(info.value) == (
+        "'Big' is a set and has no value to sort by. "
+        "Sort by a measure, or sort the set itself with field_name."
+    )
+    assert etree.tostring(_parse_workbook(str(path))) == before
 
 
 @pytest.mark.parametrize(
