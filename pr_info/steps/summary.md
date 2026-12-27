@@ -39,8 +39,8 @@ None in the code. This is a documentation and metadata change:
 | `README.md` | long version at the top, MCP sentence, link to scope; "What It Does" intro shortened, SQL bullet last; SQL example last, optional; Project Structure mentions the scope page | 1 |
 | `docs/architecture/architecture.md` | intro: short version, still an MCP server over stdio, link to scope | 1 |
 | `.claude/CLAUDE.md` | "About this repo": first sentence only | 1 |
-| `pyproject.toml` | `description` = short version, one line | 2 |
-| `src/tableau_local_mcp/__init__.py` | docstring = short version | 2 |
+| `pyproject.toml` | `description` = short version, one line | 1 |
+| `src/tableau_local_mcp/__init__.py` | docstring = short version | 1 |
 
 No folders or modules are created besides `docs/scope.md`.
 
@@ -52,5 +52,5 @@ project's normal checks to confirm nothing breaks.
 
 ## Steps
 
-1. `step_1.md`: scope page and the documents that describe the server.
-2. `step_2.md`: the short version in the package metadata and docstring.
+1. `step_1.md`: scope page and the mission text in every place that describes
+   the server, package metadata and docstring included (one commit).

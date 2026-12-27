@@ -1,9 +1,9 @@
-# Step 1: Scope page and the documents that describe the server
+# Step 1: Scope page and the mission text wherever the server describes itself
 
 ## LLM prompt
 
 > Read `pr_info/steps/summary.md`, then implement `pr_info/steps/step_1.md`
-> exactly. Only text changes in the four files below; use the mission texts word
+> exactly. Only text changes in the six files below; use the mission texts word
 > for word. Run the project's checks, then commit this step as one commit.
 
 ## WHERE
@@ -12,6 +12,8 @@
 - `README.md`
 - `docs/architecture/architecture.md`
 - `.claude/CLAUDE.md`
+- `pyproject.toml`, `[project]` table
+- `src/tableau_local_mcp/__init__.py`
 
 ## WHAT
 
@@ -98,7 +100,7 @@ reads, modifies and queries local Tableau workbooks (`.twb`, `.twbx`,
 `.hyper`).", with:
 
 ```markdown
-`tableau-local-mcp` is an MCP server for local Tableau workbooks (`.twb`, `.twbx`, `.hyper`). Design and improve Tableau dashboards in local workbook files, the way a person does in Tableau. Look at data only as far as the design needs it. What belongs in it: `docs/scope.md`.
+`tableau-local-mcp` is an MCP server for local Tableau workbooks (`.twb`, `.twbx`, `.hyper`). Design and improve Tableau dashboards in local workbook files, the way a person does in Tableau. Look at data only as far as the design needs it. What belongs in it: [Scope](../docs/scope.md).
 ```
 
 Keep the fork/upstream sentences and the rest of the file unchanged.
@@ -106,10 +108,30 @@ Keep the fork/upstream sentences and the rest of the file unchanged.
 If the MCP edit tool refuses to write `.claude/CLAUDE.md`, write one line to
 `pr_info/.blocked.txt` and stop.
 
+### 5. `pyproject.toml`
+
+```toml
+description = "Design and improve Tableau dashboards in local workbook files, the way a person does in Tableau. Look at data only as far as the design needs it."
+```
+
+replaces `description = "MCP server for reading, modifying, and querying Tableau workbook files locally"`. It stays on one line.
+
+### 6. `src/tableau_local_mcp/__init__.py`, the whole file
+
+```python
+"""Design and improve Tableau dashboards in local workbook files, the way a person does in Tableau. Look at data only as far as the design needs it."""
+```
+
+It's a one-line docstring: line length is left to the formatter (ruff `E501`
+is ignored, pylint `C` is disabled), and the summary line ends with a period.
+
+Don't touch `INSTRUCTIONS` in `src/tableau_local_mcp/app.py` or the `--help`
+text in `src/tableau_local_mcp/server.py`.
+
 ## HOW
 
-No imports, decorators or registrations. Plain Markdown edits with the MCP file
-tools.
+No imports, decorators or registrations change. Plain text edits with the MCP
+file tools.
 
 ## ALGORITHM
 
