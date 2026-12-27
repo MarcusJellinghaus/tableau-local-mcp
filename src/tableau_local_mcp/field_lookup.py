@@ -8,6 +8,7 @@ from collections.abc import Iterable
 from typing import Any
 
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp.formula_text import (
     _chain_names,
@@ -239,12 +240,27 @@ def _field_info(
 def _check_sheet_fields(infos: Iterable[dict[str, Any]]) -> list[str]:
     """Check fields a tool writes into a sheet and collect what the reply says about them.
 
+    A hidden field is refused: Tableau shows a broken sheet for it. Only the field
+    itself counts, so a hidden source field never blocks a set, group or bin.
+
     Returns:
         The non-empty ``note`` of each info (dicts of ``_field_info``), each once, in
         input order.
+
+    Raises:
+        ToolFailure: If a field is hidden; the message names it and how to unhide it.
     """
+    fields = list(infos)
+    for info in fields:
+        col = info["column_elem"]
+        if col.get("hidden") == "true":
+            label = col.get("caption") or _unbracket(col.get("name", ""))
+            raise ToolFailure(
+                f"'{label}' is hidden, and a sheet can't use a hidden field. "
+                "Unhide it first with tableau_hide_field (hidden=false)."
+            )
     notes: list[str] = []
-    for info in infos:
+    for info in fields:
         note = str(info.get("note", ""))
         if note and note not in notes:
             notes.append(note)
