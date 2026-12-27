@@ -35,3 +35,26 @@ applied
 applied
 applied: this is now step 11.
 applied
+
+## Round 2 — 2026-12-27
+
+**Findings**:
+
+pr_info/steps/step_3.md:80 — medium — The `refuse=False` row can't fail without the flag. When a container is "all fixed, full" it has no free child, and its sizes sum to exactly the container's length. `_plan` only refuses there when the sizes overflow (`rest < 0`), so this row passes with `refuse=True` too. Use a full column that also holds a free chart (e.g. one child fixed at 900 px plus a free chart), where `_plan` refuses on a fixed-size dashboard. Assert that `refuse=True` raises and `refuse=False` returns a note.
+pr_info/steps/step_6.md:122 — medium — "A text without a size in a full column is added with a note" has the same gap. It only tests decision 4's exception if the full column holds a free chart, because an all-fixed full column is never refused. Say which setup to use, so the test fails when `refuse` is not wired.
+pr_info/steps/step_6.md:93 — medium — The "no longer even" note fires where it is false. The plan defines "even before" as `distribute-evenly` or no visible fixed child, so an empty container, or a column with only texts and filters, counts as even. Adding a text without a size to an empty column, or a blank to a text-only column, makes the container uneven. The reply would then say "its children are fixed at their share and the last chart fills the rest", though there is no chart and nothing else was fixed. Limit the note to containers that had a free child holding a sheet before the add, and add a test for the empty-column case.
+
+**Decisions**:
+
+tasks
+
+- pr_info/steps/step_3.md:80 — the `refuse=False` test row can't fail as written. Replace the "all fixed, full" container with a full column that also holds a free chart (e.g. one child fixed at 900 px plus a free chart) on a fixed-size dashboard. Assert that `_plan` with `refuse=True` raises and with `refuse=False` returns a note.
+- pr_info/steps/step_6.md:122 — in the test "A text without a size in a full column is added with a note", say which setup to use: a full column that holds a free chart, so the test fails when `refuse` is not wired. An all-fixed full column is never refused.
+- pr_info/steps/step_6.md:93 — limit the "no longer even" note to containers that had a free child holding a sheet before the add. Add a test where a text without a size is added to an empty column (and/or a blank to a text-only column): the container ends up uneven, but no "no longer even" note is written.
+
+**Changes**:
+
+applied
+applied
+applied
+applied
