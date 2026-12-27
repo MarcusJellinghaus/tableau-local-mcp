@@ -27,9 +27,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 See [step_1.md](./steps/step_1.md)
 
-- [ ] Implementation (tests + production code): delete the `custom_value` entry and its comment from `vulture_whitelist.py`
-- [ ] Quality checks — fix all issues (includes vulture with the CI arguments, required by the issue)
-- [ ] Commit message prepared
+- [x] Implementation (tests + production code): delete the `custom_value` entry and its comment from `vulture_whitelist.py`
+- [x] Quality checks — fix all issues (includes vulture with the CI arguments, required by the issue)
+- [x] Commit message prepared
 
 ## Pull Request
 
