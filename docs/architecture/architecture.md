@@ -169,7 +169,12 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   (24,000 characters, 1,000 lines) so that cut stays a rarely reached safety net
 - `worksheet_view.py`: `_analyze_worksheet` reads a worksheet's visual configuration (shelves,
   marks, encodings, filters, sorts, reference lines, the measures behind Measure Values) into a
-  dict, kept apart from the formatters of the reply
+  dict, kept apart from the formatters of the reply: `_overview_line` (one readable line per
+  sheet, `SUM(Amount)`), `_detail_block` (one `label: value` line each, fields in short form
+  `sum:Amount:qk`; the header names every datasource the sheet depends on by caption, its own
+  first), `_short_ref` (the short form; table calculations and fields of another datasource keep
+  the long form `[ds].[…]`) and `_readable_ref` (the readable name, Measure Values with its
+  measures). Shelves keep their stored nesting ` / `, crossing ` * ` and parentheses
 
 `schemas/` holds Tableau's published XSD files for the `.twb` format; only the tests use them so far
 (source, license and limits: `schemas/README.md`).
@@ -184,8 +189,9 @@ Imports run one way: `server` → `tools` → core modules, `hyper_engine` → `
 `formula_text`, `field_removal` → `field_uses`, `field_reading`, `formula_fields`, `set_xml`
 and `xml_helpers`, `field_reading` → `formula_fields`, `field_refs`, `xml_order` and
 `formula_text`, `dashboard_xml` and
-`formula_fields` may import `field_refs`, `worksheet_view` → `field_reading`, `field_uses` and
-`xml_order`, `field_refs` → `xml_helpers` and `formula_text`,
+`formula_fields` may import `field_refs`, `worksheet_view` → `field_reading`, `field_uses`,
+`field_refs`, `xml_helpers`, `xml_order`, `reply_stop` and `formula_text`, `field_refs` →
+`xml_helpers` and `formula_text`,
 `xml_helpers` → `formula_text`.
 Tool modules don't import `server` or each other. No core module imports `server` or `tools`.
 import-linter enforces these rules (`.importlinter`).
