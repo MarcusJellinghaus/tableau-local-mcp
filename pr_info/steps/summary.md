@@ -58,7 +58,7 @@ Created:
 Modified:
 
 - `src/tableau_local_mcp/app.py` — reply/error limit, hints (step 1); `tool_labels` (step 3)
-- `src/tableau_local_mcp/tools/hyper.py` — reply count line, `limit` description (step 2); labels (step 3)
+- `src/tableau_local_mcp/tools/hyper.py` — reply count line, `limit` description (step 2)
 - `src/tableau_local_mcp/tools/*.py` — labels of 57 tools (step 3)
 - `src/tableau_local_mcp/tools/worksheets_combo.py` — `datasource_name` description (step 4)
 - `tests/test_tool_wrapper.py` — limit tests (step 1)

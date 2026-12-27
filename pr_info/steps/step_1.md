@@ -65,8 +65,10 @@ works for real tools; `fresh_context` makes `tmp_path` the project folder):
    `write_twb` fixture. Give `Profit Ratio` a 1,200-line formula through the unwrapped
    `calc_fields.tableau_modify_calculated_field` (`run_tool` fixture), e.g.
    `"\n".join(f"// line {i} " + "x" * 30 for i in range(1_200)) + "\nSUM([Amount])"`.
-   Call `tableau_list_calculated_fields` through `_call`. Assert: not `isError`,
-   `len(text) <= 24_000`, the text holds `chars omitted`, and its last line is `_READ_HINT`.
+   Call `tableau_list_calculated_fields` through `_call` with `name="Profit Ratio"` (without
+   `name` it lists only field names, so the formula would not appear); its reply shows the whole
+   1,200-line formula (about 43,000 chars). Assert: not `isError`, `len(text) <= 24_000`, the
+   text holds `chars omitted`, and its last line is `_READ_HINT`.
 3. **Changing tool**: same setup, then call `tableau_modify_calculated_field` through `_call` with
    `new_formula="SUM([Amount])"`; its reply shows the long old formula. Assert
    `len(text) <= 24_000` and the last line is `_CHANGE_HINT`.
