@@ -15,7 +15,7 @@ from tableau_local_mcp.action_xml import (
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_fits import _write_zoom
 from tableau_local_mcp.dashboard_sizing import _remove_zones
-from tableau_local_mcp.dashboard_xml import _set_layout_title
+from tableau_local_mcp.dashboard_xml import _check_font, _set_layout_title
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.replies import _also, _count, _reply
 from tableau_local_mcp.sheet_refs import _remove_thumbnails, _rename_thumbnails
@@ -301,41 +301,75 @@ class SetWorksheetTitleInput(BaseModel):
     )
 
 
+def _restyle_title(
+    ws: etree._Element,
+    font_size: str | None,
+    font_color: str | None,
+    font_name: str | None,
+) -> None:
+    """Set the fonts on every run of the title; a title without text gets <Sheet Name>.
+
+    Only the font attributes change, so the text, its bold and italic parts and its
+    separate runs stay. ``_check_font`` runs first, so a bad font size or colour
+    leaves the worksheet as it was.
+    """
+    _check_font(font_size, font_color)
+    runs = ws.findall("layout-options/title/formatted-text/run")
+    if not any((run.text or "").strip() for run in runs):
+        _set_layout_title(ws, "<Sheet Name>", font_size, font_color, font_name)
+        return
+    for run in runs:
+        if font_name:
+            run.set("fontname", font_name)
+        if font_size is not None:
+            run.set("fontsize", font_size)
+        if font_color is not None:
+            run.set("fontcolor", font_color)
+
+
 @mcp.tool(
     name="tableau_set_worksheet_title",
     description=(
         "Set, hide or show a worksheet title with font, size and color."
-        " Without title_text the current text is kept."
+        " Without title_text the current text is kept; font options alone change"
+        " the font and keep the text."
     ),
     annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
 async def tableau_set_worksheet_title(params: SetWorksheetTitleInput) -> str:
     """Set, hide or show a worksheet title.
 
-    Four rules: giving neither ``title_text`` nor ``hide_title`` is an error; font
-    options without a non-empty ``title_text`` are an error; the text is written to
-    ``<layout-options><title>`` (the worksheet's first child) when it is non-empty,
-    or as an empty title when it is empty and ``hide_title`` is not given; a
-    whitespace-only text counts as empty, as for text zones; then the title is hidden
-    (``hide_title=True``) or shown (otherwise). Hiding removes the title card from the
-    sheet's window and sets ``show-title='false'`` on the dashboard zones showing the
-    sheet itself; showing undoes both. Filter cards and legends keep their own setting.
-    All checks run before the workbook changes, so an error leaves it as it was.
+    Rules: giving none of ``title_text``, ``hide_title`` and the font options is an
+    error; font options with an empty or whitespace-only ``title_text`` are an error;
+    a non-empty text is written to ``<layout-options><title>`` (the worksheet's first
+    child); font options without ``title_text`` set the font on every run of the
+    current title and keep its text, bold and italics, and a title without text gets
+    ``<Sheet Name>``; an empty text without ``hide_title`` writes an empty title; a
+    whitespace-only text counts as empty, as for text zones. Then the title is hidden
+    (``hide_title=True``) or shown (``hide_title=False``, or ``title_text`` given); a
+    call with only font options leaves it hidden or shown as it was. Hiding removes
+    the title card from the sheet's window and sets ``show-title='false'`` on the
+    dashboard zones showing the sheet itself; showing undoes both. Filter cards and
+    legends keep their own setting. All checks run before the workbook changes, so an
+    error leaves it as it was.
 
     Returns:
         One line saying whether the title was set, hidden or shown, with a note when
         a hidden title can't be recorded in the sheet's window.
 
     Raises:
-        ToolFailure: If font options come without title text, neither title_text nor
-            hide_title is given, or the worksheet is not found; the message says why.
+        ToolFailure: If font options come with an empty title text, none of
+            title_text, hide_title and the font options is given, or the worksheet
+            is not found; the message says why.
     """
     has_text = bool(params.title_text and params.title_text.strip())
     fonts = (params.font_name, params.font_size, params.font_color)
-    if any(f is not None for f in fonts) and not has_text:
+    fonts_given = any(f is not None for f in fonts)
+    blank_text = params.title_text is not None and not params.title_text.strip()
+    if fonts_given and blank_text:
         raise ToolFailure("font_name, font_size and font_color need title_text.")
-    if params.title_text is None and params.hide_title is None:
-        raise ToolFailure("Give title_text, hide_title or both.")
+    if params.title_text is None and params.hide_title is None and not fonts_given:
+        raise ToolFailure("Give title_text, hide_title or a font option.")
 
     tree = _parse_workbook_for_edit(params.filepath)
     root = tree.getroot()
@@ -349,8 +383,15 @@ async def tableau_set_worksheet_title(params: SetWorksheetTitleInput) -> str:
         raise ToolFailure(f"Worksheet '{params.worksheet_name}' not found.")
 
     text = params.title_text if has_text and params.title_text else ""
-    write = has_text or (params.title_text is not None and params.hide_title is None)
-    if write:
+    restyle = params.title_text is None and fonts_given
+    write = (
+        restyle
+        or has_text
+        or (params.title_text is not None and params.hide_title is None)
+    )
+    if restyle:
+        _restyle_title(ws, params.font_size, params.font_color, params.font_name)
+    elif write:
         _set_layout_title(
             ws,
             text,
@@ -366,7 +407,7 @@ async def tableau_set_worksheet_title(params: SetWorksheetTitleInput) -> str:
                 " recorded there; placing this sheet on a dashboard later shows its"
                 " title again."
             )
-    else:
+    elif params.hide_title is False or params.title_text is not None:
         _show_title(root, params.worksheet_name)
     _store_workbook(params.filepath, tree)
 

@@ -821,7 +821,7 @@
       }
     },
     "tableau_set_worksheet_title": {
-      "description": "Set, hide or show a worksheet title with font, size and color. Without title_text the current text is kept.",
+      "description": "Set, hide or show a worksheet title with font, size and color. Without title_text the current text is kept; font options alone change the font and keep the text.",
       "parameters": {
         "SetWorksheetTitleInput.filepath": "Workbook path, relative to the project folder",
         "SetWorksheetTitleInput.font_color": "Font color hex (e.g., '#333333')",
