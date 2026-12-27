@@ -14,6 +14,7 @@ from pydantic import BaseModel
 
 from tableau_local_mcp.models_common import DatasourceSelector
 from tableau_local_mcp.tools import (
+    actions,
     analysis_visuals,
     calc_fields,
     dashboards,
@@ -82,6 +83,12 @@ BUDGETS: dict[str, tuple[Tool, type[BaseModel], dict[str, Any], int]] = {
         dashboards.ListDashboardsInput,
         {},
         22,
+    ),
+    "tableau_list_actions": (
+        actions.tableau_list_actions,
+        actions.ListActionsInput,
+        {},
+        38,
     ),
 }
 

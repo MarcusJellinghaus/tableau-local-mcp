@@ -88,7 +88,7 @@ This MCP Server provides an extensive set of 81 tools, plus `tableau_query_hyper
 - `tableau_add_relative_date_filter`: Add a relative date filter to a worksheet.
 - `tableau_remove_worksheet_filter`: Remove a filter from a worksheet.
 - `tableau_add_dashboard_filter`: Add a quick filter card to a dashboard.
-- `tableau_list_actions`: List all actions in a Tableau workbook with full details.
+- `tableau_list_actions`: One line per action: type, activation, source and target sheets, what it sets, field mappings, URL and clearing.
 - `tableau_add_action`: Add a filter, highlight, or URL action to a dashboard.
 - `tableau_remove_action`: Remove an action from the workbook by name.
 

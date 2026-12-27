@@ -69,26 +69,19 @@ def _list(path: Path) -> str:
 def test_filter_action(workbook: Path) -> None:
     _add(workbook, "F", "filter")
     reply = _list(workbook)
-    assert "**Type:** Filter" in reply
-    assert "**Activation:** On Select" in reply
-    assert "tsc:" not in reply
-    assert "**URL:**" not in reply
+    assert reply == "1 actions\nF: Filter, On Select; Sheet 1 → Sheet 1", reply
 
 
 def test_highlight_action_on_hover(workbook: Path) -> None:
     _add(workbook, "H", "highlight", activation="on-hover")
     reply = _list(workbook)
-    assert "**Type:** Highlight" in reply
-    assert "**Activation:** On Hover" in reply
-    assert "tsc:" not in reply
+    assert reply == "1 actions\nH: Highlight, On Hover; Sheet 1 → Sheet 1", reply
 
 
 def test_url_action(workbook: Path) -> None:
     _add(workbook, "U", "url", url="https://example.com")
     reply = _list(workbook)
-    assert "**Type:** URL" in reply
-    assert "**URL:** `https://example.com`" in reply
-    assert "tsc:" not in reply
+    assert reply == "1 actions\nU: URL, On Select; Sheet 1; url https://example.com"
 
 
 def test_analyze_visuals_counts_the_actions(workbook: Path) -> None:
@@ -327,8 +320,7 @@ def test_list_actions_reads_old_url_command(action_workbook: Path) -> None:
     etree.SubElement(command, "param", name="url", value="https://old.example.com")
     etree.SubElement(command, "param", name="target", value="new")
     reply = _list(action_workbook)
-    assert "**Type:** URL" in reply
-    assert "**URL:** `https://old.example.com`" in reply
+    assert reply == "1 actions\nOld: URL, On Select; url https://old.example.com"
 
 
 def test_action_info_of_filter_with_mapping_link() -> None:

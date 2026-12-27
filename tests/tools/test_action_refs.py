@@ -344,7 +344,7 @@ def test_rename_ws_listing_shows_new_source(action_workbook: Path) -> None:
     _rename_ws(action_workbook, "Sheet 1", "First")
     params = ListActionsInput.model_validate({"filepath": str(action_workbook)})
     reply = asyncio.run(tableau_list_actions(params))
-    assert "**Source:** First\n" in reply
+    assert "; First → Sheet 2" in reply.splitlines()[1], reply
 
 
 @TARGET_TAGS
