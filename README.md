@@ -56,7 +56,7 @@ This MCP Server provides an extensive set of 81 tools, plus `tableau_query_hyper
 - `tableau_add_calculated_field`: Add a new calculated field to a datasource in a Tableau workbook.
 - `tableau_modify_calculated_field`: Change the formula of an existing calculated field; its name, settings and uses stay.
 - `tableau_remove_calculated_field`: Remove a calculated field from a datasource.
-- `tableau_list_parameters`: List all parameters defined in a Tableau workbook with their values and types.
+- `tableau_list_parameters`: One line per parameter (type, current value, range or number of list values); with `name`, the internal name and every list value of the matching parameters.
 - `tableau_add_parameter`: Add a new parameter to a Tableau workbook.
 - `tableau_modify_parameter`: Modify an existing parameter's value, range, or allowed values.
 - `tableau_remove_parameter`: Remove a parameter from a Tableau workbook.

@@ -18,7 +18,6 @@ from removal_samples import (
 from schema_cases.schema_case import BASE_TWB, parameter_copies
 
 from tableau_local_mcp import state
-from tableau_local_mcp.models_common import ReadWorkbookInput
 from tableau_local_mcp.tools import parameters
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 from tableau_local_mcp.xml_helpers import _dependency_copies
@@ -122,7 +121,7 @@ def test_list_without_parameters_is_a_normal_reply(
 ) -> None:
     reply = run_tool(
         parameters.tableau_list_parameters,
-        ReadWorkbookInput,
+        parameters.ListParametersInput,
         filepath=str(twb_path),
     )
 

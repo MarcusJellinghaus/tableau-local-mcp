@@ -2001,11 +2001,14 @@
     },
     "inputSchema": {
       "$defs": {
-        "ReadWorkbookInput": {
+        "ListParametersInput": {
           "additionalProperties": false,
           "properties": {
             "filepath": {
               "minLength": 1,
+              "type": "string"
+            },
+            "name": {
               "type": "string"
             }
           },
@@ -2017,7 +2020,7 @@
       },
       "properties": {
         "params": {
-          "$ref": "#/$defs/ReadWorkbookInput"
+          "$ref": "#/$defs/ListParametersInput"
         }
       },
       "required": [
