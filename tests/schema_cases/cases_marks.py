@@ -114,6 +114,11 @@ _ENCODING_CASES = [
 
 
 _SHEET_MARK_RULE = "//worksheet[@name='{}']/table/style/style-rule[@element='mark']"
+# Where Tableau reads the palette of a non-continuous colour field
+_SALES_MARK_RULE = (
+    "/workbook/datasources/datasource[@name='federated.sales']"
+    "/style/style-rule[@element='mark']"
+)
 
 _PALETTE_CASES = [
     Case(
@@ -129,8 +134,7 @@ _PALETTE_CASES = [
         encodings.tableau_set_color_palette,
         encodings.SetColorPaletteInput,
         {"worksheet_name": "Sheet 1", "palette_name": "tableau10_0", "reverse": True},
-        xpath=_SHEET_MARK_RULE.format("Sheet 1")
-        + "/encoding[@attr='color'][@field='[federated.sales].[none:Region:nk]']"
+        xpath=_SALES_MARK_RULE + "/encoding[@attr='color'][@field='[none:Region:nk]']"
         "[@palette='tableau10_0'][@type='palette'][@reverse='true']",
     ),
     Case(
@@ -159,10 +163,12 @@ _PALETTE_CASES = [
         encodings.tableau_set_color_palette,
         encodings.SetColorPaletteInput,
         {"worksheet_name": "Sheet 1", "custom_colors": ["#FF0000", "#0000FF"]},
-        xpath="//preferences/color-palette[@name='Sheet 1 Region'][@type='regular']"
+        xpath="//preferences/color-palette[@name='Region'][@type='regular']"
         "[count(color)=2] and "
-        + _SHEET_MARK_RULE.format("Sheet 1")
-        + "/encoding[@attr='color'][@palette='Sheet 1 Region'][@type='palette']",
+        + _SALES_MARK_RULE
+        + "/encoding[@attr='color'][@field='[none:Region:nk]'][@palette='Region']"
+        "[@type='palette'] and /workbook/datasources"
+        "/datasource[@name='federated.sales']/column-instance[@name='[none:Region:nk]']",
     ),
 ]
 

@@ -81,7 +81,7 @@ def test_lists_computed_and_natural_sorts(
             "Sheet 1",
             ["#FF0000", "#0000FF"],
             None,
-            "color: none:Region:nk, palette Sheet 1 Region",
+            "color: none:Region:nk, palette Region",
         ),
         (
             "Sheet 2",
@@ -120,6 +120,31 @@ def test_reports_palette_of_set_color_palette(
     )
 
     assert reported in _lines(run_tool, path, sheet)
+
+
+def test_reports_shared_palette_on_a_sheet_without_an_entry_of_its_own(
+    write_twb: Callable[[str], Path], run_tool: Callable[..., str]
+) -> None:
+    """A text field's palette lives in the datasource, so Sheet 2 shows it as well."""
+    path = write_twb(BASE_TWB)
+    run_tool(
+        tableau_add_encoding,
+        AddEncodingInput,
+        filepath=str(path),
+        worksheet_name="Sheet 2",
+        encoding_type="color",
+        field_name="Region",
+    )
+    run_tool(
+        tableau_set_color_palette,
+        SetColorPaletteInput,
+        filepath=str(path),
+        worksheet_name="Sheet 1",
+        palette_name="tableau10_0",
+    )
+
+    lines = _lines(run_tool, path, "Sheet 2")
+    assert "color: none:Region:nk, palette tableau10_0" in lines, lines
 
 
 def test_combo_chart_is_a_dual_axis(

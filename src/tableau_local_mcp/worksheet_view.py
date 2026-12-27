@@ -19,6 +19,7 @@ from tableau_local_mcp.field_uses import (
     _sheet_datasource,
 )
 from tableau_local_mcp.formula_text import _split_chain, _unbracket
+from tableau_local_mcp.palette_xml import _sheet_palettes
 from tableau_local_mcp.reply_stop import _quoted, _wrap
 from tableau_local_mcp.value_keys import _bare_key
 from tableau_local_mcp.xml_helpers import _ds_label
@@ -169,17 +170,11 @@ def _analyze_worksheet(
                 if tag == "color" and palette:
                     encodings.setdefault("color_palettes", [])
                     encodings["color_palettes"].append({col: palette})
-    # Palettes in the sheet's mark style rule, as tableau_set_color_palette writes them
-    for enc in table.findall(
-        "style/style-rule[@element='mark']/encoding[@attr='color']"
-    ):
-        nested = enc.find("color-palette")
-        palette = enc.get("palette") or (
-            nested.get("name") if nested is not None else None
-        )
-        if palette:
-            encodings.setdefault("color_palettes", [])
-            encodings["color_palettes"].append({enc.get("field", "?"): palette})
+    # Palettes of the sheet's or the datasource's mark style rule, as Tableau reads them
+    palettes = _sheet_palettes(root, table)
+    if palettes:
+        encodings.setdefault("color_palettes", [])
+        encodings["color_palettes"] += palettes
 
     # Global explicit mark colors (from style-rule)
     mark_colors = []

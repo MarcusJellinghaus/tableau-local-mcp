@@ -233,13 +233,35 @@ def test_mark_palette_names_sheets_without_color_encoding(
     root = _root(path)
     assert (
         root.find(
-            ".//worksheet[@name='Sheet 1']/table/style/style-rule[@element='mark']"
-            "/encoding[@attr='color'][@field='[federated.sales].[none:Region:nk]']"
+            "datasources/datasource[@name='federated.sales']/style"
+            "/style-rule[@element='mark']"
+            "/encoding[@attr='color'][@field='[none:Region:nk]']"
             "[@palette='tableau10_0'][@type='palette']"
         )
         is not None
     )
-    assert root.find(".//worksheet[@name='Sheet 2']//encoding") is None
+    assert root.find(".//worksheet//style-rule/encoding") is None
+
+
+def test_mark_palette_names_untargeted_sheets_with_the_same_color_field(
+    write_twb: Callable[[str], Path],
+) -> None:
+    """A text field's palette is shared by every sheet coloured by that field."""
+    path = write_twb(
+        BASE_TWB.replace(
+            "<encodings />",
+            "<encodings><color column='[federated.sales].[none:Region:nk]' />"
+            "</encodings>",
+        )
+    )
+    reply = _apply(path, mark_palette="tableau10_0", worksheet_names=["Sheet 1"])
+    assert reply == (
+        "Applied theme to 1 worksheet. Also changes the palette of: 'Sheet 2'."
+    )
+    encodings = _root(path).findall(
+        "datasources/datasource/style/style-rule[@element='mark']/encoding"
+    )
+    assert [e.get("palette") for e in encodings] == ["tableau10_0"]
 
 
 def test_mark_palette_alone_without_color_encoding_is_an_error(

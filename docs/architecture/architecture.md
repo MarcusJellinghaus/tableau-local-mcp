@@ -72,7 +72,9 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   the datasource), `_ref_datasource` (the datasource the first name of a reference
   chain names: internal name or unique caption), `_pick_datasource` (a datasource by internal
   name or caption, or the only one when none is given; Parameters doesn't count), `_ds_label`
-  (a datasource's caption, else its internal name) and the sheet name check `_check_sheet_name`
+  (a datasource's caption, else its internal name), `_field_caption` (the caption of a column
+  reference's field or set in the datasource the reference names, for zone lines, filter
+  lines and palette names) and the sheet name check `_check_sheet_name`
 - `formula_text.py`: formula text only, imports nothing from the package: `_split_formula` (one
   regex cuts a formula into code, strings, comments and reference chains; an unclosed bracket,
   quote or comment raises `ToolFailure`), `_chain_names`, `_is_name_chain`, `_escape_name` (a name
@@ -196,8 +198,12 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   table / pane child order, first pane, mark labels, title hiding, cards on the window's
   edges, showing and removing a filter's filter box (card and `<slices>` entry)
 - `palette_xml.py`: the colour field of a sheet (`_color_field`) and where its palette is
-  stored: the palette encoding in the sheet's mark style rule (`_palette_encoding`) and a
-  custom palette's colours in the workbook's `<preferences>` (`_workbook_palette`)
+  stored, as Tableau reads it: a continuous field's (`_is_continuous`: the field's `type`) in
+  the sheet's mark style rule, any other field's in the mark style rule of its datasource,
+  keyed by the bare column instance, which the datasource gets a copy of
+  (`_palette_encoding`); a custom palette's colours in the workbook's `<preferences>`
+  (`_workbook_palette`), named after the field (`_palette_name`). `_sheets_coloured_by` names
+  the sheets sharing a colour field, `_sheet_palettes` reads the palettes a sheet shows
 - `set_xml.py`: tell the form of sets, read and write their members (`field_lookup` finds
   them). It also holds
   `_change_members`, `_values`, `_line` and `_wrap_in_union`, which only `tableau_modify_set`
@@ -310,9 +316,12 @@ Imports run one way: `server` → `tools` → `describe` → core modules, `hype
 `workbook_io`, `csv_workbook` → `twb_writer` and `formula_text`, `dashboard_xml` → `xml_helpers`,
 `dashboard_layout_xml` → `xml_helpers`, `action_xml` → `xml_helpers`, `action_describe` →
 `action_xml`, `worksheet_xml` → `xml_helpers`, `set_xml` → `xml_helpers` and `value_keys`,
-`field_columns` → `xml_helpers`, `palette_xml` → `xml_helpers`,
+`field_columns` → `xml_helpers`, `palette_xml` → `xml_helpers` (`_table_style_rule`,
+`_ref_datasource`, `_field_caption`, `_ds_label`) and `formula_text` (`_split_chain`,
+`_unbracket`),
 `dashboard_xml`, `dashboard_layout_xml`, `action_xml`, `worksheet_xml`, `palette_xml` and
-`field_columns` → `xml_order`, `dashboard_xml` → `dashboard_sizing` and `dashboard_reference`,
+`field_columns` → `xml_order` (`palette_xml`: `_insert_in_order`, `_insert_in_ds_order`),
+`dashboard_xml` → `dashboard_sizing` and `dashboard_reference`,
 `dashboard_sizing` → `dashboard_fits`, `dashboard_reference`, `xml_order` and `replies`,
 `dashboard_build` → `dashboard_xml`, `dashboard_sizing`, `dashboard_fits`,
 `dashboard_reference` and `xml_order`,
@@ -323,7 +332,7 @@ Imports run one way: `server` → `tools` → `describe` → core modules, `hype
 `set_xml` and `xml_helpers`, `field_reading` → `formula_fields`, `field_refs`, `xml_order` and
 `formula_text`, `dashboard_xml` and
 `formula_fields` may import `field_refs`, `extract_values` → `formula_fields` and
-`formula_text`, `worksheet_view` → `field_reading`, `field_uses`,
+`formula_text`, `worksheet_view` → `field_reading`, `field_uses`, `palette_xml`,
 `field_refs`, `xml_helpers`, `xml_order`, `reply_stop`, `value_keys` and `formula_text`,
 `field_refs` → `field_lookup`, `xml_helpers` and `formula_text`, `set_xml` and `worksheet_xml` →
 `field_lookup`, `field_lookup` → `xml_helpers`, `xml_order` and `formula_text`,

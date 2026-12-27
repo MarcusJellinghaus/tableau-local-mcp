@@ -419,3 +419,42 @@ def _find_column_in_ds(
         if wanted in (cap, name):
             return col if col.get("role") else _field_column(col)
     return None
+
+
+def _field_caption(root: etree._Element, ref: str) -> str:
+    """Name the field of a column reference such as ``[federated.x].[none:Region:nk]``.
+
+    The column is looked up in the top-level datasource the reference names; a set
+    (a ``<group>`` of the datasource, which ``_find_column_in_ds`` doesn't find) by
+    its name. A reference without a field name, such as
+    ``[federated.x].[:Measure Names]``, is never looked up, since an empty name would
+    match an unrelated column.
+
+    Returns:
+        The column's or set's caption, else the field name; ``ref`` itself when the
+        datasource or field isn't found.
+    """
+    ds_part, _, col_part = ref.partition("].[")
+    ds_name = ds_part.lstrip("[")
+    ds = next(
+        (
+            d
+            for d in root.findall("./datasources/datasource")
+            if d.get("name") == ds_name
+        ),
+        None,
+    )
+    parts = col_part.strip("[]").split(":")
+    name = ":".join(parts[1:-1]) if len(parts) >= 3 else parts[0]
+    if ds is None or not name:
+        return ref
+    col = _find_column_in_ds(ds, name)
+    if col is not None:
+        return col.get("caption") or name
+    group = next(
+        (g for g in ds.findall("group") if _unbracket(g.get("name", "")) == name),
+        None,
+    )
+    if group is not None:
+        return group.get("caption") or name
+    return ref

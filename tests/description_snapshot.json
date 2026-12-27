@@ -249,7 +249,7 @@
         "ApplyThemeInput.header_font_family": "Header-specific font family override.",
         "ApplyThemeInput.hide_gridlines": "If True, removes all gridlines / zeroline / dropline / refline / table-div strokes.",
         "ApplyThemeInput.mark_color": "Default mark colour, #RRGGBB or #AARRGGBB (e.g. '#00D2D3').",
-        "ApplyThemeInput.mark_palette": "Colour palette name (e.g. 'tableau10_0'), applied to every targeted worksheet that has a colour encoding.",
+        "ApplyThemeInput.mark_palette": "Palette name (e.g. 'tableau10_0') for every targeted sheet with a colour field; for a text field it applies to every sheet coloured by it.",
         "ApplyThemeInput.row_band_color": "Alternating row band colour for crosstabs, #RRGGBB or #AARRGGBB (e.g. '#151828').",
         "ApplyThemeInput.text_color": "Default text colour for data cells/labels, #RRGGBB or #AARRGGBB (e.g. '#CCCCCC').",
         "ApplyThemeInput.theme_name": "Human-readable label for the theme (e.g. 'FinTech Dark')",
@@ -694,7 +694,7 @@
       }
     },
     "tableau_set_color_palette": {
-      "description": "Set colors on a worksheet. Can set the default mark color, a built-in palette, or custom hex colors on the color encoding.",
+      "description": "Set the default mark color, a built-in palette or custom hex colors of a worksheet. A palette of a text (not continuous) field applies to every sheet colored by that field.",
       "parameters": {
         "SetColorPaletteInput.custom_colors": "List of #RRGGBB colors (e.g., ['#1f77b4', '#ff7f0e']). Without mark_color, the first color also sets the default mark color; two or more need a field on Color and can't come with palette_name.",
         "SetColorPaletteInput.filepath": "Workbook path, relative to the project folder",

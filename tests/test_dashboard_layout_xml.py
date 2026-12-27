@@ -6,7 +6,6 @@ from lxml import etree
 from tableau_local_mcp.dashboard_layout_xml import (
     DashboardLayout,
     Zone,
-    _field_caption,
     _format_zone_block,
     _read_dashboard,
     _size_text,
@@ -91,21 +90,6 @@ def test_filter_zone_names_its_field_and_sheet() -> None:
         ("worksheet", "Sheet 1"),
         ("filter", "[federated.x].[none:Missing:nk] of Sheet 1"),
     ]
-
-
-def test_field_caption_without_derivation_returns_the_ref() -> None:
-    root = etree.fromstring(f"<workbook>{_DATASOURCES}</workbook>")
-    assert _field_caption(root, "[federated.x].[:Measure Names]") == (
-        "[federated.x].[:Measure Names]"
-    )
-
-
-def test_field_caption_of_parameter_and_unknown_datasource() -> None:
-    root = etree.fromstring(f"<workbook>{_DATASOURCES}</workbook>")
-    assert _field_caption(root, "[Parameters].[Parameter 1]") == "Top N"
-    assert (
-        _field_caption(root, "[other].[none:Region:nk]") == "[other].[none:Region:nk]"
-    )
 
 
 def test_parameter_control_shows_the_parameter_caption() -> None:

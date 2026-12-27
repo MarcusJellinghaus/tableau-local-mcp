@@ -12,10 +12,13 @@ from tableau_local_mcp.formula_text import _short_ref
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.palette_xml import (
     _color_field,
+    _is_continuous,
     _palette_encoding,
+    _palette_name,
+    _sheets_coloured_by,
     _workbook_palette,
 )
-from tableau_local_mcp.replies import _reply
+from tableau_local_mcp.replies import _also, _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import (
     _PANE_ORDER,
@@ -291,47 +294,25 @@ class SetColorPaletteInput(BaseModel):
 _PALETTE_TYPES = ("regular", "ordered-sequential", "ordered-diverging")
 
 
-def _field_caption(table: etree._Element, ref: str) -> str:
-    """Return the caption of the column behind a qualified ref such as [ds].[none:Region:nk].
-
-    Returns:
-        The column's caption, else its name without brackets, else the ref's field part.
-    """
-    instance = "[" + ref.rsplit("].[", 1)[-1].lstrip("[")
-    for deps in table.findall("view/datasource-dependencies"):
-        ci = next(
-            (c for c in deps.findall("column-instance") if c.get("name") == instance),
-            None,
-        )
-        if ci is None:
-            continue
-        column = next(
-            (c for c in deps.findall("column") if c.get("name") == ci.get("column")),
-            None,
-        )
-        if column is not None:
-            return column.get("caption") or column.get("name", "").strip("[]")
-    parts = instance.strip("[]").split(":")
-    return parts[1] if len(parts) == 3 else instance.strip("[]")
-
-
 @mcp.tool(
     name="tableau_set_color_palette",
     description=(
-        "Set colors on a worksheet. Can set the default mark color, "
-        "a built-in palette, or custom hex colors on the color encoding."
+        "Set the default mark color, a built-in palette or custom hex colors of a "
+        "worksheet. A palette of a text (not continuous) field applies to every sheet "
+        "colored by that field."
     ),
     annotations=tool_labels(read_only=False, destructive=True, idempotent=True),
 )
 async def tableau_set_color_palette(params: SetColorPaletteInput) -> str:
-    """Set a worksheet's mark color or color palette in the sheet's mark style rule.
+    """Set a worksheet's mark color or the palette of its colour field.
 
-    Custom colours of a dimension become a workbook palette in <preferences>, named
-    '<sheet> <field caption>'; those of a measure a nested custom palette.
+    A continuous field's palette goes into the sheet's mark style rule, custom colours
+    as a nested custom palette. Any other field's palette goes into its datasource,
+    custom colours as a workbook palette in <preferences> named after the field.
 
     Returns:
-        One line naming the worksheet, and the name of a workbook palette the tool
-        created.
+        One line naming the worksheet, the name of a workbook palette the tool
+        created, and the other sheets coloured by a non-continuous field.
 
     Raises:
         ToolFailure: If a colour, the palette type or the worksheet is not valid, a
@@ -385,11 +366,16 @@ async def tableau_set_color_palette(params: SetColorPaletteInput) -> str:
         fmt.set("value", mark_color)
 
     new_palette = ""
+    others: list[str] = []
     if field is not None:
-        enc = _palette_encoding(table, field)
+        continuous = _is_continuous(table, field)
+        if not continuous and not params.palette_name:
+            # Before _palette_encoding removes the field's own palette entry
+            new_palette = _palette_name(root, field)
+        enc = _palette_encoding(root, table, field)
         if params.palette_name:
             enc.set("palette", params.palette_name)
-        elif field.endswith(":qk]"):
+        elif continuous:
             enc.set("type", "custom-interpolated")
             palette = etree.SubElement(
                 enc, "color-palette", name="Custom", type=params.palette_type
@@ -397,19 +383,23 @@ async def tableau_set_color_palette(params: SetColorPaletteInput) -> str:
             for color in custom:
                 etree.SubElement(palette, "color").text = color
         else:
-            new_palette = f"{params.worksheet_name} {_field_caption(table, field)}"
             _workbook_palette(root, new_palette, custom)
             enc.set("palette", new_palette)
         if params.reverse:
             enc.set("reverse", "true")
+        if not continuous:
+            others = [
+                f"'{name}'"
+                for name in _sheets_coloured_by(root, field)
+                if name != params.worksheet_name
+            ]
 
     _store_workbook(params.filepath, tree)
 
+    head = f"Set colors on '{params.worksheet_name}'"
     if new_palette:
-        return _reply(
-            f"Set colors on '{params.worksheet_name}', new palette '{new_palette}'."
-        )
-    return _reply(f"Set colors on '{params.worksheet_name}'.")
+        head += f", new palette '{new_palette}'"
+    return _reply(head + ".", _also("changes", others))
 
 
 class SetLegendInput(BaseModel):

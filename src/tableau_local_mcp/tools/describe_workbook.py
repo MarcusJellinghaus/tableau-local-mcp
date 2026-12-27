@@ -10,7 +10,6 @@ from tableau_local_mcp.action_describe import _describe_action
 from tableau_local_mcp.action_xml import _dashboard_sheets, _workbook_actions
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_layout_xml import (
-    _field_caption,
     _format_zone_block,
     _read_dashboard,
     _runs_text,
@@ -40,7 +39,7 @@ from tableau_local_mcp.worksheet_view import (
     _short_ref,
 )
 from tableau_local_mcp.worksheet_xml import _is_hidden
-from tableau_local_mcp.xml_helpers import _ds_label
+from tableau_local_mcp.xml_helpers import _ds_label, _field_caption
 from tableau_local_mcp.xml_order import _zone_kind
 
 # _describe_action's activation -> the word of an action phrase

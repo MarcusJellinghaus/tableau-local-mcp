@@ -7,8 +7,13 @@ from pydantic import BaseModel, ConfigDict, Field
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_xml import _check_color
 from tableau_local_mcp.models_common import WorkbookPath
-from tableau_local_mcp.palette_xml import _color_field, _palette_encoding
-from tableau_local_mcp.replies import _count, _reply
+from tableau_local_mcp.palette_xml import (
+    _color_field,
+    _is_continuous,
+    _palette_encoding,
+    _sheets_coloured_by,
+)
+from tableau_local_mcp.replies import _also, _count, _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 
 
@@ -88,8 +93,8 @@ class ApplyThemeInput(BaseModel):
     mark_palette: str | None = Field(
         default=None,
         description=(
-            "Colour palette name (e.g. 'tableau10_0'), applied to every targeted "
-            "worksheet that has a colour encoding."
+            "Palette name (e.g. 'tableau10_0') for every targeted sheet with a colour "
+            "field; for a text field it applies to every sheet coloured by it."
         ),
     )
 
@@ -117,8 +122,9 @@ async def tableau_apply_theme(params: ApplyThemeInput) -> str:
     'view-size', no 'font-color' – only 'color' for text).
 
     Returns:
-        One line: the number of styled worksheets, and the sheets mark_palette skipped
-        for lack of a color encoding.
+        One line: the number of styled worksheets, the sheets mark_palette skipped
+        for lack of a color encoding, and the untargeted sheets whose palette changes
+        too, as they share a targeted sheet's non-continuous colour field.
 
     Raises:
         ToolFailure: If no theme property is given, a worksheet, the dashboard or a
@@ -308,9 +314,17 @@ async def tableau_apply_theme(params: ApplyThemeInput) -> str:
             _set_fmt(_get_rule("mark"), "mark-color", params.mark_color)
 
     # ── Mark palette (table mark style rule of colour-encoded sheets) ──
+    untargeted: list[str] = []
     if params.mark_palette:
+        targeted = {ws.get("name", "") for ws in target_ws}
         for table, field in palette_targets:
-            _palette_encoding(table, field).set("palette", params.mark_palette)
+            if not _is_continuous(table, field):
+                untargeted += [
+                    name
+                    for name in _sheets_coloured_by(root, field)
+                    if name not in targeted and name not in untargeted
+                ]
+            _palette_encoding(root, table, field).set("palette", params.mark_palette)
 
     # ── Dashboard background ─────────────────────────────────────
     if params.dashboard_background_color and dash is not None:
@@ -341,4 +355,8 @@ async def tableau_apply_theme(params: ApplyThemeInput) -> str:
         if no_color_sheets
         else ""
     )
-    return _reply(f"Applied theme to {sheets}.", skipped)
+    return _reply(
+        f"Applied theme to {sheets}.",
+        skipped,
+        _also("changes the palette of", [f"'{name}'" for name in untargeted]),
+    )

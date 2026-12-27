@@ -201,8 +201,9 @@ CASES = [
         themes.ApplyThemeInput,
         {"theme_name": "Palette", "mark_palette": "tableau10_0"},
         xpath=(
-            f"{_SHEET_1_STYLE}/style-rule[@element='mark']"
-            "/encoding[@palette='tableau10_0']"
+            "/workbook/datasources/datasource[@name='federated.sales']/style"
+            "/style-rule[@element='mark']"
+            "/encoding[@field='[none:Region:nk]'][@palette='tableau10_0']"
         ),
     ),
 ]
