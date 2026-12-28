@@ -19,14 +19,7 @@ from tableau_local_mcp.xml_order import _DASHBOARD_ORDER, _insert_in_order
 
 
 class ApplyThemeInput(BaseModel):
-    """Input for applying a comprehensive visual theme to worksheets and dashboards.
-
-    This tool safely injects DTD-compliant style-rules into Tableau XML,
-    handling backgrounds, text colors, borders, gridlines, row banding, and
-    mark colors across all (or selected) worksheets.  It first *strips* any
-    pre-existing background-color / band-color / color format attrs so they
-    don't override the new theme.
-    """
+    """Input for tableau_apply_theme."""
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
     filepath: WorkbookPath
@@ -76,7 +69,7 @@ class ApplyThemeInput(BaseModel):
     # -- Borders & gridlines --
     border_color: str | None = Field(
         default=None,
-        description="Border/gridline colour, #RRGGBB or #AARRGGBB; '#00000000' hides it.",
+        description="Cell and header border colour, #RRGGBB or #AARRGGBB; '#00000000' hides it.",
     )
     hide_gridlines: bool = Field(
         default=False,
@@ -127,6 +120,18 @@ def _style_rule(style: etree._Element, element: str) -> etree._Element:
     return rule
 
 
+def _remove_format(style: etree._Element, element: str, attr: str) -> None:
+    """Remove every ``attr`` format from the ``element`` rules of a ``<style>``.
+
+    A rule left without children is removed too.
+    """
+    for rule in style.findall(f"style-rule[@element='{element}']"):
+        for fmt in rule.findall(f"format[@attr='{attr}']"):
+            rule.remove(fmt)
+        if len(rule) == 0:
+            style.remove(rule)
+
+
 @mcp.tool(
     name="tableau_apply_theme",
     annotations=tool_labels(
@@ -137,17 +142,9 @@ def _style_rule(style: etree._Element, element: str) -> etree._Element:
     ),
 )
 async def tableau_apply_theme(params: ApplyThemeInput) -> str:
-    """Apply a comprehensive visual theme across worksheets and dashboards.
+    """Apply colours and fonts to worksheets and, with dashboard_name, a dashboard.
 
-    Performs a strict two-pass approach:
-    1. **Purge** – removes all pre-existing background-color, band-color, and
-       color format attrs from targeted style-rules so they don't override the
-       new theme.
-    2. **Inject** – writes fresh, DTD-compliant ``<format>`` tags under the
-       correct ``<style-rule element='...'>`` elements.
-
-    Only uses attribute values that Tableau's DTD accepts (no 'none', no
-    'view-size', no 'font-color' – only 'color' for text).
+    Without row_band_color, rows are banded in the background colour: no visible bands.
 
     Returns:
         One line: the number of styled worksheets, the sheets mark_palette skipped
@@ -262,7 +259,9 @@ async def tableau_apply_theme(params: ApplyThemeInput) -> str:
             )
 
     # ── PASS 1: Purge old color formats ──────────────────────────
-    purge_attrs = {"background-color", "band-color", "color"}
+    # band-size goes with band-color: left in place, a second identical call would
+    # write the table's background after it and change the XML.
+    purge_attrs = {"background-color", "band-color", "band-size", "color"}
     for ws in target_ws:
         table = ws.find("table")
         if table is None:
@@ -276,6 +275,7 @@ async def tableau_apply_theme(params: ApplyThemeInput) -> str:
                     rule.remove(fmt)
 
     # ── PASS 2: Inject new styles ────────────────────────────────
+    title_color = params.header_font_color or params.text_color
     for ws in target_ws:
         table = ws.find("table")
         if table is None:
@@ -310,10 +310,9 @@ async def tableau_apply_theme(params: ApplyThemeInput) -> str:
                 _set_fmt(_get_rule(el), "color", params.text_color)
 
         # 2c) Header text colour & font
-        hc = params.header_font_color or params.text_color
-        if hc:
+        if title_color:
             for el in ("header", "title"):
-                _set_fmt(_get_rule(el), "color", hc)
+                _set_fmt(_get_rule(el), "color", title_color)
         hf = params.header_font_family or params.font_family
         if hf:
             for el in ("header", "title"):
@@ -341,12 +340,12 @@ async def tableau_apply_theme(params: ApplyThemeInput) -> str:
                 _set_fmt(rule, "border-color", params.border_color)
                 _set_fmt(rule, "border-style", "solid")
 
-        # 2g) Row banding
-        if params.row_band_color:
+        # 2g) Row banding. The background as band colour hides Tableau's default
+        # bands, which are near-white and make light text unreadable.
+        band = params.row_band_color or params.background_color
+        if band:
             for el in ("pane", "header", "cell"):
-                _set_fmt(
-                    _get_rule(el), "band-color", params.row_band_color, scope="rows"
-                )
+                _set_fmt(_get_rule(el), "band-color", band, scope="rows")
             _set_fmt(_get_rule("table"), "band-size", "1", scope="rows")
 
         # 2h) Mark colour
@@ -374,11 +373,11 @@ async def tableau_apply_theme(params: ApplyThemeInput) -> str:
         if dash_bg:
             _set_fmt(_style_rule(ds, "table"), "background-color", dash_bg)
             # Tableau ignores a background in the 'dashboard' rule
-            for old in ds.findall("style-rule[@element='dashboard']"):
-                for fmt in old.findall("format[@attr='background-color']"):
-                    old.remove(fmt)
-                if len(old) == 0:
-                    ds.remove(old)
+            _remove_format(ds, "dashboard", "background-color")
+            if title_color:
+                _set_fmt(_style_rule(ds, "dash-title"), "color", title_color)
+            else:
+                _remove_format(ds, "dash-title", "color")
         _set_fmt(_style_rule(ds, "dash-subtitle"), "background-color", title_bg)
 
     _store_workbook(params.filepath, tree)

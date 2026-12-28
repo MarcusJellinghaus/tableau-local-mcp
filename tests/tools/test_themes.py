@@ -1,6 +1,7 @@
 """tableau_apply_theme: checks every name first, changes nothing without settings."""
 
 import asyncio
+import copy
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -87,6 +88,58 @@ def _sheet_formats(path: Path, attr: str) -> dict[str, list[str | None]]:
     }
 
 
+def _band_formats(path: Path) -> list[tuple[str, dict[str, str]]]:
+    """(rule element, format attributes) of every band-color/band-size format of Sheet 1."""
+    ws = _root(path).find(".//worksheet[@name='Sheet 1']")
+    assert ws is not None
+    return [
+        (str(rule.get("element")), {str(k): str(v) for k, v in f.items()})
+        for rule in ws.findall("table/style/style-rule")
+        for f in rule.findall("format")
+        if f.get("attr") in ("band-color", "band-size")
+    ]
+
+
+def _bands(colour: str) -> list[tuple[str, dict[str, str]]]:
+    band = {"attr": "band-color", "scope": "rows", "value": colour}
+    return [
+        ("pane", band),
+        ("header", band),
+        ("cell", band),
+        ("table", {"attr": "band-size", "scope": "rows", "value": "1"}),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "expected"),
+    [
+        pytest.param(
+            {"background_color": "#111111"}, _bands("#111111"), id="background"
+        ),
+        pytest.param(
+            {"background_color": "#111111", "row_band_color": "#222222"},
+            _bands("#222222"),
+            id="row-band-wins",
+        ),
+        pytest.param(
+            {"row_band_color": "#222222"},
+            _bands("#222222"),
+            id="row-band-without-background",
+        ),
+        pytest.param({"text_color": "#FFFFFF"}, [], id="neither"),
+    ],
+)
+def test_row_bands(
+    workbook: Path,
+    kwargs: dict[str, Any],
+    expected: list[tuple[str, dict[str, str]]],
+) -> None:
+    _apply(workbook, **kwargs)
+    assert sorted(_band_formats(workbook), key=lambda b: b[0]) == sorted(
+        expected, key=lambda b: b[0]
+    )
+
+
 def test_background_goes_to_table_pane_header_and_cell(workbook: Path) -> None:
     _apply(workbook, background_color="#111111")
     assert _sheet_formats(workbook, "background-color") == {
@@ -163,6 +216,93 @@ def test_old_dashboard_rule_keeps_its_other_formats(workbook: Path) -> None:
     )
     assert rule is not None
     assert [f.get("attr") for f in rule.findall("format")] == ["font-family"]
+
+
+_WHITE_TITLE = (
+    b'<style-rule element="dash-title"><format attr="color" value="#ffffff"/>'
+    b"</style-rule>"
+)
+
+
+def _title_rule(dash: etree._Element) -> bytes | None:
+    """The dashboard's ``dash-title`` rule as XML, without inherited namespaces."""
+    rule = dash.find("style/style-rule[@element='dash-title']")
+    if rule is None:
+        return None
+    rule = copy.deepcopy(rule)
+    etree.cleanup_namespaces(rule)
+    return etree.tostring(rule)
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "expected"),
+    [
+        pytest.param({"text_color": "#ffffff"}, _WHITE_TITLE, id="text-colour"),
+        pytest.param(
+            {"text_color": "#cccccc", "header_font_color": "#ffffff"},
+            _WHITE_TITLE,
+            id="header-before-text",
+        ),
+    ],
+)
+def test_dashboard_title_colour(
+    workbook: Path, kwargs: dict[str, Any], expected: bytes
+) -> None:
+    _dashboard(workbook, "Dash")
+    _apply(
+        workbook,
+        dashboard_name="Dash",
+        dashboard_background_color="#0b5345",
+        **kwargs,
+    )
+    assert _title_rule(_find_dashboard(workbook, "Dash")) == expected
+
+
+def test_second_call_without_text_colour_removes_title_colour(workbook: Path) -> None:
+    _dashboard(workbook, "Dash")
+    _apply(
+        workbook,
+        dashboard_name="Dash",
+        dashboard_background_color="#0b5345",
+        text_color="#ffffff",
+    )
+    _apply(workbook, dashboard_name="Dash", dashboard_background_color="#0b5345")
+    assert _title_rule(_find_dashboard(workbook, "Dash")) is None
+
+
+def test_without_dashboard_background_title_is_untouched(workbook: Path) -> None:
+    _dashboard(workbook, "Dash")
+    _apply(
+        workbook,
+        dashboard_name="Dash",
+        dashboard_background_color="#0b5345",
+        text_color="#ffffff",
+    )
+    _apply(
+        workbook,
+        dashboard_name="Dash",
+        background_color="#111111",
+        text_color="#000000",
+    )
+    assert _title_rule(_find_dashboard(workbook, "Dash")) == _WHITE_TITLE
+
+
+def test_title_runs_keep_their_colour(workbook: Path) -> None:
+    dash = _dashboard(workbook, "Dash", title="Hello")
+    run = dash.find("layout-options/title/formatted-text/run")
+    assert run is not None
+    run.set("fontcolor", "#ff0000")
+    _apply(
+        workbook,
+        dashboard_name="Dash",
+        dashboard_background_color="#0b5345",
+        text_color="#ffffff",
+    )
+    dash = _find_dashboard(workbook, "Dash")
+    run = dash.find("layout-options/title/formatted-text/run")
+    assert run is not None
+    assert run.get("fontcolor") == "#ff0000"
+    assert _title_rule(dash) == _WHITE_TITLE
 
 
 def test_sheet_background_shades_the_dashboard_titles(workbook: Path) -> None:

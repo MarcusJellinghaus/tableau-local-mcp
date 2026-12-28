@@ -196,6 +196,8 @@ CASES = [
             f"{_SHEET_1_STYLE}[style-rule[@element='table']"
             "/format[@attr='background-color'][@value='#0B0D17']]"
             "[not(style-rule[@element='worksheet']/format[@attr='background-color'])]"
+            "[style-rule[@element='pane']"
+            "/format[@attr='band-color'][@scope='rows'][@value='#0B0D17']]"
             "/style-rule[@element='pane']"
             "/format[@attr='background-color'][@value='#0B0D17'][not(@data-class)]"
         ),
@@ -209,12 +211,14 @@ CASES = [
             "dashboard_name": "Dash",
             "background_color": "#0B0D17",
             "dashboard_background_color": "#15151A",
+            "text_color": "#FFFFFF",
         },
         xpath=(
             "//dashboard[@name='Dash']/style"
             "[style-rule[@element='table']"
             "/format[@attr='background-color'][@value='#15151A']]"
             "[not(style-rule[@element='dashboard'])]"
+            "[style-rule[@element='dash-title']/format[@attr='color'][@value='#FFFFFF']]"
             "/style-rule[@element='dash-subtitle']"
             "/format[@attr='background-color'][@value='#0B0D17']"
         ),
