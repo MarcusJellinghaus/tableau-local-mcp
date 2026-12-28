@@ -24,7 +24,9 @@ def _inner_name(header: str) -> str:
     return header.translate(_INNER_NAME)
 ```
 
-Docstring example: `Size [cm]` as `Size (cm)`, `a\r\nb` as `a__b`.
+The docstring says what the function does and why (Tableau asks the workbook and the
+extract for this name), without examples: the comment above `_INNER_NAME` holds the
+mapping.
 
 ## HOW
 

@@ -102,10 +102,19 @@ For a CSV `Size [cm],Region`, the datasource gets, before the table column:
 - `_write_package` passes `[_inner_name(h) for h in header]` to `_extract_bytes`. Import
   `_inner_name`.
 - Change `test_special_names_come_back_unchanged`: `Size [cm]` now has a caption column,
-  so it is listed first:
+  so it is listed first: `_datasource_fields` takes the columns with a role (the caption
+  column) before the raw ones. Expected value:
   `'sales: 4 fields\nmeasures, real (4): Size [cm], Größe €, "a,b", R&D \'x\' "y"'`.
-  Check the actual order against the reply. Also assert the relation column's name is
-  `Size (cm)`.
+  Also assert the relation column's name is `Size (cm)`.
+- New `test_build_uses_inner_names_and_caption_columns`, through the existing `_build`
+  helper: `_build(["Size [cm]", "line\nbreak", "cr\r\nlf", "a\tb", "Region"],
+  ["real", "real", "real", "real", "string"], [0] * 5)`. Assert:
+  - the names of the connection relation's `<column>` elements are
+    `["Size (cm)", "line_break", "cr__lf", "a_b", "Region"]`
+  - the datasource's direct `<column>` elements with a `caption`, other than the
+    `datatype='table'` one, map caption → name as
+    `{"Size [cm]": "[Size (cm)]", "line\nbreak": "[line_break]", "cr\r\nlf": "[cr__lf]",
+    "a\tb": "[a_b]"}`; `Region` has none.
 
 Slow or integration tests: `tests/tools/test_workbook_create.py` and
 `tests/test_csv_workbook.py` build real `.hyper` files with Hyper; run both files.
