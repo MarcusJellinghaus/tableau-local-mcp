@@ -13,7 +13,7 @@ from lxml import etree
 from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp import state
-from tableau_local_mcp.tools.dashboard_layout import (
+from tableau_local_mcp.tools.dashboard_objects import (
     AddDashboardFilterInput,
     tableau_add_dashboard_filter,
 )

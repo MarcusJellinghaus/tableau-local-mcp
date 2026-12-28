@@ -12,14 +12,16 @@ from pydantic import BaseModel
 
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.dashboard_layout import (
-    AddDashboardContainerInput,
-    AddDashboardObjectInput,
     SetDashboardDeviceInput,
     SetDashboardLayoutInput,
-    tableau_add_dashboard_container,
-    tableau_add_dashboard_object,
     tableau_set_dashboard_layout,
     tableau_set_dashboard_size,
+)
+from tableau_local_mcp.tools.dashboard_objects import (
+    AddDashboardContainerInput,
+    AddDashboardObjectInput,
+    tableau_add_dashboard_container,
+    tableau_add_dashboard_object,
 )
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,

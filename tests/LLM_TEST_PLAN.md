@@ -147,6 +147,7 @@ Missing sample workbooks:
 | PAR-03 | Which parameters does demo.twbx have? Raise the maximum of Threshold to 5000 and start at 1000. Save. | Setup: Threshold as in PAR-01. Only maximum and value changed, in the attribute and in the calculation | full | |
 | PAR-04 | Make Threshold in demo.twbx a dropdown with 500, 1000 and 1500. Save. | Setup: Threshold as in PAR-01. Domain is `list`, there is no `<range>` left, and the formulas that use it still work | full | |
 | PAR-05 | Delete the parameter Threshold from demo.twbx and save. | Setup: Threshold as in PAR-01, used by Big Order. The tester learns of the use first. No formula in the saved file refers to a missing parameter | full | |
+| PAR-06 | Show the parameter Threshold on Overview in demo.twbx, below the chart. Save. | Setup: Threshold as in PAR-01, DASH-01. One `paramctrl` zone with param `[Parameters].[Parameter 1]`, inside the column, not on top of the chart | full | |
 
 ### SET: sets, groups and bins
 
@@ -232,8 +233,8 @@ Setup for LOOK-01 to LOOK-06: a sheet `Regions` as asked for in WS-01.
 | DASH-04 | Overview in demo.twbx should be 1000 by 600 pixels. Then: rather let it adapt to the window, but never narrower than 800. Save. | Setup: DASH-01. In the end mode `range` with minimum width 800, a minimum height and no leftover fixed size | full | |
 | DASH-05 | List the dashboards in demo.twbx, rename Overview to Start page and remove the other one. Save. | Setup: dashboards Overview and Old. Start page with its window remains, Sheet 1 is untouched | full | |
 | DASH-06 | Shrink Sheet 1 on Overview in demo.twbx to the upper half and take the text box out. Save. | Setup: DASH-01 plus a text zone. Sheet zone starts at the top and is about half as high. The text zone is gone, the title stays | full | |
-| DASH-07 | Rebuild Overview in demo.twbx: a headline on top, below it a narrow column with a region filter on the left and Sheet 1 on the right. Save. | Setup: DASH-01, Sheet 1 filters on Region. Nested containers in this order. The filter zone refers to the filter's column. The filter column is clearly narrower | full | |
-| DASH-08 | Add a horizontal box to Overview in demo.twbx, below everything else, for later use. Put the region filter next to the chart. Save. | Setup: as in DASH-07. One empty `horz` container. The filter card doesn't cover the chart | full | |
+| DASH-07 | Rebuild Overview in demo.twbx: a headline on top, below it a narrow column with a region filter on the left and Sheet 1 on the right. Save. | Setup: DASH-01, Sheet 1 filters on Region. Nested containers in this order. The headline is a title zone or a text zone, not both. The filter zone refers to the filter's column. The filter column is clearly narrower | full | |
+| DASH-08 | Add a horizontal box to Overview in demo.twbx, below everything else, for later use. Put the region filter next to the chart. Save. | Setup: as in DASH-07. One empty `horz` container, inside the column below the chart, not on top of the layout. The filter card doesn't cover the chart: it sits in a container (`parent_zone_id`) or the layout was rebuilt | full | |
 | DASH-09 | When I click a region on Overview in demo.twbx, the product table should show only that region. Hovering over a product should highlight it. Save. | Setup: dashboard with sheets Regions and Sheet 1. Filter action from Regions to Sheet 1 on select, highlight action on hover whose `field-captions` names Product, right sources and targets | core | |
 | DASH-10 | Clicking a product on Overview in demo.twbx should open https://example.com/search?q= with the product name. Save. Then: which actions are there? Remove that one again. Save. | Setup: DASH-01. First: URL action with a field placeholder for Product. Second: no action and no empty `<actions>` that the schema rejects | full | |
 | DASH-11 | Rename Sheet 1 in demo.twbx to Products. Save. | Setup: DASH-10 after its first save. Zone, viewpoint, window and action all use the new name, and the placeholder for the field Product is unchanged | core | |
@@ -350,7 +351,7 @@ Every tool and the cases that can reach it. The tester chooses the tools, so che
 | SQL on the extract | `tableau_query_hyper` | HYP-03, HYP-04, HYP-05, HYP-06, HYP-07, PATH-04 |
 | Calculated fields | `tableau_list_calculated_fields`, `tableau_add_calculated_field`, `tableau_modify_calculated_field`, `tableau_remove_calculated_field` | CALC-01 to CALC-07, CALC-10, FLOW-02, FLOW-07, ODD-03, ODD-06, ODD-07, ODD-08, TEXT-02 |
 | Table calculations | `tableau_add_table_calculation` | CALC-08, CALC-09, WS-05, FLOW-04 |
-| Parameters | `tableau_list_parameters`, `tableau_add_parameter`, `tableau_modify_parameter`, `tableau_remove_parameter` | READ-06, PAR-01, PAR-02, PAR-03, PAR-04, PAR-05 |
+| Parameters | `tableau_list_parameters`, `tableau_add_parameter`, `tableau_modify_parameter`, `tableau_remove_parameter` | READ-06, PAR-01, PAR-02, PAR-03, PAR-04, PAR-05, PAR-06 |
 | Sets | `tableau_list_sets`, `tableau_add_set`, `tableau_remove_set`, `tableau_modify_set` | READ-06, SET-02, SET-04, SET-05, SET-07, SET-08, SET-09 |
 | Groups and bins | `tableau_add_group`, `tableau_add_bin` | SET-01, SET-03, SET-06, SET-10, SET-11 |
 | Format, alias, folder | `tableau_format_field`, `tableau_add_alias`, `tableau_organize_folders` | FLD-02, FLD-03, FLD-04, FLD-05, FLOW-05 |
@@ -367,7 +368,7 @@ Every tool and the cases that can reach it. The tester chooses the tools, so che
 | Datasource filters | `tableau_add_datasource_filter`, `tableau_remove_datasource_filter` | FILT-04, FILT-05 |
 | Sorts | `tableau_add_sort`, `tableau_remove_sort` | FILT-06, FILT-07 |
 | Dashboards | `tableau_create_dashboard`, `tableau_modify_dashboard`, `tableau_rename_dashboard`, `tableau_remove_dashboard`, `tableau_set_dashboard_size` | DASH-01, DASH-02, DASH-04, DASH-05, DASH-06, DASH-12, ODD-04 |
-| Dashboard content and layout | `tableau_add_dashboard_object`, `tableau_add_dashboard_container`, `tableau_add_dashboard_filter`, `tableau_build_layout_tree`, `tableau_set_dashboard_layout` | DASH-03, DASH-06, DASH-07, DASH-08 |
+| Dashboard content and layout | `tableau_add_dashboard_object`, `tableau_add_dashboard_container`, `tableau_add_dashboard_filter`, `tableau_build_layout_tree`, `tableau_set_dashboard_layout` | DASH-03, DASH-06, DASH-07, DASH-08, PAR-06 |
 | Actions | `tableau_list_actions`, `tableau_add_action`, `tableau_remove_action` | READ-06, READ-10, DASH-09, DASH-10, DASH-11 |
 | Connection | `tableau_modify_connection`, `tableau_set_datasource_caption`, `tableau_list_custom_sql` | READ-07, CONN-01, CONN-02, CONN-03, CONN-04, TEXT-03 |
 | Check | `tableau_check_workbook` | DMG-06 |

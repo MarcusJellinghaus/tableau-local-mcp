@@ -74,9 +74,10 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   the datasource), `_ref_datasource` (the datasource the first name of a reference
   chain names: internal name or unique caption), `_pick_datasource` (a datasource by internal
   name or caption, or the only one when none is given; Parameters doesn't count), `_ds_label`
-  (a datasource's caption, else its internal name), `_field_caption` (the caption of a column
-  reference's field or set in the datasource the reference names, for zone lines, filter
-  lines and palette names) and the sheet name check `_check_sheet_name`
+  (a datasource's caption, else its internal name), `_parameter_column` (a parameter by caption
+  or internal name, ignoring case; the refusal lists the parameters there are), `_field_caption`
+  (the caption of a column reference's field or set in the datasource the reference names, for
+  zone lines, filter lines and palette names) and the sheet name check `_check_sheet_name`
 - `formula_text.py`: formula text only, imports nothing from the package: `_split_formula` (one
   regex cuts a formula into code, strings, comments and reference chains; an unclosed bracket,
   quote or comment raises `ToolFailure`), `_chain_names`, `_is_name_chain`, `_escape_name` (a name
@@ -168,29 +169,38 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   `_new_uuid` and `_add_simple_id` (with the entry names `_SHEET_IDS` and `_WINDOW_IDS`), and the
   dashboard zone kinds (`_zone_kind`)
 - `dashboard_xml.py`: dashboard lookups and zone, size, title and filter helpers, the range
-  checks for sizes and zones, removing a filter's filter zones on dashboards and stories
-  (`_remove_filter_zones`, through `_remove_zones`, so containers that lost their free child
-  are repaired) and the reply item naming them (`_filter_zones_note`)
+  checks for sizes and zones, removing the zones of one kind and `param` on dashboards and
+  stories, such as a filter's filter cards or a parameter's controls (`_remove_board_zones`,
+  through `_remove_zones`, so containers that lost their free child are repaired) and the
+  reply item naming their boards (`_board_zones_note`); placing the zone of the three add tools
+  (`_place_zone`: on top of the layout with a note when other zones exist, or at the end of the
+  `horz`/`vert` container `parent_zone_id` names, sized by `_set_child_size`, with the notes of
+  values without effect, a hidden container, a 1 px child and a container no longer even) and
+  the note naming values Tableau ignores in a flow container (`_ignored_note`, also used by
+  `tableau_set_dashboard_layout`)
 - `dashboard_sizing.py`: sizes of the children of dashboard containers, as Tableau respects
   them (it ignores `w`/`h` inside a flow container): the `size` input (`_parse_size`), the
   planner deciding per container between `distribute-evenly`, fixed pixels and the child that
   fills the rest with its fit (`_plan`, `_free_runs`) and the children's `x/y/w/h` shares of
   the whole dashboard
-  (`_child_boxes`); the writers setting and clearing `layout-strategy-id`, `is-fixed` and
-  `fixed-size` (`_write_sizes`) and moving a zone with its descendants (`_move_zone`); the
-  sheets a zone shows (`_sheets_in`); the size of a child of a flow container set by
-  `tableau_set_dashboard_layout` (`_in_flow`, `_set_child_size`); removing zones and
-  repairing each container that lost the child filling the rest, with the notes of the fits
-  set (`_remove_zones`, `_is_free`, `_repair_container`); the note that a new dashboard size
-  leaves fixed zones at their pixels (`_resize_note`)
+  (`_child_boxes`); in a column, a text, title, filter card, parameter control or legend
+  without a size keeps its own height (`_TEXT_LIKE`, `_is_content`); the writers setting and
+  clearing `layout-strategy-id`, `is-fixed` and `fixed-size` (`_write_sizes`) and moving a
+  zone with its descendants (`_move_zone`); the sheets a zone shows (`_sheets_in`); the size
+  of a child of a flow container set by `tableau_set_dashboard_layout`, or of a new child
+  without a size (`share=None`) placed by the add tools (`_in_flow`, `_set_child_size`);
+  removing zones and repairing each container that lost the child filling the rest, with the
+  notes of the fits set (`_remove_zones`, `_is_free`, `_repair_container`); the note that a
+  new dashboard size leaves fixed zones at their pixels (`_resize_note`)
 - `dashboard_reference.py`: a dashboard's size in pixels: its fixed value in a dimension
   (`_fixed_value`) and the size every computed pixel value refers to (`_reference_size`)
 - `dashboard_fits.py`: the fits of sheets on a dashboard: a sheet's viewpoint on a dashboard
   (`_add_viewpoint`), its `<zoom>` (`_write_zoom`, also used for worksheet windows) and the
   fits a layout needs, merged with the sheet's own (`_apply_fits`)
 - `dashboard_build.py`: the layout-tree builder: a nested tree of containers, worksheets,
-  filters, texts and blanks as a dashboard's zones (`_build_layout`, each node checked and
-  written by `_build_zone`); a core module, so several tool modules can use it
+  filters, texts, titles, parameter controls and blanks as a dashboard's zones
+  (`_build_layout`, each node checked and written by `_build_zone`); a core module, so
+  several tool modules can use it
 - `dashboard_layout_xml.py`: the zone reader and formatter: a dashboard's zones with ids, kinds,
   names and positions, as zone lines for the dashboard and analysis tools
 - `action_xml.py`: building workbook actions and reading what they refer to
@@ -350,7 +360,7 @@ Imports run one way: `server` → `tools` → `describe` → core modules, `hype
 `dashboard_xml` → `dashboard_sizing` and `dashboard_reference`,
 `dashboard_sizing` → `dashboard_fits`, `dashboard_reference`, `xml_order` and `replies`,
 `dashboard_build` → `dashboard_xml`, `dashboard_sizing`, `dashboard_fits`,
-`dashboard_reference` and `xml_order`,
+`dashboard_reference`, `xml_helpers` and `xml_order`,
 `formula_fields` → `xml_helpers` and `formula_text`, `field_rename` → `action_xml`,
 `formula_fields`, `xml_helpers` and `formula_text`, `field_uses` → `field_reading`,
 `field_rename`, `action_xml`, `field_lookup`, `formula_fields`, `field_refs`, `xml_helpers`,

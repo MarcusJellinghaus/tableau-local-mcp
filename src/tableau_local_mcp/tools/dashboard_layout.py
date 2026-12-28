@@ -1,302 +1,23 @@
-"""MCP tools that place, size and arrange zones on dashboards."""
+"""MCP tools that move and resize dashboard zones and set the dashboard size."""
 
-from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_sizing import _in_flow, _resize_note, _set_child_size
 from tableau_local_mcp.dashboard_xml import (
-    _add_formatted_text,
-    _add_zone,
-    _check_color,
     _check_dashboard_size,
-    _check_font,
     _check_zone,
     _dashboard_size,
-    _dashboard_zones,
     _edge_notes,
     _find_dashboard,
-    _has_text,
-    _has_title_zone,
-    _quick_filter_param,
+    _ignored_note,
     _set_fixed_size,
-    _set_layout_title,
 )
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.replies import _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.xml_order import _zone_kind
-
-
-class AddDashboardObjectInput(BaseModel):
-    """Input for adding a non-worksheet object to a dashboard."""
-
-    filepath: WorkbookPath
-    dashboard_name: str = Field(..., description="Name of the dashboard")
-    object_type: str = Field(
-        ..., description="Object type: 'text', 'blank', 'image', 'web', 'title'"
-    )
-    text_content: str | None = Field(
-        default=None,
-        description="For 'text'/'title': the text content (supports <b>, <i> tags)",
-    )
-    url: str | None = Field(default=None, description="For 'web'/'image': the URL")
-    x: int = Field(default=0, description="X position, 0-100000")
-    y: int = Field(default=0, description="Y position, 0-100000")
-    w: int = Field(default=100000, description="Width, 1-100000")
-    h: int = Field(default=10000, description="Height, 1-100000")
-    background_color: str | None = Field(
-        default=None, description="Background color (hex)"
-    )
-    font_size: str | None = Field(
-        default=None, description="Font size in points, a whole number such as '12'"
-    )
-    font_color: str | None = Field(default=None, description="Font color as #RRGGBB")
-
-
-@mcp.tool(
-    name="tableau_add_dashboard_object",
-    description=(
-        "Add a non-worksheet object to a dashboard: text box, title, blank spacer, "
-        "image, or web page. Objects are positioned with x/y/w/h coordinates."
-    ),
-    annotations=tool_labels(read_only=False, destructive=False, idempotent=False),
-)
-async def tableau_add_dashboard_object(params: AddDashboardObjectInput) -> str:
-    """Add a text, title, blank, image or web zone to a dashboard.
-
-    Returns:
-        One line with the new zone's id, plus a note on a zone over the edge.
-
-    Raises:
-        ToolFailure: If the dashboard is not found, the object type is unknown or
-            lacks its url, a text object has no text or another object has text, or
-            the dashboard already has a title; the message says why.
-    """
-    tree = _parse_workbook_for_edit(params.filepath)
-    root = tree.getroot()
-
-    db = _find_dashboard(root, params.dashboard_name)
-    if db is None:
-        raise ToolFailure(f"Dashboard '{params.dashboard_name}' not found.")
-
-    zones = _dashboard_zones(db)
-    obj_type = params.object_type.lower()
-    url = params.url or ""
-    attrs_by_type = {
-        "text": {"type-v2": "text", "is-centered": "false"},
-        "title": {"type-v2": "title"},
-        "blank": {"type-v2": "empty"},
-        "image": {"type-v2": "bitmap", "param": url, "image-file-url": url},
-        "web": {"type-v2": "web", "url": url},
-    }
-    if obj_type not in attrs_by_type:
-        raise ToolFailure(
-            f"Unknown object type '{obj_type}'. Use: text, title, blank, image, web"
-        )
-    if obj_type in ("image", "web") and not params.url:
-        raise ToolFailure(f"object_type '{obj_type}' needs url.")
-    text = params.text_content or ""
-    if obj_type == "text" and not _has_text(text):
-        raise ToolFailure(
-            "object_type 'text' needs text_content;"
-            " for an empty area use object_type 'blank'."
-        )
-    if obj_type in ("blank", "image", "web") and _has_text(text):
-        raise ToolFailure(
-            f"object_type '{obj_type}' takes no text_content;"
-            " use object_type 'text' for text."
-        )
-    if obj_type == "title" and _has_title_zone(db):
-        raise ToolFailure(
-            f"Dashboard '{params.dashboard_name}' already has a title;"
-            " change its text with tableau_modify_dashboard."
-        )
-    if params.background_color is not None:
-        _check_color(params.background_color)
-    _check_font(params.font_size, params.font_color)
-    _check_zone(params.x, params.y, params.w, params.h)
-
-    zone = _add_zone(
-        zones,
-        zones,
-        params.x,
-        params.y,
-        params.w,
-        params.h,
-        attrs_by_type[obj_type],
-    )
-    new_id = zone.get("id")
-    notes = _edge_notes([zone])
-
-    if obj_type == "text":
-        _add_formatted_text(zone, text, params.font_size, params.font_color)
-    elif obj_type == "title":
-        runs = db.findall("layout-options/title/formatted-text/run")
-        if not params.text_content and any(r.text for r in runs):
-            # The title text set before the zone existed is what the zone shows;
-            # bold, italic and font name stay, the font values were checked above.
-            for run in runs:
-                if params.font_size is not None:
-                    run.set("fontsize", params.font_size)
-                if params.font_color is not None:
-                    run.set("fontcolor", params.font_color)
-        else:
-            _set_layout_title(
-                db,
-                params.text_content or params.dashboard_name,
-                params.font_size,
-                params.font_color,
-            )
-
-    if params.background_color is not None:
-        style = etree.SubElement(zone, "zone-style")
-        etree.SubElement(
-            style,
-            "format",
-            attr="background-color",
-            value=params.background_color,
-        )
-
-    _store_workbook(params.filepath, tree)
-    return _reply(
-        f"Added {obj_type} zone {new_id} to '{db.get('name', params.dashboard_name)}'.",
-        notes,
-    )
-
-
-class AddDashboardFilterInput(BaseModel):
-    """Input for adding a quick filter card to a dashboard."""
-
-    filepath: WorkbookPath
-    dashboard_name: str = Field(..., description="Name of the dashboard")
-    worksheet_name: str = Field(..., description="Worksheet that contains the filter")
-    field_name: str = Field(
-        ...,
-        description="Field name to show as quick filter (e.g., 'Region', 'Category')",
-    )
-    x: int = Field(default=0, description="X position, 0-100000")
-    y: int = Field(default=0, description="Y position, 0-100000")
-    w: int = Field(default=20000, description="Width, 1-100000")
-    h: int = Field(default=50000, description="Height, 1-100000")
-
-
-@mcp.tool(
-    name="tableau_add_dashboard_filter",
-    description="Add a quick filter card to a dashboard, exposing a worksheet filter as an interactive control.",
-    annotations=tool_labels(read_only=False, destructive=False, idempotent=False),
-)
-async def tableau_add_dashboard_filter(params: AddDashboardFilterInput) -> str:
-    """Add a quick filter zone for a worksheet field to a dashboard.
-
-    Returns:
-        One line with the new zone's id, plus a note on a zone over the edge.
-
-    Raises:
-        ToolFailure: If the dashboard or worksheet is not found; the message says why.
-    """
-    tree = _parse_workbook_for_edit(params.filepath)
-    root = tree.getroot()
-
-    db = _find_dashboard(root, params.dashboard_name)
-    if db is None:
-        raise ToolFailure(f"Dashboard '{params.dashboard_name}' not found.")
-
-    ws = None
-    for w in root.findall(".//worksheet"):
-        if w.get("name") == params.worksheet_name:
-            ws = w
-            break
-    if ws is None:
-        raise ToolFailure(f"Worksheet '{params.worksheet_name}' not found.")
-
-    param = _quick_filter_param(root, ws, params.field_name)
-    _check_zone(params.x, params.y, params.w, params.h)
-
-    zones = _dashboard_zones(db)
-    zone = _add_zone(
-        zones,
-        zones,
-        params.x,
-        params.y,
-        params.w,
-        params.h,
-        {"name": params.worksheet_name, "type-v2": "filter", "param": param},
-    )
-    new_id = zone.get("id")
-    notes = _edge_notes([zone])
-
-    _store_workbook(params.filepath, tree)
-    return _reply(
-        f"Added filter zone {new_id} to '{db.get('name', params.dashboard_name)}'.",
-        notes,
-    )
-
-
-class AddDashboardContainerInput(BaseModel):
-    """Input for adding a layout container to a dashboard."""
-
-    filepath: WorkbookPath
-    dashboard_name: str = Field(..., description="Name of the dashboard")
-    container_type: str = Field(
-        ..., description="Container type: 'horizontal' or 'vertical'"
-    )
-    x: int = Field(default=0, description="X position, 0-100000")
-    y: int = Field(default=0, description="Y position, 0-100000")
-    w: int = Field(default=80000, description="Width, 1-100000")
-    h: int = Field(default=80000, description="Height, 1-100000")
-
-
-@mcp.tool(
-    name="tableau_add_dashboard_container",
-    description="Add a horizontal or vertical layout container to a dashboard for organizing worksheet zones.",
-    annotations=tool_labels(read_only=False, destructive=False, idempotent=False),
-)
-async def tableau_add_dashboard_container(params: AddDashboardContainerInput) -> str:
-    """Add a horizontal or vertical layout container zone to a dashboard.
-
-    Returns:
-        One line with the new zone's id, plus a note on a zone over the edge.
-
-    Raises:
-        ToolFailure: If the dashboard is not found or the container type is unknown;
-            the message says why.
-    """
-    tree = _parse_workbook_for_edit(params.filepath)
-    root = tree.getroot()
-
-    db = _find_dashboard(root, params.dashboard_name)
-    if db is None:
-        raise ToolFailure(f"Dashboard '{params.dashboard_name}' not found.")
-
-    ct = params.container_type.lower()
-    if ct not in ("horizontal", "vertical"):
-        raise ToolFailure("container_type must be 'horizontal' or 'vertical'.")
-    _check_zone(params.x, params.y, params.w, params.h)
-
-    zones = _dashboard_zones(db)
-    zone = _add_zone(
-        zones,
-        zones,
-        params.x,
-        params.y,
-        params.w,
-        params.h,
-        {
-            "is-fixed": "false",
-            "type-v2": "layout-flow",
-            "param": "horz" if ct == "horizontal" else "vert",
-        },
-    )
-    new_id = zone.get("id")
-    notes = _edge_notes([zone])
-
-    _store_workbook(params.filepath, tree)
-    return _reply(
-        f"Added container zone {new_id} to '{db.get('name', params.dashboard_name)}'.",
-        notes,
-    )
 
 
 class SetDashboardLayoutInput(BaseModel):
@@ -403,13 +124,7 @@ async def tableau_set_dashboard_layout(params: SetDashboardLayoutInput) -> str:
                 f"Zone {zone_id} is in a {direction} container: only {axis} counts"
                 " there."
             )
-        ignored = [key for key in given if key != axis]
-        if ignored:
-            names = ", ".join(ignored[:-1]) + " and " if len(ignored) > 1 else ""
-            verb = "has" if len(ignored) == 1 else "have"
-            notes.append(
-                f"{names}{ignored[-1]} {verb} no effect in a {direction} container."
-            )
+        notes.append(_ignored_note([key for key in given if key != axis], direction))
         notes += _set_child_size(root, db, target_zone, given[axis])
     notes.append(_edge_notes([target_zone]))
 

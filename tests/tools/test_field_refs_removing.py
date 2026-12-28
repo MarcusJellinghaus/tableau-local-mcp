@@ -14,7 +14,7 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from two_datasources import TWO_DATASOURCES_TWB
 
 from tableau_local_mcp import state
-from tableau_local_mcp.tools.dashboard_layout import (
+from tableau_local_mcp.tools.dashboard_objects import (
     AddDashboardFilterInput,
     tableau_add_dashboard_filter,
 )

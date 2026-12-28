@@ -16,14 +16,13 @@ from tableau_local_mcp.dashboard_fits import _add_viewpoint, _apply_fits
 from tableau_local_mcp.dashboard_layout_xml import _format_zone_block, _read_dashboard
 from tableau_local_mcp.dashboard_sizing import _remove_zones, _resize_note
 from tableau_local_mcp.dashboard_xml import (
-    _add_zone,
     _check_dashboard_size,
     _check_zone,
     _dashboard_size,
-    _dashboard_zones,
     _edge_notes,
     _find_dashboard,
     _has_title_zone,
+    _place_zone,
     _set_fixed_size,
     _set_layout_title,
 )
@@ -193,7 +192,6 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
             dash,
             _create_tree(layout, sheets, params.show_title),
             root_zone,
-            allow_title=True,
         )
     else:  # custom
         # Title zone
@@ -266,8 +264,8 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
 
 _TITLE_NOT_SHOWN = (
     "Title set, but not shown: the dashboard has no title zone. Add one with"
-    ' tableau_add_dashboard_object (object_type "title") and give x/y/w/h where'
-    " there is room."
+    ' tableau_add_dashboard_object (object_type "title"), with parent_zone_id to'
+    " place it in a container."
 )
 
 
@@ -356,18 +354,12 @@ async def tableau_modify_dashboard(params: ModifyDashboardInput) -> str:
             params.add_ws_h,
             prefix="add_ws_",
         )
-        zones = _dashboard_zones(db)
-        zone = _add_zone(
-            zones,
-            zones,
-            params.add_ws_x,
-            params.add_ws_y,
-            params.add_ws_w,
-            params.add_ws_h,
-            {"name": params.add_worksheet},
+        box = (params.add_ws_x, params.add_ws_y, params.add_ws_w, params.add_ws_h)
+        zone, place_notes = _place_zone(
+            root, db, {"name": params.add_worksheet}, box, None, set()
         )
         _apply_hidden_titles(root, [zone])
-        edge_note = _edge_notes([zone])
+        edge_note = _reply("", *place_notes)
         _add_viewpoint(root, params.dashboard_name, params.add_worksheet)
         added = f"Added zone {zone.get('id')}."
         changed = True

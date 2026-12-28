@@ -1,4 +1,7 @@
-"""tableau_remove_parameter: a parameter in use is refused, an unused one goes clean."""
+"""tableau_remove_parameter: a parameter in use is refused, an unused one goes clean.
+
+The parameter's controls on dashboards, device layouts and stories go with it.
+"""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -8,8 +11,10 @@ from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from removal_samples import (
     MARKS_CARD,
+    NET,
     PARAMETER,
     PARAMETER_CONTROL,
+    PARAMETERS,
     THRESHOLD_COPY,
     calc,
     edits,
@@ -90,14 +95,88 @@ def test_parameter_in_a_formula_is_refused(
     ]
 
 
-def test_parameter_control_in_the_phone_layout_is_refused(
+def _control(zone_id: int, param: str = PARAMETER) -> str:
+    return (
+        f"<zone h='10000' id='{zone_id}' param='{param}' type-v2='paramctrl' "
+        "w='20000' x='80000' y='0' />"
+    )
+
+
+# A control of Threshold on Dash itself, beside its column of title and Sheet 1
+_ON_DASH = replace_once(
+    "<zone h='100000' id='3' param='vert'",
+    f"{_control(7)}<zone h='100000' id='3' param='vert'",
+)
+
+# A story with a control of Threshold
+_STORY = f"""    <dashboard name='Story' type='storyboard'>
+      <style />
+      <size maxheight='900' maxwidth='1200' minheight='900' minwidth='1200' sizing-mode='fixed' />
+      <zones>
+        <zone h='100000' id='8' type-v2='layout-basic' w='100000' x='0' y='0'>
+          {_control(9)}
+        </zone>
+      </zones>
+      <simple-id uuid='{{6A1B2C3D-4E5F-4A6B-8C7D-9E0F1A2B3C4D}}' />
+    </dashboard>
+  </dashboards>"""
+_IN_STORY = replace_once("  </dashboards>", _STORY)
+
+
+def _controls_of(path: Path, param: str) -> list[etree._Element]:
+    return [
+        zone
+        for zone in _root(path).iter("zone")
+        if zone.get("type-v2") == "paramctrl" and zone.get("param") == param
+    ]
+
+
+def test_parameter_control_goes_with_the_parameter(
+    write_twb: WriteTwb,
+    run_tool: RunTool,
+    schema_errors: Callable[[Path], list[str]],
+) -> None:
+    path = write_twb(edits(on_phone(PARAMETER_CONTROL), _ON_DASH, _IN_STORY)(BASE_TWB))
+
+    reply = _remove(run_tool, path)
+
+    assert reply == (
+        f"{_REPLY} Also removed: parameter controls from dashboard 'Dash',"
+        " story 'Story'."
+    ), reply
+    assert _controls_of(path, PARAMETER) == []
+    assert schema_errors(path) == []
+
+
+def test_parameter_with_a_control_and_a_formula_is_refused(
     write_twb: WriteTwb, run_tool: RunTool
 ) -> None:
-    path = write_twb(on_phone(PARAMETER_CONTROL)(BASE_TWB))
+    path = write_twb(edits(_ON_DASH, in_sales(NET))(BASE_TWB))
 
     text = _refusal(run_tool, path, "Threshold")
 
-    assert "no tool can change it" in text, text
+    assert "formula 'Net'" in text, text
+    assert "Dash" not in text and "control" not in text, text
+    assert len(_controls_of(path, PARAMETER)) == 1
+
+
+def test_control_of_another_parameter_stays(
+    write_twb: WriteTwb, run_tool: RunTool
+) -> None:
+    rate = f"[{PARAMETERS}].[Parameter 2]"
+    rate_control = replace_once(
+        "<zone h='100000' id='3' param='vert'",
+        f"{_control(10, rate)}<zone h='100000' id='3' param='vert'",
+    )
+    path = write_twb(edits(in_parameters(_RATE), _ON_DASH, rate_control)(BASE_TWB))
+
+    reply = _remove(run_tool, path)
+
+    assert reply == (
+        f"{_REPLY} Also removed: parameter control from dashboard 'Dash'."
+    ), reply
+    assert _controls_of(path, PARAMETER) == []
+    assert len(_controls_of(path, rate)) == 1
 
 
 def test_unused_parameter_goes_with_its_copies_and_cards(

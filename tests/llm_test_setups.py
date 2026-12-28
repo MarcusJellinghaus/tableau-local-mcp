@@ -435,6 +435,7 @@ BEFORE: dict[str, Callable[[Path], None]] = {
     "PAR-03": _threshold,
     "PAR-04": _threshold,
     "PAR-05": _threshold,
+    "PAR-06": _with(THRESHOLD, _fields(_BIG_ORDER), *_dashboards("Overview")),
     "SET-04": _with_fields(
         PRODUCT_GROUP, TOP_PRODUCTS, region_set("Home regions", ["West", "North"])
     ),

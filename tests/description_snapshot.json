@@ -61,24 +61,27 @@
       }
     },
     "tableau_add_dashboard_container": {
-      "description": "Add a horizontal or vertical layout container to a dashboard for organizing worksheet zones.",
+      "description": "Add a horizontal or vertical layout container to a dashboard.",
       "parameters": {
         "AddDashboardContainerInput.container_type": "Container type: 'horizontal' or 'vertical'",
         "AddDashboardContainerInput.dashboard_name": "Name of the dashboard",
         "AddDashboardContainerInput.filepath": "Workbook path, relative to the project folder",
         "AddDashboardContainerInput.h": "Height, 1-100000",
+        "AddDashboardContainerInput.parent_zone_id": "Id of a horz/vert container: added last, sized by w/h along it",
         "AddDashboardContainerInput.w": "Width, 1-100000",
         "AddDashboardContainerInput.x": "X position, 0-100000",
         "AddDashboardContainerInput.y": "Y position, 0-100000"
       }
     },
     "tableau_add_dashboard_filter": {
-      "description": "Add a quick filter card to a dashboard, exposing a worksheet filter as an interactive control.",
+      "description": "Add a quick filter card or a parameter control to a dashboard.",
       "parameters": {
         "AddDashboardFilterInput.dashboard_name": "Name of the dashboard",
-        "AddDashboardFilterInput.field_name": "Field name to show as quick filter (e.g., 'Region', 'Category')",
+        "AddDashboardFilterInput.field_name": "Field to show as a quick filter, e.g. 'Region'",
         "AddDashboardFilterInput.filepath": "Workbook path, relative to the project folder",
         "AddDashboardFilterInput.h": "Height, 1-100000",
+        "AddDashboardFilterInput.parameter_name": "Or a parameter, alone",
+        "AddDashboardFilterInput.parent_zone_id": "Id of a horz/vert container: added last, sized by w/h along it",
         "AddDashboardFilterInput.w": "Width, 1-100000",
         "AddDashboardFilterInput.worksheet_name": "Worksheet that contains the filter",
         "AddDashboardFilterInput.x": "X position, 0-100000",
@@ -86,16 +89,17 @@
       }
     },
     "tableau_add_dashboard_object": {
-      "description": "Add a non-worksheet object to a dashboard: text box, title, blank spacer, image, or web page. Objects are positioned with x/y/w/h coordinates.",
+      "description": "Add a text box, title, blank spacer, image or web page to a dashboard. On top at x/y/w/h, or last in container parent_zone_id, sized only by a given w/h along it.",
       "parameters": {
         "AddDashboardObjectInput.background_color": "Background color (hex)",
         "AddDashboardObjectInput.dashboard_name": "Name of the dashboard",
         "AddDashboardObjectInput.filepath": "Workbook path, relative to the project folder",
         "AddDashboardObjectInput.font_color": "Font color as #RRGGBB",
-        "AddDashboardObjectInput.font_size": "Font size in points, a whole number such as '12'",
+        "AddDashboardObjectInput.font_size": "Font size in whole points, e.g. '12'",
         "AddDashboardObjectInput.h": "Height, 1-100000",
         "AddDashboardObjectInput.object_type": "Object type: 'text', 'blank', 'image', 'web', 'title'",
-        "AddDashboardObjectInput.text_content": "For 'text'/'title': the text content (supports <b>, <i> tags)",
+        "AddDashboardObjectInput.parent_zone_id": "Id of a horz/vert container to place it in",
+        "AddDashboardObjectInput.text_content": "For 'text'/'title': the text (<b>, <i> allowed)",
         "AddDashboardObjectInput.url": "For 'web'/'image': the URL",
         "AddDashboardObjectInput.w": "Width, 1-100000",
         "AddDashboardObjectInput.x": "X position, 0-100000",
@@ -265,7 +269,7 @@
       "parameters": {
         "BuildLayoutTreeInput.dashboard_name": "Name of the dashboard to rebuild",
         "BuildLayoutTreeInput.filepath": "Workbook path, relative to the project folder",
-        "BuildLayoutTreeInput.layout_tree": "Root container as a dict. Node types: 'vert' / 'horz' (with 'children'), 'worksheet' ('name'), 'filter' ('worksheet' and 'field'; the worksheet must filter on the field), 'text' ('text'), 'blank'. Only the root takes x/y (0\u2013100000) and w/h (1\u2013100000); without them it fills the dashboard. Children of a container share it evenly. To change that, give a child a 'size': '200px' keeps it fixed, '20%' is converted to pixels. Children without a size take the rest. In a column, a text or filter without a size keeps its own height; give a row of filters between a headline and charts a 'size'. Example: {'type': 'vert', 'children': [{'type': 'worksheet', 'name': 'Sales'}, {'type': 'filter', 'worksheet': 'Sales', 'field': 'Region', 'size': '20%'}]}"
+        "BuildLayoutTreeInput.layout_tree": "Root container (dict). Node types: 'vert' / 'horz' ('children'), 'worksheet' ('name'), 'filter' ('worksheet' and 'field'; the worksheet must filter on the field), 'text' ('text'), 'title', 'parameter' ('name'), 'blank'. Only the root takes x/y (0-100000) and w/h (1-100000); without them it fills the dashboard. Children share a container evenly unless given a 'size': '200px' stays fixed, '20%' is converted to pixels, children without one take the rest. In a column, a text or filter without a size keeps its own height; give a row of filters between a headline and charts a 'size'. Example: {'type': 'vert', 'children': [{'type': 'worksheet', 'name': 'Sales'}, {'type': 'filter', 'worksheet': 'Sales', 'field': 'Region', 'size': '20%'}]}"
       }
     },
     "tableau_check_workbook": {
@@ -588,7 +592,7 @@
       }
     },
     "tableau_remove_parameter": {
-      "description": "Remove a parameter from a Tableau workbook.\n\nA parameter still in use is not removed; the error says where it is used.",
+      "description": "Remove a parameter from a workbook.\n\nIts controls on dashboards and stories go too; any other use refuses, naming where.",
       "parameters": {
         "RemoveParameterInput.filepath": "Workbook path, relative to the project folder",
         "RemoveParameterInput.param_name": "Name of the parameter to remove"

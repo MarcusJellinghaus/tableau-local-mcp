@@ -323,6 +323,7 @@
     "inputSchema": {
       "$defs": {
         "AddDashboardContainerInput": {
+          "additionalProperties": false,
           "properties": {
             "container_type": {
               "type": "string"
@@ -337,6 +338,9 @@
             "h": {
               "default": 80000,
               "type": "integer"
+            },
+            "parent_zone_id": {
+              "type": "string"
             },
             "w": {
               "default": 80000,
@@ -380,6 +384,7 @@
     "inputSchema": {
       "$defs": {
         "AddDashboardFilterInput": {
+          "additionalProperties": false,
           "properties": {
             "dashboard_name": {
               "type": "string"
@@ -394,6 +399,12 @@
             "h": {
               "default": 50000,
               "type": "integer"
+            },
+            "parameter_name": {
+              "type": "string"
+            },
+            "parent_zone_id": {
+              "type": "string"
             },
             "w": {
               "default": 20000,
@@ -413,9 +424,7 @@
           },
           "required": [
             "filepath",
-            "dashboard_name",
-            "worksheet_name",
-            "field_name"
+            "dashboard_name"
           ],
           "type": "object"
         }
@@ -441,6 +450,7 @@
     "inputSchema": {
       "$defs": {
         "AddDashboardObjectInput": {
+          "additionalProperties": false,
           "properties": {
             "background_color": {
               "type": "string"
@@ -463,6 +473,9 @@
               "type": "integer"
             },
             "object_type": {
+              "type": "string"
+            },
+            "parent_zone_id": {
               "type": "string"
             },
             "text_content": {

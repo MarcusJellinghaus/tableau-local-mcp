@@ -7,7 +7,7 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
-from tableau_local_mcp.dashboard_xml import _filter_zones_note, _remove_filter_zones
+from tableau_local_mcp.dashboard_xml import _board_zones_note, _remove_filter_zones
 from tableau_local_mcp.field_lookup import (
     _add_dependencies,
     _field_info,
@@ -395,7 +395,7 @@ async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
         f"{verb} filter {_short_ref(qualified_ref)} on '{params.worksheet_name}'.",
         *notes,
         _sharing_note(root, params.worksheet_name, removed, replaced=True),
-        _also("removed", [_filter_zones_note(zones)]),
+        _also("removed", [_board_zones_note(zones, "filter card")]),
         *repairs,
     )
 
@@ -457,7 +457,7 @@ async def tableau_remove_worksheet_filter(params: RemoveWorksheetFilterInput) ->
     return _reply(
         f"Removed {_count(len(removed), 'filter')} from '{params.worksheet_name}'.",
         _sharing_note(root, params.worksheet_name, removed, replaced=False),
-        _also("removed", [_filter_zones_note(zones)]),
+        _also("removed", [_board_zones_note(zones, "filter card")]),
         *repairs,
     )
 
@@ -590,7 +590,7 @@ async def tableau_add_relative_date_filter(params: AddRelativeDateFilterInput) -
         f"'{params.worksheet_name}'.",
         *notes,
         _sharing_note(root, params.worksheet_name, removed, replaced=True),
-        _also("removed", [_filter_zones_note(zones)]),
+        _also("removed", [_board_zones_note(zones, "filter card")]),
         *repairs,
         _datasource_note(root, params.datasource_name, ds),
     )

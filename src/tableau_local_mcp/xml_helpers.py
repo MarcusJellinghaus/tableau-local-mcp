@@ -28,6 +28,36 @@ def _is_aggregated_ref(ref: str) -> bool:
     return parts[0] in _AGGREGATIONS or (len(parts) > 3 and parts[1] in _AGGREGATIONS)
 
 
+# A normal reply of the list tool, a failure of the remove and modify tools.
+_NO_PARAMETERS = "No parameters found in this workbook."
+
+
+def _parameter_column(
+    root: etree._Element, param_name: str
+) -> tuple[etree._Element, etree._Element]:
+    """Find a parameter by caption or name, ignoring case.
+
+    Returns:
+        The Parameters datasource and the parameter's column.
+
+    Raises:
+        ToolFailure: If the workbook has no parameters or none of that name; the
+            message lists the parameters there are.
+    """
+    params_ds = root.find(".//datasource[@name='Parameters']")
+    if params_ds is None:
+        raise ToolFailure(_NO_PARAMETERS)
+    for col in params_ds.findall("column"):
+        if col.get("caption", col.get("name", "")).lower() == param_name.lower():
+            return params_ds, col
+    available = [
+        col.get("caption", col.get("name", "?")) for col in params_ds.findall("column")
+    ]
+    raise ToolFailure(
+        f"Parameter '{param_name}' not found. Available: {', '.join(available)}"
+    )
+
+
 def _pick_datasource(
     root: etree._Element, datasource_name: str | None
 ) -> etree._Element:

@@ -10,24 +10,26 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp, tool_labels
+from tableau_local_mcp.dashboard_xml import _board_zones_note, _remove_board_zones
 from tableau_local_mcp.describe.datasources import ParameterInfo, _read_parameters
 from tableau_local_mcp.field_removal import _remove_unused
 from tableau_local_mcp.models_common import WorkbookPath
-from tableau_local_mcp.replies import _reply
+from tableau_local_mcp.replies import _also, _reply
 from tableau_local_mcp.reply_stop import _fit, _matches, _wrap
 from tableau_local_mcp.workbook_io import (
     _parse_workbook,
     _parse_workbook_for_edit,
     _store_workbook,
 )
-from tableau_local_mcp.xml_helpers import _dependency_copies
+from tableau_local_mcp.xml_helpers import (
+    _NO_PARAMETERS,
+    _dependency_copies,
+    _parameter_column,
+)
 from tableau_local_mcp.xml_order import _insert_in_ds_order
 
 # domain_type input -> param-domain-type in the XML; the schema calls "all" "any"
 _DOMAIN = {"range": "range", "list": "list", "all": "any"}
-
-# A normal reply of the list tool, a failure of the remove and modify tools.
-_NO_PARAMETERS = "No parameters found in this workbook."
 
 
 class ListParametersInput(BaseModel):
@@ -328,32 +330,6 @@ async def tableau_add_parameter(params: AddParameterInput) -> str:
     return _reply(f"Added parameter '{params.param_name}' ({internal_name}).")
 
 
-def _parameter_column(
-    root: etree._Element, param_name: str
-) -> tuple[etree._Element, etree._Element]:
-    """Find a parameter by caption or name, ignoring case.
-
-    Returns:
-        The Parameters datasource and the parameter's column.
-
-    Raises:
-        ToolFailure: If the workbook has no parameters or none of that name; the
-            message lists the parameters there are.
-    """
-    params_ds = root.find(".//datasource[@name='Parameters']")
-    if params_ds is None:
-        raise ToolFailure(_NO_PARAMETERS)
-    for col in params_ds.findall("column"):
-        if col.get("caption", col.get("name", "")).lower() == param_name.lower():
-            return params_ds, col
-    available = [
-        col.get("caption", col.get("name", "?")) for col in params_ds.findall("column")
-    ]
-    raise ToolFailure(
-        f"Parameter '{param_name}' not found. Available: {', '.join(available)}"
-    )
-
-
 class RemoveParameterInput(BaseModel):
     """Input for removing a parameter from a workbook."""
 
@@ -375,23 +351,33 @@ class RemoveParameterInput(BaseModel):
     ),
 )
 async def tableau_remove_parameter(params: RemoveParameterInput) -> str:
-    """Remove a parameter from a Tableau workbook.
+    """Remove a parameter from a workbook.
 
-    A parameter still in use is not removed; the error says where it is used.
+    Its controls on dashboards and stories go too; any other use refuses, naming where.
 
     Args:
         params: Contains filepath and param_name.
 
     Returns:
-        str: One line naming the removed parameter.
+        str: One line naming the removed parameter and the boards that lost its
+        controls.
     """
     tree = _parse_workbook_for_edit(params.filepath)
     root = tree.getroot()
     params_ds, col = _parameter_column(root, params.param_name)
     caption = col.get("caption", col.get("name", ""))
+    column = f"[Parameters].{col.get('name', '')}"
+    # The controls go first, so the check below neither sees nor names them; a
+    # refusal throws the whole working copy away, the controls included.
+    labels, repairs = _remove_board_zones(root, "parameter", column)
     note = _remove_unused(root, params_ds, col)
     _store_workbook(params.filepath, tree)
-    return _reply(f"Removed parameter '{caption}'.", note)
+    return _reply(
+        f"Removed parameter '{caption}'.",
+        _also("removed", [_board_zones_note(labels, "parameter control")]),
+        note,
+        *repairs,
+    )
 
 
 class ModifyParameterInput(BaseModel):
