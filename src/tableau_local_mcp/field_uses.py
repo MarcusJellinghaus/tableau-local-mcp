@@ -6,9 +6,7 @@ scanned references that name it. ``field_reading`` reads the references themselv
 measures a sheet shows through Measure Values are read here too.
 """
 
-import re
 from dataclasses import dataclass, replace
-from urllib.parse import unquote
 
 from lxml import etree
 
@@ -31,6 +29,7 @@ from tableau_local_mcp.field_reading import (
     _resolve_chain,
 )
 from tableau_local_mcp.field_refs import _stored_parts
+from tableau_local_mcp.field_rename import _link_captions
 from tableau_local_mcp.formula_fields import _PARAMETERS, _Field
 from tableau_local_mcp.formula_text import _unbracket
 from tableau_local_mcp.xml_helpers import _ds_label
@@ -59,9 +58,6 @@ class _Ref:
     use: _Use
     field: etree._Element | None  # the column or group of a datasource it stands in
 
-
-# Plain caption placeholder in a URL action's link, e.g. <Region>
-_PLACEHOLDER_RE = re.compile(r"<([^<>\[\]]+)>")
 
 # The chain a shelf or encoding holds for Measure Values, and the Measure Names field
 _MULTIPLE_VALUES = "[Multiple Values]"
@@ -431,7 +427,8 @@ class _Scanner:
         """Record the fields an action names by caption.
 
         A highlight action lists captions in ``param name='field-captions'``; a URL
-        action's link holds ``<Caption>`` placeholders, as written or percent-encoded.
+        action's link holds placeholders such as ``<Caption>`` or ``<ATTR([Caption])>``,
+        as written or percent-encoded.
         """
         if next(elem.iterancestors(*_ACTION_TAGS), None) is None:
             return
@@ -441,12 +438,7 @@ class _Scanner:
         elif elem.tag == "link":
             values = [v for k, v in elem.attrib.items() if k != "caption"]
             values.append(elem.text or "")
-            captions = [
-                found
-                for value in values
-                for text in dict.fromkeys((str(value), unquote(str(value))))
-                for found in _PLACEHOLDER_RE.findall(text)
-            ]
+            captions = [c for value in values for c in _link_captions(str(value))]
             place, role = self._attr_place(elem, ctx, "")
         else:
             return

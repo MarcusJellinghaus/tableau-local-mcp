@@ -410,4 +410,4 @@ def test_modifying_tools_do_not_use_the_cached_tree(
         assert "_parse_workbook(" not in inspect.getsource(fn), (
             f"{name} edits the cache"
         )
-    assert len(modifying_tools) >= 63
+    assert len(modifying_tools) >= 61

@@ -26,8 +26,8 @@ from tableau_local_mcp.tools.encodings import (
     tableau_remove_encoding,
 )
 from tableau_local_mcp.tools.field_properties import (
-    HideFieldInput,
-    tableau_hide_field,
+    SetFieldPropertiesInput,
+    tableau_set_field_properties,
 )
 from tableau_local_mcp.tools.filters_datasource import (
     RemoveDatasourceFilterInput,
@@ -257,7 +257,7 @@ def test_datasource_filter(damage: Damage, run_tool: RunTool) -> None:
 
 
 def test_hidden_field(damage: Damage, run_tool: RunTool) -> None:
-    _hinted("hidden-field", tableau_hide_field)
+    _hinted("hidden-field", tableau_set_field_properties)
     column = (
         "<column datatype='string' hidden='true' name='[Product]' role='dimension'"
         " type='nominal' />"
@@ -267,8 +267,8 @@ def test_hidden_field(damage: Damage, run_tool: RunTool) -> None:
         path,
         "hidden-field",
         run_tool,
-        tableau_hide_field,
-        HideFieldInput,
+        tableau_set_field_properties,
+        SetFieldPropertiesInput,
         field_name="Product",
         hidden=False,
     )

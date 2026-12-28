@@ -17,7 +17,7 @@ from mcp.types import CallToolResult, ListToolsResult, TextContent, Tool
 from tableau_local_mcp import app, server  # noqa: F401
 from tableau_local_mcp.tools import hyper
 
-EXPECTED_TOOL_COUNT = 80
+EXPECTED_TOOL_COUNT = 76
 
 
 def _call(name: str, args: dict[str, Any]) -> CallToolResult:
@@ -112,7 +112,7 @@ def test_parameters_named_title_and_description_stay() -> None:
         "tableau_set_axis",
     ):
         assert "title" in _input_properties(tools[name]), name
-    assert "description" in _input_properties(tools["tableau_set_field_description"])
+    assert "description" in _input_properties(tools["tableau_set_field_properties"])
 
 
 def test_listed_schemas_offer_no_null() -> None:

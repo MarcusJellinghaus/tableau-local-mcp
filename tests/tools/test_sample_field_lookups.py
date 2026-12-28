@@ -285,28 +285,28 @@ def _own(path: Path, name: str) -> list[etree._Element]:
     ("tool", "model", "args"),
     [
         (
-            field_properties.tableau_hide_field,
-            field_properties.HideFieldInput,
-            {"field_name": "Order Date"},
+            field_properties.tableau_set_field_properties,
+            field_properties.SetFieldPropertiesInput,
+            {"field_name": "Order Date", "hidden": True},
         ),
         (
-            field_properties.tableau_set_field_description,
-            field_properties.SetFieldDescriptionInput,
+            field_properties.tableau_set_field_properties,
+            field_properties.SetFieldPropertiesInput,
             {"field_name": "Product", "description": "x"},
         ),
         (
-            field_properties.tableau_set_default_aggregation,
-            field_properties.SetDefaultAggregationInput,
+            field_properties.tableau_set_field_properties,
+            field_properties.SetFieldPropertiesInput,
             {"field_name": "Amount", "aggregation": "avg"},
         ),
         (
-            field_properties.tableau_convert_field_role,
-            field_properties.ConvertFieldRoleInput,
-            {"field_name": "Amount", "new_role": "dimension"},
+            field_properties.tableau_set_field_properties,
+            field_properties.SetFieldPropertiesInput,
+            {"field_name": "Amount", "role": "dimension"},
         ),
         (
-            field_properties.tableau_set_geo_role,
-            field_properties.SetGeoRoleInput,
+            field_properties.tableau_set_field_properties,
+            field_properties.SetFieldPropertiesInput,
             {"field_name": "Region", "geo_role": "State"},
         ),
         (
@@ -348,16 +348,17 @@ def test_two_properties_give_one_column(
         run_tool,
         schema_errors,
         path,
-        field_properties.tableau_hide_field,
-        field_properties.HideFieldInput,
+        field_properties.tableau_set_field_properties,
+        field_properties.SetFieldPropertiesInput,
         field_name="Order Date",
+        hidden=True,
     )
     _run_ok(
         run_tool,
         schema_errors,
         path,
-        field_properties.tableau_set_field_description,
-        field_properties.SetFieldDescriptionInput,
+        field_properties.tableau_set_field_properties,
+        field_properties.SetFieldPropertiesInput,
         field_name="Order Date",
         description="When it was ordered",
     )
@@ -377,8 +378,8 @@ def test_name_with_bracket_gets_one_column(
         run_tool,
         schema_errors,
         path,
-        field_properties.tableau_set_default_aggregation,
-        field_properties.SetDefaultAggregationInput,
+        field_properties.tableau_set_field_properties,
+        field_properties.SetFieldPropertiesInput,
         field_name="Size [cm]",
         aggregation="avg",
     )
@@ -405,13 +406,13 @@ def test_failed_call_leaves_no_column(
     path = sample()
     before = etree.tostring(_parse_workbook(str(path)))
 
-    with pytest.raises(ToolFailure, match="Invalid aggregation"):
+    with pytest.raises(ToolFailure, match="^A field named 'Product' already exists"):
         run_tool(
-            field_properties.tableau_set_default_aggregation,
-            field_properties.SetDefaultAggregationInput,
+            field_properties.tableau_set_field_properties,
+            field_properties.SetFieldPropertiesInput,
             filepath=str(path),
             field_name="Amount",
-            aggregation="bogus",
+            new_name="Product",
         )
 
     cached = state.context.workbooks.get(_check_path(str(path)))
@@ -428,10 +429,10 @@ def test_convert_to_dimension_is_ordinal(
         run_tool,
         schema_errors,
         path,
-        field_properties.tableau_convert_field_role,
-        field_properties.ConvertFieldRoleInput,
+        field_properties.tableau_set_field_properties,
+        field_properties.SetFieldPropertiesInput,
         field_name=field,
-        new_role="dimension",
+        role="dimension",
     )
 
     columns = _own(path, f"[{field}]")

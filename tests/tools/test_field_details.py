@@ -68,8 +68,8 @@ def _set(run_tool: Run, tool: Any, model: type, path: Path, **fields: Any) -> No
 def _describe(run_tool: Run, path: Path, field: str, text: str) -> None:
     _set(
         run_tool,
-        field_properties.tableau_set_field_description,
-        field_properties.SetFieldDescriptionInput,
+        field_properties.tableau_set_field_properties,
+        field_properties.SetFieldPropertiesInput,
         path,
         field_name=field,
         description=text,
@@ -79,10 +79,11 @@ def _describe(run_tool: Run, path: Path, field: str, text: str) -> None:
 def test_a_hidden_field_says_hidden(run_tool: Run, path: Path) -> None:
     _set(
         run_tool,
-        field_properties.tableau_hide_field,
-        field_properties.HideFieldInput,
+        field_properties.tableau_set_field_properties,
+        field_properties.SetFieldPropertiesInput,
         path,
         field_name="Region",
+        hidden=True,
     )
 
     assert _fields(run_tool, path, name="Region")[1:] == [_REGION, "hidden"]

@@ -328,7 +328,7 @@ def test_duplicates_are_written_once(
         (
             ["Secret"],
             "'Secret' is hidden, and a sheet can't use a hidden field. Unhide it"
-            " first with tableau_hide_field (hidden=false).",
+            " first with tableau_set_field_properties (hidden=false).",
         ),
     ],
 )

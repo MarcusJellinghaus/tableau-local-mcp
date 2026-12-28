@@ -3,6 +3,7 @@
 import re
 
 from schema_cases.cases_datasource import _federated_sales
+from schema_cases.cases_field_properties import _URL_ACTION
 from schema_cases.schema_case import COPIES_TWB, Call, ReplyCase
 
 from tableau_local_mcp.tools import (
@@ -35,11 +36,24 @@ def _encode_internal_name(reply: str) -> Call:
 
 REPLY_CASES_FIELDS = [
     ReplyCase(
-        "convert_field_role-reply",
-        field_properties.tableau_convert_field_role,
-        field_properties.ConvertFieldRoleInput,
-        {"field_name": "Amount", "new_role": "dimension"},
-        expect=("Converted 'Amount': measure → dimension.",),
+        "set_field_properties-rename_reply",
+        field_properties.tableau_set_field_properties,
+        field_properties.SetFieldPropertiesInput,
+        {"field_name": "Region", "new_name": "Area", "geo_role": "State"},
+        setup=(_URL_ACTION,),
+        expect=(
+            "Changed field 'Region': name 'Region' → 'Area',"
+            " geographic role (not set) → state."
+            " Also updated: 1 sheet copy, action 'U'.",
+        ),
+        absent=("saved", "example.com"),
+    ),
+    ReplyCase(
+        "set_field_properties-role_reply",
+        field_properties.tableau_set_field_properties,
+        field_properties.SetFieldPropertiesInput,
+        {"field_name": "Amount", "role": "dimension"},
+        expect=("Changed field 'Amount': role measure → dimension.",),
         absent=("saved",),
     ),
     ReplyCase(
@@ -116,9 +130,9 @@ REPLY_CASES_FIELDS = [
         {},
         setup=(
             (
-                field_properties.tableau_hide_field,
-                field_properties.HideFieldInput,
-                {"field_name": "Profit Ratio"},
+                field_properties.tableau_set_field_properties,
+                field_properties.SetFieldPropertiesInput,
+                {"field_name": "Profit Ratio", "hidden": True},
             ),
         ),
         expect=("Workbook saved. Backup: case.twb.",),
@@ -131,9 +145,9 @@ REPLY_CASES_FIELDS = [
         {"create_backup": False},
         setup=(
             (
-                field_properties.tableau_hide_field,
-                field_properties.HideFieldInput,
-                {"field_name": "Profit Ratio"},
+                field_properties.tableau_set_field_properties,
+                field_properties.SetFieldPropertiesInput,
+                {"field_name": "Profit Ratio", "hidden": True},
             ),
         ),
         expect=("Workbook saved.",),

@@ -336,16 +336,16 @@ def test_find_column_in_ds_name_with_bracket() -> None:
     ("tool", "model", "args", "message"),
     [
         (
-            field_properties.tableau_hide_field,
-            field_properties.HideFieldInput,
-            {"field_name": "Goal"},
+            field_properties.tableau_set_field_properties,
+            field_properties.SetFieldPropertiesInput,
+            {"field_name": "Goal", "hidden": True},
             r"^Field 'Goal' not found\.",
         ),
         (
-            field_properties.tableau_set_field_description,
-            field_properties.SetFieldDescriptionInput,
+            field_properties.tableau_set_field_properties,
+            field_properties.SetFieldPropertiesInput,
             {"field_name": "Threshold", "description": "x"},
-            r"^Field 'Threshold' not found\.",
+            r"^'Threshold' is a parameter\.",
         ),
         (
             worksheets_create.tableau_create_worksheet,
