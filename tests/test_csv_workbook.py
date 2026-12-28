@@ -121,6 +121,27 @@ def test_duplicate_header_names_are_refused_ignoring_case() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    ("data", "first", "second"),
+    [
+        ("Size [cm],size (CM)\n1,2\n", "Size [cm]", "size (CM)"),
+        # Quoted, so the tab can't be taken as the separator.
+        ('"a\tb",a_b\n1,2\n', "a\tb", "a_b"),
+        ('"a\r\nb",a__b\n1,2\n', "a\r\nb", "a__b"),
+    ],
+)
+def test_names_equal_inside_tableau_are_refused(
+    data: str, first: str, second: str
+) -> None:
+    """Tableau gives both names the same inner name, so the fields would clash."""
+    with pytest.raises(ToolFailure) as info:
+        _read_csv("a.csv", data.encode())
+
+    assert f"'a.csv' has the duplicate column names '{first}' and '{second}'" in str(
+        info.value
+    )
+
+
 def test_field_size_limit_is_a_tool_failure() -> None:
     long_field = "x" * (csv.field_size_limit() + 1)
 

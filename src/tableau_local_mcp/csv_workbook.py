@@ -216,6 +216,20 @@ def _check_column_name(given: str, number: int, name: str) -> None:
         )
 
 
+# Tableau's inner name of a CSV header: brackets become parentheses, and each line-break
+# or tab character becomes `_`.
+_INNER_NAME = str.maketrans({"[": "(", "]": ")", "\r": "_", "\n": "_", "\t": "_"})
+
+
+def _inner_name(header: str) -> str:
+    """Return the name Tableau gives a CSV header inside the workbook and the extract.
+
+    Tableau asks the workbook's CSV connection and the extract for the column by this
+    name, not by the header as written.
+    """
+    return header.translate(_INNER_NAME)
+
+
 def _read_csv(given: str, data: bytes) -> tuple[str, list[str], list[list[str]]]:
     """Decode and parse a CSV file's bytes into its separator, header and data rows.
 
@@ -226,8 +240,8 @@ def _read_csv(given: str, data: bytes) -> tuple[str, list[str], list[list[str]]]
 
     Raises:
         ToolFailure: If the bytes are not UTF-8 or not readable as CSV, or the header row
-            is missing or has a name refused by `_check_column_name` or a duplicate name
-            (ignoring letter case).
+            is missing or has a name refused by `_check_column_name`, or two names have
+            the same inner name (`_inner_name`), ignoring letter case.
     """
     try:
         text = data.decode("utf-8-sig")
@@ -248,8 +262,9 @@ def _read_csv(given: str, data: bytes) -> tuple[str, list[str], list[list[str]]]
     seen: dict[str, str] = {}
     for number, name in enumerate(header, start=1):
         _check_column_name(given, number, name)
-        # Field lookups fall back to ignoring letter case, so such names would clash.
-        key = name.lower()
+        # Tableau's inner names must differ too, and field lookups fall back to ignoring
+        # letter case, so names equal in either way would clash.
+        key = _inner_name(name).lower()
         if key in seen:
             raise ToolFailure(
                 f"'{given}' has the duplicate column names '{seen[key]}' and "
