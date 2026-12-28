@@ -17,6 +17,7 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp.formula_text import _escape_name
 from tableau_local_mcp.twb_writer import xml_parser
+from tableau_local_mcp.xml_helpers import _field_column
 
 # The sample workbook's structure, its extract included, without its thumbnails. Version
 # 18.1 with these manifest entries and this source-build is the only combination known to
@@ -216,6 +217,20 @@ def _check_column_name(given: str, number: int, name: str) -> None:
         )
 
 
+# Tableau's inner name of a CSV header: brackets become parentheses, and each line-break
+# or tab character becomes `_`.
+_INNER_NAME = str.maketrans({"[": "(", "]": ")", "\r": "_", "\n": "_", "\t": "_"})
+
+
+def _inner_name(header: str) -> str:
+    """Return the name Tableau gives a CSV header inside the workbook and the extract.
+
+    Tableau asks the workbook's CSV connection and the extract for the column by this
+    name, not by the header as written.
+    """
+    return header.translate(_INNER_NAME)
+
+
 def _read_csv(given: str, data: bytes) -> tuple[str, list[str], list[list[str]]]:
     """Decode and parse a CSV file's bytes into its separator, header and data rows.
 
@@ -226,8 +241,8 @@ def _read_csv(given: str, data: bytes) -> tuple[str, list[str], list[list[str]]]
 
     Raises:
         ToolFailure: If the bytes are not UTF-8 or not readable as CSV, or the header row
-            is missing or has a name refused by `_check_column_name` or a duplicate name
-            (ignoring letter case).
+            is missing or has a name refused by `_check_column_name`, or two names have
+            the same inner name (`_inner_name`), ignoring letter case.
     """
     try:
         text = data.decode("utf-8-sig")
@@ -248,8 +263,9 @@ def _read_csv(given: str, data: bytes) -> tuple[str, list[str], list[list[str]]]
     seen: dict[str, str] = {}
     for number, name in enumerate(header, start=1):
         _check_column_name(given, number, name)
-        # Field lookups fall back to ignoring letter case, so such names would clash.
-        key = name.lower()
+        # Tableau's inner names must differ too, and field lookups fall back to ignoring
+        # letter case, so names equal in either way would clash.
+        key = _inner_name(name).lower()
         if key in seen:
             raise ToolFailure(
                 f"'{given}' has the duplicate column names '{seen[key]}' and "
@@ -442,7 +458,9 @@ def _build_workbook(
     Args:
         caption: The datasource's caption.
         package_name: The CSV file's name inside the package, under `Data/`.
-        header: The column names.
+        header: The column names as in the CSV file. The workbook uses their inner
+            names (`_inner_name`), plus a caption column with the name as written
+            where it differs.
         types: The datatype of each column: `date`, `real` or `string`.
         separator: The CSV file's field separator.
         counts: The number of distinct non-null values of each column.
@@ -483,13 +501,19 @@ def _build_workbook(
     obj.set("id", object_id)
     for simple_id in root.iter("simple-id"):
         simple_id.set("uuid", "{" + str(uuid4()).upper() + "}")
-    for ordinal, (name, datatype) in enumerate(zip(header, types, strict=True)):
-        etree.SubElement(
+    for ordinal, (shown, datatype) in enumerate(zip(header, types, strict=True)):
+        name = _inner_name(shown)
+        raw = etree.SubElement(
             columns,
             "column",
             {"datatype": datatype, "name": name, "ordinal": str(ordinal)},
         )
         _column_record(records, name, datatype, ordinal, package_name, object_id)
+        if name != shown:
+            # The caption shows the header as written in place of the inner name.
+            field = _field_column(raw)
+            field.set("caption", shown)
+            table.addprevious(field)
     _one(obj, "properties[@context='']").append(copy.deepcopy(relation))
     extract = _one(ds, "extract/connection")
     extract.set("dbname", _extract_entry(package_name))

@@ -46,7 +46,8 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 - `twb_writer.py`: write a workbook tree in Tableau's XML style and check the content is unchanged
 - `csv_workbook.py`: read a CSV file (separator, encoding, header, column types, typed cells
   with nulls) and build the tree, with its extract XML, and the package bytes of a new
-  workbook from it
+  workbook from it. Headers become Tableau's inner names (`_inner_name`); a header that
+  differs gets a datasource column with the header as caption
 - `hyper_engine.py`: the Hyper process and `.hyper` extract paths; `_extract_bytes` builds a
   new `.hyper` file from typed rows and returns its bytes
 - `extract_values.py`: a field's values in the extract. `_extract_column` finds the field's
@@ -348,8 +349,8 @@ use them (source, license and limits: `schemas/README.md`).
 
 Imports run one way: `server` → `tools` → `describe` → core modules, `hyper_engine` →
 `workbook_io` → `state`, `workbook_io` → `twb_writer` and `fingerprints`, `fingerprint_command` →
-`workbook_io`, `csv_workbook` → `twb_writer` and `formula_text`, `dashboard_xml` → `xml_helpers`,
-`dashboard_layout_xml` → `xml_helpers`, `action_xml` → `xml_helpers`, `action_describe` →
+`workbook_io`, `csv_workbook` → `twb_writer`, `formula_text` and `xml_helpers`,
+`dashboard_xml` → `xml_helpers`, `dashboard_layout_xml` → `xml_helpers`, `action_xml` → `xml_helpers`, `action_describe` →
 `action_xml`, `worksheet_xml` → `xml_helpers`, `set_xml` → `xml_helpers` and `value_keys`,
 `field_columns` → `xml_helpers`, `palette_xml` → `xml_helpers` (`_table_style_rule`,
 `_ref_datasource`, `_field_caption`, `_ds_label`) and `formula_text` (`_split_chain`,

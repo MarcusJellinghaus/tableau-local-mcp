@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 from hyper_stand_ins import FailingInserter
+from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp import hyper_engine
@@ -256,18 +257,113 @@ def test_extract_round_trip(tmp_path: Path, run_tool: Callable[..., str]) -> Non
     assert lines[:5] == [
         '"Extract"."Extract": 4 rows, 4 columns',
         "Order Date: DATE, nullable",
-        "Size [cm]: DOUBLE, nullable",
+        "Size (cm): DOUBLE, nullable",
         "Größe €: TEXT, nullable",
         "Note: TEXT, nullable",
     ], described
     assert lines[5:9] == [
         "samples (first 3 rows):",
-        "Order Date | Size [cm] | Größe € | Note",
+        "Order Date | Size (cm) | Größe € | Note",
         "2025-01-14 | NULL | x |   ",
         "NULL | 12.5 | y | North",
     ], described
     assert lines[9] == "2025-01-16 | 3.0 | x | NULL", described
     assert values == "Größe €: values 1-3 of 3, most rows first\nx\ny\nz", values
+
+
+def _twb(path: Path) -> etree._Element:
+    """Return the root of the workbook inside the package at `path`."""
+    with zipfile.ZipFile(path) as archive:
+        return etree.fromstring(archive.read(f"{path.stem}.twb"))
+
+
+@pytest.mark.parametrize(
+    ("header", "inner"),
+    [
+        ("Size [cm]", "Size (cm)"),
+        ("line\nbreak", "line_break"),
+        ("cr\r\nlf", "cr__lf"),
+        ("a\tb", "a_b"),
+    ],
+    ids=["brackets", "line break", "cr lf", "tab"],
+)
+def test_inner_names_in_every_place(
+    tmp_path: Path, run_tool: Callable[..., str], header: str, inner: str
+) -> None:
+    """Tableau looks the column up by its inner name; the caption shows the header."""
+    data = f'"{header}",Region\n1,North\n'.encode()
+    (tmp_path / "data.csv").write_bytes(data)
+    path = tmp_path / "data.twbx"
+
+    _create(run_tool, "data.twbx", "data.csv")
+
+    described = run_tool(
+        hyper.tableau_describe_hyper_table,
+        hyper.HyperTableInput,
+        filepath="data.twbx",
+    )
+    assert described.splitlines()[1] == f"{inner}: DOUBLE, nullable", described
+    ds = _twb(path).find("datasources/datasource")
+    assert ds is not None
+    relations = [r for r in ds.iter("relation") if r.find("columns") is not None]
+    assert len(relations) == 2
+    for relation in relations:
+        first = relation.find("columns/column")
+        assert first is not None and first.get("name") == inner
+    records = [
+        r
+        for r in ds.iter("metadata-record")
+        if r.get("class") == "column" and r.findtext("ordinal") == "0"
+    ]
+    assert len(records) == 2
+    for record in records:
+        assert record.findtext("remote-name") == inner
+        assert record.findtext("remote-alias") == inner
+        assert record.findtext("local-name") == f"[{inner}]"
+    fields = [c for c in ds.findall("column") if c.get("datatype") != "table"]
+    assert [dict(c.attrib) for c in fields] == [
+        {
+            "caption": header,
+            "datatype": "real",
+            "name": f"[{inner}]",
+            "role": "measure",
+            "type": "quantitative",
+        }
+    ]
+    with zipfile.ZipFile(path) as archive:
+        assert archive.read("Data/data.csv") == data
+    assert check_file(path) == []
+
+
+def test_sheet_refers_to_the_inner_name(
+    tmp_path: Path, run_tool: Callable[..., str]
+) -> None:
+    (tmp_path / "data.csv").write_bytes(b"Size [cm],Region\n1,North\n")
+    path = tmp_path / "data.twbx"
+    _create(run_tool, "data.twbx", "data.csv")
+
+    run_tool(
+        tableau_create_worksheet,
+        CreateWorksheetInput,
+        filepath=str(path),
+        worksheet_name="Size by Region",
+        rows=["Size [cm]"],
+        cols=["Region"],
+    )
+    saved = run_tool(
+        workbook.tableau_save_workbook,
+        workbook.SaveWorkbookInput,
+        filepath=str(path),
+        create_backup=False,
+    )
+    assert saved.startswith("Workbook saved"), saved
+
+    rows = _twb(path).findtext(
+        "worksheets/worksheet[@name='Size by Region']/table/rows"
+    )
+    assert rows is not None
+    assert "[sum:Size (cm):qk]" in rows, rows
+    assert "Size [cm]" not in rows, rows
 
 
 def test_header_only_csv_gives_an_empty_extract(

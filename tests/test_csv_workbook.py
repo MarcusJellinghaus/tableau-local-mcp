@@ -15,6 +15,7 @@ from tableau_local_mcp.csv_workbook import (
     _build_workbook,
     _column_types,
     _extract_entry,
+    _inner_name,
     _new_id,
     _package_bytes,
     _package_name,
@@ -117,6 +118,27 @@ def test_duplicate_header_names_are_refused_ignoring_case() -> None:
         _read_csv("a.csv", b"Amount,Region,amount\n1,North,2\n")
 
     assert "'a.csv' has the duplicate column names 'Amount' and 'amount'" in str(
+        info.value
+    )
+
+
+@pytest.mark.parametrize(
+    ("data", "first", "second"),
+    [
+        ("Size [cm],size (CM)\n1,2\n", "Size [cm]", "size (CM)"),
+        # Quoted, so the tab can't be taken as the separator.
+        ('"a\tb",a_b\n1,2\n', "a\tb", "a_b"),
+        ('"a\r\nb",a__b\n1,2\n', "a\r\nb", "a__b"),
+    ],
+)
+def test_names_equal_inside_tableau_are_refused(
+    data: str, first: str, second: str
+) -> None:
+    """Tableau gives both names the same inner name, so the fields would clash."""
+    with pytest.raises(ToolFailure) as info:
+        _read_csv("a.csv", data.encode())
+
+    assert f"'a.csv' has the duplicate column names '{first}' and '{second}'" in str(
         info.value
     )
 
@@ -299,7 +321,7 @@ def _write_package(
         "sales", "sales.csv", header, types, separator, counts, datetime.now()
     )
     twb = workbook_bytes(tree, b"")
-    hyper = _extract_bytes(path.name, header, types, [])
+    hyper = _extract_bytes(path.name, [_inner_name(h) for h in header], types, [])
     path.write_bytes(
         _package_bytes(
             [
@@ -357,9 +379,13 @@ def test_special_names_come_back_unchanged(
         workbook.tableau_list_fields, DatasourceSelector, filepath=str(path)
     )
 
+    # `Size [cm]` has a caption column, and fields with a role are listed first.
     assert fields == (
-        'sales: 4 fields\nmeasures, real (4): Größe €, Size [cm], "a,b", R&D \'x\' "y"'
+        'sales: 4 fields\nmeasures, real (4): Size [cm], Größe €, "a,b", R&D \'x\' "y"'
     ), fields
+    columns = _tree(path).find("datasources/datasource/connection/relation/columns")
+    assert columns is not None
+    assert columns[1].get("name") == "Size (cm)"
 
 
 def test_separator_is_written(tmp_path: Path) -> None:
@@ -398,6 +424,34 @@ def _build(
 ) -> etree._ElementTree:
     """Build the tree of a workbook on `a.csv`, its extract made at `_CREATED`."""
     return _build_workbook("a", "a.csv", header, types, ",", counts, _CREATED)
+
+
+def test_build_uses_inner_names_and_caption_columns() -> None:
+    header = ["Size [cm]", "line\nbreak", "cr\r\nlf", "a\tb", "Region"]
+    root = _build(header, ["real", "real", "real", "real", "string"], [0] * 5).getroot()
+
+    ds = root.find("datasources/datasource")
+    assert ds is not None
+    columns = ds.find("connection/relation/columns")
+    assert columns is not None
+    assert [c.get("name") for c in columns] == [
+        "Size (cm)",
+        "line_break",
+        "cr__lf",
+        "a_b",
+        "Region",
+    ]
+    captions = {
+        c.get("caption"): c.get("name")
+        for c in ds.findall("column[@caption]")
+        if c.get("datatype") != "table"
+    }
+    assert captions == {
+        "Size [cm]": "[Size (cm)]",
+        "line\nbreak": "[line_break]",
+        "cr\r\nlf": "[cr__lf]",
+        "a\tb": "[a_b]",
+    }
 
 
 def test_two_builds_have_different_ids() -> None:
