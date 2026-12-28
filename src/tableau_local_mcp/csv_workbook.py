@@ -17,6 +17,7 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp.formula_text import _escape_name
 from tableau_local_mcp.twb_writer import xml_parser
+from tableau_local_mcp.xml_helpers import _field_column
 
 # The sample workbook's structure, its extract included, without its thumbnails. Version
 # 18.1 with these manifest entries and this source-build is the only combination known to
@@ -457,7 +458,9 @@ def _build_workbook(
     Args:
         caption: The datasource's caption.
         package_name: The CSV file's name inside the package, under `Data/`.
-        header: The column names.
+        header: The column names as in the CSV file. The workbook uses their inner
+            names (`_inner_name`), plus a caption column with the name as written
+            where it differs.
         types: The datatype of each column: `date`, `real` or `string`.
         separator: The CSV file's field separator.
         counts: The number of distinct non-null values of each column.
@@ -498,13 +501,19 @@ def _build_workbook(
     obj.set("id", object_id)
     for simple_id in root.iter("simple-id"):
         simple_id.set("uuid", "{" + str(uuid4()).upper() + "}")
-    for ordinal, (name, datatype) in enumerate(zip(header, types, strict=True)):
-        etree.SubElement(
+    for ordinal, (shown, datatype) in enumerate(zip(header, types, strict=True)):
+        name = _inner_name(shown)
+        raw = etree.SubElement(
             columns,
             "column",
             {"datatype": datatype, "name": name, "ordinal": str(ordinal)},
         )
         _column_record(records, name, datatype, ordinal, package_name, object_id)
+        if name != shown:
+            # The caption shows the header as written in place of the inner name.
+            field = _field_column(raw)
+            field.set("caption", shown)
+            table.addprevious(field)
     _one(obj, "properties[@context='']").append(copy.deepcopy(relation))
     extract = _one(ds, "extract/connection")
     extract.set("dbname", _extract_entry(package_name))

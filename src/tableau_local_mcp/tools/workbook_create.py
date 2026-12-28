@@ -13,6 +13,7 @@ from tableau_local_mcp.csv_workbook import (
     _build_workbook,
     _column_types,
     _extract_entry,
+    _inner_name,
     _package_bytes,
     _package_name,
     _read_csv,
@@ -123,7 +124,8 @@ async def tableau_create_workbook(params: CreateWorkbookInput) -> str:
     separator, header, rows = _read_csv(params.csv_path, data)
     types, unrecognised = _column_types(header, rows)
     typed = _typed_rows(types, rows)
-    hyper = _extract_bytes(params.filepath, header, types, typed)
+    inner = [_inner_name(h) for h in header]
+    hyper = _extract_bytes(params.filepath, inner, types, typed)
     counts = [len({row[i] for row in typed} - {None}) for i in range(len(header))]
     name = _package_name(source)
     caption = Path(source).stem
