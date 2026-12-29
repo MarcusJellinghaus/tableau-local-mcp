@@ -34,14 +34,14 @@ One Claude session works through a list of checks on GitHub. It can be stopped a
 
 ### The local note
 
-One file, `.scratch/logs/tableau_ui_test/checks.md`. One appended line per event. Each line holds the time, the issue number, the check number and the commit:
+One file, `.scratch/logs/tableau_ui_test/checks.md`. One appended line per event. Each line holds the time, the issue number, the check number and the commit. The time is UTC, ISO 8601 with a `Z` suffix, so it can be compared with the UTC timestamps of GitHub comments:
 
 ```
-2026-12-30 10:02 #241 check 10 start f168fd4
-2026-12-30 10:03 #241 check 10 file made f168fd4 .scratch/tableau_ui_test/241-10/demo.twbx
-2026-12-30 10:06 #241 check 10 looked f168fd4
-2026-12-30 10:07 #241 check 10 posted f168fd4
-2026-12-30 10:08 #241 check 10 ticked f168fd4
+2026-12-30T10:02Z #241 check 10 start f168fd4
+2026-12-30T10:03Z #241 check 10 file made f168fd4 .scratch/tableau_ui_test/241-10/demo.twbx
+2026-12-30T10:06Z #241 check 10 looked f168fd4
+2026-12-30T10:07Z #241 check 10 posted f168fd4
+2026-12-30T10:08Z #241 check 10 ticked f168fd4
 ```
 
 The other lines are `repeat asked` and `stopped: <why>`. `save_file` writes the first line, only when `checks.md` doesn't exist yet; it is never used on an existing note. All later lines, also in later sessions, are added with `append_file`, so the start history is kept. Every line ends with a line break.
