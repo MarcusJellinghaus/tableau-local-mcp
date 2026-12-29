@@ -390,6 +390,8 @@ Shows what no file check can: that Tableau opens the workbook and draws what was
 
 Run `/tableau_ui_test <issue number>` for one check or `/tableau_ui_test <run name> <case IDs>` for a test run. The skill `.claude/skills/tableau_ui_test/SKILL.md` covers how to get started, how to drive Tableau, the tracker, the issues and the second round. How a test run, the fixes and the second round belong together: [Quality loop](../docs/quality-loop.md). The fix of a bug goes through the normal workflow and gets a pytest test that checks the file.
 
+A question for a single look in Tableau goes into a list of checks: [Add a check](../docs/quality-loop.md#add-a-check).
+
 ## What must be visible
 
 Keep this a list: the runner reads every table row that starts with a case ID as a case. Keep it at about 12 cases: a new one needs a reason that no file check can cover, and preferably replaces another one.
