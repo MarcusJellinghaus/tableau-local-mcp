@@ -77,7 +77,7 @@ Returns the new shelf text. Examples (A, B, C with an axis; D, E without):
 
 Write first, then implement.
 
-- `tests/test_xml_helpers.py`: one parametrized test with `current` and an empty
+- `tests/test_xml_helpers_shelf.py` (created in step 2): one parametrized test with `current` and an empty
   `<table/>` (the type then comes from the `qk` suffix), covering every DATA example
   (including `A + B` + C, E → `((A + B + C) / E)`), plus:
   - Tableau's crossing form `D * A` + C → `D * (A + C)`
@@ -86,7 +86,7 @@ Write first, then implement.
   - `[ds].[Multiple Values]` and `[ds].[Latitude (generated)]` at the end, not
     declared → joined
   - names holding ` / ` and ` + ` at the end of the stored text → joined correctly
-- `tests/test_xml_helpers.py`: one test where the table's
+- `tests/test_xml_helpers_shelf.py`: one test where the table's
   `<datasource-dependencies datasource='ds'>` declares `[Calc]` as a `column` with
   `type='quantitative'`, and the stored `(D / [ds].[Calc])` + C → `(D / ([ds].[Calc] + C))`.
 - `tests/tools/test_shelf_axes.py` on `BASE_TWB`, worksheet `Sheet 2` (its rows hold
@@ -107,7 +107,7 @@ Write first, then implement.
 ## LLM prompt
 
 Read `pr_info/steps/summary.md` and `pr_info/steps/step_3.md`. Implement step 3 only,
-test first: add the `current` cases to `tests/test_xml_helpers.py` and the modify cases
+test first: add the `current` cases to `tests/test_xml_helpers_shelf.py` and the modify cases
 to `tests/tools/test_shelf_axes.py`, then add `current` and `table` to `_build_shelf` and
 use them in `tableau_modify_worksheet`. Keep `worksheets_modify.py` at 600 lines or
 fewer. Run the project's checks and make one commit.

@@ -70,7 +70,8 @@ Modified:
 - `docs/architecture/architecture.md`: ` + ` in the shelf notation; import list after the
   move
 - `tests/test_palette_xml.py`: import path (move tool); `test_is_continuous` moves out
-- `tests/test_xml_helpers.py`: receives `test_is_continuous`; unit tests of `_build_shelf`
+- `tests/test_xml_helpers.py`: receives `test_is_continuous` with its own minimal table
+  fixture
 - `tests/tools/test_measure_prefixes.py`: `(NET / NET)` becomes `(NET + NET)`
 - `tests/description_snapshot.json`
 - `tests/LLM_TEST_PLAN.md`, `tests/llm_test_setups.py`: case WS-13
@@ -78,6 +79,8 @@ Modified:
 Created:
 
 - `tests/tools/test_shelf_axes.py`: tool tests of create, modify, reorder and combo
+- `tests/test_xml_helpers_shelf.py`: unit tests of `_build_shelf` (kept out of
+  `tests/test_xml_helpers.py`, which would pass 600 lines)
 
 ## Steps
 

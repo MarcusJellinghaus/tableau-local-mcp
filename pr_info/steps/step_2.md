@@ -59,7 +59,9 @@ Returns the shelf text; `""` for no fields, so callers keep `or None`.
 
 Write first, then implement.
 
-- In the existing `tests/test_xml_helpers.py`, one parametrized test of `_build_shelf`. With
+- In a new file `tests/test_xml_helpers_shelf.py` (not `tests/test_xml_helpers.py`,
+  535 lines: the formatter's wrapped refs would push it past 600), one parametrized
+  test of `_build_shelf`. With
   `A`, `B` refs ending in `:qk` (axis) and `D`, `E` dimensions:
   - `[]` → `""`; `[A]` → `A`; `[A, B]` → `(A + B)`; `[A, A]` → `(A + A)`
   - `[D, A, B]` → `(D / (A + B))`; `[A, D]` → `(A / D)`; `[D, E]` → `(D / E)`
@@ -88,7 +90,7 @@ Write first, then implement.
 ## LLM prompt
 
 Read `pr_info/steps/summary.md` and `pr_info/steps/step_2.md`. Implement step 2 only,
-test first: add the `_build_shelf` test to `tests/test_xml_helpers.py` and write
+test first: write the `_build_shelf` test in the new `tests/test_xml_helpers_shelf.py` and write
 `tests/tools/test_shelf_axes.py` as listed, update the `(NET / NET)` test, then change `_build_shelf` to take
 `(ref, has_axis)` pairs and update create, reorder, combo and the temporary modify call.
 If a typed date form listed for the combo test doesn't resolve, use two other

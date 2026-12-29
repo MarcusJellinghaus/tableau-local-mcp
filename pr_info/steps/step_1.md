@@ -44,9 +44,18 @@ Unchanged.
 ## TESTS
 
 - Move `test_is_continuous` (and any test of `_ref_parts`) from
-  `tests/test_palette_xml.py` to the existing `tests/test_xml_helpers.py`, unchanged
-  apart from the import path; tests follow the module they call. Remove imports left
-  unused in `tests/test_palette_xml.py`.
+  `tests/test_palette_xml.py` to the existing `tests/test_xml_helpers.py`; tests follow
+  the module they call. Its cases and ids stay the same. It can't keep calling
+  `_table(_workbook())`: `_workbook()`, `_table()` and `_DEPS` are local to
+  `tests/test_palette_xml.py` and the palette tests there still use them, so they stay.
+  In `tests/test_xml_helpers.py` the test builds its own minimal fixture, a
+  `<table><view><datasource-dependencies datasource='ds'>…</datasource-dependencies></view></table>`
+  holding only the columns it needs: Product (`[Product]` and `[none:Product:nk]`),
+  `[Multiple Values]`, `[Latitude (generated)]` and `[yr:Order Date:ok]`. Remove imports
+  left unused in `tests/test_palette_xml.py`.
+- `tests/test_xml_helpers.py` (535 lines) must stay at 600 lines or fewer after
+  formatting (about 575 expected). If it is over, shorten the moved fixture; if it is
+  still over, write one line to `pr_info/.blocked.txt` and stop.
 - The colour/theme tests pass unchanged apart from the import path; the test count stays
   the same.
 - Slow or integration tests: none.
@@ -56,5 +65,5 @@ Unchanged.
 Read `pr_info/steps/summary.md` and `pr_info/steps/step_1.md`. Implement step 1 only:
 move `_ref_parts` and `_is_continuous` from `palette_xml.py` to `xml_helpers.py` with the
 move tool, without changing behaviour, move `test_is_continuous` to
-`tests/test_xml_helpers.py`, and update `docs/architecture/architecture.md`.
+`tests/test_xml_helpers.py` with its own minimal table fixture, and update `docs/architecture/architecture.md`.
 Run the project's checks and make one commit.
