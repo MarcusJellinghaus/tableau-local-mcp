@@ -422,7 +422,7 @@ tableau-local-mcp/
 │   └── tools/             # 76 tools (+ tableau_query_hyper with --allow-sql-queries), one module per topic
 ├── tests/              # pytest suite
 ├── tools/              # read_github_deps.py: GitHub install specs for CI
-├── docs/               # Architecture notes and scope page (scope.md)
+├── docs/               # Architecture notes, scope page (scope.md), quality loop (quality-loop.md)
 ├── pyproject.toml      # Package metadata and dependencies
 ├── README.md           # This file
 ├── LICENSE             # MIT License
@@ -450,6 +450,8 @@ Contributions are welcome! Please:
 3. Commit your changes (`git commit -m 'Add my feature'`)
 4. Push to the branch (`git push origin feature/my-feature`)
 5. Open a Pull Request
+
+How changes are checked in Tableau itself: [Quality loop](docs/quality-loop.md).
 
 ---
 

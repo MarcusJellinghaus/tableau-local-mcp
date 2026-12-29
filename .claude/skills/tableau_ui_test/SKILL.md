@@ -17,7 +17,7 @@ allowed-tools:
 
 A run name that already has a tracker → continue at its first `todo` row. No argument → list the trackers with their open rows and ask.
 
-The cases, their requests and what must be visible are in `tests/LLM_TEST_PLAN.md`. This skill only finds and files problems: no fix in `src/` during a run.
+The cases, their requests and what must be visible are in `tests/LLM_TEST_PLAN.md`. This skill only finds and files problems: no fix in `src/` during a run. The whole loop (find, fix, check again): `docs/quality-loop.md`.
 
 ## 1. Get started
 
@@ -82,6 +82,7 @@ States: `todo`, `ok`, `wrong: <what is seen>`, `not testable: <why>`. "The file 
 - An issue says: the request, what Tableau shows, what it should show, the notation in the file, the notation that works if known, and the case IDs for the second round.
 - Say what was seen in Tableau and what was only read in the file.
 - **Test run:** at the first finding create the epic "Issues found in UI test run <run name>" with the label `Epic`, assigned to `@me`, as `/epic_run` expects. Link every issue with `github_subissue_add`.
+- **The epic's text** has a section "Round 2": the sentence "Close this epic only after round 2 (`/tableau_ui_test <run name> --round 2`)." and the open cases per issue (`wrong` and `todo`). Bring it up to date at every stock-taking: the tracker is only on this Mac.
 - **Single check:** no epic. A new problem becomes one issue.
 - New issues get no assignee, and no status: GitHub sets `status-01:created` by itself. Never approve them here.
 - **Take stock** after 10 new issues or 20 cases looked at, whichever comes first (section 6).
@@ -116,7 +117,7 @@ No release or deployment is needed: the runner starts the server from `src/` of 
 3. Create the workbooks **again**. The old files were written by the old code.
 4. `ok` → done. Still wrong → comment on the closed issue with what is seen and ask the user whether to reopen it.
 5. New findings go into the same epic, and section 6 still holds.
-6. The run is finished when no row is `todo` and no `wrong` row has an open issue.
+6. The run is finished when no issue of the epic is open and every case that was `wrong` or `todo` in round 1 was looked at again and is `ok`, or `not testable` with a reason. Then update the epic's "Round 2" section and offer the user to close the epic. Never offer it earlier, even if all its issues are closed.
 
 ## Driving Tableau
 

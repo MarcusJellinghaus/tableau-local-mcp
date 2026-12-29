@@ -148,6 +148,7 @@ Once per `/epic_run` invocation, before the first status table, run exactly `mcp
   - While the branch exists: `github_search("head:<branch> is:pull-request")`.
   - Nothing found → ask once ("Unexpected state").
 - **End:** `RESULT: done <epic>` → report, listing the held sub-issues, then:
+  - The epic's text names a condition for closing it (e.g. "Exit criterion", "Round 2") that isn't met or that you can't confirm → don't offer to close it; name the condition and the next step.
   - Run branch `main` → offer to close the epic only when none are held and no member has a non-default base ("Issues with a non-default base").
   - Run branch not `main`, none held → offer: "open the final PR <run branch> → main? yes / no". Yes:
     1. Follow the `rebase` skill with base `main`; skip its base detection and confirmation (detection can't find `main` for an epic branch). It runs the checks and pushes; its stops apply; its permission prompts are expected.
