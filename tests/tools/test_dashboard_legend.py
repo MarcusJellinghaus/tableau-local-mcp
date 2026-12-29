@@ -242,6 +242,18 @@ def test_unknown_sheet_is_refused(write_twb: WriteTwb, run_tool: RunTool) -> Non
             id="parameter_and_sheet",
         ),
         pytest.param({"legend_type": "color"}, id="without_sheet"),
+        pytest.param(
+            {"parameter_name": "Threshold", "legend_type": "colour"},
+            id="parameter_with_unknown_type",
+        ),
+        pytest.param(
+            {
+                "worksheet_name": "Sheet 1",
+                "field_name": "Region",
+                "legend_type": "colour",
+            },
+            id="field_with_unknown_type",
+        ),
     ],
 )
 def test_wrong_combinations_are_refused(

@@ -232,6 +232,23 @@ def test_a_second_pane_with_the_old_field_keeps_the_legend(
     assert reply == "Replaced color sum:Amount:qk on 'Sheet 1'."
 
 
+def test_a_second_pane_with_the_old_field_in_the_old_form_keeps_the_legend(
+    write_twb: WriteTwb, run_tool: RunTool
+) -> None:
+    second = (
+        "</pane><pane><mark class='Automatic' />"
+        f"<encodings><encoding attr='color' column='{_REGION}' /></encodings>"
+        "</pane></panes>"
+    )
+    path = write_twb(BASE_TWB.replace("</pane>\n        </panes>", second, 1))
+    _place(run_tool, path)
+
+    reply = _encode(run_tool, path, "color", "Amount")
+
+    assert _legends(path) == [("Sheet 1", _REGION)]
+    assert reply == "Replaced color sum:Amount:qk on 'Sheet 1'."
+
+
 def test_the_old_encoding_form_takes_its_legend(
     write_twb: WriteTwb, run_tool: RunTool
 ) -> None:

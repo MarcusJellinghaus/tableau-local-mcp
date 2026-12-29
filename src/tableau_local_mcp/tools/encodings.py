@@ -106,9 +106,10 @@ def _drop_legends(
     """Remove the sheet's legends of fields that left its ``tag`` encoding.
 
     A reference loses its legends only when no pane of the sheet still has it on
-    that encoding: the sheet's legend zones on every board (stories and device
-    layouts included) and the legend card in the sheet's window. Other sheets'
-    legends stay. Encodings without a legend (label, tooltip ...) change nothing.
+    that encoding, in the current or the old ``<encoding attr=…>`` form: the
+    sheet's legend zones on every board (stories and device layouts included) and
+    the legend card in the sheet's window. Other sheets' legends stay. Encodings
+    without a legend (label, tooltip ...) change nothing.
 
     Returns:
         The labels of the boards whose zones went, for ``_board_zones_note``, and
@@ -117,7 +118,13 @@ def _drop_legends(
     if tag not in _LEGEND_TYPES:
         return [], []
     name = ws.get("name", "")
-    left = {e.get("column") for e in ws.findall(f".//pane/encodings/{tag}")}
+    # <encoding attr=…> is the form earlier versions of this tool wrote
+    left = {
+        e.get("column")
+        for e in ws.findall(".//pane/encodings/*")
+        if e.tag == tag
+        or (e.tag == "encoding" and _ENCODING_TAGS.get(e.get("attr", "")) == tag)
+    }
     win = _find_worksheet_window(root, name)
     cards = win.find("cards") if win is not None else None
     labels: list[str] = []

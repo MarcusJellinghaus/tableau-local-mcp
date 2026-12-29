@@ -226,9 +226,7 @@ async def tableau_add_dashboard_filter(params: AddDashboardFilterInput) -> str:
             finds no room in it; the message says why.
     """
     sheet, field, name = params.worksheet_name, params.field_name, params.parameter_name
-    legend = (
-        _legend_type(params.legend_type) if params.legend_type is not None else None
-    )
+    legend = params.legend_type
     tree = _parse_workbook_for_edit(params.filepath)
     root = tree.getroot()
 
@@ -247,7 +245,8 @@ async def tableau_add_dashboard_filter(params: AddDashboardFilterInput) -> str:
         if ws is None:
             raise ToolFailure(f"Worksheet '{sheet}' not found.")
         if legend is not None:
-            attrs, label = _legend_attrs(ws, legend), f"{legend} legend"
+            legend_type = _legend_type(legend)
+            attrs, label = _legend_attrs(ws, legend_type), f"{legend_type} legend"
         else:
             param = _quick_filter_param(root, ws, field or "")
             attrs = {"name": sheet, "type-v2": "filter", "param": param}
