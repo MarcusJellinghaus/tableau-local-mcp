@@ -102,15 +102,56 @@ def _replaces_none(info: dict[str, Any]) -> bool:
     return _is_dimension(info) and info["base_prefix"] in _AGGREGATED
 
 
+def _forms(info: dict[str, Any], prefix: str) -> list[str]:
+    """List the field's references with one prefix in every suffix, as a sheet holds them.
+
+    Returns:
+        ``[ds].[<prefix>:<name>:nk]``, ``…:ok]`` and ``…:qk]``.
+    """
+    ds_part = str(info["qualified_ref"])[: -len(str(info["qualified_name"]))]
+    name = _unbracket(info["column_elem"].get("name", ""))
+    return [
+        ds_part + _escape_name(f"{prefix}:{name}:{sfx}") for sfx in ("nk", "ok", "qk")
+    ]
+
+
 def _none_refs(info: dict[str, Any]) -> list[str]:
     """List the field's ``none:`` references in every suffix, as a sheet holds them.
 
     Returns:
         ``[ds].[none:<name>:nk]``, ``…:ok]`` and ``…:qk]``.
     """
-    ds_part = str(info["qualified_ref"])[: -len(str(info["qualified_name"]))]
-    name = _unbracket(info["column_elem"].get("name", ""))
-    return [ds_part + _escape_name(f"none:{name}:{sfx}") for sfx in ("nk", "ok", "qk")]
+    return _forms(info, "none")
+
+
+def _tooltip_placeholder(table: etree._Element, info: dict[str, Any]) -> str | None:
+    """Choose the reference a tooltip-text placeholder of a field uses.
+
+    A dimension whose reference is ``none:`` takes the field's ``attr:`` on Tooltip,
+    else its only ``usr:`` / ``min:`` / ``max:`` there, whatever their suffix, as
+    Tableau draws nothing for ``none:`` on Tooltip. The ``none:`` stays when that exact
+    reference is on another shelf, which draws it.
+
+    Returns:
+        The reference on Tooltip, or None to keep the resolved one.
+    """
+    if not _is_dimension(info) or tuple(info["prefixes"]) != ("none",):
+        return None
+    if _on_other_shelf(table, str(info["qualified_ref"])):
+        return None
+    tips = list(
+        dict.fromkeys(
+            str(e.get("column"))
+            for e in table.iterfind("panes/pane/encodings/tooltip")
+            if e.get("column")
+        )
+    )
+    attrs = [t for t in tips if t in _forms(info, "attr")]
+    if attrs:
+        return attrs[0]
+    aggregated = {f for p in ("usr", "min", "max") for f in _forms(info, p)}
+    others = [t for t in tips if t in aggregated]
+    return others[0] if len(others) == 1 else None
 
 
 def _on_other_shelf(table: etree._Element, ref: str) -> bool:

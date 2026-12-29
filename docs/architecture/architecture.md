@@ -230,7 +230,10 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   with aggregation switched off keeps `none:` (`_tooltip_info`); such a reference replaces
   the field's `none:` on Tooltip in every pane and its placeholders in the custom tooltip
   text, unless that `none:` is on another shelf (`_replaces_none`, `_none_refs`,
-  `_on_other_shelf`, `_swap_placeholder`)
+  `_on_other_shelf`, `_swap_placeholder`); a placeholder that `tableau_set_tooltip`
+  resolves to a dimension's `none:` uses the field's `attr:` on Tooltip, else its only
+  `usr:` / `min:` / `max:` there, unless that `none:` is on another shelf
+  (`_tooltip_placeholder`)
 - `palette_xml.py`: the colour field of a sheet (`_color_field`) and where its palette is
   stored, as Tableau reads it: a continuous field's (`xml_helpers._is_continuous`: the
   field's `type`) in

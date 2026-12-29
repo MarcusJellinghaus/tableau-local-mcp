@@ -26,6 +26,7 @@ from tableau_local_mcp.formula_text import (
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.replies import _reply
 from tableau_local_mcp.reply_stop import _fit, _fit_groups
+from tableau_local_mcp.tooltip_refs import _tooltip_placeholder
 from tableau_local_mcp.workbook_io import (
     _parse_workbook,
     _parse_workbook_for_edit,
@@ -57,11 +58,23 @@ class SetTooltipInput(BaseModel):
     )
 
 
+def _chosen_placeholder(table: etree._Element, info: dict[str, Any]) -> str | None:
+    """Choose the reference on Tooltip a placeholder of a field uses.
+
+    A reference typed with a number after its suffix keeps its form.
+
+    Returns:
+        The reference of ``_tooltip_placeholder``, or None to keep the resolved one.
+    """
+    return None if info["number"] else _tooltip_placeholder(table, info)
+
+
 def _resolve_field_ref(
     simple_name: str,
     root: etree._Element,
     own: etree._Element | None,
     notes: list[str],
+    table: etree._Element,
 ) -> str:
     """Resolve a field reference like '<FieldName>' to a fully-qualified Tableau reference.
 
@@ -81,6 +94,10 @@ def _resolve_field_ref(
     datasource lists no physical field (a published one, say). A Parameters reference
     keeps its field part as written. ``notes`` gets the notes of
     ``_check_sheet_fields`` on a field found.
+
+    A dimension that resolves to ``none:`` takes the field's aggregated reference on
+    the Tooltip shelf of ``table``, the sheet's table, as ``_tooltip_placeholder``
+    chooses it: Tableau draws nothing for ``none:`` on Tooltip.
 
     Qualifier key:
       none = no aggregation (dimension)
@@ -115,7 +132,8 @@ def _resolve_field_ref(
             info = _resolve_field_full(inner, ds, ds.get("name", ""))
             if info:
                 notes.extend(_check_sheet_fields([info]))
-                return f"<{info['qualified_ref']}>"
+                chosen = _chosen_placeholder(table, info)
+                return f"<{chosen or info['qualified_ref']}>"
         return simple_name
 
     ds_name = named.get("name", "")
@@ -124,6 +142,9 @@ def _resolve_field_ref(
     # A Parameters field keeps its text: its qualified_ref would add a derivation.
     if info is not None and not is_params:
         notes.extend(_check_sheet_fields([info]))
+        chosen = _chosen_placeholder(table, info)
+        if chosen is not None:
+            return f"<{chosen}>"
         ref = str(info["qualified_ref"])
         return f"<{ref[:-1]}{info['number']}]>"
     if is_params or _has_physical_fields(named):
@@ -145,11 +166,12 @@ def _build_tooltip_xml(
     root: etree._Element,
     own: etree._Element | None,
     notes: list[str],
+    table: etree._Element,
 ) -> etree._Element:
     """Build a <customized-tooltip> element from structured tooltip_lines.
 
     ``notes`` gets the notes of the field references, as ``_resolve_field_ref`` adds
-    them.
+    them; ``table`` is the sheet's table, whose Tooltip shelf the references use.
 
     Each line in tooltip_lines contains 'segments' — a list of dicts with:
         text: str — The display text or field reference
@@ -191,7 +213,9 @@ def _build_tooltip_xml(
             resolved_parts = []
             for part in parts:
                 if part.startswith("<") and part.endswith(">"):
-                    resolved_parts.append(_resolve_field_ref(part, root, own, notes))
+                    resolved_parts.append(
+                        _resolve_field_ref(part, root, own, notes, table)
+                    )
                 else:
                     resolved_parts.append(part)
             run.text = "".join(resolved_parts)
@@ -289,7 +313,7 @@ async def tableau_set_tooltip(params: SetTooltipInput) -> str:
     )
     own = _find_ws_datasource(root, ws)[0] if has_datasource else None
     notes: list[str] = []
-    new_tooltip = _build_tooltip_xml(params.tooltip_lines, root, own, notes)
+    new_tooltip = _build_tooltip_xml(params.tooltip_lines, root, own, notes, table)
 
     # An existing tooltip is replaced where it stands, in whichever pane; a new one
     # goes into the first pane, at its place in the pane's child order.
