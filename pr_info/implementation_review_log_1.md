@@ -71,3 +71,20 @@ tasks
 
 applied
 applied
+
+## Round 4 — 2026-12-29
+
+**Findings**:
+
+`.claude/skills/tableau_ui_test/SKILL.md:197` — high — List mode never releases screen control. The "Stopping" section doesn't call `app_release`, and "Per check" points only to section 4 step 2, never to step 4 (Tidy up, which releases it for test runs). So after four checks, after "Nothing left to do", or after a stop, the worker still holds the screen-control lock. A session holding that lock long after it last used it is the first failure named in #242, and it would block the single checks that must run in whichever session holds screen control (epic #213). Fix: after the last look of a session, check that `status` says `not running`, then call `app_release`, before asking for `/clear` or reporting "Nothing left to do".
+
+**Decisions**:
+
+tasks
+
+- In .claude/skills/tableau_ui_test/SKILL.md, make list mode release screen control. In the 'Stopping' section (around line 197), and in each place list mode ends a session (after the fourth check, on 'Nothing left to do', and on a stop), check after the last look of the session that `status` reports `not running`, then call `app_release`, before asking for `/clear` or reporting 'Nothing left to do'. Also have 'Per check' point to section 4 step 4 (Tidy up), as it already points to step 2, so list mode and test runs release the lock the same way.
+
+**Changes**:
+
+applied
+applied
