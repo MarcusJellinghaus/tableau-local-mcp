@@ -41,7 +41,7 @@ In this order. Stop at the first point that fails and tell the user what to do.
 **Per session** (test runs and lists):
 
 - Look directly in the session. No subagents.
-- At most four looks per session. Then update the tracker or the note and ask the user to type `/clear` and start again.
+- At most four looks per session. Then tidy up as in section 4 step 4: `status` says `not running`, then `app_release` (in lists: section "Stopping"). Only then update the tracker or the note and ask the user to type `/clear` and start again.
 - In lists, a check that got stuck in this session counts towards the four; a skipped one doesn't.
 
 ## 2. Test plan
