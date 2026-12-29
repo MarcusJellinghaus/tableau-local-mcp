@@ -17,6 +17,7 @@ from tableau_local_mcp.dashboard_xml import (
     _quick_filter_param,
     _set_layout_title,
 )
+from tableau_local_mcp.legend_xml import _legend_attrs, _legend_type
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.replies import _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
@@ -184,6 +185,10 @@ class AddDashboardFilterInput(BaseModel):
     parameter_name: str | None = Field(
         default=None, description="Or a parameter, alone"
     )
+    legend_type: str | None = Field(
+        default=None,
+        description="Or with worksheet_name: 'color', 'size' or 'shape' legend; in a row give w",
+    )
     x: int = Field(default=0, description="X position, 0-100000")
     y: int = Field(default=0, description="Y position, 0-100000")
     w: int = Field(default=20000, description="Width, 1-100000")
@@ -196,26 +201,34 @@ class AddDashboardFilterInput(BaseModel):
 
 @mcp.tool(
     name="tableau_add_dashboard_filter",
-    description="Add a quick filter card or a parameter control to a dashboard.",
+    description=(
+        "Add a quick filter card, a parameter control or a sheet's legend to a dashboard."
+    ),
     annotations=tool_labels(read_only=False, destructive=False, idempotent=False),
 )
 async def tableau_add_dashboard_filter(params: AddDashboardFilterInput) -> str:
-    """Add a quick filter zone, or a parameter control zone, to a dashboard.
+    """Add a quick filter, parameter control or legend zone to a dashboard.
 
     ``worksheet_name`` with ``field_name`` adds the filter card of that worksheet
-    filter; ``parameter_name`` alone adds a ``paramctrl`` zone for the parameter.
-    The same control may be added more than once. With ``parent_zone_id`` the zone
-    goes to the end of that container, placed and sized by ``_place_zone``.
+    filter; ``worksheet_name`` with ``legend_type`` adds the sheet's colour, size or
+    shape legend; ``parameter_name`` alone adds a ``paramctrl`` zone for the
+    parameter. The same control may be added more than once. With
+    ``parent_zone_id`` the zone goes to the end of that container, placed and sized
+    by ``_place_zone``.
 
     Returns:
         One line with the new zone's id, plus the notes of ``_place_zone``.
 
     Raises:
-        ToolFailure: If not exactly one of the two forms is given, the dashboard,
-            worksheet or parameter is not found, or ``_place_zone`` refuses the
-            parent or finds no room in it; the message says why.
+        ToolFailure: If not exactly one of the three forms is given, the legend type
+            is unknown, the dashboard, worksheet, parameter or the sheet's encoding
+            of the legend is not found, or ``_place_zone`` refuses the parent or
+            finds no room in it; the message says why.
     """
     sheet, field, name = params.worksheet_name, params.field_name, params.parameter_name
+    legend = (
+        _legend_type(params.legend_type) if params.legend_type is not None else None
+    )
     tree = _parse_workbook_for_edit(params.filepath)
     root = tree.getroot()
 
@@ -223,22 +236,26 @@ async def tableau_add_dashboard_filter(params: AddDashboardFilterInput) -> str:
     if db is None:
         raise ToolFailure(f"Dashboard '{params.dashboard_name}' not found.")
 
-    if name is not None and sheet is None and field is None:
+    if name is not None and sheet is None and field is None and legend is None:
         _, column = _parameter_column(root, name)
         attrs = {"type-v2": "paramctrl", "param": f"[Parameters].{column.get('name')}"}
         label = "parameter control"
-    elif name is None and sheet is not None and field is not None:
+    elif name is None and sheet is not None and (field is None) != (legend is None):
         ws = next(
             (w for w in root.findall(".//worksheet") if w.get("name") == sheet), None
         )
         if ws is None:
             raise ToolFailure(f"Worksheet '{sheet}' not found.")
-        param = _quick_filter_param(root, ws, field)
-        attrs = {"name": sheet, "type-v2": "filter", "param": param}
-        label = "filter"
+        if legend is not None:
+            attrs, label = _legend_attrs(ws, legend), f"{legend} legend"
+        else:
+            param = _quick_filter_param(root, ws, field or "")
+            attrs = {"name": sheet, "type-v2": "filter", "param": param}
+            label = "filter"
     else:
         raise ToolFailure(
-            "Give parameter_name alone, or worksheet_name with field_name."
+            "Give parameter_name alone, or worksheet_name with field_name"
+            " or with legend_type."
         )
     _check_zone(params.x, params.y, params.w, params.h)
 

@@ -119,6 +119,16 @@ REPLY_CASES_DASHBOARDS = [
         absent=("saved",),
     ),
     ReplyCase(
+        "add_dashboard_filter-legend_on_top",
+        dashboard_objects.tableau_add_dashboard_filter,
+        dashboard_objects.AddDashboardFilterInput,
+        {"dashboard_name": "Dash", "worksheet_name": "Sheet 1", "legend_type": "color"},
+        expect=(
+            "Added color legend zone 6 to 'Dash'. Zone 6 lies on top of the layout",
+        ),
+        absent=("saved",),
+    ),
+    ReplyCase(
         "add_dashboard_container-zone_id",
         dashboard_objects.tableau_add_dashboard_container,
         dashboard_objects.AddDashboardContainerInput,

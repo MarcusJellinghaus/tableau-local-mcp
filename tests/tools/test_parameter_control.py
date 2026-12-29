@@ -112,7 +112,10 @@ def test_one_form_only(
 
     with pytest.raises(
         ToolFailure,
-        match=r"^Give parameter_name alone, or worksheet_name with field_name\.$",
+        match=(
+            r"^Give parameter_name alone, or worksheet_name with field_name"
+            r" or with legend_type\.$"
+        ),
     ):
         _add(run_tool, path, "Dash", **fields)
     assert _cached(path) == before

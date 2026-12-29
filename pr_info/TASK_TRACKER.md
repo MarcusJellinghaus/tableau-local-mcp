@@ -25,9 +25,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 1: Shared legend code and placing a legend — [step_1.md](./steps/step_1.md)
 
-- [ ] Implementation (tests + production code): `legend_xml.py`, `legend_type` on `tableau_add_dashboard_filter`, legend node types in the layout tree, `tableau_set_legend` text, schema/reply cases and snapshots
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (tests + production code): `legend_xml.py`, `legend_type` on `tableau_add_dashboard_filter`, legend node types in the layout tree, `tableau_set_legend` text, schema/reply cases and snapshots
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 2: Legend clean-up when an encoding is removed or replaced — [step_2.md](./steps/step_2.md)
 

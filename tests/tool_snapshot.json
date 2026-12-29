@@ -400,6 +400,9 @@
               "default": 50000,
               "type": "integer"
             },
+            "legend_type": {
+              "type": "string"
+            },
             "parameter_name": {
               "type": "string"
             },

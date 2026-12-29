@@ -9,6 +9,7 @@ from tableau_local_mcp.dashboard_xml import _check_color
 from tableau_local_mcp.field_lookup import _add_dependencies, _field_info
 from tableau_local_mcp.field_refs import _resolve_sheet_field
 from tableau_local_mcp.formula_text import _short_ref
+from tableau_local_mcp.legend_xml import _legend_column, _legend_type
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.palette_xml import (
     _color_field,
@@ -430,56 +431,33 @@ class SetLegendInput(BaseModel):
     visible: bool = Field(default=True, description="True to show, False to hide")
 
 
-_LEGEND_TYPES = ("color", "size", "shape")
-
-
-def _encoding_column(ws: etree._Element, encoding: str) -> str | None:
-    """Return the field of the sheet's first ``<encodings>/<{encoding}>``, if any.
-
-    Returns:
-        The encoding's ``column`` reference, or None when no pane has that encoding.
-    """
-    for enc in ws.findall(f".//pane/encodings/{encoding}"):
-        column = enc.get("column")
-        if column:
-            return column
-    return None
-
-
 @mcp.tool(
     name="tableau_set_legend",
     description=(
-        "Show or hide the legend card of a worksheet's color, size or shape encoding."
+        "Show or hide the legend card of a worksheet's color, size or shape encoding,"
+        " on the sheet only; for a dashboard use tableau_add_dashboard_filter with"
+        " legend_type."
     ),
     annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
 async def tableau_set_legend(params: SetLegendInput) -> str:
     """Show or hide the legend card of an encoding in the worksheet's window.
 
+    An unknown legend type or worksheet, or a sheet without that encoding, fails
+    with the ``ToolFailure`` of ``_legend_type``, ``_find_worksheet`` or
+    ``_legend_column``; the message says why.
+
     Returns:
         One line naming the worksheet, or a "No change" line when the legend already is
         as asked.
-
-    Raises:
-        ToolFailure: If the legend type or worksheet is not valid, or the sheet has
-            no such encoding; the message says why.
     """
-    legend_type = params.legend_type.lower()
-    if legend_type not in _LEGEND_TYPES:
-        raise ToolFailure(
-            f"Invalid legend type '{params.legend_type}'. "
-            f"Use: {', '.join(_LEGEND_TYPES)}"
-        )
+    legend_type = _legend_type(params.legend_type)
 
     tree = _parse_workbook_for_edit(params.filepath)
     root = tree.getroot()
     ws = _find_worksheet(root, params.worksheet_name)
 
-    column = _encoding_column(ws, legend_type)
-    if column is None:
-        raise ToolFailure(
-            f"Worksheet '{params.worksheet_name}' has no {legend_type} encoding."
-        )
+    column = _legend_column(ws, legend_type)
 
     win = _worksheet_window(root, params.worksheet_name)
     cards = win.find("cards")
