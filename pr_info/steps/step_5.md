@@ -13,6 +13,7 @@ implementation, checks passing.
 - `src/tableau_local_mcp/checks/report.py` — `HINTS["tooltip-dimension"]`
 - `docs/architecture/architecture.md` — the `checks/` bullet names the new finding
 - Tests: `tests/checks/test_tooltip_check.py` (new), `tests/checks/test_check_hints.py`
+- `tests/LLM_TEST_PLAN.md` — section "LOOK: encodings, axes, lines, notes, tooltips, themes"
 
 ## WHAT
 
@@ -51,6 +52,20 @@ Not reported: measures (also with `aggregation="none"`), groups (they get `group
 
 `list[Finding]`.
 
+## LLM test plan case
+
+One new row in `tests/LLM_TEST_PLAN.md`, after the last `LOOK-` row, numbered next
+(`LOOK-NN`), in the table's format (`| id | prompt | expected | mode | |`):
+
+- Prompt: a sheet with one text field on Rows; "When I hover over a mark, it should also
+  show <another text field>." Save.
+- Expected: the other field on Tooltip as `ATTR(<field>)` (`attr:<field>:nk`), not
+  `none:`; with a custom tooltip text, its placeholder is the same `attr:` reference;
+  `tableau_check_workbook` reports no problem.
+
+Add the new id to the "Notes, titles, tooltips" coverage row if `tableau_add_encoding`
+belongs there, else to the row that lists `tableau_add_encoding`.
+
 ## TESTS
 
 - `tests/checks/test_tooltip_check.py` (`check_root` on small trees from `BASE_TWB` or the
@@ -63,5 +78,6 @@ Not reported: measures (also with `aggregation="none"`), groups (they get `group
   `none:Product:nk` instance exists already); `_repaired(..., tableau_add_encoding,
   AddEncodingInput, encoding_type="tooltip", field_name="Product", **SHEET)`.
 - The schema cases already prove that the tools' own output adds no such finding.
+- `tests/LLM_TEST_PLAN.md`: documentation only, no automated test.
 
 Slow / integration tests: none.

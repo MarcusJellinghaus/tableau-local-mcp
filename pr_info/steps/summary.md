@@ -69,6 +69,7 @@ One trigger, one helper module, no change to the shared prefix table.
 Created:
 - `src/tableau_local_mcp/tooltip_refs.py`
 - `tests/tools/test_tooltip_dimensions.py`
+- `tests/tools/test_tooltip_placeholders.py`
 - `tests/checks/test_tooltip_check.py`
 
 Modified:
@@ -92,5 +93,5 @@ Modified:
 2. `tableau_add_encoding` writes a dimension on Tooltip as `ATTR` / `usr` / `min` / `max`.
 3. `tableau_add_encoding` replaces the field's `none:` on Tooltip and in the custom text.
 4. `tableau_set_tooltip` uses the field's aggregated reference on Tooltip.
-5. `tableau_check_workbook` reports a dimension on Tooltip without aggregation.
-6. LLM test plan case.
+5. `tableau_check_workbook` reports a dimension on Tooltip without aggregation; LLM test
+   plan case.
