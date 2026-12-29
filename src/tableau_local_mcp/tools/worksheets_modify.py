@@ -280,7 +280,7 @@ class ModifyWorksheetInput(BaseModel):
     )
     add_rows: list[str] | None = Field(
         default=None,
-        description="Field names to ADD to Rows shelf. Continuous ones after a continuous last field get one axis each (+), others nest (/)",
+        description="Field names to ADD to Rows shelf. Neighbouring continuous fields, including the shelf's last one, get one axis each (+); others nest (/)",
     )
     add_cols: list[str] | None = Field(
         default=None, description="Field names to ADD to Columns shelf, as add_rows"

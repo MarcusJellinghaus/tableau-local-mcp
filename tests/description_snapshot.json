@@ -514,7 +514,7 @@
       "description": "Modify an existing worksheet: change mark type, update title, add fields to Rows/Columns shelves, clear shelves, change the measures of a table, or show or hide it.",
       "parameters": {
         "ModifyWorksheetInput.add_cols": "Field names to ADD to Columns shelf, as add_rows",
-        "ModifyWorksheetInput.add_rows": "Field names to ADD to Rows shelf. Continuous ones after a continuous last field get one axis each (+), others nest (/)",
+        "ModifyWorksheetInput.add_rows": "Field names to ADD to Rows shelf. Neighbouring continuous fields, including the shelf's last one, get one axis each (+); others nest (/)",
         "ModifyWorksheetInput.clear_cols": "Clear all fields from Columns shelf before adding new ones",
         "ModifyWorksheetInput.clear_rows": "Clear all fields from Rows shelf before adding new ones",
         "ModifyWorksheetInput.datasource_name": "Datasource name (auto if only one)",

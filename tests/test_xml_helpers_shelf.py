@@ -118,6 +118,10 @@ def test_build_shelf_on_current(
     assert _build_shelf(fields, current, table) == expected
 
 
+def test_build_shelf_on_current_without_table_reads_the_qk_suffix() -> None:
+    assert _build_shelf([(_C, True)], f"({_D} / {_A})") == f"({_D} / ({_A} + {_C}))"
+
+
 def test_build_shelf_reads_the_type_from_the_dependencies() -> None:
     table = etree.fromstring(
         "<table><view><datasource-dependencies datasource='ds'>"

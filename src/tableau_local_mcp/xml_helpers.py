@@ -413,9 +413,10 @@ def _build_shelf(
     written as it is: a, (a + b), (d / (a + b)).
 
     With ``current`` (the stored shelf text) only its end changes: leading fields with an
-    axis join its last field when that has one (``_is_continuous`` on ``table``, or one
-    of ``_AXIS_NAMES``); the rest is nested after the shelf. The shelf text is never
-    split on " / " or " + ", so field names holding them are safe.
+    axis join its last field when that has one (``_is_continuous`` on ``table``, without
+    one on the ``qk`` suffix alone, or one of ``_AXIS_NAMES``); the rest is nested after
+    the shelf. The shelf text is never split on " / " or " + ", so field names holding
+    them are safe.
 
     Returns:
         The shelf text; "" for no fields, so callers can clear the shelf with ``or None``.
@@ -428,7 +429,10 @@ def _build_shelf(
             and last is not None
             and (
                 last[0].endswith(_AXIS_NAMES)
-                or (table is not None and _is_continuous(table, last[0]))
+                # Without a table the "qk" suffix of the stored field still decides
+                or _is_continuous(
+                    etree.Element("table") if table is None else table, last[0]
+                )
             )
         ):
             joined = last[0] + " + " + " + ".join(ref for ref, _ in fields[:n])
