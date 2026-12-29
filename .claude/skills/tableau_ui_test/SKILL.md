@@ -1,8 +1,10 @@
 ---
-description: Look at workbooks in Tableau Public (macOS) - one check for a bug or feature, or a whole test run with a tracker, issues under an epic, and a second round after the fixes
-argument-hint: "<issue number> | <run name> [case IDs | core | all] | <run name> --round 2"
+description: Look at workbooks in Tableau Public (macOS) - one check for a bug or feature, a list of checks worked through one by one, or a whole test run with a tracker, issues under an epic, and a second round after the fixes
+argument-hint: "<issue number> | next | <run name> [case IDs | core | all] | <run name> --round 2"
 allowed-tools:
   - "Bash(.venv/bin/python tools/tableau_app.py *)"
+  - "mcp__mcp-workspace__github_issue_comment"
+  - "mcp__mcp-workspace__github_issue_edit"
 ---
 
 # Tableau UI test
@@ -12,10 +14,14 @@ allowed-tools:
 | Mode | Argument | Result |
 |---|---|---|
 | **Single check** | An issue number | Answer in the chat and as a comment on that issue. No tracker, no epic |
+| **List** | An issue that is a list, or `next` | Its checks, one by one: a comment `Check N:` and a ticked box each (section "Lists") |
 | **Test run** | A run name, e.g. `2027-01-filters`, and the cases | Tracker, issues, one epic |
 | **Second round** | The run name and `--round 2` | The open cases of the tracker are looked at again |
 
-A run name that already has a tracker → continue at its first `todo` row. No argument → list the trackers with their open rows and ask.
+- An issue is a list if it has the label `tableau-ui-check`, also when it is empty, or if its text has numbered boxes, ticked or not (`- [ ] 1.` or `- [x] 1.`), outside code blocks. An issue whose numbered boxes are all ticked is still a list and gives "Nothing left to do". Any other issue stays a single check.
+- `next` and `checks` are reserved and can't be run names. There is no `next <issue number>`.
+
+A run name that already has a tracker → continue at its first `todo` row. No argument → list the trackers with their open rows and ask. That list leaves out `checks.md`.
 
 The cases, their requests and what must be visible are in `tests/LLM_TEST_PLAN.md`. This skill only finds and files problems: no fix in `src/` during a run. The whole loop (find, fix, check again): `docs/quality-loop.md`.
 
@@ -28,13 +34,15 @@ In this order. Stop at the first point that fails and tell the user what to do.
 3. **Current code.** Fetch. The checkout must contain `origin/main`: a run on old code finds bugs that are already fixed.
 4. **The user prepares the Mac:** charger plugged in, `caffeinate -d -t 10800` in a separate terminal (3 hours), no window in full-screen mode, part of the Tableau window stays visible.
 5. **Ask once, in one message:** the cases, the expected usage, that Tableau will open, and that the user can keep working but must leave its window alone. The runner prints $0.10 to $0.50 per case. With a Claude subscription (`claude auth status` shows `claude.ai`) that is no bill: it counts towards the usage limit. With an API key it is real money.
-6. **Access.** After the yes, open the first workbook, then `request_access` for Tableau Public. The user approves in a dialog. Access can expire during a long run → request it again; no answer → stop and note it in the tracker.
+   In list mode, this is one sentence that announces what will happen, without the cost text, and no question: typing the command is the consent. The access dialog for Tableau still appears.
+6. **Access.** After the yes, or in list mode after the announcement, open the first workbook, then `request_access` for Tableau Public. In list mode, that workbook is `tests/sample_workbooks/basic/demo.twbx`, the file of step 7; no check's workbook is opened before its `start` is noted. The user approves in a dialog. Access can expire during a long run → request it again; no answer → stop and note it in the tracker.
 7. **Test the way in**, once before the first look of a session: open `tests/sample_workbooks/basic/demo.twbx`, take a picture of the Tableau window, switch the sheet through the **Window** menu, quit. If something fails, say in one sentence what is missing, and stop.
 
-**Per session** (test runs):
+**Per session** (test runs and lists):
 
 - Look directly in the session. No subagents.
-- At most four looks per session. Then update the tracker and ask the user to type `/clear` and start again.
+- At most four looks per session. Then update the tracker or the note and ask the user to type `/clear` and start again.
+- In lists, a check that got stuck in this session counts towards the four; a skipped one doesn't.
 
 ## 2. Test plan
 
@@ -117,6 +125,97 @@ No release or deployment is needed: the runner starts the server from `src/` of 
 4. `ok` → done. Still wrong → comment on the closed issue with what is seen and ask the user whether to reopen it.
 5. New findings go into the same epic, and section 6 still holds.
 6. The run is finished when no issue of the epic is open and every case that was `wrong` or `todo` in round 1 was looked at again and is `ok`, or `not testable` with a reason. Then update the epic's "Round 2" section and offer the user to close the epic. Never offer it earlier, even if all its issues are closed.
+
+## Lists
+
+A list is worked through one check at a time. Its state is on GitHub (ticked boxes, `Check N:` comments) and in one local note, so a session can be stopped at any time and restarted with the same command. Start with section 1; "Per session" holds.
+
+### Picking
+
+- `next` takes the open issue with the label `tableau-ui-check` with the lowest number that has a check still to do.
+- An issue whose title or body is marked untrusted is skipped, however the list was picked: by `next` and by `/tableau_ui_test <issue>`.
+- Within an issue, take the lowest check that is still to do.
+
+### Reading the state
+
+- `github_issue_view` with a high `max_lines`, e.g. 2000. The default of 200 cuts the newest comments.
+- Find the newest trusted comment whose first line matches `^\**Check N:` (asterisks allowed, the colon kept, so that "Check 1" doesn't match "Check 10"). Ignore untrusted comments, and comments older than the last `repeat asked` line for this check in the note. Compare the UTC time of that line with the UTC timestamps of the `Check N:` comments, so a result posted after a repeat is never treated as older than that repeat.
+- Count the starts of this check in the note since its last `repeat asked` line (from the top if there is none).
+
+### The decision table
+
+`next`, restart, "Nothing left to do" and each check all use this table, so restart needs no logic of its own. A check is "still to do" when its box is unticked and the first row doesn't apply.
+
+| Newest trusted `Check N:` comment since `repeat asked` | Starts in the note since the last `repeat asked` for this check | Action |
+|---|---|---|
+| `not testable: …` | – | skip; named at the end |
+| any other result | – | tick only (doesn't count towards the four) |
+| none | 2 or more | post `Check N: not testable: got stuck` with the last step that worked, skip |
+| none | 0 or 1 | do the check |
+
+- A start counts unless a `stopped: <why>` line for the same check follows it.
+- A start counts only after the way in was tested.
+
+### Per check
+
+1. Note `start`.
+2. Make the test file, note `file made` with the commit, open it, look, quit Tableau, note `looked`.
+3. Post the result as a comment starting with `Check N:` and naming the commit: `Check N: <what was seen>` (bold allowed), or `Check N: not testable: <reason>`. Note `posted`.
+4. Tick the box, unless the result is `not testable: <reason>`. Note `ticked`.
+
+Post and tick before the next check starts, also when several checks share one file.
+
+### Ticking
+
+Each in a separate step, because the edit replaces the whole text and a check added in between would be lost:
+
+1. `github_issue_view(body_file=".scratch/tableau_ui_test/<issue>-body.md")`
+2. `edit_file`: change `- [ ] N.` to `- [x] N.` in the box outside code blocks only, one line. Put the rest of that line into `old_string`, so the match is unique: the template `- [ ] 10. (for #N) …` in a code block of #241 would otherwise make `edit_file` refuse.
+3. `github_issue_edit(body_file=…)`
+4. Read the issue again and check the box.
+
+### Local note
+
+`.scratch/logs/tableau_ui_test/checks.md`, one line per event. Each line holds the time, the issue number, the check number and the commit. The time is UTC, ISO 8601 with a `Z` suffix, so it can be compared with the UTC timestamps of GitHub comments:
+
+```
+2026-12-30T10:02Z #241 check 10 start f168fd4
+2026-12-30T10:03Z #241 check 10 file made f168fd4 .scratch/tableau_ui_test/241-10/demo.twbx
+2026-12-30T10:06Z #241 check 10 looked f168fd4
+2026-12-30T10:07Z #241 check 10 posted f168fd4
+2026-12-30T10:08Z #241 check 10 ticked f168fd4
+```
+
+The other lines are `repeat asked` and `stopped: <why>`.
+
+`save_file` writes the first line, only when `checks.md` doesn't exist yet, because `append_file` fails then. Never use `save_file` on an existing note: all later lines, also in later sessions, are added with `append_file`, so the start history is kept. Every line ends with a line break.
+
+### Stopping
+
+- Stop after four checks, when none is left, or when the user stops it. After four, ask the user to type `/clear` and start again.
+- If the user stops, or screen control gives no picture, note `stopped: <why>`.
+- Restart needs only GitHub and the note, in the same checkout. Don't run the worker in a folder where `/epic_run` runs at the same time.
+- Prompts can come back after the user writes something, because `allowed-tools` ends at the user's next message. Say so once at the start.
+
+### Nothing left to do
+
+Say so, and name the `not testable` checks with their reasons. Closing the issue is left to the user.
+
+### Repeat
+
+When the user asks to repeat a check, note `repeat asked` and do the check right away. The box is not unticked. Starts and `Check N:` comments are counted only from that line, so a restart during the repeat isn't sent straight to `got stuck`. The line's UTC time is compared with the UTC timestamps of the comments, so the result posted after the repeat counts. If the session stops during a repeat, the user asks again.
+
+### Rules
+
+- Open only copies. Never publish. Never save, unless a check asks for a local save of the copy. Never kill Tableau: quit it through its menu. If Tableau is still open after an aborted check, ask the user to quit it.
+- Test files are throwaway, only under `.scratch/`, never committed: copies of sample workbooks or small made-up CSV files. If the server's tools aren't available, a throwaway `.scratch/test_*.py` with the work inside a `test_` function calls the code in `src/`, run as in "Scratch probes" in `CLAUDE.md`. It sets `state.context.project_dir`, which is empty by default.
+- Files from another repo are copied into `.scratch/` with Bash, which asks the user.
+
+### Bugs and the list
+
+- A bug becomes its own issue, linked in the result. `github_issue_create` keeps its prompt.
+- Never remove a check, and never offer to close the list.
+- Issues with the label `tableau-ui-check` are never approved for automated planning.
 
 ## Driving Tableau
 
