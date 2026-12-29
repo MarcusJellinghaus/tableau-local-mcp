@@ -1,0 +1,34 @@
+# review-implementation review log 1
+
+## Round 1 — 2026-12-29
+
+**Findings**:
+
+`.claude/skills/tableau_ui_test/SKILL.md:142` — low — The note's times stop at the minute (`10:02Z`, lines 182-186), but they are compared with GitHub comment times, which have seconds. Suppose a result is posted and a repeat is asked within the same minute. The old result then counts as newer than the `repeat asked` line, and the repeat gets only a tick. Fix: write seconds in note lines (`10:02:41Z`).
+
+`.claude/skills/tableau_ui_test/SKILL.md:131` — low — "Start with section 1" makes the worker run the whole preparation before it picks a list. That includes opening and quitting `demo.twbx`. So `next` with nothing open, or a check that only needs a tick, still needs the Mac, screen control and Tableau. The issue says to test the way in only "before the first check of a session", and the step 2 algorithm picks first.
+
+`.claude/skills/tableau_ui_test/SKILL.md:162` — low — Per check step 2 says only "open it, look, quit Tableau" and doesn't point to section 4 step 2. That step holds the load wait of 20-25 s, choosing "Don't Save" in the quit dialog, and the 7 s wait before the next file. Fix: add a pointer to it, so list mode drives Tableau the same way as test runs.
+
+`.claude/skills/tableau_ui_test/SKILL.md:38` — low — In list mode, step 6 opens `demo.twbx` to request access, and step 7 then opens `demo.twbx` again. Tableau starts a new copy per file and screen control reaches only the first, so the text should say the file is opened once for both steps. Separately, "no answer → stop and note it in the tracker" has no target in list mode: lists have no tracker. It should say the local note.
+
+`.claude/skills/tableau_ui_test/SKILL.md:59` — low — The tracker header gets the counter `Cases since the last stock-taking: 7 of 20`, but nothing says when it goes up or back to zero. Section 4 step 2.4 and section 6 don't mention it. Counting "across sessions with the tracker header" (line 95) only works if the counter is kept up to date.
+
+**Decisions**:
+
+tasks
+
+- In .claude/skills/tableau_ui_test/SKILL.md (around line 142 and the note examples at lines 182-186), write note-line times with seconds (e.g. `10:02:41Z`) and say they must carry seconds, so a result and a `repeat asked` line in the same minute compare correctly with GitHub comment times.
+- In .claude/skills/tableau_ui_test/SKILL.md around line 131, stop list mode from running all of section 1 before it picks a list. Pick the list and check first, as the step 2 algorithm does. Run the preparation, including testing the way in with `demo.twbx`, only before the first check of a session that actually needs Tableau. `next` with nothing open, and a check that only needs a tick, must not need the Mac, screen control or Tableau.
+- In .claude/skills/tableau_ui_test/SKILL.md around line 162 (per-check step 2, 'open it, look, quit Tableau'), add a pointer to section 4 step 2. That step holds the 20-25 s load wait, choosing 'Don't Save' when quitting and the 7 s wait before the next file, so list mode drives Tableau the same way as test runs.
+- In .claude/skills/tableau_ui_test/SKILL.md around line 38 (steps 6-7), say that in list mode `demo.twbx` is opened once for both the access request and the way-in test, because Tableau starts a new copy per file and screen control reaches only the first. Also change 'no answer → stop and note it in the tracker' so that in list mode it points to the local note, since lists have no tracker.
+- In .claude/skills/tableau_ui_test/SKILL.md, define when the tracker-header counter `Cases since the last stock-taking: N of 20` goes up (after each case, in section 4 step 2.4) and when it goes back to zero (at stock-taking, in section 6). Then the cross-session counting described at line 95 works.
+
+**Changes**:
+
+applied
+applied
+applied
+applied
+applied
+applied
