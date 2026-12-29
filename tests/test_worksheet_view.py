@@ -201,6 +201,16 @@ def test_readable_ref() -> None:
     )
 
 
+def test_readable_ref_attribute_shows_attr() -> None:
+    attr = (
+        "<column-instance column='[Region]' derivation='Attribute' "
+        "name='[attr:Region:nk]' pivot='key' type='nominal' />"
+    )
+    root = _parse(_TWB.replace(_INSTANCES, _INSTANCES + attr, 1))
+    ref = f"[{_A}].[attr:Region:nk]"
+    assert _readable_ref(root, ref, _instance_columns(root), []) == "ATTR(Region)"
+
+
 def test_overview_line_bar_sheet() -> None:
     assert _overview("Sales by Region") == (
         "Sales by Region: Region × SUM(Amount); Bar; color Profit Ratio;"
