@@ -82,7 +82,7 @@ This MCP Server provides an extensive set of 76 tools, plus `tableau_query_hyper
 - `tableau_add_worksheet_filter`: Add a categorical or quantitative filter to a worksheet; a range on a measure filters the total per mark or single rows (`apply_to`).
 - `tableau_add_relative_date_filter`: Add a relative date filter to a worksheet.
 - `tableau_remove_worksheet_filter`: Remove a filter from a worksheet.
-- `tableau_add_dashboard_filter`: Add a quick filter card, or with `parameter_name` a parameter control, to a dashboard. `parent_zone_id` puts it at the end of a `horz`/`vert` container; without it, it lies on top of the layout.
+- `tableau_add_dashboard_filter`: Add a quick filter card, with `parameter_name` a parameter control, or with `worksheet_name` and `legend_type` (`color`, `size`, `shape`) a sheet's legend, to a dashboard. `parent_zone_id` puts it at the end of a `horz`/`vert` container; without it, it lies on top of the layout. In a row, give a legend a width `w`.
 - `tableau_list_actions`: One line per action: type, activation, source and target sheets, what it sets, field mappings or a highlight's fields, URL and clearing.
 - `tableau_add_action`: Add a filter, highlight, or URL action to a dashboard; a highlight can light up only chosen fields.
 - `tableau_remove_action`: Remove an action from the workbook by name.
@@ -93,8 +93,8 @@ This MCP Server provides an extensive set of 76 tools, plus `tableau_query_hyper
 - `tableau_rename_worksheet`: Rename a worksheet and update its window, preview image, dashboard zones and actions.
 - `tableau_remove_worksheet`: Remove a worksheet with its window, dashboard zones and preview image, the previews of the dashboards that showed it, and the actions left without sheets. The workbook's only worksheet can't be removed.
 - `tableau_modify_worksheet`: Edit worksheet marks and visual configurations; `measure_filter` replaces the measures of such a table and their order, and the reply names what was added and removed.
-- `tableau_add_encoding`: Assign fields to visual shelves (Color, Size, Angle of a pie's slices, Label, Detail, Tooltip, Shape).
-- `tableau_remove_encoding`: Remove a field from a worksheet encoding shelf.
+- `tableau_add_encoding`: Assign fields to visual shelves (Color, Size, Angle of a pie's slices, Label, Detail, Tooltip, Shape). A field it replaces on Color, Size or Shape loses its legends, on dashboards and on the sheet.
+- `tableau_remove_encoding`: Remove a field from a worksheet encoding shelf, with its legends on dashboards and on the sheet.
 - `tableau_set_mark_type`: Change the mark type of a worksheet (Bar, Line, Area, etc).
 - `tableau_swap_rows_cols`: Swap the Rows and Columns shelves on a worksheet.
 - `tableau_reorder_shelves`: Reorder fields on specific shelves.
@@ -115,7 +115,7 @@ This MCP Server provides an extensive set of 76 tools, plus `tableau_query_hyper
 - `tableau_set_worksheet_format`: Format worksheet fonts, shading, lines.
 - `tableau_apply_theme`: Apply a visual theme across worksheets and a dashboard.
 - `tableau_set_worksheet_size`: Set the worksheet size/fit mode.
-- `tableau_set_legend`: Show or hide a legend.
+- `tableau_set_legend`: Show or hide a legend on the sheet. A legend on a dashboard comes from `tableau_add_dashboard_filter`.
 
 ### Dashboards & Layouts
 - `tableau_create_dashboard`: Create a new dashboard.
@@ -124,7 +124,7 @@ This MCP Server provides an extensive set of 76 tools, plus `tableau_query_hyper
 - `tableau_modify_dashboard`: Edit dashboard layout configuration.
 - `tableau_add_dashboard_object`: Add objects (text, title, blank, image, web page) to a dashboard. `parent_zone_id` puts it at the end of a `horz`/`vert` container; without it, it lies on top of the layout.
 - `tableau_add_dashboard_container`: Add horizontal/vertical layout containers; `parent_zone_id` as above.
-- `tableau_build_layout_tree`: Rebuild a dashboard's layout using a hierarchical tree. Children of a container share it evenly; a child's `size` changes that: `'200px'` stays fixed, `'20%'` is converted to pixels, children without a size take the rest. Only the root takes `x`/`y`/`w`/`h`. In a column, a text, title, filter, parameter control or legend without a size keeps its own height. A `title` node (at most one) shows the stored title, else the dashboard's name; a `parameter` node (`name`) shows a parameter control. Example, a 200 px filter column beside two charts of equal width: `{'type': 'horz', 'children': [{'type': 'filter', 'worksheet': 'Sales', 'field': 'Region', 'size': '200px'}, {'type': 'worksheet', 'name': 'Sales'}, {'type': 'worksheet', 'name': 'Profit'}]}`
+- `tableau_build_layout_tree`: Rebuild a dashboard's layout using a hierarchical tree. Children of a container share it evenly; a child's `size` changes that: `'200px'` stays fixed, `'20%'` is converted to pixels, children without a size take the rest. Only the root takes `x`/`y`/`w`/`h`. In a column, a text, title, filter, parameter control or legend without a size keeps its own height. A `title` node (at most one) shows the stored title, else the dashboard's name; a `parameter` node (`name`) shows a parameter control; a `color-legend`, `size-legend` or `shape-legend` node (`worksheet`) shows that sheet's legend, and in a row takes a pixel size such as `'160px'`. Example, a 200 px filter column beside two charts of equal width: `{'type': 'horz', 'children': [{'type': 'filter', 'worksheet': 'Sales', 'field': 'Region', 'size': '200px'}, {'type': 'worksheet', 'name': 'Sales'}, {'type': 'worksheet', 'name': 'Profit'}]}`
 - `tableau_set_dashboard_layout`: Reposition or resize a zone in a dashboard.
 - `tableau_set_dashboard_size`: Set the dashboard size constraints.
 

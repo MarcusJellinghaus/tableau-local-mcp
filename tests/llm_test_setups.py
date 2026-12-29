@@ -20,6 +20,7 @@ from check_samples import fingerprint
 from llm_test_sheets import (
     AVERAGE_LINE,
     PRODUCT_GROUP,
+    REGION,
     TARGET_LINE,
     THRESHOLD,
     TOP_PRODUCTS,
@@ -411,6 +412,16 @@ _overview = _with(*_dashboards("Overview"))
 _overview_with_filter = _with(
     filters_on_sheet(Region=["West", "North"]), *_dashboards("Overview")
 )
+# Sheet 1 coloured by Region: the colour in the pane, Region in the sheet's dependencies.
+_REGION_ON_COLOR = [
+    (
+        "</datasource-dependencies>",
+        "<column datatype='string' name='[Region]' role='dimension' type='nominal' />"
+        "<column-instance column='[Region]' derivation='None' name='[none:Region:nk]' "
+        "pivot='key' type='nominal' /></datasource-dependencies>",
+    ),
+    ("<encodings>", f"<encodings><color column='{REGION}' />"),
+]
 
 BEFORE: dict[str, Callable[[Path], None]] = {
     "READ-08": _net_total_on_new_sheet,
@@ -471,6 +482,7 @@ BEFORE: dict[str, Callable[[Path], None]] = {
     ),
     "DASH-10": _overview,
     "DASH-11": _with(*_dashboards("Overview", actions=_SEARCH_ACTION)),
+    "DASH-13": _with(*_REGION_ON_COLOR, *_dashboards("Overview")),
     "SAVE-04": _plain_twb,
     "SAVE-05": _make_read_only,
     "SAVE-06": _with_fields(_TAX),

@@ -43,9 +43,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 4: Docs — [step_4.md](./steps/step_4.md)
 
-- [ ] Implementation: README, architecture, `LLM_TEST_PLAN.md` row DASH-13, `DASH-13` setup in `tests/llm_test_setups.py`
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation: README, architecture, `LLM_TEST_PLAN.md` row DASH-13, `DASH-13` setup in `tests/llm_test_setups.py`
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ## Pull Request
 
