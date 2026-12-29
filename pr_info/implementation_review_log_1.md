@@ -53,3 +53,21 @@ tasks
 applied
 applied
 applied
+
+## Round 3 — 2026-12-29
+
+**Findings**:
+
+`.claude/skills/tableau_ui_test/SKILL.md:124` — high — A second round now needs a new session every four looks, and nothing tells a restarted session where to pick up. `/tableau_ui_test <run name> --round 2` goes back to section 7. Step 3 there says "Create the workbooks **again**", so every restart rebuilds and pays for all round-2 cases. Step 2 (lines 119-121) picks cases by the Round 1 column and the issue's state, not by whether Round 2 is already filled, so the same first cases are looked at again after every `/clear`. Line 24 promises "A session restarted after `/clear` never pays for a case again", but its restart rule covers only the plain run name. Fix: when continuing round 2, skip rows whose Round 2 column is filled. Rebuild workbooks only once per round, for example by marking in the tracker that they were rebuilt.
+`.claude/skills/tableau_ui_test/SKILL.md:181` — medium — Note lines need the UTC time to the second, but the skill names no way to get it. The session has no clock, and `date -u` through Bash isn't in `allowed-tools`. So each of the about five note lines per check either prompts or carries a guessed time. A guessed time breaks the comparison with GitHub comment times when a check is repeated (line 208).
+
+**Decisions**:
+
+tasks
+
+- In .claude/skills/tableau_ui_test/SKILL.md section 7 (lines 119-124), make `/tableau_ui_test <run name> --round 2` safe to restart after `/clear`. Step 2 must skip rows whose Round 2 column is already filled, so a restarted session goes on at the first unlooked round-2 case. Step 3 must rebuild the workbooks only once per round: record in the tracker that the round-2 workbooks were rebuilt, and skip the rebuild when that mark is there. Extend the restart rule near line 24 to cover `--round 2`, so its promise that a restarted session 'never pays for a case again' holds for second rounds too.
+
+**Changes**:
+
+applied
+applied
