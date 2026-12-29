@@ -22,14 +22,14 @@ One Claude session works through a list of checks on GitHub. It can be stopped a
 
 `next`, restart, "Nothing left to do" and each check all use the same table, so restart needs no logic of its own. A check is "still to do" when its box is unticked and the first row doesn't apply.
 
-| Newest trusted `Check N:` comment since `repeat asked` | Starts in the note | Action |
+| Newest trusted `Check N:` comment since `repeat asked` | Starts in the note since the last `repeat asked` for this check | Action |
 |---|---|---|
 | `not testable: …` | – | skip; named at the end |
 | any other result | – | tick only (doesn't count towards the four) |
 | none | 2 or more | post `Check N: not testable: got stuck` with the last step that worked, skip |
 | none | 0 or 1 | do the check |
 
-- A start counts unless a `stopped: <why>` line for the same check follows it.
+- Starts are counted since the last `repeat asked` line for this check (from the top of the note if there is none). A start counts unless a `stopped: <why>` line for the same check follows it.
 - A start counts only after the way in was tested.
 
 ### The local note
@@ -44,7 +44,7 @@ One file, `.scratch/logs/tableau_ui_test/checks.md`. One appended line per event
 2026-12-30 10:08 #241 check 10 ticked f168fd4
 ```
 
-The other lines are `repeat asked` and `stopped: <why>`. `save_file` writes the first line; after that, `append_file` adds the lines. Every line ends with a line break.
+The other lines are `repeat asked` and `stopped: <why>`. `save_file` writes the first line, only when `checks.md` doesn't exist yet; it is never used on an existing note. All later lines, also in later sessions, are added with `append_file`, so the start history is kept. Every line ends with a line break.
 
 ### Decisions taken in the discussion
 

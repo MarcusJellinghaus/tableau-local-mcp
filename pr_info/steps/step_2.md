@@ -20,10 +20,11 @@
    - Result: its checks, one by one: a comment `Check N:` and a ticked box each.
 
    Below the table:
-   - An issue is a list if it has the label `tableau-ui-check`, also when it is empty, or if its text has numbered boxes (`- [ ] 1.`) outside code blocks. Any other issue stays a single check.
+   - An issue is a list if it has the label `tableau-ui-check`, also when it is empty, or if its text has numbered boxes, ticked or not (`- [ ] 1.` or `- [x] 1.`), outside code blocks. An issue whose numbered boxes are all ticked is still a list and gives "Nothing left to do". Any other issue stays a single check.
    - `next` and `checks` are reserved and can't be run names. There is no `next <issue number>`.
    - No argument → the tracker list leaves out `checks.md`.
 3. **Section 1, step 5:** in list mode, "ask once" is one sentence that announces what will happen, without the cost text. Typing the command is the consent. The access dialog for Tableau still appears.
+   **Section 1, step 6 (Access):** "After the yes" becomes "After the yes, or in list mode after the announcement": list mode asks no question.
 4. **"Per session":** extend it to lists. A check stuck in this session counts towards the four; a skipped one doesn't.
 5. **New section "Lists"**, with these parts:
    - **Picking:**
@@ -32,6 +33,7 @@
    - **Reading the state:**
      - `github_issue_view` with a high `max_lines` (e.g. 2000). The default of 200 cuts the newest comments.
      - Find the newest trusted comment whose first line matches `^\**Check N:` (asterisks allowed, the colon kept, so that "Check 1" doesn't match "Check 10"). Ignore untrusted comments, and comments older than the last `repeat asked` line for this check in the note.
+     - Count the starts of this check in the note since its last `repeat asked` line (from the top if there is none).
    - **The decision table** from the summary, as written there.
    - **Per check:**
      1. Note `start`.
@@ -45,14 +47,14 @@
      2. `edit_file`: change `- [ ] N.` to `- [x] N.`, one line.
      3. `github_issue_edit(body_file=…)`
      4. Read the issue again and check the box.
-   - **Local note:** the path, the line format and the line kinds from the summary. `save_file` writes the first line, because `append_file` fails if the file doesn't exist. Every line ends with a line break.
+   - **Local note:** the path, the line format and the line kinds from the summary. `save_file` writes the first line, only when `checks.md` doesn't exist yet, because `append_file` fails then. Never use `save_file` on an existing note: all later lines, also in later sessions, are appended, so the start history is kept. Every line ends with a line break.
    - **Stopping:**
      - Stop after four checks, when none is left, or when the user stops it. After four, ask the user to type `/clear` and start again.
      - If the user stops, or screen control gives no picture, note `stopped: <why>`.
      - Restart needs only GitHub and the note, in the same checkout. Don't run the worker in a folder where `/epic_run` runs at the same time.
      - Prompts can come back after the user writes something, because `allowed-tools` ends at the user's next message. Say so once at the start.
    - **Nothing left to do:** say so, and name the `not testable` checks with their reasons. Closing the issue is left to the user.
-   - **Repeat:** when the user asks to repeat a check, note `repeat asked` and do the check right away.
+   - **Repeat:** when the user asks to repeat a check, note `repeat asked` and do the check right away. Starts and `Check N:` comments are counted only from that line, so a restart during the repeat isn't sent straight to `got stuck`.
    - **Rules:**
      - Open only copies. Never publish. Never save, unless a check asks for a local save of the copy. Never kill Tableau: quit it through its menu. If Tableau is still open after an aborted check, ask the user to quit it.
      - Test files are throwaway, only under `.scratch/`, never committed: copies of sample workbooks or small made-up CSV files. If the server's tools aren't available, a throwaway `.scratch/test_*.py` with the work inside a `test_` function calls the code in `src/`, run as in "Scratch probes" in `CLAUDE.md`. It sets `state.context.project_dir`, which is empty by default.
@@ -72,7 +74,8 @@ Markdown edits only. The new section points to section 1 ("Test the way in") and
 issue = argument, or for next: lowest open trusted issue with label and a check still to do
 test the way in (section 1); missing → one sentence, stop
 while looks < 4:
-    n = lowest unticked box outside code blocks, where the table says "do" or "tick only"
+    n = lowest unticked box outside code blocks, where the table says "do", "tick only" or "post got stuck"
+        (starts counted since the last repeat asked for n)
     none → "Nothing left to do" + not testable checks; stop
     apply the table: tick only | post got stuck | start, file, look, post, tick
 ask for /clear
