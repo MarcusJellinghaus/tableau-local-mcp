@@ -103,8 +103,10 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   and the tests judge workbooks with it, and `package_changes` compares a `.twbx` with the file
   it was made from. `checks/references.py` holds `field_form_findings`: a hidden field used
   directly on a sheet, a set named like a column, and a group used through `none:`, the forms
-  Tableau shows as a broken sheet or a missing set. `checks/command.py` is the command
-  `tableau-local-mcp check <files>`
+  Tableau shows as a broken sheet or a missing set; and `tooltip_findings`
+  (`tooltip-dimension`): a dimension on Tooltip without aggregation (`none:`), which Tableau
+  draws as an empty sheet; sheets with aggregation switched off are skipped.
+  `checks/command.py` is the command `tableau-local-mcp check <files>`
 - `describe/`: the readers of what a workbook shows and how it is built, as data the reading
   tools and the command `tableau-local-mcp describe <file>` both format. `describe/sheets.py`
   reads a worksheet's filters (`_read_filter` into `_FilterValues`), its tooltip

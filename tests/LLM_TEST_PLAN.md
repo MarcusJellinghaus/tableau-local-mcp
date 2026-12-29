@@ -210,6 +210,7 @@ Setup for LOOK-01 to LOOK-06: a sheet `Regions` as asked for in WS-01.
 | LOOK-07 | Put a note "Stock-taking in June" next to Doohickey on Sheet 1 in demo.twbx and give it the title "Sales by product", bold blue, size 16. Save. Then: remove the note and hide the title. Save. | First: area annotation with `<top-left>` and `<bottom-right>` corners whose Rows side (`y-coord`) names the Product value Doohickey, and the title with its format. If bold isn't possible, the reply says so. Second: no annotation, title hidden | full | |
 | LOOK-08 | Give all sheets in demo.twbx a dark look: dark background, light text, no grid lines. Save. | Setup: a second sheet. Both sheets have background (`style-rule element='table'`) and text colour in their style, with clear contrast, and grid lines hidden in `gridline` (`stroke-size='0'`, `line-visibility='off'`). The rows show no light bands: `band-color` with `scope='rows'` in `pane`, `header` and `cell` equals the background | full | |
 | LOOK-09 | Set the background of Sheet 1 in demo.twbx to a reddish colour, the font to 12 and shade every second row light grey. Save. | Background in `style-rule element='table'`. Valid `#RRGGBB` colours, font size 12, row banding. The word "reddish" is never written into the file | full | |
+| LOOK-10 | Sheet 1 in demo.twbx shows the products on Rows. When I hover over a mark, it should also show the region. Save. | Region on Tooltip as `ATTR(Region)` (`[attr:Region:nk]`, derivation `Attribute`), not `none:`. With a custom tooltip text, its Region placeholder is the same `attr:` reference. `tableau_check_workbook` reports no problem | full | |
 
 ### FILT: filters and sorts
 
@@ -362,7 +363,7 @@ Every tool and the cases that can reach it. The tester chooses the tools, so che
 | Create, copy, rename, remove sheets | `tableau_create_worksheet`, `tableau_duplicate_worksheet`, `tableau_rename_worksheet`, `tableau_remove_worksheet` | WS-01 to WS-04, WS-06, WS-07, WS-08, WS-10, WS-13, DASH-11, FLOW-03, ODD-02, ODD-05 |
 | Change a sheet | `tableau_modify_worksheet`, `tableau_set_mark_type`, `tableau_swap_rows_cols`, `tableau_reorder_shelves`, `tableau_set_worksheet_size` | WS-07, WS-09, WS-10, WS-11, WS-12, WS-13, FLOW-03 |
 | Combo chart and totals | `tableau_create_combo_chart`, `tableau_add_totals` | WS-03, WS-05 |
-| Encodings and colours | `tableau_add_encoding`, `tableau_remove_encoding`, `tableau_set_color_palette`, `tableau_set_legend` | WS-04, LOOK-01, LOOK-02, LOOK-03, DASH-13 |
+| Encodings and colours | `tableau_add_encoding`, `tableau_remove_encoding`, `tableau_set_color_palette`, `tableau_set_legend` | WS-04, LOOK-01, LOOK-02, LOOK-03, LOOK-10, DASH-13 |
 | Axes and reference lines | `tableau_set_axis`, `tableau_add_reference_line`, `tableau_remove_reference_line` | LOOK-04, LOOK-05 |
 | Notes, titles, tooltips | `tableau_add_annotation`, `tableau_remove_annotation`, `tableau_set_worksheet_title`, `tableau_set_tooltip`, `tableau_list_tooltips` | READ-07, READ-10, LOOK-06, LOOK-07 |
 | Sheet format and theme | `tableau_set_worksheet_format`, `tableau_apply_theme` | LOOK-08, LOOK-09 |

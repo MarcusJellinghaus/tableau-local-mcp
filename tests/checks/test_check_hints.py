@@ -22,7 +22,9 @@ from tableau_local_mcp.tools.dashboard_layout import (
     tableau_set_dashboard_size,
 )
 from tableau_local_mcp.tools.encodings import (
+    AddEncodingInput,
     RemoveEncodingInput,
+    tableau_add_encoding,
     tableau_remove_encoding,
 )
 from tableau_local_mcp.tools.field_properties import (
@@ -271,6 +273,22 @@ def test_hidden_field(damage: Damage, run_tool: RunTool) -> None:
         SetFieldPropertiesInput,
         field_name="Product",
         hidden=False,
+    )
+
+
+def test_tooltip_dimension(damage: Damage, run_tool: RunTool) -> None:
+    _hinted("tooltip-dimension", tableau_add_encoding)
+    tooltip = f"<tooltip column='[{DS}].[none:Product:nk]' />"
+    path = damage(("<encodings>", f"<encodings>{tooltip}"))
+    _repaired(
+        path,
+        "tooltip-dimension",
+        run_tool,
+        tableau_add_encoding,
+        AddEncodingInput,
+        encoding_type="tooltip",
+        field_name="Product",
+        **SHEET,
     )
 
 

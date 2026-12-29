@@ -15,6 +15,7 @@ from .references import (
     formula_findings,
     set_findings,
     sheet_findings,
+    tooltip_findings,
 )
 from .structure import (
     date_filter_findings,
@@ -46,6 +47,7 @@ def check_root(root: etree._Element, entries: list[str] | None = None) -> list[F
         *name_findings(root),
         *sheet_findings(root, fields),
         *field_form_findings(root),
+        *tooltip_findings(root),
         *formula_findings(root, fields),
         *datasource_filter_findings(root, fields),
         *set_findings(root, fields),
