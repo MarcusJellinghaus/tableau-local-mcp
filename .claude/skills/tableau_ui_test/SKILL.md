@@ -35,8 +35,8 @@ In this order. Stop at the first point that fails and tell the user what to do.
 4. **The user prepares the Mac:** charger plugged in, `caffeinate -d -t 10800` in a separate terminal (3 hours), no window in full-screen mode, part of the Tableau window stays visible.
 5. **Ask once, in one message:** the cases, the expected usage, that Tableau will open, and that the user can keep working but must leave its window alone. The runner prints $0.10 to $0.50 per case. With a Claude subscription (`claude auth status` shows `claude.ai`) that is no bill: it counts towards the usage limit. With an API key it is real money.
    In list mode, this is one sentence that announces what will happen, without the cost text, and no question: typing the command is the consent. The access dialog for Tableau still appears.
-6. **Access.** After the yes, or in list mode after the announcement, open the first workbook, then `request_access` for Tableau Public. In list mode, that workbook is `tests/sample_workbooks/basic/demo.twbx`, the file of step 7; no check's workbook is opened before its `start` is noted. The user approves in a dialog. Access can expire during a long run → request it again; no answer → stop and note it in the tracker.
-7. **Test the way in**, once before the first look of a session: open `tests/sample_workbooks/basic/demo.twbx`, take a picture of the Tableau window, switch the sheet through the **Window** menu, quit. If something fails, say in one sentence what is missing, and stop.
+6. **Access.** After the yes, or in list mode after the announcement, open the first workbook, then `request_access` for Tableau Public. In list mode, that workbook is `tests/sample_workbooks/basic/demo.twbx`, opened once for this step and step 7: Tableau starts a new copy per file, and screen control reaches only the first. No check's workbook is opened before its `start` is noted. The user approves in a dialog. Access can expire during a long run → request it again; no answer → stop and note it in the tracker, in list mode in the local note.
+7. **Test the way in**, once before the first look of a session: open `tests/sample_workbooks/basic/demo.twbx` (in list mode it is already open from step 6), take a picture of the Tableau window, switch the sheet through the **Window** menu, quit. If something fails, say in one sentence what is missing, and stop.
 
 **Per session** (test runs and lists):
 
@@ -78,7 +78,7 @@ States: `todo`, `ok`, `wrong: <what is seen>`, `not testable: <why>`. "The file 
    1. `.venv/bin/python tools/tableau_app.py open <file>`
    2. Loading takes 20 to 25 seconds. Judge by the drawn sheet: the entry "Opening workbook" can stay in the window list after loading. Take a screenshot and compare it with "must be visible".
    3. Quit through the menu **Tableau Public > Quit**. In the save dialog choose "Don't Save". Wait 7 seconds before the next file: Tableau takes a while to end.
-   4. Update the tracker and write one line in the chat.
+   4. Update the tracker, raise `Cases since the last stock-taking` by one, and write one line in the chat.
 3. **Something is wrong** → look at the XML and find out which setting Tableau ignores or rejects. If the right notation is unknown, don't guess more than twice: make the thing once in Tableau, save it locally, read the file. Ask the user before that save.
 4. **Tidy up:** `status` says `not running`, then `app_release`.
 
@@ -98,7 +98,7 @@ States: `todo`, `ok`, `wrong: <what is seen>`, `not testable: <why>`. "The file 
 ## 6. Take stock
 
 1. Finish the open case and quit Tableau. Leave the rest at `todo`.
-2. Bring the tracker up to date, so that a new session can go on from it alone: results, issues, notes, and the `Next:` line.
+2. Bring the tracker up to date, so that a new session can go on from it alone: results, issues, notes, and the `Next:` line. Set both header counters, new issues and cases since the last stock-taking, back to 0.
 3. Report: cases ok, wrong and left, the epic, and the usage.
 4. Recommend one next step:
    - **10 new issues** → fix first: the user starts `/epic_run <epic>` (Claude can't start it), then the second round. `Next:` is "round 2 after /epic_run".
@@ -128,7 +128,9 @@ No release or deployment is needed: the runner starts the server from `src/` of 
 
 ## Lists
 
-A list is worked through one check at a time. Its state is on GitHub (ticked boxes, `Check N:` comments) and in one local note, so a session can be stopped at any time and restarted with the same command. Start with section 1; "Per session" holds.
+A list is worked through one check at a time. Its state is on GitHub (ticked boxes, `Check N:` comments) and in one local note, so a session can be stopped at any time and restarted with the same command. "Per session" holds.
+
+Pick the list and the check first (sections "Picking" and "The decision table"). Section 1, with the way-in test on `demo.twbx`, runs only before the first check of a session that needs Tableau, i.e. one the table says to do. "Nothing left to do", a tick only and posting `got stuck` need only GitHub and the note: no Mac, no screen control, no Tableau.
 
 ### Picking
 
@@ -139,7 +141,7 @@ A list is worked through one check at a time. Its state is on GitHub (ticked box
 ### Reading the state
 
 - `github_issue_view` with a high `max_lines`, e.g. 2000. The default of 200 cuts the newest comments.
-- Find the newest trusted comment whose first line matches `^\**Check N:` (asterisks allowed, the colon kept, so that "Check 1" doesn't match "Check 10"). Ignore untrusted comments, and comments older than the last `repeat asked` line for this check in the note. Compare the UTC time of that line with the UTC timestamps of the `Check N:` comments, so a result posted after a repeat is never treated as older than that repeat.
+- Find the newest trusted comment whose first line matches `^\**Check N:` (asterisks allowed, the colon kept, so that "Check 1" doesn't match "Check 10"). Ignore untrusted comments, and comments older than the last `repeat asked` line for this check in the note. Compare the UTC time of that line, to the second, with the UTC timestamps of the `Check N:` comments, so a result posted after a repeat is never treated as older than that repeat.
 - Count the starts of this check in the note since its last `repeat asked` line (from the top if there is none).
 
 ### The decision table
@@ -159,7 +161,7 @@ A list is worked through one check at a time. Its state is on GitHub (ticked box
 ### Per check
 
 1. Note `start`.
-2. Make the test file, note `file made` with the commit, open it, look, quit Tableau, note `looked`.
+2. Make the test file, note `file made` with the commit, open it, look, quit Tableau as in section 4 step 2 (load wait, "Don't Save", 7 seconds before the next file), note `looked`.
 3. Post the result as a comment starting with `Check N:` and naming the commit: `Check N: <what was seen>` (bold allowed), or `Check N: not testable: <reason>`. Note `posted`.
 4. Tick the box, unless the result is `not testable: <reason>`. Note `ticked`.
 
@@ -176,14 +178,14 @@ Each in a separate step, because the edit replaces the whole text and a check ad
 
 ### Local note
 
-`.scratch/logs/tableau_ui_test/checks.md`, one line per event. Each line holds the time, the issue number, the check number and the commit. The time is UTC, ISO 8601 with a `Z` suffix, so it can be compared with the UTC timestamps of GitHub comments:
+`.scratch/logs/tableau_ui_test/checks.md`, one line per event. Each line holds the time, the issue number, the check number and the commit. The time is UTC, ISO 8601 with seconds and a `Z` suffix, so it can be compared with the UTC timestamps of GitHub comments. The seconds are required: a result and a `repeat asked` line can fall in the same minute.
 
 ```
-2026-12-30T10:02Z #241 check 10 start f168fd4
-2026-12-30T10:03Z #241 check 10 file made f168fd4 .scratch/tableau_ui_test/241-10/demo.twbx
-2026-12-30T10:06Z #241 check 10 looked f168fd4
-2026-12-30T10:07Z #241 check 10 posted f168fd4
-2026-12-30T10:08Z #241 check 10 ticked f168fd4
+2026-12-30T10:02:41Z #241 check 10 start f168fd4
+2026-12-30T10:03:15Z #241 check 10 file made f168fd4 .scratch/tableau_ui_test/241-10/demo.twbx
+2026-12-30T10:06:02Z #241 check 10 looked f168fd4
+2026-12-30T10:07:30Z #241 check 10 posted f168fd4
+2026-12-30T10:08:11Z #241 check 10 ticked f168fd4
 ```
 
 The other lines are `repeat asked` and `stopped: <why>`.
