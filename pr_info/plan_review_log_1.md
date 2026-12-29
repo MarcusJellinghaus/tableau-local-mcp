@@ -28,3 +28,32 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-29
+
+**Findings**:
+
+pr_info/steps/summary.md:40 — high — The note's times (`2026-12-30 10:02`) have no time zone, but GitHub comment times are UTC. The rule "ignore `Check N:` comments older than the last `repeat asked` line" (step_2.md:35, :57) compares the two directly. East of UTC, the result posted after a repeat looks older than the repeat and is ignored. A `not testable` repeat is then started again and ends in a false `got stuck`. West of UTC, the old `not testable` comment still counts, so a repeat can never happen. Fix: write note times in UTC (ISO with `Z`) and compare them with the comment timestamps.
+pr_info/steps/step_2.md:47 — medium — Ticking says to replace the literal `- [ ] N.` on one line. #241 has the template `- [ ] 10. (for #N) …` in a code block, and 10 is the next real check, so the very first real run gets two matches and `edit_file` refuses. The step should say to edit only the box outside code blocks, using the rest of its line to make the match unique.
+pr_info/steps/step_2.md:27 — medium — In list mode, section 1 step 6 still says "open the first workbook, then `request_access`". At that point no check's test file exists, and opening one would come before `start` is noted. That breaks "a start counts only after the way in was tested". Say that in list mode access is requested on `demo.twbx`, the file used to test the way in.
+pr_info/steps/step_2.md:31 — medium — Untrusted issues are skipped only when `next` picks the issue. The issue says to skip any issue whose title or body is marked untrusted. With `/tableau_ui_test <issue>`, a list from an untrusted author would still be worked through as instructions. Apply the skip in both ways of picking a list.
+pr_info/steps/step_2.md:74 — low — The ALGORITHM has no branch for `next` when no open `tableau-ui-check` issue has a check still to do. Add: say "Nothing left to do", name the `not testable` checks, and stop.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/summary.md:40, write the note times in UTC as ISO 8601 with a `Z` suffix (e.g. `2026-12-30T10:02Z`). In pr_info/steps/step_2.md:35 and :57, state that the `repeat asked` time is compared with the UTC timestamps of the `Check N:` comments, so a result posted after a repeat is never treated as older than that repeat.
+- In pr_info/steps/step_2.md:47, change the ticking instruction: edit only the `- [ ] N.` box outside code blocks, and include the rest of that line in `old_string` so the match is unique. Otherwise the `- [ ] 10. (for #N) …` template in #241 makes `edit_file` refuse.
+- In pr_info/steps/step_2.md:27 (section 1 step 6), state that in list mode access is requested on `demo.twbx`, the file used to test the way in. No check's workbook is opened before its `start` is noted.
+- In pr_info/steps/step_2.md:31, skip an issue whose title or body is marked untrusted however the list was picked: by `next` and by `/tableau_ui_test <issue>`.
+- In the ALGORITHM at pr_info/steps/step_2.md:74, add the branch for `next` when no open `tableau-ui-check` issue has a check still to do: say 'Nothing left to do', name the `not testable` checks, and stop.
+
+**Changes**:
+
+applied
+applied
+applied
+applied
+applied
+applied
