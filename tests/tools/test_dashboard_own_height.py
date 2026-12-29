@@ -17,6 +17,7 @@ from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
     tableau_create_dashboard,
 )
+from tableau_local_mcp.tools.encodings import AddEncodingInput, tableau_add_encoding
 from tableau_local_mcp.tools.parameters import AddParameterInput, tableau_add_parameter
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
@@ -44,8 +45,17 @@ def _sizing(zone: etree._Element) -> tuple[str | None, str | None]:
 
 
 def _legend(path: Path, run_tool: RunTool, kind: str) -> dict[str, str]:
-    del path, run_tool
-    return {"name": "Sheet 1", "type-v2": kind}
+    run_tool(
+        tableau_add_encoding,
+        AddEncodingInput,
+        filepath=str(path),
+        worksheet_name="Sheet 1",
+        encoding_type=kind,
+        field_name="Region",
+    )
+    encoding = _root(path).find(f".//worksheet[@name='Sheet 1']//encodings/{kind}")
+    assert encoding is not None
+    return {"name": "Sheet 1", "param": encoding.get("column", ""), "type-v2": kind}
 
 
 def _control(path: Path, run_tool: RunTool, kind: str) -> dict[str, str]:

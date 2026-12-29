@@ -37,9 +37,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 3: Removing a field a legend shows, and the legend field check — [step_3.md](./steps/step_3.md)
 
-- [ ] Implementation (tests + production code): legend places in `field_reading._ZONES`, `field_removal._CHANGEABLE` and refusal sentence, legend zones in `checks/structure.zone_findings`
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (tests + production code): legend places in `field_reading._ZONES`, `field_removal._CHANGEABLE` and refusal sentence, legend zones in `checks/structure.zone_findings`
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 4: Docs — [step_4.md](./steps/step_4.md)
 

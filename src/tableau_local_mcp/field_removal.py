@@ -46,15 +46,18 @@ _SHEET_PLACES = (
     *_ENCODING_PLACES,
 )
 
+# The places of a dashboard's own zones; in a device layout or a story no tool changes them
+_DASHBOARD_PLACES = (
+    *("filter card", "parameter control", "text"),
+    *("color legend", "size legend", "shape legend"),
+)
+
 # (kind, place) pairs a tool can change; every other place: "no tool can change it". An
 # action place counts only for a workbook-level action (see ``_workbook_actions``)
 _CHANGEABLE: frozenset[tuple[str, str]] = frozenset(
     (
         *(("sheet", place) for place in _SHEET_PLACES),
-        *(
-            ("dashboard", place)
-            for place in ("filter card", "parameter control", "text")
-        ),
+        *(("dashboard", place) for place in _DASHBOARD_PLACES),
         *(("datasource", place) for place in ("filter", "condition", "Top N")),
         *(("action", place) for place in _ACTION_PLACES.values()),
         *_FIELD_PLACES.items(),
@@ -220,8 +223,9 @@ def _refusal(
 
     Returns:
         The head line with the places a tool can change, the places no tool can change,
-        the pointers to removing the sheet (only when another worksheet stays) and to
-        ``tableau_get_field_dependencies``, and the hint, each part only when it applies.
+        the pointers to removing the sheet (only when another worksheet stays), to
+        removing a legend zone and to ``tableau_get_field_dependencies``, and the hint,
+        each part only when it applies.
     """
     caption = next(f.caption for f in _all_fields(ds) if f.elem is elem)
     workbook_actions = _workbook_actions(root)
@@ -242,6 +246,10 @@ def _refusal(
     every_sheet = {w.get("name", "") for w in root.findall("./worksheets/worksheet")}
     if sheets and not sheets >= every_sheet:
         notes.append("Removing the sheet also works.")
+    if any(u.place.endswith("legend") for u in changeable):
+        notes.append(
+            "Remove a legend with tableau_modify_dashboard and remove_zone_id."
+        )
     if cut or fixed_cut:
         notes.append("See every use with tableau_get_field_dependencies.")
     lines = [head, " ".join(notes), _hint(ds, elem, uses) or ""]
