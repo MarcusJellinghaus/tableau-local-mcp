@@ -23,7 +23,13 @@ from tableau_local_mcp.palette_xml import (
     _workbook_palette,
 )
 from tableau_local_mcp.replies import _also, _reply
-from tableau_local_mcp.tooltip_refs import _tooltip_info
+from tableau_local_mcp.tooltip_refs import (
+    _none_refs,
+    _on_other_shelf,
+    _replaces_none,
+    _swap_placeholder,
+    _tooltip_info,
+)
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import (
     _PANE_ORDER,
@@ -177,6 +183,10 @@ class AddEncodingInput(BaseModel):
 async def tableau_add_encoding(params: AddEncodingInput) -> str:
     """Place a field on an encoding shelf of a worksheet.
 
+    A dimension written aggregated on Tooltip replaces the field's ``none:`` there, in
+    every pane, and its placeholders in the custom tooltip text, unless that ``none:``
+    is on another shelf of the sheet.
+
     Returns:
         One line: added or replaced, the encoding and the resolved field in short form
         (``sum:Amount:qk``), plus the boards that lost the replaced field's legend
@@ -245,11 +255,31 @@ async def tableau_add_encoding(params: AddEncodingInput) -> str:
     if encodings is None:
         encodings = _insert_in_order(pane, "encodings", _PANE_ORDER)
 
-    same = encodings.findall(tag)
     replaced = False
     old_refs: list[str] = []
+    if tag == "tooltip" and _replaces_none(info):
+        # The field's none: on Tooltip draws nothing; the new reference replaces it
+        olds = _none_refs(info)
+        removed = [
+            e
+            for e in ws.iterfind(".//pane/encodings/tooltip")
+            if e.get("column") in olds
+        ]
+        for e in removed:
+            parent = e.getparent()
+            if parent is not None:
+                parent.remove(e)
+        swapped = [
+            old
+            for old in olds
+            if not _on_other_shelf(table, old) and _swap_placeholder(table, old, ref)
+        ]
+        replaced = bool(removed or swapped)
+    same = encodings.findall(tag)
+    present = False
     if tag in _REPEATABLE:
-        if any(e.get("column") == ref for e in same):
+        present = any(e.get("column") == ref for e in same)
+        if present and not replaced:
             return _reply(
                 f"No change: '{params.field_name}' is already on the {enc_type} "
                 f"shelf of '{params.worksheet_name}'."
@@ -260,7 +290,8 @@ async def tableau_add_encoding(params: AddEncodingInput) -> str:
             encodings.remove(existing)
             replaced = True
 
-    etree.SubElement(encodings, tag, column=ref)
+    if not present:
+        etree.SubElement(encodings, tag, column=ref)
     if tag == "text":
         # Tableau draws the label values only when the pane shows mark labels
         _set_mark_labels(pane, True)

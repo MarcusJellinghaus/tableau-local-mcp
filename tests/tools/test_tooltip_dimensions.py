@@ -3,11 +3,14 @@
 Tableau draws nothing for a dimension on Tooltip as ``[none:X:nk]``; the tool writes
 ``attr:`` (derivation ``Attribute``), ``min:`` / ``max:`` when asked, ``usr:`` for an
 aggregated calculated dimension. Other shelves, measures and sheets with aggregation
-switched off keep the reference they had.
+switched off keep the reference they had. The aggregated reference replaces the field's
+``none:`` on Tooltip and in the custom tooltip text, unless that ``none:`` is on another
+shelf.
 """
 
 from collections.abc import Callable
 from pathlib import Path
+from xml.sax.saxutils import escape
 
 import pytest
 from lxml import etree
@@ -16,6 +19,7 @@ from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.encodings import AddEncodingInput, tableau_add_encoding
+from tableau_local_mcp.tools.tooltips import SetTooltipInput, tableau_set_tooltip
 from tableau_local_mcp.workbook_io import _check_path
 
 RunTool = Callable[..., str]
@@ -49,9 +53,13 @@ def _aggregation_off(value: str) -> str:
     return head + sep + rest.replace(old, f"<aggregation value='{value}' />")
 
 
-def _sheet_2(path: Path) -> etree._Element:
+def _sheet(path: Path, name: str = "Sheet 2") -> etree._Element:
     root = state.context.workbooks[_check_path(str(path))].getroot()
-    return next(w for w in root.iter("worksheet") if w.get("name") == "Sheet 2")
+    return next(w for w in root.iter("worksheet") if w.get("name") == name)
+
+
+def _sheet_2(path: Path) -> etree._Element:
+    return _sheet(path)
 
 
 def _add(
@@ -60,20 +68,21 @@ def _add(
     field_name: str,
     encoding_type: str = "tooltip",
     aggregation: str | None = None,
+    sheet: str = "Sheet 2",
 ) -> str:
     return run_tool(
         tableau_add_encoding,
         AddEncodingInput,
         filepath=str(path),
-        worksheet_name="Sheet 2",
+        worksheet_name=sheet,
         encoding_type=encoding_type,
         field_name=field_name,
         aggregation=aggregation,
     )
 
 
-def _columns(path: Path, tag: str) -> list[str | None]:
-    return [e.get("column") for e in _sheet_2(path).iter(tag)]
+def _columns(path: Path, tag: str, sheet: str = "Sheet 2") -> list[str | None]:
+    return [e.get("column") for e in _sheet(path, sheet).iter(tag)]
 
 
 def _instance(path: Path, name: str) -> etree._Element:
@@ -254,3 +263,231 @@ def test_measures_on_tooltip_are_unchanged(
     assert reply == f"Added tooltip {instance[1:-1]} on 'Sheet 2'."
     assert _columns(path, "tooltip") == [f"[federated.sales].{instance}"]
     assert _instance(path, instance).get("derivation") == derivation
+
+
+_NONE_REGION = "[federated.sales].[none:Region:nk]"
+_ATTR_REGION = "[federated.sales].[attr:Region:nk]"
+
+# The one pane of Sheet 2 in BASE_TWB
+_SHEET_2_PANE = """          <pane selection-relaxation-option='selection-relaxation-disallow'>
+            <view>
+              <breakdown value='auto' />
+            </view>
+            <mark class='Automatic' />
+            <encodings />
+          </pane>
+"""
+
+_SHEET_1_ENCODINGS_END = "            </encodings>\n          </pane>"
+
+
+def _custom(texts: tuple[str, ...]) -> str:
+    """Return a <customized-tooltip> holding one run per text."""
+    if not texts:
+        return ""
+    runs = "".join(f"<run>{escape(t)}</run>" for t in texts)
+    return f"<customized-tooltip><formatted-text>{runs}</formatted-text></customized-tooltip>"
+
+
+def _pane(
+    tooltips: tuple[str, ...] = (), texts: tuple[str, ...] = (), other: str = ""
+) -> str:
+    """Return a pane with these Tooltip fields, other encodings and custom text runs."""
+    encs = "".join(f"<tooltip column='{c}' />" for c in tooltips) + other
+    return (
+        "<pane><view><breakdown value='auto' /></view><mark class='Automatic' />"
+        f"<encodings>{encs}</encodings>{_custom(texts)}</pane>"
+    )
+
+
+def _with_panes(*panes: str, base: str = BASE_TWB) -> str:
+    """Return base whose Sheet 2 has these panes instead of its one empty pane."""
+    assert base.count(_SHEET_2_PANE) == 1
+    return base.replace(_SHEET_2_PANE, "".join(panes))
+
+
+def _runs(path: Path, sheet: str = "Sheet 2") -> list[str | None]:
+    return [r.text for r in _sheet(path, sheet).iter("run")]
+
+
+def _pane_tooltips(path: Path) -> list[list[str | None]]:
+    return [
+        [e.get("column") for e in pane.iterfind("encodings/tooltip")]
+        for pane in _sheet_2(path).iter("pane")
+    ]
+
+
+def test_none_on_tooltip_is_replaced(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(_with_panes(_pane((_NONE_REGION,))))
+
+    reply = _add(run_tool, path, "Region")
+
+    assert reply == f"Replaced tooltip attr:Region:nk on 'Sheet 2'. {_ATTR_NOTE}"
+    assert _columns(path, "tooltip") == [_ATTR_REGION]
+
+
+def test_none_is_removed_from_every_pane(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(_with_panes(_pane((_NONE_REGION,)), _pane((_NONE_REGION,))))
+
+    _add(run_tool, path, "Region")
+
+    assert _pane_tooltips(path) == [[_ATTR_REGION], []]
+
+
+def test_none_is_removed_in_every_suffix(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    olds = (
+        "[federated.sales].[none:Order Date:ok]",
+        "[federated.sales].[none:Order Date:qk]",
+    )
+    path = write_twb(_with_panes(_pane(olds)))
+
+    reply = _add(run_tool, path, "Order Date")
+
+    assert reply.startswith("Replaced tooltip attr:Order Date:ok on 'Sheet 2'.")
+    assert _columns(path, "tooltip") == ["[federated.sales].[attr:Order Date:ok]"]
+
+
+def test_leftover_none_beside_attr_is_removed(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(_with_panes(_pane((_ATTR_REGION, _NONE_REGION))))
+
+    reply = _add(run_tool, path, "Region")
+
+    assert reply.startswith("Replaced tooltip attr:Region:nk on 'Sheet 2'.")
+    assert _columns(path, "tooltip") == [_ATTR_REGION]
+
+
+def test_attr_already_there_is_no_change(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(_with_panes(_pane((_ATTR_REGION,))))
+
+    reply = _add(run_tool, path, "Region")
+
+    assert reply == "No change: 'Region' is already on the tooltip shelf of 'Sheet 2'."
+    assert _columns(path, "tooltip") == [_ATTR_REGION]
+
+
+@pytest.mark.parametrize(
+    "tooltips", [(), (_ATTR_REGION,)], ids=["not_on_tooltip", "attr_on_tooltip"]
+)
+def test_placeholder_becomes_attr(
+    write_twb: Callable[[str], Path], run_tool: RunTool, tooltips: tuple[str, ...]
+) -> None:
+    path = write_twb(_with_panes(_pane(tooltips, ("Region: ", f"<{_NONE_REGION}>"))))
+
+    reply = _add(run_tool, path, "Region")
+
+    assert reply.startswith("Replaced tooltip attr:Region:nk on 'Sheet 2'.")
+    assert _runs(path) == ["Region: ", f"<{_ATTR_REGION}>"]
+    assert _columns(path, "tooltip") == [_ATTR_REGION]
+
+
+def test_placeholder_of_a_field_on_rows_is_kept(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    sheet_1, sep, rest = BASE_TWB.partition("<worksheet name='Sheet 2'>")
+    assert sheet_1.count(_SHEET_1_ENCODINGS_END) == 1
+    sheet_1 = sheet_1.replace(
+        _SHEET_1_ENCODINGS_END,
+        f"<tooltip column='{_NONE_REGION}' /></encodings>"
+        f"{_custom((f'<{_NONE_REGION}>',))}</pane>",
+    )
+    path = write_twb(sheet_1 + sep + rest)
+
+    reply = _add(run_tool, path, "Region", sheet="Sheet 1")
+
+    assert reply.startswith("Replaced tooltip attr:Region:nk on 'Sheet 1'.")
+    assert _runs(path, "Sheet 1") == [f"<{_NONE_REGION}>"]
+    assert _columns(path, "tooltip", "Sheet 1") == [_ATTR_REGION]
+
+
+def test_color_counts_as_another_shelf(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    color = f"<color column='{_NONE_REGION}' />"
+    path = write_twb(_with_panes(_pane((), (f"<{_NONE_REGION}>",), other=color)))
+
+    reply = _add(run_tool, path, "Region")
+
+    assert reply.startswith("Added tooltip attr:Region:nk on 'Sheet 2'.")
+    assert _runs(path) == [f"<{_NONE_REGION}>"]
+
+
+def test_filter_does_not_count_as_another_shelf(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    twb = _with_panes(_pane((), (f"<{_NONE_REGION}>",)))
+    head, sep, rest = twb.partition("<worksheet name='Sheet 2'>")
+    old = "<aggregation value='true' />"
+    assert rest.count(old) == 1
+    region_filter = (
+        f"<filter class='categorical' column='{_NONE_REGION}'>"
+        "<groupfilter function='level-members' level='[none:Region:nk]' /></filter>"
+    )
+    path = write_twb(head + sep + rest.replace(old, region_filter + old))
+
+    _add(run_tool, path, "Region")
+
+    assert _runs(path) == [f"<{_ATTR_REGION}>"]
+
+
+def test_sheet_run_is_unchanged(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    sheet_run = f'<Sheet name="X" filter="<{_NONE_REGION}>">'
+    path = write_twb(_with_panes(_pane((), (sheet_run, f"<{_NONE_REGION}>"))))
+
+    _add(run_tool, path, "Region")
+
+    assert _runs(path) == [sheet_run, f"<{_ATTR_REGION}>"]
+
+
+def test_tooltip_text_set_first_is_repaired(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(BASE_TWB)
+    run_tool(
+        tableau_set_tooltip,
+        SetTooltipInput,
+        filepath=str(path),
+        worksheet_name="Sheet 2",
+        tooltip_lines=[{"segments": [{"text": "<Region>"}]}],
+    )
+    assert _runs(path) == [f"<{_NONE_REGION}>"]
+
+    _add(run_tool, path, "Region")
+
+    assert _runs(path) == [f"<{_ATTR_REGION}>"]
+
+
+def test_min_replaces_none(write_twb: Callable[[str], Path], run_tool: RunTool) -> None:
+    path = write_twb(_with_panes(_pane((_NONE_REGION,), (f"<{_NONE_REGION}>",))))
+
+    reply = _add(run_tool, path, "Region", aggregation="min")
+
+    min_region = "[federated.sales].[min:Region:nk]"
+    assert reply == "Replaced tooltip min:Region:nk on 'Sheet 2'."
+    assert _columns(path, "tooltip") == [min_region]
+    assert _runs(path) == [f"<{min_region}>"]
+
+
+def test_aggregation_off_replaces_nothing(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(
+        _with_panes(_pane((), (f"<{_NONE_REGION}>",)), base=_aggregation_off("false"))
+    )
+
+    reply = _add(run_tool, path, "Region")
+
+    assert reply == "Added tooltip none:Region:nk on 'Sheet 2'."
+    assert _columns(path, "tooltip") == [_NONE_REGION]
+    assert _runs(path) == [f"<{_NONE_REGION}>"]

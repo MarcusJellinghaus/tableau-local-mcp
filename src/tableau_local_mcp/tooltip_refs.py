@@ -10,7 +10,7 @@ from typing import Any
 from lxml import etree
 
 from tableau_local_mcp.field_lookup import _field_info, _is_aggregated, _is_group
-from tableau_local_mcp.formula_text import _unbracket
+from tableau_local_mcp.formula_text import _escape_name, _unbracket
 
 # Base prefixes that replace a dimension's none: on Tooltip
 _AGGREGATED = ("attr", "usr", "min", "max")
@@ -91,3 +91,61 @@ def _tooltip_info(
             "only min and max do."
         )
     return _attr_info(_field_info(col, ds_name, ("attr",), suffix)), notes
+
+
+def _replaces_none(info: dict[str, Any]) -> bool:
+    """Tell whether a reference on Tooltip takes the place of the field's ``none:``.
+
+    Returns:
+        True for a dimension whose base prefix is attr, usr, min or max.
+    """
+    return _is_dimension(info) and info["base_prefix"] in _AGGREGATED
+
+
+def _none_refs(info: dict[str, Any]) -> list[str]:
+    """List the field's ``none:`` references in every suffix, as a sheet holds them.
+
+    Returns:
+        ``[ds].[none:<name>:nk]``, ``…:ok]`` and ``…:qk]``.
+    """
+    ds_part = str(info["qualified_ref"])[: -len(str(info["qualified_name"]))]
+    name = _unbracket(info["column_elem"].get("name", ""))
+    return [ds_part + _escape_name(f"none:{name}:{sfx}") for sfx in ("nk", "ok", "qk")]
+
+
+def _on_other_shelf(table: etree._Element, ref: str) -> bool:
+    """Tell whether a reference is on a shelf of the sheet other than Tooltip.
+
+    Rows, Columns, Pages and every encoding but Tooltip, in all panes, count;
+    filters don't.
+
+    Returns:
+        True when one of them holds the reference.
+    """
+    for shelf in ("rows", "cols", "pages"):
+        elem = table.find(shelf)
+        if elem is not None and ref in "".join(str(t) for t in elem.itertext()):
+            return True
+    return any(
+        enc.get("column") == ref
+        for enc in table.iterfind("panes/pane/encodings/*")
+        if enc.tag != "tooltip"
+    )
+
+
+def _swap_placeholder(table: etree._Element, old: str, new: str) -> bool:
+    """Replace the placeholder ``<old>`` by ``<new>`` in the sheet's custom tooltip text.
+
+    Runs that start with ``<Sheet`` (a sheet shown in the tooltip) stay as they are.
+
+    Returns:
+        True when a run changed.
+    """
+    changed = False
+    for run in table.iterfind("panes/pane/customized-tooltip//run"):
+        text = run.text or ""
+        if text.startswith("<Sheet") or f"<{old}>" not in text:
+            continue
+        run.text = text.replace(f"<{old}>", f"<{new}>")
+        changed = True
+    return changed
