@@ -88,3 +88,20 @@ tasks
 
 applied
 applied
+
+## Round 5 — 2026-12-29
+
+**Findings**:
+
+`.claude/skills/tableau_ui_test/SKILL.md:44` — high — Test runs now stop after four looks and send the user to `/clear` ("Then update the tracker or the note and ask the user to type `/clear`"), but this path never runs the tidy-up in section 4 step 4 (`status` says `not running`, then `app_release`). Before this branch, a test run reached step 4 at its end. Now it ends every four looks without step 4, so the session keeps the screen-control lock. A lock held long after its last use is the first failure #242 names, and it blocks the single checks of epic #213. Round 4 fixed this only for list mode ("Stopping", line 199). Fix: in the "Per session" bullet, release screen control before asking for `/clear` in test runs too: `status` says `not running`, then `app_release`.
+
+**Decisions**:
+
+tasks
+
+- In .claude/skills/tableau_ui_test/SKILL.md, in the 'Per session' bullet around line 44, release screen control in test runs before asking the user to type `/clear`. After the fourth look, check that `status` reports `not running`, then call `app_release`, and only then update the tracker or the note and ask for `/clear`. This is the same tidy-up as section 4 step 4, and the same release list mode already does under 'Stopping' (line 199).
+
+**Changes**:
+
+applied
+applied
