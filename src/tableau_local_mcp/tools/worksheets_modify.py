@@ -388,10 +388,10 @@ async def tableau_modify_worksheet(params: ModifyWorksheetInput) -> str:
                 continue
             if shelf_el is None:
                 shelf_el = _insert_in_order(table, tag, _TABLE_ORDER)
-            refs = [str(i["qualified_ref"]) for i in infos]
+            refs = [(str(i["qualified_ref"]), False) for i in infos]
             current = shelf_el.text.strip() if shelf_el.text else ""
             # A nested shelf (a / b) becomes ((a / b) / c)
-            shelf_el.text = _build_shelf([current, *refs] if current else refs)
+            shelf_el.text = _build_shelf([(current, False), *refs] if current else refs)
             added.extend(infos)
             changed = True
 
@@ -479,7 +479,7 @@ async def tableau_reorder_shelves(params: ReorderShelvesInput) -> str:
 
     # Resolve every field before touching the tree, so an unknown field
     # fails the call without changing either shelf.
-    shelves: list[tuple[str, list[str]]] = []
+    shelves: list[tuple[str, list[tuple[str, bool]]]] = []
     # Datasource name -> (datasource, infos of its fields), for the dependencies
     used: dict[str, tuple[etree._Element, list[dict[str, Any]]]] = {}
     for tag, fields in (("rows", params.rows), ("cols", params.cols)):
@@ -491,7 +491,7 @@ async def tableau_reorder_shelves(params: ReorderShelvesInput) -> str:
             if resolved is None:
                 raise ToolFailure(f"Field '{f}' not found in datasource.")
             ref, info, ref_ds = resolved
-            refs.append(ref)
+            refs.append((ref, info["ci_type"] == "quantitative"))
             used.setdefault(ref_ds.get("name", ""), (ref_ds, []))[1].append(info)
         shelves.append((tag, refs))
 

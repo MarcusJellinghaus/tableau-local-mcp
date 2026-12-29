@@ -1,5 +1,8 @@
 """Shared helpers for finding and inserting elements in workbook XML."""
 
+from itertools import groupby
+from operator import itemgetter
+
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
@@ -390,17 +393,28 @@ def _check_formula(formula: str) -> None:
             )
 
 
-def _build_shelf(refs: list[str]) -> str:
-    """Join qualified refs as Tableau nests them on a shelf: a, or (a / b / …); "" for no refs.
+def _build_shelf(fields: list[tuple[str, bool]]) -> str:
+    """Join (ref, has_axis) pairs as Tableau writes a shelf.
+
+    Neighbouring fields with an axis (continuous fields) are joined with " + ", one axis
+    each; every other field is nested with " / ". The order is kept. A single term is
+    written as it is: a, (a + b), (d / (a + b)).
 
     Returns:
-        The shelf text; "" for no refs, so callers can clear the shelf with ``or None``.
+        The shelf text; "" for no fields, so callers can clear the shelf with ``or None``.
     """
-    if not refs:
+    terms: list[str] = []
+    for has_axis, group in groupby(fields, key=itemgetter(1)):
+        refs = [ref for ref, _ in group]
+        if has_axis and len(refs) > 1:
+            terms.append("(" + " + ".join(refs) + ")")
+        else:
+            terms.extend(refs)
+    if not terms:
         return ""
-    if len(refs) == 1:
-        return refs[0]
-    return "(" + " / ".join(refs) + ")"
+    if len(terms) == 1:
+        return terms[0]
+    return "(" + " / ".join(terms) + ")"
 
 
 def _table_style_rule(table: etree._Element, element: str) -> etree._Element:

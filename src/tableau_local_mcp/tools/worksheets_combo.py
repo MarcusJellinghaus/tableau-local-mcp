@@ -173,8 +173,9 @@ async def tableau_create_combo_chart(params: CreateComboChartInput) -> str:
     _declare_marks(root, mark_1, mark_2)
 
     etree.SubElement(table, "rows").text = f"({m1_ref} + {m2_ref})"
+    # The dimensions on Columns stay nested, also continuous dates
     etree.SubElement(table, "cols").text = (
-        _build_shelf([d["qualified_ref"] for d in dims]) or None
+        _build_shelf([(d["qualified_ref"], False) for d in dims]) or None
     )
 
     _add_simple_id(root, ws, _SHEET_IDS)

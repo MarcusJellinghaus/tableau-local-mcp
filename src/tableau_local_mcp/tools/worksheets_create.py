@@ -338,7 +338,11 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
     rows_el = etree.SubElement(table, "rows")
     rows_el.text = (
         _build_shelf(
-            [resolved[f]["qualified_ref"] for f in params.rows if f in resolved]
+            [
+                (resolved[f]["qualified_ref"], resolved[f]["ci_type"] == "quantitative")
+                for f in params.rows
+                if f in resolved
+            ]
         )
         if params.rows
         else None
@@ -346,7 +350,11 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
     cols_el = etree.SubElement(table, "cols")
     cols_el.text = (
         _build_shelf(
-            [resolved[f]["qualified_ref"] for f in params.cols if f in resolved]
+            [
+                (resolved[f]["qualified_ref"], resolved[f]["ci_type"] == "quantitative")
+                for f in params.cols
+                if f in resolved
+            ]
         )
         if params.cols
         else None
