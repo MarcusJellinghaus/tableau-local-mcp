@@ -30,6 +30,7 @@ from tableau_local_mcp.xml_helpers import (
     _find_datasource,
     _find_ws_datasource,
     _is_aggregated_ref,
+    _is_continuous,
 )
 
 
@@ -496,6 +497,42 @@ def test_check_formula_refuses_other_control_characters(
 def test_is_aggregated_ref(ref: str, expected: bool) -> None:
     """Aggregations and table calculations over them count; dimensions and dates don't."""
     assert _is_aggregated_ref(ref) is expected
+
+
+_CONTINUOUS_TABLE = """
+<table><view><datasource-dependencies datasource='ds'>
+  <column name='[Product]' role='dimension' type='nominal'/>
+  <column-instance column='[Product]' name='[none:Product:nk]' type='nominal'/>
+  <column name='[Multiple Values]' role='measure' type='quantitative'/>
+  <column name='[Latitude (generated)]' role='measure' type='quantitative'/>
+  <column-instance column='[Order Date]' name='[yr:Order Date:ok]' type='ordinal'/>
+</datasource-dependencies></view></table>
+"""
+
+
+@pytest.mark.parametrize(
+    ("field", "expected"),
+    [
+        ("[ds].[none:Product:nk]", False),
+        ("[ds].[yr:Order Date:ok]", False),
+        ("[ds].[sum:Amount:qk]", True),
+        ("[ds].[Multiple Values]", True),
+        ("[ds].[pcto:sum:Amount:qk:2]", True),
+        ("[ds].[Latitude (generated)]", True),
+        ("[ds].[Product Set]", False),
+    ],
+    ids=[
+        "dimension",
+        "date_part",
+        "measure",
+        "measure_values",
+        "table_calc",
+        "latitude",
+        "set",
+    ],
+)
+def test_is_continuous(field: str, expected: bool) -> None:
+    assert _is_continuous(etree.fromstring(_CONTINUOUS_TABLE), field) is expected
 
 
 _CAPTION_DATASOURCES = """

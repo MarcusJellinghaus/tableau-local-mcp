@@ -11,12 +11,14 @@ import copy
 
 from lxml import etree
 
-from tableau_local_mcp.formula_text import _split_chain, _unbracket
+from tableau_local_mcp.formula_text import _unbracket
 from tableau_local_mcp.xml_helpers import (
     _ds_label,
     _field_caption,
+    _is_continuous,
     _named_ds,
     _ref_datasource,
+    _ref_parts,
     _table_style_rule,
 )
 from tableau_local_mcp.xml_order import (
@@ -51,45 +53,6 @@ def _color_field(table: etree._Element) -> str | None:
         if column:
             return column
     return None
-
-
-def _ref_parts(field: str) -> tuple[str, str]:
-    """Split a colour ref into its datasource name and bare instance.
-
-    Returns:
-        ``[ds].[none:R:nk]`` as ``("ds", "[none:R:nk]")``; ``("", field)`` for a ref
-        that is no chain of two names.
-    """
-    split = _split_chain(field)
-    if split is None:
-        return "", field
-    return _unbracket(split[0]), split[1]
-
-
-def _is_continuous(table: etree._Element, field: str) -> bool:
-    """Whether the sheet's colour field is continuous.
-
-    The field's column-instance, else its <column> copy, in the sheet's
-    <datasource-dependencies> of the ref's datasource decides: continuous when its
-    ``type`` is 'quantitative'. Without either, a 'qk' part after the field name
-    decides (``sum:A:qk``, ``pcto:sum:A:qk:2``).
-
-    Returns:
-        True for a continuous colour field.
-    """
-    ds_name, instance = _ref_parts(field)
-    deps = [
-        d
-        for d in table.findall("view/datasource-dependencies")
-        if d.get("datasource") == ds_name
-    ]
-    for tag in ("column-instance", "column"):
-        for dep in deps:
-            for elem in dep.findall(tag):
-                if elem.get("name") == instance:
-                    return elem.get("type") == "quantitative"
-    parts = _unbracket(instance).split(":")
-    return len(parts) >= 3 and "qk" in parts[2:]
 
 
 def _new_encoding(rule: etree._Element, field: str, kind: str) -> etree._Element:

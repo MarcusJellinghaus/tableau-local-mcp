@@ -73,7 +73,9 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   `_dimension_type` (the type of a dimension from its datatype), the field lookup
   `_find_column_in_ds` (returns such a new, detached column for a raw match and never changes
   the datasource), `_ref_datasource` (the datasource the first name of a reference
-  chain names: internal name or unique caption), `_pick_datasource` (a datasource by internal
+  chain names: internal name or unique caption), `_ref_parts` (a field ref's datasource name
+  and bare instance), `_is_continuous` (whether a field on a sheet is continuous: its `type`
+  in the sheet's dependencies, else a `qk` part), `_pick_datasource` (a datasource by internal
   name or caption, or the only one when none is given; Parameters doesn't count), `_ds_label`
   (a datasource's caption, else its internal name), `_parameter_column` (a parameter by caption
   or internal name, ignoring case; the refusal lists the parameters there are), `_field_caption`
@@ -214,7 +216,8 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   `_refuse_old_sorts` (the one rule of every tool that writes a sort: no new sort next to
   old-format `<sort>` elements in a workbook without `SortTagCleanup`)
 - `palette_xml.py`: the colour field of a sheet (`_color_field`) and where its palette is
-  stored, as Tableau reads it: a continuous field's (`_is_continuous`: the field's `type`) in
+  stored, as Tableau reads it: a continuous field's (`xml_helpers._is_continuous`: the
+  field's `type`) in
   the sheet's mark style rule, any other field's in the mark style rule of its datasource,
   keyed by the bare column instance, which the datasource gets a copy of
   (`_palette_encoding`); a custom palette's colours in the workbook's `<preferences>`
@@ -353,8 +356,8 @@ Imports run one way: `server` → `tools` → `describe` → core modules, `hype
 `dashboard_xml` → `xml_helpers`, `dashboard_layout_xml` → `xml_helpers`, `action_xml` → `xml_helpers`, `action_describe` →
 `action_xml`, `worksheet_xml` → `xml_helpers`, `set_xml` → `xml_helpers` and `value_keys`,
 `field_columns` → `xml_helpers`, `palette_xml` → `xml_helpers` (`_table_style_rule`,
-`_ref_datasource`, `_field_caption`, `_ds_label`) and `formula_text` (`_split_chain`,
-`_unbracket`), `annotation_xml` → `xml_helpers` (`_AGGREGATIONS`, `_find_column_in_ds`),
+`_ref_datasource`, `_field_caption`, `_ds_label`, `_is_continuous`, `_ref_parts`) and
+`formula_text` (`_unbracket`), `annotation_xml` → `xml_helpers` (`_AGGREGATIONS`, `_find_column_in_ds`),
 `formula_text` (`_is_name_chain`, `_split_chain`, `_unbracket`) and `value_keys`,
 `dashboard_xml`, `dashboard_layout_xml`, `action_xml`, `worksheet_xml`, `palette_xml` and
 `field_columns` → `xml_order` (`palette_xml`: `_insert_in_order`, `_insert_in_ds_order`),

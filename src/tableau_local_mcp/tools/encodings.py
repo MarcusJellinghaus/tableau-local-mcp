@@ -12,7 +12,6 @@ from tableau_local_mcp.formula_text import _short_ref
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.palette_xml import (
     _color_field,
-    _is_continuous,
     _palette_encoding,
     _palette_name,
     _sheets_coloured_by,
@@ -33,6 +32,7 @@ from tableau_local_mcp.worksheet_xml import (
 from tableau_local_mcp.xml_helpers import (
     _find_ws_datasource,
     _is_aggregated_ref,
+    _is_continuous,
     _table_style_rule,
 )
 from tableau_local_mcp.xml_order import _insert_in_order
