@@ -8,7 +8,10 @@ Step 1 is done: `legend_xml.py` exists and `tableau_add_dashboard_filter` places
 
 ## WHERE
 
-- `src/tableau_local_mcp/tools/encodings.py` only
+- `src/tableau_local_mcp/tools/encodings.py` (the only source file)
+- new `tests/tools/test_encoding_legends.py` (the clean-up tests)
+- `tests/schema_cases/cases_marks.py`, `tests/schema_cases/reply_cases_marks.py`,
+  `tests/reply_snapshot.json`
 
 ## WHAT
 
@@ -54,7 +57,8 @@ return labels, notes
 
 ## TESTS
 
-Write first, in `tests/tools/test_dashboard_legend.py`:
+Write first, in new `tests/tools/test_encoding_legends.py` (the clean-up belongs to
+`tools/encodings.py`; `tests/tools/test_dashboard_legend.py` keeps only the placing tests of step 1):
 
 - remove color → its legend zones go from a dashboard, a story and a phone layout, the reply names
   the boards, and the sheet's own colour legend card (shown with `tableau_set_legend`) goes too

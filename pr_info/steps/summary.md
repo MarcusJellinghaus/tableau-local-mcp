@@ -49,7 +49,8 @@ pane encoding of that type, for example `[ds].[none:Region:nk]`, or `[ds].[:Meas
 Created:
 
 - `src/tableau_local_mcp/legend_xml.py`
-- `tests/tools/test_dashboard_legend.py` (placing in step 1, clean-up in step 2)
+- `tests/tools/test_dashboard_legend.py` (placing, step 1)
+- `tests/tools/test_encoding_legends.py` (clean-up, step 2)
 - `tests/checks/test_check_legends.py` (step 3)
 
 Modified:
@@ -65,6 +66,8 @@ Modified:
 - `src/tableau_local_mcp/checks/structure.py` — legend zones in `zone_findings`
 - `tests/tools/test_dashboard_own_height.py` — legends get a real encoding and `param`
 - `tests/test_field_removal_refusal.py` — legend refusal
+- `tests/tools/test_parameter_control.py` — new wrong-combination message
+- `tests/llm_test_setups.py` — `DASH-13` setup
 - `tests/schema_cases/cases_dashboards.py`, `tests/schema_cases/cases_marks.py`,
   `tests/schema_cases/reply_cases_dashboards.py`, `tests/schema_cases/reply_cases_marks.py`
 - `tests/description_snapshot.json`, `tests/tool_snapshot.json`, `tests/reply_snapshot.json`

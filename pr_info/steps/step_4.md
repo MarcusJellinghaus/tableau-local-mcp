@@ -10,6 +10,7 @@ Read `pr_info/steps/summary.md`, then implement this step (`pr_info/steps/step_4
 - `README.md`
 - `docs/architecture/architecture.md`
 - `tests/LLM_TEST_PLAN.md`
+- `tests/llm_test_setups.py`: a `DASH-13` entry in `BEFORE`
 
 ## WHAT
 
@@ -42,6 +43,17 @@ Read `pr_info/steps/summary.md`, then implement this step (`pr_info/steps/step_4
   `param` is the sheet's colour reference; it doesn't cover the chart; level `full`
 - Coverage table: add DASH-13 to "Dashboard content and layout" and "Encodings and colours"
 
+`tests/llm_test_setups.py`: a `DASH-13` entry in `BEFORE`, built like the other setups (XML
+written by hand, not by the server): the Overview dashboard of DASH-01 (`_dashboards("Overview")`)
+plus, on Sheet 1, a `<color column=…>` in the pane's `<encodings>` and its `column-instance` in
+the sheet's `datasource-dependencies`. Without it, the case's "Setup:" has no setup.
+
 ## TESTS
 
-None new; the whole suite still passes. Slow or integration tests: none.
+- `tests/test_llm_test_run.py::test_setups_belong_to_cases_that_ask_for_one` passes with DASH-13
+  (its "Setup:" now has a `BEFORE` entry)
+- `tests/test_llm_test_run.py::test_prepared_workbook_is_valid` (parametrized over `BEFORE`)
+  passes for `DASH-13`
+- the whole suite still passes
+
+Slow or integration tests: none.

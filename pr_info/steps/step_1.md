@@ -14,6 +14,8 @@ Read `pr_info/steps/summary.md`, then implement this step (`pr_info/steps/step_1
 - `src/tableau_local_mcp/tools/dashboard_objects.py` (`tableau_add_dashboard_filter`)
 - `src/tableau_local_mcp/dashboard_build.py` (`_NODE_KEYS`, `_build_leaf`)
 - `src/tableau_local_mcp/tools/dashboard_tree.py` (`layout_tree` description)
+- `tests/tools/test_parameter_control.py`: the refusal test (around line 118) matches the old
+  message anchored with `\.$`; update it to the new wrong-combination message
 
 ## WHAT
 
@@ -68,6 +70,9 @@ elif sheet and not p.parameter_name and (field is None) != (legend is None):
 else: raise ToolFailure("Give parameter_name alone, or worksheet_name with field_name or with legend_type.")
 zone, notes = _place_zone(...)   # unchanged
 ```
+
+The new message replaces "Give parameter_name alone, or worksheet_name with field_name.";
+the match in `tests/tools/test_parameter_control.py` (around line 118) is updated to it.
 
 ## DATA
 
