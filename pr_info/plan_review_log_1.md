@@ -34,3 +34,23 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-29
+
+**Findings**:
+
+pr_info/steps/step_3.md:80 — high — `tests/test_xml_helpers.py` is already at 535 lines. Step 1 moves `test_is_continuous` and a table fixture into it (about 30 lines). Step 2 (step_2.md:62) adds about 12 parametrized `_build_shelf` cases, and step 3 adds about 17 `current` cases plus the dependencies test. Their long `[ds].[…:qk]` refs get wrapped by the formatter, so the file goes well past the 600-line CI limit, and neither step has a fallback. Put the `_build_shelf` unit tests in their own file (e.g. `tests/test_xml_helpers_shelf.py`), or add the shorten-or-`.blocked.txt` size rule for this file to steps 1–3.
+pr_info/steps/step_1.md:46 — medium — `test_is_continuous` can't move "unchanged apart from the import path". It calls the file-local `_workbook()`, `_table()` and `_DEPS` in `tests/test_palette_xml.py`, and the other palette tests still use them. The step should say the moved test builds its own minimal `<table><view>` with the `_DEPS` columns it needs (Product, Multiple Values, Latitude (generated), yr:Order Date) in `tests/test_xml_helpers.py`.
+
+**Decisions**:
+
+tasks
+
+- pr_info/steps/step_2.md:62 and pr_info/steps/step_3.md:80 — Put all `_build_shelf` unit tests, both step 2's parametrized cases and step 3's `current` cases and dependencies test, in a new file `tests/test_xml_helpers_shelf.py` instead of `tests/test_xml_helpers.py`. Otherwise the formatter's wrapped refs push that file (535 lines today) past the 600-line CI limit. Make sure step 1's move of `test_is_continuous` and its fixture still leaves `tests/test_xml_helpers.py` under 600 lines. If it might not, add the shorten-or-`.blocked.txt` fallback rule to step 1.
+- pr_info/steps/step_1.md:46 — Drop the claim that `test_is_continuous` moves 'unchanged apart from the import path'. It depends on `_workbook()`, `_table()` and `_DEPS`, which are local to `tests/test_palette_xml.py` and still used by the palette tests there. State that the moved test builds its own minimal `<table><view>` fixture in its new file, holding only the `_DEPS` columns it needs: Product, Multiple Values, Latitude (generated), yr:Order Date.
+
+**Changes**:
+
+applied
+applied
+applied
