@@ -59,6 +59,8 @@ Write first, in `tests/tools/test_dashboard_legend.py`:
 - remove color → its legend zones go from a dashboard, a story and a phone layout, the reply names
   the boards, and the sheet's own colour legend card (shown with `tableau_set_legend`) goes too
 - replace color with another field → the old legend goes; the new field's legend is not switched on
+- show the colour legend card with `tableau_set_legend`, then replace the colour field with
+  `tableau_add_encoding` → the sheet's legend card for the old field is gone
 - add the same field again → the legend stays
 - a second pane still has the old field on color → the legend stays
 - the old `<encoding attr='color' column='…'>` form removed → its legend goes

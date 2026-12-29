@@ -90,8 +90,9 @@ attributes themselves, since the schema accepts any legend):
 - two panes: the first pane with the encoding counts
 - a sheet not on the dashboard is accepted; the same legend twice gives two zones
 - layout tree: a `color-legend` node in a column and one with `size: '160px'` in a row; a node
-  without `worksheet` is refused; `tableau_set_legend` still refuses an unknown type and a
-  missing encoding with today's messages
+  without `worksheet` is refused; a `size-legend` node naming a sheet without a size encoding gives
+  the same "Worksheet 'Sheet 1' has no size encoding." as `tableau_add_dashboard_filter`;
+  `tableau_set_legend` still refuses an unknown type and a missing encoding with today's messages
 
 Also:
 

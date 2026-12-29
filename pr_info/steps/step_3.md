@@ -49,7 +49,8 @@ Write first:
 - `tests/test_field_removal_refusal.py`: a calculated field on a sheet's colour with its legend on
   a dashboard → the message names `dashboard 'D' (color legend)` and the sentence, and no longer
   says "no tool can change it" for it; the legend only in a phone layout → "no tool can change it",
-  as for a filter card there; no legend → no sentence
+  as for a filter card there; the legend only in a story → "no tool can change it", as for a
+  filter card there; no legend → no sentence
 - new `tests/checks/test_check_legends.py`: a legend zone whose `param` names an undeclared field
   gives a `zone` problem `zone N (color): …`; a legend placed by `tableau_add_dashboard_filter`
   gives none; a Measure Names legend gives none
