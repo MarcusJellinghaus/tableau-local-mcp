@@ -32,3 +32,24 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-29
+
+**Findings**:
+
+`.claude/skills/tableau_ui_test/SKILL.md:44` — medium — Test runs now stop after four looks and restart after `/clear`, and nothing tells the restarted session to reuse what the last one created. That restart path is "continue at its first `todo` row" (line 24), then section 1 (with the cost question) and section 4 step 1 (line 76: run `tests/llm_test_run.py`). A restarted session can rebuild workbooks it already has, paying again for every case, about every four cases. Fix: on continuing, skip step 1 for rows whose `Workbook` column is filled, and skip the cost question.
+
+`.claude/skills/tableau_ui_test/SKILL.md:212` — low — "Open only copies" contradicts steps 6–7 (line 38), which open the original `tests/sample_workbooks/basic/demo.twbx` for the way-in test in list mode. Fix: name the way-in test on `demo.twbx` as the one exception, or open a `.scratch/` copy.
+
+**Decisions**:
+
+tasks
+
+- In .claude/skills/tableau_ui_test/SKILL.md, make the restart path ('continue at its first `todo` row', line 24) reuse what the previous session made. When continuing a test run, skip section 4 step 1 (running `tests/llm_test_run.py`, line 76) for any row whose `Workbook` column is already filled, and skip the cost question in section 1. A session restarted after `/clear` must not rebuild workbooks or pay for cases again.
+- In .claude/skills/tableau_ui_test/SKILL.md around line 212, remove the contradiction between 'open only copies' and steps 6–7 (line 38), which open the original `tests/sample_workbooks/basic/demo.twbx` for the way-in test. Either name that way-in test as the one exception, or have steps 6–7 open a `.scratch/` copy of `demo.twbx`.
+
+**Changes**:
+
+applied
+applied
+applied
