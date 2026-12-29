@@ -3,6 +3,7 @@
 from schema_cases.schema_case import Case
 
 from tableau_local_mcp.tools import (
+    dashboard_objects,
     encodings,
     worksheets_combo,
     worksheets_create,
@@ -109,6 +110,25 @@ _ENCODING_CASES = [
         encodings.RemoveEncodingInput,
         {"worksheet_name": "Sheet 1", "encoding_type": "color"},
         xpath="not(//worksheet[@name='Sheet 1']//pane/encodings/color)",
+    ),
+    Case(
+        "remove_encoding-color_with_legend",
+        encodings.tableau_remove_encoding,
+        encodings.RemoveEncodingInput,
+        {"worksheet_name": "Sheet 1", "encoding_type": "color"},
+        xpath="not(//zone[@type-v2='color'])",
+        setup=(
+            (
+                dashboard_objects.tableau_add_dashboard_filter,
+                dashboard_objects.AddDashboardFilterInput,
+                {
+                    "dashboard_name": "Dash",
+                    "worksheet_name": "Sheet 1",
+                    "legend_type": "color",
+                    "parent_zone_id": "3",
+                },
+            ),
+        ),
     ),
 ]
 

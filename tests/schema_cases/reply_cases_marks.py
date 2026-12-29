@@ -6,7 +6,13 @@ from schema_cases.cases_annotations import _TOOLTIP_LINES
 from schema_cases.reply_cases_worksheets import _with_targets
 from schema_cases.schema_case import Call, ReplyCase
 
-from tableau_local_mcp.tools import encodings, filters_worksheet, themes, tooltips
+from tableau_local_mcp.tools import (
+    dashboard_objects,
+    encodings,
+    filters_worksheet,
+    themes,
+    tooltips,
+)
 
 _COLOR_AMOUNT_SHEET_2 = {
     "worksheet_name": "Sheet 2",
@@ -21,6 +27,17 @@ _DETAIL_REGION_SHEET_2: Call = (
 )
 
 _SHOW_COLOR_LEGEND_SHEET_1 = {"worksheet_name": "Sheet 1", "legend_type": "color"}
+
+_COLOR_LEGEND_ON_DASH: Call = (
+    dashboard_objects.tableau_add_dashboard_filter,
+    dashboard_objects.AddDashboardFilterInput,
+    {
+        "dashboard_name": "Dash",
+        "worksheet_name": "Sheet 1",
+        "legend_type": "color",
+        "parent_zone_id": "3",
+    },
+)
 
 
 def _filter_on_short_field(reply: str) -> Call:
@@ -97,6 +114,27 @@ REPLY_CASES_MARKS = [
         encodings.RemoveEncodingInput,
         {"worksheet_name": "Sheet 1", "encoding_type": "Color"},
         expect=("Removed color from 'Sheet 1'.",),
+    ),
+    ReplyCase(
+        "remove_encoding-legend",
+        encodings.tableau_remove_encoding,
+        encodings.RemoveEncodingInput,
+        {"worksheet_name": "Sheet 1", "encoding_type": "color"},
+        setup=(_COLOR_LEGEND_ON_DASH,),
+        expect=(
+            "Removed color from 'Sheet 1'. Also removed: legend from dashboard 'Dash'.",
+        ),
+    ),
+    ReplyCase(
+        "add_encoding-replaced_legend",
+        encodings.tableau_add_encoding,
+        encodings.AddEncodingInput,
+        {"worksheet_name": "Sheet 1", "encoding_type": "color", "field_name": "Amount"},
+        setup=(_COLOR_LEGEND_ON_DASH,),
+        expect=(
+            "Replaced color sum:Amount:qk on 'Sheet 1'. "
+            "Also removed: legend from dashboard 'Dash'.",
+        ),
     ),
     ReplyCase(
         "set_legend-no_change",

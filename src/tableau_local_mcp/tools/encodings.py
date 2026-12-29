@@ -5,11 +5,15 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
-from tableau_local_mcp.dashboard_xml import _check_color
+from tableau_local_mcp.dashboard_xml import (
+    _board_zones_note,
+    _check_color,
+    _remove_board_zones,
+)
 from tableau_local_mcp.field_lookup import _add_dependencies, _field_info
 from tableau_local_mcp.field_refs import _resolve_sheet_field
 from tableau_local_mcp.formula_text import _short_ref
-from tableau_local_mcp.legend_xml import _legend_column, _legend_type
+from tableau_local_mcp.legend_xml import _LEGEND_TYPES, _legend_column, _legend_type
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.palette_xml import (
     _color_field,
@@ -26,6 +30,7 @@ from tableau_local_mcp.worksheet_xml import (
     _add_right_card,
     _datasource_note,
     _find_cards,
+    _find_worksheet_window,
     _first_pane,
     _remove_cards,
     _set_mark_labels,
@@ -95,6 +100,41 @@ def _not_aggregated(column: etree._Element, ref: str) -> str:
     return "not an aggregated measure"
 
 
+def _drop_legends(
+    root: etree._Element, ws: etree._Element, tag: str, old_refs: list[str]
+) -> tuple[list[str], list[str]]:
+    """Remove the sheet's legends of fields that left its ``tag`` encoding.
+
+    A reference loses its legends only when no pane of the sheet still has it on
+    that encoding: the sheet's legend zones on every board (stories and device
+    layouts included) and the legend card in the sheet's window. Other sheets'
+    legends stay. Encodings without a legend (label, tooltip ...) change nothing.
+
+    Returns:
+        The labels of the boards whose zones went, for ``_board_zones_note``, and
+        the repair notes of ``_remove_board_zones``.
+    """
+    if tag not in _LEGEND_TYPES:
+        return [], []
+    name = ws.get("name", "")
+    left = {e.get("column") for e in ws.findall(f".//pane/encodings/{tag}")}
+    win = _find_worksheet_window(root, name)
+    cards = win.find("cards") if win is not None else None
+    labels: list[str] = []
+    notes: list[str] = []
+    for ref in dict.fromkeys(old_refs):
+        if not ref or ref in left:
+            continue
+        if cards is not None:
+            _remove_cards(_find_cards(cards, tag, ref))
+        board_labels, repairs = _remove_board_zones(
+            root, f"{tag}-legend", ref, name=name
+        )
+        labels += board_labels
+        notes += repairs
+    return labels, notes
+
+
 class AddEncodingInput(BaseModel):
     """Input for placing a field on an encoding shelf of a worksheet."""
 
@@ -131,8 +171,9 @@ async def tableau_add_encoding(params: AddEncodingInput) -> str:
 
     Returns:
         One line: added or replaced, the encoding and the resolved field in short form
-        (``sum:Amount:qk``), plus the datasource the tool picked among several; or a
-        "No change" line when the field already is on the shelf.
+        (``sum:Amount:qk``), plus the boards that lost the replaced field's legend
+        and the datasource the tool picked among several; or a "No change" line when
+        the field already is on the shelf.
 
     Raises:
         ToolFailure: If the encoding type, aggregation, worksheet or field is not
@@ -189,6 +230,7 @@ async def tableau_add_encoding(params: AddEncodingInput) -> str:
 
     same = encodings.findall(tag)
     replaced = False
+    old_refs: list[str] = []
     if tag in _REPEATABLE:
         if any(e.get("column") == ref for e in same):
             return _reply(
@@ -197,6 +239,7 @@ async def tableau_add_encoding(params: AddEncodingInput) -> str:
             )
     else:
         for existing in same:
+            old_refs.append(existing.get("column", ""))
             encodings.remove(existing)
             replaced = True
 
@@ -204,6 +247,7 @@ async def tableau_add_encoding(params: AddEncodingInput) -> str:
     if tag == "text":
         # Tableau draws the label values only when the pane shows mark labels
         _set_mark_labels(pane, True)
+    labels, repairs = _drop_legends(root, ws, tag, old_refs)
     notes = _add_dependencies(view, ds, [info])
 
     _store_workbook(params.filepath, tree)
@@ -212,6 +256,8 @@ async def tableau_add_encoding(params: AddEncodingInput) -> str:
     return _reply(
         f"{verb} {enc_type} {_short_ref(ref)} on '{params.worksheet_name}'.",
         *notes,
+        _also("removed", [_board_zones_note(labels, "legend")]),
+        *repairs,
         _datasource_note(root, params.datasource_name, ds),
     )
 
@@ -236,7 +282,8 @@ async def tableau_remove_encoding(params: RemoveEncodingInput) -> str:
     """Clear an encoding shelf of a worksheet.
 
     Returns:
-        One line naming the cleared encoding and the worksheet.
+        One line naming the cleared encoding and the worksheet, plus the boards
+        that lost its legend.
 
     Raises:
         ToolFailure: If the encoding type or worksheet is not valid, or the shelf
@@ -251,16 +298,20 @@ async def tableau_remove_encoding(params: RemoveEncodingInput) -> str:
         )
 
     tree = _parse_workbook_for_edit(params.filepath)
-    ws = _find_worksheet(tree.getroot(), params.worksheet_name)
+    root = tree.getroot()
+    ws = _find_worksheet(root, params.worksheet_name)
 
     removed = False
+    old_refs: list[str] = []
     for encodings in ws.findall(".//pane/encodings"):
         hit = False
-        # <encoding attr=…> is the form earlier versions of this tool wrote
+        # <encoding attr=…> is the form earlier versions of this tool wrote; it
+        # also kept its field in column
         for enc in list(encodings):
             if enc.tag == tag or (
                 enc.tag == "encoding" and _ENCODING_TAGS.get(enc.get("attr", "")) == tag
             ):
+                old_refs.append(enc.get("column", ""))
                 encodings.remove(enc)
                 hit = removed = True
         pane = encodings.getparent()
@@ -274,8 +325,13 @@ async def tableau_remove_encoding(params: RemoveEncodingInput) -> str:
             f"'{params.worksheet_name}'."
         )
 
+    labels, repairs = _drop_legends(root, ws, tag, old_refs)
     _store_workbook(params.filepath, tree)
-    return _reply(f"Removed {enc_type} from '{params.worksheet_name}'.")
+    return _reply(
+        f"Removed {enc_type} from '{params.worksheet_name}'.",
+        _also("removed", [_board_zones_note(labels, "legend")]),
+        *repairs,
+    )
 
 
 class SetColorPaletteInput(BaseModel):

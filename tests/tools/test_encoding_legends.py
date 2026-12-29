@@ -1,0 +1,347 @@
+"""Removing or replacing a colour, size or shape encoding takes its legends along.
+
+An old field reference loses its legends once no pane of the sheet has it on that
+encoding any more: the sheet's legend zones on every dashboard, story and device
+layout, and the legend card in the sheet's own window. Other sheets' legends, and
+encodings without a legend (label, tooltip ...), stay as they are.
+"""
+
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import pytest
+from lxml import etree
+from schema_cases.schema_case import BASE_TWB
+
+from tableau_local_mcp import state
+from tableau_local_mcp.tools.dashboard_objects import (
+    AddDashboardFilterInput,
+    tableau_add_dashboard_filter,
+)
+from tableau_local_mcp.tools.dashboard_tree import (
+    BuildLayoutTreeInput,
+    tableau_build_layout_tree,
+)
+from tableau_local_mcp.tools.encodings import (
+    AddEncodingInput,
+    RemoveEncodingInput,
+    SetLegendInput,
+    tableau_add_encoding,
+    tableau_remove_encoding,
+    tableau_set_legend,
+)
+from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
+
+RunTool = Callable[..., str]
+SchemaErrors = Callable[[Path], list[str]]
+WriteTwb = Callable[[str], Path]
+
+_REGION = "[federated.sales].[none:Region:nk]"
+_AMOUNT = "[federated.sales].[sum:Amount:qk]"
+_COLOR = f"<color column='{_REGION}' />"
+
+
+def _root(path: Path) -> etree._Element:
+    return state.context.workbooks[_check_path(str(path))].getroot()
+
+
+def _dashboard(path: Path) -> etree._Element:
+    found = _root(path).find("./dashboards/dashboard[@name='Dash']")
+    assert found is not None
+    return found
+
+
+def _legends(path: Path, legend_type: str = "color") -> list[tuple[str, str]]:
+    """Return (sheet, param) of every legend zone of that type in the workbook."""
+    return [
+        (str(z.get("name")), str(z.get("param")))
+        for z in _root(path).iter("zone")
+        if z.get("type-v2") == legend_type
+    ]
+
+
+def _cards(path: Path, legend_type: str = "color") -> list[str]:
+    """Return the param of every legend card of that type in Sheet 1's window."""
+    win = _root(path).find("./windows/window[@class='worksheet'][@name='Sheet 1']")
+    assert win is not None
+    return [
+        str(c.get("param")) for c in win.iter("card") if c.get("type") == legend_type
+    ]
+
+
+def _place(
+    run_tool: RunTool, path: Path, legend_type: str = "color", sheet: str = "Sheet 1"
+) -> None:
+    run_tool(
+        tableau_add_dashboard_filter,
+        AddDashboardFilterInput,
+        filepath=str(path),
+        dashboard_name="Dash",
+        worksheet_name=sheet,
+        legend_type=legend_type,
+        parent_zone_id="3",
+    )
+
+
+def _encode(
+    run_tool: RunTool, path: Path, encoding: str, field: str, sheet: str = "Sheet 1"
+) -> str:
+    return run_tool(
+        tableau_add_encoding,
+        AddEncodingInput,
+        filepath=str(path),
+        worksheet_name=sheet,
+        encoding_type=encoding,
+        field_name=field,
+    )
+
+
+def _remove(run_tool: RunTool, path: Path, encoding: str = "color") -> str:
+    return run_tool(
+        tableau_remove_encoding,
+        RemoveEncodingInput,
+        filepath=str(path),
+        worksheet_name="Sheet 1",
+        encoding_type=encoding,
+    )
+
+
+def _show_card(run_tool: RunTool, path: Path, legend_type: str = "color") -> None:
+    run_tool(
+        tableau_set_legend,
+        SetLegendInput,
+        filepath=str(path),
+        worksheet_name="Sheet 1",
+        legend_type=legend_type,
+    )
+
+
+def _zone(parent: etree._Element, column: str, legend_type: str = "color") -> None:
+    """Add a legend zone of Sheet 1 for ``column`` to ``parent``."""
+    etree.SubElement(
+        parent,
+        "zone",
+        {
+            "h": "10000",
+            "id": "90",
+            "name": "Sheet 1",
+            "pane-specification-id": "0",
+            "param": column,
+            "type-v2": legend_type,
+            "w": "20000",
+            "x": "0",
+            "y": "0",
+        },
+    )
+
+
+def _story(path: Path) -> etree._Element:
+    """Add a story to the workbook and return its ``<zones>``."""
+    dashboards = _root(path).find("./dashboards")
+    assert dashboards is not None
+    board = etree.SubElement(dashboards, "dashboard", name="Story")
+    board.set("type-v2", "storyboard")
+    return etree.SubElement(board, "zones")
+
+
+def _phone(path: Path) -> etree._Element:
+    layout = _dashboard(path).find("devicelayouts/devicelayout")
+    assert layout is not None
+    return etree.SubElement(layout, "zones")
+
+
+def test_removed_color_takes_its_legends_from_every_board_and_the_sheet(
+    write_twb: WriteTwb, run_tool: RunTool
+) -> None:
+    path = write_twb(BASE_TWB)
+    _place(run_tool, path)
+    _show_card(run_tool, path)
+    _zone(_story(path), _REGION)
+    _zone(_phone(path), _REGION)
+    assert len(_legends(path)) == 3
+
+    reply = _remove(run_tool, path)
+
+    assert _legends(path) == []
+    assert _cards(path) == []
+    assert reply == (
+        "Removed color from 'Sheet 1'. "
+        "Also removed: legends from dashboard 'Dash', story 'Story'."
+    )
+
+
+def test_replaced_color_takes_the_old_legend_and_shows_no_new_one(
+    write_twb: WriteTwb, run_tool: RunTool, schema_errors: SchemaErrors
+) -> None:
+    path = write_twb(BASE_TWB)
+    _place(run_tool, path)
+
+    reply = _encode(run_tool, path, "color", "Amount")
+
+    assert _legends(path) == []
+    assert _cards(path) == []
+    assert reply == (
+        "Replaced color sum:Amount:qk on 'Sheet 1'. "
+        "Also removed: legend from dashboard 'Dash'."
+    )
+    assert schema_errors(path) == []
+
+
+def test_replaced_color_takes_the_sheets_legend_card(
+    write_twb: WriteTwb, run_tool: RunTool, schema_errors: SchemaErrors
+) -> None:
+    path = write_twb(BASE_TWB)
+    _show_card(run_tool, path)
+    assert _cards(path) == [_REGION]
+
+    reply = _encode(run_tool, path, "color", "Amount")
+
+    assert _cards(path) == []
+    assert reply == "Replaced color sum:Amount:qk on 'Sheet 1'."
+    assert schema_errors(path) == []
+
+
+def test_the_same_field_again_keeps_the_legend(
+    write_twb: WriteTwb, run_tool: RunTool
+) -> None:
+    path = write_twb(BASE_TWB)
+    _place(run_tool, path)
+    _show_card(run_tool, path)
+
+    reply = _encode(run_tool, path, "color", "Region")
+
+    assert _legends(path) == [("Sheet 1", _REGION)]
+    assert _cards(path) == [_REGION]
+    assert reply == "Replaced color none:Region:nk on 'Sheet 1'."
+
+
+def test_a_second_pane_with_the_old_field_keeps_the_legend(
+    write_twb: WriteTwb, run_tool: RunTool
+) -> None:
+    second = (
+        "</pane><pane><mark class='Automatic' />"
+        f"<encodings>{_COLOR}</encodings></pane></panes>"
+    )
+    path = write_twb(BASE_TWB.replace("</pane>\n        </panes>", second, 1))
+    _place(run_tool, path)
+
+    reply = _encode(run_tool, path, "color", "Amount")
+
+    assert _legends(path) == [("Sheet 1", _REGION)]
+    assert reply == "Replaced color sum:Amount:qk on 'Sheet 1'."
+
+
+def test_the_old_encoding_form_takes_its_legend(
+    write_twb: WriteTwb, run_tool: RunTool
+) -> None:
+    path = write_twb(
+        BASE_TWB.replace(_COLOR, f"<encoding attr='color' column='{_REGION}' />")
+    )
+    _parse_workbook(str(path))
+    container = next(z for z in _dashboard(path).iter("zone") if z.get("id") == "3")
+    _zone(container, _REGION)
+
+    reply = _remove(run_tool, path)
+
+    assert _legends(path) == []
+    assert reply == (
+        "Removed color from 'Sheet 1'. Also removed: legend from dashboard 'Dash'."
+    )
+
+
+@pytest.mark.parametrize(
+    ("encoding", "field", "column"),
+    [("size", "Amount", _AMOUNT), ("shape", "Region", _REGION)],
+)
+def test_size_and_shape_take_their_legends(
+    write_twb: WriteTwb,
+    run_tool: RunTool,
+    schema_errors: SchemaErrors,
+    encoding: str,
+    field: str,
+    column: str,
+) -> None:
+    path = write_twb(BASE_TWB)
+    _encode(run_tool, path, encoding, field)
+    _place(run_tool, path, encoding)
+    _show_card(run_tool, path, encoding)
+    _place(run_tool, path)
+    assert _legends(path, encoding) == [("Sheet 1", column)]
+
+    reply = _remove(run_tool, path, encoding)
+
+    assert _legends(path, encoding) == []
+    assert _cards(path, encoding) == []
+    assert _legends(path) == [("Sheet 1", _REGION)]
+    assert reply == (
+        f"Removed {encoding} from 'Sheet 1'. "
+        "Also removed: legend from dashboard 'Dash'."
+    )
+    assert schema_errors(path) == []
+
+
+@pytest.mark.parametrize("encoding", ["label", "tooltip"])
+def test_label_and_tooltip_leave_legends_alone(
+    write_twb: WriteTwb, run_tool: RunTool, encoding: str
+) -> None:
+    path = write_twb(BASE_TWB)
+    _encode(run_tool, path, encoding, "Region")
+    _place(run_tool, path)
+    _show_card(run_tool, path)
+
+    reply = _remove(run_tool, path, encoding)
+
+    assert _legends(path) == [("Sheet 1", _REGION)]
+    assert _cards(path) == [_REGION]
+    assert reply == f"Removed {encoding} from 'Sheet 1'."
+
+
+def test_another_sheets_legend_on_the_same_field_stays(
+    write_twb: WriteTwb, run_tool: RunTool
+) -> None:
+    path = write_twb(BASE_TWB)
+    _encode(run_tool, path, "color", "Region", sheet="Sheet 2")
+    _place(run_tool, path)
+    _place(run_tool, path, sheet="Sheet 2")
+
+    _remove(run_tool, path)
+
+    assert _legends(path) == [("Sheet 2", _REGION)]
+
+
+def test_a_legend_that_filled_its_row_leaves_a_repair_note(
+    write_twb: WriteTwb, run_tool: RunTool, schema_errors: SchemaErrors
+) -> None:
+    path = write_twb(BASE_TWB)
+    tree: dict[str, Any] = {
+        "type": "horz",
+        "children": [
+            {"type": "worksheet", "name": "Sheet 1", "size": "300px"},
+            {"type": "color-legend", "worksheet": "Sheet 1"},
+        ],
+    }
+    run_tool(
+        tableau_build_layout_tree,
+        BuildLayoutTreeInput,
+        filepath=str(path),
+        dashboard_name="Dash",
+        layout_tree=tree,
+    )
+    # The legend fills the row, the sheet keeps its 300 px
+    legend = next(
+        z for z in _dashboard(path).iter("zone") if z.get("type-v2") == "color"
+    )
+    for key in ("is-fixed", "fixed-size"):
+        del legend.attrib[key]
+
+    reply = _remove(run_tool, path)
+
+    assert _legends(path) == []
+    sheet = next(z for z in _dashboard(path).iter("zone") if z.get("name"))
+    assert sheet.get("is-fixed") is None
+    assert reply == (
+        "Removed color from 'Sheet 1'. Also removed: legend from dashboard 'Dash'. "
+        "Fit on dashboard 'Dash': 'Sheet 1' Fit Width."
+    )
+    assert schema_errors(path) == []

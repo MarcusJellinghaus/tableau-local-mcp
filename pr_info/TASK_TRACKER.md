@@ -31,9 +31,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 2: Legend clean-up when an encoding is removed or replaced — [step_2.md](./steps/step_2.md)
 
-- [ ] Implementation (tests + production code): `_drop_legends` in `tableau_add_encoding` and `tableau_remove_encoding`, schema/reply cases and snapshot
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (tests + production code): `_drop_legends` in `tableau_add_encoding` and `tableau_remove_encoding`, schema/reply cases and snapshot
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 3: Removing a field a legend shows, and the legend field check — [step_3.md](./steps/step_3.md)
 
