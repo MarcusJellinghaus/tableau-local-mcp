@@ -279,10 +279,11 @@ class ModifyWorksheetInput(BaseModel):
         ),
     )
     add_rows: list[str] | None = Field(
-        default=None, description="Field names to ADD to Rows shelf"
+        default=None,
+        description="Field names to ADD to Rows shelf. Continuous ones after a continuous last field get one axis each (+), others nest (/)",
     )
     add_cols: list[str] | None = Field(
-        default=None, description="Field names to ADD to Columns shelf"
+        default=None, description="Field names to ADD to Columns shelf, as add_rows"
     )
     clear_rows: bool = Field(
         default=False,
@@ -446,11 +447,11 @@ class ReorderShelvesInput(BaseModel):
     worksheet_name: str = Field(..., description="Name of the worksheet")
     rows: list[str] | None = Field(
         default=None,
-        description="New ordered list of fields for Rows shelf (e.g., ['Category', 'Sub-Category'])",
+        description="New ordered list of fields for Rows shelf (e.g., ['Category', 'Sub-Category']). Neighbouring continuous fields get one axis each (+), others nest (/)",
     )
     cols: list[str] | None = Field(
         default=None,
-        description="New ordered list of fields for Columns shelf (e.g., ['yr:Order Date:ok', 'Sales'])",
+        description="New ordered list of fields for Columns shelf (e.g., ['yr:Order Date:ok', 'Sales']), combined as rows",
     )
 
 

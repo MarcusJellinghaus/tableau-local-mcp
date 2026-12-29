@@ -345,7 +345,7 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   datasource the sheet depends on by caption, its own first), `_short_ref` (the short form; table
   calculations and fields of another datasource keep the long form `[ds].[…]`) and
   `_readable_ref` (the readable name, Measure Values with its measures). Shelves keep their
-  stored nesting ` / `, crossing ` * ` and parentheses
+  stored nesting ` / `, crossing ` * `, side by side ` + ` (one axis each) and parentheses
 
 `schemas/` holds Tableau's published XSD files for the `.twb` format; `checks/` and the tests
 use them (source, license and limits: `schemas/README.md`).
