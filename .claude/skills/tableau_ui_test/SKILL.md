@@ -165,7 +165,7 @@ Pick the list and the check first (sections "Picking" and "The decision table").
 3. Post the result as a comment starting with `Check N:` and naming the commit: `Check N: <what was seen>` (bold allowed), or `Check N: not testable: <reason>`. Note `posted`.
 4. Tick the box, unless the result is `not testable: <reason>`. Note `ticked`.
 
-Post and tick before the next check starts, also when several checks share one file.
+Post and tick before the next check starts, also when several checks share one file. After the last look of the session, tidy up as in section 4 step 4: `status` says `not running`, then `app_release` (section "Stopping").
 
 ### Ticking
 
@@ -196,6 +196,7 @@ The other lines are `repeat asked` and `stopped: <why>`.
 
 - Stop after four checks, when none is left, or when the user stops it. After four, ask the user to type `/clear` and start again.
 - If the user stops, or screen control gives no picture, note `stopped: <why>`.
+- Every stop releases screen control first, if the session took it in section 1: `status` says `not running`, then `app_release`. Only then ask for `/clear` or say "Nothing left to do". A session that keeps the lock blocks every other session on the Mac.
 - Restart needs only GitHub and the note, in the same checkout. Don't run the worker in a folder where `/epic_run` runs at the same time.
 - Prompts can come back after the user writes something, because `allowed-tools` ends at the user's next message. Say so once at the start.
 
