@@ -24,6 +24,9 @@ stored shelf and nests again (`((Subsidiary / Revenue) / Growth %)`).
   - `A + B` → `A + B + C` (no brackets added)
   - `(D / A)` + C, dimension E → `((D / (A + C)) / E)`
   - `(D / E)` + B, C → `((D / E) / (B + C))`
+  - `A + B` + C, E → `((A + B + C) / E)`: stored text without outer brackets is
+    bracketed before something is nested after it (precedence analytical, not checked
+    in Tableau)
   - The last stored field has an axis when `_is_continuous` says so (sheet dependencies,
     else the `qk` suffix), or when it is `[Multiple Values]`, `[Latitude (generated)]`
     or `[Longitude (generated)]`. An axis earlier on the shelf doesn't count.
@@ -66,14 +69,14 @@ Modified:
 - `src/tableau_local_mcp/worksheet_view.py`: `_shelf` docstring names ` + `
 - `docs/architecture/architecture.md`: ` + ` in the shelf notation; import list after the
   move
-- `tests/test_palette_xml.py`: import path (move tool)
+- `tests/test_palette_xml.py`: import path (move tool); `test_is_continuous` moves out
+- `tests/test_xml_helpers.py`: receives `test_is_continuous`; unit tests of `_build_shelf`
 - `tests/tools/test_measure_prefixes.py`: `(NET / NET)` becomes `(NET + NET)`
 - `tests/description_snapshot.json`
 - `tests/LLM_TEST_PLAN.md`, `tests/llm_test_setups.py`: case WS-13
 
 Created:
 
-- `tests/test_build_shelf.py`: unit tests of `_build_shelf`
 - `tests/tools/test_shelf_axes.py`: tool tests of create, modify, reorder and combo
 
 ## Steps

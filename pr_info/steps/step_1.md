@@ -9,6 +9,7 @@ in a lower layer, see `.importlinter`).
 - From `src/tableau_local_mcp/palette_xml.py` to `src/tableau_local_mcp/xml_helpers.py`
 - Imports updated in `palette_xml.py`, `tools/encodings.py`, `tools/themes.py`,
   `tests/test_palette_xml.py`
+- `test_is_continuous` moves from `tests/test_palette_xml.py` to `tests/test_xml_helpers.py`
 - `docs/architecture/architecture.md`: the import list (`palette_xml` → `xml_helpers`
   names the moved functions; `encodings`/`themes` if listed)
 
@@ -42,13 +43,18 @@ Unchanged.
 
 ## TESTS
 
-- Existing `tests/test_palette_xml.py::test_is_continuous` and the colour/theme tests must
-  pass unchanged apart from the import path.
+- Move `test_is_continuous` (and any test of `_ref_parts`) from
+  `tests/test_palette_xml.py` to the existing `tests/test_xml_helpers.py`, unchanged
+  apart from the import path; tests follow the module they call. Remove imports left
+  unused in `tests/test_palette_xml.py`.
+- The colour/theme tests pass unchanged apart from the import path; the test count stays
+  the same.
 - Slow or integration tests: none.
 
 ## LLM prompt
 
 Read `pr_info/steps/summary.md` and `pr_info/steps/step_1.md`. Implement step 1 only:
 move `_ref_parts` and `_is_continuous` from `palette_xml.py` to `xml_helpers.py` with the
-move tool, without changing behaviour, and update `docs/architecture/architecture.md`.
+move tool, without changing behaviour, move `test_is_continuous` to
+`tests/test_xml_helpers.py`, and update `docs/architecture/architecture.md`.
 Run the project's checks and make one commit.
