@@ -1,0 +1,256 @@
+"""tableau_add_encoding on Tooltip: a dimension is written aggregated, as Tableau draws it.
+
+Tableau draws nothing for a dimension on Tooltip as ``[none:X:nk]``; the tool writes
+``attr:`` (derivation ``Attribute``), ``min:`` / ``max:`` when asked, ``usr:`` for an
+aggregated calculated dimension. Other shelves, measures and sheets with aggregation
+switched off keep the reference they had.
+"""
+
+from collections.abc import Callable
+from pathlib import Path
+
+import pytest
+from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
+from schema_cases.schema_case import BASE_TWB
+
+from tableau_local_mcp import state
+from tableau_local_mcp.tools.encodings import AddEncodingInput, tableau_add_encoding
+from tableau_local_mcp.workbook_io import _check_path
+
+RunTool = Callable[..., str]
+
+_ATTR_NOTE = "Written as ATTR(Region): shows * for several values."
+
+_ORDER_DATE_COLUMN = (
+    "<column caption='Order Date' datatype='date' name='[Order Date]' "
+    "role='dimension' type='ordinal' />"
+)
+
+# An aggregated calculated dimension of Sales
+_CALC_DIMENSION = (
+    "\n      <column caption='Band' datatype='string' name='[Calculation_9]' "
+    "role='dimension' type='nominal'>\n"
+    "        <calculation class='tableau' "
+    'formula=\'IF SUM([Amount]) &gt; 0 THEN "a" ELSE "b" END\' />\n'
+    "      </column>"
+)
+
+_WITH_CALC_DIMENSION = BASE_TWB.replace(
+    _ORDER_DATE_COLUMN, _ORDER_DATE_COLUMN + _CALC_DIMENSION, 1
+)
+
+
+def _aggregation_off(value: str) -> str:
+    """Return BASE_TWB whose Sheet 2 has aggregation switched off."""
+    head, sep, rest = BASE_TWB.partition("<worksheet name='Sheet 2'>")
+    old = "<aggregation value='true' />"
+    assert rest.count(old) == 1
+    return head + sep + rest.replace(old, f"<aggregation value='{value}' />")
+
+
+def _sheet_2(path: Path) -> etree._Element:
+    root = state.context.workbooks[_check_path(str(path))].getroot()
+    return next(w for w in root.iter("worksheet") if w.get("name") == "Sheet 2")
+
+
+def _add(
+    run_tool: RunTool,
+    path: Path,
+    field_name: str,
+    encoding_type: str = "tooltip",
+    aggregation: str | None = None,
+) -> str:
+    return run_tool(
+        tableau_add_encoding,
+        AddEncodingInput,
+        filepath=str(path),
+        worksheet_name="Sheet 2",
+        encoding_type=encoding_type,
+        field_name=field_name,
+        aggregation=aggregation,
+    )
+
+
+def _columns(path: Path, tag: str) -> list[str | None]:
+    return [e.get("column") for e in _sheet_2(path).iter(tag)]
+
+
+def _instance(path: Path, name: str) -> etree._Element:
+    found = [
+        ci for ci in _sheet_2(path).iter("column-instance") if ci.get("name") == name
+    ]
+    assert len(found) == 1, name
+    return found[0]
+
+
+def test_region_on_tooltip_is_written_as_attr(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(BASE_TWB)
+
+    reply = _add(run_tool, path, "Region")
+
+    assert reply == f"Added tooltip attr:Region:nk on 'Sheet 2'. {_ATTR_NOTE}"
+    assert _columns(path, "tooltip") == ["[federated.sales].[attr:Region:nk]"]
+    ci = _instance(path, "[attr:Region:nk]")
+    assert ci.get("column") == "[Region]"
+    assert ci.get("derivation") == "Attribute"
+    assert ci.get("type") == "nominal"
+
+
+def test_ordinal_dimension_keeps_its_suffix_and_type(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(BASE_TWB)
+
+    _add(run_tool, path, "Order Date")
+
+    assert _columns(path, "tooltip") == ["[federated.sales].[attr:Order Date:ok]"]
+    ci = _instance(path, "[attr:Order Date:ok]")
+    assert ci.get("derivation") == "Attribute"
+    assert ci.get("type") == "ordinal"
+
+
+def test_typed_none_becomes_attr(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(BASE_TWB)
+
+    reply = _add(run_tool, path, "none:Region:nk")
+
+    assert reply == f"Added tooltip attr:Region:nk on 'Sheet 2'. {_ATTR_NOTE}"
+    assert _columns(path, "tooltip") == ["[federated.sales].[attr:Region:nk]"]
+
+
+@pytest.mark.parametrize(
+    ("aggregation", "derivation"), [("min", "Min"), ("max", "Max")]
+)
+def test_min_and_max_apply_to_a_dimension(
+    write_twb: Callable[[str], Path],
+    run_tool: RunTool,
+    aggregation: str,
+    derivation: str,
+) -> None:
+    path = write_twb(BASE_TWB)
+
+    reply = _add(run_tool, path, "Region", aggregation=aggregation)
+
+    name = f"{aggregation}:Region:nk"
+    assert reply == f"Added tooltip {name} on 'Sheet 2'."
+    assert _columns(path, "tooltip") == [f"[federated.sales].[{name}]"]
+    ci = _instance(path, f"[{name}]")
+    assert ci.get("derivation") == derivation
+    assert ci.get("type") == "nominal"
+
+
+def test_other_aggregation_on_a_dimension_is_replaced_by_attr(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(BASE_TWB)
+
+    reply = _add(run_tool, path, "Region", aggregation="sum")
+
+    assert reply == (
+        f"Added tooltip attr:Region:nk on 'Sheet 2'. {_ATTR_NOTE} "
+        "Aggregation 'sum' doesn't apply to a dimension on Tooltip; only min and max do."
+    )
+    assert _columns(path, "tooltip") == ["[federated.sales].[attr:Region:nk]"]
+
+
+def test_aggregated_calculated_dimension_gets_usr(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(_WITH_CALC_DIMENSION)
+
+    reply = _add(run_tool, path, "Band", aggregation="min")
+
+    assert reply == "Added tooltip usr:Calculation_9:nk on 'Sheet 2'."
+    assert _columns(path, "tooltip") == ["[federated.sales].[usr:Calculation_9:nk]"]
+    ci = _instance(path, "[usr:Calculation_9:nk]")
+    assert ci.get("derivation") == "User"
+    assert ci.get("type") == "nominal"
+
+
+@pytest.mark.parametrize("value", ["false", "0"])
+def test_aggregation_off_keeps_none(
+    write_twb: Callable[[str], Path], run_tool: RunTool, value: str
+) -> None:
+    path = write_twb(_aggregation_off(value))
+
+    reply = _add(run_tool, path, "Region")
+
+    assert reply == "Added tooltip none:Region:nk on 'Sheet 2'."
+    assert _columns(path, "tooltip") == ["[federated.sales].[none:Region:nk]"]
+    assert _instance(path, "[none:Region:nk]").get("derivation") == "None"
+
+
+@pytest.mark.parametrize(
+    "twb",
+    [BASE_TWB, _aggregation_off("false")],
+    ids=["aggregated", "aggregation_off"],
+)
+def test_typed_attr_is_written_as_typed(
+    write_twb: Callable[[str], Path], run_tool: RunTool, twb: str
+) -> None:
+    path = write_twb(twb)
+
+    reply = _add(run_tool, path, "attr:Region:nk")
+
+    assert reply == f"Added tooltip attr:Region:nk on 'Sheet 2'. {_ATTR_NOTE}"
+    assert _columns(path, "tooltip") == ["[federated.sales].[attr:Region:nk]"]
+    assert _instance(path, "[attr:Region:nk]").get("derivation") == "Attribute"
+
+
+def test_typed_attr_off_tooltip_is_refused(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(BASE_TWB)
+
+    with pytest.raises(ToolFailure) as caught:
+        _add(run_tool, path, "attr:Region:nk", encoding_type="color")
+
+    assert str(caught.value).startswith(
+        "Field 'attr:Region:nk' has the unknown prefix 'attr'. Use: none, sum,"
+    )
+
+
+@pytest.mark.parametrize(
+    ("encoding_type", "tag"), [("color", "color"), ("detail", "lod")]
+)
+def test_other_shelves_keep_none(
+    write_twb: Callable[[str], Path],
+    run_tool: RunTool,
+    encoding_type: str,
+    tag: str,
+) -> None:
+    path = write_twb(BASE_TWB)
+
+    reply = _add(run_tool, path, "Region", encoding_type=encoding_type)
+
+    assert reply == f"Added {encoding_type} none:Region:nk on 'Sheet 2'."
+    assert _columns(path, tag) == ["[federated.sales].[none:Region:nk]"]
+
+
+@pytest.mark.parametrize(
+    ("field_name", "instance", "derivation"),
+    [
+        ("Amount", "[sum:Amount:qk]", "Sum"),
+        ("Profit Ratio", "[usr:Calculation_1:qk]", "User"),
+    ],
+    ids=["measure", "calculated_measure"],
+)
+def test_measures_on_tooltip_are_unchanged(
+    write_twb: Callable[[str], Path],
+    run_tool: RunTool,
+    field_name: str,
+    instance: str,
+    derivation: str,
+) -> None:
+    path = write_twb(BASE_TWB)
+
+    reply = _add(run_tool, path, field_name)
+
+    assert reply == f"Added tooltip {instance[1:-1]} on 'Sheet 2'."
+    assert _columns(path, "tooltip") == [f"[federated.sales].{instance}"]
+    assert _instance(path, instance).get("derivation") == derivation

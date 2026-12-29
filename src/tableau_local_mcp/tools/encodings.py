@@ -23,6 +23,7 @@ from tableau_local_mcp.palette_xml import (
     _workbook_palette,
 )
 from tableau_local_mcp.replies import _also, _reply
+from tableau_local_mcp.tooltip_refs import _tooltip_info
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import (
     _PANE_ORDER,
@@ -157,7 +158,7 @@ class AddEncodingInput(BaseModel):
     )
     aggregation: str | None = Field(
         default=None,
-        description="Aggregation: 'sum', 'avg', 'min', 'max', 'count', 'countd', 'median', 'none'. Auto-detected if omitted.",
+        description="Aggregation: 'sum', 'avg', 'min', 'max', 'count', 'countd', 'median', 'none'. Auto-detected if omitted. On Tooltip a dimension takes min or max, else ATTR.",
     )
     datasource_name: str | None = Field(
         default=None, description="Datasource name (auto-detects from worksheet)"
@@ -210,7 +211,13 @@ async def tableau_add_encoding(params: AddEncodingInput) -> str:
 
     ds, ds_name = _find_ws_datasource(root, ws, params.datasource_name)
 
-    info = _resolve_sheet_field(root, params.field_name, ds, ds_param=True)
+    info = _resolve_sheet_field(
+        root,
+        params.field_name,
+        ds,
+        ds_param=True,
+        extra_prefixes=("attr",) if tag == "tooltip" else (),
+    )
     if info is None:
         avail = [
             col.get("caption", "") or col.get("name", "").strip("[]")
@@ -223,6 +230,9 @@ async def tableau_add_encoding(params: AddEncodingInput) -> str:
         )
     if agg is not None and info["column_elem"].get("role") == "measure":
         info = _field_info(info["column_elem"], ds_name, (_AGG_PREFIX[agg],), "qk")
+    tip_notes: list[str] = []
+    if tag == "tooltip":
+        info, tip_notes = _tooltip_info(info, ds_name, view, agg)
     ref = info["qualified_ref"]
     if tag == "wedge-size" and not _is_aggregated_ref(ref):
         raise ToolFailure(
@@ -263,6 +273,7 @@ async def tableau_add_encoding(params: AddEncodingInput) -> str:
     return _reply(
         f"{verb} {enc_type} {_short_ref(ref)} on '{params.worksheet_name}'.",
         *notes,
+        *tip_notes,
         _also("removed", [_board_zones_note(labels, "legend")]),
         *repairs,
         _datasource_note(root, params.datasource_name, ds),

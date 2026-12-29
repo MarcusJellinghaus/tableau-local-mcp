@@ -31,9 +31,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 2: `tableau_add_encoding` writes a dimension on Tooltip as `ATTR` — [step_2.md](./steps/step_2.md)
 
-- [ ] Implementation (tests + production code)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (tests + production code)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 3: `tableau_add_encoding` replaces the field's `none:` on Tooltip and in the text — [step_3.md](./steps/step_3.md)
 

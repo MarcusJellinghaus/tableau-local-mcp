@@ -68,6 +68,18 @@ _ENCODING_CASES = [
         f"{_SHEET_2_ENCODINGS}/tooltip"
         "[@column='[federated.sales].[usr:Calculation_1:qk]']",
     ),
+    Case(
+        "add_encoding-tooltip_dimension",
+        encodings.tableau_add_encoding,
+        encodings.AddEncodingInput,
+        {
+            "worksheet_name": "Sheet 2",
+            "encoding_type": "tooltip",
+            "field_name": "Region",
+        },
+        xpath=f"{_SHEET_2_ENCODINGS}/tooltip"
+        "[@column='[federated.sales].[attr:Region:nk]']",
+    ),
     _add_encoding(
         "shape",
         "Region",

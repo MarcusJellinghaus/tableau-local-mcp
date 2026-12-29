@@ -157,7 +157,8 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   as a field of the sheet's datasource first, else the first name of a chain as a datasource;
   an unknown one raises), `_resolve_any_field` (lookup in the datasource the input names, for
   tools that allow every datasource), `_resolve_sheet_field` (only the sheet's own datasource;
-  another one, Parameters included, raises `X belongs to 'Plan', not 'Sales'.`),
+  another one, Parameters included, raises `X belongs to 'Plan', not 'Sales'.`; its
+  `extra_prefixes` allow more prefixes, such as `attr` on Tooltip),
   `_check_prefix` (a prefix without a known derivation raises) and `_field_matcher` (the test
   whether a stored filter or sort reference names the input, for the removal tools and the
   dashboard filter: built once, so an unknown datasource raises before anything is removed; a
@@ -223,6 +224,10 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   edges, showing and removing a filter's filter box (card and `<slices>` entry),
   `_refuse_old_sorts` (the one rule of every tool that writes a sort: no new sort next to
   old-format `<sort>` elements in a workbook without `SortTagCleanup`)
+- `tooltip_refs.py`: the reference a field gets on Tooltip, shared by the encoding and
+  tooltip tools: a dimension that would be `none:` becomes `attr:` (derivation
+  `Attribute`), `min:` / `max:` when asked, `usr:` when its formula is aggregated; a sheet
+  with aggregation switched off keeps `none:` (`_tooltip_info`)
 - `palette_xml.py`: the colour field of a sheet (`_color_field`) and where its palette is
   stored, as Tableau reads it: a continuous field's (`xml_helpers._is_continuous`: the
   field's `type`) in
@@ -386,8 +391,8 @@ Imports run one way: `server` → `tools` → `describe` → core modules, `hype
 `formula_text`, `worksheet_view` → `field_reading`, `field_uses`, `palette_xml`,
 `field_refs`, `xml_helpers`, `xml_order`, `reply_stop`, `value_keys` and `formula_text`,
 `field_refs` → `field_lookup`, `xml_helpers` and `formula_text`, `set_xml` and `worksheet_xml` →
-`field_lookup`, `field_lookup` → `xml_helpers`, `xml_order` and `formula_text`,
-`xml_helpers` → `formula_text`.
+`field_lookup`, `tooltip_refs` → `field_lookup` and `formula_text`, `field_lookup` →
+`xml_helpers`, `xml_order` and `formula_text`, `xml_helpers` → `formula_text`.
 `legend_xml` sits in the lowest-but-one layer beside `xml_helpers`.
 `checks` sits in the lowest layer beside `formula_text`: it imports nothing else from the
 package, so it shares no code with the modules that change workbooks; its modules import each

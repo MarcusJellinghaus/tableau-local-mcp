@@ -122,7 +122,7 @@
     "tableau_add_encoding": {
       "description": "Put a field on a marks-card shelf of a worksheet: Color, Size, Angle (a pie's slices; needs a measure), Label, Detail, Tooltip, Shape. Detail and Tooltip hold several fields; the others one, which a new field replaces.",
       "parameters": {
-        "AddEncodingInput.aggregation": "Aggregation: 'sum', 'avg', 'min', 'max', 'count', 'countd', 'median', 'none'. Auto-detected if omitted.",
+        "AddEncodingInput.aggregation": "Aggregation: 'sum', 'avg', 'min', 'max', 'count', 'countd', 'median', 'none'. Auto-detected if omitted. On Tooltip a dimension takes min or max, else ATTR.",
         "AddEncodingInput.datasource_name": "Datasource name (auto-detects from worksheet)",
         "AddEncodingInput.encoding_type": "color, size, angle (a pie's slices), label, detail, tooltip, shape or text",
         "AddEncodingInput.field_name": "Field to place on the encoding shelf (e.g., 'Profit', 'Category')",
