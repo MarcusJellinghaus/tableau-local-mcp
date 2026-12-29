@@ -1,12 +1,20 @@
 """Shared helpers for finding and inserting elements in workbook XML."""
 
-from itertools import groupby
+from itertools import accumulate, groupby
 from operator import itemgetter
 
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
-from tableau_local_mcp.formula_text import _escape_name, _split_chain, _unbracket
+from tableau_local_mcp.formula_text import (
+    _CHAIN_RE,
+    _escape_name,
+    _split_chain,
+    _unbracket,
+)
+
+# Fields Tableau gives an axis though their stored name has no "qk"
+_AXIS_NAMES = ("[Multiple Values]", "[Latitude (generated)]", "[Longitude (generated)]")
 
 
 def _ref_parts(field: str) -> tuple[str, str]:
@@ -393,16 +401,48 @@ def _check_formula(formula: str) -> None:
             )
 
 
-def _build_shelf(fields: list[tuple[str, bool]]) -> str:
+def _build_shelf(
+    fields: list[tuple[str, bool]],
+    current: str = "",
+    table: etree._Element | None = None,
+) -> str:
     """Join (ref, has_axis) pairs as Tableau writes a shelf.
 
     Neighbouring fields with an axis (continuous fields) are joined with " + ", one axis
     each; every other field is nested with " / ". The order is kept. A single term is
     written as it is: a, (a + b), (d / (a + b)).
 
+    With ``current`` (the stored shelf text) only its end changes: leading fields with an
+    axis join its last field when that has one (``_is_continuous`` on ``table``, or one
+    of ``_AXIS_NAMES``); the rest is nested after the shelf. The shelf text is never
+    split on " / " or " + ", so field names holding them are safe.
+
     Returns:
         The shelf text; "" for no fields, so callers can clear the shelf with ``or None``.
     """
+    if current:
+        n = next((i for i, (_, axis) in enumerate(fields) if not axis), len(fields))
+        last = [None, *_CHAIN_RE.finditer(current)][-1]
+        if (
+            n
+            and last is not None
+            and (
+                last[0].endswith(_AXIS_NAMES)
+                or (table is not None and _is_continuous(table, last[0]))
+            )
+        ):
+            joined = last[0] + " + " + " + ".join(ref for ref, _ in fields[:n])
+            head, tail = current[: last.start()], current[last.end() :]
+            if not head.rstrip().endswith("+"):
+                joined = f"({joined})"
+            current, fields = head + joined + tail, fields[n:]
+        if not fields:
+            return current
+        # Wrap unless one field or one bracket closing at the end; names don't count
+        bare = _CHAIN_RE.sub("x", current)
+        if 0 in list(accumulate((c == "(") - (c == ")") for c in bare))[:-1]:
+            current = f"({current})"
+        return _build_shelf([(current, False), *fields])
     terms: list[str] = []
     for has_axis, group in groupby(fields, key=itemgetter(1)):
         refs = [ref for ref, _ in group]

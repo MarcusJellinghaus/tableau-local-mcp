@@ -388,10 +388,12 @@ async def tableau_modify_worksheet(params: ModifyWorksheetInput) -> str:
                 continue
             if shelf_el is None:
                 shelf_el = _insert_in_order(table, tag, _TABLE_ORDER)
-            refs = [(str(i["qualified_ref"]), False) for i in infos]
             current = shelf_el.text.strip() if shelf_el.text else ""
-            # A nested shelf (a / b) becomes ((a / b) / c)
-            shelf_el.text = _build_shelf([(current, False), *refs] if current else refs)
+            # Fields with an axis join a last field with one: (D / A) + C gives (D / (A + C))
+            pairs = [
+                (str(i["qualified_ref"]), i["ci_type"] == "quantitative") for i in infos
+            ]
+            shelf_el.text = _build_shelf(pairs, current, table)
             added.extend(infos)
             changed = True
 

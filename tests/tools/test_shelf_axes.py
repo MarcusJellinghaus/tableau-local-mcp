@@ -17,7 +17,9 @@ from tableau_local_mcp.tools.worksheets_create import (
     tableau_create_worksheet,
 )
 from tableau_local_mcp.tools.worksheets_modify import (
+    ModifyWorksheetInput,
     ReorderShelvesInput,
+    tableau_modify_worksheet,
     tableau_reorder_shelves,
 )
 from tableau_local_mcp.workbook_io import _check_path
@@ -115,3 +117,54 @@ def test_combo_nests_continuous_dates_on_columns(
     assert _shelf(path, "Combo", "cols") == (
         "([federated.sales].[tmn:Order Date:qk] / [federated.sales].[tyr:Order Date:qk])"
     )
+
+
+_OD = "[federated.sales].[none:Order Date:ok]"
+
+
+def _modify(path: Path, run_tool: RunTool, **args: object) -> None:
+    run_tool(
+        tableau_modify_worksheet,
+        ModifyWorksheetInput,
+        filepath=str(path),
+        worksheet_name="Sheet 2",
+        **args,
+    )
+
+
+@pytest.mark.parametrize(
+    ("calls", "expected"),
+    [
+        (
+            [["Amount"], ["Profit Ratio"]],
+            f"({_OD} / ({_AMOUNT} + {_RATIO}))",
+        ),
+        (
+            [["Amount"], ["Profit Ratio"], ["Region"]],
+            f"(({_OD} / ({_AMOUNT} + {_RATIO})) / {_REGION})",
+        ),
+        (
+            [["Amount"], ["Profit Ratio", "Region"]],
+            f"(({_OD} / ({_AMOUNT} + {_RATIO})) / {_REGION})",
+        ),
+    ],
+    ids=["measure_added", "dimension_added_after", "measure_and_dimension"],
+)
+def test_modify_joins_measures_to_the_end_of_the_shelf(
+    write_twb: Callable[[str], Path],
+    run_tool: RunTool,
+    calls: list[list[str]],
+    expected: str,
+) -> None:
+    path = write_twb(BASE_TWB)
+    for rows in calls:
+        _modify(path, run_tool, add_rows=rows)
+    assert _shelf(path, "Sheet 2", "rows") == expected
+
+
+def test_modify_joins_measures_on_a_cleared_shelf(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(BASE_TWB)
+    _modify(path, run_tool, clear_cols=True, add_cols=["Amount", "Profit Ratio"])
+    assert _shelf(path, "Sheet 2", "cols") == f"({_AMOUNT} + {_RATIO})"
