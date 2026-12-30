@@ -19,7 +19,8 @@ Text edits, no functions.
    list mode the list and the check are picked first (section "Lists").
 2. **Step 5, list-mode paragraph** (the "one sentence that announces what will happen"): the
    sentence also asks for the preparation of step 4 (charger, `caffeinate`, no full-screen
-   window), and the worker goes on without waiting for an answer. Leave step 4 itself unchanged.
+   window), and the worker goes on without waiting for an answer. In list mode only: a continued
+   test run that needs no new workbooks keeps today's sentence. Leave step 4 itself unchanged.
 3. **Step 6 (Access):** in every mode, open `tests/sample_workbooks/basic/demo.twbx` once, for this
    step and step 7 (keep the reason: Tableau starts a new copy per file, and screen control reaches
    only the first). Then `request_access` with the bundle id `com.tableausoftware.tableaupublic`,
@@ -50,7 +51,7 @@ Text edits, no functions.
 for each change 1..8:
     read the current sentence
     edit_file(old sentence -> new sentence)
-search_files(SKILL.md, "Tableau Public > Quit\*\*|20 to 25 seconds|open the first workbook|switch the sheet")
+search_files(SKILL.md, "Tableau Public > Quit\*\*|Loading takes|open the first workbook|switch the sheet")
     -> expect no match
 search_files(SKILL.md, "Don't Save") -> expect only section 4 step 2
 ```

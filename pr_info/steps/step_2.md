@@ -20,7 +20,9 @@ Text edits, no functions.
      backups, the script (`test_*.py`) and the body file.
    - The worker deletes the folder (`delete_directory(..., recursive=True)`) before building and
      after the check's last step: ticked, or posted if `not testable`. So a file of an aborted start
-     is never reused, and a restarted session also removes the folder of the aborted one.
+     is never reused, and a restarted session also removes the folder of the aborted one. The
+     folder is also deleted when the check is posted as `got stuck` through the decision table,
+     which doesn't go through "Per check".
    - If several checks share a file, delete it after the last check in this session that uses it.
    - The `file made` line in the note stays as history.
 
@@ -36,6 +38,9 @@ Text edits, no functions.
      then note `stopped: screen locked` (not a start) and stop. If the result was already seen,
      post and tick first. If Tableau can't be quit, call `app_release` anyway and ask the user to
      quit it. In a test run, note it in the tracker; the row stays `todo`.
+   - **Section 4 step 2** (where switching and quitting happen): add one short pointer so test-run
+     sessions reach the rule: a locked screen → section "Stopping"; in a test run, note it in the
+     tracker and the row stays `todo`. The full rule stays in "Lists > Stopping".
 5. **"Bugs and the list", first bullet:** replace "A bug becomes its own issue, linked in the result.
    `github_issue_create` keeps its prompt." with: the result comment describes the bug, with the
    notation in the file, because the workbook is deleted. Before the session ends (before asking
