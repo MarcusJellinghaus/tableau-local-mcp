@@ -89,8 +89,12 @@ def test_aggregated_fields_measures_and_groups_are_not_reported(
 
 
 @pytest.mark.parametrize("value", ["false", "0"])
-def test_sheet_with_aggregation_off_is_not_reported(value: str) -> None:
-    assert _tooltip_findings(_sheet_1("none:Region:nk", aggregation=value)) == []
+def test_sheet_with_aggregation_off_is_reported(value: str) -> None:
+    assert _tooltip_findings(_sheet_1("none:Region:nk", aggregation=value)) == [
+        "worksheet 'Sheet 1': dimension [none:Region:nk] is on Tooltip without"
+        " aggregation → tableau_add_encoding with encoding_type='tooltip' on the"
+        " same field"
+    ]
 
 
 def test_base_workbook_has_no_finding() -> None:

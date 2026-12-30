@@ -288,15 +288,9 @@ def _tooltip_dimensions(sheet: etree._Element) -> list[str]:
 
 
 def tooltip_findings(root: etree._Element) -> list[Finding]:
-    """Return the dimensions on Tooltip without aggregation; Tableau draws an empty sheet.
-
-    A sheet with aggregation switched off draws such a field per row, so it is skipped.
-    """
+    """Return the dimensions on Tooltip without aggregation; Tableau draws an empty sheet."""
     found = []
     for sheet in root.findall("worksheets/worksheet"):
-        aggregation = sheet.find("table/view/aggregation")
-        if aggregation is not None and aggregation.get("value") in ("false", "0"):
-            continue
         owner = f"worksheet {sheet.get('name')!r}"
         found += [
             Finding(

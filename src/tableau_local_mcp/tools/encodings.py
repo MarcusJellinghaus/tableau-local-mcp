@@ -214,7 +214,7 @@ async def tableau_add_encoding(params: AddEncodingInput) -> str:
         info = _field_info(info["column_elem"], ds_name, (_AGG_PREFIX[agg],), "qk")
     tip_notes: list[str] = []
     if tag == "tooltip":
-        info, tip_notes = _tooltip_info(info, ds_name, view, agg)
+        info, tip_notes = _tooltip_info(info, ds_name, agg)
     ref = info["qualified_ref"]
     if tag == "wedge-size" and not _is_aggregated_ref(ref):
         raise ToolFailure(

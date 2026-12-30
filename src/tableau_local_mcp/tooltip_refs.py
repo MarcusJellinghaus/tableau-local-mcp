@@ -73,18 +73,6 @@ def _is_dimension(info: dict[str, Any]) -> bool:
     return col.tag == "column" and not _is_group(col) and col.get("role") != "measure"
 
 
-def _aggregation_off(view: etree._Element) -> bool:
-    """Tell whether the sheet has aggregation switched off (Analysis > Aggregate Measures).
-
-    Then Tableau draws a dimension on Tooltip per row, as ``none:``.
-
-    Returns:
-        True when the view's ``<aggregation>`` has value 'false' or '0'.
-    """
-    agg = view.find("aggregation")
-    return agg is not None and agg.get("value") in ("false", "0")
-
-
 def _refusal_kind(info: dict[str, Any]) -> str | None:
     """Sort a field into the kinds Tableau draws no chart with on Tooltip.
 
@@ -158,16 +146,15 @@ def _attr_note(label: str) -> str:
 
 
 def _tooltip_info(
-    info: dict[str, Any], ds_name: str, view: etree._Element, aggregation: str | None
+    info: dict[str, Any], ds_name: str, aggregation: str | None
 ) -> tuple[dict[str, Any], list[str]]:
     """Choose the reference a field gets on Tooltip.
 
     A bin, a date part, a set, a group or a measure without aggregation is refused
     first, whatever its prefix, as Tableau draws no chart with it on Tooltip. A typed
-    ``attr:`` is written as typed, also when aggregation is off. A dimension whose
-    reference would be ``none:`` gets ``usr:`` when its formula is aggregated,
-    ``min:`` / ``max:`` when ``aggregation`` asks for them, else ``attr:``. Any other
-    field, and every field of a sheet with aggregation switched off, stays as it is.
+    ``attr:`` is written as typed. A dimension whose reference would be ``none:`` gets
+    ``usr:`` when its formula is aggregated, ``min:`` / ``max:`` when ``aggregation``
+    asks for them, else ``attr:``. Any other field stays as it is.
 
     Returns:
         (the info to write on Tooltip, the reply notes).
@@ -183,11 +170,7 @@ def _tooltip_info(
     label = col.get("caption") or _unbracket(col.get("name", ""))
     if info["base_prefix"] == "attr":
         return _attr_info(info), [_attr_note(label)]
-    if (
-        not _is_dimension(info)
-        or tuple(info["prefixes"]) != ("none",)
-        or _aggregation_off(view)
-    ):
+    if not _is_dimension(info) or tuple(info["prefixes"]) != ("none",):
         return info, []
     suffix = info["suffix"]
     if _is_aggregated(col):

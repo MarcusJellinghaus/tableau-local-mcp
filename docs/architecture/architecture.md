@@ -105,7 +105,7 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   directly on a sheet, a set named like a column, and a group used through `none:`, the forms
   Tableau shows as a broken sheet or a missing set; and `tooltip_findings`
   (`tooltip-dimension`): a dimension on Tooltip without aggregation (`none:`), which Tableau
-  draws as an empty sheet; sheets with aggregation switched off are skipped.
+  draws as an empty sheet.
   `checks/structure.py`'s `zone_findings` also reports a filter card or legend whose worksheet
   has no zone among the dashboard's own zones (device layouts aren't checked), as a problem.
   `checks/command.py` is the command `tableau-local-mcp check <files>`
@@ -239,8 +239,8 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   set, a group and a measure without aggregation are refused, as Tableau draws no chart
   with them on Tooltip; the message names a calculated field with its datatype, or
   Detail (`_refusal`); a dimension that would be `none:` becomes `attr:` (derivation
-  `Attribute`), `min:` / `max:` when asked, `usr:` when its formula is aggregated; a sheet
-  with aggregation switched off keeps `none:` (`_tooltip_info`); such a reference replaces
+  `Attribute`), `min:` / `max:` when asked, `usr:` when its formula is aggregated
+  (`_tooltip_info`); such a reference replaces
   the field's `none:` on Tooltip in every pane and its placeholders in the custom tooltip
   text, unless that `none:` is on another shelf (`_replaces_none`, `_none_refs`,
   `_on_other_shelf`, `_swap_placeholder`); a placeholder that `tableau_set_tooltip`
