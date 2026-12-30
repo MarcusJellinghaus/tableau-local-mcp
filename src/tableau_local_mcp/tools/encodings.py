@@ -370,8 +370,8 @@ class SetLegendInput(BaseModel):
     name="tableau_set_legend",
     description=(
         "Show or hide the legend card of a worksheet's color, size or shape encoding,"
-        " on the sheet only; for a dashboard use tableau_add_dashboard_filter with"
-        " legend_type."
+        " on the sheet only; for a dashboard use tableau_add_dashboard_item with"
+        " item_type 'legend'."
     ),
     annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )

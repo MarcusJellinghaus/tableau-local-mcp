@@ -7,9 +7,9 @@ import pytest
 from lxml import etree
 
 from tableau_local_mcp import state
-from tableau_local_mcp.tools.dashboard_objects import (
-    AddDashboardObjectInput,
-    tableau_add_dashboard_object,
+from tableau_local_mcp.tools.dashboard_items import (
+    AddDashboardItemInput,
+    tableau_add_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboard_tree import (
     BuildLayoutTreeInput,
@@ -25,7 +25,7 @@ from tableau_local_mcp.workbook_io import _check_path
 
 NOTE = (
     "Title set, but not shown: the dashboard has no title zone. Add one with"
-    ' tableau_add_dashboard_object (object_type "title"), with parent_zone_id to'
+    ' tableau_add_dashboard_item (item_type "title"), with container_id to'
     " place it in a container."
 )
 
@@ -189,11 +189,11 @@ def _add_title_object(
     path: Path, run_tool: Callable[..., str], **fields: str | None
 ) -> str:
     return run_tool(
-        tableau_add_dashboard_object,
-        AddDashboardObjectInput,
+        tableau_add_dashboard_item,
+        AddDashboardItemInput,
         filepath=str(path),
         dashboard_name="D",
-        object_type="title",
+        item_type="title",
         **fields,
     )
 
@@ -223,7 +223,7 @@ def test_title_object_with_empty_text_keeps_existing_text(
     path = _new_dashboard(sheet_workbook, run_tool, show_title=False)
     _modify(path, run_tool, title="<b>Hello</b>")
     before = [dict(r.attrib) for r in _title_runs(path)]
-    _add_title_object(path, run_tool, text_content="")
+    _add_title_object(path, run_tool, text="")
     runs = _title_runs(path)
     assert [r.text for r in runs] == ["Hello"]
     assert [dict(r.attrib) for r in runs] == before
@@ -242,5 +242,5 @@ def test_title_object_with_text_replaces_title(
 ) -> None:
     path = _new_dashboard(sheet_workbook, run_tool, show_title=False)
     _modify(path, run_tool, title="Hello")
-    _add_title_object(path, run_tool, text_content="New")
+    _add_title_object(path, run_tool, text="New")
     assert [r.text for r in _title_runs(path)] == ["New"]

@@ -16,9 +16,9 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from schema_cases.schema_case import BASE_TWB, _replace_once
 
 from tableau_local_mcp import state
-from tableau_local_mcp.tools.dashboard_objects import (
-    AddDashboardFilterInput,
-    tableau_add_dashboard_filter,
+from tableau_local_mcp.tools.dashboard_items import (
+    AddDashboardItemInput,
+    tableau_add_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboard_tree import (
     BuildLayoutTreeInput,
@@ -67,11 +67,14 @@ def _controls(path: Path, board: str = "Dash") -> list[tuple[str, str]]:
 
 
 def _add(run_tool: RunTool, path: Path, board: str = "Dash", **fields: Any) -> str:
+    """Add a legend with mark_property, else a filter card."""
+    kind = "legend" if "mark_property" in fields else "filter"
     return run_tool(
-        tableau_add_dashboard_filter,
-        AddDashboardFilterInput,
+        tableau_add_dashboard_item,
+        AddDashboardItemInput,
         filepath=str(path),
         dashboard_name=board,
+        item_type=kind,
         **fields,
     )
 
@@ -117,7 +120,7 @@ def test_legend_of_a_sheet_off_the_dashboard_is_refused(
     _color(run_tool, path)
 
     with pytest.raises(ToolFailure, match=_OFF_BOARD.format(board="Dash")):
-        _add(run_tool, path, worksheet_name="Sheet 2", legend_type="color")
+        _add(run_tool, path, worksheet_name="Sheet 2", mark_property="color")
     assert _controls(path) == []
 
 
@@ -138,7 +141,7 @@ def test_the_encoding_error_comes_first(write_twb: WriteTwb, run_tool: RunTool) 
     with pytest.raises(
         ToolFailure, match=r"^Worksheet 'Sheet 2' has no color encoding\.$"
     ):
-        _add(run_tool, path, worksheet_name="Sheet 2", legend_type="color")
+        _add(run_tool, path, worksheet_name="Sheet 2", mark_property="color")
 
 
 def test_a_hidden_zone_of_the_sheet_counts(
@@ -152,7 +155,7 @@ def test_a_hidden_zone_of_the_sheet_counts(
     )
     _color(run_tool, path)
 
-    _add(run_tool, path, worksheet_name="Sheet 2", legend_type="color")
+    _add(run_tool, path, worksheet_name="Sheet 2", mark_property="color")
 
     assert _controls(path) == [("Sheet 2", "color")]
 
@@ -171,7 +174,7 @@ def test_an_orphan_legend_in_the_file_does_not_block_another_sheet(
         )
     )
 
-    _add(run_tool, path, worksheet_name="Sheet 1", legend_type="color")
+    _add(run_tool, path, worksheet_name="Sheet 1", mark_property="color")
 
     assert _controls(path) == [("Sheet 2", "color"), ("Sheet 1", "color")]
 
@@ -179,7 +182,7 @@ def test_an_orphan_legend_in_the_file_does_not_block_another_sheet(
 @pytest.mark.parametrize(
     ("setup", "fields"),
     [
-        pytest.param(_color, {"legend_type": "color"}, id="legend"),
+        pytest.param(_color, {"mark_property": "color"}, id="legend"),
         pytest.param(_filter, {"field_name": "Amount"}, id="filter"),
     ],
 )

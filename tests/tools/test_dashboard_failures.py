@@ -14,19 +14,15 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel
 
 from tableau_local_mcp import state
+from tableau_local_mcp.tools.dashboard_items import (
+    AddDashboardItemInput,
+    tableau_add_dashboard_item,
+)
 from tableau_local_mcp.tools.dashboard_layout import (
     SetDashboardDeviceInput,
     SetDashboardLayoutInput,
     tableau_set_dashboard_layout,
     tableau_set_dashboard_size,
-)
-from tableau_local_mcp.tools.dashboard_objects import (
-    AddDashboardContainerInput,
-    AddDashboardFilterInput,
-    AddDashboardObjectInput,
-    tableau_add_dashboard_container,
-    tableau_add_dashboard_filter,
-    tableau_add_dashboard_object,
 )
 from tableau_local_mcp.tools.dashboard_tree import (
     BuildLayoutTreeInput,
@@ -85,25 +81,42 @@ def test_set_layout_needs_exactly_one_selector(
     assert _xml(dashboard_workbook) == before
 
 
+@pytest.mark.parametrize(
+    "fields",
+    [
+        pytest.param({"item_type": "blank"}, id="object"),
+        pytest.param(
+            {
+                "item_type": "filter",
+                "worksheet_name": "Sheet 1",
+                "field_name": "Region",
+            },
+            id="filter",
+        ),
+        pytest.param({"item_type": "vertical_container"}, id="container"),
+        pytest.param(
+            {"item_type": "worksheet", "worksheet_name": "Sheet 1"}, id="worksheet"
+        ),
+    ],
+)
+def test_add_item_to_a_missing_dashboard_lists_the_dashboards(
+    dashboard_workbook: Path, run_tool: Callable[..., str], fields: dict[str, Any]
+) -> None:
+    before = _xml(dashboard_workbook)
+    with pytest.raises(
+        ToolFailure, match=r"^Dashboard 'Nope' not found\. Available: D$"
+    ):
+        run_tool(
+            tableau_add_dashboard_item,
+            AddDashboardItemInput,
+            filepath=str(dashboard_workbook),
+            dashboard_name="Nope",
+            **fields,
+        )
+    assert _xml(dashboard_workbook) == before
+
+
 MISSING_DASHBOARD: list[Any] = [
-    pytest.param(
-        tableau_add_dashboard_object,
-        AddDashboardObjectInput,
-        {"dashboard_name": "Nope", "object_type": "blank"},
-        id="add_object",
-    ),
-    pytest.param(
-        tableau_add_dashboard_filter,
-        AddDashboardFilterInput,
-        {"dashboard_name": "Nope", "worksheet_name": "Sheet 1", "field_name": "Region"},
-        id="add_filter",
-    ),
-    pytest.param(
-        tableau_add_dashboard_container,
-        AddDashboardContainerInput,
-        {"dashboard_name": "Nope", "container_type": "vertical"},
-        id="add_container",
-    ),
     pytest.param(
         tableau_set_dashboard_layout,
         SetDashboardLayoutInput,

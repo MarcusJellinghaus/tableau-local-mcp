@@ -12,6 +12,10 @@ from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp import state
+from tableau_local_mcp.tools.dashboard_items import (
+    AddDashboardItemInput,
+    tableau_add_dashboard_item,
+)
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
     ModifyDashboardInput,
@@ -137,18 +141,19 @@ def _add_devicelayout_zone(path: Path, attrs: dict[str, str]) -> None:
     etree.SubElement(zones, "zone", attrs)
 
 
-def test_modify_add_worksheet_recreates_zones_in_schema_order(
+def test_add_worksheet_item_recreates_zones_in_schema_order(
     dashboard_workbook: Path,
     run_tool: Callable[..., str],
     schema_errors: Callable[[Path], list[str]],
 ) -> None:
     _remove_child(dashboard_workbook, "zones")
     run_tool(
-        tableau_modify_dashboard,
-        ModifyDashboardInput,
+        tableau_add_dashboard_item,
+        AddDashboardItemInput,
         filepath=str(dashboard_workbook),
         dashboard_name="D",
-        add_worksheet="Sheet 1",
+        item_type="worksheet",
+        worksheet_name="Sheet 1",
     )
     assert schema_errors(dashboard_workbook) == []
 
@@ -423,7 +428,7 @@ def test_modify_title_removes_stray_title(
     assert schema_errors(dashboard_workbook) == []
 
 
-def test_modify_add_worksheet_adds_viewpoint(
+def test_add_worksheet_item_adds_viewpoint(
     dashboard_workbook: Path,
     run_tool: Callable[..., str],
     schema_errors: Callable[[Path], list[str]],
@@ -438,11 +443,12 @@ def test_modify_add_worksheet_adds_viewpoint(
     )
     assert "Created worksheet" in created, created
     run_tool(
-        tableau_modify_dashboard,
-        ModifyDashboardInput,
+        tableau_add_dashboard_item,
+        AddDashboardItemInput,
         filepath=str(dashboard_workbook),
         dashboard_name="D",
-        add_worksheet="Sheet 2",
+        item_type="worksheet",
+        worksheet_name="Sheet 2",
     )
     names = [
         vp.get("name")

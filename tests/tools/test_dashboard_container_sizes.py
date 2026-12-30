@@ -259,7 +259,7 @@ def test_legacy_container_is_treated_as_even(
 ) -> None:
     _create(workbook, run_tool, "horizontal", ["Sheet 1", "Sheet 2"], False)
     _, row, one, two = _zones(workbook)
-    # as tableau_add_dashboard_container writes it, with is-fixed='false' children
+    # as tableau_add_dashboard_item writes a container, with is-fixed='false' children
     del row.attrib["layout-strategy-id"]
     for zone in (row, one, two):
         zone.set("is-fixed", "false")

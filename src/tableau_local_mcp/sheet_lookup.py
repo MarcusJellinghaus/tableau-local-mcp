@@ -1,4 +1,4 @@
-"""Find a worksheet by the name a tool was given: exact first, then ignoring case."""
+"""Find a worksheet or dashboard by the name a tool was given: exact, then any case."""
 
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
@@ -35,4 +35,24 @@ def _worksheet_named(root: etree._Element, name: str) -> etree._Element:
     if found is None:
         available = ", ".join(w.get("name", "?") for w in sheets) or "(none)"
         raise ToolFailure(f"Worksheet '{name}' not found. Available: {available}")
+    return found
+
+
+def _dashboard_named(root: etree._Element, name: str) -> etree._Element:
+    """Find a dashboard by name, exactly first, then ignoring case.
+
+    Only direct children of ``<dashboards>`` count.
+
+    Returns:
+        The ``<dashboard>`` element.
+
+    Raises:
+        ToolFailure: If no dashboard has the name in any case; the message lists the
+            dashboards that exist.
+    """
+    boards = root.findall("./dashboards/dashboard")
+    found = _named(boards, name)
+    if found is None:
+        available = ", ".join(d.get("name", "?") for d in boards) or "(none)"
+        raise ToolFailure(f"Dashboard '{name}' not found. Available: {available}")
     return found

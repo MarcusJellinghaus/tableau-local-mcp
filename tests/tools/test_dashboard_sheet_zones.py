@@ -13,13 +13,13 @@ import pytest
 from lxml import etree
 
 from tableau_local_mcp import state
+from tableau_local_mcp.tools.dashboard_items import (
+    AddDashboardItemInput,
+    tableau_add_dashboard_item,
+)
 from tableau_local_mcp.tools.dashboard_layout import (
     SetDashboardLayoutInput,
     tableau_set_dashboard_layout,
-)
-from tableau_local_mcp.tools.dashboard_objects import (
-    AddDashboardFilterInput,
-    tableau_add_dashboard_filter,
 )
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
@@ -111,14 +111,15 @@ def _add_card(path: Path, run_tool: RunTool) -> tuple[Path, str, str]:
         mode="all",
     )
     reply = run_tool(
-        tableau_add_dashboard_filter,
-        AddDashboardFilterInput,
+        tableau_add_dashboard_item,
+        AddDashboardItemInput,
         filepath=str(path),
         dashboard_name="D",
+        item_type="filter",
         worksheet_name="Sheet 1",
         field_name="Region",
     )
-    card_id = reply.split(" zone ")[1].split(" ")[0]
+    card_id = reply.split(" item ")[1].split(" ")[0]
     zones = _root(path).find("./dashboards/dashboard[@name='D']/zones")
     assert zones is not None
     sheet_id = next(
@@ -228,14 +229,15 @@ def _bounds(zone: etree._Element) -> dict[str, str | None]:
 def _add_second_card(path: Path, run_tool: RunTool) -> str:
     """Add another Region card of Sheet 1 to dashboard D; return its zone id."""
     reply = run_tool(
-        tableau_add_dashboard_filter,
-        AddDashboardFilterInput,
+        tableau_add_dashboard_item,
+        AddDashboardItemInput,
         filepath=str(path),
         dashboard_name="D",
+        item_type="filter",
         worksheet_name="Sheet 1",
         field_name="Region",
     )
-    return reply.split(" zone ")[1].split(" ")[0]
+    return reply.split(" item ")[1].split(" ")[0]
 
 
 @pytest.mark.parametrize("sheet_zone", ["kept", "removed"])

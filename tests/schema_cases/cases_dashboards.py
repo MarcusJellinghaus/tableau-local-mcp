@@ -4,8 +4,8 @@ from schema_cases.schema_case import Case
 
 from tableau_local_mcp.tools import (
     actions,
+    dashboard_items,
     dashboard_layout,
-    dashboard_objects,
     dashboard_tree,
     dashboards,
     filters_worksheet,
@@ -13,10 +13,14 @@ from tableau_local_mcp.tools import (
 
 _DASH = "//dashboards/dashboard[@name='Dash']"
 
+_ADD_ITEM = (
+    dashboard_items.tableau_add_dashboard_item,
+    dashboard_items.AddDashboardItemInput,
+)
+
 _SHEET_2_ON_DASH = (
-    dashboards.tableau_modify_dashboard,
-    dashboards.ModifyDashboardInput,
-    {"dashboard_name": "Dash", "add_worksheet": "Sheet 2"},
+    *_ADD_ITEM,
+    {"dashboard_name": "Dash", "item_type": "worksheet", "worksheet_name": "Sheet 2"},
 )
 
 _REGION_FILTER = (
@@ -100,14 +104,6 @@ _DASHBOARD_CASES = [
         xpath=f"{_DASH}/size[@maxwidth='800'][@minwidth='800'][@sizing-mode='fixed']",
     ),
     Case(
-        "modify_dashboard-add_worksheet",
-        *_SHEET_2_ON_DASH,
-        xpath=(
-            f"/workbook[windows/window[@name='Dash']/viewpoints"
-            f"/viewpoint[@name='Sheet 2']]{_DASH}//zone[@name='Sheet 2']"
-        ),
-    ),
-    Case(
         "modify_dashboard-remove_zone",
         *_NO_TITLE_ZONE,
         xpath=f"{_DASH}[not(.//zone[@id='4'])]",
@@ -156,33 +152,55 @@ _DASHBOARD_CASES = [
 
 _OBJECT_CASES = [
     Case(
-        "add_dashboard_object-text",
-        dashboard_objects.tableau_add_dashboard_object,
-        dashboard_objects.AddDashboardObjectInput,
+        "add_dashboard_item-worksheet",
+        *_SHEET_2_ON_DASH,
+        xpath=(
+            f"/workbook[windows/window[@name='Dash']/viewpoints"
+            f"/viewpoint[@name='Sheet 2']]{_DASH}/zones/zone[@name='Sheet 2']"
+            "[@w='100000'][@h='50000']"
+        ),
+    ),
+    Case(
+        "add_dashboard_item-worksheet_in_container",
+        *_ADD_ITEM,
         {
             "dashboard_name": "Dash",
-            "object_type": "text",
-            "text_content": "Hello",
+            "item_type": "worksheet",
+            "worksheet_name": "Sheet 2",
+            "container_id": "3",
+        },
+        xpath=(
+            f"/workbook[windows/window[@name='Dash']/viewpoints"
+            f"/viewpoint[@name='Sheet 2']]{_DASH}//zone[@id='3']/zone[last()]"
+            "[@name='Sheet 2']"
+        ),
+        setup=(_NO_TITLE_ZONE,),
+    ),
+    Case(
+        "add_dashboard_item-text",
+        *_ADD_ITEM,
+        {
+            "dashboard_name": "Dash",
+            "item_type": "text",
+            "text": "Hello",
             "font_size": "14",
             "font_color": "#112233",
         },
         xpath=f"{_DASH}//zone[@type-v2='text']/formatted-text/run[text()='Hello']",
     ),
     Case(
-        "add_dashboard_object-title",
-        dashboard_objects.tableau_add_dashboard_object,
-        dashboard_objects.AddDashboardObjectInput,
-        {"dashboard_name": "Dash", "object_type": "title", "text_content": "Top"},
+        "add_dashboard_item-title",
+        *_ADD_ITEM,
+        {"dashboard_name": "Dash", "item_type": "title", "text": "Top"},
         xpath=f"{_DASH}[layout-options/title//run[text()='Top']]//zone[@type-v2='title']",
         setup=(_NO_TITLE_ZONE,),
     ),
     Case(
-        "add_dashboard_object-blank_with_background",
-        dashboard_objects.tableau_add_dashboard_object,
-        dashboard_objects.AddDashboardObjectInput,
+        "add_dashboard_item-blank_with_background",
+        *_ADD_ITEM,
         {
             "dashboard_name": "Dash",
-            "object_type": "blank",
+            "item_type": "blank",
             "background_color": "#FF0000",
         },
         xpath=(
@@ -191,32 +209,33 @@ _OBJECT_CASES = [
         ),
     ),
     Case(
-        "add_dashboard_object-image",
-        dashboard_objects.tableau_add_dashboard_object,
-        dashboard_objects.AddDashboardObjectInput,
-        {"dashboard_name": "Dash", "object_type": "image", "url": "logo.png"},
+        "add_dashboard_item-image",
+        *_ADD_ITEM,
+        {"dashboard_name": "Dash", "item_type": "image", "url": "logo.png"},
         xpath=f"{_DASH}//zone[@type-v2='bitmap'][@param='logo.png']",
     ),
     Case(
-        "add_dashboard_object-web",
-        dashboard_objects.tableau_add_dashboard_object,
-        dashboard_objects.AddDashboardObjectInput,
-        {"dashboard_name": "Dash", "object_type": "web", "url": "https://example.com"},
+        "add_dashboard_item-web",
+        *_ADD_ITEM,
+        {"dashboard_name": "Dash", "item_type": "web", "url": "https://example.com"},
         xpath=f"{_DASH}//zone[@type-v2='web'][@url='https://example.com']",
     ),
     Case(
-        "add_dashboard_object-in_container",
-        dashboard_objects.tableau_add_dashboard_object,
-        dashboard_objects.AddDashboardObjectInput,
-        {"dashboard_name": "Dash", "object_type": "blank", "parent_zone_id": "3"},
+        "add_dashboard_item-blank_in_container",
+        *_ADD_ITEM,
+        {"dashboard_name": "Dash", "item_type": "blank", "container_id": "3"},
         xpath=f"{_DASH}//zone[@id='3']/zone[last()][@type-v2='empty']",
         setup=(_NO_TITLE_ZONE,),
     ),
     Case(
-        "add_dashboard_filter-region",
-        dashboard_objects.tableau_add_dashboard_filter,
-        dashboard_objects.AddDashboardFilterInput,
-        {"dashboard_name": "Dash", "worksheet_name": "Sheet 1", "field_name": "Region"},
+        "add_dashboard_item-filter",
+        *_ADD_ITEM,
+        {
+            "dashboard_name": "Dash",
+            "item_type": "filter",
+            "worksheet_name": "Sheet 1",
+            "field_name": "Region",
+        },
         xpath=(
             f"{_DASH}//zone[@type-v2='filter'][@name='Sheet 1']"
             "[@param='[federated.sales].[none:Region:nk]']"
@@ -224,14 +243,14 @@ _OBJECT_CASES = [
         setup=(_REGION_FILTER,),
     ),
     Case(
-        "add_dashboard_filter-in_container",
-        dashboard_objects.tableau_add_dashboard_filter,
-        dashboard_objects.AddDashboardFilterInput,
+        "add_dashboard_item-filter_in_container",
+        *_ADD_ITEM,
         {
             "dashboard_name": "Dash",
+            "item_type": "filter",
             "worksheet_name": "Sheet 1",
             "field_name": "Region",
-            "parent_zone_id": "3",
+            "container_id": "3",
             "h": 10000,
         },
         xpath=(
@@ -241,13 +260,13 @@ _OBJECT_CASES = [
         setup=(_NO_TITLE_ZONE, _REGION_FILTER),
     ),
     Case(
-        "add_dashboard_filter-parameter",
-        dashboard_objects.tableau_add_dashboard_filter,
-        dashboard_objects.AddDashboardFilterInput,
+        "add_dashboard_item-parameter",
+        *_ADD_ITEM,
         {
             "dashboard_name": "Dash",
+            "item_type": "parameter",
             "parameter_name": "Threshold",
-            "parent_zone_id": "3",
+            "container_id": "3",
             "h": 10000,
         },
         xpath=(
@@ -257,24 +276,28 @@ _OBJECT_CASES = [
         setup=(_NO_TITLE_ZONE,),
     ),
     Case(
-        "add_dashboard_filter-legend",
-        dashboard_objects.tableau_add_dashboard_filter,
-        dashboard_objects.AddDashboardFilterInput,
-        {"dashboard_name": "Dash", "worksheet_name": "Sheet 1", "legend_type": "color"},
+        "add_dashboard_item-legend",
+        *_ADD_ITEM,
+        {
+            "dashboard_name": "Dash",
+            "item_type": "legend",
+            "worksheet_name": "Sheet 1",
+            "mark_property": "color",
+        },
         xpath=(
             f"{_DASH}//zone[@type-v2='color'][@name='Sheet 1']"
             "[@pane-specification-id='0'][@param='[federated.sales].[none:Region:nk]']"
         ),
     ),
     Case(
-        "add_dashboard_filter-legend_in_container",
-        dashboard_objects.tableau_add_dashboard_filter,
-        dashboard_objects.AddDashboardFilterInput,
+        "add_dashboard_item-legend_in_container",
+        *_ADD_ITEM,
         {
             "dashboard_name": "Dash",
+            "item_type": "legend",
             "worksheet_name": "Sheet 1",
-            "legend_type": "color",
-            "parent_zone_id": "3",
+            "mark_property": "color",
+            "container_id": "3",
             "h": 10000,
         },
         xpath=(
@@ -285,18 +308,26 @@ _OBJECT_CASES = [
         setup=(_NO_TITLE_ZONE,),
     ),
     Case(
-        "add_dashboard_container-horizontal",
-        dashboard_objects.tableau_add_dashboard_container,
-        dashboard_objects.AddDashboardContainerInput,
-        {"dashboard_name": "Dash", "container_type": "horizontal"},
-        xpath=f"{_DASH}//zone[@type-v2='layout-flow'][@param='horz']",
+        "add_dashboard_item-horizontal_container",
+        *_ADD_ITEM,
+        {
+            "dashboard_name": "Dash",
+            "item_type": "horizontal_container",
+            "container_id": "3",
+        },
+        xpath=f"{_DASH}//zone[@id='3']/zone[last()][@type-v2='layout-flow'][@param='horz']",
+        setup=(_NO_TITLE_ZONE,),
     ),
     Case(
-        "add_dashboard_container-vertical",
-        dashboard_objects.tableau_add_dashboard_container,
-        dashboard_objects.AddDashboardContainerInput,
-        {"dashboard_name": "Dash", "container_type": "vertical"},
-        xpath=f"{_DASH}/zones/zone[@type-v2='layout-flow'][@param='vert']",
+        "add_dashboard_item-vertical_container",
+        *_ADD_ITEM,
+        {
+            "dashboard_name": "Dash",
+            "item_type": "vertical_container",
+            "container_id": "3",
+        },
+        xpath=f"{_DASH}//zone[@id='3']/zone[last()][@type-v2='layout-flow'][@param='vert']",
+        setup=(_NO_TITLE_ZONE,),
     ),
     Case(
         "set_dashboard_layout-by_id",

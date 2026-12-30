@@ -3,13 +3,12 @@
 import re
 from collections.abc import Callable
 
-from schema_cases.cases_dashboards import _FILTER_ACTION, _SHEET_2_ON_DASH
+from schema_cases.cases_dashboards import _ADD_ITEM, _FILTER_ACTION, _SHEET_2_ON_DASH
 from schema_cases.schema_case import Call, ReplyCase
 
 from tableau_local_mcp.tools import (
     actions,
     dashboard_layout,
-    dashboard_objects,
     dashboards,
 )
 
@@ -73,67 +72,80 @@ REPLY_CASES_DASHBOARDS = [
         absent=("saved",),
     ),
     ReplyCase(
-        "add_dashboard_object-zone_id",
-        dashboard_objects.tableau_add_dashboard_object,
-        dashboard_objects.AddDashboardObjectInput,
-        {"dashboard_name": "Dash", "object_type": "text", "text_content": "Hello"},
-        expect=("Added text zone 6 to 'Dash'.",),
+        "add_dashboard_item-text_id",
+        *_ADD_ITEM,
+        {"dashboard_name": "Dash", "item_type": "text", "text": "Hello"},
+        expect=("Added text item 6 to 'Dash'.",),
         absent=("Position", "saved"),
-        then=_move_zone("Dash", r"\bzone (\d+) to\b"),
+        then=_move_zone("Dash", r"\bitem (\d+) to\b"),
     ),
     ReplyCase(
-        "add_dashboard_object-edge_note",
-        dashboard_objects.tableau_add_dashboard_object,
-        dashboard_objects.AddDashboardObjectInput,
-        {"dashboard_name": "Dash", "object_type": "blank", "x": 50000, "w": 60000},
+        "add_dashboard_item-edge_note",
+        *_ADD_ITEM,
+        {"dashboard_name": "Dash", "item_type": "blank", "x": 50000, "w": 60000},
         expect=(
-            "Added blank zone 6 to 'Dash'. Zone 6 reaches over the right edge"
+            "Added blank item 6 to 'Dash'. Zone 6 reaches over the right edge"
             " (x + w = 110000 > 100000).",
         ),
     ),
     ReplyCase(
-        "add_dashboard_object-in_container_notes",
-        dashboard_objects.tableau_add_dashboard_object,
-        dashboard_objects.AddDashboardObjectInput,
+        "add_dashboard_item-in_container_notes",
+        *_ADD_ITEM,
         {
             "dashboard_name": "Dash",
-            "object_type": "blank",
-            "parent_zone_id": "3",
+            "item_type": "blank",
+            "container_id": "3",
             "x": 10,
         },
         expect=(
-            "Added blank zone 6 to 'Dash'. x has no effect in a vert container.",
+            "Added blank item 6 to 'Dash'. x has no effect in a vert container.",
             "Container 3 is no longer even",
         ),
         absent=("reaches over",),
     ),
     ReplyCase(
-        "add_dashboard_filter-parameter_on_top",
-        dashboard_objects.tableau_add_dashboard_filter,
-        dashboard_objects.AddDashboardFilterInput,
-        {"dashboard_name": "Dash", "parameter_name": "Threshold"},
+        "add_dashboard_item-parameter_on_top",
+        *_ADD_ITEM,
+        {
+            "dashboard_name": "Dash",
+            "item_type": "parameter",
+            "parameter_name": "Threshold",
+        },
         expect=(
-            "Added parameter control zone 6 to 'Dash'."
+            "Added parameter control item 6 to 'Dash'."
             " Zone 6 lies on top of the layout",
         ),
         absent=("saved",),
     ),
     ReplyCase(
-        "add_dashboard_filter-legend_on_top",
-        dashboard_objects.tableau_add_dashboard_filter,
-        dashboard_objects.AddDashboardFilterInput,
-        {"dashboard_name": "Dash", "worksheet_name": "Sheet 1", "legend_type": "color"},
+        "add_dashboard_item-legend_on_top",
+        *_ADD_ITEM,
+        {
+            "dashboard_name": "Dash",
+            "item_type": "legend",
+            "worksheet_name": "Sheet 1",
+            "mark_property": "color",
+        },
         expect=(
-            "Added color legend zone 6 to 'Dash'. Zone 6 lies on top of the layout",
+            "Added color legend item 6 to 'Dash'. Zone 6 lies on top of the layout",
         ),
         absent=("saved",),
     ),
     ReplyCase(
-        "add_dashboard_container-zone_id",
-        dashboard_objects.tableau_add_dashboard_container,
-        dashboard_objects.AddDashboardContainerInput,
-        {"dashboard_name": "Dash", "container_type": "vertical"},
-        expect=("Added container zone 6 to 'Dash'.",),
+        "add_dashboard_item-container_id",
+        *_ADD_ITEM,
+        {"dashboard_name": "Dash", "item_type": "vertical_container"},
+        expect=("Added vertical container item 6 to 'Dash'.",),
+    ),
+    ReplyCase(
+        "add_dashboard_item-worksheet_id",
+        *_SHEET_2_ON_DASH,
+        expect=(
+            "Added worksheet item 6 to 'Dash'. Zone 6 lies on top of the"
+            " layout and may cover other zones.",
+        ),
+        absent=("saved",),
+        then=_move_zone("Dash", r"\bitem (\d+) to\b"),
     ),
     ReplyCase(
         "set_dashboard_layout-by_name_shows_id",
@@ -181,16 +193,6 @@ REPLY_CASES_DASHBOARDS = [
         absent=("min_width", "max_width", "max_height", "1000"),
     ),
     ReplyCase(
-        "modify_dashboard-new_zone_id",
-        *_SHEET_2_ON_DASH,
-        expect=(
-            "Modified dashboard 'Dash'. Added zone 6. Zone 6 lies on top of the"
-            " layout and may cover other zones.",
-        ),
-        absent=("saved",),
-        then=_move_zone("Dash", r"\bAdded zone (\d+)\."),
-    ),
-    ReplyCase(
         "modify_dashboard-size_one_side",
         dashboards.tableau_modify_dashboard,
         dashboards.ModifyDashboardInput,
@@ -219,12 +221,12 @@ REPLY_CASES_DASHBOARDS = [
         {"dashboard_name": "Dash", "remove_zone_id": "5"},
         setup=(
             (
-                dashboard_objects.tableau_add_dashboard_filter,
-                dashboard_objects.AddDashboardFilterInput,
+                *_ADD_ITEM,
                 {
                     "dashboard_name": "Dash",
+                    "item_type": "legend",
                     "worksheet_name": "Sheet 1",
-                    "legend_type": "color",
+                    "mark_property": "color",
                 },
             ),
         ),

@@ -313,7 +313,7 @@
       "type": "object"
     }
   },
-  "tableau_add_dashboard_container": {
+  "tableau_add_dashboard_item": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": false,
@@ -322,143 +322,19 @@
     },
     "inputSchema": {
       "$defs": {
-        "AddDashboardContainerInput": {
-          "additionalProperties": false,
-          "properties": {
-            "container_type": {
-              "type": "string"
-            },
-            "dashboard_name": {
-              "type": "string"
-            },
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "h": {
-              "default": 80000,
-              "type": "integer"
-            },
-            "parent_zone_id": {
-              "type": "string"
-            },
-            "w": {
-              "default": 80000,
-              "type": "integer"
-            },
-            "x": {
-              "default": 0,
-              "type": "integer"
-            },
-            "y": {
-              "default": 0,
-              "type": "integer"
-            }
-          },
-          "required": [
-            "filepath",
-            "dashboard_name",
-            "container_type"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/AddDashboardContainerInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
-  "tableau_add_dashboard_filter": {
-    "annotations": {
-      "destructiveHint": false,
-      "idempotentHint": false,
-      "openWorldHint": false,
-      "readOnlyHint": false
-    },
-    "inputSchema": {
-      "$defs": {
-        "AddDashboardFilterInput": {
-          "additionalProperties": false,
-          "properties": {
-            "dashboard_name": {
-              "type": "string"
-            },
-            "field_name": {
-              "type": "string"
-            },
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "h": {
-              "default": 50000,
-              "type": "integer"
-            },
-            "legend_type": {
-              "type": "string"
-            },
-            "parameter_name": {
-              "type": "string"
-            },
-            "parent_zone_id": {
-              "type": "string"
-            },
-            "w": {
-              "default": 20000,
-              "type": "integer"
-            },
-            "worksheet_name": {
-              "type": "string"
-            },
-            "x": {
-              "default": 0,
-              "type": "integer"
-            },
-            "y": {
-              "default": 0,
-              "type": "integer"
-            }
-          },
-          "required": [
-            "filepath",
-            "dashboard_name"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/AddDashboardFilterInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
-  "tableau_add_dashboard_object": {
-    "annotations": {
-      "destructiveHint": false,
-      "idempotentHint": false,
-      "openWorldHint": false,
-      "readOnlyHint": false
-    },
-    "inputSchema": {
-      "$defs": {
-        "AddDashboardObjectInput": {
+        "AddDashboardItemInput": {
           "additionalProperties": false,
           "properties": {
             "background_color": {
               "type": "string"
             },
+            "container_id": {
+              "type": "string"
+            },
             "dashboard_name": {
+              "type": "string"
+            },
+            "field_name": {
               "type": "string"
             },
             "filepath": {
@@ -472,45 +348,47 @@
               "type": "string"
             },
             "h": {
-              "default": 10000,
               "type": "integer"
             },
-            "object_type": {
+            "item_type": {
               "type": "string"
             },
-            "parent_zone_id": {
+            "mark_property": {
               "type": "string"
             },
-            "text_content": {
+            "parameter_name": {
+              "type": "string"
+            },
+            "text": {
               "type": "string"
             },
             "url": {
               "type": "string"
             },
             "w": {
-              "default": 100000,
               "type": "integer"
             },
+            "worksheet_name": {
+              "type": "string"
+            },
             "x": {
-              "default": 0,
               "type": "integer"
             },
             "y": {
-              "default": 0,
               "type": "integer"
             }
           },
           "required": [
             "filepath",
             "dashboard_name",
-            "object_type"
+            "item_type"
           ],
           "type": "object"
         }
       },
       "properties": {
         "params": {
-          "$ref": "#/$defs/AddDashboardObjectInput"
+          "$ref": "#/$defs/AddDashboardItemInput"
         }
       },
       "required": [
@@ -2325,7 +2203,7 @@
   "tableau_modify_dashboard": {
     "annotations": {
       "destructiveHint": true,
-      "idempotentHint": false,
+      "idempotentHint": true,
       "openWorldHint": false,
       "readOnlyHint": false
     },
@@ -2333,25 +2211,6 @@
       "$defs": {
         "ModifyDashboardInput": {
           "properties": {
-            "add_worksheet": {
-              "type": "string"
-            },
-            "add_ws_h": {
-              "default": 50000,
-              "type": "integer"
-            },
-            "add_ws_w": {
-              "default": 100000,
-              "type": "integer"
-            },
-            "add_ws_x": {
-              "default": 0,
-              "type": "integer"
-            },
-            "add_ws_y": {
-              "default": 0,
-              "type": "integer"
-            },
             "dashboard_name": {
               "type": "string"
             },

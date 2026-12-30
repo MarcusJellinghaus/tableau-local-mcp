@@ -7,7 +7,7 @@ from schema_cases.reply_cases_worksheets import _with_targets
 from schema_cases.schema_case import Call, ReplyCase
 
 from tableau_local_mcp.tools import (
-    dashboard_objects,
+    dashboard_items,
     filters_datasource,
     filters_worksheet,
     sorts,
@@ -52,9 +52,14 @@ _ORDER_DATE_ALL: dict[str, Any] = {
 }
 
 _ORDER_DATE_CARD_CALL: Call = (
-    dashboard_objects.tableau_add_dashboard_filter,
-    dashboard_objects.AddDashboardFilterInput,
-    {"dashboard_name": "Dash", "worksheet_name": "Sheet 1", "field_name": "Order Date"},
+    dashboard_items.tableau_add_dashboard_item,
+    dashboard_items.AddDashboardItemInput,
+    {
+        "dashboard_name": "Dash",
+        "item_type": "filter",
+        "worksheet_name": "Sheet 1",
+        "field_name": "Order Date",
+    },
 )
 
 _DATASOURCE_FILTER: dict[str, Any] = {
@@ -160,10 +165,11 @@ REPLY_CASES_FILTERS = [
         setup=(
             _REGION_FILTER_CALL,
             (
-                dashboard_objects.tableau_add_dashboard_filter,
-                dashboard_objects.AddDashboardFilterInput,
+                dashboard_items.tableau_add_dashboard_item,
+                dashboard_items.AddDashboardItemInput,
                 {
                     "dashboard_name": "Dash",
+                    "item_type": "filter",
                     "worksheet_name": "Sheet 1",
                     "field_name": "Region",
                 },

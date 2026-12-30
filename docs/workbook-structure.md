@@ -292,10 +292,8 @@ All of these need `dashboard_name`, except `rename_dashboard(old_name, new_name)
 |---|---|
 | Name | `rename_dashboard(old_name, new_name)` |
 | Whole layout | `build_layout_tree(layout_tree)` replaces the old layout |
-| Add or remove a worksheet, title | `modify_dashboard(add_worksheet?, remove_zone_id?, title?, …)` |
-| Add a filter card, legend or parameter control | `add_dashboard_filter(worksheet_name?, field_name?, legend_type?, parameter_name?, …)`: `worksheet_name` with `field_name` or with `legend_type`, or `parameter_name`. The worksheet must already be on the dashboard; for a filter card it must also have the filter |
-| Add text, image, web page, blank space | `add_dashboard_object(object_type, text_content?, url?, …)` |
-| Add a container | `add_dashboard_container(container_type, …)` |
+| Title | `modify_dashboard(title?, …)` |
+| Add a worksheet, filter card, legend, parameter control, text, title, image, web page, blank space or container | `add_dashboard_item(item_type, worksheet_name?, field_name?, mark_property?, parameter_name?, text?, url?, container_id?, …)`: each `item_type` takes only its own inputs. A filter card or legend needs its worksheet on the dashboard; a filter card also needs the worksheet's filter |
 | Move or resize one zone | `set_dashboard_layout(zone_id?, zone_name?, x?, y?, w?, h?)`: `zone_id` or `zone_name` |
 | Remove any zone | `modify_dashboard(remove_zone_id?, …)` |
 | Size | `set_dashboard_size(size_type?, width?, height?, …)` |

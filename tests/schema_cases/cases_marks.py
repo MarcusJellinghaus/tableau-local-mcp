@@ -4,7 +4,7 @@ from schema_cases.schema_case import Case
 
 from tableau_local_mcp.tools import (
     color_palette,
-    dashboard_objects,
+    dashboard_items,
     encodings,
     worksheets_combo,
     worksheets_create,
@@ -132,13 +132,14 @@ _ENCODING_CASES = [
         xpath="not(//zone[@type-v2='color'])",
         setup=(
             (
-                dashboard_objects.tableau_add_dashboard_filter,
-                dashboard_objects.AddDashboardFilterInput,
+                dashboard_items.tableau_add_dashboard_item,
+                dashboard_items.AddDashboardItemInput,
                 {
                     "dashboard_name": "Dash",
+                    "item_type": "legend",
                     "worksheet_name": "Sheet 1",
-                    "legend_type": "color",
-                    "parent_zone_id": "3",
+                    "mark_property": "color",
+                    "container_id": "3",
                 },
             ),
         ),

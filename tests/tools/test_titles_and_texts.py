@@ -8,9 +8,9 @@ from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp import state
-from tableau_local_mcp.tools.dashboard_objects import (
-    AddDashboardObjectInput,
-    tableau_add_dashboard_object,
+from tableau_local_mcp.tools.dashboard_items import (
+    AddDashboardItemInput,
+    tableau_add_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboard_tree import (
     BuildLayoutTreeInput,
@@ -18,9 +18,7 @@ from tableau_local_mcp.tools.dashboard_tree import (
 )
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
-    ModifyDashboardInput,
     tableau_create_dashboard,
-    tableau_modify_dashboard,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
     AddWorksheetFilterInput,
@@ -115,7 +113,7 @@ def test_create_dashboard_leaves_a_shown_title_alone(
     assert zone.get("show-title") is None
 
 
-def test_modify_dashboard_hides_the_title_of_the_new_zone_only(
+def test_add_worksheet_item_hides_the_title_of_the_new_zone_only(
     dashboard_workbook: Path, run_tool: RunTool, schema_errors: SchemaErrors
 ) -> None:
     path = dashboard_workbook
@@ -124,13 +122,14 @@ def test_modify_dashboard_hides_the_title_of_the_new_zone_only(
     del existing.attrib["show-title"]
 
     reply = run_tool(
-        tableau_modify_dashboard,
-        ModifyDashboardInput,
+        tableau_add_dashboard_item,
+        AddDashboardItemInput,
         filepath=str(path),
         dashboard_name="D",
-        add_worksheet="Sheet 1",
+        item_type="worksheet",
+        worksheet_name="Sheet 1",
     )
-    new_id = reply.split("Added zone ")[1].split(".")[0]
+    new_id = reply.split("Added worksheet item ")[1].split(" ")[0]
     new = next(z for z in _zones(path, "D") if z.get("id") == new_id)
     assert new.get("show-title") == "false"
     assert existing.get("show-title") is None
@@ -523,29 +522,38 @@ def test_create_dashboard_without_a_title_has_no_note(
 
 def _add_object(path: Path, run_tool: RunTool, **fields: object) -> str:
     return run_tool(
-        tableau_add_dashboard_object,
-        AddDashboardObjectInput,
+        tableau_add_dashboard_item,
+        AddDashboardItemInput,
         filepath=str(path),
         dashboard_name="D",
         **fields,
     )
 
 
-@pytest.mark.parametrize("text", [None, "", "   ", "<b></b>", "<b> </b><i></i>"])
+_EMPTY_TEXT = "item_type 'text' needs text; for an empty area use item_type 'blank'."
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        (None, "item_type 'text' needs text."),
+        ("", _EMPTY_TEXT),
+        ("   ", _EMPTY_TEXT),
+        ("<b></b>", _EMPTY_TEXT),
+        ("<b> </b><i></i>", _EMPTY_TEXT),
+    ],
+)
 def test_text_object_without_visible_text_is_an_error(
-    dashboard_workbook: Path, run_tool: RunTool, text: str | None
+    dashboard_workbook: Path, run_tool: RunTool, text: str | None, message: str
 ) -> None:
     path = dashboard_workbook
     before = _snapshot(path)
-    fields: dict[str, object] = {"object_type": "text"}
+    fields: dict[str, object] = {"item_type": "text"}
     if text is not None:
-        fields["text_content"] = text
+        fields["text"] = text
     with pytest.raises(ToolFailure) as info:
         _add_object(path, run_tool, **fields)
-    assert str(info.value) == (
-        "object_type 'text' needs text_content;"
-        " for an empty area use object_type 'blank'."
-    )
+    assert str(info.value) == message
     assert _snapshot(path) == before
 
 
@@ -553,7 +561,7 @@ def test_text_object_writes_its_formatted_text(
     dashboard_workbook: Path, run_tool: RunTool, schema_errors: SchemaErrors
 ) -> None:
     path = dashboard_workbook
-    _add_object(path, run_tool, object_type="text", text_content="<b>Hi</b>")
+    _add_object(path, run_tool, item_type="text", text="<b>Hi</b>")
     [zone] = [z for z in _zones(path, "D") if z.get("type-v2") == "text"]
     runs = zone.findall("formatted-text/run")
     assert [(r.text, r.get("bold")) for r in runs] == [("Hi", "true")]
@@ -563,33 +571,21 @@ def test_text_object_writes_its_formatted_text(
 @pytest.mark.parametrize(
     "fields",
     [
-        {"object_type": "blank"},
-        {"object_type": "image", "url": "https://example.com/a.png"},
-        {"object_type": "web", "url": "https://example.com"},
+        {"item_type": "blank"},
+        {"item_type": "image", "url": "https://example.com/a.png"},
+        {"item_type": "web", "url": "https://example.com"},
     ],
     ids=["blank", "image", "web"],
 )
-def test_text_content_on_a_non_text_object_is_an_error(
-    dashboard_workbook: Path, run_tool: RunTool, fields: dict[str, object]
+@pytest.mark.parametrize("text", ["Hi", ""], ids=["text", "empty"])
+def test_text_on_a_non_text_object_is_an_error(
+    dashboard_workbook: Path, run_tool: RunTool, fields: dict[str, object], text: str
 ) -> None:
+    """An empty text counts as given; only null is left out."""
     path = dashboard_workbook
     before = _snapshot(path)
     with pytest.raises(ToolFailure) as info:
-        _add_object(path, run_tool, text_content="Hi", **fields)
-    obj_type = fields["object_type"]
-    assert str(info.value) == (
-        f"object_type '{obj_type}' takes no text_content;"
-        " use object_type 'text' for text."
-    )
+        _add_object(path, run_tool, text=text, **fields)
+    item_type = fields["item_type"]
+    assert str(info.value) == f"item_type '{item_type}' takes no text; omit it."
     assert _snapshot(path) == before
-
-
-def test_blank_object_with_empty_text_content_is_added(
-    dashboard_workbook: Path, run_tool: RunTool
-) -> None:
-    path = dashboard_workbook
-    reply = _add_object(path, run_tool, object_type="blank", text_content="")
-    new_id = reply.split("Added blank zone ")[1].split(" ")[0]
-    [zone] = [z for z in _zones(path, "D") if z.get("id") == new_id]
-    assert zone.get("type-v2") == "empty"
-    assert zone.find("formatted-text") is None

@@ -14,9 +14,9 @@ from tableau_local_mcp.tools.annotations import (
     tableau_add_reference_line,
     tableau_remove_reference_line,
 )
-from tableau_local_mcp.tools.dashboard_objects import (
-    AddDashboardObjectInput,
-    tableau_add_dashboard_object,
+from tableau_local_mcp.tools.dashboard_items import (
+    AddDashboardItemInput,
+    tableau_add_dashboard_item,
 )
 from tableau_local_mcp.tools.describe_workbook import (
     DescribeWorkbookInput,
@@ -371,13 +371,13 @@ def test_reference_line_id_removes_the_line(
 def test_image_and_web_zones_show_their_urls(
     dashboard_workbook: Path, run_tool: Callable[..., str]
 ) -> None:
-    for object_type, url in (("image", IMAGE_URL), ("web", WEB_URL)):
+    for item_type, url in (("image", IMAGE_URL), ("web", WEB_URL)):
         run_tool(
-            tableau_add_dashboard_object,
-            AddDashboardObjectInput,
+            tableau_add_dashboard_item,
+            AddDashboardItemInput,
             filepath=str(dashboard_workbook),
             dashboard_name="D",
-            object_type=object_type,
+            item_type=item_type,
             url=url,
         )
 

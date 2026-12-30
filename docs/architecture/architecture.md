@@ -65,10 +65,11 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   queries per reply. Text is grouped by its binary spelling first, then by the column's own
   collation, so a case-insensitive column shows one stable spelling. The search uses
   `POSITION(LOWER(..) IN LOWER(..))`, so `%` and `_` are plain characters
-- `sheet_lookup.py`: `_worksheet_named`, the one rule of the joined tools for finding a
-  worksheet by name: exact name first, then ignoring case, only direct children of
-  `<worksheets>` (a story's nested `<worksheet>` doesn't count); the refusal lists the
-  worksheets. Imports only `lxml` and `ToolFailure`
+- `sheet_lookup.py`: `_worksheet_named` and `_dashboard_named`, the one rule of the joined
+  tools for finding a worksheet or dashboard by name: exact name first, then ignoring case,
+  only direct children of `<worksheets>` or `<dashboards>` (a story's nested `<worksheet>`
+  doesn't count); the refusal lists the worksheets or dashboards. Imports only `lxml` and
+  `ToolFailure`
 - `xml_helpers.py`: shared XML lookups, `_own_columns` (a datasource's columns without the copies in
   `<datasource-dependencies>`), `_dependency_copies` (the copies of a field in every
   `<datasource-dependencies>`, without story-point deltas), `_field_candidates` (the search order
@@ -86,7 +87,7 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   (the caption of a column reference's field or set in the datasource the reference names, for
   zone lines, filter lines and palette names) and the sheet name check `_check_sheet_name`
 - `legend_xml.py`: a sheet's colour, size and shape legends, shared by
-  `tableau_add_dashboard_filter`, the layout tree and `tableau_set_legend`: the legend types
+  `tableau_add_dashboard_item`, the layout tree and `tableau_set_legend`: the legend types
   (`_LEGEND_TYPES`), the type check (`_legend_type`), the field a legend shows
   (`_legend_column`: the `column` of the first pane encoding of that type) and the attributes of a dashboard
   legend zone (`_legend_attrs`: `name`, `type-v2`, `pane-specification-id`, `param`); imports
@@ -194,9 +195,10 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   stories, such as a filter's filter cards, a parameter's controls or the legends of a sheet's
   field that left its colour, size or shape encoding (`_remove_board_zones`,
   through `_remove_zones`, so containers that lost their free child are repaired) and the
-  reply item naming their boards (`_board_zones_note`); placing the zone of the three add tools
-  (`_place_zone`: on top of the layout with a note when other zones exist, or at the end of the
-  `horz`/`vert` container `parent_zone_id` names, sized by `_set_child_size`, with the notes of
+  reply item naming their boards (`_board_zones_note`); placing the zone of
+  `tableau_add_dashboard_item` (`_place_zone`: on top of the layout with a note when other
+  zones exist, or at the end of the `horz`/`vert` container `container_id` names, sized by
+  `_set_child_size`, with the notes of
   values without effect, a hidden container, a 1 px child and a container no longer even) and
   the note naming values Tableau ignores in a flow container (`_ignored_note`, also used by
   `tableau_set_dashboard_layout`); the zone kinds that belong to a worksheet

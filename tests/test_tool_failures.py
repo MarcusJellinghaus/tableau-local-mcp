@@ -61,9 +61,9 @@ CLIENT_CASES: list[tuple[str, str, dict[str, Any], str]] = [
         "not found",
     ),
     (
-        "dashboard_objects",
-        "tableau_add_dashboard_container",
-        {"dashboard_name": "Nope", "container_type": "vertical"},
+        "dashboard_items",
+        "tableau_add_dashboard_item",
+        {"dashboard_name": "Nope", "item_type": "vertical_container"},
         "not found",
     ),
     (

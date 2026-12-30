@@ -16,11 +16,9 @@ from tableau_local_mcp.tools.annotations import (
     AddAnnotationInput,
     tableau_add_annotation,
 )
-from tableau_local_mcp.tools.dashboard_objects import (
-    AddDashboardFilterInput,
-    AddDashboardObjectInput,
-    tableau_add_dashboard_filter,
-    tableau_add_dashboard_object,
+from tableau_local_mcp.tools.dashboard_items import (
+    AddDashboardItemInput,
+    tableau_add_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboard_tree import (
     BuildLayoutTreeInput,
@@ -155,20 +153,21 @@ def build_dashboard_sample(tmp_path: Path, run_tool: RunTool) -> Path:
     )
     _ok(
         run_tool(
-            tableau_add_dashboard_object,
-            AddDashboardObjectInput,
+            tableau_add_dashboard_item,
+            AddDashboardItemInput,
             filepath=filepath,
             dashboard_name="Overview",
-            object_type="title",
-            text_content="Sales 2025",
+            item_type="title",
+            text="Sales 2025",
         ),
-        "Added title zone",
+        "Added title item",
     )
     run_tool(
-        tableau_add_dashboard_filter,
-        AddDashboardFilterInput,
+        tableau_add_dashboard_item,
+        AddDashboardItemInput,
         filepath=filepath,
         dashboard_name="Overview",
+        item_type="filter",
         worksheet_name="Regions",
         field_name="Region",
         x=80000,

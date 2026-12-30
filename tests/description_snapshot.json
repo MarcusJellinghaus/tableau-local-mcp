@@ -60,51 +60,26 @@
         "AddCalculatedFieldInput.formula": "Tableau calculation formula (e.g., '[Profit] / [Sales]')"
       }
     },
-    "tableau_add_dashboard_container": {
-      "description": "Add a horizontal or vertical layout container to a dashboard.",
+    "tableau_add_dashboard_item": {
+      "description": "Add one item to a dashboard: a worksheet (worksheet_name), text (text), title, blank, image or web (url), horizontal_container, vertical_container, filter card (filter: worksheet_name, field_name), parameter control (parameter: parameter_name) or legend (worksheet_name, mark_property). On top at x/y/w/h, or last in container container_id, sized only by a given w/h along it. Default w x h: worksheet 100000 x 50000; text, title, blank, image, web 100000 x 10000; containers 80000 x 80000; filter, parameter, legend 20000 x 50000.",
       "parameters": {
-        "AddDashboardContainerInput.container_type": "Container type: 'horizontal' or 'vertical'",
-        "AddDashboardContainerInput.dashboard_name": "Name of the dashboard",
-        "AddDashboardContainerInput.filepath": "Workbook path, relative to the project folder",
-        "AddDashboardContainerInput.h": "Height, 1-100000",
-        "AddDashboardContainerInput.parent_zone_id": "Id of a horz/vert container: added last, sized by w/h along it",
-        "AddDashboardContainerInput.w": "Width, 1-100000",
-        "AddDashboardContainerInput.x": "X position, 0-100000",
-        "AddDashboardContainerInput.y": "Y position, 0-100000"
-      }
-    },
-    "tableau_add_dashboard_filter": {
-      "description": "Add a quick filter card, a parameter control or a sheet's legend to a dashboard.",
-      "parameters": {
-        "AddDashboardFilterInput.dashboard_name": "Name of the dashboard",
-        "AddDashboardFilterInput.field_name": "Field to show as a quick filter, e.g. 'Region'",
-        "AddDashboardFilterInput.filepath": "Workbook path, relative to the project folder",
-        "AddDashboardFilterInput.h": "Height, 1-100000",
-        "AddDashboardFilterInput.legend_type": "Or with worksheet_name: 'color', 'size' or 'shape' legend; in a row give w",
-        "AddDashboardFilterInput.parameter_name": "Or a parameter, alone",
-        "AddDashboardFilterInput.parent_zone_id": "Id of a horz/vert container: added last, sized by w/h along it",
-        "AddDashboardFilterInput.w": "Width, 1-100000",
-        "AddDashboardFilterInput.worksheet_name": "Worksheet on the dashboard with the filter or legend",
-        "AddDashboardFilterInput.x": "X position, 0-100000",
-        "AddDashboardFilterInput.y": "Y position, 0-100000"
-      }
-    },
-    "tableau_add_dashboard_object": {
-      "description": "Add a text box, title, blank spacer, image or web page to a dashboard. On top at x/y/w/h, or last in container parent_zone_id, sized only by a given w/h along it.",
-      "parameters": {
-        "AddDashboardObjectInput.background_color": "Background color (hex)",
-        "AddDashboardObjectInput.dashboard_name": "Name of the dashboard",
-        "AddDashboardObjectInput.filepath": "Workbook path, relative to the project folder",
-        "AddDashboardObjectInput.font_color": "Font color as #RRGGBB",
-        "AddDashboardObjectInput.font_size": "Font size in whole points, e.g. '12'",
-        "AddDashboardObjectInput.h": "Height, 1-100000",
-        "AddDashboardObjectInput.object_type": "Object type: 'text', 'blank', 'image', 'web', 'title'",
-        "AddDashboardObjectInput.parent_zone_id": "Id of a horz/vert container to place it in",
-        "AddDashboardObjectInput.text_content": "For 'text'/'title': the text (<b>, <i> allowed)",
-        "AddDashboardObjectInput.url": "For 'web'/'image': the URL",
-        "AddDashboardObjectInput.w": "Width, 1-100000",
-        "AddDashboardObjectInput.x": "X position, 0-100000",
-        "AddDashboardObjectInput.y": "Y position, 0-100000"
+        "AddDashboardItemInput.background_color": "text, title, blank, image, web: #RRGGBB",
+        "AddDashboardItemInput.container_id": "Id of a horizontal/vertical container: added last in it",
+        "AddDashboardItemInput.dashboard_name": "Name of the dashboard",
+        "AddDashboardItemInput.field_name": "filter: the field the worksheet filters on",
+        "AddDashboardItemInput.filepath": "Workbook path, relative to the project folder",
+        "AddDashboardItemInput.font_color": "text, title: font color as #RRGGBB",
+        "AddDashboardItemInput.font_size": "text, title: font size in whole points, e.g. '12'",
+        "AddDashboardItemInput.h": "Height, 1-100000",
+        "AddDashboardItemInput.item_type": "worksheet, text, title, blank, image, web, horizontal_container, vertical_container, filter, parameter or legend",
+        "AddDashboardItemInput.mark_property": "legend: 'color', 'size' or 'shape'",
+        "AddDashboardItemInput.parameter_name": "parameter: the parameter",
+        "AddDashboardItemInput.text": "text, title: the text (<b>, <i> allowed)",
+        "AddDashboardItemInput.url": "image, web: the URL",
+        "AddDashboardItemInput.w": "Width, 1-100000",
+        "AddDashboardItemInput.worksheet_name": "worksheet, filter, legend: the worksheet",
+        "AddDashboardItemInput.x": "X position, 0-100000",
+        "AddDashboardItemInput.y": "Y position, 0-100000"
       }
     },
     "tableau_add_datasource_filter": {
@@ -470,13 +445,8 @@
       }
     },
     "tableau_modify_dashboard": {
-      "description": "Modify an existing dashboard: resize, add/remove worksheet zones, set title. Removing a sheet's last zone also removes its legends and filter cards. Use zone IDs from tableau_describe_workbook.",
+      "description": "Modify an existing dashboard: resize, remove a zone, set title. Removing a sheet's last zone also removes its legends and filter cards. Use zone IDs from tableau_describe_workbook.",
       "parameters": {
-        "ModifyDashboardInput.add_worksheet": "Worksheet name to add to the dashboard",
-        "ModifyDashboardInput.add_ws_h": "Height of added worksheet, 1-100000",
-        "ModifyDashboardInput.add_ws_w": "Width of added worksheet, 1-100000",
-        "ModifyDashboardInput.add_ws_x": "X of added worksheet, 0-100000",
-        "ModifyDashboardInput.add_ws_y": "Y of added worksheet, 0-100000",
         "ModifyDashboardInput.dashboard_name": "Name of the dashboard",
         "ModifyDashboardInput.filepath": "Workbook path, relative to the project folder",
         "ModifyDashboardInput.new_height": "New fixed height in pixels, 1-2147483647",
@@ -745,7 +715,7 @@
       }
     },
     "tableau_set_legend": {
-      "description": "Show or hide the legend card of a worksheet's color, size or shape encoding, on the sheet only; for a dashboard use tableau_add_dashboard_filter with legend_type.",
+      "description": "Show or hide the legend card of a worksheet's color, size or shape encoding, on the sheet only; for a dashboard use tableau_add_dashboard_item with item_type 'legend'.",
       "parameters": {
         "SetLegendInput.filepath": "Workbook path, relative to the project folder",
         "SetLegendInput.legend_type": "Legend type: 'color', 'size', 'shape'",

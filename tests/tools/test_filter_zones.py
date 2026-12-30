@@ -18,13 +18,9 @@ from tableau_local_mcp.tools.calc_fields import (
     RemoveCalculatedFieldInput,
     tableau_remove_calculated_field,
 )
-from tableau_local_mcp.tools.dashboard_objects import (
-    AddDashboardFilterInput,
-    tableau_add_dashboard_filter,
-)
-from tableau_local_mcp.tools.dashboards import (
-    ModifyDashboardInput,
-    tableau_modify_dashboard,
+from tableau_local_mcp.tools.dashboard_items import (
+    AddDashboardItemInput,
+    tableau_add_dashboard_item,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
     AddRelativeDateFilterInput,
@@ -101,10 +97,11 @@ def _add_card(
 ) -> None:
     """Add a filter card for ``field`` of ``sheet`` to the dashboard Dash."""
     run_tool(
-        tableau_add_dashboard_filter,
-        AddDashboardFilterInput,
+        tableau_add_dashboard_item,
+        AddDashboardItemInput,
         filepath=str(path),
         dashboard_name="Dash",
+        item_type="filter",
         worksheet_name=sheet,
         field_name=field,
     )
@@ -113,11 +110,12 @@ def _add_card(
 def _place_sheet_2(path: Path, run_tool: RunTool) -> None:
     """Put Sheet 2 on Dash, so its filter cards may go there."""
     run_tool(
-        tableau_modify_dashboard,
-        ModifyDashboardInput,
+        tableau_add_dashboard_item,
+        AddDashboardItemInput,
         filepath=str(path),
         dashboard_name="Dash",
-        add_worksheet="Sheet 2",
+        item_type="worksheet",
+        worksheet_name="Sheet 2",
     )
 
 

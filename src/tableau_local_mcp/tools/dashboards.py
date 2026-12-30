@@ -23,7 +23,6 @@ from tableau_local_mcp.dashboard_xml import (
     _edge_notes,
     _find_dashboard,
     _has_title_zone,
-    _place_zone,
     _set_fixed_size,
     _set_layout_title,
 )
@@ -266,7 +265,7 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
 
 _TITLE_NOT_SHOWN = (
     "Title set, but not shown: the dashboard has no title zone. Add one with"
-    ' tableau_add_dashboard_object (object_type "title"), with parent_zone_id to'
+    ' tableau_add_dashboard_item (item_type "title"), with container_id to'
     " place it in a container."
 )
 
@@ -282,17 +281,6 @@ class ModifyDashboardInput(BaseModel):
     new_height: int | None = Field(
         default=None, description="New fixed height in pixels, 1-2147483647"
     )
-    add_worksheet: str | None = Field(
-        default=None, description="Worksheet name to add to the dashboard"
-    )
-    add_ws_x: int = Field(default=0, description="X of added worksheet, 0-100000")
-    add_ws_y: int = Field(default=0, description="Y of added worksheet, 0-100000")
-    add_ws_w: int = Field(
-        default=100000, description="Width of added worksheet, 1-100000"
-    )
-    add_ws_h: int = Field(
-        default=50000, description="Height of added worksheet, 1-100000"
-    )
     remove_zone_id: str | None = Field(
         default=None, description="Zone ID to remove from dashboard"
     )
@@ -302,22 +290,22 @@ class ModifyDashboardInput(BaseModel):
 @mcp.tool(
     name="tableau_modify_dashboard",
     description=(
-        "Modify an existing dashboard: resize, add/remove worksheet zones, "
-        "set title. Removing a sheet's last zone also removes its legends and "
-        "filter cards. Use zone IDs from tableau_describe_workbook."
+        "Modify an existing dashboard: resize, remove a zone, set title."
+        " Removing a sheet's last zone also removes its legends and filter cards."
+        " Use zone IDs from tableau_describe_workbook."
     ),
-    annotations=tool_labels(read_only=False, destructive=True, idempotent=False),
+    annotations=tool_labels(read_only=False, destructive=True, idempotent=True),
 )
 async def tableau_modify_dashboard(params: ModifyDashboardInput) -> str:
-    """Resize a dashboard, add or remove a zone, or set its title.
+    """Resize a dashboard, remove a zone, or set its title.
 
     Returns:
-        One line: the new zone's id, a removed container's inner zones, the
-        resulting size, and notes on the title and on a zone over the edge.
+        One line: a removed container's inner zones, the resulting size, and a
+        note on the title.
 
     Raises:
-        ToolFailure: If the dashboard, worksheet or zone is not found, or no change is
-            given; the message says why.
+        ToolFailure: If the dashboard or zone is not found, or no change is given;
+            the message says why.
     """
     tree = _parse_workbook_for_edit(params.filepath)
     root = tree.getroot()
@@ -327,7 +315,7 @@ async def tableau_modify_dashboard(params: ModifyDashboardInput) -> str:
         raise ToolFailure(f"Dashboard '{params.dashboard_name}' not found.")
 
     changed = False
-    added = removed_note = size_note = title_note = edge_note = ""
+    removed_note = size_note = title_note = ""
 
     # Resize: a new size is always fixed
     if params.new_width is not None or params.new_height is not None:
@@ -337,34 +325,6 @@ async def tableau_modify_dashboard(params: ModifyDashboardInput) -> str:
             _dashboard_size(db), params.new_width, params.new_height
         )
         size_note = f"Size fixed {width}×{height}."
-        changed = True
-
-    # Add worksheet
-    if params.add_worksheet:
-        # Verify worksheet exists
-        ws_found = False
-        for w in root.findall(".//worksheet"):
-            if w.get("name") == params.add_worksheet:
-                ws_found = True
-                break
-        if not ws_found:
-            raise ToolFailure(f"Worksheet '{params.add_worksheet}' not found.")
-
-        _check_zone(
-            params.add_ws_x,
-            params.add_ws_y,
-            params.add_ws_w,
-            params.add_ws_h,
-            prefix="add_ws_",
-        )
-        box = (params.add_ws_x, params.add_ws_y, params.add_ws_w, params.add_ws_h)
-        zone, place_notes = _place_zone(
-            root, db, {"name": params.add_worksheet}, box, None, set()
-        )
-        _apply_hidden_titles(root, [zone])
-        edge_note = _reply("", *place_notes)
-        _add_viewpoint(root, params.dashboard_name, params.add_worksheet)
-        added = f"Added zone {zone.get('id')}."
         changed = True
 
     # Remove zone: only the dashboard's own zones, not those of its devicelayouts
@@ -379,7 +339,6 @@ async def tableau_modify_dashboard(params: ModifyDashboardInput) -> str:
                 f"Zone '{params.remove_zone_id}' not found "
                 f"in dashboard '{params.dashboard_name}'."
             )
-        # Judged after any add of this call: the add only adds
         before = set(_sheets_in(own_zones))
         inside = _count(len(list(target.iter("zone"))) - 1, "zone")
         if inside:
@@ -426,11 +385,9 @@ async def tableau_modify_dashboard(params: ModifyDashboardInput) -> str:
     _store_workbook(params.filepath, tree)
     return _reply(
         f"Modified dashboard '{db.get('name', params.dashboard_name)}'.",
-        added,
         removed_note,
         size_note,
         title_note,
-        edge_note,
     )
 
 

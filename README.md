@@ -82,7 +82,6 @@ This MCP Server provides an extensive set of 71 tools, plus `tableau_query_hyper
 - `tableau_add_worksheet_filter`: Add a categorical or quantitative filter to a worksheet; a range on a measure filters the total per mark or single rows (`apply_to`).
 - `tableau_add_relative_date_filter`: Add a relative date filter to a worksheet.
 - `tableau_remove_worksheet_filter`: Remove a filter from a worksheet.
-- `tableau_add_dashboard_filter`: Add a quick filter card, with `parameter_name` a parameter control, or with `worksheet_name` and `legend_type` (`color`, `size`, `shape`) a sheet's legend, to a dashboard. The worksheet must already be on the dashboard. `parent_zone_id` puts it at the end of a `horz`/`vert` container; without it, it lies on top of the layout. In a row, give a legend a width `w`.
 - `tableau_list_actions`: One line per action: type, activation, source and target sheets, what it sets, field mappings or a highlight's fields, URL and clearing.
 - `tableau_add_action`: Add a filter, highlight, or URL action to a dashboard; a highlight can light up only chosen fields.
 - `tableau_remove_action`: Remove an action from the workbook by name.
@@ -110,15 +109,14 @@ This MCP Server provides an extensive set of 71 tools, plus `tableau_query_hyper
 - `tableau_set_tooltip`: Set or replace customized tooltip text on a worksheet.
 - `tableau_set_worksheet_format`: Format worksheet fonts, shading, lines.
 - `tableau_apply_theme`: Apply a visual theme across worksheets and a dashboard.
-- `tableau_set_legend`: Show or hide a legend on the sheet. A legend on a dashboard comes from `tableau_add_dashboard_filter`.
+- `tableau_set_legend`: Show or hide a legend on the sheet. A legend on a dashboard comes from `tableau_add_dashboard_item`.
 
 ### Dashboards & Layouts
 - `tableau_create_dashboard`: Create a new dashboard.
 - `tableau_rename_dashboard`: Rename a dashboard and update its window, preview image and actions.
 - `tableau_remove_dashboard`: Remove a dashboard with its window, device layouts, preview image and the actions that name it.
-- `tableau_modify_dashboard`: Edit dashboard layout configuration. Removing a sheet's last zone also removes its legends and filter cards.
-- `tableau_add_dashboard_object`: Add objects (text, title, blank, image, web page) to a dashboard. `parent_zone_id` puts it at the end of a `horz`/`vert` container; without it, it lies on top of the layout.
-- `tableau_add_dashboard_container`: Add horizontal/vertical layout containers; `parent_zone_id` as above.
+- `tableau_modify_dashboard`: Resize a dashboard, remove a zone or set its title. Removing a sheet's last zone also removes its legends and filter cards.
+- `tableau_add_dashboard_item`: Add one item to a dashboard, chosen by `item_type`: a worksheet, text, title, blank, image, web page, horizontal or vertical container, filter card, parameter control or a sheet's legend (`mark_property` `color`, `size`, `shape`). Each type takes only its own inputs; others are refused. A filter card or legend needs its worksheet on the dashboard. `container_id` puts the item at the end of a horizontal/vertical container, sized only by a given `w`/`h` along it; without it, it lies on top of the layout at `x`/`y`/`w`/`h`, with a default size per type. A worksheet is also registered in the dashboard's window and keeps a hidden title hidden.
 - `tableau_build_layout_tree`: Rebuild a dashboard's layout using a hierarchical tree. Children of a container share it evenly; a child's `size` changes that: `'200px'` stays fixed, `'20%'` is converted to pixels, children without a size take the rest. Only the root takes `x`/`y`/`w`/`h`. In a column, a text, title, filter, parameter control or legend without a size keeps its own height, and so does an inner container without a worksheet beside them; an unsized `blank` takes only the room that is left. A filter or legend node needs its worksheet in the same tree. A `title` node (at most one) shows the stored title, else the dashboard's name; a `parameter` node (`name`) shows a parameter control; a `color-legend`, `size-legend` or `shape-legend` node (`worksheet`) shows that sheet's legend, and in a row takes a pixel size such as `'160px'`. Example, a 200 px filter column beside two charts of equal width: `{'type': 'horz', 'children': [{'type': 'filter', 'worksheet': 'Sales', 'field': 'Region', 'size': '200px'}, {'type': 'worksheet', 'name': 'Sales'}, {'type': 'worksheet', 'name': 'Profit'}]}`
 - `tableau_set_dashboard_layout`: Reposition or resize a zone in a dashboard.
 - `tableau_set_dashboard_size`: Set the dashboard size constraints.

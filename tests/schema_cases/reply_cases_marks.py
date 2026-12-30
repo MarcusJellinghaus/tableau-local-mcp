@@ -8,7 +8,7 @@ from schema_cases.schema_case import Call, ReplyCase
 
 from tableau_local_mcp.tools import (
     color_palette,
-    dashboard_objects,
+    dashboard_items,
     encodings,
     filters_worksheet,
     themes,
@@ -31,13 +31,14 @@ _DETAIL_REGION_SHEET_2: Call = (
 _SHOW_COLOR_LEGEND_SHEET_1 = {"worksheet_name": "Sheet 1", "legend_type": "color"}
 
 _COLOR_LEGEND_ON_DASH: Call = (
-    dashboard_objects.tableau_add_dashboard_filter,
-    dashboard_objects.AddDashboardFilterInput,
+    dashboard_items.tableau_add_dashboard_item,
+    dashboard_items.AddDashboardItemInput,
     {
         "dashboard_name": "Dash",
+        "item_type": "legend",
         "worksheet_name": "Sheet 1",
-        "legend_type": "color",
-        "parent_zone_id": "3",
+        "mark_property": "color",
+        "container_id": "3",
     },
 )
 

@@ -18,7 +18,7 @@ from tableau_local_mcp.checks.run import check_root
 from tableau_local_mcp.tools import (
     actions,
     annotations,
-    dashboards,
+    dashboard_items,
     encodings,
     filters_worksheet,
     sorts,
@@ -311,11 +311,12 @@ def test_set_as_reference_line_axis_is_refused(run_tool: RunTool, path: Path) ->
 
 def test_set_in_an_action_mapping_is_refused(run_tool: RunTool, path: Path) -> None:
     run_tool(
-        dashboards.tableau_modify_dashboard,
-        dashboards.ModifyDashboardInput,
+        dashboard_items.tableau_add_dashboard_item,
+        dashboard_items.AddDashboardItemInput,
         filepath=str(path),
         dashboard_name="Dash",
-        add_worksheet="Sheet 2",
+        item_type="worksheet",
+        worksheet_name="Sheet 2",
     )
     with pytest.raises(ToolFailure) as info:
         run_tool(

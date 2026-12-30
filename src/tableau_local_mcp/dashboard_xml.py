@@ -135,7 +135,7 @@ def _check_zone(
     """Check zone values: x and y 0 to 100000, w and h 1 to 100000; None is skipped.
 
     The message names the value ``prefix`` + letter, so each caller reports its own
-    parameter name (``w``, ``add_ws_w``, ``worksheets[1].w``).
+    parameter name (``w``, ``worksheets[1].w``).
 
     Raises:
         ToolFailure: For the first value outside its range.

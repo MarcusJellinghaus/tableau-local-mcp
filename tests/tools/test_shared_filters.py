@@ -13,9 +13,9 @@ from lxml import etree
 from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp import state
-from tableau_local_mcp.tools.dashboard_objects import (
-    AddDashboardFilterInput,
-    tableau_add_dashboard_filter,
+from tableau_local_mcp.tools.dashboard_items import (
+    AddDashboardItemInput,
+    tableau_add_dashboard_item,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
     AddRelativeDateFilterInput,
@@ -177,10 +177,11 @@ def test_sharing_note_comes_before_the_removed_card(
     _add_grouped(path, run_tool, "Sheet 1", "1", **ORDER_DATE_ALL)
     _add_grouped(path, run_tool, "Sheet 2", "1", **ORDER_DATE_ALL)
     run_tool(
-        tableau_add_dashboard_filter,
-        AddDashboardFilterInput,
+        tableau_add_dashboard_item,
+        AddDashboardItemInput,
         filepath=str(path),
         dashboard_name="Dash",
+        item_type="filter",
         worksheet_name="Sheet 1",
         field_name="Order Date",
     )
@@ -245,10 +246,11 @@ def test_keep_note_comes_before_the_removed_card(
     _add_grouped(path, run_tool, "Sheet 1", "1", **REGION)
     _add_grouped(path, run_tool, "Sheet 2", "1", **REGION)
     run_tool(
-        tableau_add_dashboard_filter,
-        AddDashboardFilterInput,
+        tableau_add_dashboard_item,
+        AddDashboardItemInput,
         filepath=str(path),
         dashboard_name="Dash",
+        item_type="filter",
         worksheet_name="Sheet 1",
         field_name="Region",
     )

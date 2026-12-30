@@ -1,0 +1,342 @@
+"""MCP tools that add items to dashboards."""
+
+from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
+from pydantic import BaseModel, ConfigDict, Field
+
+from tableau_local_mcp.app import mcp, tool_labels
+from tableau_local_mcp.dashboard_fits import _add_viewpoint
+from tableau_local_mcp.dashboard_xml import (
+    _add_formatted_text,
+    _check_color,
+    _check_font,
+    _check_zone,
+    _has_text,
+    _has_title_zone,
+    _place_zone,
+    _quick_filter_param,
+    _refuse_off_board,
+    _set_layout_title,
+)
+from tableau_local_mcp.legend_xml import _legend_attrs, _legend_type
+from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.replies import _reply
+from tableau_local_mcp.sheet_lookup import _dashboard_named, _worksheet_named
+from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
+from tableau_local_mcp.worksheet_xml import _apply_hidden_titles
+from tableau_local_mcp.xml_helpers import _parameter_column
+
+_NONE: frozenset[str] = frozenset()
+_FONTS = frozenset({"font_size", "font_color", "background_color"})
+_BACKGROUND = frozenset({"background_color"})
+
+# item type: (inputs it needs, inputs it may have besides)
+_ITEM_INPUTS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
+    "worksheet": (frozenset({"worksheet_name"}), _NONE),
+    "text": (frozenset({"text"}), _FONTS),
+    "title": (_NONE, _FONTS | {"text"}),
+    "blank": (_NONE, _BACKGROUND),
+    "image": (frozenset({"url"}), _BACKGROUND),
+    "web": (frozenset({"url"}), _BACKGROUND),
+    "horizontal_container": (_NONE, _NONE),
+    "vertical_container": (_NONE, _NONE),
+    "filter": (frozenset({"worksheet_name", "field_name"}), _NONE),
+    "parameter": (frozenset({"parameter_name"}), _NONE),
+    "legend": (frozenset({"worksheet_name", "mark_property"}), _NONE),
+}
+
+_OBJECT = (100_000, 10_000)
+_CONTROL = (20_000, 50_000)
+_CONTAINER = (80_000, 80_000)
+
+# item type: default (w, h) on top of the layout
+_DEFAULT_SIZES: dict[str, tuple[int, int]] = {
+    "worksheet": (100_000, 50_000),
+    "text": _OBJECT,
+    "title": _OBJECT,
+    "blank": _OBJECT,
+    "image": _OBJECT,
+    "web": _OBJECT,
+    "horizontal_container": _CONTAINER,
+    "vertical_container": _CONTAINER,
+    "filter": _CONTROL,
+    "parameter": _CONTROL,
+    "legend": _CONTROL,
+}
+
+# Inputs that place the item, allowed with every item type
+_PLACE_INPUTS = frozenset({"x", "y", "w", "h", "container_id"})
+_ALWAYS = frozenset({"filepath", "dashboard_name", "item_type"})
+
+
+def _names(inputs: list[str]) -> str:
+    """Join input names: ``a``, ``a and b``, ``a, b and c``.
+
+    Returns:
+        The names, joined.
+    """
+    return (
+        f"{', '.join(inputs[:-1])} and {inputs[-1]}" if len(inputs) > 1 else inputs[0]
+    )
+
+
+def _check_item_inputs(item_type: str, given: set[str]) -> None:
+    """Refuse an item type's missing inputs, then the inputs it doesn't take.
+
+    ``given`` holds the type inputs the call set, without the place inputs and the
+    ones every call has.
+
+    Raises:
+        ToolFailure: If a needed input is missing or a given one isn't used by the
+            item type; the message names them.
+    """
+    required, allowed = _ITEM_INPUTS[item_type]
+    missing = sorted(required - given)
+    if missing:
+        raise ToolFailure(f"item_type '{item_type}' needs {_names(missing)}.")
+    unused = sorted(given - required - allowed)
+    if unused:
+        them = "them" if len(unused) > 1 else "it"
+        raise ToolFailure(
+            f"item_type '{item_type}' takes no {_names(unused)}; omit {them}."
+        )
+
+
+class AddDashboardItemInput(BaseModel):
+    """Input for adding one item to a dashboard."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    filepath: WorkbookPath
+    dashboard_name: str = Field(..., description="Name of the dashboard")
+    item_type: str = Field(
+        ...,
+        description=(
+            "worksheet, text, title, blank, image, web, horizontal_container,"
+            " vertical_container, filter, parameter or legend"
+        ),
+    )
+    x: int | None = Field(default=None, description="X position, 0-100000")
+    y: int | None = Field(default=None, description="Y position, 0-100000")
+    w: int | None = Field(default=None, description="Width, 1-100000")
+    h: int | None = Field(default=None, description="Height, 1-100000")
+    container_id: str | None = Field(
+        default=None,
+        description="Id of a horizontal/vertical container: added last in it",
+    )
+    worksheet_name: str | None = Field(
+        default=None, description="worksheet, filter, legend: the worksheet"
+    )
+    field_name: str | None = Field(
+        default=None, description="filter: the field the worksheet filters on"
+    )
+    parameter_name: str | None = Field(
+        default=None, description="parameter: the parameter"
+    )
+    mark_property: str | None = Field(
+        default=None, description="legend: 'color', 'size' or 'shape'"
+    )
+    text: str | None = Field(
+        default=None, description="text, title: the text (<b>, <i> allowed)"
+    )
+    url: str | None = Field(default=None, description="image, web: the URL")
+    font_size: str | None = Field(
+        default=None, description="text, title: font size in whole points, e.g. '12'"
+    )
+    font_color: str | None = Field(
+        default=None, description="text, title: font color as #RRGGBB"
+    )
+    background_color: str | None = Field(
+        default=None, description="text, title, blank, image, web: #RRGGBB"
+    )
+
+
+_LABELS = {
+    "web": "web page",
+    "horizontal_container": "horizontal container",
+    "vertical_container": "vertical container",
+    "filter": "filter card",
+    "parameter": "parameter control",
+}
+
+
+def _item_attrs(
+    root: etree._Element, db: etree._Element, kind: str, params: AddDashboardItemInput
+) -> tuple[dict[str, str], str]:
+    """Build the zone attributes of the item and its label for the reply.
+
+    The worksheet, parameter and the sheet's filter or encoding are looked up
+    first; a filter card or legend of a sheet that isn't on the dashboard is
+    refused after that. Each refusal is the ``ToolFailure`` of the lookup.
+
+    Returns:
+        The zone attributes and the label, e.g. ``color legend``.
+    """
+    url = params.url or ""
+    fixed: dict[str, dict[str, str]] = {
+        "text": {"type-v2": "text", "is-centered": "false"},
+        "title": {"type-v2": "title"},
+        "blank": {"type-v2": "empty"},
+        "image": {"type-v2": "bitmap", "param": url, "image-file-url": url},
+        "web": {"type-v2": "web", "url": url},
+        "horizontal_container": {
+            "is-fixed": "false",
+            "type-v2": "layout-flow",
+            "param": "horz",
+        },
+        "vertical_container": {
+            "is-fixed": "false",
+            "type-v2": "layout-flow",
+            "param": "vert",
+        },
+    }
+    label = _LABELS.get(kind, kind)
+    if kind in fixed:
+        return fixed[kind], label
+    if kind == "parameter":
+        _, column = _parameter_column(root, params.parameter_name or "")
+        return {
+            "type-v2": "paramctrl",
+            "param": f"[Parameters].{column.get('name')}",
+        }, label
+    ws = _worksheet_named(root, params.worksheet_name or "")
+    sheet = ws.get("name", "")
+    if kind == "worksheet":
+        return {"name": sheet}, label
+    if kind == "legend":
+        mark_property = _legend_type(params.mark_property or "")
+        attrs = _legend_attrs(ws, mark_property)
+        label = f"{mark_property} legend"
+    else:
+        param = _quick_filter_param(root, ws, params.field_name or "")
+        attrs = {"name": sheet, "type-v2": "filter", "param": param}
+    _refuse_off_board(db, sheet)
+    return attrs, label
+
+
+def _check_values(kind: str, params: AddDashboardItemInput) -> None:
+    """Refuse empty text or url, a second title, and colours or sizes out of range.
+
+    Raises:
+        ToolFailure: The message says which value is refused and why.
+    """
+    if kind == "text" and not _has_text(params.text or ""):
+        raise ToolFailure(
+            "item_type 'text' needs text; for an empty area use item_type 'blank'."
+        )
+    if kind in ("image", "web") and not params.url:
+        raise ToolFailure(f"item_type '{kind}' needs url.")
+    if params.background_color is not None:
+        _check_color(params.background_color)
+    _check_font(params.font_size, params.font_color)
+    _check_zone(params.x, params.y, params.w, params.h)
+
+
+def _fill_title(db: etree._Element, params: AddDashboardItemInput) -> None:
+    """Set the dashboard title the new title zone shows.
+
+    Without ``text`` a title set before the zone existed stays, restyled by the
+    given font values; otherwise the text, or the dashboard's name, becomes it.
+    """
+    runs = db.findall("layout-options/title/formatted-text/run")
+    if not params.text and any(r.text for r in runs):
+        # Bold, italic and font name stay; the font values were checked before.
+        for run in runs:
+            if params.font_size is not None:
+                run.set("fontsize", params.font_size)
+            if params.font_color is not None:
+                run.set("fontcolor", params.font_color)
+    else:
+        _set_layout_title(
+            db,
+            params.text or db.get("name", params.dashboard_name),
+            params.font_size,
+            params.font_color,
+        )
+
+
+@mcp.tool(
+    name="tableau_add_dashboard_item",
+    description=(
+        "Add one item to a dashboard: a worksheet (worksheet_name), text (text),"
+        " title, blank, image or web (url), horizontal_container,"
+        " vertical_container, filter card (filter: worksheet_name, field_name),"
+        " parameter control (parameter: parameter_name) or legend (worksheet_name,"
+        " mark_property). On top at x/y/w/h, or last in container container_id,"
+        " sized only by a given w/h along it. Default w x h: worksheet"
+        " 100000 x 50000; text, title, blank, image, web 100000 x 10000;"
+        " containers 80000 x 80000; filter, parameter, legend 20000 x 50000."
+    ),
+    annotations=tool_labels(read_only=False, destructive=False, idempotent=False),
+)
+async def tableau_add_dashboard_item(params: AddDashboardItemInput) -> str:
+    """Add a worksheet, object, container, filter card, parameter control or legend.
+
+    An input sent as null counts as left out. Each item type needs and allows the
+    inputs of ``_ITEM_INPUTS``; any other is refused. Without ``container_id`` the
+    zone lies on top of the layout at the given x/y/w/h, the rest from
+    ``_DEFAULT_SIZES``; with it the zone goes to the end of that container, placed
+    and sized by ``_place_zone`` with only the values given. A worksheet is also
+    registered in the dashboard's window and keeps a hidden title hidden.
+
+    Returns:
+        One line with the new item's id, plus the notes of ``_place_zone``.
+
+    Raises:
+        ToolFailure: If the dashboard is not found, the item type is unknown, an
+            input it needs is missing or one it doesn't take is given, a value is
+            empty or out of range, the dashboard already has a title, a lookup of
+            ``_item_attrs`` fails, or ``_place_zone`` refuses the container or finds
+            no room in it; the message says why.
+    """
+    tree = _parse_workbook_for_edit(params.filepath)
+    root = tree.getroot()
+
+    db = _dashboard_named(root, params.dashboard_name)
+    board = db.get("name", params.dashboard_name)
+    kind = params.item_type.lower()
+    if kind not in _ITEM_INPUTS:
+        raise ToolFailure(
+            f"Unknown item_type '{params.item_type}'. Use: {', '.join(_ITEM_INPUTS)}"
+        )
+    sent = {k for k in params.model_fields_set if getattr(params, k) is not None}
+    _check_item_inputs(kind, sent - _ALWAYS - _PLACE_INPUTS)
+    _check_values(kind, params)
+    if kind == "title" and _has_title_zone(db):
+        raise ToolFailure(
+            f"Dashboard '{board}' already has a title;"
+            " change its text with tableau_modify_dashboard."
+        )
+    attrs, label = _item_attrs(root, db, kind, params)
+
+    w, h = _DEFAULT_SIZES[kind]
+    box = (
+        params.x if params.x is not None else 0,
+        params.y if params.y is not None else 0,
+        params.w if params.w is not None else w,
+        params.h if params.h is not None else h,
+    )
+    zone, notes = _place_zone(
+        root, db, attrs, box, params.container_id, sent & {"x", "y", "w", "h"}
+    )
+
+    if kind == "worksheet":
+        _apply_hidden_titles(root, [zone])
+        _add_viewpoint(root, board, attrs["name"])
+    elif kind == "text":
+        _add_formatted_text(
+            zone, params.text or "", params.font_size, params.font_color
+        )
+    elif kind == "title":
+        _fill_title(db, params)
+    if params.background_color is not None:
+        style = etree.SubElement(zone, "zone-style")
+        etree.SubElement(
+            style,
+            "format",
+            attr="background-color",
+            value=params.background_color,
+        )
+
+    _store_workbook(params.filepath, tree)
+    return _reply(f"Added {label} item {zone.get('id')} to '{board}'.", *notes)

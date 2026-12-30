@@ -14,9 +14,9 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from two_datasources import TWO_DATASOURCES_TWB
 
 from tableau_local_mcp import state
-from tableau_local_mcp.tools.dashboard_objects import (
-    AddDashboardFilterInput,
-    tableau_add_dashboard_filter,
+from tableau_local_mcp.tools.dashboard_items import (
+    AddDashboardItemInput,
+    tableau_add_dashboard_item,
 )
 from tableau_local_mcp.tools.filters_datasource import (
     RemoveDatasourceFilterInput,
@@ -117,15 +117,16 @@ def _remove_ds_filter(path: Path, field: str) -> None:
 
 
 def _dashboard_filter(path: Path, field: str) -> None:
-    params = AddDashboardFilterInput.model_validate(
+    params = AddDashboardItemInput.model_validate(
         {
             "filepath": str(path),
             "dashboard_name": "Dash",
+            "item_type": "filter",
             "worksheet_name": "Sheet 1",
             "field_name": field,
         }
     )
-    asyncio.run(tableau_add_dashboard_filter(params))
+    asyncio.run(tableau_add_dashboard_item(params))
 
 
 def _filter_cards(path: Path) -> list[str]:

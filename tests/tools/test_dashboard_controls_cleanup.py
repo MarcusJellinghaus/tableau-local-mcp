@@ -14,6 +14,10 @@ from lxml import etree
 from schema_cases.schema_case import BASE_TWB, _replace_once
 
 from tableau_local_mcp import state
+from tableau_local_mcp.tools.dashboard_items import (
+    AddDashboardItemInput,
+    tableau_add_dashboard_item,
+)
 from tableau_local_mcp.tools.dashboard_tree import (
     BuildLayoutTreeInput,
     tableau_build_layout_tree,
@@ -156,14 +160,23 @@ def test_a_sheet_placed_twice_keeps_its_legend_until_its_last_zone_goes(
     assert _controls(path) == []
 
 
-def test_adding_and_removing_in_one_call_keeps_the_legend(
+def test_adding_the_new_place_first_keeps_the_legend(
     write_twb: WriteTwb, run_tool: RunTool
 ) -> None:
+    """Moving a sheet: add its new zone, then remove the old one."""
     path = write_twb(BASE_TWB)
     _build(run_tool, path, _SHEET_1, _LEGEND_1)
     (old,) = _sheet_zone_ids(path, "Sheet 1")
+    run_tool(
+        tableau_add_dashboard_item,
+        AddDashboardItemInput,
+        filepath=str(path),
+        dashboard_name="Dash",
+        item_type="worksheet",
+        worksheet_name="Sheet 1",
+    )
 
-    reply = _remove(run_tool, path, old, add_worksheet="Sheet 1")
+    reply = _remove(run_tool, path, old)
 
     assert "Also removed" not in reply
     assert _controls(path) == [("Sheet 1", "color")]

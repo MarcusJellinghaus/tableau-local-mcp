@@ -15,17 +15,13 @@ from lxml import etree
 from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp import state
-from tableau_local_mcp.tools.dashboard_objects import (
-    AddDashboardFilterInput,
-    tableau_add_dashboard_filter,
+from tableau_local_mcp.tools.dashboard_items import (
+    AddDashboardItemInput,
+    tableau_add_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboard_tree import (
     BuildLayoutTreeInput,
     tableau_build_layout_tree,
-)
-from tableau_local_mcp.tools.dashboards import (
-    ModifyDashboardInput,
-    tableau_modify_dashboard,
 )
 from tableau_local_mcp.tools.encodings import (
     AddEncodingInput,
@@ -78,13 +74,14 @@ def _place(
     run_tool: RunTool, path: Path, legend_type: str = "color", sheet: str = "Sheet 1"
 ) -> None:
     run_tool(
-        tableau_add_dashboard_filter,
-        AddDashboardFilterInput,
+        tableau_add_dashboard_item,
+        AddDashboardItemInput,
         filepath=str(path),
         dashboard_name="Dash",
+        item_type="legend",
         worksheet_name=sheet,
-        legend_type=legend_type,
-        parent_zone_id="3",
+        mark_property=legend_type,
+        container_id="3",
     )
 
 
@@ -324,11 +321,12 @@ def test_another_sheets_legend_on_the_same_field_stays(
     path = write_twb(BASE_TWB)
     _encode(run_tool, path, "color", "Region", sheet="Sheet 2")
     run_tool(
-        tableau_modify_dashboard,
-        ModifyDashboardInput,
+        tableau_add_dashboard_item,
+        AddDashboardItemInput,
         filepath=str(path),
         dashboard_name="Dash",
-        add_worksheet="Sheet 2",
+        item_type="worksheet",
+        worksheet_name="Sheet 2",
     )
     _place(run_tool, path)
     _place(run_tool, path, sheet="Sheet 2")

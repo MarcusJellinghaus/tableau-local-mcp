@@ -1,10 +1,13 @@
-"""_worksheet_named: exact name first, then ignoring case; a refusal lists the sheets."""
+"""_worksheet_named, _dashboard_named: exact name first, then ignoring case.
+
+A refusal lists the sheets or dashboards that exist.
+"""
 
 import pytest
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
-from tableau_local_mcp.sheet_lookup import _worksheet_named
+from tableau_local_mcp.sheet_lookup import _dashboard_named, _worksheet_named
 
 _WORKBOOK = """<workbook>
   <worksheets>
@@ -12,6 +15,11 @@ _WORKBOOK = """<workbook>
     <worksheet name='Sales'><table /></worksheet>
     <worksheet name='Map'><table /></worksheet>
   </worksheets>
+  <dashboards>
+    <dashboard name='overview'><zones /></dashboard>
+    <dashboard name='Overview'><zones /></dashboard>
+    <dashboard name='Detail'><zones /></dashboard>
+  </dashboards>
   <stories>
     <story name='Story 1'><worksheet name='Inside' /></story>
   </stories>
@@ -20,7 +28,10 @@ _WORKBOOK = """<workbook>
 
 @pytest.fixture
 def root() -> etree._Element:
-    """Worksheets 'sales', 'Sales' and 'Map'; a story holds a nested 'Inside'."""
+    """Worksheets 'sales', 'Sales' and 'Map'; a story holds a nested 'Inside'.
+
+    Dashboards 'overview', 'Overview' and 'Detail'.
+    """
     return etree.fromstring(_WORKBOOK)
 
 
@@ -46,3 +57,28 @@ def test_refusal_lists_the_sheets(root: etree._Element, name: str) -> None:
 def test_refusal_without_worksheets() -> None:
     with pytest.raises(ToolFailure, match=r"Available: \(none\)$"):
         _worksheet_named(etree.fromstring("<workbook />"), "Sheet 1")
+
+
+@pytest.mark.parametrize("name", ["overview", "Overview"])
+def test_dashboard_exact_match_wins_over_a_case_variant(
+    root: etree._Element, name: str
+) -> None:
+    assert _dashboard_named(root, name).get("name") == name
+
+
+def test_dashboard_case_insensitive_fallback(root: etree._Element) -> None:
+    assert _dashboard_named(root, "DETAIL").get("name") == "Detail"
+
+
+def test_dashboard_refusal_lists_the_dashboards(root: etree._Element) -> None:
+    """A worksheet of the name is no dashboard."""
+    with pytest.raises(ToolFailure) as caught:
+        _dashboard_named(root, "Map")
+    assert str(caught.value) == (
+        "Dashboard 'Map' not found. Available: overview, Overview, Detail"
+    )
+
+
+def test_dashboard_refusal_without_dashboards() -> None:
+    with pytest.raises(ToolFailure, match=r"Available: \(none\)$"):
+        _dashboard_named(etree.fromstring("<workbook />"), "Dash")

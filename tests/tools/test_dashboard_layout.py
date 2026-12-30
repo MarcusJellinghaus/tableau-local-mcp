@@ -11,17 +11,15 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel
 
 from tableau_local_mcp import state
+from tableau_local_mcp.tools.dashboard_items import (
+    AddDashboardItemInput,
+    tableau_add_dashboard_item,
+)
 from tableau_local_mcp.tools.dashboard_layout import (
     SetDashboardDeviceInput,
     SetDashboardLayoutInput,
     tableau_set_dashboard_layout,
     tableau_set_dashboard_size,
-)
-from tableau_local_mcp.tools.dashboard_objects import (
-    AddDashboardContainerInput,
-    AddDashboardObjectInput,
-    tableau_add_dashboard_container,
-    tableau_add_dashboard_object,
 )
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
@@ -30,11 +28,11 @@ from tableau_local_mcp.tools.dashboards import (
 from tableau_local_mcp.workbook_io import _check_path
 
 ZONE_TOOLS: list[tuple[Any, type[BaseModel], dict[str, Any]]] = [
-    (tableau_add_dashboard_object, AddDashboardObjectInput, {"object_type": "blank"}),
+    (tableau_add_dashboard_item, AddDashboardItemInput, {"item_type": "blank"}),
     (
-        tableau_add_dashboard_container,
-        AddDashboardContainerInput,
-        {"container_type": "vertical"},
+        tableau_add_dashboard_item,
+        AddDashboardItemInput,
+        {"item_type": "vertical_container"},
     ),
 ]
 ZONE_TOOL_IDS = ["object_blank", "container"]
@@ -101,7 +99,7 @@ def test_new_zone_id_is_unique_across_nested_zones(
     reply = run_tool(
         tool, model, filepath=str(dashboard_workbook), dashboard_name="D", **fields
     )
-    assert " zone 51 " in reply, reply
+    assert " item 51 " in reply, reply
 
     after = [z.get("id") for z in _zones(dashboard_workbook).iter("zone")]
     assert len(after) == len(set(after))
@@ -287,11 +285,11 @@ def test_range_size_writes_only_given_bounds(
 
 def _add_text(path: Path, run_tool: Callable[..., str], **fields: Any) -> str:
     return run_tool(
-        tableau_add_dashboard_object,
-        AddDashboardObjectInput,
+        tableau_add_dashboard_item,
+        AddDashboardItemInput,
         filepath=str(path),
         dashboard_name="D",
-        object_type="text",
+        item_type="text",
         **fields,
     )
 
@@ -306,9 +304,7 @@ def test_text_bold_and_italic_tags_become_runs(
     run_tool: Callable[..., str],
     schema_errors: Callable[[Path], list[str]],
 ) -> None:
-    _add_text(
-        dashboard_workbook, run_tool, text_content="Total <b>Sales</b> <i>2026</i>"
-    )
+    _add_text(dashboard_workbook, run_tool, text="Total <b>Sales</b> <i>2026</i>")
     runs = _last_runs(dashboard_workbook)
     assert [(r.text, r.get("bold"), r.get("italic")) for r in runs] == [
         ("Total ", None, None),
@@ -323,8 +319,8 @@ def test_text_bold_and_italic_tags_become_runs(
 @pytest.mark.parametrize(
     "fields",
     [
-        {"text_content": "Hi", "font_size": "12pt"},
-        {"text_content": "Hi", "font_color": "red"},
+        {"text": "Hi", "font_size": "12pt"},
+        {"text": "Hi", "font_color": "red"},
         {"font_size": "12pt"},
         {"font_color": "red"},
     ],
@@ -352,7 +348,7 @@ def test_text_font_size_and_color_are_written(
     _add_text(
         dashboard_workbook,
         run_tool,
-        text_content="Hi",
+        text="Hi",
         font_size="12",
         font_color="#FF0000",
     )
@@ -382,8 +378,8 @@ def untitled_dashboard(
 
 def _add_object(path: Path, run_tool: Callable[..., str], **fields: Any) -> str:
     return run_tool(
-        tableau_add_dashboard_object,
-        AddDashboardObjectInput,
+        tableau_add_dashboard_item,
+        AddDashboardItemInput,
         filepath=str(path),
         dashboard_name="D",
         **fields,
@@ -395,14 +391,14 @@ def _zone_by_id(path: Path, zone_id: str) -> etree._Element:
 
 
 def _new_zone_id(reply: str) -> str:
-    match = re.match(r"Added \w+ zone (\d+) to 'D'\.", reply)
+    match = re.match(r"Added [\w ]+ item (\d+) to 'D'\.", reply)
     assert match, reply
     return match[1]
 
 
 OBJECT_CASES: list[tuple[str, dict[str, str], dict[str, str]]] = [
-    ("text", {"text_content": "Hi"}, {"type-v2": "text", "is-centered": "false"}),
-    ("title", {"text_content": "Hi"}, {"type-v2": "title"}),
+    ("text", {"text": "Hi"}, {"type-v2": "text", "is-centered": "false"}),
+    ("title", {"text": "Hi"}, {"type-v2": "title"}),
     ("blank", {}, {"type-v2": "empty"}),
     (
         "image",
@@ -433,7 +429,7 @@ def test_object_zone_has_declared_attributes(
     fields: dict[str, str],
     expected: dict[str, str],
 ) -> None:
-    reply = _add_object(untitled_dashboard, run_tool, object_type=object_type, **fields)
+    reply = _add_object(untitled_dashboard, run_tool, item_type=object_type, **fields)
     zone = _zone_by_id(untitled_dashboard, _new_zone_id(reply))
     for key, value in expected.items():
         assert zone.get(key) == value, key
@@ -457,7 +453,7 @@ def test_object_background_is_last_zone_style(
     reply = _add_object(
         untitled_dashboard,
         run_tool,
-        object_type=object_type,
+        item_type=object_type,
         background_color="#112233",
         **fields,
     )
@@ -487,7 +483,7 @@ def test_object_named_background_color_is_an_error(
         _add_object(
             untitled_dashboard,
             run_tool,
-            object_type=object_type,
+            item_type=object_type,
             background_color="blue",
             **fields,
         )
@@ -504,9 +500,9 @@ def test_object_without_url_is_an_error(
     before = etree.tostring(
         state.context.workbooks[_check_path(str(dashboard_workbook))]
     )
-    message = f"object_type '{object_type}' needs url."
+    message = f"item_type '{object_type}' needs url."
     with pytest.raises(ToolFailure, match=re.escape(message)):
-        _add_object(dashboard_workbook, run_tool, object_type=object_type)
+        _add_object(dashboard_workbook, run_tool, item_type=object_type)
     assert (
         etree.tostring(state.context.workbooks[_check_path(str(dashboard_workbook))])
         == before
@@ -518,7 +514,7 @@ def test_title_object_writes_layout_options_title(
     run_tool: Callable[..., str],
     schema_errors: Callable[[Path], list[str]],
 ) -> None:
-    _add_object(untitled_dashboard, run_tool, object_type="title", text_content="Sales")
+    _add_object(untitled_dashboard, run_tool, item_type="title", text="Sales")
     db = _dashboard(untitled_dashboard)
     assert db[0].tag == "layout-options"
     runs = db.findall("layout-options/title/formatted-text/run")
@@ -539,9 +535,7 @@ def test_title_object_on_titled_dashboard_is_an_error(
         " tableau_modify_dashboard."
     )
     with pytest.raises(ToolFailure, match=re.escape(message)):
-        _add_object(
-            dashboard_workbook, run_tool, object_type="title", text_content="Sales"
-        )
+        _add_object(dashboard_workbook, run_tool, item_type="title", text="Sales")
     assert (
         etree.tostring(state.context.workbooks[_check_path(str(dashboard_workbook))])
         == before
@@ -559,11 +553,11 @@ def test_container_writes_flow_direction_param(
     param: str,
 ) -> None:
     reply = run_tool(
-        tableau_add_dashboard_container,
-        AddDashboardContainerInput,
+        tableau_add_dashboard_item,
+        AddDashboardItemInput,
         filepath=str(dashboard_workbook),
         dashboard_name="D",
-        container_type=container_type,
+        item_type=f"{container_type}_container",
     )
     assert "child zones" not in reply
     zone = _zone_by_id(dashboard_workbook, _new_zone_id(reply))
