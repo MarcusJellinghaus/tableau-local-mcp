@@ -240,3 +240,19 @@ def _shown_measures(
         if g.get("function") == "member"
     ]
     return _shown_measure_order(view, filt.get("column", ""), members, key)
+
+
+def _sheet_measures(
+    table: etree._Element, key: Callable[[str], str]
+) -> list[str] | None:
+    """List the measures a sheet's Measure Names filter shows, in order.
+
+    Returns:
+        The refs of ``_shown_measures``; None without a view, without a Measure Names
+        filter, or for a filter that doesn't list the measures.
+    """
+    view = table.find("view")
+    filt = _measure_names_filter(view)
+    if view is None or filt is None:
+        return None
+    return _shown_measures(view, filt, key)

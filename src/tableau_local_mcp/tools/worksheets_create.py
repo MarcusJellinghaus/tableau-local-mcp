@@ -113,6 +113,28 @@ def _values_shelf(rows: list[dict[str, Any]], cols: list[dict[str, Any]]) -> str
     return "rows"
 
 
+def _drop_replaced(
+    resolved: dict[str, dict[str, Any]],
+    replaced: str | None,
+    params: CreateWorksheetInput,
+) -> None:
+    """Drop a replaced field's info unless another input still uses that field.
+
+    Without its info, ``_add_dependencies`` writes no column-instance for it.
+    """
+    used = {
+        *params.rows,
+        *params.cols,
+        *params.detail,
+        *params.measure_filter,
+        params.color,
+        params.size,
+        params.label,
+    }
+    if replaced and replaced not in used:
+        resolved.pop(replaced, None)
+
+
 def _select_datasource(
     root: etree._Element, datasource_name: str | None
 ) -> etree._Element:
@@ -312,19 +334,22 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
             }
         if chart:
             # One colour per measure; the label stays as given
-            if params.color:
+            replaced = params.color
+            if replaced:
                 notes.append(
-                    f"measure_filter replaced color '{params.color}' with Measure Names."
+                    f"measure_filter replaced color '{replaced}' with Measure Names."
                 )
             params.color = "[:Measure Names]"
         else:
             # Force Text encoding to [Multiple Values]
+            replaced = params.label
             if label_passed:
                 notes.append(
-                    f"measure_filter replaced label '{params.label}' with"
+                    f"measure_filter replaced label '{replaced}' with"
                     " [Multiple Values]."
                 )
             params.label = "[Multiple Values]"
+        _drop_replaced(resolved, replaced, params)
 
         # Measure Names filter, then the manual sort that sets the order of the
         # measures: <view> is empty here; <datasources> and <datasource-dependencies>

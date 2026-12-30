@@ -202,6 +202,36 @@ def test_given_color_is_replaced_with_measure_names(
     assert _encodings(path) == [("color", _MEASURE_NAMES)]
 
 
+def _dependency_columns(path: Path) -> set[str | None]:
+    deps = _table(path).findall("view/datasource-dependencies")
+    return {e.get("column") for d in deps for e in d.findall("column-instance")} | {
+        e.get("name") for d in deps for e in d.findall("column")
+    }
+
+
+@pytest.mark.parametrize(
+    ("fields", "kept"),
+    [
+        ({"color": "Order Date"}, False),
+        ({"mark_type": "Text", "label": "Order Date"}, False),
+        ({"color": "Order Date", "rows": ["Order Date"]}, True),
+    ],
+    ids=["chart_color", "table_label", "color_also_on_rows"],
+)
+def test_replaced_field_gets_no_dependency_unless_used(
+    write_twb: Callable[[str], Path],
+    run_tool: RunTool,
+    fields: dict[str, object],
+    kept: bool,
+) -> None:
+    path = write_twb(BASE_TWB)
+
+    _create(run_tool, path, cols=["Region"], **fields)
+
+    assert ("[Order Date]" in _dependency_columns(path)) is kept
+    assert "[Region]" in _dependency_columns(path)
+
+
 def test_given_label_is_written(
     write_twb: Callable[[str], Path], run_tool: RunTool
 ) -> None:

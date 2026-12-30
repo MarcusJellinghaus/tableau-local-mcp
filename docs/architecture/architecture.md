@@ -357,7 +357,8 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   `_measure_sort`: the `<manual-sort>` that sets the order of the measures); `_manual_sort`,
   the one `<manual-sort>` builder, also used by `tableau_add_sort`; `_measure_names_filter`
   and `_shown_measures` (the Measure Names filter of a sheet and the measures it shows, in
-  order, for `tableau_modify_worksheet` and `tableau_set_color_palette`); imports nothing from
+  order, for `tableau_modify_worksheet`; `_sheet_measures` does both for a sheet's table,
+  for `tableau_set_color_palette`); imports nothing from
   the package
 - `reply_stop.py`: the stopping point of the reading tools, imports nothing from the package:
   `_fit` (complete entries until the next would pass the limit, then `N of M shown, filter by
@@ -387,7 +388,7 @@ Imports run one way: `server` → `tools` → `describe` → core modules, `hype
 `action_xml`, `worksheet_xml` → `xml_helpers`, `set_xml` → `xml_helpers` and `value_keys`,
 `field_columns` → `xml_helpers`, `palette_xml` → `xml_helpers` (`_table_style_rule`,
 `_ref_datasource`, `_field_caption`, `_ds_label`, `_is_continuous`, `_ref_parts`),
-`formula_text` (`_unbracket`) and `filter_xml` (`_measure_names_filter`, `_shown_measures`),
+`formula_text` (`_unbracket`) and `filter_xml` (`_sheet_measures`),
 `annotation_xml` → `xml_helpers` (`_AGGREGATIONS`, `_find_column_in_ds`),
 `formula_text` (`_is_name_chain`, `_split_chain`, `_unbracket`) and `value_keys`,
 `dashboard_xml`, `dashboard_layout_xml`, `action_xml`, `worksheet_xml`, `palette_xml` and

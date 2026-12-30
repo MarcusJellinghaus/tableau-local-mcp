@@ -15,7 +15,7 @@ from tableau_local_mcp.dashboard_xml import (
 from tableau_local_mcp.field_lookup import _add_dependencies, _field_info
 from tableau_local_mcp.field_reading import _instance_columns, _instance_label
 from tableau_local_mcp.field_refs import _resolve_sheet_field
-from tableau_local_mcp.filter_xml import _measure_names_filter, _shown_measures
+from tableau_local_mcp.filter_xml import _sheet_measures
 from tableau_local_mcp.formula_text import _short_ref
 from tableau_local_mcp.legend_xml import _LEGEND_TYPES, _legend_column, _legend_type
 from tableau_local_mcp.models_common import WorkbookPath
@@ -578,11 +578,7 @@ def _listed_measures(
     """
     if field is None or not field.endswith("].[:Measure Names]"):
         return None
-    view = table.find("view")
-    filt = _measure_names_filter(view)
-    if view is None or filt is None:
-        return None
-    return _shown_measures(view, filt, label)
+    return _sheet_measures(table, label)
 
 
 class SetLegendInput(BaseModel):

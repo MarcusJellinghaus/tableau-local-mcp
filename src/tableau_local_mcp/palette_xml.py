@@ -11,7 +11,7 @@ import copy
 
 from lxml import etree
 
-from tableau_local_mcp.filter_xml import _measure_names_filter, _shown_measures
+from tableau_local_mcp.filter_xml import _sheet_measures
 from tableau_local_mcp.formula_text import _unbracket
 from tableau_local_mcp.xml_helpers import (
     _ds_label,
@@ -242,13 +242,7 @@ def _sheets_showing(root: etree._Element, field: str, refs: list[str]) -> list[s
         table = ws.find("table")
         if table is None or _color_field(table) != field:
             continue
-        view = table.find("view")
-        filt = _measure_names_filter(view)
-        shown = (
-            _shown_measures(view, filt, key=str)
-            if view is not None and filt is not None
-            else None
-        )
+        shown = _sheet_measures(table, str)
         if shown is None or wanted.intersection(shown):
             names.append(ws.get("name", ""))
     return names
