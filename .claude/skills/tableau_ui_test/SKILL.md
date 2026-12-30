@@ -27,16 +27,16 @@ The cases, their requests and what must be visible are in `tests/LLM_TEST_PLAN.m
 
 ## 1. Get started
 
-In this order. Stop at the first point that fails and tell the user what to do.
+In this order. Stop at the first point that fails and tell the user what to do. In list mode, the list and the check are picked first (section "Lists").
 
 1. **Mac with Tableau Public.** `.venv/bin/python tools/tableau_app.py status` must say `not running`. If Tableau runs, ask the user to save their work and quit it.
 2. **Computer use is on.** Search the tools for `computer-use`. Nothing found → the user types `/mcp`, picks `computer-use` and enables it. Only one Claude session on the Mac can use it at a time. If another session holds screen control, pass its message on to the user and stop. Never delete the lock.
 3. **Current code.** Fetch. The checkout must contain `origin/main`: a run on old code finds bugs that are already fixed.
 4. **The user prepares the Mac:** charger plugged in, `caffeinate -d -t 10800` in a separate terminal (3 hours), no window in full-screen mode, part of the Tableau window stays visible.
 5. **Ask once, in one message:** the cases, the expected usage, that Tableau will open, and that the user can keep working but must leave its window alone. The runner prints $0.10 to $0.50 per case. With a Claude subscription (`claude auth status` shows `claude.ai`) that is no bill: it counts towards the usage limit. With an API key it is real money.
-   In list mode, and when continuing a test run that needs no new workbooks, this is one sentence that announces what will happen, without the cost text, and no question: typing the command is the consent. A session that will create workbooks always asks, with the cost text: also `--round 2` (section 7 step 3) and a continued run with rows whose `Workbook` column is empty. The access dialog for Tableau still appears.
-6. **Access.** After the yes, or after the announcement, open the first workbook, then `request_access` for Tableau Public. In list mode, that workbook is `tests/sample_workbooks/basic/demo.twbx`, opened once for this step and step 7: Tableau starts a new copy per file, and screen control reaches only the first. No check's workbook is opened before its `start` is noted. The user approves in a dialog. Access can expire during a long run → request it again; no answer → stop and note it in the tracker, in list mode in the local note.
-7. **Test the way in**, once before the first look of a session: open `tests/sample_workbooks/basic/demo.twbx` (in list mode it is already open from step 6), take a picture of the Tableau window, switch the sheet through the **Window** menu, quit. If something fails, say in one sentence what is missing, and stop.
+   In list mode, and when continuing a test run that needs no new workbooks, this is one sentence that announces what will happen, without the cost text, and no question: typing the command is the consent. In list mode, the sentence also asks for the preparation of step 4 (charger, `caffeinate`, no full-screen window), and the worker goes on without waiting for an answer. A session that will create workbooks always asks, with the cost text: also `--round 2` (section 7 step 3) and a continued run with rows whose `Workbook` column is empty. The access dialog for Tableau still appears.
+6. **Access.** After the yes, or after the announcement, open `tests/sample_workbooks/basic/demo.twbx`, once for this step and step 7: Tableau starts a new copy per file, and screen control reaches only the first. Then `request_access` with the bundle id `com.tableausoftware.tableaupublic`: the app's name differs per install. No check's workbook is opened before its `start` is noted. The user approves in a dialog. Access can expire during a long run → request it again; no answer → stop and note it in the tracker, in list mode in the local note.
+7. **Test the way in**, once before the first look of a session: the demo is already open from step 6. Take a picture of the Tableau window, check that the **Window** menu responds (the demo has one sheet), quit as in section 4 step 2. If something fails, say in one sentence what is missing, and stop.
 
 **Per session** (test runs and lists):
 
@@ -76,8 +76,8 @@ States: `todo`, `ok`, `wrong: <what is seen>`, `not testable: <why>`. "The file 
 1. **Create the workbooks:** `.venv/bin/python tests/llm_test_run.py <case IDs>`, at most 20 cases per batch. Only for rows whose `Workbook` column is empty; write each file's path there. Don't read the run's `summary.md` in full, it is long: the runner's own output has one line per case. Search it for `Trouble` or read the part of a single case.
 2. **Look at one case at a time:**
    1. `.venv/bin/python tools/tableau_app.py open <file>`
-   2. Loading takes 20 to 25 seconds. Judge by the drawn sheet: the entry "Opening workbook" can stay in the window list after loading. Take a screenshot and compare it with "must be visible".
-   3. Quit through the menu **Tableau Public > Quit**. In the save dialog choose "Don't Save". Wait 7 seconds before the next file: Tableau takes a while to end.
+   2. Look after about 6 seconds. Wait longer only if the sheet isn't drawn yet: bigger workbooks took 20 to 25. Judge by the drawn sheet: the entry "Opening workbook" can stay in the window list after loading. Take a screenshot and compare it with "must be visible".
+   3. Quit through the menu **Tableau Public > Quit Tableau Public**. If a save dialog appears, choose "Don't Save". Wait 7 seconds before the next file: Tableau takes a while to end.
    4. Update the tracker, raise `Cases since the last stock-taking` by one, and write one line in the chat.
 3. **Something is wrong** → look at the XML and find out which setting Tableau ignores or rejects. If the right notation is unknown, don't guess more than twice: make the thing once in Tableau, save it locally, read the file. Ask the user before that save.
 4. **Tidy up:** `status` says `not running`, then `app_release`.
@@ -164,7 +164,7 @@ Pick the list and the check first (sections "Picking" and "The decision table").
 ### Per check
 
 1. Note `start`.
-2. Make the test file, note `file made` with the commit, open it, look, quit Tableau as in section 4 step 2 (load wait, "Don't Save", 7 seconds before the next file), note `looked`.
+2. Make the test file, note `file made` with the commit, open it, look, quit Tableau as in section 4 step 2, note `looked`.
 3. Post the result as a comment starting with `Check N:` and naming the commit: `Check N: <what was seen>` (bold allowed), or `Check N: not testable: <reason>`. Note `posted`.
 4. Tick the box, unless the result is `not testable: <reason>`. Note `ticked`.
 
@@ -214,7 +214,7 @@ When the user asks to repeat a check, read the issue and find the newest trusted
 
 ### Rules
 
-- Open only copies. The one exception is `tests/sample_workbooks/basic/demo.twbx` for the way-in test (section 1, steps 6 and 7): it is quit with "Don't Save". Never publish. Never save, unless a check asks for a local save of the copy. Never kill Tableau: quit it through its menu. If Tableau is still open after an aborted check, ask the user to quit it.
+- Open only copies. The one exception is `tests/sample_workbooks/basic/demo.twbx` for the way-in test (section 1, steps 6 and 7): it is quit as in section 4 step 2. Never publish. Never save, unless a check asks for a local save of the copy. Never kill Tableau: quit it through its menu. If Tableau is still open after an aborted check, ask the user to quit it.
 - Test files are throwaway, only under `.scratch/`, never committed: copies of sample workbooks or small made-up CSV files. If the server's tools aren't available, a throwaway `.scratch/test_*.py` with the work inside a `test_` function calls the code in `src/`, run as in "Scratch probes" in `CLAUDE.md`. It sets `state.context.project_dir`, which is empty by default.
 - Files from another repo are copied into `.scratch/` with Bash, which asks the user.
 
