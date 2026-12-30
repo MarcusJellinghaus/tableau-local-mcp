@@ -9,6 +9,7 @@ Pure refactor, no behaviour change. It makes room in `dashboard_sizing.py`
 - `src/tableau_local_mcp/dashboard_sizing.py` (symbols leave)
 - `src/tableau_local_mcp/dashboard_build.py` (imports `_child_boxes` from the new module)
 - `tests/test_dashboard_sizing.py` (`_child_boxes`), `tests/test_dashboard_sizing_xml.py` (`_move_zone`)
+- new `tests/test_dashboard_boxes.py` (the moved symbols' tests)
 - `.importlinter`
 - `docs/architecture/architecture.md`
 
@@ -53,8 +54,14 @@ Unchanged.
 
 ## TESTS
 
-- No new tests; the existing tests of `_child_boxes` and `_move_zone` stay where they
-  are and only their imports change.
+- No new tests. Move the tests of the moved symbols, unchanged, to a new
+  `tests/test_dashboard_boxes.py` (tests mirror source):
+  - the `# --- _child_boxes ---` section of `tests/test_dashboard_sizing.py`;
+  - the `_move_zone` tests of `tests/test_dashboard_sizing_xml.py`
+    (`test_move_zone_scales_nested_zones_with_their_container`).
+- The `_plan` + `_child_boxes` combination test stays in
+  `tests/test_dashboard_sizing.py`; only its import changes.
+- Check the test count is unchanged after the move.
 - Slow or integration tests: none.
 
 ## LLM prompt
@@ -63,6 +70,8 @@ Unchanged.
 > only: move `_child_boxes`, `_digits`, `_scale` and `_move_zone` unchanged from
 > `src/tableau_local_mcp/dashboard_sizing.py` into a new module
 > `src/tableau_local_mcp/dashboard_boxes.py` with the `move_symbol` tool, give the
-> module a layer in `.importlinter` and update `docs/architecture/architecture.md`.
+> module a layer in `.importlinter`, move the `_child_boxes` and `_move_zone` tests
+> to a new `tests/test_dashboard_boxes.py` and update
+> `docs/architecture/architecture.md`.
 > No behaviour change. Run the project's checks and the full test suite, then
 > commit once.

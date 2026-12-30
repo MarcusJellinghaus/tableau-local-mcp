@@ -41,9 +41,12 @@ Example: `[legend, image, container, blank, web]` → only the blank gets `is-fi
     `computed`, so no note claims a size that isn't written.
 - **`_free_runs`**: returns no runs in such a column, so building no longer wraps
   neighbouring unsized items; building and adding give the same result.
-- **`_is_free`**: an `image` or a `horz`/`vert` without a sheet in a column is not
-  "the child that fills the rest". Removing it no longer clears a sized worksheet's
-  size; removing a blank or web page still does (#250 behaviour).
+- **`_is_free`**: an `image` or a `horz`/`vert` without a sheet in a column with
+  unsized content and no free sheet (the `_plan` condition) is not "the child that
+  fills the rest" (helper `_keeps_own_height`). Removing such a child no longer
+  clears a sized worksheet's size; removing a blank or web page still does (#250
+  behaviour), and so does removing an unfixed image or sheetless container from a
+  column without unsized content, as today.
 - Nested containers follow the rule at each level automatically: the builder plans
   every container, the add tools plan the parent of the new zone.
 - Both paths share the planner: the layout tree (only inner containers; it has no
@@ -66,11 +69,12 @@ Example: `[legend, image, container, blank, web]` → only the blank gets `is-fi
 | File | Change |
 |---|---|
 | `src/tableau_local_mcp/dashboard_boxes.py` | **new**: box arithmetic moved from `dashboard_sizing.py` |
-| `src/tableau_local_mcp/dashboard_sizing.py` | box arithmetic out; `_OWN_HEIGHT`, `_FILLS`; `_plan`, `_free_runs`, `_is_free` |
+| `src/tableau_local_mcp/dashboard_sizing.py` | box arithmetic out; `_OWN_HEIGHT`, `_FILLS`; `_plan`, `_free_runs`, `_is_free` with `_keeps_own_height` |
 | `src/tableau_local_mcp/dashboard_build.py` | import `_child_boxes` from `dashboard_boxes`; docstring on wrapping free children |
 | `src/tableau_local_mcp/tools/dashboard_tree.py` | `layout_tree` description: a container without a worksheet keeps its own height too |
 | `.importlinter` | layer for `dashboard_boxes` |
-| `tests/test_dashboard_sizing.py`, `tests/test_dashboard_sizing_xml.py` | imports follow the move |
+| `tests/test_dashboard_sizing.py`, `tests/test_dashboard_sizing_xml.py` | imports follow the move; the `_child_boxes` and `_move_zone` tests leave |
+| `tests/test_dashboard_boxes.py` | **new**: the moved symbols' tests |
 | `tests/test_dashboard_sizing_blank.py` | new tests of the rule |
 | `tests/description_snapshot.json` | regenerated |
 | `README.md` | `tableau_build_layout_tree` sizing sentence |
@@ -83,6 +87,14 @@ Example: `[legend, image, container, blank, web]` → only the blank gets `is-fi
 3. Building: no inner container around neighbouring unsized items in such a column.
 4. Removing an image or sheetless inner container keeps a worksheet's size.
 5. Texts: layout-tree description, snapshot, README, architecture.
+
+## Open items for the owner
+
+- **Accept or ask for a fix:** removing the last blank from
+  `[sized sheet, legend, image, blank]` frees the sheet (#250 behaviour) and leaves
+  the unfixed image beside a free worksheet. That contradicts issue Expected 6,
+  where an image beside an unsized worksheet is fixed, as today. The plan accepts
+  it as a limit; the owner must accept it or ask for a fix.
 
 ## Look in Tableau before the merge (manual, not a step)
 

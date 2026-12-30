@@ -60,11 +60,18 @@ Write first, in `tests/test_dashboard_sizing_blank.py`:
 2. Stays as today: a container holding a sheet (`Child("vert", None, True)`) beside a
    legend is the kept child; an image in a row (`"horz"`, beside a `200px` legend) is
    fixed; an image with a size keeps it; an image beside a free worksheet is fixed.
-3. Layout tree (the #245 guard): build `{"type": "vert", "children": [worksheet
-   'Sheet 1' '300px', color-legend 'Sheet 1', {"type": "vert", "children":
-   [{"type": "text", "text": "Note"}]}]}`; the inner `layout-flow` zone has neither
-   `is-fixed` nor `fixed-size`, the legend neither. Docstring: this fails when the
-   planner no longer recognises the layout-tree words `vert` and `horz`.
+3. Layout tree (the #245 guard), parametrized over the inner container: build
+   `{"type": "vert", "children": [worksheet 'Sheet 1' '300px', color-legend
+   'Sheet 1', <inner>]}` with `<inner>` one of
+   - `vert`: `{"type": "vert", "children": [{"type": "text", "text": "Note"}]}`
+   - `horz`: the inner row with two filter cards the issue checked in Tableau,
+     `{"type": "horz", "children": [two "filter" nodes of 'Sheet 1']}` on fields
+     the worksheet filters on (as in `tests/schema_cases/cases_dashboards.py`; give
+     the test workbook these worksheet filters if `BASE_TWB` has none).
+
+   In both, the inner `layout-flow` zone has neither `is-fixed` nor `fixed-size`,
+   and neither has the legend. Docstring: this fails when the planner no longer
+   recognises the layout-tree word `vert` or `horz`.
 4. Adding step by step with the tools: build `[worksheet 'Sheet 1' '300px',
    color-legend]`, then add into the root `vert` (its id as `parent_zone_id`), in this
    order, asserting after the last add: `tableau_add_dashboard_object` blank;
