@@ -77,7 +77,7 @@ States: `todo`, `ok`, `wrong: <what is seen>`, `not testable: <why>`. "The file 
 2. **Look at one case at a time:**
    1. `.venv/bin/python tools/tableau_app.py open <file>`
    2. Look after about 6 seconds. Wait longer only if the sheet isn't drawn yet: bigger workbooks took 20 to 25. Judge by the drawn sheet: the entry "Opening workbook" can stay in the window list after loading. Take a screenshot and compare it with "must be visible".
-   3. Quit through the menu **Tableau Public > Quit Tableau Public**. If a save dialog appears, choose "Don't Save". Wait 7 seconds before the next file: Tableau takes a while to end.
+   3. Quit through the menu **Tableau Public > Quit Tableau Public**. If a save dialog appears, choose "Don't Save". Wait 7 seconds before the next file: Tableau takes a while to end. A locked screen → section "Stopping"; in a test run, note it in the tracker and the row stays `todo`.
    4. Update the tracker, raise `Cases since the last stock-taking` by one, and write one line in the chat.
 3. **Something is wrong** → look at the XML and find out which setting Tableau ignores or rejects. If the right notation is unknown, don't guess more than twice: make the thing once in Tableau, save it locally, read the file. Ask the user before that save.
 4. **Tidy up:** `status` says `not running`, then `app_release`.
@@ -170,11 +170,13 @@ Pick the list and the check first (sections "Picking" and "The decision table").
 
 Post and tick before the next check starts, also when several checks share one file. After the last look of the session, tidy up as in section 4 step 4: `status` says `not running`, then `app_release` (section "Stopping").
 
+Each check has its own folder `.scratch/tableau_ui_test/<issue>-<N>/` for the workbook, its backups, the script (`test_*.py`) and the body file. Delete the folder (`delete_directory(..., recursive=True)`) before building and after the check's last step: ticked, or posted if `not testable`. So a file of an aborted start is never reused, and a restarted session also removes the folder of the aborted one. This holds wherever a check ends, also through the decision table: after the "tick only" row (its Ticking step 1 writes `<issue>-<N>/body.md`), after posting `got stuck`, and on the `not testable` skip row, for a `not testable` post that was cut off before the folder was deleted. If several checks share a file, delete it after the last check in this session that uses it. The `file made` line in the note stays as history.
+
 ### Ticking
 
 Each in a separate step, because the edit replaces the whole text and a check added in between would be lost:
 
-1. `github_issue_view(body_file=".scratch/tableau_ui_test/<issue>-body.md")`
+1. `github_issue_view(body_file=".scratch/tableau_ui_test/<issue>-<N>/body.md")`
 2. `edit_file`: change `- [ ] N.` to `- [x] N.` in the box outside code blocks only, one line. Put the rest of that line into `old_string`, so the match is unique: the template `- [ ] 10. (for #N) …` in a code block of #241 would otherwise make `edit_file` refuse.
 3. `github_issue_edit(body_file=…)`
 4. Read the issue again and check the box.
@@ -199,7 +201,8 @@ The other line is `stopped: <why>`. The time in `repeat asked` is copied from Gi
 ### Stopping
 
 - Stop after four checks, when none is left, or when the user stops it. After four, ask the user to type `/clear` and start again.
-- If the user stops, or screen control gives no picture, note `stopped: <why>`.
+- If the user stops, screen control gives no picture, or the screen is locked, note `stopped: <why>`.
+- Switching sheets and quitting need an unlocked screen. Wait up to 10 minutes, then note `stopped: screen locked` (not a start) and stop. If the result was already seen, post and tick first. If Tableau can't be quit, call `app_release` anyway and ask the user to quit it. In a test run, note it in the tracker; the row stays `todo`.
 - Every stop releases screen control first, if the session took it in section 1: `status` says `not running`, then `app_release`. Only then ask for `/clear` or say "Nothing left to do". A session that keeps the lock blocks every other session on the Mac.
 - Restart needs only GitHub and the note, in the same checkout. Don't run the worker in a folder where `/epic_run` runs at the same time.
 - Prompts can come back after the user writes something, because `allowed-tools` ends at the user's next message. Say so once at the start.
@@ -215,12 +218,12 @@ When the user asks to repeat a check, read the issue and find the newest trusted
 ### Rules
 
 - Open only copies. The one exception is `tests/sample_workbooks/basic/demo.twbx` for the way-in test (section 1, steps 6 and 7): it is quit as in section 4 step 2. Never publish. Never save, unless a check asks for a local save of the copy. Never kill Tableau: quit it through its menu. If Tableau is still open after an aborted check, ask the user to quit it.
-- Test files are throwaway, only under `.scratch/`, never committed: copies of sample workbooks or small made-up CSV files. If the server's tools aren't available, a throwaway `.scratch/test_*.py` with the work inside a `test_` function calls the code in `src/`, run as in "Scratch probes" in `CLAUDE.md`. It sets `state.context.project_dir`, which is empty by default.
+- Test files are throwaway, only under `.scratch/`, never committed: copies of sample workbooks or small made-up CSV files. If the server's tools aren't available, a throwaway `test_*.py` in the check's folder (`.scratch/tableau_ui_test/<issue>-<N>/`) with the work inside a `test_` function calls the code in `src/`, run as in "Scratch probes" in `CLAUDE.md`. It sets `state.context.project_dir`, which is empty by default.
 - Files from another repo are copied into `.scratch/` with Bash, which asks the user.
 
 ### Bugs and the list
 
-- A bug becomes its own issue, linked in the result. `github_issue_create` keeps its prompt.
+- The result comment describes a bug, with the notation in the file: the workbook is deleted. Before the session ends (before asking for `/clear`), propose an issue. If the user agrees, create it (`github_issue_create` keeps its prompt) and link it to the check. Single checks keep their rule in section 5.
 - Never remove a check, and never offer to close the list.
 - Issues with the label `tableau-ui-check` are never approved for automated planning.
 
