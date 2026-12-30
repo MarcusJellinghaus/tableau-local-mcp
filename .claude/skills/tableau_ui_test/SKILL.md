@@ -21,7 +21,7 @@ allowed-tools:
 - An issue is a list if it has the label `tableau-ui-check`, also when it is empty, or if its text has numbered boxes, ticked or not (`- [ ] 1.` or `- [x] 1.`), outside code blocks. An issue whose numbered boxes are all ticked is still a list and gives "Nothing left to do". Any other issue stays a single check.
 - `next` and `checks` are reserved and can't be run names. There is no `next <issue number>`.
 
-A run name that already has a tracker → continue at its first `todo` row, with what the earlier sessions made: no new workbooks for rows whose `Workbook` column is filled (section 4 step 1), and no cost question if no row needs a new one (section 1 step 5). `<run name> --round 2` continues the same way: section 7 skips rows whose `Round 2` column holds a result other than `todo` and rebuilds the workbooks only once per round. A session restarted after `/clear` never pays for a case again. No argument → list the trackers with their open rows and ask. That list leaves out `checks.md`.
+A run name that already has a tracker → continue at its first `todo` row, with what the earlier sessions made: no new workbooks for rows whose `Workbook` column is filled (section 4 step 1), and no cost question if no row needs a new one (section 1 step 5). `<run name> --round 2` continues the same way: section 7 skips rows whose `Round 2` column is `ok` or `not testable`, and rebuilds workbooks only for fixes merged after the last rebuild. A session restarted after `/clear` never pays for a case again. No argument → list the trackers with their open rows and ask. That list leaves out `checks.md`.
 
 The cases, their requests and what must be visible are in `tests/LLM_TEST_PLAN.md`. This skill only finds and files problems: no fix in `src/` during a run. The whole loop (find, fix, check again): `docs/quality-loop.md`.
 
@@ -120,8 +120,11 @@ No release or deployment is needed: the runner starts the server from `src/` of 
    - every `wrong` row whose issue is closed;
    - every row still at `todo` from round 1.
 
-   A row whose issue is still open stays as it is. A row whose `Round 2` column holds a result other than `todo` was looked at by an earlier session: skip it, so a restarted session goes on at the first case not yet looked at.
-3. Create the workbooks **again**, once per round: the old files were written by the old code. Write the new paths into the `Workbook` column, then add `Round 2 workbooks: rebuilt <sha>` to the tracker header. If that mark is already there, skip this step.
+   A row whose issue is still open stays as it is. The `Round 2` column tells where an earlier session stopped:
+   - empty or `todo` → look at it;
+   - `wrong` → look at it again once its issue, reopened after round 2, is closed again;
+   - `ok` or `not testable` → skip it.
+3. Create the workbooks **again**: the old files were written by the old code. Write the new paths into the `Workbook` column, then set `Round 2 workbooks: rebuilt <sha>` in the tracker header. If that mark is there and `<sha>` already contains the merged fixes of these cases, skip this step. If a fix was merged after `<sha>`, rebuild the workbooks of the cases it fixes and update the mark.
 4. `ok` → done. Still wrong → comment on the closed issue with what is seen and ask the user whether to reopen it.
 5. New findings go into the same epic, and section 6 still holds.
 6. The run is finished when no issue of the epic is open and every case that was `wrong` or `todo` in round 1 was looked at again and is `ok`, or `not testable` with a reason. Then update the epic's "Round 2" section and offer the user to close the epic. Never offer it earlier, even if all its issues are closed.
