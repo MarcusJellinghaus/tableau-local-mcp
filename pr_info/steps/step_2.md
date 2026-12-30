@@ -57,14 +57,19 @@ No new return values. The refusal is a `ToolFailure` that names the worksheet.
 `tests/tools/test_dashboard_controls_on_board.py` (fixtures `run_tool`, `write_twb`, `BASE_TWB`;
 in `BASE_TWB`, 'Dash' shows Sheet 1 and not Sheet 2. Check this first; if it doesn't hold, use
 the sheet that isn't on 'Dash'):
-- Add tool: a color legend of Sheet 2 is refused with a message naming 'Sheet 2' and "place it on
-  the dashboard first"; a filter card of Sheet 2 (give it a worksheet filter first) is refused
-  the same way.
+- Add tool: a color legend of Sheet 2 (give it a color encoding with `tableau_add_encoding`
+  first; `BASE_TWB` has none on Sheet 2) is refused with a message naming 'Sheet 2' and "place
+  it on the dashboard first"; a filter card of Sheet 2 (give it a worksheet filter first) is
+  refused the same way.
 - Add tool: Sheet 2 without a color encoding gives the encoding error, not the off-board refusal.
-- Add tool: a hidden zone of Sheet 2 on 'Dash' counts. The legend is accepted.
-- Add tool: an orphan legend already in the file doesn't block a legend of Sheet 1.
+- Add tool: a hidden zone of Sheet 2 on 'Dash' counts (give Sheet 2 a color encoding with
+  `tableau_add_encoding` first). The legend is accepted.
+- Add tool: an orphan legend already in the file doesn't block a legend of Sheet 1. The setup
+  writes the orphan legend zone straight into the XML (for example with `_replace_once` on
+  `BASE_TWB`): the tools refuse it once this step is in.
 - Add tool on a story: on a storyboard without a worksheet zone for Sheet 2, a color legend
-  and a filter card of Sheet 2 are both refused with the same message as on a dashboard.
+  (give Sheet 2 a color encoding with `tableau_add_encoding` first) and a filter card of
+  Sheet 2 are both refused with the same message as on a dashboard.
 - Tree: a legend of Sheet 1 before the Sheet 1 node, and one in a nested container, are
   accepted.
 - Tree: a color-legend node of Sheet 2 (give it a color encoding first) in a tree without a

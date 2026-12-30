@@ -54,8 +54,8 @@ rest of the column. This is the #177 rule and needs no code change; the test bel
 - `horz` row with a legend and a blank: unchanged (the blank is fixed, as before).
 - A column with a free worksheet: the worksheet stays the kept child.
 - Through `tableau_build_layout_tree` (use the `run_tool` / `write_twb` fixtures and `BASE_TWB`
-  as in `tests/tools/test_encoding_legends.py`): first give Sheet 1 a color encoding with
-  `tableau_add_encoding` (`BASE_TWB` has none). Then a column with Sheet 1 at `size: '300px'`,
+  as in `tests/tools/test_encoding_legends.py`; Sheet 1 already has a color encoding on
+  Region): a column with Sheet 1 at `size: '300px'`,
   a color legend of Sheet 1 and a `blank` writes no `is-fixed` on the blank or the legend.
 - Same board, then `tableau_modify_dashboard` with `remove_zone_id` of the blank: Sheet 1's zone
   has no `is-fixed` / `fixed-size` left, and the legend stays.

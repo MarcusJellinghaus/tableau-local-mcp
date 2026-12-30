@@ -53,6 +53,8 @@ build the board with `tableau_build_layout_tree`):
 - Sheet 1 placed twice: removing one zone keeps the legend; removing the second removes it.
 - One call with `add_worksheet='Sheet 1'` and `remove_zone_id` of Sheet 1's old zone keeps the legend.
 - A legend of Sheet 2, whose sheet was never on the board, stays when an unrelated zone is removed.
+  The setup writes that legend zone straight into the XML (for example with `_replace_once` on
+  `BASE_TWB`): the tools refuse it since step 2.
 - A legend in the board's phone layout (`devicelayouts`) stays.
 - Another sheet's legend on the same board stays.
 
