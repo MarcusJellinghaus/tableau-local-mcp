@@ -79,3 +79,20 @@ tasks
 
 applied
 applied
+
+## Round 4 — 2026-12-30
+
+**Findings**:
+
+`pr_info/steps/step_11.md:47` — high — The test example doesn't match its step. It uses `remove_reference_line` with `refline_id` as an unknown input that must be refused, but `refline_id` is still that tool's real input name in step 11. Step 20 renames it to `reference_line_id`, so in step 11 the input is accepted and the test fails. Fix: in step 11, use input names that no tool has. The check that old names are refused belongs to step 20, which already plans one such case per renamed input. Line 7 uses the same wrong example.
+
+**Decisions**:
+
+tasks
+
+- pr_info/steps/step_11.md:47 and :7 — swap the unknown-input example for an input name that no tool has, in place of `refline_id` on `remove_reference_line`. `refline_id` is still a real input of that tool until step 20, so the step 11 test would fail. Step 20 keeps the checks that old input names are refused.
+
+**Changes**:
+
+applied
+applied
