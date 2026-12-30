@@ -26,6 +26,7 @@ from removal_samples import (
     THRESHOLD_COPY,
     Edit,
     book,
+    calc,
     colours,
     datasource,
     edits,
@@ -206,6 +207,46 @@ def test_field_beside_a_set_leaves_the_set_instance() -> None:
     )
 
 
+def _measure_colours(*keys: str) -> Edit:
+    """Return an edit that adds a Measure Names colour entry with one map per key."""
+    maps = "".join(
+        f"<map to='#4e79a7'><bucket>&quot;[{SALES}].[{key}]&quot;</bucket></map>"
+        for key in keys
+    )
+    return in_sales(
+        "<style><style-rule element='mark'><encoding attr='color' "
+        f"field='[:Measure Names]' type='palette'>{maps}</encoding>"
+        "</style-rule></style>"
+    )
+
+
+_PROFIT_RATIO = calc("Profit Ratio", "[Calculation_1]", "SUM([Amount])")
+
+# Measure Names colours for Amount and for the unused calculated field Profit Ratio
+_MEASURE_MAPS = (
+    in_sales(_PROFIT_RATIO),
+    _measure_colours("sum:Amount:qk", "sum:Calculation_1:qk"),
+)
+
+
+def test_measure_names_map_of_the_field_goes() -> None:
+    root = book(*_MEASURE_MAPS)
+    assert _remove(root, "[Calculation_1]") == ""
+    assert _xml(root) == _expected(_measure_colours("sum:Amount:qk"))
+
+
+def test_dimension_colour_map_naming_the_field_stays() -> None:
+    region_colours = in_sales(
+        "<style><style-rule element='mark'><encoding attr='color' "
+        "field='[none:Region:nk]' type='palette'><map to='#4e79a7'>"
+        f"<bucket>&quot;[{SALES}].[sum:Calculation_1:qk]&quot;</bucket></map>"
+        "</encoding></style-rule></style>"
+    )
+    root = book(in_sales(_PROFIT_RATIO), region_colours)
+    _remove(root, "[Calculation_1]")
+    assert _xml(root) == _expected(region_colours)
+
+
 def test_story_point_values_stay() -> None:
     root = book(threshold_in_story)
     _remove(root, _THRESHOLD, PARAMETERS)
@@ -312,6 +353,9 @@ def test_no_reference_is_left_anywhere(
         ),
         pytest.param(_NAME_BOTH, "[Name]", SALES, "group", id="set-beside-field"),
         pytest.param(_NAME_BOTH, "[Name]", SALES, "column", id="field-beside-set"),
+        pytest.param(
+            _MEASURE_MAPS, "[Calculation_1]", SALES, None, id="measure-names-map"
+        ),
     ],
 )
 def test_cleaned_workbook_is_schema_valid(

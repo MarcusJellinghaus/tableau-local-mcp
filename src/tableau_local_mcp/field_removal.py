@@ -356,8 +356,9 @@ def _remove_with_copies(
     A reference counts when it names the field's datasource and stored name with an owner
     the field accepts. Folder items, hierarchy fields and default sorts store the bare
     name, which a field and a set of the same name share; for such a set these entries
-    are the field's and stay. Story-point values stay, and so do an emptied
-    ``<datasource-dependencies>`` or ``<style-rule>``; an emptied ``<default-sorts>``
+    are the field's and stay. The field's ``<map>`` in a Measure Names colour goes.
+    Story-point values stay, and so do an emptied ``<datasource-dependencies>``,
+    ``<style-rule>`` or ``<encoding>``; an emptied ``<default-sorts>``
     goes, as the schema wants at least one sort. ``elem`` itself is not removed.
     """
     field = _field_of(ds, elem)
@@ -389,6 +390,18 @@ def _remove_with_copies(
             value = entry.get(attr, "") if attr else entry.text or ""
             if value and names_field(value, _own_datasource(root, entry)):
                 targets.append(entry)
+    # A Measure Names colour names each measure in quotes in a bucket; the bucket's
+    # <map> goes. Dimension colours hold values ("East"), never read as field names
+    for bucket in root.iterfind(".//style-rule/encoding[@attr='color']/map/bucket"):
+        map_elem = bucket.getparent()
+        encoding = map_elem.getparent() if map_elem is not None else None
+        if map_elem is None or encoding is None:
+            continue
+        if not encoding.get("field", "").endswith("[:Measure Names]"):
+            continue
+        chain = (bucket.text or "").strip('"')
+        if chain and names_field(chain, _own_datasource(root, encoding)):
+            targets.append(map_elem)
     if elem.tag != "group":
         targets += _dependency_copies(root, ds_name, field.name)
     emptied: list[etree._Element] = []
