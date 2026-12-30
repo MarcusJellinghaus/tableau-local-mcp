@@ -2,7 +2,7 @@
 
 This server lets an AI assistant design Tableau dashboards the way a person does in Tableau: create sheets and charts, add calculated fields, arrange dashboards, and connect them with filters and actions. It works on local workbook files, explains what is in them, and protects them with checks and backups. It looks at the data as far as the design needs it, for example to see which values a filter offers.
 
-It is a [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server for `.twb` and `.twbx` files. What belongs in it: [Scope](docs/scope.md).
+It is a [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server for `.twb` and `.twbx` files. What belongs in it: [Scope](docs/scope.md). How a workbook is built, and which tool changes which part: [Workbook structure](docs/workbook-structure.md).
 
 ![Python](https://img.shields.io/badge/Python-3.11+-blue?logo=python&logoColor=white)
 ![MCP](https://img.shields.io/badge/MCP-1.0+-green)
@@ -422,7 +422,7 @@ tableau-local-mcp/
 │   └── tools/             # 76 tools (+ tableau_query_hyper with --allow-sql-queries), one module per topic
 ├── tests/              # pytest suite
 ├── tools/              # read_github_deps.py: GitHub install specs for CI
-├── docs/               # Architecture notes, scope page (scope.md), quality loop (quality-loop.md)
+├── docs/               # Architecture notes, scope page (scope.md), workbook structure (workbook-structure.md), quality loop (quality-loop.md)
 ├── pyproject.toml      # Package metadata and dependencies
 ├── README.md           # This file
 ├── LICENSE             # MIT License

@@ -31,9 +31,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 2: Guard test, `docs/workbook-structure.md` and README links — [step_2.md](./steps/step_2.md)
 
-- [ ] Implementation: `tests/test_workbook_structure.py` (fails first), then `docs/workbook-structure.md` from the issue #244 draft until it passes, then README links
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation: `tests/test_workbook_structure.py` (fails first), then `docs/workbook-structure.md` from the issue #244 draft until it passes, then README links
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ## Pull Request
 
