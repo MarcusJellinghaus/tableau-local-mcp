@@ -12,7 +12,6 @@ from tableau_local_mcp.tools import (
     annotations,
     dashboard_tree,
     dashboards,
-    worksheet_shelves,
     worksheets_create,
     worksheets_manage,
 )
@@ -55,9 +54,9 @@ def workbook_path(tmp_path: Path) -> Path:
             id="duplicate",
         ),
         pytest.param(
-            worksheet_shelves.tableau_modify_worksheet,
-            worksheet_shelves.ModifyWorksheetInput,
-            {"worksheet_name": "Nope"},
+            worksheets_manage.tableau_modify_worksheet,
+            worksheets_manage.ModifyWorksheetInput,
+            {"worksheet_name": "Nope", "mark_type": "Bar"},
             "Nope",
             id="modify",
         ),

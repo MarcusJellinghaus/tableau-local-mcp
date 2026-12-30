@@ -20,12 +20,6 @@ from tableau_local_mcp.tools.filters_worksheet import (
     AddRelativeDateFilterInput,
     tableau_add_relative_date_filter,
 )
-from tableau_local_mcp.tools.worksheet_shelves import (
-    ModifyWorksheetInput,
-    SetMarkTypeInput,
-    tableau_modify_worksheet,
-    tableau_set_mark_type,
-)
 from tableau_local_mcp.tools.worksheets_combo import (
     CreateComboChartInput,
     tableau_create_combo_chart,
@@ -35,6 +29,10 @@ from tableau_local_mcp.tools.worksheets_create import (
     DuplicateWorksheetInput,
     tableau_create_worksheet,
     tableau_duplicate_worksheet,
+)
+from tableau_local_mcp.tools.worksheets_manage import (
+    ModifyWorksheetInput,
+    tableau_modify_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -173,11 +171,6 @@ def _manifest_tags(root: etree._Element) -> list[str]:
 
 # (tool, input model, fields) that each write a Density mark on the sample
 _DENSITY_CALLS: list[tuple[Callable[..., Any], type[BaseModel], dict[str, Any]]] = [
-    (
-        tableau_set_mark_type,
-        SetMarkTypeInput,
-        {"worksheet_name": "Sheet 1", "mark_type": "Density"},
-    ),
     (
         tableau_modify_worksheet,
         ModifyWorksheetInput,

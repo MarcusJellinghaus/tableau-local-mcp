@@ -49,9 +49,11 @@ from tableau_local_mcp.tools.sorts import (
 )
 from tableau_local_mcp.tools.worksheet_shelves import (
     ModifyShelvesInput,
-    SetMarkTypeInput,
     tableau_modify_shelves,
-    tableau_set_mark_type,
+)
+from tableau_local_mcp.tools.worksheets_manage import (
+    ModifyWorksheetInput,
+    tableau_modify_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -197,14 +199,14 @@ def test_date_filter(damage: Damage, run_tool: RunTool) -> None:
 
 
 def test_heatmap(damage: Damage, run_tool: RunTool) -> None:
-    _hinted("heatmap", tableau_set_mark_type)
+    _hinted("heatmap", tableau_modify_worksheet)
     path = damage(("<mark class='Automatic' />", "<mark class='Heatmap' />"))
     _repaired(
         path,
         "heatmap",
         run_tool,
-        tableau_set_mark_type,
-        SetMarkTypeInput,
+        tableau_modify_worksheet,
+        ModifyWorksheetInput,
         mark_type="Density",
         **SHEET,
     )

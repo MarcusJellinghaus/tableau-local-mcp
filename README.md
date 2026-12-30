@@ -21,13 +21,13 @@ You can ask Claude to:
 - **Save** atomically, with automatic backup creation.
 - **Query** (optional) embedded Hyper extract data using SQL, when the server is started with `--allow-sql-queries`.
 
-All 76 tools, plus `tableau_query_hyper` with `--allow-sql-queries`, work on both `.twb` (plain XML) and `.twbx` (packaged ZIP) formats, except `tableau_create_workbook`, which creates only `.twbx` files.
+All 71 tools, plus `tableau_query_hyper` with `--allow-sql-queries`, work on both `.twb` (plain XML) and `.twbx` (packaged ZIP) formats, except `tableau_create_workbook`, which creates only `.twbx` files.
 
 ---
 
 ## Tools Overview
 
-This MCP Server provides an extensive set of 76 tools, plus `tableau_query_hyper` with `--allow-sql-queries`, categorized by their function:
+This MCP Server provides an extensive set of 71 tools, plus `tableau_query_hyper` with `--allow-sql-queries`, categorized by their function:
 
 | Category | Description |
 |----------|-------------|
@@ -42,7 +42,7 @@ This MCP Server provides an extensive set of 76 tools, plus `tableau_query_hyper
 | **Hyper Data Query** | List tables and describe schema data types of extracts; run SQL against them with `--allow-sql-queries`. |
 
 <details>
-<summary><strong>Full Tool List (76 tools, plus <code>tableau_query_hyper</code> with <code>--allow-sql-queries</code>)</strong></summary>
+<summary><strong>Full Tool List (71 tools, plus <code>tableau_query_hyper</code> with <code>--allow-sql-queries</code>)</strong></summary>
 
 ### Metadata & Inspection Tools
 - `tableau_describe_workbook`: An overview of the workbook: the Tableau release, each datasource with its connections and extract, one line per dashboard or story (title, size, sheets, filter cards, actions), one line per worksheet (shelves, marks, encodings, filters; hidden, and the datasource when there are several), and the number of fields, calculated fields and parameters. With `name`, a worksheet's details with fields in short form, reference line ids and shared filters, or a dashboard's zones with ids and positions and its actions.
@@ -90,13 +90,11 @@ This MCP Server provides an extensive set of 76 tools, plus `tableau_query_hyper
 ### Worksheets & Encodings
 - `tableau_create_worksheet`: Create a new worksheet in a Tableau workbook; `measure_filter` builds a table of measures whose columns keep the given order (dimensions are refused); with mark type Bar, Line or Area it builds one chart of the measures instead, coloured by Measure Names, the first measure on top of a stacked bar.
 - `tableau_duplicate_worksheet`: Clone an existing worksheet to create a copy.
-- `tableau_rename_worksheet`: Rename a worksheet and update its window, preview image, dashboard zones and actions.
 - `tableau_remove_worksheet`: Remove a worksheet with its window, dashboard zones and preview image, the previews of the dashboards that showed it, and the actions left without sheets. The workbook's only worksheet can't be removed.
-- `tableau_modify_worksheet`: Change a worksheet's mark type, title, or whether its tab is shown.
+- `tableau_modify_worksheet`: Change a worksheet's settings in one call: its name (window, preview image, dashboard zones and actions follow), mark type, size mode (`fit`), whether its tab is shown, and its title (`title`, `hide_title`, `title_font_*`; `title=''` deletes the sheet's own title). Inputs left out keep their setting.
 - `tableau_modify_shelves`: Change what is on Rows and Columns: `rows` and `columns` replace a shelf (`[]` clears it), `add_rows` and `add_columns` add to its end and keep what Tableau wrote there, `swap` swaps the two shelves, and `measure_values` replaces the measures of a Measure Names table or chart and their order; the reply names what was added and removed. Fields may come from any datasource of the workbook.
 - `tableau_add_encoding`: Assign fields to visual shelves (Color, Size, Angle of a pie's slices, Label, Detail, Tooltip, Shape). A field it replaces on Color, Size or Shape loses its legends, on dashboards and on the sheet.
 - `tableau_remove_encoding`: Remove a field from a worksheet encoding shelf, with its legends on dashboards and on the sheet.
-- `tableau_set_mark_type`: Change the mark type of a worksheet (Bar, Line, Area, etc).
 - `tableau_add_sort`: Add sorting to a worksheet field.
 - `tableau_remove_sort`: Remove a sort from a worksheet.
 - `tableau_add_totals`: Add Grand Totals to a worksheet.
@@ -110,10 +108,8 @@ This MCP Server provides an extensive set of 76 tools, plus `tableau_query_hyper
 - `tableau_add_annotation`: Add a text note to a worksheet, placed at the Rows and Columns values you give.
 - `tableau_remove_annotation`: Remove annotations from a worksheet.
 - `tableau_set_tooltip`: Set or replace customized tooltip text on a worksheet.
-- `tableau_set_worksheet_title`: Set or hide a worksheet title with custom formatted text.
 - `tableau_set_worksheet_format`: Format worksheet fonts, shading, lines.
 - `tableau_apply_theme`: Apply a visual theme across worksheets and a dashboard.
-- `tableau_set_worksheet_size`: Set the worksheet size/fit mode.
 - `tableau_set_legend`: Show or hide a legend on the sheet. A legend on a dashboard comes from `tableau_add_dashboard_filter`.
 
 ### Dashboards & Layouts
@@ -418,7 +414,7 @@ tableau-local-mcp/
 │   ├── fingerprint_command.py  # The fingerprint check / strip command
 │   ├── checks/            # Workbook checker: the check tool, the check command, the tests
 │   ├── describe/          # Readers of a workbook's design, the describe command
-│   └── tools/             # 76 tools (+ tableau_query_hyper with --allow-sql-queries), one module per topic
+│   └── tools/             # 71 tools (+ tableau_query_hyper with --allow-sql-queries), one module per topic
 ├── tests/              # pytest suite
 ├── tools/              # read_github_deps.py: GitHub install specs for CI
 ├── docs/               # Architecture notes, scope page (scope.md), workbook structure (workbook-structure.md), quality loop (quality-loop.md)

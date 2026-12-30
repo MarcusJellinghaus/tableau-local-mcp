@@ -45,10 +45,10 @@ from tableau_local_mcp.tools.worksheets_create import (
     tableau_duplicate_worksheet,
 )
 from tableau_local_mcp.tools.worksheets_manage import (
+    ModifyWorksheetInput,
     RemoveWorksheetInput,
-    RenameWorksheetInput,
+    tableau_modify_worksheet,
     tableau_remove_worksheet,
-    tableau_rename_worksheet,
 )
 from tableau_local_mcp.workbook_io import _parse_workbook
 
@@ -175,12 +175,12 @@ _DASHBOARD_ACTIONS = """
 def _rename(
     run_tool: Callable[..., str], path: Path, old_name: str, new_name: str
 ) -> str:
-    """Run tableau_rename_worksheet."""
+    """Rename a worksheet with tableau_modify_worksheet."""
     return run_tool(
-        tableau_rename_worksheet,
-        RenameWorksheetInput,
+        tableau_modify_worksheet,
+        ModifyWorksheetInput,
         filepath=str(path),
-        old_name=old_name,
+        worksheet_name=old_name,
         new_name=new_name,
     )
 
@@ -213,7 +213,7 @@ def test_rename_strips_the_new_name(
     run_tool: Callable[..., str], clash_workbook: Path
 ) -> None:
     reply = _rename(run_tool, clash_workbook, "Sheet 2", " Sheet 3 ")
-    assert reply.startswith("Renamed worksheet"), reply
+    assert reply.startswith("Modified worksheet"), reply
 
     assert "Sheet 3" in _worksheet_names(clash_workbook)
     assert ("worksheet", "Sheet 3") in window_list(clash_workbook)
@@ -234,7 +234,7 @@ def test_rename_to_own_name_in_another_case(
     run_tool: Callable[..., str], clash_workbook: Path
 ) -> None:
     reply = _rename(run_tool, clash_workbook, "Sheet 2", "SHEET 2")
-    assert reply.startswith("Renamed worksheet"), reply
+    assert reply.startswith("Modified worksheet"), reply
     assert _worksheet_names(clash_workbook) == ["Sheet 1", "SHEET 2"]
 
 
@@ -248,7 +248,7 @@ def test_rename_leaves_the_dashboard_window_alone(
     ]
 
     reply = _rename(run_tool, clash_workbook, "Sheet 1", "Renamed")
-    assert reply.startswith("Renamed worksheet"), reply
+    assert reply.startswith("Modified worksheet"), reply
 
     assert window_list(clash_workbook) == expected
     names = [d.get("name") for d in cached_root(clash_workbook).iter("dashboard")]
@@ -270,7 +270,7 @@ def test_rename_leaves_a_window_without_class_alone(
     )
 
     reply = _rename(run_tool, path, "Sheet 1", "Renamed")
-    assert reply.startswith("Renamed worksheet"), reply
+    assert reply.startswith("Modified worksheet"), reply
 
     assert ("worksheet", "Renamed") in window_list(path)
     assert (None, "Sheet 1") in window_list(path)
@@ -284,7 +284,7 @@ def test_rename_leaves_action_refs_to_the_dashboard_alone(
     path = write_twb(xml.replace("\n  <worksheets>", _DASHBOARD_ACTIONS, 1))
 
     reply = _rename(run_tool, path, "Sheet 1", "Renamed")
-    assert reply.startswith("Renamed worksheet"), reply
+    assert reply.startswith("Modified worksheet"), reply
 
     action = cached_root(path).find("./actions/action")
     assert action is not None
@@ -303,7 +303,7 @@ def test_rename_finds_the_old_name_with_its_spaces(
     path = write_twb(PLAIN_TWB.replace("'Sheet 2'", "'Sheet 1 '"))
 
     reply = _rename(run_tool, path, "Sheet 1 ", "Other")
-    assert reply.startswith("Renamed worksheet"), reply
+    assert reply.startswith("Modified worksheet"), reply
 
     assert _worksheet_names(path) == ["Sheet 1", "Other"]
 
@@ -314,7 +314,7 @@ def test_rename_a_name_with_a_trailing_space(
     path = write_twb(PLAIN_TWB.replace("'Sheet 2'", "'Only '"))
 
     reply = _rename(run_tool, path, "Only ", "Only")
-    assert reply.startswith("Renamed worksheet"), reply
+    assert reply.startswith("Modified worksheet"), reply
 
     assert _worksheet_names(path) == ["Sheet 1", "Only"]
     assert ("worksheet", "Only") in window_list(path)
@@ -342,7 +342,7 @@ def test_rename_leaves_a_container_param_alone(
     )
 
     reply = _rename(run_tool, path, "vert", "Renamed")
-    assert reply.startswith("Renamed worksheet"), reply
+    assert reply.startswith("Modified worksheet"), reply
 
     zones = list(cached_root(path).iter("zone"))
     flows = [z for z in zones if z.get("type-v2") == "layout-flow"]
@@ -359,7 +359,7 @@ def test_rename_ignores_a_story_nested_worksheet(
     )
 
     reply = _rename(run_tool, path, "Sheet 1", "SHEET 1")
-    assert reply.startswith("Renamed worksheet"), reply
+    assert reply.startswith("Modified worksheet"), reply
 
     assert _worksheet_names(path) == ["SHEET 1", "Sheet 2"]
 

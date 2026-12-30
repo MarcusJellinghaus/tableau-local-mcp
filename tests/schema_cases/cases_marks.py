@@ -6,9 +6,9 @@ from tableau_local_mcp.tools import (
     color_palette,
     dashboard_objects,
     encodings,
-    worksheet_shelves,
     worksheets_combo,
     worksheets_create,
+    worksheets_manage,
 )
 
 _SHEET_2_ENCODINGS = "//worksheet[@name='Sheet 2']//pane/encodings"
@@ -283,29 +283,29 @@ CASES = [
     ),
     Case(
         "modify_worksheet-mark_gantt_bar",
-        worksheet_shelves.tableau_modify_worksheet,
-        worksheet_shelves.ModifyWorksheetInput,
+        worksheets_manage.tableau_modify_worksheet,
+        worksheets_manage.ModifyWorksheetInput,
         {"worksheet_name": "Sheet 1", "mark_type": "Gantt Bar"},
         xpath="//worksheet[@name='Sheet 1']//pane/mark[@class='GanttBar']",
     ),
     Case(
-        "set_mark_type-density",
-        worksheet_shelves.tableau_set_mark_type,
-        worksheet_shelves.SetMarkTypeInput,
+        "modify_worksheet-mark_density",
+        worksheets_manage.tableau_modify_worksheet,
+        worksheets_manage.ModifyWorksheetInput,
         {"worksheet_name": "Sheet 1", "mark_type": "Density"},
         xpath="//worksheet[@name='Sheet 1']//pane/mark[@class='Heatmap']",
     ),
     Case(
-        "set_mark_type-map",
-        worksheet_shelves.tableau_set_mark_type,
-        worksheet_shelves.SetMarkTypeInput,
+        "modify_worksheet-mark_map",
+        worksheets_manage.tableau_modify_worksheet,
+        worksheets_manage.ModifyWorksheetInput,
         {"worksheet_name": "Sheet 1", "mark_type": "map"},
         xpath="//worksheet[@name='Sheet 1']//pane/mark[@class='Multipolygon']",
     ),
     Case(
-        "set_mark_type-empty_panes",
-        worksheet_shelves.tableau_set_mark_type,
-        worksheet_shelves.SetMarkTypeInput,
+        "modify_worksheet-mark_empty_panes",
+        worksheets_manage.tableau_modify_worksheet,
+        worksheets_manage.ModifyWorksheetInput,
         {"worksheet_name": "Sheet 2", "mark_type": "Bar"},
         xpath=(
             "//worksheet[@name='Sheet 2']/table[count(panes)=1]"

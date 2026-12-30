@@ -17,19 +17,15 @@ from tableau_local_mcp import state
 from tableau_local_mcp.tools.encodings import AddEncodingInput, tableau_add_encoding
 from tableau_local_mcp.tools.worksheet_shelves import (
     ModifyShelvesInput,
-    ModifyWorksheetInput,
-    SetMarkTypeInput,
     tableau_modify_shelves,
-    tableau_modify_worksheet,
-    tableau_set_mark_type,
 )
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
     tableau_create_worksheet,
 )
 from tableau_local_mcp.tools.worksheets_manage import (
-    SetWorksheetTitleInput,
-    tableau_set_worksheet_title,
+    ModifyWorksheetInput,
+    tableau_modify_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 
@@ -140,7 +136,10 @@ def test_modify_without_changes_is_an_error(workbook: Path) -> None:
     )
     with pytest.raises(
         ToolFailure,
-        match="^No changes specified. Provide mark_type, title or hidden.$",
+        match=(
+            "^No changes specified. Provide new_name, mark_type, fit, hidden, title,"
+            " hide_title or a title_font_\\* input.$"
+        ),
     ):
         asyncio.run(tableau_modify_worksheet(params))
 
@@ -160,9 +159,9 @@ def test_add_rows_unknown_field_is_an_error_and_changes_nothing(
         (tableau_modify_shelves, ModifyShelvesInput, {"rows": ["Region"]}),
         (tableau_modify_shelves, ModifyShelvesInput, {"swap": True}),
         (tableau_modify_worksheet, ModifyWorksheetInput, {"mark_type": "Bar"}),
-        (tableau_set_mark_type, SetMarkTypeInput, {"mark_type": "Bar"}),
+        (tableau_modify_worksheet, ModifyWorksheetInput, {"new_name": "Other"}),
     ],
-    ids=["rows", "swap", "modify_worksheet", "set_mark_type"],
+    ids=["rows", "swap", "mark_type", "new_name"],
 )
 def test_unknown_worksheet_lists_the_sheets(
     workbook: Path,
@@ -213,34 +212,22 @@ _EMPTY_PANES = re.sub(
 
 
 @pytest.mark.parametrize(
-    ("twb", "tool", "model"),
-    [
-        (_PANE_WITHOUT_MARK, tableau_modify_worksheet, ModifyWorksheetInput),
-        (_EMPTY_PANES, tableau_modify_worksheet, ModifyWorksheetInput),
-        (_PANE_WITHOUT_MARK, tableau_set_mark_type, SetMarkTypeInput),
-        (_EMPTY_PANES, tableau_set_mark_type, SetMarkTypeInput),
-    ],
-    ids=[
-        "modify-pane_without_mark",
-        "modify-empty_panes",
-        "set_mark_type-pane_without_mark",
-        "set_mark_type-empty_panes",
-    ],
+    "twb",
+    [_PANE_WITHOUT_MARK, _EMPTY_PANES],
+    ids=["pane_without_mark", "empty_panes"],
 )
 def test_mark_goes_after_the_pane_view(
     write_twb: Callable[[str], Path],
     schema_errors: Callable[[Path], list[str]],
     twb: str,
-    tool: Callable[..., Coroutine[Any, Any, str]],
-    model: type[BaseModel],
 ) -> None:
     """A pane without <mark> gets it after its <view>; an empty <panes> gets one pane."""
     assert twb != BASE_TWB
     path = write_twb(twb)
-    params = model.model_validate(
+    params = ModifyWorksheetInput.model_validate(
         {"filepath": str(path), "worksheet_name": "Sheet 1", "mark_type": "Bar"}
     )
-    asyncio.run(tool(params))
+    asyncio.run(tableau_modify_worksheet(params))
 
     root = state.context.workbooks[_check_path(str(path))].getroot()
     panes = root.findall(".//worksheet[@name='Sheet 1']/table/panes")
@@ -257,30 +244,20 @@ def test_set_mark_type_unknown_type_is_an_error_and_changes_nothing(
 ) -> None:
     tree = state.context.workbooks[_check_path(str(workbook))]
     before = etree.tostring(tree)
-    params = SetMarkTypeInput.model_validate(
+    params = ModifyWorksheetInput.model_validate(
         {"filepath": str(workbook), "worksheet_name": "Sheet 1", "mark_type": "Blob"}
     )
     with pytest.raises(ToolFailure, match="^Invalid mark type 'Blob'"):
-        asyncio.run(tableau_set_mark_type(params))
+        asyncio.run(tableau_modify_worksheet(params))
     assert etree.tostring(state.context.workbooks[_check_path(str(workbook))]) == before
 
 
 _NO_ANGLE = "The pie has no angle; add one with tableau_add_encoding (type 'angle')."
 
 
-@pytest.mark.parametrize(
-    ("tool", "model"),
-    [
-        (tableau_set_mark_type, SetMarkTypeInput),
-        (tableau_modify_worksheet, ModifyWorksheetInput),
-    ],
-    ids=["set_mark_type", "modify"],
-)
 @pytest.mark.parametrize("with_angle", [False, True], ids=["no_angle", "angle"])
 def test_pie_notes_a_missing_angle(
     write_twb: Callable[[str], Path],
-    tool: Callable[..., Coroutine[Any, Any, str]],
-    model: type[BaseModel],
     with_angle: bool,
 ) -> None:
     """A Pie without <wedge-size> draws no slices; the reply says how to add one."""
@@ -295,10 +272,10 @@ def test_pie_notes_a_missing_angle(
             }
         )
         asyncio.run(tableau_add_encoding(angle))
-    params = model.model_validate(
+    params = ModifyWorksheetInput.model_validate(
         {"filepath": str(path), "worksheet_name": "Sheet 1", "mark_type": "Pie"}
     )
-    reply = asyncio.run(tool(params))
+    reply = asyncio.run(tableau_modify_worksheet(params))
 
     assert reply.endswith(_NO_ANGLE) is not with_angle
     assert ("tableau_add_encoding" in reply) is not with_angle
@@ -369,17 +346,17 @@ def test_unknown_prefix_is_an_error_and_changes_nothing(
 
 
 def test_modify_title_shows_a_hidden_title(write_twb: Callable[[str], Path]) -> None:
-    """A title set here undoes hide_title, as tableau_set_worksheet_title does."""
+    """A title given without hide_title undoes an earlier hide_title."""
     path = write_twb(BASE_TWB)
-    hide = SetWorksheetTitleInput.model_validate(
+    hide = ModifyWorksheetInput.model_validate(
         {
             "filepath": str(path),
             "worksheet_name": "Sheet 1",
-            "title_text": "x",
+            "title": "x",
             "hide_title": True,
         }
     )
-    asyncio.run(tableau_set_worksheet_title(hide))
+    asyncio.run(tableau_modify_worksheet(hide))
     root = state.context.workbooks[_check_path(str(path))].getroot()
     assert root.xpath("//zone[@name='Sheet 1']/@show-title") == ["false"]
 
@@ -473,8 +450,18 @@ def test_hiding_is_allowed_while_a_dashboard_is_visible(
     write_twb: Callable[[str], Path], sheet: str, note: bool
 ) -> None:
     path = write_twb(BASE_TWB)
-    reply = _set_hidden(path, sheet, True)
+    reply = _hide_shown(path, sheet)
     assert (_NO_DASHBOARD_NOTE in reply) is note, reply
+
+
+def _hide_shown(path: Path, name: str) -> str:
+    """Show the sheet's tab (BASE_TWB hides it), then hide it again.
+
+    Returns:
+        The reply of the hiding call.
+    """
+    _set_hidden(path, name, False)
+    return _set_hidden(path, name, True)
 
 
 def test_a_filter_card_on_a_dashboard_does_not_show_the_sheet(
@@ -482,7 +469,7 @@ def test_a_filter_card_on_a_dashboard_does_not_show_the_sheet(
 ) -> None:
     assert _FILTER_ZONE_ONLY != BASE_TWB
     path = write_twb(_FILTER_ZONE_ONLY)
-    reply = _set_hidden(path, "Sheet 1", True)
+    reply = _hide_shown(path, "Sheet 1")
     assert _NO_DASHBOARD_NOTE in reply, reply
 
 
@@ -491,7 +478,7 @@ def test_a_device_layout_does_not_show_the_sheet(
 ) -> None:
     assert _PHONE_LAYOUT_ONLY != BASE_TWB
     path = write_twb(_PHONE_LAYOUT_ONLY)
-    reply = _set_hidden(path, "Sheet 2", True)
+    reply = _hide_shown(path, "Sheet 2")
     assert _NO_DASHBOARD_NOTE in reply, reply
 
 

@@ -1,13 +1,13 @@
-"""MCP tools that rename, remove, title and size worksheets."""
+"""MCP tools that change a worksheet's settings and remove worksheets."""
 
 from lxml import etree
-from mcp.types import ToolAnnotations
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.action_xml import (
     _action_sheets,
     _check_sheet_rename,
+    _dashboard_sheets,
     _remove_sheet_refs,
     _rename_sheet_refs,
     _workbook_actions,
@@ -15,89 +15,329 @@ from tableau_local_mcp.action_xml import (
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_fits import _write_zoom
 from tableau_local_mcp.dashboard_sizing import _remove_zones
-from tableau_local_mcp.dashboard_xml import _check_font, _set_layout_title
+from tableau_local_mcp.dashboard_xml import (
+    _check_font,
+    _remove_layout_title,
+    _set_layout_title,
+)
 from tableau_local_mcp.models_common import WorkbookPath
-from tableau_local_mcp.replies import _also, _count, _reply
+from tableau_local_mcp.replies import _also, _count, _mark_note, _reply
+from tableau_local_mcp.sheet_lookup import _worksheet_named
 from tableau_local_mcp.sheet_refs import _remove_thumbnails, _rename_thumbnails
-from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
+from tableau_local_mcp.workbook_io import (
+    _parse_workbook_for_edit,
+    _store_workbook,
+    _tree_hash,
+)
 from tableau_local_mcp.worksheet_xml import (
+    _find_worksheet_window,
+    _first_pane,
     _hide_title,
+    _is_hidden,
+    _mark_class,
+    _pie_without_angle,
     _show_title,
     _worksheet_window,
 )
 from tableau_local_mcp.xml_helpers import _check_sheet_name
+from tableau_local_mcp.xml_order import _declare_marks, _insert_after_last
+
+_NO_ANGLE_NOTE = (
+    "The pie has no angle; add one with tableau_add_encoding (type 'angle')."
+)
+_FONT_ATTRS = ("fontname", "fontsize", "fontcolor")
 
 
-class RenameWorksheetInput(BaseModel):
-    """Input for renaming a worksheet."""
+def _set_mark_class(table: etree._Element, mark_class: str) -> None:
+    """Set the mark class of every pane; a table without a pane gets one in its <panes>.
+
+    A pane without <mark> gets one right after its <view>, where the schema has it.
+    """
+    _first_pane(table)
+    for pane in table.findall("panes/pane"):
+        mark = pane.find("mark")
+        if mark is None:
+            mark = _insert_after_last(pane, etree.Element("mark"), ("view",))
+        mark.set("class", mark_class)
+
+
+def _other_visible_tab(root: etree._Element, name: str) -> bool:
+    """Whether a window other than the worksheet window of ``name`` is visible.
+
+    Dashboards and other sheets count; a sheet without a window doesn't, so the
+    doubtful case counts as no visible tab.
+
+    Returns:
+        True when another visible window exists.
+    """
+    return any(
+        not _is_hidden(w)
+        for w in root.findall("./windows/window")
+        if not (w.get("class") == "worksheet" and w.get("name") == name)
+    )
+
+
+def _on_a_dashboard(root: etree._Element, name: str) -> bool:
+    """Whether a dashboard's own layout shows the sheet ``name``.
+
+    Device layouts don't count, as in ``_dashboard_sheets``.
+
+    Returns:
+        True when a dashboard's ``<zones>`` hold the sheet's view.
+    """
+    return any(
+        name in _dashboard_sheets(root, db)
+        for db in root.findall("./dashboards/dashboard")
+    )
+
+
+def _restyle_title(
+    ws: etree._Element,
+    font_size: str | None,
+    font_color: str | None,
+    font_name: str | None,
+) -> None:
+    """Set the fonts on every run of the title; a title without text gets <Sheet Name>.
+
+    Only the font attributes change, so the text, its bold and italic parts and its
+    separate runs stay. ``_check_font`` runs first, so a bad font size or colour
+    leaves the worksheet as it was.
+    """
+    _check_font(font_size, font_color)
+    runs = ws.findall("layout-options/title/formatted-text/run")
+    if not any((run.text or "").strip() for run in runs):
+        _set_layout_title(ws, "<Sheet Name>", font_size, font_color, font_name)
+        return
+    for run in runs:
+        if font_name:
+            run.set("fontname", font_name)
+        if font_size is not None:
+            run.set("fontsize", font_size)
+        if font_color is not None:
+            run.set("fontcolor", font_color)
+
+
+# Size mode → <zoom type>; standard has no <zoom>
+_ZOOM: dict[str, str | None] = {
+    "standard": None,
+    "fit-width": "fit-width",
+    "fit-height": "fit-height",
+    "entire-view": "entire-view",
+}
+
+
+def _set_zoom(win: etree._Element, zoom_type: str | None) -> bool:
+    """Write ``<viewpoint><zoom type=…/></viewpoint>`` in a worksheet window.
+
+    ``<viewpoint>`` goes between ``<cards>`` and ``<simple-id>``; ``_write_zoom``
+    writes the ``<zoom>``. ``None`` removes ``<zoom>``, and ``<viewpoint>`` when
+    left empty.
+
+    Returns:
+        Whether the window changed.
+    """
+    vp = win.find("viewpoint")
+    if zoom_type is None:
+        if vp is None or not _write_zoom(vp, None):
+            return False
+        if len(vp) == 0 and not vp.attrib:
+            win.remove(vp)
+        return True
+    if vp is None:
+        vp = etree.Element("viewpoint")
+        simple_id = win.find("simple-id")
+        if simple_id is not None:
+            simple_id.addprevious(vp)
+        else:
+            win.append(vp)
+    _write_zoom(vp, zoom_type)
+    return True
+
+
+class ModifyWorksheetInput(BaseModel):
+    """Input for changing a worksheet's name, mark type, size mode, tab and title."""
 
     # No str_strip_whitespace: sheet names keep their outer spaces; WorkbookPath strips the path.
     model_config = ConfigDict(extra="forbid")
     filepath: WorkbookPath
-    old_name: str = Field(
-        ..., description="Current name of the worksheet", min_length=1
+    worksheet_name: str = Field(
+        ..., description="Name of the worksheet to modify", min_length=1
     )
-    new_name: str = Field(
-        ..., description="New name for the worksheet", min_length=1, max_length=200
+    new_name: str | None = Field(
+        default=None,
+        description="New name; dashboard zones, actions, window and preview follow",
+        min_length=1,
+        max_length=200,
+    )
+    mark_type: str | None = Field(
+        default=None,
+        description="Mark type: Automatic, Bar, Line, Area, Circle, Square, Shape, Pie, Gantt Bar, Text, Map, Polygon, Density. Bar doesn't turn a Measure Names table into a chart: create a new sheet",
+    )
+    fit: str | None = Field(
+        default=None,
+        description="Size mode: 'standard', 'fit-width', 'fit-height' or 'entire-view'",
+    )
+    hidden: bool | None = Field(
+        default=None, description="True hides the sheet's tab, false shows it"
+    )
+    title: str | None = Field(
+        default=None,
+        description=(
+            "Title text; <field> placeholders such as '<Sheet Name>'. '' deletes the"
+            " sheet's own title, so Tableau shows the default one. Shows a hidden title"
+            " unless hide_title is true"
+        ),
+    )
+    hide_title: bool | None = Field(
+        default=None,
+        description=(
+            "True hides the title in the worksheet and on dashboards,"
+            " false shows it again"
+        ),
+    )
+    title_font_name: str | None = Field(
+        default=None,
+        description=(
+            "Title font (e.g., 'Tableau Semibold'); without title, the title_font_*"
+            " inputs restyle the current title and keep its text"
+        ),
+    )
+    title_font_size: str | None = Field(
+        default=None, description="Title font size in points (e.g., '15')"
+    )
+    title_font_color: str | None = Field(
+        default=None, description="Title font color hex (e.g., '#333333')"
     )
 
 
-@mcp.tool(
-    name="tableau_rename_worksheet",
-    annotations=ToolAnnotations(
-        title="Rename a Worksheet",
-        readOnlyHint=False,
-        destructiveHint=False,
-        idempotentHint=True,
-        openWorldHint=False,
-    ),
-)
-async def tableau_rename_worksheet(params: RenameWorksheetInput) -> str:
-    """Rename a worksheet and update its window, preview image, dashboard zones and actions.
-
-    Args:
-        params: Contains filepath, old_name, and new_name.
+def _fonts(params: ModifyWorksheetInput) -> tuple[str | None, str | None, str | None]:
+    """The title fonts as (size, color, name), the order of ``_set_layout_title``.
 
     Returns:
-        str: One line naming what was updated besides the worksheet, or
-        ``No change:`` when the worksheet already has the new name.
+        The three font inputs; None for one left out.
+    """
+    return params.title_font_size, params.title_font_color, params.title_font_name
+
+
+def _check_inputs(params: ModifyWorksheetInput) -> str | None:
+    """Refuse a call without change and inputs that are wrong without the workbook.
+
+    An input counts as given only when its value is not None.
+
+    Returns:
+        The ``<zoom type>`` of ``fit`` (None for standard or left out).
 
     Raises:
-        ToolFailure: If the worksheet is not found; the message says why.
+        ToolFailure: If no change is given, mark_type is empty or unknown, fit is
+            unknown, a title font is bad or comes with an empty title.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
-    root = tree.getroot()
-    old_name = params.old_name
-
-    # Direct children of <worksheets> only: a story holds nested <worksheet>s
-    worksheets = root.findall("./worksheets/worksheet")
-    target_ws = None
-    for ws in worksheets:
-        if ws.get("name", "") == old_name:
-            target_ws = ws
-            break
-    if target_ws is None:
-        for ws in worksheets:
-            if ws.get("name", "").lower() == old_name.lower():
-                target_ws = ws
-                old_name = ws.get("name", "")
-                break
-    if target_ws is None:
-        available = [ws.get("name", "?") for ws in worksheets]
+    changes = (
+        params.new_name,
+        params.mark_type,
+        params.fit,
+        params.hidden,
+        params.title,
+        params.hide_title,
+        *_fonts(params),
+    )
+    if all(value is None for value in changes):
         raise ToolFailure(
-            f"Worksheet '{old_name}' not found. Available: {', '.join(available)}"
+            "No changes specified. Provide new_name, mark_type, fit, hidden, title,"
+            " hide_title or a title_font_* input."
         )
+    if params.mark_type is not None:
+        if not params.mark_type.strip():
+            raise ToolFailure(
+                "mark_type must not be empty; leave it out to keep the mark type."
+            )
+        _mark_class(params.mark_type)
+    fonts_given = any(font is not None for font in _fonts(params))
+    if fonts_given and params.title is not None and not params.title.strip():
+        raise ToolFailure(
+            "title must not be empty with a title_font_* input; leave title out to"
+            " keep the current text."
+        )
+    _check_font(params.title_font_size, params.title_font_color)
+    if params.fit is None:
+        return None
+    fit = params.fit.lower()
+    if fit == "fixed":
+        raise ToolFailure(
+            "A fixed worksheet size has no form in the workbook; use a dashboard size."
+        )
+    if fit not in _ZOOM:
+        raise ToolFailure(f"Invalid fit. Use: {', '.join(_ZOOM)}")
+    return _ZOOM[fit]
 
-    new_name = _check_sheet_name(root, params.new_name, own=target_ws)
-    _check_sheet_rename(root, old_name, new_name)
 
-    if new_name == old_name:
-        return _reply(f"No change: worksheet '{old_name}' already has this name.")
+def _title_may_be_hidden(root: etree._Element, name: str) -> bool:
+    """Whether ``_show_title`` may have something to undo for the sheet ``name``.
 
+    Without a window and without a zone hiding the title nothing is hidden, and
+    ``_show_title`` would only create a window.
+
+    Returns:
+        True when the sheet has a window or a zone with ``show-title`` off.
+    """
+    if _find_worksheet_window(root, name) is not None:
+        return True
+    return any(
+        zone.get("name") == name and zone.get("show-title") in ("false", "0")
+        for zone in root.iter("zone")
+    )
+
+
+def _change_title(
+    root: etree._Element, ws: etree._Element, params: ModifyWorksheetInput
+) -> list[str]:
+    """Write, delete or restyle the title, then hide or show it.
+
+    A blank ``title`` deletes the sheet's own title; a text replaces it with the
+    title fonts given; title fonts alone restyle the current title. A given
+    ``title`` shows a hidden title unless ``hide_title`` is true.
+
+    Returns:
+        The notes: the old font dropped, a hidden title not recorded in the window.
+    """
+    name = ws.get("name", "")
+    fonts = _fonts(params)
+    fonts_given = any(font is not None for font in fonts)
+    notes: list[str] = []
+    if params.title is not None and not params.title.strip():
+        _remove_layout_title(ws)
+    elif params.title is not None:
+        runs = ws.findall("layout-options/title/formatted-text/run")
+        if not fonts_given and any(r.get(a) for r in runs for a in _FONT_ATTRS):
+            notes.append("The title's old font was dropped.")
+        _set_layout_title(ws, params.title, *fonts)
+    elif fonts_given:
+        _restyle_title(ws, *fonts)
+
+    if params.hide_title:
+        if not _hide_title(root, name):
+            notes.append(
+                "The sheet's window has no cards, so the hidden title is not"
+                " recorded there; placing this sheet on a dashboard later shows its"
+                " title again."
+            )
+    elif (
+        params.hide_title is False or params.title is not None
+    ) and _title_may_be_hidden(root, name):
+        _show_title(root, name)
+    return notes
+
+
+def _rename_worksheet(root: etree._Element, ws: etree._Element, new_name: str) -> str:
+    """Rename the worksheet with its preview, dashboard zones, actions and windows.
+
+    Returns:
+        The ``Also updated:`` sentence naming what changed besides the worksheet.
+    """
+    old_name = ws.get("name", "")
     # While the worksheet still has its old name: a dashboard of that name
     # keeps the old previews
     preview = _rename_thumbnails(root, old_name, new_name)
-    target_ws.set("name", new_name)
+    ws.set("name", new_name)
 
     zones = 0
     for zone in root.findall(".//zone"):
@@ -117,20 +357,98 @@ async def tableau_rename_worksheet(params: RenameWorksheetInput) -> str:
             if viewpoint.get("name") == old_name:
                 viewpoint.set("name", new_name)
 
-    _store_workbook(params.filepath, tree)
-
-    return _reply(
-        f"Renamed worksheet '{old_name}' → '{new_name}'.",
-        _also(
-            "updated",
-            [
-                "window" if window_renamed else "",
-                "preview image" if preview else "",
-                _count(zones, "dashboard zone"),
-                _count(actions, "action"),
-            ],
-        ),
+    return _also(
+        "updated",
+        [
+            "window" if window_renamed else "",
+            "preview image" if preview else "",
+            _count(zones, "dashboard zone"),
+            _count(actions, "action"),
+        ],
     )
+
+
+@mcp.tool(
+    name="tableau_modify_worksheet",
+    description=(
+        "Change a worksheet's settings: name (new_name), mark type, size mode"
+        " (fit), tab (hidden) and title (title, hide_title, title_font_*). Left"
+        " out keeps; '' as title deletes the sheet's own title. A fixed size is a"
+        " dashboard setting. Rows, Columns and the measures of a table:"
+        " tableau_modify_shelves."
+    ),
+    annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
+)
+async def tableau_modify_worksheet(params: ModifyWorksheetInput) -> str:
+    """Change a worksheet's mark type, title, size mode, tab and name.
+
+    All checks run first, so a refused call changes nothing. Then, in this order:
+    mark type, title text or fonts, hide or show the title, size mode, tab, and the
+    rename last, because the other steps find the window and zones by the old name.
+    The sheet's window is created only for ``fit`` or ``hidden``; ``fit='standard'``
+    on a sheet without a window changes nothing.
+
+    Returns:
+        ``Modified worksheet '<name>'.`` (``'<old>' → '<new>'`` after a rename) with
+        notes, or ``No change:`` when the workbook would stay the same; nothing is
+        stored then.
+
+    Raises:
+        ToolFailure: If no change is given, an input is wrong, the worksheet is not
+            found, hiding it would leave no visible tab or the new name is taken;
+            the message says why.
+    """
+    zoom = _check_inputs(params)
+    tree = _parse_workbook_for_edit(params.filepath)
+    root = tree.getroot()
+    ws = _worksheet_named(root, params.worksheet_name)
+    name = ws.get("name", "")
+    table = ws.find(".//table")
+    if params.mark_type is not None and table is None:
+        raise ToolFailure("No table element in worksheet.")
+    if params.hidden and not _other_visible_tab(root, name):
+        raise ToolFailure(f"Hiding '{name}' would leave no visible sheet or dashboard.")
+    new_name = name
+    if params.new_name is not None:
+        new_name = _check_sheet_name(root, params.new_name, own=ws)
+        _check_sheet_rename(root, name, new_name)
+
+    before = _tree_hash(tree)
+    notes: list[str] = []
+    if params.mark_type is not None and table is not None:
+        mark_class = _mark_class(params.mark_type)
+        _set_mark_class(table, mark_class)
+        _declare_marks(root, mark_class)
+        notes.append(_mark_note(params.mark_type, mark_class))
+        if _pie_without_angle(table):
+            notes.append(_NO_ANGLE_NOTE)
+
+    notes += _change_title(root, ws, params)
+
+    hidden = bool(params.hidden)
+    if params.fit is not None and (
+        zoom is not None or _find_worksheet_window(root, name) is not None
+    ):
+        _set_zoom(_worksheet_window(root, name, hidden=hidden), zoom)
+    if params.hidden is not None:
+        # A new window gets the requested state
+        win = _worksheet_window(root, name, hidden=hidden)
+        if hidden:
+            win.set("hidden", "true")
+        else:
+            win.attrib.pop("hidden", "")
+        if hidden and not _on_a_dashboard(root, name):
+            notes.append("No dashboard shows this sheet, so it is visible nowhere.")
+
+    head = f"Modified worksheet '{name}'."
+    if new_name != name:
+        notes.append(_rename_worksheet(root, ws, new_name))
+        head = f"Modified worksheet '{name}' → '{new_name}'."
+
+    if _tree_hash(tree) == before:
+        return _reply(f"No change: worksheet '{name}' already looks like this.")
+    _store_workbook(params.filepath, tree)
+    return _reply(head, *notes)
 
 
 class RemoveWorksheetInput(BaseModel):
@@ -271,257 +589,3 @@ async def tableau_remove_worksheet(params: RemoveWorksheetInput) -> str:
         ),
         *repairs,
     )
-
-
-class SetWorksheetTitleInput(BaseModel):
-    """Input for setting or hiding a worksheet title."""
-
-    filepath: WorkbookPath
-    worksheet_name: str = Field(..., description="Name of the worksheet")
-    title_text: str | None = Field(
-        default=None,
-        description=(
-            "Title text; <field> placeholders such as '<Sheet Name>'."
-            " Omit to keep the current text."
-        ),
-    )
-    font_name: str | None = Field(
-        default=None, description="Font name (e.g., 'Tableau Semibold')"
-    )
-    font_size: str | None = Field(default=None, description="Font size (e.g., '15')")
-    font_color: str | None = Field(
-        default=None, description="Font color hex (e.g., '#333333')"
-    )
-    hide_title: bool | None = Field(
-        default=None,
-        description=(
-            "True hides the title in the worksheet and on dashboards,"
-            " False shows it again"
-        ),
-    )
-
-
-def _restyle_title(
-    ws: etree._Element,
-    font_size: str | None,
-    font_color: str | None,
-    font_name: str | None,
-) -> None:
-    """Set the fonts on every run of the title; a title without text gets <Sheet Name>.
-
-    Only the font attributes change, so the text, its bold and italic parts and its
-    separate runs stay. ``_check_font`` runs first, so a bad font size or colour
-    leaves the worksheet as it was.
-    """
-    _check_font(font_size, font_color)
-    runs = ws.findall("layout-options/title/formatted-text/run")
-    if not any((run.text or "").strip() for run in runs):
-        _set_layout_title(ws, "<Sheet Name>", font_size, font_color, font_name)
-        return
-    for run in runs:
-        if font_name:
-            run.set("fontname", font_name)
-        if font_size is not None:
-            run.set("fontsize", font_size)
-        if font_color is not None:
-            run.set("fontcolor", font_color)
-
-
-@mcp.tool(
-    name="tableau_set_worksheet_title",
-    description=(
-        "Set, hide or show a worksheet title with font, size and color."
-        " Without title_text the current text is kept; font options alone change"
-        " the font and keep the text."
-    ),
-    annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
-)
-async def tableau_set_worksheet_title(params: SetWorksheetTitleInput) -> str:
-    """Set, hide or show a worksheet title.
-
-    Rules: giving none of ``title_text``, ``hide_title`` and the font options is an
-    error; font options with an empty or whitespace-only ``title_text`` are an error;
-    a non-empty text is written to ``<layout-options><title>`` (the worksheet's first
-    child); font options without ``title_text`` set the font on every run of the
-    current title and keep its text, bold and italics, and a title without text gets
-    ``<Sheet Name>``; an empty text without ``hide_title`` writes an empty title; a
-    whitespace-only text counts as empty, as for text zones. Then the title is hidden
-    (``hide_title=True``) or shown (``hide_title=False``, or ``title_text`` given); a
-    call with only font options leaves it hidden or shown as it was. Hiding removes
-    the title card from the sheet's window and sets ``show-title='false'`` on the
-    dashboard zones showing the sheet itself; showing undoes both. Filter cards and
-    legends keep their own setting. All checks run before the workbook changes, so an
-    error leaves it as it was.
-
-    Returns:
-        One line saying whether the title was set, hidden or shown, with a note when
-        a hidden title can't be recorded in the sheet's window.
-
-    Raises:
-        ToolFailure: If font options come with an empty title text, none of
-            title_text, hide_title and the font options is given, or the worksheet
-            is not found; the message says why.
-    """
-    has_text = bool(params.title_text and params.title_text.strip())
-    fonts = (params.font_name, params.font_size, params.font_color)
-    fonts_given = any(f is not None for f in fonts)
-    blank_text = params.title_text is not None and not params.title_text.strip()
-    if fonts_given and blank_text:
-        raise ToolFailure(
-            "title_text must not be empty with font_name, font_size or font_color;"
-            " leave title_text out to keep the current text."
-        )
-    if params.title_text is None and params.hide_title is None and not fonts_given:
-        raise ToolFailure("Give title_text, hide_title or a font option.")
-
-    tree = _parse_workbook_for_edit(params.filepath)
-    root = tree.getroot()
-
-    ws = None
-    for w in root.findall(".//worksheet"):
-        if w.get("name") == params.worksheet_name:
-            ws = w
-            break
-    if ws is None:
-        raise ToolFailure(f"Worksheet '{params.worksheet_name}' not found.")
-
-    text = params.title_text if has_text and params.title_text else ""
-    restyle = params.title_text is None and fonts_given
-    write = (
-        restyle
-        or has_text
-        or (params.title_text is not None and params.hide_title is None)
-    )
-    if restyle:
-        _restyle_title(ws, params.font_size, params.font_color, params.font_name)
-    elif write:
-        _set_layout_title(
-            ws,
-            text,
-            params.font_size,
-            params.font_color,
-            params.font_name,
-        )
-    note = ""
-    if params.hide_title:
-        if not _hide_title(root, params.worksheet_name):
-            note = (
-                "The sheet's window has no cards, so the hidden title is not"
-                " recorded there; placing this sheet on a dashboard later shows its"
-                " title again."
-            )
-    elif params.hide_title is False or params.title_text is not None:
-        _show_title(root, params.worksheet_name)
-    _store_workbook(params.filepath, tree)
-
-    name = params.worksheet_name
-    if write and params.hide_title:
-        return _reply(f"Set and hid title of '{name}'.", note)
-    if write:
-        return _reply(f"Set title of '{name}'.")
-    if params.hide_title:
-        return _reply(f"Hid title of '{name}'. Its text is kept.", note)
-    return _reply(f"Showed title of '{name}'. Its text is kept.")
-
-
-class SetWorksheetSizeInput(BaseModel):
-    """Input for setting a worksheet's size mode."""
-
-    filepath: WorkbookPath
-    worksheet_name: str = Field(..., description="Name of the worksheet")
-    fit: str = Field(
-        default="standard",
-        description="Size mode: 'standard', 'fit-width', 'fit-height' or 'entire-view'",
-    )
-    width: int | None = Field(
-        default=None,
-        description="Not supported: a worksheet has no fixed size; use a dashboard size",
-    )
-    height: int | None = Field(
-        default=None,
-        description="Not supported: a worksheet has no fixed size; use a dashboard size",
-    )
-
-
-# Size mode → <zoom type>; standard has no <zoom>
-_ZOOM: dict[str, str | None] = {
-    "standard": None,
-    "fit-width": "fit-width",
-    "fit-height": "fit-height",
-    "entire-view": "entire-view",
-}
-
-
-def _set_zoom(win: etree._Element, zoom_type: str | None) -> bool:
-    """Write ``<viewpoint><zoom type=…/></viewpoint>`` in a worksheet window.
-
-    ``<viewpoint>`` goes between ``<cards>`` and ``<simple-id>``; ``_write_zoom``
-    writes the ``<zoom>``. ``None`` removes ``<zoom>``, and ``<viewpoint>`` when
-    left empty.
-
-    Returns:
-        Whether the window changed.
-    """
-    vp = win.find("viewpoint")
-    if zoom_type is None:
-        if vp is None or not _write_zoom(vp, None):
-            return False
-        if len(vp) == 0 and not vp.attrib:
-            win.remove(vp)
-        return True
-    if vp is None:
-        vp = etree.Element("viewpoint")
-        simple_id = win.find("simple-id")
-        if simple_id is not None:
-            simple_id.addprevious(vp)
-        else:
-            win.append(vp)
-    _write_zoom(vp, zoom_type)
-    return True
-
-
-@mcp.tool(
-    name="tableau_set_worksheet_size",
-    description=(
-        "Set the worksheet size mode: standard, fit-width, fit-height or entire-view."
-        " A fixed size is a dashboard setting."
-    ),
-    annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
-)
-async def tableau_set_worksheet_size(params: SetWorksheetSizeInput) -> str:
-    """Set a worksheet's size mode.
-
-    The mode goes to ``<viewpoint><zoom type=…/>`` in the sheet's window (created when
-    missing); ``standard`` removes the zoom.
-
-    Returns:
-        One line naming the worksheet, or ``No change:`` when it already has the
-        standard size.
-
-    Raises:
-        ToolFailure: If the size mode is unknown or the worksheet is not found; the
-            message says why.
-    """
-    fit = params.fit.lower()
-    if fit == "fixed":
-        raise ToolFailure(
-            "A fixed worksheet size has no form in the workbook; use a dashboard size."
-        )
-    if fit not in _ZOOM:
-        raise ToolFailure(f"Invalid fit. Use: {', '.join(_ZOOM)}")
-
-    tree = _parse_workbook_for_edit(params.filepath)
-    root = tree.getroot()
-
-    if not any(w.get("name") == params.worksheet_name for w in root.iter("worksheet")):
-        raise ToolFailure(f"Worksheet '{params.worksheet_name}' not found.")
-
-    win = _worksheet_window(root, params.worksheet_name)
-    if not _set_zoom(win, _ZOOM[fit]):
-        return _reply(
-            f"No change: worksheet '{params.worksheet_name}' already has the"
-            " standard size."
-        )
-
-    _store_workbook(params.filepath, tree)
-    return _reply(f"Set size of '{params.worksheet_name}'.")

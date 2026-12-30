@@ -1,4 +1,4 @@
-"""Schema cases of the tools that create, rename and rearrange worksheets."""
+"""Schema cases of the tools that create, modify and rearrange worksheets."""
 
 from schema_cases.schema_case import Case, _replace_once
 
@@ -139,10 +139,10 @@ CASES = [
         prepare=_thumbnails_instead_of_windows,
     ),
     Case(
-        "rename_worksheet",
-        worksheets_manage.tableau_rename_worksheet,
-        worksheets_manage.RenameWorksheetInput,
-        {"old_name": "Sheet 1", "new_name": "Renamed"},
+        "modify_worksheet-rename",
+        worksheets_manage.tableau_modify_worksheet,
+        worksheets_manage.ModifyWorksheetInput,
+        {"worksheet_name": "Sheet 1", "new_name": "Renamed"},
         xpath=(
             "/workbook[.//worksheet[@name='Renamed']][.//zone[@name='Renamed']]"
             "[.//window[@name='Renamed']][not(.//*[@name='Sheet 1'])]"
@@ -211,15 +211,15 @@ CASES = [
     ),
     Case(
         "modify_worksheet-show",
-        worksheet_shelves.tableau_modify_worksheet,
-        worksheet_shelves.ModifyWorksheetInput,
+        worksheets_manage.tableau_modify_worksheet,
+        worksheets_manage.ModifyWorksheetInput,
         {"worksheet_name": "Sheet 2", "hidden": False},
         xpath="/workbook/windows/window[@class='worksheet'][@name='Sheet 2'][not(@hidden)]",
     ),
     Case(
         "modify_worksheet-hide",
-        worksheet_shelves.tableau_modify_worksheet,
-        worksheet_shelves.ModifyWorksheetInput,
+        worksheets_manage.tableau_modify_worksheet,
+        worksheets_manage.ModifyWorksheetInput,
         {"worksheet_name": "Sheet 2", "hidden": True},
         xpath=(
             "/workbook/windows/window[@class='worksheet'][@name='Sheet 2']"
@@ -227,8 +227,8 @@ CASES = [
         ),
         setup=(
             (
-                worksheet_shelves.tableau_modify_worksheet,
-                worksheet_shelves.ModifyWorksheetInput,
+                worksheets_manage.tableau_modify_worksheet,
+                worksheets_manage.ModifyWorksheetInput,
                 {"worksheet_name": "Sheet 2", "hidden": False},
             ),
         ),

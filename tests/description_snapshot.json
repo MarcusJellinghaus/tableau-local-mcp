@@ -526,12 +526,18 @@
       }
     },
     "tableau_modify_worksheet": {
-      "description": "Modify an existing worksheet: change mark type, update title, or show or hide it. Rows, Columns and the measures of a table: tableau_modify_shelves.",
+      "description": "Change a worksheet's settings: name (new_name), mark type, size mode (fit), tab (hidden) and title (title, hide_title, title_font_*). Left out keeps; '' as title deletes the sheet's own title. A fixed size is a dashboard setting. Rows, Columns and the measures of a table: tableau_modify_shelves.",
       "parameters": {
         "ModifyWorksheetInput.filepath": "Workbook path, relative to the project folder",
+        "ModifyWorksheetInput.fit": "Size mode: 'standard', 'fit-width', 'fit-height' or 'entire-view'",
         "ModifyWorksheetInput.hidden": "True hides the sheet's tab, false shows it",
-        "ModifyWorksheetInput.mark_type": "New mark type: Automatic, Bar, Line, Area, Circle, Square, Shape, Pie, Gantt Bar, Text, Map, Polygon, Density. Bar doesn't turn a Measure Names table into a chart: create a new sheet",
-        "ModifyWorksheetInput.title": "New worksheet title text, which also shows a hidden title (use '' to clear title)",
+        "ModifyWorksheetInput.hide_title": "True hides the title in the worksheet and on dashboards, false shows it again",
+        "ModifyWorksheetInput.mark_type": "Mark type: Automatic, Bar, Line, Area, Circle, Square, Shape, Pie, Gantt Bar, Text, Map, Polygon, Density. Bar doesn't turn a Measure Names table into a chart: create a new sheet",
+        "ModifyWorksheetInput.new_name": "New name; dashboard zones, actions, window and preview follow",
+        "ModifyWorksheetInput.title": "Title text; <field> placeholders such as '<Sheet Name>'. '' deletes the sheet's own title, so Tableau shows the default one. Shows a hidden title unless hide_title is true",
+        "ModifyWorksheetInput.title_font_color": "Title font color hex (e.g., '#333333')",
+        "ModifyWorksheetInput.title_font_name": "Title font (e.g., 'Tableau Semibold'); without title, the title_font_* inputs restyle the current title and keep its text",
+        "ModifyWorksheetInput.title_font_size": "Title font size in points (e.g., '15')",
         "ModifyWorksheetInput.worksheet_name": "Name of the worksheet to modify"
       }
     },
@@ -654,14 +660,6 @@
         "RenameDashboardInput.old_name": "Current dashboard name"
       }
     },
-    "tableau_rename_worksheet": {
-      "description": "Rename a worksheet and update its window, preview image, dashboard zones and actions.",
-      "parameters": {
-        "RenameWorksheetInput.filepath": "Workbook path, relative to the project folder",
-        "RenameWorksheetInput.new_name": "New name for the worksheet",
-        "RenameWorksheetInput.old_name": "Current name of the worksheet"
-      }
-    },
     "tableau_save_workbook": {
       "description": "Save a modified workbook back to disk atomically, or discard its unsaved edits.\n\nThe workbook is replaced as a whole, so it is always either the old or the new\nversion; by default a timestamped .bak backup is made first. A failed save keeps the\nedits in memory. If the file was changed or removed on disk since it was read, the\nsave is refused and the edits are discarded. Nothing changed: nothing is written.\nA save that writes removes Tableau's device and author fingerprint.",
       "parameters": {
@@ -755,14 +753,6 @@
         "SetLegendInput.worksheet_name": "Name of the worksheet"
       }
     },
-    "tableau_set_mark_type": {
-      "description": "Change the mark type of a worksheet (Bar, Line, Area, Circle, Square, Shape, Pie, Gantt Bar, Text, Map, Polygon, Density, Automatic).",
-      "parameters": {
-        "SetMarkTypeInput.filepath": "Workbook path, relative to the project folder",
-        "SetMarkTypeInput.mark_type": "Mark type: 'Automatic', 'Bar', 'Line', 'Area', 'Circle', 'Square', 'Shape', 'Pie', 'Gantt Bar', 'Text', 'Map', 'Polygon', 'Density'",
-        "SetMarkTypeInput.worksheet_name": "Name of the worksheet"
-      }
-    },
     "tableau_set_tooltip": {
       "description": "Set or replace a customized tooltip on a worksheet.\n\nTableau tooltips use <run> elements with formatting attributes (bold, fontcolor,\nfontname, fontsize) \u2014 NOT HTML tags like <b> or <i>. This tool generates the\ncorrect XML structure.\n\nField references can be simple ('<FieldName>') which will be auto-resolved\nto fully-qualified form, or already fully-qualified ('<[datasource].[field]>').\n\nAn existing tooltip is replaced in the pane that holds it; otherwise the tooltip\ngoes into the worksheet's first pane (created when the worksheet has none). A\nfontcolor other than '#RRGGBB' or a fontsize other than a whole number of points\nis an error and changes nothing.\n\nExample tooltip_lines:\n[\n    {\"segments\": [\n        {\"text\": \"Region: \", \"bold\": true, \"fontcolor\": \"#787878\", \"fontsize\": \"9\"},\n        {\"text\": \"<Region>\", \"fontname\": \"Tableau Bold\", \"fontsize\": \"9\"}\n    ]},\n    {\"segments\": [\n        {\"text\": \"Sales: \", \"fontcolor\": \"#787878\", \"fontsize\": \"9\"},\n        {\"text\": \"<Sales>\", \"bold\": true, \"fontsize\": \"9\"}\n    ]}\n]",
       "parameters": {
@@ -787,28 +777,6 @@
         "SetWorksheetFormatInput.mark_transparency": "Mark transparency 0-255 (255=opaque)",
         "SetWorksheetFormatInput.row_band_color": "Alternating row band color (hex)",
         "SetWorksheetFormatInput.worksheet_name": "Name of the worksheet"
-      }
-    },
-    "tableau_set_worksheet_size": {
-      "description": "Set the worksheet size mode: standard, fit-width, fit-height or entire-view. A fixed size is a dashboard setting.",
-      "parameters": {
-        "SetWorksheetSizeInput.filepath": "Workbook path, relative to the project folder",
-        "SetWorksheetSizeInput.fit": "Size mode: 'standard', 'fit-width', 'fit-height' or 'entire-view'",
-        "SetWorksheetSizeInput.height": "Not supported: a worksheet has no fixed size; use a dashboard size",
-        "SetWorksheetSizeInput.width": "Not supported: a worksheet has no fixed size; use a dashboard size",
-        "SetWorksheetSizeInput.worksheet_name": "Name of the worksheet"
-      }
-    },
-    "tableau_set_worksheet_title": {
-      "description": "Set, hide or show a worksheet title with font, size and color. Without title_text the current text is kept; font options alone change the font and keep the text.",
-      "parameters": {
-        "SetWorksheetTitleInput.filepath": "Workbook path, relative to the project folder",
-        "SetWorksheetTitleInput.font_color": "Font color hex (e.g., '#333333')",
-        "SetWorksheetTitleInput.font_name": "Font name (e.g., 'Tableau Semibold')",
-        "SetWorksheetTitleInput.font_size": "Font size (e.g., '15')",
-        "SetWorksheetTitleInput.hide_title": "True hides the title in the worksheet and on dashboards, False shows it again",
-        "SetWorksheetTitleInput.title_text": "Title text; <field> placeholders such as '<Sheet Name>'. Omit to keep the current text.",
-        "SetWorksheetTitleInput.worksheet_name": "Name of the worksheet"
       }
     }
   }

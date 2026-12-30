@@ -29,10 +29,10 @@ from tableau_local_mcp.tools.dashboards import (
     tableau_rename_dashboard,
 )
 from tableau_local_mcp.tools.worksheets_manage import (
+    ModifyWorksheetInput,
     RemoveWorksheetInput,
-    RenameWorksheetInput,
+    tableau_modify_worksheet,
     tableau_remove_worksheet,
-    tableau_rename_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path
 from tableau_local_mcp.xml_order import (
@@ -289,10 +289,10 @@ def test_datasource_actions_are_untouched(action_workbook: Path) -> None:
 
 
 def _rename_ws(path: Path, old: str, new: str) -> str:
-    params = RenameWorksheetInput.model_validate(
-        {"filepath": str(path), "old_name": old, "new_name": new}
+    params = ModifyWorksheetInput.model_validate(
+        {"filepath": str(path), "worksheet_name": old, "new_name": new}
     )
-    reply: str = asyncio.run(tableau_rename_worksheet(params))
+    reply: str = asyncio.run(tableau_modify_worksheet(params))
     return reply
 
 
@@ -322,7 +322,7 @@ def test_rename_ws_updates_source_worksheet(
 ) -> None:
     _insert(action_workbook, tag, source={"dashboard": "Dash", "worksheet": "Sheet 1"})
     assert _rename_ws(action_workbook, "Sheet 1", "First").startswith(
-        "Renamed worksheet"
+        "Modified worksheet 'Sheet 1' → 'First'."
     )
     assert _source(_hand(action_workbook)).get("worksheet") == "First"
     assert schema_errors(action_workbook) == []
@@ -374,7 +374,9 @@ def test_rename_ws_to_comma_name_in_exclude_fails(action_workbook: Path) -> None
     with pytest.raises(ToolFailure, match="^Worksheet name 'A,B' has a comma"):
         _rename_ws(action_workbook, "Sheet 3", "A,B")
     assert etree.tostring(_root(action_workbook)) == before
-    assert _rename_ws(action_workbook, "Sheet 4", "A,B").startswith("Renamed worksheet")
+    assert _rename_ws(action_workbook, "Sheet 4", "A,B").startswith(
+        "Modified worksheet 'Sheet 4' → 'A,B'."
+    )
 
 
 def test_rename_unknown_ws_is_error(action_workbook: Path) -> None:

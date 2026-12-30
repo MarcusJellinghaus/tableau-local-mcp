@@ -2596,7 +2596,7 @@
   },
   "tableau_modify_worksheet": {
     "annotations": {
-      "destructiveHint": true,
+      "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": false,
       "readOnlyHint": false
@@ -2610,16 +2610,37 @@
               "minLength": 1,
               "type": "string"
             },
+            "fit": {
+              "type": "string"
+            },
             "hidden": {
+              "type": "boolean"
+            },
+            "hide_title": {
               "type": "boolean"
             },
             "mark_type": {
               "type": "string"
             },
+            "new_name": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
             "title": {
               "type": "string"
             },
+            "title_font_color": {
+              "type": "string"
+            },
+            "title_font_name": {
+              "type": "string"
+            },
+            "title_font_size": {
+              "type": "string"
+            },
             "worksheet_name": {
+              "minLength": 1,
               "type": "string"
             }
           },
@@ -3266,52 +3287,6 @@
       "type": "object"
     }
   },
-  "tableau_rename_worksheet": {
-    "annotations": {
-      "destructiveHint": false,
-      "idempotentHint": true,
-      "openWorldHint": false,
-      "readOnlyHint": false,
-      "title": "Rename a Worksheet"
-    },
-    "inputSchema": {
-      "$defs": {
-        "RenameWorksheetInput": {
-          "additionalProperties": false,
-          "properties": {
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "new_name": {
-              "maxLength": 200,
-              "minLength": 1,
-              "type": "string"
-            },
-            "old_name": {
-              "minLength": 1,
-              "type": "string"
-            }
-          },
-          "required": [
-            "filepath",
-            "old_name",
-            "new_name"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/RenameWorksheetInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
   "tableau_save_workbook": {
     "annotations": {
       "destructiveHint": true,
@@ -3759,47 +3734,6 @@
       "type": "object"
     }
   },
-  "tableau_set_mark_type": {
-    "annotations": {
-      "destructiveHint": false,
-      "idempotentHint": true,
-      "openWorldHint": false,
-      "readOnlyHint": false
-    },
-    "inputSchema": {
-      "$defs": {
-        "SetMarkTypeInput": {
-          "properties": {
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "mark_type": {
-              "type": "string"
-            },
-            "worksheet_name": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "filepath",
-            "worksheet_name",
-            "mark_type"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/SetMarkTypeInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
   "tableau_set_tooltip": {
     "annotations": {
       "destructiveHint": false,
@@ -3910,105 +3844,6 @@
       "properties": {
         "params": {
           "$ref": "#/$defs/SetWorksheetFormatInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
-  "tableau_set_worksheet_size": {
-    "annotations": {
-      "destructiveHint": false,
-      "idempotentHint": true,
-      "openWorldHint": false,
-      "readOnlyHint": false
-    },
-    "inputSchema": {
-      "$defs": {
-        "SetWorksheetSizeInput": {
-          "properties": {
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "fit": {
-              "default": "standard",
-              "type": "string"
-            },
-            "height": {
-              "type": "integer"
-            },
-            "width": {
-              "type": "integer"
-            },
-            "worksheet_name": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "filepath",
-            "worksheet_name"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/SetWorksheetSizeInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
-  "tableau_set_worksheet_title": {
-    "annotations": {
-      "destructiveHint": false,
-      "idempotentHint": true,
-      "openWorldHint": false,
-      "readOnlyHint": false
-    },
-    "inputSchema": {
-      "$defs": {
-        "SetWorksheetTitleInput": {
-          "properties": {
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "font_color": {
-              "type": "string"
-            },
-            "font_name": {
-              "type": "string"
-            },
-            "font_size": {
-              "type": "string"
-            },
-            "hide_title": {
-              "type": "boolean"
-            },
-            "title_text": {
-              "type": "string"
-            },
-            "worksheet_name": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "filepath",
-            "worksheet_name"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/SetWorksheetTitleInput"
         }
       },
       "required": [

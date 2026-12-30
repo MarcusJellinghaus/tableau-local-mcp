@@ -6,7 +6,6 @@ from tableau_local_mcp.tools import (
     encodings,
     formatting,
     themes,
-    worksheet_shelves,
     worksheets_manage,
 )
 
@@ -33,17 +32,17 @@ _SHOW_COLOR_LEGEND_SHEET_1 = (
     {"worksheet_name": "Sheet 1", "legend_type": "color"},
 )
 
-_HIDE_SHEET_1 = (
-    worksheets_manage.tableau_set_worksheet_title,
-    worksheets_manage.SetWorksheetTitleInput,
-    {"worksheet_name": "Sheet 1", "title_text": "", "hide_title": True},
+_MODIFY = (
+    worksheets_manage.tableau_modify_worksheet,
+    worksheets_manage.ModifyWorksheetInput,
 )
 
-_ENTIRE_VIEW_SHEET_1 = (
-    worksheets_manage.tableau_set_worksheet_size,
-    worksheets_manage.SetWorksheetSizeInput,
-    {"worksheet_name": "Sheet 1", "fit": "entire-view"},
+_HIDE_SHEET_1 = (
+    *_MODIFY,
+    {"worksheet_name": "Sheet 1", "title": "", "hide_title": True},
 )
+
+_ENTIRE_VIEW_SHEET_1 = (*_MODIFY, {"worksheet_name": "Sheet 1", "fit": "entire-view"})
 
 CASES = [
     Case(
@@ -67,32 +66,29 @@ CASES = [
     ),
     *(
         Case(
-            f"set_worksheet_size-{fit}",
-            worksheets_manage.tableau_set_worksheet_size,
-            worksheets_manage.SetWorksheetSizeInput,
+            f"modify_worksheet-fit_{fit}",
+            *_MODIFY,
             {"worksheet_name": "Sheet 1", "fit": fit},
             xpath=f"//window[@name='Sheet 1']/viewpoint/zoom[@type='{fit}']",
         )
         for fit in ("fit-width", "fit-height", "entire-view")
     ),
     Case(
-        "set_worksheet_size-standard",
-        worksheets_manage.tableau_set_worksheet_size,
-        worksheets_manage.SetWorksheetSizeInput,
+        "modify_worksheet-fit_standard",
+        *_MODIFY,
         {"worksheet_name": "Sheet 1", "fit": "standard"},
         xpath="//window[@name='Sheet 1'][not(viewpoint/zoom)]",
         setup=(_ENTIRE_VIEW_SHEET_1,),
     ),
     Case(
-        "set_worksheet_title-font",
-        worksheets_manage.tableau_set_worksheet_title,
-        worksheets_manage.SetWorksheetTitleInput,
+        "modify_worksheet-title_font",
+        *_MODIFY,
         {
             "worksheet_name": "Sheet 1",
-            "title_text": "Sales by Region",
-            "font_name": "Tableau Semibold",
-            "font_size": "15",
-            "font_color": "#333333",
+            "title": "Sales by Region",
+            "title_font_name": "Tableau Semibold",
+            "title_font_size": "15",
+            "title_font_color": "#333333",
         },
         xpath=(
             "//worksheet[@name='Sheet 1']/*[1][self::layout-options]/title//run"
@@ -101,7 +97,7 @@ CASES = [
         ),
     ),
     Case(
-        "set_worksheet_title-hide",
+        "modify_worksheet-hide_title",
         *_HIDE_SHEET_1,
         xpath=(
             "/workbook[.//zone[@name='Sheet 1'][@show-title='false']]"
@@ -109,10 +105,9 @@ CASES = [
         ),
     ),
     Case(
-        "set_worksheet_title-after_hide",
-        worksheets_manage.tableau_set_worksheet_title,
-        worksheets_manage.SetWorksheetTitleInput,
-        {"worksheet_name": "Sheet 1", "title_text": "Back"},
+        "modify_worksheet-title_after_hide",
+        *_MODIFY,
+        {"worksheet_name": "Sheet 1", "title": "Back"},
         xpath=(
             "/workbook[.//zone[@name='Sheet 1'][not(@show-title)]]"
             "[.//window[@name='Sheet 1']/cards/edge[@name='top']/strip/card[@type='title']]"
@@ -122,24 +117,16 @@ CASES = [
     ),
     Case(
         "modify_worksheet-title",
-        worksheet_shelves.tableau_modify_worksheet,
-        worksheet_shelves.ModifyWorksheetInput,
+        *_MODIFY,
         {"worksheet_name": "Sheet 1", "title": "T"},
         xpath="//worksheet[@name='Sheet 1']/*[1][self::layout-options]/title//run[.='T']",
     ),
     Case(
         "modify_worksheet-clear_title",
-        worksheet_shelves.tableau_modify_worksheet,
-        worksheet_shelves.ModifyWorksheetInput,
+        *_MODIFY,
         {"worksheet_name": "Sheet 1", "title": ""},
         xpath="//worksheet[@name='Sheet 1'][not(layout-options)][not(layout)]",
-        setup=(
-            (
-                worksheet_shelves.tableau_modify_worksheet,
-                worksheet_shelves.ModifyWorksheetInput,
-                {"worksheet_name": "Sheet 1", "title": "T"},
-            ),
-        ),
+        setup=((*_MODIFY, {"worksheet_name": "Sheet 1", "title": "T"}),),
     ),
     *(
         Case(

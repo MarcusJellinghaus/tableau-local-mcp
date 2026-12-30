@@ -25,10 +25,10 @@ from tableau_local_mcp.tools.worksheets_create import (
     tableau_duplicate_worksheet,
 )
 from tableau_local_mcp.tools.worksheets_manage import (
+    ModifyWorksheetInput,
     RemoveWorksheetInput,
-    RenameWorksheetInput,
+    tableau_modify_worksheet,
     tableau_remove_worksheet,
-    tableau_rename_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 from tableau_local_mcp.xml_order import (
@@ -65,10 +65,10 @@ def _thumbnails(path: Path) -> list[str | None]:
 
 
 def _rename(path: Path, old: str, new: str) -> str:
-    params = RenameWorksheetInput.model_validate(
-        {"filepath": str(path), "old_name": old, "new_name": new}
+    params = ModifyWorksheetInput.model_validate(
+        {"filepath": str(path), "worksheet_name": old, "new_name": new}
     )
-    reply: str = asyncio.run(tableau_rename_worksheet(params))
+    reply: str = asyncio.run(tableau_modify_worksheet(params))
     return reply
 
 
@@ -125,7 +125,7 @@ def test_rename_renames_preview_of_sample(tmp_path: Path) -> None:
 def test_rename_to_same_name_changes_nothing(action_workbook: Path) -> None:
     _add_thumbnails(action_workbook, "Sheet 1", "Sheet 3")
     reply = _rename(action_workbook, "Sheet 1", "Sheet 1")
-    assert reply == "No change: worksheet 'Sheet 1' already has this name."
+    assert reply == "No change: worksheet 'Sheet 1' already looks like this."
     assert _thumbnails(action_workbook) == ["Sheet 1", "Sheet 3"]
 
 
@@ -165,7 +165,7 @@ def test_rename_without_thumbnails_creates_none(action_workbook: Path) -> None:
 def test_reply_names_only_the_window(sheet_workbook: Callable[..., Path]) -> None:
     path = sheet_workbook(["Amount"], ["Region"])
     reply = _rename(path, "Sheet 1", "Sales")
-    assert reply == "Renamed worksheet 'Sheet 1' → 'Sales'. Also updated: window."
+    assert reply == "Modified worksheet 'Sheet 1' → 'Sales'. Also updated: window."
 
 
 def test_reply_names_everything_updated(action_workbook: Path) -> None:
@@ -173,7 +173,7 @@ def test_reply_names_everything_updated(action_workbook: Path) -> None:
     _add_thumbnails(action_workbook, "Sheet 1", "Sheet 3")
     reply = _rename(action_workbook, "Sheet 1", "Sales")
     assert reply == (
-        "Renamed worksheet 'Sheet 1' → 'Sales'. Also updated: window, preview image,"
+        "Modified worksheet 'Sheet 1' → 'Sales'. Also updated: window, preview image,"
         " 1 dashboard zone, 1 action."
     )
 

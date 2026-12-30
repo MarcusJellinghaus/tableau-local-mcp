@@ -7,22 +7,22 @@ from tableau_local_mcp.tools import dashboards, worksheets_manage
 
 REPLY_CASES_SHEETS = [
     ReplyCase(
-        "rename_worksheet-reply",
-        worksheets_manage.tableau_rename_worksheet,
-        worksheets_manage.RenameWorksheetInput,
-        {"old_name": "Sheet 1", "new_name": "Renamed"},
+        "modify_worksheet-rename_reply",
+        worksheets_manage.tableau_modify_worksheet,
+        worksheets_manage.ModifyWorksheetInput,
+        {"worksheet_name": "Sheet 1", "new_name": "Renamed"},
         expect=(
-            "Renamed worksheet 'Sheet 1' → 'Renamed'.",
+            "Modified worksheet 'Sheet 1' → 'Renamed'.",
             "Also updated: window, 1 dashboard zone.",
         ),
         absent=("saved",),
     ),
     ReplyCase(
-        "rename_worksheet-same_name",
-        worksheets_manage.tableau_rename_worksheet,
-        worksheets_manage.RenameWorksheetInput,
-        {"old_name": "Sheet 1", "new_name": "Sheet 1"},
-        expect=("No change: worksheet 'Sheet 1' already has this name.",),
+        "modify_worksheet-same_name",
+        worksheets_manage.tableau_modify_worksheet,
+        worksheets_manage.ModifyWorksheetInput,
+        {"worksheet_name": "Sheet 1", "new_name": "Sheet 1"},
+        expect=("No change: worksheet 'Sheet 1' already looks like this.",),
     ),
     ReplyCase(
         "remove_worksheet-on_dashboard",

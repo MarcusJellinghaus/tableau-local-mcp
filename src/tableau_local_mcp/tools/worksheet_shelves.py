@@ -1,4 +1,4 @@
-"""MCP tools that change what is on a worksheet's Rows and Columns shelves, its mark type, title and tab."""
+"""MCP tool that changes what is on a worksheet's Rows and Columns shelves."""
 
 from collections.abc import Callable
 from typing import Any
@@ -7,9 +7,7 @@ from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, ConfigDict, Field
 
-from tableau_local_mcp.action_xml import _dashboard_sheets
 from tableau_local_mcp.app import mcp, tool_labels
-from tableau_local_mcp.dashboard_xml import _remove_layout_title, _set_layout_title
 from tableau_local_mcp.field_lookup import _add_dependencies, _same_field
 from tableau_local_mcp.field_reading import _instance_columns, _instance_label
 from tableau_local_mcp.field_refs import _resolve_sheet_field, _shelf_ref
@@ -20,7 +18,7 @@ from tableau_local_mcp.filter_xml import (
     _shown_measures,
 )
 from tableau_local_mcp.models_common import WorkbookPath
-from tableau_local_mcp.replies import _mark_note, _reply
+from tableau_local_mcp.replies import _reply
 from tableau_local_mcp.sheet_lookup import _worksheet_named
 from tableau_local_mcp.workbook_io import (
     _parse_workbook_for_edit,
@@ -30,47 +28,24 @@ from tableau_local_mcp.workbook_io import (
 from tableau_local_mcp.worksheet_xml import (
     _TABLE_ORDER,
     _datasource_note,
-    _first_pane,
-    _is_hidden,
-    _mark_class,
-    _pie_without_angle,
     _refuse_old_sorts,
-    _show_title,
-    _worksheet_window,
 )
 from tableau_local_mcp.xml_helpers import _build_shelf, _ds_label, _find_ws_datasource
 from tableau_local_mcp.xml_order import (
     _SORT_TAGS,
     _VIEW_PRECEDING,
     _add_manifest_entry,
-    _declare_marks,
     _insert_after_last,
     _insert_in_order,
     _manifest_has,
 )
 
-_NO_ANGLE_NOTE = (
-    "The pie has no angle; add one with tableau_add_encoding (type 'angle')."
-)
 _MEASURE_NAMES = "[:Measure Names]"
 _MEASURE_VALUES = "[Multiple Values]"
 _SHELF_LABELS = {"rows": "Rows", "cols": "Columns"}
 
 # (shelf entry as written, info of _resolve_field_full, its datasource)
 ShelfRef = tuple[str, dict[str, Any], etree._Element]
-
-
-def _set_mark_class(table: etree._Element, mark_class: str) -> None:
-    """Set the mark class of every pane; a table without a pane gets one in its <panes>.
-
-    A pane without <mark> gets one right after its <view>, where the schema has it.
-    """
-    _first_pane(table)
-    for pane in table.findall("panes/pane"):
-        mark = pane.find("mark")
-        if mark is None:
-            mark = _insert_after_last(pane, etree.Element("mark"), ("view",))
-        mark.set("class", mark_class)
 
 
 def _worksheet_table(
@@ -90,36 +65,6 @@ def _worksheet_table(
     if table is None:
         raise ToolFailure("No table element in worksheet.")
     return ws, table
-
-
-def _other_visible_tab(root: etree._Element, name: str) -> bool:
-    """Whether a window other than the worksheet window of ``name`` is visible.
-
-    Dashboards and other sheets count; a sheet without a window doesn't, so the
-    doubtful case counts as no visible tab.
-
-    Returns:
-        True when another visible window exists.
-    """
-    return any(
-        not _is_hidden(w)
-        for w in root.findall("./windows/window")
-        if not (w.get("class") == "worksheet" and w.get("name") == name)
-    )
-
-
-def _on_a_dashboard(root: etree._Element, name: str) -> bool:
-    """Whether a dashboard's own layout shows the sheet ``name``.
-
-    Device layouts don't count, as in ``_dashboard_sheets``.
-
-    Returns:
-        True when a dashboard's ``<zones>`` hold the sheet's view.
-    """
-    return any(
-        name in _dashboard_sheets(root, db)
-        for db in root.findall("./dashboards/dashboard")
-    )
 
 
 def _measure_infos(
@@ -249,98 +194,6 @@ def _set_measures(
 
     notes = _add_dependencies(view, ds, infos)
     return [*notes, _measure_note(old, refs, label)]
-
-
-class ModifyWorksheetInput(BaseModel):
-    """Input for changing a worksheet's mark type, title or tab."""
-
-    model_config = ConfigDict(extra="forbid")
-    filepath: WorkbookPath
-    worksheet_name: str = Field(..., description="Name of the worksheet to modify")
-    mark_type: str | None = Field(
-        default=None,
-        description="New mark type: Automatic, Bar, Line, Area, Circle, Square, Shape, Pie, Gantt Bar, Text, Map, Polygon, Density. Bar doesn't turn a Measure Names table into a chart: create a new sheet",
-    )
-    title: str | None = Field(
-        default=None,
-        description=(
-            "New worksheet title text, which also shows a hidden title"
-            " (use '' to clear title)"
-        ),
-    )
-    hidden: bool | None = Field(
-        default=None, description="True hides the sheet's tab, false shows it"
-    )
-
-
-@mcp.tool(
-    name="tableau_modify_worksheet",
-    description=(
-        "Modify an existing worksheet: change mark type, update title, or show or"
-        " hide it. Rows, Columns and the measures of a table: tableau_modify_shelves."
-    ),
-    annotations=tool_labels(read_only=False, destructive=True, idempotent=True),
-)
-async def tableau_modify_worksheet(params: ModifyWorksheetInput) -> str:
-    """Change a worksheet's mark type, title or tab.
-
-    Returns:
-        One line naming the worksheet, with notes on a mark class written under
-        another name, a pie without an angle and a hidden sheet no dashboard shows.
-
-    Raises:
-        ToolFailure: If the worksheet is not found, no change is given or hiding the
-            sheet would leave no visible tab; the message says why.
-    """
-    tree = _parse_workbook_for_edit(params.filepath)
-    root = tree.getroot()
-
-    ws, table = _worksheet_table(root, params.worksheet_name)
-
-    name = ws.get("name", "")
-    # Checked before any change, so a refused call changes nothing
-    if params.hidden and not _other_visible_tab(root, name):
-        raise ToolFailure(f"Hiding '{name}' would leave no visible sheet or dashboard.")
-
-    changed = False
-    notes: list[str] = []
-
-    # 1. Change mark type
-    if params.mark_type:
-        mark_class = _mark_class(params.mark_type)
-        _set_mark_class(table, mark_class)
-        _declare_marks(root, mark_class)
-        changed = True
-        notes.append(_mark_note(params.mark_type, mark_class))
-        if _pie_without_angle(table):
-            notes.append(_NO_ANGLE_NOTE)
-
-    # 2. Change title
-    if params.title is not None:
-        if params.title == "":
-            _remove_layout_title(ws)
-        else:
-            _set_layout_title(ws, params.title)
-            # A title hidden by tableau_set_worksheet_title shows again
-            _show_title(root, name)
-        changed = True
-
-    # 3. Show or hide the sheet's tab; a new window gets the requested state
-    if params.hidden is not None:
-        win = _worksheet_window(root, name, hidden=params.hidden)
-        if params.hidden:
-            win.set("hidden", "true")
-        else:
-            win.attrib.pop("hidden", "")
-        changed = True
-        if params.hidden and not _on_a_dashboard(root, name):
-            notes.append("No dashboard shows this sheet, so it is visible nowhere.")
-
-    if not changed:
-        raise ToolFailure("No changes specified. Provide mark_type, title or hidden.")
-
-    _store_workbook(params.filepath, tree)
-    return _reply(f"Modified worksheet '{name}'.", *notes)
 
 
 class ModifyShelvesInput(BaseModel):
@@ -558,43 +411,3 @@ async def tableau_modify_shelves(params: ModifyShelvesInput) -> str:
         return _reply(f"No change: the shelves of '{name}' already look like this.")
     _store_workbook(params.filepath, tree)
     return _reply(f"Modified shelves of '{name}'.", *notes, *left, *measure_notes)
-
-
-class SetMarkTypeInput(BaseModel):
-    """Input for setting a worksheet's mark type."""
-
-    filepath: WorkbookPath
-    worksheet_name: str = Field(..., description="Name of the worksheet")
-    mark_type: str = Field(
-        ...,
-        description="Mark type: 'Automatic', 'Bar', 'Line', 'Area', 'Circle', 'Square', 'Shape', 'Pie', 'Gantt Bar', 'Text', 'Map', 'Polygon', 'Density'",
-    )
-
-
-@mcp.tool(
-    name="tableau_set_mark_type",
-    description="Change the mark type of a worksheet (Bar, Line, Area, Circle, Square, Shape, Pie, Gantt Bar, Text, Map, Polygon, Density, Automatic).",
-    annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
-)
-async def tableau_set_mark_type(params: SetMarkTypeInput) -> str:
-    """Set the mark type of every pane in a worksheet.
-
-    Returns:
-        One line naming the worksheet, with notes when the mark class is written
-        under another name or a pie has no angle.
-    """
-    tree = _parse_workbook_for_edit(params.filepath)
-    root = tree.getroot()
-
-    ws, table = _worksheet_table(root, params.worksheet_name)
-
-    mt = _mark_class(params.mark_type)
-    _set_mark_class(table, mt)
-    _declare_marks(root, mt)
-
-    _store_workbook(params.filepath, tree)
-    return _reply(
-        f"Set mark type of '{ws.get('name')}'.",
-        _mark_note(params.mark_type, mt),
-        _NO_ANGLE_NOTE if _pie_without_angle(table) else "",
-    )

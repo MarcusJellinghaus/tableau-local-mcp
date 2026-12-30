@@ -362,12 +362,12 @@ Every tool and the cases that can reach it. The tester chooses the tools, so che
 | Format, alias, folder | `tableau_format_field`, `tableau_add_alias`, `tableau_organize_folders` | FLD-02, FLD-03, FLD-04, FLD-05, FLOW-05 |
 | Hide, description, aggregation | `tableau_set_field_properties` | FLD-01, FLD-03, FLOW-05 |
 | Role | `tableau_set_field_properties` | FLD-06, FLD-07 |
-| Create, copy, rename, remove sheets | `tableau_create_worksheet`, `tableau_duplicate_worksheet`, `tableau_rename_worksheet`, `tableau_remove_worksheet` | WS-01 to WS-04, WS-06, WS-07, WS-08, WS-10, WS-13, WS-14, DASH-11, FLOW-03, ODD-02, ODD-05 |
-| Change a sheet | `tableau_modify_worksheet`, `tableau_modify_shelves`, `tableau_set_mark_type`, `tableau_set_worksheet_size` | WS-07, WS-09, WS-10, WS-11, WS-12, WS-13, FLOW-03 |
+| Create, copy, rename, remove sheets | `tableau_create_worksheet`, `tableau_duplicate_worksheet`, `tableau_modify_worksheet`, `tableau_remove_worksheet` | WS-01 to WS-04, WS-06, WS-07, WS-08, WS-10, WS-13, WS-14, DASH-11, FLOW-03, ODD-02, ODD-05 |
+| Change a sheet | `tableau_modify_worksheet`, `tableau_modify_shelves` | WS-07, WS-09, WS-10, WS-11, WS-12, WS-13, FLOW-03 |
 | Combo chart and totals | `tableau_create_combo_chart`, `tableau_add_totals` | WS-03, WS-05 |
 | Encodings and colours | `tableau_add_encoding`, `tableau_remove_encoding`, `tableau_set_color_palette`, `tableau_set_legend` | WS-04, WS-14, LOOK-01, LOOK-02, LOOK-03, LOOK-10, LOOK-11, DASH-13 |
 | Axes and reference lines | `tableau_set_axis`, `tableau_add_reference_line`, `tableau_remove_reference_line` | LOOK-04, LOOK-05 |
-| Notes, titles, tooltips | `tableau_add_annotation`, `tableau_remove_annotation`, `tableau_set_worksheet_title`, `tableau_set_tooltip`, `tableau_list_tooltips` | READ-07, READ-10, LOOK-06, LOOK-07 |
+| Notes, titles, tooltips | `tableau_add_annotation`, `tableau_remove_annotation`, `tableau_modify_worksheet`, `tableau_set_tooltip`, `tableau_list_tooltips` | READ-07, READ-10, LOOK-06, LOOK-07 |
 | Sheet format and theme | `tableau_set_worksheet_format`, `tableau_apply_theme` | LOOK-08, LOOK-09 |
 | Worksheet filters | `tableau_list_filters`, `tableau_add_worksheet_filter`, `tableau_add_relative_date_filter`, `tableau_remove_worksheet_filter` | READ-06, FILT-01, FILT-02, FILT-03, FILT-05, FILT-08 |
 | Datasource filters | `tableau_add_datasource_filter`, `tableau_remove_datasource_filter` | FILT-04, FILT-05 |

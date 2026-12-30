@@ -268,21 +268,21 @@ Upwards: `get_field_dependencies(field_name)` lists every place that uses a fiel
 
 ### Change a worksheet
 
-All of these need `worksheet_name`, except `rename_worksheet(old_name, new_name)`.
+All of these need `worksheet_name`. `modify_worksheet(…)` changes only the inputs given; several in one call are fine, the rename runs last.
 
 | What | Tool | Undo |
 |---|---|---|
-| Name | `rename_worksheet(old_name, new_name)` | – |
+| Name, mark type, fit, tab | `modify_worksheet(new_name?, mark_type?, fit?, hidden?)` | – |
 | Rows, Columns | `modify_shelves(rows?, columns?, add_rows?, add_columns?, swap?, measure_values?, …)` | – |
-| Mark type | `set_mark_type(mark_type)`, `modify_worksheet(mark_type?, title?, hidden?)` | – |
 | Colour, size, label, detail | `add_encoding(encoding_type, field_name, aggregation?)` | `remove_encoding(encoding_type)` |
 | Colours | `set_color_palette(palette_name?, custom_colors?, mark_color?, …)`: one of the three | – |
 | Sorting | `add_sort(field_name, direction?, sort_type?, …)` | `remove_sort(field_name?)` |
 | Reference line | `add_reference_line(axis_field, formula?, …)` | `remove_reference_line(refline_id?)` |
 | Note on the chart | `add_annotation(text, …)` | `remove_annotation(text_match?)` |
 | Totals | `add_totals(row_totals?, col_totals?)` | `add_totals(row_totals?, col_totals?)` with both false |
-| Title, tooltip | `set_worksheet_title(title_text?, …)`, `set_tooltip(tooltip_lines)` | – |
-| Axis, legend, fit, look | `set_axis(field_name?, title?, …)`, `set_legend(legend_type?, visible?)`, `set_worksheet_size(fit?, …)`, `set_worksheet_format(…)` | – |
+| Title | `modify_worksheet(title?, hide_title?, title_font_name?, title_font_size?, title_font_color?)`; `title=''` deletes the sheet's own title | – |
+| Tooltip | `set_tooltip(tooltip_lines)` | – |
+| Axis, legend, look | `set_axis(field_name?, title?, …)`, `set_legend(legend_type?, visible?)`, `set_worksheet_format(…)` | – |
 
 ### Change a dashboard
 

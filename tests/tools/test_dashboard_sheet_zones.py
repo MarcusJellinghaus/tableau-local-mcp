@@ -7,6 +7,7 @@ only the zone showing the sheet itself.
 import copy
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 from lxml import etree
@@ -28,13 +29,9 @@ from tableau_local_mcp.tools.filters_worksheet import (
     AddWorksheetFilterInput,
     tableau_add_worksheet_filter,
 )
-from tableau_local_mcp.tools.worksheet_shelves import (
+from tableau_local_mcp.tools.worksheets_manage import (
     ModifyWorksheetInput,
     tableau_modify_worksheet,
-)
-from tableau_local_mcp.tools.worksheets_manage import (
-    SetWorksheetTitleInput,
-    tableau_set_worksheet_title,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -148,36 +145,31 @@ def _apply_variant(path: Path, sheet_id: str, card_id: str, variant: str) -> Non
 
 
 def _set_a_title(path: Path, run_tool: RunTool, set_title: str) -> None:
-    if set_title == "set_worksheet_title":
-        run_tool(
-            tableau_set_worksheet_title,
-            SetWorksheetTitleInput,
-            filepath=str(path),
-            worksheet_name="Sheet 1",
-            title_text="Back",
-        )
-    else:
-        run_tool(
-            tableau_modify_worksheet,
-            ModifyWorksheetInput,
-            filepath=str(path),
-            worksheet_name="Sheet 1",
-            title="Back",
-        )
+    """Show the title again: with a new text, or with hide_title=False."""
+    shown: dict[str, Any] = (
+        {"title": "Back"} if set_title == "title" else {"hide_title": False}
+    )
+    run_tool(
+        tableau_modify_worksheet,
+        ModifyWorksheetInput,
+        filepath=str(path),
+        worksheet_name="Sheet 1",
+        **shown,
+    )
 
 
 def _hide_the_title(path: Path, run_tool: RunTool) -> None:
     run_tool(
-        tableau_set_worksheet_title,
-        SetWorksheetTitleInput,
+        tableau_modify_worksheet,
+        ModifyWorksheetInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
-        title_text="",
+        title="",
         hide_title=True,
     )
 
 
-@pytest.mark.parametrize("set_title", ["set_worksheet_title", "modify_worksheet"])
+@pytest.mark.parametrize("set_title", ["title", "show"])
 @pytest.mark.parametrize("variant", ["filter", "type", "prefixed", "legend", "visual"])
 def test_title_changes_only_the_sheet_zone(
     card_workbook: tuple[Path, str, str],
@@ -202,7 +194,7 @@ def test_title_changes_only_the_sheet_zone(
     assert schema_errors(path) == []
 
 
-@pytest.mark.parametrize("set_title", ["set_worksheet_title", "modify_worksheet"])
+@pytest.mark.parametrize("set_title", ["title", "show"])
 def test_title_reaches_the_device_layout_zone(
     card_workbook: tuple[Path, str, str],
     run_tool: RunTool,

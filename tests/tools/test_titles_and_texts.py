@@ -33,8 +33,8 @@ from tableau_local_mcp.tools.worksheets_create import (
     tableau_duplicate_worksheet,
 )
 from tableau_local_mcp.tools.worksheets_manage import (
-    SetWorksheetTitleInput,
-    tableau_set_worksheet_title,
+    ModifyWorksheetInput,
+    tableau_modify_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -65,11 +65,11 @@ def _sheet_zones(path: Path, dashboard: str, sheet: str) -> list[etree._Element]
 
 def _hide(path: Path, run_tool: RunTool, sheet: str = "Sheet 1") -> None:
     run_tool(
-        tableau_set_worksheet_title,
-        SetWorksheetTitleInput,
+        tableau_modify_worksheet,
+        ModifyWorksheetInput,
         filepath=str(path),
         worksheet_name=sheet,
-        title_text="",
+        title="",
         hide_title=True,
     )
 
@@ -224,11 +224,11 @@ def test_a_window_without_cards_does_not_count_as_hidden(
     assert zone.get("show-title") is None
 
     run_tool(
-        tableau_set_worksheet_title,
-        SetWorksheetTitleInput,
+        tableau_modify_worksheet,
+        ModifyWorksheetInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
-        title_text="Back",
+        title="Back",
         hide_title=False,
     )
     _place(path, run_tool, dashboard="Second")
@@ -251,8 +251,8 @@ def test_hiding_with_a_window_without_cards_notes_the_limit(
     _place(path, run_tool, dashboard="First")
 
     reply = run_tool(
-        tableau_set_worksheet_title,
-        SetWorksheetTitleInput,
+        tableau_modify_worksheet,
+        ModifyWorksheetInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
         hide_title=True,
@@ -274,8 +274,8 @@ def test_hiding_with_a_window_with_cards_has_no_note(
 
 def _set_title(path: Path, run_tool: RunTool, **fields: object) -> str:
     return run_tool(
-        tableau_set_worksheet_title,
-        SetWorksheetTitleInput,
+        tableau_modify_worksheet,
+        ModifyWorksheetInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
         **fields,
@@ -306,8 +306,13 @@ def _snapshot(path: Path) -> bytes:
 @pytest.fixture
 def old_title(dashboard_workbook: Path, run_tool: RunTool) -> Path:
     """dashboard_workbook with title "Old" on Sheet 1."""
-    _set_title(dashboard_workbook, run_tool, title_text="Old")
+    _set_title(dashboard_workbook, run_tool, title="Old")
     return dashboard_workbook
+
+
+def _own_title(path: Path) -> etree._Element | None:
+    ws = next(w for w in _root(path).iter("worksheet") if w.get("name") == "Sheet 1")
+    return ws.find("layout-options/title")
 
 
 def test_set_title_writes_and_hides_together(
@@ -315,9 +320,9 @@ def test_set_title_writes_and_hides_together(
 ) -> None:
     path = old_title
     reply = _set_title(
-        path, run_tool, title_text="New", font_size="14", hide_title=True
+        path, run_tool, title="New", title_font_size="14", hide_title=True
     )
-    assert reply == "Set and hid title of 'Sheet 1'."
+    assert reply == "Modified worksheet 'Sheet 1'."
     runs = _runs(path)
     assert [r.text for r in runs] == ["New"]
     assert runs[0].get("fontsize") == "14"
@@ -327,17 +332,23 @@ def test_set_title_writes_and_hides_together(
     assert schema_errors(path) == []
 
 
-@pytest.mark.parametrize("text", [None, "", "  "], ids=["missing", "empty", "blank"])
-def test_hide_title_keeps_the_text(
-    old_title: Path, run_tool: RunTool, text: str | None
+def test_hide_title_alone_keeps_the_text(old_title: Path, run_tool: RunTool) -> None:
+    path = old_title
+    reply = _set_title(path, run_tool, hide_title=True)
+    assert reply == "Modified worksheet 'Sheet 1'."
+    assert [r.text for r in _runs(path)] == ["Old"]
+    assert not _has_title_card(path)
+    [zone] = _sheet_zones(path, "D", "Sheet 1")
+    assert zone.get("show-title") == "false"
+
+
+@pytest.mark.parametrize("text", ["", "  "], ids=["empty", "blank"])
+def test_blank_title_with_hide_title_deletes_and_hides(
+    old_title: Path, run_tool: RunTool, text: str
 ) -> None:
     path = old_title
-    fields: dict[str, object] = {"hide_title": True}
-    if text is not None:
-        fields["title_text"] = text
-    reply = _set_title(path, run_tool, **fields)
-    assert reply == "Hid title of 'Sheet 1'. Its text is kept."
-    assert [r.text for r in _runs(path)] == ["Old"]
+    _set_title(path, run_tool, title=text, hide_title=True)
+    assert _own_title(path) is None
     assert not _has_title_card(path)
     [zone] = _sheet_zones(path, "D", "Sheet 1")
     assert zone.get("show-title") == "false"
@@ -346,61 +357,68 @@ def test_hide_title_keeps_the_text(
 def test_show_title_with_a_text_writes_it(old_title: Path, run_tool: RunTool) -> None:
     path = old_title
     _hide(path, run_tool)
-    reply = _set_title(path, run_tool, title_text="New", hide_title=False)
-    assert reply == "Set title of 'Sheet 1'."
+    reply = _set_title(path, run_tool, title="New", hide_title=False)
+    assert reply == "Modified worksheet 'Sheet 1'."
     assert [r.text for r in _runs(path)] == ["New"]
     assert _has_title_card(path)
     [zone] = _sheet_zones(path, "D", "Sheet 1")
     assert zone.get("show-title") is None
 
 
-@pytest.mark.parametrize("text", [None, "", "  "], ids=["missing", "empty", "blank"])
-def test_show_title_keeps_the_text(
-    old_title: Path, run_tool: RunTool, text: str | None
-) -> None:
+def test_show_title_alone_keeps_the_text(old_title: Path, run_tool: RunTool) -> None:
     path = old_title
-    _hide(path, run_tool)
-    fields: dict[str, object] = {"hide_title": False}
-    if text is not None:
-        fields["title_text"] = text
-    reply = _set_title(path, run_tool, **fields)
-    assert reply == "Showed title of 'Sheet 1'. Its text is kept."
+    _set_title(path, run_tool, hide_title=True)
+    reply = _set_title(path, run_tool, hide_title=False)
+    assert reply == "Modified worksheet 'Sheet 1'."
     assert [r.text for r in _runs(path)] == ["Old"]
     assert _has_title_card(path)
     [zone] = _sheet_zones(path, "D", "Sheet 1")
     assert zone.get("show-title") is None
 
 
-def test_set_title_without_text_or_hide_title_is_an_error(
+@pytest.mark.parametrize("hide_title", [None, False], ids=["left_out", "show"])
+@pytest.mark.parametrize("text", ["", "  "], ids=["empty", "blank"])
+def test_blank_title_deletes_the_title_and_shows_it(
+    old_title: Path, run_tool: RunTool, text: str, hide_title: bool | None
+) -> None:
+    """Tableau then shows its default title, the sheet name."""
+    path = old_title
+    _set_title(path, run_tool, hide_title=True)
+    _set_title(path, run_tool, title=text, hide_title=hide_title)
+    assert _own_title(path) is None
+    assert _has_title_card(path)
+    [zone] = _sheet_zones(path, "D", "Sheet 1")
+    assert zone.get("show-title") is None
+
+
+def test_set_title_without_any_input_is_an_error(
     old_title: Path, run_tool: RunTool
 ) -> None:
     path = old_title
     before = _snapshot(path)
     with pytest.raises(ToolFailure) as info:
         _set_title(path, run_tool)
-    assert str(info.value) == "Give title_text, hide_title or a font option."
+    assert str(info.value) == (
+        "No changes specified. Provide new_name, mark_type, fit, hidden, title,"
+        " hide_title or a title_font_* input."
+    )
     assert _snapshot(path) == before
-
-
-def test_empty_title_text_alone_writes_an_empty_title(
-    old_title: Path, run_tool: RunTool
-) -> None:
-    path = old_title
-    _set_title(path, run_tool, title_text="")
-    assert _runs(path) == []
-    assert _has_title_card(path)
 
 
 @pytest.mark.parametrize(
     ("font", "value"),
-    [("font_name", "Arial"), ("font_size", "14"), ("font_color", "#333333")],
+    [
+        ("title_font_name", "Arial"),
+        ("title_font_size", "14"),
+        ("title_font_color", "#333333"),
+    ],
 )
 @pytest.mark.parametrize(
     "fields",
     [
-        {"title_text": ""},
-        {"title_text": "  ", "hide_title": True},
-        {"title_text": "  ", "hide_title": False},
+        {"title": ""},
+        {"title": "  ", "hide_title": True},
+        {"title": "  ", "hide_title": False},
     ],
     ids=["empty-text", "blank-hide", "blank-show"],
 )
@@ -416,8 +434,8 @@ def test_font_options_with_an_empty_text_are_an_error(
     with pytest.raises(ToolFailure) as info:
         _set_title(path, run_tool, **fields, **{font: value})
     assert str(info.value) == (
-        "title_text must not be empty with font_name, font_size or font_color;"
-        " leave title_text out to keep the current text."
+        "title must not be empty with a title_font_* input; leave title out to"
+        " keep the current text."
     )
     assert _snapshot(path) == before
 
@@ -428,7 +446,7 @@ def test_invalid_font_with_hide_title_changes_nothing(
     path = old_title
     before = _snapshot(path)
     with pytest.raises(ToolFailure):
-        _set_title(path, run_tool, title_text="New", font_size="9pt", hide_title=True)
+        _set_title(path, run_tool, title="New", title_font_size="9pt", hide_title=True)
     assert _snapshot(path) == before
 
 

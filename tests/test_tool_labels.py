@@ -59,3 +59,11 @@ def test_idempotent_hint_matches_a_double_call(tmp_path: Path) -> None:
         for tool in asyncio.run(app.mcp.list_tools())
     }
     assert unchanged == {name: idempotent[name] for name in unchanged}
+
+
+def test_modify_worksheet_is_idempotent_and_not_destructive() -> None:
+    """It changes settings only and removes nothing; repeating a call changes nothing."""
+    tools = {tool.name: tool for tool in asyncio.run(app.mcp.list_tools())}
+    labels = tools["tableau_modify_worksheet"].annotations
+    assert labels is not None
+    assert (labels.idempotentHint, labels.destructiveHint) == (True, False)

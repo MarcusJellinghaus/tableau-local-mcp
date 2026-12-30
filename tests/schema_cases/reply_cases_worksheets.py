@@ -39,8 +39,8 @@ def _set_mark_type_of_named(reply: str) -> Call:
     match = re.search(r"'([^']+)'", reply)
     assert match, reply
     return (
-        worksheet_shelves.tableau_set_mark_type,
-        worksheet_shelves.SetMarkTypeInput,
+        worksheets_manage.tableau_modify_worksheet,
+        worksheets_manage.ModifyWorksheetInput,
         {"worksheet_name": match[1], "mark_type": "Line"},
     )
 
@@ -149,9 +149,16 @@ REPLY_CASES_WORKSHEETS = [
     ),
     ReplyCase(
         "modify_worksheet-visible_nowhere",
-        worksheet_shelves.tableau_modify_worksheet,
-        worksheet_shelves.ModifyWorksheetInput,
+        worksheets_manage.tableau_modify_worksheet,
+        worksheets_manage.ModifyWorksheetInput,
         {"worksheet_name": "Sheet 2", "hidden": True},
+        setup=(
+            (
+                worksheets_manage.tableau_modify_worksheet,
+                worksheets_manage.ModifyWorksheetInput,
+                {"worksheet_name": "Sheet 2", "hidden": False},
+            ),
+        ),
         expect=(
             "Modified worksheet 'Sheet 2'. No dashboard shows this sheet, so it is"
             " visible nowhere.",
@@ -159,8 +166,8 @@ REPLY_CASES_WORKSHEETS = [
     ),
     ReplyCase(
         "modify_worksheet-mark_note",
-        worksheet_shelves.tableau_modify_worksheet,
-        worksheet_shelves.ModifyWorksheetInput,
+        worksheets_manage.tableau_modify_worksheet,
+        worksheets_manage.ModifyWorksheetInput,
         {"worksheet_name": "Sheet 1", "mark_type": "Map"},
         expect=(
             "Modified worksheet 'Sheet 1'. Mark type: Map (written as Multipolygon).",
@@ -242,40 +249,64 @@ REPLY_CASES_WORKSHEETS = [
         ),
     ),
     ReplyCase(
-        "set_mark_type-mark_note",
-        worksheet_shelves.tableau_set_mark_type,
-        worksheet_shelves.SetMarkTypeInput,
+        "modify_worksheet-density_note",
+        worksheets_manage.tableau_modify_worksheet,
+        worksheets_manage.ModifyWorksheetInput,
         {"worksheet_name": "Sheet 1", "mark_type": "Density"},
         expect=(
-            "Set mark type of 'Sheet 1'. Mark type: Density (written as Heatmap).",
+            "Modified worksheet 'Sheet 1'. Mark type: Density (written as Heatmap).",
         ),
     ),
     ReplyCase(
-        "set_worksheet_title-not_recorded",
-        worksheets_manage.tableau_set_worksheet_title,
-        worksheets_manage.SetWorksheetTitleInput,
+        "modify_worksheet-title_not_recorded",
+        worksheets_manage.tableau_modify_worksheet,
+        worksheets_manage.ModifyWorksheetInput,
         {"worksheet_name": "Sheet 1", "hide_title": True},
         prepare=_sheet_1_window_without_cards,
         expect=(
-            "Hid title of 'Sheet 1'. Its text is kept. The sheet's window has no"
-            " cards, so the hidden title is not recorded there; placing this sheet on"
-            " a dashboard later shows its title again.",
+            "Modified worksheet 'Sheet 1'. The sheet's window has no cards, so the"
+            " hidden title is not recorded there; placing this sheet on a dashboard"
+            " later shows its title again.",
         ),
     ),
     ReplyCase(
-        "set_worksheet_title-text_and_hide",
-        worksheets_manage.tableau_set_worksheet_title,
-        worksheets_manage.SetWorksheetTitleInput,
-        {"worksheet_name": "Sheet 1", "title_text": "Sales", "hide_title": True},
-        expect=("Set and hid title of 'Sheet 1'.",),
+        "modify_worksheet-title_and_hide",
+        worksheets_manage.tableau_modify_worksheet,
+        worksheets_manage.ModifyWorksheetInput,
+        {"worksheet_name": "Sheet 1", "title": "Sales", "hide_title": True},
+        expect=("Modified worksheet 'Sheet 1'.",),
         absent=("Sales", "cards"),
     ),
     ReplyCase(
-        "set_worksheet_size-no_change",
-        worksheets_manage.tableau_set_worksheet_size,
-        worksheets_manage.SetWorksheetSizeInput,
+        "modify_worksheet-no_change",
+        worksheets_manage.tableau_modify_worksheet,
+        worksheets_manage.ModifyWorksheetInput,
         {"worksheet_name": "Sheet 1", "fit": "standard"},
-        expect=("No change: worksheet 'Sheet 1' already has the standard size.",),
+        expect=("No change: worksheet 'Sheet 1' already looks like this.",),
         absent=("saved",),
+    ),
+    ReplyCase(
+        "modify_worksheet-rename_with_mark_type",
+        worksheets_manage.tableau_modify_worksheet,
+        worksheets_manage.ModifyWorksheetInput,
+        {"worksheet_name": "Sheet 1", "new_name": "Renamed", "mark_type": "Bar"},
+        expect=(
+            "Modified worksheet 'Sheet 1' → 'Renamed'. Also updated: window, 1"
+            " dashboard zone.",
+        ),
+    ),
+    ReplyCase(
+        "modify_worksheet-old_font_dropped",
+        worksheets_manage.tableau_modify_worksheet,
+        worksheets_manage.ModifyWorksheetInput,
+        {"worksheet_name": "Sheet 1", "title": "New"},
+        setup=(
+            (
+                worksheets_manage.tableau_modify_worksheet,
+                worksheets_manage.ModifyWorksheetInput,
+                {"worksheet_name": "Sheet 1", "title": "Old", "title_font_size": "15"},
+            ),
+        ),
+        expect=("Modified worksheet 'Sheet 1'. The title's old font was dropped.",),
     ),
 ]

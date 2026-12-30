@@ -29,9 +29,9 @@ from tableau_local_mcp.tools import (
 from tableau_local_mcp.workbook_io import _check_path
 
 _RENAME_SHEET_1: Call = (
-    worksheets_manage.tableau_rename_worksheet,
-    worksheets_manage.RenameWorksheetInput,
-    {"old_name": "Sheet 1", "new_name": "Main"},
+    worksheets_manage.tableau_modify_worksheet,
+    worksheets_manage.ModifyWorksheetInput,
+    {"worksheet_name": "Sheet 1", "new_name": "Main"},
 )
 
 _RENAME_DASH: Call = (
@@ -72,14 +72,14 @@ SUCCEEDS: list[Case] = [
         ),
     ),
     Case(
-        "rename_worksheet-remove_worksheet",
+        "modify_worksheet_rename-remove_worksheet",
         worksheets_manage.tableau_remove_worksheet,
         worksheets_manage.RemoveWorksheetInput,
         {"worksheet_name": "Main"},
         setup=(_RENAME_SHEET_1,),
     ),
     Case(
-        "rename_worksheet-remove_worksheet-action",
+        "modify_worksheet_rename-remove_worksheet-action",
         worksheets_manage.tableau_remove_worksheet,
         worksheets_manage.RemoveWorksheetInput,
         {"worksheet_name": "Main"},

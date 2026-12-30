@@ -86,8 +86,8 @@ CLIENT_CASES: list[tuple[str, str, dict[str, Any], str]] = [
     ),
     (
         "worksheets_manage",
-        "tableau_rename_worksheet",
-        {"old_name": "Nope", "new_name": "X"},
+        "tableau_modify_worksheet",
+        {"worksheet_name": "Nope", "new_name": "X"},
         "not found",
     ),
     (

@@ -322,11 +322,19 @@ CASES = [
     ),
     pytest.param(
         [],
-        worksheets_manage.tableau_set_worksheet_size,
-        worksheets_manage.SetWorksheetSizeInput,
+        worksheets_manage.tableau_modify_worksheet,
+        worksheets_manage.ModifyWorksheetInput,
         {"worksheet_name": "Sheet 1", "fit": "bogus"},
         None,
         id="worksheet_size",
+    ),
+    pytest.param(
+        [],
+        worksheets_manage.tableau_modify_worksheet,
+        worksheets_manage.ModifyWorksheetInput,
+        {"worksheet_name": "sheet 1", "new_name": "Sheet 1"},
+        "No change: worksheet 'Sheet 1' already looks like this.",
+        id="modify_worksheet-no_change",
     ),
     pytest.param(
         [],
@@ -427,4 +435,4 @@ def test_modifying_tools_do_not_use_the_cached_tree(
         assert "_parse_workbook(" not in inspect.getsource(fn), (
             f"{name} edits the cache"
         )
-    assert len(modifying_tools) >= 60
+    assert len(modifying_tools) >= 56
