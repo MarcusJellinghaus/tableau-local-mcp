@@ -25,9 +25,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 1: Naming rules in `docs/scope.md`, pointer in the architecture doc — [step_1.md](./steps/step_1.md)
 
-- [ ] Implementation: rule 2, sections "Naming convention" and "Design rules" in `docs/scope.md`; "words: see Scope" in `docs/architecture/architecture.md`
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation: rule 2, sections "Naming convention" and "Design rules" in `docs/scope.md`; "words: see Scope" in `docs/architecture/architecture.md`
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 2: Guard test, `docs/workbook-structure.md` and README links — [step_2.md](./steps/step_2.md)
 

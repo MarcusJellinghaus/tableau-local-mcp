@@ -475,8 +475,9 @@ the free text of the docstring.
 
 ## Rules
 
-- Every tool is `async`, takes one pydantic model, is named `tableau_<verb>_<object>` and sets the MCP
-  annotations truthfully: all four labels, through `tool_labels` or a full `ToolAnnotations`.
+- Every tool is `async`, takes one pydantic model, is named `tableau_<verb>_<object>` (words: see
+  [Scope](../scope.md)) and sets the MCP annotations truthfully: all four labels, through
+  `tool_labels` or a full `ToolAnnotations`.
   `tests/test_tool_labels.py` checks `readOnlyHint` and `idempotentHint` against the tools'
   behaviour; `tests/tool_snapshot.json` guards `destructiveHint`.
 - Tools return text on success. Every expected failure raises `ToolFailure` with a message
