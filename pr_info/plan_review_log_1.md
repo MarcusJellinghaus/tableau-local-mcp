@@ -48,3 +48,17 @@ applied
 applied
 applied
 applied
+
+## Round 3 — 2026-12-30
+
+**Findings**:
+
+`pr_info/steps/step_2.md:28` — medium — The plan has two rules that clash when checks share a file. Each check's folder is deleted after that check's last step, but a shared file must stay until the last check in the session that uses it. The plan never says which folder holds the shared file, or that deleting that folder waits until the last check that uses it. Read literally, the shared file is deleted after the first check. Fix: say the shared file lives in the first check's folder, and that folder is deleted only after the last check in this session that uses it.
+
+**Decisions**:
+
+dismiss
+
+**Changes**:
+
+dismiss
