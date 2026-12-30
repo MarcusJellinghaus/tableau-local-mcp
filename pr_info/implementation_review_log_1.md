@@ -22,3 +22,22 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-30
+
+**Findings**:
+
+Review done; one minor gap found.
+
+.claude/skills/tableau_ui_test/SKILL.md:173 — low — The shared-file rule deletes the first check's folder "only after the last check in this session that uses the file is ticked". If that last check ends as `not testable`, it is posted but never ticked, so under this wording the folder is never deleted. The general rule a few sentences earlier in the same paragraph says "ticked, or posted if `not testable`"; the shared-file sentence should say the same.
+
+**Decisions**:
+
+tasks
+
+- In .claude/skills/tableau_ui_test/SKILL.md around line 173, change the shared-file sentence so the first check's folder is deleted only after the last check in this session that uses the file is ticked, or posted if `not testable`. This matches the general rule earlier in the same paragraph.
+
+**Changes**:
+
+applied
+applied
