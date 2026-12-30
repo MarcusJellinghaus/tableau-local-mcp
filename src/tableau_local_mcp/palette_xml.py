@@ -8,6 +8,7 @@ coloured by that field. A custom palette's colours go into the workbook's
 """
 
 import copy
+from collections.abc import Callable
 
 from lxml import etree
 
@@ -246,6 +247,21 @@ def _sheets_showing(root: etree._Element, field: str, refs: list[str]) -> list[s
         if shown is None or wanted.intersection(shown):
             names.append(ws.get("name", ""))
     return names
+
+
+def _listed_measures(
+    table: etree._Element, field: str | None, label: Callable[[str], str]
+) -> list[str] | None:
+    """The measures a sheet coloured by Measure Names lists in its filter, in order.
+
+    Returns:
+        The measure refs, or None when ``field`` isn't Measure Names, or the sheet
+        has no Measure Names filter or one that doesn't list them ("all", "all
+        except").
+    """
+    if field is None or not field.endswith("].[:Measure Names]"):
+        return None
+    return _sheet_measures(table, label)
 
 
 def _encoding_palette(enc: etree._Element) -> str | None:

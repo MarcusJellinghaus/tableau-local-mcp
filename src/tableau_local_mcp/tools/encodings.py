@@ -1,7 +1,5 @@
 """MCP tools that add and remove worksheet encodings and set color palettes and legends."""
 
-from collections.abc import Callable
-
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, Field
@@ -15,12 +13,12 @@ from tableau_local_mcp.dashboard_xml import (
 from tableau_local_mcp.field_lookup import _add_dependencies, _field_info
 from tableau_local_mcp.field_reading import _instance_columns, _instance_label
 from tableau_local_mcp.field_refs import _resolve_sheet_field
-from tableau_local_mcp.filter_xml import _sheet_measures
 from tableau_local_mcp.formula_text import _short_ref
 from tableau_local_mcp.legend_xml import _LEGEND_TYPES, _legend_column, _legend_type
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.palette_xml import (
     _color_field,
+    _listed_measures,
     _measure_colors,
     _palette_encoding,
     _palette_name,
@@ -564,21 +562,6 @@ async def tableau_set_color_palette(params: SetColorPaletteInput) -> str:
     if new_palette:
         head += f", new palette '{new_palette}'"
     return _reply(head + ".", _also("changes", others))
-
-
-def _listed_measures(
-    table: etree._Element, field: str | None, label: Callable[[str], str]
-) -> list[str] | None:
-    """The measures a sheet coloured by Measure Names lists in its filter, in order.
-
-    Returns:
-        The measure refs, or None when ``field`` isn't Measure Names, or the sheet
-        has no Measure Names filter or one that doesn't list them ("all", "all
-        except").
-    """
-    if field is None or not field.endswith("].[:Measure Names]"):
-        return None
-    return _sheet_measures(table, label)
 
 
 class SetLegendInput(BaseModel):
