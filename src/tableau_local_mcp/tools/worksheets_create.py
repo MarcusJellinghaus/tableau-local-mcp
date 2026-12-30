@@ -52,8 +52,9 @@ class CreateWorksheetInput(BaseModel):
     rows: list[str] = Field(
         default_factory=list,
         description=(
-            "Fields for the Rows shelf. Use display names ('Sales', 'Category') or "
-            "qualified refs ('[sum:Sales:qk]'). Nesting: ['Region', 'Category'] puts Region / Category."
+            "Fields for the Rows shelf: display names ('Sales', 'Category') or "
+            "qualified refs ('[sum:Sales:qk]'). Neighbouring continuous fields get one "
+            "axis each (A + B), others nest: ['Region', 'Category'] is Region / Category."
         ),
     )
     cols: list[str] = Field(
@@ -338,7 +339,11 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
     rows_el = etree.SubElement(table, "rows")
     rows_el.text = (
         _build_shelf(
-            [resolved[f]["qualified_ref"] for f in params.rows if f in resolved]
+            [
+                (resolved[f]["qualified_ref"], resolved[f]["ci_type"] == "quantitative")
+                for f in params.rows
+                if f in resolved
+            ]
         )
         if params.rows
         else None
@@ -346,7 +351,11 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
     cols_el = etree.SubElement(table, "cols")
     cols_el.text = (
         _build_shelf(
-            [resolved[f]["qualified_ref"] for f in params.cols if f in resolved]
+            [
+                (resolved[f]["qualified_ref"], resolved[f]["ci_type"] == "quantitative")
+                for f in params.cols
+                if f in resolved
+            ]
         )
         if params.cols
         else None

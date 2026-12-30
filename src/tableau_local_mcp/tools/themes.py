@@ -9,12 +9,12 @@ from tableau_local_mcp.dashboard_xml import _check_color
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.palette_xml import (
     _color_field,
-    _is_continuous,
     _palette_encoding,
     _sheets_coloured_by,
 )
 from tableau_local_mcp.replies import _also, _count, _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
+from tableau_local_mcp.xml_helpers import _is_continuous
 from tableau_local_mcp.xml_order import _DASHBOARD_ORDER, _insert_in_order
 
 

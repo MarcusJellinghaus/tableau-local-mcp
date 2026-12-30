@@ -279,7 +279,7 @@ def test_reorder_shelves_sums_row_level_and_notes_correction(
         rows=["Net Amount", "usr:Net Amount:qk"],
     )
     ws = _sheet(path, "Sheet 1")
-    assert ws.findtext("table/rows") == f"({_NET} / {_NET})"
+    assert ws.findtext("table/rows") == f"({_NET} + {_NET})"
     assert reply.count("Wrote sum:Calculation_1:qk") == 1
 
 

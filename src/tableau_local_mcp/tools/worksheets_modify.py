@@ -279,10 +279,11 @@ class ModifyWorksheetInput(BaseModel):
         ),
     )
     add_rows: list[str] | None = Field(
-        default=None, description="Field names to ADD to Rows shelf"
+        default=None,
+        description="Field names to ADD to Rows shelf. Neighbouring continuous fields, including the shelf's last one, get one axis each (+); others nest (/)",
     )
     add_cols: list[str] | None = Field(
-        default=None, description="Field names to ADD to Columns shelf"
+        default=None, description="Field names to ADD to Columns shelf, as add_rows"
     )
     clear_rows: bool = Field(
         default=False,
@@ -388,10 +389,12 @@ async def tableau_modify_worksheet(params: ModifyWorksheetInput) -> str:
                 continue
             if shelf_el is None:
                 shelf_el = _insert_in_order(table, tag, _TABLE_ORDER)
-            refs = [str(i["qualified_ref"]) for i in infos]
             current = shelf_el.text.strip() if shelf_el.text else ""
-            # A nested shelf (a / b) becomes ((a / b) / c)
-            shelf_el.text = _build_shelf([current, *refs] if current else refs)
+            # Fields with an axis join a last field with one: (D / A) + C gives (D / (A + C))
+            pairs = [
+                (str(i["qualified_ref"]), i["ci_type"] == "quantitative") for i in infos
+            ]
+            shelf_el.text = _build_shelf(pairs, current, table)
             added.extend(infos)
             changed = True
 
@@ -444,11 +447,11 @@ class ReorderShelvesInput(BaseModel):
     worksheet_name: str = Field(..., description="Name of the worksheet")
     rows: list[str] | None = Field(
         default=None,
-        description="New ordered list of fields for Rows shelf (e.g., ['Category', 'Sub-Category'])",
+        description="New ordered list of fields for Rows shelf (e.g., ['Category', 'Sub-Category']). Neighbouring continuous fields get one axis each (+), others nest (/)",
     )
     cols: list[str] | None = Field(
         default=None,
-        description="New ordered list of fields for Columns shelf (e.g., ['yr:Order Date:ok', 'Sales'])",
+        description="New ordered list of fields for Columns shelf (e.g., ['yr:Order Date:ok', 'Sales']), combined as rows",
     )
 
 
@@ -479,7 +482,7 @@ async def tableau_reorder_shelves(params: ReorderShelvesInput) -> str:
 
     # Resolve every field before touching the tree, so an unknown field
     # fails the call without changing either shelf.
-    shelves: list[tuple[str, list[str]]] = []
+    shelves: list[tuple[str, list[tuple[str, bool]]]] = []
     # Datasource name -> (datasource, infos of its fields), for the dependencies
     used: dict[str, tuple[etree._Element, list[dict[str, Any]]]] = {}
     for tag, fields in (("rows", params.rows), ("cols", params.cols)):
@@ -491,7 +494,7 @@ async def tableau_reorder_shelves(params: ReorderShelvesInput) -> str:
             if resolved is None:
                 raise ToolFailure(f"Field '{f}' not found in datasource.")
             ref, info, ref_ds = resolved
-            refs.append(ref)
+            refs.append((ref, info["ci_type"] == "quantitative"))
             used.setdefault(ref_ds.get("name", ""), (ref_ds, []))[1].append(info)
         shelves.append((tag, refs))
 

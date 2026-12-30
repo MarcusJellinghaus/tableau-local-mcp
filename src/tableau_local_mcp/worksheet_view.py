@@ -380,8 +380,8 @@ def _listed(form: str, chain: str) -> str:
 def _shelf(text: str, form: Callable[[str], str]) -> str:
     """Rewrite each chain of a stored shelf text, keeping everything between them.
 
-    Nesting `` / ``, crossing `` * `` and the parentheses of blended axes stay as
-    stored.
+    Nesting `` / ``, crossing `` * ``, side by side `` + `` (one axis each) and the
+    parentheses of blended axes stay as stored.
 
     Returns:
         The shelf text with every chain replaced by ``form(chain)``.

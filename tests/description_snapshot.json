@@ -331,7 +331,7 @@
         "CreateWorksheetInput.label": "Field name for Label/Text encoding",
         "CreateWorksheetInput.mark_type": "Mark type: Automatic, Bar, Line, Area, Circle, Square, Shape, Pie, Gantt Bar, Text, Map, Polygon, Density",
         "CreateWorksheetInput.measure_filter": "Measures (no dimensions) to show as a Measure Names / Measure Values text grid, in this column order. Adds Measure Names to Columns, a Measure Names filter, Text = Measure Values, and forces mark type Text.",
-        "CreateWorksheetInput.rows": "Fields for the Rows shelf. Use display names ('Sales', 'Category') or qualified refs ('[sum:Sales:qk]'). Nesting: ['Region', 'Category'] puts Region / Category.",
+        "CreateWorksheetInput.rows": "Fields for the Rows shelf: display names ('Sales', 'Category') or qualified refs ('[sum:Sales:qk]'). Neighbouring continuous fields get one axis each (A + B), others nest: ['Region', 'Category'] is Region / Category.",
         "CreateWorksheetInput.size": "Field for Size; on a Pie a measure is the angle",
         "CreateWorksheetInput.title": "Worksheet title text",
         "CreateWorksheetInput.worksheet_name": "Name for the new worksheet"
@@ -513,8 +513,8 @@
     "tableau_modify_worksheet": {
       "description": "Modify an existing worksheet: change mark type, update title, add fields to Rows/Columns shelves, clear shelves, change the measures of a table, or show or hide it.",
       "parameters": {
-        "ModifyWorksheetInput.add_cols": "Field names to ADD to Columns shelf",
-        "ModifyWorksheetInput.add_rows": "Field names to ADD to Rows shelf",
+        "ModifyWorksheetInput.add_cols": "Field names to ADD to Columns shelf, as add_rows",
+        "ModifyWorksheetInput.add_rows": "Field names to ADD to Rows shelf. Neighbouring continuous fields, including the shelf's last one, get one axis each (+); others nest (/)",
         "ModifyWorksheetInput.clear_cols": "Clear all fields from Columns shelf before adding new ones",
         "ModifyWorksheetInput.clear_rows": "Clear all fields from Rows shelf before adding new ones",
         "ModifyWorksheetInput.datasource_name": "Datasource name (auto if only one)",
@@ -656,9 +656,9 @@
     "tableau_reorder_shelves": {
       "description": "Reorder fields on the Rows and Columns shelves. Provide a new ordered list of field names. Fields are auto-resolved to their qualified Tableau references.",
       "parameters": {
-        "ReorderShelvesInput.cols": "New ordered list of fields for Columns shelf (e.g., ['yr:Order Date:ok', 'Sales'])",
+        "ReorderShelvesInput.cols": "New ordered list of fields for Columns shelf (e.g., ['yr:Order Date:ok', 'Sales']), combined as rows",
         "ReorderShelvesInput.filepath": "Workbook path, relative to the project folder",
-        "ReorderShelvesInput.rows": "New ordered list of fields for Rows shelf (e.g., ['Category', 'Sub-Category'])",
+        "ReorderShelvesInput.rows": "New ordered list of fields for Rows shelf (e.g., ['Category', 'Sub-Category']). Neighbouring continuous fields get one axis each (+), others nest (/)",
         "ReorderShelvesInput.worksheet_name": "Name of the worksheet"
       }
     },

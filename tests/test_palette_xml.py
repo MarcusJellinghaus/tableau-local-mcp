@@ -5,7 +5,6 @@ from lxml import etree
 
 from tableau_local_mcp.palette_xml import (
     _color_field,
-    _is_continuous,
     _palette_encoding,
     _palette_name,
     _sheet_palettes,
@@ -77,31 +76,6 @@ def test_color_field_returns_first_color_column() -> None:
     )
 
     assert _color_field(table) == "[ds].[none:R:nk]"
-
-
-@pytest.mark.parametrize(
-    ("field", "expected"),
-    [
-        ("[ds].[none:Product:nk]", False),
-        ("[ds].[yr:Order Date:ok]", False),
-        ("[ds].[sum:Amount:qk]", True),
-        ("[ds].[Multiple Values]", True),
-        ("[ds].[pcto:sum:Amount:qk:2]", True),
-        ("[ds].[Latitude (generated)]", True),
-        ("[ds].[Product Set]", False),
-    ],
-    ids=[
-        "dimension",
-        "date_part",
-        "measure",
-        "measure_values",
-        "table_calc",
-        "latitude",
-        "set",
-    ],
-)
-def test_is_continuous(field: str, expected: bool) -> None:
-    assert _is_continuous(_table(_workbook()), field) is expected
 
 
 def test_palette_encoding_of_text_field_goes_into_the_datasource() -> None:
