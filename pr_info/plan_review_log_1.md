@@ -16,3 +16,24 @@ tasks
 
 applied
 applied
+
+## Round 2 — 2026-12-30
+
+**Findings**:
+
+`pr_info/steps/step_1.md:74` — medium — The bin values come from `bin_calc.get("size")`. A bin made in Tableau with a parameter as its size has `size-parameter` and no `size` attribute (`describe/datasources.py` handles both). The refusal would then suggest `ATTR(FLOOR([Amount] / None) * None)`, which isn't a way that works (Expected 2). Specify a fallback: the parameter reference, or leave the formula out when `size` is missing.
+
+`pr_info/steps/step_1.md:41` — medium — The measure fix says "Leave aggregation out or give one other than 'none'". For the tested case `none:Amount:qk` with `aggregation` omitted, the user already left it out and stays stuck. The text should also say to drop the `none:` prefix, so it names a way that works for every refused input (Expected 2). Pin that wording in the measure case's exact-text test.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_1.md (around line 74), add a fallback for bins without a `size` attribute. When the bin's `calculation` has `size-parameter` instead, put the parameter reference in place of the size in the suggested formula. If neither attribute is present, leave the formula out of the message. Add a test case for a parameter-sized bin so the message never contains `None`.
+- In pr_info/steps/step_1.md (around line 41), reword the measure refusal message so it also tells the user to drop the `none:` prefix from the field (e.g. use `sum:Amount:qk` or `[Amount]`). That way it gives a fix that works when `aggregation` was already omitted. Pin this wording in the exact-text test for the `none:Amount:qk` case.
+
+**Changes**:
+
+applied
+applied
+applied
