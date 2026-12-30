@@ -63,8 +63,14 @@ the sheet that isn't on 'Dash'):
 - Add tool: Sheet 2 without a color encoding gives the encoding error, not the off-board refusal.
 - Add tool: a hidden zone of Sheet 2 on 'Dash' counts. The legend is accepted.
 - Add tool: an orphan legend already in the file doesn't block a legend of Sheet 1.
+- Add tool on a story: on a storyboard without a worksheet zone for Sheet 2, a color legend
+  and a filter card of Sheet 2 are both refused with the same message as on a dashboard.
 - Tree: a legend of Sheet 1 before the Sheet 1 node, and one in a nested container, are
-  accepted. A filter node of a sheet that isn't in the tree is refused.
+  accepted.
+- Tree: a color-legend node of Sheet 2 (give it a color encoding first) in a tree without a
+  Sheet 2 node is refused with the off-board message.
+- Tree: a filter node of Sheet 2 (give it a worksheet filter on that field first, so the filter
+  check passes) in a tree without a Sheet 2 node is refused with the off-board message.
 - Tree: a filter node on a field the sheet doesn't filter on gives the filter error first.
 
 Change the existing tests:
