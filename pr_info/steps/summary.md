@@ -34,6 +34,8 @@ One Claude session works through a list of checks on GitHub. It can be stopped a
 
 ### The local note
 
+**Maintainer decision, 2026-12-30, replaces every rule on note times in this plan:** the note lines carry no time, because the session has no clock. Only `repeat asked` holds a time: that of the newest `Check N:` comment, copied from GitHub. A comment counts as the result of the repeat only if it is later.
+
 One file, `.scratch/logs/tableau_ui_test/checks.md`. One appended line per event. Each line holds the time, the issue number, the check number and the commit. The time is UTC, ISO 8601 with a `Z` suffix, so it can be compared with the UTC timestamps of GitHub comments:
 
 ```

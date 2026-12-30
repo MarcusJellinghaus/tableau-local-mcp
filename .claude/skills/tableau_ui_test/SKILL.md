@@ -141,7 +141,7 @@ Pick the list and the check first (sections "Picking" and "The decision table").
 ### Reading the state
 
 - `github_issue_view` with a high `max_lines`, e.g. 2000. The default of 200 cuts the newest comments.
-- Find the newest trusted comment whose first line matches `^\**Check N:` (asterisks allowed, the colon kept, so that "Check 1" doesn't match "Check 10"). Ignore untrusted comments, and comments older than the last `repeat asked` line for this check in the note. Compare the UTC time of that line, to the second, with the UTC timestamps of the `Check N:` comments, so a result posted after a repeat is never treated as older than that repeat.
+- Find the newest trusted comment whose first line matches `^\**Check N:` (asterisks allowed, the colon kept, so that "Check 1" doesn't match "Check 10"). Ignore untrusted comments. If the note has a `repeat asked` line for this check, the last one names the time of the old result: only a comment with a later time counts. With `old result none`, every comment counts.
 - Count the starts of this check in the note since its last `repeat asked` line (from the top if there is none).
 
 ### The decision table
@@ -178,17 +178,18 @@ Each in a separate step, because the edit replaces the whole text and a check ad
 
 ### Local note
 
-`.scratch/logs/tableau_ui_test/checks.md`, one line per event. Each line holds the time, the issue number, the check number and the commit. The time is UTC, ISO 8601 with seconds and a `Z` suffix, so it can be compared with the UTC timestamps of GitHub comments. The seconds are required: a result and a `repeat asked` line can fall in the same minute.
+`.scratch/logs/tableau_ui_test/checks.md`, one line per event. Each line holds the issue number, the check number and the commit. The order of the lines is enough, so they carry no time.
 
 ```
-2026-12-30T10:02:41Z #241 check 10 start f168fd4
-2026-12-30T10:03:15Z #241 check 10 file made f168fd4 .scratch/tableau_ui_test/241-10/demo.twbx
-2026-12-30T10:06:02Z #241 check 10 looked f168fd4
-2026-12-30T10:07:30Z #241 check 10 posted f168fd4
-2026-12-30T10:08:11Z #241 check 10 ticked f168fd4
+#241 check 10 start f168fd4
+#241 check 10 file made f168fd4 .scratch/tableau_ui_test/241-10/demo.twbx
+#241 check 10 looked f168fd4
+#241 check 10 posted f168fd4
+#241 check 10 ticked f168fd4
+#241 check 10 repeat asked f168fd4, old result 2026-12-30T10:07:30+00:00
 ```
 
-The other lines are `repeat asked` and `stopped: <why>`.
+The other line is `stopped: <why>`. The time in `repeat asked` is copied from GitHub (section "Repeat").
 
 `save_file` writes the first line, only when `checks.md` doesn't exist yet, because `append_file` fails then. Never use `save_file` on an existing note: all later lines, also in later sessions, are added with `append_file`, so the start history is kept. Every line ends with a line break.
 
@@ -206,7 +207,7 @@ Say so, and name the `not testable` checks with their reasons. Closing the issue
 
 ### Repeat
 
-When the user asks to repeat a check, note `repeat asked` and do the check right away. The box is not unticked. Starts and `Check N:` comments are counted only from that line, so a restart during the repeat isn't sent straight to `got stuck`. The line's UTC time is compared with the UTC timestamps of the comments, so the result posted after the repeat counts. If the session stops during a repeat, the user asks again.
+When the user asks to repeat a check, read the issue and find the newest trusted `Check N:` comment. Note `repeat asked` with the time of that comment, copied as `github_issue_view` shows it: `old result <time>`, or `old result none` if there is no such comment. Never write a time of your own. Then do the check right away. The box is not unticked. Starts are counted only from that line, so a restart during the repeat isn't sent straight to `got stuck`. Only a comment later than the old result counts as the result of the repeat. If the session stops during a repeat, the user asks again.
 
 ### Rules
 
