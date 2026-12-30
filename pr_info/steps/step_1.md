@@ -29,8 +29,7 @@ Joins `tableau_reorder_shelves`, `tableau_swap_rows_cols` and the shelf inputs o
 # sheet_lookup.py
 def _worksheet_named(root: etree._Element, name: str) -> etree._Element:
     """Exact name, else ignoring case, among ./worksheets/worksheet; refusal lists them."""
-def _dashboard_named(root: etree._Element, name: str) -> etree._Element:
-    """The same among ./dashboards/dashboard (used from step 3 on)."""
+# _dashboard_named comes in step 3, its first user
 
 # worksheet_shelves.py
 class ModifyShelvesInput(BaseModel):  # extra="forbid"

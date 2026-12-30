@@ -10,6 +10,9 @@ Joins `tableau_add_dashboard_object`, `tableau_add_dashboard_container`,
 
 ## WHERE
 
+- `src/tableau_local_mcp/sheet_lookup.py`: add `_dashboard_named(root, name)`, the same
+  rule as `_worksheet_named` among `./dashboards/dashboard` (exact name, else ignoring
+  case; the refusal lists the dashboards)
 - `git mv` `src/tableau_local_mcp/tools/dashboard_objects.py` →
   `src/tableau_local_mcp/tools/dashboard_items.py`; the three old tools go;
   `server.py` imports `dashboard_items` instead of `dashboard_objects`
@@ -77,6 +80,8 @@ lists the default `w` × `h` per type.
 
 ## TESTS
 
+- `tests/test_sheet_lookup.py`: `_dashboard_named` — exact match wins over a case
+  variant; case-insensitive fallback; the refusal lists the dashboards.
 - New `tests/tools/test_dashboard_items.py`: each type with its required inputs;
   parametrized refused combinations (`url` with `text`, `font_size` with `filter`,
   `text` with `blank`, missing `worksheet_name` for `legend`, …); a sheet inside a
