@@ -61,3 +61,21 @@ applied
 applied
 applied
 applied
+
+## Round 3 — 2026-12-30
+
+**Findings**:
+
+pr_info/steps/step_1.md:32 — high — Step 1 adds `_dashboard_named`, but nothing calls it until step 3 and step 1's tests cover only `_worksheet_named`. That leaves an unused, untested function in step 1, and vulture (60 % confidence, run on `src` and `tests`) will flag it, so step 1 fails its own "every check passes" exit. Fix: move `_dashboard_named` and its tests (exact match wins, then case-insensitive, refusal lists the dashboards) to step 3, its first user. Or keep it in step 1 and add those tests to step 1's TESTS.
+pr_info/steps/step_2.md:12 — medium — The old `tableau_modify_worksheet` moves to `worksheets_manage.py`, but it uses `_worksheet_table`, which stays in `worksheet_shelves.py` for `modify_shelves`. Tool modules can't import each other (`tools-independent` contract). WHERE should say how the joined tool finds the sheet's `<table>`, e.g. `_worksheet_named(...)` then `ws.find(".//table")`, or `_worksheet_table` moved into a core module.
+
+**Decisions**:
+
+tasks
+
+- pr_info/steps/step_1.md:32 — move `_dashboard_named` out of step 1 and into step 3, where it is first called. Move its tests into step 3's TESTS as well: exact match wins, then a case-insensitive match, and the refusal lists the dashboards. Step 1 then leaves no unused function for vulture to flag.
+
+**Changes**:
+
+applied
+applied
