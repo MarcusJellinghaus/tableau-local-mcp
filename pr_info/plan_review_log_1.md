@@ -31,3 +31,20 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-30
+
+**Findings**:
+
+pr_info/steps/step_3.md:38 — medium — The plan doesn't say that the new per-measure path replaces the existing `if field is not None` palette branch. With two or more `custom_colors`, `wants_palette` is True, so `field` is set (line 34 keeps that condition) and the old branch would still run: `_palette_encoding` drops the new maps, writes `<preferences>` and sets `reverse=`. State that when `shown` is not None the old palette branch is skipped, and that only `_measure_colors` and the mark colour from `params.mark_color` apply.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_3.md (around line 38), say that when `shown` is not None the new per-measure path replaces the existing `if field is not None` palette branch: skip that branch (no `_palette_encoding`, no `<preferences>` write, no `reverse=`), and apply only `_measure_colors` and the mark colour from `params.mark_color`.
+
+**Changes**:
+
+applied
+applied
