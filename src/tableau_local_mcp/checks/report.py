@@ -23,6 +23,10 @@ HINTS: dict[str, str] = {
     "tooltip-dimension": (
         "tableau_add_encoding with encoding_type='tooltip' on the same field"
     ),
+    "tooltip-unsupported": (
+        "tableau_remove_encoding with encoding_type='tooltip'; this clears the whole"
+        " Tooltip shelf"
+    ),
 }
 
 CLEAN = "No problems found. That doesn't prove that Tableau opens the file."

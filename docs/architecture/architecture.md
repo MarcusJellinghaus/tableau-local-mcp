@@ -103,9 +103,12 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   and the tests judge workbooks with it, and `package_changes` compares a `.twbx` with the file
   it was made from. `checks/references.py` holds `field_form_findings`: a hidden field used
   directly on a sheet, a set named like a column, and a group used through `none:`, the forms
-  Tableau shows as a broken sheet or a missing set; and `tooltip_findings`
-  (`tooltip-dimension`): a dimension on Tooltip without aggregation (`none:`), which Tableau
-  draws as an empty sheet.
+  Tableau shows as a broken sheet or a missing set; and `tooltip_findings`, the fields on
+  Tooltip that Tableau draws as an empty sheet, in two kinds: `tooltip-dimension`, a dimension
+  other than a bin as `none:` (hint: `tableau_add_encoding`, which writes `attr:`), and
+  `tooltip-unsupported`, a bin, set, date part, measure without aggregation or group named
+  directly (hint: `tableau_remove_encoding`). A group through a column instance is left to
+  `group-form`.
   `checks/structure.py`'s `zone_findings` also reports a filter card or legend whose worksheet
   has no zone among the dashboard's own zones (device layouts aren't checked), as a problem.
   `checks/command.py` is the command `tableau-local-mcp check <files>`

@@ -292,6 +292,27 @@ def test_tooltip_dimension(damage: Damage, run_tool: RunTool) -> None:
     )
 
 
+def test_tooltip_unsupported(damage: Damage, run_tool: RunTool) -> None:
+    _hinted("tooltip-unsupported", tableau_remove_encoding)
+    tooltip = f"<tooltip column='[{DS}].[tmn:Order Date:ok]' />"
+    instance = (
+        "<column-instance column='[Order Date]' derivation='Month-Trunc'"
+        " name='[tmn:Order Date:ok]' pivot='key' type='ordinal' />"
+    )
+    path = damage(
+        ("<encodings>", f"<encodings>{tooltip}"), (VIEW_END, f"{instance}{VIEW_END}")
+    )
+    _repaired(
+        path,
+        "tooltip-unsupported",
+        run_tool,
+        tableau_remove_encoding,
+        RemoveEncodingInput,
+        encoding_type="tooltip",
+        **SHEET,
+    )
+
+
 @pytest.mark.parametrize("kind", ["zone", "window", "simple-id"])
 def test_zone_and_window_have_no_hint(kind: str) -> None:
     assert kind not in HINTS
