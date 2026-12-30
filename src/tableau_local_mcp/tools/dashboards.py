@@ -14,8 +14,9 @@ from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_build import Built, _build_layout
 from tableau_local_mcp.dashboard_fits import _add_viewpoint, _apply_fits
 from tableau_local_mcp.dashboard_layout_xml import _format_zone_block, _read_dashboard
-from tableau_local_mcp.dashboard_sizing import _remove_zones, _resize_note
+from tableau_local_mcp.dashboard_sizing import _remove_zones, _resize_note, _sheets_in
 from tableau_local_mcp.dashboard_xml import (
+    _SHEET_CONTROLS,
     _check_dashboard_size,
     _check_zone,
     _dashboard_size,
@@ -38,6 +39,7 @@ from tableau_local_mcp.xml_order import (
     _WORKBOOK_ORDER,
     _add_simple_id,
     _insert_in_order,
+    _zone_kind,
 )
 
 
@@ -371,17 +373,40 @@ async def tableau_modify_dashboard(params: ModifyDashboardInput) -> str:
         target = next(
             (z for z in candidates if z.get("id") == params.remove_zone_id), None
         )
-        if target is None:
+        if target is None or own_zones is None:
             raise ToolFailure(
                 f"Zone '{params.remove_zone_id}' not found "
                 f"in dashboard '{params.dashboard_name}'."
             )
+        # Judged after any add of this call: the add only adds
+        before = set(_sheets_in(own_zones))
         inside = _count(len(list(target.iter("zone"))) - 1, "zone")
         if inside:
             removed_note = (
                 f"Removed zone {params.remove_zone_id} and {inside} inside it."
             )
-        removed_note = _reply(removed_note, *_remove_zones([target]))
+        notes = _remove_zones([target])
+        # Tableau never shows a legend or filter card whose sheet left the board
+        lost = before - set(_sheets_in(own_zones))
+        controls = [
+            z
+            for z in own_zones.iter("zone")
+            if z.get("name") in lost and _zone_kind(z) in _SHEET_CONTROLS
+        ]
+        notes += _remove_zones(controls)
+        controls_note = ""
+        if controls:
+            legends = sum(1 for z in controls if _zone_kind(z) != "filter")
+            counts = (
+                _count(legends, "legend"),
+                _count(len(controls) - legends, "filter card"),
+            )
+            sheets = dict.fromkeys(f"'{z.get('name')}'" for z in controls)
+            controls_note = (
+                f"Also removed {' and '.join(c for c in counts if c)}"
+                f" of {', '.join(sheets)}, which left the dashboard."
+            )
+        removed_note = _reply(removed_note, controls_note, *dict.fromkeys(notes))
         changed = True
 
     # Title

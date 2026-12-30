@@ -153,6 +153,7 @@
   "modify_dashboard-remove_zone": "Modified dashboard 'Dash'.",
   "modify_dashboard-removed_container": "Modified dashboard 'Dash'. Removed zone 3 and 2 zones inside it.",
   "modify_dashboard-removed_plain_zone": "Modified dashboard 'Dash'.",
+  "modify_dashboard-removed_sheet_controls": "Modified dashboard 'Dash'. Also removed 1 legend of 'Sheet 1', which left the dashboard.",
   "modify_dashboard-size": "Modified dashboard 'Dash'. Size fixed 800×900.",
   "modify_dashboard-size_one_side": "Modified dashboard 'Dash'. Size fixed 800×900.",
   "modify_dashboard-title": "Modified dashboard 'Dash'.",

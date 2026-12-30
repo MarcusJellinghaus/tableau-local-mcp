@@ -213,6 +213,27 @@ REPLY_CASES_DASHBOARDS = [
         absent=("inside",),
     ),
     ReplyCase(
+        "modify_dashboard-removed_sheet_controls",
+        dashboards.tableau_modify_dashboard,
+        dashboards.ModifyDashboardInput,
+        {"dashboard_name": "Dash", "remove_zone_id": "5"},
+        setup=(
+            (
+                dashboard_objects.tableau_add_dashboard_filter,
+                dashboard_objects.AddDashboardFilterInput,
+                {
+                    "dashboard_name": "Dash",
+                    "worksheet_name": "Sheet 1",
+                    "legend_type": "color",
+                },
+            ),
+        ),
+        expect=(
+            "Modified dashboard 'Dash'. Also removed 1 legend of 'Sheet 1', which"
+            " left the dashboard.",
+        ),
+    ),
+    ReplyCase(
         "modify_dashboard-title_not_shown",
         dashboards.tableau_modify_dashboard,
         dashboards.ModifyDashboardInput,
