@@ -35,7 +35,7 @@ def _sheets_showing(root: etree._Element, field: str, refs: list[str]) -> list[s
   - only the new path reads the colour field unconditionally: if `custom` is given, `mn_field = _color_field(table)`;
   - if `mn_field` ends with `"].[:Measure Names]"`: `filt = _measure_names_filter(view)`. When `filt` is None, `shown = None` and `_shown_measures` isn't called, since it needs a non-None `filt`; otherwise `shown = _shown_measures(view, filt, label)`, which is None for "all" or "all except";
   - `label(ref)` is `_instance_label(root, *_ref_parts(ref), _instance_columns(root))`, as in `_set_measures`.
-- When `shown` is not None (the new path):
+- When `shown` is not None (the new path), it replaces the existing `if field is not None` palette branch: that branch is skipped, also when `wants_palette` is True (two or more colours), so there is no `_palette_encoding`, no `<preferences>` write and no `reverse=`. Only `_measure_colors` and the mark colour from `params.mark_color` apply:
   - `palette_name` with `custom_colors` → `Give either palette_name or custom_colors, not both.`, for any number of colours. The early check `Give either palette_name or several custom_colors, not both.` (today run before the workbook is read, for `len(custom) > 1`) moves after `shown` is known and applies only on the old path (`shown` is None), so the new message is reachable and its test pins it;
   - wrong length → `'<sheet>' shows <n> measures; give one color each, in this order: <labels>.`;
   - `colors = custom[::-1] if params.reverse else custom`, then `_measure_colors(root, mn_field, list(zip(shown, colors)))`;
