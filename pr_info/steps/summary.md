@@ -24,8 +24,8 @@ written as `none:` also empties the chart.
   changes the tree, so a refusal leaves the workbook as it was.
 - **Fixed fix texts.** The message pattern is `'<field>' is <kind>, and Tableau draws no chart
   with it on Tooltip. <fix>`. The five fixes live in one dict. They use the issue's examples
-  with the field's caption, not a formula built from the bin's definition or a function picked
-  per date part. Datatypes are named because `tableau_add_calculated_field` defaults to `real`.
+  with the field's caption, not a function picked per date part; a bin's formula is built
+  from its own source field and size. Datatypes are named because `tableau_add_calculated_field` defaults to `real`.
 - **No aggregation-off branch.** `_aggregation_off` and the `view` parameter of `_tooltip_info`
   are removed. The check stops skipping sheets with aggregation off.
 - **One sorting loop on the check side.** `_tooltip_dimensions` becomes `_tooltip_problems`. For
