@@ -37,3 +37,17 @@ tasks
 applied
 applied
 applied
+
+## Round 3 — 2026-12-30
+
+**Findings**:
+
+`pr_info/steps/step_1.md:30` — medium — The bin fix always names `datatype integer`, but `ATTR(FLOOR({source} / {size}) * {size})` is a real number when the bin size is fractional (`tableau_add_bin` keeps a non-integer `bin_size`, e.g. `0.5`) or comes from a real-valued `size-parameter`. Following the hint would then declare the wrong datatype in `tableau_add_calculated_field`. Name `real` whenever the size isn't a whole number or is a parameter.
+
+**Decisions**:
+
+dismiss
+
+**Changes**:
+
+dismiss
