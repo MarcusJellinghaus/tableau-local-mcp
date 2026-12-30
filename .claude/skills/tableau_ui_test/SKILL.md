@@ -21,7 +21,7 @@ allowed-tools:
 - An issue is a list if it has the label `tableau-ui-check`, also when it is empty, or if its text has numbered boxes, ticked or not (`- [ ] 1.` or `- [x] 1.`), outside code blocks. An issue whose numbered boxes are all ticked is still a list and gives "Nothing left to do". Any other issue stays a single check.
 - `next` and `checks` are reserved and can't be run names. There is no `next <issue number>`.
 
-A run name that already has a tracker → continue at its first `todo` row, with what the earlier sessions made: no cost question (section 1 step 5) and no new workbooks for rows whose `Workbook` column is filled (section 4 step 1). `<run name> --round 2` continues the same way: section 7 skips rows with a filled `Round 2` column and rebuilds the workbooks only once per round. A session restarted after `/clear` never pays for a case again. No argument → list the trackers with their open rows and ask. That list leaves out `checks.md`.
+A run name that already has a tracker → continue at its first `todo` row, with what the earlier sessions made: no new workbooks for rows whose `Workbook` column is filled (section 4 step 1), and no cost question if no row needs a new one (section 1 step 5). `<run name> --round 2` continues the same way: section 7 skips rows whose `Round 2` column holds a result other than `todo` and rebuilds the workbooks only once per round. A session restarted after `/clear` never pays for a case again. No argument → list the trackers with their open rows and ask. That list leaves out `checks.md`.
 
 The cases, their requests and what must be visible are in `tests/LLM_TEST_PLAN.md`. This skill only finds and files problems: no fix in `src/` during a run. The whole loop (find, fix, check again): `docs/quality-loop.md`.
 
@@ -34,7 +34,7 @@ In this order. Stop at the first point that fails and tell the user what to do.
 3. **Current code.** Fetch. The checkout must contain `origin/main`: a run on old code finds bugs that are already fixed.
 4. **The user prepares the Mac:** charger plugged in, `caffeinate -d -t 10800` in a separate terminal (3 hours), no window in full-screen mode, part of the Tableau window stays visible.
 5. **Ask once, in one message:** the cases, the expected usage, that Tableau will open, and that the user can keep working but must leave its window alone. The runner prints $0.10 to $0.50 per case. With a Claude subscription (`claude auth status` shows `claude.ai`) that is no bill: it counts towards the usage limit. With an API key it is real money.
-   In list mode, and when continuing a test run that has a tracker, this is one sentence that announces what will happen, without the cost text, and no question: typing the command is the consent. The access dialog for Tableau still appears.
+   In list mode, and when continuing a test run that needs no new workbooks, this is one sentence that announces what will happen, without the cost text, and no question: typing the command is the consent. A session that will create workbooks always asks, with the cost text: also `--round 2` (section 7 step 3) and a continued run with rows whose `Workbook` column is empty. The access dialog for Tableau still appears.
 6. **Access.** After the yes, or after the announcement, open the first workbook, then `request_access` for Tableau Public. In list mode, that workbook is `tests/sample_workbooks/basic/demo.twbx`, opened once for this step and step 7: Tableau starts a new copy per file, and screen control reaches only the first. No check's workbook is opened before its `start` is noted. The user approves in a dialog. Access can expire during a long run → request it again; no answer → stop and note it in the tracker, in list mode in the local note.
 7. **Test the way in**, once before the first look of a session: open `tests/sample_workbooks/basic/demo.twbx` (in list mode it is already open from step 6), take a picture of the Tableau window, switch the sheet through the **Window** menu, quit. If something fails, say in one sentence what is missing, and stop.
 
@@ -120,7 +120,7 @@ No release or deployment is needed: the runner starts the server from `src/` of 
    - every `wrong` row whose issue is closed;
    - every row still at `todo` from round 1.
 
-   A row whose issue is still open stays as it is. A row whose `Round 2` column is already filled was looked at by an earlier session: skip it, so a restarted session goes on at the first case not yet looked at.
+   A row whose issue is still open stays as it is. A row whose `Round 2` column holds a result other than `todo` was looked at by an earlier session: skip it, so a restarted session goes on at the first case not yet looked at.
 3. Create the workbooks **again**, once per round: the old files were written by the old code. Write the new paths into the `Workbook` column, then add `Round 2 workbooks: rebuilt <sha>` to the tracker header. If that mark is already there, skip this step.
 4. `ok` → done. Still wrong → comment on the closed issue with what is seen and ask the user whether to reopen it.
 5. New findings go into the same epic, and section 6 still holds.
