@@ -8,7 +8,7 @@ from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from schema_cases.schema_case import BASE_TWB
 
-from tableau_local_mcp.tools.encodings import (
+from tableau_local_mcp.tools.color_palette import (
     SetColorPaletteInput,
     tableau_set_color_palette,
 )

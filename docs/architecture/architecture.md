@@ -358,7 +358,7 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   the one `<manual-sort>` builder, also used by `tableau_add_sort`; `_measure_names_filter`
   and `_shown_measures` (the Measure Names filter of a sheet and the measures it shows, in
   order, for `tableau_modify_worksheet`; `_sheet_measures` does both for a sheet's table,
-  for `tableau_set_color_palette`); imports nothing from
+  for `tableau_set_color_palette` in `tools/color_palette.py`); imports nothing from
   the package
 - `reply_stop.py`: the stopping point of the reading tools, imports nothing from the package:
   `_fit` (complete entries until the next would pass the limit, then `N of M shown, filter by

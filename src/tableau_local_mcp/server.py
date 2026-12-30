@@ -13,6 +13,7 @@ from tableau_local_mcp.tools import (  # noqa: F401
     actions,
     annotations,
     calc_fields,
+    color_palette,
     custom_sql,
     dashboard_layout,
     dashboard_objects,

@@ -10,8 +10,8 @@ from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp.tools import (
+    color_palette,
     dashboards,
-    encodings,
     formatting,
     parameters,
     sets,
@@ -69,8 +69,8 @@ CASES = [
         id="format",
     ),
     pytest.param(
-        encodings.tableau_set_color_palette,
-        encodings.SetColorPaletteInput,
+        color_palette.tableau_set_color_palette,
+        color_palette.SetColorPaletteInput,
         {"worksheet_name": "Sheet 1", "mark_color": "#4e79a7"},
         ".//worksheet[@name='Sheet 1']/table/style/style-rule[@element='mark']"
         "/format[@attr='mark-color'][@value='#4e79a7']",
