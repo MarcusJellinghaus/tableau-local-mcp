@@ -235,7 +235,9 @@ When the user asks to repeat a check, read the issue and find the newest trusted
 - **Old picture:** a covered window, or one on another desktop, isn't redrawn. Compare the sheet name in the picture with the expected one. Wait and repeat a few times, then ask the user to make the window visible.
 - **No picture:** pictures come from screen control only; there is no other picture command. If it gives none, say so and stop.
 - **Log before picture:** use `.venv/bin/python tools/tableau_app.py errors --grep "<text>"`; without `--grep` it shows only errors. It has no time filter: check that its first entry is later than the opening. It can say which errors came up and that something was computed, but not on which sheet. It never replaces the picture: charts can be empty without an error text.
-- Right-click menus and filter boxes need `request_full_control`, which the user approves. The first click then only brings the window forward. Submenus: open them with the keyboard, then click. Call `release_full_control` right after.
+- Right-click menus, filter boxes and hover text (tooltips) need `request_full_control`, which the user approves: a background click selects the mark but shows no tooltip. The first click then only brings the window forward. Submenus: open them with the keyboard, then click. Call `release_full_control` right after.
+- **Exact zone sizes:** select the zone and read the Layout pane. A dashboard of 1000 px fits only with the side bar hidden (**Window > Show Side Bar**); then click "Layout" in the narrow bar.
+- **Scrolling:** `app_scroll` had no effect on a dashboard. Dragging the scroll bar with `app_drag` worked.
 - "Unable to complete action" → take a screenshot of the window, it has the details. `tools/tableau_app.py errors` shows the log.
 - **Never publish.** "Save to Tableau Public…" and Cmd+S upload the workbook to the internet. The local save is **File > Save**.
 - Never close or save the user's own workbooks.
