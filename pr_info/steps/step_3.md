@@ -57,12 +57,13 @@ def _check_item_inputs(item_type: str, given: set[str]) -> None: ...
 
 ```
 db = _dashboard_named(root, dashboard_name); kind = item_type.lower(), unknown refused
-given = model_fields_set - {filepath, dashboard_name, item_type, x, y, w, h, container_id}
+sent = {k for k in model_fields_set if getattr(params, k) is not None}   # explicit null = left out
+given = sent - {filepath, dashboard_name, item_type, x, y, w, h, container_id}
 _check_item_inputs: missing required → refuse naming them; given - required - allowed → refuse
 attrs per kind (the code of today's three tools; sheet: {"name": ws name via _worksheet_named})
   filter/legend: lookup of filter/encoding first, then _refuse_off_board(db, sheet)
 box = given value or 0 / _DEFAULT_SIZES[kind]; zone, notes = _place_zone(..., container_id,
-  model_fields_set & {"x","y","w","h"})
+  sent & {"x","y","w","h"})
 worksheet: _apply_hidden_titles(root, [zone]); _add_viewpoint(root, db name, sheet)
 text/title/background: today's code of add_dashboard_object
 ```
@@ -82,7 +83,9 @@ lists the default `w` × `h` per type.
   container (`container_id`) gets a viewpoint and keeps a hidden title hidden; default
   sizes per type; `w` given in a row container; legend/filter card refused when the
   sheet isn't on the dashboard, and the missing encoding error wins over it; a hidden
-  worksheet zone counts as present; unknown input (`parent_zone_id`) refused.
+  worksheet zone counts as present; unknown input (`parent_zone_id`) refused; a field
+  sent as explicit null next to a valid `item_type` is accepted (`item_type: "text"`
+  with `url: null`, `w: null` gets the default size).
 - Move the cases of `tests/tools/test_dashboard_place.py`, `test_dashboard_filter.py`,
   `test_dashboard_legend.py`, `test_dashboard_controls_on_board.py`,
   `test_parameter_control.py`, `test_dashboard_title.py`, `test_dashboard_zones.py`,

@@ -30,11 +30,12 @@ behaviour change hides in snapshots that change completely in E.
 | 12 | D2 explicit `remove_all` in the five remove tools | 66 |
 | 13 | D3 "left out keeps": `add_totals`, `apply_theme` | 66 |
 | 14 | D4 empty values refused: `set_tooltip`, `modify_parameter`, `set_axis`, `set_legend`, `apply_theme` | 66 |
-| 15 | E1 tool names without `tableau_`; Python function = tool name | 66 |
-| 16 | E2 `filepath` → `file_path`, `datasource_name` → `data_source_name` | 66 |
-| 17 | E3 names of things and inputs without `new_` | 66 |
-| 18 | E4 other input words and values; inputs without effect go | 66 |
-| 19 | E5 server name `tableau`, old words in texts, documents, tool list limit | 66 |
+| 15 | E1 the 17 real tool renames and `query_extract`, at once without `tableau_`; tools recognised without the prefix | 66 |
+| 16 | E2 the other tools lose `tableau_`; Python function = tool name; prefix check in `test_server.py` | 66 |
+| 17 | E3 `filepath` → `file_path`, `datasource_name` → `data_source_name` | 66 |
+| 18 | E4 names of things and inputs without `new_` | 66 |
+| 19 | E5 other input words and values; inputs without effect go | 66 |
+| 20 | E6 server name `tableau`, old words in texts, documents, tool list limit | 66 |
 
 **Names during A to D:** new and joined tools get their final names and inputs at once
 (`columns`, `measure_values`, `item_type`, `container_id`, `title_font_size`,
@@ -99,7 +100,7 @@ here keep their own lookup; changing them is no part of #245.
   `_removal_target(...)` (the one name-or-`remove_all` rule of the five remove tools, D2).
 - `formula_text.py`: `_calls_table_calc(formula) -> bool` (a table-calc call outside
   strings and comments), for the `compute_using` warning.
-- E1: the tool name is the Python function name; `@mcp.tool` loses `name=`. Tests find
+- E1/E2: the tool name is the Python function name; `@mcp.tool` loses `name=`. Tests find
   tools through the registered tool list, never by a prefix.
 
 ### What deliberately does not change
@@ -127,6 +128,9 @@ Each step updates everything that names a tool or input it changes:
   `tests/llm_test_run.py` / `tests/llm_test_setups.py` where they name the tool
 - tests of removed tools move to the joined tool, not deleted: their cases still hold
 - each file stays at or below 600 lines
+- `TOOL_LIST_LIMIT` (`tests/test_mcp_client.py`), steps 1–19: if the tool-list size test
+  fails in a step, that step sets the limit to the measured size plus 5 % and says so in
+  its commit message; step 20 sets the final value
 
 ## Files and folders
 

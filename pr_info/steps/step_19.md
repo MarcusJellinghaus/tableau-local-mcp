@@ -1,46 +1,52 @@
-# Step 19 (E5): server name `tableau`, old words in texts, documents, tool list limit
+# Step 19 (E5): other input words and values; inputs without effect go
 
-**LLM prompt:** Read `pr_info/steps/summary.md`, issue #245 "Server name", "Also
-affected" and this file. Implement step 19 only: change the tests, then the texts, then
-make every check pass. One commit.
+**LLM prompt:** Read `pr_info/steps/summary.md`, issue #245 "Parameters — Other words",
+"In many tools" (`cols`) and "Inputs without effect go", and this file. Implement step 19
+only: change the tests, then the code, then make every check pass. One commit.
 
 ## WHERE
 
-- Server name `tableau` (a tool is `mcp__tableau__list_fields`): `README.md` example
-  (`tableau_local` today), `.claude/agents/tableau-tester.md`, `tests/llm_test_run.py`,
-  `tests/test_llm_test_run.py` (`tableau-local` there). This repo's `.mcp.json` has no
-  Tableau entry.
-- Old words in replies, errors and descriptions: `zone` → item, `encoding` → mark
-  property, `param` → parameter (XML attribute names in code stay)
-- `docs/scope.md`: remove the "Until #245" sentence; `tableau_query_hyper` →
-  `query_extract`
-- `docs/architecture/architecture.md`: tool count 66, module list (`sheet_lookup.py`,
-  `worksheet_shelves.py`, `dashboard_items.py`, no `dashboard_layout.py`), tool names,
-  rule "named `<verb>_<thing>`" without the prefix, the `ToolInput` rule
-- `docs/workbook-structure.md`, `README.md`: final names
-- `tests/LLM_TEST_PLAN.md`: `parent_zone_id` in the check of DASH-08 → `container_id`;
-  every remaining old name
-- `tests/test_mcp_client.py`: measure the tool list and set `TOOL_LIST_LIMIT` to the new
-  size plus 5 %
+Input models and their reads in `src/tableau_local_mcp/tools/`, `checks/report.py`
+hints, texts naming the inputs, `vulture_whitelist.py`, tests.
 
 ## WHAT
 
-No new functions.
+| Today | Tool | New |
+|---|---|---|
+| `encoding_type` | `add_mark_property`, `remove_mark_property` | `mark_property` |
+| `legend_type` | `modify_legend` | `mark_property` |
+| `measure_1_mark`, `measure_2_mark` | `create_combo_chart` | `measure_1_mark_type`, `measure_2_mark_type` |
+| `measure_filter` | `create_worksheet` | `measure_values` |
+| `cols`, `add_cols`, `cols_position` | any tool left with them | `columns`, `add_columns`, `columns_position` |
+| `geo_role` | `modify_field` | `geographic_role` |
+| `row_totals`, `col_totals` | `add_totals` | `row_grand_totals`, `column_grand_totals` |
+| `font_family`, `header_font_family`, `text_color` | `modify_workbook_format` | `font_name`, `header_font_name`, `font_color` |
+| `mark_transparency` | `modify_worksheet_format` | `mark_opacity` (same number) |
+| `activation` values | `add_action` | `hover`, `select`, `menu` |
+| `domain_type` (`all`, `list`, `range`) | `add_parameter` | `allowable_values` |
+| `allowed_values` | `add_parameter` | `values` |
+
+Inputs that go: `theme_name` in `modify_workbook_format` (and its
+`vulture_whitelist.py` entry), `role` in `modify_folder`.
+
+Hints `tooltip-dimension` and `tooltip-unsupported` say `mark_property='tooltip'`.
 
 ## ALGORITHM
 
 ```
-search src/, tests/, docs/, README, .claude/agents for: tableau_<tool>, tableau-local,
-  tableau_local, zone in reply texts, encoding in descriptions, param in errors
-measure _tool_list_size(tools) with SQL on; TOOL_LIST_LIMIT = ceil(size * 1.05)
+per row: rename field (values: map the new words to the XML values in one dict)
+search the old names in src/, tests/, docs/ → none left as an input name or value
 ```
 
 ## DATA
 
-Reply and description texts; the description and reply snapshots regenerate.
+Schemas and the words of `activation` / `allowable_values`; the snapshots regenerate.
 
 ## TESTS
 
-- `tests/test_mcp_client.py` with the new limit; `tests/test_llm_test_run.py`;
-  `tests/test_workbook_structure.py`; reply and description snapshots.
-- Slow/integration: `tests/test_mcp_client.py`, `tests/test_server.py`.
+- Change the calls in the tests of these tools (`tests/tools/test_encodings.py`,
+  `test_encoding_legends.py`, `test_worksheets_combo.py`, `test_worksheets_create.py`,
+  `test_field_properties.py`, `test_annotations.py`, `test_themes.py`,
+  `test_formatting*.py`, `test_actions*.py`, `test_parameters*.py`, `tests/checks/`).
+- Add: an old value (`activation='on-select'`) and an old name refused.
+- Slow/integration: `tests/test_mcp_client.py`.

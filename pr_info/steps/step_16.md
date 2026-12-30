@@ -1,41 +1,47 @@
-# Step 16 (E2): `file_path` and `data_source_name`
+# Step 16 (E2): the other tools lose `tableau_`; function name = tool name
 
-**LLM prompt:** Read `pr_info/steps/summary.md`, issue #245 "Parameters — in many tools"
-and this file. Implement step 16 only: change the tests, then the code, then make every
-check pass. One commit. Mechanical: no behaviour change.
+**LLM prompt:** Read `pr_info/steps/summary.md`, issue #245 "Tools that only lose
+`tableau_`" and this file. Implement step 16 only: tests first (the prefix check), then
+the renames, then make every check pass. One commit. Mechanical: no behaviour change.
+
+The 44 tools of the issue's list "Tools that only lose `tableau_`" plus the tools
+joined or renamed in steps 1–10 (`modify_shelves`, `add_dashboard_item`,
+`remove_dashboard_item`, `modify_dashboard_item`, `modify_dashboard_layout`) lose the
+prefix. 66 tools.
 
 ## WHERE
 
-- Every input model in `src/tableau_local_mcp/tools/` and `models_common.py`:
-  `filepath` → `file_path`, `datasource_name` → `data_source_name`, and every
-  `params.filepath` / `params.datasource_name` read
-- Helpers whose parameter is the input name (`_datasource_note(root, datasource_name, ds)`
-  and the like) keep their Python parameter names; only the model fields change
-- Texts naming the inputs: errors, hints, descriptions, `INSTRUCTIONS`, `docs/`,
-  `README.md`, `tests/LLM_TEST_PLAN.md`, `tests/llm_test_*.py`
-- `tests/`: every call (`filepath=` in 148 files, `datasource_name=` in 40),
-  `tests/test_project_dir.py` (`"file_path"` in the schema count and
-  `model_construct(file_path=…)`), `tests/test_tool_snapshot.py`
-  (`test_schema_change_breaks_snapshot` edits `file_path`)
+- Every tool module still holding a `name="tableau_…"`: `@mcp.tool(...)` loses `name=`;
+  the coroutine is renamed to the tool name without the prefix (use `rename_symbol`,
+  which updates the imports and calls in `tests/`)
+- Every text naming one of these tools: hints (`checks/report.py`), errors, notes,
+  descriptions, `INSTRUCTIONS` in `app.py`, `docs/`, `README.md`,
+  `tests/LLM_TEST_PLAN.md`, `tests/llm_test_run.py`, `tests/llm_test_setups.py`
+- `tests/test_server.py`: "no tool name starts with `tableau_`; each name equals its
+  function's `__name__`"
+- Snapshots: tool, description and reply snapshots
 
 ## WHAT
 
-No new functions.
+Renames only: `tableau_<name>` → `<name>`. Python helpers of a module that already carry
+a tool name are renamed first, so no two names clash.
 
 ## ALGORITHM
 
 ```
-replace the field names in models and their reads; then in tests
-search "filepath" and "datasource_name" across src/, tests/, docs/ → only Python
-  parameter names of helpers and XML wording remain
+for each tool: rename_symbol(function, name without tableau_); drop name= in its decorator
+search "tableau_[a-z_]+" in src/, tests/, docs/, README → none left, except:
+  the package name tableau_local_mcp, the server name tableau_local in README.md
+  (step 20) and the "Until #245" sentence of docs/scope.md (step 20)
 ```
 
 ## DATA
 
-Schemas: the two input names; tool snapshot and description snapshot regenerate.
+Tool names as in the issue's list; descriptions and replies unchanged except tool names.
 
 ## TESTS
 
-- All tests pass with the new names; `tests/test_project_dir.py` finds the same number
-  of tools with `file_path` as the schemas list.
+- `tests/test_server.py`: no registered tool starts with `tableau_` (SQL tool on); each
+  tool name equals its function's `__name__`.
+- All call sites in `tests/` through `rename_symbol`.
 - Slow/integration: `tests/test_mcp_client.py`, `tests/test_server.py`.

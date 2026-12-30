@@ -38,7 +38,8 @@ blanks) stay.
 ```
 _build_zone: map node["type"] through the new names; read the new keys
 legend: _legend_type(node["mark_property"]) → _legend_attrs as today
-a node with an old type or key → refused, naming the new word
+an unknown type → refused: "unknown type '<t>', use: <valid types>"; an unknown key →
+  refused with the keys that type takes (no table of old words in the code, decision 2)
 a layout that holds no item (e.g. {} or an empty container tree) → refused
 ```
 
@@ -51,6 +52,7 @@ Unchanged reply: confirmation line, zone lines, notes.
 - Change every tree in `tests/tools/test_dashboard_tree.py`,
   `test_dashboard_tree_sizes.py`, `test_layout_tree_nodes.py`,
   `test_dashboard_controls_on_board.py`, `test_dashboard_sizing*.py` and the schema cases.
-- Add: `legend` with `mark_property`; old type `vert` refused with the new word named;
+- Add: `legend` with `mark_property`; type `vert` refused with the list of valid types;
+  key `name` on a `worksheet` node refused with the keys it takes;
   `{}` refused; `create_dashboard` vertical/horizontal unchanged in result.
 - Slow/integration: `tests/test_mcp_client.py`.

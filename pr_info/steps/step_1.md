@@ -79,7 +79,10 @@ when a replaced shelf held them, the measure note.
   text (`(A + B)`); a quick table calc `pcto:sum:Amount:qk` in `add_rows`; a field of a
   second data source accepted in both forms; `datasource_name` used for bare names;
   swap with a missing `<cols>` puts it at its place; replacing Measure Values gives the
-  note; unknown input refused.
+  note; unknown input refused; `datasource_name` naming another data source than
+  the one of the Measure Names filter, together with `measure_values`, refused; when
+  two data sources hold a measure of the same name, the reply names the data source the
+  tool picked (`_datasource_note`).
 - Move the shelf cases of `tests/tools/test_worksheets_modify.py`,
   `test_shelf_axes.py`, `test_field_refs_shelves.py`, `test_measure_order.py`,
   `test_measure_chart.py`, `test_table_measures.py` to the new tool and inputs.

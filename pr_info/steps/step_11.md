@@ -38,7 +38,8 @@ test: every BaseModel subclass defined in tableau_local_mcp.tools.* is a ToolInp
 
 The listed schemas gain `"additionalProperties": false` per model; the tool snapshot
 changes accordingly. The tool list must stay within `TOOL_LIST_LIMIT`
-(`tests/test_mcp_client.py`); it is set anew in step 19.
+(`tests/test_mcp_client.py`); it is set anew in step 20 (earlier only by the
+limit rule of the summary's chores).
 
 ## TESTS
 

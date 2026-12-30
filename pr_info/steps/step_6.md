@@ -39,7 +39,8 @@ def _apply_size(db: etree._Element, params: ModifyDashboardInput, kind: str) -> 
 ## ALGORITHM
 
 ```
-refuse no input; db = _dashboard_named(root, dashboard_name); before = _tree_hash(tree)
+refuse no input (an input counts only when its value is not None: explicit null = left out)
+db = _dashboard_named(root, dashboard_name); before = _tree_hash(tree)
 kind = size_type or ("fixed" if width/height else "range" if any min/max else None)
 refuse misfits: width/height with automatic or range; min/max with fixed or automatic
 range: bounds = old bounds if sizing-mode is range else {}; bounds |= given;
@@ -62,7 +63,9 @@ fixed W×H.` / `Size automatic.` / `Size range.`, `_resize_note`, the title note
   → `No change`; `size_type` inferred from `width` and from `min_width`+`min_height`;
   range keeps the old bounds left out and stays a pair; `automatic` with `width`
   refused; `fixed` with `min_width` refused; blank title deletes the own title; case-
-  insensitive name and the list on a wrong name; `old_name`, `new_width` refused.
+  insensitive name and the list on a wrong name; `old_name`, `new_width` refused; an
+  input sent as explicit null is accepted next to a real change (`title` with
+  `size_type: null, width: null` keeps the size) and a call of nulls only is refused.
 - Move the cases of `tests/tools/test_dashboard_range_size.py`, `test_dashboards.py`,
   `test_sheet_names_dashboards.py`, `test_dashboard_title.py`,
   `test_dashboard_failures.py` that call the old tools.

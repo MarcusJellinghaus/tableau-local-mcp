@@ -22,7 +22,7 @@ class ModifyCalculatedFieldInput(BaseModel):  # extra="forbid", str_strip_whites
     compute_using: list[str] | None = None   # left out keeps; [] clears
 ```
 
-`new_formula` and `new_datatype` keep their names until step 17.
+`new_formula` and `new_datatype` keep their names until step 18.
 
 ## ALGORITHM
 

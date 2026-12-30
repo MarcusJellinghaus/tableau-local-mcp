@@ -13,7 +13,7 @@ Joins `tableau_list_calculated_fields` into `tableau_list_fields`. 67 → 66 too
 - `src/tableau_local_mcp/tools/calc_fields.py`: `tableau_list_calculated_fields` goes
 - `src/tableau_local_mcp/models_common.py`: `DatasourceInput` (`filepath`,
   `datasource_name`); `DatasourceSelector(DatasourceInput)` adds `name` for the other list
-  tools until step 17
+  tools until step 18
 - Descriptions naming the old tool (`describe_workbook`, `formula_fields._shown_formula`
   docstring, `INSTRUCTIONS`), plus the chores of the summary
 

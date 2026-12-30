@@ -7,7 +7,7 @@ pass. One commit.
 Tools: `tableau_remove_worksheet_filter`, `tableau_remove_datasource_filter`,
 `tableau_remove_sort`, `tableau_remove_reference_line`, `tableau_remove_annotation`.
 Today a missing name (and in three of them `""`) removes everything. Inputs keep their
-current names (`field_name`, `refline_id`, `text_match`) until step 17.
+current names (`field_name`, `refline_id`, `text_match`) until step 18.
 
 ## WHERE
 

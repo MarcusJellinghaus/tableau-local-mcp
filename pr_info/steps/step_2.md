@@ -45,7 +45,8 @@ async def tableau_modify_worksheet(params: ModifyWorksheetInput) -> str: ...
 ## ALGORITHM
 
 ```
-refuse no input; ws = _worksheet_named(root, name); name = ws's stored name
+refuse no input (an input counts only when its value is not None: explicit null = left out)
+ws = _worksheet_named(root, name); name = ws's stored name
 check all first: mark_type ("" refused), fit, fonts with a blank title refused,
   hidden would leave no visible tab, new_name (_check_sheet_name, _check_sheet_rename)
 before = _tree_hash(tree)
@@ -70,7 +71,10 @@ note, pie without angle, hidden title not recorded, sheet hidden and on no dashb
   `No change` and leaves the workbook hash; case-insensitive sheet name; wrong name lists
   the sheets; blank title deletes it, with `hide_title` deletes and hides; spaces-only
   title counts as empty; mark type `""` refused; fit left out keeps a fit-width sheet;
-  old font dropped note; unknown input refused (`title_text`, `old_name`).
+  old font dropped note; unknown input refused (`title_text`, `old_name`); an input sent
+  as explicit null is accepted next to a real change (`mark_type` with `title: null`
+  keeps the title) and a call of nulls only is refused as "no input".
+- `tests/test_tool_labels.py`: `modify_worksheet` idempotent, not destructive.
 - Move the cases of `tests/tools/test_worksheets_manage.py`, `test_title_fonts.py`,
   `test_titles_and_texts.py`, `test_sheet_names.py`, `test_sheet_thumbnails.py`,
   `test_worksheets_modify.py`, `test_manifest_forms.py` that call the four old tools.

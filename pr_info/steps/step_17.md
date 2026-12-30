@@ -1,53 +1,41 @@
-# Step 17 (E3): names of things, inputs without `new_`
+# Step 17 (E3): `file_path` and `data_source_name`
 
-**LLM prompt:** Read `pr_info/steps/summary.md`, issue #245 "Parameters" ("Names of
-things", "Without new_", `name` in a list tool, odd case 7) and this file. Implement
-step 17 only: change the tests, then the code, then make every check pass. One commit.
-Mechanical: no behaviour change.
+**LLM prompt:** Read `pr_info/steps/summary.md`, issue #245 "Parameters — in many tools"
+and this file. Implement step 17 only: change the tests, then the code, then make every
+check pass. One commit. Mechanical: no behaviour change.
 
 ## WHERE
 
-Input models and their reads in `src/tableau_local_mcp/tools/`, texts naming them, tests.
+- Every input model in `src/tableau_local_mcp/tools/` and `models_common.py`:
+  `filepath` → `file_path`, `datasource_name` → `data_source_name`, and every
+  `params.filepath` / `params.datasource_name` read
+- Helpers whose parameter is the input name (`_datasource_note(root, datasource_name, ds)`
+  and the like) keep their Python parameter names; only the model fields change
+- Texts naming the inputs: errors, hints, descriptions, `INSTRUCTIONS`, `docs/`,
+  `README.md`, `tests/LLM_TEST_PLAN.md`, `tests/llm_test_*.py`
+- `tests/`: every call (`filepath=` in 148 files, `datasource_name=` in 40),
+  `tests/test_project_dir.py` (`"file_path"` in the schema count and
+  `model_construct(file_path=…)`), `tests/test_tool_snapshot.py`
+  (`test_schema_change_breaks_snapshot` edits `file_path`)
 
 ## WHAT
 
-| Today | Tool | New |
-|---|---|---|
-| `param_name` | parameter tools | `parameter_name` |
-| `source_worksheet` | `duplicate_worksheet` | `worksheet_name` |
-| `new_caption` | `modify_data_source` | `new_name` |
-| `field` | `describe_extract_table` | `field_name` |
-| `refline_id` | `remove_reference_line` | `reference_line_id` |
-| `text_match` | `remove_annotation` | `text` |
-| `dbname`, `filename` | `modify_connection` | `database_name`, `file_name` |
-| `new_formula`, `new_datatype` | `modify_calculated_field` | `formula`, `data_type` |
-| `new_value`, `new_min`, `new_max`, `new_step`, `new_allowed_values` | `modify_parameter` | `current_value`, `min_value`, `max_value`, `step_size`, `values` |
-| `new_members`, `new_top_n`, `new_top_direction`, `new_top_by_field` | `modify_set` | `members`, `top_n`, `top_direction`, `top_by_field` |
-| `name` | `list_sets` | `set_name` |
-| `name` | `list_parameters` | `parameter_name` |
-| `name` | other list tools on `DatasourceSelector` | the name of the thing they list |
-| `name` | `describe_workbook` | `sheet_name` |
-
-`DatasourceSelector` goes: each list tool gets its own model on `DatasourceInput` with
-its name field. `add_parameter` and `add_set` already use the names on the right; check
-that `modify_*` now match them exactly. The `datatype` inputs of other tools become
-`data_type` here too.
+No new functions.
 
 ## ALGORITHM
 
 ```
-per row: rename model field, its reads, its texts, its test calls
-search the old names in src/, tests/, docs/ → none left as an input name
+replace the field names in models and their reads; then in tests
+search "filepath" and "datasource_name" across src/, tests/, docs/ → only Python
+  parameter names of helpers and XML wording remain
 ```
 
 ## DATA
 
-Schemas only; the snapshots regenerate.
+Schemas: the two input names; tool snapshot and description snapshot regenerate.
 
 ## TESTS
 
-- Change the calls in the tests of these tools (`tests/tools/test_parameters*.py`,
-  `test_set_modify*.py`, `test_sets*.py`, `test_hyper*.py`, `test_workbook*.py`,
-  `test_annotations.py`, `test_describe_workbook*.py`, `test_calc_field_modify*.py`, …).
-- Add one case per renamed input that the old name is refused.
-- Slow/integration: `tests/test_mcp_client.py`.
+- All tests pass with the new names; `tests/test_project_dir.py` finds the same number
+  of tools with `file_path` as the schemas list.
+- Slow/integration: `tests/test_mcp_client.py`, `tests/test_server.py`.
