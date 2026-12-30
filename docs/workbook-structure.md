@@ -293,7 +293,7 @@ All of these need `dashboard_name`, except `rename_dashboard(old_name, new_name)
 | Name | `rename_dashboard(old_name, new_name)` |
 | Whole layout | `build_layout_tree(layout_tree)` replaces the old layout |
 | Add or remove a worksheet, title | `modify_dashboard(add_worksheet?, remove_zone_id?, title?, …)` |
-| Add a filter card or parameter control | `add_dashboard_filter(worksheet_name?, field_name?, parameter_name?, …)`: either `worksheet_name` with `field_name`, or `parameter_name`. For a filter card, the worksheet must already have the filter |
+| Add a filter card, legend or parameter control | `add_dashboard_filter(worksheet_name?, field_name?, legend_type?, parameter_name?, …)`: `worksheet_name` with `field_name` or with `legend_type`, or `parameter_name`. The worksheet must already be on the dashboard; for a filter card it must also have the filter |
 | Add text, image, web page, blank space | `add_dashboard_object(object_type, text_content?, url?, …)` |
 | Add a container | `add_dashboard_container(container_type, …)` |
 | Move or resize one zone | `set_dashboard_layout(zone_id?, zone_name?, x?, y?, w?, h?)`: `zone_id` or `zone_name` |
@@ -307,7 +307,7 @@ All of these need `dashboard_name`, except `rename_dashboard(old_name, new_name)
 - **Reading:** a worksheet's details do not name the dashboards that show it, and do not include the formulas of its calculated fields.
 - **Data source:** adding or removing one in an existing workbook.
 - **Filter:** one filter shared by several worksheets.
-- **Dashboard:** a legend as its own zone (#236); changing the text, link or colour of an item that is already there.
+- **Dashboard:** changing the text, link or colour of an item that is already there.
 - **Action:** creating go-to-sheet, parameter and set actions. Existing ones are listed.
 - **Group, bin:** changing the members or the bin size.
 - **Set, parameter:** renaming one.

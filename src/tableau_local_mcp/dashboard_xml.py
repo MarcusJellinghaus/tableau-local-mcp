@@ -48,6 +48,27 @@ def _dashboard_zones(db: etree._Element) -> etree._Element:
     return _insert_in_order(db, "zones", _DASHBOARD_ORDER)
 
 
+# Zone kinds that belong to a worksheet and show only beside it
+_SHEET_CONTROLS = ("filter", "color-legend", "size-legend", "shape-legend")
+
+
+def _refuse_off_board(db: etree._Element, sheet: str) -> None:
+    """Refuse a legend or filter card of a sheet without a zone among the board's own zones.
+
+    Tableau never shows a legend or filter card whose worksheet isn't on the same
+    board. Hidden worksheet zones count; device layouts don't. Stories are boards too.
+
+    Raises:
+        ToolFailure: If no own zone of ``db`` shows ``sheet``.
+    """
+    zones = db.find("zones")
+    if zones is None or sheet not in _sheets_in(zones):
+        raise ToolFailure(
+            f"Worksheet '{sheet}' isn't on '{db.get('name', '')}';"
+            " place it on the dashboard first."
+        )
+
+
 def _has_title_zone(db: etree._Element) -> bool:
     """Tell whether the dashboard's own zones include a title zone.
 

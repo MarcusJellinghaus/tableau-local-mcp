@@ -300,8 +300,8 @@ def test_the_first_pane_with_the_encoding_counts(
     assert zone.get("param") == _AMOUNT
 
 
-def test_sheet_not_on_the_dashboard_is_accepted(
-    write_twb: WriteTwb, run_tool: RunTool, schema_errors: SchemaErrors
+def test_sheet_not_on_the_dashboard_is_refused(
+    write_twb: WriteTwb, run_tool: RunTool
 ) -> None:
     path = write_twb(BASE_TWB)
     run_tool(
@@ -312,12 +312,15 @@ def test_sheet_not_on_the_dashboard_is_accepted(
         encoding_type="color",
         field_name="Amount",
     )
+    before = _cached(path)
 
-    _add(run_tool, path, worksheet_name="Sheet 2", legend_type="color")
-
-    [zone] = _legends(path)
-    assert (zone.get("name"), zone.get("param")) == ("Sheet 2", _AMOUNT)
-    assert schema_errors(path) == []
+    with pytest.raises(
+        ToolFailure,
+        match=r"^Worksheet 'Sheet 2' isn't on 'Dash'; place it on the dashboard first\.$",
+    ):
+        _add(run_tool, path, worksheet_name="Sheet 2", legend_type="color")
+    assert _legends(path) == []
+    assert _cached(path) == before
 
 
 def test_the_same_legend_twice_gives_two_zones(

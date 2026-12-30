@@ -225,9 +225,12 @@ def _plan(
             notes.append(_overflow(total, length, exact, refuse))
         share = max(1, round(max(rest, 0) / len(free)))
         sheets = [i for i in free if children[i].has_sheet]
+        blanks = [i for i in free if children[i].kind == "blank"]
         if sheets:
             kept = sheets[-1]
-        elif not exact:
+        elif content and blanks:  # a blank beside a column's content fills the rest
+            kept = blanks[-1]
+        if kept is None and not exact:
             notes.append(
                 "The children without a size are fixed at their share, since none "
                 "holds a sheet; that part doesn't grow with the window."
