@@ -103,8 +103,10 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   and the tests judge workbooks with it, and `package_changes` compares a `.twbx` with the file
   it was made from. `checks/references.py` holds `field_form_findings`: a hidden field used
   directly on a sheet, a set named like a column, and a group used through `none:`, the forms
-  Tableau shows as a broken sheet or a missing set. `checks/command.py` is the command
-  `tableau-local-mcp check <files>`
+  Tableau shows as a broken sheet or a missing set; and `tooltip_findings`
+  (`tooltip-dimension`): a dimension on Tooltip without aggregation (`none:`), which Tableau
+  draws as an empty sheet; sheets with aggregation switched off are skipped.
+  `checks/command.py` is the command `tableau-local-mcp check <files>`
 - `describe/`: the readers of what a workbook shows and how it is built, as data the reading
   tools and the command `tableau-local-mcp describe <file>` both format. `describe/sheets.py`
   reads a worksheet's filters (`_read_filter` into `_FilterValues`), its tooltip
@@ -157,7 +159,8 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   as a field of the sheet's datasource first, else the first name of a chain as a datasource;
   an unknown one raises), `_resolve_any_field` (lookup in the datasource the input names, for
   tools that allow every datasource), `_resolve_sheet_field` (only the sheet's own datasource;
-  another one, Parameters included, raises `X belongs to 'Plan', not 'Sales'.`),
+  another one, Parameters included, raises `X belongs to 'Plan', not 'Sales'.`; its
+  `extra_prefixes` allow more prefixes, such as `attr` on Tooltip),
   `_check_prefix` (a prefix without a known derivation raises) and `_field_matcher` (the test
   whether a stored filter or sort reference names the input, for the removal tools and the
   dashboard filter: built once, so an unknown datasource raises before anything is removed; a
@@ -223,6 +226,16 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   edges, showing and removing a filter's filter box (card and `<slices>` entry),
   `_refuse_old_sorts` (the one rule of every tool that writes a sort: no new sort next to
   old-format `<sort>` elements in a workbook without `SortTagCleanup`)
+- `tooltip_refs.py`: the reference a field gets on Tooltip, shared by the encoding and
+  tooltip tools: a dimension that would be `none:` becomes `attr:` (derivation
+  `Attribute`), `min:` / `max:` when asked, `usr:` when its formula is aggregated; a sheet
+  with aggregation switched off keeps `none:` (`_tooltip_info`); such a reference replaces
+  the field's `none:` on Tooltip in every pane and its placeholders in the custom tooltip
+  text, unless that `none:` is on another shelf (`_replaces_none`, `_none_refs`,
+  `_on_other_shelf`, `_swap_placeholder`); a placeholder that `tableau_set_tooltip`
+  resolves to a dimension's `none:` uses the field's `attr:` on Tooltip, else its only
+  `usr:` / `min:` / `max:` there, unless that `none:` is on another shelf
+  (`_tooltip_placeholder`)
 - `palette_xml.py`: the colour field of a sheet (`_color_field`) and where its palette is
   stored, as Tableau reads it: a continuous field's (`xml_helpers._is_continuous`: the
   field's `type`) in
@@ -386,8 +399,8 @@ Imports run one way: `server` → `tools` → `describe` → core modules, `hype
 `formula_text`, `worksheet_view` → `field_reading`, `field_uses`, `palette_xml`,
 `field_refs`, `xml_helpers`, `xml_order`, `reply_stop`, `value_keys` and `formula_text`,
 `field_refs` → `field_lookup`, `xml_helpers` and `formula_text`, `set_xml` and `worksheet_xml` →
-`field_lookup`, `field_lookup` → `xml_helpers`, `xml_order` and `formula_text`,
-`xml_helpers` → `formula_text`.
+`field_lookup`, `tooltip_refs` → `field_lookup` and `formula_text`, `field_lookup` →
+`xml_helpers`, `xml_order` and `formula_text`, `xml_helpers` → `formula_text`.
 `legend_xml` sits in the lowest-but-one layer beside `xml_helpers`.
 `checks` sits in the lowest layer beside `formula_text`: it imports nothing else from the
 package, so it shares no code with the modules that change workbooks; its modules import each

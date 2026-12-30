@@ -103,6 +103,20 @@ REPLY_CASES_MARKS = [
         absent=("Datasource:",),
     ),
     ReplyCase(
+        "add_encoding-tooltip_dimension_attr",
+        encodings.tableau_add_encoding,
+        encodings.AddEncodingInput,
+        {
+            "worksheet_name": "Sheet 2",
+            "encoding_type": "tooltip",
+            "field_name": "Region",
+        },
+        expect=(
+            "Added tooltip attr:Region:nk on 'Sheet 2'. "
+            "Written as ATTR(Region): shows * for several values.",
+        ),
+    ),
+    ReplyCase(
         "add_encoding-no_change",
         *_DETAIL_REGION_SHEET_2,
         setup=(_DETAIL_REGION_SHEET_2,),

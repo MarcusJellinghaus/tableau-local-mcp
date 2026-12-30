@@ -57,6 +57,8 @@
   "add_encoding-shape": "Added shape none:Region:nk on 'Sheet 2'.",
   "add_encoding-size": "Added size sum:Amount:qk on 'Sheet 2'.",
   "add_encoding-tooltip": "Added tooltip usr:Calculation_1:qk on 'Sheet 2'.",
+  "add_encoding-tooltip_dimension": "Added tooltip attr:Region:nk on 'Sheet 2'. Written as ATTR(Region): shows * for several values.",
+  "add_encoding-tooltip_dimension_attr": "Added tooltip attr:Region:nk on 'Sheet 2'. Written as ATTR(Region): shows * for several values.",
   "add_group-lower_case_field": "Added group 'G'.",
   "add_group-name": "Added group 'G'.",
   "add_parameter-before_folders": "Added parameter 'Limit' ([Parameter 2]).",

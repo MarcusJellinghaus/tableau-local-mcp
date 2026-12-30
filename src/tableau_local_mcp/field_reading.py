@@ -28,6 +28,9 @@ from tableau_local_mcp.xml_order import _SORT_TAGS
 # aggregates itself
 _AS_IS = frozenset({"", "None", "User"})
 
+# Derivations whose label is not the derivation in capitals
+_LABELS = {"Attribute": "ATTR"}
+
 
 def _is_relation(tag: str) -> bool:
     """Tell whether a tag is a relation, plain or prefixed (``_.fcp.X.true...relation``).
@@ -154,7 +157,8 @@ def _instance_label(
     caption = fields[0].caption if fields else _unbracket(column)
     if derivation in _AS_IS:
         return caption
-    return f"{derivation.upper()}({caption})"
+    label = _LABELS.get(derivation, derivation.upper())
+    return f"{label}({caption})"
 
 
 def _resolve_chain(

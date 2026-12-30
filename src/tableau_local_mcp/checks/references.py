@@ -256,6 +256,60 @@ def field_form_findings(root: etree._Element) -> list[Finding]:
     return found
 
 
+def _dependencies(
+    sheet: etree._Element, tag: str
+) -> dict[tuple[str, str], etree._Element]:
+    """Return the elements of a tag in a sheet's dependencies, by (datasource, name)."""
+    return {
+        (deps.get("datasource", ""), element.get("name", "")): element
+        for deps in sheet.iter("datasource-dependencies")
+        for element in deps.findall(tag)
+    }
+
+
+def _tooltip_dimensions(sheet: etree._Element) -> list[str]:
+    """Return the column instances (no brackets) of unaggregated dimensions on Tooltip.
+
+    Such a dimension is the sheet's copy of a field with role dimension, not a group,
+    used through a column instance with derivation None.
+    """
+    copies = _dependencies(sheet, "column")
+    instances = _dependencies(sheet, "column-instance")
+    names_found = []
+    for tip in sheet.iterfind(".//pane/encodings/tooltip"):
+        ds_name, _, name = tip.get("column", "")[1:-1].partition("].[")
+        inst = instances.get((ds_name, f"[{name}]"))
+        if inst is None or inst.get("derivation") != "None":
+            continue
+        col = copies.get((ds_name, inst.get("column", "")))
+        if col is not None and col.get("role") == "dimension" and not _is_group(col):
+            names_found.append(name)
+    return names_found
+
+
+def tooltip_findings(root: etree._Element) -> list[Finding]:
+    """Return the dimensions on Tooltip without aggregation; Tableau draws an empty sheet.
+
+    A sheet with aggregation switched off draws such a field per row, so it is skipped.
+    """
+    found = []
+    for sheet in root.findall("worksheets/worksheet"):
+        aggregation = sheet.find("table/view/aggregation")
+        if aggregation is not None and aggregation.get("value") in ("false", "0"):
+            continue
+        owner = f"worksheet {sheet.get('name')!r}"
+        found += [
+            Finding(
+                "problem",
+                "tooltip-dimension",
+                owner,
+                f"dimension [{name}] is on Tooltip without aggregation",
+            )
+            for name in _tooltip_dimensions(sheet)
+        ]
+    return found
+
+
 def formula_findings(root: etree._Element, fields: Fields) -> list[Finding]:
     """Return the formulas, bins and groups that refer to an unknown internal name.
 

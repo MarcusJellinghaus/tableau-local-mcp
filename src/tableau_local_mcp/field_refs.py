@@ -98,12 +98,19 @@ def _resolve_any_field(
 
 
 def _resolve_sheet_field(
-    root: etree._Element, text: str, ds: etree._Element, *, ds_param: bool
+    root: etree._Element,
+    text: str,
+    ds: etree._Element,
+    *,
+    ds_param: bool,
+    extra_prefixes: Collection[str] = (),
 ) -> dict[str, Any] | None:
     """Look up a field of ``ds``, the one datasource the tool works on.
 
     ``ds_param`` tells whether the tool has a ``datasource_name`` parameter, which the
-    message for another datasource then suggests.
+    message for another datasource then suggests. ``extra_prefixes`` are accepted
+    besides the prefixes with a known derivation, such as ``attr`` on Tooltip; the
+    caller sets their derivation.
 
     Returns:
         The info of ``_resolve_field_full``; None for an unknown field, so the caller
@@ -118,7 +125,8 @@ def _resolve_sheet_field(
         raise ToolFailure(_other_ds_message(text, named, ds, ds_param))
     info = _resolve_field_full(part, ds, ds.get("name", ""))
     if info is not None:
-        _check_prefix(text, info["prefix"])
+        allowed = {*_PREFIX_TO_DERIVATION, *extra_prefixes} if extra_prefixes else None
+        _check_prefix(text, info["prefix"], allowed)
     return info
 
 

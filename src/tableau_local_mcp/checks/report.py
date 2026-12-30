@@ -20,6 +20,9 @@ HINTS: dict[str, str] = {
     "sort": "tableau_remove_sort",
     "datasource-filter": "tableau_remove_datasource_filter",
     "hidden-field": "tableau_set_field_properties with hidden=false",
+    "tooltip-dimension": (
+        "tableau_add_encoding with encoding_type='tooltip' on the same field"
+    ),
 }
 
 CLEAN = "No problems found. That doesn't prove that Tableau opens the file."
