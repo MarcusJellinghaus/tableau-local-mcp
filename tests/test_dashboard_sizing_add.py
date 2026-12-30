@@ -93,7 +93,7 @@ def _fixed(zone: etree._Element) -> str | None:
             "",
             _BLANK,
             False,
-            [None, None, "900"],
+            [None, None, None],
         ),
     ],
     ids=[
