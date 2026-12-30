@@ -1,16 +1,17 @@
-# Step 2: guard test, then `docs/workbook-structure.md`
+# Step 2: guard test, then `docs/workbook-structure.md` and the README links
 
 ## LLM prompt
 
 Read `pr_info/steps/summary.md` and this file, then implement step 2 test-first: write
 `tests/test_workbook_structure.py` and see it fail because the page is missing, then create
 `docs/workbook-structure.md` from the draft in issue #244 with the edits listed here, until the
-test passes. One commit.
+test passes. Then link the page from the README. One commit.
 
 ## WHERE
 
 - `tests/test_workbook_structure.py` (new)
 - `docs/workbook-structure.md` (new)
+- `README.md`
 
 ## WHAT
 
@@ -50,12 +51,16 @@ tool tables):
    summarised)", as in section 2. "Sheet" only where dashboards are meant too.
 2. **Reading notes** of "Tools for each part": replace "Only the key inputs are listed. `?`
    marks an optional one, `…` means there are more." with: "Calls are written
-   `tool(input, input?)`: `?` marks an optional input, a closing `…` means the tool has more
-   inputs. Only the key inputs are listed. `tests/test_workbook_structure.py` checks the calls
-   against the tools."
+   `<tool>(<input>, <input>?)`: `?` marks an optional input, a closing `…` means the tool has
+   more inputs. Only the key inputs are listed. In "Find and read", a call shows only the
+   inputs used in that column, without a closing `…`. `tests/test_workbook_structure.py` checks
+   the calls against the tools." The placeholders in angle brackets keep `_CALL` from matching
+   the example, so the test never looks up a tool named `tool`.
 3. **Closing `…`** where the tool has more inputs than listed (`filepath`, `datasource_name`,
    and the `worksheet_name` / `dashboard_name` named at the top of the two "Change a …" tables
-   don't count). The "Find and read" table stays as it is: its calls show how they are made.
+   don't count). The "Find and read" table keeps its calls (e.g. `list_fields()`,
+   `describe_workbook()`, `list_filters()`) without a closing `…`: the reading note of edit 2
+   says that a call there shows only the inputs used in that column.
    - `save_workbook(create_backup?)` → `save_workbook(create_backup?, discard_edits?)`
    - add `, …` before the closing bracket of: `modify_calculated_field(field_name, new_formula)`,
      both `set_field_properties(field_name, new_name?)` (group and bin rows),
@@ -74,11 +79,28 @@ tool tables):
 Keep: the note at the top that the examples come from a demo workbook not in this repo; the
 short tool names without `tableau_`; the sentence that #245 will change the names.
 
+### README links: `README.md`
+
+Two `edit_file` replacements:
+
+1. Intro, the sentence "What belongs in it: [Scope](docs/scope.md)." gets a second sentence
+   after it:
+
+   > How a workbook is built, and which tool changes which part:
+   > [Workbook structure](docs/workbook-structure.md).
+
+2. "Project Structure", the `docs/` line becomes:
+
+   ```
+   ├── docs/               # Architecture notes, scope page (scope.md), workbook structure (workbook-structure.md), quality loop (quality-loop.md)
+   ```
+
 ## HOW
 
 - The test imports only `json`, `re`, `pathlib.Path` and `typing.Any`; it does not import the
   server, so it runs in milliseconds.
-- Write the ellipsis in Python as `"…"`, not as a literal character.
+- Write the ellipsis in Python as the literal character `"…"`, as other tests in the repo do;
+  ruff does not select RUF001.
 - Errors are collected in a list and asserted as `errors == []`, so one run shows every mismatch.
 
 ## ALGORITHM

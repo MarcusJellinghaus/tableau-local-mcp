@@ -44,12 +44,12 @@ No tool changes: `tests/tool_snapshot.json`, `tests/description_snapshot.json` a
 | `docs/architecture/architecture.md` | modified: "words: see Scope" at the naming rule | 1 |
 | `tests/test_workbook_structure.py` | created: the guard test | 2 |
 | `docs/workbook-structure.md` | created: the page, from the draft in issue #244 | 2 |
-| `README.md` | modified: link next to Scope, `docs/` line of "Project Structure" | 3 |
+| `README.md` | modified: link next to Scope, `docs/` line of "Project Structure" | 2 |
 
 No folders or modules are created; no file under `src/` changes.
 
 ## Steps
 
 1. [step_1.md](./step_1.md): naming rules in `docs/scope.md`, pointer in the architecture doc.
-2. [step_2.md](./step_2.md): guard test first, then `docs/workbook-structure.md`.
-3. [step_3.md](./step_3.md): README links.
+2. [step_2.md](./step_2.md): guard test first, then `docs/workbook-structure.md` and the README
+   links.
