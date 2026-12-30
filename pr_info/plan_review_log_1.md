@@ -1,0 +1,40 @@
+# review-plan review log 1
+
+## Round 1 — 2026-12-30
+
+**Findings**:
+
+pr_info/steps/step_3.md:60 — medium — `given = model_fields_set - {...}` also counts inputs sent as an explicit `null`. A client that sends `"url": null` with `item_type: "text"` is then refused for a combination it never asked for. Count only fields whose value is not None, and use the same rule for the "no input at all" checks in steps 2 and 6.
+pr_info/steps/step_1.md:77 — medium — TESTS miss two rules from issue §2: `datasource_name` that names another data source together with `measure_values` is refused, and the reply names the data source the tool picked when two data sources have a measure with the same name (`_datasource_note`).
+pr_info/steps/summary.md:114 — medium — `TOOL_LIST_LIMIT` has only about 1,460 characters of headroom at d8a47c4. Steps 1–3 add long joined descriptions, such as the default-size list of `add_dashboard_item`, and no step before 19 may raise the limit. The plan should say what a step does when `test_mcp_client` fails on the limit, for example set it to the measured size plus 5 % in that step.
+pr_info/steps/step_15.md:9 — medium — This one step makes 76 tool renames plus text edits across about 230 files in `src/`, `tests/` and `docs/`, and there is no bulk-replace tool. That is unlikely to fit one implement run. Split it, for example the 20 real renames first, then the 44 prefix-only renames together with the `test_server.py` prefix check.
+pr_info/steps/step_16.md:16 — medium — Renaming `filepath` and `datasource_name` in about 180 files by hand with `edit_file` is too large for one step. Split it by area: `src/` and docs, then the tests in two halves.
+pr_info/steps/step_15.md:56 — low — The exit grep ("only the package name may remain") contradicts step 19, which still changes `tableau_local` in the README and `tableau_query_hyper` in `docs/scope.md` (step_19.md:15). Either move those edits to step 15 or exempt them from the grep.
+pr_info/steps/step_7.md:41 — low — Refusing old node words with a message that names the new word keeps old names in the code, which goes against decision 2 ("no old names, no transition"). A plain "unknown type, use: …" refusal is enough.
+pr_info/steps/step_3.md:62 — low — The `worksheet` item finds its sheet with `_worksheet_named`, which ignores case, while `filter` and `legend` keep today's exact `.//worksheet` lookup. That gives one tool two lookup rules; use `_worksheet_named` for all three.
+pr_info/steps/step_2.md:67 — low — Step 2 changes the labels of `modify_worksheet` (no longer destructive, now idempotent), but its TESTS don't name `tests/test_tool_labels.py`; step 6 does name it for the same kind of change.
+
+**Decisions**:
+
+tasks
+
+- pr_info/steps/step_3.md:60 — change the 'given inputs' rule so it counts only fields whose value is not None (not every field in `model_fields_set`), so an explicit `null` is never treated as a sent input. Apply the same rule to the 'no input at all' checks in step_2.md and step_6.md, and add a test to each of those steps' TESTS: a field sent as explicit null next to a valid item_type is accepted.
+- pr_info/steps/step_1.md:77 — add two tests to TESTS: (a) `datasource_name` naming a different data source together with `measure_values` is refused; (b) when two data sources hold a measure with the same name, the reply names the data source the tool picked (`_datasource_note`).
+- pr_info/steps/summary.md:114 — add a rule for steps 1–18: if `test_mcp_client` fails on `TOOL_LIST_LIMIT` in a step, that step sets the limit to the measured size plus 5 % and says so in its commit message.
+- pr_info/steps/step_15.md — split this step in two: first the ~20 real tool renames, then the ~44 prefix-only renames together with the `test_server.py` prefix check. Renumber the later step files and update the references to them in summary.md.
+- pr_info/steps/step_16.md — split the `filepath`/`datasource_name` parameter rename by area: one step for `src/` and docs, then the tests in two halves (two steps). Renumber the later step files and update the references to them in summary.md.
+- pr_info/steps/step_15.md:56 — resolve the conflict with step_19.md:15: either move the README `tableau_local` and `docs/scope.md` `tableau_query_hyper` edits into the rename step, or list them as exceptions in the exit grep.
+- pr_info/steps/step_7.md:41 — drop the refusal message that maps old node words to new ones. Refuse unknown words with a plain 'unknown type, use: …' list, so the code keeps no old names (decision 2).
+- pr_info/steps/step_2.md:67 — add `tests/test_tool_labels.py` to TESTS for the label changes on `modify_worksheet` (no longer destructive, now idempotent).
+
+**Changes**:
+
+applied
+applied
+applied
+applied
+applied
+not applied: splitting by area leaves two broken steps. Once src/ uses file_path, every test still sending filepath= fails until the last test half lands, which breaks the one-commit-per-green-step rule. Splitting by tool-module group, with src/ and its tests together in each step, keeps every step green; reported below as step_17.md:16.
+applied
+applied
+applied
