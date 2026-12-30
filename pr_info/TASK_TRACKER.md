@@ -23,6 +23,19 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ## Tasks
 
-<!-- Tasks populated from pr_info/steps/ by prepare_task_tracker -->
+### Step 1: Naming rules in `docs/scope.md`, pointer in the architecture doc — [step_1.md](./steps/step_1.md)
+
+- [ ] Implementation: rule 2, sections "Naming convention" and "Design rules" in `docs/scope.md`; "words: see Scope" in `docs/architecture/architecture.md`
+- [ ] Quality checks — fix all issues
+- [ ] Commit message prepared
+
+### Step 2: Guard test, `docs/workbook-structure.md` and README links — [step_2.md](./steps/step_2.md)
+
+- [ ] Implementation: `tests/test_workbook_structure.py` (fails first), then `docs/workbook-structure.md` from the issue #244 draft until it passes, then README links
+- [ ] Quality checks — fix all issues
+- [ ] Commit message prepared
 
 ## Pull Request
+
+- [ ] PR review: review the full branch diff against `main`
+- [ ] PR summary prepared
