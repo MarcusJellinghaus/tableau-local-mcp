@@ -15,7 +15,7 @@ from lxml import etree
 from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp import state
-from tableau_local_mcp.dashboard_sizing import Child, Size, _plan
+from tableau_local_mcp.dashboard_sizing import Child, Size, _free_runs, _plan
 from tableau_local_mcp.tools.dashboard_objects import (
     AddDashboardContainerInput,
     AddDashboardObjectInput,
@@ -154,6 +154,21 @@ def test_an_image_beside_a_free_worksheet_stays_fixed() -> None:
     assert plan.fixed == [None, None, 450]
 
 
+@pytest.mark.parametrize(
+    "children",
+    [[_LEGEND, _BLANK, _BLANK], [_LEGEND, _BLANK, Child("vert", None, False)]],
+    ids=["blanks", "blank_and_container"],
+)
+def test_neighbouring_unsized_items_beside_a_columns_content_form_no_run(
+    children: list[Child],
+) -> None:
+    assert not _free_runs("vert", children)
+
+
+def test_neighbouring_charts_beside_a_legend_still_form_a_run() -> None:
+    assert _free_runs("vert", [_LEGEND, _SHEET, _SHEET]) == [range(1, 3)]
+
+
 def _zones(path: Path) -> list[etree._Element]:
     root = state.context.workbooks[_check_path(str(path))].getroot()
     board = root.find("./dashboards/dashboard[@name='Dash']")
@@ -217,6 +232,44 @@ def test_removing_the_blank_lets_the_sheet_fill_the_column(
     assert sheet.get("is-fixed") is None
     assert sheet.get("fixed-size") is None
     assert _of_type(path, "color").get("name") == "Sheet 1"
+
+
+def test_the_layout_tree_wraps_no_inner_container_around_two_blanks(
+    write_twb: WriteTwb, run_tool: RunTool
+) -> None:
+    path = write_twb(BASE_TWB)
+    tree: dict[str, Any] = {
+        "type": "vert",
+        "children": [
+            {"type": "worksheet", "name": "Sheet 1", "size": "300px"},
+            {"type": "color-legend", "worksheet": "Sheet 1"},
+            {"type": "blank"},
+            {"type": "blank"},
+        ],
+    }
+
+    reply = run_tool(
+        tableau_build_layout_tree,
+        BuildLayoutTreeInput,
+        filepath=str(path),
+        dashboard_name="Dash",
+        layout_tree=tree,
+    )
+
+    column = next(
+        z
+        for z in _zones(path)
+        if _zone_kind(z) == "vert"
+        and any(_zone_kind(c) == "worksheet" for c in z.findall("zone"))
+    )
+    children = column.findall("zone")
+    assert len(children) == 4
+    assert not any(c.get("type-v2") == "layout-flow" for c in children)
+    first, second = (c for c in children if c.get("type-v2") == "empty")
+    assert first.get("is-fixed") == "true"
+    for zone in (second, _of_type(path, "color")):
+        assert zone.get("is-fixed") is None
+    assert "shared evenly" not in reply
 
 
 _INNER_TEXT: dict[str, Any] = {

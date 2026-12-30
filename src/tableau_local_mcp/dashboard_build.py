@@ -3,7 +3,8 @@
 Children of a container share it evenly (``distribute-evenly``) unless a child
 has a ``size``; then the sized children are fixed in pixels and one free child
 fills the rest, its sheets given the fit of the container's direction. Adjacent
-free children go into an inner even container of the same direction.
+free children go into an inner even container of the same direction, except in a
+column beside a text, filter or legend without a free sheet.
 """
 
 from contextlib import suppress

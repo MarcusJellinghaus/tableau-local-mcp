@@ -111,10 +111,16 @@ def _free_runs(direction: str, children: list[Child]) -> list[range]:
 
     Returns:
         The runs of two or more adjacent free children; none when the container
-        will be even (no child has a size and none is content).
+        will be even (no child has a size and none is content), and none in a
+        column with content and no free child holding a sheet, where unsized
+        children keep their own height or fill the rest.
     """
     visible = [c for c in children if not c.hidden]
     if not any(c.size is not None or _is_content(direction, c) for c in visible):
+        return []
+    if any(_is_content(direction, c) for c in visible) and not any(
+        c.has_sheet and _is_free_child(direction, c) for c in visible
+    ):
         return []
     runs: list[range] = []
     start: int | None = None
