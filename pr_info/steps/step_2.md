@@ -27,7 +27,7 @@ def _values_shelf(rows: list[dict[str, Any]], cols: list[dict[str, Any]]) -> str
   - **Measure Names:** in a chart it isn't appended to `params.cols`; `"[Multiple Values]"` is appended to `params.rows` or `params.cols`, as `_values_shelf` says. `_build_shelf` already joins it with `+` to a continuous field before it and nests it after a dimension;
   - **colour and label:** in a chart, `params.color` becomes `"[:Measure Names]"`, already a key of `resolved`, so the existing colour code writes `<color column="[ds].[:Measure Names]"/>`. A given `color` gets the note `measure_filter replaced color '<color>' with Measure Names.`. `label` isn't forced to Measure Values: what the caller gave is written, nothing else;
   - **other measures:** in a chart, every field of `params.rows` and `params.cols` with `ci_type == "quantitative"` and (`column_elem` role `measure`, or `_is_aggregated_ref(ref)`) is refused before anything is built: `'<field>' is a measure; put every measure into measure_filter.`. The text table still accepts such a field.
-- New `measure_filter` description, not longer than today's, for `TOOL_LIST_LIMIT`. Draft: "Measures, in this order. With mark_type Bar, Line or Area: one chart colored by Measure Names, the first measure on top of a stacked bar; rows and cols then take no other measure. Otherwise a text table with mark Text."
+- New `measure_filter` description, shorter than today's, for `TOOL_LIST_LIMIT`. Draft: "Measures, in order. Bar, Line or Area: one chart colored by Measure Names, first measure on top of a stacked bar; rows/cols take no other measure. Else a text table."
 - Texts of `worksheets_modify.py`, edited in place:
   - the `measure_filter` description: "Measures of a Measure Names table or chart, in order (replaces the list)";
   - the tool description: "change the measures of a table or chart";
@@ -66,7 +66,7 @@ _values_shelf(rows, cols):
     - both, last field on Rows a dimension → Rows, nested after it;
     - last on Rows continuous (`tmn:Order Date:qk`) and last on Columns not → Columns;
     - both continuous → Rows, `(… + [federated.sales].[Multiple Values])`.
-  - **refused** on Rows or Columns: `Amount`, `none:Amount:qk`, `cnt:Region:qk`. **Allowed**: `tmn:Order Date:qk`, `sum:Amount:ok`, and a continuous number dimension (add a column with role dimension and type quantitative to the test workbook).
+  - **refused** on Rows or Columns: `Amount`, `none:Amount:qk`, `cnt:Region:qk`. **Allowed**: `tmn:Order Date:qk`, `sum:Amount:ok`, and a continuous number dimension (add a column with role dimension and type quantitative to a copy of `BASE_TWB` local to `test_measure_chart.py`; the shared `BASE_TWB` stays unchanged, so other tests and snapshots don't change).
   - The text table still accepts `Amount` on Rows.
   - **colour and label:** a given `color` is replaced and the reply has the note; a given `label` is written; without `label` there is no text encoding.
   - **modify:** `tableau_modify_worksheet` with `measure_filter` on the chart replaces the filter and the sort; shelves and colour stay.

@@ -31,13 +31,14 @@ def _sheets_showing(root: etree._Element, field: str, refs: list[str]) -> list[s
 - `_measure_colors` uses `_ref_parts`, `_ref_datasource` and `_ds_mark_rule`. It doesn't call `_new_encoding` or `_palette_encoding`, which drop the existing maps, and it copies no column-instance. Test for a missing entry with `is None`: an lxml element without children is falsy.
 - `_sheets_showing` uses `_color_field`, `filter_xml._measure_names_filter` and `filter_xml._shown_measures` with `key=str`; only membership counts there.
 - `tableau_set_color_palette`, after it has found `table`:
-  - `field = _color_field(table)`;
-  - if `custom` is given and `field` ends with `"].[:Measure Names]"`, read `shown = _shown_measures(view, filt, label)`; it is None without a filter;
+  - the existing `field = _color_field(table) if wants_palette else None` and the palette branch under `if field is not None` keep their `wants_palette` condition, so a call with only `mark_color` never rewrites the sheet's palette entry;
+  - only the new path reads the colour field unconditionally: if `custom` is given, `mn_field = _color_field(table)`;
+  - if `mn_field` ends with `"].[:Measure Names]"`: `filt = _measure_names_filter(view)`. When `filt` is None, `shown = None` and `_shown_measures` isn't called, since it needs a non-None `filt`; otherwise `shown = _shown_measures(view, filt, label)`, which is None for "all" or "all except";
   - `label(ref)` is `_instance_label(root, *_ref_parts(ref), _instance_columns(root))`, as in `_set_measures`.
 - When `shown` is not None (the new path):
-  - `palette_name` with `custom_colors` → `Give either palette_name or custom_colors, not both.`;
+  - `palette_name` with `custom_colors` → `Give either palette_name or custom_colors, not both.`, for any number of colours. The early check `Give either palette_name or several custom_colors, not both.` (today run before the workbook is read, for `len(custom) > 1`) moves after `shown` is known and applies only on the old path (`shown` is None), so the new message is reachable and its test pins it;
   - wrong length → `'<sheet>' shows <n> measures; give one color each, in this order: <labels>.`;
-  - `colors = custom[::-1] if params.reverse else custom`, then `_measure_colors(root, field, list(zip(shown, colors)))`;
+  - `colors = custom[::-1] if params.reverse else custom`, then `_measure_colors(root, mn_field, list(zip(shown, colors)))`;
   - no `reverse=` attribute and nothing in `<preferences>`;
   - the mark colour is only `params.mark_color`; the first custom colour isn't the mark colour;
   - `palette_type` has no effect.
