@@ -54,6 +54,8 @@ _SHEET_ZONES = {
     "filter",
     "currpage",
 }
+# Zones of a sheet that Tableau shows only while the sheet has a zone on the same board
+_SHEET_CONTROLS = frozenset({"filter", "color", "size", "shape"})
 # Zone positions are 1/100000 of the dashboard; Tableau may round up a little.
 _ZONE_MAX = 100_000
 _ZONE_ROUNDING = 100
@@ -224,7 +226,9 @@ def _position_problem(zone: etree._Element) -> str | None:
 def zone_findings(root: etree._Element, fields: Fields) -> list[Finding]:
     """Return zones with a repeated id, outside their dashboard, or with unknown sheets.
 
-    Filter cards, parameter controls and legends also report an undeclared field.
+    Filter cards, parameter controls and legends also report an undeclared field. A
+    legend or filter card among the dashboard's own zones is reported when its sheet
+    has no zone there, hidden ones included: Tableau doesn't show it.
     """
     sheets = {s.get("name", ""): s for s in root.findall("worksheets/worksheet")}
     found = []
@@ -232,6 +236,11 @@ def zone_findings(root: etree._Element, fields: Fields) -> list[Finding]:
         owner = f"dashboard {dashboard.get('name')!r}"
         messages = []
         own_zones = dashboard.find("zones")
+        on_board = {
+            z.get("name")
+            for z in (own_zones.iter("zone") if own_zones is not None else ())
+            if z.get("name") and z.get("type-v2") in (None, "visual")
+        }
         # A device layout repeats the ids of the dashboard's own zones.
         for collection in dashboard.iter("zones"):
             zones = list(collection.iter("zone"))
@@ -247,6 +256,17 @@ def zone_findings(root: etree._Element, fields: Fields) -> list[Finding]:
                     problem = use_problem(param, fields, column_instances(used))
                     if problem:
                         messages.append(f"{at} ({kind}): {problem}")
+                if (
+                    collection is own_zones
+                    and kind in _SHEET_CONTROLS
+                    and name in sheets
+                    and name not in on_board
+                ):
+                    messages.append(
+                        f"{at} ({kind}): sheet {name!r} isn't on the dashboard, so"
+                        " Tableau doesn't show it; place the sheet on the dashboard"
+                        " or remove the zone"
+                    )
                 if collection is own_zones and collection.get("is-pixels") != "true":
                     problem = _position_problem(zone)
                     if problem:
