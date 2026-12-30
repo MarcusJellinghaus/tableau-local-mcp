@@ -15,6 +15,7 @@ from tableau_local_mcp.dashboard_xml import (
     _has_title_zone,
     _place_zone,
     _quick_filter_param,
+    _refuse_off_board,
     _set_layout_title,
 )
 from tableau_local_mcp.legend_xml import _legend_attrs, _legend_type
@@ -222,8 +223,9 @@ async def tableau_add_dashboard_filter(params: AddDashboardFilterInput) -> str:
     Raises:
         ToolFailure: If not exactly one of the three forms is given, the legend type
             is unknown, the dashboard, worksheet, parameter or the sheet's encoding
-            of the legend is not found, or ``_place_zone`` refuses the parent or
-            finds no room in it; the message says why.
+            of the legend is not found, the worksheet isn't on the dashboard, or
+            ``_place_zone`` refuses the parent or finds no room in it; the message
+            says why.
     """
     sheet, field, name = params.worksheet_name, params.field_name, params.parameter_name
     legend = params.legend_type
@@ -251,6 +253,7 @@ async def tableau_add_dashboard_filter(params: AddDashboardFilterInput) -> str:
             param = _quick_filter_param(root, ws, field or "")
             attrs = {"name": sheet, "type-v2": "filter", "param": param}
             label = "filter"
+        _refuse_off_board(db, sheet)
     else:
         raise ToolFailure(
             "Give parameter_name alone, or worksheet_name with field_name"

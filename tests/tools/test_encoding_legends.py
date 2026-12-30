@@ -23,6 +23,10 @@ from tableau_local_mcp.tools.dashboard_tree import (
     BuildLayoutTreeInput,
     tableau_build_layout_tree,
 )
+from tableau_local_mcp.tools.dashboards import (
+    ModifyDashboardInput,
+    tableau_modify_dashboard,
+)
 from tableau_local_mcp.tools.encodings import (
     AddEncodingInput,
     RemoveEncodingInput,
@@ -319,6 +323,13 @@ def test_another_sheets_legend_on_the_same_field_stays(
 ) -> None:
     path = write_twb(BASE_TWB)
     _encode(run_tool, path, "color", "Region", sheet="Sheet 2")
+    run_tool(
+        tableau_modify_dashboard,
+        ModifyDashboardInput,
+        filepath=str(path),
+        dashboard_name="Dash",
+        add_worksheet="Sheet 2",
+    )
     _place(run_tool, path)
     _place(run_tool, path, sheet="Sheet 2")
 

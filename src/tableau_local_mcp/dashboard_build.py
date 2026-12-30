@@ -29,15 +29,18 @@ from tableau_local_mcp.dashboard_sizing import (
     _write_sizes,
 )
 from tableau_local_mcp.dashboard_xml import (
+    _SHEET_CONTROLS,
     _add_formatted_text,
     _add_zone,
     _check_zone,
     _dashboard_zones,
     _has_text,
     _quick_filter_param,
+    _refuse_off_board,
 )
 from tableau_local_mcp.legend_xml import _legend_attrs
 from tableau_local_mcp.xml_helpers import _parameter_column
+from tableau_local_mcp.xml_order import _zone_kind
 
 # Node type -> its own keys; the root also takes x, y, w, h, a child takes size
 _NODE_KEYS: dict[str, tuple[str, ...]] = {
@@ -389,7 +392,9 @@ def _build_layout(
     dashboard whose size isn't fixed, the notes say which size that was. A
     ``{"type": "title"}`` node adds the dashboard title's zone, which shows the
     stored title, else the dashboard's name, and keeps its own height in a column.
-    An invalid node fails with the ``ToolFailure`` that ``_build_zone`` raises.
+    An invalid node fails with the ``ToolFailure`` that ``_build_zone`` raises; a
+    legend or filter card whose sheet has no zone in the new layout fails with the
+    one of ``_refuse_off_board``.
 
     Returns:
         The notes for the reply and the fits the dashboard's sheets need.
@@ -397,6 +402,10 @@ def _build_layout(
     ref = _reference_size(db.find("size"))
     ctx = _Context(root, _dashboard_zones(db), db.get("name", ""), ref, Built())
     _build_zone(node, parent, ctx, _ROOT_BOX, None, "layout_tree")
+    # Judged on the whole new layout: a sheet may come later or sit in another container
+    for zone in ctx.zones.iter("zone"):
+        if _zone_kind(zone) in _SHEET_CONTROLS:
+            _refuse_off_board(db, zone.get("name", ""))
     if ctx.uses_ref and ref.note:
         ctx.built.notes.append(ref.note)
     return ctx.built

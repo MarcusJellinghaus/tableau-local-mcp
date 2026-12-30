@@ -22,6 +22,10 @@ from tableau_local_mcp.tools.dashboard_objects import (
     AddDashboardFilterInput,
     tableau_add_dashboard_filter,
 )
+from tableau_local_mcp.tools.dashboards import (
+    ModifyDashboardInput,
+    tableau_modify_dashboard,
+)
 from tableau_local_mcp.tools.filters_worksheet import (
     AddRelativeDateFilterInput,
     AddWorksheetFilterInput,
@@ -103,6 +107,17 @@ def _add_card(
         dashboard_name="Dash",
         worksheet_name=sheet,
         field_name=field,
+    )
+
+
+def _place_sheet_2(path: Path, run_tool: RunTool) -> None:
+    """Put Sheet 2 on Dash, so its filter cards may go there."""
+    run_tool(
+        tableau_modify_dashboard,
+        ModifyDashboardInput,
+        filepath=str(path),
+        dashboard_name="Dash",
+        add_worksheet="Sheet 2",
     )
 
 
@@ -278,6 +293,7 @@ def test_other_sheets_card_on_the_same_field_stays(
     path = write_twb(BASE_TWB)
     column = _add_filter(path, run_tool, **REGION)
     other = _add_filter(path, run_tool, "Sheet 2", **REGION)
+    _place_sheet_2(path, run_tool)
     _add_card(path, run_tool, "Region")
     _add_card(path, run_tool, "Region", "Sheet 2")
 
@@ -455,6 +471,7 @@ def test_replacing_another_sheets_filter_keeps_this_sheets_card(
     path = write_twb(BASE_TWB)
     column = _add_filter(path, run_tool, **ORDER_DATE_ALL)
     _add_filter(path, run_tool, "Sheet 2", **ORDER_DATE_ALL)
+    _place_sheet_2(path, run_tool)
     _add_card(path, run_tool, "Order Date")
     _add_card(path, run_tool, "Order Date", "Sheet 2")
 
