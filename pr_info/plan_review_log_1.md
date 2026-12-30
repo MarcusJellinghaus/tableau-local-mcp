@@ -25,3 +25,26 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-30
+
+**Findings**:
+
+pr_info/steps/step_2.md:21 — medium — The folder is deleted only in "Per check" and on a `got stuck` post. Two other paths are missed. (1) The decision table's "tick only" row ticks a check whose result was posted before an abort, and Ticking step 1 now writes `<issue>-<N>/body.md` into the folder. (2) A `not testable` post that was cut off before cleanup. In both cases the folder is created or left and never deleted, which goes against the issue ("deletes the folder … after the check's last step (ticked, or posted if `not testable`)"). Fix: say the folder is deleted after every tick or `not testable` post, wherever it happens.
+pr_info/steps/step_2.md:41 — medium — Item 4 edits section "4. Run" step 2, but WHERE (lines 11–12) names only "Lists" subsections. ALGORITHM (lines 61–63) has no search that checks the pointer exists, so the TESTS item (line 75) does not cover this edit, and the precondition "sections named in WHERE" leaves section 4 out. Add section 4 step 2 to WHERE, and add a search such as `locked screen` → expect section 4 step 2 and "Stopping".
+pr_info/steps/summary.md:27 — low — The summary says the locked-screen rule "is said once, in 'Stopping', including what a test run does". Step 2 item 4 also puts the test-run part ("note it in the tracker, the row stays `todo`") in section 4 step 2, so the two texts disagree. Align the summary with step 2.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_2.md (around line 21), restate the folder-deletion rule so it applies wherever a check ends: the folder is deleted after every tick or `not testable` post, including the decision table's "tick only" row (whose Ticking step 1 writes `<issue>-<N>/body.md`) and a `not testable` post that was cut off before cleanup.
+- In pr_info/steps/step_2.md, add section "4. Run" step 2 to WHERE (lines 11–12). In ALGORITHM (lines 61–63), add a search such as `locked screen` that expects hits in section 4 step 2 and in "Stopping", so the TESTS item covers the new pointer.
+- In pr_info/steps/summary.md (around line 27), align the locked-screen sentence with step 2: the full rule lives in "Stopping", and section 4 step 2 has a short pointer covering the test-run case (note it in the tracker, the row stays `todo`).
+
+**Changes**:
+
+applied
+applied
+applied
+applied
