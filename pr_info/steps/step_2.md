@@ -9,7 +9,7 @@ sentences, add no section. Keep the writing style of the file. One commit for th
 ## WHERE
 
 `.claude/skills/tableau_ui_test/SKILL.md`, section "Lists": "Per check", "Ticking", "Stopping",
-"Rules" and "Bugs and the list".
+"Rules" and "Bugs and the list"; and section "4. Run" step 2 (the locked-screen pointer).
 
 ## WHAT
 
@@ -20,9 +20,11 @@ Text edits, no functions.
      backups, the script (`test_*.py`) and the body file.
    - The worker deletes the folder (`delete_directory(..., recursive=True)`) before building and
      after the check's last step: ticked, or posted if `not testable`. So a file of an aborted start
-     is never reused, and a restarted session also removes the folder of the aborted one. The
-     folder is also deleted when the check is posted as `got stuck` through the decision table,
-     which doesn't go through "Per check".
+     is never reused, and a restarted session also removes the folder of the aborted one. This
+     holds wherever a check ends, also through the decision table: after the "tick only" row
+     (its Ticking step 1 writes `<issue>-<N>/body.md`), after posting `got stuck`, and on the
+     `not testable` skip row, for a `not testable` post that was cut off before the folder was
+     deleted.
    - If several checks share a file, delete it after the last check in this session that uses it.
    - The `file made` line in the note stays as history.
 
@@ -61,6 +63,7 @@ for each change 1..5:
 search_files(SKILL.md, "<issue>-body\.md|\.scratch/test_\*\.py") -> expect no match
 search_files(SKILL.md, "<issue>-<N>/") -> expect "Per check", "Ticking", "Rules"
 search_files(SKILL.md, "screen locked") -> expect "Stopping"
+search_files(SKILL.md, "locked screen") -> expect section 4 step 2 and "Stopping"
 ```
 
 ## DATA

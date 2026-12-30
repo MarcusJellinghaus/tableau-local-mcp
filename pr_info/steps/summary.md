@@ -23,7 +23,8 @@ There is no code change. The skill is the "architecture" here, and its behaviour
   after the check's last step. So an aborted start is never reused, and a restart cleans it up.
   The rule lives in "Per check", not in section 4 step 4, because test-run workbooks must stay.
 - **A locked screen is a stop reason.** Wait up to 10 minutes, then `stopped: screen locked`
-  (not a start). It is said once, in "Stopping", including what a test run does.
+  (not a start). The full rule is in "Stopping". Section 4 step 2 has a short pointer to it that
+  covers the test-run case: note it in the tracker, the row stays `todo`.
 - **Bugs in a list are proposed, not filed at once.** The result comment describes the bug with
   the notation in the file. Before the session ends, the worker proposes an issue; if the user
   agrees, it links to the check. Single checks keep their own rule (section 5).
