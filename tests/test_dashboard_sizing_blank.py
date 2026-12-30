@@ -213,25 +213,128 @@ def test_the_layout_tree_writes_no_fixed_size_on_the_blank_or_the_legend(
         assert zone.get("fixed-size") is None
 
 
-def test_removing_the_blank_lets_the_sheet_fill_the_column(
-    write_twb: WriteTwb, run_tool: RunTool
-) -> None:
-    path = write_twb(BASE_TWB)
-    _build(run_tool, path)
-
+def _remove(run_tool: RunTool, path: Path, zone: etree._Element) -> None:
     run_tool(
         tableau_modify_dashboard,
         ModifyDashboardInput,
         filepath=str(path),
         dashboard_name="Dash",
-        remove_zone_id=str(_of_type(path, "empty").get("id")),
+        remove_zone_id=str(zone.get("id")),
     )
 
-    assert not any(z.get("type-v2") == "empty" for z in _zones(path))
-    sheet = next(z for z in _zones(path) if _zone_kind(z) == "worksheet")
+
+def _sheet(path: Path) -> etree._Element:
+    return next(z for z in _zones(path) if _zone_kind(z) == "worksheet")
+
+
+def _column_with_legend(run_tool: RunTool, path: Path) -> str:
+    """Build ``[worksheet 'Sheet 1' '300px', color-legend]``.
+
+    Returns:
+        The id of the column holding them.
+    """
+    run_tool(
+        tableau_build_layout_tree,
+        BuildLayoutTreeInput,
+        filepath=str(path),
+        dashboard_name="Dash",
+        layout_tree={
+            "type": "vert",
+            "children": [
+                {"type": "worksheet", "name": "Sheet 1", "size": "300px"},
+                {"type": "color-legend", "worksheet": "Sheet 1"},
+            ],
+        },
+    )
+    column = _sheet(path).getparent()
+    assert column is not None
+    return str(column.get("id"))
+
+
+def _add(run_tool: RunTool, path: Path, column: str, item: str) -> etree._Element:
+    """Add a blank, web page, image or vertical container to the column.
+
+    Returns:
+        The new zone.
+    """
+    common = {"filepath": str(path), "dashboard_name": "Dash", "parent_zone_id": column}
+    if item == "container":
+        run_tool(
+            tableau_add_dashboard_container,
+            AddDashboardContainerInput,
+            container_type="vertical",
+            **common,
+        )
+        return next(
+            z for z in _zones(path) if _zone_kind(z) == "vert" and z.get("id") != column
+        )
+    urls = {"image": "https://example.com/a.png", "web": "https://example.com"}
+    extra = {"url": urls[item]} if item in urls else {}
+    run_tool(
+        tableau_add_dashboard_object,
+        AddDashboardObjectInput,
+        object_type=item,
+        **extra,
+        **common,
+    )
+    type_v2 = {"blank": "empty", "image": "bitmap", "web": "web"}[item]
+    return _of_type(path, type_v2)
+
+
+@pytest.mark.parametrize(
+    ("item", "keeps_size"),
+    [("blank", False), ("web", False), ("image", True), ("container", True)],
+)
+def test_removing_an_item_beside_the_legend_frees_the_sheet_only_if_it_filled_the_rest(
+    write_twb: WriteTwb, run_tool: RunTool, item: str, keeps_size: bool
+) -> None:
+    path = write_twb(BASE_TWB)
+    column = _column_with_legend(run_tool, path)
+    zone = _add(run_tool, path, column, item)
+    zone_id = zone.get("id")
+
+    _remove(run_tool, path, zone)
+
+    assert not any(z.get("id") == zone_id for z in _zones(path))
+    sheet = _sheet(path)
+    if keeps_size:
+        assert sheet.get("is-fixed") == "true"
+        assert sheet.get("fixed-size") == "300"
+    else:
+        assert sheet.get("is-fixed") is None
+        assert sheet.get("fixed-size") is None
+    assert _of_type(path, "color").get("name") == "Sheet 1"
+
+
+def test_removing_an_unfixed_container_from_a_column_without_content_frees_the_sheet(
+    write_twb: WriteTwb, run_tool: RunTool
+) -> None:
+    path = write_twb(BASE_TWB)
+    run_tool(
+        tableau_build_layout_tree,
+        BuildLayoutTreeInput,
+        filepath=str(path),
+        dashboard_name="Dash",
+        layout_tree={
+            "type": "vert",
+            "children": [
+                {"type": "worksheet", "name": "Sheet 1", "size": "300px"},
+                {"type": "vert", "children": [{"type": "text", "text": "Note"}]},
+            ],
+        },
+    )
+    column = _sheet(path).getparent()
+    assert column is not None
+    inner = next(z for z in column.findall("zone") if z.get("type-v2") == "layout-flow")
+    assert inner.get("is-fixed") == "true"
+    for key in ("is-fixed", "fixed-size"):  # as a file Tableau wrote
+        del inner.attrib[key]
+
+    _remove(run_tool, path, inner)
+
+    sheet = _sheet(path)
     assert sheet.get("is-fixed") is None
     assert sheet.get("fixed-size") is None
-    assert _of_type(path, "color").get("name") == "Sheet 1"
 
 
 def test_the_layout_tree_wraps_no_inner_container_around_two_blanks(
@@ -346,63 +449,15 @@ def test_adding_a_blank_image_web_page_and_container_keeps_the_legend_free(
     write_twb: WriteTwb, run_tool: RunTool
 ) -> None:
     path = write_twb(BASE_TWB)
-    run_tool(
-        tableau_build_layout_tree,
-        BuildLayoutTreeInput,
-        filepath=str(path),
-        dashboard_name="Dash",
-        layout_tree={
-            "type": "vert",
-            "children": [
-                {"type": "worksheet", "name": "Sheet 1", "size": "300px"},
-                {"type": "color-legend", "worksheet": "Sheet 1"},
-            ],
-        },
-    )
-    column = str(
-        next(
-            z
-            for z in _zones(path)
-            if _zone_kind(z) == "vert"
-            and any(_zone_kind(c) == "worksheet" for c in z.findall("zone"))
-        ).get("id")
-    )
-    common = {"filepath": str(path), "dashboard_name": "Dash", "parent_zone_id": column}
+    column = _column_with_legend(run_tool, path)
 
-    run_tool(
-        tableau_add_dashboard_object,
-        AddDashboardObjectInput,
-        object_type="blank",
-        **common,
-    )
-    run_tool(
-        tableau_add_dashboard_object,
-        AddDashboardObjectInput,
-        object_type="image",
-        url="https://example.com/a.png",
-        **common,
-    )
-    run_tool(
-        tableau_add_dashboard_object,
-        AddDashboardObjectInput,
-        object_type="web",
-        url="https://example.com",
-        **common,
-    )
-    run_tool(
-        tableau_add_dashboard_container,
-        AddDashboardContainerInput,
-        container_type="vertical",
-        **common,
-    )
+    for item in ("blank", "image", "web"):
+        _add(run_tool, path, column, item)
+    inner = _add(run_tool, path, column, "container")
 
     assert _of_type(path, "empty").get("is-fixed") == "true"
-    inner = next(
-        z for z in _zones(path) if _zone_kind(z) == "vert" and z.get("id") != column
-    )
     legend = _of_type(path, "color")
     for zone in (_of_type(path, "bitmap"), _of_type(path, "web"), inner, legend):
         assert zone.get("is-fixed") is None
         assert zone.get("fixed-size") is None
-    sheet = next(z for z in _zones(path) if _zone_kind(z) == "worksheet")
-    assert sheet.get("fixed-size") == "300"
+    assert _sheet(path).get("fixed-size") == "300"

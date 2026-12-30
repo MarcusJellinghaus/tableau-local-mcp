@@ -441,11 +441,39 @@ def _set_child_size(
     return [note for note in notes if note]
 
 
+def _keeps_own_height(zone: etree._Element, container: etree._Element) -> bool:
+    """Tell an unfixed child that keeps its own height beside a column's content.
+
+    That is an image or a ``horz``/``vert`` without a sheet in a column with
+    unsized content and no free child holding a sheet, the condition under which
+    ``_plan`` leaves ``_OWN_HEIGHT`` children unfixed. Such a child doesn't fill
+    the rest.
+
+    Returns:
+        True for such a child.
+    """
+    if (
+        _zone_kind(container) != "vert"
+        or _zone_kind(zone) not in _OWN_HEIGHT
+        or _sheets_in(zone)
+    ):
+        return False
+    kinds = [
+        Child(_zone_kind(s), None, bool(_sheets_in(s)))
+        for s in container.findall("zone")
+        if not _is_hidden(s) and s.get("is-fixed") not in _TRUE
+    ]
+    content = any(_is_content("vert", c) for c in kinds)
+    free_sheet = any(c.has_sheet and not _is_content("vert", c) for c in kinds)
+    return content and not free_sheet
+
+
 def _is_free(zone: etree._Element) -> bool:
     """Tell a child that fills the rest of a flow container: visible, not fixed, not content.
 
     Returns:
-        False also outside a flow and in an even container.
+        False also outside a flow, in an even container and for a child that keeps
+        its own height beside a column's content (``_keeps_own_height``).
     """
     direction, container = _in_flow(zone), zone.getparent()
     if (
@@ -455,6 +483,8 @@ def _is_free(zone: etree._Element) -> bool:
     ):
         return False
     if _is_hidden(zone) or zone.get("is-fixed") in _TRUE:
+        return False
+    if _keeps_own_height(zone, container):
         return False
     return not _is_content(direction, Child(_zone_kind(zone), None, False))
 
