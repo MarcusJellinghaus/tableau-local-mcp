@@ -240,4 +240,6 @@ def test_palette_name_with_several_custom_colors_is_an_error(
             palette_name="tableau10_0",
             custom_colors=["#FF0000", "#00FF00"],
         )
-    assert _check_path(str(path)) not in state.context.workbooks
+    root = _root(path)
+    assert root.find("preferences") is None
+    assert root.find("datasources/datasource/style") is None

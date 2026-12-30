@@ -11,6 +11,7 @@ import copy
 
 from lxml import etree
 
+from tableau_local_mcp.filter_xml import _measure_names_filter, _shown_measures
 from tableau_local_mcp.formula_text import _unbracket
 from tableau_local_mcp.xml_helpers import (
     _ds_label,
@@ -189,6 +190,66 @@ def _sheets_coloured_by(root: etree._Element, field: str) -> list[str]:
     for ws in root.findall("./worksheets/worksheet"):
         table = ws.find("table")
         if table is not None and _color_field(table) == field:
+            names.append(ws.get("name", ""))
+    return names
+
+
+def _measure_colors(
+    root: etree._Element, field: str, pairs: list[tuple[str, str]]
+) -> None:
+    """Write one <map> per (measure ref, colour) into the colour entry of Measure Names.
+
+    ``field`` is the sheet's colour ref, ``[ds].[:Measure Names]``. The entry lives in
+    the mark rule of that datasource, keyed by ``[:Measure Names]``. Only the maps of
+    the listed measures are replaced; other maps, ``palette=``, ``reverse=`` and a
+    nested <color-palette> stay, and the new maps follow them.
+    """
+    ds_part, instance = _ref_parts(field)
+    ds = _ref_datasource(root, f"[{ds_part}]", field)
+    rule = _ds_mark_rule(ds)
+    enc = next(
+        (
+            e
+            for e in rule.findall("encoding")
+            if e.get("attr") == "color" and e.get("field") == instance
+        ),
+        None,
+    )
+    if enc is None:
+        enc = etree.SubElement(
+            rule, "encoding", attr="color", field=instance, type="palette"
+        )
+    listed = {ref for ref, _ in pairs}
+    for old in enc.findall("map"):
+        if str(old.findtext("bucket") or "").strip('"') in listed:
+            enc.remove(old)
+    for ref, color in pairs:
+        mapping = etree.SubElement(enc, "map", to=color)
+        etree.SubElement(mapping, "bucket").text = f'"{ref}"'
+
+
+def _sheets_showing(root: etree._Element, field: str, refs: list[str]) -> list[str]:
+    """Names of the worksheets coloured by field that show one of refs, in file order.
+
+    A sheet without a filter that lists the measures counts: it can show any measure.
+
+    Returns:
+        The worksheet names.
+    """
+    wanted = set(refs)
+    names = []
+    for ws in root.findall("./worksheets/worksheet"):
+        table = ws.find("table")
+        if table is None or _color_field(table) != field:
+            continue
+        view = table.find("view")
+        filt = _measure_names_filter(view)
+        shown = (
+            _shown_measures(view, filt, key=str)
+            if view is not None and filt is not None
+            else None
+        )
+        if shown is None or wanted.intersection(shown):
             names.append(ws.get("name", ""))
     return names
 

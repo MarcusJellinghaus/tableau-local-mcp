@@ -5,10 +5,12 @@ from lxml import etree
 
 from tableau_local_mcp.palette_xml import (
     _color_field,
+    _measure_colors,
     _palette_encoding,
     _palette_name,
     _sheet_palettes,
     _sheets_coloured_by,
+    _sheets_showing,
 )
 
 _DEPS = """
@@ -221,3 +223,99 @@ def test_sheet_palettes_ignore_an_old_sheet_entry_of_a_text_field() -> None:
     )
 
     assert _sheet_palettes(root, table) == []
+
+
+_MN = "[ds].[:Measure Names]"
+_A = "[ds].[sum:A:qk]"
+_B = "[ds].[sum:B:qk]"
+_C = "[ds].[sum:C:qk]"
+
+
+def _mn_entry(root: etree._Element) -> etree._Element:
+    encs = [e for e in _ds_encodings(root) if e.get("field") == "[:Measure Names]"]
+    assert len(encs) == 1
+    return encs[0]
+
+
+def _maps(enc: etree._Element) -> list[tuple[str | None, str | None]]:
+    return [(m.get("to"), m.findtext("bucket")) for m in enc.findall("map")]
+
+
+def test_measure_colors_new_entry_has_one_map_per_measure_in_pair_order() -> None:
+    root = _workbook(_MN)
+
+    _measure_colors(root, _MN, [(_B, "#111111"), (_A, "#222222")])
+
+    enc = _mn_entry(root)
+    assert (enc.get("attr"), enc.get("type")) == ("color", "palette")
+    assert _maps(enc) == [("#111111", f'"{_B}"'), ("#222222", f'"{_A}"')]
+
+
+def test_measure_colors_keep_maps_of_measures_not_listed() -> None:
+    root = _workbook(_MN)
+    _measure_colors(root, _MN, [(_A, "#111111"), (_C, "#333333")])
+
+    _measure_colors(root, _MN, [(_A, "#999999")])
+
+    assert _maps(_mn_entry(root)) == [("#333333", f'"{_C}"'), ("#999999", f'"{_A}"')]
+
+
+def test_measure_colors_keep_palette_reverse_and_nested_palette() -> None:
+    """The maps follow the <color-palette>; the entry's attributes stay."""
+    root = _workbook(_MN)
+    ds = root.find("datasources/datasource")
+    assert ds is not None
+    ds.append(
+        etree.fromstring(
+            "<style><style-rule element='mark'><encoding attr='color' "
+            "field='[:Measure Names]' palette='blue_10_0' reverse='true' "
+            "type='palette'><color-palette name='Custom' type='regular'>"
+            "<color>#000000</color></color-palette></encoding></style-rule></style>"
+        )
+    )
+
+    _measure_colors(root, _MN, [(_A, "#111111")])
+
+    enc = _mn_entry(root)
+    assert (enc.get("palette"), enc.get("reverse")) == ("blue_10_0", "true")
+    assert [c.tag for c in enc] == ["color-palette", "map"]
+
+
+def test_measure_colors_twice_replace_the_maps() -> None:
+    root = _workbook(_MN)
+    pairs = [(_A, "#111111"), (_B, "#222222")]
+
+    _measure_colors(root, _MN, pairs)
+    _measure_colors(root, _MN, pairs)
+
+    assert _maps(_mn_entry(root)) == [("#111111", f'"{_A}"'), ("#222222", f'"{_B}"')]
+
+
+def _list_measures(root: etree._Element, sheet: str, refs: list[str]) -> None:
+    view = _table(root, sheet).find("view")
+    assert view is not None
+    members = "".join(
+        f"<groupfilter function='member' level='[:Measure Names]' member='\"{r}\"'/>"
+        for r in refs
+    )
+    view.append(
+        etree.fromstring(
+            f"<filter class='categorical' column='{_MN}'>"
+            f"<groupfilter function='union'>{members}</groupfilter></filter>"
+        )
+    )
+
+
+def test_sheets_showing_skip_a_sheet_of_other_measures() -> None:
+    root = _workbook(_MN)
+    _list_measures(root, "S1", [_A, _B])
+    _list_measures(root, "S2", [_C])
+
+    assert _sheets_showing(root, _MN, [_A]) == ["S1"]
+
+
+def test_sheets_showing_name_a_sheet_without_a_listing_filter() -> None:
+    root = _workbook(_MN)
+    _list_measures(root, "S1", [_A])
+
+    assert _sheets_showing(root, _MN, [_A]) == ["S1", "S2"]

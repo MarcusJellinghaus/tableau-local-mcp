@@ -1,5 +1,7 @@
 """MCP tools that add and remove worksheet encodings and set color palettes and legends."""
 
+from collections.abc import Callable
+
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, Field
@@ -11,15 +13,19 @@ from tableau_local_mcp.dashboard_xml import (
     _remove_board_zones,
 )
 from tableau_local_mcp.field_lookup import _add_dependencies, _field_info
+from tableau_local_mcp.field_reading import _instance_columns, _instance_label
 from tableau_local_mcp.field_refs import _resolve_sheet_field
+from tableau_local_mcp.filter_xml import _measure_names_filter, _shown_measures
 from tableau_local_mcp.formula_text import _short_ref
 from tableau_local_mcp.legend_xml import _LEGEND_TYPES, _legend_column, _legend_type
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.palette_xml import (
     _color_field,
+    _measure_colors,
     _palette_encoding,
     _palette_name,
     _sheets_coloured_by,
+    _sheets_showing,
     _workbook_palette,
 )
 from tableau_local_mcp.replies import _also, _reply
@@ -46,6 +52,7 @@ from tableau_local_mcp.xml_helpers import (
     _find_ws_datasource,
     _is_aggregated_ref,
     _is_continuous,
+    _ref_parts,
     _table_style_rule,
 )
 from tableau_local_mcp.xml_order import _insert_in_order
@@ -402,9 +409,10 @@ class SetColorPaletteInput(BaseModel):
     custom_colors: list[str] | None = Field(
         default=None,
         description=(
-            "List of #RRGGBB colors (e.g., ['#1f77b4', '#ff7f0e']). Without mark_color, "
-            "the first color also sets the default mark color; two or more need a field "
-            "on Color and can't come with palette_name."
+            "List of #RRGGBB colors. On a sheet colored by Measure Names that lists "
+            "its measures: one per measure, in their order. Otherwise, without "
+            "mark_color, the first color also sets the mark color; two or more need "
+            "a field on Color and can't come with palette_name."
         ),
     )
     mark_color: str | None = Field(
@@ -431,26 +439,25 @@ async def tableau_set_color_palette(params: SetColorPaletteInput) -> str:
 
     A continuous field's palette goes into the sheet's mark style rule, custom colours
     as a nested custom palette. Any other field's palette goes into its datasource,
-    custom colours as a workbook palette in <preferences> named after the field.
+    custom colours as a workbook palette in <preferences> named after the field. On a
+    sheet coloured by Measure Names whose filter lists the measures, custom colours
+    are one per measure: a <map> each in the datasource's Measure Names entry.
 
     Returns:
         One line naming the worksheet, the name of a workbook palette the tool
-        created, and the other sheets coloured by a non-continuous field.
+        created or each measure with its colour, and the other sheets the change
+        reaches.
 
     Raises:
         ToolFailure: If a colour, the palette type or the worksheet is not valid, a
-            palette has no color encoding to go on, or nothing is to change; the
-            message says why.
+            palette has no color encoding to go on, the colours don't match the
+            measures, or nothing is to change; the message says why.
     """
     custom = params.custom_colors or []
     if params.mark_color:
         _check_color(params.mark_color)
     for color in custom:
         _check_color(color)
-    if params.palette_name and len(custom) > 1:
-        raise ToolFailure(
-            "Give either palette_name or several custom_colors, not both."
-        )
     if params.palette_type not in _PALETTE_TYPES:
         raise ToolFailure(
             f"Invalid palette type '{params.palette_type}'. "
@@ -470,6 +477,29 @@ async def tableau_set_color_palette(params: SetColorPaletteInput) -> str:
     table = ws.find("table")
     if table is None:
         raise ToolFailure("No table element in worksheet.")
+
+    mn_field = _color_field(table) if custom else None
+    instances = _instance_columns(root)
+
+    def label(ref: str) -> str:
+        return _instance_label(root, *_ref_parts(ref), instances)
+
+    shown = _listed_measures(table, mn_field, label)
+    if shown is not None:
+        if params.palette_name:
+            raise ToolFailure("Give either palette_name or custom_colors, not both.")
+        if len(custom) != len(shown):
+            count = f"{len(shown)} measure{'s' if len(shown) != 1 else ''}"
+            raise ToolFailure(
+                f"'{params.worksheet_name}' shows {count}; give one color each, in"
+                f" this order: {', '.join(label(ref) for ref in shown)}."
+            )
+        mark_color = params.mark_color
+        wants_palette = False
+    elif params.palette_name and len(custom) > 1:
+        raise ToolFailure(
+            "Give either palette_name or several custom_colors, not both."
+        )
 
     field = _color_field(table) if wants_palette else None
     if wants_palette and field is None:
@@ -517,12 +547,42 @@ async def tableau_set_color_palette(params: SetColorPaletteInput) -> str:
                 if name != params.worksheet_name
             ]
 
+    head = f"Set colors on '{params.worksheet_name}'"
+    if shown is not None and mn_field is not None:
+        colors = custom[::-1] if params.reverse else custom
+        pairs = list(zip(shown, colors, strict=True))
+        _measure_colors(root, mn_field, pairs)
+        others = [
+            f"'{name}'"
+            for name in _sheets_showing(root, mn_field, shown)
+            if name != params.worksheet_name
+        ]
+        head += ": " + ", ".join(f"{label(ref)} {color}" for ref, color in pairs)
+
     _store_workbook(params.filepath, tree)
 
-    head = f"Set colors on '{params.worksheet_name}'"
     if new_palette:
         head += f", new palette '{new_palette}'"
     return _reply(head + ".", _also("changes", others))
+
+
+def _listed_measures(
+    table: etree._Element, field: str | None, label: Callable[[str], str]
+) -> list[str] | None:
+    """The measures a sheet coloured by Measure Names lists in its filter, in order.
+
+    Returns:
+        The measure refs, or None when ``field`` isn't Measure Names, or the sheet
+        has no Measure Names filter or one that doesn't list them ("all", "all
+        except").
+    """
+    if field is None or not field.endswith("].[:Measure Names]"):
+        return None
+    view = table.find("view")
+    filt = _measure_names_filter(view)
+    if view is None or filt is None:
+        return None
+    return _shown_measures(view, filt, label)
 
 
 class SetLegendInput(BaseModel):

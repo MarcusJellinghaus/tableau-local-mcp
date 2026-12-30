@@ -101,7 +101,7 @@ This MCP Server provides an extensive set of 76 tools, plus `tableau_query_hyper
 - `tableau_add_sort`: Add sorting to a worksheet field.
 - `tableau_remove_sort`: Remove a sort from a worksheet.
 - `tableau_add_totals`: Add Grand Totals to a worksheet.
-- `tableau_set_color_palette`: Apply a custom color palette.
+- `tableau_set_color_palette`: Apply a custom color palette, or one color per measure on a chart of several measures.
 - `tableau_create_combo_chart`: Create a dual-axis combo chart.
 
 ### Design, Axes & Annotations

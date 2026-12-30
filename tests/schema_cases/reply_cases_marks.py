@@ -12,6 +12,7 @@ from tableau_local_mcp.tools import (
     filters_worksheet,
     themes,
     tooltips,
+    worksheets_create,
 )
 
 _COLOR_AMOUNT_SHEET_2 = {
@@ -187,6 +188,26 @@ REPLY_CASES_MARKS = [
         {"worksheet_name": "Sheet 1", "palette_name": "tableau10_0"},
         expect=("Set colors on 'Sheet 1'.",),
         absent=("palette", "tableau10_0"),
+    ),
+    ReplyCase(
+        "set_color_palette-measure_colors",
+        encodings.tableau_set_color_palette,
+        encodings.SetColorPaletteInput,
+        {"worksheet_name": "Chart", "custom_colors": ["#FF0000", "#0000FF"]},
+        setup=(
+            (
+                worksheets_create.tableau_create_worksheet,
+                worksheets_create.CreateWorksheetInput,
+                {
+                    "worksheet_name": "Chart",
+                    "cols": ["Region"],
+                    "mark_type": "Bar",
+                    "measure_filter": ["Amount", "Profit Ratio"],
+                },
+            ),
+        ),
+        expect=("Set colors on 'Chart': SUM(Amount) #FF0000, Profit Ratio #0000FF.",),
+        absent=("palette", "federated", "saved"),
     ),
     ReplyCase(
         "set_tooltip-replaced",

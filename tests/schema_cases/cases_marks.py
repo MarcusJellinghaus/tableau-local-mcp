@@ -202,6 +202,29 @@ _PALETTE_CASES = [
         "[@type='palette'] and /workbook/datasources"
         "/datasource[@name='federated.sales']/column-instance[@name='[none:Region:nk]']",
     ),
+    Case(
+        "set_color_palette-custom_measure_names",
+        encodings.tableau_set_color_palette,
+        encodings.SetColorPaletteInput,
+        {"worksheet_name": "Chart", "custom_colors": ["#FF0000", "#0000FF"]},
+        xpath=_SALES_MARK_RULE
+        + "/encoding[@attr='color'][@field='[:Measure Names]'][@type='palette']"
+        "[map[1][@to='#FF0000']/bucket='\"[federated.sales].[sum:Amount:qk]\"']"
+        "[map[2][@to='#0000FF']"
+        "/bucket='\"[federated.sales].[usr:Calculation_1:qk]\"']",
+        setup=(
+            (
+                worksheets_create.tableau_create_worksheet,
+                worksheets_create.CreateWorksheetInput,
+                {
+                    "worksheet_name": "Chart",
+                    "cols": ["Region"],
+                    "mark_type": "Bar",
+                    "measure_filter": ["Amount", "Profit Ratio"],
+                },
+            ),
+        ),
+    ),
 ]
 
 

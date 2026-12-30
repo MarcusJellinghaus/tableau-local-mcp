@@ -689,7 +689,7 @@
     "tableau_set_color_palette": {
       "description": "Set the default mark color, a built-in palette or custom hex colors of a worksheet. A palette of a text (not continuous) field applies to every sheet colored by that field.",
       "parameters": {
-        "SetColorPaletteInput.custom_colors": "List of #RRGGBB colors (e.g., ['#1f77b4', '#ff7f0e']). Without mark_color, the first color also sets the default mark color; two or more need a field on Color and can't come with palette_name.",
+        "SetColorPaletteInput.custom_colors": "List of #RRGGBB colors. On a sheet colored by Measure Names that lists its measures: one per measure, in their order. Otherwise, without mark_color, the first color also sets the mark color; two or more need a field on Color and can't come with palette_name.",
         "SetColorPaletteInput.filepath": "Workbook path, relative to the project folder",
         "SetColorPaletteInput.mark_color": "Set the default mark color (#RRGGBB, e.g., '#4e79a7'). Works even without a color encoding field.",
         "SetColorPaletteInput.palette_name": "Built-in palette name (e.g., 'tableau10_0', 'blue_10_0', 'orange_10_0', 'green_10_0', 'seattle-grays-5_0', 'superfishel-stone-10_0')",
