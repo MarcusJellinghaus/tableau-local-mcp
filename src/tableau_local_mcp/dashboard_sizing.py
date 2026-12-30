@@ -31,6 +31,8 @@ _TEXT_LIKE = (
     "shape-legend",
 )
 _CONTENT_PX = 50  # nominal height of a content child, only for its w/h share
+_OWN_HEIGHT = ("image", "horz", "vert")  # beside a column's content: never fixed
+_FILLS = ("blank", "web")  # beside a column's content: the last fills the rest
 
 _PX = re.compile(r"(\d+)px")
 _PERCENT = re.compile(r"(\d+(?:\.\d+)?)%")
@@ -198,6 +200,7 @@ def _plan(
     total = sum(px.values())
     rest = length - total
     computed = False
+    own: list[int] = []
     kept: int | None = None
 
     if not free:
@@ -225,12 +228,15 @@ def _plan(
             notes.append(_overflow(total, length, exact, refuse))
         share = max(1, round(max(rest, 0) / len(free)))
         sheets = [i for i in free if children[i].has_sheet]
-        blanks = [i for i in free if children[i].kind == "blank"]
+        fill = [i for i in free if children[i].kind in _FILLS]
+        if content and not sheets:  # beside a column's content: keeps its own height
+            own = [i for i in free if children[i].kind in _OWN_HEIGHT]
         if sheets:
             kept = sheets[-1]
-        elif content and blanks:  # a blank beside a column's content fills the rest
-            kept = blanks[-1]
-        if kept is None and not exact:
+        elif content and fill:  # a blank or web page beside content fills the rest
+            kept = fill[-1]
+        shared = [i for i in free if i != kept and i not in own]
+        if shared and kept is None and not exact:
             notes.append(
                 "The children without a size are fixed at their share, since none "
                 "holds a sheet; that part doesn't grow with the window."
@@ -238,18 +244,19 @@ def _plan(
         for i in free:
             if i != kept:
                 px[i] = share
-                computed = True
+        computed = bool(shared)
 
     for i, value in px.items():
         if i != kept:
-            fixed[i] = value
             extents[i] = value
+            if i not in own:
+                fixed[i] = value
     for i in content:
         extents[i] = _CONTENT_PX
     if kept is not None:
         others = sum(value for i, value in px.items() if i != kept)
         extents[kept] = max(1.0, length - others - _CONTENT_PX * len(content))
-    # every visible child but the kept one is fixed or content
+    # every visible child but the kept one is fixed, content or keeps its own height
     fit = kept is not None and len(visible) > 1
     if converted:
         notes.append(
