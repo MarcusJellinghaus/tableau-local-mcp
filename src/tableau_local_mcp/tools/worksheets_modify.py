@@ -202,7 +202,7 @@ def _set_measures(
     filt = _measure_names_filter(view)
     if view is None or filt is None:
         raise ToolFailure(
-            f"'{ws.get('name')}' has no Measure Names filter. Build the table with"
+            f"'{ws.get('name')}' has no Measure Names filter. Build the sheet with"
             " tableau_create_worksheet and measure_filter."
         )
     column = filt.get("column", "")
@@ -260,7 +260,7 @@ class ModifyWorksheetInput(BaseModel):
     worksheet_name: str = Field(..., description="Name of the worksheet to modify")
     mark_type: str | None = Field(
         default=None,
-        description="New mark type: Automatic, Bar, Line, Area, Circle, Square, Shape, Pie, Gantt Bar, Text, Map, Polygon, Density",
+        description="New mark type: Automatic, Bar, Line, Area, Circle, Square, Shape, Pie, Gantt Bar, Text, Map, Polygon, Density. Bar doesn't turn a Measure Names table into a chart: create a new sheet",
     )
     title: str | None = Field(
         default=None,
@@ -292,7 +292,7 @@ class ModifyWorksheetInput(BaseModel):
     )
     measure_filter: list[str] | None = Field(
         default=None,
-        description="New measures of a Measure Names table, in column order (replaces the list)",
+        description="Measures of a Measure Names table or chart, in order (replaces the list)",
     )
 
 
@@ -301,7 +301,7 @@ class ModifyWorksheetInput(BaseModel):
     description=(
         "Modify an existing worksheet: change mark type, update title, "
         "add fields to Rows/Columns shelves, clear shelves, change the measures"
-        " of a table, or show or hide it."
+        " of a table or chart, or show or hide it."
     ),
     annotations=tool_labels(read_only=False, destructive=True, idempotent=False),
 )

@@ -151,13 +151,14 @@ def test_measure_filter_notes_are_a_normal_reply(
             "worksheet_name": "Grid",
             "measure_filter": ["Amount"],
             "label": "Region",
-            "mark_type": "Bar",
+            "mark_type": "Square",
         }
     )
     reply = asyncio.run(tableau_create_worksheet(params))
 
     assert reply == (
-        "Created worksheet 'Grid'. measure_filter replaced mark type 'Bar' with Text."
+        "Created worksheet 'Grid'. measure_filter replaced mark type 'Square' with"
+        " Text."
         " measure_filter replaced label 'Region' with [Multiple Values]."
     )
 
@@ -257,9 +258,8 @@ def test_create_with_measure_filter_shows_mark_labels(
         ({"mark_type": "Automatic"}, False),
         ({"mark_type": "Text"}, False),
         ({"mark_type": "Square"}, True),
-        ({"mark_type": "Bar"}, True),
     ],
-    ids=["not_passed", "automatic", "text", "square", "bar"],
+    ids=["not_passed", "automatic", "text", "square"],
 )
 def test_measure_filter_writes_text_mark(
     sheet_workbook: Callable[..., Path], mark_args: dict[str, str], note: bool
