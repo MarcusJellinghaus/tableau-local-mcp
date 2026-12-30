@@ -213,18 +213,18 @@ The parts refer to each other by name. This decides what a change affects:
 |---|---|
 | Visible name (`caption`) of a field | the copies in the worksheets, highlight and filter actions, and the placeholders in links; other references use the internal name |
 | Formula of a field | the copies in the worksheets, and every field whose formula uses it |
-| Remove a field | formulas, worksheets, filters, colours, filter cards and legends. `remove_calculated_field` refuses while the field is used |
+| Remove a field | formulas, worksheets, filters, colours, filter cards and legends. `remove_calculated_field(field_name)` refuses while the field is used |
 | Rename a worksheet | dashboard zones, its window, its thumbnail, actions |
-| Remove a worksheet | the same places. `remove_worksheet` also removes an action that is left without sheets |
+| Remove a worksheet | the same places. `remove_worksheet(worksheet_name)` also removes an action that is left without sheets |
 
 ## Tools for each part
 
 How to read these tables:
 
-- Every tool name starts with `tableau_`, left out here: `list_fields` is `tableau_list_fields`.
+- Every tool name starts with `tableau_`, left out here: `list_fields()` is `tableau_list_fields`.
 - Every tool also needs `filepath`. Many tools take `datasource_name`; it is needed when the workbook has several data sources.
 - Calls are written `<tool>(<input>, <input>?)`: `?` marks an optional input, a closing `…` means the tool has more inputs. Only the key inputs are listed. In "Find and read", a call shows only the inputs used in that column, without a closing `…`. `tests/test_workbook_structure.py` checks the calls against the tools.
-- Changes stay in memory until `save_workbook`. Exception: `create_workbook` writes its file at once.
+- Changes stay in memory until `save_workbook()`. Exception: `create_workbook(csv_path)` writes its file at once.
 - These are today's names. #245 will change many of them.
 
 ### Find and read
@@ -250,7 +250,7 @@ Upwards: `get_field_dependencies(field_name)` lists every place that uses a fiel
 | Part | Create | Change | Delete |
 |---|---|---|---|
 | Workbook | `create_workbook(csv_path)` | `save_workbook(create_backup?, discard_edits?)` | – |
-| Data source | only with `create_workbook` | `set_datasource_caption(datasource_name, new_caption)`, `modify_connection(server?, filename?, …)` | – |
+| Data source | only with `create_workbook(csv_path)` | `set_datasource_caption(datasource_name, new_caption)`, `modify_connection(server?, filename?, …)` | – |
 | Field from the data | – | `set_field_properties(field_name, new_name?, role?, aggregation?, hidden?, …)`, `format_field(field_name, format_string)`, `add_alias(field_name, aliases)` | – (hide it instead) |
 | Calculated field | `add_calculated_field(field_name, formula, datatype?)`, `add_table_calculation(field_name, formula, addressing?)` | `modify_calculated_field(field_name, new_formula, …)`; name and format as above | `remove_calculated_field(field_name)` |
 | Group | `add_group(group_name, field_name, groups)` | only the name: `set_field_properties(field_name, new_name?, …)` | `remove_calculated_field(field_name)` |
@@ -268,7 +268,7 @@ Upwards: `get_field_dependencies(field_name)` lists every place that uses a fiel
 
 ### Change a worksheet
 
-All of these need `worksheet_name`, except `rename_worksheet`.
+All of these need `worksheet_name`, except `rename_worksheet(old_name, new_name)`.
 
 | What | Tool | Undo |
 |---|---|---|
@@ -286,7 +286,7 @@ All of these need `worksheet_name`, except `rename_worksheet`.
 
 ### Change a dashboard
 
-All of these need `dashboard_name`, except `rename_dashboard`.
+All of these need `dashboard_name`, except `rename_dashboard(old_name, new_name)`.
 
 | What | Tool |
 |---|---|

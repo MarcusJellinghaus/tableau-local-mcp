@@ -14,6 +14,7 @@ REPO = Path(__file__).resolve().parents[1]
 PAGE = REPO / "docs" / "workbook-structure.md"
 SNAPSHOT = Path(__file__).with_name("tool_snapshot.json")
 _CALL = re.compile(r"`([a-z_]+)\(([^`()]*)\)`")
+_BARE = re.compile(r"`([a-z_]+)`")
 
 
 def _inputs(tool: dict[str, Any]) -> dict[str, bool]:
@@ -46,3 +47,10 @@ def test_tool_calls_match_tools() -> None:
                     f"{name}: {key} is {'required' if inputs[key] else 'optional'}"
                 )
     assert errors == []
+
+
+def test_tool_names_are_written_as_calls() -> None:
+    """A bare `name` that is a tool would escape the call check above."""
+    tools: dict[str, Any] = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
+    bare = _BARE.findall(PAGE.read_text(encoding="utf-8"))
+    assert sorted({name for name in bare if f"tableau_{name}" in tools}) == []
