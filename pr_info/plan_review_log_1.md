@@ -25,3 +25,26 @@ applied
 applied
 applied
 applied
+
+## Round 2 — 2026-12-30
+
+**Findings**:
+
+pr_info/steps/step_1.md:57 — medium — This test says to first give Sheet 1 a color encoding because "`BASE_TWB` has none". That is wrong: Sheet 1 in `BASE_TWB` already has `<color column='[federated.sales].[none:Region:nk]'/>`, and the existing case `add_dashboard_filter-legend_on_top` places Sheet 1's color legend with no setup. Drop the `tableau_add_encoding` setup and the wrong claim (it came from the round-1 change).
+pr_info/steps/step_2.md:60 — medium — In `BASE_TWB`, Sheet 2 has empty `<encodings/>`. So "a color legend of Sheet 2 is refused with … place it on the dashboard first" fails with the encoding error, which is exactly what the next case (line 63) expects. Lines 60, 64 and 66 (refusal, hidden zone accepted, story legend refused) must first give Sheet 2 a color encoding with `tableau_add_encoding`, as the tree cases at lines 70–71 already do.
+pr_info/steps/step_2.md:65 — low — Once step 2 is in, the tools refuse an orphan legend, so the "orphan legend already in the file" case can't be set up through them. Say that the setup writes the zone into the XML (for example with `_replace_once` on `BASE_TWB`). The same applies to step_3.md:61 (a legend of Sheet 2 that was never on the board).
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_1.md (around line 57), remove the tableau_add_encoding setup step from the layout-tree legend test. Also remove the claim that BASE_TWB has no color encoding on Sheet 1. Sheet 1 already has a color encoding on Region, as the existing add_dashboard_filter-legend_on_top case shows.
+- In pr_info/steps/step_2.md, the cases at lines 60, 64 and 66 are: the Sheet 2 color legend refusal, the hidden zone being accepted, and the story legend refusal. Add a setup step to each that first gives Sheet 2 a color encoding with tableau_add_encoding, as the tree cases at lines 70-71 already do. Without it, these cases hit the encoding error instead of the behaviour they are meant to test.
+- In pr_info/steps/step_2.md (around line 65), state that the setup for the 'orphan legend already in the file' case writes the legend zone straight into the XML, for example with _replace_once on BASE_TWB. The tools refuse an orphan legend once step 2 is in, so they cannot build this setup. Make the same change in pr_info/steps/step_3.md (around line 61) for the Sheet 2 legend that was never on the board.
+
+**Changes**:
+
+applied
+applied
+applied
+applied
