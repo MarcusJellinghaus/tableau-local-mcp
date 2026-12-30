@@ -203,15 +203,19 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   planner deciding per container between `distribute-evenly`, fixed pixels and the child that
   fills the rest with its fit (`_plan`, `_free_runs`); in a column, a text, title, filter
   card, parameter control or legend without a size keeps its own height (`_TEXT_LIKE`,
-  `_is_content`), and in a column with such content and no free child showing a sheet, the
-  last unsized blank fills the rest without a fixed size; the writer setting and clearing
+  `_is_content`), and in a column with such content and no free child showing a sheet, an
+  unsized image or `horz`/`vert` without a sheet keeps its own height (`_OWN_HEIGHT`: never
+  fixed, its share stays the room for its sized children), the last unsized blank or web page
+  fills the rest without a fixed size (`_FILLS`) and neighbouring unsized children aren't
+  wrapped in an inner container (`_free_runs`); the writer setting and clearing
   `layout-strategy-id`, `is-fixed` and `fixed-size` (`_write_sizes`); the sheets a zone shows
   (`_sheets_in`); the size
   of a child of a flow container set by `tableau_set_dashboard_layout`, or of a new child
   without a size (`share=None`) placed by the add tools (`_in_flow`, `_set_child_size`);
   removing zones and repairing each container that lost the child filling the rest, with the
-  notes of the fits set (`_remove_zones`, `_is_free`, `_repair_container`); the note that a
-  new dashboard size leaves fixed zones at their pixels (`_resize_note`)
+  notes of the fits set (`_remove_zones`, `_is_free`, `_repair_container`), where removing a
+  child that keeps its own height doesn't free a worksheet (`_keeps_own_height`); the note
+  that a new dashboard size leaves fixed zones at their pixels (`_resize_note`)
 - `dashboard_reference.py`: a dashboard's size in pixels: its fixed value in a dimension
   (`_fixed_value`) and the size every computed pixel value refers to (`_reference_size`)
 - `dashboard_boxes.py`: the `x/y/w/h` shares of zones, as Tableau stores them (shares of the
