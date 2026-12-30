@@ -2,8 +2,8 @@
 
 Tableau draws nothing for a dimension on Tooltip as ``[none:X:nk]``; the tool writes
 ``attr:`` (derivation ``Attribute``), ``min:`` / ``max:`` when asked, ``usr:`` for an
-aggregated calculated dimension. Other shelves, measures and sheets with aggregation
-switched off keep the reference they had. The aggregated reference replaces the field's
+aggregated calculated dimension. Other shelves and measures keep the reference they
+had. The aggregated reference replaces the field's
 ``none:`` on Tooltip and in the custom tooltip text, unless that ``none:`` is on another
 shelf.
 """
@@ -45,9 +45,9 @@ _WITH_CALC_DIMENSION = BASE_TWB.replace(
 )
 
 
-def _aggregation_off(value: str) -> str:
-    """Return BASE_TWB whose Sheet 2 has aggregation switched off."""
-    head, sep, rest = BASE_TWB.partition("<worksheet name='Sheet 2'>")
+def _aggregation_off(value: str, base: str = BASE_TWB) -> str:
+    """Return base whose Sheet 2 has aggregation switched off."""
+    head, sep, rest = base.partition("<worksheet name='Sheet 2'>")
     old = "<aggregation value='true' />"
     assert rest.count(old) == 1
     return head + sep + rest.replace(old, f"<aggregation value='{value}' />")
@@ -181,17 +181,36 @@ def test_aggregated_calculated_dimension_gets_usr(
     assert ci.get("type") == "nominal"
 
 
+@pytest.mark.parametrize(
+    ("base", "field_name", "name", "note"),
+    [
+        (BASE_TWB, "Region", "attr:Region:nk", f" {_ATTR_NOTE}"),
+        (
+            BASE_TWB,
+            "Order Date",
+            "attr:Order Date:ok",
+            " Written as ATTR(Order Date): shows * for several values.",
+        ),
+        (_WITH_CALC_DIMENSION, "Band", "usr:Calculation_9:nk", ""),
+    ],
+    ids=["text", "date", "aggregated_calculation"],
+)
 @pytest.mark.parametrize("value", ["false", "0"])
-def test_aggregation_off_keeps_none(
-    write_twb: Callable[[str], Path], run_tool: RunTool, value: str
+def test_aggregation_off_writes_aggregated(
+    write_twb: Callable[[str], Path],
+    run_tool: RunTool,
+    value: str,
+    base: str,
+    field_name: str,
+    name: str,
+    note: str,
 ) -> None:
-    path = write_twb(_aggregation_off(value))
+    path = write_twb(_aggregation_off(value, base=base))
 
-    reply = _add(run_tool, path, "Region")
+    reply = _add(run_tool, path, field_name)
 
-    assert reply == "Added tooltip none:Region:nk on 'Sheet 2'."
-    assert _columns(path, "tooltip") == ["[federated.sales].[none:Region:nk]"]
-    assert _instance(path, "[none:Region:nk]").get("derivation") == "None"
+    assert reply == f"Added tooltip {name} on 'Sheet 2'.{note}"
+    assert _columns(path, "tooltip") == [f"[federated.sales].[{name}]"]
 
 
 @pytest.mark.parametrize(
@@ -479,7 +498,7 @@ def test_min_replaces_none(write_twb: Callable[[str], Path], run_tool: RunTool) 
     assert _runs(path) == [f"<{min_region}>"]
 
 
-def test_aggregation_off_replaces_nothing(
+def test_aggregation_off_replaces_none(
     write_twb: Callable[[str], Path], run_tool: RunTool
 ) -> None:
     path = write_twb(
@@ -488,6 +507,6 @@ def test_aggregation_off_replaces_nothing(
 
     reply = _add(run_tool, path, "Region")
 
-    assert reply == "Added tooltip none:Region:nk on 'Sheet 2'."
-    assert _columns(path, "tooltip") == [_NONE_REGION]
-    assert _runs(path) == [f"<{_NONE_REGION}>"]
+    assert reply == f"Replaced tooltip attr:Region:nk on 'Sheet 2'. {_ATTR_NOTE}"
+    assert _columns(path, "tooltip") == [_ATTR_REGION]
+    assert _runs(path) == [f"<{_ATTR_REGION}>"]

@@ -8,12 +8,59 @@ or ``MAX``, and an aggregated calculated dimension as ``usr:``.
 from typing import Any
 
 from lxml import etree
+from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp.field_lookup import _field_info, _is_aggregated, _is_group
 from tableau_local_mcp.formula_text import _escape_name, _unbracket
 
 # Base prefixes that replace a dimension's none: on Tooltip
 _AGGREGATED = ("attr", "usr", "min", "max")
+
+# Base prefixes of a date part, as tableau_add_encoding reads them
+_DATE_PARTS = frozenset(
+    {"mn", "tmn", "yr", "tyr", "qr", "tqr", "wk", "twk", "dy", "tdy"}
+)
+
+# Kind -> (what the field is, the way that works); {label}, {datatype}, and for a bin
+# {source} and {size}, are filled in
+_REFUSALS: dict[str, tuple[str, str]] = {
+    "bin": (
+        "a bin",
+        "Write its formula out in a calculated field with "
+        "tableau_add_calculated_field: ATTR(FLOOR({source} / {size}) * {size}) with "
+        "datatype {datatype}, or put the bin on Detail, which splits the marks. "
+        "A calculated field ATTR([{label}]) fails too.",
+    ),
+    "set": (
+        "a set",
+        "Use a calculated field ATTR([{label}]) with datatype boolean "
+        "(tableau_add_calculated_field), or put the set on Detail.",
+    ),
+    "group": (
+        "a group",
+        "Use a calculated field ATTR([{label}]) with datatype {datatype} "
+        "(tableau_add_calculated_field), or put the group on Detail.",
+    ),
+    "date part": (
+        "a date part",
+        "Use a calculated field (tableau_add_calculated_field), "
+        "e.g. ATTR(DATETRUNC('month', [{label}])) with datatype date or "
+        "ATTR(YEAR([{label}])) with datatype integer, or put the date itself on "
+        "Tooltip.",
+    ),
+    "measure": (
+        "a measure without aggregation",
+        "Give the field without the none: prefix, "
+        "e.g. '{label}' or 'sum:{label}:qk', and leave aggregation out or give one "
+        "other than 'none'.",
+    ),
+}
+
+# The bin's fix when its calculation has neither size nor size-parameter
+_BIN_WITHOUT_SIZE = (
+    "Put the bin on Detail, which splits the marks. "
+    "A calculated field ATTR([{label}]) fails too."
+)
 
 
 def _is_dimension(info: dict[str, Any]) -> bool:
@@ -26,16 +73,69 @@ def _is_dimension(info: dict[str, Any]) -> bool:
     return col.tag == "column" and not _is_group(col) and col.get("role") != "measure"
 
 
-def _aggregation_off(view: etree._Element) -> bool:
-    """Tell whether the sheet has aggregation switched off (Analysis > Aggregate Measures).
-
-    Then Tableau draws a dimension on Tooltip per row, as ``none:``.
+def _refusal_kind(info: dict[str, Any]) -> str | None:
+    """Sort a field into the kinds Tableau draws no chart with on Tooltip.
 
     Returns:
-        True when the view's ``<aggregation>`` has value 'false' or '0'.
+        'set', 'group', 'bin', 'date part' or 'measure', or None for any other field.
     """
-    agg = view.find("aggregation")
-    return agg is not None and agg.get("value") in ("false", "0")
+    col = info["column_elem"]
+    if col.tag == "group":
+        return "set"
+    if _is_group(col):
+        return "group"
+    if col.find("calculation[@class='bin']") is not None:
+        return "bin"
+    if info["base_prefix"] in _DATE_PARTS:
+        return "date part"
+    if col.get("role") == "measure" and info["base_prefix"] == "none":
+        return "measure"
+    return None
+
+
+def _refusal(info: dict[str, Any]) -> str | None:
+    """Say why a field can't go on Tooltip and name a way that works.
+
+    Tableau draws no chart with a bin, a date part, a set, a group or a measure
+    without aggregation on Tooltip, whatever its prefix. A bin's formula is built
+    from its own source field and size (or size parameter); without either, the
+    message names Detail only.
+
+    Returns:
+        The full message, or None for a field Tooltip takes.
+    """
+    kind = _refusal_kind(info)
+    if kind is None:
+        return None
+    col = info["column_elem"]
+    label = col.get("caption") or _unbracket(col.get("name", ""))
+    what, fix = _REFUSALS[kind]
+    source = size = ""
+    datatype = col.get("datatype") or "string"
+    bin_calc = col.find("calculation[@class='bin']")
+    if kind == "bin" and bin_calc is not None:
+        source = bin_calc.get("formula", "")
+        size = bin_calc.get("size") or bin_calc.get("size-parameter") or ""
+        datatype = _bin_datatype(bin_calc)
+        if not size:
+            fix = _BIN_WITHOUT_SIZE
+    return f"'{label}' is {what}, and Tableau draws no chart with it on Tooltip. " + (
+        fix.format(label=label, datatype=datatype, source=source, size=size)
+    )
+
+
+def _bin_datatype(bin_calc: etree._Element) -> str:
+    """Return the datatype of a bin's formula written out, FLOOR(source / size) * size.
+
+    Returns:
+        'integer' for a size that is a whole number, 'real' for a fractional size and
+        a size parameter, which may hold one.
+    """
+    try:
+        whole = float(bin_calc.get("size", "")).is_integer()
+    except ValueError:
+        whole = False
+    return "integer" if whole else "real"
 
 
 def _attr_info(info: dict[str, Any]) -> dict[str, Any]:
@@ -57,27 +157,31 @@ def _attr_note(label: str) -> str:
 
 
 def _tooltip_info(
-    info: dict[str, Any], ds_name: str, view: etree._Element, aggregation: str | None
+    info: dict[str, Any], ds_name: str, aggregation: str | None
 ) -> tuple[dict[str, Any], list[str]]:
     """Choose the reference a field gets on Tooltip.
 
-    A typed ``attr:`` is written as typed, also when aggregation is off. A dimension
-    whose reference would be ``none:`` gets ``usr:`` when its formula is aggregated,
-    ``min:`` / ``max:`` when ``aggregation`` asks for them, else ``attr:``. Any other
-    field, and every field of a sheet with aggregation switched off, stays as it is.
+    A bin, a date part, a set, a group or a measure without aggregation is refused
+    first, whatever its prefix, as Tableau draws no chart with it on Tooltip. A typed
+    ``attr:`` is written as typed. A dimension whose reference would be ``none:`` gets
+    ``usr:`` when its formula is aggregated, ``min:`` / ``max:`` when ``aggregation``
+    asks for them, else ``attr:``. Any other field stays as it is.
 
     Returns:
         (the info to write on Tooltip, the reply notes).
+
+    Raises:
+        ToolFailure: For a field Tableau draws no chart with on Tooltip; the message
+            says why and names a way that works.
     """
+    refusal = _refusal(info)
+    if refusal:
+        raise ToolFailure(refusal)
     col = info["column_elem"]
     label = col.get("caption") or _unbracket(col.get("name", ""))
     if info["base_prefix"] == "attr":
         return _attr_info(info), [_attr_note(label)]
-    if (
-        not _is_dimension(info)
-        or tuple(info["prefixes"]) != ("none",)
-        or _aggregation_off(view)
-    ):
+    if not _is_dimension(info) or tuple(info["prefixes"]) != ("none",):
         return info, []
     suffix = info["suffix"]
     if _is_aggregated(col):

@@ -35,6 +35,22 @@ _NOT_FIELD_PARAMS = ("target", "exclude", "field-captions", "special-fields")
 # The namespace of Tableau's user: attributes, e.g. user:ui-builder on a set
 _USER = "{http://www.tableausoftware.com/xml/user}"
 
+# Derivations of a date part; Tableau draws no chart with one on Tooltip
+_DATE_PARTS = frozenset(
+    {
+        "Month",
+        "Month-Trunc",
+        "Year",
+        "Year-Trunc",
+        "Quarter",
+        "Quarter-Trunc",
+        "Week",
+        "Week-Trunc",
+        "Day",
+        "Day-Trunc",
+    }
+)
+
 Fields = dict[str, set[str]]
 _Instances = dict[tuple[str, str], str]
 
@@ -267,45 +283,65 @@ def _dependencies(
     }
 
 
-def _tooltip_dimensions(sheet: etree._Element) -> list[str]:
-    """Return the column instances (no brackets) of unaggregated dimensions on Tooltip.
+def _is_bin(column: etree._Element) -> bool:
+    """Return whether a column is a bin: it has a calculation of class bin."""
+    return column.find("calculation[@class='bin']") is not None
 
-    Such a dimension is the sheet's copy of a field with role dimension, not a group,
-    used through a column instance with derivation None.
+
+def _unsupported(what: str, name: str) -> tuple[str, str]:
+    """Return the tooltip-unsupported finding of a field of a kind Tableau can't draw."""
+    message = f"{what} [{name}] is on Tooltip, where Tableau draws no chart for it"
+    return "tooltip-unsupported", message
+
+
+def _tooltip_problems(sheet: etree._Element) -> list[tuple[str, str]]:
+    """Return (kind, message) for each Tooltip field Tableau draws as an empty sheet.
+
+    A bin, a set, a date part, a measure without aggregation and a group named directly
+    are tooltip-unsupported: no notation works for them. A dimension other than a bin
+    used through derivation None is tooltip-dimension, as its attr: works. A group used
+    through a column instance is left to group-form, which reports it already. The
+    fields are read from the sheet's copies, in the order of the Tooltip fields.
     """
     copies = _dependencies(sheet, "column")
     instances = _dependencies(sheet, "column-instance")
-    names_found = []
+    found = []
     for tip in sheet.iterfind(".//pane/encodings/tooltip"):
         ds_name, _, name = tip.get("column", "")[1:-1].partition("].[")
         inst = instances.get((ds_name, f"[{name}]"))
-        if inst is None or inst.get("derivation") != "None":
+        column = inst.get("column", "") if inst is not None else f"[{name}]"
+        col = copies.get((ds_name, column))
+        is_group = col is not None and _is_group(col)
+        if inst is None:
+            if is_group:
+                found.append(_unsupported("group", name))
             continue
-        col = copies.get((ds_name, inst.get("column", "")))
-        if col is not None and col.get("role") == "dimension" and not _is_group(col):
-            names_found.append(name)
-    return names_found
+        if is_group:
+            continue
+        derivation = inst.get("derivation")
+        role = col.get("role") if col is not None else None
+        if col is not None and _is_bin(col):
+            found.append(_unsupported("bin", name))
+        elif derivation == "InOut":
+            found.append(_unsupported("set", name))
+        elif derivation in _DATE_PARTS:
+            found.append(_unsupported("date part", name))
+        elif derivation == "None" and role == "measure":
+            found.append(_unsupported("measure without aggregation", name))
+        elif derivation == "None" and role == "dimension":
+            message = f"dimension [{name}] is on Tooltip without aggregation"
+            found.append(("tooltip-dimension", message))
+    return found
 
 
 def tooltip_findings(root: etree._Element) -> list[Finding]:
-    """Return the dimensions on Tooltip without aggregation; Tableau draws an empty sheet.
-
-    A sheet with aggregation switched off draws such a field per row, so it is skipped.
-    """
+    """Return the fields on Tooltip that Tableau draws as an empty sheet."""
     found = []
     for sheet in root.findall("worksheets/worksheet"):
-        aggregation = sheet.find("table/view/aggregation")
-        if aggregation is not None and aggregation.get("value") in ("false", "0"):
-            continue
         owner = f"worksheet {sheet.get('name')!r}"
         found += [
-            Finding(
-                "problem",
-                "tooltip-dimension",
-                owner,
-                f"dimension [{name}] is on Tooltip without aggregation",
-            )
-            for name in _tooltip_dimensions(sheet)
+            Finding("problem", kind, owner, message)
+            for kind, message in _tooltip_problems(sheet)
         ]
     return found
 

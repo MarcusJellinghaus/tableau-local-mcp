@@ -134,7 +134,7 @@ class AddEncodingInput(BaseModel):
     )
     aggregation: str | None = Field(
         default=None,
-        description="Aggregation: 'sum', 'avg', 'min', 'max', 'count', 'countd', 'median', 'none'. Auto-detected if omitted. On Tooltip a dimension takes min or max, else ATTR.",
+        description="Aggregation: 'sum', 'avg', 'min', 'max', 'count', 'countd', 'median', 'none'. Auto-detected if omitted. On Tooltip a dimension takes min or max, else ATTR; a measure can't take 'none'.",
     )
     datasource_name: str | None = Field(
         default=None, description="Datasource name (auto-detects from worksheet)"
@@ -165,7 +165,9 @@ async def tableau_add_encoding(params: AddEncodingInput) -> str:
 
     Raises:
         ToolFailure: If the encoding type, aggregation, worksheet or field is not
-            valid, or the angle field is not aggregated; the message says why.
+            valid, the angle field is not aggregated, or the field is a bin, a date
+            part, a set, a group or a measure without aggregation on Tooltip, where
+            Tableau draws no chart; the message says why.
     """
     enc_type = params.encoding_type.lower()
     tag = _ENCODING_TAGS.get(enc_type)
@@ -212,7 +214,7 @@ async def tableau_add_encoding(params: AddEncodingInput) -> str:
         info = _field_info(info["column_elem"], ds_name, (_AGG_PREFIX[agg],), "qk")
     tip_notes: list[str] = []
     if tag == "tooltip":
-        info, tip_notes = _tooltip_info(info, ds_name, view, agg)
+        info, tip_notes = _tooltip_info(info, ds_name, agg)
     ref = info["qualified_ref"]
     if tag == "wedge-size" and not _is_aggregated_ref(ref):
         raise ToolFailure(
