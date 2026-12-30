@@ -10,8 +10,8 @@ from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp.tools import (
+    color_palette,
     dashboards,
-    encodings,
     formatting,
     parameters,
     sets,
@@ -69,8 +69,8 @@ CASES = [
         id="format",
     ),
     pytest.param(
-        encodings.tableau_set_color_palette,
-        encodings.SetColorPaletteInput,
+        color_palette.tableau_set_color_palette,
+        color_palette.SetColorPaletteInput,
         {"worksheet_name": "Sheet 1", "mark_color": "#4e79a7"},
         ".//worksheet[@name='Sheet 1']/table/style/style-rule[@element='mark']"
         "/format[@attr='mark-color'][@value='#4e79a7']",
@@ -140,7 +140,7 @@ def test_create_worksheet_measure_filter_round_trip(rich_twb_path: Path) -> None
                     "worksheet_name": "Grid",
                     "measure_filter": ["Amount"],
                     "label": "Region",
-                    "mark_type": "Bar",
+                    "mark_type": "Square",
                 }
             )
         )
@@ -183,7 +183,7 @@ def test_create_worksheet_measure_filter_round_trip(rich_twb_path: Path) -> None
     assert text is not None
     assert text.get("column", "").endswith("[Multiple Values]")
     assert "replaced label 'Region'" in reply
-    assert "replaced mark type 'Bar'" in reply
+    assert "replaced mark type 'Square'" in reply
     cols = ws.find("table/cols")
     assert cols is not None
     assert "[:Measure Names]" in (cols.text or "")

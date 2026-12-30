@@ -364,7 +364,7 @@ def test_sheet_without_measure_names_filter_is_refused(
         )
 
     assert str(caught.value) == (
-        "'Sheet 1' has no Measure Names filter. Build the table with"
+        "'Sheet 1' has no Measure Names filter. Build the sheet with"
         " tableau_create_worksheet and measure_filter."
     )
     assert etree.tostring(_root(path)) == before

@@ -1,6 +1,7 @@
 """MCP tools that create and duplicate worksheets."""
 
 import copy
+from typing import Any
 
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
@@ -78,13 +79,60 @@ class CreateWorksheetInput(BaseModel):
     )
     measure_filter: list[str] = Field(
         default_factory=list,
-        description="Measures (no dimensions) to show as a Measure Names / Measure Values text grid, in this column order. Adds Measure Names to Columns, a Measure Names filter, Text = Measure Values, and forces mark type Text.",
+        description="Measures, in order. Bar, Line or Area: one chart colored by Measure Names, first measure on top of a stacked bar; rows/cols take no other measure. Else a text table.",
     )
     title: str = Field(None, description="Worksheet title text")  # type: ignore[assignment]  # str | None would change the input schema
     hidden: bool = Field(
         False,
         description="True: no tab of its own, e.g. for a sheet shown only on a dashboard",
     )
+
+
+_CHART_MARKS = ("Bar", "Line", "Area")
+
+
+def _values_shelf(rows: list[dict[str, Any]], cols: list[dict[str, Any]]) -> str:
+    """The shelf for Measure Values: 'rows' or 'cols'.
+
+    Infos are those of _resolve_sheet_field; continuous = ci_type 'quantitative'.
+    Measure Values goes opposite a lone shelf, opposite a continuous Rows field when
+    Columns ends in a discrete one, and on Rows otherwise.
+
+    Returns:
+        "rows" or "cols".
+    """
+    if rows and not cols:
+        return "cols"
+    if (
+        rows
+        and cols
+        and rows[-1]["ci_type"] == "quantitative"
+        and cols[-1]["ci_type"] != "quantitative"
+    ):
+        return "cols"
+    return "rows"
+
+
+def _drop_replaced(
+    resolved: dict[str, dict[str, Any]],
+    replaced: str | None,
+    params: CreateWorksheetInput,
+) -> None:
+    """Drop a replaced field's info unless another input still uses that field.
+
+    Without its info, ``_add_dependencies`` writes no column-instance for it.
+    """
+    used = {
+        *params.rows,
+        *params.cols,
+        *params.detail,
+        *params.measure_filter,
+        params.color,
+        params.size,
+        params.label,
+    }
+    if replaced and replaced not in used:
+        resolved.pop(replaced, None)
 
 
 def _select_datasource(
@@ -194,6 +242,19 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
         ref = str(resolved[mf]["qualified_ref"])
         if ref not in measure_filter_refs:
             measure_filter_refs.append(ref)
+    # A chart of the measures: Measure Values on a shelf, Measure Names on Color
+    chart = bool(measure_filter_refs) and mark_class in _CHART_MARKS
+    if chart:
+        # Measure Values holds the measures; another measure would need its own axis
+        for f in [*params.rows, *params.cols]:
+            info = resolved[f]
+            if info["ci_type"] == "quantitative" and (
+                info["column_elem"].get("role") == "measure"
+                or _is_aggregated_ref(info["qualified_ref"])
+            ):
+                raise ToolFailure(
+                    f"'{f}' is a measure; put every measure into measure_filter."
+                )
 
     # Build the worksheet XML
     nsmap = {"user": "http://www.tableausoftware.com/xml/user"}
@@ -213,16 +274,25 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
     notes = [_mark_note(params.mark_type, mark_class)]
     label_passed = "label" in params.model_fields_set
     if measure_filter_refs:
-        # Text for a grid: a Square mark draws a square over each cell's number,
-        # and Automatic could make Tableau draw bars
-        if mark_class not in ("Automatic", "Text"):
-            notes = [
-                f"measure_filter replaced mark type '{params.mark_type}' with Text."
-            ]
-        mark_class = "Text"
-        # Add Measure Names to cols if not already in cols or rows
+        if chart:
+            shelf = _values_shelf(
+                [resolved[f] for f in params.rows], [resolved[f] for f in params.cols]
+            )
+            (params.rows if shelf == "rows" else params.cols).append(
+                "[Multiple Values]"
+            )
+        else:
+            # Text for a grid: a Square mark draws a square over each cell's number,
+            # and Automatic could make Tableau draw bars
+            if mark_class not in ("Automatic", "Text"):
+                notes = [
+                    f"measure_filter replaced mark type '{params.mark_type}' with Text."
+                ]
+            mark_class = "Text"
+        # Add Measure Names to cols of a grid if not already in cols or rows
         if (
-            "[:Measure Names]" not in params.cols
+            not chart
+            and "[:Measure Names]" not in params.cols
             and "[:Measure Names]" not in params.rows
         ):
             params.cols.append("[:Measure Names]")
@@ -262,12 +332,24 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
                     },
                 ),
             }
-        # Force Text encoding to [Multiple Values]
-        if label_passed:
-            notes.append(
-                f"measure_filter replaced label '{params.label}' with [Multiple Values]."
-            )
-        params.label = "[Multiple Values]"
+        if chart:
+            # One colour per measure; the label stays as given
+            replaced = params.color
+            if replaced:
+                notes.append(
+                    f"measure_filter replaced color '{replaced}' with Measure Names."
+                )
+            params.color = "[:Measure Names]"
+        else:
+            # Force Text encoding to [Multiple Values]
+            replaced = params.label
+            if label_passed:
+                notes.append(
+                    f"measure_filter replaced label '{replaced}' with"
+                    " [Multiple Values]."
+                )
+            params.label = "[Multiple Values]"
+        _drop_replaced(resolved, replaced, params)
 
         # Measure Names filter, then the manual sort that sets the order of the
         # measures: <view> is empty here; <datasources> and <datasource-dependencies>

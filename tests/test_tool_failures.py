@@ -186,6 +186,12 @@ CLIENT_CASES: list[tuple[str, str, dict[str, Any], str]] = [
         "not found",
     ),
     (
+        "color_palette",
+        "tableau_set_color_palette",
+        {"worksheet_name": "Nope", "mark_color": "#4e79a7"},
+        "not found",
+    ),
+    (
         "formatting",
         "tableau_set_axis",
         {"worksheet_name": "Nope"},

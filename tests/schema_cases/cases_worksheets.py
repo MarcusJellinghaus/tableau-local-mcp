@@ -84,6 +84,23 @@ CASES = [
         ),
     ),
     Case(
+        "create_worksheet-measure_chart",
+        worksheets_create.tableau_create_worksheet,
+        worksheets_create.CreateWorksheetInput,
+        {
+            "worksheet_name": "Chart",
+            "cols": ["Region"],
+            "mark_type": "Bar",
+            "measure_filter": ["Amount", "Profit Ratio"],
+        },
+        xpath=(
+            "//worksheet[@name='Chart']/table"
+            "[rows='[federated.sales].[Multiple Values]']"
+            "/panes/pane/encodings"
+            "/color[@column='[federated.sales].[:Measure Names]']"
+        ),
+    ),
+    Case(
         "create_worksheet-measure_order_18_1",
         worksheets_create.tableau_create_worksheet,
         worksheets_create.CreateWorksheetInput,

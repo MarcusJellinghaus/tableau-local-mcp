@@ -79,6 +79,21 @@ _PANE_ORDER = [
 ]
 
 
+def _find_worksheet(root: etree._Element, name: str) -> etree._Element:
+    """Find a worksheet by its exact name.
+
+    Returns:
+        The ``<worksheet>`` element.
+
+    Raises:
+        ToolFailure: If no worksheet has that name; the message says why.
+    """
+    for w in root.findall(".//worksheet"):
+        if w.get("name") == name:
+            return w
+    raise ToolFailure(f"Worksheet '{name}' not found.")
+
+
 def _find_worksheet_window(root: etree._Element, name: str) -> etree._Element | None:
     """Return the sheet's <window class='worksheet'>, or None; never creates one.
 

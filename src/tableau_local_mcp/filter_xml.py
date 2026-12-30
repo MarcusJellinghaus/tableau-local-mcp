@@ -197,3 +197,62 @@ def _shown_measure_order(
     named = [b for b in dict.fromkeys(buckets) if b in unique]
     rest = sorted((m for m in unique if m not in named), key=lambda m: key(m).lower())
     return named + rest
+
+
+def _measure_names_filter(view: etree._Element | None) -> etree._Element | None:
+    """Find the view's Measure Names filter.
+
+    Returns:
+        The ``<filter>`` whose column ends with ``].[:Measure Names]``, or None
+        without one or without a view.
+    """
+    if view is None:
+        return None
+    return next(
+        (
+            f
+            for f in view.findall("filter")
+            if f.get("column", "").endswith("].[:Measure Names]")
+        ),
+        None,
+    )
+
+
+def _shown_measures(
+    view: etree._Element, filt: etree._Element, key: Callable[[str], str]
+) -> list[str] | None:
+    """List the measures the sheet shows, in order, as full refs without quotes.
+
+    The order is that of ``_shown_measure_order``: the ``<manual-sort>`` first, the
+    rest alphabetically by ``key``.
+
+    Returns:
+        The refs, e.g. ``[ds].[sum:Amount:qk]``, each once; None when the filter's top
+        groupfilter isn't ``union`` or ``member`` ("all", "all except"), since its
+        members then don't tell what the sheet shows.
+    """
+    top = filt.find("groupfilter")
+    if top is None or top.get("function") not in ("union", "member"):
+        return None
+    members = [
+        str(g.get("member", "")).strip('"')
+        for g in filt.iter("groupfilter")
+        if g.get("function") == "member"
+    ]
+    return _shown_measure_order(view, filt.get("column", ""), members, key)
+
+
+def _sheet_measures(
+    table: etree._Element, key: Callable[[str], str]
+) -> list[str] | None:
+    """List the measures a sheet's Measure Names filter shows, in order.
+
+    Returns:
+        The refs of ``_shown_measures``; None without a view, without a Measure Names
+        filter, or for a filter that doesn't list the measures.
+    """
+    view = table.find("view")
+    filt = _measure_names_filter(view)
+    if view is None or filt is None:
+        return None
+    return _shown_measures(view, filt, key)

@@ -243,7 +243,10 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   keyed by the bare column instance, which the datasource gets a copy of
   (`_palette_encoding`); a custom palette's colours in the workbook's `<preferences>`
   (`_workbook_palette`), named after the field (`_palette_name`). `_sheets_coloured_by` names
-  the sheets sharing a colour field, `_sheet_palettes` reads the palettes a sheet shows
+  the sheets sharing a colour field, `_sheet_palettes` reads the palettes a sheet shows.
+  `_measure_colors` writes one `<map>` per measure into the Measure Names colour entry of the
+  datasource; the other measures' maps and the palette stay. `_sheets_showing` names the
+  sheets coloured by that Measure Names field that show one of the measures
 - `annotation_xml.py`: the `<top-left>` and `<bottom-right>` corners of an area note
   (`_add_corners`), tied to values on Rows and Columns; `_shelf_field` classifies a shelf as
   empty, one text field or one aggregated measure and refuses every other shelf with its
@@ -330,8 +333,9 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   `<column>` copies (`_dependency_copies`), its column instances, and every entry of the
   table `_CLEANUP` (folder items, hierarchy fields, default sorts, formats, colours, window
   cards and highlights) whose reference `_resolve_chain` resolves to the field; an emptied
-  `<default-sorts>` goes. A set that shares its stored name with a field takes only `InOut`
-  instances, and leaves the bare-name entries to the field. Story-point values stay. The
+  `<default-sorts>` goes, and so does the field's `<map>` in a Measure Names colour entry. A
+  set that shares its stored name with a field takes only `InOut` instances, and leaves the
+  bare-name entries to the field. Story-point values stay. The
   reply line names the folders and hierarchies the field was removed from
 - `models_common.py`: input models and path types shared by several tools
 - `datasource_info.py`: what a datasource reads from: its real connections, and which connection
@@ -351,7 +355,10 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   members (`_member`: a string value quoted, a set's `In`/`Out` as `true`/`false`); the
   Measure Names XML of a table (`_measure_groupfilter`: the filter's members in order;
   `_measure_sort`: the `<manual-sort>` that sets the order of the measures); `_manual_sort`,
-  the one `<manual-sort>` builder, also used by `tableau_add_sort`; imports nothing from
+  the one `<manual-sort>` builder, also used by `tableau_add_sort`; `_measure_names_filter`
+  and `_shown_measures` (the Measure Names filter of a sheet and the measures it shows, in
+  order, for `tableau_modify_worksheet`; `_sheet_measures` does both for a sheet's table,
+  for `tableau_set_color_palette` in `tools/color_palette.py`); imports nothing from
   the package
 - `reply_stop.py`: the stopping point of the reading tools, imports nothing from the package:
   `_fit` (complete entries until the next would pass the limit, then `N of M shown, filter by
@@ -380,8 +387,9 @@ Imports run one way: `server` → `tools` → `describe` → core modules, `hype
 `dashboard_xml` → `xml_helpers`, `dashboard_layout_xml` → `xml_helpers`, `action_xml` → `xml_helpers`, `action_describe` →
 `action_xml`, `worksheet_xml` → `xml_helpers`, `set_xml` → `xml_helpers` and `value_keys`,
 `field_columns` → `xml_helpers`, `palette_xml` → `xml_helpers` (`_table_style_rule`,
-`_ref_datasource`, `_field_caption`, `_ds_label`, `_is_continuous`, `_ref_parts`) and
-`formula_text` (`_unbracket`), `annotation_xml` → `xml_helpers` (`_AGGREGATIONS`, `_find_column_in_ds`),
+`_ref_datasource`, `_field_caption`, `_ds_label`, `_is_continuous`, `_ref_parts`),
+`formula_text` (`_unbracket`) and `filter_xml` (`_sheet_measures`),
+`annotation_xml` → `xml_helpers` (`_AGGREGATIONS`, `_find_column_in_ds`),
 `formula_text` (`_is_name_chain`, `_split_chain`, `_unbracket`) and `value_keys`,
 `dashboard_xml`, `dashboard_layout_xml`, `action_xml`, `worksheet_xml`, `palette_xml` and
 `field_columns` → `xml_order` (`palette_xml`: `_insert_in_order`, `_insert_in_ds_order`),

@@ -9,7 +9,7 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp import state
-from tableau_local_mcp.tools.encodings import (
+from tableau_local_mcp.tools.color_palette import (
     SetColorPaletteInput,
     tableau_set_color_palette,
 )
@@ -240,4 +240,6 @@ def test_palette_name_with_several_custom_colors_is_an_error(
             palette_name="tableau10_0",
             custom_colors=["#FF0000", "#00FF00"],
         )
-    assert _check_path(str(path)) not in state.context.workbooks
+    root = _root(path)
+    assert root.find("preferences") is None
+    assert root.find("datasources/datasource/style") is None

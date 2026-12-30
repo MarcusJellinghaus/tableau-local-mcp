@@ -8,16 +8,15 @@ from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp.tools import filters_worksheet, sorts
 from tableau_local_mcp.tools.annotations import AddTotalsInput, tableau_add_totals
+from tableau_local_mcp.tools.color_palette import (
+    SetColorPaletteInput,
+    tableau_set_color_palette,
+)
 from tableau_local_mcp.tools.describe_workbook import (
     DescribeWorkbookInput,
     tableau_describe_workbook,
 )
-from tableau_local_mcp.tools.encodings import (
-    AddEncodingInput,
-    SetColorPaletteInput,
-    tableau_add_encoding,
-    tableau_set_color_palette,
-)
+from tableau_local_mcp.tools.encodings import AddEncodingInput, tableau_add_encoding
 from tableau_local_mcp.tools.formatting import (
     SetAxisInput,
     SetWorksheetFormatInput,

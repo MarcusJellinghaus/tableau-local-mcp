@@ -454,6 +454,7 @@ BEFORE: dict[str, Callable[[Path], None]] = {
     "SET-08": _set_on_sheet,
     "WS-10": _with_fields(_NET),
     "WS-13": _with_fields(_NET),
+    "WS-14": _with_fields(_NET),
     "LOOK-01": _regions,
     "LOOK-02": _regions_by_product,
     "LOOK-03": _regions_by_product,

@@ -52,14 +52,31 @@ REPLY_CASES_WORKSHEETS = [
         worksheets_create.CreateWorksheetInput,
         {
             "worksheet_name": "Grid",
-            "mark_type": "Bar",
+            "mark_type": "Square",
             "measure_filter": ["Amount", "Profit Ratio"],
         },
         expect=(
-            "Created worksheet 'Grid'. measure_filter replaced mark type 'Bar' with"
+            "Created worksheet 'Grid'. measure_filter replaced mark type 'Square' with"
             " Text.",
         ),
         absent=("Mark type:", "saved"),
+    ),
+    ReplyCase(
+        "create_worksheet-measure_chart_color_replaced",
+        worksheets_create.tableau_create_worksheet,
+        worksheets_create.CreateWorksheetInput,
+        {
+            "worksheet_name": "Chart",
+            "cols": ["Region"],
+            "mark_type": "Bar",
+            "color": "Region",
+            "measure_filter": ["Amount", "Profit Ratio"],
+        },
+        expect=(
+            "Created worksheet 'Chart'. measure_filter replaced color 'Region' with"
+            " Measure Names.",
+        ),
+        absent=("Text", "saved"),
     ),
     ReplyCase(
         "create_worksheet-mark_note",

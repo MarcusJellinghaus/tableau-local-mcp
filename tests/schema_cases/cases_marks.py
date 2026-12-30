@@ -3,6 +3,7 @@
 from schema_cases.schema_case import Case
 
 from tableau_local_mcp.tools import (
+    color_palette,
     dashboard_objects,
     encodings,
     worksheets_combo,
@@ -155,24 +156,24 @@ _SALES_MARK_RULE = (
 _PALETTE_CASES = [
     Case(
         "set_color_palette-mark_color",
-        encodings.tableau_set_color_palette,
-        encodings.SetColorPaletteInput,
+        color_palette.tableau_set_color_palette,
+        color_palette.SetColorPaletteInput,
         {"worksheet_name": "Sheet 2", "mark_color": "#4e79a7"},
         xpath=_SHEET_MARK_RULE.format("Sheet 2")
         + "/format[@attr='mark-color'][@value='#4e79a7']",
     ),
     Case(
         "set_color_palette-palette_name",
-        encodings.tableau_set_color_palette,
-        encodings.SetColorPaletteInput,
+        color_palette.tableau_set_color_palette,
+        color_palette.SetColorPaletteInput,
         {"worksheet_name": "Sheet 1", "palette_name": "tableau10_0", "reverse": True},
         xpath=_SALES_MARK_RULE + "/encoding[@attr='color'][@field='[none:Region:nk]']"
         "[@palette='tableau10_0'][@type='palette'][@reverse='true']",
     ),
     Case(
         "set_color_palette-custom_measure",
-        encodings.tableau_set_color_palette,
-        encodings.SetColorPaletteInput,
+        color_palette.tableau_set_color_palette,
+        color_palette.SetColorPaletteInput,
         {"worksheet_name": "Sheet 2", "custom_colors": ["#FF0000", "#0000FF"]},
         xpath=_SHEET_MARK_RULE.format("Sheet 2")
         + "/encoding[@attr='color'][@field='[federated.sales].[sum:Amount:qk]']"
@@ -192,8 +193,8 @@ _PALETTE_CASES = [
     ),
     Case(
         "set_color_palette-custom_dimension",
-        encodings.tableau_set_color_palette,
-        encodings.SetColorPaletteInput,
+        color_palette.tableau_set_color_palette,
+        color_palette.SetColorPaletteInput,
         {"worksheet_name": "Sheet 1", "custom_colors": ["#FF0000", "#0000FF"]},
         xpath="//preferences/color-palette[@name='Region'][@type='regular']"
         "[count(color)=2] and "
@@ -201,6 +202,29 @@ _PALETTE_CASES = [
         + "/encoding[@attr='color'][@field='[none:Region:nk]'][@palette='Region']"
         "[@type='palette'] and /workbook/datasources"
         "/datasource[@name='federated.sales']/column-instance[@name='[none:Region:nk]']",
+    ),
+    Case(
+        "set_color_palette-custom_measure_names",
+        color_palette.tableau_set_color_palette,
+        color_palette.SetColorPaletteInput,
+        {"worksheet_name": "Chart", "custom_colors": ["#FF0000", "#0000FF"]},
+        xpath=_SALES_MARK_RULE
+        + "/encoding[@attr='color'][@field='[:Measure Names]'][@type='palette']"
+        "[map[1][@to='#FF0000']/bucket='\"[federated.sales].[sum:Amount:qk]\"']"
+        "[map[2][@to='#0000FF']"
+        "/bucket='\"[federated.sales].[usr:Calculation_1:qk]\"']",
+        setup=(
+            (
+                worksheets_create.tableau_create_worksheet,
+                worksheets_create.CreateWorksheetInput,
+                {
+                    "worksheet_name": "Chart",
+                    "cols": ["Region"],
+                    "mark_type": "Bar",
+                    "measure_filter": ["Amount", "Profit Ratio"],
+                },
+            ),
+        ),
     ),
 ]
 

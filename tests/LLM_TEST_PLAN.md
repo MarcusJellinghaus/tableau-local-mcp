@@ -194,6 +194,7 @@ Missing sample workbooks:
 | WS-11 | Sheet 1 in demo.twbx has no tab any more. Bring it back and save. | Setup: Sheet 1 hidden. Its window has no `hidden` attribute any more; nothing else changed | full | |
 | WS-12 | Add a density chart of Amount by Region and Product to demo.twbx. Save. | New sheet with mark `Heatmap` and the manifest entry `Heatmap` | full | |
 | WS-13 | In demo.twbx, show the sales and the net amount per region as two charts below each other, each with its own axis. Save. | Setup: field Net Amount. One sheet. The two measures sit on one shelf joined with ` + ` (`(… + …)`), never nested with ` / `; Region nested in front of them or on the other shelf | full | |
+| WS-14 | In demo.twbx, show Amount and Net Amount per region as one stacked bar each, Amount in #4e79a7 and Net Amount in #f28e2b. Save. | Setup: field Net Amount. One sheet, mark Bar. `[Multiple Values]` on one shelf and Region on the other; `<color>` on `[:Measure Names]`. The Measure Names filter and the `<manual-sort>` hold exactly these two measures in the same order. The datasource's colour entry for `[:Measure Names]` has one `<map>` per measure with its given colour; nothing new in `<preferences>` | full | |
 
 ### LOOK: encodings, axes, lines, notes, tooltips, themes
 
@@ -360,10 +361,10 @@ Every tool and the cases that can reach it. The tester chooses the tools, so che
 | Format, alias, folder | `tableau_format_field`, `tableau_add_alias`, `tableau_organize_folders` | FLD-02, FLD-03, FLD-04, FLD-05, FLOW-05 |
 | Hide, description, aggregation | `tableau_set_field_properties` | FLD-01, FLD-03, FLOW-05 |
 | Role | `tableau_set_field_properties` | FLD-06, FLD-07 |
-| Create, copy, rename, remove sheets | `tableau_create_worksheet`, `tableau_duplicate_worksheet`, `tableau_rename_worksheet`, `tableau_remove_worksheet` | WS-01 to WS-04, WS-06, WS-07, WS-08, WS-10, WS-13, DASH-11, FLOW-03, ODD-02, ODD-05 |
+| Create, copy, rename, remove sheets | `tableau_create_worksheet`, `tableau_duplicate_worksheet`, `tableau_rename_worksheet`, `tableau_remove_worksheet` | WS-01 to WS-04, WS-06, WS-07, WS-08, WS-10, WS-13, WS-14, DASH-11, FLOW-03, ODD-02, ODD-05 |
 | Change a sheet | `tableau_modify_worksheet`, `tableau_set_mark_type`, `tableau_swap_rows_cols`, `tableau_reorder_shelves`, `tableau_set_worksheet_size` | WS-07, WS-09, WS-10, WS-11, WS-12, WS-13, FLOW-03 |
 | Combo chart and totals | `tableau_create_combo_chart`, `tableau_add_totals` | WS-03, WS-05 |
-| Encodings and colours | `tableau_add_encoding`, `tableau_remove_encoding`, `tableau_set_color_palette`, `tableau_set_legend` | WS-04, LOOK-01, LOOK-02, LOOK-03, LOOK-10, DASH-13 |
+| Encodings and colours | `tableau_add_encoding`, `tableau_remove_encoding`, `tableau_set_color_palette`, `tableau_set_legend` | WS-04, WS-14, LOOK-01, LOOK-02, LOOK-03, LOOK-10, DASH-13 |
 | Axes and reference lines | `tableau_set_axis`, `tableau_add_reference_line`, `tableau_remove_reference_line` | LOOK-04, LOOK-05 |
 | Notes, titles, tooltips | `tableau_add_annotation`, `tableau_remove_annotation`, `tableau_set_worksheet_title`, `tableau_set_tooltip`, `tableau_list_tooltips` | READ-07, READ-10, LOOK-06, LOOK-07 |
 | Sheet format and theme | `tableau_set_worksheet_format`, `tableau_apply_theme` | LOOK-08, LOOK-09 |
@@ -399,6 +400,7 @@ Keep this a list: the runner reads every table row that starts with a case ID as
 - `WS-02`: a line over the months
 - `WS-05`: bars and a line in one chart
 - `WS-13`: two charts below each other per region, each with its own axis
+- `WS-14`: one stacked bar per region, Amount on top in blue, Net Amount below in orange
 - `CALC-03`: opens without an error, the two new fields have no error mark
 - `FILT-01`: only West and North
 - `FILT-06`: products sorted by sales, highest first
