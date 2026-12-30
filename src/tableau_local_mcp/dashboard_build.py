@@ -13,6 +13,7 @@ from typing import Any
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
+from tableau_local_mcp.dashboard_boxes import _child_boxes
 from tableau_local_mcp.dashboard_fits import _add_viewpoint
 from tableau_local_mcp.dashboard_reference import RefSize, _reference_size
 from tableau_local_mcp.dashboard_sizing import (
@@ -20,7 +21,6 @@ from tableau_local_mcp.dashboard_sizing import (
     _DIMENSION,
     _WHOLE,
     Child,
-    _child_boxes,
     _free_runs,
     _is_content,
     _parse_size,

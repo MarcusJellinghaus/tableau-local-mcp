@@ -201,14 +201,12 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 - `dashboard_sizing.py`: sizes of the children of dashboard containers, as Tableau respects
   them (it ignores `w`/`h` inside a flow container): the `size` input (`_parse_size`), the
   planner deciding per container between `distribute-evenly`, fixed pixels and the child that
-  fills the rest with its fit (`_plan`, `_free_runs`) and the children's `x/y/w/h` shares of
-  the whole dashboard
-  (`_child_boxes`); in a column, a text, title, filter card, parameter control or legend
-  without a size keeps its own height (`_TEXT_LIKE`, `_is_content`), and in a column with such
-  content and no free child showing a sheet, the last unsized blank fills the rest without a
-  fixed size; the writers setting and
-  clearing `layout-strategy-id`, `is-fixed` and `fixed-size` (`_write_sizes`) and moving a
-  zone with its descendants (`_move_zone`); the sheets a zone shows (`_sheets_in`); the size
+  fills the rest with its fit (`_plan`, `_free_runs`); in a column, a text, title, filter
+  card, parameter control or legend without a size keeps its own height (`_TEXT_LIKE`,
+  `_is_content`), and in a column with such content and no free child showing a sheet, the
+  last unsized blank fills the rest without a fixed size; the writer setting and clearing
+  `layout-strategy-id`, `is-fixed` and `fixed-size` (`_write_sizes`); the sheets a zone shows
+  (`_sheets_in`); the size
   of a child of a flow container set by `tableau_set_dashboard_layout`, or of a new child
   without a size (`share=None`) placed by the add tools (`_in_flow`, `_set_child_size`);
   removing zones and repairing each container that lost the child filling the rest, with the
@@ -216,6 +214,9 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   new dashboard size leaves fixed zones at their pixels (`_resize_note`)
 - `dashboard_reference.py`: a dashboard's size in pixels: its fixed value in a dimension
   (`_fixed_value`) and the size every computed pixel value refers to (`_reference_size`)
+- `dashboard_boxes.py`: the `x/y/w/h` shares of zones, as Tableau stores them (shares of the
+  whole dashboard, also in nested containers): the children's shares inside a container's box
+  (`_child_boxes`) and moving a zone with its descendants (`_move_zone`)
 - `dashboard_fits.py`: the fits of sheets on a dashboard: a sheet's viewpoint on a dashboard
   (`_add_viewpoint`), its `<zoom>` (`_write_zoom`, also used for worksheet windows) and the
   fits a layout needs, merged with the sheet's own (`_apply_fits`)
@@ -408,8 +409,9 @@ Imports run one way: `server` → `tools` → `describe` → core modules, `hype
 `dashboard_xml`, `dashboard_layout_xml`, `action_xml`, `worksheet_xml`, `palette_xml` and
 `field_columns` → `xml_order` (`palette_xml`: `_insert_in_order`, `_insert_in_ds_order`),
 `dashboard_xml` → `dashboard_sizing` and `dashboard_reference`,
-`dashboard_sizing` → `dashboard_fits`, `dashboard_reference`, `xml_order` and `replies`,
-`dashboard_build` → `dashboard_xml`, `dashboard_sizing`, `dashboard_fits`,
+`dashboard_sizing` → `dashboard_boxes`, `dashboard_fits`, `dashboard_reference`, `xml_order`
+and `replies`,
+`dashboard_build` → `dashboard_xml`, `dashboard_sizing`, `dashboard_boxes`, `dashboard_fits`,
 `dashboard_reference`, `legend_xml`, `xml_helpers` and `xml_order`,
 `formula_fields` → `xml_helpers` and `formula_text`, `field_rename` → `action_xml`,
 `formula_fields`, `xml_helpers` and `formula_text`, `field_uses` → `field_reading`,
