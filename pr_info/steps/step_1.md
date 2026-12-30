@@ -38,9 +38,14 @@ _REFUSALS: dict[str, tuple[str, str]] = {
                   "e.g. ATTR(DATETRUNC('month', [{label}])) with datatype date or "
                   "ATTR(YEAR([{label}])) with datatype integer, or put the date itself on "
                   "Tooltip."),
-    "measure": ("a measure without aggregation", "Leave aggregation out or give one other "
-                "than 'none'."),
+    "measure": ("a measure without aggregation", "Give the field without the none: prefix, "
+                "e.g. '{label}' or 'sum:{label}:qk', and leave aggregation out or give one "
+                "other than 'none'."),
 }
+
+# The bin's fix when its calculation has neither size nor size-parameter
+_BIN_WITHOUT_SIZE = ("Put the bin on Detail, which splits the marks. "
+                     "A calculated field ATTR([{label}]) fails too.")
 
 def _refusal(info: dict[str, Any]) -> str | None: ...
 ```
@@ -70,15 +75,23 @@ elif info["base_prefix"] in _DATE_PARTS: kind = "date part"
 elif col.get("role") == "measure" and info["base_prefix"] == "none": kind = "measure"
 else: return None
 what, fix = _REFUSALS[kind]
-bin_calc = col.find("calculation[@class='bin']")      # None except for a bin
-source, size = (bin_calc.get("formula"), bin_calc.get("size")) if bin_calc is not None else ("", "")
+source = size = ""
+if kind == "bin":
+    bin_calc = col.find("calculation[@class='bin']")
+    source = bin_calc.get("formula", "")
+    size = bin_calc.get("size") or bin_calc.get("size-parameter") or ""
+    if not size:
+        fix = _BIN_WITHOUT_SIZE
 return f"'{label}' is {what}, and Tableau draws no chart with it on Tooltip. " \
        + fix.format(label=label, datatype=col.get("datatype") or "string",
                     source=source, size=size)
 ```
 
 The bin's formula is built from its own `calculation`: `formula` is the source field as
-Tableau writes it (`[Amount]`), `size` the bin size, so the suggestion fits any bin.
+Tableau writes it (`[Amount]`), `size` the bin size, so the suggestion fits any bin. A bin
+sized by a parameter has `size-parameter` (e.g. `[Parameters].[Parameter 1]`) instead of
+`size`; that reference takes the place of the size. With neither, the message leaves the
+formula out and names Detail only, so it never shows `None` or an empty divisor.
 
 ## DATA
 
@@ -99,6 +112,14 @@ Tableau writes it (`[Amount]`), `size` the bin size, so the suggestion fits any 
   `"'Two Regions' is a set, and Tableau draws no chart with it on Tooltip. Use a calculated field ATTR([Two Regions]) with datatype boolean (tableau_add_calculated_field), or put the set on Detail."`
   The bin's exact text names that bin's own field and size, `ATTR(FLOOR([Amount] / 250) * 250)`;
   size 250 differs from the issue's example 500, so a hardcoded example fails the test.
+- The measure's exact text, for `none:Amount:qk` without `aggregation`:
+  `"'Amount' is a measure without aggregation, and Tableau draws no chart with it on Tooltip. Give the field without the none: prefix, e.g. 'Amount' or 'sum:Amount:qk', and leave aggregation out or give one other than 'none'."`
+- Bins not made by `tableau_add_bin`, written into BASE_TWB's Sales datasource by hand (a
+  column `Amount (bin)` with `<calculation class='bin' formula='[Amount]' ... />`):
+  - with `size-parameter='[Parameters].[Parameter 1]'` and no `size`: the message contains
+    `ATTR(FLOOR([Amount] / [Parameters].[Parameter 1]) * [Parameters].[Parameter 1])`
+    and not `None`
+  - with neither attribute: the message is the exact text `"'Amount (bin)' is a bin, and Tableau draws no chart with it on Tooltip. Put the bin on Detail, which splits the marks. A calculated field ATTR([Amount (bin)]) fails too."`
 - A parametrized test, each case on both sheets (aggregation on and off): the tool raises a
   `ToolFailure` that starts with `'<label>' is <what>`, and `etree.tostring` of the cached tree
   (`state.context.workbooks[_check_path(str(path))]`) is the same before and after. Cases:
