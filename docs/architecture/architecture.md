@@ -235,7 +235,10 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   `_refuse_old_sorts` (the one rule of every tool that writes a sort: no new sort next to
   old-format `<sort>` elements in a workbook without `SortTagCleanup`)
 - `tooltip_refs.py`: the reference a field gets on Tooltip, shared by the encoding and
-  tooltip tools: a dimension that would be `none:` becomes `attr:` (derivation
+  tooltip tools: before anything else, also for a typed `attr:`, a bin, a date part, a
+  set, a group and a measure without aggregation are refused, as Tableau draws no chart
+  with them on Tooltip; the message names a calculated field with its datatype, or
+  Detail (`_refusal`); a dimension that would be `none:` becomes `attr:` (derivation
   `Attribute`), `min:` / `max:` when asked, `usr:` when its formula is aggregated; a sheet
   with aggregation switched off keeps `none:` (`_tooltip_info`); such a reference replaces
   the field's `none:` on Tooltip in every pane and its placeholders in the custom tooltip
