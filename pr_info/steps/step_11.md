@@ -3,8 +3,9 @@
 **LLM prompt:** Read `pr_info/steps/summary.md`, issue #245 rule 2 and this file.
 Implement step 11 only: tests first, then the code, then make every check pass. One commit.
 
-Today about 30 models ignore unknown inputs (list in the issue, rule 2), so an old input
-name such as `refline_id` is silently dropped. 66 tools.
+Today about 30 models ignore unknown inputs (list in the issue, rule 2), so an input the
+model doesn't know (a typo such as `refline_idd`) is silently dropped. Old input names
+are only refused once step 20 renames them. 66 tools.
 
 ## WHERE
 
@@ -45,6 +46,7 @@ limit rule of the summary's chores).
 
 - New `tests/test_input_models.py`: the two tests above, plus one call per formerly lax
   model with an unknown input raising a validation error (parametrized over the models
-  of the issue's list: `remove_reference_line` with `refline_id`, …).
+  of the issue's list, each with an input name no tool has, e.g. `remove_reference_line`
+  with `no_such_input`; old input names are checked in step 20, not here).
 - Snapshots: `tests/tool_snapshot.json`.
 - Slow/integration: `tests/test_mcp_client.py` (tool list size).
