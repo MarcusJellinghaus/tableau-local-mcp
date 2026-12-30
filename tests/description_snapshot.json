@@ -84,7 +84,7 @@
         "AddDashboardFilterInput.parameter_name": "Or a parameter, alone",
         "AddDashboardFilterInput.parent_zone_id": "Id of a horz/vert container: added last, sized by w/h along it",
         "AddDashboardFilterInput.w": "Width, 1-100000",
-        "AddDashboardFilterInput.worksheet_name": "Worksheet that contains the filter",
+        "AddDashboardFilterInput.worksheet_name": "Worksheet on the dashboard with the filter or legend",
         "AddDashboardFilterInput.x": "X position, 0-100000",
         "AddDashboardFilterInput.y": "Y position, 0-100000"
       }
@@ -270,7 +270,7 @@
       "parameters": {
         "BuildLayoutTreeInput.dashboard_name": "Name of the dashboard to rebuild",
         "BuildLayoutTreeInput.filepath": "Workbook path, relative to the project folder",
-        "BuildLayoutTreeInput.layout_tree": "Root container (dict). Node types: 'vert' / 'horz' ('children'), 'worksheet' ('name'), 'filter' ('worksheet' and 'field'; the worksheet must filter on the field), 'color-legend' / 'size-legend' / 'shape-legend' ('worksheet'), 'text' ('text'), 'title', 'parameter' ('name'), 'blank'. Only the root takes x/y (0-100000) and w/h (1-100000); without them it fills the dashboard. Children share a container evenly unless given a 'size': '200px' stays fixed, '20%' is converted to pixels, children without one take the rest. In a column, a text, filter or legend without a size keeps its own height; in a row give a legend pixels ('160px'). Give a row of filters between a headline and charts a 'size'. Example: {'type': 'vert', 'children': [{'type': 'worksheet', 'name': 'Sales'}, {'type': 'filter', 'worksheet': 'Sales', 'field': 'Region', 'size': '20%'}]}"
+        "BuildLayoutTreeInput.layout_tree": "Root container (dict). Node types: 'vert' / 'horz' ('children'), 'worksheet' ('name'), 'filter' ('worksheet' and 'field'; the worksheet must filter on the field and be in the tree), 'color-legend' / 'size-legend' / 'shape-legend' ('worksheet', also in the tree), 'text' ('text'), 'title', 'parameter' ('name'), 'blank'. Only the root takes x/y (0-100000) and w/h (1-100000); without them it fills the dashboard. Children share a container evenly unless given a 'size': '200px' stays fixed, '20%' is converted to pixels, children without one take the rest. In a column, a text, filter or legend without a size keeps its own height; in a row give a legend pixels ('160px'). Give a row of filters between a headline and charts a 'size'. Example: {'type': 'vert', 'children': [{'type': 'worksheet', 'name': 'Sales'}, {'type': 'filter', 'worksheet': 'Sales', 'field': 'Region', 'size': '20%'}]}"
       }
     },
     "tableau_check_workbook": {

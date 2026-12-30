@@ -177,7 +177,7 @@ class AddDashboardFilterInput(BaseModel):
     filepath: WorkbookPath
     dashboard_name: str = Field(..., description="Name of the dashboard")
     worksheet_name: str | None = Field(
-        default=None, description="Worksheet that contains the filter"
+        default=None, description="Worksheet on the dashboard with the filter or legend"
     )
     field_name: str | None = Field(
         default=None,

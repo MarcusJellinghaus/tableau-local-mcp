@@ -106,6 +106,8 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   Tableau shows as a broken sheet or a missing set; and `tooltip_findings`
   (`tooltip-dimension`): a dimension on Tooltip without aggregation (`none:`), which Tableau
   draws as an empty sheet; sheets with aggregation switched off are skipped.
+  `checks/structure.py`'s `zone_findings` also reports a filter card or legend whose worksheet
+  has no zone among the dashboard's own zones (device layouts aren't checked), as a problem.
   `checks/command.py` is the command `tableau-local-mcp check <files>`
 - `describe/`: the readers of what a workbook shows and how it is built, as data the reading
   tools and the command `tableau-local-mcp describe <file>` both format. `describe/sheets.py`
@@ -190,14 +192,18 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   `horz`/`vert` container `parent_zone_id` names, sized by `_set_child_size`, with the notes of
   values without effect, a hidden container, a 1 px child and a container no longer even) and
   the note naming values Tableau ignores in a flow container (`_ignored_note`, also used by
-  `tableau_set_dashboard_layout`)
+  `tableau_set_dashboard_layout`); the zone kinds that belong to a worksheet
+  (`_SHEET_CONTROLS`: filter cards and legends) and the refusal of one whose worksheet has no
+  zone among the board's own zones (`_refuse_off_board`), as Tableau never shows it
 - `dashboard_sizing.py`: sizes of the children of dashboard containers, as Tableau respects
   them (it ignores `w`/`h` inside a flow container): the `size` input (`_parse_size`), the
   planner deciding per container between `distribute-evenly`, fixed pixels and the child that
   fills the rest with its fit (`_plan`, `_free_runs`) and the children's `x/y/w/h` shares of
   the whole dashboard
   (`_child_boxes`); in a column, a text, title, filter card, parameter control or legend
-  without a size keeps its own height (`_TEXT_LIKE`, `_is_content`); the writers setting and
+  without a size keeps its own height (`_TEXT_LIKE`, `_is_content`), and in a column with such
+  content and no free child showing a sheet, the last unsized blank fills the rest without a
+  fixed size; the writers setting and
   clearing `layout-strategy-id`, `is-fixed` and `fixed-size` (`_write_sizes`) and moving a
   zone with its descendants (`_move_zone`); the sheets a zone shows (`_sheets_in`); the size
   of a child of a flow container set by `tableau_set_dashboard_layout`, or of a new child
@@ -213,7 +219,9 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
 - `dashboard_build.py`: the layout-tree builder: a nested tree of containers, worksheets,
   filters, legends (`color-legend`, `size-legend`, `shape-legend`, zone from
   `legend_xml._legend_attrs`), texts, titles, parameter controls and blanks as a dashboard's zones
-  (`_build_layout`, each node checked and written by `_build_zone`); a core module, so
+  (`_build_layout`, each node checked and written by `_build_zone`; once the whole tree is
+  built, every filter card and legend is checked for its worksheet in the new layout with
+  `_refuse_off_board`); a core module, so
   several tool modules can use it
 - `dashboard_layout_xml.py`: the zone reader and formatter: a dashboard's zones with ids, kinds,
   names and positions, as zone lines for the dashboard and analysis tools
