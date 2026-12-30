@@ -38,3 +38,26 @@ not applied: splitting by area leaves two broken steps. Once src/ uses file_path
 applied
 applied
 applied
+
+## Round 2 — 2026-12-30
+
+**Findings**:
+
+pr_info/steps/step_1.md:58 — medium — The summary (rule 3) says every joined tool decides "nothing to change" at the end by comparing the workbook hash and then replies `No change`. Step 1's ALGORITHM leaves this out for `modify_shelves`, for example `rows` set to the shelf's current fields, and TESTS has no "same call twice → `No change`, workbook hash unchanged" case. Steps 2 and 6 both have it.
+pr_info/steps/step_17.md:16 — medium — Carried over from round 1 and still open: one step renames `filepath`/`datasource_name` in about 180 files with `edit_file`, and every `replace_all` call returns its diff, so the run may outgrow its context. Split it by tool-module group, each step changing the `src/` models together with their tests, so every step stays green.
+pr_info/steps/step_18.md:32 — low — "`add_parameter` … already use the names on the right; check that `modify_*` now match them exactly" is false for `values`. `add_parameter` keeps `allowed_values` until step 19 (step_19.md:27), so the check fails in step 18. Either move `add_parameter`'s `allowed_values` → `values` into step 18, or leave `values` out of the check.
+
+**Decisions**:
+
+tasks
+
+- pr_info/steps/step_1.md:58 — add the final 'nothing to change' check to the ALGORITHM for `modify_shelves`: compare the workbook hash and reply `No change` when it did not change, for example when `rows` is set to the shelf's current fields. Add a TESTS case: the same call twice → the second call replies `No change` and the workbook hash stays the same.
+- pr_info/steps/step_17.md:16 — split the `filepath`/`datasource_name` parameter rename into several steps by tool-module group. Each step changes the `src/` models of its group together with their tests and docs, so every step stays green. Renumber the later step files and update the references to them in summary.md.
+- pr_info/steps/step_18.md:32 — move `add_parameter`'s `allowed_values` → `values` rename from step_19.md:27 into step 18, so the exact-match check against `modify_*` holds in step 18. Remove it from step 19.
+
+**Changes**:
+
+applied
+applied
+applied
+applied
