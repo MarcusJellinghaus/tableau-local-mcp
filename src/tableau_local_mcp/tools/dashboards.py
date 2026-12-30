@@ -303,7 +303,8 @@ class ModifyDashboardInput(BaseModel):
     name="tableau_modify_dashboard",
     description=(
         "Modify an existing dashboard: resize, add/remove worksheet zones, "
-        "set title. Use zone IDs from tableau_describe_workbook."
+        "set title. Removing a sheet's last zone also removes its legends and "
+        "filter cards. Use zone IDs from tableau_describe_workbook."
     ),
     annotations=tool_labels(read_only=False, destructive=True, idempotent=False),
 )
