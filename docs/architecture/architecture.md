@@ -81,6 +81,12 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   or internal name, ignoring case; the refusal lists the parameters there are), `_field_caption`
   (the caption of a column reference's field or set in the datasource the reference names, for
   zone lines, filter lines and palette names) and the sheet name check `_check_sheet_name`
+- `legend_xml.py`: a sheet's colour, size and shape legends, shared by
+  `tableau_add_dashboard_filter`, the layout tree and `tableau_set_legend`: the legend types
+  (`_LEGEND_TYPES`), the type check (`_legend_type`), the field a legend shows
+  (`_legend_column`: the `column` of the first pane encoding of that type) and the attributes of a dashboard
+  legend zone (`_legend_attrs`: `name`, `type-v2`, `pane-specification-id`, `param`); imports
+  nothing from the package
 - `formula_text.py`: formula text only, imports nothing from the package: `_split_formula` (one
   regex cuts a formula into code, strings, comments and reference chains; an unclosed bracket,
   quote or comment raises `ToolFailure`), `_chain_names`, `_is_name_chain`, `_escape_name` (a name
@@ -173,7 +179,8 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   dashboard zone kinds (`_zone_kind`)
 - `dashboard_xml.py`: dashboard lookups and zone, size, title and filter helpers, the range
   checks for sizes and zones, removing the zones of one kind and `param` on dashboards and
-  stories, such as a filter's filter cards or a parameter's controls (`_remove_board_zones`,
+  stories, such as a filter's filter cards, a parameter's controls or the legends of a sheet's
+  field that left its colour, size or shape encoding (`_remove_board_zones`,
   through `_remove_zones`, so containers that lost their free child are repaired) and the
   reply item naming their boards (`_board_zones_note`); placing the zone of the three add tools
   (`_place_zone`: on top of the layout with a note when other zones exist, or at the end of the
@@ -201,7 +208,8 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   (`_add_viewpoint`), its `<zoom>` (`_write_zoom`, also used for worksheet windows) and the
   fits a layout needs, merged with the sheet's own (`_apply_fits`)
 - `dashboard_build.py`: the layout-tree builder: a nested tree of containers, worksheets,
-  filters, texts, titles, parameter controls and blanks as a dashboard's zones
+  filters, legends (`color-legend`, `size-legend`, `shape-legend`, zone from
+  `legend_xml._legend_attrs`), texts, titles, parameter controls and blanks as a dashboard's zones
   (`_build_layout`, each node checked and written by `_build_zone`); a core module, so
   several tool modules can use it
 - `dashboard_layout_xml.py`: the zone reader and formatter: a dashboard's zones with ids, kinds,
@@ -256,7 +264,8 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   `_field_names` and `_instance_columns` (the stored names and column instances of the
   workbook), `_resolve_chain` (a chain to its datasource, stored name and owner: `field`,
   `set` or `both`, through `_stored_parts`, the column instances, then
-  `_qualifier_readings`) and the place tables `_PLACES` and `_ENCODINGS`
+  `_qualifier_readings`) and the place tables `_PLACES`, `_ENCODINGS` and `_ZONES` (a
+  dashboard's legend zones are the places `color legend`, `size legend` and `shape legend`)
 - `field_rename.py`: a field's caption and the URL action placeholders that name it.
   `_placeholder_re` is the one pattern of the placeholder forms `<X>`, `<[X]>`, `<FUNC(X)>` and
   `<FUNC([X])>`, each also percent-encoded; `_link_captions` gives the names a link's
@@ -299,7 +308,9 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   parameter or set. `_refuse_if_used` raises one `ToolFailure` when `_find_uses` finds a
   direct use with role `use` (values stored per story point don't count): grouped by kind,
   captions only, at most 10 names per kind, every place outside the fixed table
-  `_CHANGEABLE` marked "no tool can change it", and one hint chosen by the element. An
+  `_CHANGEABLE` marked "no tool can change it", and one hint chosen by the element. A legend
+  on a dashboard is changeable; when one is among the uses, the refusal adds "Remove a legend
+  with tableau_modify_dashboard and remove_zone_id." An
   action use is changeable only for a workbook-level action whose caption no datasource
   action has. `_remove_unused` is the one entry point of the remove tools: check, then
   `_remove_with_copies`, then the element itself. The clean-up removes the field's
@@ -364,7 +375,7 @@ Imports run one way: `server` → `tools` → `describe` → core modules, `hype
 `dashboard_xml` → `dashboard_sizing` and `dashboard_reference`,
 `dashboard_sizing` → `dashboard_fits`, `dashboard_reference`, `xml_order` and `replies`,
 `dashboard_build` → `dashboard_xml`, `dashboard_sizing`, `dashboard_fits`,
-`dashboard_reference`, `xml_helpers` and `xml_order`,
+`dashboard_reference`, `legend_xml`, `xml_helpers` and `xml_order`,
 `formula_fields` → `xml_helpers` and `formula_text`, `field_rename` → `action_xml`,
 `formula_fields`, `xml_helpers` and `formula_text`, `field_uses` → `field_reading`,
 `field_rename`, `action_xml`, `field_lookup`, `formula_fields`, `field_refs`, `xml_helpers`,
@@ -377,6 +388,7 @@ Imports run one way: `server` → `tools` → `describe` → core modules, `hype
 `field_refs` → `field_lookup`, `xml_helpers` and `formula_text`, `set_xml` and `worksheet_xml` →
 `field_lookup`, `field_lookup` → `xml_helpers`, `xml_order` and `formula_text`,
 `xml_helpers` → `formula_text`.
+`legend_xml` sits in the lowest-but-one layer beside `xml_helpers`.
 `checks` sits in the lowest layer beside `formula_text`: it imports nothing else from the
 package, so it shares no code with the modules that change workbooks; its modules import each
 other freely. `fingerprints` sits in the same layer, so `checks` can't use it, and `check` doesn't

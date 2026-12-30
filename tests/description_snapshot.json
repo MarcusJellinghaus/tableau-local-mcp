@@ -74,12 +74,13 @@
       }
     },
     "tableau_add_dashboard_filter": {
-      "description": "Add a quick filter card or a parameter control to a dashboard.",
+      "description": "Add a quick filter card, a parameter control or a sheet's legend to a dashboard.",
       "parameters": {
         "AddDashboardFilterInput.dashboard_name": "Name of the dashboard",
         "AddDashboardFilterInput.field_name": "Field to show as a quick filter, e.g. 'Region'",
         "AddDashboardFilterInput.filepath": "Workbook path, relative to the project folder",
         "AddDashboardFilterInput.h": "Height, 1-100000",
+        "AddDashboardFilterInput.legend_type": "Or with worksheet_name: 'color', 'size' or 'shape' legend; in a row give w",
         "AddDashboardFilterInput.parameter_name": "Or a parameter, alone",
         "AddDashboardFilterInput.parent_zone_id": "Id of a horz/vert container: added last, sized by w/h along it",
         "AddDashboardFilterInput.w": "Width, 1-100000",
@@ -269,7 +270,7 @@
       "parameters": {
         "BuildLayoutTreeInput.dashboard_name": "Name of the dashboard to rebuild",
         "BuildLayoutTreeInput.filepath": "Workbook path, relative to the project folder",
-        "BuildLayoutTreeInput.layout_tree": "Root container (dict). Node types: 'vert' / 'horz' ('children'), 'worksheet' ('name'), 'filter' ('worksheet' and 'field'; the worksheet must filter on the field), 'text' ('text'), 'title', 'parameter' ('name'), 'blank'. Only the root takes x/y (0-100000) and w/h (1-100000); without them it fills the dashboard. Children share a container evenly unless given a 'size': '200px' stays fixed, '20%' is converted to pixels, children without one take the rest. In a column, a text or filter without a size keeps its own height; give a row of filters between a headline and charts a 'size'. Example: {'type': 'vert', 'children': [{'type': 'worksheet', 'name': 'Sales'}, {'type': 'filter', 'worksheet': 'Sales', 'field': 'Region', 'size': '20%'}]}"
+        "BuildLayoutTreeInput.layout_tree": "Root container (dict). Node types: 'vert' / 'horz' ('children'), 'worksheet' ('name'), 'filter' ('worksheet' and 'field'; the worksheet must filter on the field), 'color-legend' / 'size-legend' / 'shape-legend' ('worksheet'), 'text' ('text'), 'title', 'parameter' ('name'), 'blank'. Only the root takes x/y (0-100000) and w/h (1-100000); without them it fills the dashboard. Children share a container evenly unless given a 'size': '200px' stays fixed, '20%' is converted to pixels, children without one take the rest. In a column, a text, filter or legend without a size keeps its own height; in a row give a legend pixels ('160px'). Give a row of filters between a headline and charts a 'size'. Example: {'type': 'vert', 'children': [{'type': 'worksheet', 'name': 'Sales'}, {'type': 'filter', 'worksheet': 'Sales', 'field': 'Region', 'size': '20%'}]}"
       }
     },
     "tableau_check_workbook": {
@@ -747,7 +748,7 @@
       }
     },
     "tableau_set_legend": {
-      "description": "Show or hide the legend card of a worksheet's color, size or shape encoding.",
+      "description": "Show or hide the legend card of a worksheet's color, size or shape encoding, on the sheet only; for a dashboard use tableau_add_dashboard_filter with legend_type.",
       "parameters": {
         "SetLegendInput.filepath": "Workbook path, relative to the project folder",
         "SetLegendInput.legend_type": "Legend type: 'color', 'size', 'shape'",

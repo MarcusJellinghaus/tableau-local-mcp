@@ -248,6 +248,9 @@ _ZONES: dict[str, str] = {
     "text": "text",
     "filter": "filter card",
     "paramctrl": "parameter control",
+    "color": "color legend",
+    "size": "size legend",
+    "shape": "shape legend",
 }
 
 # Action tag, or the command of an <action>, -> place of the references in the action

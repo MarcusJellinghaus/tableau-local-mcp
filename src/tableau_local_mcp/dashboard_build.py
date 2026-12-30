@@ -36,6 +36,7 @@ from tableau_local_mcp.dashboard_xml import (
     _has_text,
     _quick_filter_param,
 )
+from tableau_local_mcp.legend_xml import _legend_attrs
 from tableau_local_mcp.xml_helpers import _parameter_column
 
 # Node type -> its own keys; the root also takes x, y, w, h, a child takes size
@@ -48,6 +49,9 @@ _NODE_KEYS: dict[str, tuple[str, ...]] = {
     "blank": (),
     "title": (),
     "parameter": ("name",),
+    "color-legend": ("worksheet",),
+    "size-legend": ("worksheet",),
+    "shape-legend": ("worksheet",),
 }
 _NODE_TYPES = ", ".join(_NODE_KEYS)
 _BOX_KEYS = ("x", "y", "w", "h")
@@ -238,14 +242,15 @@ def _build_leaf(
     ctx: _Context,
     box: tuple[int, int, int, int],
 ) -> etree._Element:
-    """Add the zone of a worksheet, filter, text, title, parameter or blank node.
+    """Add the zone of a worksheet, filter, legend, text, title, parameter or blank node.
 
     Returns:
         The new zone.
 
     Raises:
         ToolFailure: For an unknown worksheet, a filter without worksheet/field or
-            without a matching worksheet filter, a text node whose text is not a
+            without a matching worksheet filter, a legend without a known worksheet
+            or whose worksheet lacks that encoding, a text node whose text is not a
             string or number or shows nothing, or a parameter node without a name
             or naming no parameter of the workbook.
     """
@@ -266,6 +271,10 @@ def _build_leaf(
             "param": _quick_filter_param(root, ws, field_name),
         }
         return _add_zone(parent, zones, *box, attrs)
+    if kind.endswith("-legend"):
+        ws = _tree_worksheet(root, node.get("worksheet"))
+        legend_type = kind.removesuffix("-legend")
+        return _add_zone(parent, zones, *box, _legend_attrs(ws, legend_type))
     if kind == "text":
         text = node.get("text")
         if (

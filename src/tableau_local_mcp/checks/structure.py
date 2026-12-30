@@ -222,7 +222,10 @@ def _position_problem(zone: etree._Element) -> str | None:
 
 
 def zone_findings(root: etree._Element, fields: Fields) -> list[Finding]:
-    """Return zones with a repeated id, outside their dashboard, or with unknown sheets."""
+    """Return zones with a repeated id, outside their dashboard, or with unknown sheets.
+
+    Filter cards, parameter controls and legends also report an undeclared field.
+    """
     sheets = {s.get("name", ""): s for s in root.findall("worksheets/worksheet")}
     found = []
     for dashboard in root.findall("dashboards/dashboard"):
@@ -238,7 +241,7 @@ def zone_findings(root: etree._Element, fields: Fields) -> list[Finding]:
                 at = f"zone {zone.get('id')}"
                 if name and name not in sheets and kind in _SHEET_ZONES:
                     messages.append(f"{at} shows unknown sheet {name!r}")
-                elif kind in {"filter", "paramctrl"}:
+                elif kind in {"filter", "paramctrl", "color", "size", "shape"}:
                     used = [sheets[name]] if name in sheets else sheets.values()
                     param = zone.get("param", "")
                     problem = use_problem(param, fields, column_instances(used))

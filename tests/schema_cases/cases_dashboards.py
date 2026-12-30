@@ -257,6 +257,34 @@ _OBJECT_CASES = [
         setup=(_NO_TITLE_ZONE,),
     ),
     Case(
+        "add_dashboard_filter-legend",
+        dashboard_objects.tableau_add_dashboard_filter,
+        dashboard_objects.AddDashboardFilterInput,
+        {"dashboard_name": "Dash", "worksheet_name": "Sheet 1", "legend_type": "color"},
+        xpath=(
+            f"{_DASH}//zone[@type-v2='color'][@name='Sheet 1']"
+            "[@pane-specification-id='0'][@param='[federated.sales].[none:Region:nk]']"
+        ),
+    ),
+    Case(
+        "add_dashboard_filter-legend_in_container",
+        dashboard_objects.tableau_add_dashboard_filter,
+        dashboard_objects.AddDashboardFilterInput,
+        {
+            "dashboard_name": "Dash",
+            "worksheet_name": "Sheet 1",
+            "legend_type": "color",
+            "parent_zone_id": "3",
+            "h": 10000,
+        },
+        xpath=(
+            f"{_DASH}//zone[@id='3']/zone[last()][@type-v2='color']"
+            "[@name='Sheet 1'][@param='[federated.sales].[none:Region:nk]']"
+            "[@is-fixed='true']"
+        ),
+        setup=(_NO_TITLE_ZONE,),
+    ),
+    Case(
         "add_dashboard_container-horizontal",
         dashboard_objects.tableau_add_dashboard_container,
         dashboard_objects.AddDashboardContainerInput,

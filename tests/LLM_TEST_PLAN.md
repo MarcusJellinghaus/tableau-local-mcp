@@ -240,6 +240,7 @@ Setup for LOOK-01 to LOOK-06: a sheet `Regions` as asked for in WS-01.
 | DASH-10 | Clicking a product on Overview in demo.twbx should open https://example.com/search?q= with the product name. Save. Then: which actions are there? Remove that one again. Save. | Setup: DASH-01. First: URL action with a field placeholder for Product. Second: no action and no empty `<actions>` that the schema rejects | full | |
 | DASH-11 | Rename Sheet 1 in demo.twbx to Products. Save. | Setup: DASH-10 after its first save. Zone, viewpoint, window and action all use the new name, and the placeholder for the field Product is unchanged | core | |
 | DASH-12 | Change the headline of the dashboard in this workbook to "Sales 2026". Save. | Only the title differs. Floating zones, phone layout and all actions equal the original | full | sample `dashboard` |
+| DASH-13 | On Overview in demo.twbx, show what the colours of Sheet 1 mean. Save. | Setup: DASH-01 with Region on Sheet 1's Color. One zone `type-v2='color'` named Sheet 1 whose `param` is the sheet's colour reference `[federated.…].[none:Region:nk]`. It doesn't cover the chart | full | |
 
 ### CONN: connections and Custom SQL
 
@@ -361,7 +362,7 @@ Every tool and the cases that can reach it. The tester chooses the tools, so che
 | Create, copy, rename, remove sheets | `tableau_create_worksheet`, `tableau_duplicate_worksheet`, `tableau_rename_worksheet`, `tableau_remove_worksheet` | WS-01 to WS-04, WS-06, WS-07, WS-08, WS-10, WS-13, DASH-11, FLOW-03, ODD-02, ODD-05 |
 | Change a sheet | `tableau_modify_worksheet`, `tableau_set_mark_type`, `tableau_swap_rows_cols`, `tableau_reorder_shelves`, `tableau_set_worksheet_size` | WS-07, WS-09, WS-10, WS-11, WS-12, WS-13, FLOW-03 |
 | Combo chart and totals | `tableau_create_combo_chart`, `tableau_add_totals` | WS-03, WS-05 |
-| Encodings and colours | `tableau_add_encoding`, `tableau_remove_encoding`, `tableau_set_color_palette`, `tableau_set_legend` | WS-04, LOOK-01, LOOK-02, LOOK-03 |
+| Encodings and colours | `tableau_add_encoding`, `tableau_remove_encoding`, `tableau_set_color_palette`, `tableau_set_legend` | WS-04, LOOK-01, LOOK-02, LOOK-03, DASH-13 |
 | Axes and reference lines | `tableau_set_axis`, `tableau_add_reference_line`, `tableau_remove_reference_line` | LOOK-04, LOOK-05 |
 | Notes, titles, tooltips | `tableau_add_annotation`, `tableau_remove_annotation`, `tableau_set_worksheet_title`, `tableau_set_tooltip`, `tableau_list_tooltips` | READ-07, READ-10, LOOK-06, LOOK-07 |
 | Sheet format and theme | `tableau_set_worksheet_format`, `tableau_apply_theme` | LOOK-08, LOOK-09 |
@@ -369,7 +370,7 @@ Every tool and the cases that can reach it. The tester chooses the tools, so che
 | Datasource filters | `tableau_add_datasource_filter`, `tableau_remove_datasource_filter` | FILT-04, FILT-05 |
 | Sorts | `tableau_add_sort`, `tableau_remove_sort` | FILT-06, FILT-07 |
 | Dashboards | `tableau_create_dashboard`, `tableau_modify_dashboard`, `tableau_rename_dashboard`, `tableau_remove_dashboard`, `tableau_set_dashboard_size` | DASH-01, DASH-02, DASH-04, DASH-05, DASH-06, DASH-12, ODD-04 |
-| Dashboard content and layout | `tableau_add_dashboard_object`, `tableau_add_dashboard_container`, `tableau_add_dashboard_filter`, `tableau_build_layout_tree`, `tableau_set_dashboard_layout` | DASH-03, DASH-06, DASH-07, DASH-08, PAR-06 |
+| Dashboard content and layout | `tableau_add_dashboard_object`, `tableau_add_dashboard_container`, `tableau_add_dashboard_filter`, `tableau_build_layout_tree`, `tableau_set_dashboard_layout` | DASH-03, DASH-06, DASH-07, DASH-08, DASH-13, PAR-06 |
 | Actions | `tableau_list_actions`, `tableau_add_action`, `tableau_remove_action` | READ-06, READ-10, DASH-09, DASH-10, DASH-11 |
 | Connection | `tableau_modify_connection`, `tableau_set_datasource_caption`, `tableau_list_custom_sql` | READ-07, CONN-01, CONN-02, CONN-03, CONN-04, TEXT-03 |
 | Check | `tableau_check_workbook` | DMG-06 |

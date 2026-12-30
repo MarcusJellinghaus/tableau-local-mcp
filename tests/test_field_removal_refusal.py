@@ -5,6 +5,7 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from removal_samples import (
     AMOUNT_BIN,
     CONDITION_SET,
+    DASHBOARDS_END,
     DATE_TABLE_CALC,
     HIDDEN_NET,
     IN_SET,
@@ -31,6 +32,7 @@ from removal_samples import (
     calc,
     datasource,
     datasource_actions,
+    edits,
     field,
     highlight,
     in_parameters,
@@ -42,6 +44,7 @@ from removal_samples import (
     net_on_rows,
     net_on_sheets,
     on_phone,
+    replace_once,
     threshold_in_story,
     with_net,
     with_targets,
@@ -61,6 +64,28 @@ _ADD_NEW = (
 _FIXED_VALUE = (
     "Replace it in the formulas with a fixed value through "
     "tableau_modify_calculated_field, or remove the fields that use it."
+)
+_LEGEND_SENTENCE = "Remove a legend with tableau_modify_dashboard and remove_zone_id."
+
+# Net on the colour of Sheet 1, and a colour legend of Sheet 1 that shows it
+net_on_color = edits(
+    with_net,
+    in_sheet_1_deps(NET_INSTANCE),
+    in_sheet_1(
+        "<color column='[federated.sales].[none:Region:nk]' />",
+        f"<color column='{SUM_NET}' />",
+    ),
+)
+NET_LEGEND = (
+    "<zone h='10000' id='6' name='Sheet 1' pane-specification-id='0' "
+    f"param='{SUM_NET}' type-v2='color' w='20000' x='80000' y='0' />"
+)
+SHEET_ZONE = "<zone h='94000' id='5' name='Sheet 1' w='100000' x='0' y='6000' />"
+legend_on_dash = replace_once(SHEET_ZONE, SHEET_ZONE + NET_LEGEND)
+legend_in_story = replace_once(
+    DASHBOARDS_END,
+    f"<dashboard name='Story' type='storyboard'><zones>{NET_LEGEND}</zones>"
+    f"</dashboard>{DASHBOARDS_END}",
 )
 
 
@@ -288,6 +313,43 @@ def test_place_no_tool_can_change(
     lines = _refusal(*steps, name=name, ds_name=ds_name).splitlines()
     assert lines[0].endswith(": it is still used."), lines
     assert lines[1] == line
+
+
+def test_legend_on_a_dashboard_is_changeable_and_gets_the_legend_sentence() -> None:
+    text = _refusal(net_on_color, legend_on_dash)
+    head, notes = text.splitlines()[:2]
+    assert head.startswith("Can't remove 'Net': first remove it from "), head
+    assert "sheet 'Sheet 1' (color)" in head
+    assert "dashboard 'Dash' (color legend)" in head
+    assert notes == f"Removing the sheet also works. {_LEGEND_SENTENCE}"
+    assert _NO_TOOL not in text
+
+
+@pytest.mark.parametrize(
+    ("place", "item"),
+    [
+        pytest.param(
+            on_phone(NET_LEGEND),
+            "Dashboard 'Dash' (color legend in the phone layout)",
+            id="phone-layout",
+        ),
+        pytest.param(legend_in_story, "Story 'Story' (color legend)", id="story"),
+    ],
+)
+def test_legend_in_a_phone_layout_or_story_no_tool_can_change(
+    place: Edit, item: str
+) -> None:
+    text = _refusal(net_on_color, place)
+    assert f"{item}: {_NO_TOOL}." in text.splitlines()[1]
+    assert _LEGEND_SENTENCE not in text
+
+
+def test_no_legend_gets_no_legend_sentence() -> None:
+    text = _refusal(net_on_color)
+    assert text.splitlines()[0] == (
+        "Can't remove 'Net': first remove it from sheet 'Sheet 1' (color)."
+    )
+    assert _LEGEND_SENTENCE not in text
 
 
 @pytest.mark.parametrize(
