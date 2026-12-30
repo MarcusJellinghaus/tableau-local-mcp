@@ -5,7 +5,7 @@ the same gap", rows `apply_theme` `worksheet_names: []`, `set_tooltip`,
 `modify_parameter`, `set_axis`, `set_legend`) and this file. Implement step 14 only:
 tests first, then the code, then make every check pass. One commit.
 
-Input names stay until step 19 (`legend_type` → `mark_property` there).
+Input names stay until step 21 (`legend_type` → `mark_property` there).
 
 ## WHERE
 

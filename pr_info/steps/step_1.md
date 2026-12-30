@@ -58,10 +58,13 @@ async def tableau_modify_shelves(params: ModifyShelvesInput) -> str: ...
 refuse rows+add_rows, columns+add_columns, swap with any of the four, no input at all
 ws, table = _worksheet_table(root, name); ds, _ = _find_ws_datasource(root, ws, datasource_name)
 resolve every field of rows/columns/add_* with _shelf_ref(root, f, ds) before any change
+before = _tree_hash(tree)
 if swap: exchange texts of <rows>/<cols>; a missing shelf goes in via _insert_in_order
 replace: text = _build_shelf(refs) or None; note when the old text held Measure Values
 add: text = _build_shelf(pairs, current, table); then _add_dependencies per data source
 measure_values: _set_measures(...)  (empty list refused, as today)
+if _tree_hash(tree) == before: return "No change: …" without storing
+  (e.g. rows set to the fields already on Rows)
 ```
 
 ## DATA
@@ -82,7 +85,8 @@ when a replaced shelf held them, the measure note.
   note; unknown input refused; `datasource_name` naming another data source than
   the one of the Measure Names filter, together with `measure_values`, refused; when
   two data sources hold a measure of the same name, the reply names the data source the
-  tool picked (`_datasource_note`).
+  tool picked (`_datasource_note`); the same `rows` call twice → the second call replies
+  `No change` and the workbook hash stays the same.
 - Move the shelf cases of `tests/tools/test_worksheets_modify.py`,
   `test_shelf_axes.py`, `test_field_refs_shelves.py`, `test_measure_order.py`,
   `test_measure_chart.py`, `test_table_measures.py` to the new tool and inputs.

@@ -1,52 +1,46 @@
-# Step 19 (E5): other input words and values; inputs without effect go
+# Step 19 (E5): `file_path` and `data_source_name` — dashboard and action tools; no old name left
 
-**LLM prompt:** Read `pr_info/steps/summary.md`, issue #245 "Parameters — Other words",
-"In many tools" (`cols`) and "Inputs without effect go", and this file. Implement step 19
-only: change the tests, then the code, then make every check pass. One commit.
+**LLM prompt:** Read `pr_info/steps/summary.md`, issue #245 "Parameters — in many tools",
+`pr_info/steps/step_17.md` (the rules of the three-step rename) and this file. Implement
+step 19 only: change the tests, then the code, then make every check pass. One commit.
+Mechanical: no behaviour change.
 
 ## WHERE
 
-Input models and their reads in `src/tableau_local_mcp/tools/`, `checks/report.py`
-hints, texts naming the inputs, `vulture_whitelist.py`, tests.
+- Tool modules of this group: `dashboards.py`, `dashboard_items.py`,
+  `dashboard_tree.py`, `actions.py`, and every tool module that steps 17 and 18 did not
+  change and still has `filepath` or `datasource_name`
+- In these modules: the model fields and every `params.filepath` /
+  `params.datasource_name` read; helpers keep their Python parameter names
+- Descriptions, errors and hints of these tools naming the two inputs
+- Texts naming the inputs across the project: `INSTRUCTIONS` in `app.py`, `docs/`,
+  `README.md`, `tests/LLM_TEST_PLAN.md`, `tests/llm_test_*.py`
+- `tests/`: every call of these tools and every construction of their models
+- `tests/test_project_dir.py`: recognises only `file_path` again
+  (`model_construct(file_path=…)`); `tests/test_tool_snapshot.py`
+  (`test_schema_change_breaks_snapshot` edits `file_path`)
 
 ## WHAT
 
-| Today | Tool | New |
-|---|---|---|
-| `encoding_type` | `add_mark_property`, `remove_mark_property` | `mark_property` |
-| `legend_type` | `modify_legend` | `mark_property` |
-| `measure_1_mark`, `measure_2_mark` | `create_combo_chart` | `measure_1_mark_type`, `measure_2_mark_type` |
-| `measure_filter` | `create_worksheet` | `measure_values` |
-| `cols`, `add_cols`, `cols_position` | any tool left with them | `columns`, `add_columns`, `columns_position` |
-| `geo_role` | `modify_field` | `geographic_role` |
-| `row_totals`, `col_totals` | `add_totals` | `row_grand_totals`, `column_grand_totals` |
-| `font_family`, `header_font_family`, `text_color` | `modify_workbook_format` | `font_name`, `header_font_name`, `font_color` |
-| `mark_transparency` | `modify_worksheet_format` | `mark_opacity` (same number) |
-| `activation` values | `add_action` | `hover`, `select`, `menu` |
-| `domain_type` (`all`, `list`, `range`) | `add_parameter` | `allowable_values` |
-| `allowed_values` | `add_parameter` | `values` |
-
-Inputs that go: `theme_name` in `modify_workbook_format` (and its
-`vulture_whitelist.py` entry), `role` in `modify_folder`.
-
-Hints `tooltip-dimension` and `tooltip-unsupported` say `mark_property='tooltip'`.
+No new functions.
 
 ## ALGORITHM
 
 ```
-per row: rename field (values: map the new words to the XML values in one dict)
-search the old names in src/, tests/, docs/ → none left as an input name or value
+replace the field names in the models of this group and their reads; then the test calls
+search "filepath" and "datasource_name" across src/, tests/, docs/, README → only Python
+  parameter names of helpers and XML wording remain
 ```
 
 ## DATA
 
-Schemas and the words of `activation` / `allowable_values`; the snapshots regenerate.
+Schemas of this group: the two input names; tool and description snapshots regenerate.
 
 ## TESTS
 
-- Change the calls in the tests of these tools (`tests/tools/test_encodings.py`,
-  `test_encoding_legends.py`, `test_worksheets_combo.py`, `test_worksheets_create.py`,
-  `test_field_properties.py`, `test_annotations.py`, `test_themes.py`,
-  `test_formatting*.py`, `test_actions*.py`, `test_parameters*.py`, `tests/checks/`).
-- Add: an old value (`activation='on-select'`) and an old name refused.
-- Slow/integration: `tests/test_mcp_client.py`.
+- All tests pass with the new names in the tests of these tools
+  (`tests/tools/test_dashboard*.py`, `test_modify_dashboard.py`, `test_action*.py`, …,
+  and every other test that calls these tools).
+- `tests/test_project_dir.py` finds the same number of tools with `file_path` as the
+  schemas list, and no tool with `filepath`; `tests/test_tool_snapshot.py`.
+- Slow/integration: `tests/test_mcp_client.py`, `tests/test_server.py`.

@@ -4,7 +4,7 @@
 the same gap", rows `add_totals` and the first `apply_theme` row) and this file.
 Implement step 13 only: tests first, then the code, then make every check pass. One commit.
 
-Input names stay until step 19 (`row_totals`, `col_totals`, `font_family`, …).
+Input names stay until step 21 (`row_totals`, `col_totals`, `font_family`, …).
 
 ## WHERE
 

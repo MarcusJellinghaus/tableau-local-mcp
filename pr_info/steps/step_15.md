@@ -51,7 +51,7 @@ steps 1–10, keep `tableau_` until step 16.
 | `add_datasource_filter` / `remove_datasource_filter` | `add_data_source_filter` / `remove_data_source_filter` |
 
 Python helpers of a module that already carry a new tool name are renamed first, so no
-two names clash. `docs/scope.md` keeps its "Until #245" sentence until step 20.
+two names clash. `docs/scope.md` keeps its "Until #245" sentence until step 22.
 
 ## ALGORITHM
 

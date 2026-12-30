@@ -1,53 +1,46 @@
-# Step 18 (E4): names of things, inputs without `new_`
+# Step 18 (E4): `file_path` and `data_source_name` — worksheet and filter tools
 
-**LLM prompt:** Read `pr_info/steps/summary.md`, issue #245 "Parameters" ("Names of
-things", "Without new_", `name` in a list tool, odd case 7) and this file. Implement
+**LLM prompt:** Read `pr_info/steps/summary.md`, issue #245 "Parameters — in many tools",
+`pr_info/steps/step_17.md` (the rules of the three-step rename) and this file. Implement
 step 18 only: change the tests, then the code, then make every check pass. One commit.
 Mechanical: no behaviour change.
 
 ## WHERE
 
-Input models and their reads in `src/tableau_local_mcp/tools/`, texts naming them, tests.
+- Tool modules of this group: `worksheet_shelves.py`, `worksheets_manage.py`,
+  `worksheets_create.py`, `worksheets_combo.py`, `encodings.py`, `color_palette.py`,
+  `tooltips.py`, `formatting.py`, `themes.py`, `annotations.py`, `sorts.py`,
+  `filters.py`, `filters_worksheet.py`, `filters_datasource.py`
+- In these modules: the model fields and every `params.filepath` /
+  `params.datasource_name` read; helpers keep their Python parameter names
+- Descriptions, errors and hints of these tools naming the two inputs
+  (`checks/report.py` hints that point to these tools)
+- `tests/`: every call of these tools and every construction of their models, in
+  whichever test file it stands
 
 ## WHAT
 
-| Today | Tool | New |
-|---|---|---|
-| `param_name` | parameter tools | `parameter_name` |
-| `source_worksheet` | `duplicate_worksheet` | `worksheet_name` |
-| `new_caption` | `modify_data_source` | `new_name` |
-| `field` | `describe_extract_table` | `field_name` |
-| `refline_id` | `remove_reference_line` | `reference_line_id` |
-| `text_match` | `remove_annotation` | `text` |
-| `dbname`, `filename` | `modify_connection` | `database_name`, `file_name` |
-| `new_formula`, `new_datatype` | `modify_calculated_field` | `formula`, `data_type` |
-| `new_value`, `new_min`, `new_max`, `new_step`, `new_allowed_values` | `modify_parameter` | `current_value`, `min_value`, `max_value`, `step_size`, `values` |
-| `new_members`, `new_top_n`, `new_top_direction`, `new_top_by_field` | `modify_set` | `members`, `top_n`, `top_direction`, `top_by_field` |
-| `name` | `list_sets` | `set_name` |
-| `name` | `list_parameters` | `parameter_name` |
-| `name` | other list tools on `DatasourceSelector` | the name of the thing they list |
-| `name` | `describe_workbook` | `sheet_name` |
-
-`DatasourceSelector` goes: each list tool gets its own model on `DatasourceInput` with
-its name field. `add_parameter` and `add_set` already use the names on the right; check
-that `modify_*` now match them exactly. The `datatype` inputs of other tools become
-`data_type` here too.
+No new functions.
 
 ## ALGORITHM
 
 ```
-per row: rename model field, its reads, its texts, its test calls
-search the old names in src/, tests/, docs/ → none left as an input name
+replace the field names in the models of this group and their reads; then the test calls
+search "filepath" and "datasource_name" in these modules and in the test calls of their
+  tools → only Python parameter names of helpers and XML wording remain
 ```
 
 ## DATA
 
-Schemas only; the snapshots regenerate.
+Schemas of this group: the two input names; tool and description snapshots regenerate.
 
 ## TESTS
 
-- Change the calls in the tests of these tools (`tests/tools/test_parameters*.py`,
-  `test_set_modify*.py`, `test_sets*.py`, `test_hyper*.py`, `test_workbook*.py`,
-  `test_annotations.py`, `test_describe_workbook*.py`, `test_calc_field_modify*.py`, …).
-- Add one case per renamed input that the old name is refused.
-- Slow/integration: `tests/test_mcp_client.py`.
+- All tests pass with the new names in the tests of these tools
+  (`tests/tools/test_modify_shelves.py`, `test_modify_worksheet.py`,
+  `test_worksheets_*.py`, `test_encoding*.py`, `test_tooltip*.py`, `test_formatting*.py`,
+  `test_themes.py`, `test_annotations.py`, `test_sorts.py`, `test_filters*.py`,
+  `test_remove_all.py`, `test_left_out_inputs.py`, `tests/checks/`, …, and every other
+  test that calls these tools).
+- `tests/test_project_dir.py`: unchanged count of tools with a path input.
+- Slow/integration: `tests/test_mcp_client.py`, `tests/test_server.py`.

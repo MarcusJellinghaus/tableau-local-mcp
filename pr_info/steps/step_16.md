@@ -32,7 +32,7 @@ a tool name are renamed first, so no two names clash.
 for each tool: rename_symbol(function, name without tableau_); drop name= in its decorator
 search "tableau_[a-z_]+" in src/, tests/, docs/, README → none left, except:
   the package name tableau_local_mcp, the server name tableau_local in README.md
-  (step 20) and the "Until #245" sentence of docs/scope.md (step 20)
+  (step 22) and the "Until #245" sentence of docs/scope.md (step 22)
 ```
 
 ## DATA
