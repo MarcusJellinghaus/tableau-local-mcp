@@ -180,9 +180,19 @@ def test_bin_sized_by_a_parameter(
 
     assert (
         "ATTR(FLOOR([Amount] / [Parameters].[Parameter 1]) * [Parameters].[Parameter 1])"
-        in message
+        " with datatype real," in message
     )
     assert "None" not in message
+
+
+def test_bin_with_fractional_size_names_real(
+    write_twb: Callable[[str], Path], run_tool: RunTool
+) -> None:
+    path = write_twb(_with_bin("decimals='1' peg='0' size='0.5'"))
+
+    assert "ATTR(FLOOR([Amount] / 0.5) * 0.5) with datatype real," in _refusal(
+        run_tool, path, "Amount (bin)"
+    )
 
 
 def test_bin_without_size(write_twb: Callable[[str], Path], run_tool: RunTool) -> None:

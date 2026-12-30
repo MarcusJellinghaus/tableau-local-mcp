@@ -28,7 +28,7 @@ _REFUSALS: dict[str, tuple[str, str]] = {
         "a bin",
         "Write its formula out in a calculated field with "
         "tableau_add_calculated_field: ATTR(FLOOR({source} / {size}) * {size}) with "
-        "datatype integer, or put the bin on Detail, which splits the marks. "
+        "datatype {datatype}, or put the bin on Detail, which splits the marks. "
         "A calculated field ATTR([{label}]) fails too.",
     ),
     "set": (
@@ -111,20 +111,31 @@ def _refusal(info: dict[str, Any]) -> str | None:
     label = col.get("caption") or _unbracket(col.get("name", ""))
     what, fix = _REFUSALS[kind]
     source = size = ""
+    datatype = col.get("datatype") or "string"
     bin_calc = col.find("calculation[@class='bin']")
     if kind == "bin" and bin_calc is not None:
         source = bin_calc.get("formula", "")
         size = bin_calc.get("size") or bin_calc.get("size-parameter") or ""
+        datatype = _bin_datatype(bin_calc)
         if not size:
             fix = _BIN_WITHOUT_SIZE
     return f"'{label}' is {what}, and Tableau draws no chart with it on Tooltip. " + (
-        fix.format(
-            label=label,
-            datatype=col.get("datatype") or "string",
-            source=source,
-            size=size,
-        )
+        fix.format(label=label, datatype=datatype, source=source, size=size)
     )
+
+
+def _bin_datatype(bin_calc: etree._Element) -> str:
+    """Return the datatype of a bin's formula written out, FLOOR(source / size) * size.
+
+    Returns:
+        'integer' for a size that is a whole number, 'real' for a fractional size and
+        a size parameter, which may hold one.
+    """
+    try:
+        whole = float(bin_calc.get("size", "")).is_integer()
+    except ValueError:
+        whole = False
+    return "integer" if whole else "real"
 
 
 def _attr_info(info: dict[str, Any]) -> dict[str, Any]:
