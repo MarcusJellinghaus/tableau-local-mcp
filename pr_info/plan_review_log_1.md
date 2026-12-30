@@ -48,3 +48,18 @@ applied
 applied
 applied
 applied
+
+## Round 3 — 2026-12-30
+
+**Findings**:
+
+pr_info/steps/step_1.md:53 — medium — The plan only tests the blank rule by calling `_plan` directly, and the summary says "one change covers both" the layout tree and the add tools. That is not quite true. In the layout tree, `_free_runs` first puts adjacent unsized children (two blanks, or a blank next to an image) into an inner even container of kind `vert`. `_plan` then sees no child of kind `blank`, so nothing gets the rest of the height. That container stays fixed at the full remaining height and still squeezes the legends. The "Two blanks" case passes at the `_plan` level but not when the column is built from a tree. Either state this limit or add a tree-level test with two adjacent blanks that pins the behaviour you want.
+pr_info/steps/step_3.md:50 — medium — Sheet 1 in `BASE_TWB` has no worksheet filter. So "removing Sheet 1's only zone removes its color legend and filter card" needs a setup step that first adds a worksheet filter on Sheet 1 with `tableau_add_worksheet_filter`. Without it, building the filter node fails with the filter error. The same setup gap was fixed for step 2 in round 2.
+
+**Decisions**:
+
+dismiss
+
+**Changes**:
+
+dismiss
