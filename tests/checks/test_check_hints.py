@@ -47,10 +47,10 @@ from tableau_local_mcp.tools.sorts import (
     tableau_add_sort,
     tableau_remove_sort,
 )
-from tableau_local_mcp.tools.worksheets_modify import (
-    ModifyWorksheetInput,
+from tableau_local_mcp.tools.worksheet_shelves import (
+    ModifyShelvesInput,
     SetMarkTypeInput,
-    tableau_modify_worksheet,
+    tableau_modify_shelves,
     tableau_set_mark_type,
 )
 from tableau_local_mcp.workbook_io import _check_path
@@ -100,15 +100,15 @@ def test_formula(damage: Damage, run_tool: RunTool) -> None:
 
 
 def test_shelf(damage: Damage, run_tool: RunTool) -> None:
-    _hinted("shelf", tableau_modify_worksheet)
+    _hinted("shelf", tableau_modify_shelves)
     path = damage((ROWS, f"<rows>[{DS}].[none:Region:nk]</rows>"))
     _repaired(
         path,
         "shelf",
         run_tool,
-        tableau_modify_worksheet,
-        ModifyWorksheetInput,
-        clear_rows=True,
+        tableau_modify_shelves,
+        ModifyShelvesInput,
+        rows=[],
         **SHEET,
     )
 

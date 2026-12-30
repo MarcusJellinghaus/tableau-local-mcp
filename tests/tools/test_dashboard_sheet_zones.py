@@ -28,13 +28,13 @@ from tableau_local_mcp.tools.filters_worksheet import (
     AddWorksheetFilterInput,
     tableau_add_worksheet_filter,
 )
+from tableau_local_mcp.tools.worksheet_shelves import (
+    ModifyWorksheetInput,
+    tableau_modify_worksheet,
+)
 from tableau_local_mcp.tools.worksheets_manage import (
     SetWorksheetTitleInput,
     tableau_set_worksheet_title,
-)
-from tableau_local_mcp.tools.worksheets_modify import (
-    ModifyWorksheetInput,
-    tableau_modify_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path
 

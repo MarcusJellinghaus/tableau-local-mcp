@@ -65,6 +65,10 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   queries per reply. Text is grouped by its binary spelling first, then by the column's own
   collation, so a case-insensitive column shows one stable spelling. The search uses
   `POSITION(LOWER(..) IN LOWER(..))`, so `%` and `_` are plain characters
+- `sheet_lookup.py`: `_worksheet_named`, the one rule of the joined tools for finding a
+  worksheet by name: exact name first, then ignoring case, only direct children of
+  `<worksheets>` (a story's nested `<worksheet>` doesn't count); the refusal lists the
+  worksheets. Imports only `lxml` and `ToolFailure`
 - `xml_helpers.py`: shared XML lookups, `_own_columns` (a datasource's columns without the copies in
   `<datasource-dependencies>`), `_dependency_copies` (the copies of a field in every
   `<datasource-dependencies>`, without story-point deltas), `_field_candidates` (the search order
@@ -173,7 +177,7 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   as a datasource filter's `[Amount]`, to the sheet's datasource; a plain name is looked up in
   the stored reference's datasource and matches any derivation, `prefix:name:suffix` only that
   form and, without a datasource, only in the sheet's datasource), and `_shelf_ref` (a shelf
-  entry of `tableau_reorder_shelves`, in any datasource, table-calc prefixes allowed)
+  entry of `tableau_modify_shelves`, in any datasource, table-calc prefixes allowed)
 - `value_keys.py`: write and compare values as Tableau writes them in alias keys and set members
 - `field_columns.py`: `_editable_column`, the column the three field property tools
   (`tableau_set_field_properties`, alias, default format) write on; for a field stored only in
@@ -376,7 +380,7 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   `_measure_sort`: the `<manual-sort>` that sets the order of the measures); `_manual_sort`,
   the one `<manual-sort>` builder, also used by `tableau_add_sort`; `_measure_names_filter`
   and `_shown_measures` (the Measure Names filter of a sheet and the measures it shows, in
-  order, for `tableau_modify_worksheet`; `_sheet_measures` does both for a sheet's table,
+  order, for `tableau_modify_shelves`; `_sheet_measures` does both for a sheet's table,
   for `tableau_set_color_palette` in `tools/color_palette.py`); imports nothing from
   the package
 - `reply_stop.py`: the stopping point of the reading tools, imports nothing from the package:

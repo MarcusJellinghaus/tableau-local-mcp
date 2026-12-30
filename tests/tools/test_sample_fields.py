@@ -19,9 +19,9 @@ from tableau_local_mcp.tools import (
     formatting,
     tooltips,
     workbook,
+    worksheet_shelves,
     worksheets_combo,
     worksheets_create,
-    worksheets_modify,
 )
 from tableau_local_mcp.workbook_io import _parse_workbook
 
@@ -163,16 +163,16 @@ def test_combo_chart(sample: Callable[..., Path], run_tool: Run) -> None:
     assert _connection(path) == before
 
 
-def test_modify_worksheet(sample: Callable[..., Path], run_tool: Run) -> None:
+def test_add_columns(sample: Callable[..., Path], run_tool: Run) -> None:
     path = sample()
     before = _connection(path)
 
     run_tool(
-        worksheets_modify.tableau_modify_worksheet,
-        worksheets_modify.ModifyWorksheetInput,
+        worksheet_shelves.tableau_modify_shelves,
+        worksheet_shelves.ModifyShelvesInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
-        add_cols=["Amount"],
+        add_columns=["Amount"],
     )
 
     assert _shelf(path, "Sheet 1", "cols") == f"[{DS}].[sum:Amount:qk]"
@@ -180,17 +180,17 @@ def test_modify_worksheet(sample: Callable[..., Path], run_tool: Run) -> None:
     assert _connection(path) == before
 
 
-def test_reorder_shelves(sample: Callable[..., Path], run_tool: Run) -> None:
+def test_replace_shelves(sample: Callable[..., Path], run_tool: Run) -> None:
     path = sample()
     before = _connection(path)
 
     run_tool(
-        worksheets_modify.tableau_reorder_shelves,
-        worksheets_modify.ReorderShelvesInput,
+        worksheet_shelves.tableau_modify_shelves,
+        worksheet_shelves.ModifyShelvesInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
         rows=["Order Date"],
-        cols=["Amount"],
+        columns=["Amount"],
     )
 
     assert _shelf(path, "Sheet 1", "rows") == f"[{DS}].[none:Order Date:ok]"
@@ -321,11 +321,11 @@ def test_set_axis_on_raw_measure(
 ) -> None:
     path = sample()
     run_tool(
-        worksheets_modify.tableau_modify_worksheet,
-        worksheets_modify.ModifyWorksheetInput,
+        worksheet_shelves.tableau_modify_shelves,
+        worksheet_shelves.ModifyShelvesInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
-        add_cols=["Amount"],
+        add_columns=["Amount"],
     )
     before = _connection(path)
 
@@ -375,11 +375,11 @@ def test_role_change_shows_in_references(
 
     _create(run_tool, path, "Dim", rows=["Amount"])
     run_tool(
-        worksheets_modify.tableau_modify_worksheet,
-        worksheets_modify.ModifyWorksheetInput,
+        worksheet_shelves.tableau_modify_shelves,
+        worksheet_shelves.ModifyShelvesInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
-        add_cols=["Amount"],
+        add_columns=["Amount"],
     )
     run_tool(
         tooltips.tableau_set_tooltip,

@@ -45,10 +45,6 @@ from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
     tableau_create_worksheet,
 )
-from tableau_local_mcp.tools.worksheets_modify import (
-    ModifyWorksheetInput,
-    tableau_modify_worksheet,
-)
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 
 _SAMPLE = Path(__file__).parents[1] / "sample_workbooks" / "basic" / "demo.twbx"
@@ -160,13 +156,6 @@ _CASES = {
         },
         "Sheet 1",
         _color,
-    ),
-    "modify": _Case(
-        tableau_modify_worksheet,
-        ModifyWorksheetInput,
-        lambda f: {"worksheet_name": "Sheet 1", "add_rows": [f], "clear_rows": True},
-        "Sheet 1",
-        _rows,
     ),
 }
 

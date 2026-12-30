@@ -1,7 +1,7 @@
-"""Reorder shelves and set axis take a field of any datasource of the workbook.
+"""Modify shelves and set axis take a field of any datasource of the workbook.
 
 A sheet may blend two datasources, so ``[federated.b].[sum:Amount:qk]`` on ``Blend``
-(a sheet of Sales) is written as given. Reorder also keeps table-calc forms; an unknown
+(a sheet of Sales) is written as given. Modify shelves also keeps table-calc forms; an unknown
 datasource or prefix is an error that changes nothing.
 """
 
@@ -17,9 +17,9 @@ from two_datasources import TWO_DATASOURCES_TWB
 from tableau_local_mcp import state
 from tableau_local_mcp.field_refs import _TABLE_CALC_PREFIXES
 from tableau_local_mcp.tools.formatting import SetAxisInput, tableau_set_axis
-from tableau_local_mcp.tools.worksheets_modify import (
-    ReorderShelvesInput,
-    tableau_reorder_shelves,
+from tableau_local_mcp.tools.worksheet_shelves import (
+    ModifyShelvesInput,
+    tableau_modify_shelves,
 )
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 
@@ -44,10 +44,10 @@ def _reorder(path: Path, rows: list[str], sheet: str = "Blend") -> etree._Elemen
     Returns:
         The worksheet after the change.
     """
-    params = ReorderShelvesInput.model_validate(
+    params = ModifyShelvesInput.model_validate(
         {"filepath": str(path), "worksheet_name": sheet, "rows": rows}
     )
-    asyncio.run(tableau_reorder_shelves(params))
+    asyncio.run(tableau_modify_shelves(params))
     return _sheet(_cached(path), sheet)
 
 

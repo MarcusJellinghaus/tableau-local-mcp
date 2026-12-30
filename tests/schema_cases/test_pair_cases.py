@@ -196,7 +196,7 @@ REFUSED: list[tuple[Case, str]] = [
             sets.tableau_remove_set,
             sets.RemoveSetInput,
             {"set_name": "S"},
-            # A set is used only through a formula: add_encoding and modify_worksheet refuse a set
+            # A set is used only through a formula: add_encoding and modify_shelves refuse a set
             setup=(
                 (
                     sets.tableau_add_set,

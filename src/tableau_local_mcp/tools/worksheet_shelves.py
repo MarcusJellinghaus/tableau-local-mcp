@@ -1,4 +1,4 @@
-"""MCP tools that change a worksheet's shelves and mark type."""
+"""MCP tools that change what is on a worksheet's Rows and Columns shelves, its mark type, title and tab."""
 
 from collections.abc import Callable
 from typing import Any
@@ -21,7 +21,12 @@ from tableau_local_mcp.filter_xml import (
 )
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.replies import _mark_note, _reply
-from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
+from tableau_local_mcp.sheet_lookup import _worksheet_named
+from tableau_local_mcp.workbook_io import (
+    _parse_workbook_for_edit,
+    _store_workbook,
+    _tree_hash,
+)
 from tableau_local_mcp.worksheet_xml import (
     _TABLE_ORDER,
     _datasource_note,
@@ -48,6 +53,11 @@ _NO_ANGLE_NOTE = (
     "The pie has no angle; add one with tableau_add_encoding (type 'angle')."
 )
 _MEASURE_NAMES = "[:Measure Names]"
+_MEASURE_VALUES = "[Multiple Values]"
+_SHELF_LABELS = {"rows": "Rows", "cols": "Columns"}
+
+# (shelf entry as written, info of _resolve_field_full, its datasource)
+ShelfRef = tuple[str, dict[str, Any], etree._Element]
 
 
 def _set_mark_class(table: etree._Element, mark_class: str) -> None:
@@ -64,29 +74,18 @@ def _set_mark_class(table: etree._Element, mark_class: str) -> None:
 
 
 def _worksheet_table(
-    root: etree._Element, worksheet_name: str, list_available: bool = False
+    root: etree._Element, worksheet_name: str
 ) -> tuple[etree._Element, etree._Element]:
-    """Find a worksheet by name and its <table>.
-
-    ``list_available`` adds the workbook's worksheet names to the not-found message.
+    """Find a worksheet by name, as ``_worksheet_named`` does, and its <table>.
 
     Returns:
         (worksheet element, its table element).
 
     Raises:
         ToolFailure: If the worksheet is not found or has no table; the message says
-            why.
+            why and lists the worksheets when the name is unknown.
     """
-    ws = next(
-        (w for w in root.findall(".//worksheet") if w.get("name") == worksheet_name),
-        None,
-    )
-    if ws is None:
-        message = f"Worksheet '{worksheet_name}' not found."
-        if list_available:
-            avail = [w.get("name", "?") for w in root.findall(".//worksheet")]
-            message += f"\nAvailable: {', '.join(avail)}"
-        raise ToolFailure(message)
+    ws = _worksheet_named(root, worksheet_name)
     table = ws.find(".//table")
     if table is None:
         raise ToolFailure("No table element in worksheet.")
@@ -126,7 +125,7 @@ def _on_a_dashboard(root: etree._Element, name: str) -> bool:
 def _measure_infos(
     root: etree._Element, ds: etree._Element, fields: list[str]
 ) -> list[dict[str, Any]]:
-    """Resolve the measures of measure_filter in ``ds``, each written reference once.
+    """Resolve the measures of measure_values in ``ds``, each written reference once.
 
     Returns:
         The infos of ``_resolve_sheet_field``, in the given order.
@@ -141,7 +140,7 @@ def _measure_infos(
             raise ToolFailure(f"Field '{field}' not found in datasource.")
         if info["ci_type"] != "quantitative":
             raise ToolFailure(
-                f"'{field}' is a dimension; measure_filter takes measures."
+                f"'{field}' is a dimension; measure_values takes measures."
             )
         if all(i["qualified_ref"] != info["qualified_ref"] for i in infos):
             infos.append(info)
@@ -221,7 +220,7 @@ def _set_measures(
         )
     if datasource_name and datasource_name not in (ds.get("name"), ds.get("caption")):
         raise ToolFailure(
-            f"measure_filter uses datasource '{_ds_label(ds)}' of the Measure Names"
+            f"measure_values uses datasource '{_ds_label(ds)}' of the Measure Names"
             f" filter, not '{datasource_name}'."
         )
     infos = _measure_infos(root, ds, fields)
@@ -253,7 +252,7 @@ def _set_measures(
 
 
 class ModifyWorksheetInput(BaseModel):
-    """Input for changing a worksheet's mark type, title or shelves."""
+    """Input for changing a worksheet's mark type, title or tab."""
 
     model_config = ConfigDict(extra="forbid")
     filepath: WorkbookPath
@@ -269,62 +268,36 @@ class ModifyWorksheetInput(BaseModel):
             " (use '' to clear title)"
         ),
     )
-    add_rows: list[str] | None = Field(
-        default=None,
-        description="Field names to ADD to Rows shelf. Neighbouring continuous fields, including the shelf's last one, get one axis each (+); others nest (/)",
-    )
-    add_cols: list[str] | None = Field(
-        default=None, description="Field names to ADD to Columns shelf, as add_rows"
-    )
-    clear_rows: bool = Field(
-        default=False,
-        description="Clear all fields from Rows shelf before adding new ones",
-    )
-    clear_cols: bool = Field(
-        default=False,
-        description="Clear all fields from Columns shelf before adding new ones",
-    )
-    datasource_name: str | None = Field(
-        default=None, description="Datasource name (auto if only one)"
-    )
     hidden: bool | None = Field(
         default=None, description="True hides the sheet's tab, false shows it"
-    )
-    measure_filter: list[str] | None = Field(
-        default=None,
-        description="Measures of a Measure Names table or chart, in order (replaces the list)",
     )
 
 
 @mcp.tool(
     name="tableau_modify_worksheet",
     description=(
-        "Modify an existing worksheet: change mark type, update title, "
-        "add fields to Rows/Columns shelves, clear shelves, change the measures"
-        " of a table or chart, or show or hide it."
+        "Modify an existing worksheet: change mark type, update title, or show or"
+        " hide it. Rows, Columns and the measures of a table: tableau_modify_shelves."
     ),
-    annotations=tool_labels(read_only=False, destructive=True, idempotent=False),
+    annotations=tool_labels(read_only=False, destructive=True, idempotent=True),
 )
 async def tableau_modify_worksheet(params: ModifyWorksheetInput) -> str:
-    """Change a worksheet's mark type, title or shelves.
+    """Change a worksheet's mark type, title or tab.
 
     Returns:
         One line naming the worksheet, with notes on a mark class written under
-        another name, a pie without an angle, a hidden sheet no dashboard shows, the
-        datasource the fields were added from when the tool picked it among several,
-        and how the measures of a table changed.
+        another name, a pie without an angle and a hidden sheet no dashboard shows.
 
     Raises:
-        ToolFailure: If a field is not found, no change is given, hiding the sheet
-            would leave no visible tab, or measure_filter can't be applied; the
-            message says why.
+        ToolFailure: If the worksheet is not found, no change is given or hiding the
+            sheet would leave no visible tab; the message says why.
     """
     tree = _parse_workbook_for_edit(params.filepath)
     root = tree.getroot()
 
-    ws, table = _worksheet_table(root, params.worksheet_name, list_available=True)
+    ws, table = _worksheet_table(root, params.worksheet_name)
 
-    name = params.worksheet_name
+    name = ws.get("name", "")
     # Checked before any change, so a refused call changes nothing
     if params.hidden and not _other_visible_tab(root, name):
         raise ToolFailure(f"Hiding '{name}' would leave no visible sheet or dashboard.")
@@ -349,68 +322,10 @@ async def tableau_modify_worksheet(params: ModifyWorksheetInput) -> str:
         else:
             _set_layout_title(ws, params.title)
             # A title hidden by tableau_set_worksheet_title shows again
-            _show_title(root, params.worksheet_name)
+            _show_title(root, name)
         changed = True
 
-    # 3. Handle Rows/Cols modifications
-    if params.add_rows or params.add_cols or params.clear_rows or params.clear_cols:
-        ds, _ = _find_ws_datasource(root, ws, params.datasource_name)
-
-        # Resolve every field before touching a shelf
-        shelves: list[tuple[str, bool, list[dict[str, Any]]]] = []
-        for tag, clear, fields in (
-            ("rows", params.clear_rows, params.add_rows or []),
-            ("cols", params.clear_cols, params.add_cols or []),
-        ):
-            infos = []
-            for f in fields:
-                info = _resolve_sheet_field(root, f, ds, ds_param=True)
-                if info is None:
-                    raise ToolFailure(f"Field '{f}' not found in datasource.")
-                infos.append(info)
-            shelves.append((tag, clear, infos))
-
-        added: list[dict[str, Any]] = []
-        for tag, clear, infos in shelves:
-            shelf_el = table.find(tag)
-            if clear and shelf_el is not None:
-                shelf_el.text = None
-                changed = True
-            if not infos:
-                continue
-            if shelf_el is None:
-                shelf_el = _insert_in_order(table, tag, _TABLE_ORDER)
-            current = shelf_el.text.strip() if shelf_el.text else ""
-            # Fields with an axis join a last field with one: (D / A) + C gives (D / (A + C))
-            pairs = [
-                (str(i["qualified_ref"]), i["ci_type"] == "quantitative") for i in infos
-            ]
-            shelf_el.text = _build_shelf(pairs, current, table)
-            added.extend(infos)
-            changed = True
-
-        if added:
-            view = table.find("view")
-            if view is None:
-                view = _insert_in_order(table, "view", _TABLE_ORDER)
-            notes += _add_dependencies(view, ds, added)
-            # Only a call that adds fields used the datasource it picked
-            notes.append(_datasource_note(root, params.datasource_name, ds))
-
-    # 4. Replace the measures of a Measure Names table and their order
-    if params.measure_filter is not None:
-        if not params.measure_filter:
-            raise ToolFailure("measure_filter needs at least one measure.")
-        notes += _set_measures(
-            root,
-            ws,
-            table.find("view"),
-            params.measure_filter,
-            params.datasource_name,
-        )
-        changed = True
-
-    # 5. Show or hide the sheet's tab; a new window gets the requested state
+    # 3. Show or hide the sheet's tab; a new window gets the requested state
     if params.hidden is not None:
         win = _worksheet_window(root, name, hidden=params.hidden)
         if params.hidden:
@@ -422,133 +337,227 @@ async def tableau_modify_worksheet(params: ModifyWorksheetInput) -> str:
             notes.append("No dashboard shows this sheet, so it is visible nowhere.")
 
     if not changed:
-        raise ToolFailure(
-            "No changes specified. Provide mark_type, title, add_rows, add_cols,"
-            " clear_rows, clear_cols, measure_filter, or hidden."
-        )
+        raise ToolFailure("No changes specified. Provide mark_type, title or hidden.")
 
     _store_workbook(params.filepath, tree)
     return _reply(f"Modified worksheet '{name}'.", *notes)
 
 
-class ReorderShelvesInput(BaseModel):
-    """Input for replacing the contents of a worksheet's Rows and Columns shelves."""
+class ModifyShelvesInput(BaseModel):
+    """Input for changing what is on a worksheet's Rows and Columns shelves."""
 
+    model_config = ConfigDict(extra="forbid")
     filepath: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
     rows: list[str] | None = Field(
         default=None,
-        description="New ordered list of fields for Rows shelf (e.g., ['Category', 'Sub-Category']). Neighbouring continuous fields get one axis each (+), others nest (/)",
+        description="Fields that replace the Rows shelf, in order ([] clears it). Neighbouring continuous fields get one axis each (+), others nest (/)",
     )
-    cols: list[str] | None = Field(
+    columns: list[str] | None = Field(
         default=None,
-        description="New ordered list of fields for Columns shelf (e.g., ['yr:Order Date:ok', 'Sales']), combined as rows",
+        description="Fields that replace the Columns shelf, combined as rows",
     )
+    add_rows: list[str] | None = Field(
+        default=None,
+        description="Fields added to the end of the Rows shelf, keeping what is on it. Neighbouring continuous fields, including the shelf's last one, get one axis each (+); others nest (/)",
+    )
+    add_columns: list[str] | None = Field(
+        default=None,
+        description="Fields added to the end of the Columns shelf, as add_rows",
+    )
+    swap: bool = Field(default=False, description="Swap the Rows and Columns shelves")
+    measure_values: list[str] | None = Field(
+        default=None,
+        description="Measures of a Measure Names table or chart, in order (replaces the list)",
+    )
+    datasource_name: str | None = Field(
+        default=None,
+        description="Datasource of the fields given without one (auto if only one)",
+    )
+
+
+def _check_shelf_inputs(params: ModifyShelvesInput) -> None:
+    """Refuse inputs whose order of steps would be a guess, and a call without change.
+
+    Raises:
+        ToolFailure: If a shelf is both replaced and added to, swap comes with a
+            shelf input, measure_values is empty or no change is given.
+    """
+    shelf_inputs = {
+        "rows": params.rows,
+        "columns": params.columns,
+        "add_rows": params.add_rows,
+        "add_columns": params.add_columns,
+    }
+    for replace, add in (("rows", "add_rows"), ("columns", "add_columns")):
+        if shelf_inputs[replace] is not None and shelf_inputs[add] is not None:
+            raise ToolFailure(
+                f"{replace} replaces the shelf and {add} adds to it; give only one."
+            )
+    given = [key for key, value in shelf_inputs.items() if value is not None]
+    if params.swap and given:
+        raise ToolFailure(
+            f"swap can't be combined with {', '.join(given)}: the order of the"
+            " changes would be a guess. Make two calls."
+        )
+    if params.measure_values == []:
+        raise ToolFailure("measure_values needs at least one measure.")
+    if not (given or params.swap or params.measure_values is not None):
+        raise ToolFailure(
+            "No changes specified. Provide rows, columns, add_rows, add_columns,"
+            " swap or measure_values."
+        )
+
+
+def _shelf_refs(
+    root: etree._Element, fields: list[str], ds: etree._Element | None
+) -> list[ShelfRef]:
+    """Resolve shelf entries with ``_shelf_ref``, in the given order.
+
+    ``ds`` is the worksheet's datasource; it is None only when the call gives no
+    field at all.
+
+    Returns:
+        One (ref, info, datasource) per field.
+
+    Raises:
+        ToolFailure: If a field is not found; the message names it.
+    """
+    refs: list[ShelfRef] = []
+    if ds is None:
+        return refs
+    for field in fields:
+        resolved = _shelf_ref(root, field, ds)
+        if resolved is None:
+            raise ToolFailure(f"Field '{field}' not found in datasource.")
+        refs.append(resolved)
+    return refs
+
+
+def _pairs(refs: list[ShelfRef]) -> list[tuple[str, bool]]:
+    """(ref, has_axis) pairs for ``_build_shelf``: continuous fields have an axis.
+
+    Returns:
+        One pair per shelf entry, in order.
+    """
+    return [(ref, info["ci_type"] == "quantitative") for ref, info, _ in refs]
+
+
+def _shelf_dependencies(table: etree._Element, refs: list[ShelfRef]) -> list[str]:
+    """Add what the view needs for the shelf entries, per datasource.
+
+    A table without <view> gets one at its place, only when there are entries.
+
+    Returns:
+        The notes of ``_add_dependencies``.
+    """
+    if not refs:
+        return []
+    view = table.find("view")
+    if view is None:
+        view = _insert_in_order(table, "view", _TABLE_ORDER)
+    by_ds: dict[str, tuple[etree._Element, list[dict[str, Any]]]] = {}
+    for _, info, ref_ds in refs:
+        by_ds.setdefault(ref_ds.get("name", ""), (ref_ds, []))[1].append(info)
+    notes: list[str] = []
+    for ref_ds, infos in by_ds.values():
+        notes += _add_dependencies(view, ref_ds, infos)
+    return notes
+
+
+def _swap_shelves(table: etree._Element) -> None:
+    """Exchange the texts of <rows> and <cols>; a missing shelf goes in at its place."""
+    shelves = [table.find("rows"), table.find("cols")]
+    if all(shelf is None for shelf in shelves):
+        return
+    rows_el, cols_el = (
+        _insert_in_order(table, tag, _TABLE_ORDER) if shelf is None else shelf
+        for tag, shelf in zip(("rows", "cols"), shelves, strict=True)
+    )
+    rows_el.text, cols_el.text = cols_el.text, rows_el.text
 
 
 @mcp.tool(
-    name="tableau_reorder_shelves",
+    name="tableau_modify_shelves",
     description=(
-        "Reorder fields on the Rows and Columns shelves. Provide a new ordered list of field names. "
-        "Fields are auto-resolved to their qualified Tableau references."
+        "Change what is on a worksheet's Rows and Columns shelves: replace a shelf"
+        " (rows, columns; [] clears it), add fields to its end (add_rows,"
+        " add_columns, which keep what Tableau wrote there), swap the two shelves,"
+        " or set the measures of a Measure Names table or chart (measure_values)."
+        " Fields may come from any datasource of the workbook."
     ),
-    annotations=tool_labels(read_only=False, destructive=True, idempotent=True),
+    annotations=tool_labels(read_only=False, destructive=True, idempotent=False),
 )
-async def tableau_reorder_shelves(params: ReorderShelvesInput) -> str:
-    """Replace the fields on a worksheet's Rows and Columns shelves.
+async def tableau_modify_shelves(params: ModifyShelvesInput) -> str:
+    """Replace, add to or swap a worksheet's Rows and Columns, or set its measures.
 
     Returns:
-        One line naming the worksheet.
-
-    Raises:
-        ToolFailure: If a field is not found or neither shelf is given; the message
-            says why.
+        One line naming the worksheet, with notes: those of the fields' dependencies,
+        the datasource the tool picked among several, Measure Values leaving a
+        replaced shelf, and how the measures of a table changed. ``No change:`` when
+        the shelves already hold what the call asks for; nothing is stored then.
     """
+    _check_shelf_inputs(params)
     tree = _parse_workbook_for_edit(params.filepath)
     root = tree.getroot()
-
     ws, table = _worksheet_table(root, params.worksheet_name)
+    name = ws.get("name", "")
 
-    ds, _ = _find_ws_datasource(root, ws)
+    replace = [
+        (tag, fields)
+        for tag, fields in (("rows", params.rows), ("cols", params.columns))
+        if fields is not None
+    ]
+    add = [
+        (tag, fields)
+        for tag, fields in (("rows", params.add_rows), ("cols", params.add_columns))
+        if fields
+    ]
+    # Resolve every field before touching a shelf
+    ds: etree._Element | None = None
+    if any(fields for _, fields in (*replace, *add)):
+        ds, _ = _find_ws_datasource(root, ws, params.datasource_name)
+    replaced = [(tag, _shelf_refs(root, fields, ds)) for tag, fields in replace]
+    added = [(tag, _shelf_refs(root, fields, ds)) for tag, fields in add]
 
-    # Resolve every field before touching the tree, so an unknown field
-    # fails the call without changing either shelf.
-    shelves: list[tuple[str, list[tuple[str, bool]]]] = []
-    # Datasource name -> (datasource, infos of its fields), for the dependencies
-    used: dict[str, tuple[etree._Element, list[dict[str, Any]]]] = {}
-    for tag, fields in (("rows", params.rows), ("cols", params.cols)):
-        if fields is None:
+    before = _tree_hash(tree)
+    measure_notes: list[str] = []
+    if params.measure_values is not None:
+        measure_notes = _set_measures(
+            root, ws, table.find("view"), params.measure_values, params.datasource_name
+        )
+    if params.swap:
+        _swap_shelves(table)
+
+    left: list[str] = []
+    for tag, refs in replaced:
+        shelf_el = table.find(tag)
+        if shelf_el is None and not refs:
             continue
-        refs = []
-        for f in fields:
-            resolved = _shelf_ref(root, f, ds)
-            if resolved is None:
-                raise ToolFailure(f"Field '{f}' not found in datasource.")
-            ref, info, ref_ds = resolved
-            refs.append((ref, info["ci_type"] == "quantitative"))
-            used.setdefault(ref_ds.get("name", ""), (ref_ds, []))[1].append(info)
-        shelves.append((tag, refs))
-
-    if not shelves:
-        raise ToolFailure("No changes specified. Provide rows or cols.")
-
-    for tag, refs in shelves:
+        if shelf_el is None:
+            shelf_el = _insert_in_order(table, tag, _TABLE_ORDER)
+        old = shelf_el.text or ""
+        shelf_el.text = _build_shelf(_pairs(refs)) or None
+        if _MEASURE_VALUES in old and _MEASURE_VALUES not in (shelf_el.text or ""):
+            left.append(f"Measure Values left {_SHELF_LABELS[tag]}.")
+    for tag, refs in added:
         shelf_el = table.find(tag)
         if shelf_el is None:
             shelf_el = _insert_in_order(table, tag, _TABLE_ORDER)
-        shelf_el.text = _build_shelf(refs) or None
+        current = shelf_el.text.strip() if shelf_el.text else ""
+        # Fields with an axis join a last field with one: (D / A) + C gives (D / (A + C))
+        shelf_el.text = _build_shelf(_pairs(refs), current, table)
 
-    notes: list[str] = []
-    if used:
-        view = table.find("view")
-        if view is None:
-            view = _insert_in_order(table, "view", _TABLE_ORDER)
-        for ref_ds, infos in used.values():
-            notes += _add_dependencies(view, ref_ds, infos)
+    written = [ref for _, refs in (*replaced, *added) for ref in refs]
+    notes = _shelf_dependencies(table, written)
+    # Only a field looked up in the picked datasource used it
+    if ds is not None and any(ref_ds is ds for _, _, ref_ds in written):
+        notes.append(_datasource_note(root, params.datasource_name, ds))
 
+    if _tree_hash(tree) == before:
+        return _reply(f"No change: the shelves of '{name}' already look like this.")
     _store_workbook(params.filepath, tree)
-    return _reply(f"Reordered shelves of '{params.worksheet_name}'.", *notes)
-
-
-class SwapRowsColsInput(BaseModel):
-    """Input for swapping a worksheet's Rows and Columns shelves."""
-
-    filepath: WorkbookPath
-    worksheet_name: str = Field(..., description="Name of the worksheet")
-
-
-@mcp.tool(
-    name="tableau_swap_rows_cols",
-    description="Swap the Rows and Columns shelves on a worksheet (transpose the view).",
-    annotations=tool_labels(read_only=False, destructive=False, idempotent=False),
-)
-async def tableau_swap_rows_cols(params: SwapRowsColsInput) -> str:
-    """Swap a worksheet's Rows and Columns shelves.
-
-    Returns:
-        One line naming the worksheet.
-    """
-    tree = _parse_workbook_for_edit(params.filepath)
-    root = tree.getroot()
-
-    _, table = _worksheet_table(root, params.worksheet_name)
-
-    rows_el = table.find("rows")
-    cols_el = table.find("cols")
-
-    rows_text = rows_el.text if rows_el is not None else None
-    cols_text = cols_el.text if cols_el is not None else None
-
-    if rows_el is None:
-        rows_el = etree.SubElement(table, "rows")
-    if cols_el is None:
-        cols_el = etree.SubElement(table, "cols")
-
-    rows_el.text = cols_text
-    cols_el.text = rows_text
-
-    _store_workbook(params.filepath, tree)
-    return _reply(f"Swapped rows and columns of '{params.worksheet_name}'.")
+    return _reply(f"Modified shelves of '{name}'.", *notes, *left, *measure_notes)
 
 
 class SetMarkTypeInput(BaseModel):
@@ -577,7 +586,7 @@ async def tableau_set_mark_type(params: SetMarkTypeInput) -> str:
     tree = _parse_workbook_for_edit(params.filepath)
     root = tree.getroot()
 
-    _, table = _worksheet_table(root, params.worksheet_name)
+    ws, table = _worksheet_table(root, params.worksheet_name)
 
     mt = _mark_class(params.mark_type)
     _set_mark_class(table, mt)
@@ -585,7 +594,7 @@ async def tableau_set_mark_type(params: SetMarkTypeInput) -> str:
 
     _store_workbook(params.filepath, tree)
     return _reply(
-        f"Set mark type of '{params.worksheet_name}'.",
+        f"Set mark type of '{ws.get('name')}'.",
         _mark_note(params.mark_type, mt),
         _NO_ANGLE_NOTE if _pie_without_angle(table) else "",
     )

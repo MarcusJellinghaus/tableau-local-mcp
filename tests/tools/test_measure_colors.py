@@ -12,13 +12,13 @@ from tableau_local_mcp.tools.color_palette import (
     SetColorPaletteInput,
     tableau_set_color_palette,
 )
+from tableau_local_mcp.tools.worksheet_shelves import (
+    ModifyShelvesInput,
+    tableau_modify_shelves,
+)
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
     tableau_create_worksheet,
-)
-from tableau_local_mcp.tools.worksheets_modify import (
-    ModifyWorksheetInput,
-    tableau_modify_worksheet,
 )
 from tableau_local_mcp.workbook_io import _parse_workbook
 
@@ -104,11 +104,11 @@ def test_two_colors_land_on_the_measures_in_filter_order(
 
 def test_colors_follow_the_order_after_modify(path: Path, run_tool: RunTool) -> None:
     run_tool(
-        tableau_modify_worksheet,
-        ModifyWorksheetInput,
+        tableau_modify_shelves,
+        ModifyShelvesInput,
         filepath=str(path),
         worksheet_name="Chart",
-        measure_filter=["Profit Ratio", "Amount"],
+        measure_values=["Profit Ratio", "Amount"],
     )
 
     _colors(run_tool, path, custom_colors=["#111111", "#222222"])

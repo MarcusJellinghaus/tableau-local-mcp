@@ -92,12 +92,11 @@ This MCP Server provides an extensive set of 76 tools, plus `tableau_query_hyper
 - `tableau_duplicate_worksheet`: Clone an existing worksheet to create a copy.
 - `tableau_rename_worksheet`: Rename a worksheet and update its window, preview image, dashboard zones and actions.
 - `tableau_remove_worksheet`: Remove a worksheet with its window, dashboard zones and preview image, the previews of the dashboards that showed it, and the actions left without sheets. The workbook's only worksheet can't be removed.
-- `tableau_modify_worksheet`: Edit worksheet marks and visual configurations; `measure_filter` replaces the measures of such a table or chart and their order, and the reply names what was added and removed.
+- `tableau_modify_worksheet`: Change a worksheet's mark type, title, or whether its tab is shown.
+- `tableau_modify_shelves`: Change what is on Rows and Columns: `rows` and `columns` replace a shelf (`[]` clears it), `add_rows` and `add_columns` add to its end and keep what Tableau wrote there, `swap` swaps the two shelves, and `measure_values` replaces the measures of a Measure Names table or chart and their order; the reply names what was added and removed. Fields may come from any datasource of the workbook.
 - `tableau_add_encoding`: Assign fields to visual shelves (Color, Size, Angle of a pie's slices, Label, Detail, Tooltip, Shape). A field it replaces on Color, Size or Shape loses its legends, on dashboards and on the sheet.
 - `tableau_remove_encoding`: Remove a field from a worksheet encoding shelf, with its legends on dashboards and on the sheet.
 - `tableau_set_mark_type`: Change the mark type of a worksheet (Bar, Line, Area, etc).
-- `tableau_swap_rows_cols`: Swap the Rows and Columns shelves on a worksheet.
-- `tableau_reorder_shelves`: Reorder fields on specific shelves.
 - `tableau_add_sort`: Add sorting to a worksheet field.
 - `tableau_remove_sort`: Remove a sort from a worksheet.
 - `tableau_add_totals`: Add Grand Totals to a worksheet.

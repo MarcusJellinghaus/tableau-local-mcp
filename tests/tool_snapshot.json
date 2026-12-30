@@ -2519,7 +2519,7 @@
       "type": "object"
     }
   },
-  "tableau_modify_worksheet": {
+  "tableau_modify_shelves": {
     "annotations": {
       "destructiveHint": true,
       "idempotentHint": false,
@@ -2528,10 +2528,10 @@
     },
     "inputSchema": {
       "$defs": {
-        "ModifyWorksheetInput": {
+        "ModifyShelvesInput": {
           "additionalProperties": false,
           "properties": {
-            "add_cols": {
+            "add_columns": {
               "items": {
                 "type": "string"
               },
@@ -2543,17 +2543,69 @@
               },
               "type": "array"
             },
-            "clear_cols": {
-              "default": false,
-              "type": "boolean"
-            },
-            "clear_rows": {
-              "default": false,
-              "type": "boolean"
+            "columns": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             },
             "datasource_name": {
               "type": "string"
             },
+            "filepath": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "measure_values": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "rows": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "swap": {
+              "default": false,
+              "type": "boolean"
+            },
+            "worksheet_name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "filepath",
+            "worksheet_name"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "params": {
+          "$ref": "#/$defs/ModifyShelvesInput"
+        }
+      },
+      "required": [
+        "params"
+      ],
+      "type": "object"
+    }
+  },
+  "tableau_modify_worksheet": {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "inputSchema": {
+      "$defs": {
+        "ModifyWorksheetInput": {
+          "additionalProperties": false,
+          "properties": {
             "filepath": {
               "minLength": 1,
               "type": "string"
@@ -2563,12 +2615,6 @@
             },
             "mark_type": {
               "type": "string"
-            },
-            "measure_filter": {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
             },
             "title": {
               "type": "string"
@@ -3258,55 +3304,6 @@
       "properties": {
         "params": {
           "$ref": "#/$defs/RenameWorksheetInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
-  "tableau_reorder_shelves": {
-    "annotations": {
-      "destructiveHint": true,
-      "idempotentHint": true,
-      "openWorldHint": false,
-      "readOnlyHint": false
-    },
-    "inputSchema": {
-      "$defs": {
-        "ReorderShelvesInput": {
-          "properties": {
-            "cols": {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "rows": {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
-            "worksheet_name": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "filepath",
-            "worksheet_name"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/ReorderShelvesInput"
         }
       },
       "required": [
@@ -4012,43 +4009,6 @@
       "properties": {
         "params": {
           "$ref": "#/$defs/SetWorksheetTitleInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
-  "tableau_swap_rows_cols": {
-    "annotations": {
-      "destructiveHint": false,
-      "idempotentHint": false,
-      "openWorldHint": false,
-      "readOnlyHint": false
-    },
-    "inputSchema": {
-      "$defs": {
-        "SwapRowsColsInput": {
-          "properties": {
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "worksheet_name": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "filepath",
-            "worksheet_name"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/SwapRowsColsInput"
         }
       },
       "required": [

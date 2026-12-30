@@ -25,7 +25,7 @@ from tableau_local_mcp.xml_helpers import _ds_label, _ref_datasource
 # The prefixes Tableau writes in front of the base prefix for its table calculation
 # types (Tableau Help, "Quick table calculations" and "Table calculation types"):
 # percent of total, percent difference, difference, running total, moving
-# calculation, rank by its tie mode, percentile. Only reorder accepts them.
+# calculation, rank by its tie mode, percentile. Only modify_shelves accepts them.
 _TABLE_CALC_PREFIXES = frozenset(
     {
         "pcto",

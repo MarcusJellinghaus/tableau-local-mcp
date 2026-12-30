@@ -21,8 +21,8 @@ from tableau_local_mcp.tools import (
     filters_worksheet,
     groups_bins,
     sorts,
+    worksheet_shelves,
     worksheets_create,
-    worksheets_modify,
 )
 from tableau_local_mcp.workbook_io import _parse_workbook
 
@@ -151,12 +151,12 @@ def test_plain_group_name_has_no_typed_form(path: Path) -> None:
     assert info["typed_name"] == ""
 
 
-def test_modify_worksheet_accepts_the_old_prefixed_form(
+def test_modify_shelves_accepts_the_old_prefixed_form(
     run_tool: RunTool, path: Path, schema_errors: Callable[[Path], list[str]]
 ) -> None:
     run_tool(
-        worksheets_modify.tableau_modify_worksheet,
-        worksheets_modify.ModifyWorksheetInput,
+        worksheet_shelves.tableau_modify_shelves,
+        worksheet_shelves.ModifyShelvesInput,
         filepath=str(path),
         **_SHEET_1,
         add_rows=["[none:Area:nk]"],
@@ -178,13 +178,13 @@ _SHELF_TOOLS: list[tuple[Any, Any, dict[str, Any]]] = [
         {**_SHEET_1, "encoding_type": "color", "field_name": "Area"},
     ),
     (
-        worksheets_modify.tableau_modify_worksheet,
-        worksheets_modify.ModifyWorksheetInput,
+        worksheet_shelves.tableau_modify_shelves,
+        worksheet_shelves.ModifyShelvesInput,
         {**_SHEET_1, "add_rows": ["Area"]},
     ),
     (
-        worksheets_modify.tableau_reorder_shelves,
-        worksheets_modify.ReorderShelvesInput,
+        worksheet_shelves.tableau_modify_shelves,
+        worksheet_shelves.ModifyShelvesInput,
         {**_SHEET_1, "rows": ["Area", "Region"]},
     ),
 ]
@@ -193,7 +193,7 @@ _SHELF_TOOLS: list[tuple[Any, Any, dict[str, Any]]] = [
 @pytest.mark.parametrize(
     ("tool", "model", "fields"),
     _SHELF_TOOLS,
-    ids=["encoding", "modify_worksheet", "reorder_shelves"],
+    ids=["encoding", "add_rows", "rows"],
 )
 def test_group_on_a_shelf_or_mark_card(
     run_tool: RunTool,

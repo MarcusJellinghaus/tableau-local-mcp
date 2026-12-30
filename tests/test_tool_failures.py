@@ -91,9 +91,9 @@ CLIENT_CASES: list[tuple[str, str, dict[str, Any], str]] = [
         "not found",
     ),
     (
-        "worksheets_modify",
-        "tableau_swap_rows_cols",
-        {"worksheet_name": "Nope"},
+        "worksheet_shelves",
+        "tableau_modify_shelves",
+        {"worksheet_name": "Nope", "swap": True},
         "not found",
     ),
     (

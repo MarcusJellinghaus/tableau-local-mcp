@@ -22,9 +22,9 @@ from tableau_local_mcp.tools.describe_workbook import (
     DescribeWorkbookInput,
     tableau_describe_workbook,
 )
-from tableau_local_mcp.tools.worksheets_modify import (
-    ReorderShelvesInput,
-    tableau_reorder_shelves,
+from tableau_local_mcp.tools.worksheet_shelves import (
+    ModifyShelvesInput,
+    tableau_modify_shelves,
 )
 
 IMAGE_URL = "https://example.com/logo.png"
@@ -291,28 +291,28 @@ def test_details_of_a_blended_sheet_name_both_datasources(
     assert reply.splitlines()[0] == "Blend (datasources Sales, Plan)", reply
 
 
-def test_rows_value_works_in_reorder_shelves(
+def test_rows_value_works_in_modify_shelves(
     sheet_workbook: Callable[..., Path], run_tool: Callable[..., str]
 ) -> None:
     path = sheet_workbook(["Region"], ["Amount"])
     before = _describe(run_tool, path, "Sheet 1")
 
     moved = run_tool(
-        tableau_reorder_shelves,
-        ReorderShelvesInput,
+        tableau_modify_shelves,
+        ModifyShelvesInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
         rows=[_value(before, "columns")],
-        cols=[_value(before, "rows")],
+        columns=[_value(before, "rows")],
     )
 
-    assert moved.startswith("Reordered shelves"), moved
+    assert moved.startswith("Modified shelves"), moved
     after = _describe(run_tool, path, "Sheet 1")
     assert _value(after, "rows") == _value(before, "columns"), after
     assert _value(after, "columns") == _value(before, "rows"), after
 
 
-def test_long_forms_work_in_reorder_shelves(
+def test_long_forms_work_in_modify_shelves(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     table_calc = f"[{_DS}].[pcto:sum:Amount:qk]"
@@ -328,13 +328,13 @@ def test_long_forms_work_in_reorder_shelves(
 
     for sheet, field in (("Sheet 1", sheet_rows), ("Blend", other)):
         moved = run_tool(
-            tableau_reorder_shelves,
-            ReorderShelvesInput,
+            tableau_modify_shelves,
+            ModifyShelvesInput,
             filepath=str(path),
             worksheet_name=sheet,
-            cols=[field],
+            columns=[field],
         )
-        assert moved.startswith("Reordered shelves"), moved
+        assert moved.startswith("Modified shelves"), moved
         after = _describe(run_tool, path, sheet)
         assert _value(after, "columns") == field, after
 

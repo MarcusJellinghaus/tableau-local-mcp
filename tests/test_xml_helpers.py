@@ -15,8 +15,8 @@ from tableau_local_mcp import state
 from tableau_local_mcp.field_lookup import _resolve_field_full
 from tableau_local_mcp.tools import (
     field_properties,
+    worksheet_shelves,
     worksheets_create,
-    worksheets_modify,
 )
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 from tableau_local_mcp.xml_helpers import (
@@ -376,15 +376,15 @@ def test_name_only_a_copy_uses_is_an_error_and_changes_nothing(
     assert etree.tostring(state.context.workbooks[_check_path(str(path))]) == before
 
 
-def test_reorder_shelves_keeps_parameter_ref(
+def test_modify_shelves_keeps_parameter_ref(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     """A qualified parameter ref goes on the shelf as written, not resolved in Sales."""
     path = write_twb(COPIES_TWB)
 
     run_tool(
-        worksheets_modify.tableau_reorder_shelves,
-        worksheets_modify.ReorderShelvesInput,
+        worksheet_shelves.tableau_modify_shelves,
+        worksheet_shelves.ModifyShelvesInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
         rows=["[Parameters].[Parameter 1]"],

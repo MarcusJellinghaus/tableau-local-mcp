@@ -12,9 +12,9 @@ from tableau_local_mcp.tools import (
     annotations,
     dashboard_tree,
     dashboards,
+    worksheet_shelves,
     worksheets_create,
     worksheets_manage,
-    worksheets_modify,
 )
 
 WORKBOOK = """<?xml version='1.0' encoding='utf-8'?>
@@ -55,8 +55,8 @@ def workbook_path(tmp_path: Path) -> Path:
             id="duplicate",
         ),
         pytest.param(
-            worksheets_modify.tableau_modify_worksheet,
-            worksheets_modify.ModifyWorksheetInput,
+            worksheet_shelves.tableau_modify_worksheet,
+            worksheet_shelves.ModifyWorksheetInput,
             {"worksheet_name": "Nope"},
             "Nope",
             id="modify",

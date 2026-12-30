@@ -5,10 +5,10 @@ import re
 from schema_cases.schema_case import Call, ReplyCase, _replace_once
 
 from tableau_local_mcp.tools import (
+    worksheet_shelves,
     worksheets_combo,
     worksheets_create,
     worksheets_manage,
-    worksheets_modify,
 )
 
 _TARGETS = """
@@ -39,8 +39,8 @@ def _set_mark_type_of_named(reply: str) -> Call:
     match = re.search(r"'([^']+)'", reply)
     assert match, reply
     return (
-        worksheets_modify.tableau_set_mark_type,
-        worksheets_modify.SetMarkTypeInput,
+        worksheet_shelves.tableau_set_mark_type,
+        worksheet_shelves.SetMarkTypeInput,
         {"worksheet_name": match[1], "mark_type": "Line"},
     )
 
@@ -149,8 +149,8 @@ REPLY_CASES_WORKSHEETS = [
     ),
     ReplyCase(
         "modify_worksheet-visible_nowhere",
-        worksheets_modify.tableau_modify_worksheet,
-        worksheets_modify.ModifyWorksheetInput,
+        worksheet_shelves.tableau_modify_worksheet,
+        worksheet_shelves.ModifyWorksheetInput,
         {"worksheet_name": "Sheet 2", "hidden": True},
         expect=(
             "Modified worksheet 'Sheet 2'. No dashboard shows this sheet, so it is"
@@ -159,49 +159,76 @@ REPLY_CASES_WORKSHEETS = [
     ),
     ReplyCase(
         "modify_worksheet-mark_note",
-        worksheets_modify.tableau_modify_worksheet,
-        worksheets_modify.ModifyWorksheetInput,
+        worksheet_shelves.tableau_modify_worksheet,
+        worksheet_shelves.ModifyWorksheetInput,
         {"worksheet_name": "Sheet 1", "mark_type": "Map"},
         expect=(
             "Modified worksheet 'Sheet 1'. Mark type: Map (written as Multipolygon).",
         ),
     ),
     ReplyCase(
-        "modify_worksheet-datasource_note",
-        worksheets_modify.tableau_modify_worksheet,
-        worksheets_modify.ModifyWorksheetInput,
+        "modify_shelves-datasource_note",
+        worksheet_shelves.tableau_modify_shelves,
+        worksheet_shelves.ModifyShelvesInput,
         {"worksheet_name": "Sheet 1", "add_rows": ["Order Date"]},
         prepare=_with_targets,
-        expect=("Modified worksheet 'Sheet 1'. Datasource: 'Sales'.",),
+        expect=("Modified shelves of 'Sheet 1'. Datasource: 'Sales'.",),
         absent=("Order Date",),
     ),
     ReplyCase(
-        "modify_worksheet-datasource_given",
-        worksheets_modify.tableau_modify_worksheet,
-        worksheets_modify.ModifyWorksheetInput,
+        "modify_shelves-datasource_given",
+        worksheet_shelves.tableau_modify_shelves,
+        worksheet_shelves.ModifyShelvesInput,
         {
             "worksheet_name": "Sheet 1",
             "add_rows": ["Order Date"],
             "datasource_name": "Sales",
         },
         prepare=_with_targets,
-        expect=("Modified worksheet 'Sheet 1'.",),
+        expect=("Modified shelves of 'Sheet 1'.",),
         absent=("Datasource:",),
     ),
     ReplyCase(
-        "modify_worksheet-no_fields_no_datasource_note",
-        worksheets_modify.tableau_modify_worksheet,
-        worksheets_modify.ModifyWorksheetInput,
-        {"worksheet_name": "Sheet 1", "mark_type": "Bar", "clear_cols": True},
+        "modify_shelves-no_fields_no_datasource_note",
+        worksheet_shelves.tableau_modify_shelves,
+        worksheet_shelves.ModifyShelvesInput,
+        {"worksheet_name": "Sheet 1", "columns": []},
         prepare=_with_targets,
-        expect=("Modified worksheet 'Sheet 1'.",),
-        absent=("Datasource:", "Mark type"),
+        expect=("Modified shelves of 'Sheet 1'.",),
+        absent=("Datasource:",),
     ),
     ReplyCase(
-        "modify_worksheet-measures_added_removed",
-        worksheets_modify.tableau_modify_worksheet,
-        worksheets_modify.ModifyWorksheetInput,
-        {"worksheet_name": "Grid", "measure_filter": ["Profit Ratio"]},
+        "modify_shelves-no_change",
+        worksheet_shelves.tableau_modify_shelves,
+        worksheet_shelves.ModifyShelvesInput,
+        {"worksheet_name": "Sheet 1", "rows": ["Region"]},
+        expect=("No change: the shelves of 'Sheet 1' already look like this.",),
+        absent=("saved",),
+    ),
+    ReplyCase(
+        "modify_shelves-measure_values_left",
+        worksheet_shelves.tableau_modify_shelves,
+        worksheet_shelves.ModifyShelvesInput,
+        {"worksheet_name": "Chart", "rows": ["Amount"]},
+        setup=(
+            (
+                worksheets_create.tableau_create_worksheet,
+                worksheets_create.CreateWorksheetInput,
+                {
+                    "worksheet_name": "Chart",
+                    "cols": ["Region"],
+                    "mark_type": "Bar",
+                    "measure_filter": ["Amount", "Profit Ratio"],
+                },
+            ),
+        ),
+        expect=("Modified shelves of 'Chart'. Measure Values left Rows.",),
+    ),
+    ReplyCase(
+        "modify_shelves-measures_added_removed",
+        worksheet_shelves.tableau_modify_shelves,
+        worksheet_shelves.ModifyShelvesInput,
+        {"worksheet_name": "Grid", "measure_values": ["Profit Ratio"]},
         setup=(
             (
                 worksheets_create.tableau_create_worksheet,
@@ -210,14 +237,14 @@ REPLY_CASES_WORKSHEETS = [
             ),
         ),
         expect=(
-            "Modified worksheet 'Grid'. Measures added: Profit Ratio."
+            "Modified shelves of 'Grid'. Measures added: Profit Ratio."
             " Removed: SUM(Amount).",
         ),
     ),
     ReplyCase(
         "set_mark_type-mark_note",
-        worksheets_modify.tableau_set_mark_type,
-        worksheets_modify.SetMarkTypeInput,
+        worksheet_shelves.tableau_set_mark_type,
+        worksheet_shelves.SetMarkTypeInput,
         {"worksheet_name": "Sheet 1", "mark_type": "Density"},
         expect=(
             "Set mark type of 'Sheet 1'. Mark type: Density (written as Heatmap).",

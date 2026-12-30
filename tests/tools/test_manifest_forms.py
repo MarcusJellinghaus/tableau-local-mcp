@@ -20,6 +20,12 @@ from tableau_local_mcp.tools.filters_worksheet import (
     AddRelativeDateFilterInput,
     tableau_add_relative_date_filter,
 )
+from tableau_local_mcp.tools.worksheet_shelves import (
+    ModifyWorksheetInput,
+    SetMarkTypeInput,
+    tableau_modify_worksheet,
+    tableau_set_mark_type,
+)
 from tableau_local_mcp.tools.worksheets_combo import (
     CreateComboChartInput,
     tableau_create_combo_chart,
@@ -29,12 +35,6 @@ from tableau_local_mcp.tools.worksheets_create import (
     DuplicateWorksheetInput,
     tableau_create_worksheet,
     tableau_duplicate_worksheet,
-)
-from tableau_local_mcp.tools.worksheets_modify import (
-    ModifyWorksheetInput,
-    SetMarkTypeInput,
-    tableau_modify_worksheet,
-    tableau_set_mark_type,
 )
 from tableau_local_mcp.workbook_io import _check_path
 

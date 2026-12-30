@@ -511,18 +511,26 @@
         "ModifySetInput.set_name": "Name of the set to change"
       }
     },
-    "tableau_modify_worksheet": {
-      "description": "Modify an existing worksheet: change mark type, update title, add fields to Rows/Columns shelves, clear shelves, change the measures of a table or chart, or show or hide it.",
+    "tableau_modify_shelves": {
+      "description": "Change what is on a worksheet's Rows and Columns shelves: replace a shelf (rows, columns; [] clears it), add fields to its end (add_rows, add_columns, which keep what Tableau wrote there), swap the two shelves, or set the measures of a Measure Names table or chart (measure_values). Fields may come from any datasource of the workbook.",
       "parameters": {
-        "ModifyWorksheetInput.add_cols": "Field names to ADD to Columns shelf, as add_rows",
-        "ModifyWorksheetInput.add_rows": "Field names to ADD to Rows shelf. Neighbouring continuous fields, including the shelf's last one, get one axis each (+); others nest (/)",
-        "ModifyWorksheetInput.clear_cols": "Clear all fields from Columns shelf before adding new ones",
-        "ModifyWorksheetInput.clear_rows": "Clear all fields from Rows shelf before adding new ones",
-        "ModifyWorksheetInput.datasource_name": "Datasource name (auto if only one)",
+        "ModifyShelvesInput.add_columns": "Fields added to the end of the Columns shelf, as add_rows",
+        "ModifyShelvesInput.add_rows": "Fields added to the end of the Rows shelf, keeping what is on it. Neighbouring continuous fields, including the shelf's last one, get one axis each (+); others nest (/)",
+        "ModifyShelvesInput.columns": "Fields that replace the Columns shelf, combined as rows",
+        "ModifyShelvesInput.datasource_name": "Datasource of the fields given without one (auto if only one)",
+        "ModifyShelvesInput.filepath": "Workbook path, relative to the project folder",
+        "ModifyShelvesInput.measure_values": "Measures of a Measure Names table or chart, in order (replaces the list)",
+        "ModifyShelvesInput.rows": "Fields that replace the Rows shelf, in order ([] clears it). Neighbouring continuous fields get one axis each (+), others nest (/)",
+        "ModifyShelvesInput.swap": "Swap the Rows and Columns shelves",
+        "ModifyShelvesInput.worksheet_name": "Name of the worksheet"
+      }
+    },
+    "tableau_modify_worksheet": {
+      "description": "Modify an existing worksheet: change mark type, update title, or show or hide it. Rows, Columns and the measures of a table: tableau_modify_shelves.",
+      "parameters": {
         "ModifyWorksheetInput.filepath": "Workbook path, relative to the project folder",
         "ModifyWorksheetInput.hidden": "True hides the sheet's tab, false shows it",
         "ModifyWorksheetInput.mark_type": "New mark type: Automatic, Bar, Line, Area, Circle, Square, Shape, Pie, Gantt Bar, Text, Map, Polygon, Density. Bar doesn't turn a Measure Names table into a chart: create a new sheet",
-        "ModifyWorksheetInput.measure_filter": "Measures of a Measure Names table or chart, in order (replaces the list)",
         "ModifyWorksheetInput.title": "New worksheet title text, which also shows a hidden title (use '' to clear title)",
         "ModifyWorksheetInput.worksheet_name": "Name of the worksheet to modify"
       }
@@ -652,15 +660,6 @@
         "RenameWorksheetInput.filepath": "Workbook path, relative to the project folder",
         "RenameWorksheetInput.new_name": "New name for the worksheet",
         "RenameWorksheetInput.old_name": "Current name of the worksheet"
-      }
-    },
-    "tableau_reorder_shelves": {
-      "description": "Reorder fields on the Rows and Columns shelves. Provide a new ordered list of field names. Fields are auto-resolved to their qualified Tableau references.",
-      "parameters": {
-        "ReorderShelvesInput.cols": "New ordered list of fields for Columns shelf (e.g., ['yr:Order Date:ok', 'Sales']), combined as rows",
-        "ReorderShelvesInput.filepath": "Workbook path, relative to the project folder",
-        "ReorderShelvesInput.rows": "New ordered list of fields for Rows shelf (e.g., ['Category', 'Sub-Category']). Neighbouring continuous fields get one axis each (+), others nest (/)",
-        "ReorderShelvesInput.worksheet_name": "Name of the worksheet"
       }
     },
     "tableau_save_workbook": {
@@ -810,13 +809,6 @@
         "SetWorksheetTitleInput.hide_title": "True hides the title in the worksheet and on dashboards, False shows it again",
         "SetWorksheetTitleInput.title_text": "Title text; <field> placeholders such as '<Sheet Name>'. Omit to keep the current text.",
         "SetWorksheetTitleInput.worksheet_name": "Name of the worksheet"
-      }
-    },
-    "tableau_swap_rows_cols": {
-      "description": "Swap the Rows and Columns shelves on a worksheet (transpose the view).",
-      "parameters": {
-        "SwapRowsColsInput.filepath": "Workbook path, relative to the project folder",
-        "SwapRowsColsInput.worksheet_name": "Name of the worksheet"
       }
     }
   }

@@ -8,13 +8,13 @@ from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from schema_cases.schema_case import BASE_TWB
 
+from tableau_local_mcp.tools.worksheet_shelves import (
+    ModifyShelvesInput,
+    tableau_modify_shelves,
+)
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
     tableau_create_worksheet,
-)
-from tableau_local_mcp.tools.worksheets_modify import (
-    ModifyWorksheetInput,
-    tableau_modify_worksheet,
 )
 from tableau_local_mcp.workbook_io import _parse_workbook
 
@@ -250,11 +250,11 @@ def test_modify_replaces_the_measures_of_the_chart(
     _create(run_tool, path, cols=["Region"])
 
     run_tool(
-        tableau_modify_worksheet,
-        ModifyWorksheetInput,
+        tableau_modify_shelves,
+        ModifyShelvesInput,
         filepath=str(path),
         worksheet_name="Chart",
-        measure_filter=["Profit Ratio", "Amount"],
+        measure_values=["Profit Ratio", "Amount"],
     )
 
     assert _members(path) == [_RATIO, _AMOUNT]

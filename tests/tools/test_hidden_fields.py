@@ -47,6 +47,10 @@ from tableau_local_mcp.tools.groups_bins import (
 from tableau_local_mcp.tools.sets import AddSetInput, tableau_add_set
 from tableau_local_mcp.tools.sorts import AddSortInput, tableau_add_sort
 from tableau_local_mcp.tools.tooltips import SetTooltipInput, tableau_set_tooltip
+from tableau_local_mcp.tools.worksheet_shelves import (
+    ModifyShelvesInput,
+    tableau_modify_shelves,
+)
 from tableau_local_mcp.tools.worksheets_combo import (
     CreateComboChartInput,
     tableau_create_combo_chart,
@@ -54,12 +58,6 @@ from tableau_local_mcp.tools.worksheets_combo import (
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
     tableau_create_worksheet,
-)
-from tableau_local_mcp.tools.worksheets_modify import (
-    ModifyWorksheetInput,
-    ReorderShelvesInput,
-    tableau_modify_worksheet,
-    tableau_reorder_shelves,
 )
 from tableau_local_mcp.workbook_io import _parse_workbook
 
@@ -180,14 +178,14 @@ _REFUSED: list[tuple[Any, Any, dict[str, Any], str]] = [
         "Secret",
     ),
     (
-        tableau_modify_worksheet,
-        ModifyWorksheetInput,
-        {**_SHEET_1, "add_cols": ["Hidden Region"]},
+        tableau_modify_shelves,
+        ModifyShelvesInput,
+        {**_SHEET_1, "add_columns": ["Hidden Region"]},
         "Hidden Region",
     ),
     (
-        tableau_reorder_shelves,
-        ReorderShelvesInput,
+        tableau_modify_shelves,
+        ModifyShelvesInput,
         {**_SHEET_1, "rows": ["Amount", "Secret"]},
         "Secret",
     ),
@@ -265,8 +263,8 @@ _REFUSED: list[tuple[Any, Any, dict[str, Any], str]] = [
 ]
 _REFUSED_IDS = [
     "create-worksheet",
-    "modify-worksheet",
-    "reorder-shelves",
+    "modify-shelves-add",
+    "modify-shelves-replace",
     "combo-chart",
     "encoding",
     "worksheet-filter",
@@ -501,8 +499,8 @@ _INDIRECT: list[tuple[list[tuple[Any, Any, dict[str, Any]]], str]] = [
                 {"field_name": "Double Cost", "formula": "[Cost] * 2"},
             ),
             (
-                tableau_modify_worksheet,
-                ModifyWorksheetInput,
+                tableau_modify_shelves,
+                ModifyShelvesInput,
                 {**_SHEET_1, "add_rows": ["Double Cost"]},
             ),
         ],
@@ -520,8 +518,8 @@ _INDIRECT: list[tuple[list[tuple[Any, Any, dict[str, Any]]], str]] = [
                 },
             ),
             (
-                tableau_modify_worksheet,
-                ModifyWorksheetInput,
+                tableau_modify_shelves,
+                ModifyShelvesInput,
                 {**_SHEET_1, "add_rows": ["Kinds"]},
             ),
         ],
@@ -535,8 +533,8 @@ _INDIRECT: list[tuple[list[tuple[Any, Any, dict[str, Any]]], str]] = [
                 {"set_name": "Some", "field_name": "Category", "members": ["A"]},
             ),
             (
-                tableau_modify_worksheet,
-                ModifyWorksheetInput,
+                tableau_modify_shelves,
+                ModifyShelvesInput,
                 {**_SHEET_1, "add_rows": ["Some"]},
             ),
         ],

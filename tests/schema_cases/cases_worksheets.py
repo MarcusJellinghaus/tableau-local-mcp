@@ -3,9 +3,9 @@
 from schema_cases.schema_case import Case, _replace_once
 
 from tableau_local_mcp.tools import (
+    worksheet_shelves,
     worksheets_create,
     worksheets_manage,
-    worksheets_modify,
 )
 
 
@@ -178,9 +178,9 @@ CASES = [
         xpath="/workbook[not(.//*[@name='Sheet 2'])][.//worksheet[@name='Sheet 1']]",
     ),
     Case(
-        "modify_worksheet-add_rows",
-        worksheets_modify.tableau_modify_worksheet,
-        worksheets_modify.ModifyWorksheetInput,
+        "modify_shelves-add_rows",
+        worksheet_shelves.tableau_modify_shelves,
+        worksheet_shelves.ModifyShelvesInput,
         {"worksheet_name": "Sheet 1", "add_rows": ["Order Date"]},
         xpath=(
             "//worksheet[@name='Sheet 1']/table"
@@ -190,10 +190,10 @@ CASES = [
         ),
     ),
     Case(
-        "modify_worksheet-add_cols_nested",
-        worksheets_modify.tableau_modify_worksheet,
-        worksheets_modify.ModifyWorksheetInput,
-        {"worksheet_name": "Sheet 1", "add_cols": ["Order Date"]},
+        "modify_shelves-add_columns_nested",
+        worksheet_shelves.tableau_modify_shelves,
+        worksheet_shelves.ModifyShelvesInput,
+        {"worksheet_name": "Sheet 1", "add_columns": ["Order Date"]},
         xpath=(
             "//worksheet[@name='Sheet 1']/table"
             "[cols='(([federated.sales].[sum:Amount:qk]"
@@ -203,23 +203,23 @@ CASES = [
         ),
         setup=(
             (
-                worksheets_modify.tableau_modify_worksheet,
-                worksheets_modify.ModifyWorksheetInput,
-                {"worksheet_name": "Sheet 1", "add_cols": ["Region"]},
+                worksheet_shelves.tableau_modify_shelves,
+                worksheet_shelves.ModifyShelvesInput,
+                {"worksheet_name": "Sheet 1", "add_columns": ["Region"]},
             ),
         ),
     ),
     Case(
         "modify_worksheet-show",
-        worksheets_modify.tableau_modify_worksheet,
-        worksheets_modify.ModifyWorksheetInput,
+        worksheet_shelves.tableau_modify_worksheet,
+        worksheet_shelves.ModifyWorksheetInput,
         {"worksheet_name": "Sheet 2", "hidden": False},
         xpath="/workbook/windows/window[@class='worksheet'][@name='Sheet 2'][not(@hidden)]",
     ),
     Case(
         "modify_worksheet-hide",
-        worksheets_modify.tableau_modify_worksheet,
-        worksheets_modify.ModifyWorksheetInput,
+        worksheet_shelves.tableau_modify_worksheet,
+        worksheet_shelves.ModifyWorksheetInput,
         {"worksheet_name": "Sheet 2", "hidden": True},
         xpath=(
             "/workbook/windows/window[@class='worksheet'][@name='Sheet 2']"
@@ -227,17 +227,17 @@ CASES = [
         ),
         setup=(
             (
-                worksheets_modify.tableau_modify_worksheet,
-                worksheets_modify.ModifyWorksheetInput,
+                worksheet_shelves.tableau_modify_worksheet,
+                worksheet_shelves.ModifyWorksheetInput,
                 {"worksheet_name": "Sheet 2", "hidden": False},
             ),
         ),
     ),
     Case(
-        "modify_worksheet-measure_filter",
-        worksheets_modify.tableau_modify_worksheet,
-        worksheets_modify.ModifyWorksheetInput,
-        {"worksheet_name": "Grid", "measure_filter": ["Profit Ratio", "Amount"]},
+        "modify_shelves-measure_values",
+        worksheet_shelves.tableau_modify_shelves,
+        worksheet_shelves.ModifyShelvesInput,
+        {"worksheet_name": "Grid", "measure_values": ["Profit Ratio", "Amount"]},
         xpath=(
             "//worksheet[@name='Grid']/table/view"
             "[count(manual-sort)=1]"
@@ -257,9 +257,9 @@ CASES = [
         ),
     ),
     Case(
-        "reorder_shelves-new_field",
-        worksheets_modify.tableau_reorder_shelves,
-        worksheets_modify.ReorderShelvesInput,
+        "modify_shelves-new_field",
+        worksheet_shelves.tableau_modify_shelves,
+        worksheet_shelves.ModifyShelvesInput,
         {
             "worksheet_name": "Sheet 1",
             "rows": ["Region", "[federated.sales].[pcto:usr:Calculation_1:qk]"],
@@ -272,10 +272,10 @@ CASES = [
         ),
     ),
     Case(
-        "swap_rows_cols",
-        worksheets_modify.tableau_swap_rows_cols,
-        worksheets_modify.SwapRowsColsInput,
-        {"worksheet_name": "Sheet 1"},
+        "modify_shelves-swap",
+        worksheet_shelves.tableau_modify_shelves,
+        worksheet_shelves.ModifyShelvesInput,
+        {"worksheet_name": "Sheet 1", "swap": True},
         xpath="//worksheet[@name='Sheet 1']//cols[.='[federated.sales].[none:Region:nk]']",
     ),
 ]

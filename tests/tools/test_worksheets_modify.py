@@ -1,4 +1,4 @@
-"""tableau_reorder_shelves resolves every field or changes nothing; shelf nesting; mark types."""
+"""tableau_modify_shelves resolves every field or changes nothing; shelf nesting; mark types."""
 
 import asyncio
 import re
@@ -15,6 +15,14 @@ from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.encodings import AddEncodingInput, tableau_add_encoding
+from tableau_local_mcp.tools.worksheet_shelves import (
+    ModifyShelvesInput,
+    ModifyWorksheetInput,
+    SetMarkTypeInput,
+    tableau_modify_shelves,
+    tableau_modify_worksheet,
+    tableau_set_mark_type,
+)
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
     tableau_create_worksheet,
@@ -22,16 +30,6 @@ from tableau_local_mcp.tools.worksheets_create import (
 from tableau_local_mcp.tools.worksheets_manage import (
     SetWorksheetTitleInput,
     tableau_set_worksheet_title,
-)
-from tableau_local_mcp.tools.worksheets_modify import (
-    ModifyWorksheetInput,
-    ReorderShelvesInput,
-    SetMarkTypeInput,
-    SwapRowsColsInput,
-    tableau_modify_worksheet,
-    tableau_reorder_shelves,
-    tableau_set_mark_type,
-    tableau_swap_rows_cols,
 )
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 
@@ -47,10 +45,10 @@ def workbook(sheet_workbook: Callable[..., Path]) -> Path:
 
 
 def _reorder(path: Path, **shelves: list[str]) -> str:
-    params = ReorderShelvesInput.model_validate(
+    params = ModifyShelvesInput.model_validate(
         {"filepath": str(path), "worksheet_name": "Sheet 1", **shelves}
     )
-    reply: str = asyncio.run(tableau_reorder_shelves(params))
+    reply: str = asyncio.run(tableau_modify_shelves(params))
     return reply
 
 
@@ -63,7 +61,7 @@ def _shelf_text(path: Path, shelf: str) -> str | None:
 
 def test_plain_name_resolves_to_qualified_ref(workbook: Path) -> None:
     reply = _reorder(workbook, rows=["Region"])
-    assert "Reordered shelves" in reply
+    assert "Modified shelves" in reply
     assert _shelf_text(workbook, "rows") == REGION
 
 
@@ -76,7 +74,7 @@ def test_two_fields_on_one_shelf_are_nested(workbook: Path) -> None:
     "shelves",
     [
         {"rows": ["X"]},
-        {"rows": ["Region"], "cols": ["X"]},
+        {"rows": ["Region"], "columns": ["X"]},
     ],
 )
 def test_unknown_field_is_an_error_and_changes_nothing(
@@ -90,7 +88,7 @@ def test_unknown_field_is_an_error_and_changes_nothing(
 
 def test_bracketed_plain_name_resolves(workbook: Path) -> None:
     reply = _reorder(workbook, rows=["[Region]"])
-    assert "Reordered shelves" in reply
+    assert "Modified shelves" in reply
     assert _shelf_text(workbook, "rows") == REGION
 
 
@@ -124,9 +122,13 @@ def test_unknown_bracketed_field_is_an_error_and_changes_nothing(
     assert _shelf_text(workbook, "cols") == REGION
 
 
-def test_reorder_without_shelves_is_an_error(workbook: Path) -> None:
+def test_modify_shelves_without_changes_is_an_error(workbook: Path) -> None:
     with pytest.raises(
-        ToolFailure, match="^No changes specified. Provide rows or cols.$"
+        ToolFailure,
+        match=(
+            "^No changes specified. Provide rows, columns, add_rows, add_columns,"
+            " swap or measure_values.$"
+        ),
     ):
         _reorder(workbook)
     assert _shelf_text(workbook, "rows") == AMOUNT
@@ -138,43 +140,31 @@ def test_modify_without_changes_is_an_error(workbook: Path) -> None:
     )
     with pytest.raises(
         ToolFailure,
-        match=(
-            "^No changes specified. Provide mark_type, title, add_rows, add_cols,"
-            " clear_rows, clear_cols, measure_filter, or hidden.$"
-        ),
+        match="^No changes specified. Provide mark_type, title or hidden.$",
     ):
         asyncio.run(tableau_modify_worksheet(params))
 
 
-def test_modify_unknown_field_is_an_error_and_changes_nothing(workbook: Path) -> None:
-    params = ModifyWorksheetInput.model_validate(
-        {"filepath": str(workbook), "worksheet_name": "Sheet 1", "add_rows": ["X"]}
-    )
+def test_add_rows_unknown_field_is_an_error_and_changes_nothing(
+    workbook: Path,
+) -> None:
     with pytest.raises(ToolFailure, match="^Field 'X' not found in datasource.$"):
-        asyncio.run(tableau_modify_worksheet(params))
+        _reorder(workbook, columns=[], add_rows=["X"])
     assert _shelf_text(workbook, "rows") == AMOUNT
-
-
-def test_modify_unknown_worksheet_lists_the_sheets(workbook: Path) -> None:
-    params = ModifyWorksheetInput.model_validate(
-        {"filepath": str(workbook), "worksheet_name": "Nope", "mark_type": "Bar"}
-    )
-    with pytest.raises(
-        ToolFailure, match="^Worksheet 'Nope' not found.\nAvailable: Sheet 1$"
-    ):
-        asyncio.run(tableau_modify_worksheet(params))
+    assert _shelf_text(workbook, "cols") == REGION
 
 
 @pytest.mark.parametrize(
     ("tool", "model", "args"),
     [
-        (tableau_reorder_shelves, ReorderShelvesInput, {"rows": ["Region"]}),
-        (tableau_swap_rows_cols, SwapRowsColsInput, {}),
+        (tableau_modify_shelves, ModifyShelvesInput, {"rows": ["Region"]}),
+        (tableau_modify_shelves, ModifyShelvesInput, {"swap": True}),
+        (tableau_modify_worksheet, ModifyWorksheetInput, {"mark_type": "Bar"}),
         (tableau_set_mark_type, SetMarkTypeInput, {"mark_type": "Bar"}),
     ],
-    ids=["reorder", "swap", "set_mark_type"],
+    ids=["rows", "swap", "modify_worksheet", "set_mark_type"],
 )
-def test_unknown_worksheet_is_an_error(
+def test_unknown_worksheet_lists_the_sheets(
     workbook: Path,
     tool: Callable[..., Coroutine[Any, Any, str]],
     model: type[BaseModel],
@@ -183,27 +173,22 @@ def test_unknown_worksheet_is_an_error(
     params = model.model_validate(
         {"filepath": str(workbook), "worksheet_name": "Nope", **args}
     )
-    with pytest.raises(ToolFailure, match="^Worksheet 'Nope' not found.$"):
+    with pytest.raises(
+        ToolFailure, match="^Worksheet 'Nope' not found. Available: Sheet 1$"
+    ):
         asyncio.run(tool(params))
 
 
 def test_empty_rows_clear_the_shelf(workbook: Path) -> None:
     reply = _reorder(workbook, rows=[])
-    assert "Reordered shelves" in reply
+    assert "Modified shelves" in reply
     assert _shelf_text(workbook, "rows") is None
     assert _shelf_text(workbook, "cols") == REGION
 
 
 def test_add_rows_to_nested_shelf_nests_again(workbook: Path) -> None:
     _reorder(workbook, rows=["Amount", "Region"])
-    params = ModifyWorksheetInput.model_validate(
-        {
-            "filepath": str(workbook),
-            "worksheet_name": "Sheet 1",
-            "add_rows": ["Order Date"],
-        }
-    )
-    asyncio.run(tableau_modify_worksheet(params))
+    _reorder(workbook, add_rows=["Order Date"])
 
     assert _shelf_text(workbook, "rows") == f"(({AMOUNT} / {REGION}) / {ORDER_DATE})"
 
@@ -350,9 +335,9 @@ def test_prefixed_ref_gets_its_own_dependency(
 ) -> None:
     """The column-instance is named as the shelf names the field, with its derivation."""
     path = write_twb(BASE_TWB)
-    reply = _reorder(path, cols=[ref])
+    reply = _reorder(path, columns=[ref])
 
-    assert "Reordered shelves" in reply, reply
+    assert "Modified shelves" in reply, reply
     assert _shelf_text(path, "cols") == ref
     instance = "[" + ref.rsplit("].[", 1)[1]
     matches = [
@@ -375,7 +360,7 @@ def test_unknown_prefix_is_an_error_and_changes_nothing(
     path = write_twb(BASE_TWB)
     before = etree.tostring(_parse_workbook(str(path)))
     with pytest.raises(ToolFailure) as caught:
-        _reorder(path, cols=[field])
+        _reorder(path, columns=[field])
 
     assert str(caught.value).startswith(
         f"Field '{field}' has the unknown prefix 'foo'"

@@ -36,6 +36,10 @@ from tableau_local_mcp.tools.sets import (
 )
 from tableau_local_mcp.tools.sorts import AddSortInput, tableau_add_sort
 from tableau_local_mcp.tools.tooltips import SetTooltipInput, tableau_set_tooltip
+from tableau_local_mcp.tools.worksheet_shelves import (
+    ModifyShelvesInput,
+    tableau_modify_shelves,
+)
 from tableau_local_mcp.tools.worksheets_combo import (
     CreateComboChartInput,
     tableau_create_combo_chart,
@@ -43,12 +47,6 @@ from tableau_local_mcp.tools.worksheets_combo import (
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
     tableau_create_worksheet,
-)
-from tableau_local_mcp.tools.worksheets_modify import (
-    ModifyWorksheetInput,
-    ReorderShelvesInput,
-    tableau_modify_worksheet,
-    tableau_reorder_shelves,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -254,26 +252,25 @@ def test_typed_prefix_is_corrected_with_a_note(
     assert reply == f"Created worksheet 'New'. {note}"
 
 
-def test_modify_worksheet_sums_row_level(run_tool: RunTool, path: Path) -> None:
+def test_add_rows_sums_row_level(run_tool: RunTool, path: Path) -> None:
     run_tool(
-        tableau_modify_worksheet,
-        ModifyWorksheetInput,
+        tableau_modify_shelves,
+        ModifyShelvesInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
         add_rows=["Net Amount"],
-        clear_rows=True,
     )
     ws = _sheet(path, "Sheet 1")
-    assert ws.findtext("table/rows") == _NET
+    assert (ws.findtext("table/rows") or "").endswith(f"{_NET})")
     assert _NET.removeprefix(_DS) in _instances(ws)
 
 
-def test_reorder_shelves_sums_row_level_and_notes_correction(
+def test_modify_shelves_sums_row_level_and_notes_correction(
     run_tool: RunTool, path: Path
 ) -> None:
     reply = run_tool(
-        tableau_reorder_shelves,
-        ReorderShelvesInput,
+        tableau_modify_shelves,
+        ModifyShelvesInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
         rows=["Net Amount", "usr:Net Amount:qk"],

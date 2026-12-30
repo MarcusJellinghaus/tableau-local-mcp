@@ -23,8 +23,8 @@ from tableau_local_mcp.tools import (
     filters_worksheet,
     sorts,
     tooltips,
+    worksheet_shelves,
     worksheets_create,
-    worksheets_modify,
 )
 from tableau_local_mcp.workbook_io import _parse_workbook
 
@@ -100,13 +100,13 @@ _SHELF_TOOLS: list[tuple[Any, Any, dict[str, Any]]] = [
         {**_SHEET_1, "encoding_type": "color", "field_name": "Big"},
     ),
     (
-        worksheets_modify.tableau_modify_worksheet,
-        worksheets_modify.ModifyWorksheetInput,
+        worksheet_shelves.tableau_modify_shelves,
+        worksheet_shelves.ModifyShelvesInput,
         {**_SHEET_1, "add_rows": ["Big"]},
     ),
     (
-        worksheets_modify.tableau_reorder_shelves,
-        worksheets_modify.ReorderShelvesInput,
+        worksheet_shelves.tableau_modify_shelves,
+        worksheet_shelves.ModifyShelvesInput,
         {**_SHEET_1, "rows": ["Big", "Region"]},
     ),
 ]
@@ -115,7 +115,7 @@ _SHELF_TOOLS: list[tuple[Any, Any, dict[str, Any]]] = [
 @pytest.mark.parametrize(
     ("tool", "model", "fields"),
     _SHELF_TOOLS,
-    ids=["encoding", "modify_worksheet", "reorder_shelves"],
+    ids=["encoding", "add_rows", "rows"],
 )
 def test_set_on_a_shelf_or_mark_card(
     run_tool: RunTool,

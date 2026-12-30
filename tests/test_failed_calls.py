@@ -27,10 +27,10 @@ from tableau_local_mcp.tools import (
     sets,
     sorts,
     themes,
+    worksheet_shelves,
     worksheets_combo,
     worksheets_create,
     worksheets_manage,
-    worksheets_modify,
 )
 from tableau_local_mcp.twb_writer import workbook_bytes
 from tableau_local_mcp.workbook_io import (
@@ -240,18 +240,34 @@ CASES = [
                 },
             )
         ],
-        worksheets_modify.tableau_modify_worksheet,
-        worksheets_modify.ModifyWorksheetInput,
+        worksheet_shelves.tableau_modify_shelves,
+        worksheet_shelves.ModifyShelvesInput,
         {
             "worksheet_name": "WS",
             "datasource_name": "Sales",
-            "mark_type": "Bar",
-            "title": "New title",
-            "clear_rows": True,
+            "columns": [],
             "add_rows": ["Nope"],
         },
         None,
-        id="modify_worksheet",
+        id="modify_shelves",
+    ),
+    pytest.param(
+        [
+            (
+                worksheets_create.tableau_create_worksheet,
+                worksheets_create.CreateWorksheetInput,
+                {
+                    "worksheet_name": "WS",
+                    "datasource_name": "Sales",
+                    "rows": ["Region"],
+                },
+            )
+        ],
+        worksheet_shelves.tableau_modify_shelves,
+        worksheet_shelves.ModifyShelvesInput,
+        {"worksheet_name": "WS", "rows": ["Region"]},
+        "No change: the shelves of 'WS' already look like this.",
+        id="modify_shelves-no_change",
     ),
     pytest.param(
         [DASHBOARD],
@@ -411,4 +427,4 @@ def test_modifying_tools_do_not_use_the_cached_tree(
         assert "_parse_workbook(" not in inspect.getsource(fn), (
             f"{name} edits the cache"
         )
-    assert len(modifying_tools) >= 61
+    assert len(modifying_tools) >= 60

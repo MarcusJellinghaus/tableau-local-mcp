@@ -9,7 +9,7 @@ from .findings import Finding, problems
 # it gets no hint (a zone with an unknown sheet, a sheet without a window).
 HINTS: dict[str, str] = {
     "formula": "tableau_modify_calculated_field",
-    "shelf": "tableau_modify_worksheet",
+    "shelf": "tableau_modify_shelves",
     "filter": "tableau_remove_worksheet_filter",
     "encoding": "tableau_remove_encoding",
     "action": "tableau_remove_action",

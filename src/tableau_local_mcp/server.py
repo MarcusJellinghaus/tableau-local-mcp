@@ -38,10 +38,10 @@ from tableau_local_mcp.tools import (  # noqa: F401
     workbook,
     workbook_check,
     workbook_create,
+    worksheet_shelves,
     worksheets_combo,
     worksheets_create,
     worksheets_manage,
-    worksheets_modify,
 )
 
 logger = logging.getLogger(__name__)

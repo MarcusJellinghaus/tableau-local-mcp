@@ -6,8 +6,8 @@ from tableau_local_mcp.tools import (
     encodings,
     formatting,
     themes,
+    worksheet_shelves,
     worksheets_manage,
-    worksheets_modify,
 )
 
 _SHEET_1_STYLE = "//worksheet[@name='Sheet 1']/table/style"
@@ -122,21 +122,21 @@ CASES = [
     ),
     Case(
         "modify_worksheet-title",
-        worksheets_modify.tableau_modify_worksheet,
-        worksheets_modify.ModifyWorksheetInput,
+        worksheet_shelves.tableau_modify_worksheet,
+        worksheet_shelves.ModifyWorksheetInput,
         {"worksheet_name": "Sheet 1", "title": "T"},
         xpath="//worksheet[@name='Sheet 1']/*[1][self::layout-options]/title//run[.='T']",
     ),
     Case(
         "modify_worksheet-clear_title",
-        worksheets_modify.tableau_modify_worksheet,
-        worksheets_modify.ModifyWorksheetInput,
+        worksheet_shelves.tableau_modify_worksheet,
+        worksheet_shelves.ModifyWorksheetInput,
         {"worksheet_name": "Sheet 1", "title": ""},
         xpath="//worksheet[@name='Sheet 1'][not(layout-options)][not(layout)]",
         setup=(
             (
-                worksheets_modify.tableau_modify_worksheet,
-                worksheets_modify.ModifyWorksheetInput,
+                worksheet_shelves.tableau_modify_worksheet,
+                worksheet_shelves.ModifyWorksheetInput,
                 {"worksheet_name": "Sheet 1", "title": "T"},
             ),
         ),

@@ -273,8 +273,8 @@ All of these need `worksheet_name`, except `rename_worksheet(old_name, new_name)
 | What | Tool | Undo |
 |---|---|---|
 | Name | `rename_worksheet(old_name, new_name)` | – |
-| Rows, Columns | `modify_worksheet(add_rows?, add_cols?, clear_rows?, clear_cols?, …)`, `reorder_shelves(rows?, cols?)`, `swap_rows_cols()` | – |
-| Mark type | `set_mark_type(mark_type)` | – |
+| Rows, Columns | `modify_shelves(rows?, columns?, add_rows?, add_columns?, swap?, measure_values?, …)` | – |
+| Mark type | `set_mark_type(mark_type)`, `modify_worksheet(mark_type?, title?, hidden?)` | – |
 | Colour, size, label, detail | `add_encoding(encoding_type, field_name, aggregation?)` | `remove_encoding(encoding_type)` |
 | Colours | `set_color_palette(palette_name?, custom_colors?, mark_color?, …)`: one of the three | – |
 | Sorting | `add_sort(field_name, direction?, sort_type?, …)` | `remove_sort(field_name?)` |

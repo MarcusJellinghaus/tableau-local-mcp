@@ -14,7 +14,7 @@ from schema_cases.schema_case import BASE_TWB
 from tableau_local_mcp import state
 from tableau_local_mcp.checks.package import package_changes
 from tableau_local_mcp.checks.run import check_file
-from tableau_local_mcp.tools import sorts, workbook, worksheets_modify
+from tableau_local_mcp.tools import sorts, workbook, worksheet_shelves
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 from tableau_local_mcp.xml_order import _SORT_TAGS
 
@@ -228,11 +228,11 @@ def test_sort_column_is_the_shelf_ref(
     """The sort names the field as the shelf holds it, and its dependency matches."""
     path = write_twb(BASE_TWB)
     run_tool(
-        worksheets_modify.tableau_reorder_shelves,
-        worksheets_modify.ReorderShelvesInput,
+        worksheet_shelves.tableau_modify_shelves,
+        worksheet_shelves.ModifyShelvesInput,
         filepath=str(path),
         worksheet_name="Sheet 2",
-        **{shelf: [field]},
+        **{{"rows": "rows", "cols": "columns"}[shelf]: [field]},
     )
     _add(run_tool, path, worksheet_name="Sheet 2", field_name=field)
 
