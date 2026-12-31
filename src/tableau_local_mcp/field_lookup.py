@@ -213,8 +213,9 @@ def _field_info(
     """Build the reference and column-instance metadata of a column.
 
     Without ``prefixes`` the prefix comes from the field: ``cnt`` for the table object
-    (``datatype='table'``), ``_measure_prefix`` for a measure, ``none`` for a
-    dimension; the suffix likewise (``qk``, ``ok`` or ``nk``). A given base prefix
+    (``datatype='table'``), ``_measure_prefix`` for a measure, ``usr`` for a dimension
+    with an aggregated formula, ``none`` for any other dimension; the suffix likewise
+    (``qk``, ``ok`` or ``nk``). A given base prefix
     (the last one) that doesn't fit the field is corrected, the outer table-calc
     prefixes stay: an aggregated field always gets ``usr``, and ``usr`` on any other
     field becomes the field's default, because Tableau shows a broken sheet for both.
@@ -243,7 +244,8 @@ def _field_info(
         default_prefix, default_suffix = _measure_prefix(field), "qk"
     else:
         ordinal = field.get("type", "nominal") == "ordinal"
-        default_prefix, default_suffix = "none", ("ok" if ordinal else "nk")
+        default_prefix = "usr" if _is_aggregated(field) else "none"
+        default_suffix = "ok" if ordinal else "nk"
     used = prefixes or (default_prefix,)
     typed: tuple[str, ...] = ()
     if prefixes and not table:
