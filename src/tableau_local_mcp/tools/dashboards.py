@@ -70,7 +70,7 @@ class CreateDashboardInput(ToolInput):
     )
     layout: str = Field(
         default="vertical",
-        description="Auto-layout mode, one word (the node tree is modify_dashboard_layout's): 'vertical' (stack top-to-bottom), 'horizontal' (side-by-side), 'custom' (use x/y/w/h from each zone)",
+        description="Auto-layout mode, one word (the node tree is modify_dashboard_layout's): 'vertical' (stack top-to-bottom), 'horizontal' (side-by-side), 'custom' (use x/y/w/h from each worksheet)",
     )
     title: str | None = Field(default=None, description="Dashboard title text")
     show_title: bool = Field(default=True, description="Show the dashboard title")
@@ -107,10 +107,10 @@ def _create_tree(layout: str, sheets: list[str], show_title: bool) -> dict[str, 
     annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
 async def create_dashboard(params: CreateDashboardInput) -> str:
-    """Create a dashboard with worksheet zones.
+    """Create a dashboard with worksheets.
 
     Returns:
-        A confirmation line, the zone lines of the new dashboard (as
+        A confirmation line, the item lines of the new dashboard (as
         describe_workbook shows them), then a line of notes, if any.
 
     Raises:
@@ -266,7 +266,7 @@ async def create_dashboard(params: CreateDashboardInput) -> str:
 
 
 _TITLE_NOT_SHOWN = (
-    "Title set, but not shown: the dashboard has no title zone. Add one with"
+    "Title set, but not shown: the dashboard has no title item. Add one with"
     ' add_dashboard_item (item_type "title"), with container_id to'
     " place it in a container."
 )

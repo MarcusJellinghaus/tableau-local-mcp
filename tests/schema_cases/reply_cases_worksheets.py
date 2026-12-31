@@ -292,7 +292,7 @@ REPLY_CASES_WORKSHEETS = [
         {"worksheet_name": "Sheet 1", "new_name": "Renamed", "mark_type": "Bar"},
         expect=(
             "Modified worksheet 'Sheet 1' → 'Renamed'. Also updated: window, 1"
-            " dashboard zone.",
+            " dashboard item.",
         ),
     ),
     ReplyCase(

@@ -244,13 +244,13 @@ def test_values_across_a_column_have_no_effect(
 
 def _unknown(path: Path) -> tuple[str, str]:
     del path
-    return "999", "Zone '999' not found on 'C'."
+    return "999", "Item '999' not found on 'C'."
 
 
 def _worksheet(path: Path) -> tuple[str, str]:
     zone = _flow(path).findall("zone")[0]
     zone_id = zone.get("id", "")
-    return zone_id, f"Zone {zone_id} is a worksheet, not a horz or vert container."
+    return zone_id, f"Item {zone_id} is a worksheet, not a horz or vert container."
 
 
 def _device_only(path: Path) -> tuple[str, str]:
@@ -264,7 +264,7 @@ def _device_only(path: Path) -> tuple[str, str]:
         "zone",
         {"id": "777", "type-v2": "layout-flow", "param": "vert"},
     )
-    return "777", "Zone 777 is only in a device layout"
+    return "777", "Item 777 is only in a device layout"
 
 
 def _pixels(path: Path) -> tuple[str, str]:
@@ -272,7 +272,7 @@ def _pixels(path: Path) -> tuple[str, str]:
     assert zones is not None
     zones.set("is-pixels", "true")
     zone_id = _flow(path).get("id", "")
-    return zone_id, f"Zone {zone_id} lies in a layout with pixel positions"
+    return zone_id, f"Item {zone_id} lies in a layout with pixel positions"
 
 
 @pytest.mark.parametrize(
@@ -323,7 +323,7 @@ def test_full_container_is_refused_on_a_fixed_size_dashboard(
     before = etree.tostring(_root(path))
     with pytest.raises(
         ToolFailure,
-        match=f"Container {flow_id} has no room left for the new zone; make a child"
+        match=f"Container {flow_id} has no room left for the new item; make a child"
         " smaller with modify_dashboard_item.",
     ):
         _add(run_tool, path, item_type="blank", container_id=flow_id)
@@ -343,7 +343,7 @@ def test_full_container_is_noted_on_an_automatic_dashboard(
     blank = _flow(path).findall("zone")[-1]
     assert _sizing(blank) == ("true", "1")
     assert "fill all 900 px" in reply
-    assert f"Zone {blank.get('id')} gets 1 px" in reply
+    assert f"Item {blank.get('id')} gets 1 px" in reply
 
 
 def test_text_without_a_size_in_a_full_column_is_added_with_a_note(
@@ -487,7 +487,7 @@ def test_filter_in_a_column_without_sizes_makes_it_uneven(
 
 
 def _on_top(zone_id: str | None) -> str:
-    return f"Zone {zone_id} lies on top of the layout and may cover other zones."
+    return f"Item {zone_id} lies on top of the layout and may cover other items."
 
 
 def _last_own_zone(path: Path) -> etree._Element:

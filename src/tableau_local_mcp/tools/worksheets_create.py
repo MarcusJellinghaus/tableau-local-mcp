@@ -67,15 +67,16 @@ class CreateWorksheetInput(ToolInput):
         description="Mark type: Automatic, Bar, Line, Area, Circle, Square, Shape, Pie, Gantt Bar, Text, Map, Polygon, Density",
     )
     color: str = Field(  # type: ignore[assignment]  # str | None would change the input schema
-        None, description="Field name for Color encoding (e.g., 'Profit Ratio')"
+        None,
+        description="Field name for the Color mark property (e.g., 'Profit Ratio')",
     )
     size: str = Field(
         None, description="Field for Size; on a Pie a measure is the angle"
     )  # type: ignore[assignment]  # str | None would change the input schema
-    label: str = Field(None, description="Field name for Label/Text encoding")  # type: ignore[assignment]  # str | None would change the input schema
+    label: str = Field(None, description="Field name for the Label/Text mark property")  # type: ignore[assignment]  # str | None would change the input schema
     detail: list[str] = Field(
         default_factory=list,
-        description="Field names for Detail / Level of Detail encoding",
+        description="Field names for the Detail / Level of Detail mark property",
     )
     measure_values: list[str] = Field(
         default_factory=list,
@@ -183,7 +184,7 @@ async def create_worksheet(params: CreateWorksheetInput) -> str:
     """Create a new worksheet in a Tableau workbook.
 
     Builds a complete worksheet XML element with the specified fields on
-    Rows/Columns shelves, mark type, and optional encodings. Also creates
+    Rows/Columns shelves, mark type, and optional mark properties. Also creates
     the matching <window> entry. Field names are auto-resolved to qualified
     Tableau references.
 
@@ -471,7 +472,7 @@ class DuplicateWorksheetInput(ToolInput):
 
 
 @mcp.tool(
-    description="Clone an existing worksheet to create a copy. Useful for creating variations of a chart with different filters or encodings.",
+    description="Clone an existing worksheet to create a copy. Useful for creating variations of a chart with different filters or mark properties.",
     annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
 async def duplicate_worksheet(params: DuplicateWorksheetInput) -> str:

@@ -182,7 +182,7 @@ def _edge_notes(zones: Iterable[etree._Element]) -> str:
             parts.append(f"bottom edge (y + h = {y + h} > {_ZONE_MAX})")
         if parts:
             lines.append(
-                f"Zone {zone.get('id')} reaches over the "
+                f"Item {zone.get('id')} reaches over the "
                 + " and the ".join(parts)
                 + "."
             )
@@ -227,20 +227,20 @@ def _flow_parent(db: etree._Element, parent_zone_id: str) -> etree._Element:
             z.get("id") == parent_zone_id for z in db.iterfind("devicelayouts//zone")
         ):
             raise ToolFailure(
-                f"Zone {parent_zone_id} is only in a device layout;"
-                " give a zone of the dashboard itself."
+                f"Item {parent_zone_id} is only in a device layout;"
+                " give an item of the dashboard itself."
             )
         raise ToolFailure(
-            f"Zone '{parent_zone_id}' not found on '{db.get('name', '')}'."
+            f"Item '{parent_zone_id}' not found on '{db.get('name', '')}'."
         )
     kind = _zone_kind(parent)
     if kind not in _DIMENSION:
         raise ToolFailure(
-            f"Zone {parent_zone_id} is a {kind}, not a horz or vert container."
+            f"Item {parent_zone_id} is a {kind}, not a horz or vert container."
         )
     if any(z.get("is-pixels") in _TRUE for z in parent.iterancestors("zones")):
         raise ToolFailure(
-            f"Zone {parent_zone_id} lies in a layout with pixel positions;"
+            f"Item {parent_zone_id} lies in a layout with pixel positions;"
             " give another container."
         )
     return parent
@@ -278,8 +278,8 @@ def _place_zone(
         notes = [_edge_notes([zone])]
         if had_zone:
             notes.append(
-                f"Zone {zone.get('id')} lies on top of the layout"
-                " and may cover other zones."
+                f"Item {zone.get('id')} lies on top of the layout"
+                " and may cover other items."
             )
         return zone, notes
     parent = _flow_parent(db, parent_zone_id)
@@ -302,7 +302,7 @@ def _place_zone(
         if share is not None:
             fix += ", or give a smaller size"
         raise ToolFailure(
-            f"Container {parent_zone_id} has no room left for the new zone; {fix}."
+            f"Container {parent_zone_id} has no room left for the new item; {fix}."
         ) from None
     notes.insert(
         0, _ignored_note([k for k in "xywh" if k in given - {axis}], direction)
@@ -321,7 +321,7 @@ def _place_zone(
         )
     if _fixed_px(zone) == 1:
         notes.append(
-            f"Zone {zone.get('id')} gets 1 px: the container is full,"
+            f"Item {zone.get('id')} gets 1 px: the container is full,"
             " so it is practically invisible."
         )
     return zone, notes

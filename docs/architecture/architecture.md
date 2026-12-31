@@ -6,9 +6,10 @@ An MCP server (stdio). Design and improve Tableau dashboards in local workbook f
 person does in Tableau. Look at data only as far as the design needs it. What belongs in it:
 [Scope](../scope.md).
 
-The server has 71 tools, plus `query_extract` with `--allow-sql-queries`. All of them live in
+The server has 66 tools, plus `query_extract` with `--allow-sql-queries`. All of them live in
 `src/tableau_local_mcp/tools/<topic>.py`, one module per topic, each with its input models and the
-helpers only it uses. `src/tableau_local_mcp/server.py` holds the registration import and `main()`,
+helpers only it uses; for example, `tools/worksheet_shelves.py` holds `modify_shelves` and
+`tools/dashboard_items.py` the tools that add, change and remove one dashboard item. `src/tableau_local_mcp/server.py` holds the registration import and `main()`,
 which also registers `query_extract` when the flag is set.
 
 `__main__.py` dispatches: a first argument named in `_COMMANDS` (command name → module path)
@@ -231,7 +232,7 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   (`_add_viewpoint`), its `<zoom>` (`_write_zoom`, also used for worksheet windows) and the
   fits a layout needs, merged with the sheet's own (`_apply_fits`)
 - `dashboard_build.py`: the layout-tree builder: a nested tree of containers, worksheets,
-  filters, legends (`color-legend`, `size-legend`, `shape-legend`, zone from
+  filters, legends (a `legend` node with its `mark_property`, zone from
   `legend_xml._legend_attrs`), texts, titles, parameter controls and blanks as a dashboard's zones
   (`_build_layout`, each node checked and written by `_build_zone`; once the whole tree is
   built, every filter card and legend is checked for its worksheet in the new layout with
@@ -534,7 +535,9 @@ the free text of the docstring.
 
 ## Rules
 
-- Every tool is `async`, takes one pydantic model, is named `<verb>_<object>`, the same as its
+- Every input model, nested ones included, inherits `ToolInput` (`models_common.py`,
+  `extra="forbid"`), so an input the model doesn't know is refused.
+- Every tool is `async`, takes one pydantic model, is named `<verb>_<thing>`, the same as its
   Python function (words: see [Scope](../scope.md)), and sets the MCP annotations truthfully:
   all four labels, through `tool_labels` or a full `ToolAnnotations`.
   `tests/test_tool_labels.py` checks `readOnlyHint` and `idempotentHint` against the tools'
@@ -573,7 +576,7 @@ the free text of the docstring.
   worksheets and dashboards only when the manifest declares `SheetIdentifierTracking`, on windows
   only when it declares `WindowsPersistSimpleIdentifiers`; the two entries are never added.
   `Heatmap` is the one entry these tools add: a `<mark class='Heatmap'/>` (Density) has no older
-  form, so the four mark tools call `_declare_marks` with the mark classes they wrote.
+  form, so the three mark tools call `_declare_marks` with the mark classes they wrote.
 - Logging: `--log-level` (DEBUG, INFO, WARNING, ERROR, CRITICAL; default INFO) and `--log-file`.
   Without `--log-file` the log is plain text on stderr; with it, JSON lines go to the file only.
 - Tool parameters are never logged: no `log_function_call` on the tools. Known limit: the `mcp`

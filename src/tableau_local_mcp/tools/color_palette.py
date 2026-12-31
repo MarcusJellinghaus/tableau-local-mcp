@@ -51,7 +51,7 @@ class SetColorPaletteInput(ToolInput):
     )
     mark_color: str | None = Field(
         default=None,
-        description="Set the default mark color (#RRGGBB, e.g., '#4e79a7'). Works even without a color encoding field.",
+        description="Set the default mark color (#RRGGBB, e.g., '#4e79a7'). Works even without a field on Color.",
     )
     reverse: bool = Field(default=False, description="Reverse the color palette")
 
@@ -83,7 +83,7 @@ async def modify_color_palette(params: SetColorPaletteInput) -> str:
 
     Raises:
         ToolFailure: If a colour, the palette type or the worksheet is not valid, a
-            palette has no color encoding to go on, the colours don't match the
+            palette has no field on Color to go on, the colours don't match the
             measures, or nothing is to change; the message says why.
     """
     custom = params.custom_colors or []
@@ -137,8 +137,7 @@ async def modify_color_palette(params: SetColorPaletteInput) -> str:
     field = _color_field(table) if wants_palette else None
     if wants_palette and field is None:
         raise ToolFailure(
-            f"Worksheet '{params.worksheet_name}' has no color encoding; "
-            "add a field to Color first."
+            f"Worksheet '{params.worksheet_name}' has no field on Color; add one first."
         )
 
     if mark_color:

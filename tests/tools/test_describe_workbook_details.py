@@ -107,7 +107,7 @@ _TWB = f"""<?xml version='1.0' encoding='utf-8'?>
 """
 
 _D_BLOCK = (
-    "D 1200×900, zones id kind name x,y w×h (100000 = full width/height):\n"
+    "D 1200×900, items id kind name x,y w×h (100000 = full width/height):\n"
     "3 worksheet Sheet 1 0,0 100000×100000\n"
     "actions:\n"
     "  click on Sheet 1 filters Sheet 1\n"
@@ -168,7 +168,7 @@ def test_details_of_the_prepared_dashboard(
     reply = _describe(run_tool, path, "Overview")
 
     assert reply.splitlines() == [
-        "Overview 1000×800, zones id kind name x,y w×h (100000 = full width/height):",
+        "Overview 1000×800, items id kind name x,y w×h (100000 = full width/height):",
         "1 vert 0,10000 100000×90000",
         "  2 horz 0,10000 100000×83750 even",
         "    3 worksheet Regions 0,10000 50000×83750",
@@ -203,7 +203,7 @@ def test_a_sheet_and_a_dashboard_of_one_name_are_both_shown(
         "marks: automatic",
     ], reply
     assert zones.splitlines()[:2] == [
-        "Sheet 2 1200×900, zones id kind name x,y w×h (100000 = full width/height):",
+        "Sheet 2 1200×900, items id kind name x,y w×h (100000 = full width/height):",
         "3 worksheet Sheet 1 0,0 100000×100000",
     ], reply
     assert "Story" not in reply

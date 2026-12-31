@@ -30,7 +30,7 @@ def test_palette_without_color_encoding_is_an_error(
     write_twb: Callable[[str], Path], run_tool: RunTool
 ) -> None:
     path = write_twb(BASE_TWB)
-    with pytest.raises(ToolFailure, match="^Worksheet 'Sheet 2' has no color encoding"):
+    with pytest.raises(ToolFailure, match="^Worksheet 'Sheet 2' has no field on Color"):
         run_tool(
             modify_color_palette,
             SetColorPaletteInput,

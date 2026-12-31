@@ -164,7 +164,7 @@ class ModifyWorksheetInput(ToolInput):
     )
     new_name: str | None = Field(
         default=None,
-        description="New name; dashboard zones, actions, window and preview follow",
+        description="New name; dashboard items, actions, window and preview follow",
         min_length=1,
         max_length=200,
     )
@@ -327,7 +327,7 @@ def _change_title(
 
 
 def _rename_worksheet(root: etree._Element, ws: etree._Element, new_name: str) -> str:
-    """Rename the worksheet with its preview, dashboard zones, actions and windows.
+    """Rename the worksheet with its preview, dashboard items, actions and windows.
 
     Returns:
         The ``Also updated:`` sentence naming what changed besides the worksheet.
@@ -361,7 +361,7 @@ def _rename_worksheet(root: etree._Element, ws: etree._Element, new_name: str) -
         [
             "window" if window_renamed else "",
             "preview image" if preview else "",
-            _count(zones, "dashboard zone"),
+            _count(zones, "dashboard item"),
             _count(actions, "action"),
         ],
     )
@@ -471,7 +471,7 @@ def _and_join(items: list[str]) -> str:
 
 @mcp.tool(
     description=(
-        "Remove a worksheet with its window, dashboard zones and preview image, the"
+        "Remove a worksheet with its window, dashboard items and preview image, the"
         " previews of the dashboards that showed it, and the actions left without"
         " sheets. The workbook's only worksheet can't be removed."
     ),
@@ -579,7 +579,7 @@ async def remove_worksheet(params: RemoveWorksheetInput) -> str:
             "removed",
             [
                 "window" if window_removed else "",
-                _count(zones, "dashboard zone"),
+                _count(zones, "dashboard item"),
                 _count(actions, "action"),
                 preview,
             ],

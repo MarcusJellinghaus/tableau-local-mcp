@@ -413,12 +413,12 @@ async def describe_workbook(params: DescribeWorkbookInput) -> str:
 
     Without sheet_name: the Tableau release, each datasource with its connections and
     extract, one line per dashboard or story (title, size, sheets, filter cards,
-    actions), one line per worksheet (fields, mark, encodings, filters; hidden, and
+    actions), one line per worksheet (fields, mark, mark properties, filters; hidden, and
     its datasource when there are several), and the number of fields, calculated
     fields and parameters. With sheet_name: a worksheet's details, fields in short form
     (``sum:Amount:qk``) that other tools take, manual sort orders, reference line
     ids and labels, axis titles and fixed ranges, legends, compute using, shared
-    filters; a dashboard's zones as ``id kind name x,y w×h`` (the ids work in
+    filters; a dashboard's items as ``id kind name x,y w×h`` (the ids work in
     modify_dashboard_item and remove_dashboard_item) and its actions. A
     worksheet and a dashboard of one name are both shown. Secrets of connections
     are never shown.

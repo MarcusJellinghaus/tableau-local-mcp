@@ -181,7 +181,7 @@ def test_zone_over_the_edge_gets_a_note(
     reply = _add(dashboard_workbook, run_tool, tool, model, extra, **box)
 
     zone_id = _newest_zone(dashboard_workbook).get("id")
-    assert f"Zone {zone_id} " in reply
+    assert f"Item {zone_id} " in reply
     assert note in reply
 
 

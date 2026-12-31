@@ -232,7 +232,7 @@ REPLY_CASES_MARKS = [
         themes.ApplyThemeInput,
         {"mark_palette": "tableau10_0"},
         expect=(
-            "Applied theme to 2 worksheets. Sheets without a color encoding: Sheet 2.",
+            "Applied theme to 2 worksheets. Sheets without a field on Color: Sheet 2.",
         ),
         absent=("Palette", "tableau10_0"),
     ),

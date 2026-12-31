@@ -70,16 +70,16 @@ class ModifyDashboardLayoutInput(ToolInput):
 async def modify_dashboard_layout(params: ModifyDashboardLayoutInput) -> str:
     """Replace a dashboard's whole layout with a tree of nodes.
 
-    Replaces the entire <zones> structure of an existing dashboard with
-    a nested tree of containers, worksheets and other items.
+    Replaces the entire layout of an existing dashboard with a nested tree
+    of containers, worksheets and other items.
     Writes the sizes Tableau respects inside containers: even containers, fixed
     pixels, and the fit that lets the child filling the rest stretch.
 
     Returns:
-        A confirmation line, the zone lines of the new layout (as
+        A confirmation line, the item lines of the new layout (as
         describe_workbook shows them), then a line of notes, if any:
         inner even containers added, converted percentages, the reference size,
-        fits set and zones over an edge.
+        fits set and items over an edge.
 
     Raises:
         ToolFailure: If the dashboard is not found, the tree is invalid or it

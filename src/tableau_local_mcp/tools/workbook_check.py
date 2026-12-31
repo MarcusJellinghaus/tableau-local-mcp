@@ -58,7 +58,7 @@ def _entries_if_readable(key: str) -> list[str] | None:
 
 @mcp.tool(
     description=(
-        "Check a workbook for damage: schema, names, windows, zones, unknown fields, "
+        "Check a workbook for damage: schema, names, windows, dashboard items, unknown fields, "
         "missing data files. Checks the unsaved edits if there are any, else the file, "
         "and lists problems the edits caused apart from those already in the file."
     ),

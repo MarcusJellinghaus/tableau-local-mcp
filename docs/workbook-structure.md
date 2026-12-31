@@ -237,7 +237,7 @@ How to read these tables:
 | Parameter | `list_parameters()` | `list_parameters(parameter_name?)` |
 | Worksheet | `describe_workbook()` | `describe_workbook(sheet_name?)`, `list_tooltips(worksheet_name?)` |
 | Filter | `list_filters()` | `list_filters(worksheet_name?)` |
-| Dashboard | `describe_workbook()` | `describe_workbook(sheet_name?)`, with the zone ids |
+| Dashboard | `describe_workbook()` | `describe_workbook(sheet_name?)`, with the item ids |
 | Action | `list_actions()` | the list already shows everything |
 | Stored data | `list_extract_tables()` | `describe_extract_table(table_name?, field_name?)` |
 
@@ -292,8 +292,8 @@ All of these need `dashboard_name`.
 | Whole layout | `modify_dashboard_layout(layout)` replaces the old layout |
 | Title | `modify_dashboard(title?, …)`; `title=''` deletes the dashboard's own title |
 | Add a worksheet, filter card, legend, parameter control, text, title, image, web page, blank space or container | `add_dashboard_item(item_type, worksheet_name?, field_name?, mark_property?, parameter_name?, text?, url?, container_id?, …)`: each `item_type` takes only its own inputs. A filter card or legend needs its worksheet on the dashboard; a filter card also needs the worksheet's filter |
-| Move or resize one zone | `modify_dashboard_item(item_id?, item_name?, x?, y?, w?, h?)`: `item_id` or `item_name` |
-| Remove any zone | `remove_dashboard_item(item_id, …)` |
+| Move or resize one item | `modify_dashboard_item(item_id?, item_name?, x?, y?, w?, h?)`: `item_id` or `item_name` |
+| Remove any item | `remove_dashboard_item(item_id, …)` |
 | Size | `modify_dashboard(size_type?, width?, height?, min_width?, max_width?, min_height?, max_height?)` |
 
 `modify_workbook_format(worksheet_names?, dashboard_name?, …)` formats several worksheets and a dashboard at once.

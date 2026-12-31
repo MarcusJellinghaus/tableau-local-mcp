@@ -302,7 +302,7 @@ def test_prepared_dashboard(tmp_path: Path, run_tool: Callable[..., str]) -> Non
     assert _section(text, "## Dashboard Overview") == [
         "- size 1000×800",
         '- title: "Sales 2025"',
-        "- zones (x,y w×h, 100000 = full width/height):",
+        "- items (x,y w×h, 100000 = full width/height):",
         "  - vert 0,10000 100000×90000",
         "    - horz 0,10000 100000×83750 even",
         "      - worksheet Regions 0,10000 50000×83750",

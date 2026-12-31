@@ -130,7 +130,7 @@ class AddEncodingInput(ToolInput):
     )
     field_name: str = Field(
         ...,
-        description="Field to place on the encoding shelf (e.g., 'Profit', 'Category')",
+        description="Field to place on the mark property (e.g., 'Profit', 'Category')",
     )
     aggregation: str | None = Field(
         default=None,
@@ -150,20 +150,20 @@ class AddEncodingInput(ToolInput):
     annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
 async def add_mark_property(params: AddEncodingInput) -> str:
-    """Place a field on an encoding shelf of a worksheet.
+    """Place a field on a mark property of a worksheet.
 
     A dimension written aggregated on Tooltip replaces the field's ``none:`` there, in
     every pane, and its placeholders in the custom tooltip text, unless that ``none:``
     is on another shelf of the sheet.
 
     Returns:
-        One line: added or replaced, the encoding and the resolved field in short form
+        One line: added or replaced, the mark property and the resolved field in short form
         (``sum:Amount:qk``), plus the boards that lost the replaced field's legend
         and the datasource the tool picked among several; or a "No change" line when
         the field already is on the shelf.
 
     Raises:
-        ToolFailure: If the encoding type, aggregation, worksheet or field is not
+        ToolFailure: If the mark property, aggregation, worksheet or field is not
             valid, the angle field is not aggregated, or the field is a bin, a date
             part, a set, a group or a measure without aggregation on Tooltip, where
             Tableau draws no chart; the message says why.
@@ -172,7 +172,7 @@ async def add_mark_property(params: AddEncodingInput) -> str:
     tag = _ENCODING_TAGS.get(enc_type)
     if tag is None:
         raise ToolFailure(
-            f"Invalid encoding type '{params.mark_property}'. "
+            f"Invalid mark_property '{params.mark_property}'. "
             f"Use: {', '.join(_ENCODING_TAGS)}"
         )
     agg = params.aggregation.lower() if params.aggregation else None
@@ -298,21 +298,21 @@ class RemoveEncodingInput(ToolInput):
     annotations=tool_labels(read_only=False, destructive=True, idempotent=True),
 )
 async def remove_mark_property(params: RemoveEncodingInput) -> str:
-    """Clear an encoding shelf of a worksheet.
+    """Clear a mark property of a worksheet.
 
     Returns:
-        One line naming the cleared encoding and the worksheet, plus the boards
+        One line naming the cleared mark property and the worksheet, plus the boards
         that lost its legend.
 
     Raises:
-        ToolFailure: If the encoding type or worksheet is not valid, or the shelf
+        ToolFailure: If the mark property or worksheet is not valid, or the shelf
             is empty; the message says why.
     """
     enc_type = params.mark_property.lower()
     tag = _ENCODING_TAGS.get(enc_type)
     if tag is None:
         raise ToolFailure(
-            f"Invalid encoding type '{params.mark_property}'. "
+            f"Invalid mark_property '{params.mark_property}'. "
             f"Use: {', '.join(_ENCODING_TAGS)}"
         )
 
@@ -340,7 +340,7 @@ async def remove_mark_property(params: RemoveEncodingInput) -> str:
 
     if not removed:
         raise ToolFailure(
-            f"No '{params.mark_property}' encoding found on worksheet "
+            f"No field on mark property '{params.mark_property}' of worksheet "
             f"'{params.worksheet_name}'."
         )
 
@@ -364,16 +364,16 @@ class SetLegendInput(ToolInput):
 
 @mcp.tool(
     description=(
-        "Show or hide the legend card of a worksheet's color, size or shape encoding,"
+        "Show or hide the legend card of a worksheet's color, size or shape mark property,"
         " on the sheet only; for a dashboard use add_dashboard_item with"
         " item_type 'legend'."
     ),
     annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
 async def modify_legend(params: SetLegendInput) -> str:
-    """Show or hide the legend card of an encoding in the worksheet's window.
+    """Show or hide the legend card of a mark property in the worksheet's window.
 
-    An unknown legend type or worksheet, or a sheet without that encoding, fails
+    An unknown legend type or worksheet, or a sheet without a field there, fails
     with the ``ToolFailure`` of ``_legend_type``, ``_find_worksheet`` or
     ``_legend_column``; the message says why.
 

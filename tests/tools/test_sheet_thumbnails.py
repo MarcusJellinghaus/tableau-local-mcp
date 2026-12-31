@@ -174,7 +174,7 @@ def test_reply_names_everything_updated(action_workbook: Path) -> None:
     reply = _rename(action_workbook, "Sheet 1", "Sales")
     assert reply == (
         "Modified worksheet 'Sheet 1' → 'Sales'. Also updated: window, preview image,"
-        " 1 dashboard zone, 1 action."
+        " 1 dashboard item, 1 action."
     )
 
 
@@ -310,7 +310,7 @@ def test_remove_reply_names_everything_removed(action_workbook: Path) -> None:
     _add_thumbnails(action_workbook, "Sheet 1", "Dash", "Sheet 3")
     reply = _remove(action_workbook, "Sheet 1")
     assert reply == (
-        "Removed worksheet 'Sheet 1'. Also removed: window, 1 dashboard zone,"
+        "Removed worksheet 'Sheet 1'. Also removed: window, 1 dashboard item,"
         " 1 action, preview images of 'Sheet 1' and dashboard 'Dash'."
     )
 

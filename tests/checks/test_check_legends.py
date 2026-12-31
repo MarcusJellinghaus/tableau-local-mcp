@@ -42,7 +42,7 @@ def _with_legend(kind: str, param: str) -> etree._Element:
 def test_legend_of_an_undeclared_field_is_a_zone_problem(kind: str) -> None:
     found = _zone_findings(_with_legend(kind, "[federated.sales].[none:Gone:nk]"))
     assert [(f.severity, f.owner) for f in found] == [("problem", "dashboard 'Dash'")]
-    assert found[0].message.startswith(f"zone 6 ({kind}): "), found[0].message
+    assert found[0].message.startswith(f"item 6 ({kind}): "), found[0].message
 
 
 def test_legend_placed_by_the_tool_gives_no_finding(

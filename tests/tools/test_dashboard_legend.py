@@ -173,7 +173,7 @@ def test_legend_on_top_of_the_layout_is_noted(
     parent = zone.getparent()
     assert parent is not None
     assert parent.tag == "zones"
-    assert f"Zone {zone.get('id')} lies on top of the layout" in reply
+    assert f"Item {zone.get('id')} lies on top of the layout" in reply
 
 
 def test_mark_property_in_upper_case_is_accepted(
@@ -210,7 +210,7 @@ def test_sheet_without_that_encoding_is_refused(
     before = _cached(path)
 
     with pytest.raises(
-        ToolFailure, match=r"^Worksheet 'Sheet 1' has no size encoding\.$"
+        ToolFailure, match=r"^Worksheet 'Sheet 1' has no field on size\.$"
     ):
         _add(run_tool, path, worksheet_name="Sheet 1", mark_property="size")
     assert _cached(path) == before
@@ -456,7 +456,7 @@ def test_legend_node_of_a_sheet_without_the_encoding_is_refused(
     path = write_twb(BASE_TWB)
 
     with pytest.raises(
-        ToolFailure, match=r"^Worksheet 'Sheet 1' has no size encoding\.$"
+        ToolFailure, match=r"^Worksheet 'Sheet 1' has no field on size\.$"
     ):
         _build(
             run_tool,
@@ -472,7 +472,7 @@ def test_legend_node_of_a_sheet_without_the_encoding_is_refused(
     ("legend_type", "message"),
     [
         ("colour", r"^Invalid legend type 'colour'\. Use: color, size, shape$"),
-        ("size", r"^Worksheet 'Sheet 1' has no size encoding\.$"),
+        ("size", r"^Worksheet 'Sheet 1' has no field on size\.$"),
     ],
 )
 def test_modify_legend_keeps_its_refusals(

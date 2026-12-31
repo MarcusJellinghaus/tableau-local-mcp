@@ -180,7 +180,7 @@ _ZONES_TWB = f"""<?xml version='1.0' encoding='utf-8'?>
 """
 
 _D_BLOCK = """\
-D 1200×900, also has a Phone layout (2 zones, not shown), zones id kind name x,y w×h (100000 = full width/height):
+D 1200×900, also has a Phone layout (2 items, not shown), items id kind name x,y w×h (100000 = full width/height):
 3 filter Region of Sheet 1 80000,0 20000×20000
 4 container 0,0 80000×100000
   5 title "My heading" 0,0 80000×6000
@@ -320,7 +320,7 @@ def test_dashboard_name_matching(
 ) -> None:
     reply = _describe(run_tool, zones_workbook, called)
 
-    shown = [ln for ln in reply.splitlines() if "zones id kind name" in ln]
+    shown = [ln for ln in reply.splitlines() if "items id kind name" in ln]
     assert [ln.split(",", 1)[0] for ln in shown] == headers, reply
 
 
@@ -364,7 +364,7 @@ def _sheet_zone_id(reply: str) -> str:
     return found.group(1)
 
 
-_HEADER = "New 1200×900, zones id kind name x,y w×h (100000 = full width/height):"
+_HEADER = "New 1200×900, items id kind name x,y w×h (100000 = full width/height):"
 
 
 # In a column the title keeps one nominal height, 50 of the dashboard's 900 px

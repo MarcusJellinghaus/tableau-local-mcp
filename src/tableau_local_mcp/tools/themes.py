@@ -146,7 +146,7 @@ async def modify_workbook_format(params: ApplyThemeInput) -> str:
 
     Returns:
         One line: the number of styled worksheets, the sheets mark_palette skipped
-        for lack of a color encoding, and the untargeted sheets whose palette changes
+        for lack of a field on Color, and the untargeted sheets whose palette changes
         too, as they share a targeted sheet's non-continuous colour field.
 
     Raises:
@@ -254,7 +254,7 @@ async def modify_workbook_format(params: ApplyThemeInput) -> str:
             and not params.hide_gridlines
         ):
             raise ToolFailure(
-                "No targeted worksheet has a color encoding for mark_palette."
+                "No targeted worksheet has a field on Color for mark_palette."
             )
 
     # ── Sheet styles: only the formats of the settings given ─────
@@ -364,7 +364,7 @@ async def modify_workbook_format(params: ApplyThemeInput) -> str:
     _store_workbook(params.file_path, tree)
     sheets = _count(len(target_ws), "worksheet") or "no worksheets"
     skipped = (
-        f"Sheets without a color encoding: {', '.join(no_color_sheets)}."
+        f"Sheets without a field on Color: {', '.join(no_color_sheets)}."
         if no_color_sheets
         else ""
     )

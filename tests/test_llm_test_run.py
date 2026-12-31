@@ -98,7 +98,7 @@ def test_instruction_has_no_frontmatter() -> None:
 
 def test_events_become_an_outcome() -> None:
     outcome = Outcome()
-    call = {"type": "tool_use", "name": "mcp__tableau-local__list_fields"}
+    call = {"type": "tool_use", "name": "mcp__tableau__list_fields"}
     failed = {
         "type": "tool_result",
         "content": '{"result":"Error: no such file"}',

@@ -7,7 +7,7 @@ It is a [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server 
 ![Python](https://img.shields.io/badge/Python-3.11+-blue?logo=python&logoColor=white)
 ![MCP](https://img.shields.io/badge/MCP-1.0+-green)
 ![License](https://img.shields.io/badge/License-MIT-yellow)
-![Tools](https://img.shields.io/badge/Tools-76%20(%2B1%20opt--in)-purple)
+![Tools](https://img.shields.io/badge/Tools-66%20(%2B1%20opt--in)-purple)
 
 ---
 
@@ -17,17 +17,17 @@ You can ask Claude to:
 
 - **Inspect** workbook structure, fields, calculated fields, parameters, sets, worksheets, and dashboards.
 - **Create** worksheets, dashboards, calculated fields, parameters, sets, groups, bins, aliases, and folders.
-- **Modify** connections, parameter values, field formatting, worksheet encodings, dashboard layouts, and filters.
+- **Modify** connections, parameter values, field formatting, mark properties, dashboard layouts, and filters.
 - **Save** atomically, with automatic backup creation.
 - **Query** (optional) embedded Hyper extract data using SQL, when the server is started with `--allow-sql-queries`.
 
-All 71 tools, plus `query_extract` with `--allow-sql-queries`, work on both `.twb` (plain XML) and `.twbx` (packaged ZIP) formats, except `create_workbook`, which creates only `.twbx` files.
+All 66 tools, plus `query_extract` with `--allow-sql-queries`, work on both `.twb` (plain XML) and `.twbx` (packaged ZIP) formats, except `create_workbook`, which creates only `.twbx` files.
 
 ---
 
 ## Tools Overview
 
-This MCP Server provides an extensive set of 71 tools, plus `query_extract` with `--allow-sql-queries`, categorized by their function:
+This MCP Server provides an extensive set of 66 tools, plus `query_extract` with `--allow-sql-queries`, categorized by their function:
 
 | Category | Description |
 |----------|-------------|
@@ -37,15 +37,15 @@ This MCP Server provides an extensive set of 71 tools, plus `query_extract` with
 | **Sets, Groups & Bins** | Create manual/Top N sets, custom dimension groups, and numeric bin fields. |
 | **Formatting & Organization** | Set number/date formats, add aliases, organize folders, hide fields. |
 | **Worksheets & Dashboards** | Create, rename, duplicate, modify, and remove sheets/dashboards. |
-| **Visual Encodings & Axes** | Manage shelves, rows/cols, reference lines, annotations, tooltip texts, axes ranges. |
+| **Mark Properties & Axes** | Manage shelves, rows/cols, reference lines, annotations, tooltip texts, axes ranges. |
 | **Filters & Actions** | Add/remove datasource, worksheet, or dashboard filters and interactive actions. |
 | **Hyper Data Query** | List tables and describe schema data types of extracts; run SQL against them with `--allow-sql-queries`. |
 
 <details>
-<summary><strong>Full Tool List (67 tools, plus <code>query_extract</code> with <code>--allow-sql-queries</code>)</strong></summary>
+<summary><strong>Full Tool List (66 tools, plus <code>query_extract</code> with <code>--allow-sql-queries</code>)</strong></summary>
 
 ### Metadata & Inspection Tools
-- `describe_workbook`: An overview of the workbook: the Tableau release, each datasource with its connections and extract, one line per dashboard or story (title, size, sheets, filter cards, actions), one line per worksheet (shelves, marks, encodings, filters; hidden, and the datasource when there are several), and the number of fields, calculated fields and parameters. With `sheet_name`, a worksheet's details with fields in short form, reference line ids and shared filters, or a dashboard's zones with ids and positions and its actions.
+- `describe_workbook`: An overview of the workbook: the Tableau release, each datasource with its connections and extract, one line per dashboard or story (title, size, sheets, filter cards, actions), one line per worksheet (shelves, marks, mark properties, filters; hidden, and the datasource when there are several), and the number of fields, calculated fields and parameters. With `sheet_name`, a worksheet's details with fields in short form, reference line ids and shared filters, or a dashboard's items with ids and positions and its actions.
 - `list_fields`: List a datasource's field names, grouped by role and data type, with bins, groups and a count per number format; `field_name` shows each matching field's internal name, role, type, format and, for a calculated field, bin or group, its formula or source field.
 - `list_field_dependencies`: List every place a field, parameter or set is used, also through formulas; an unknown name is an error.
 - `list_tooltips`: One line with how many worksheets use the default tooltip, plus the names of those with a custom tooltip or no view; with `worksheet_name`, that sheet's tooltip text and Viz in Tooltip sheets.
@@ -84,14 +84,14 @@ This MCP Server provides an extensive set of 71 tools, plus `query_extract` with
 - `add_action`: Add a filter, highlight, or URL action to a dashboard; a highlight can light up only chosen fields.
 - `remove_action`: Remove an action from the workbook by name.
 
-### Worksheets & Encodings
+### Worksheets & Mark Properties
 - `create_worksheet`: Create a new worksheet in a Tableau workbook; `measure_values` builds a table of measures whose columns keep the given order (dimensions are refused); with mark type Bar, Line or Area it builds one chart of the measures instead, coloured by Measure Names, the first measure on top of a stacked bar.
 - `duplicate_worksheet`: Clone an existing worksheet to create a copy.
-- `remove_worksheet`: Remove a worksheet with its window, dashboard zones and preview image, the previews of the dashboards that showed it, and the actions left without sheets. The workbook's only worksheet can't be removed.
-- `modify_worksheet`: Change a worksheet's settings in one call: its name (window, preview image, dashboard zones and actions follow), mark type, size mode (`fit`), whether its tab is shown, and its title (`title`, `hide_title`, `title_font_*`; `title=''` deletes the sheet's own title). Inputs left out keep their setting.
+- `remove_worksheet`: Remove a worksheet with its window, dashboard items and preview image, the previews of the dashboards that showed it, and the actions left without sheets. The workbook's only worksheet can't be removed.
+- `modify_worksheet`: Change a worksheet's settings in one call: its name (window, preview image, dashboard items and actions follow), mark type, size mode (`fit`), whether its tab is shown, and its title (`title`, `hide_title`, `title_font_*`; `title=''` deletes the sheet's own title). Inputs left out keep their setting.
 - `modify_shelves`: Change what is on Rows and Columns: `rows` and `columns` replace a shelf (`[]` clears it), `add_rows` and `add_columns` add to its end and keep what Tableau wrote there, `swap` swaps the two shelves, and `measure_values` replaces the measures of a Measure Names table or chart and their order; the reply names what was added and removed. Fields may come from any datasource of the workbook.
 - `add_mark_property`: Assign fields to visual shelves (Color, Size, Angle of a pie's slices, Label, Detail, Tooltip, Shape). A field it replaces on Color, Size or Shape loses its legends, on dashboards and on the sheet.
-- `remove_mark_property`: Remove a field from a worksheet encoding shelf, with its legends on dashboards and on the sheet.
+- `remove_mark_property`: Remove a field from a mark property of a worksheet, with its legends on dashboards and on the sheet.
 - `add_sort`: Add sorting to a worksheet field.
 - `remove_sort`: Remove a sort from a worksheet.
 - `add_totals`: Add Grand Totals to a worksheet.
@@ -197,7 +197,7 @@ Add the server to your Claude Desktop configuration file:
 ```json
 {
   "mcpServers": {
-    "tableau_local": {
+    "tableau": {
       "command": "tableau-local-mcp",
       "args": ["--project-dir", "<folder with your workbooks>"],
       "env": {}
@@ -409,7 +409,7 @@ tableau-local-mcp/
 │   ├── fingerprint_command.py  # The fingerprint check / strip command
 │   ├── checks/            # Workbook checker: the check tool, the check command, the tests
 │   ├── describe/          # Readers of a workbook's design, the describe command
-│   └── tools/             # 71 tools (+ query_extract with --allow-sql-queries), one module per topic
+│   └── tools/             # 66 tools (+ query_extract with --allow-sql-queries), one module per topic
 ├── tests/              # pytest suite
 ├── tools/              # read_github_deps.py: GitHub install specs for CI
 ├── docs/               # Architecture notes, scope page (scope.md), workbook structure (workbook-structure.md), quality loop (quality-loop.md)

@@ -118,7 +118,7 @@ def test_vertical_with_title_puts_the_sheets_in_an_even_column(
     assert inner.get("y") == title.get("h")
     assert abs(int(one.get("h", "")) - int(two.get("h", ""))) <= 1
     assert _zoom(workbook, "Sheet 1") == _zoom(workbook, "Sheet 2") == "fit-height"
-    assert "Zone 5 holds zones 6–7 one above the other, shared evenly." in reply
+    assert "Item 5 holds items 6–7 one above the other, shared evenly." in reply
     assert "Fit on this dashboard: 'Sheet 1' Fit Height, 'Sheet 2' Fit Height." in (
         reply
     )
@@ -417,7 +417,7 @@ def test_zone_outside_a_flow_takes_the_values_as_given(
     assert reply == f"Changed item {zone.get('id')} on 'C'."
 
 
-_KEEP = "1 zone keeps its fixed size in pixels."
+_KEEP = "1 item keeps its fixed size in pixels."
 
 
 def _resize(path: Path, run_tool: RunTool) -> str:

@@ -384,7 +384,7 @@ def _build_zone(
     _build_children(zone, direction, kids, paths, ctx, (x, y, w, h), length)
     if isinstance(node, _Inner):
         ctx.built.notes.append(
-            f"Zone {zone.get('id')} holds zones {_id_list(list(zone.findall('zone')))}"
+            f"Item {zone.get('id')} holds items {_id_list(list(zone.findall('zone')))}"
             f" {_ARRANGED[direction]}, shared evenly."
         )
     return zone

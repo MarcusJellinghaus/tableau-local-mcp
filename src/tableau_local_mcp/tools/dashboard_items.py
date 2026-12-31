@@ -281,8 +281,8 @@ async def add_dashboard_item(params: AddDashboardItemInput) -> str:
 
     An input sent as null counts as left out. Each item type needs and allows the
     inputs of ``_ITEM_INPUTS``; any other is refused. Without ``container_id`` the
-    zone lies on top of the layout at the given x/y/w/h, the rest from
-    ``_DEFAULT_SIZES``; with it the zone goes to the end of that container, placed
+    item lies on top of the layout at the given x/y/w/h, the rest from
+    ``_DEFAULT_SIZES``; with it the item goes to the end of that container, placed
     and sized by ``_place_zone`` with only the values given. A worksheet is also
     registered in the dashboard's window and keeps a hidden title hidden.
 
@@ -387,8 +387,8 @@ class ModifyDashboardItemInput(ToolInput):
 async def modify_dashboard_item(params: ModifyDashboardItemInput) -> str:
     """Move or resize a dashboard item found by ID or name.
 
-    A name finds the zone showing that worksheet first (not its filter cards or
-    legends), else the first zone with the name. In a ``horz`` or ``vert``
+    A name finds the item showing that worksheet first (not its filter cards or
+    legends), else the first item with the name. In a ``horz`` or ``vert``
     container only ``w`` or ``h`` counts: it becomes a fixed pixel size, and the
     siblings share the rest.
 
@@ -498,7 +498,7 @@ def _controls_note(controls: list[etree._Element]) -> str:
 @mcp.tool(
     description=(
         "Remove one item from a dashboard by its id. Removing a container removes"
-        " what is inside. When a worksheet's last zone goes, its legends and filter"
+        " what is inside. When a worksheet's last item goes, its legends and filter"
         " cards on that dashboard go too. To move a sheet, add the new place with"
         " add_dashboard_item first, then remove the old one."
     ),
@@ -507,7 +507,7 @@ def _controls_note(controls: list[etree._Element]) -> str:
 async def remove_dashboard_item(params: RemoveDashboardItemInput) -> str:
     """Remove an item, its content and the controls of the sheets that leave.
 
-    Only the dashboard's own zones count, not those of its device layouts.
+    Only the dashboard's own items count, not those of its device layouts.
 
     Returns:
         One line: the removed item with the number of items inside it, the legends

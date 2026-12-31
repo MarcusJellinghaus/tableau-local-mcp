@@ -502,7 +502,7 @@ def test_mark_palette_names_sheets_without_color_encoding(
     path = write_twb(BASE_TWB)
     reply = _apply(path, mark_palette="tableau10_0")
     assert reply == (
-        "Applied theme to 2 worksheets. Sheets without a color encoding: Sheet 2."
+        "Applied theme to 2 worksheets. Sheets without a field on Color: Sheet 2."
     )
     root = _root(path)
     assert (
@@ -546,7 +546,7 @@ def test_mark_palette_alone_without_color_encoding_is_an_error(
     before = _dump(path)
     with pytest.raises(
         ToolFailure,
-        match=r"^No targeted worksheet has a color encoding for mark_palette\.$",
+        match=r"^No targeted worksheet has a field on Color for mark_palette\.$",
     ):
         _apply(path, mark_palette="tableau10_0", worksheet_names=["Sheet 2"])
     assert _dump(path) == before

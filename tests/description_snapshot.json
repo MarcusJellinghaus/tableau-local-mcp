@@ -110,7 +110,7 @@
       "parameters": {
         "AddEncodingInput.aggregation": "Aggregation: 'sum', 'avg', 'min', 'max', 'count', 'countd', 'median', 'none'. Auto-detected if omitted. On Tooltip a dimension takes min or max, else ATTR; a measure can't take 'none'.",
         "AddEncodingInput.data_source_name": "Datasource name (auto-detects from worksheet)",
-        "AddEncodingInput.field_name": "Field to place on the encoding shelf (e.g., 'Profit', 'Category')",
+        "AddEncodingInput.field_name": "Field to place on the mark property (e.g., 'Profit', 'Category')",
         "AddEncodingInput.file_path": "Workbook path, relative to the project folder",
         "AddEncodingInput.mark_property": "color, size, angle (a pie's slices), label, detail, tooltip, shape or text",
         "AddEncodingInput.worksheet_name": "Name of the worksheet"
@@ -212,7 +212,7 @@
       }
     },
     "check_workbook": {
-      "description": "Check a workbook for damage: schema, names, windows, zones, unknown fields, missing data files. Checks the unsaved edits if there are any, else the file, and lists problems the edits caused apart from those already in the file.",
+      "description": "Check a workbook for damage: schema, names, windows, dashboard items, unknown fields, missing data files. Checks the unsaved edits if there are any, else the file, and lists problems the edits caused apart from those already in the file.",
       "parameters": {
         "ReadWorkbookInput.file_path": "Workbook path, relative to the project folder"
       }
@@ -239,7 +239,7 @@
         "CreateDashboardInput.dashboard_name": "Name for the new dashboard",
         "CreateDashboardInput.file_path": "Workbook path, relative to the project folder",
         "CreateDashboardInput.height": "Height in pixels, 1-2147483647",
-        "CreateDashboardInput.layout": "Auto-layout mode, one word (the node tree is modify_dashboard_layout's): 'vertical' (stack top-to-bottom), 'horizontal' (side-by-side), 'custom' (use x/y/w/h from each zone)",
+        "CreateDashboardInput.layout": "Auto-layout mode, one word (the node tree is modify_dashboard_layout's): 'vertical' (stack top-to-bottom), 'horizontal' (side-by-side), 'custom' (use x/y/w/h from each worksheet)",
         "CreateDashboardInput.show_title": "Show the dashboard title",
         "CreateDashboardInput.title": "Dashboard title text",
         "CreateDashboardInput.width": "Width in pixels, 1-2147483647",
@@ -259,15 +259,15 @@
       }
     },
     "create_worksheet": {
-      "description": "Create a new worksheet in a Tableau workbook.\n\nBuilds a complete worksheet XML element with the specified fields on\nRows/Columns shelves, mark type, and optional encodings. Also creates\nthe matching <window> entry. Field names are auto-resolved to qualified\nTableau references.",
+      "description": "Create a new worksheet in a Tableau workbook.\n\nBuilds a complete worksheet XML element with the specified fields on\nRows/Columns shelves, mark type, and optional mark properties. Also creates\nthe matching <window> entry. Field names are auto-resolved to qualified\nTableau references.",
       "parameters": {
-        "CreateWorksheetInput.color": "Field name for Color encoding (e.g., 'Profit Ratio')",
+        "CreateWorksheetInput.color": "Field name for the Color mark property (e.g., 'Profit Ratio')",
         "CreateWorksheetInput.columns": "Fields for the Columns shelf. Same format as rows.",
         "CreateWorksheetInput.data_source_name": "Datasource name. If omitted and only one datasource exists, it is used automatically.",
-        "CreateWorksheetInput.detail": "Field names for Detail / Level of Detail encoding",
+        "CreateWorksheetInput.detail": "Field names for the Detail / Level of Detail mark property",
         "CreateWorksheetInput.file_path": "Workbook path, relative to the project folder",
         "CreateWorksheetInput.hidden": "True: no tab of its own, e.g. for a sheet shown only on a dashboard",
-        "CreateWorksheetInput.label": "Field name for Label/Text encoding",
+        "CreateWorksheetInput.label": "Field name for the Label/Text mark property",
         "CreateWorksheetInput.mark_type": "Mark type: Automatic, Bar, Line, Area, Circle, Square, Shape, Pie, Gantt Bar, Text, Map, Polygon, Density",
         "CreateWorksheetInput.measure_values": "Measures, in order. Bar, Line or Area: one chart colored by Measure Names, first measure on top of a stacked bar; rows/columns take no other measure. Else a text table.",
         "CreateWorksheetInput.rows": "Fields for the Rows shelf: display names ('Sales', 'Category') or qualified refs ('[sum:Sales:qk]'). Neighbouring continuous fields get one axis each (A + B), others nest: ['Region', 'Category'] is Region / Category.",
@@ -289,14 +289,14 @@
       }
     },
     "describe_workbook": {
-      "description": "Describe a .twb or .twbx workbook: an overview, or the details of one sheet.\n\nWithout sheet_name: the Tableau release, each datasource with its connections and\nextract, one line per dashboard or story (title, size, sheets, filter cards,\nactions), one line per worksheet (fields, mark, encodings, filters; hidden, and\nits datasource when there are several), and the number of fields, calculated\nfields and parameters. With sheet_name: a worksheet's details, fields in short form\n(``sum:Amount:qk``) that other tools take, manual sort orders, reference line\nids and labels, axis titles and fixed ranges, legends, compute using, shared\nfilters; a dashboard's zones as ``id kind name x,y w\u00d7h`` (the ids work in\nmodify_dashboard_item and remove_dashboard_item) and its actions. A\nworksheet and a dashboard of one name are both shown. Secrets of connections\nare never shown.",
+      "description": "Describe a .twb or .twbx workbook: an overview, or the details of one sheet.\n\nWithout sheet_name: the Tableau release, each datasource with its connections and\nextract, one line per dashboard or story (title, size, sheets, filter cards,\nactions), one line per worksheet (fields, mark, mark properties, filters; hidden, and\nits datasource when there are several), and the number of fields, calculated\nfields and parameters. With sheet_name: a worksheet's details, fields in short form\n(``sum:Amount:qk``) that other tools take, manual sort orders, reference line\nids and labels, axis titles and fixed ranges, legends, compute using, shared\nfilters; a dashboard's items as ``id kind name x,y w\u00d7h`` (the ids work in\nmodify_dashboard_item and remove_dashboard_item) and its actions. A\nworksheet and a dashboard of one name are both shown. Secrets of connections\nare never shown.",
       "parameters": {
         "DescribeWorkbookInput.file_path": "Workbook path, relative to the project folder",
         "DescribeWorkbookInput.sheet_name": "A worksheet, dashboard or story to show in detail. If omitted, an overview."
       }
     },
     "duplicate_worksheet": {
-      "description": "Clone an existing worksheet to create a copy. Useful for creating variations of a chart with different filters or encodings.",
+      "description": "Clone an existing worksheet to create a copy. Useful for creating variations of a chart with different filters or mark properties.",
       "parameters": {
         "DuplicateWorksheetInput.file_path": "Workbook path, relative to the project folder",
         "DuplicateWorksheetInput.hidden": "True: no tab of its own, e.g. for a sheet shown only on a dashboard",
@@ -324,7 +324,7 @@
       }
     },
     "list_field_dependencies": {
-      "description": "List every place a field, parameter or set is used in a workbook.\n\nFinds shelves, encodings, filters, sorts, Measure Values, titles and texts,\nformulas, bins, groups, sets, parameters, actions and dashboards, also the\nplaces reached through formulas that use it; only uses of that exact field.\nNot found: fields named in custom SQL (parameters there are found), other\nworkbooks on a published datasource.",
+      "description": "List every place a field, parameter or set is used in a workbook.\n\nFinds shelves, mark properties, filters, sorts, Measure Values, titles and texts,\nformulas, bins, groups, sets, parameters, actions and dashboards, also the\nplaces reached through formulas that use it; only uses of that exact field.\nNot found: fields named in custom SQL (parameters there are found), other\nworkbooks on a published datasource.",
       "parameters": {
         "FieldDependenciesInput.data_source_name": "Datasource of the field. If omitted, every datasource that has it.",
         "FieldDependenciesInput.field_name": "Field, parameter or set; caption or internal name.",
@@ -399,7 +399,7 @@
       "parameters": {
         "SetColorPaletteInput.custom_colors": "List of #RRGGBB colors. On a sheet colored by Measure Names that lists its measures: one per measure, in their order. Otherwise, without mark_color, the first color also sets the mark color; two or more need a field on Color and can't come with palette_name.",
         "SetColorPaletteInput.file_path": "Workbook path, relative to the project folder",
-        "SetColorPaletteInput.mark_color": "Set the default mark color (#RRGGBB, e.g., '#4e79a7'). Works even without a color encoding field.",
+        "SetColorPaletteInput.mark_color": "Set the default mark color (#RRGGBB, e.g., '#4e79a7'). Works even without a field on Color.",
         "SetColorPaletteInput.palette_name": "Built-in palette name (e.g., 'tableau10_0', 'blue_10_0', 'orange_10_0', 'green_10_0', 'seattle-grays-5_0', 'superfishel-stone-10_0')",
         "SetColorPaletteInput.palette_type": "Palette type of custom_colors on a measure: 'regular', 'ordered-sequential', 'ordered-diverging'",
         "SetColorPaletteInput.reverse": "Reverse the color palette",
@@ -448,7 +448,7 @@
       }
     },
     "modify_dashboard_layout": {
-      "description": "Replace a dashboard's whole layout with a tree of nodes.\n\nReplaces the entire <zones> structure of an existing dashboard with\na nested tree of containers, worksheets and other items.\nWrites the sizes Tableau respects inside containers: even containers, fixed\npixels, and the fit that lets the child filling the rest stretch.",
+      "description": "Replace a dashboard's whole layout with a tree of nodes.\n\nReplaces the entire layout of an existing dashboard with a nested tree\nof containers, worksheets and other items.\nWrites the sizes Tableau respects inside containers: even containers, fixed\npixels, and the fit that lets the child filling the rest stretch.",
       "parameters": {
         "ModifyDashboardLayoutInput.dashboard_name": "Name of the dashboard to rebuild",
         "ModifyDashboardLayoutInput.file_path": "Workbook path, relative to the project folder",
@@ -496,7 +496,7 @@
       }
     },
     "modify_legend": {
-      "description": "Show or hide the legend card of a worksheet's color, size or shape encoding, on the sheet only; for a dashboard use add_dashboard_item with item_type 'legend'.",
+      "description": "Show or hide the legend card of a worksheet's color, size or shape mark property, on the sheet only; for a dashboard use add_dashboard_item with item_type 'legend'.",
       "parameters": {
         "SetLegendInput.file_path": "Workbook path, relative to the project folder",
         "SetLegendInput.mark_property": "Legend type: 'color', 'size', 'shape'",
@@ -579,7 +579,7 @@
         "ModifyWorksheetInput.hidden": "True hides the sheet's tab, false shows it",
         "ModifyWorksheetInput.hide_title": "True hides the title in the worksheet and on dashboards, false shows it again",
         "ModifyWorksheetInput.mark_type": "Mark type: Automatic, Bar, Line, Area, Circle, Square, Shape, Pie, Gantt Bar, Text, Map, Polygon, Density. Bar doesn't turn a Measure Names table into a chart: create a new sheet",
-        "ModifyWorksheetInput.new_name": "New name; dashboard zones, actions, window and preview follow",
+        "ModifyWorksheetInput.new_name": "New name; dashboard items, actions, window and preview follow",
         "ModifyWorksheetInput.title": "Title text; <field> placeholders such as '<Sheet Name>'. '' deletes the sheet's own title, so Tableau shows the default one. Shows a hidden title unless hide_title is true",
         "ModifyWorksheetInput.title_font_color": "Title font color hex (e.g., '#333333')",
         "ModifyWorksheetInput.title_font_name": "Title font (e.g., 'Tableau Semibold'); without title, the title_font_* inputs restyle the current title and keep its text",
@@ -646,7 +646,7 @@
       }
     },
     "remove_dashboard_item": {
-      "description": "Remove one item from a dashboard by its id. Removing a container removes what is inside. When a worksheet's last zone goes, its legends and filter cards on that dashboard go too. To move a sheet, add the new place with add_dashboard_item first, then remove the old one.",
+      "description": "Remove one item from a dashboard by its id. Removing a container removes what is inside. When a worksheet's last item goes, its legends and filter cards on that dashboard go too. To move a sheet, add the new place with add_dashboard_item first, then remove the old one.",
       "parameters": {
         "RemoveDashboardItemInput.dashboard_name": "Name of the dashboard",
         "RemoveDashboardItemInput.file_path": "Workbook path, relative to the project folder",
@@ -704,7 +704,7 @@
       }
     },
     "remove_worksheet": {
-      "description": "Remove a worksheet with its window, dashboard zones and preview image, the previews of the dashboards that showed it, and the actions left without sheets. The workbook's only worksheet can't be removed.",
+      "description": "Remove a worksheet with its window, dashboard items and preview image, the previews of the dashboards that showed it, and the actions left without sheets. The workbook's only worksheet can't be removed.",
       "parameters": {
         "RemoveWorksheetInput.file_path": "Workbook path, relative to the project folder",
         "RemoveWorksheetInput.worksheet_name": "Name of the worksheet to remove"

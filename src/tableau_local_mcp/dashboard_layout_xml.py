@@ -223,11 +223,11 @@ def _format_zone_block(layout: DashboardLayout) -> str:
     """
     unit = "pixels" if layout.is_pixels else "100000 = full width/height"
     notes = "".join(
-        f", also has a {name} layout ({count} zones, not shown)"
+        f", also has a {name} layout ({count} items, not shown)"
         for name, count in layout.device_layouts
     )
     header = (
         f"{_dashboard_label(layout)} {layout.size}{notes},"
-        f" zones id kind name x,y w×h ({unit}):"
+        f" items id kind name x,y w×h ({unit}):"
     )
     return "\n".join([header, *(_zone_line(zone) for zone in layout.zones)])

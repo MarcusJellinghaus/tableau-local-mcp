@@ -385,10 +385,10 @@ def _dashboard_section(
             lines.append(f'- title: "{title}"')
     if layout.zones:
         unit = " in pixels" if layout.is_pixels else ", 100000 = full width/height"
-        lines.append(f"- zones (x,y w×h{unit}):")
+        lines.append(f"- items (x,y w×h{unit}):")
         lines += [_zone_text(root, zone, instances) for zone in layout.zones]
     lines += [
-        f"- device layout {name}: {count} zones"
+        f"- device layout {name}: {count} items"
         for name, count in layout.device_layouts
     ]
     return lines

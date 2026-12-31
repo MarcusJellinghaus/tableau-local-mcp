@@ -56,7 +56,7 @@ REPLY_CASES_DASHBOARDS = [
             ],
         },
         expect=(
-            "Created dashboard 'D2'.\nD2 1200×900, zones id kind name x,y w×h",
+            "Created dashboard 'D2'.\nD2 1200×900, items id kind name x,y w×h",
             "\n    5 vert 0,5555 100000×94445 even\n",
             "\n      7 worksheet Sheet 2 0,52777 100000×47223",
             "Fit on this dashboard: 'Sheet 1' Fit Height, 'Sheet 2' Fit Height.",
@@ -86,7 +86,7 @@ REPLY_CASES_DASHBOARDS = [
         *_ADD_ITEM,
         {"dashboard_name": "Dash", "item_type": "blank", "x": 50000, "w": 60000},
         expect=(
-            "Added blank item 6 to 'Dash'. Zone 6 reaches over the right edge"
+            "Added blank item 6 to 'Dash'. Item 6 reaches over the right edge"
             " (x + w = 110000 > 100000).",
         ),
     ),
@@ -115,7 +115,7 @@ REPLY_CASES_DASHBOARDS = [
         },
         expect=(
             "Added parameter control item 6 to 'Dash'."
-            " Zone 6 lies on top of the layout",
+            " Item 6 lies on top of the layout",
         ),
         absent=("saved",),
     ),
@@ -129,7 +129,7 @@ REPLY_CASES_DASHBOARDS = [
             "mark_property": "color",
         },
         expect=(
-            "Added color legend item 6 to 'Dash'. Zone 6 lies on top of the layout",
+            "Added color legend item 6 to 'Dash'. Item 6 lies on top of the layout",
         ),
         absent=("saved",),
     ),
@@ -143,8 +143,8 @@ REPLY_CASES_DASHBOARDS = [
         "add_dashboard_item-worksheet_id",
         *_SHEET_2_ON_DASH,
         expect=(
-            "Added worksheet item 6 to 'Dash'. Zone 6 lies on top of the"
-            " layout and may cover other zones.",
+            "Added worksheet item 6 to 'Dash'. Item 6 lies on top of the"
+            " layout and may cover other items.",
         ),
         absent=("saved",),
         then=_move_zone("Dash", r"\bitem (\d+) to\b"),
@@ -235,7 +235,7 @@ REPLY_CASES_DASHBOARDS = [
         setup=(_NO_TITLE_ZONE,),
         expect=(
             "Modified dashboard 'Dash'. Title set, but not shown: the dashboard has"
-            " no title zone.",
+            " no title item.",
         ),
     ),
     ReplyCase(

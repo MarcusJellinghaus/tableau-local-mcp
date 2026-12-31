@@ -280,7 +280,7 @@ def test_two_charts_below_a_headline_get_an_inner_even_column(
     assert _sizing(inner) == ("distribute-evenly", None, None)
     assert _sizing(root_zone) == _sizing(headline) == (None,) * 3
     message = (
-        f"Zone {inner.get('id')} holds zones {one.get('id')}–{two.get('id')}"
+        f"Item {inner.get('id')} holds items {one.get('id')}–{two.get('id')}"
         " one above the other, shared evenly."
     )
     assert message in _notes(reply), reply
@@ -298,7 +298,7 @@ def test_two_charts_beside_a_fixed_filter_get_an_inner_even_row(
     assert inner.get("param") == "horz"
     assert _sizing(inner) == ("distribute-evenly", None, None)
     assert _sizing(one) == _sizing(two) == (None,) * 3
-    assert f"Zone {inner.get('id')} holds zones" in reply
+    assert f"Item {inner.get('id')} holds items" in reply
     assert "side by side, shared evenly." in reply
     assert _zoom(workbook, "Sheet 1") == _zoom(workbook, "Sheet 2") == "fit-width"
     _clean(workbook, schema_errors)

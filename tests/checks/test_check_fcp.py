@@ -44,7 +44,7 @@ def test_true_prefixed_zone_kind_is_still_checked(damage_rich: Damage) -> None:
         )
     )
     messages = [f.message for f in _kinds(check_file(path), "zone")]
-    assert any(m.startswith("zone 3 (filter): [none:Region:nk]") for m in messages)
+    assert any(m.startswith("item 3 (filter): [none:Region:nk]") for m in messages)
 
 
 def test_false_prefixed_duplicate_attribute_gives_nothing(damage_rich: Damage) -> None:

@@ -244,7 +244,7 @@ def test_field_already_on_a_repeatable_shelf_is_a_normal_reply(
     ("args", "message"),
     [
         ({"worksheet_name": "Nope"}, r"^Worksheet 'Nope' not found\.$"),
-        ({"mark_property": "glow"}, "^Invalid encoding type 'glow'"),
+        ({"mark_property": "glow"}, "^Invalid mark_property 'glow'"),
         ({"field_name": "Nope"}, "^Field 'Nope' not found.\nAvailable: "),
     ],
     ids=["worksheet", "mark_property", "field"],
@@ -335,7 +335,7 @@ def test_remove_missing_encoding_is_an_error(
     path = write_twb(BASE_TWB)
     with pytest.raises(
         ToolFailure,
-        match=r"^No 'shape' encoding found on worksheet 'Sheet 2'\.$",
+        match=r"^No field on mark property 'shape' of worksheet 'Sheet 2'\.$",
     ):
         run_tool(
             remove_mark_property,
@@ -376,7 +376,7 @@ def test_legend_without_encoding_is_an_error(
 ) -> None:
     path = write_twb(BASE_TWB)
     with pytest.raises(
-        ToolFailure, match=r"^Worksheet 'Sheet 1' has no size encoding\.$"
+        ToolFailure, match=r"^Worksheet 'Sheet 1' has no field on size\.$"
     ):
         run_tool(
             modify_legend,

@@ -153,7 +153,7 @@ def test_resize_note_counts_fixed_zones_of_the_dashboard_and_its_devices() -> No
         "<zone name='A' is-fixed='1' fixed-size='120'/></zones></devicelayout>"
         "</devicelayouts></dashboard>"
     )
-    assert _resize_note(db) == "2 zones keep their fixed size in pixels."
+    assert _resize_note(db) == "2 items keep their fixed size in pixels."
 
 
 def test_resize_note_is_empty_without_fixed_zones() -> None:

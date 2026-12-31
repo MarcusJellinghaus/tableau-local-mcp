@@ -389,7 +389,7 @@ def test_missing_encoding_error_comes_before_the_off_board_error(
     path: Path, run_tool: RunTool
 ) -> None:
     with pytest.raises(
-        ToolFailure, match=r"^Worksheet 'Sheet 2' has no color encoding\.$"
+        ToolFailure, match=r"^Worksheet 'Sheet 2' has no field on color\.$"
     ):
         _add(
             run_tool,

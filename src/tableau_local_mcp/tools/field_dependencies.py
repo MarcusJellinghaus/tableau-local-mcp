@@ -243,7 +243,7 @@ def _format_block(ds: etree._Element, elem: etree._Element, uses: list[_Use]) ->
 async def list_field_dependencies(params: FieldDependenciesInput) -> str:
     """List every place a field, parameter or set is used in a workbook.
 
-    Finds shelves, encodings, filters, sorts, Measure Values, titles and texts,
+    Finds shelves, mark properties, filters, sorts, Measure Values, titles and texts,
     formulas, bins, groups, sets, parameters, actions and dashboards, also the
     places reached through formulas that use it; only uses of that exact field.
     Not found: fields named in custom SQL (parameters there are found), other

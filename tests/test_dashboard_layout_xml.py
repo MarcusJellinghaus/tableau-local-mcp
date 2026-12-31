@@ -277,7 +277,7 @@ def test_zone_block_of_the_issue_example() -> None:
         ]
     )
     assert _format_zone_block(layout) == (
-        "D 1200×900, zones id kind name x,y w×h (100000 = full width/height):\n"
+        "D 1200×900, items id kind name x,y w×h (100000 = full width/height):\n"
         "2 container 0,0 100000×100000\n"
         '  3 title "My heading" 0,0 100000×6000\n'
         "  4 worksheet Sheet 1 0,0 80000×100000\n"
@@ -309,14 +309,14 @@ def test_hidden_is_at_the_end_of_the_line() -> None:
 
 def test_pixels_header() -> None:
     block = _format_zone_block(_dashboard([], is_pixels=True))
-    assert block == "D 1200×900, zones id kind name x,y w×h (pixels):"
+    assert block == "D 1200×900, items id kind name x,y w×h (pixels):"
 
 
 def test_device_layout_note_in_the_header() -> None:
     block = _format_zone_block(_dashboard([], device_layouts=[("Phone", 4)]))
     assert block == (
-        "D 1200×900, also has a Phone layout (4 zones, not shown),"
-        " zones id kind name x,y w×h (100000 = full width/height):"
+        "D 1200×900, also has a Phone layout (4 items, not shown),"
+        " items id kind name x,y w×h (100000 = full width/height):"
     )
 
 
@@ -375,4 +375,4 @@ def test_fixed_goes_before_hidden() -> None:
 
 def test_story_marker_in_block() -> None:
     layout = _dashboard([], name="S", is_story=True)
-    assert _format_zone_block(layout).startswith("S (story) 1200×900, zones")
+    assert _format_zone_block(layout).startswith("S (story) 1200×900, items")

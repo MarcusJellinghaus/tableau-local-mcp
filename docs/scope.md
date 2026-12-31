@@ -22,7 +22,7 @@ Creating a workbook from a CSV file writes its first extract; refreshing extract
 
 ## Naming convention
 
-These rules apply to new tools and parameters. Until #245, a new tool keeps the prefix `tableau_`. Verbs and new words follow the convention at once.
+These rules apply to all tools and parameters.
 
 A tool is called `<verb>_<thing>`, without a prefix: clients already add the server name.
 

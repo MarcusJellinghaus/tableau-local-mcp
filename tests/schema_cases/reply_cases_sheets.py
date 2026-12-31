@@ -13,7 +13,7 @@ REPLY_CASES_SHEETS = [
         {"worksheet_name": "Sheet 1", "new_name": "Renamed"},
         expect=(
             "Modified worksheet 'Sheet 1' → 'Renamed'.",
-            "Also updated: window, 1 dashboard zone.",
+            "Also updated: window, 1 dashboard item.",
         ),
         absent=("saved",),
     ),
@@ -31,7 +31,7 @@ REPLY_CASES_SHEETS = [
         {"worksheet_name": "Sheet 1"},
         expect=(
             "Removed worksheet 'Sheet 1'.",
-            "Also removed: window, 1 dashboard zone.",
+            "Also removed: window, 1 dashboard item.",
         ),
         absent=("saved",),
     ),

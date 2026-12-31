@@ -26,7 +26,7 @@ from tableau_local_mcp.tools.dashboards import (
 from tableau_local_mcp.workbook_io import _check_path
 
 NOTE = (
-    "Title set, but not shown: the dashboard has no title zone. Add one with"
+    "Title set, but not shown: the dashboard has no title item. Add one with"
     ' add_dashboard_item (item_type "title"), with container_id to'
     " place it in a container."
 )
