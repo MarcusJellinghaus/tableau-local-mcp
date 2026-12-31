@@ -281,9 +281,14 @@ async def tableau_set_tooltip(params: SetTooltipInput) -> str:
         str: One line: whether the tooltip was added or replaced, and the worksheet.
 
     Raises:
-        ToolFailure: If the worksheet is not found or has no table; the message
-            says why.
+        ToolFailure: If tooltip_lines has no segments, or the worksheet is not found
+            or has no table; the message says why.
     """
+    # Such lines would replace the sheet's tooltip with an empty one
+    if not any(line.get("segments") for line in params.tooltip_lines):
+        raise ToolFailure(
+            "tooltip_lines has no segments. Give at least one line with a segment."
+        )
     tree = _parse_workbook_for_edit(params.filepath)
     root = tree.getroot()
 

@@ -360,9 +360,7 @@ class SetLegendInput(ToolInput):
 
     filepath: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
-    legend_type: str = Field(
-        default="color", description="Legend type: 'color', 'size', 'shape'"
-    )
+    legend_type: str = Field(..., description="Legend type: 'color', 'size', 'shape'")
     visible: bool = Field(default=True, description="True to show, False to hide")
 
 

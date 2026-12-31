@@ -281,7 +281,7 @@ All of these need `worksheet_name`. `modify_worksheet(…)` changes only the inp
 | Totals | `add_totals(row_totals?, col_totals?)` | `add_totals(row_totals?, col_totals?)` with both false |
 | Title | `modify_worksheet(title?, hide_title?, title_font_name?, title_font_size?, title_font_color?)`; `title=''` deletes the sheet's own title | – |
 | Tooltip | `set_tooltip(tooltip_lines)` | – |
-| Axis, legend, look | `set_axis(field_name?, title?, …)`, `set_legend(legend_type?, visible?)`, `set_worksheet_format(…)` | – |
+| Axis, legend, look | `set_axis(field_name?, title?, …)`, `set_legend(legend_type, visible?)`, `set_worksheet_format(…)` | – |
 
 ### Change a dashboard
 

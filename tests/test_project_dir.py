@@ -39,6 +39,8 @@ EXTRA_ARGS: dict[str, dict[str, Any]] = {
     "tableau_query_hyper": {"sql": "SELECT 1"},
     "tableau_add_encoding": {"encoding_type": "color"},
     "tableau_remove_encoding": {"encoding_type": "color"},
+    "tableau_set_legend": {"legend_type": "color"},
+    "tableau_set_tooltip": {"tooltip_lines": [{"segments": [{"text": "T"}]}]},
     "tableau_modify_set": {"set_name": "S", "add_members": ["East"]},
     "tableau_set_color_palette": {"mark_color": "#FF0000"},
     "tableau_add_calculated_field": {"formula": "1"},

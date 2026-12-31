@@ -103,9 +103,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 14: (D4) Empty values refused — [step_14.md](./steps/step_14.md)
 
-- [ ] Implementation (tests + production code)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (tests + production code)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 15: (E1) The real tool renames; tools recognised without the prefix — [step_15.md](./steps/step_15.md)
 

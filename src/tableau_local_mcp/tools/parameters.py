@@ -469,6 +469,10 @@ async def tableau_modify_parameter(params: ModifyParameterInput) -> str:
     )
     if new_range and params.new_allowed_values is not None:
         raise ToolFailure("Give either list values or range bounds, not both.")
+    if params.new_allowed_values == []:
+        raise ToolFailure(
+            "new_allowed_values is empty. Give at least one value, or leave it out."
+        )
     tree = _parse_workbook_for_edit(params.filepath)
     root = tree.getroot()
     _, target_col = _parameter_column(root, params.param_name)

@@ -3496,7 +3496,6 @@
               "type": "string"
             },
             "legend_type": {
-              "default": "color",
               "type": "string"
             },
             "visible": {
@@ -3509,7 +3508,8 @@
           },
           "required": [
             "filepath",
-            "worksheet_name"
+            "worksheet_name",
+            "legend_type"
           ],
           "type": "object"
         }

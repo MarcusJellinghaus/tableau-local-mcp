@@ -8,11 +8,20 @@ from typing import Any
 import pytest
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
+from pydantic import ValidationError
+from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.annotations import AddTotalsInput, tableau_add_totals
+from tableau_local_mcp.tools.encodings import SetLegendInput
+from tableau_local_mcp.tools.formatting import SetAxisInput, tableau_set_axis
+from tableau_local_mcp.tools.parameters import (
+    ModifyParameterInput,
+    tableau_modify_parameter,
+)
 from tableau_local_mcp.tools.themes import ApplyThemeInput, tableau_apply_theme
-from tableau_local_mcp.workbook_io import _check_path
+from tableau_local_mcp.tools.tooltips import SetTooltipInput, tableau_set_tooltip
+from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 
 
 @pytest.fixture
@@ -158,3 +167,90 @@ def test_repeated_theme_leaves_the_same_xml(workbook: Path) -> None:
     before = etree.tostring(_root(workbook))
     _theme(workbook, background_color="#111111", text_color="#eeeeee")
     assert etree.tostring(_root(workbook)) == before
+
+
+def _refused(
+    path: Path,
+    tool: Callable[..., Any],
+    model: type[Any],
+    message: str,
+    **kwargs: Any,
+) -> None:
+    """The call fails with ``message`` and leaves the workbook as it was."""
+    before = etree.tostring(_parse_workbook(str(path)))
+    params = model.model_validate({"filepath": str(path), **kwargs})
+    with pytest.raises(ToolFailure, match=message):
+        asyncio.run(tool(params))
+    assert etree.tostring(_parse_workbook(str(path))) == before
+
+
+def test_theme_refuses_an_empty_worksheet_list(workbook: Path) -> None:
+    _refused(
+        workbook,
+        tableau_apply_theme,
+        ApplyThemeInput,
+        r"^worksheet_names is empty\. Name the worksheets, "
+        r"or leave it out to style all\.$",
+        theme_name="Test",
+        worksheet_names=[],
+        background_color="#111111",
+    )
+
+
+def test_theme_without_worksheet_names_styles_every_sheet(workbook: Path) -> None:
+    reply = _theme(workbook, background_color="#111111")
+    assert reply == "Applied theme to 1 worksheet."
+
+
+@pytest.mark.parametrize("lines", [[], [{}], [{"segments": []}]])
+def test_set_tooltip_refuses_a_tooltip_without_segments(
+    workbook: Path, lines: list[dict[str, Any]]
+) -> None:
+    _refused(
+        workbook,
+        tableau_set_tooltip,
+        SetTooltipInput,
+        r"^tooltip_lines has no segments\. Give at least one line with a segment\.$",
+        worksheet_name="Sheet 1",
+        tooltip_lines=lines,
+    )
+
+
+def test_modify_parameter_refuses_an_empty_value_list(
+    write_twb: Callable[[str], Path],
+) -> None:
+    _refused(
+        write_twb(BASE_TWB),
+        tableau_modify_parameter,
+        ModifyParameterInput,
+        r"^new_allowed_values is empty\. Give at least one value, or leave it out\.$",
+        param_name="Threshold",
+        new_allowed_values=[],
+    )
+
+
+@pytest.mark.parametrize("field_name", ["", "  "])
+def test_set_axis_refuses_an_empty_field_name(workbook: Path, field_name: str) -> None:
+    _refused(
+        workbook,
+        tableau_set_axis,
+        SetAxisInput,
+        r"^field_name is empty\. Name a measure, or leave it out for all axes\.$",
+        worksheet_name="Sheet 1",
+        field_name=field_name,
+        title="T",
+    )
+
+
+def test_set_axis_without_field_name_sets_all_axes(workbook: Path) -> None:
+    params = SetAxisInput.model_validate(
+        {"filepath": str(workbook), "worksheet_name": "Sheet 1", "title": "T"}
+    )
+    assert asyncio.run(tableau_set_axis(params)) == "Set axes on 'Sheet 1'."
+
+
+def test_set_legend_requires_legend_type() -> None:
+    with pytest.raises(ValidationError, match="legend_type\n  Field required"):
+        SetLegendInput.model_validate(
+            {"filepath": "w.twb", "worksheet_name": "Sheet 1"}
+        )

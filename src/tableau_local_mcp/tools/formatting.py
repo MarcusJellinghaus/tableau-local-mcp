@@ -277,9 +277,14 @@ async def tableau_set_axis(params: SetAxisInput) -> str:
         worksheet.
 
     Raises:
-        ToolFailure: If nothing is to change, the tick colour, worksheet, field or
-            range is not valid; the message says why.
+        ToolFailure: If nothing is to change, field_name is empty, or the tick
+            colour, worksheet, field or range is not valid; the message says why.
     """
+    # An empty name must not count as left out, which means all axes
+    if params.field_name is not None and not params.field_name.strip():
+        raise ToolFailure(
+            "field_name is empty. Name a measure, or leave it out for all axes."
+        )
     if params.tick_color:
         _check_color(params.tick_color)
     formats: list[tuple[str, str]] = []

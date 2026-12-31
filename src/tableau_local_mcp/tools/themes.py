@@ -189,6 +189,11 @@ async def tableau_apply_theme(params: ApplyThemeInput) -> str:
 
     # ── Validate everything before the tree is touched ──────────
     all_ws = root.findall(".//worksheet")
+    if params.worksheet_names == []:
+        raise ToolFailure(
+            "worksheet_names is empty. Name the worksheets, or leave it out to "
+            "style all."
+        )
     if params.worksheet_names:
         known = {ws.get("name") for ws in all_ws}
         unknown = [n for n in params.worksheet_names if n not in known]
