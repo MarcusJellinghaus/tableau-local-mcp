@@ -206,6 +206,7 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   `modify_dashboard_item`); the zone kinds that belong to a worksheet
   (`_SHEET_CONTROLS`: filter cards and legends) and the refusal of one whose worksheet has no
   zone among the board's own zones (`_refuse_off_board`), as Tableau never shows it
+- `title_fonts.py`: setting the fonts of an existing title or text runs
 - `dashboard_sizing.py`: sizes of the children of dashboard containers, as Tableau respects
   them (it ignores `w`/`h` inside a flow container): the `size` input (`_parse_size`), the
   planner deciding per container between `distribute-evenly`, fixed pixels and the child that
@@ -420,7 +421,7 @@ Imports run one way: `server` → `tools` → `describe` → core modules, `hype
 `formula_text` (`_is_name_chain`, `_split_chain`, `_unbracket`) and `value_keys`,
 `dashboard_xml`, `dashboard_layout_xml`, `action_xml`, `worksheet_xml`, `palette_xml` and
 `field_columns` → `xml_order` (`palette_xml`: `_insert_in_order`, `_insert_in_ds_order`),
-`dashboard_xml` → `dashboard_sizing` and `dashboard_reference`,
+`dashboard_xml` → `dashboard_sizing` and `dashboard_reference`, `title_fonts` → `dashboard_xml`,
 `dashboard_sizing` → `dashboard_boxes`, `dashboard_fits`, `dashboard_reference`, `xml_order`
 and `replies`,
 `dashboard_build` → `dashboard_xml`, `dashboard_sizing`, `dashboard_boxes`, `dashboard_fits`,

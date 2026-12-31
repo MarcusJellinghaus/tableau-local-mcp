@@ -16,11 +16,11 @@ from tableau_local_mcp.dashboard_xml import (
     _edge_notes,
     _has_text,
     _ignored_note,
-    _set_layout_title,
 )
 from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.replies import _reply
 from tableau_local_mcp.sheet_lookup import _dashboard_named
+from tableau_local_mcp.title_fonts import _restyle_title, _set_run_fonts
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.xml_order import _zone_kind
 
@@ -139,17 +139,6 @@ def _set_url(zone: etree._Element, kind: str, url: str) -> None:
         zone.set(name, url)
 
 
-def _set_run_fonts(
-    runs: list[etree._Element], font_size: str | None, font_color: str | None
-) -> None:
-    """Set the given font size and colour on every run; None leaves a setting."""
-    for run in runs:
-        if font_size is not None:
-            run.set("fontsize", font_size)
-        if font_color is not None:
-            run.set("fontcolor", font_color)
-
-
 def _replace_text(
     zone: etree._Element, text: str, font_size: str | None, font_color: str | None
 ) -> list[str]:
@@ -184,21 +173,6 @@ def _replace_text(
         if value is not None
     }
     return sorted({name for a in old for name in a} - shared.keys() - given)
-
-
-def _restyle_dashboard_title(
-    db: etree._Element, font_size: str | None, font_color: str | None
-) -> None:
-    """Set the fonts of the dashboard's title, which its title item shows.
-
-    A title without own text gets ``<Sheet Name>``, so it keeps showing the
-    dashboard's name.
-    """
-    runs = db.findall("layout-options/title/formatted-text/run")
-    if not any((run.text or "").strip() for run in runs):
-        _set_layout_title(db, "<Sheet Name>", font_size, font_color)
-        return
-    _set_run_fonts(runs, font_size, font_color)
 
 
 def _device_note(db: etree._Element, zone: etree._Element) -> str:
@@ -351,7 +325,7 @@ async def modify_dashboard_item(params: ModifyDashboardItemInput) -> str:
             )
     elif size is not None or color is not None:
         if kind == "title":
-            _restyle_dashboard_title(db, size, color)
+            _restyle_title(db, size, color, font_name=None)
         else:
             _set_run_fonts(target.findall("formatted-text/run"), size, color)
     # A title's text and font are shared with the device layouts
