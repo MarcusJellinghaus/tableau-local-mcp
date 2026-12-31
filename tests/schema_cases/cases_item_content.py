@@ -22,7 +22,7 @@ CASES = [
         "modify_dashboard_item-image_url",
         *_MODIFY,
         {"dashboard_name": "Dash", "item_id": "6", "url": "new.png"},
-        xpath=f"{_ITEM}[@param='new.png'][@image-file-url='new.png']",
+        xpath=f"{_ITEM}[@param='new.png'][not(@image-file-url)]",
         setup=(
             (
                 *_ADD_ITEM,

@@ -6,6 +6,7 @@ from pydantic import Field
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_fits import _add_viewpoint
+from tableau_local_mcp.dashboard_layout_xml import _image_address
 from tableau_local_mcp.dashboard_sizing import _remove_zones, _sheets_in
 from tableau_local_mcp.dashboard_xml import (
     _SHEET_CONTROLS,
@@ -178,7 +179,7 @@ def _item_attrs(
         "text": {"type-v2": "text", "is-centered": "false"},
         "title": {"type-v2": "title"},
         "blank": {"type-v2": "empty"},
-        "image": {"type-v2": "bitmap", "param": url, "image-file-url": url},
+        "image": {"type-v2": "bitmap", **_image_address(url)},
         "web": {"type-v2": "web", "url": url},
         "horizontal_container": {
             "is-fixed": "false",

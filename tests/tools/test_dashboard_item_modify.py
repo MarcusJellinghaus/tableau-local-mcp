@@ -103,19 +103,33 @@ def _background(zone: etree._Element) -> str | None:
     return None if fmt is None else fmt.get("value")
 
 
+@pytest.mark.parametrize(
+    ("url", "address"),
+    [
+        ("Image/b.png", {"param": "Image/b.png"}),
+        ("/Users/a/b.png", {"param": "/Users/a/b.png"}),
+        ("C:\\a\\b.png", {"param": "C:\\a\\b.png"}),
+        (
+            "https://example.com/b.png",
+            {
+                "param": "https://example.com/b.png",
+                "image-file-url": "https://example.com/b.png",
+            },
+        ),
+    ],
+)
 def test_url_of_an_image_changes_the_image_and_keeps_the_link(
-    board: Path, run_tool: RunTool
+    board: Path, run_tool: RunTool, url: str, address: dict[str, str]
 ) -> None:
-    attrs = _attrs(board, "13")
+    """Tableau leaves an image empty whose image-file-url is a file path."""
+    others = _attrs(board, "13")
+    del others["param"], others["image-file-url"]
 
-    reply = _change(run_tool, board, "13", url="b.png")
+    reply = _change(run_tool, board, "13", url=url)
 
     assert reply == "Changed item 13 on 'D'."
-    assert _attrs(board, "13") == {
-        **attrs,
-        "param": "b.png",
-        "image-file-url": "b.png",
-    }
+    assert _attrs(board, "13") == {**others, **address}
+    assert others["url"] == "https://example.com/link"
 
 
 def test_url_of_a_web_item(board: Path, run_tool: RunTool) -> None:

@@ -173,6 +173,20 @@ def test_each_type_with_its_inputs_at_its_default_size(
 
 
 @pytest.mark.parametrize(
+    ("url", "image_file_url"),
+    [(_URL, _URL), ("Image/a.png", None), ("/Users/a/a.png", None)],
+)
+def test_only_a_web_address_is_written_as_image_file_url(
+    path: Path, run_tool: RunTool, url: str, image_file_url: str | None
+) -> None:
+    """Tableau leaves an image empty whose image-file-url is a file path."""
+    zone = _zone(path, _add(run_tool, path, item_type="image", url=url))
+
+    assert zone.get("param") == url
+    assert zone.get("image-file-url") == image_file_url
+
+
+@pytest.mark.parametrize(
     ("fields", "message"),
     [
         (

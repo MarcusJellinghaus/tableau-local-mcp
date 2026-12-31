@@ -5,7 +5,7 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import Field
 
 from tableau_local_mcp.app import mcp, tool_labels
-from tableau_local_mcp.dashboard_layout_xml import _LINE_BREAK
+from tableau_local_mcp.dashboard_layout_xml import _LINE_BREAK, _image_address
 from tableau_local_mcp.dashboard_sizing import _in_flow, _set_child_size
 from tableau_local_mcp.dashboard_xml import (
     _CONTAINER_TYPES,
@@ -133,10 +133,15 @@ def _set_background(zone: etree._Element, value: str) -> None:
 def _set_url(zone: etree._Element, kind: str, url: str) -> None:
     """Write the address an image or web zone shows.
 
-    An image's ``url`` attribute is its click link and stays.
+    An image's ``url`` attribute is its click link and stays. Its old
+    ``image-file-url`` goes, because Tableau would show nothing beside a file path.
     """
-    for name in ("param", "image-file-url") if kind == "image" else ("url",):
-        zone.set(name, url)
+    if kind != "image":
+        zone.set("url", url)
+        return
+    zone.attrib.pop("image-file-url", "")
+    for name, value in _image_address(url).items():
+        zone.set(name, value)
 
 
 def _replace_text(
