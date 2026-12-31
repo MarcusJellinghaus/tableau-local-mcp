@@ -10,7 +10,7 @@ from typing import Any
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
-from tableau_local_mcp.field_lookup import _field_info, _is_aggregated, _is_group
+from tableau_local_mcp.field_lookup import _field_info, _is_group
 from tableau_local_mcp.formula_text import _escape_name, _unbracket
 
 # Base prefixes that replace a dimension's none: on Tooltip
@@ -164,8 +164,9 @@ def _tooltip_info(
     A bin, a date part, a set, a group or a measure without aggregation is refused
     first, whatever its prefix, as Tableau draws no chart with it on Tooltip. A typed
     ``attr:`` is written as typed. A dimension whose reference would be ``none:`` gets
-    ``usr:`` when its formula is aggregated, ``min:`` / ``max:`` when ``aggregation``
-    asks for them, else ``attr:``. Any other field stays as it is.
+    ``min:`` / ``max:`` when ``aggregation`` asks for them, else ``attr:``. Any other
+    field stays as it is, so an aggregated calculated dimension keeps the ``usr:``
+    that ``_field_info`` gives it.
 
     Returns:
         (the info to write on Tooltip, the reply notes).
@@ -184,8 +185,6 @@ def _tooltip_info(
     if not _is_dimension(info) or tuple(info["prefixes"]) != ("none",):
         return info, []
     suffix = info["suffix"]
-    if _is_aggregated(col):
-        return _field_info(col, ds_name, ("usr",), suffix), []
     if aggregation in ("min", "max"):
         return _field_info(col, ds_name, (aggregation,), suffix), []
     notes = [_attr_note(label)]

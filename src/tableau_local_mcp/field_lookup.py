@@ -492,24 +492,28 @@ def _add_dependencies(
 
 
 def _legacy_ref(info: dict[str, Any]) -> str:
-    """Return the ref older versions wrote for a per-row calculated measure: ``usr:``.
+    """Return the ref older versions wrote for a calculated field with the wrong prefix.
 
-    They gave every calculated measure the base prefix ``usr``, which Tableau shows as
-    a broken sheet for a per-row one; a new filter on the field replaces such a filter.
+    They gave every calculated measure the base prefix ``usr`` and every calculated
+    dimension ``none``. Tableau shows a broken sheet for ``usr:`` on a per-row measure
+    and for ``none:`` on an aggregated dimension; a new sort or filter on the field
+    replaces such an entry.
 
     Returns:
-        The field's qualified ref with base prefix ``usr``, or "" when the field is no
-        calculated measure or is aggregated, so its own ref already has ``usr``.
+        The field's qualified ref with that old base prefix, or "" when the field is no
+        calculated column or the old prefix is the one its own ref has.
     """
     col = info["column_elem"]
-    if (
-        col.tag != "column"
-        or col.get("role") != "measure"
-        or col.find(".//calculation") is None
-    ):
+    if col.tag != "column" or col.find(".//calculation") is None:
         return ""
-    prefixes = (*info["prefixes"][:-1], "usr")
-    # _field_info corrects usr on a per-row field and keeps the typed form
+    if col.get("role") == "measure":
+        old = "usr"
+    elif _is_aggregated(col):
+        old = "none"
+    else:
+        return ""
+    prefixes = (*info["prefixes"][:-1], old)
+    # _field_info corrects a prefix that doesn't fit and keeps the typed form
     typed = str(_field_info(col, "", prefixes, info["suffix"])["typed_name"])
     if not typed:
         return ""
