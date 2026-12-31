@@ -366,21 +366,25 @@ class ModifyDashboardItemInput(ToolInput):
     y: int | None = Field(default=None, description="New Y, 0-100000")
     w: int | None = Field(
         default=None,
-        description="New width, 1-100000; in a horz container a fixed pixel width",
+        description=(
+            "New width, 1-100000; in a horizontal_container a fixed pixel width"
+        ),
     )
     h: int | None = Field(
         default=None,
-        description="New height, 1-100000; in a vert container a fixed pixel height",
+        description=(
+            "New height, 1-100000; in a vertical_container a fixed pixel height"
+        ),
     )
 
 
 @mcp.tool(
     description=(
         "Move and resize one item of a dashboard, given by its id or name. In a"
-        " horz/vert container only the value along it counts (w in a row, h in a"
-        " column) and becomes a fixed pixel size; the siblings share the rest. It"
-        " changes no text, link or colour of an item. The whole layout is replaced"
-        " with modify_dashboard_layout."
+        " horizontal_container or vertical_container only the value along it"
+        " counts (w in a row, h in a column) and becomes a fixed pixel size; the"
+        " siblings share the rest. It changes no text, link or colour of an item."
+        " The whole layout is replaced with modify_dashboard_layout."
     ),
     annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )

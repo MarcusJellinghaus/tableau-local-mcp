@@ -236,7 +236,8 @@ def _flow_parent(db: etree._Element, parent_zone_id: str) -> etree._Element:
     kind = _zone_kind(parent)
     if kind not in _DIMENSION:
         raise ToolFailure(
-            f"Item {parent_zone_id} is a {kind}, not a horz or vert container."
+            f"Item {parent_zone_id} is a {kind}, not a horizontal_container or"
+            " vertical_container."
         )
     if any(z.get("is-pixels") in _TRUE for z in parent.iterancestors("zones")):
         raise ToolFailure(

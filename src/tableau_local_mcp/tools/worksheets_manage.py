@@ -228,7 +228,7 @@ def _check_inputs(params: ModifyWorksheetInput) -> str | None:
 
     Raises:
         ToolFailure: If no change is given, mark_type is empty or unknown, fit is
-            unknown, a title font is bad or comes with an empty title.
+            unknown, a title font is empty, bad or comes with an empty title.
     """
     changes = (
         params.new_name,
@@ -250,6 +250,11 @@ def _check_inputs(params: ModifyWorksheetInput) -> str | None:
                 "mark_type must not be empty; leave it out to keep the mark type."
             )
         _mark_class(params.mark_type)
+    # An empty name is written nowhere, yet would count as a font input
+    if params.title_font_name is not None and not params.title_font_name.strip():
+        raise ToolFailure(
+            "title_font_name must not be empty; leave it out to keep the font."
+        )
     fonts_given = any(font is not None for font in _fonts(params))
     if fonts_given and params.title is not None and not params.title.strip():
         raise ToolFailure(

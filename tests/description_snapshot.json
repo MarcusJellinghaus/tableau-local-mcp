@@ -435,14 +435,14 @@
       }
     },
     "modify_dashboard_item": {
-      "description": "Move and resize one item of a dashboard, given by its id or name. In a horz/vert container only the value along it counts (w in a row, h in a column) and becomes a fixed pixel size; the siblings share the rest. It changes no text, link or colour of an item. The whole layout is replaced with modify_dashboard_layout.",
+      "description": "Move and resize one item of a dashboard, given by its id or name. In a horizontal_container or vertical_container only the value along it counts (w in a row, h in a column) and becomes a fixed pixel size; the siblings share the rest. It changes no text, link or colour of an item. The whole layout is replaced with modify_dashboard_layout.",
       "parameters": {
         "ModifyDashboardItemInput.dashboard_name": "Name of the dashboard",
         "ModifyDashboardItemInput.file_path": "Workbook path, relative to the project folder",
-        "ModifyDashboardItemInput.h": "New height, 1-100000; in a vert container a fixed pixel height",
+        "ModifyDashboardItemInput.h": "New height, 1-100000; in a vertical_container a fixed pixel height",
         "ModifyDashboardItemInput.item_id": "Id of the item, as describe_workbook shows it",
         "ModifyDashboardItemInput.item_name": "Or (not both): the name of the item, e.g. its worksheet",
-        "ModifyDashboardItemInput.w": "New width, 1-100000; in a horz container a fixed pixel width",
+        "ModifyDashboardItemInput.w": "New width, 1-100000; in a horizontal_container a fixed pixel width",
         "ModifyDashboardItemInput.x": "New X, 0-100000",
         "ModifyDashboardItemInput.y": "New Y, 0-100000"
       }

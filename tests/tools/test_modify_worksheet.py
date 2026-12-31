@@ -197,6 +197,29 @@ def test_an_empty_mark_type_is_refused(
         _modify(path, run_tool, mark_type=mark_type, title="T")
 
 
+@pytest.mark.parametrize("name", ["", "  "], ids=["empty", "spaces"])
+def test_an_empty_title_font_name_creates_no_title(
+    path: Path, run_tool: RunTool, name: str
+) -> None:
+    # A sheet read first, so the refused call has a loaded workbook to leave alone
+    _modify(path, run_tool, mark_type="Bar")
+    with pytest.raises(ToolFailure, match="^title_font_name must not be empty"):
+        _modify(path, run_tool, title_font_name=name)
+    assert _sheet(path, "Sheet 1").find("layout-options") is None
+
+
+def test_an_empty_title_font_name_keeps_the_old_title_font(
+    path: Path, run_tool: RunTool
+) -> None:
+    _modify(path, run_tool, title="Old", title_font_size="15")
+    with pytest.raises(ToolFailure, match="^title_font_name must not be empty"):
+        _modify(path, run_tool, title="New", title_font_name="")
+    assert _title_texts(path, "Sheet 1") == ["Old"]
+    run = _sheet(path, "Sheet 1").find("layout-options/title/formatted-text/run")
+    assert run is not None
+    assert run.get("fontsize") == "15"
+
+
 def test_fit_left_out_keeps_the_size_mode(path: Path, run_tool: RunTool) -> None:
     _modify(path, run_tool, fit="fit-width")
     _modify(path, run_tool, mark_type="Bar", hidden=False)

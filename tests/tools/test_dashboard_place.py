@@ -250,7 +250,10 @@ def _unknown(path: Path) -> tuple[str, str]:
 def _worksheet(path: Path) -> tuple[str, str]:
     zone = _flow(path).findall("zone")[0]
     zone_id = zone.get("id", "")
-    return zone_id, f"Item {zone_id} is a worksheet, not a horz or vert container."
+    return zone_id, (
+        f"Item {zone_id} is a worksheet, not a horizontal_container or"
+        " vertical_container."
+    )
 
 
 def _device_only(path: Path) -> tuple[str, str]:
@@ -299,7 +302,9 @@ def test_a_container_that_is_not_a_row_or_column_is_refused(
     path = two_charts("vertical")
     outer = _flow(path).getparent()
     assert outer is not None and outer.tag == "zone"
-    with pytest.raises(ToolFailure, match="not a horz or vert container"):
+    with pytest.raises(
+        ToolFailure, match="not a horizontal_container or vertical_container"
+    ):
         _add(run_tool, path, item_type="blank", container_id=outer.get("id"))
 
 
