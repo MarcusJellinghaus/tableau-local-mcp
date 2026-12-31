@@ -314,16 +314,20 @@ class ModifyDashboardInput(ToolInput):
         default=None, description="Height in pixels, 1-2147483647 (fixed)"
     )
     min_width: int | None = Field(
-        default=None, description="Min width, 1-2147483647 (range)"
+        default=None,
+        description="Min width, 1-2147483647 (range, needs min_height too)",
     )
     max_width: int | None = Field(
-        default=None, description="Max width, 1-2147483647 (range)"
+        default=None,
+        description="Max width, 1-2147483647 (range, needs max_height too)",
     )
     min_height: int | None = Field(
-        default=None, description="Min height, 1-2147483647 (range)"
+        default=None,
+        description="Min height, 1-2147483647 (range, needs min_width too)",
     )
     max_height: int | None = Field(
-        default=None, description="Max height, 1-2147483647 (range)"
+        default=None,
+        description="Max height, 1-2147483647 (range, needs max_width too)",
     )
 
 
