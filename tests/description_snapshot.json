@@ -406,8 +406,9 @@
       }
     },
     "tableau_modify_calculated_field": {
-      "description": "Change the formula of an existing calculated field, and perhaps its datatype.\n\nOnly the formula and, if given, the datatype change; the internal name, the caption\nand all other settings stay, so sheets, formulas and filters that use the field\nkeep working. The formula is checked as in tableau_add_calculated_field: references\nby caption or internal name, written by internal name. Only a change between\ninteger and real is possible for the datatype. Not detected: a change of the\naggregation level (e.g. [Amount] to SUM([Amount])). Aliases, filter values and\ncolours that name old results aren't adjusted; extract values aren't touched.\nFields the new formula uses may be missing from a sheet's dependencies.",
+      "description": "Change the formula, datatype or compute using of an existing calculated field.\n\nOnly what is given changes; the internal name, the caption and all other settings\nstay, so sheets, formulas and filters that use the field keep working.\ncompute_using names the fields a table calculation computes along; [] clears it.\nA sheet's own setting wins over it and stays. A new formula is checked as in\ntableau_add_calculated_field: references by caption or internal name, written by\ninternal name. Only a change between integer and real is possible for the\ndatatype. Not detected: a change of the aggregation level (e.g. [Amount] to\nSUM([Amount])). Aliases, filter values and colours that name old results aren't\nadjusted; extract values aren't touched. Fields the new formula uses may be\nmissing from a sheet's dependencies.",
       "parameters": {
+        "ModifyCalculatedFieldInput.compute_using": "For a table calculation: the fields it computes along. If omitted, the setting stays; [] clears it.",
         "ModifyCalculatedFieldInput.datasource_name": "Datasource name. If omitted and only one datasource exists, it is used automatically.",
         "ModifyCalculatedFieldInput.field_name": "Caption or internal name of the calculated field",
         "ModifyCalculatedFieldInput.filepath": "Workbook path, relative to the project folder",

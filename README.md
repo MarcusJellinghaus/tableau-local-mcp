@@ -53,7 +53,7 @@ This MCP Server provides an extensive set of 71 tools, plus `tableau_query_hyper
 ### Calculated Fields & Parameters
 - `tableau_list_calculated_fields`: List the names of a datasource's calculated fields, bins and groups; with `name`, the internal name, type and full formula of each match.
 - `tableau_add_calculated_field`: Add a calculated field, also a table calculation (running total, rank, moving average, percent of total); `compute_using` names the fields it computes along.
-- `tableau_modify_calculated_field`: Change the formula of an existing calculated field; its name, settings and uses stay.
+- `tableau_modify_calculated_field`: Change the formula, data type or `compute_using` of an existing calculated field; its name, other settings and uses stay.
 - `tableau_remove_calculated_field`: Remove a calculated field from a datasource.
 - `tableau_list_parameters`: One line per parameter (type, current value, range or number of list values); with `name`, the internal name and every list value of the matching parameters.
 - `tableau_add_parameter`: Add a new parameter to a Tableau workbook.

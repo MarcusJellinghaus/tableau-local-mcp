@@ -1,4 +1,4 @@
-"""compute_using of tableau_add_calculated_field: what a table calculation computes along."""
+"""compute_using of the calculated field tools: what a table calculation computes along."""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -141,6 +141,154 @@ def test_a_text_table_calculation_is_a_dimension(
     assert column.get("datatype") == "string"
     assert column.get("role") == "dimension"
     assert column.get("type") == "nominal"
+
+
+_REF = "[federated.sales].[{}]"
+_OWN_SETTING = (
+    "<column-instance column='[Calculation_1]' derivation='User' "
+    "name='[usr:Calculation_1:qk]' pivot='key' type='quantitative'>"
+    "<table-calc ordering-type='Rows' /></column-instance>"
+)
+
+
+def _existing(*ordering: str) -> str:
+    """A workbook with a table calculation and a sheet's copy of it.
+
+    The sheet has its own setting on a column instance.
+    """
+    table_calc = "".join(
+        f"<table-calc ordering-field='{_REF.format(name)}' ordering-type='Field' />"
+        for name in ordering
+    )
+    column = (
+        "<column caption='Running' datatype='real' name='[Calculation_1]' "
+        "role='measure' type='quantitative'><calculation class='tableau' "
+        f"formula='RUNNING_SUM(SUM([Amount_1]))'>{table_calc}</calculation></column>"
+    )
+    sheet = (
+        "<worksheets><worksheet name='Sheet 1'><table><view>"
+        "<datasource-dependencies datasource='federated.sales'>"
+        f"{column}{_OWN_SETTING}"
+        "</datasource-dependencies></view></table></worksheet></worksheets>"
+    )
+    return _TWB.replace("    </datasource>", f"{column}</datasource>").replace(
+        "<worksheets />", sheet
+    )
+
+
+def _modify(run_tool: Run, path: Path, **more: Any) -> str:
+    return run_tool(
+        cf.tableau_modify_calculated_field,
+        cf.ModifyCalculatedFieldInput,
+        filepath=str(path),
+        field_name="Running",
+        **more,
+    )
+
+
+def _settings(path: Path) -> list[list[str]]:
+    """The fields computed along: of the field, then of its copy in the sheet."""
+    root = _parse_workbook(str(path)).getroot()
+    columns = root.findall(".//column[@caption='Running']")
+    assert len(columns) == 2
+    return [
+        [
+            value
+            for elem in column.iter("table-calc", "order")
+            if (value := elem.get("ordering-field") or elem.get("field"))
+        ]
+        for column in columns
+    ]
+
+
+def _own_setting(path: Path) -> bytes:
+    root = _parse_workbook(str(path)).getroot()
+    [instance] = root.findall(".//column-instance")
+    return etree.tostring(instance)
+
+
+@pytest.mark.parametrize(
+    ("before", "given", "after", "said"),
+    [
+        ([], ["region"], ["Region"], "Compute using set: region."),
+        (
+            ["Region"],
+            ["Amount", "City, State"],
+            ["Amount_1", "City"],
+            "Compute using set: Amount, City, State.",
+        ),
+        (["Region"], [], [], "Compute using cleared."),
+    ],
+    ids=["set", "replace", "clear"],
+)
+def test_compute_using_alone_changes_the_field_and_its_copies(
+    write_twb: Write,
+    run_tool: Run,
+    before: list[str],
+    given: list[str],
+    after: list[str],
+    said: str,
+) -> None:
+    path = write_twb(_existing(*before))
+    own = _own_setting(path)
+
+    reply = _modify(run_tool, path, compute_using=given)
+
+    assert reply == f"Changed calculated field 'Running'. {said}"
+    expected = [_REF.format(name) for name in after]
+    assert _settings(path) == [expected, expected]
+    assert _own_setting(path) == own
+
+
+def test_left_out_keeps_the_setting(write_twb: Write, run_tool: Run) -> None:
+    path = write_twb(_existing("Region"))
+
+    reply = _modify(run_tool, path, new_formula="RUNNING_AVG(SUM([Amount]))")
+
+    assert "Compute using" not in reply, reply
+    assert _settings(path) == [[_REF.format("Region")]] * 2
+
+
+@pytest.mark.parametrize(
+    ("compute_using", "warns"), [(["Region"], True), ([], False), (None, False)]
+)
+def test_a_new_formula_without_a_table_calc_warns_only_with_fields(
+    write_twb: Write,
+    run_tool: Run,
+    compute_using: list[str] | None,
+    warns: bool,
+) -> None:
+    path = write_twb(_existing())
+
+    reply = _modify(
+        run_tool, path, new_formula="SUM([Amount])", compute_using=compute_using
+    )
+
+    assert reply.endswith(_WARNING) is warns, reply
+
+
+@pytest.mark.parametrize(
+    ("more", "message"),
+    [
+        ({}, "Nothing to change: give new_formula, new_datatype or compute_using."),
+        (
+            {"new_formula": "1", "compute_using": ["Nope"]},
+            "Field(s) not found in datasource 'Sales': Nope",
+        ),
+    ],
+    ids=["nothing", "unknown-field"],
+)
+def test_a_refused_change_leaves_the_workbook(
+    write_twb: Write, run_tool: Run, more: dict[str, Any], message: str
+) -> None:
+    path = write_twb(_existing("Region"))
+    before = etree.tostring(_parse_workbook(str(path)))
+
+    with pytest.raises(ToolFailure) as exc:
+        _modify(run_tool, path, **more)
+
+    assert str(exc.value) == message
+    assert etree.tostring(_parse_workbook(str(path))) == before
 
 
 @pytest.mark.parametrize(

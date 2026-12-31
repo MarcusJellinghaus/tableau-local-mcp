@@ -136,6 +136,18 @@ REPLY_CASES_CALCS = [
         absent=("Type", "AVG("),
     ),
     ReplyCase(
+        "modify_calculated_field-compute_using_alone",
+        calc_fields.tableau_modify_calculated_field,
+        calc_fields.ModifyCalculatedFieldInput,
+        {"field_name": "Profit Ratio", "compute_using": ["Region"]},
+        expect=(
+            "Changed calculated field 'Profit Ratio'. Compute using set: Region. "
+            "Warning: compute_using has no effect unless the formula, or a field it "
+            "uses, is a table calculation.",
+        ),
+        absent=("Old formula", "saved"),
+    ),
+    ReplyCase(
         "add_parameter-internal_name",
         parameters.tableau_add_parameter,
         parameters.AddParameterInput,

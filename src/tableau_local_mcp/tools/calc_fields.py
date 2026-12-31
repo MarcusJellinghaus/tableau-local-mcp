@@ -204,6 +204,12 @@ def _write_compute_using(calc: etree._Element, refs: list[str]) -> None:
             etree.SubElement(table_calc, "order").set("field", ref)
 
 
+_NO_TABLE_CALC = (
+    "compute_using has no effect unless the formula, or a field it uses, "
+    "is a table calculation."
+)
+
+
 @mcp.tool(
     name="tableau_add_calculated_field",
     annotations=tool_labels(
@@ -239,10 +245,7 @@ async def tableau_add_calculated_field(params: AddCalculatedFieldInput) -> str:
     refs = _compute_using_refs(ds, ds_caption, params.compute_using or [])
     warnings = list(new.warnings)
     if refs and not _calls_table_calc(new.formula):
-        warnings.append(
-            "compute_using has no effect unless the formula, or a field it uses, "
-            "is a table calculation."
-        )
+        warnings.append(_NO_TABLE_CALC)
 
     # Create the <column> element
     number = params.data_type in ("integer", "real")
@@ -268,7 +271,7 @@ async def tableau_add_calculated_field(params: AddCalculatedFieldInput) -> str:
 
 
 class ModifyCalculatedFieldInput(BaseModel):
-    """Input for changing the formula of a calculated field."""
+    """Input for changing a calculated field."""
 
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
     filepath: WorkbookPath
@@ -281,8 +284,8 @@ class ModifyCalculatedFieldInput(BaseModel):
         description="Caption or internal name of the calculated field",
         min_length=1,
     )
-    new_formula: str = Field(
-        ...,
+    new_formula: str | None = Field(
+        default=None,
         description="New Tableau calculation formula (e.g., '[Amount] / 1.07')",
         min_length=1,
     )
@@ -291,6 +294,13 @@ class ModifyCalculatedFieldInput(BaseModel):
     ) = Field(
         default=None,
         description="If omitted, the type stays. Only integer <-> real can change.",
+    )
+    compute_using: list[str] | None = Field(
+        default=None,
+        description=(
+            "For a table calculation: the fields it computes along. If omitted, "
+            "the setting stays; [] clears it."
+        ),
     )
 
 
@@ -336,7 +346,7 @@ def _find_calculated_field(
 @mcp.tool(
     name="tableau_modify_calculated_field",
     annotations=ToolAnnotations(
-        title="Change a Calculated Field's Formula",
+        title="Change a Calculated Field",
         readOnlyHint=False,
         destructiveHint=False,
         idempotentHint=True,
@@ -344,30 +354,40 @@ def _find_calculated_field(
     ),
 )
 async def tableau_modify_calculated_field(params: ModifyCalculatedFieldInput) -> str:
-    """Change the formula of an existing calculated field, and perhaps its datatype.
+    """Change the formula, datatype or compute using of an existing calculated field.
 
-    Only the formula and, if given, the datatype change; the internal name, the caption
-    and all other settings stay, so sheets, formulas and filters that use the field
-    keep working. The formula is checked as in tableau_add_calculated_field: references
-    by caption or internal name, written by internal name. Only a change between
-    integer and real is possible for the datatype. Not detected: a change of the
-    aggregation level (e.g. [Amount] to SUM([Amount])). Aliases, filter values and
-    colours that name old results aren't adjusted; extract values aren't touched.
-    Fields the new formula uses may be missing from a sheet's dependencies.
+    Only what is given changes; the internal name, the caption and all other settings
+    stay, so sheets, formulas and filters that use the field keep working.
+    compute_using names the fields a table calculation computes along; [] clears it.
+    A sheet's own setting wins over it and stays. A new formula is checked as in
+    tableau_add_calculated_field: references by caption or internal name, written by
+    internal name. Only a change between integer and real is possible for the
+    datatype. Not detected: a change of the aggregation level (e.g. [Amount] to
+    SUM([Amount])). Aliases, filter values and colours that name old results aren't
+    adjusted; extract values aren't touched. Fields the new formula uses may be
+    missing from a sheet's dependencies.
 
     Args:
         params (ModifyCalculatedFieldInput): Contains filepath, datasource_name,
-            field_name, new_formula and new_datatype.
+            field_name, new_formula, new_datatype and compute_using.
 
     Returns:
-        str: One line with the old formula, a changed type and any warnings.
+        str: One line with the old formula, a changed type, the compute using set or
+            cleared and any warnings.
 
     Raises:
-        ToolFailure: If the field isn't found or isn't a calculated field, the
-            datatype can't change, the formula can't be resolved, or it makes the
-            field refer to itself; the message says why.
+        ToolFailure: If there is nothing to change, a field isn't found, the field
+            isn't a calculated field, the datatype can't change, the formula can't be
+            resolved, or it makes the field refer to itself; the message says why.
     """
-    _check_formula(params.new_formula)
+    new_formula, new_type = params.new_formula, params.new_datatype
+    using = params.compute_using
+    if new_formula is None and new_type is None and using is None:
+        raise ToolFailure(
+            "Nothing to change: give new_formula, new_datatype or compute_using."
+        )
+    if new_formula is not None:
+        _check_formula(new_formula)
     tree = _parse_workbook_for_edit(params.filepath)
     root = tree.getroot()
     ds, ds_caption = _find_datasource(tree, params.datasource_name)
@@ -376,7 +396,6 @@ async def tableau_modify_calculated_field(params: ModifyCalculatedFieldInput) ->
     calc = col.findall("calculation")[0]  # _is_calculated_field checked it is there
 
     current = col.get("datatype", "")
-    new_type = params.new_datatype
     if new_type not in (None, current) and {current, new_type} != {"integer", "real"}:
         raise ToolFailure(
             f"'{field.caption}' is {current}; only a change between integer and real "
@@ -384,28 +403,49 @@ async def tableau_modify_calculated_field(params: ModifyCalculatedFieldInput) ->
             "and add it again; if it is used, add a new field and swap it in."
         )
 
-    old_shown = _shown_formula(root, ds, calc.get("formula", ""))
-    resolved, warnings = _resolve_formula(root, ds, params.new_formula)
-    chain = _self_reference_chain(root, ds, col.get("name", ""), resolved)
-    if chain is not None:
-        raise ToolFailure(
-            f"'{field.caption}' can't refer to itself: {' → '.join(chain)}."
-        )
-    calc.set("formula", resolved)
-    if new_type is not None:
-        col.set("datatype", new_type)
-    # Copies differ on purpose in other settings: only formula and datatype follow
-    for copy in _dependency_copies(root, ds.get("name", ""), col.get("name", "")):
-        copy_calc = copy.find("calculation")
-        if copy_calc is not None:
-            copy_calc.set("formula", resolved)
+    refs = _compute_using_refs(ds, ds_caption, using or [])
+
+    old_formula = calc.get("formula", "")
+    old_shown = ""
+    resolved: str | None = None
+    warnings: list[str] = []
+    if new_formula is not None:
+        old_shown = f"Old formula: {_shown_formula(root, ds, old_formula)}."
+        resolved, warnings = _resolve_formula(root, ds, new_formula)
+        chain = _self_reference_chain(root, ds, col.get("name", ""), resolved)
+        if chain is not None:
+            raise ToolFailure(
+                f"'{field.caption}' can't refer to itself: {' → '.join(chain)}."
+            )
+    if refs and not _calls_table_calc(resolved or old_formula):
+        warnings.append(_NO_TABLE_CALC)
+
+    # Copies differ on purpose in other settings: only what the call names follows
+    copies = _dependency_copies(root, ds.get("name", ""), col.get("name", ""))
+    for column in (col, *copies):
         if new_type is not None:
-            copy.set("datatype", new_type)
+            column.set("datatype", new_type)
+        column_calc = column.find("calculation")
+        if column_calc is None:
+            continue
+        if resolved is not None:
+            column_calc.set("formula", resolved)
+        if using is not None:
+            _write_compute_using(column_calc, refs)
     _store_workbook(params.filepath, tree)
 
+    compute_using = ""
+    if using is not None:
+        compute_using = (
+            f"Compute using set: {', '.join(using)}."
+            if using
+            else "Compute using cleared."
+        )
     return _reply(
-        f"Changed calculated field '{field.caption}'. Old formula: {old_shown}.",
+        f"Changed calculated field '{field.caption}'.",
+        old_shown,
         f"Type: {current} → {new_type}." if new_type not in (None, current) else "",
+        compute_using,
         *(f"Warning: {text}" for text in warnings),
     )
 

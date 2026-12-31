@@ -143,6 +143,7 @@
   "duplicate_worksheet-no_window": "Created worksheet 'Copy'.",
   "format_field-number": "Set format of 'Amount'.",
   "format_field-short": "Set format of 'Amount'.",
+  "modify_calculated_field-compute_using_alone": "Changed calculated field 'Profit Ratio'. Compute using set: Region. Warning: compute_using has no effect unless the formula, or a field it uses, is a table calculation.",
   "modify_calculated_field-old_formula_and_type": "Changed calculated field 'Profit Ratio'. Old formula: SUM([Amount]). Type: real → integer.",
   "modify_calculated_field-profit_ratio": "Changed calculated field 'Profit Ratio'. Old formula: SUM([Amount]).",
   "modify_calculated_field-same_type": "Changed calculated field 'Profit Ratio'. Old formula: SUM([Amount]).",

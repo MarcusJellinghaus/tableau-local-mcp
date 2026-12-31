@@ -2016,13 +2016,19 @@
       "idempotentHint": true,
       "openWorldHint": false,
       "readOnlyHint": false,
-      "title": "Change a Calculated Field's Formula"
+      "title": "Change a Calculated Field"
     },
     "inputSchema": {
       "$defs": {
         "ModifyCalculatedFieldInput": {
           "additionalProperties": false,
           "properties": {
+            "compute_using": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
             "datasource_name": {
               "type": "string"
             },
@@ -2052,8 +2058,7 @@
           },
           "required": [
             "filepath",
-            "field_name",
-            "new_formula"
+            "field_name"
           ],
           "type": "object"
         }
