@@ -4,43 +4,33 @@ How the dashboard is found, which inputs are refused, and the changes of an item
 URL and background colour.
 """
 
-from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import pytest
+from dashboard_item_helpers import (
+    RunTool,
+    WriteTwb,
+    _attrs,
+    _change,
+    _device,
+    _devices,
+    _modify,
+    _xml,
+    _zone,
+)
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import ValidationError
 from schema_cases.schema_case import BASE_TWB
 
-from tableau_local_mcp.tools.dashboard_item_modify import (
-    ModifyDashboardItemInput,
-    modify_dashboard_item,
-)
-from tableau_local_mcp.workbook_io import _parse_workbook
-
-RunTool = Callable[..., str]
-WriteTwb = Callable[[str], Path]
+from tableau_local_mcp.tools.dashboard_item_modify import ModifyDashboardItemInput
 
 
 @pytest.fixture
 def path(write_twb: WriteTwb) -> Path:
     """BASE_TWB: dashboard Dash with a column (id 3) of a title (4) and Sheet 1 (5)."""
     return write_twb(BASE_TWB)
-
-
-def _xml(path: Path) -> bytes:
-    return etree.tostring(_parse_workbook(str(path)))
-
-
-def _modify(run_tool: RunTool, path: Path, **fields: Any) -> str:
-    return run_tool(
-        modify_dashboard_item,
-        ModifyDashboardItemInput,
-        file_path=str(path),
-        **fields,
-    )
 
 
 def test_modify_finds_the_dashboard_in_another_case(
@@ -108,23 +98,9 @@ def board(write_twb: WriteTwb) -> Path:
     return write_twb(_BOARD.format(devices=""))
 
 
-def _zone(path: Path, item_id: str) -> etree._Element:
-    zone = _parse_workbook(str(path)).getroot().find(f".//zones//zone[@id='{item_id}']")
-    assert zone is not None
-    return zone
-
-
-def _attrs(path: Path, item_id: str) -> dict[str, str]:
-    return {str(k): str(v) for k, v in _zone(path, item_id).items()}
-
-
 def _background(zone: etree._Element) -> str | None:
     fmt = zone.find(_BACKGROUND)
     return None if fmt is None else fmt.get("value")
-
-
-def _change(run_tool: RunTool, path: Path, item_id: str, **fields: Any) -> str:
-    return _modify(run_tool, path, dashboard_name="D", item_id=item_id, **fields)
 
 
 def test_url_of_an_image_changes_the_image_and_keeps_the_link(
@@ -282,14 +258,6 @@ def test_a_content_change_in_a_container_needs_no_size(
     assert _attrs(board, "12") == attrs
 
 
-def _device(name: str, zones: str) -> str:
-    return f"<devicelayout name='{name}'><zones>{zones}</zones></devicelayout>"
-
-
-def _devices(*layouts: str) -> str:
-    return f"<devicelayouts>{''.join(layouts)}</devicelayouts>"
-
-
 @pytest.mark.parametrize(
     ("devices", "note"),
     [
@@ -342,3 +310,96 @@ def test_the_device_note_of_a_title(
     reply = _change(run_tool, path, "11", **fields)
 
     assert ("Not changed" in reply) is noted, reply
+
+
+def test_text_on_a_title_names_modify_dashboard(board: Path, run_tool: RunTool) -> None:
+    before = _xml(board)
+
+    with pytest.raises(ToolFailure) as info:
+        _change(run_tool, board, "11", text="New")
+
+    assert str(info.value) == (
+        "The title's text is changed with modify_dashboard (title). That resets its"
+        " font size and colour; set them again here."
+    )
+    assert _xml(board) == before
+
+
+@pytest.mark.parametrize(
+    ("item_id", "kind", "name"),
+    [
+        *[
+            (item_id, kind, "text")
+            for item_id, kind in [
+                ("12", "blank"),
+                ("13", "image"),
+                ("14", "web"),
+                ("15", "worksheet"),
+                ("3", "vertical_container"),
+                ("17", "dashboard-object"),
+            ]
+        ],
+        *[
+            (item_id, kind, name)
+            for name in ("font_size", "font_color")
+            for item_id, kind in [
+                ("12", "blank"),
+                ("13", "image"),
+                ("14", "web"),
+                ("15", "worksheet"),
+                ("16", "horizontal_container"),
+                ("17", "dashboard-object"),
+            ]
+        ],
+    ],
+)
+def test_text_and_font_inputs_the_item_type_does_not_take_are_refused(
+    board: Path, run_tool: RunTool, item_id: str, kind: str, name: str
+) -> None:
+    before = _xml(board)
+
+    with pytest.raises(ToolFailure) as info:
+        _change(run_tool, board, item_id, **{name: "12"})
+
+    assert (
+        str(info.value) == f"Item {item_id} has the type '{kind}' and takes no {name}."
+    )
+    assert _xml(board) == before
+
+
+@pytest.mark.parametrize("text", ["", "   ", "<b></b>", "<i> </i>"])
+def test_a_text_without_visible_characters_is_refused(
+    board: Path, run_tool: RunTool, text: str
+) -> None:
+    before = _xml(board)
+
+    with pytest.raises(ToolFailure, match="remove_dashboard_item"):
+        _change(run_tool, board, "10", text=text)
+
+    assert _xml(board) == before
+
+
+@pytest.mark.parametrize("item_id", ["10", "11"])
+@pytest.mark.parametrize(
+    ("fields", "message"),
+    [
+        ({"font_size": ""}, "whole number of points"),
+        ({"font_size": "0"}, "whole number of points"),
+        ({"font_size": "1.5"}, "whole number of points"),
+        ({"font_color": "red"}, "must be #RRGGBB"),
+        ({"font_color": ""}, "must be #RRGGBB"),
+    ],
+)
+def test_a_wrong_font_size_or_colour_is_refused(
+    board: Path,
+    run_tool: RunTool,
+    item_id: str,
+    fields: dict[str, str],
+    message: str,
+) -> None:
+    before = _xml(board)
+
+    with pytest.raises(ToolFailure, match=message):
+        _change(run_tool, board, item_id, **fields)
+
+    assert _xml(board) == before

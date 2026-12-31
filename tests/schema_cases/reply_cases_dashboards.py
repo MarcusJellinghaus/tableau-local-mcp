@@ -161,6 +161,26 @@ REPLY_CASES_DASHBOARDS = [
         absent=("Y →", "reaches over"),
     ),
     ReplyCase(
+        "modify_dashboard_item-dropped_setting",
+        dashboard_item_modify.modify_dashboard_item,
+        dashboard_item_modify.ModifyDashboardItemInput,
+        {"dashboard_name": "Dash", "item_id": "6", "text": "Preliminary numbers"},
+        setup=(
+            (
+                *_ADD_ITEM,
+                {
+                    "dashboard_name": "Dash",
+                    "item_type": "text",
+                    "text": "<b>Draft</b> numbers",
+                },
+            ),
+        ),
+        expect=(
+            "Changed item 6 on 'Dash'. Not kept, because only part of the old text"
+            " had it: bold.",
+        ),
+    ),
+    ReplyCase(
         "modify_dashboard-range_short",
         dashboards.modify_dashboard,
         dashboards.ModifyDashboardInput,

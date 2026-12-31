@@ -53,4 +53,38 @@ CASES = [
             ),
         ),
     ),
+    Case(
+        "modify_dashboard_item-text",
+        *_MODIFY,
+        {"dashboard_name": "Dash", "item_id": "6", "text": "Preliminary numbers"},
+        xpath=f"{_ITEM}/formatted-text/run[.='Preliminary numbers']",
+        setup=(
+            (
+                *_ADD_ITEM,
+                {"dashboard_name": "Dash", "item_type": "text", "text": "Draft"},
+            ),
+        ),
+    ),
+    Case(
+        "modify_dashboard_item-text_font",
+        *_MODIFY,
+        {"dashboard_name": "Dash", "item_id": "6", "font_size": "14"},
+        xpath=f"{_ITEM}/formatted-text/run[@fontsize='14'][.='Draft']",
+        setup=(
+            (
+                *_ADD_ITEM,
+                {"dashboard_name": "Dash", "item_type": "text", "text": "Draft"},
+            ),
+        ),
+    ),
+    # BASE_TWB's title item (id 4) has no title text of its own
+    Case(
+        "modify_dashboard_item-title_font",
+        *_MODIFY,
+        {"dashboard_name": "Dash", "item_id": "4", "font_color": "#00FF00"},
+        xpath=(
+            "//dashboards/dashboard[@name='Dash']/layout-options/title"
+            "/formatted-text/run[@fontcolor='#00FF00'][.='<Sheet Name>']"
+        ),
+    ),
 ]
