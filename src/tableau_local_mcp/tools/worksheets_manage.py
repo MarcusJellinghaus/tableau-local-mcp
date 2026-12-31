@@ -301,7 +301,8 @@ def _change_title(
     ``title`` shows a hidden title unless ``hide_title`` is true.
 
     Returns:
-        The notes: the old font dropped, a hidden title not recorded in the window.
+        The notes: old font settings dropped, a hidden title not recorded in the
+        window.
     """
     name = ws.get("name", "")
     fonts = _fonts(params)
@@ -311,8 +312,13 @@ def _change_title(
         _remove_layout_title(ws)
     elif params.title is not None:
         runs = ws.findall("layout-options/title/formatted-text/run")
-        if not fonts_given and any(r.get(a) for r in runs for a in _FONT_ATTRS):
-            notes.append("The title's old font was dropped.")
+        # A new title keeps none of the old runs' settings, only those passed in
+        passed = dict(
+            zip(_FONT_ATTRS, (params.title_font_name, *fonts[:2]), strict=True)
+        )
+        if any(r.get(a) and passed[a] is None for r in runs for a in _FONT_ATTRS):
+            lost = "font settings not passed in were" if fonts_given else "font was"
+            notes.append(f"The title's old {lost} dropped.")
         _set_layout_title(ws, params.title, *fonts)
     elif fonts_given:
         _restyle_title(ws, *fonts)

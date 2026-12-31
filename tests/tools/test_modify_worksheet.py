@@ -246,23 +246,26 @@ def test_standard_fit_without_a_window_changes_nothing(
 
 
 _FONT_DROPPED = "The title's old font was dropped."
+_SETTINGS_DROPPED = "The title's old font settings not passed in were dropped."
 
 
 @pytest.mark.parametrize(
     ("second", "note"),
     [
-        ({"title": "New"}, True),
-        ({"title": "New", "title_font_color": "#FF0000"}, False),
-        ({"title_font_color": "#FF0000"}, False),
+        ({"title": "New"}, _FONT_DROPPED),
+        ({"title": "New", "title_font_color": "#FF0000"}, _SETTINGS_DROPPED),
+        ({"title": "New", "title_font_size": "12"}, None),
+        ({"title_font_color": "#FF0000"}, None),
     ],
-    ids=["text_only", "text_and_font", "font_only"],
+    ids=["text_only", "other_font_setting", "same_font_setting", "font_only"],
 )
 def test_a_new_title_notes_the_dropped_font(
-    path: Path, run_tool: RunTool, second: dict[str, str], note: bool
+    path: Path, run_tool: RunTool, second: dict[str, str], note: str | None
 ) -> None:
     _modify(path, run_tool, title="Old", title_font_size="15")
     reply = _modify(path, run_tool, **second)
-    assert (_FONT_DROPPED in reply) is note, reply
+    expected = " ".join(filter(None, ["Modified worksheet 'Sheet 1'.", note]))
+    assert reply == expected
 
 
 def test_a_title_without_font_gives_no_font_note(path: Path, run_tool: RunTool) -> None:
