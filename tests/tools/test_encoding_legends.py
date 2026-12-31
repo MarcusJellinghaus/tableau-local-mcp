@@ -20,8 +20,8 @@ from tableau_local_mcp.tools.dashboard_items import (
     tableau_add_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboard_tree import (
-    BuildLayoutTreeInput,
-    tableau_build_layout_tree,
+    ModifyDashboardLayoutInput,
+    tableau_modify_dashboard_layout,
 )
 from tableau_local_mcp.tools.encodings import (
     AddEncodingInput,
@@ -341,18 +341,18 @@ def test_a_legend_that_filled_its_row_leaves_a_repair_note(
 ) -> None:
     path = write_twb(BASE_TWB)
     tree: dict[str, Any] = {
-        "type": "horz",
+        "type": "horizontal_container",
         "children": [
-            {"type": "worksheet", "name": "Sheet 1", "size": "300px"},
-            {"type": "color-legend", "worksheet": "Sheet 1"},
+            {"type": "worksheet", "worksheet_name": "Sheet 1", "size": "300px"},
+            {"type": "legend", "worksheet_name": "Sheet 1", "mark_property": "color"},
         ],
     }
     run_tool(
-        tableau_build_layout_tree,
-        BuildLayoutTreeInput,
+        tableau_modify_dashboard_layout,
+        ModifyDashboardLayoutInput,
         filepath=str(path),
         dashboard_name="Dash",
-        layout_tree=tree,
+        layout=tree,
     )
     # The legend fills the row, the sheet keeps its 300 px
     legend = next(

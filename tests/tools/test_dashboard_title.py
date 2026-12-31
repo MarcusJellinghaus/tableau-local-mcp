@@ -14,8 +14,8 @@ from tableau_local_mcp.tools.dashboard_items import (
     tableau_remove_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboard_tree import (
-    BuildLayoutTreeInput,
-    tableau_build_layout_tree,
+    ModifyDashboardLayoutInput,
+    tableau_modify_dashboard_layout,
 )
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
@@ -83,13 +83,13 @@ def _new_dashboard(
 
 def _build_vert_tree(path: Path, run_tool: Callable[..., str]) -> None:
     run_tool(
-        tableau_build_layout_tree,
-        BuildLayoutTreeInput,
+        tableau_modify_dashboard_layout,
+        ModifyDashboardLayoutInput,
         filepath=str(path),
         dashboard_name="D",
-        layout_tree={
-            "type": "vert",
-            "children": [{"type": "worksheet", "name": "Sheet 1"}],
+        layout={
+            "type": "vertical_container",
+            "children": [{"type": "worksheet", "worksheet_name": "Sheet 1"}],
         },
     )
 

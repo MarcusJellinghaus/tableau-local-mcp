@@ -39,25 +39,27 @@ from tableau_local_mcp.dashboard_xml import (
     _quick_filter_param,
     _refuse_off_board,
 )
-from tableau_local_mcp.legend_xml import _legend_attrs
+from tableau_local_mcp.legend_xml import _legend_attrs, _legend_type
 from tableau_local_mcp.xml_helpers import _parameter_column
 from tableau_local_mcp.xml_order import _zone_kind
 
 # Node type -> its own keys; the root also takes x, y, w, h, a child takes size
 _NODE_KEYS: dict[str, tuple[str, ...]] = {
-    "vert": ("children",),
-    "horz": ("children",),
-    "worksheet": ("name",),
-    "filter": ("worksheet", "field"),
+    "vertical_container": ("children",),
+    "horizontal_container": ("children",),
+    "worksheet": ("worksheet_name",),
+    "filter": ("worksheet_name", "field_name"),
     "text": ("text",),
     "blank": (),
     "title": (),
-    "parameter": ("name",),
-    "color-legend": ("worksheet",),
-    "size-legend": ("worksheet",),
-    "shape-legend": ("worksheet",),
+    "parameter": ("parameter_name",),
+    "legend": ("worksheet_name", "mark_property"),
 }
 _NODE_TYPES = ", ".join(_NODE_KEYS)
+# Container node type -> the direction of its zone
+_DIRECTIONS = {"vertical_container": "vert", "horizontal_container": "horz"}
+# Node type -> the planner's word where they differ; it sizes all legends alike
+_PLANNER_KINDS = {**_DIRECTIONS, "legend": "color-legend"}
 _BOX_KEYS = ("x", "y", "w", "h")
 _ROOT_BOX = (0, 0, _WHOLE, _WHOLE)
 _ARRANGED = {"horz": "side by side", "vert": "one above the other"}
@@ -153,9 +155,10 @@ def _node_child(node: Any, path: str) -> Child:
         return Child(node.direction, None, _has_sheet(node))
     if not isinstance(node, dict):
         return Child("blank", None, False)
-    kind = node.get("type", "vert")
+    kind = node.get("type", "vertical_container")
     size = _parse_size(node["size"], path) if "size" in node else None
-    return Child(kind if isinstance(kind, str) else "", size, _has_sheet(node))
+    word = _PLANNER_KINDS.get(kind, kind) if isinstance(kind, str) else ""
+    return Child(word, size, _has_sheet(node))
 
 
 def _check_keys(node: dict[str, Any], kind: str, path: str, is_root: bool) -> None:
@@ -252,22 +255,23 @@ def _build_leaf(
         The new zone.
 
     Raises:
-        ToolFailure: For an unknown worksheet, a filter without worksheet/field or
-            without a matching worksheet filter, a legend without a known worksheet
-            or whose worksheet lacks that encoding, a text node whose text is not a
-            string or number or shows nothing, or a parameter node without a name
-            or naming no parameter of the workbook.
+        ToolFailure: For an unknown worksheet, a filter without
+            worksheet_name/field_name or without a matching worksheet filter, a
+            legend without worksheet_name/mark_property, with an unknown one, or
+            whose worksheet lacks that encoding, a text node whose text is not a
+            string or number or shows nothing, or a parameter node without a
+            parameter_name or naming no parameter of the workbook.
     """
     root, zones = ctx.root, ctx.zones
     if kind == "worksheet":
-        name = _tree_worksheet(root, node.get("name")).get("name", "")
+        name = _tree_worksheet(root, node.get("worksheet_name")).get("name", "")
         zone = _add_zone(parent, zones, *box, {"name": name})
         _add_viewpoint(root, ctx.dashboard_name, name)
         return zone
     if kind == "filter":
-        ws_name, field_name = node.get("worksheet"), node.get("field")
+        ws_name, field_name = node.get("worksheet_name"), node.get("field_name")
         if not ws_name or not field_name or not isinstance(field_name, str):
-            raise ToolFailure("A filter node needs 'worksheet' and 'field'.")
+            raise ToolFailure("A filter node needs 'worksheet_name' and 'field_name'.")
         ws = _tree_worksheet(root, ws_name)
         attrs = {
             "name": ws.get("name", ""),
@@ -275,10 +279,14 @@ def _build_leaf(
             "param": _quick_filter_param(root, ws, field_name),
         }
         return _add_zone(parent, zones, *box, attrs)
-    if kind.endswith("-legend"):
-        ws = _tree_worksheet(root, node.get("worksheet"))
-        legend_type = kind.removesuffix("-legend")
-        return _add_zone(parent, zones, *box, _legend_attrs(ws, legend_type))
+    if kind == "legend":
+        ws_name, mark = node.get("worksheet_name"), node.get("mark_property")
+        if not ws_name or not mark or not isinstance(mark, str):
+            raise ToolFailure(
+                "A legend node needs 'worksheet_name' and 'mark_property'."
+            )
+        ws = _tree_worksheet(root, ws_name)
+        return _add_zone(parent, zones, *box, _legend_attrs(ws, _legend_type(mark)))
     if kind == "text":
         text = node.get("text")
         if (
@@ -296,9 +304,9 @@ def _build_leaf(
     if kind == "title":
         return _add_zone(parent, zones, *box, {"type-v2": "title"})
     if kind == "parameter":
-        param_name = node.get("name")
+        param_name = node.get("parameter_name")
         if not isinstance(param_name, str) or not param_name:
-            raise ToolFailure("A parameter node needs 'name'.")
+            raise ToolFailure("A parameter node needs 'parameter_name'.")
         _, col = _parameter_column(root, param_name)
         return _add_zone(
             parent,
@@ -321,7 +329,7 @@ def _build_zone(
 
     ``length`` is the box's width and height in pixels; None marks the root, whose
     given x/y/w/h win over box and whose pixels come from the reference size.
-    ``path`` names the node in error messages (``layout_tree.children[1]``). Given
+    ``path`` names the node in error messages (``layout.children[1]``). Given
     values are checked after ``int()``; values taken from box are reported as
     ``computed``.
 
@@ -336,14 +344,15 @@ def _build_zone(
     """
     is_root = length is None
     if isinstance(node, _Inner):
-        kind, given = node.direction, {}
+        kind, direction, given = "", node.direction, {}
     else:
         if not isinstance(node, dict):
             raise ToolFailure(f"Each layout node must be a dict, got {node!r}.")
-        kind = node.get("type", "vert")
+        kind = node.get("type", "vertical_container")
         if not isinstance(kind, str) or kind not in _NODE_KEYS:
             raise ToolFailure(f"Unknown node type '{kind}'. Use: {_NODE_TYPES}")
         _check_keys(node, kind, path, is_root)
+        direction = _DIRECTIONS.get(kind, "")
         given = {k: _zone_value(node, k, path) for k in _BOX_KEYS if k in node}
     x, y, w, h = (given.get(k, d) for k, d in zip(_BOX_KEYS, box, strict=True))
     computed = {k: v for k, v in zip(_BOX_KEYS, box, strict=True) if k not in given}
@@ -359,10 +368,10 @@ def _build_zone(
     )
     if length is None:
         length = (ctx.ref.width * w / _WHOLE, ctx.ref.height * h / _WHOLE)
-    if kind not in ("vert", "horz"):
+    if not direction:
         return _build_leaf(node, kind, parent, ctx, (x, y, w, h))
     zone = _add_zone(
-        parent, ctx.zones, x, y, w, h, {"type-v2": "layout-flow", "param": kind}
+        parent, ctx.zones, x, y, w, h, {"type-v2": "layout-flow", "param": direction}
     )
     if isinstance(node, _Inner):
         kids, paths = list(node.children), list(node.paths)
@@ -372,11 +381,11 @@ def _build_zone(
             raise ToolFailure("'children' must be a list of layout nodes.")
         kids = list(kids)
         paths = [f"{path}.children[{i}]" for i in range(len(kids))]
-    _build_children(zone, kind, kids, paths, ctx, (x, y, w, h), length)
+    _build_children(zone, direction, kids, paths, ctx, (x, y, w, h), length)
     if isinstance(node, _Inner):
         ctx.built.notes.append(
             f"Zone {zone.get('id')} holds zones {_id_list(list(zone.findall('zone')))}"
-            f" {_ARRANGED[kind]}, shared evenly."
+            f" {_ARRANGED[direction]}, shared evenly."
         )
     return zone
 
@@ -402,7 +411,7 @@ def _build_layout(
     """
     ref = _reference_size(db.find("size"))
     ctx = _Context(root, _dashboard_zones(db), db.get("name", ""), ref, Built())
-    _build_zone(node, parent, ctx, _ROOT_BOX, None, "layout_tree")
+    _build_zone(node, parent, ctx, _ROOT_BOX, None, "layout")
     # Judged on the whole new layout: a sheet may come later or sit in another container
     for zone in ctx.zones.iter("zone"):
         if _zone_kind(zone) in _SHEET_CONTROLS:

@@ -13,8 +13,8 @@ from tableau_local_mcp.tools.dashboard_items import (
     tableau_add_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboard_tree import (
-    BuildLayoutTreeInput,
-    tableau_build_layout_tree,
+    ModifyDashboardLayoutInput,
+    tableau_modify_dashboard_layout,
 )
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
@@ -152,15 +152,15 @@ def test_layout_tree_hides_the_sheet_zone_not_the_filter_card(
     _hide(path, run_tool)
 
     run_tool(
-        tableau_build_layout_tree,
-        BuildLayoutTreeInput,
+        tableau_modify_dashboard_layout,
+        ModifyDashboardLayoutInput,
         filepath=str(path),
         dashboard_name="D",
-        layout_tree={
-            "type": "vert",
+        layout={
+            "type": "vertical_container",
             "children": [
-                {"type": "worksheet", "name": "Sheet 1"},
-                {"type": "filter", "worksheet": "Sheet 1", "field": "Region"},
+                {"type": "worksheet", "worksheet_name": "Sheet 1"},
+                {"type": "filter", "worksheet_name": "Sheet 1", "field_name": "Region"},
             ],
         },
     )

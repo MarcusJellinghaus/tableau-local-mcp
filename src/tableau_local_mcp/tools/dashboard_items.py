@@ -386,7 +386,7 @@ class ModifyDashboardItemInput(BaseModel):
         " horz/vert container only the value along it counts (w in a row, h in a"
         " column) and becomes a fixed pixel size; the siblings share the rest. It"
         " changes no text, link or colour of an item. The whole layout is replaced"
-        " with tableau_build_layout_tree."
+        " with tableau_modify_dashboard_layout."
     ),
     annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )

@@ -70,7 +70,7 @@ class CreateDashboardInput(BaseModel):
     )
     layout: str = Field(
         default="vertical",
-        description="Auto-layout mode: 'vertical' (stack top-to-bottom), 'horizontal' (side-by-side), 'custom' (use x/y/w/h from each zone)",
+        description="Auto-layout mode, one word (the node tree is tableau_modify_dashboard_layout's): 'vertical' (stack top-to-bottom), 'horizontal' (side-by-side), 'custom' (use x/y/w/h from each zone)",
     )
     title: str | None = Field(default=None, description="Dashboard title text")
     show_title: bool = Field(default=True, description="Show the dashboard title")
@@ -83,18 +83,18 @@ def _create_tree(layout: str, sheets: list[str], show_title: bool) -> dict[str, 
     the sheets then share the rest evenly.
 
     Returns:
-        The root node: a ``vert`` or ``horz`` container of the sheets, under a
-        ``vert`` container with the title when ``show_title`` is true.
+        The root node: a vertical or horizontal container of the sheets, under a
+        vertical container with the title when ``show_title`` is true.
     """
-    leaves = [{"type": "worksheet", "name": n} for n in sheets]
-    flow = "vert" if layout == "vertical" else "horz"
+    leaves = [{"type": "worksheet", "worksheet_name": n} for n in sheets]
+    flow = f"{layout}_container"
     if not show_title:
         return {"type": flow, "children": leaves}
-    if flow == "vert":
-        return {"type": "vert", "children": [{"type": "title"}, *leaves]}
+    if layout == "vertical":
+        return {"type": flow, "children": [{"type": "title"}, *leaves]}
     return {
-        "type": "vert",
-        "children": [{"type": "title"}, {"type": "horz", "children": leaves}],
+        "type": "vertical_container",
+        "children": [{"type": "title"}, {"type": flow, "children": leaves}],
     }
 
 

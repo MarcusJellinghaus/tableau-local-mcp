@@ -15,8 +15,8 @@ from tableau_local_mcp.tools.dashboard_items import (
     tableau_remove_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboard_tree import (
-    BuildLayoutTreeInput,
-    tableau_build_layout_tree,
+    ModifyDashboardLayoutInput,
+    tableau_modify_dashboard_layout,
 )
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
@@ -429,20 +429,23 @@ def test_zone_id_of_the_create_reply_works_in_other_tools(
     assert removed == f"Removed item {zone_id} from 'New'.", removed
 
 
-def test_build_layout_tree_reply_lists_the_new_zones(
+def test_modify_dashboard_layout_reply_lists_the_new_zones(
     dashboard_workbook: Path, run_tool: Callable[..., str]
 ) -> None:
     layout = {
-        "type": "horz",
-        "children": [{"type": "worksheet", "name": "Sheet 1"}, {"type": "blank"}],
+        "type": "horizontal_container",
+        "children": [
+            {"type": "worksheet", "worksheet_name": "Sheet 1"},
+            {"type": "blank"},
+        ],
     }
 
     reply = run_tool(
-        tableau_build_layout_tree,
-        BuildLayoutTreeInput,
+        tableau_modify_dashboard_layout,
+        ModifyDashboardLayoutInput,
         filepath=str(dashboard_workbook),
         dashboard_name="D",
-        layout_tree=layout,
+        layout=layout,
     )
 
     assert reply.startswith("Built layout of 'D'.\nD 1200×900,"), reply

@@ -21,8 +21,8 @@ from tableau_local_mcp.tools.dashboard_items import (
     tableau_modify_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboard_tree import (
-    BuildLayoutTreeInput,
-    tableau_build_layout_tree,
+    ModifyDashboardLayoutInput,
+    tableau_modify_dashboard_layout,
 )
 from tableau_local_mcp.tools.dashboards import (
     ModifyDashboardInput,
@@ -118,10 +118,10 @@ MISSING_DASHBOARD: list[Any] = [
         id="size",
     ),
     pytest.param(
-        tableau_build_layout_tree,
-        BuildLayoutTreeInput,
-        {"dashboard_name": "Nope", "layout_tree": {}},
-        id="build_layout_tree",
+        tableau_modify_dashboard_layout,
+        ModifyDashboardLayoutInput,
+        {"dashboard_name": "Nope", "layout": {}},
+        id="modify_dashboard_layout",
     ),
     pytest.param(
         tableau_modify_dashboard,

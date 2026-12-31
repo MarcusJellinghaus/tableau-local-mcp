@@ -26,7 +26,7 @@ from schema_cases.schema_case import ReplyCase, run_call, start_case
 
 SNAPSHOT = Path(__file__).parents[1] / "reply_snapshot.json"
 
-ZONE_LIST_TOOLS = {"tableau_create_dashboard", "tableau_build_layout_tree"}
+ZONE_LIST_TOOLS = {"tableau_create_dashboard", "tableau_modify_dashboard_layout"}
 # Measured size plus 10%. An issue that adds reply text on purpose raises the limits in its PR.
 AVERAGE_LIMIT = 44  # replies of all other tools
 LONGEST_LIMIT = 100

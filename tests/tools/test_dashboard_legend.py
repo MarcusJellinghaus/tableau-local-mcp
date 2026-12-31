@@ -21,8 +21,8 @@ from tableau_local_mcp.tools.dashboard_items import (
     tableau_add_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboard_tree import (
-    BuildLayoutTreeInput,
-    tableau_build_layout_tree,
+    ModifyDashboardLayoutInput,
+    tableau_modify_dashboard_layout,
 )
 from tableau_local_mcp.tools.encodings import (
     AddEncodingInput,
@@ -40,7 +40,12 @@ _PARSER = etree.XMLParser(remove_blank_text=True)
 _REGION = "[federated.sales].[none:Region:nk]"
 _AMOUNT = "[federated.sales].[sum:Amount:qk]"
 _COLOR = f"<color column='{_REGION}' />"
-_SHEET = {"type": "worksheet", "name": "Sheet 1"}
+_SHEET = {"type": "worksheet", "worksheet_name": "Sheet 1"}
+
+
+def _legend_node(mark_property: str, **more: str) -> dict[str, str]:
+    node = {"type": "legend", "worksheet_name": "Sheet 1"}
+    return {**node, "mark_property": mark_property, **more}
 
 
 def _root(path: Path) -> etree._Element:
@@ -84,11 +89,11 @@ def _encode(run_tool: RunTool, path: Path, encoding: str, field: str) -> None:
 
 def _build(run_tool: RunTool, path: Path, tree: dict[str, Any]) -> str:
     return run_tool(
-        tableau_build_layout_tree,
-        BuildLayoutTreeInput,
+        tableau_modify_dashboard_layout,
+        ModifyDashboardLayoutInput,
         filepath=str(path),
         dashboard_name="Dash",
-        layout_tree=tree,
+        layout=tree,
     )
 
 
@@ -362,8 +367,8 @@ def test_legend_node_in_a_column(
         run_tool,
         path,
         {
-            "type": "vert",
-            "children": [_SHEET, {"type": "color-legend", "worksheet": "Sheet 1"}],
+            "type": "vertical_container",
+            "children": [_SHEET, _legend_node("color")],
         },
     )
 
@@ -385,11 +390,8 @@ def test_legend_node_with_a_pixel_size_in_a_row(
         run_tool,
         path,
         {
-            "type": "horz",
-            "children": [
-                _SHEET,
-                {"type": "size-legend", "worksheet": "Sheet 1", "size": "160px"},
-            ],
+            "type": "horizontal_container",
+            "children": [_SHEET, _legend_node("size", size="160px")],
         },
     )
 
@@ -399,20 +401,53 @@ def test_legend_node_with_a_pixel_size_in_a_row(
     assert schema_errors(path) == []
 
 
-def test_legend_node_without_a_worksheet_is_refused(
-    write_twb: WriteTwb, run_tool: RunTool
+@pytest.mark.parametrize(
+    "node",
+    [
+        pytest.param({"type": "legend", "mark_property": "shape"}, id="no_sheet"),
+        pytest.param({"type": "legend", "worksheet_name": "Sheet 1"}, id="no_mark"),
+        pytest.param(
+            {"type": "legend", "worksheet_name": "Sheet 1", "mark_property": 5},
+            id="mark_number",
+        ),
+    ],
+)
+def test_legend_node_missing_an_input_is_refused(
+    write_twb: WriteTwb, run_tool: RunTool, node: dict[str, Any]
 ) -> None:
     path = write_twb(BASE_TWB)
     _parse_workbook(str(path))
     before = _cached(path)
 
-    with pytest.raises(ToolFailure, match=r"^Worksheet 'None' not found\.$"):
+    with pytest.raises(
+        ToolFailure,
+        match=r"^A legend node needs 'worksheet_name' and 'mark_property'\.$",
+    ):
         _build(
             run_tool,
             path,
-            {"type": "vert", "children": [_SHEET, {"type": "shape-legend"}]},
+            {"type": "vertical_container", "children": [_SHEET, node]},
         )
     assert _cached(path) == before
+
+
+def test_legend_node_with_an_unknown_mark_property_is_refused(
+    write_twb: WriteTwb, run_tool: RunTool
+) -> None:
+    path = write_twb(BASE_TWB)
+
+    with pytest.raises(
+        ToolFailure,
+        match=r"^Invalid legend type 'colour'\. Use: color, size, shape$",
+    ):
+        _build(
+            run_tool,
+            path,
+            {
+                "type": "vertical_container",
+                "children": [_SHEET, _legend_node("colour")],
+            },
+        )
 
 
 def test_legend_node_of_a_sheet_without_the_encoding_is_refused(
@@ -427,8 +462,8 @@ def test_legend_node_of_a_sheet_without_the_encoding_is_refused(
             run_tool,
             path,
             {
-                "type": "vert",
-                "children": [_SHEET, {"type": "size-legend", "worksheet": "Sheet 1"}],
+                "type": "vertical_container",
+                "children": [_SHEET, _legend_node("size")],
             },
         )
 

@@ -175,11 +175,14 @@ CASES = [
     ),
     pytest.param(
         [DASHBOARD],
-        dashboard_tree.tableau_build_layout_tree,
-        dashboard_tree.BuildLayoutTreeInput,
-        {"dashboard_name": "D", "layout_tree": {"type": "vert", "children": ["x"]}},
+        dashboard_tree.tableau_modify_dashboard_layout,
+        dashboard_tree.ModifyDashboardLayoutInput,
+        {
+            "dashboard_name": "D",
+            "layout": {"type": "vertical_container", "children": ["x"]},
+        },
         None,
-        id="layout_tree",
+        id="layout",
     ),
     pytest.param(
         [REGION_FILTER],

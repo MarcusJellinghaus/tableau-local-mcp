@@ -378,24 +378,28 @@ _OBJECT_CASES = [
         ),
     ),
     Case(
-        "build_layout_tree-all_node_types",
-        dashboard_tree.tableau_build_layout_tree,
-        dashboard_tree.BuildLayoutTreeInput,
+        "modify_dashboard_layout-all_node_types",
+        dashboard_tree.tableau_modify_dashboard_layout,
+        dashboard_tree.ModifyDashboardLayoutInput,
         {
             "dashboard_name": "Dash",
-            "layout_tree": {
-                "type": "vert",
+            "layout": {
+                "type": "vertical_container",
                 "children": [
                     {"type": "title"},
                     {"type": "text", "text": "Header"},
                     {
-                        "type": "horz",
+                        "type": "horizontal_container",
                         "children": [
-                            {"type": "worksheet", "name": "Sheet 1"},
-                            {"type": "worksheet", "name": "Sheet 2"},
+                            {"type": "worksheet", "worksheet_name": "Sheet 1"},
+                            {"type": "worksheet", "worksheet_name": "Sheet 2"},
                         ],
                     },
-                    {"type": "filter", "worksheet": "Sheet 1", "field": "Region"},
+                    {
+                        "type": "filter",
+                        "worksheet_name": "Sheet 1",
+                        "field_name": "Region",
+                    },
                     {"type": "blank"},
                 ],
             },
@@ -409,16 +413,16 @@ _OBJECT_CASES = [
         setup=(_REGION_FILTER,),
     ),
     Case(
-        "build_layout_tree-parameter",
-        dashboard_tree.tableau_build_layout_tree,
-        dashboard_tree.BuildLayoutTreeInput,
+        "modify_dashboard_layout-parameter",
+        dashboard_tree.tableau_modify_dashboard_layout,
+        dashboard_tree.ModifyDashboardLayoutInput,
         {
             "dashboard_name": "Dash",
-            "layout_tree": {
-                "type": "vert",
+            "layout": {
+                "type": "vertical_container",
                 "children": [
-                    {"type": "parameter", "name": "Threshold"},
-                    {"type": "worksheet", "name": "Sheet 1"},
+                    {"type": "parameter", "parameter_name": "Threshold"},
+                    {"type": "worksheet", "worksheet_name": "Sheet 1"},
                 ],
             },
         },

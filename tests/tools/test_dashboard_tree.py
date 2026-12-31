@@ -11,8 +11,8 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.dashboard_tree import (
-    BuildLayoutTreeInput,
-    tableau_build_layout_tree,
+    ModifyDashboardLayoutInput,
+    tableau_modify_dashboard_layout,
 )
 from tableau_local_mcp.tools.describe_workbook import (
     DescribeWorkbookInput,
@@ -29,10 +29,15 @@ from tableau_local_mcp.tools.worksheets_create import (
 from tableau_local_mcp.workbook_io import _check_path
 
 DOC_EXAMPLE: dict[str, Any] = {
-    "type": "vert",
+    "type": "vertical_container",
     "children": [
-        {"type": "worksheet", "name": "Sheet 1"},
-        {"type": "filter", "worksheet": "Sheet 1", "field": "Region", "size": "20%"},
+        {"type": "worksheet", "worksheet_name": "Sheet 1"},
+        {
+            "type": "filter",
+            "worksheet_name": "Sheet 1",
+            "field_name": "Region",
+            "size": "20%",
+        },
     ],
 }
 
@@ -55,11 +60,11 @@ def _zones(path: Path) -> list[etree._Element]:
 
 def _build(path: Path, run_tool: Callable[..., str], layout: dict[str, Any]) -> str:
     return run_tool(
-        tableau_build_layout_tree,
-        BuildLayoutTreeInput,
+        tableau_modify_dashboard_layout,
+        ModifyDashboardLayoutInput,
         filepath=str(path),
         dashboard_name="D",
-        layout_tree=layout,
+        layout=layout,
     )
 
 
@@ -107,7 +112,10 @@ def test_documented_example_is_schema_valid(
 def test_children_split_the_root_evenly(
     dashboard_workbook: Path, run_tool: Callable[..., str]
 ) -> None:
-    layout = {"type": "vert", "children": [{"type": "blank"}, {"type": "blank"}]}
+    layout = {
+        "type": "vertical_container",
+        "children": [{"type": "blank"}, {"type": "blank"}],
+    }
     _build(dashboard_workbook, run_tool, layout)
     root_zone, first, second = _zones(dashboard_workbook)
     assert _box(root_zone) == ("0", "0", "100000", "100000")
@@ -119,7 +127,7 @@ def test_given_position_wins(
     dashboard_workbook: Path, run_tool: Callable[..., str]
 ) -> None:
     layout = {
-        "type": "horz",
+        "type": "horizontal_container",
         "y": 20000,
         "h": 50000,
         "children": [{"type": "blank"}, {"type": "blank"}],
@@ -134,7 +142,10 @@ def test_given_position_wins(
 def test_worksheet_zone_is_counted_as_worksheet(
     dashboard_workbook: Path, run_tool: Callable[..., str]
 ) -> None:
-    layout = {"type": "vert", "children": [{"type": "worksheet", "name": "Sheet 1"}]}
+    layout = {
+        "type": "vertical_container",
+        "children": [{"type": "worksheet", "worksheet_name": "Sheet 1"}],
+    }
     _build(dashboard_workbook, run_tool, layout)
     zone = _zones(dashboard_workbook)[1]
     assert zone.get("name") == "Sheet 1"
@@ -162,12 +173,34 @@ def test_filter_zone_param_is_worksheet_filter_column(
 @pytest.mark.parametrize(
     ("node", "message"),
     [
-        ({"type": "filter", "worksheet": "Sheet 1"}, "needs 'worksheet' and 'field'"),
-        ({"type": "filter", "field": "Region"}, "needs 'worksheet' and 'field'"),
-        ({"type": "worksheet", "name": "Nope"}, "Worksheet 'Nope' not found."),
+        (
+            {"type": "filter", "worksheet_name": "Sheet 1"},
+            "needs 'worksheet_name' and 'field_name'",
+        ),
+        (
+            {"type": "filter", "field_name": "Region"},
+            "needs 'worksheet_name' and 'field_name'",
+        ),
+        (
+            {"type": "worksheet", "worksheet_name": "Nope"},
+            "Worksheet 'Nope' not found.",
+        ),
         ({"type": "chart"}, "Unknown node type 'chart'"),
         (
-            {"type": "filter", "worksheet": "Sheet 1", "field": "Amount"},
+            {"type": "vert"},
+            "Unknown node type 'vert'. Use: vertical_container, horizontal_container,"
+            " worksheet, filter, text, blank, title, parameter, legend",
+        ),
+        (
+            {"type": "color-legend", "worksheet_name": "Sheet 1"},
+            "Unknown node type 'color-legend'",
+        ),
+        (
+            {"type": "worksheet", "name": "Sheet 1"},
+            "Unknown key 'name' in a worksheet node. Use: type, worksheet_name, size.",
+        ),
+        (
+            {"type": "filter", "worksheet_name": "Sheet 1", "field_name": "Amount"},
             "tableau_add_worksheet_filter",
         ),
     ],
@@ -176,6 +209,9 @@ def test_filter_zone_param_is_worksheet_filter_column(
         "filter_without_worksheet",
         "unknown_worksheet",
         "unknown_type",
+        "old_type_vert",
+        "old_type_legend",
+        "old_key_name",
         "filter_without_worksheet_filter",
     ],
 )
@@ -190,7 +226,11 @@ def test_invalid_node_is_an_error(
         state.context.workbooks[_check_path(str(dashboard_workbook))]
     )
     with pytest.raises(ToolFailure, match=re.escape(message)):
-        _build(dashboard_workbook, run_tool, {"type": "vert", "children": [node]})
+        _build(
+            dashboard_workbook,
+            run_tool,
+            {"type": "vertical_container", "children": [node]},
+        )
     assert (
         etree.tostring(state.context.workbooks[_check_path(str(dashboard_workbook))])
         == before
@@ -205,25 +245,25 @@ def _workbook_bytes(path: Path) -> bytes:
     ("layout", "message"),
     [
         (
-            {"type": "vert", "x": -5, "w": -7},
-            "layout_tree.x is -5; it must be 0 to 100000.",
+            {"type": "vertical_container", "x": -5, "w": -7},
+            "layout.x is -5; it must be 0 to 100000.",
         ),
         (
-            {"type": "vert", "h": 300000},
-            "layout_tree.h is 300000; it must be 1 to 100000.",
+            {"type": "vertical_container", "h": 300000},
+            "layout.h is 300000; it must be 1 to 100000.",
         ),
         (
-            {"type": "vert", "w": 0.9},
-            "layout_tree.w is 0; it must be 1 to 100000.",
+            {"type": "vertical_container", "w": 0.9},
+            "layout.w is 0; it must be 1 to 100000.",
         ),
         (
             {
-                "type": "horz",
+                "type": "horizontal_container",
                 "x": 90000,
                 "w": 100000,
                 "children": [{"type": "blank"}, {"type": "blank"}],
             },
-            "layout_tree.children[1]: computed x is 140000; it must be 0 to 100000.",
+            "layout.children[1]: computed x is 140000; it must be 0 to 100000.",
         ),
     ],
     ids=["given_root_x", "given_root_h", "given_root_w_truncated", "computed_x"],
@@ -247,8 +287,8 @@ def test_non_numeric_zone_value_is_an_error(
     dashboard_workbook: Path, run_tool: Callable[..., str], value: Any
 ) -> None:
     before = _workbook_bytes(dashboard_workbook)
-    layout = {"type": "vert", "w": value, "children": [{"type": "blank"}]}
-    message = f"layout_tree.w is {value!r}; it must be a number."
+    layout = {"type": "vertical_container", "w": value, "children": [{"type": "blank"}]}
+    message = f"layout.w is {value!r}; it must be a number."
     with pytest.raises(ToolFailure, match=f"^{re.escape(message)}$"):
         _build(dashboard_workbook, run_tool, layout)
     assert _workbook_bytes(dashboard_workbook) == before
@@ -257,7 +297,11 @@ def test_non_numeric_zone_value_is_an_error(
 def test_digit_string_zone_value_is_accepted(
     dashboard_workbook: Path, run_tool: Callable[..., str]
 ) -> None:
-    layout = {"type": "vert", "w": "40000", "children": [{"type": "blank"}]}
+    layout = {
+        "type": "vertical_container",
+        "w": "40000",
+        "children": [{"type": "blank"}],
+    }
     _build(dashboard_workbook, run_tool, layout)
     assert [z.get("w") for z in _zones(dashboard_workbook)] == ["40000", "40000"]
 
@@ -272,9 +316,36 @@ def test_zone_value_limits_are_accepted(
     run_tool: Callable[..., str],
     box: tuple[int, int, int, int],
 ) -> None:
-    layout: dict[str, Any] = {"type": "vert", **dict(zip("xywh", box, strict=True))}
+    layout: dict[str, Any] = {
+        "type": "vertical_container",
+        "children": [{"type": "blank"}],
+        **dict(zip("xywh", box, strict=True)),
+    }
     _build(dashboard_workbook, run_tool, layout)
     assert _box(_zones(dashboard_workbook)[0]) == tuple(str(v) for v in box)
+
+
+@pytest.mark.parametrize(
+    "layout",
+    [
+        {},
+        {"type": "horizontal_container", "children": []},
+        {
+            "type": "vertical_container",
+            "children": [{"type": "horizontal_container"}],
+        },
+    ],
+    ids=["empty_dict", "empty_container", "nested_empty_containers"],
+)
+def test_layout_without_an_item_is_refused(
+    dashboard_workbook: Path,
+    run_tool: Callable[..., str],
+    layout: dict[str, Any],
+) -> None:
+    before = _workbook_bytes(dashboard_workbook)
+    with pytest.raises(ToolFailure, match=r"^The layout holds no item;"):
+        _build(dashboard_workbook, run_tool, layout)
+    assert _workbook_bytes(dashboard_workbook) == before
 
 
 @pytest.mark.parametrize(
@@ -283,7 +354,7 @@ def test_zone_value_limits_are_accepted(
 def test_zone_over_the_edge_is_noted(
     dashboard_workbook: Path, run_tool: Callable[..., str], key: str, edge: str
 ) -> None:
-    layout = {"type": "vert", key: 50000, "children": [{"type": "blank"}]}
+    layout = {"type": "vertical_container", key: 50000, "children": [{"type": "blank"}]}
     reply = _build(dashboard_workbook, run_tool, layout)
     assert edge in reply.splitlines()[-1], reply
 
@@ -301,10 +372,10 @@ def test_second_worksheet_gets_a_viewpoint(
     )
     assert "Created worksheet" in reply, reply
     layout = {
-        "type": "horz",
+        "type": "horizontal_container",
         "children": [
-            {"type": "worksheet", "name": "Sheet 1"},
-            {"type": "worksheet", "name": "Sheet 2"},
+            {"type": "worksheet", "worksheet_name": "Sheet 1"},
+            {"type": "worksheet", "worksheet_name": "Sheet 2"},
         ],
     }
     _build(dashboard_workbook, run_tool, layout)
@@ -315,7 +386,10 @@ def test_placing_sheet_again_keeps_one_viewpoint(
     dashboard_workbook: Path, run_tool: Callable[..., str]
 ) -> None:
     assert _viewpoints(dashboard_workbook).count("Sheet 1") == 1
-    layout = {"type": "vert", "children": [{"type": "worksheet", "name": "Sheet 1"}]}
+    layout = {
+        "type": "vertical_container",
+        "children": [{"type": "worksheet", "worksheet_name": "Sheet 1"}],
+    }
     _build(dashboard_workbook, run_tool, layout)
     assert _viewpoints(dashboard_workbook).count("Sheet 1") == 1
 
@@ -324,13 +398,13 @@ def test_zone_ids_are_unique(
     dashboard_workbook: Path, run_tool: Callable[..., str]
 ) -> None:
     layout = {
-        "type": "vert",
+        "type": "vertical_container",
         "children": [
             {"type": "text", "text": "<b>Sales</b>"},
             {
-                "type": "horz",
+                "type": "horizontal_container",
                 "children": [
-                    {"type": "worksheet", "name": "Sheet 1"},
+                    {"type": "worksheet", "worksheet_name": "Sheet 1"},
                     {"type": "blank"},
                 ],
             },
@@ -346,61 +420,77 @@ def test_zone_ids_are_unique(
     ("layout", "message"),
     [
         (
-            {"type": "vert", "worksheets": []},
-            "Unknown key 'worksheets' in a vert node. Use: type, children, x, y, w, h.",
+            {"type": "vertical_container", "worksheets": []},
+            "Unknown key 'worksheets' in a vertical_container node."
+            " Use: type, children, x, y, w, h.",
         ),
         (
-            {"type": "horz", "content": "x"},
-            "Unknown key 'content' in a horz node. Use: type, children, x, y, w, h.",
+            {"type": "horizontal_container", "content": "x"},
+            "Unknown key 'content' in a horizontal_container node."
+            " Use: type, children, x, y, w, h.",
         ),
         (
             {
-                "type": "vert",
+                "type": "vertical_container",
                 "children": [
-                    {"type": "worksheet", "name": "Sheet 1", "title": "Sales"}
+                    {"type": "worksheet", "worksheet_name": "Sheet 1", "title": "Sales"}
                 ],
             },
-            "Unknown key 'title' in a worksheet node. Use: type, name, size.",
+            "Unknown key 'title' in a worksheet node. Use: type, worksheet_name, size.",
         ),
         (
             {
-                "type": "vert",
+                "type": "vertical_container",
                 "children": [
                     {
                         "type": "filter",
-                        "worksheet": "Sheet 1",
-                        "field": "Region",
+                        "worksheet_name": "Sheet 1",
+                        "field_name": "Region",
                         "name": "Region",
                     }
                 ],
             },
-            "Unknown key 'name' in a filter node. Use: type, worksheet, field, size.",
+            "Unknown key 'name' in a filter node."
+            " Use: type, worksheet_name, field_name, size.",
         ),
         (
-            {"type": "vert", "children": [{"type": "text", "content": "Sales"}]},
+            {
+                "type": "vertical_container",
+                "children": [{"type": "text", "content": "Sales"}],
+            },
             "Unknown key 'content' in a text node. Use: type, text, size.",
         ),
         (
-            {"type": "vert", "children": [{"type": "blank", "text": "Sales"}]},
+            {
+                "type": "vertical_container",
+                "children": [{"type": "blank", "text": "Sales"}],
+            },
             "Unknown key 'text' in a blank node. Use: type, size.",
         ),
         (
             {"worksheets": ["Sheet 1"]},
-            "Unknown key 'worksheets' in a vert node. Use: type, children, x, y, w, h.",
+            "Unknown key 'worksheets' in a vertical_container node."
+            " Use: type, children, x, y, w, h.",
         ),
         (
-            {"type": "vert", "children": [{"type": "text", "content": "x", "w": -1}]},
+            {
+                "type": "vertical_container",
+                "children": [{"type": "text", "content": "x", "w": -1}],
+            },
             "Unknown key 'content' in a text node. Use: type, text, size.",
         ),
         (
-            {"type": "vert", "children": [{"type": "horz", "children": [], "x": 1}]},
-            "layout_tree.children[0].x: x/y/w/h are only for the root;"
+            {
+                "type": "vertical_container",
+                "children": [{"type": "horizontal_container", "children": [], "x": 1}],
+            },
+            "layout.children[0].x: x/y/w/h are only for the root;"
             " give a child 'size', such as '200px' or '20%'.",
         ),
     ],
     ids=[
-        "vert",
-        "horz",
+        "vertical_container",
+        "horizontal_container",
         "worksheet",
         "filter",
         "text",
@@ -443,14 +533,21 @@ def test_text_node_without_visible_text_is_an_error(
         " for an empty area use type 'blank'."
     )
     with pytest.raises(ToolFailure, match=f"^{re.escape(message)}$"):
-        _build(dashboard_workbook, run_tool, {"type": "vert", "children": [node]})
+        _build(
+            dashboard_workbook,
+            run_tool,
+            {"type": "vertical_container", "children": [node]},
+        )
     assert _workbook_bytes(dashboard_workbook) == before
 
 
 def test_number_text_is_written_as_text(
     dashboard_workbook: Path, run_tool: Callable[..., str]
 ) -> None:
-    layout = {"type": "vert", "children": [{"type": "text", "text": 2026}]}
+    layout = {
+        "type": "vertical_container",
+        "children": [{"type": "text", "text": 2026}],
+    }
     _build(dashboard_workbook, run_tool, layout)
     zone = _zones(dashboard_workbook)[1]
     assert [run.text for run in zone.iter("run")] == ["2026"]

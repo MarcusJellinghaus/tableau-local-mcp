@@ -21,8 +21,8 @@ from tableau_local_mcp.tools.dashboard_items import (
     tableau_add_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboard_tree import (
-    BuildLayoutTreeInput,
-    tableau_build_layout_tree,
+    ModifyDashboardLayoutInput,
+    tableau_modify_dashboard_layout,
 )
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
@@ -54,15 +54,15 @@ RunTool = Callable[..., str]
 # The nested layout of the prepared dashboard: two sheets side by side above a text,
 # below the room left for the title zone
 LAYOUT_TREE: dict[str, Any] = {
-    "type": "vert",
+    "type": "vertical_container",
     "y": 10000,
     "h": 90000,
     "children": [
         {
-            "type": "horz",
+            "type": "horizontal_container",
             "children": [
-                {"type": "worksheet", "name": "Regions"},
-                {"type": "worksheet", "name": "Products"},
+                {"type": "worksheet", "worksheet_name": "Regions"},
+                {"type": "worksheet", "worksheet_name": "Products"},
             ],
         },
         {"type": "text", "text": "Preliminary numbers"},
@@ -145,11 +145,11 @@ def build_dashboard_sample(tmp_path: Path, run_tool: RunTool) -> Path:
         "Created dashboard",
     )
     run_tool(
-        tableau_build_layout_tree,
-        BuildLayoutTreeInput,
+        tableau_modify_dashboard_layout,
+        ModifyDashboardLayoutInput,
         filepath=filepath,
         dashboard_name="Overview",
-        layout_tree=LAYOUT_TREE,
+        layout=LAYOUT_TREE,
     )
     _ok(
         run_tool(

@@ -291,7 +291,7 @@ All of these need `dashboard_name`.
 | What | Tool |
 |---|---|
 | Name | `modify_dashboard(new_name?, …)` |
-| Whole layout | `build_layout_tree(layout_tree)` replaces the old layout |
+| Whole layout | `modify_dashboard_layout(layout)` replaces the old layout |
 | Title | `modify_dashboard(title?, …)`; `title=''` deletes the dashboard's own title |
 | Add a worksheet, filter card, legend, parameter control, text, title, image, web page, blank space or container | `add_dashboard_item(item_type, worksheet_name?, field_name?, mark_property?, parameter_name?, text?, url?, container_id?, …)`: each `item_type` takes only its own inputs. A filter card or legend needs its worksheet on the dashboard; a filter card also needs the worksheet's filter |
 | Move or resize one zone | `modify_dashboard_item(item_id?, item_name?, x?, y?, w?, h?)`: `item_id` or `item_name` |

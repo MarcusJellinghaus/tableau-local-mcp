@@ -15,8 +15,8 @@ from tableau_local_mcp import state
 from tableau_local_mcp.checks.findings import problems
 from tableau_local_mcp.checks.run import check_root
 from tableau_local_mcp.tools.dashboard_tree import (
-    BuildLayoutTreeInput,
-    tableau_build_layout_tree,
+    ModifyDashboardLayoutInput,
+    tableau_modify_dashboard_layout,
 )
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
@@ -65,14 +65,18 @@ def _zoom(path: Path, sheet: str, dashboard: str = "D") -> str | None:
 
 
 def _sheet(name: str, size: str | None = None) -> dict[str, Any]:
-    node: dict[str, Any] = {"type": "worksheet", "name": name}
+    node: dict[str, Any] = {"type": "worksheet", "worksheet_name": name}
     if size:
         node["size"] = size
     return node
 
 
 def _filter(size: str | None = None) -> dict[str, Any]:
-    node: dict[str, Any] = {"type": "filter", "worksheet": "Sheet 1", "field": "Region"}
+    node: dict[str, Any] = {
+        "type": "filter",
+        "worksheet_name": "Sheet 1",
+        "field_name": "Region",
+    }
     if size:
         node["size"] = size
     return node
@@ -89,8 +93,12 @@ def _blank(size: str) -> dict[str, Any]:
     return {"type": "blank", "size": size}
 
 
+_CONTAINERS = {"vert": "vertical_container", "horz": "horizontal_container"}
+
+
 def _flow(kind: str, *children: dict[str, Any], size: str | None = None) -> Any:
-    node: dict[str, Any] = {"type": kind, "children": list(children)}
+    """A container node of the direction its zone gets: ``vert`` or ``horz``."""
+    node: dict[str, Any] = {"type": _CONTAINERS[kind], "children": list(children)}
     if size:
         node["size"] = size
     return node
@@ -98,11 +106,11 @@ def _flow(kind: str, *children: dict[str, Any], size: str | None = None) -> Any:
 
 def _build(path: Path, run_tool: RunTool, layout: dict[str, Any]) -> str:
     return run_tool(
-        tableau_build_layout_tree,
-        BuildLayoutTreeInput,
+        tableau_modify_dashboard_layout,
+        ModifyDashboardLayoutInput,
         filepath=str(path),
         dashboard_name="D",
-        layout_tree=layout,
+        layout=layout,
     )
 
 
@@ -460,16 +468,16 @@ def test_existing_fit_width_becomes_entire_view(
     [
         (
             _flow("horz", {"type": "blank", "size": 200}, _sheet("Sheet 1")),
-            "layout_tree.children[0].size is 200; use '<n>px' or '<n>%',"
+            "layout.children[0].size is 200; use '<n>px' or '<n>%',"
             " such as '200px' or '20%'.",
         ),
         (
-            {"type": "horz", "size": "200px", "children": []},
-            "layout_tree.size: size is only for children of a container.",
+            {"type": "horizontal_container", "size": "200px", "children": []},
+            "layout.size: size is only for children of a container.",
         ),
         (
             _flow("horz", {"type": "blank", "w": 20000}),
-            "layout_tree.children[0].w: x/y/w/h are only for the root;"
+            "layout.children[0].w: x/y/w/h are only for the root;"
             " give a child 'size', such as '200px' or '20%'.",
         ),
     ],

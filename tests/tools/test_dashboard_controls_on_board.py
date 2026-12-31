@@ -21,8 +21,8 @@ from tableau_local_mcp.tools.dashboard_items import (
     tableau_add_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboard_tree import (
-    BuildLayoutTreeInput,
-    tableau_build_layout_tree,
+    ModifyDashboardLayoutInput,
+    tableau_modify_dashboard_layout,
 )
 from tableau_local_mcp.tools.encodings import AddEncodingInput, tableau_add_encoding
 from tableau_local_mcp.tools.filters_worksheet import (
@@ -37,7 +37,8 @@ WriteTwb = Callable[[str], Path]
 _OFF_BOARD = (
     r"^Worksheet 'Sheet 2' isn't on '{board}'; place it on the dashboard first\.$"
 )
-_SHEET_1 = {"type": "worksheet", "name": "Sheet 1"}
+_SHEET_1 = {"type": "worksheet", "worksheet_name": "Sheet 1"}
+_LEGEND_1 = {"type": "legend", "worksheet_name": "Sheet 1", "mark_property": "color"}
 _SHEET_1_ZONE = "<zone h='94000' id='5' name='Sheet 1' w='100000' x='0' y='6000' />"
 _DASH_END = "</dashboard>\n  </dashboards>"
 _STORY = (
@@ -105,11 +106,11 @@ def _filter(run_tool: RunTool, path: Path, sheet: str = "Sheet 2") -> None:
 
 def _build(run_tool: RunTool, path: Path, tree: dict[str, Any]) -> str:
     return run_tool(
-        tableau_build_layout_tree,
-        BuildLayoutTreeInput,
+        tableau_modify_dashboard_layout,
+        ModifyDashboardLayoutInput,
         filepath=str(path),
         dashboard_name="Dash",
-        layout_tree=tree,
+        layout=tree,
     )
 
 
@@ -209,15 +210,12 @@ def test_tree_legend_before_its_sheet_and_in_a_nested_container(
         run_tool,
         path,
         {
-            "type": "vert",
+            "type": "vertical_container",
             "children": [
-                {"type": "color-legend", "worksheet": "Sheet 1"},
+                _LEGEND_1,
                 {
-                    "type": "horz",
-                    "children": [
-                        _SHEET_1,
-                        {"type": "color-legend", "worksheet": "Sheet 1"},
-                    ],
+                    "type": "horizontal_container",
+                    "children": [_SHEET_1, _LEGEND_1],
                 },
             ],
         },
@@ -229,12 +227,10 @@ def test_tree_legend_before_its_sheet_and_in_a_nested_container(
 @pytest.mark.parametrize(
     ("setup", "node"),
     [
-        pytest.param(
-            _color, {"type": "color-legend", "worksheet": "Sheet 2"}, id="legend"
-        ),
+        pytest.param(_color, {**_LEGEND_1, "worksheet_name": "Sheet 2"}, id="legend"),
         pytest.param(
             _filter,
-            {"type": "filter", "worksheet": "Sheet 2", "field": "Amount"},
+            {"type": "filter", "worksheet_name": "Sheet 2", "field_name": "Amount"},
             id="filter",
         ),
     ],
@@ -249,7 +245,11 @@ def test_tree_control_of_a_sheet_not_in_the_tree_is_refused(
     setup(run_tool, path)
 
     with pytest.raises(ToolFailure, match=_OFF_BOARD.format(board="Dash")):
-        _build(run_tool, path, {"type": "vert", "children": [_SHEET_1, node]})
+        _build(
+            run_tool,
+            path,
+            {"type": "vertical_container", "children": [_SHEET_1, node]},
+        )
 
 
 def test_tree_filter_error_comes_first(write_twb: WriteTwb, run_tool: RunTool) -> None:
@@ -262,10 +262,14 @@ def test_tree_filter_error_comes_first(write_twb: WriteTwb, run_tool: RunTool) -
             run_tool,
             path,
             {
-                "type": "vert",
+                "type": "vertical_container",
                 "children": [
                     _SHEET_1,
-                    {"type": "filter", "worksheet": "Sheet 2", "field": "Region"},
+                    {
+                        "type": "filter",
+                        "worksheet_name": "Sheet 2",
+                        "field_name": "Region",
+                    },
                 ],
             },
         )

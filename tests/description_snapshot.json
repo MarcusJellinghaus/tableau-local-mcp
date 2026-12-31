@@ -240,14 +240,6 @@
         "ApplyThemeInput.worksheet_names": "Worksheets to style. If omitted, applies to ALL worksheets."
       }
     },
-    "tableau_build_layout_tree": {
-      "description": "Rebuild a dashboard's layout using a hierarchical tree structure.\n\nReplaces the entire <zones> structure of an existing dashboard with\na nested tree of 'vert' and 'horz' containers, worksheets, and filters.\nWrites the sizes Tableau respects inside containers: even containers, fixed\npixels, and the fit that lets the child filling the rest stretch.",
-      "parameters": {
-        "BuildLayoutTreeInput.dashboard_name": "Name of the dashboard to rebuild",
-        "BuildLayoutTreeInput.filepath": "Workbook path, relative to the project folder",
-        "BuildLayoutTreeInput.layout_tree": "Root container (dict). Node types: 'vert' / 'horz' ('children'), 'worksheet' ('name'), 'filter' ('worksheet' and 'field'; the worksheet must filter on the field and be in the tree), 'color-legend' / 'size-legend' / 'shape-legend' ('worksheet', also in the tree), 'text' ('text'), 'title', 'parameter' ('name'), 'blank'. Only the root takes x/y (0-100000) and w/h (1-100000); without them it fills the dashboard. Children share a container evenly unless given a 'size': '200px' stays fixed, '20%' is converted to pixels, children without one take the rest. In a column, a text, filter or legend without a size keeps its own height, a container without a worksheet too, and a 'blank' without one takes only the room left; in a row give a legend pixels ('160px'). Give a row of filters between a headline and charts a 'size'. Example: {'type': 'vert', 'children': [{'type': 'worksheet', 'name': 'Sales'}, {'type': 'filter', 'worksheet': 'Sales', 'field': 'Region', 'size': '20%'}]}"
-      }
-    },
     "tableau_check_workbook": {
       "description": "Check a workbook for damage: schema, names, windows, zones, unknown fields, missing data files. Checks the unsaved edits if there are any, else the file, and lists problems the edits caused apart from those already in the file.",
       "parameters": {
@@ -276,7 +268,7 @@
         "CreateDashboardInput.dashboard_name": "Name for the new dashboard",
         "CreateDashboardInput.filepath": "Workbook path, relative to the project folder",
         "CreateDashboardInput.height": "Height in pixels, 1-2147483647",
-        "CreateDashboardInput.layout": "Auto-layout mode: 'vertical' (stack top-to-bottom), 'horizontal' (side-by-side), 'custom' (use x/y/w/h from each zone)",
+        "CreateDashboardInput.layout": "Auto-layout mode, one word (the node tree is tableau_modify_dashboard_layout's): 'vertical' (stack top-to-bottom), 'horizontal' (side-by-side), 'custom' (use x/y/w/h from each zone)",
         "CreateDashboardInput.show_title": "Show the dashboard title",
         "CreateDashboardInput.title": "Dashboard title text",
         "CreateDashboardInput.width": "Width in pixels, 1-2147483647",
@@ -461,7 +453,7 @@
       }
     },
     "tableau_modify_dashboard_item": {
-      "description": "Move and resize one item of a dashboard, given by its id or name. In a horz/vert container only the value along it counts (w in a row, h in a column) and becomes a fixed pixel size; the siblings share the rest. It changes no text, link or colour of an item. The whole layout is replaced with tableau_build_layout_tree.",
+      "description": "Move and resize one item of a dashboard, given by its id or name. In a horz/vert container only the value along it counts (w in a row, h in a column) and becomes a fixed pixel size; the siblings share the rest. It changes no text, link or colour of an item. The whole layout is replaced with tableau_modify_dashboard_layout.",
       "parameters": {
         "ModifyDashboardItemInput.dashboard_name": "Name of the dashboard",
         "ModifyDashboardItemInput.filepath": "Workbook path, relative to the project folder",
@@ -471,6 +463,14 @@
         "ModifyDashboardItemInput.w": "New width, 1-100000; in a horz container a fixed pixel width",
         "ModifyDashboardItemInput.x": "New X, 0-100000",
         "ModifyDashboardItemInput.y": "New Y, 0-100000"
+      }
+    },
+    "tableau_modify_dashboard_layout": {
+      "description": "Replace a dashboard's whole layout with a tree of nodes.\n\nReplaces the entire <zones> structure of an existing dashboard with\na nested tree of containers, worksheets and other items.\nWrites the sizes Tableau respects inside containers: even containers, fixed\npixels, and the fit that lets the child filling the rest stretch.",
+      "parameters": {
+        "ModifyDashboardLayoutInput.dashboard_name": "Name of the dashboard to rebuild",
+        "ModifyDashboardLayoutInput.filepath": "Workbook path, relative to the project folder",
+        "ModifyDashboardLayoutInput.layout": "Root node (dict), a tree and not the word tableau_create_dashboard takes. Node types: 'vertical_container' / 'horizontal_container' ('children'), 'worksheet' ('worksheet_name'), 'filter' ('worksheet_name' and 'field_name'; the worksheet must filter on the field and be in the tree), 'legend' ('worksheet_name', also in the tree, and 'mark_property': color, size or shape), 'text' ('text'), 'title', 'parameter' ('parameter_name'), 'blank'. Only the root takes x/y (0-100000) and w/h (1-100000); without them it fills the dashboard. Children share a container evenly unless given a 'size': '200px' stays fixed, '20%' is converted to pixels, children without one take the rest. In a column, a text, filter or legend without a size keeps its own height, a container without a worksheet too, and a 'blank' without one takes only the room left; in a row give a legend pixels ('160px'). Give a row of filters between a headline and charts a 'size'. Example: {'type': 'vertical_container', 'children': [{'type': 'worksheet', 'worksheet_name': 'Sales'}, {'type': 'filter', 'worksheet_name': 'Sales', 'field_name': 'Region', 'size': '20%'}]}"
       }
     },
     "tableau_modify_parameter": {

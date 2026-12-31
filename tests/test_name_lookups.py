@@ -114,13 +114,13 @@ def test_not_found_lists_nameless_worksheet(
             id="totals-unknown",
         ),
         pytest.param(
-            dashboard_tree.tableau_build_layout_tree,
-            dashboard_tree.BuildLayoutTreeInput,
+            dashboard_tree.tableau_modify_dashboard_layout,
+            dashboard_tree.ModifyDashboardLayoutInput,
             {
                 "dashboard_name": "Bob's View",
-                "layout_tree": {
-                    "type": "vert",
-                    "children": [{"type": "worksheet", "name": "Sheet 1"}],
+                "layout": {
+                    "type": "vertical_container",
+                    "children": [{"type": "worksheet", "worksheet_name": "Sheet 1"}],
                 },
             },
             "Built layout of 'Bob's View'.",
@@ -128,9 +128,9 @@ def test_not_found_lists_nameless_worksheet(
             id="layout",
         ),
         pytest.param(
-            dashboard_tree.tableau_build_layout_tree,
-            dashboard_tree.BuildLayoutTreeInput,
-            {"dashboard_name": "Nobody's", "layout_tree": {"type": "vert"}},
+            dashboard_tree.tableau_modify_dashboard_layout,
+            dashboard_tree.ModifyDashboardLayoutInput,
+            {"dashboard_name": "Nobody's", "layout": {"type": "vertical_container"}},
             "Dashboard 'Nobody's' not found.",
             True,
             id="layout-unknown",

@@ -21,8 +21,8 @@ from tableau_local_mcp.tools.dashboard_items import (
     tableau_remove_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboard_tree import (
-    BuildLayoutTreeInput,
-    tableau_build_layout_tree,
+    ModifyDashboardLayoutInput,
+    tableau_modify_dashboard_layout,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
     AddWorksheetFilterInput,
@@ -35,9 +35,9 @@ RunTool = Callable[..., str]
 WriteTwb = Callable[[str], Path]
 SchemaErrors = Callable[[Path], list[str]]
 
-_SHEET_1 = {"type": "worksheet", "name": "Sheet 1"}
-_SHEET_2 = {"type": "worksheet", "name": "Sheet 2"}
-_LEGEND_1 = {"type": "color-legend", "worksheet": "Sheet 1"}
+_SHEET_1 = {"type": "worksheet", "worksheet_name": "Sheet 1"}
+_SHEET_2 = {"type": "worksheet", "worksheet_name": "Sheet 2"}
+_LEGEND_1 = {"type": "legend", "worksheet_name": "Sheet 1", "mark_property": "color"}
 
 
 def _root(path: Path) -> etree._Element:
@@ -70,11 +70,11 @@ def _sheet_ids(path: Path, sheet: str) -> list[str]:
 
 def _build(run_tool: RunTool, path: Path, *children: dict[str, Any]) -> None:
     run_tool(
-        tableau_build_layout_tree,
-        BuildLayoutTreeInput,
+        tableau_modify_dashboard_layout,
+        ModifyDashboardLayoutInput,
         filepath=str(path),
         dashboard_name="Dash",
-        layout_tree={"type": "vert", "children": list(children)},
+        layout={"type": "vertical_container", "children": list(children)},
     )
 
 
@@ -132,7 +132,7 @@ def test_the_last_zone_of_a_sheet_takes_its_legends_and_filter_cards(
         path,
         _SHEET_1,
         _LEGEND_1,
-        {"type": "filter", "worksheet": "Sheet 1", "field": "Region"},
+        {"type": "filter", "worksheet_name": "Sheet 1", "field_name": "Region"},
         _SHEET_2,
     )
     (sheet,) = _sheet_ids(path, "Sheet 1")
@@ -152,7 +152,12 @@ def test_a_container_holding_the_last_zone_takes_the_controls_outside_it(
     write_twb: WriteTwb, run_tool: RunTool, schema_errors: SchemaErrors
 ) -> None:
     path = write_twb(BASE_TWB)
-    _build(run_tool, path, {"type": "horz", "children": [_SHEET_1]}, _LEGEND_1)
+    _build(
+        run_tool,
+        path,
+        {"type": "horizontal_container", "children": [_SHEET_1]},
+        _LEGEND_1,
+    )
     (row,) = _ids(path, param="horz")
 
     reply = _remove(run_tool, path, row)

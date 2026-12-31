@@ -1138,51 +1138,6 @@
       "type": "object"
     }
   },
-  "tableau_build_layout_tree": {
-    "annotations": {
-      "destructiveHint": true,
-      "idempotentHint": true,
-      "openWorldHint": false,
-      "readOnlyHint": false,
-      "title": "Build Hierarchical Layout Tree"
-    },
-    "inputSchema": {
-      "$defs": {
-        "BuildLayoutTreeInput": {
-          "additionalProperties": false,
-          "properties": {
-            "dashboard_name": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "layout_tree": {
-              "additionalProperties": true,
-              "type": "object"
-            }
-          },
-          "required": [
-            "filepath",
-            "dashboard_name",
-            "layout_tree"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/BuildLayoutTreeInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
   "tableau_check_workbook": {
     "annotations": {
       "destructiveHint": false,
@@ -2316,6 +2271,51 @@
       "properties": {
         "params": {
           "$ref": "#/$defs/ModifyDashboardItemInput"
+        }
+      },
+      "required": [
+        "params"
+      ],
+      "type": "object"
+    }
+  },
+  "tableau_modify_dashboard_layout": {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false,
+      "title": "Modify Dashboard Layout"
+    },
+    "inputSchema": {
+      "$defs": {
+        "ModifyDashboardLayoutInput": {
+          "additionalProperties": false,
+          "properties": {
+            "dashboard_name": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "filepath": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "layout": {
+              "additionalProperties": true,
+              "type": "object"
+            }
+          },
+          "required": [
+            "filepath",
+            "dashboard_name",
+            "layout"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "params": {
+          "$ref": "#/$defs/ModifyDashboardLayoutInput"
         }
       },
       "required": [

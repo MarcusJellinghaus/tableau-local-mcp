@@ -21,8 +21,8 @@ from tableau_local_mcp.tools.dashboard_items import (
     tableau_remove_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboard_tree import (
-    BuildLayoutTreeInput,
-    tableau_build_layout_tree,
+    ModifyDashboardLayoutInput,
+    tableau_modify_dashboard_layout,
 )
 from tableau_local_mcp.tools.encodings import AddEncodingInput, tableau_add_encoding
 from tableau_local_mcp.tools.filters_worksheet import (
@@ -34,9 +34,9 @@ from tableau_local_mcp.workbook_io import _check_path
 RunTool = Callable[..., str]
 WriteTwb = Callable[[str], Path]
 
-_SHEET_1 = {"type": "worksheet", "name": "Sheet 1"}
-_SHEET_2 = {"type": "worksheet", "name": "Sheet 2"}
-_LEGEND_1 = {"type": "color-legend", "worksheet": "Sheet 1"}
+_SHEET_1 = {"type": "worksheet", "worksheet_name": "Sheet 1"}
+_SHEET_2 = {"type": "worksheet", "worksheet_name": "Sheet 2"}
+_LEGEND_1 = {"type": "legend", "worksheet_name": "Sheet 1", "mark_property": "color"}
 _SHEET_1_ZONE = "<zone h='94000' id='5' name='Sheet 1' w='100000' x='0' y='6000' />"
 _CONTROL_KINDS = ("filter", "color", "size", "shape")
 
@@ -72,11 +72,11 @@ def _sheet_zone_ids(path: Path, sheet: str) -> list[str]:
 
 def _build(run_tool: RunTool, path: Path, *children: dict[str, Any]) -> None:
     run_tool(
-        tableau_build_layout_tree,
-        BuildLayoutTreeInput,
+        tableau_modify_dashboard_layout,
+        ModifyDashboardLayoutInput,
         filepath=str(path),
         dashboard_name="Dash",
-        layout_tree={"type": "vert", "children": list(children)},
+        layout={"type": "vertical_container", "children": list(children)},
     )
 
 
@@ -111,7 +111,7 @@ def test_removing_the_only_zone_removes_legend_and_filter_card(
         path,
         _SHEET_1,
         _LEGEND_1,
-        {"type": "filter", "worksheet": "Sheet 1", "field": "Amount"},
+        {"type": "filter", "worksheet_name": "Sheet 1", "field_name": "Amount"},
     )
     (zone_id,) = _sheet_zone_ids(path, "Sheet 1")
 
@@ -129,7 +129,12 @@ def test_removing_a_container_removes_the_legend_outside_it(
     write_twb: WriteTwb, run_tool: RunTool
 ) -> None:
     path = write_twb(BASE_TWB)
-    _build(run_tool, path, {"type": "horz", "children": [_SHEET_1]}, _LEGEND_1)
+    _build(
+        run_tool,
+        path,
+        {"type": "horizontal_container", "children": [_SHEET_1]},
+        _LEGEND_1,
+    )
     zones = _dash(path).find("zones")
     assert zones is not None
     horz = next(z for z in zones.iter("zone") if z.get("param") == "horz")
@@ -238,7 +243,7 @@ def test_another_sheets_legend_on_the_same_board_stays(
         _SHEET_1,
         _SHEET_2,
         _LEGEND_1,
-        {"type": "color-legend", "worksheet": "Sheet 2"},
+        {"type": "legend", "worksheet_name": "Sheet 2", "mark_property": "color"},
     )
     (zone_id,) = _sheet_zone_ids(path, "Sheet 1")
 

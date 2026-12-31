@@ -23,8 +23,8 @@ from tableau_local_mcp.tools.dashboard_items import (
     tableau_remove_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboard_tree import (
-    BuildLayoutTreeInput,
-    tableau_build_layout_tree,
+    ModifyDashboardLayoutInput,
+    tableau_modify_dashboard_layout,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
     AddWorksheetFilterInput,
@@ -180,19 +180,19 @@ def _of_type(path: Path, type_v2: str) -> etree._Element:
 
 def _build(run_tool: RunTool, path: Path) -> None:
     tree: dict[str, Any] = {
-        "type": "vert",
+        "type": "vertical_container",
         "children": [
-            {"type": "worksheet", "name": "Sheet 1", "size": "300px"},
-            {"type": "color-legend", "worksheet": "Sheet 1"},
+            {"type": "worksheet", "worksheet_name": "Sheet 1", "size": "300px"},
+            {"type": "legend", "worksheet_name": "Sheet 1", "mark_property": "color"},
             {"type": "blank"},
         ],
     }
     run_tool(
-        tableau_build_layout_tree,
-        BuildLayoutTreeInput,
+        tableau_modify_dashboard_layout,
+        ModifyDashboardLayoutInput,
         filepath=str(path),
         dashboard_name="Dash",
-        layout_tree=tree,
+        layout=tree,
     )
 
 
@@ -224,21 +224,25 @@ def _sheet(path: Path) -> etree._Element:
 
 
 def _column_with_legend(run_tool: RunTool, path: Path) -> str:
-    """Build ``[worksheet 'Sheet 1' '300px', color-legend]``.
+    """Build ``[worksheet 'Sheet 1' '300px', color legend]``.
 
     Returns:
         The id of the column holding them.
     """
     run_tool(
-        tableau_build_layout_tree,
-        BuildLayoutTreeInput,
+        tableau_modify_dashboard_layout,
+        ModifyDashboardLayoutInput,
         filepath=str(path),
         dashboard_name="Dash",
-        layout_tree={
-            "type": "vert",
+        layout={
+            "type": "vertical_container",
             "children": [
-                {"type": "worksheet", "name": "Sheet 1", "size": "300px"},
-                {"type": "color-legend", "worksheet": "Sheet 1"},
+                {"type": "worksheet", "worksheet_name": "Sheet 1", "size": "300px"},
+                {
+                    "type": "legend",
+                    "worksheet_name": "Sheet 1",
+                    "mark_property": "color",
+                },
             ],
         },
     )
@@ -302,15 +306,18 @@ def test_removing_an_unfixed_container_from_a_column_without_content_frees_the_s
 ) -> None:
     path = write_twb(BASE_TWB)
     run_tool(
-        tableau_build_layout_tree,
-        BuildLayoutTreeInput,
+        tableau_modify_dashboard_layout,
+        ModifyDashboardLayoutInput,
         filepath=str(path),
         dashboard_name="Dash",
-        layout_tree={
-            "type": "vert",
+        layout={
+            "type": "vertical_container",
             "children": [
-                {"type": "worksheet", "name": "Sheet 1", "size": "300px"},
-                {"type": "vert", "children": [{"type": "text", "text": "Note"}]},
+                {"type": "worksheet", "worksheet_name": "Sheet 1", "size": "300px"},
+                {
+                    "type": "vertical_container",
+                    "children": [{"type": "text", "text": "Note"}],
+                },
             ],
         },
     )
@@ -333,21 +340,21 @@ def test_the_layout_tree_wraps_no_inner_container_around_two_blanks(
 ) -> None:
     path = write_twb(BASE_TWB)
     tree: dict[str, Any] = {
-        "type": "vert",
+        "type": "vertical_container",
         "children": [
-            {"type": "worksheet", "name": "Sheet 1", "size": "300px"},
-            {"type": "color-legend", "worksheet": "Sheet 1"},
+            {"type": "worksheet", "worksheet_name": "Sheet 1", "size": "300px"},
+            {"type": "legend", "worksheet_name": "Sheet 1", "mark_property": "color"},
             {"type": "blank"},
             {"type": "blank"},
         ],
     }
 
     reply = run_tool(
-        tableau_build_layout_tree,
-        BuildLayoutTreeInput,
+        tableau_modify_dashboard_layout,
+        ModifyDashboardLayoutInput,
         filepath=str(path),
         dashboard_name="Dash",
-        layout_tree=tree,
+        layout=tree,
     )
 
     column = next(
@@ -367,14 +374,14 @@ def test_the_layout_tree_wraps_no_inner_container_around_two_blanks(
 
 
 _INNER_TEXT: dict[str, Any] = {
-    "type": "vert",
+    "type": "vertical_container",
     "children": [{"type": "text", "text": "Note"}],
 }
 _INNER_FILTERS: dict[str, Any] = {
-    "type": "horz",
+    "type": "horizontal_container",
     "children": [
-        {"type": "filter", "worksheet": "Sheet 1", "field": "Region"},
-        {"type": "filter", "worksheet": "Sheet 1", "field": "Amount"},
+        {"type": "filter", "worksheet_name": "Sheet 1", "field_name": "Region"},
+        {"type": "filter", "worksheet_name": "Sheet 1", "field_name": "Amount"},
     ],
 }
 
@@ -400,34 +407,38 @@ def _filter_sheet_1(run_tool: RunTool, path: Path) -> None:
     )
 
 
-@pytest.mark.parametrize("inner", [_INNER_TEXT, _INNER_FILTERS], ids=["vert", "horz"])
+@pytest.mark.parametrize(
+    ("inner", "zone_kind"),
+    [(_INNER_TEXT, "vert"), (_INNER_FILTERS, "horz")],
+    ids=["vertical", "horizontal"],
+)
 def test_the_layout_tree_writes_no_fixed_size_on_an_inner_container_or_the_legend(
-    write_twb: WriteTwb, run_tool: RunTool, inner: dict[str, Any]
+    write_twb: WriteTwb, run_tool: RunTool, inner: dict[str, Any], zone_kind: str
 ) -> None:
-    """Fails when the planner no longer recognises the layout-tree word vert or horz."""
+    """Fails when the planner no longer recognises a container node of the layout."""
     path = write_twb(BASE_TWB)
     _filter_sheet_1(run_tool, path)
     tree: dict[str, Any] = {
-        "type": "vert",
+        "type": "vertical_container",
         "children": [
-            {"type": "worksheet", "name": "Sheet 1", "size": "300px"},
-            {"type": "color-legend", "worksheet": "Sheet 1"},
+            {"type": "worksheet", "worksheet_name": "Sheet 1", "size": "300px"},
+            {"type": "legend", "worksheet_name": "Sheet 1", "mark_property": "color"},
             inner,
         ],
     }
 
     run_tool(
-        tableau_build_layout_tree,
-        BuildLayoutTreeInput,
+        tableau_modify_dashboard_layout,
+        ModifyDashboardLayoutInput,
         filepath=str(path),
         dashboard_name="Dash",
-        layout_tree=tree,
+        layout=tree,
     )
 
     inner_zone = next(
         z
         for z in _zones(path)
-        if _zone_kind(z) == inner["type"]
+        if _zone_kind(z) == zone_kind
         and (parent := z.getparent()) is not None
         and _zone_kind(parent) == "vert"
     )
