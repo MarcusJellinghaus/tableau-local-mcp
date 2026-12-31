@@ -256,3 +256,36 @@ def test_reference_line_without_an_id_needs_remove_all(
     assert message.endswith("refline1, 1 without an id (only removed with remove_all).")
     _remove(remover, empty, run_tool, remove_all=True)
     assert _left(remover, empty) == 0
+
+
+@pytest.mark.parametrize(
+    ("text", "kept"),
+    [
+        ("Note 1 ", ["Note 10", "Margin"]),
+        (" in ", ["Note 1 done", "Note 10", "Margin"]),
+    ],
+    ids=["trailing-space", "word"],
+)
+def test_annotation_text_keeps_its_outer_spaces(
+    empty: Path, run_tool: RunTool, text: str, kept: list[str]
+) -> None:
+    remover = REMOVERS["annotation"]
+    for note in ("Note 1 done", "Note 10", "Margin", "Point in May"):
+        run_tool(
+            remover.add,
+            remover.add_model,
+            file_path=str(empty),
+            text=note,
+            rows_position=[1, 2],
+            columns_position=["East"],
+            **SHEET,
+        )
+
+    _remove(remover, empty, run_tool, text=text)
+
+    left = [
+        "".join(run.text or "" for run in anno.iter("run"))
+        for anno in _found(remover, empty)
+    ]
+    assert [note for note in left if note != "Point in May"] == kept
+    assert ("Point in May" in left) == (text == "Note 1 ")

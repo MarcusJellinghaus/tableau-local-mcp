@@ -100,7 +100,7 @@ REPLY_CASES_DASHBOARDS = [
             "x": 10,
         },
         expect=(
-            "Added blank item 6 to 'Dash'. x has no effect in a vert container.",
+            "Added blank item 6 to 'Dash'. x has no effect in a vertical_container.",
             "Container 3 is no longer even",
         ),
         absent=("reaches over",),
@@ -155,7 +155,7 @@ REPLY_CASES_DASHBOARDS = [
         dashboard_items.ModifyDashboardItemInput,
         {"dashboard_name": "Dash", "item_name": "Sheet 1", "y": 60000, "h": 50000},
         expect=(
-            "Changed item 5 on 'Dash'. y has no effect in a vert container."
+            "Changed item 5 on 'Dash'. y has no effect in a vertical_container."
             " 450 px of the container's 900 px stay empty.",
         ),
         absent=("Y →", "reaches over"),

@@ -189,19 +189,24 @@ def _edge_notes(zones: Iterable[etree._Element]) -> str:
     return " ".join(lines)
 
 
+# Direction of a flow zone -> the item type a caller knows it by
+_CONTAINER_TYPES = {"horz": "horizontal_container", "vert": "vertical_container"}
+
+
 def _ignored_note(ignored: list[str], direction: str) -> str:
     """Name the given values that Tableau ignores for a child of a flow container.
 
     ``modify_dashboard_item`` and ``_place_zone`` add it to their notes.
 
     Returns:
-        ``"x and y have no effect in a vert container."``; ``""`` without keys.
+        ``"x and y have no effect in a vertical_container."``; ``""`` without keys.
     """
     if not ignored:
         return ""
     names = ", ".join(ignored[:-1]) + " and " if len(ignored) > 1 else ""
     verb = "has" if len(ignored) == 1 else "have"
-    return f"{names}{ignored[-1]} {verb} no effect in a {direction} container."
+    container = _CONTAINER_TYPES[direction]
+    return f"{names}{ignored[-1]} {verb} no effect in a {container}."
 
 
 def _keeps_height(direction: str, zone: etree._Element) -> bool:

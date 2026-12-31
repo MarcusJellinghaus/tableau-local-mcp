@@ -237,7 +237,7 @@ def test_values_across_a_column_have_no_effect(
         w=5000,
     )
     blank = _flow(path).findall("zone")[-1]
-    assert "x, y and w have no effect in a vert container." in reply
+    assert "x, y and w have no effect in a vertical_container." in reply
     assert _sizing(blank) == (None, None)
     assert _flow(path).get("layout-strategy-id") == "distribute-evenly"
 
@@ -450,7 +450,7 @@ def test_position_given_to_a_filter_in_a_column_has_no_effect(
     card = _flow(path).findall("zone")[-1]
     assert card.get("type-v2") == "filter"
     assert _sizing(card) == (None, None)
-    assert "x and y have no effect in a vert container." in reply
+    assert "x and y have no effect in a vertical_container." in reply
 
 
 def _assert_no_longer_even(path: Path, flow_id: str | None, reply: str) -> None:

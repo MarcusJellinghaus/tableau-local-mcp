@@ -338,7 +338,7 @@ def test_w_given_in_a_row_fixes_the_item(
     assert parent is not None and parent.get("id") == row.get("id")
     assert blank.get("is-fixed") == "true"
     assert blank.get("fixed-size") is not None
-    assert "h has no effect in a horz container." in reply
+    assert "h has no effect in a horizontal_container." in reply
     assert schema_errors(path) == []
 
 

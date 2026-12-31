@@ -30,6 +30,8 @@ def _removal_target(
     """Apply the rule of the remove tools: remove the one named, or all on request.
 
     A name of only spaces counts as left out, so no empty input removes everything.
+    Any other name keeps its outer spaces: a "contains" match on a trimmed name
+    would remove more than the call names.
 
     Args:
         name: The name input as given.
@@ -46,7 +48,8 @@ def _removal_target(
         ToolFailure: If a name comes with remove_all, there is nothing to remove, or
             neither is given; the last message lists ``existing``.
     """
-    name = name.strip() if name else None
+    if name is not None and not name.strip():
+        name = None
     if name and remove_all:
         raise ToolFailure(f"Give either {name_input} or remove_all=true, not both.")
     if not existing:
@@ -56,7 +59,7 @@ def _removal_target(
             f"Give {name_input} or remove_all=true. "
             f"{what[0].upper()}{what[1:]}: {', '.join(existing)}."
         )
-    return name or None
+    return name
 
 
 class ToolInput(BaseModel):

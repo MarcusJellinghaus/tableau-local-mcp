@@ -13,6 +13,7 @@ from tableau_local_mcp.dashboard_sizing import (
     _sheets_in,
 )
 from tableau_local_mcp.dashboard_xml import (
+    _CONTAINER_TYPES,
     _SHEET_CONTROLS,
     _add_formatted_text,
     _check_color,
@@ -456,8 +457,8 @@ async def modify_dashboard_item(params: ModifyDashboardItemInput) -> str:
         axis = "w" if direction == "horz" else "h"
         if axis not in given:
             raise ToolFailure(
-                f"Item {item_id} is in a {direction} container: only {axis} counts"
-                " there."
+                f"Item {item_id} is in a {_CONTAINER_TYPES[direction]}: only {axis}"
+                " counts there."
             )
         notes.append(_ignored_note([key for key in given if key != axis], direction))
         notes += _set_child_size(root, db, target, given[axis])

@@ -324,7 +324,7 @@ def test_value_across_the_container_alone_is_refused(
 ) -> None:
     _create(workbook, run_tool, "horizontal", ["Sheet 1", "Sheet 2"], False)
     before = _xml(workbook)
-    message = "Item 4 is in a horz container: only w counts there."
+    message = "Item 4 is in a horizontal_container: only w counts there."
     with pytest.raises(ToolFailure, match=re.escape(message)):
         _set_layout(workbook, run_tool, "Sheet 1", x=100)
     assert _xml(workbook) == before
@@ -333,10 +333,10 @@ def test_value_across_the_container_alone_is_refused(
 @pytest.mark.parametrize(
     ("box", "note"),
     [
-        ({"x": 10, "h": 50000}, "x has no effect in a vert container."),
+        ({"x": 10, "h": 50000}, "x has no effect in a vertical_container."),
         (
             {"x": 10, "y": 20, "w": 30, "h": 50000},
-            "x, y and w have no effect in a vert container.",
+            "x, y and w have no effect in a vertical_container.",
         ),
     ],
 )
