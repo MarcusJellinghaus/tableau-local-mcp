@@ -224,7 +224,6 @@ How to read these tables:
 - Every tool also needs `file_path`. Many tools take `data_source_name`; it is needed when the workbook has several data sources.
 - Calls are written `<tool>(<input>, <input>?)`: `?` marks an optional input, a closing `…` means the tool has more inputs. Only the key inputs are listed. In "Find and read", a call shows only the inputs used in that column, without a closing `…`. `tests/test_workbook_structure.py` checks the calls against the tools.
 - Changes stay in memory until `save_workbook()`. Exception: `create_workbook(csv_path)` writes its file at once.
-- These are today's names. #245 will change many of them.
 
 ### Find and read
 
@@ -262,7 +261,7 @@ Upwards: `list_field_dependencies(field_name)` lists every place that uses a fie
 | Dashboard | `create_dashboard(dashboard_name, worksheets?, layout?, width?, height?, …)`; `worksheets` is a list of objects such as `{"worksheet_name": "Sales"}` | see the table after next | `remove_dashboard(dashboard_name)` |
 | Action | `add_action(dashboard_name, action_name, action_type, source_worksheets, target_worksheets?, url?, …)`; filter and highlight need `target_worksheets`, a link needs `url` | remove it and add it again | `remove_action(action_name)` |
 
-**Careful:** the tools that remove filters, sorts, reference lines and annotations remove **all** of them when you don't name one.
+**Careful:** the tools that remove filters, sorts, reference lines and annotations remove **all** of them only with `remove_all=true`.
 
 ### Change a worksheet
 
@@ -292,7 +291,7 @@ All of these need `dashboard_name`.
 | Whole layout | `modify_dashboard_layout(layout)` replaces the old layout |
 | Title | `modify_dashboard(title?, …)`; `title=''` deletes the dashboard's own title |
 | Add a worksheet, filter card, legend, parameter control, text, title, image, web page, blank space or container | `add_dashboard_item(item_type, worksheet_name?, field_name?, mark_property?, parameter_name?, text?, url?, container_id?, …)`: each `item_type` takes only its own inputs. A filter card or legend needs its worksheet on the dashboard; a filter card also needs the worksheet's filter |
-| Move or resize one item | `modify_dashboard_item(item_id?, item_name?, x?, y?, w?, h?)`: `item_id` or `item_name` |
+| Move, resize or change one item | `modify_dashboard_item(item_id?, item_name?, x?, y?, w?, h?, text?, url?, font_size?, font_color?, background_color?)`: `item_id` or `item_name` |
 | Remove any item | `remove_dashboard_item(item_id, …)` |
 | Size | `modify_dashboard(size_type?, width?, height?, min_width?, max_width?, min_height?, max_height?)` |
 
@@ -303,7 +302,7 @@ All of these need `dashboard_name`.
 - **Reading:** a worksheet's details do not name the dashboards that show it, and do not include the formulas of its calculated fields.
 - **Data source:** adding or removing one in an existing workbook.
 - **Filter:** one filter shared by several worksheets.
-- **Dashboard:** changing the text, link or colour of an item that is already there.
+- **Dashboard:** changing the click link of an image, or the background colour of worksheets, containers, filter cards and legends.
 - **Action:** creating go-to-sheet, parameter and set actions. Existing ones are listed.
 - **Group, bin:** changing the members or the bin size.
 - **Set, parameter:** renaming one.

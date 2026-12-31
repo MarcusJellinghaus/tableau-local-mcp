@@ -2163,11 +2163,20 @@
         "ModifyDashboardItemInput": {
           "additionalProperties": false,
           "properties": {
+            "background_color": {
+              "type": "string"
+            },
             "dashboard_name": {
               "type": "string"
             },
             "file_path": {
               "minLength": 1,
+              "type": "string"
+            },
+            "font_color": {
+              "type": "string"
+            },
+            "font_size": {
               "type": "string"
             },
             "h": {
@@ -2177,6 +2186,12 @@
               "type": "string"
             },
             "item_name": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            },
+            "url": {
               "type": "string"
             },
             "w": {

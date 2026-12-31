@@ -8,10 +8,12 @@ from typing import Any
 import pytest
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
-from tableau_local_mcp.tools.dashboard_items import (
+from tableau_local_mcp.tools.dashboard_item_modify import (
     ModifyDashboardItemInput,
-    RemoveDashboardItemInput,
     modify_dashboard_item,
+)
+from tableau_local_mcp.tools.dashboard_items import (
+    RemoveDashboardItemInput,
     remove_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboard_tree import (

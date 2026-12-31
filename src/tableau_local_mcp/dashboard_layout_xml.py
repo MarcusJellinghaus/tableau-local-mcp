@@ -65,6 +65,21 @@ def _runs_text(parent: etree._Element | None) -> str:
     return _LINE_BREAK.sub(" ", text).strip()
 
 
+def _image_address(address: str) -> dict[str, str]:
+    """Build the zone attributes with which an image shows the picture at an address.
+
+    Tableau loads ``image-file-url`` from the web only: with a file path there the
+    image stays empty, so a path goes into ``param`` alone.
+
+    Returns:
+        ``param``, and for a web address also ``image-file-url``.
+    """
+    attrs = {"param": address}
+    if address.strip().lower().startswith(("http://", "https://")):
+        attrs["image-file-url"] = address
+    return attrs
+
+
 def _zone_name(
     root: etree._Element, db: etree._Element, zone: etree._Element, kind: str
 ) -> str:
@@ -83,7 +98,10 @@ def _zone_name(
         )
     if kind == "parameter":
         return _field_caption(root, zone.get("param", ""))
-    if kind in ("image", "web"):
+    if kind == "image":
+        # An image's url is its click link, not the picture
+        return zone.get("image-file-url") or zone.get("param") or ""
+    if kind == "web":
         return zone.get("url") or zone.get("image-file-url") or zone.get("param") or ""
     return zone.get("name", "")
 

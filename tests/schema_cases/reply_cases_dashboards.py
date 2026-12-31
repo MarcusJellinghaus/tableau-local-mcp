@@ -12,7 +12,7 @@ from schema_cases.cases_dashboards import (
 )
 from schema_cases.schema_case import Call, ReplyCase
 
-from tableau_local_mcp.tools import actions, dashboard_items, dashboards
+from tableau_local_mcp.tools import actions, dashboard_item_modify, dashboards
 
 
 def _move_zone(
@@ -24,8 +24,8 @@ def _move_zone(
         match = re.search(pattern, reply, re.MULTILINE)
         assert match, reply
         return (
-            dashboard_items.modify_dashboard_item,
-            dashboard_items.ModifyDashboardItemInput,
+            dashboard_item_modify.modify_dashboard_item,
+            dashboard_item_modify.ModifyDashboardItemInput,
             {"dashboard_name": dashboard, "item_id": match[1], key: value},
         )
 
@@ -151,14 +151,34 @@ REPLY_CASES_DASHBOARDS = [
     ),
     ReplyCase(
         "modify_dashboard_item-by_name_shows_id",
-        dashboard_items.modify_dashboard_item,
-        dashboard_items.ModifyDashboardItemInput,
+        dashboard_item_modify.modify_dashboard_item,
+        dashboard_item_modify.ModifyDashboardItemInput,
         {"dashboard_name": "Dash", "item_name": "Sheet 1", "y": 60000, "h": 50000},
         expect=(
             "Changed item 5 on 'Dash'. y has no effect in a vertical_container."
             " 450 px of the container's 900 px stay empty.",
         ),
         absent=("Y →", "reaches over"),
+    ),
+    ReplyCase(
+        "modify_dashboard_item-dropped_setting",
+        dashboard_item_modify.modify_dashboard_item,
+        dashboard_item_modify.ModifyDashboardItemInput,
+        {"dashboard_name": "Dash", "item_id": "6", "text": "Preliminary numbers"},
+        setup=(
+            (
+                *_ADD_ITEM,
+                {
+                    "dashboard_name": "Dash",
+                    "item_type": "text",
+                    "text": "<b>Draft</b> numbers",
+                },
+            ),
+        ),
+        expect=(
+            "Changed item 6 on 'Dash'. Not kept, because only part of the old text"
+            " had it: bold.",
+        ),
     ),
     ReplyCase(
         "modify_dashboard-range_short",

@@ -24,6 +24,7 @@ from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.replies import _also, _count, _mark_note, _reply
 from tableau_local_mcp.sheet_lookup import _worksheet_named
 from tableau_local_mcp.sheet_refs import _remove_thumbnails, _rename_thumbnails
+from tableau_local_mcp.title_fonts import _restyle_title
 from tableau_local_mcp.workbook_io import (
     _parse_workbook_for_edit,
     _store_workbook,
@@ -89,32 +90,6 @@ def _on_a_dashboard(root: etree._Element, name: str) -> bool:
         name in _dashboard_sheets(root, db)
         for db in root.findall("./dashboards/dashboard")
     )
-
-
-def _restyle_title(
-    ws: etree._Element,
-    font_size: str | None,
-    font_color: str | None,
-    font_name: str | None,
-) -> None:
-    """Set the fonts on every run of the title; a title without text gets <Sheet Name>.
-
-    Only the font attributes change, so the text, its bold and italic parts and its
-    separate runs stay. ``_check_font`` runs first, so a bad font size or colour
-    leaves the worksheet as it was.
-    """
-    _check_font(font_size, font_color)
-    runs = ws.findall("layout-options/title/formatted-text/run")
-    if not any((run.text or "").strip() for run in runs):
-        _set_layout_title(ws, "<Sheet Name>", font_size, font_color, font_name)
-        return
-    for run in runs:
-        if font_name:
-            run.set("fontname", font_name)
-        if font_size is not None:
-            run.set("fontsize", font_size)
-        if font_color is not None:
-            run.set("fontcolor", font_color)
 
 
 # Size mode → <zoom type>; standard has no <zoom>

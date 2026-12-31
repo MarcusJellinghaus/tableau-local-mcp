@@ -1,7 +1,6 @@
-"""add_dashboard_item and modify_dashboard_item.
+"""add_dashboard_item.
 
-Adding: each item type, its inputs, its default size and its place. Moving and resizing:
-how the dashboard is found and which inputs are refused.
+Adding: each item type, its inputs, its default size and its place.
 
 Each item type needs some inputs and allows a few more; every other input is refused,
 and an input sent as null counts as left out. Without container_id the item lies on top
@@ -22,9 +21,7 @@ from schema_cases.schema_case import BASE_TWB
 from tableau_local_mcp import app, state
 from tableau_local_mcp.tools.dashboard_items import (
     AddDashboardItemInput,
-    ModifyDashboardItemInput,
     add_dashboard_item,
-    modify_dashboard_item,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
     AddWorksheetFilterInput,
@@ -176,6 +173,20 @@ def test_each_type_with_its_inputs_at_its_default_size(
 
 
 @pytest.mark.parametrize(
+    ("url", "image_file_url"),
+    [(_URL, _URL), ("Image/a.png", None), ("/Users/a/a.png", None)],
+)
+def test_only_a_web_address_is_written_as_image_file_url(
+    path: Path, run_tool: RunTool, url: str, image_file_url: str | None
+) -> None:
+    """Tableau leaves an image empty whose image-file-url is a file path."""
+    zone = _zone(path, _add(run_tool, path, item_type="image", url=url))
+
+    assert zone.get("param") == url
+    assert zone.get("image-file-url") == image_file_url
+
+
+@pytest.mark.parametrize(
     ("fields", "message"),
     [
         (
@@ -234,6 +245,8 @@ def test_each_type_with_its_inputs_at_its_default_size(
         ({"item_type": "worksheet"}, "item_type 'worksheet' needs worksheet_name."),
         ({"item_type": "image"}, "item_type 'image' needs url."),
         ({"item_type": "image", "url": ""}, "item_type 'image' needs url."),
+        ({"item_type": "image", "url": "  "}, "item_type 'image' needs url."),
+        ({"item_type": "web", "url": "  "}, "item_type 'web' needs url."),
         ({"item_type": "text"}, "item_type 'text' needs text."),
         (
             {"item_type": "chart"},
@@ -424,40 +437,3 @@ def test_labels_say_not_idempotent_and_not_destructive() -> None:
     labels = tools["add_dashboard_item"].annotations
     assert labels is not None
     assert (labels.idempotentHint, labels.destructiveHint) == (False, False)
-
-
-def _modify(run_tool: RunTool, path: Path, **fields: Any) -> str:
-    return run_tool(
-        modify_dashboard_item,
-        ModifyDashboardItemInput,
-        file_path=str(path),
-        **fields,
-    )
-
-
-def test_modify_finds_the_dashboard_in_another_case(
-    path: Path, run_tool: RunTool
-) -> None:
-    reply = _modify(run_tool, path, dashboard_name="DASH", item_id="5", h=50000)
-
-    assert reply.startswith("Changed item 5 on 'Dash'."), reply
-
-
-def test_modify_on_a_missing_dashboard_lists_the_dashboards(
-    path: Path, run_tool: RunTool
-) -> None:
-    before = _xml(path)
-
-    with pytest.raises(
-        ToolFailure, match=r"^Dashboard 'Nope' not found\. Available: Dash$"
-    ):
-        _modify(run_tool, path, dashboard_name="Nope", item_id="5", h=50000)
-    assert _xml(path) == before
-
-
-@pytest.mark.parametrize("name", ["zone_id", "zone_name"])
-def test_modify_refuses_an_unknown_input(name: str) -> None:
-    with pytest.raises(ValidationError, match=name):
-        ModifyDashboardItemInput.model_validate(
-            {"file_path": "a.twb", "dashboard_name": "Dash", name: "5"}
-        )
