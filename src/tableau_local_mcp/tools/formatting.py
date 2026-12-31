@@ -3,13 +3,13 @@
 from lxml import etree
 from mcp.types import ToolAnnotations
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_xml import _check_color, _check_font
 from tableau_local_mcp.field_columns import _editable_column
 from tableau_local_mcp.field_refs import _check_prefix, _resolve_any_field
-from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.replies import _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import (
@@ -24,10 +24,10 @@ from tableau_local_mcp.xml_helpers import (
 )
 
 
-class FormatFieldInput(BaseModel):
+class FormatFieldInput(ToolInput):
     """Input for setting number/date format on a field."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    model_config = ConfigDict(str_strip_whitespace=True)
     filepath: WorkbookPath
     datasource_name: str | None = Field(
         default=None, description="Datasource name (auto-selected if only one)"
@@ -108,7 +108,7 @@ def _find_worksheet(
     raise ToolFailure(f"Worksheet '{name}' not found.")
 
 
-class SetAxisInput(BaseModel):
+class SetAxisInput(ToolInput):
     """Input for changing a worksheet's axes."""
 
     filepath: WorkbookPath
@@ -395,7 +395,7 @@ async def tableau_set_axis(params: SetAxisInput) -> str:
     return _reply(f"Set axes on '{params.worksheet_name}'.")
 
 
-class SetWorksheetFormatInput(BaseModel):
+class SetWorksheetFormatInput(ToolInput):
     """Input for formatting a worksheet."""
 
     filepath: WorkbookPath

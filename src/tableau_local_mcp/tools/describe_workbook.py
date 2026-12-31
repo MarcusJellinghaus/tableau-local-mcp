@@ -4,7 +4,7 @@ from typing import Any
 
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
 
 from tableau_local_mcp.action_describe import _describe_action
 from tableau_local_mcp.action_xml import _dashboard_sheets, _workbook_actions
@@ -28,7 +28,7 @@ from tableau_local_mcp.describe.sheets import _sheet_settings
 from tableau_local_mcp.field_reading import _instance_columns
 from tableau_local_mcp.field_uses import _sheet_datasource
 from tableau_local_mcp.filter_groups import _shared_sheets, _view_filters
-from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.replies import _count
 from tableau_local_mcp.reply_stop import _fit, _fits, _quoted, _stop_line
 from tableau_local_mcp.workbook_io import _parse_workbook
@@ -392,10 +392,10 @@ def _details(
     return _fit(blocks, sep="\n\n", hint="name")
 
 
-class DescribeWorkbookInput(BaseModel):
+class DescribeWorkbookInput(ToolInput):
     """Input for describing a workbook."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    model_config = ConfigDict(str_strip_whitespace=True)
     filepath: WorkbookPath
     name: str | None = Field(
         default=None,

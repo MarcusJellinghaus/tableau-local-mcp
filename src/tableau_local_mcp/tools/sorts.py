@@ -2,7 +2,7 @@
 
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import BaseModel, Field
+from pydantic import Field
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.field_lookup import (
@@ -14,7 +14,7 @@ from tableau_local_mcp.field_lookup import (
 )
 from tableau_local_mcp.field_refs import _field_matcher
 from tableau_local_mcp.filter_xml import _manual_sort
-from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.replies import _count, _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import (
@@ -51,7 +51,7 @@ def _find_worksheet(root: etree._Element, name: str) -> etree._Element:
     raise ToolFailure(f"Worksheet '{name}' not found.")
 
 
-class AddSortInput(BaseModel):
+class AddSortInput(ToolInput):
     """Input for adding a sort to a worksheet."""
 
     filepath: WorkbookPath
@@ -227,7 +227,7 @@ async def tableau_add_sort(params: AddSortInput) -> str:
     )
 
 
-class RemoveSortInput(BaseModel):
+class RemoveSortInput(ToolInput):
     """Input for removing sorts from a worksheet."""
 
     filepath: WorkbookPath

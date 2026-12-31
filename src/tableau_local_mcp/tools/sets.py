@@ -3,7 +3,7 @@
 from lxml import etree
 from mcp.types import ToolAnnotations
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.describe.datasources import SetInfo, _read_sets
@@ -11,7 +11,7 @@ from tableau_local_mcp.field_lookup import _USER, _find_set, _sets
 from tableau_local_mcp.field_removal import _remove_unused
 from tableau_local_mcp.formula_fields import _check_new_field_name
 from tableau_local_mcp.formula_text import _escape_name
-from tableau_local_mcp.models_common import DatasourceSelector, WorkbookPath
+from tableau_local_mcp.models_common import DatasourceSelector, ToolInput, WorkbookPath
 from tableau_local_mcp.replies import _reply
 from tableau_local_mcp.reply_stop import _fit, _matches, _wrap
 from tableau_local_mcp.set_xml import (
@@ -32,10 +32,10 @@ from tableau_local_mcp.xml_helpers import _find_column_in_ds, _find_datasource
 from tableau_local_mcp.xml_order import _insert_in_ds_order
 
 
-class AddSetInput(BaseModel):
+class AddSetInput(ToolInput):
     """Input for adding a set to a datasource."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    model_config = ConfigDict(str_strip_whitespace=True)
     filepath: WorkbookPath
     datasource_name: str | None = Field(
         default=None, description="Datasource name (auto-selected if only one)"
@@ -283,10 +283,10 @@ def _set_details(s: SetInfo) -> str:
     return "\n".join(lines)
 
 
-class RemoveSetInput(BaseModel):
+class RemoveSetInput(ToolInput):
     """Input for removing a set from a datasource."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    model_config = ConfigDict(str_strip_whitespace=True)
     filepath: WorkbookPath
     datasource_name: str | None = Field(
         default=None, description="Datasource name (auto-selected if only one)"
@@ -331,10 +331,10 @@ async def tableau_remove_set(params: RemoveSetInput) -> str:
     return _reply(f"Removed set '{caption}'.", note)
 
 
-class ModifySetInput(BaseModel):
+class ModifySetInput(ToolInput):
     """Input for changing an existing set in place."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    model_config = ConfigDict(str_strip_whitespace=True)
     filepath: WorkbookPath
     datasource_name: str | None = Field(
         default=None, description="Datasource name (auto-selected if only one)"

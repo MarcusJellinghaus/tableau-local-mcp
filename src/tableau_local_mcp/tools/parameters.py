@@ -7,13 +7,13 @@ from urllib.parse import unquote
 from lxml import etree
 from mcp.types import ToolAnnotations
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_xml import _board_zones_note, _remove_board_zones
 from tableau_local_mcp.describe.datasources import ParameterInfo, _read_parameters
 from tableau_local_mcp.field_removal import _remove_unused
-from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.replies import _also, _reply
 from tableau_local_mcp.reply_stop import _fit, _matches, _wrap
 from tableau_local_mcp.workbook_io import (
@@ -32,10 +32,10 @@ from tableau_local_mcp.xml_order import _insert_in_ds_order
 _DOMAIN = {"range": "range", "list": "list", "all": "any"}
 
 
-class ListParametersInput(BaseModel):
+class ListParametersInput(ToolInput):
     """Input for listing a workbook's parameters."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    model_config = ConfigDict(str_strip_whitespace=True)
     filepath: WorkbookPath
     name: str | None = Field(
         default=None,
@@ -176,10 +176,10 @@ def _format_param_value(value: str, datatype: str) -> str:
     return value
 
 
-class AddParameterInput(BaseModel):
+class AddParameterInput(ToolInput):
     """Input for adding a parameter to a workbook."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    model_config = ConfigDict(str_strip_whitespace=True)
     filepath: WorkbookPath
     param_name: str = Field(
         ...,
@@ -330,10 +330,10 @@ async def tableau_add_parameter(params: AddParameterInput) -> str:
     return _reply(f"Added parameter '{params.param_name}' ({internal_name}).")
 
 
-class RemoveParameterInput(BaseModel):
+class RemoveParameterInput(ToolInput):
     """Input for removing a parameter from a workbook."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    model_config = ConfigDict(str_strip_whitespace=True)
     filepath: WorkbookPath
     param_name: str = Field(
         ..., description="Name of the parameter to remove", min_length=1
@@ -380,10 +380,10 @@ async def tableau_remove_parameter(params: RemoveParameterInput) -> str:
     )
 
 
-class ModifyParameterInput(BaseModel):
+class ModifyParameterInput(ToolInput):
     """Input for modifying an existing parameter."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    model_config = ConfigDict(str_strip_whitespace=True)
     filepath: WorkbookPath
     param_name: str = Field(
         ..., description="Name of the parameter to modify", min_length=1

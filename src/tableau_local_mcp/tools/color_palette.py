@@ -2,12 +2,12 @@
 
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import BaseModel, Field
+from pydantic import Field
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_xml import _check_color
 from tableau_local_mcp.field_reading import _instance_columns, _instance_label
-from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.palette_xml import (
     _color_field,
     _listed_measures,
@@ -24,7 +24,7 @@ from tableau_local_mcp.worksheet_xml import _find_worksheet
 from tableau_local_mcp.xml_helpers import _is_continuous, _ref_parts, _table_style_rule
 
 
-class SetColorPaletteInput(BaseModel):
+class SetColorPaletteInput(ToolInput):
     """Input for setting a worksheet's mark color or color palette."""
 
     filepath: WorkbookPath

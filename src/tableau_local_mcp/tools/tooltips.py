@@ -5,7 +5,7 @@ from typing import Any
 from lxml import etree
 from mcp.types import ToolAnnotations
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_xml import _check_font
@@ -23,7 +23,7 @@ from tableau_local_mcp.formula_text import (
     _is_name_chain,
     _qualifier_readings,
 )
-from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.replies import _reply
 from tableau_local_mcp.reply_stop import _fit, _fit_groups
 from tableau_local_mcp.tooltip_refs import _tooltip_placeholder
@@ -37,10 +37,10 @@ from tableau_local_mcp.xml_helpers import _ds_label, _find_ws_datasource
 from tableau_local_mcp.xml_order import _insert_in_order
 
 
-class SetTooltipInput(BaseModel):
+class SetTooltipInput(ToolInput):
     """Input for setting a worksheet tooltip."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    model_config = ConfigDict(str_strip_whitespace=True)
     filepath: WorkbookPath
     worksheet_name: str = Field(
         ..., description="Name of the worksheet to set tooltip for", min_length=1
@@ -335,10 +335,10 @@ async def tableau_set_tooltip(params: SetTooltipInput) -> str:
     )
 
 
-class ListTooltipsInput(BaseModel):
+class ListTooltipsInput(ToolInput):
     """Input for listing all tooltips in a workbook."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    model_config = ConfigDict(str_strip_whitespace=True)
     filepath: WorkbookPath
     worksheet_name: str | None = Field(
         default=None,

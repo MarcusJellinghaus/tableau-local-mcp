@@ -5,7 +5,7 @@ from typing import Any
 
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.field_lookup import _add_dependencies, _same_field
@@ -17,7 +17,7 @@ from tableau_local_mcp.filter_xml import (
     _measure_sort,
     _shown_measures,
 )
-from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.replies import _reply
 from tableau_local_mcp.sheet_lookup import _worksheet_named
 from tableau_local_mcp.workbook_io import (
@@ -196,10 +196,9 @@ def _set_measures(
     return [*notes, _measure_note(old, refs, label)]
 
 
-class ModifyShelvesInput(BaseModel):
+class ModifyShelvesInput(ToolInput):
     """Input for changing what is on a worksheet's Rows and Columns shelves."""
 
-    model_config = ConfigDict(extra="forbid")
     filepath: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
     rows: list[str] | None = Field(

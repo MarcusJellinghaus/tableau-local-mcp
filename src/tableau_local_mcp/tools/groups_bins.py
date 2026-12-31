@@ -5,12 +5,12 @@ from typing import Any
 
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.formula_fields import _check_new_field_name
 from tableau_local_mcp.formula_text import _escape_name
-from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.replies import _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.xml_helpers import _find_column_in_ds, _find_datasource
@@ -26,10 +26,10 @@ def _caption(col: etree._Element) -> str:
     return col.get("caption") or col.get("name", "").strip("[]")
 
 
-class AddGroupInput(BaseModel):
+class AddGroupInput(ToolInput):
     """Input for adding a custom group to a datasource."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    model_config = ConfigDict(str_strip_whitespace=True)
     filepath: WorkbookPath
     datasource_name: str | None = Field(
         default=None, description="Datasource name (auto-selected if only one)"
@@ -114,10 +114,10 @@ async def tableau_add_group(params: AddGroupInput) -> str:
     return _reply(f"Added group '{caption}'.")
 
 
-class AddBinInput(BaseModel):
+class AddBinInput(ToolInput):
     """Input for adding a bin field to a datasource."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    model_config = ConfigDict(str_strip_whitespace=True)
     filepath: WorkbookPath
     datasource_name: str | None = Field(
         default=None, description="Datasource name (auto-selected if only one)"

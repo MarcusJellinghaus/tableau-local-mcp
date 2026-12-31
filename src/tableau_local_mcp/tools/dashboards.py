@@ -4,7 +4,7 @@ from typing import Any
 
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
 
 from tableau_local_mcp.action_xml import (
     _remove_dashboard_actions,
@@ -25,7 +25,7 @@ from tableau_local_mcp.dashboard_xml import (
     _set_fixed_size,
     _set_layout_title,
 )
-from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.replies import _also, _count, _reply
 from tableau_local_mcp.sheet_lookup import _dashboard_named
 from tableau_local_mcp.sheet_refs import _remove_thumbnails, _rename_thumbnails
@@ -45,7 +45,7 @@ from tableau_local_mcp.xml_order import (
 )
 
 
-class DashboardZoneInput(BaseModel):
+class DashboardZoneInput(ToolInput):
     """Placement of one worksheet on the new dashboard."""
 
     worksheet_name: str = Field(..., description="Name of existing worksheet to place")
@@ -55,7 +55,7 @@ class DashboardZoneInput(BaseModel):
     h: int = Field(default=100000, description="Height, 1-100000")
 
 
-class CreateDashboardInput(BaseModel):
+class CreateDashboardInput(ToolInput):
     """Input for creating a dashboard."""
 
     filepath: WorkbookPath
@@ -283,11 +283,10 @@ _BOUNDS = {
 }
 
 
-class ModifyDashboardInput(BaseModel):
+class ModifyDashboardInput(ToolInput):
     """Input for changing a dashboard's name, title and size."""
 
     # No str_strip_whitespace: sheet names keep their outer spaces; WorkbookPath strips the path.
-    model_config = ConfigDict(extra="forbid")
     filepath: WorkbookPath
     dashboard_name: str = Field(
         ..., description="Name of the dashboard to modify", min_length=1
@@ -521,7 +520,7 @@ async def tableau_modify_dashboard(params: ModifyDashboardInput) -> str:
     return _reply(head, *notes)
 
 
-class RemoveDashboardInput(BaseModel):
+class RemoveDashboardInput(ToolInput):
     """Input for removing a dashboard."""
 
     filepath: WorkbookPath

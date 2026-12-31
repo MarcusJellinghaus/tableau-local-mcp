@@ -12,17 +12,23 @@ WorkbookPath = Annotated[
 ]
 
 
-class ReadWorkbookInput(BaseModel):
+class ToolInput(BaseModel):
+    """Base of every tool input: an input the model doesn't know is refused."""
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class ReadWorkbookInput(ToolInput):
     """Input for reading workbook structure."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    model_config = ConfigDict(str_strip_whitespace=True)
     filepath: WorkbookPath
 
 
-class DatasourceInput(BaseModel):
+class DatasourceInput(ToolInput):
     """Input that requires selecting a datasource within a workbook."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    model_config = ConfigDict(str_strip_whitespace=True)
     filepath: WorkbookPath
     datasource_name: str | None = Field(
         default=None, description="Datasource name (auto-selected if only one)"

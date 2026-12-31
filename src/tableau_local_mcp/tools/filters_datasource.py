@@ -3,21 +3,21 @@
 from lxml import etree
 from mcp.types import ToolAnnotations
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.field_refs import _field_matcher
-from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.replies import _count, _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.xml_helpers import _find_column_in_ds, _find_datasource
 from tableau_local_mcp.xml_order import _insert_in_ds_order
 
 
-class AddDatasourceFilterInput(BaseModel):
+class AddDatasourceFilterInput(ToolInput):
     """Input for adding a datasource-level filter."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    model_config = ConfigDict(str_strip_whitespace=True)
     filepath: WorkbookPath
     datasource_name: str | None = Field(
         default=None, description="Datasource name (auto-selected if only one)"
@@ -169,7 +169,7 @@ async def tableau_add_datasource_filter(params: AddDatasourceFilterInput) -> str
     )
 
 
-class RemoveDatasourceFilterInput(BaseModel):
+class RemoveDatasourceFilterInput(ToolInput):
     """Input for removing datasource filters."""
 
     filepath: WorkbookPath

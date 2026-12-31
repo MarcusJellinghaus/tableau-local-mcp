@@ -2,19 +2,19 @@
 
 from lxml import etree
 from mcp.types import ToolAnnotations
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.describe.datasources import _read_custom_sql
-from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.reply_stop import _fit
 from tableau_local_mcp.workbook_io import _parse_workbook
 
 
-class CustomSqlInput(BaseModel):
+class CustomSqlInput(ToolInput):
     """Input for listing custom SQL queries in a workbook."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    model_config = ConfigDict(str_strip_whitespace=True)
     filepath: WorkbookPath
     show_initial_sql: bool = Field(
         False, description="Show the text of Initial SQL, which may hold passwords"

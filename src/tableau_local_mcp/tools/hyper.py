@@ -8,7 +8,7 @@ from typing import Annotated
 
 from mcp.types import ToolAnnotations
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import ConfigDict, Field, model_validator
 from tableauhyperapi import Connection, HyperException, HyperProcess, TableName
 
 from tableau_local_mcp.app import mcp
@@ -24,6 +24,7 @@ from tableau_local_mcp.hyper_engine import (
     _stamp_of,
     _unpack,
 )
+from tableau_local_mcp.models_common import ToolInput
 from tableau_local_mcp.state import context
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 
@@ -61,10 +62,10 @@ ExtractName = Annotated[
 ]
 
 
-class HyperFileInput(BaseModel):
+class HyperFileInput(ToolInput):
     """Input for Hyper file operations."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    model_config = ConfigDict(str_strip_whitespace=True)
     filepath: HyperPath
 
 
@@ -174,10 +175,10 @@ def _table_lines(conn: Connection) -> tuple[list[str], int]:
     return lines, len(lines)
 
 
-class HyperTableInput(BaseModel):
+class HyperTableInput(ToolInput):
     """Input for describing a specific table in a Hyper file."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    model_config = ConfigDict(str_strip_whitespace=True)
     filepath: HyperPath
     table_name: str | None = Field(
         default=None,
@@ -366,10 +367,10 @@ async def tableau_describe_hyper_table(params: HyperTableInput) -> str:
         raise failure from e
 
 
-class HyperQueryInput(BaseModel):
+class HyperQueryInput(ToolInput):
     """Input for querying data from a Hyper extract."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    model_config = ConfigDict(str_strip_whitespace=True)
     filepath: HyperPath
     sql: str = Field(
         ...,

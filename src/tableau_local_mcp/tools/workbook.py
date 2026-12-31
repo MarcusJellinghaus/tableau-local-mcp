@@ -5,7 +5,7 @@ from pathlib import Path
 from lxml import etree
 from mcp.types import ToolAnnotations
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.datasource_info import (
@@ -20,7 +20,7 @@ from tableau_local_mcp.describe.datasources import (
     _read_fields,
 )
 from tableau_local_mcp.describe.field_parts import _detail_lines
-from tableau_local_mcp.models_common import DatasourceInput, WorkbookPath
+from tableau_local_mcp.models_common import DatasourceInput, ToolInput, WorkbookPath
 from tableau_local_mcp.replies import _count, _reply
 from tableau_local_mcp.reply_stop import _fit, _fit_groups, _matches, _quoted
 from tableau_local_mcp.workbook_io import (
@@ -154,10 +154,10 @@ def _calc_details(calc: CalcInfo) -> str:
     return ", ".join(parts)
 
 
-class ModifyConnectionInput(BaseModel):
+class ModifyConnectionInput(ToolInput):
     """Input for modifying a datasource connection."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    model_config = ConfigDict(str_strip_whitespace=True)
     filepath: WorkbookPath
     datasource_name: str | None = Field(
         default=None, description="Datasource name (auto-selected if only one)"
@@ -272,10 +272,10 @@ def _connection_change(attr: str, raw_old: str | None, value: str) -> str:
     return f"{attr} {old_text} → {new_text}"
 
 
-class SaveWorkbookInput(BaseModel):
+class SaveWorkbookInput(ToolInput):
     """Input for saving a modified workbook."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    model_config = ConfigDict(str_strip_whitespace=True)
     filepath: WorkbookPath
     create_backup: bool = Field(
         default=True, description="Whether to create a .bak backup before overwriting"
@@ -334,7 +334,7 @@ async def tableau_save_workbook(params: SaveWorkbookInput) -> str:
     )
 
 
-class SetDatasourceCaptionInput(BaseModel):
+class SetDatasourceCaptionInput(ToolInput):
     """Input for changing a datasource's display name."""
 
     filepath: WorkbookPath

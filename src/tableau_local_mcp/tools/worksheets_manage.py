@@ -2,7 +2,7 @@
 
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
 
 from tableau_local_mcp.action_xml import (
     _action_sheets,
@@ -20,7 +20,7 @@ from tableau_local_mcp.dashboard_xml import (
     _remove_layout_title,
     _set_layout_title,
 )
-from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.replies import _also, _count, _mark_note, _reply
 from tableau_local_mcp.sheet_lookup import _worksheet_named
 from tableau_local_mcp.sheet_refs import _remove_thumbnails, _rename_thumbnails
@@ -154,11 +154,10 @@ def _set_zoom(win: etree._Element, zoom_type: str | None) -> bool:
     return True
 
 
-class ModifyWorksheetInput(BaseModel):
+class ModifyWorksheetInput(ToolInput):
     """Input for changing a worksheet's name, mark type, size mode, tab and title."""
 
     # No str_strip_whitespace: sheet names keep their outer spaces; WorkbookPath strips the path.
-    model_config = ConfigDict(extra="forbid")
     filepath: WorkbookPath
     worksheet_name: str = Field(
         ..., description="Name of the worksheet to modify", min_length=1
@@ -451,7 +450,7 @@ async def tableau_modify_worksheet(params: ModifyWorksheetInput) -> str:
     return _reply(head, *notes)
 
 
-class RemoveWorksheetInput(BaseModel):
+class RemoveWorksheetInput(ToolInput):
     """Input for removing a worksheet."""
 
     filepath: WorkbookPath

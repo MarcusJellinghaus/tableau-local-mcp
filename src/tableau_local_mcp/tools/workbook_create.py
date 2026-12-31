@@ -6,7 +6,7 @@ from datetime import datetime
 from pathlib import Path
 
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.csv_workbook import (
@@ -21,7 +21,7 @@ from tableau_local_mcp.csv_workbook import (
 )
 from tableau_local_mcp.field_columns import _datasource_fields, _field_labels
 from tableau_local_mcp.hyper_engine import _extract_bytes
-from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.replies import _reply
 from tableau_local_mcp.reply_stop import _fit_groups
 from tableau_local_mcp.twb_writer import workbook_bytes
@@ -46,10 +46,10 @@ def _kept_note(unrecognised: list[str]) -> str:
     return f"Kept as text, number or date format not recognised: {names}."
 
 
-class CreateWorkbookInput(BaseModel):
+class CreateWorkbookInput(ToolInput):
     """Input for creating a workbook from a CSV file."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    model_config = ConfigDict(str_strip_whitespace=True)
     filepath: WorkbookPath
     csv_path: str = Field(
         ...,

@@ -5,11 +5,11 @@ from typing import Any
 from lxml import etree
 from mcp.types import ToolAnnotations
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.field_columns import _editable_column
-from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.replies import _reply
 from tableau_local_mcp.value_keys import _bare_key, _value_key
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
@@ -20,10 +20,10 @@ from tableau_local_mcp.xml_order import _insert_after_last, _insert_in_ds_order
 _ALIASES_PRECEDING = ("server-captions", "calculation", "utility-members")
 
 
-class AddAliasInput(BaseModel):
+class AddAliasInput(ToolInput):
     """Input for adding aliases (renaming field values) to a field."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    model_config = ConfigDict(str_strip_whitespace=True)
     filepath: WorkbookPath
     datasource_name: str | None = Field(
         default=None, description="Datasource name (auto-selected if only one)"
@@ -122,10 +122,10 @@ async def tableau_add_alias(params: AddAliasInput) -> str:
     )
 
 
-class OrganizeFoldersInput(BaseModel):
+class OrganizeFoldersInput(ToolInput):
     """Input for creating/managing field folders in a datasource."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    model_config = ConfigDict(str_strip_whitespace=True)
     filepath: WorkbookPath
     datasource_name: str | None = Field(
         default=None, description="Datasource name (auto-selected if only one)"

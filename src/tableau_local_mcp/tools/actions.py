@@ -5,7 +5,7 @@ from typing import Any
 from lxml import etree
 from mcp.types import ToolAnnotations
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import ConfigDict, Field, field_validator
 
 from tableau_local_mcp.action_describe import _describe_action
 from tableau_local_mcp.action_xml import (
@@ -21,7 +21,7 @@ from tableau_local_mcp.action_xml import (
 )
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.field_refs import _resolve_sheet_field
-from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.replies import _reply
 from tableau_local_mcp.reply_stop import _fit, _quoted
 from tableau_local_mcp.workbook_io import (
@@ -31,10 +31,10 @@ from tableau_local_mcp.workbook_io import (
 )
 
 
-class AddActionInput(BaseModel):
+class AddActionInput(ToolInput):
     """Input for adding a dashboard action."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    model_config = ConfigDict(str_strip_whitespace=True)
     filepath: WorkbookPath
     dashboard_name: str = Field(
         ..., description="Dashboard to add the action to", min_length=1
@@ -411,10 +411,10 @@ async def tableau_add_action(params: AddActionInput) -> str:
     )
 
 
-class RemoveActionInput(BaseModel):
+class RemoveActionInput(ToolInput):
     """Input for removing an action."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    model_config = ConfigDict(str_strip_whitespace=True)
     filepath: WorkbookPath
     action_name: str = Field(
         ..., description="Name (caption) of the action to remove", min_length=1
@@ -521,10 +521,10 @@ def _action_line(desc: dict[str, Any], clearing: str) -> str:
     return "; ".join(part for part in parts if part)
 
 
-class ListActionsInput(BaseModel):
+class ListActionsInput(ToolInput):
     """Input for listing all workbook actions."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    model_config = ConfigDict(str_strip_whitespace=True)
     filepath: WorkbookPath
 
 

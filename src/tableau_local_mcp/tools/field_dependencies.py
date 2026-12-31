@@ -5,7 +5,7 @@ import difflib
 from lxml import etree
 from mcp.types import ToolAnnotations
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
 
 from tableau_local_mcp.app import mcp
 from tableau_local_mcp.field_lookup import _sets
@@ -13,7 +13,7 @@ from tableau_local_mcp.field_reading import _all_fields
 from tableau_local_mcp.field_uses import _find_uses, _Use
 from tableau_local_mcp.formula_fields import _PARAMETERS, _Field, _match
 from tableau_local_mcp.formula_text import _escape_name, _unbracket
-from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.reply_stop import _fit
 from tableau_local_mcp.workbook_io import _parse_workbook
 from tableau_local_mcp.xml_helpers import _ds_label
@@ -29,10 +29,10 @@ _PLURALS = {"story": "stories"}
 _SHELVES = ("rows", "columns", "pages")
 
 
-class FieldDependenciesInput(BaseModel):
+class FieldDependenciesInput(ToolInput):
     """Input for listing the uses of a field."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    model_config = ConfigDict(str_strip_whitespace=True)
     filepath: WorkbookPath
     field_name: str = Field(
         ...,

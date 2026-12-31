@@ -4,7 +4,7 @@ from typing import Any
 
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_xml import _board_zones_note, _remove_filter_zones
@@ -19,7 +19,7 @@ from tableau_local_mcp.field_refs import _field_matcher, _resolve_sheet_field
 from tableau_local_mcp.filter_groups import _sharing_note
 from tableau_local_mcp.filter_xml import _categorical_filter
 from tableau_local_mcp.formula_text import _short_ref
-from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.replies import _also, _count, _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import (
@@ -78,10 +78,10 @@ def _find_worksheet(root: etree._Element, name: str) -> etree._Element:
     raise ToolFailure(f"Worksheet '{name}' not found. Available: {available}")
 
 
-class AddWorksheetFilterInput(BaseModel):
+class AddWorksheetFilterInput(ToolInput):
     """Input for adding a filter to a worksheet."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    model_config = ConfigDict(str_strip_whitespace=True)
 
     filepath: WorkbookPath
     worksheet_name: str = Field(
@@ -400,7 +400,7 @@ async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
     )
 
 
-class RemoveWorksheetFilterInput(BaseModel):
+class RemoveWorksheetFilterInput(ToolInput):
     """Input for removing filters from a worksheet."""
 
     filepath: WorkbookPath
@@ -462,7 +462,7 @@ async def tableau_remove_worksheet_filter(params: RemoveWorksheetFilterInput) ->
     )
 
 
-class AddRelativeDateFilterInput(BaseModel):
+class AddRelativeDateFilterInput(ToolInput):
     """Input for adding a relative date filter to a worksheet."""
 
     filepath: WorkbookPath

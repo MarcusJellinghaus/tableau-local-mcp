@@ -137,6 +137,7 @@
     "inputSchema": {
       "$defs": {
         "AddAnnotationInput": {
+          "additionalProperties": false,
           "properties": {
             "annotation_type": {
               "default": "area",
@@ -481,6 +482,7 @@
     "inputSchema": {
       "$defs": {
         "AddEncodingInput": {
+          "additionalProperties": false,
           "properties": {
             "aggregation": {
               "type": "string"
@@ -653,6 +655,7 @@
     "inputSchema": {
       "$defs": {
         "AddReferenceLineInput": {
+          "additionalProperties": false,
           "properties": {
             "axis_field": {
               "type": "string"
@@ -724,6 +727,7 @@
     "inputSchema": {
       "$defs": {
         "AddRelativeDateFilterInput": {
+          "additionalProperties": false,
           "properties": {
             "datasource_name": {
               "type": "string"
@@ -848,6 +852,7 @@
     "inputSchema": {
       "$defs": {
         "AddSortInput": {
+          "additionalProperties": false,
           "properties": {
             "datasource_name": {
               "type": "string"
@@ -1226,6 +1231,7 @@
     "inputSchema": {
       "$defs": {
         "CreateDashboardInput": {
+          "additionalProperties": false,
           "properties": {
             "dashboard_name": {
               "minLength": 1,
@@ -1269,6 +1275,7 @@
           "type": "object"
         },
         "DashboardZoneInput": {
+          "additionalProperties": false,
           "properties": {
             "h": {
               "default": 100000,
@@ -1538,6 +1545,7 @@
     "inputSchema": {
       "$defs": {
         "DuplicateWorksheetInput": {
+          "additionalProperties": false,
           "properties": {
             "filepath": {
               "minLength": 1,
@@ -2680,6 +2688,7 @@
     "inputSchema": {
       "$defs": {
         "RemoveAnnotationInput": {
+          "additionalProperties": false,
           "properties": {
             "filepath": {
               "minLength": 1,
@@ -2763,6 +2772,7 @@
     "inputSchema": {
       "$defs": {
         "RemoveDashboardInput": {
+          "additionalProperties": false,
           "properties": {
             "dashboard_name": {
               "type": "string"
@@ -2843,6 +2853,7 @@
     "inputSchema": {
       "$defs": {
         "RemoveDatasourceFilterInput": {
+          "additionalProperties": false,
           "properties": {
             "datasource_name": {
               "type": "string"
@@ -2882,6 +2893,7 @@
     "inputSchema": {
       "$defs": {
         "RemoveEncodingInput": {
+          "additionalProperties": false,
           "properties": {
             "encoding_type": {
               "type": "string"
@@ -2963,6 +2975,7 @@
     "inputSchema": {
       "$defs": {
         "RemoveReferenceLineInput": {
+          "additionalProperties": false,
           "properties": {
             "filepath": {
               "minLength": 1,
@@ -3046,6 +3059,7 @@
     "inputSchema": {
       "$defs": {
         "RemoveSortInput": {
+          "additionalProperties": false,
           "properties": {
             "field_name": {
               "type": "string"
@@ -3086,6 +3100,7 @@
     "inputSchema": {
       "$defs": {
         "RemoveWorksheetInput": {
+          "additionalProperties": false,
           "properties": {
             "filepath": {
               "minLength": 1,
@@ -3124,6 +3139,7 @@
     "inputSchema": {
       "$defs": {
         "RemoveWorksheetFilterInput": {
+          "additionalProperties": false,
           "properties": {
             "field_name": {
               "type": "string"
@@ -3207,6 +3223,7 @@
     "inputSchema": {
       "$defs": {
         "SetAxisInput": {
+          "additionalProperties": false,
           "properties": {
             "field_name": {
               "type": "string"
@@ -3268,6 +3285,7 @@
     "inputSchema": {
       "$defs": {
         "SetColorPaletteInput": {
+          "additionalProperties": false,
           "properties": {
             "custom_colors": {
               "items": {
@@ -3325,6 +3343,7 @@
     "inputSchema": {
       "$defs": {
         "SetDatasourceCaptionInput": {
+          "additionalProperties": false,
           "properties": {
             "datasource_name": {
               "type": "string"
@@ -3452,6 +3471,7 @@
     "inputSchema": {
       "$defs": {
         "SetLegendInput": {
+          "additionalProperties": false,
           "properties": {
             "filepath": {
               "minLength": 1,
@@ -3545,6 +3565,7 @@
     "inputSchema": {
       "$defs": {
         "SetWorksheetFormatInput": {
+          "additionalProperties": false,
           "properties": {
             "background_color": {
               "type": "string"

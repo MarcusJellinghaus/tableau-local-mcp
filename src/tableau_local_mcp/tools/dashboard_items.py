@@ -2,7 +2,7 @@
 
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_fits import _add_viewpoint
@@ -28,7 +28,7 @@ from tableau_local_mcp.dashboard_xml import (
     _set_layout_title,
 )
 from tableau_local_mcp.legend_xml import _legend_attrs, _legend_type
-from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.replies import _count, _reply
 from tableau_local_mcp.sheet_lookup import _dashboard_named, _worksheet_named
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
@@ -112,10 +112,8 @@ def _check_item_inputs(item_type: str, given: set[str]) -> None:
         )
 
 
-class AddDashboardItemInput(BaseModel):
+class AddDashboardItemInput(ToolInput):
     """Input for adding one item to a dashboard."""
-
-    model_config = ConfigDict(extra="forbid")
 
     filepath: WorkbookPath
     dashboard_name: str = Field(..., description="Name of the dashboard")
@@ -352,10 +350,8 @@ async def tableau_add_dashboard_item(params: AddDashboardItemInput) -> str:
     return _reply(f"Added {label} item {zone.get('id')} to '{board}'.", *notes)
 
 
-class ModifyDashboardItemInput(BaseModel):
+class ModifyDashboardItemInput(ToolInput):
     """Input for moving or resizing one item of a dashboard."""
-
-    model_config = ConfigDict(extra="forbid")
 
     filepath: WorkbookPath
     dashboard_name: str = Field(..., description="Name of the dashboard")
@@ -469,10 +465,8 @@ async def tableau_modify_dashboard_item(params: ModifyDashboardItemInput) -> str
     return _reply(f"Changed item {item_id} on '{board}'.", *notes)
 
 
-class RemoveDashboardItemInput(BaseModel):
+class RemoveDashboardItemInput(ToolInput):
     """Input for removing one item from a dashboard."""
-
-    model_config = ConfigDict(extra="forbid")
 
     filepath: WorkbookPath
     dashboard_name: str = Field(..., description="Name of the dashboard")

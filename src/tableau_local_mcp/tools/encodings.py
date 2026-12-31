@@ -2,7 +2,7 @@
 
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import BaseModel, Field
+from pydantic import Field
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_xml import _board_zones_note, _remove_board_zones
@@ -10,7 +10,7 @@ from tableau_local_mcp.field_lookup import _add_dependencies, _field_info
 from tableau_local_mcp.field_refs import _resolve_sheet_field
 from tableau_local_mcp.formula_text import _short_ref
 from tableau_local_mcp.legend_xml import _LEGEND_TYPES, _legend_column, _legend_type
-from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.replies import _also, _reply
 from tableau_local_mcp.tooltip_refs import (
     _none_refs,
@@ -119,7 +119,7 @@ def _drop_legends(
     return labels, notes
 
 
-class AddEncodingInput(BaseModel):
+class AddEncodingInput(ToolInput):
     """Input for placing a field on an encoding shelf of a worksheet."""
 
     filepath: WorkbookPath
@@ -283,7 +283,7 @@ async def tableau_add_encoding(params: AddEncodingInput) -> str:
     )
 
 
-class RemoveEncodingInput(BaseModel):
+class RemoveEncodingInput(ToolInput):
     """Input for clearing an encoding shelf of a worksheet."""
 
     filepath: WorkbookPath
@@ -355,7 +355,7 @@ async def tableau_remove_encoding(params: RemoveEncodingInput) -> str:
     )
 
 
-class SetLegendInput(BaseModel):
+class SetLegendInput(ToolInput):
     """Input for showing or hiding a worksheet legend."""
 
     filepath: WorkbookPath

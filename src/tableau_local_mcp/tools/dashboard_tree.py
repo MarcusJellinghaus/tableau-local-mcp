@@ -3,7 +3,7 @@
 from typing import Any
 
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_build import _build_layout
@@ -15,7 +15,7 @@ from tableau_local_mcp.dashboard_xml import (
     _find_dashboard,
     _has_title_zone,
 )
-from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.replies import _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import _apply_hidden_titles
@@ -26,10 +26,10 @@ _LOST_TITLE = (
 )
 
 
-class ModifyDashboardLayoutInput(BaseModel):
+class ModifyDashboardLayoutInput(ToolInput):
     """Input for replacing a dashboard's layout with a tree of nodes."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    model_config = ConfigDict(str_strip_whitespace=True)
     filepath: WorkbookPath
     dashboard_name: str = Field(
         ..., description="Name of the dashboard to rebuild", min_length=1

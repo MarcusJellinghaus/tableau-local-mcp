@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
+from pydantic import BeforeValidator, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.field_columns import _editable_column
@@ -13,7 +13,7 @@ from tableau_local_mcp.field_rename import _rename_field, _Renamed
 from tableau_local_mcp.field_uses import _find_uses
 from tableau_local_mcp.formula_fields import _parameters_ds
 from tableau_local_mcp.formula_text import _unbracket
-from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.replies import _also, _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.xml_helpers import (
@@ -153,10 +153,8 @@ _Lower = BeforeValidator(_lower)
 _PROPERTIES = ("new_name", "description", "hidden", "aggregation", "role", "geo_role")
 
 
-class SetFieldPropertiesInput(BaseModel):
+class SetFieldPropertiesInput(ToolInput):
     """Input for changing a field's name and properties."""
-
-    model_config = ConfigDict(extra="forbid")
 
     filepath: WorkbookPath
     field_name: str = Field(..., description="Field to change")

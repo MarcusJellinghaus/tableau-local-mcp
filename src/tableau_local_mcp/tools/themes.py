@@ -2,11 +2,11 @@
 
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_xml import _check_color
-from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.palette_xml import (
     _color_field,
     _palette_encoding,
@@ -18,10 +18,10 @@ from tableau_local_mcp.xml_helpers import _is_continuous
 from tableau_local_mcp.xml_order import _DASHBOARD_ORDER, _insert_in_order
 
 
-class ApplyThemeInput(BaseModel):
+class ApplyThemeInput(ToolInput):
     """Input for tableau_apply_theme."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    model_config = ConfigDict(str_strip_whitespace=True)
     filepath: WorkbookPath
     theme_name: str = Field(
         ..., description="Human-readable label for the theme (e.g. 'FinTech Dark')"

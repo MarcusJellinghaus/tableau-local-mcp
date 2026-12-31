@@ -2,7 +2,7 @@
 
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
 
 from tableau_local_mcp.annotation_xml import _add_corners
 from tableau_local_mcp.app import mcp, tool_labels
@@ -13,7 +13,7 @@ from tableau_local_mcp.dashboard_xml import (
 )
 from tableau_local_mcp.field_lookup import _check_sheet_fields
 from tableau_local_mcp.field_refs import _resolve_sheet_field
-from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.replies import _count, _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import _TABLE_ORDER
@@ -31,7 +31,7 @@ _LABEL_TYPES = {"automatic", "custom", "value", "computation", "none"}
 _AFTER_REFERENCE_LINES = ("customized-tooltip", "customized-label", "style")
 
 
-class AddReferenceLineInput(BaseModel):
+class AddReferenceLineInput(ToolInput):
     """Input for adding a reference line to a worksheet."""
 
     filepath: WorkbookPath
@@ -224,7 +224,7 @@ async def tableau_add_reference_line(params: AddReferenceLineInput) -> str:
     return _reply(f"Added {ref_id} on '{params.worksheet_name}'.", *notes)
 
 
-class RemoveReferenceLineInput(BaseModel):
+class RemoveReferenceLineInput(ToolInput):
     """Input for removing reference lines from a worksheet."""
 
     filepath: WorkbookPath
@@ -289,7 +289,7 @@ async def tableau_remove_reference_line(params: RemoveReferenceLineInput) -> str
     )
 
 
-class AddAnnotationInput(BaseModel):
+class AddAnnotationInput(ToolInput):
     """Input for adding an annotation to a worksheet."""
 
     filepath: WorkbookPath
@@ -390,7 +390,7 @@ async def tableau_add_annotation(params: AddAnnotationInput) -> str:
     )
 
 
-class RemoveAnnotationInput(BaseModel):
+class RemoveAnnotationInput(ToolInput):
     """Input for removing annotations from a worksheet."""
 
     filepath: WorkbookPath
@@ -452,10 +452,10 @@ async def tableau_remove_annotation(params: RemoveAnnotationInput) -> str:
     )
 
 
-class AddTotalsInput(BaseModel):
+class AddTotalsInput(ToolInput):
     """Input for safely injecting Grand Totals into a worksheet."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    model_config = ConfigDict(str_strip_whitespace=True)
     filepath: WorkbookPath
     worksheet_name: str = Field(
         ..., description="Name of the worksheet to add totals to", min_length=1

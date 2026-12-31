@@ -5,14 +5,14 @@ from typing import Any
 
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_xml import _set_layout_title
 from tableau_local_mcp.field_lookup import _add_dependencies
 from tableau_local_mcp.field_refs import _resolve_sheet_field
 from tableau_local_mcp.filter_xml import _measure_groupfilter, _measure_sort
-from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.replies import _mark_note, _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import (
@@ -38,10 +38,10 @@ from tableau_local_mcp.xml_order import (
 )
 
 
-class CreateWorksheetInput(BaseModel):
+class CreateWorksheetInput(ToolInput):
     """Input for creating a new worksheet."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    model_config = ConfigDict(str_strip_whitespace=True)
     filepath: WorkbookPath
     worksheet_name: str = Field(
         ..., description="Name for the new worksheet", min_length=1
@@ -458,7 +458,7 @@ async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
     return _reply(f"Created worksheet '{name}'.", *notes)
 
 
-class DuplicateWorksheetInput(BaseModel):
+class DuplicateWorksheetInput(ToolInput):
     """Input for duplicating a worksheet."""
 
     filepath: WorkbookPath

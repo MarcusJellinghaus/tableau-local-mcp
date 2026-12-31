@@ -5,7 +5,7 @@ from typing import Literal
 from lxml import etree
 from mcp.types import ToolAnnotations
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.describe.datasources import _field_label
@@ -25,7 +25,7 @@ from tableau_local_mcp.formula_text import (
     _escape_name,
     _is_name_chain,
 )
-from tableau_local_mcp.models_common import WorkbookPath
+from tableau_local_mcp.models_common import ToolInput, WorkbookPath
 from tableau_local_mcp.replies import _reply
 from tableau_local_mcp.workbook_io import (
     _parse_workbook_for_edit,
@@ -41,10 +41,10 @@ from tableau_local_mcp.xml_helpers import (
 from tableau_local_mcp.xml_order import _insert_in_ds_order
 
 
-class AddCalculatedFieldInput(BaseModel):
+class AddCalculatedFieldInput(ToolInput):
     """Input for adding a calculated field."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    model_config = ConfigDict(str_strip_whitespace=True)
     filepath: WorkbookPath
     datasource_name: str | None = Field(
         default=None,
@@ -179,10 +179,10 @@ async def tableau_add_calculated_field(params: AddCalculatedFieldInput) -> str:
     )
 
 
-class ModifyCalculatedFieldInput(BaseModel):
+class ModifyCalculatedFieldInput(ToolInput):
     """Input for changing a calculated field."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    model_config = ConfigDict(str_strip_whitespace=True)
     filepath: WorkbookPath
     datasource_name: str | None = Field(
         default=None,
@@ -359,10 +359,10 @@ async def tableau_modify_calculated_field(params: ModifyCalculatedFieldInput) ->
     )
 
 
-class RemoveCalculatedFieldInput(BaseModel):
+class RemoveCalculatedFieldInput(ToolInput):
     """Input for removing a calculated field."""
 
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    model_config = ConfigDict(str_strip_whitespace=True)
     filepath: WorkbookPath
     datasource_name: str | None = Field(
         default=None, description="Datasource name (auto-selected if only one)"
