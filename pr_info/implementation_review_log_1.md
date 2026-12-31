@@ -17,3 +17,17 @@ tasks
 
 applied
 applied
+
+## Round 2 — 2026-12-31
+
+**Findings**:
+
+`src/tableau_local_mcp/dashboard_sizing.py:431` — low — Analytical: in a column with a sized child and no content yet, an added image or sheetless container is written fixed. A text or title added afterwards reads that `fixed-size` back as a user size, so the item stays fixed, unlike building the same column (same behaviour as for blanks since #250).
+
+**Decisions**:
+
+dismiss
+
+**Changes**:
+
+dismiss
