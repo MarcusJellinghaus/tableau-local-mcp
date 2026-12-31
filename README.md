@@ -42,7 +42,7 @@ This MCP Server provides an extensive set of 71 tools, plus `tableau_query_hyper
 | **Hyper Data Query** | List tables and describe schema data types of extracts; run SQL against them with `--allow-sql-queries`. |
 
 <details>
-<summary><strong>Full Tool List (71 tools, plus <code>tableau_query_hyper</code> with <code>--allow-sql-queries</code>)</strong></summary>
+<summary><strong>Full Tool List (67 tools, plus <code>tableau_query_hyper</code> with <code>--allow-sql-queries</code>)</strong></summary>
 
 ### Metadata & Inspection Tools
 - `tableau_describe_workbook`: An overview of the workbook: the Tableau release, each datasource with its connections and extract, one line per dashboard or story (title, size, sheets, filter cards, actions), one line per worksheet (shelves, marks, encodings, filters; hidden, and the datasource when there are several), and the number of fields, calculated fields and parameters. With `name`, a worksheet's details with fields in short form, reference line ids and shared filters, or a dashboard's zones with ids and positions and its actions.
@@ -52,14 +52,13 @@ This MCP Server provides an extensive set of 71 tools, plus `tableau_query_hyper
 
 ### Calculated Fields & Parameters
 - `tableau_list_calculated_fields`: List the names of a datasource's calculated fields, bins and groups; with `name`, the internal name, type and full formula of each match.
-- `tableau_add_calculated_field`: Add a new calculated field to a datasource in a Tableau workbook.
+- `tableau_add_calculated_field`: Add a calculated field, also a table calculation (running total, rank, moving average, percent of total); `compute_using` names the fields it computes along.
 - `tableau_modify_calculated_field`: Change the formula of an existing calculated field; its name, settings and uses stay.
 - `tableau_remove_calculated_field`: Remove a calculated field from a datasource.
 - `tableau_list_parameters`: One line per parameter (type, current value, range or number of list values); with `name`, the internal name and every list value of the matching parameters.
 - `tableau_add_parameter`: Add a new parameter to a Tableau workbook.
 - `tableau_modify_parameter`: Modify an existing parameter's value, range, or allowed values.
 - `tableau_remove_parameter`: Remove a parameter from a Tableau workbook, with its parameter controls on dashboards. Any other use still refuses.
-- `tableau_add_table_calculation`: Add a table calculation field to a datasource.
 
 ### Sets, Groups, and Bins
 - `tableau_list_sets`: One line per set (manual with its member count, Top N, bin); with `name`, every member of the matching sets.

@@ -355,7 +355,7 @@ Every tool and the cases that can reach it. The tester chooses the tools, so che
 | Extract | `tableau_list_hyper_tables`, `tableau_describe_hyper_table` | HYP-01, HYP-02, HYP-08, HYP-09, TEXT-03, DMG-05 |
 | SQL on the extract | `tableau_query_hyper` | HYP-03, HYP-04, HYP-05, HYP-06, HYP-07, PATH-04 |
 | Calculated fields | `tableau_list_calculated_fields`, `tableau_add_calculated_field`, `tableau_modify_calculated_field`, `tableau_remove_calculated_field` | CALC-01 to CALC-07, CALC-10, FLOW-02, FLOW-07, ODD-03, ODD-06, ODD-07, ODD-08, TEXT-02 |
-| Table calculations | `tableau_add_table_calculation` | CALC-08, CALC-09, WS-05, FLOW-04 |
+| Table calculations | `tableau_add_calculated_field` | CALC-08, CALC-09, WS-05, FLOW-04 |
 | Parameters | `tableau_list_parameters`, `tableau_add_parameter`, `tableau_modify_parameter`, `tableau_remove_parameter` | READ-06, PAR-01, PAR-02, PAR-03, PAR-04, PAR-05, PAR-06 |
 | Sets | `tableau_list_sets`, `tableau_add_set`, `tableau_remove_set`, `tableau_modify_set` | READ-06, SET-02, SET-04, SET-05, SET-07, SET-08, SET-09 |
 | Groups and bins | `tableau_add_group`, `tableau_add_bin` | SET-01, SET-03, SET-06, SET-10, SET-11 |

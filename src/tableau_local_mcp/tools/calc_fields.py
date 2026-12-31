@@ -5,7 +5,7 @@ from typing import Literal
 from lxml import etree
 from mcp.types import ToolAnnotations
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.describe.datasources import CalcInfo, _field_label, _read_calcs
@@ -21,7 +21,12 @@ from tableau_local_mcp.formula_fields import (
     _self_reference_chain,
     _shown_formula,
 )
-from tableau_local_mcp.formula_text import _escape_name, _is_name_chain, _unbracket
+from tableau_local_mcp.formula_text import (
+    _calls_table_calc,
+    _escape_name,
+    _is_name_chain,
+    _unbracket,
+)
 from tableau_local_mcp.models_common import DatasourceSelector, WorkbookPath
 from tableau_local_mcp.replies import _reply
 from tableau_local_mcp.reply_stop import _fit, _fit_groups, _matches, _quoted
@@ -33,6 +38,7 @@ from tableau_local_mcp.workbook_io import (
 from tableau_local_mcp.xml_helpers import (
     _check_formula,
     _dependency_copies,
+    _find_column_in_ds,
     _find_datasource,
     _own_columns,
 )
@@ -146,26 +152,56 @@ class AddCalculatedFieldInput(BaseModel):
         description="Tableau calculation formula (e.g., '[Profit] / [Sales]')",
         min_length=1,
     )
-    datatype: str = Field(
-        default="real",
-        description="Data type: 'string', 'integer', 'real', 'boolean', 'date', 'datetime'",
+    data_type: Literal["string", "integer", "real", "boolean", "date", "datetime"] = (
+        Field(default="real", description="Data type of the result")
+    )
+    compute_using: list[str] | None = Field(
+        default=None,
+        description=(
+            "For a table calculation: the fields it computes along, "
+            "e.g. ['Category', 'Region']"
+        ),
     )
 
-    @field_validator("datatype")
-    @classmethod
-    def validate_datatype(cls, v: str) -> str:
-        """Check that the datatype is one Tableau supports for calculated fields.
 
-        Returns:
-            The unchanged datatype.
+def _compute_using_refs(
+    ds: etree._Element, ds_caption: str, fields: list[str]
+) -> list[str]:
+    """Find the fields a table calculation computes along, ignoring case.
 
-        Raises:
-            ValueError: If the datatype is not allowed.
-        """
-        allowed = {"string", "integer", "real", "boolean", "date", "datetime"}
-        if v not in allowed:
-            raise ValueError(f"datatype must be one of: {', '.join(sorted(allowed))}")
-        return v
+    Returns:
+        Their ``[ds].[name]`` refs, in the order given.
+
+    Raises:
+        ToolFailure: If fields aren't found; the message names all of them.
+    """
+    cols = [_find_column_in_ds(ds, field, ignore_case=True) for field in fields]
+    missing = [f or "''" for f, c in zip(fields, cols, strict=True) if c is None]
+    if missing:
+        raise ToolFailure(
+            f"Field(s) not found in datasource '{ds_caption}': {', '.join(missing)}"
+        )
+    # The stored name is written unchanged: it may hold an escaped ] or two parts
+    ds_name = ds.get("name", "")
+    return [f"[{ds_name}].{c.get('name', '')}" for c in cols if c is not None]
+
+
+def _write_compute_using(calc: etree._Element, refs: list[str]) -> None:
+    """Replace the ``<table-calc>`` of a ``<calculation>``; no refs removes it.
+
+    One field is written as ``ordering-field``, several as ``<order>`` children.
+    """
+    for old in calc.findall("table-calc"):
+        calc.remove(old)
+    if not refs:
+        return
+    table_calc = etree.SubElement(calc, "table-calc")
+    table_calc.set("ordering-type", "Field")
+    if len(refs) == 1:
+        table_calc.set("ordering-field", refs[0])
+    else:
+        for ref in refs:
+            etree.SubElement(table_calc, "order").set("field", ref)
 
 
 @mcp.tool(
@@ -178,14 +214,16 @@ class AddCalculatedFieldInput(BaseModel):
     ),
 )
 async def tableau_add_calculated_field(params: AddCalculatedFieldInput) -> str:
-    """Add a new calculated field to a datasource in a Tableau workbook.
+    """Add a calculated field, also a table calculation, to a datasource of a workbook.
 
-    The field is injected into the TWB XML as a <column> element with a nested
-    <calculation> element.
+    Table calculations (running total, rank, moving average, percent of total) use
+    functions such as RUNNING_SUM, RUNNING_AVG, WINDOW_SUM, WINDOW_AVG, TOTAL, RANK,
+    INDEX, FIRST, LAST, LOOKUP, SIZE and PREVIOUS_VALUE; compute_using names the
+    fields they compute along.
 
     Args:
         params (AddCalculatedFieldInput): Contains filepath, datasource_name,
-            field_name, formula, and datatype.
+            field_name, formula, data_type and compute_using.
 
     Returns:
         str: One line with the field's caption and internal name, plus any warnings.
@@ -197,28 +235,35 @@ async def tableau_add_calculated_field(params: AddCalculatedFieldInput) -> str:
         tree.getroot(), ds, ds_caption, params.field_name, params.formula
     )
 
+    # Resolved before the column is inserted, so the new field is none of them
+    refs = _compute_using_refs(ds, ds_caption, params.compute_using or [])
+    warnings = list(new.warnings)
+    if refs and not _calls_table_calc(new.formula):
+        warnings.append(
+            "compute_using has no effect unless the formula, or a field it uses, "
+            "is a table calculation."
+        )
+
     # Create the <column> element
+    number = params.data_type in ("integer", "real")
     col_elem = _insert_in_ds_order(ds, "column")
     col_elem.set("caption", new.caption)
-    col_elem.set("datatype", params.datatype)
+    col_elem.set("datatype", params.data_type)
     col_elem.set("name", new.internal_name)
-    col_elem.set(
-        "role", "measure" if params.datatype in ("integer", "real") else "dimension"
-    )
-    col_elem.set(
-        "type",
-        "quantitative" if params.datatype in ("integer", "real") else "nominal",
-    )
+    col_elem.set("role", "measure" if number else "dimension")
+    col_elem.set("type", "quantitative" if number else "nominal")
 
     # Create the nested <calculation> element
     calc_elem = etree.SubElement(col_elem, "calculation")
     calc_elem.set("class", "tableau")
     calc_elem.set("formula", new.formula)
+    if refs:
+        _write_compute_using(calc_elem, refs)
 
     _store_workbook(params.filepath, tree)
     return _reply(
         f"Added calculated field '{new.caption}' ({new.internal_name}).",
-        *(f"Warning: {text}" for text in new.warnings),
+        *(f"Warning: {text}" for text in warnings),
     )
 
 

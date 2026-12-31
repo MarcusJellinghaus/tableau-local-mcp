@@ -169,7 +169,7 @@ _CALCULATION_CASES = [
         "add_calculated_field-string",
         calc_fields.tableau_add_calculated_field,
         calc_fields.AddCalculatedFieldInput,
-        {"field_name": "Label", "formula": "[Region] + '!'", "datatype": "string"},
+        {"field_name": "Label", "formula": "[Region] + '!'", "data_type": "string"},
         xpath=f"{_SALES}/column[@caption='Label'][@role='dimension'][@type='nominal']",
     ),
     Case(
@@ -190,9 +190,9 @@ _CALCULATION_CASES = [
         ),
     ),
     Case(
-        "add_table_calculation-no_addressing",
-        field_organization.tableau_add_table_calculation,
-        field_organization.AddTableCalculationInput,
+        "add_calculated_field-table_calculation",
+        calc_fields.tableau_add_calculated_field,
+        calc_fields.AddCalculatedFieldInput,
         {"field_name": "Running", "formula": "RUNNING_SUM(SUM([Amount]))"},
         xpath=(
             f"{_SALES}/column[@caption='Running']"
@@ -200,13 +200,13 @@ _CALCULATION_CASES = [
         ),
     ),
     Case(
-        "add_table_calculation-one_field",
-        field_organization.tableau_add_table_calculation,
-        field_organization.AddTableCalculationInput,
+        "add_calculated_field-compute_using_one_field",
+        calc_fields.tableau_add_calculated_field,
+        calc_fields.AddCalculatedFieldInput,
         {
             "field_name": "Running",
             "formula": "RUNNING_SUM(SUM([Amount]))",
-            "addressing": "Region",
+            "compute_using": ["Region"],
         },
         xpath=(
             f"{_SALES}/column[@caption='Running']/calculation/table-calc"
@@ -214,13 +214,13 @@ _CALCULATION_CASES = [
         ),
     ),
     Case(
-        "add_table_calculation-two_fields",
-        field_organization.tableau_add_table_calculation,
-        field_organization.AddTableCalculationInput,
+        "add_calculated_field-compute_using_two_fields",
+        calc_fields.tableau_add_calculated_field,
+        calc_fields.AddCalculatedFieldInput,
         {
             "field_name": "Running",
             "formula": "RUNNING_SUM(SUM([Amount]))",
-            "addressing": "Region, Order Date",
+            "compute_using": ["Region", "Order Date"],
         },
         xpath=(
             f"{_SALES}/column[@caption='Running']/calculation/table-calc"

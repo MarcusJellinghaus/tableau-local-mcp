@@ -28,24 +28,24 @@ _REFUSALS: dict[str, tuple[str, str]] = {
         "a bin",
         "Write its formula out in a calculated field with "
         "tableau_add_calculated_field: ATTR(FLOOR({source} / {size}) * {size}) with "
-        "datatype {datatype}, or put the bin on Detail, which splits the marks. "
+        "data_type {datatype}, or put the bin on Detail, which splits the marks. "
         "A calculated field ATTR([{label}]) fails too.",
     ),
     "set": (
         "a set",
-        "Use a calculated field ATTR([{label}]) with datatype boolean "
+        "Use a calculated field ATTR([{label}]) with data_type boolean "
         "(tableau_add_calculated_field), or put the set on Detail.",
     ),
     "group": (
         "a group",
-        "Use a calculated field ATTR([{label}]) with datatype {datatype} "
+        "Use a calculated field ATTR([{label}]) with data_type {datatype} "
         "(tableau_add_calculated_field), or put the group on Detail.",
     ),
     "date part": (
         "a date part",
         "Use a calculated field (tableau_add_calculated_field), "
-        "e.g. ATTR(DATETRUNC('month', [{label}])) with datatype date or "
-        "ATTR(YEAR([{label}])) with datatype integer, or put the date itself on "
+        "e.g. ATTR(DATETRUNC('month', [{label}])) with data_type date or "
+        "ATTR(YEAR([{label}])) with data_type integer, or put the date itself on "
         "Tooltip.",
     ),
     "measure": (

@@ -12,6 +12,7 @@ from pydantic import BaseModel
 from tableau_local_mcp import state
 from tableau_local_mcp.checks.run import check_root
 from tableau_local_mcp.tools import (
+    calc_fields,
     field_organization,
     field_properties,
     filters_datasource,
@@ -170,7 +171,7 @@ def test_organize_folders(
     assert [i.get("name") for i in items] == ["[Amount]", "[Region]"]
 
 
-def test_add_table_calculation_with_addressing(
+def test_add_table_calculation_with_compute_using(
     sample: Callable[..., Path], run_tool: Run, schema_errors: Errors
 ) -> None:
     path = sample()
@@ -178,11 +179,11 @@ def test_add_table_calculation_with_addressing(
         run_tool,
         schema_errors,
         path,
-        field_organization.tableau_add_table_calculation,
-        field_organization.AddTableCalculationInput,
+        calc_fields.tableau_add_calculated_field,
+        calc_fields.AddCalculatedFieldInput,
         field_name="Running Amount",
         formula="RUNNING_SUM(SUM([Amount]))",
-        addressing="Region",
+        compute_using=["Region"],
     )
 
     table_calc = next(_ds(path).iter("table-calc"))

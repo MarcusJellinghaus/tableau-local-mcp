@@ -78,15 +78,6 @@ REPLY_CASES_FIELDS = [
         absent=("saved",),
     ),
     ReplyCase(
-        "add_table_calculation-internal_name",
-        field_organization.tableau_add_table_calculation,
-        field_organization.AddTableCalculationInput,
-        {"field_name": "Running", "formula": "RUNNING_SUM(SUM([Amount]))"},
-        expect=("Added table calculation 'Running' ([Calculation_Running]).",),
-        absent=("RUNNING_SUM", "saved"),
-        then=_encode_internal_name,
-    ),
-    ReplyCase(
         "set_datasource_caption-references",
         workbook.tableau_set_datasource_caption,
         workbook.SetDatasourceCaptionInput,

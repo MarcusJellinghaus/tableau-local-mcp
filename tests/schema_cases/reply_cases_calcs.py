@@ -95,6 +95,22 @@ REPLY_CASES_CALCS = [
         absent=("\n", "**"),
     ),
     ReplyCase(
+        "add_calculated_field-compute_using_warning",
+        calc_fields.tableau_add_calculated_field,
+        calc_fields.AddCalculatedFieldInput,
+        {
+            "field_name": "Double",
+            "formula": "[Amount] * 2",
+            "compute_using": ["Region"],
+        },
+        expect=(
+            "Added calculated field 'Double' ([Calculation_Double]). Warning: "
+            "compute_using has no effect unless the formula, or a field it uses, is "
+            "a table calculation.",
+        ),
+        absent=("\n", "saved"),
+    ),
+    ReplyCase(
         "modify_calculated_field-old_formula_and_type",
         calc_fields.tableau_modify_calculated_field,
         calc_fields.ModifyCalculatedFieldInput,

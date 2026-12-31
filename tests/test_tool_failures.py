@@ -108,10 +108,16 @@ CLIENT_CASES: list[tuple[str, str, dict[str, Any], str]] = [
         "not found",
     ),
     (
-        "field_organization",
-        "tableau_add_table_calculation",
+        "calc_fields",
+        "tableau_add_calculated_field",
         {"field_name": "Word", "formula": "REGEXP_MATCH([Region], '\b')"},
         "\\u0008",
+    ),
+    (
+        "field_organization",
+        "tableau_add_alias",
+        {"field_name": "Nope", "aliases": {"a": "b"}},
+        "not found",
     ),
     (
         "field_properties",

@@ -122,7 +122,7 @@ def test_add_refuses_a_control_character_in_the_formula(
             filepath=str(path),
             field_name="Word",
             formula="REGEXP_MATCH([A], '\b')",
-            datatype="boolean",
+            data_type="boolean",
         )
 
 

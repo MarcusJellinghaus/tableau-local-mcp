@@ -252,7 +252,7 @@ Upwards: `get_field_dependencies(field_name)` lists every place that uses a fiel
 | Workbook | `create_workbook(csv_path)` | `save_workbook(create_backup?, discard_edits?)` | – |
 | Data source | only with `create_workbook(csv_path)` | `set_datasource_caption(datasource_name, new_caption)`, `modify_connection(server?, filename?, …)` | – |
 | Field from the data | – | `set_field_properties(field_name, new_name?, role?, aggregation?, hidden?, …)`, `format_field(field_name, format_string)`, `add_alias(field_name, aliases)` | – (hide it instead) |
-| Calculated field | `add_calculated_field(field_name, formula, datatype?)`, `add_table_calculation(field_name, formula, addressing?)` | `modify_calculated_field(field_name, new_formula, …)`; name and format as above | `remove_calculated_field(field_name)` |
+| Calculated field | `add_calculated_field(field_name, formula, data_type?, compute_using?)` | `modify_calculated_field(field_name, new_formula, …)`; name and format as above | `remove_calculated_field(field_name)` |
 | Group | `add_group(group_name, field_name, groups)` | only the name: `set_field_properties(field_name, new_name?, …)` | `remove_calculated_field(field_name)` |
 | Bin | `add_bin(field_name, bin_size, bin_name?)` | only the name: `set_field_properties(field_name, new_name?, …)` | `remove_calculated_field(field_name)` |
 | Set | `add_set(set_name, field_name, members?, top_n?, top_by_field?, …)`: either `members`, or `top_n` with `top_by_field` | `modify_set(set_name, add_members?, remove_members?, …)` | `remove_set(set_name)` |

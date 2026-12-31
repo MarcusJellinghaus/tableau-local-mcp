@@ -7,6 +7,7 @@ import pytest
 from lxml import etree
 
 from tableau_local_mcp import state
+from tableau_local_mcp.tools import calc_fields as cf
 from tableau_local_mcp.tools import field_organization as fo
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -431,8 +432,8 @@ def test_table_calc_lands_in_top_level_datasource(
 ) -> None:
     path = write_twb(_WITH_SHEET_TWB)
     run_tool(
-        fo.tableau_add_table_calculation,
-        fo.AddTableCalculationInput,
+        cf.tableau_add_calculated_field,
+        cf.AddCalculatedFieldInput,
         filepath=str(path),
         field_name="Running",
         formula="RUNNING_SUM(1)",
@@ -449,8 +450,8 @@ def test_table_calc_column_goes_before_layout(
 ) -> None:
     path = write_twb(_sales(_COLUMNS + "\n      <layout dim-ordering='alphabetic' />"))
     run_tool(
-        fo.tableau_add_table_calculation,
-        fo.AddTableCalculationInput,
+        cf.tableau_add_calculated_field,
+        cf.AddCalculatedFieldInput,
         filepath=str(path),
         field_name="Running",
         formula="RUNNING_SUM(1)",
@@ -465,12 +466,12 @@ def test_table_calc_single_addressing_field(
 ) -> None:
     path = write_twb(_sales())
     run_tool(
-        fo.tableau_add_table_calculation,
-        fo.AddTableCalculationInput,
+        cf.tableau_add_calculated_field,
+        cf.AddCalculatedFieldInput,
         filepath=str(path),
         field_name="Running",
         formula="RUNNING_SUM(1)",
-        addressing="Region",
+        compute_using=["Region"],
     )
 
     calc = _ds(path).find("column[@caption='Running']/calculation")
@@ -487,12 +488,12 @@ def test_table_calc_several_addressing_fields(
 ) -> None:
     path = write_twb(_sales())
     run_tool(
-        fo.tableau_add_table_calculation,
-        fo.AddTableCalculationInput,
+        cf.tableau_add_calculated_field,
+        cf.AddCalculatedFieldInput,
         filepath=str(path),
         field_name="Running",
         formula="RUNNING_SUM(1)",
-        addressing="Region, Amount",
+        compute_using=["Region", "Amount"],
     )
 
     calc = _ds(path).find("column[@caption='Running']/calculation")

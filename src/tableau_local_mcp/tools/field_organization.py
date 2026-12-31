@@ -1,4 +1,4 @@
-"""MCP tools that add value aliases, field folders and table calculations."""
+"""MCP tools that add value aliases and field folders."""
 
 from typing import Any
 
@@ -9,16 +9,11 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.field_columns import _editable_column
-from tableau_local_mcp.formula_fields import _prepare_new_field
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.replies import _reply
 from tableau_local_mcp.value_keys import _bare_key, _value_key
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
-from tableau_local_mcp.xml_helpers import (
-    _check_formula,
-    _find_column_in_ds,
-    _find_datasource,
-)
+from tableau_local_mcp.xml_helpers import _find_column_in_ds, _find_datasource
 from tableau_local_mcp.xml_order import _insert_after_last, _insert_in_ds_order
 
 # Children of a <column> that come before its <aliases>
@@ -277,99 +272,4 @@ async def tableau_organize_folders(params: OrganizeFoldersInput) -> str:
             f"Moved from folder '{old}': {', '.join(fields)}."
             for old, fields in moved_from.items()
         ),
-    )
-
-
-class AddTableCalculationInput(BaseModel):
-    """Input for adding a table calculation field to a datasource."""
-
-    filepath: WorkbookPath
-    field_name: str = Field(
-        ...,
-        description="Name for the table calculation field (e.g., 'Running Total Sales')",
-    )
-    formula: str = Field(
-        ...,
-        description="Tableau formula: e.g., 'RUNNING_SUM(SUM([Sales]))', 'WINDOW_AVG(SUM([Profit]))', 'TOTAL(SUM([Sales]))'",
-    )
-    datasource_name: str | None = Field(
-        default=None, description="Datasource (auto if only one)"
-    )
-    addressing: str | None = Field(
-        default=None,
-        description="Table calc addressing: comma-separated field names for 'compute using' (e.g., 'Category,Region')",
-    )
-
-
-@mcp.tool(
-    name="tableau_add_table_calculation",
-    description=(
-        "Add a table calculation field (running totals, window averages, "
-        "percent of total, rank, moving average, etc.). "
-        "Common functions: RUNNING_SUM, RUNNING_AVG, WINDOW_SUM, WINDOW_AVG, "
-        "TOTAL, RANK, INDEX, FIRST, LAST, LOOKUP, SIZE, PREVIOUS_VALUE."
-    ),
-    annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
-)
-async def tableau_add_table_calculation(params: AddTableCalculationInput) -> str:
-    """Add a table calculation field to a datasource.
-
-    Returns:
-        One line with the field's caption and internal name, plus any warnings.
-
-    Raises:
-        ToolFailure: If the formula can't be stored, the name is used or an
-            addressing field is not found; the message says why.
-    """
-    _check_formula(params.formula)
-    tree = _parse_workbook_for_edit(params.filepath)
-    target_ds, ds_caption = _find_datasource(tree, params.datasource_name)
-    new = _prepare_new_field(
-        tree.getroot(), target_ds, ds_caption, params.field_name, params.formula
-    )
-
-    # Resolve the addressing fields before the column is inserted
-    addr_fields = (
-        [f.strip() for f in params.addressing.split(",") if f.strip()]
-        if params.addressing
-        else []
-    )
-    addr_cols = [
-        _find_column_in_ds(target_ds, f, ignore_case=True) for f in addr_fields
-    ]
-    missing = [f for f, c in zip(addr_fields, addr_cols, strict=True) if c is None]
-    if missing:
-        raise ToolFailure(
-            f"Field(s) not found in datasource '{ds_caption}': {', '.join(missing)}"
-        )
-    ds_name = target_ds.get("name", "")
-    # The stored name is written unchanged: it may hold an escaped ] or two parts
-    addr_refs = [f"[{ds_name}].{c.get('name', '')}" for c in addr_cols if c is not None]
-
-    # Create the table calculation column
-    col = _insert_in_ds_order(target_ds, "column")
-    col.set("caption", new.caption)
-    col.set("datatype", "real")
-    col.set("name", new.internal_name)
-    col.set("role", "measure")
-    col.set("type", "quantitative")
-
-    calc = etree.SubElement(col, "calculation")
-    calc.set("class", "tableau")
-    calc.set("formula", new.formula)
-
-    # Table calc addressing: one field as ordering-field, several as <order>
-    if addr_refs:
-        table_calc = etree.SubElement(calc, "table-calc")
-        table_calc.set("ordering-type", "Field")
-        if len(addr_refs) == 1:
-            table_calc.set("ordering-field", addr_refs[0])
-        else:
-            for ref in addr_refs:
-                etree.SubElement(table_calc, "order").set("field", ref)
-
-    _store_workbook(params.filepath, tree)
-    return _reply(
-        f"Added table calculation '{new.caption}' ({new.internal_name}).",
-        *(f"Warning: {text}" for text in new.warnings),
     )

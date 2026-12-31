@@ -12,6 +12,10 @@ from tableau_local_mcp.tools.annotations import (
     AddReferenceLineInput,
     tableau_add_reference_line,
 )
+from tableau_local_mcp.tools.calc_fields import (
+    AddCalculatedFieldInput,
+    tableau_add_calculated_field,
+)
 from tableau_local_mcp.tools.describe_workbook import (
     DescribeWorkbookInput,
     tableau_describe_workbook,
@@ -21,10 +25,6 @@ from tableau_local_mcp.tools.encodings import (
     SetLegendInput,
     tableau_add_encoding,
     tableau_set_legend,
-)
-from tableau_local_mcp.tools.field_organization import (
-    AddTableCalculationInput,
-    tableau_add_table_calculation,
 )
 from tableau_local_mcp.tools.formatting import SetAxisInput, tableau_set_axis
 from tableau_local_mcp.tools.sorts import AddSortInput, tableau_add_sort
@@ -227,23 +227,23 @@ def test_legend_hidden_then_shown_is_read_back(
 
 
 @pytest.mark.parametrize(
-    ("addressing", "using"),
-    [("Region", "Region"), ("Region, Order Date", "Region, Order Date")],
+    ("compute_using", "using"),
+    [(["Region"], "Region"), (["Region", "Order Date"], "Region, Order Date")],
 )
 def test_table_calculation_on_a_sheet_shows_its_compute_using(
     sheet_workbook: Callable[..., Path],
     run_tool: Callable[..., str],
-    addressing: str,
+    compute_using: list[str],
     using: str,
 ) -> None:
     path = sheet_workbook(["Region"], ["Amount"])
     added = run_tool(
-        tableau_add_table_calculation,
-        AddTableCalculationInput,
+        tableau_add_calculated_field,
+        AddCalculatedFieldInput,
         filepath=str(path),
         field_name="Running Total",
         formula="RUNNING_SUM(SUM([Amount]))",
-        addressing=addressing,
+        compute_using=compute_using,
     )
     internal = added.split("(", 1)[1].split(")", 1)[0].strip("[]")
     created = run_tool(
@@ -266,12 +266,12 @@ def test_compute_using_set_on_the_sheet_wins_over_the_field_default(
 ) -> None:
     path = sheet_workbook(["Region"], ["Amount"])
     added = run_tool(
-        tableau_add_table_calculation,
-        AddTableCalculationInput,
+        tableau_add_calculated_field,
+        AddCalculatedFieldInput,
         filepath=str(path),
         field_name="Running Total",
         formula="RUNNING_SUM(SUM([Amount]))",
-        addressing="Region",
+        compute_using=["Region"],
     )
     internal = added.split("(", 1)[1].split(")", 1)[0].strip("[]")
     run_tool(

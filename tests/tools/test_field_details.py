@@ -150,23 +150,23 @@ def test_group_members_read_the_same_in_both_tools(run_tool: Run, path: Path) ->
 
 
 @pytest.mark.parametrize(
-    ("addressing", "shown"),
+    ("compute_using", "shown"),
     [
-        ("Region", "compute using: Region"),
-        ("Category,Region", "compute using: Category, Region"),
+        (["Region"], "compute using: Region"),
+        (["Category", "Region"], "compute using: Category, Region"),
     ],
 )
 def test_compute_using_names_the_addressing_fields(
-    run_tool: Run, path: Path, addressing: str, shown: str
+    run_tool: Run, path: Path, compute_using: list[str], shown: str
 ) -> None:
     _set(
         run_tool,
-        field_organization.tableau_add_table_calculation,
-        field_organization.AddTableCalculationInput,
+        calc_fields.tableau_add_calculated_field,
+        calc_fields.AddCalculatedFieldInput,
         path,
         field_name="Running Amount",
         formula="RUNNING_SUM(SUM([Amount]))",
-        addressing=addressing,
+        compute_using=compute_using,
     )
 
     lines = _calcs(run_tool, path, "Running")

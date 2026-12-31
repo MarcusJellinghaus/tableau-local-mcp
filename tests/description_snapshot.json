@@ -51,10 +51,11 @@
       }
     },
     "tableau_add_calculated_field": {
-      "description": "Add a new calculated field to a datasource in a Tableau workbook.\n\nThe field is injected into the TWB XML as a <column> element with a nested\n<calculation> element.",
+      "description": "Add a calculated field, also a table calculation, to a datasource of a workbook.\n\nTable calculations (running total, rank, moving average, percent of total) use\nfunctions such as RUNNING_SUM, RUNNING_AVG, WINDOW_SUM, WINDOW_AVG, TOTAL, RANK,\nINDEX, FIRST, LAST, LOOKUP, SIZE and PREVIOUS_VALUE; compute_using names the\nfields they compute along.",
       "parameters": {
+        "AddCalculatedFieldInput.compute_using": "For a table calculation: the fields it computes along, e.g. ['Category', 'Region']",
+        "AddCalculatedFieldInput.data_type": "Data type of the result",
         "AddCalculatedFieldInput.datasource_name": "Datasource name. If omitted and only one datasource exists, it is used automatically.",
-        "AddCalculatedFieldInput.datatype": "Data type: 'string', 'integer', 'real', 'boolean', 'date', 'datetime'",
         "AddCalculatedFieldInput.field_name": "Display name for the new calculated field (e.g., 'Profit Margin')",
         "AddCalculatedFieldInput.filepath": "Workbook path, relative to the project folder",
         "AddCalculatedFieldInput.formula": "Tableau calculation formula (e.g., '[Profit] / [Sales]')"
@@ -184,16 +185,6 @@
         "AddSortInput.sort_by_field": "For 'field' sort: the measure to sort by (e.g., 'Sales')",
         "AddSortInput.sort_type": "Sort type: 'natural' (alphabetic/numeric), 'field' (sort by another measure), 'manual' (custom order)",
         "AddSortInput.worksheet_name": "Name of the worksheet"
-      }
-    },
-    "tableau_add_table_calculation": {
-      "description": "Add a table calculation field (running totals, window averages, percent of total, rank, moving average, etc.). Common functions: RUNNING_SUM, RUNNING_AVG, WINDOW_SUM, WINDOW_AVG, TOTAL, RANK, INDEX, FIRST, LAST, LOOKUP, SIZE, PREVIOUS_VALUE.",
-      "parameters": {
-        "AddTableCalculationInput.addressing": "Table calc addressing: comma-separated field names for 'compute using' (e.g., 'Category,Region')",
-        "AddTableCalculationInput.datasource_name": "Datasource (auto if only one)",
-        "AddTableCalculationInput.field_name": "Name for the table calculation field (e.g., 'Running Total Sales')",
-        "AddTableCalculationInput.filepath": "Workbook path, relative to the project folder",
-        "AddTableCalculationInput.formula": "Tableau formula: e.g., 'RUNNING_SUM(SUM([Sales]))', 'WINDOW_AVG(SUM([Profit]))', 'TOTAL(SUM([Sales]))'"
       }
     },
     "tableau_add_totals": {

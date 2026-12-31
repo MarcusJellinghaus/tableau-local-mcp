@@ -116,7 +116,7 @@ def test_formula_using_a_new_field_gets_its_internal_name(
         path,
         "Large order",
         'IF [Amount incl. VAT] > 1000 THEN "large" ELSE "small" END',
-        datatype="string",
+        data_type="string",
     )
 
     assert "([Calculation_Amount_incl__VAT])" in first, first
@@ -221,7 +221,7 @@ def test_field_name_in_a_string_and_a_comment_stays_unchanged(
         "// [Revenue] is not a field\n"
         "IF [amount] > 1 THEN '[Revenue]' ELSE \"[Region]\" END /* [x] */"
     )
-    _add(run_tool, path, "Label", formula, datatype="string")
+    _add(run_tool, path, "Label", formula, data_type="string")
 
     assert _formula(path, "Label") == (
         "// [Revenue] is not a field\n"
@@ -291,7 +291,7 @@ def test_listed_formula_uses_captions_and_works_as_input(
         path,
         "Large order",
         'IF [Amount incl. VAT] > 1000 THEN "large" ELSE "small" END',
-        datatype="string",
+        data_type="string",
     )
 
     shown = 'IF [Amount incl. VAT] > 1000 THEN "large" ELSE "small" END'
@@ -301,7 +301,7 @@ def test_listed_formula_uses_captions_and_works_as_input(
         f"formula: {shown}",
     ], listed
 
-    _add(run_tool, path, "Large order again", shown, datatype="string")
+    _add(run_tool, path, "Large order again", shown, data_type="string")
     assert _formula(path, "Large order again") == _formula(path, "Large order")
 
 

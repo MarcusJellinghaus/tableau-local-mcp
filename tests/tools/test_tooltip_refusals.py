@@ -123,7 +123,7 @@ def test_bin_message(write_twb: Callable[[str], Path], run_tool: RunTool) -> Non
     assert _refusal(run_tool, path, "Amount (bin)") == (
         f"'Amount (bin)' is a bin, {_NO_CHART} Write its formula out in a calculated "
         "field with tableau_add_calculated_field: ATTR(FLOOR([Amount] / 250) * 250) "
-        "with datatype integer, or put the bin on Detail, which splits the marks. "
+        "with data_type integer, or put the bin on Detail, which splits the marks. "
         "A calculated field ATTR([Amount (bin)]) fails too."
     )
 
@@ -133,7 +133,7 @@ def test_set_message(write_twb: Callable[[str], Path], run_tool: RunTool) -> Non
 
     assert _refusal(run_tool, path, "Two Regions") == (
         f"'Two Regions' is a set, {_NO_CHART} Use a calculated field "
-        "ATTR([Two Regions]) with datatype boolean (tableau_add_calculated_field), "
+        "ATTR([Two Regions]) with data_type boolean (tableau_add_calculated_field), "
         "or put the set on Detail."
     )
 
@@ -143,7 +143,7 @@ def test_group_message(write_twb: Callable[[str], Path], run_tool: RunTool) -> N
 
     assert _refusal(run_tool, path, "Region Group") == (
         f"'Region Group' is a group, {_NO_CHART} Use a calculated field "
-        "ATTR([Region Group]) with datatype string (tableau_add_calculated_field), "
+        "ATTR([Region Group]) with data_type string (tableau_add_calculated_field), "
         "or put the group on Detail."
     )
 
@@ -154,7 +154,7 @@ def test_date_part_message(write_twb: Callable[[str], Path], run_tool: RunTool) 
     assert _refusal(run_tool, path, "tmn:Order Date:ok") == (
         f"'Order Date' is a date part, {_NO_CHART} Use a calculated field "
         "(tableau_add_calculated_field), e.g. ATTR(DATETRUNC('month', [Order Date])) "
-        "with datatype date or ATTR(YEAR([Order Date])) with datatype integer, "
+        "with data_type date or ATTR(YEAR([Order Date])) with data_type integer, "
         "or put the date itself on Tooltip."
     )
 
@@ -180,7 +180,7 @@ def test_bin_sized_by_a_parameter(
 
     assert (
         "ATTR(FLOOR([Amount] / [Parameters].[Parameter 1]) * [Parameters].[Parameter 1])"
-        " with datatype real," in message
+        " with data_type real," in message
     )
     assert "None" not in message
 
@@ -190,7 +190,7 @@ def test_bin_with_fractional_size_names_real(
 ) -> None:
     path = write_twb(_with_bin("decimals='1' peg='0' size='0.5'"))
 
-    assert "ATTR(FLOOR([Amount] / 0.5) * 0.5) with datatype real," in _refusal(
+    assert "ATTR(FLOOR([Amount] / 0.5) * 0.5) with data_type real," in _refusal(
         run_tool, path, "Amount (bin)"
     )
 

@@ -385,7 +385,7 @@ CASES = [
             "field_name": "Word",
             # A regex "\b" escaped only once in JSON arrives as a backspace.
             "formula": "REGEXP_MATCH([Region], '\b')",
-            "datatype": "boolean",
+            "data_type": "boolean",
         },
         None,
         id="control_char",
@@ -437,4 +437,4 @@ def test_modifying_tools_do_not_use_the_cached_tree(
         assert "_parse_workbook(" not in inspect.getsource(fn), (
             f"{name} edits the cache"
         )
-    assert len(modifying_tools) >= 53
+    assert len(modifying_tools) >= 52

@@ -81,20 +81,20 @@ def test_folder_move_is_valid(
     assert schema_errors(workbook_with_sheet) == []
 
 
-@pytest.mark.parametrize("addressing", ["Region", "Region,Amount"])
+@pytest.mark.parametrize("compute_using", [["Region"], ["Region", "Amount"]])
 def test_table_calculation_is_valid(
     workbook_with_sheet: Path,
     schema_errors: SchemaErrors,
     run_tool: Callable[..., str],
-    addressing: str,
+    compute_using: list[str],
 ) -> None:
     run_tool(
-        fo.tableau_add_table_calculation,
-        fo.AddTableCalculationInput,
+        cf.tableau_add_calculated_field,
+        cf.AddCalculatedFieldInput,
         filepath=str(workbook_with_sheet),
         field_name="Running",
         formula="RUNNING_SUM(SUM([Amount]))",
-        addressing=addressing,
+        compute_using=compute_using,
     )
     assert schema_errors(workbook_with_sheet) == []
 

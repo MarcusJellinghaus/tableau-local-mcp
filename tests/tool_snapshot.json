@@ -273,11 +273,25 @@
         "AddCalculatedFieldInput": {
           "additionalProperties": false,
           "properties": {
-            "datasource_name": {
+            "compute_using": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "data_type": {
+              "default": "real",
+              "enum": [
+                "string",
+                "integer",
+                "real",
+                "boolean",
+                "date",
+                "datetime"
+              ],
               "type": "string"
             },
-            "datatype": {
-              "default": "real",
+            "datasource_name": {
               "type": "string"
             },
             "field_name": {
@@ -881,53 +895,6 @@
       "properties": {
         "params": {
           "$ref": "#/$defs/AddSortInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
-  "tableau_add_table_calculation": {
-    "annotations": {
-      "destructiveHint": false,
-      "idempotentHint": true,
-      "openWorldHint": false,
-      "readOnlyHint": false
-    },
-    "inputSchema": {
-      "$defs": {
-        "AddTableCalculationInput": {
-          "properties": {
-            "addressing": {
-              "type": "string"
-            },
-            "datasource_name": {
-              "type": "string"
-            },
-            "field_name": {
-              "type": "string"
-            },
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "formula": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "filepath",
-            "field_name",
-            "formula"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/AddTableCalculationInput"
         }
       },
       "required": [
