@@ -1,0 +1,37 @@
+# Step 1: Move `modify_dashboard_item` into its own module
+
+## LLM prompt
+
+> Read `pr_info/steps/summary.md` and `pr_info/steps/step_1.md`. Implement step 1 only: a pure
+> move with no change in behaviour.
+
+## WHERE
+
+- New: `src/tableau_local_mcp/tools/dashboard_item_modify.py`
+- `src/tableau_local_mcp/tools/dashboard_items.py`, `src/tableau_local_mcp/server.py`
+- `docs/architecture/architecture.md`
+- Tests importing the moved names (`tests/tools/test_dashboard_*.py`,
+  `tests/schema_cases/cases_dashboards.py`, `tests/schema_cases/reply_cases_dashboards.py`;
+  search for `modify_dashboard_item` and `ModifyDashboardItemInput`)
+
+## WHAT
+
+Move `ModifyDashboardItemInput` and `modify_dashboard_item(params) -> str`, unchanged.
+
+## HOW
+
+- Use the `move_symbol` refactoring tool, then check the result: it must not leave a tool
+  module importing another tool module.
+- Add `dashboard_item_modify` to the `tools` import in `server.py`.
+- Module docstring of the new file: "MCP tool that changes one dashboard item." Adjust the one
+  of `dashboard_items.py` and drop its unused imports.
+- `architecture.md`: in the sentence about `tools/dashboard_items.py`, name the new module.
+
+## ALGORITHM / DATA
+
+None; inputs and replies stay the same.
+
+## TESTS
+
+- No new tests. Only imports change in the existing ones; all snapshots stay untouched.
+- Slow or integration tests: none.
