@@ -16,19 +16,15 @@ from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp import state
 from tableau_local_mcp.dashboard_sizing import Child, Size, _free_runs, _plan
-from tableau_local_mcp.tools.dashboard_objects import (
-    AddDashboardContainerInput,
-    AddDashboardObjectInput,
-    tableau_add_dashboard_container,
-    tableau_add_dashboard_object,
+from tableau_local_mcp.tools.dashboard_items import (
+    AddDashboardItemInput,
+    RemoveDashboardItemInput,
+    tableau_add_dashboard_item,
+    tableau_remove_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboard_tree import (
     BuildLayoutTreeInput,
     tableau_build_layout_tree,
-)
-from tableau_local_mcp.tools.dashboards import (
-    ModifyDashboardInput,
-    tableau_modify_dashboard,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
     AddWorksheetFilterInput,
@@ -215,11 +211,11 @@ def test_the_layout_tree_writes_no_fixed_size_on_the_blank_or_the_legend(
 
 def _remove(run_tool: RunTool, path: Path, zone: etree._Element) -> None:
     run_tool(
-        tableau_modify_dashboard,
-        ModifyDashboardInput,
+        tableau_remove_dashboard_item,
+        RemoveDashboardItemInput,
         filepath=str(path),
         dashboard_name="Dash",
-        remove_zone_id=str(zone.get("id")),
+        item_id=str(zone.get("id")),
     )
 
 
@@ -257,26 +253,21 @@ def _add(run_tool: RunTool, path: Path, column: str, item: str) -> etree._Elemen
     Returns:
         The new zone.
     """
-    common = {"filepath": str(path), "dashboard_name": "Dash", "parent_zone_id": column}
-    if item == "container":
-        run_tool(
-            tableau_add_dashboard_container,
-            AddDashboardContainerInput,
-            container_type="vertical",
-            **common,
-        )
-        return next(
-            z for z in _zones(path) if _zone_kind(z) == "vert" and z.get("id") != column
-        )
     urls = {"image": "https://example.com/a.png", "web": "https://example.com"}
     extra = {"url": urls[item]} if item in urls else {}
     run_tool(
-        tableau_add_dashboard_object,
-        AddDashboardObjectInput,
-        object_type=item,
+        tableau_add_dashboard_item,
+        AddDashboardItemInput,
+        filepath=str(path),
+        dashboard_name="Dash",
+        item_type="vertical_container" if item == "container" else item,
+        container_id=column,
         **extra,
-        **common,
     )
+    if item == "container":
+        return next(
+            z for z in _zones(path) if _zone_kind(z) == "vert" and z.get("id") != column
+        )
     type_v2 = {"blank": "empty", "image": "bitmap", "web": "web"}[item]
     return _of_type(path, type_v2)
 

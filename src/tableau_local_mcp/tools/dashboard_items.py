@@ -1,4 +1,4 @@
-"""MCP tools that add items to dashboards."""
+"""MCP tools that add and remove dashboard items."""
 
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
@@ -6,7 +6,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_fits import _add_viewpoint
+from tableau_local_mcp.dashboard_sizing import _remove_zones, _sheets_in
 from tableau_local_mcp.dashboard_xml import (
+    _SHEET_CONTROLS,
     _add_formatted_text,
     _check_color,
     _check_font,
@@ -20,11 +22,12 @@ from tableau_local_mcp.dashboard_xml import (
 )
 from tableau_local_mcp.legend_xml import _legend_attrs, _legend_type
 from tableau_local_mcp.models_common import WorkbookPath
-from tableau_local_mcp.replies import _reply
+from tableau_local_mcp.replies import _count, _reply
 from tableau_local_mcp.sheet_lookup import _dashboard_named, _worksheet_named
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import _apply_hidden_titles
 from tableau_local_mcp.xml_helpers import _parameter_column
+from tableau_local_mcp.xml_order import _zone_kind
 
 _NONE: frozenset[str] = frozenset()
 _FONTS = frozenset({"font_size", "font_color", "background_color"})
@@ -340,3 +343,96 @@ async def tableau_add_dashboard_item(params: AddDashboardItemInput) -> str:
 
     _store_workbook(params.filepath, tree)
     return _reply(f"Added {label} item {zone.get('id')} to '{board}'.", *notes)
+
+
+class RemoveDashboardItemInput(BaseModel):
+    """Input for removing one item from a dashboard."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    filepath: WorkbookPath
+    dashboard_name: str = Field(..., description="Name of the dashboard")
+    item_id: str = Field(
+        ...,
+        min_length=1,
+        description="Id of the item, as tableau_describe_workbook shows it",
+    )
+
+
+def _controls_note(controls: list[etree._Element]) -> str:
+    """Name the legends and filter cards removed with their sheets.
+
+    Returns:
+        The note, or ``""`` when there are none.
+    """
+    if not controls:
+        return ""
+    legends = sum(1 for z in controls if _zone_kind(z) != "filter")
+    counts = (
+        _count(legends, "legend"),
+        _count(len(controls) - legends, "filter card"),
+    )
+    sheets = dict.fromkeys(f"'{z.get('name')}'" for z in controls)
+    return (
+        f"Also removed {' and '.join(c for c in counts if c)}"
+        f" of {', '.join(sheets)}, which left the dashboard."
+    )
+
+
+@mcp.tool(
+    name="tableau_remove_dashboard_item",
+    description=(
+        "Remove one item from a dashboard by its id. Removing a container removes"
+        " what is inside. When a worksheet's last zone goes, its legends and filter"
+        " cards on that dashboard go too. To move a sheet, add the new place with"
+        " tableau_add_dashboard_item first, then remove the old one."
+    ),
+    annotations=tool_labels(read_only=False, destructive=True, idempotent=True),
+)
+async def tableau_remove_dashboard_item(params: RemoveDashboardItemInput) -> str:
+    """Remove an item, its content and the controls of the sheets that leave.
+
+    Only the dashboard's own zones count, not those of its device layouts.
+
+    Returns:
+        One line: the removed item with the number of items inside it, the legends
+        and filter cards removed with it, and the notes on repaired containers.
+
+    Raises:
+        ToolFailure: If the dashboard or the item is not found; the message says why.
+    """
+    tree = _parse_workbook_for_edit(params.filepath)
+    root = tree.getroot()
+
+    db = _dashboard_named(root, params.dashboard_name)
+    board = db.get("name", params.dashboard_name)
+    own_zones = db.find("zones")
+    target = (
+        None
+        if own_zones is None
+        else next(
+            (z for z in own_zones.iter("zone") if z.get("id") == params.item_id), None
+        )
+    )
+    if own_zones is None or target is None:
+        raise ToolFailure(f"Item '{params.item_id}' not found on dashboard '{board}'.")
+
+    before = set(_sheets_in(own_zones))
+    inside = _count(len(list(target.iter("zone"))) - 1, "item")
+    with_inside = f" and {inside} inside it" if inside else ""
+    notes = _remove_zones([target])
+    # Tableau never shows a legend or filter card whose sheet left the board
+    lost = before - set(_sheets_in(own_zones))
+    controls = [
+        z
+        for z in own_zones.iter("zone")
+        if z.get("name") in lost and _zone_kind(z) in _SHEET_CONTROLS
+    ]
+    notes += _remove_zones(controls)
+
+    _store_workbook(params.filepath, tree)
+    return _reply(
+        f"Removed item {params.item_id}{with_inside} from '{board}'.",
+        _controls_note(controls),
+        *dict.fromkeys(notes),
+    )

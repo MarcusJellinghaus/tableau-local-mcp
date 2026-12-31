@@ -247,9 +247,7 @@ def _refusal(
     if sheets and not sheets >= every_sheet:
         notes.append("Removing the sheet also works.")
     if any(u.place.endswith("legend") for u in changeable):
-        notes.append(
-            "Remove a legend with tableau_modify_dashboard and remove_zone_id."
-        )
+        notes.append("Remove a legend with tableau_remove_dashboard_item.")
     if cut or fixed_cut:
         notes.append("See every use with tableau_get_field_dependencies.")
     lines = [head, " ".join(notes), _hint(ds, elem, uses) or ""]

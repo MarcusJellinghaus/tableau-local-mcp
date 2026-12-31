@@ -14,9 +14,8 @@ from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.dashboard_build import Built, _build_layout
 from tableau_local_mcp.dashboard_fits import _add_viewpoint, _apply_fits
 from tableau_local_mcp.dashboard_layout_xml import _format_zone_block, _read_dashboard
-from tableau_local_mcp.dashboard_sizing import _remove_zones, _resize_note, _sheets_in
+from tableau_local_mcp.dashboard_sizing import _resize_note
 from tableau_local_mcp.dashboard_xml import (
-    _SHEET_CONTROLS,
     _check_dashboard_size,
     _check_zone,
     _dashboard_size,
@@ -38,7 +37,6 @@ from tableau_local_mcp.xml_order import (
     _WORKBOOK_ORDER,
     _add_simple_id,
     _insert_in_order,
-    _zone_kind,
 )
 
 
@@ -271,7 +269,7 @@ _TITLE_NOT_SHOWN = (
 
 
 class ModifyDashboardInput(BaseModel):
-    """Input for changing a dashboard's size, title or zones."""
+    """Input for changing a dashboard's size or title."""
 
     filepath: WorkbookPath
     dashboard_name: str = Field(..., description="Name of the dashboard")
@@ -281,31 +279,23 @@ class ModifyDashboardInput(BaseModel):
     new_height: int | None = Field(
         default=None, description="New fixed height in pixels, 1-2147483647"
     )
-    remove_zone_id: str | None = Field(
-        default=None, description="Zone ID to remove from dashboard"
-    )
     title: str | None = Field(default=None, description="Set dashboard title text")
 
 
 @mcp.tool(
     name="tableau_modify_dashboard",
-    description=(
-        "Modify an existing dashboard: resize, remove a zone, set title."
-        " Removing a sheet's last zone also removes its legends and filter cards."
-        " Use zone IDs from tableau_describe_workbook."
-    ),
+    description="Modify an existing dashboard: resize, set title.",
     annotations=tool_labels(read_only=False, destructive=True, idempotent=True),
 )
 async def tableau_modify_dashboard(params: ModifyDashboardInput) -> str:
-    """Resize a dashboard, remove a zone, or set its title.
+    """Resize a dashboard or set its title.
 
     Returns:
-        One line: a removed container's inner zones, the resulting size, and a
-        note on the title.
+        One line: the resulting size and a note on the title.
 
     Raises:
-        ToolFailure: If the dashboard or zone is not found, or no change is given;
-            the message says why.
+        ToolFailure: If the dashboard is not found, or no change is given; the
+            message says why.
     """
     tree = _parse_workbook_for_edit(params.filepath)
     root = tree.getroot()
@@ -315,7 +305,7 @@ async def tableau_modify_dashboard(params: ModifyDashboardInput) -> str:
         raise ToolFailure(f"Dashboard '{params.dashboard_name}' not found.")
 
     changed = False
-    removed_note = size_note = title_note = ""
+    size_note = title_note = ""
 
     # Resize: a new size is always fixed
     if params.new_width is not None or params.new_height is not None:
@@ -325,48 +315,6 @@ async def tableau_modify_dashboard(params: ModifyDashboardInput) -> str:
             _dashboard_size(db), params.new_width, params.new_height
         )
         size_note = f"Size fixed {width}×{height}."
-        changed = True
-
-    # Remove zone: only the dashboard's own zones, not those of its devicelayouts
-    if params.remove_zone_id:
-        own_zones = db.find("zones")
-        candidates = list(own_zones.iter("zone")) if own_zones is not None else []
-        target = next(
-            (z for z in candidates if z.get("id") == params.remove_zone_id), None
-        )
-        if target is None or own_zones is None:
-            raise ToolFailure(
-                f"Zone '{params.remove_zone_id}' not found "
-                f"in dashboard '{params.dashboard_name}'."
-            )
-        before = set(_sheets_in(own_zones))
-        inside = _count(len(list(target.iter("zone"))) - 1, "zone")
-        if inside:
-            removed_note = (
-                f"Removed zone {params.remove_zone_id} and {inside} inside it."
-            )
-        notes = _remove_zones([target])
-        # Tableau never shows a legend or filter card whose sheet left the board
-        lost = before - set(_sheets_in(own_zones))
-        controls = [
-            z
-            for z in own_zones.iter("zone")
-            if z.get("name") in lost and _zone_kind(z) in _SHEET_CONTROLS
-        ]
-        notes += _remove_zones(controls)
-        controls_note = ""
-        if controls:
-            legends = sum(1 for z in controls if _zone_kind(z) != "filter")
-            counts = (
-                _count(legends, "legend"),
-                _count(len(controls) - legends, "filter card"),
-            )
-            sheets = dict.fromkeys(f"'{z.get('name')}'" for z in controls)
-            controls_note = (
-                f"Also removed {' and '.join(c for c in counts if c)}"
-                f" of {', '.join(sheets)}, which left the dashboard."
-            )
-        removed_note = _reply(removed_note, controls_note, *dict.fromkeys(notes))
         changed = True
 
     # Title
@@ -379,13 +327,11 @@ async def tableau_modify_dashboard(params: ModifyDashboardInput) -> str:
     if not changed:
         raise ToolFailure("No changes specified.")
     if size_note:
-        # Counted after the removal, which may take a fixed zone with it
         size_note = _reply(size_note, _resize_note(db))
 
     _store_workbook(params.filepath, tree)
     return _reply(
         f"Modified dashboard '{db.get('name', params.dashboard_name)}'.",
-        removed_note,
         size_note,
         title_note,
     )

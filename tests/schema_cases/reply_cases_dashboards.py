@@ -3,7 +3,13 @@
 import re
 from collections.abc import Callable
 
-from schema_cases.cases_dashboards import _ADD_ITEM, _FILTER_ACTION, _SHEET_2_ON_DASH
+from schema_cases.cases_dashboards import (
+    _ADD_ITEM,
+    _FILTER_ACTION,
+    _NO_TITLE_ZONE,
+    _REMOVE_ITEM,
+    _SHEET_2_ON_DASH,
+)
 from schema_cases.schema_case import Call, ReplyCase
 
 from tableau_local_mcp.tools import (
@@ -200,25 +206,22 @@ REPLY_CASES_DASHBOARDS = [
         expect=("Modified dashboard 'Dash'. Size fixed 800×900.",),
     ),
     ReplyCase(
-        "modify_dashboard-removed_container",
-        dashboards.tableau_modify_dashboard,
-        dashboards.ModifyDashboardInput,
-        {"dashboard_name": "Dash", "remove_zone_id": "3"},
-        expect=("Modified dashboard 'Dash'. Removed zone 3 and 2 zones inside it.",),
+        "remove_dashboard_item-container",
+        *_REMOVE_ITEM,
+        {"dashboard_name": "Dash", "item_id": "3"},
+        expect=("Removed item 3 and 2 items inside it from 'Dash'.",),
     ),
     ReplyCase(
-        "modify_dashboard-removed_plain_zone",
-        dashboards.tableau_modify_dashboard,
-        dashboards.ModifyDashboardInput,
-        {"dashboard_name": "Dash", "remove_zone_id": "5"},
-        expect=("Modified dashboard 'Dash'.",),
+        "remove_dashboard_item-plain",
+        *_REMOVE_ITEM,
+        {"dashboard_name": "Dash", "item_id": "5"},
+        expect=("Removed item 5 from 'Dash'.",),
         absent=("inside",),
     ),
     ReplyCase(
-        "modify_dashboard-removed_sheet_controls",
-        dashboards.tableau_modify_dashboard,
-        dashboards.ModifyDashboardInput,
-        {"dashboard_name": "Dash", "remove_zone_id": "5"},
+        "remove_dashboard_item-sheet_controls",
+        *_REMOVE_ITEM,
+        {"dashboard_name": "Dash", "item_id": "5"},
         setup=(
             (
                 *_ADD_ITEM,
@@ -231,7 +234,7 @@ REPLY_CASES_DASHBOARDS = [
             ),
         ),
         expect=(
-            "Modified dashboard 'Dash'. Also removed 1 legend of 'Sheet 1', which"
+            "Removed item 5 from 'Dash'. Also removed 1 legend of 'Sheet 1', which"
             " left the dashboard.",
         ),
     ),
@@ -240,13 +243,7 @@ REPLY_CASES_DASHBOARDS = [
         dashboards.tableau_modify_dashboard,
         dashboards.ModifyDashboardInput,
         {"dashboard_name": "Dash", "title": "Sales"},
-        setup=(
-            (
-                dashboards.tableau_modify_dashboard,
-                dashboards.ModifyDashboardInput,
-                {"dashboard_name": "Dash", "remove_zone_id": "4"},
-            ),
-        ),
+        setup=(_NO_TITLE_ZONE,),
         expect=(
             "Modified dashboard 'Dash'. Title set, but not shown: the dashboard has"
             " no title zone.",

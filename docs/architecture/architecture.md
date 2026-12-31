@@ -351,7 +351,7 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   captions only, at most 10 names per kind, every place outside the fixed table
   `_CHANGEABLE` marked "no tool can change it", and one hint chosen by the element. A legend
   on a dashboard is changeable; when one is among the uses, the refusal adds "Remove a legend
-  with tableau_modify_dashboard and remove_zone_id." An
+  with tableau_remove_dashboard_item." An
   action use is changeable only for a workbook-level action whose caption no datasource
   action has. `_remove_unused` is the one entry point of the remove tools: check, then
   `_remove_with_copies`, then the element itself. The clean-up removes the field's

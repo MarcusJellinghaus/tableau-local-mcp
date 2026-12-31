@@ -135,6 +135,7 @@ def _remove_child(path: Path, tag: str) -> None:
 
 
 def _add_devicelayout_zone(path: Path, attrs: dict[str, str]) -> None:
+    """Add a zone to the dashboard's first device layout."""
     layout = _dashboard(path).find("devicelayouts/devicelayout")
     assert layout is not None
     zones = etree.SubElement(layout, "zones")
@@ -175,45 +176,6 @@ def test_modify_size_recreates_size_in_schema_order(
     assert schema_errors(dashboard_workbook) == []
     tags = [child.tag for child in _dashboard(dashboard_workbook)]
     assert tags.index("size") < tags.index("datasources")
-
-
-def test_modify_remove_zone_ignores_devicelayout_zones(
-    dashboard_workbook: Path, run_tool: Callable[..., str]
-) -> None:
-    _add_devicelayout_zone(
-        dashboard_workbook, {"id": "99", "x": "0", "y": "0", "w": "10", "h": "10"}
-    )
-    with pytest.raises(ToolFailure, match="Zone '99' not found"):
-        run_tool(
-            tableau_modify_dashboard,
-            ModifyDashboardInput,
-            filepath=str(dashboard_workbook),
-            dashboard_name="D",
-            remove_zone_id="99",
-        )
-    ids = [
-        z.get("id")
-        for z in _dashboard(dashboard_workbook).iterfind("devicelayouts//zone")
-    ]
-    assert ids == ["99"]
-
-
-def test_modify_remove_missing_zone_is_an_error(
-    dashboard_workbook: Path, run_tool: Callable[..., str]
-) -> None:
-    before = etree.tostring(_root(dashboard_workbook))
-    with pytest.raises(
-        ToolFailure, match=re.escape("Zone '999' not found in dashboard 'D'.")
-    ):
-        run_tool(
-            tableau_modify_dashboard,
-            ModifyDashboardInput,
-            filepath=str(dashboard_workbook),
-            dashboard_name="D",
-            new_width=640,
-            remove_zone_id="999",
-        )
-    assert etree.tostring(_root(dashboard_workbook)) == before
 
 
 def test_modify_without_changes_is_an_error(

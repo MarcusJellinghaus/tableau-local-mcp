@@ -29,12 +29,13 @@ _REGION_FILTER = (
     {"worksheet_name": "Sheet 1", "field_name": "Region", "values": ["East"]},
 )
 
-# Dash has a title zone (id 4); a new title needs it gone
-_NO_TITLE_ZONE = (
-    dashboards.tableau_modify_dashboard,
-    dashboards.ModifyDashboardInput,
-    {"dashboard_name": "Dash", "remove_zone_id": "4"},
+_REMOVE_ITEM = (
+    dashboard_items.tableau_remove_dashboard_item,
+    dashboard_items.RemoveDashboardItemInput,
 )
+
+# Dash has a title zone (id 4); a new title needs it gone
+_NO_TITLE_ZONE = (*_REMOVE_ITEM, {"dashboard_name": "Dash", "item_id": "4"})
 
 _FILTER_ACTION = (
     actions.tableau_add_action,
@@ -104,7 +105,7 @@ _DASHBOARD_CASES = [
         xpath=f"{_DASH}/size[@maxwidth='800'][@minwidth='800'][@sizing-mode='fixed']",
     ),
     Case(
-        "modify_dashboard-remove_zone",
+        "remove_dashboard_item-zone",
         *_NO_TITLE_ZONE,
         xpath=f"{_DASH}[not(.//zone[@id='4'])]",
     ),

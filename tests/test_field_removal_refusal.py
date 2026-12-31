@@ -65,7 +65,7 @@ _FIXED_VALUE = (
     "Replace it in the formulas with a fixed value through "
     "tableau_modify_calculated_field, or remove the fields that use it."
 )
-_LEGEND_SENTENCE = "Remove a legend with tableau_modify_dashboard and remove_zone_id."
+_LEGEND_SENTENCE = "Remove a legend with tableau_remove_dashboard_item."
 
 # Net on the colour of Sheet 1, and a colour legend of Sheet 1 that shows it
 net_on_color = edits(

@@ -295,7 +295,7 @@ All of these need `dashboard_name`, except `rename_dashboard(old_name, new_name)
 | Title | `modify_dashboard(title?, …)` |
 | Add a worksheet, filter card, legend, parameter control, text, title, image, web page, blank space or container | `add_dashboard_item(item_type, worksheet_name?, field_name?, mark_property?, parameter_name?, text?, url?, container_id?, …)`: each `item_type` takes only its own inputs. A filter card or legend needs its worksheet on the dashboard; a filter card also needs the worksheet's filter |
 | Move or resize one zone | `set_dashboard_layout(zone_id?, zone_name?, x?, y?, w?, h?)`: `zone_id` or `zone_name` |
-| Remove any zone | `modify_dashboard(remove_zone_id?, …)` |
+| Remove any zone | `remove_dashboard_item(item_id, …)` |
 | Size | `set_dashboard_size(size_type?, width?, height?, …)` |
 
 `apply_theme(theme_name, worksheet_names?, dashboard_name?, …)` formats several worksheets and a dashboard at once.

@@ -1,7 +1,7 @@
 """A sheet's legends and filter cards leave the dashboard with its last zone.
 
 Tableau never shows a legend or filter card whose sheet has no zone on the board, so
-removing a sheet's last zone with tableau_modify_dashboard removes them too, and the
+removing a sheet's last zone with tableau_remove_dashboard_item removes them too, the
 reply names them. Only the board's own zones count and are touched; device layouts
 and controls whose sheet was missing before the call stay.
 """
@@ -16,15 +16,13 @@ from schema_cases.schema_case import BASE_TWB, _replace_once
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.dashboard_items import (
     AddDashboardItemInput,
+    RemoveDashboardItemInput,
     tableau_add_dashboard_item,
+    tableau_remove_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboard_tree import (
     BuildLayoutTreeInput,
     tableau_build_layout_tree,
-)
-from tableau_local_mcp.tools.dashboards import (
-    ModifyDashboardInput,
-    tableau_modify_dashboard,
 )
 from tableau_local_mcp.tools.encodings import AddEncodingInput, tableau_add_encoding
 from tableau_local_mcp.tools.filters_worksheet import (
@@ -82,14 +80,13 @@ def _build(run_tool: RunTool, path: Path, *children: dict[str, Any]) -> None:
     )
 
 
-def _remove(run_tool: RunTool, path: Path, zone_id: str, **fields: Any) -> str:
+def _remove(run_tool: RunTool, path: Path, zone_id: str) -> str:
     return run_tool(
-        tableau_modify_dashboard,
-        ModifyDashboardInput,
+        tableau_remove_dashboard_item,
+        RemoveDashboardItemInput,
         filepath=str(path),
         dashboard_name="Dash",
-        remove_zone_id=zone_id,
-        **fields,
+        item_id=zone_id,
     )
 
 

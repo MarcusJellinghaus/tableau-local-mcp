@@ -8,6 +8,10 @@ from typing import Any
 import pytest
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
+from tableau_local_mcp.tools.dashboard_items import (
+    RemoveDashboardItemInput,
+    tableau_remove_dashboard_item,
+)
 from tableau_local_mcp.tools.dashboard_layout import (
     SetDashboardLayoutInput,
     tableau_set_dashboard_layout,
@@ -18,9 +22,7 @@ from tableau_local_mcp.tools.dashboard_tree import (
 )
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
-    ModifyDashboardInput,
     tableau_create_dashboard,
-    tableau_modify_dashboard,
 )
 from tableau_local_mcp.tools.describe_workbook import (
     DescribeWorkbookInput,
@@ -420,13 +422,13 @@ def test_zone_id_of_the_create_reply_works_in_other_tools(
     )
     assert moved.startswith(f"Changed zone {zone_id} on 'New'."), moved
     removed = run_tool(
-        tableau_modify_dashboard,
-        ModifyDashboardInput,
+        tableau_remove_dashboard_item,
+        RemoveDashboardItemInput,
         filepath=str(path),
         dashboard_name="New",
-        remove_zone_id=zone_id,
+        item_id=zone_id,
     )
-    assert removed == "Modified dashboard 'New'.", removed
+    assert removed == f"Removed item {zone_id} from 'New'.", removed
 
 
 def test_build_layout_tree_reply_lists_the_new_zones(
@@ -465,10 +467,10 @@ def test_build_layout_tree_reply_lists_the_new_zones(
     )
     assert moved.startswith(f"Changed zone {zone_id} on 'D'."), moved
     removed = run_tool(
-        tableau_modify_dashboard,
-        ModifyDashboardInput,
+        tableau_remove_dashboard_item,
+        RemoveDashboardItemInput,
         filepath=str(dashboard_workbook),
         dashboard_name="D",
-        remove_zone_id=zone_id,
+        item_id=zone_id,
     )
-    assert removed == "Modified dashboard 'D'.", removed
+    assert removed == f"Removed item {zone_id} from 'D'.", removed

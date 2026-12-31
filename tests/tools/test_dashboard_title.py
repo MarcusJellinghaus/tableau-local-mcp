@@ -9,7 +9,9 @@ from lxml import etree
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.dashboard_items import (
     AddDashboardItemInput,
+    RemoveDashboardItemInput,
     tableau_add_dashboard_item,
+    tableau_remove_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboard_tree import (
     BuildLayoutTreeInput,
@@ -92,14 +94,24 @@ def _build_vert_tree(path: Path, run_tool: Callable[..., str]) -> None:
     )
 
 
+def _remove_item(path: Path, run_tool: Callable[..., str], item_id: str) -> None:
+    run_tool(
+        tableau_remove_dashboard_item,
+        RemoveDashboardItemInput,
+        filepath=str(path),
+        dashboard_name="D",
+        item_id=item_id,
+    )
+
+
 def _remove_title_zone(path: Path, run_tool: Callable[..., str]) -> None:
-    _modify(path, run_tool, remove_zone_id=str(_title_zone(path).get("id")))
+    _remove_item(path, run_tool, str(_title_zone(path).get("id")))
 
 
 def _remove_title_container(path: Path, run_tool: Callable[..., str]) -> None:
     container = _title_zone(path).getparent()
     assert container is not None
-    _modify(path, run_tool, remove_zone_id=str(container.get("id")))
+    _remove_item(path, run_tool, str(container.get("id")))
 
 
 def _title_zone_on_phone_only(path: Path, run_tool: Callable[..., str]) -> None:
@@ -162,15 +174,6 @@ def test_title_without_title_zone_has_note(
     assert NOTE in reply
     assert _layout_title(path) == "Hello"
     assert schema_errors(path) == []
-
-
-def test_remove_title_zone_and_set_title_in_one_call(
-    dashboard_workbook: Path, run_tool: Callable[..., str]
-) -> None:
-    zone_id = str(_title_zone(dashboard_workbook).get("id"))
-    reply = _modify(dashboard_workbook, run_tool, remove_zone_id=zone_id, title="Hello")
-    assert NOTE in reply
-    assert _dashboard(dashboard_workbook).find(f".//zone[@id='{zone_id}']") is None
 
 
 def test_empty_title_without_title_zone_has_no_note(

@@ -2224,9 +2224,6 @@
             "new_width": {
               "type": "integer"
             },
-            "remove_zone_id": {
-              "type": "string"
-            },
             "title": {
               "type": "string"
             }
@@ -2776,6 +2773,49 @@
       "properties": {
         "params": {
           "$ref": "#/$defs/RemoveDashboardInput"
+        }
+      },
+      "required": [
+        "params"
+      ],
+      "type": "object"
+    }
+  },
+  "tableau_remove_dashboard_item": {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "inputSchema": {
+      "$defs": {
+        "RemoveDashboardItemInput": {
+          "additionalProperties": false,
+          "properties": {
+            "dashboard_name": {
+              "type": "string"
+            },
+            "filepath": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "item_id": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "filepath",
+            "dashboard_name",
+            "item_id"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "params": {
+          "$ref": "#/$defs/RemoveDashboardItemInput"
         }
       },
       "required": [

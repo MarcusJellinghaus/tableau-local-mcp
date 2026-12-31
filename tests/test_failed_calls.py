@@ -271,11 +271,11 @@ CASES = [
     ),
     pytest.param(
         [DASHBOARD],
-        dashboards.tableau_modify_dashboard,
-        dashboards.ModifyDashboardInput,
-        {"dashboard_name": "D", "new_width": 640, "remove_zone_id": "Nope"},
+        dashboard_items.tableau_remove_dashboard_item,
+        dashboard_items.RemoveDashboardItemInput,
+        {"dashboard_name": "D", "item_id": "Nope"},
         None,
-        id="modify_dashboard",
+        id="remove_dashboard_item",
     ),
     pytest.param(
         [],

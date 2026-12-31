@@ -445,13 +445,12 @@
       }
     },
     "tableau_modify_dashboard": {
-      "description": "Modify an existing dashboard: resize, remove a zone, set title. Removing a sheet's last zone also removes its legends and filter cards. Use zone IDs from tableau_describe_workbook.",
+      "description": "Modify an existing dashboard: resize, set title.",
       "parameters": {
         "ModifyDashboardInput.dashboard_name": "Name of the dashboard",
         "ModifyDashboardInput.filepath": "Workbook path, relative to the project folder",
         "ModifyDashboardInput.new_height": "New fixed height in pixels, 1-2147483647",
         "ModifyDashboardInput.new_width": "New fixed width in pixels, 1-2147483647",
-        "ModifyDashboardInput.remove_zone_id": "Zone ID to remove from dashboard",
         "ModifyDashboardInput.title": "Set dashboard title text"
       }
     },
@@ -558,6 +557,14 @@
       "parameters": {
         "RemoveDashboardInput.dashboard_name": "Name of the dashboard to remove",
         "RemoveDashboardInput.filepath": "Workbook path, relative to the project folder"
+      }
+    },
+    "tableau_remove_dashboard_item": {
+      "description": "Remove one item from a dashboard by its id. Removing a container removes what is inside. When a worksheet's last zone goes, its legends and filter cards on that dashboard go too. To move a sheet, add the new place with tableau_add_dashboard_item first, then remove the old one.",
+      "parameters": {
+        "RemoveDashboardItemInput.dashboard_name": "Name of the dashboard",
+        "RemoveDashboardItemInput.filepath": "Workbook path, relative to the project folder",
+        "RemoveDashboardItemInput.item_id": "Id of the item, as tableau_describe_workbook shows it"
       }
     },
     "tableau_remove_datasource_filter": {

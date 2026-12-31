@@ -10,15 +10,17 @@ from lxml import etree
 from tableau_local_mcp import dashboard_sizing, state
 from tableau_local_mcp.checks.findings import problems
 from tableau_local_mcp.checks.run import check_root
+from tableau_local_mcp.tools.dashboard_items import (
+    RemoveDashboardItemInput,
+    tableau_remove_dashboard_item,
+)
 from tableau_local_mcp.tools.dashboard_layout import (
     SetDashboardLayoutInput,
     tableau_set_dashboard_layout,
 )
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
-    ModifyDashboardInput,
     tableau_create_dashboard,
-    tableau_modify_dashboard,
 )
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
@@ -114,17 +116,18 @@ def test_removing_the_free_zone_lets_the_fixed_sheet_fill_the_row(
     _set_layout(workbook, run_tool, "Sheet 1", w=25000)
     two = _zones(workbook)[3]
     reply = run_tool(
-        tableau_modify_dashboard,
-        ModifyDashboardInput,
+        tableau_remove_dashboard_item,
+        RemoveDashboardItemInput,
         filepath=str(workbook),
         dashboard_name="C",
-        remove_zone_id=two.get("id"),
+        item_id=two.get("id"),
     )
     _, row, one = _zones(workbook)
     assert _sizing(row) == _sizing(one) == _NONE
     assert _zoom(workbook, "Sheet 1") == "fit-width"
     assert reply == (
-        "Modified dashboard 'C'. Fit on dashboard 'C': 'Sheet 1' Fit Width."
+        f"Removed item {two.get('id')} from 'C'."
+        " Fit on dashboard 'C': 'Sheet 1' Fit Width."
     )
     _clean(workbook, schema_errors)
 
@@ -136,11 +139,11 @@ def test_removing_a_fixed_zone_repairs_nothing(
     _set_layout(workbook, run_tool, "Sheet 1", w=25000)
     one = _zones(workbook)[2]
     run_tool(
-        tableau_modify_dashboard,
-        ModifyDashboardInput,
+        tableau_remove_dashboard_item,
+        RemoveDashboardItemInput,
         filepath=str(workbook),
         dashboard_name="C",
-        remove_zone_id=one.get("id"),
+        item_id=one.get("id"),
     )
     _, row, two = _zones(workbook)
     assert _sizing(row) == _sizing(two) == _NONE
