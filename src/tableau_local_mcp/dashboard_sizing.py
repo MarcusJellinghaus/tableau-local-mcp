@@ -106,21 +106,32 @@ def _is_free_child(direction: str, child: Child) -> bool:
     return not child.hidden and child.size is None and not _is_content(direction, child)
 
 
+def _content_without_free_sheet(direction: str, children: list[Child]) -> bool:
+    """Tell a column with unsized content and no free child holding a sheet.
+
+    There the other unsized children keep their own height or fill the rest.
+    Building, adding and removing all decide by this test.
+
+    Returns:
+        True for such a column.
+    """
+    return any(not c.hidden and _is_content(direction, c) for c in children) and not (
+        any(c.has_sheet and _is_free_child(direction, c) for c in children)
+    )
+
+
 def _free_runs(direction: str, children: list[Child]) -> list[range]:
     """Find adjacent free children that go into an inner even container.
 
     Returns:
         The runs of two or more adjacent free children; none when the container
         will be even (no child has a size and none is content), and none in a
-        column with content and no free child holding a sheet, where unsized
-        children keep their own height or fill the rest.
+        column of ``_content_without_free_sheet``.
     """
     visible = [c for c in children if not c.hidden]
     if not any(c.size is not None or _is_content(direction, c) for c in visible):
         return []
-    if any(_is_content(direction, c) for c in visible) and not any(
-        c.has_sheet and _is_free_child(direction, c) for c in visible
-    ):
+    if _content_without_free_sheet(direction, children):
         return []
     runs: list[range] = []
     start: int | None = None
@@ -235,7 +246,7 @@ def _plan(
         share = max(1, round(max(rest, 0) / len(free)))
         sheets = [i for i in free if children[i].has_sheet]
         fill = [i for i in free if children[i].kind in _FILLS]
-        if content and not sheets:  # beside a column's content: keeps its own height
+        if _content_without_free_sheet(direction, children):  # keeps its own height
             own = [i for i in free if children[i].kind in _OWN_HEIGHT]
         if sheets:
             kept = sheets[-1]
@@ -444,10 +455,8 @@ def _set_child_size(
 def _keeps_own_height(zone: etree._Element, container: etree._Element) -> bool:
     """Tell an unfixed child that keeps its own height beside a column's content.
 
-    That is an image or a ``horz``/``vert`` without a sheet in a column with
-    unsized content and no free child holding a sheet, the condition under which
-    ``_plan`` leaves ``_OWN_HEIGHT`` children unfixed. Such a child doesn't fill
-    the rest.
+    That is an image or a ``horz``/``vert`` without a sheet in a column of
+    ``_content_without_free_sheet``. Such a child doesn't fill the rest.
 
     Returns:
         True for such a child.
@@ -463,9 +472,7 @@ def _keeps_own_height(zone: etree._Element, container: etree._Element) -> bool:
         for s in container.findall("zone")
         if not _is_hidden(s) and s.get("is-fixed") not in _TRUE
     ]
-    content = any(_is_content("vert", c) for c in kinds)
-    free_sheet = any(c.has_sheet and not _is_content("vert", c) for c in kinds)
-    return content and not free_sheet
+    return _content_without_free_sheet("vert", kinds)
 
 
 def _is_free(zone: etree._Element) -> bool:
