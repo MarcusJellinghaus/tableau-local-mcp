@@ -65,7 +65,7 @@ Reply `Changed item 5 on 'Dash'.` plus the existing notes, plus
 
 ## TESTS
 
-- New `tests/tools/test_dashboard_item_modify.py`:
+- `tests/tools/test_dashboard_item_modify.py` (created in step 1):
   - `url` on image and web; `background_color` on text, title, blank, image, web
     (parametrized), including replacing and `'none'` (also when there is none)
   - place, size, other attributes and other `zone-style` formats (border, margin) unchanged;
@@ -82,6 +82,8 @@ Reply `Changed item 5 on 'Dash'.` plus the existing notes, plus
   `cases_dashboards.py` is near the size limit): url of an added image, set background,
   remove background. They also prove idempotency.
 - Snapshots: regenerate with the env var `UPDATE_TOOL_SNAPSHOT=1` on the pytest run, review
-  the diff, rerun without it.
+  the diff, rerun without it. Do the same for `tests/reply_snapshot.json` with
+  `UPDATE_REPLY_SNAPSHOT=1`: the new schema cases join `CASES`, which
+  `test_reply_snapshot.py` checks too.
 - `tests/test_mcp_client.py`: raise `TOOL_LIST_LIMIT` if the size test fails.
 - Slow or integration tests: none.

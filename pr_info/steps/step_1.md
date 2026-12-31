@@ -33,5 +33,10 @@ None; inputs and replies stay the same.
 
 ## TESTS
 
-- No new tests. Only imports change in the existing ones; all snapshots stay untouched.
+- No new tests. Move the `modify_dashboard_item`-only tests at the end of
+  `tests/tools/test_dashboard_items.py` (`_modify` and the `test_modify_*` functions),
+  unchanged, into a new `tests/tools/test_dashboard_item_modify.py`, with copies of the
+  `path` fixture, `_xml` and the type aliases they use. Adjust both module docstrings and
+  drop unused imports.
+- Otherwise only imports change in the existing tests; all snapshots stay untouched.
 - Slow or integration tests: none.
