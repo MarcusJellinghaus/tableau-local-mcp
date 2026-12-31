@@ -232,7 +232,6 @@ def _format_block(ds: etree._Element, elem: etree._Element, uses: list[_Use]) ->
 
 
 @mcp.tool(
-    name="tableau_get_field_dependencies",
     annotations=ToolAnnotations(
         title="Trace Field Dependencies",
         readOnlyHint=True,
@@ -241,7 +240,7 @@ def _format_block(ds: etree._Element, elem: etree._Element, uses: list[_Use]) ->
         openWorldHint=False,
     ),
 )
-async def tableau_get_field_dependencies(params: FieldDependenciesInput) -> str:
+async def list_field_dependencies(params: FieldDependenciesInput) -> str:
     """List every place a field, parameter or set is used in a workbook.
 
     Finds shelves, encodings, filters, sorts, Measure Values, titles and texts,

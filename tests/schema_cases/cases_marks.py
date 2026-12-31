@@ -27,11 +27,11 @@ def _style_instead_of_encodings_in_sheet_2(twb: str) -> str:
     return twb.replace("<encodings />", "<style />")
 
 
-def _add_encoding(encoding_type: str, field_name: str, xpath: str) -> Case:
+def _add_mark_property(encoding_type: str, field_name: str, xpath: str) -> Case:
     """Return the case of one encoding type on "Sheet 2"."""
     return Case(
-        f"add_encoding-{encoding_type}",
-        encodings.tableau_add_encoding,
+        f"add_mark_property-{encoding_type}",
+        encodings.add_mark_property,
         encodings.AddEncodingInput,
         {
             "worksheet_name": "Sheet 2",
@@ -43,35 +43,35 @@ def _add_encoding(encoding_type: str, field_name: str, xpath: str) -> Case:
 
 
 _ENCODING_CASES = [
-    _add_encoding(
+    _add_mark_property(
         "color",
         "Region",
         f"{_SHEET_2_ENCODINGS}/color[@column='[federated.sales].[none:Region:nk]']",
     ),
-    _add_encoding(
+    _add_mark_property(
         "size",
         "Amount",
         f"{_SHEET_2_ENCODINGS}/size[@column='[federated.sales].[sum:Amount:qk]']",
     ),
-    _add_encoding(
+    _add_mark_property(
         "label",
         "Amount",
         f"{_SHEET_2_ENCODINGS}/text[@column='[federated.sales].[sum:Amount:qk]']",
     ),
-    _add_encoding(
+    _add_mark_property(
         "detail",
         "Region",
         f"{_SHEET_2_ENCODINGS}/lod[@column='[federated.sales].[none:Region:nk]']",
     ),
-    _add_encoding(
+    _add_mark_property(
         "tooltip",
         "Profit Ratio",
         f"{_SHEET_2_ENCODINGS}/tooltip"
         "[@column='[federated.sales].[usr:Calculation_1:qk]']",
     ),
     Case(
-        "add_encoding-tooltip_dimension",
-        encodings.tableau_add_encoding,
+        "add_mark_property-tooltip_dimension",
+        encodings.add_mark_property,
         encodings.AddEncodingInput,
         {
             "worksheet_name": "Sheet 2",
@@ -81,15 +81,15 @@ _ENCODING_CASES = [
         xpath=f"{_SHEET_2_ENCODINGS}/tooltip"
         "[@column='[federated.sales].[attr:Region:nk]']",
     ),
-    _add_encoding(
+    _add_mark_property(
         "shape",
         "Region",
         f"{_SHEET_2_ENCODINGS}/shape[@column='[federated.sales].[none:Region:nk]']",
     ),
-    _add_encoding("angle", "Amount", "//pane/encodings/wedge-size[@column]"),
+    _add_mark_property("angle", "Amount", "//pane/encodings/wedge-size[@column]"),
     Case(
-        "add_encoding-second_detail",
-        encodings.tableau_add_encoding,
+        "add_mark_property-second_detail",
+        encodings.add_mark_property,
         encodings.AddEncodingInput,
         {
             "worksheet_name": "Sheet 2",
@@ -99,7 +99,7 @@ _ENCODING_CASES = [
         xpath=f"count({_SHEET_2_ENCODINGS}/lod)=2",
         setup=(
             (
-                encodings.tableau_add_encoding,
+                encodings.add_mark_property,
                 encodings.AddEncodingInput,
                 {
                     "worksheet_name": "Sheet 2",
@@ -110,23 +110,23 @@ _ENCODING_CASES = [
         ),
     ),
     Case(
-        "add_encoding-pane_with_style",
-        encodings.tableau_add_encoding,
+        "add_mark_property-pane_with_style",
+        encodings.add_mark_property,
         encodings.AddEncodingInput,
         {"worksheet_name": "Sheet 2", "encoding_type": "color", "field_name": "Region"},
         xpath=f"{_SHEET_2_ENCODINGS}[color][following-sibling::style]",
         prepare=_style_instead_of_encodings_in_sheet_2,
     ),
     Case(
-        "remove_encoding-color",
-        encodings.tableau_remove_encoding,
+        "remove_mark_property-color",
+        encodings.remove_mark_property,
         encodings.RemoveEncodingInput,
         {"worksheet_name": "Sheet 1", "encoding_type": "color"},
         xpath="not(//worksheet[@name='Sheet 1']//pane/encodings/color)",
     ),
     Case(
-        "remove_encoding-color_with_legend",
-        encodings.tableau_remove_encoding,
+        "remove_mark_property-color_with_legend",
+        encodings.remove_mark_property,
         encodings.RemoveEncodingInput,
         {"worksheet_name": "Sheet 1", "encoding_type": "color"},
         xpath="not(//zone[@type-v2='color'])",
@@ -156,24 +156,24 @@ _SALES_MARK_RULE = (
 
 _PALETTE_CASES = [
     Case(
-        "set_color_palette-mark_color",
-        color_palette.tableau_set_color_palette,
+        "modify_color_palette-mark_color",
+        color_palette.modify_color_palette,
         color_palette.SetColorPaletteInput,
         {"worksheet_name": "Sheet 2", "mark_color": "#4e79a7"},
         xpath=_SHEET_MARK_RULE.format("Sheet 2")
         + "/format[@attr='mark-color'][@value='#4e79a7']",
     ),
     Case(
-        "set_color_palette-palette_name",
-        color_palette.tableau_set_color_palette,
+        "modify_color_palette-palette_name",
+        color_palette.modify_color_palette,
         color_palette.SetColorPaletteInput,
         {"worksheet_name": "Sheet 1", "palette_name": "tableau10_0", "reverse": True},
         xpath=_SALES_MARK_RULE + "/encoding[@attr='color'][@field='[none:Region:nk]']"
         "[@palette='tableau10_0'][@type='palette'][@reverse='true']",
     ),
     Case(
-        "set_color_palette-custom_measure",
-        color_palette.tableau_set_color_palette,
+        "modify_color_palette-custom_measure",
+        color_palette.modify_color_palette,
         color_palette.SetColorPaletteInput,
         {"worksheet_name": "Sheet 2", "custom_colors": ["#FF0000", "#0000FF"]},
         xpath=_SHEET_MARK_RULE.format("Sheet 2")
@@ -182,7 +182,7 @@ _PALETTE_CASES = [
         "[@type='ordered-sequential'][count(color)=2]",
         setup=(
             (
-                encodings.tableau_add_encoding,
+                encodings.add_mark_property,
                 encodings.AddEncodingInput,
                 {
                     "worksheet_name": "Sheet 2",
@@ -193,8 +193,8 @@ _PALETTE_CASES = [
         ),
     ),
     Case(
-        "set_color_palette-custom_dimension",
-        color_palette.tableau_set_color_palette,
+        "modify_color_palette-custom_dimension",
+        color_palette.modify_color_palette,
         color_palette.SetColorPaletteInput,
         {"worksheet_name": "Sheet 1", "custom_colors": ["#FF0000", "#0000FF"]},
         xpath="//preferences/color-palette[@name='Region'][@type='regular']"
@@ -205,8 +205,8 @@ _PALETTE_CASES = [
         "/datasource[@name='federated.sales']/column-instance[@name='[none:Region:nk]']",
     ),
     Case(
-        "set_color_palette-custom_measure_names",
-        color_palette.tableau_set_color_palette,
+        "modify_color_palette-custom_measure_names",
+        color_palette.modify_color_palette,
         color_palette.SetColorPaletteInput,
         {"worksheet_name": "Chart", "custom_colors": ["#FF0000", "#0000FF"]},
         xpath=_SALES_MARK_RULE

@@ -24,7 +24,7 @@ from tableau_local_mcp.tools.dashboard_tree import (
     ModifyDashboardLayoutInput,
     tableau_modify_dashboard_layout,
 )
-from tableau_local_mcp.tools.encodings import AddEncodingInput, tableau_add_encoding
+from tableau_local_mcp.tools.encodings import AddEncodingInput, add_mark_property
 from tableau_local_mcp.tools.filters_worksheet import (
     AddWorksheetFilterInput,
     tableau_add_worksheet_filter,
@@ -82,7 +82,7 @@ def _add(run_tool: RunTool, path: Path, board: str = "Dash", **fields: Any) -> s
 
 def _color(run_tool: RunTool, path: Path, sheet: str = "Sheet 2") -> None:
     run_tool(
-        tableau_add_encoding,
+        add_mark_property,
         AddEncodingInput,
         filepath=str(path),
         worksheet_name=sheet,

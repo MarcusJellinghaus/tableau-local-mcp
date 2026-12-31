@@ -50,7 +50,7 @@ def _alias(**kwargs: Any) -> tuple[Callable[..., Any], type[Any], dict[str, Any]
 
 
 def _folder(**kwargs: Any) -> tuple[Callable[..., Any], type[Any], dict[str, Any]]:
-    return (fo.tableau_organize_folders, fo.OrganizeFoldersInput, kwargs)
+    return (fo.modify_folder, fo.OrganizeFoldersInput, kwargs)
 
 
 def _table_calc(**kwargs: Any) -> tuple[Callable[..., Any], type[Any], dict[str, Any]]:

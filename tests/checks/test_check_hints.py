@@ -24,16 +24,16 @@ from tableau_local_mcp.tools.dashboards import (
 from tableau_local_mcp.tools.encodings import (
     AddEncodingInput,
     RemoveEncodingInput,
-    tableau_add_encoding,
-    tableau_remove_encoding,
+    add_mark_property,
+    remove_mark_property,
 )
 from tableau_local_mcp.tools.field_properties import (
     SetFieldPropertiesInput,
-    tableau_set_field_properties,
+    modify_field,
 )
 from tableau_local_mcp.tools.filters_datasource import (
     RemoveDatasourceFilterInput,
-    tableau_remove_datasource_filter,
+    remove_data_source_filter,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
     AddRelativeDateFilterInput,
@@ -135,13 +135,13 @@ def test_filter(damage_rich: Damage, run_tool: RunTool) -> None:
 
 
 def test_encoding(damage: Damage, run_tool: RunTool) -> None:
-    _hinted("encoding", tableau_remove_encoding)
+    _hinted("encoding", remove_mark_property)
     path = damage((".[Multiple Values]", ".[sum:Gone:qk]"))
     _repaired(
         path,
         "encoding",
         run_tool,
-        tableau_remove_encoding,
+        remove_mark_property,
         RemoveEncodingInput,
         encoding_type="text",
         **SHEET,
@@ -253,7 +253,7 @@ def test_sort(damage: Damage, run_tool: RunTool) -> None:
 
 
 def test_datasource_filter(damage: Damage, run_tool: RunTool) -> None:
-    _hinted("datasource-filter", tableau_remove_datasource_filter)
+    _hinted("datasource-filter", remove_data_source_filter)
     graph = "<object-graph>"
     datasource_filter = (
         "<filter class='categorical' column='[Gone]'>"
@@ -264,14 +264,14 @@ def test_datasource_filter(damage: Damage, run_tool: RunTool) -> None:
         path,
         "datasource-filter",
         run_tool,
-        tableau_remove_datasource_filter,
+        remove_data_source_filter,
         RemoveDatasourceFilterInput,
         field_name="Gone",
     )
 
 
 def test_hidden_field(damage: Damage, run_tool: RunTool) -> None:
-    _hinted("hidden-field", tableau_set_field_properties)
+    _hinted("hidden-field", modify_field)
     column = (
         "<column datatype='string' hidden='true' name='[Product]' role='dimension'"
         " type='nominal' />"
@@ -281,7 +281,7 @@ def test_hidden_field(damage: Damage, run_tool: RunTool) -> None:
         path,
         "hidden-field",
         run_tool,
-        tableau_set_field_properties,
+        modify_field,
         SetFieldPropertiesInput,
         field_name="Product",
         hidden=False,
@@ -289,14 +289,14 @@ def test_hidden_field(damage: Damage, run_tool: RunTool) -> None:
 
 
 def test_tooltip_dimension(damage: Damage, run_tool: RunTool) -> None:
-    _hinted("tooltip-dimension", tableau_add_encoding)
+    _hinted("tooltip-dimension", add_mark_property)
     tooltip = f"<tooltip column='[{DS}].[none:Product:nk]' />"
     path = damage(("<encodings>", f"<encodings>{tooltip}"))
     _repaired(
         path,
         "tooltip-dimension",
         run_tool,
-        tableau_add_encoding,
+        add_mark_property,
         AddEncodingInput,
         encoding_type="tooltip",
         field_name="Product",
@@ -305,7 +305,7 @@ def test_tooltip_dimension(damage: Damage, run_tool: RunTool) -> None:
 
 
 def test_tooltip_unsupported(damage: Damage, run_tool: RunTool) -> None:
-    _hinted("tooltip-unsupported", tableau_remove_encoding)
+    _hinted("tooltip-unsupported", remove_mark_property)
     tooltip = f"<tooltip column='[{DS}].[tmn:Order Date:ok]' />"
     instance = (
         "<column-instance column='[Order Date]' derivation='Month-Trunc'"
@@ -318,7 +318,7 @@ def test_tooltip_unsupported(damage: Damage, run_tool: RunTool) -> None:
         path,
         "tooltip-unsupported",
         run_tool,
-        tableau_remove_encoding,
+        remove_mark_property,
         RemoveEncodingInput,
         encoding_type="tooltip",
         **SHEET,

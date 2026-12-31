@@ -150,7 +150,7 @@ REFUSED: list[tuple[Case, str]] = [
                     {"field_name": "Double", "formula": "[Amount] * 2"},
                 ),
                 (
-                    encodings.tableau_add_encoding,
+                    encodings.add_mark_property,
                     encodings.AddEncodingInput,
                     {
                         "worksheet_name": "Sheet 2",
@@ -197,7 +197,7 @@ REFUSED: list[tuple[Case, str]] = [
             sets.tableau_remove_set,
             sets.RemoveSetInput,
             {"set_name": "S"},
-            # A set is used only through a formula: add_encoding and modify_shelves refuse a set
+            # A set is used only through a formula: add_mark_property and modify_shelves refuse a set
             setup=(
                 (
                     sets.tableau_add_set,

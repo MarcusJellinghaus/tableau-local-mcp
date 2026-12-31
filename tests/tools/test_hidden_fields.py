@@ -2,7 +2,7 @@
 
 Tableau shows a broken sheet for a hidden field in use. Tools that only read a field
 (sets, groups, bins, formulas, datasource filters, action mappings) still take it. The
-other way round, tableau_set_field_properties refuses to hide a field a sheet uses
+other way round, modify_field refuses to hide a field a sheet uses
 directly.
 """
 
@@ -23,14 +23,14 @@ from tableau_local_mcp.tools.calc_fields import (
     AddCalculatedFieldInput,
     tableau_add_calculated_field,
 )
-from tableau_local_mcp.tools.encodings import AddEncodingInput, tableau_add_encoding
+from tableau_local_mcp.tools.encodings import AddEncodingInput, add_mark_property
 from tableau_local_mcp.tools.field_properties import (
     SetFieldPropertiesInput,
-    tableau_set_field_properties,
+    modify_field,
 )
 from tableau_local_mcp.tools.filters_datasource import (
     AddDatasourceFilterInput,
-    tableau_add_datasource_filter,
+    add_data_source_filter,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
     AddRelativeDateFilterInput,
@@ -46,7 +46,7 @@ from tableau_local_mcp.tools.groups_bins import (
 )
 from tableau_local_mcp.tools.sets import AddSetInput, tableau_add_set
 from tableau_local_mcp.tools.sorts import AddSortInput, tableau_add_sort
-from tableau_local_mcp.tools.tooltips import SetTooltipInput, tableau_set_tooltip
+from tableau_local_mcp.tools.tooltips import SetTooltipInput, modify_tooltip
 from tableau_local_mcp.tools.worksheet_shelves import (
     ModifyShelvesInput,
     tableau_modify_shelves,
@@ -163,7 +163,7 @@ def _snapshot(path: Path) -> bytes:
 def _hidden(label: str) -> str:
     return (
         f"^'{label}' is hidden, and a sheet can't use a hidden field. "
-        r"Unhide it first with tableau_set_field_properties \(hidden=false\).$"
+        r"Unhide it first with modify_field \(hidden=false\).$"
     )
 
 
@@ -201,7 +201,7 @@ _REFUSED: list[tuple[Any, Any, dict[str, Any], str]] = [
         "Secret",
     ),
     (
-        tableau_add_encoding,
+        add_mark_property,
         AddEncodingInput,
         {**_SHEET_1, "encoding_type": "color", "field_name": "Hidden Region"},
         "Hidden Region",
@@ -255,7 +255,7 @@ _REFUSED: list[tuple[Any, Any, dict[str, Any], str]] = [
         "Secret",
     ),
     (
-        tableau_set_tooltip,
+        modify_tooltip,
         SetTooltipInput,
         {**_SHEET_1, "tooltip_lines": [{"segments": [{"text": "<Secret>"}]}]},
         "Secret",
@@ -316,7 +316,7 @@ _ALLOWED: list[tuple[Any, Any, dict[str, Any]]] = [
         {"field_name": "Twice Secret", "formula": "[Secret] * 2"},
     ),
     (
-        tableau_add_datasource_filter,
+        add_data_source_filter,
         AddDatasourceFilterInput,
         {"field_name": "Hidden Region", "include_values": ["East"]},
     ),
@@ -379,7 +379,7 @@ def _stays_visible(label: str, sheets: str) -> str:
 
 def _hide(run_tool: RunTool, path: Path, field: str, hidden: bool = True) -> str:
     return run_tool(
-        tableau_set_field_properties,
+        modify_field,
         SetFieldPropertiesInput,
         filepath=str(path),
         field_name=field,
@@ -428,7 +428,7 @@ _USED: list[tuple[list[tuple[Any, Any, dict[str, Any]]], str, str]] = [
     (
         [
             (
-                tableau_add_encoding,
+                add_mark_property,
                 AddEncodingInput,
                 {
                     "worksheet_name": "Sheet 2",

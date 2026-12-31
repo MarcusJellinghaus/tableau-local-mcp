@@ -2,7 +2,7 @@
 
 `description` and `title` keys are stripped from input schemas; tool descriptions and
 output schemas are not part of the snapshot. The snapshot holds every tool, including
-`tableau_query_hyper`, so it is generated with SQL queries enabled, as
+`query_extract`, so it is generated with SQL queries enabled, as
 `test_tools_match_snapshot` does. Regenerate `tool_snapshot.json` with
 `UPDATE_TOOL_SNAPSHOT=1`, review the diff, then rerun without the variable.
 
@@ -85,7 +85,7 @@ def test_tools_match_snapshot() -> None:
 
 def test_tools_match_snapshot_without_sql_queries() -> None:
     expected = _snapshot()
-    del expected["tableau_query_hyper"]
+    del expected["query_extract"]
     assert _current() == expected
 
 

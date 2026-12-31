@@ -27,9 +27,9 @@ from tableau_local_mcp.tools.encodings import (
     AddEncodingInput,
     RemoveEncodingInput,
     SetLegendInput,
-    tableau_add_encoding,
-    tableau_remove_encoding,
-    tableau_set_legend,
+    add_mark_property,
+    modify_legend,
+    remove_mark_property,
 )
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 
@@ -89,7 +89,7 @@ def _encode(
     run_tool: RunTool, path: Path, encoding: str, field: str, sheet: str = "Sheet 1"
 ) -> str:
     return run_tool(
-        tableau_add_encoding,
+        add_mark_property,
         AddEncodingInput,
         filepath=str(path),
         worksheet_name=sheet,
@@ -100,7 +100,7 @@ def _encode(
 
 def _remove(run_tool: RunTool, path: Path, encoding: str = "color") -> str:
     return run_tool(
-        tableau_remove_encoding,
+        remove_mark_property,
         RemoveEncodingInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
@@ -110,7 +110,7 @@ def _remove(run_tool: RunTool, path: Path, encoding: str = "color") -> str:
 
 def _show_card(run_tool: RunTool, path: Path, legend_type: str = "color") -> None:
     run_tool(
-        tableau_set_legend,
+        modify_legend,
         SetLegendInput,
         filepath=str(path),
         worksheet_name="Sheet 1",

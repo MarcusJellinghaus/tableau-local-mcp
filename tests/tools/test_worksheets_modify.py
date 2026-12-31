@@ -14,7 +14,7 @@ from schema_cases.cases_worksheets import _no_sheet_2_window
 from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp import state
-from tableau_local_mcp.tools.encodings import AddEncodingInput, tableau_add_encoding
+from tableau_local_mcp.tools.encodings import AddEncodingInput, add_mark_property
 from tableau_local_mcp.tools.worksheet_shelves import (
     ModifyShelvesInput,
     tableau_modify_shelves,
@@ -252,7 +252,7 @@ def test_set_mark_type_unknown_type_is_an_error_and_changes_nothing(
     assert etree.tostring(state.context.workbooks[_check_path(str(workbook))]) == before
 
 
-_NO_ANGLE = "The pie has no angle; add one with tableau_add_encoding (type 'angle')."
+_NO_ANGLE = "The pie has no angle; add one with add_mark_property (type 'angle')."
 
 
 @pytest.mark.parametrize("with_angle", [False, True], ids=["no_angle", "angle"])
@@ -271,14 +271,14 @@ def test_pie_notes_a_missing_angle(
                 "field_name": "Amount",
             }
         )
-        asyncio.run(tableau_add_encoding(angle))
+        asyncio.run(add_mark_property(angle))
     params = ModifyWorksheetInput.model_validate(
         {"filepath": str(path), "worksheet_name": "Sheet 1", "mark_type": "Pie"}
     )
     reply = asyncio.run(tableau_modify_worksheet(params))
 
     assert reply.endswith(_NO_ANGLE) is not with_angle
-    assert ("tableau_add_encoding" in reply) is not with_angle
+    assert ("add_mark_property" in reply) is not with_angle
 
 
 def _sheet_1(path: Path) -> etree._Element:

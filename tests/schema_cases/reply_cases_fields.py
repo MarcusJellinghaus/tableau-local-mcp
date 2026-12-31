@@ -17,7 +17,7 @@ from tableau_local_mcp.tools import (
 def _folder(name: str, fields: list[str]) -> Call:
     """Return the setup call that sets a folder of Sales to the given fields."""
     return (
-        field_organization.tableau_organize_folders,
+        field_organization.modify_folder,
         field_organization.OrganizeFoldersInput,
         {"folder_name": name, "field_names": fields},
     )
@@ -28,7 +28,7 @@ def _encode_internal_name(reply: str) -> Call:
     match = re.search(r"\((\[[^\]]+\])\)", reply)
     assert match, reply
     return (
-        encodings.tableau_add_encoding,
+        encodings.add_mark_property,
         encodings.AddEncodingInput,
         {"worksheet_name": "Sheet 1", "encoding_type": "color", "field_name": match[1]},
     )
@@ -36,8 +36,8 @@ def _encode_internal_name(reply: str) -> Call:
 
 REPLY_CASES_FIELDS = [
     ReplyCase(
-        "set_field_properties-rename_reply",
-        field_properties.tableau_set_field_properties,
+        "modify_field-rename_reply",
+        field_properties.modify_field,
         field_properties.SetFieldPropertiesInput,
         {"field_name": "Region", "new_name": "Area", "geo_role": "State"},
         setup=(_URL_ACTION,),
@@ -49,8 +49,8 @@ REPLY_CASES_FIELDS = [
         absent=("saved", "example.com"),
     ),
     ReplyCase(
-        "set_field_properties-role_reply",
-        field_properties.tableau_set_field_properties,
+        "modify_field-role_reply",
+        field_properties.modify_field,
         field_properties.SetFieldPropertiesInput,
         {"field_name": "Amount", "role": "dimension"},
         expect=("Changed field 'Amount': role measure → dimension.",),
@@ -65,8 +65,8 @@ REPLY_CASES_FIELDS = [
         absent=("'E'", "saved"),
     ),
     ReplyCase(
-        "organize_folders-left_and_moved",
-        field_organization.tableau_organize_folders,
+        "modify_folder-left_and_moved",
+        field_organization.modify_folder,
         field_organization.OrganizeFoldersInput,
         {"folder_name": "Main", "field_names": ["Amount", "Order Date"]},
         setup=(_folder("Old", ["Amount"]), _folder("Main", ["Region"])),
@@ -78,16 +78,16 @@ REPLY_CASES_FIELDS = [
         absent=("saved",),
     ),
     ReplyCase(
-        "set_datasource_caption-references",
-        workbook.tableau_set_datasource_caption,
+        "modify_data_source-references",
+        workbook.modify_data_source,
         workbook.SetDatasourceCaptionInput,
         {"datasource_name": "Sales", "new_caption": "Revenue"},
         expect=("Renamed datasource 'Sales' → 'Revenue', 2 references updated.",),
         absent=("saved",),
     ),
     ReplyCase(
-        "set_datasource_caption-no_references",
-        workbook.tableau_set_datasource_caption,
+        "modify_data_source-no_references",
+        workbook.modify_data_source,
         workbook.SetDatasourceCaptionInput,
         {"datasource_name": "Targets", "new_caption": "Goals"},
         prepare=lambda _: COPIES_TWB,
@@ -121,7 +121,7 @@ REPLY_CASES_FIELDS = [
         {},
         setup=(
             (
-                field_properties.tableau_set_field_properties,
+                field_properties.modify_field,
                 field_properties.SetFieldPropertiesInput,
                 {"field_name": "Profit Ratio", "hidden": True},
             ),
@@ -136,7 +136,7 @@ REPLY_CASES_FIELDS = [
         {"create_backup": False},
         setup=(
             (
-                field_properties.tableau_set_field_properties,
+                field_properties.modify_field,
                 field_properties.SetFieldPropertiesInput,
                 {"field_name": "Profit Ratio", "hidden": True},
             ),

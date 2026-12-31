@@ -26,7 +26,7 @@ PACKAGE = Path(tableau_local_mcp.__file__).parent
 CLIENT_CASES: list[tuple[str, str, dict[str, Any], str]] = [
     (
         "workbook",
-        "tableau_set_datasource_caption",
+        "modify_data_source",
         {"datasource_name": "Nope", "new_caption": "X"},
         "not found",
     ),
@@ -38,13 +38,13 @@ CLIENT_CASES: list[tuple[str, str, dict[str, Any], str]] = [
     ),
     (
         "hyper",
-        "tableau_list_hyper_tables",
+        "list_extract_tables",
         {"filepath": "missing.hyper"},
         "File not found",
     ),
     (
         "hyper",
-        "tableau_query_hyper",
+        "query_extract",
         {"filepath": "missing.hyper", "sql": "DELETE FROM t"},
         "Query refused",
     ),
@@ -121,13 +121,13 @@ CLIENT_CASES: list[tuple[str, str, dict[str, Any], str]] = [
     ),
     (
         "field_properties",
-        "tableau_set_field_properties",
+        "modify_field",
         {"field_name": "Nope", "hidden": True},
         "not found",
     ),
     (
         "field_dependencies",
-        "tableau_get_field_dependencies",
+        "list_field_dependencies",
         {"filepath": "missing.twb", "field_name": "Region"},
         "File not found",
     ),
@@ -163,7 +163,7 @@ CLIENT_CASES: list[tuple[str, str, dict[str, Any], str]] = [
     ),
     (
         "filters_datasource",
-        "tableau_add_datasource_filter",
+        "add_data_source_filter",
         {"field_name": "Nope", "include_values": ["East"]},
         "not found",
     ),
@@ -181,25 +181,25 @@ CLIENT_CASES: list[tuple[str, str, dict[str, Any], str]] = [
     ),
     (
         "encodings",
-        "tableau_remove_encoding",
+        "remove_mark_property",
         {"worksheet_name": "Nope", "encoding_type": "color"},
         "not found",
     ),
     (
         "color_palette",
-        "tableau_set_color_palette",
+        "modify_color_palette",
         {"worksheet_name": "Nope", "mark_color": "#4e79a7"},
         "not found",
     ),
     (
         "formatting",
-        "tableau_set_axis",
+        "modify_axis",
         {"worksheet_name": "Nope"},
         "No axis changes specified.",
     ),
     (
         "themes",
-        "tableau_apply_theme",
+        "modify_workbook_format",
         {"theme_name": "Plain"},
         "No theme properties were provided.",
     ),
@@ -326,7 +326,7 @@ def test_failure_reaches_client_as_error(
 ) -> None:
     """A failing call of each tool module reaches the client with `isError` set."""
     del module
-    if tool == "tableau_query_hyper":
+    if tool == "query_extract":
         hyper.enable_query_tool()
 
     async def run() -> CallToolResult:

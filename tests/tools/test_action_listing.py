@@ -27,7 +27,7 @@ from tableau_local_mcp.tools.describe_workbook import (
 )
 from tableau_local_mcp.tools.field_dependencies import (
     FieldDependenciesInput,
-    tableau_get_field_dependencies,
+    list_field_dependencies,
 )
 from tableau_local_mcp.tools.parameters import (
     AddParameterInput,
@@ -258,7 +258,7 @@ def _dependencies(path: Path, field: str) -> str:
     params = FieldDependenciesInput.model_validate(
         {"filepath": str(path), "field_name": field}
     )
-    reply: str = asyncio.run(tableau_get_field_dependencies(params))
+    reply: str = asyncio.run(list_field_dependencies(params))
     return reply
 
 

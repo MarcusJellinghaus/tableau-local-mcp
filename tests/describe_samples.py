@@ -31,12 +31,12 @@ from tableau_local_mcp.tools.dashboards import (
 from tableau_local_mcp.tools.field_organization import (
     AddAliasInput,
     OrganizeFoldersInput,
+    modify_folder,
     tableau_add_alias,
-    tableau_organize_folders,
 )
 from tableau_local_mcp.tools.field_properties import (
     SetFieldPropertiesInput,
-    tableau_set_field_properties,
+    modify_field,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
     AddWorksheetFilterInput,
@@ -237,7 +237,7 @@ def build_field_parts_sample(tmp_path: Path, run_tool: RunTool) -> Path:
     filepath = str(path)
     _ok(
         run_tool(
-            tableau_set_field_properties,
+            modify_field,
             SetFieldPropertiesInput,
             filepath=filepath,
             field_name="Order Date",
@@ -247,7 +247,7 @@ def build_field_parts_sample(tmp_path: Path, run_tool: RunTool) -> Path:
     )
     _ok(
         run_tool(
-            tableau_set_field_properties,
+            modify_field,
             SetFieldPropertiesInput,
             filepath=filepath,
             field_name="Region",
@@ -281,10 +281,10 @@ def build_field_parts_sample(tmp_path: Path, run_tool: RunTool) -> Path:
 
 
 def organize_folder(run_tool: RunTool, path: Path, fields: list[str]) -> None:
-    """Set the fields of folder Geography with tableau_organize_folders."""
+    """Set the fields of folder Geography with modify_folder."""
     _ok(
         run_tool(
-            tableau_organize_folders,
+            modify_folder,
             OrganizeFoldersInput,
             filepath=str(path),
             folder_name="Geography",

@@ -43,7 +43,6 @@ class FormatFieldInput(ToolInput):
 
 
 @mcp.tool(
-    name="tableau_format_field",
     annotations=ToolAnnotations(
         title="Format a Field",
         readOnlyHint=False,
@@ -52,7 +51,7 @@ class FormatFieldInput(ToolInput):
         openWorldHint=False,
     ),
 )
-async def tableau_format_field(params: FormatFieldInput) -> str:
+async def modify_field_format(params: FormatFieldInput) -> str:
     """Set the default number or date format of a field in a datasource.
 
     Writes the field's default format, which every worksheet showing the
@@ -265,11 +264,10 @@ def _merge_end(new: float | None, old: str | None) -> float | None:
 
 
 @mcp.tool(
-    name="tableau_set_axis",
     description="Set axis title, subtitle, range, visibility, gridlines and tick marks.",
     annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
-async def tableau_set_axis(params: SetAxisInput) -> str:
+async def modify_axis(params: SetAxisInput) -> str:
     """Change a worksheet's axes.
 
     Returns:
@@ -533,14 +531,13 @@ def _drop_worksheet_background(table: etree._Element) -> None:
 
 
 @mcp.tool(
-    name="tableau_set_worksheet_format",
     description=(
         "Set worksheet visual formatting: background color, fonts, mark transparency, "
         "borders, row banding. Colors are #RRGGBB. Applies to the worksheet's table style."
     ),
     annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
-async def tableau_set_worksheet_format(params: SetWorksheetFormatInput) -> str:
+async def modify_worksheet_format(params: SetWorksheetFormatInput) -> str:
     """Format a worksheet.
 
     Returns:

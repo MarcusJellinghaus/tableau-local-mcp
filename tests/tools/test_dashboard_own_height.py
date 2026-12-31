@@ -17,7 +17,7 @@ from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
     tableau_create_dashboard,
 )
-from tableau_local_mcp.tools.encodings import AddEncodingInput, tableau_add_encoding
+from tableau_local_mcp.tools.encodings import AddEncodingInput, add_mark_property
 from tableau_local_mcp.tools.parameters import AddParameterInput, tableau_add_parameter
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
@@ -46,7 +46,7 @@ def _sizing(zone: etree._Element) -> tuple[str | None, str | None]:
 
 def _legend(path: Path, run_tool: RunTool, kind: str) -> dict[str, str]:
     run_tool(
-        tableau_add_encoding,
+        add_mark_property,
         AddEncodingInput,
         filepath=str(path),
         worksheet_name="Sheet 1",

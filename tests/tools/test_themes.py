@@ -1,4 +1,4 @@
-"""tableau_apply_theme: checks every name first, changes nothing without settings."""
+"""modify_workbook_format: checks every name first, changes nothing without settings."""
 
 import asyncio
 import copy
@@ -16,8 +16,8 @@ from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
     tableau_create_dashboard,
 )
-from tableau_local_mcp.tools.formatting import SetAxisInput, tableau_set_axis
-from tableau_local_mcp.tools.themes import ApplyThemeInput, tableau_apply_theme
+from tableau_local_mcp.tools.formatting import SetAxisInput, modify_axis
+from tableau_local_mcp.tools.themes import ApplyThemeInput, modify_workbook_format
 from tableau_local_mcp.workbook_io import _check_path
 
 
@@ -31,7 +31,7 @@ def _apply(path: Path, **kwargs: Any) -> str:
     params = ApplyThemeInput.model_validate(
         {"filepath": str(path), "theme_name": "Test", **kwargs}
     )
-    reply: str = asyncio.run(tableau_apply_theme(params))
+    reply: str = asyncio.run(modify_workbook_format(params))
     return reply
 
 
@@ -159,7 +159,7 @@ def test_hide_gridlines_keeps_a_scoped_gridline_pair(workbook: Path) -> None:
             "hide_gridlines": True,
         }
     )
-    asyncio.run(tableau_set_axis(params))
+    asyncio.run(modify_axis(params))
     _apply(workbook, hide_gridlines=True)
     rule = _root(workbook).find(
         ".//worksheet[@name='Sheet 1']/table/style/style-rule[@element='gridline']"

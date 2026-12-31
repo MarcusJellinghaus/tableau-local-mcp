@@ -72,7 +72,7 @@ def test_folder_move_is_valid(
 ) -> None:
     for folder, fields in (("F", ["Region", "Amount"]), ("G", ["Region"])):
         run_tool(
-            fo.tableau_organize_folders,
+            fo.modify_folder,
             fo.OrganizeFoldersInput,
             filepath=str(workbook_with_sheet),
             folder_name=folder,
@@ -127,7 +127,7 @@ def test_datasource_filter_is_valid(
 ) -> None:
     field = "Region" if "include_values" in criteria else "Amount"
     run_tool(
-        fd.tableau_add_datasource_filter,
+        fd.add_data_source_filter,
         fd.AddDatasourceFilterInput,
         filepath=str(workbook_with_sheet),
         field_name=field,

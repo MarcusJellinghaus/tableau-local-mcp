@@ -1,9 +1,9 @@
-"""tableau_query_hyper refuses SQL that could reach files other than the queried one.
+"""query_extract refuses SQL that could reach files other than the queried one.
 
 The query reply takes its header names from the query result, not from the SQL text.
 Its cells show numbers unrounded and without thousands separators, booleans as true / false.
 A Hyper process that fails to start raises a failure instead of returning results.
-The other Hyper tools name tableau_query_hyper in their replies only while it is registered.
+The other Hyper tools name query_extract in their replies only while it is registered.
 """
 
 import asyncio
@@ -23,9 +23,9 @@ from tableau_local_mcp.tools.hyper import (
     HyperQueryInput,
     HyperTableInput,
     _format_cell,
-    tableau_describe_hyper_table,
-    tableau_list_hyper_tables,
-    tableau_query_hyper,
+    describe_extract_table,
+    list_extract_tables,
+    query_extract,
 )
 
 READ_CSV = "('{csv}', COLUMNS => DESCRIPTOR(a text, b text), FORMAT => 'csv')"
@@ -85,7 +85,7 @@ def test_refused(
     )
     with pytest.raises(ToolFailure, match="^Query refused: ") as raised:
         run_tool(
-            tableau_query_hyper,
+            query_extract,
             HyperQueryInput,
             filepath=str(tmp_path / "data.hyper"),
             sql=query,
@@ -118,7 +118,7 @@ def test_accepted(
     run_tool: Callable[..., str],
 ) -> None:
     reply = run_tool(
-        tableau_query_hyper,
+        query_extract,
         HyperQueryInput,
         filepath=str(credit_limit_hyper),
         sql=sql,
@@ -159,7 +159,7 @@ def test_engine_refuses_outside_files(
     )
     with pytest.raises(ToolFailure) as raised:
         run_tool(
-            tableau_query_hyper,
+            query_extract,
             HyperQueryInput,
             filepath=str(credit_limit_hyper),
             sql=query,
@@ -177,7 +177,7 @@ def test_large_sort_still_works(
 ) -> None:
     """A 100,000-row sort still runs under the file-access settings."""
     reply = run_tool(
-        tableau_query_hyper,
+        query_extract,
         HyperQueryInput,
         filepath=str(credit_limit_hyper),
         sql="SELECT x FROM generate_series(1, 100000) AS s(x) ORDER BY x DESC",
@@ -239,7 +239,7 @@ def test_header_names_come_from_the_result(
     workbook = tmp_path / "demo.twbx"
     shutil.copyfile(SAMPLE, workbook)
     reply = run_tool(
-        tableau_query_hyper,
+        query_extract,
         HyperQueryInput,
         filepath=str(workbook),
         sql=sql.format(table=TABLE),
@@ -261,7 +261,7 @@ def test_failed_hyper_start_raises(
     )
     with pytest.raises(ToolFailure) as raised:
         run_tool(
-            tableau_query_hyper,
+            query_extract,
             HyperQueryInput,
             filepath=str(credit_limit_hyper),
             sql="SELECT 42 AS answer",
@@ -276,7 +276,7 @@ def test_query_without_rows_is_a_normal_reply(
     credit_limit_hyper: Path, run_tool: Callable[..., str]
 ) -> None:
     reply = run_tool(
-        tableau_query_hyper,
+        query_extract,
         HyperQueryInput,
         filepath=str(credit_limit_hyper),
         sql='SELECT * FROM "public"."t" WHERE "Credit Limit" > 1000',
@@ -287,7 +287,7 @@ def test_query_without_rows_is_a_normal_reply(
 @pytest.mark.parametrize(
     ("sql", "start", "hint"),
     [
-        ('SELECT * FROM "public"."nope"', "The query on", "tableau_list_hyper"),
+        ('SELECT * FROM "public"."nope"', "The query on", "list_extract_tables"),
         ("SELECT 1 FROM WHERE", "SQL Syntax Error: The query on", "double-quoted"),
     ],
     ids=["missing_table", "syntax_error"],
@@ -302,7 +302,7 @@ def test_query_failure_keeps_hint_and_hides_temp_copy(
     """An SQL error names the file, but does not claim that the file can't be read."""
     with pytest.raises(ToolFailure) as raised:
         run_tool(
-            tableau_query_hyper,
+            query_extract,
             HyperQueryInput,
             filepath="credit.hyper",
             sql=sql,
@@ -330,7 +330,7 @@ def test_query_copy_failure_hides_temp_folder(
     monkeypatch.setattr(shutil, "copy", _fail_copy)
     with pytest.raises(ToolFailure) as raised:
         run_tool(
-            tableau_query_hyper,
+            query_extract,
             HyperQueryInput,
             filepath="credit.hyper",
             sql="SELECT 42 AS answer",
@@ -346,7 +346,7 @@ def test_query_copy_failure_hides_temp_folder(
 
 def _describe(run_tool: Callable[..., str], path: Path, **fields: str) -> str:
     return run_tool(
-        tableau_describe_hyper_table, HyperTableInput, filepath=str(path), **fields
+        describe_extract_table, HyperTableInput, filepath=str(path), **fields
     )
 
 
@@ -395,17 +395,17 @@ def _add_table(path: Path, table: str) -> None:
 def test_hints_name_query_tool_only_when_enabled(
     credit_limit_hyper: Path, run_tool: Callable[..., str]
 ) -> None:
-    """The list and describe replies point to tableau_query_hyper only while it is registered."""
+    """The list and describe replies point to query_extract only while it is registered."""
 
     def replies() -> list[str]:
         return [
             run_tool(
-                tableau_list_hyper_tables,
+                list_extract_tables,
                 HyperFileInput,
                 filepath=str(credit_limit_hyper),
             ),
             run_tool(
-                tableau_describe_hyper_table,
+                describe_extract_table,
                 HyperTableInput,
                 filepath=str(credit_limit_hyper),
                 schema_name="public",
@@ -413,12 +413,12 @@ def test_hints_name_query_tool_only_when_enabled(
         ]
 
     before = replies()
-    assert all("tableau_query_hyper" not in reply for reply in before), before
+    assert all("query_extract" not in reply for reply in before), before
 
     hyper_tools.enable_query_tool()
 
     after = replies()
-    assert all("tableau_query_hyper" in reply for reply in after), after
+    assert all("query_extract" in reply for reply in after), after
 
 
 def test_list_tables_accepts_an_upper_case_extension(
@@ -427,9 +427,7 @@ def test_list_tables_accepts_an_upper_case_extension(
     shutil.copy(session_credit_hyper, tmp_path / "CREDIT.HYPER")
 
     reply = asyncio.run(
-        tableau_list_hyper_tables(
-            HyperFileInput.model_validate({"filepath": "CREDIT.HYPER"})
-        )
+        list_extract_tables(HyperFileInput.model_validate({"filepath": "CREDIT.HYPER"}))
     )
 
     assert '"public"."t": 1 columns, 50 rows' in reply.splitlines(), reply

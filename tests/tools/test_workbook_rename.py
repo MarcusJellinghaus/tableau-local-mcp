@@ -63,7 +63,7 @@ def _rename(
     run_tool: Callable[..., str], path: Path, datasource_name: str, new_caption: str
 ) -> str:
     return run_tool(
-        wb.tableau_set_datasource_caption,
+        wb.modify_data_source,
         wb.SetDatasourceCaptionInput,
         filepath=str(path),
         datasource_name=datasource_name,

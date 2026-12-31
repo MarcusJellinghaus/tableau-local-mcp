@@ -61,7 +61,7 @@ def _set(run_tool: Run, tool: Any, model: type, path: Path, **fields: Any) -> No
 def _describe(run_tool: Run, path: Path, field: str, text: str) -> None:
     _set(
         run_tool,
-        field_properties.tableau_set_field_properties,
+        field_properties.modify_field,
         field_properties.SetFieldPropertiesInput,
         path,
         field_name=field,
@@ -72,7 +72,7 @@ def _describe(run_tool: Run, path: Path, field: str, text: str) -> None:
 def test_a_hidden_field_says_hidden(run_tool: Run, path: Path) -> None:
     _set(
         run_tool,
-        field_properties.tableau_set_field_properties,
+        field_properties.modify_field,
         field_properties.SetFieldPropertiesInput,
         path,
         field_name="Region",
@@ -110,7 +110,7 @@ def test_aliases_are_shown_value_to_alias(run_tool: Run, path: Path) -> None:
 def test_the_folder_is_named(run_tool: Run, path: Path) -> None:
     _set(
         run_tool,
-        field_organization.tableau_organize_folders,
+        field_organization.modify_folder,
         field_organization.OrganizeFoldersInput,
         path,
         folder_name="Geography",

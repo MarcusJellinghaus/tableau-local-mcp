@@ -208,11 +208,11 @@ def test_changing_tool_reply_is_cut_with_change_hint(
     assert text.splitlines()[-1] == _CHANGE_HINT
 
 
-def test_query_hyper_reply_is_cut_by_lines(credit_limit_hyper: Path) -> None:
+def test_query_extract_reply_is_cut_by_lines(credit_limit_hyper: Path) -> None:
     hyper.enable_query_tool()
     result = _call(
         app.mcp,
-        "tableau_query_hyper",
+        "query_extract",
         {
             "params": {
                 "filepath": str(credit_limit_hyper),

@@ -60,16 +60,16 @@ _ADD_ANNOTATION = {
 }
 
 
-def _set_tooltip(
+def _modify_tooltip(
     case_id: str,
     sheet: str,
     xpath: str,
     prepare: Callable[[str], str] | None = None,
 ) -> Case:
-    """Return a case of tableau_set_tooltip with ``_TOOLTIP_LINES`` on ``sheet``."""
+    """Return a case of modify_tooltip with ``_TOOLTIP_LINES`` on ``sheet``."""
     return Case(
-        f"set_tooltip-{case_id}",
-        tooltips.tableau_set_tooltip,
+        f"modify_tooltip-{case_id}",
+        tooltips.modify_tooltip,
         tooltips.SetTooltipInput,
         {"worksheet_name": sheet, "tooltip_lines": _TOOLTIP_LINES},
         xpath=xpath,
@@ -78,13 +78,13 @@ def _set_tooltip(
 
 
 CASES = [
-    _set_tooltip(
+    _modify_tooltip(
         "sheet",
         "Sheet 1",
         _SHEET_PANE.format("Sheet 1") + "/customized-tooltip/formatted-text"
         "/run[@fontcolor='#787878'][@fontsize='9'][@bold='true']",
     ),
-    _set_tooltip(
+    _modify_tooltip(
         "before_label_and_style",
         "Sheet 2",
         _SHEET_PANE.format("Sheet 2")
@@ -92,7 +92,7 @@ CASES = [
         "[following-sibling::style]",
         prepare=_label_and_style_in_sheet_2,
     ),
-    _set_tooltip(
+    _modify_tooltip(
         "empty_panes",
         "Sheet 2",
         "//worksheet[@name='Sheet 2']/table/panes[count(pane)=1]"

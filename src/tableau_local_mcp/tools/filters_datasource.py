@@ -74,7 +74,6 @@ def _check_unused_inputs(params: AddDatasourceFilterInput) -> None:
 
 
 @mcp.tool(
-    name="tableau_add_datasource_filter",
     annotations=ToolAnnotations(
         title="Add a Datasource Filter",
         readOnlyHint=False,
@@ -83,7 +82,7 @@ def _check_unused_inputs(params: AddDatasourceFilterInput) -> None:
         openWorldHint=False,
     ),
 )
-async def tableau_add_datasource_filter(params: AddDatasourceFilterInput) -> str:
+async def add_data_source_filter(params: AddDatasourceFilterInput) -> str:
     """Add a pre-filter at the datasource level.
 
     Datasource filters apply to ALL worksheets using this datasource. Supports
@@ -188,14 +187,13 @@ class RemoveDatasourceFilterInput(ToolInput):
 
 
 @mcp.tool(
-    name="tableau_remove_datasource_filter",
     description=(
         "Remove a datasource-level filter: give field_name, or remove_all=true for "
         "all filters of the one datasource."
     ),
     annotations=tool_labels(read_only=False, destructive=True, idempotent=True),
 )
-async def tableau_remove_datasource_filter(params: RemoveDatasourceFilterInput) -> str:
+async def remove_data_source_filter(params: RemoveDatasourceFilterInput) -> str:
     """Remove datasource filters.
 
     Returns:

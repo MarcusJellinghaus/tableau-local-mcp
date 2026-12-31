@@ -1,4 +1,4 @@
-"""tableau_add_encoding on Tooltip refuses the fields Tableau draws no chart with there.
+"""add_mark_property on Tooltip refuses the fields Tableau draws no chart with there.
 
 A bin, a date part, a set, a group and a measure without aggregation empty the chart on
 Tooltip, in every notation and also with aggregation switched off. The tool refuses them,
@@ -14,7 +14,7 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp import state
-from tableau_local_mcp.tools.encodings import AddEncodingInput, tableau_add_encoding
+from tableau_local_mcp.tools.encodings import AddEncodingInput, add_mark_property
 from tableau_local_mcp.tools.groups_bins import (
     AddBinInput,
     AddGroupInput,
@@ -95,7 +95,7 @@ def _add(
     sheet: str = "Sheet 2",
 ) -> str:
     return run_tool(
-        tableau_add_encoding,
+        add_mark_property,
         AddEncodingInput,
         filepath=str(path),
         worksheet_name=sheet,

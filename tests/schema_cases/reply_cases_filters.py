@@ -247,8 +247,8 @@ REPLY_CASES_FILTERS = [
         ),
     ),
     ReplyCase(
-        "add_datasource_filter-all_worksheets",
-        filters_datasource.tableau_add_datasource_filter,
+        "add_data_source_filter-all_worksheets",
+        filters_datasource.add_data_source_filter,
         filters_datasource.AddDatasourceFilterInput,
         _DATASOURCE_FILTER,
         expect=(
@@ -258,13 +258,13 @@ REPLY_CASES_FILTERS = [
         absent=("East", "saved"),
     ),
     ReplyCase(
-        "add_datasource_filter-replaced",
-        filters_datasource.tableau_add_datasource_filter,
+        "add_data_source_filter-replaced",
+        filters_datasource.add_data_source_filter,
         filters_datasource.AddDatasourceFilterInput,
         {**_DATASOURCE_FILTER, "include_values": ["West"]},
         setup=(
             (
-                filters_datasource.tableau_add_datasource_filter,
+                filters_datasource.add_data_source_filter,
                 filters_datasource.AddDatasourceFilterInput,
                 _DATASOURCE_FILTER,
             ),
@@ -275,13 +275,13 @@ REPLY_CASES_FILTERS = [
         ),
     ),
     ReplyCase(
-        "remove_datasource_filter-count",
-        filters_datasource.tableau_remove_datasource_filter,
+        "remove_data_source_filter-count",
+        filters_datasource.remove_data_source_filter,
         filters_datasource.RemoveDatasourceFilterInput,
         {"remove_all": True},
         setup=(
             (
-                filters_datasource.tableau_add_datasource_filter,
+                filters_datasource.add_data_source_filter,
                 filters_datasource.AddDatasourceFilterInput,
                 _DATASOURCE_FILTER,
             ),

@@ -1,4 +1,4 @@
-"""MCP tool tableau_set_field_properties: a field's name, description, hidden state, aggregation, role and geographic role."""
+"""MCP tool modify_field: a field's name, description, hidden state, aggregation, role and geographic role."""
 
 from typing import Annotated, Literal
 
@@ -318,7 +318,6 @@ def _rename_notes(renamed: _Renamed) -> list[str]:
 
 
 @mcp.tool(
-    name="tableau_set_field_properties",
     description=(
         "Change a field's name, description, hidden state, default aggregation, role"
         " (dimension or measure) or geographic role. Only the given properties change;"
@@ -328,7 +327,7 @@ def _rename_notes(renamed: _Renamed) -> list[str]:
     ),
     annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
-async def tableau_set_field_properties(params: SetFieldPropertiesInput) -> str:
+async def modify_field(params: SetFieldPropertiesInput) -> str:
     """Change the given properties of a field, the name included.
 
     Returns:

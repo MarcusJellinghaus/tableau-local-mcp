@@ -105,7 +105,7 @@ def test_hidden_field_on_a_shelf() -> None:
     assert [f.text for f in found] == [
         "worksheet 'S': [Product] is hidden but used on the sheet"
     ]
-    assert line(found[0]).endswith("→ tableau_set_field_properties with hidden=false")
+    assert line(found[0]).endswith("→ modify_field with hidden=false")
 
 
 def test_hidden_field_on_a_shelf_and_in_an_encoding_is_found_once() -> None:

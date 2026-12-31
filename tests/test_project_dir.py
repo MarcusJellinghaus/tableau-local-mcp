@@ -31,18 +31,18 @@ Tool = Callable[[Any], Coroutine[Any, Any, str]]
 # Real inputs for tools that answer before touching the path.
 EXTRA_ARGS: dict[str, dict[str, Any]] = {
     "tableau_add_totals": {"worksheet_name": "Sheet 1", "row_totals": True},
-    "tableau_set_axis": {"worksheet_name": "Sheet 1", "title": "T"},
-    "tableau_set_worksheet_format": {"worksheet_name": "Sheet 1", "font_size": "10"},
+    "modify_axis": {"worksheet_name": "Sheet 1", "title": "T"},
+    "modify_worksheet_format": {"worksheet_name": "Sheet 1", "font_size": "10"},
     "tableau_modify_worksheet": {"worksheet_name": "Sheet 1", "title": "T"},
     "tableau_modify_dashboard": {"dashboard_name": "Dash", "title": "T"},
     "tableau_modify_shelves": {"worksheet_name": "Sheet 1", "swap": True},
-    "tableau_query_hyper": {"sql": "SELECT 1"},
-    "tableau_add_encoding": {"encoding_type": "color"},
-    "tableau_remove_encoding": {"encoding_type": "color"},
-    "tableau_set_legend": {"legend_type": "color"},
-    "tableau_set_tooltip": {"tooltip_lines": [{"segments": [{"text": "T"}]}]},
+    "query_extract": {"sql": "SELECT 1"},
+    "add_mark_property": {"encoding_type": "color"},
+    "remove_mark_property": {"encoding_type": "color"},
+    "modify_legend": {"legend_type": "color"},
+    "modify_tooltip": {"tooltip_lines": [{"segments": [{"text": "T"}]}]},
     "tableau_modify_set": {"set_name": "S", "add_members": ["East"]},
-    "tableau_set_color_palette": {"mark_color": "#FF0000"},
+    "modify_color_palette": {"mark_color": "#FF0000"},
     "tableau_add_calculated_field": {"formula": "1"},
     "tableau_modify_calculated_field": {"new_formula": "1"},
     "tableau_add_group": {"groups": {}},
@@ -91,7 +91,7 @@ def _save(path: str) -> str:
 
 def _query(path: str) -> str:
     reply: str = asyncio.run(
-        hyper.tableau_query_hyper(hyper.HyperQueryInput(filepath=path, sql="SELECT 1"))
+        hyper.query_extract(hyper.HyperQueryInput(filepath=path, sql="SELECT 1"))
     )
     return reply
 
@@ -100,7 +100,7 @@ def _query(path: str) -> str:
 TOOLS = [
     pytest.param(_list_fields, "twb", id="list_fields"),
     pytest.param(_save, "twb", id="save_workbook"),
-    pytest.param(_query, "hyper", id="query_hyper"),
+    pytest.param(_query, "hyper", id="query_extract"),
 ]
 
 
@@ -178,11 +178,13 @@ def test_no_project_folder(twb_path: Path) -> None:
 
 def _filepath_tools() -> list[tuple[str, str, Tool, type[BaseModel]]]:
     """(module name, tool name, tool, params model) of every tool whose input has `filepath`."""
+    hyper.enable_query_tool()
+    registered = {tool.name for tool in asyncio.run(app.mcp.list_tools())}
     found = []
     for info in pkgutil.iter_modules(tableau_local_mcp.tools.__path__):
         module = importlib.import_module(f"tableau_local_mcp.tools.{info.name}")
         for name, fn in inspect.getmembers(module, inspect.iscoroutinefunction):
-            if not name.startswith("tableau_") or fn.__module__ != module.__name__:
+            if name not in registered or fn.__module__ != module.__name__:
                 continue
             model = get_type_hints(fn).get("params")
             if (
@@ -197,7 +199,6 @@ def _filepath_tools() -> list[tuple[str, str, Tool, type[BaseModel]]]:
 def test_all_tools_with_a_filepath_refuse_outside_paths(
     outside_twb: Path, session_credit_hyper: Path
 ) -> None:
-    hyper.enable_query_tool()
     tools = _filepath_tools()
     registered = asyncio.run(app.mcp.list_tools())
     assert len(tools) == sum(
@@ -231,7 +232,6 @@ def test_all_tools_with_a_filepath_check_the_file_type(
     tmp_path: Path, tmp_path_factory: pytest.TempPathFactory, case: str
 ) -> None:
     """Path first, then type, then existence: in every tool, with one message per case."""
-    hyper.enable_query_tool()
     (tmp_path / "demo.csv").write_text("a,b", encoding="utf-8")
     (tmp_path / BACKUP).write_bytes(b"backup")
     outside_csv = tmp_path_factory.mktemp("outside") / "outside.csv"

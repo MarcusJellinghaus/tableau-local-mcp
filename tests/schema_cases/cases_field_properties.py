@@ -1,4 +1,4 @@
-"""Schema cases of tableau_set_field_properties: each property, and a rename with an action."""
+"""Schema cases of modify_field: each property, and a rename with an action."""
 
 from schema_cases.schema_case import Case
 
@@ -13,7 +13,7 @@ _REGION_ALIAS = (
 )
 
 _TOOL = (
-    field_properties.tableau_set_field_properties,
+    field_properties.modify_field,
     field_properties.SetFieldPropertiesInput,
 )
 
@@ -32,7 +32,7 @@ _URL_ACTION = (
 
 CASES = [
     Case(
-        "set_field_properties-new_name",
+        "modify_field-new_name",
         *_TOOL,
         {"field_name": "Region", "new_name": "Area"},
         xpath=(
@@ -42,14 +42,14 @@ CASES = [
         ),
     ),
     Case(
-        "set_field_properties-new_name_with_action",
+        "modify_field-new_name_with_action",
         *_TOOL,
         {"field_name": "Region", "new_name": "Area"},
         xpath="//actions/action[@caption='U']/link[@expression='https://example.com/<Area>']",
         setup=(_URL_ACTION,),
     ),
     Case(
-        "set_field_properties-description",
+        "modify_field-description",
         *_TOOL,
         {"field_name": "Region", "description": "Sales region"},
         xpath=(
@@ -58,45 +58,45 @@ CASES = [
         ),
     ),
     Case(
-        "set_field_properties-description_calculated_field",
+        "modify_field-description_calculated_field",
         *_TOOL,
         {"field_name": "Profit Ratio", "description": "Share"},
         xpath=f"{_SALES}/column[@name='[Calculation_1]'][calculation]/desc",
     ),
     Case(
-        "set_field_properties-description_aliased_field",
+        "modify_field-description_aliased_field",
         *_TOOL,
         {"field_name": "Region", "description": "Sales region"},
         xpath=f"{_SALES}/column[@name='[Region]'][aliases]/desc",
         setup=(_REGION_ALIAS,),
     ),
     Case(
-        "set_field_properties-hidden",
+        "modify_field-hidden",
         *_TOOL,
         {"field_name": "Profit Ratio", "hidden": True},
         xpath=f"{_SALES}/column[@name='[Calculation_1]'][@hidden='true']",
     ),
     Case(
-        "set_field_properties-unhide",
+        "modify_field-unhide",
         *_TOOL,
         {"field_name": "Profit Ratio", "hidden": False},
         xpath=f"{_SALES}/column[@name='[Calculation_1]'][not(@hidden)]",
         setup=((*_TOOL, {"field_name": "Profit Ratio", "hidden": True}),),
     ),
     Case(
-        "set_field_properties-aggregation",
+        "modify_field-aggregation",
         *_TOOL,
         {"field_name": "Amount", "aggregation": "avg"},
         xpath=f"{_SALES}/column[@name='[Amount]'][@aggregation='Avg']",
     ),
     Case(
-        "set_field_properties-role",
+        "modify_field-role",
         *_TOOL,
         {"field_name": "Amount", "role": "dimension"},
         xpath=f"{_SALES}/column[@name='[Amount]'][@role='dimension'][@type='ordinal']",
     ),
     Case(
-        "set_field_properties-role_date_to_dimension",
+        "modify_field-role_date_to_dimension",
         *_TOOL,
         {"field_name": "Order Date", "role": "dimension"},
         xpath=(
@@ -106,19 +106,19 @@ CASES = [
         setup=((*_TOOL, {"field_name": "Order Date", "role": "measure"}),),
     ),
     Case(
-        "set_field_properties-role_to_measure",
+        "modify_field-role_to_measure",
         *_TOOL,
         {"field_name": "Region", "role": "measure"},
         xpath=f"{_SALES}/column[@name='[Region]'][@role='measure']",
     ),
     Case(
-        "set_field_properties-geo_role",
+        "modify_field-geo_role",
         *_TOOL,
         {"field_name": "Region", "geo_role": "state"},
         xpath=f"{_SALES}/column[@name='[Region]'][@semantic-role='[State].[Name]']",
     ),
     Case(
-        "set_field_properties-geo_role_none",
+        "modify_field-geo_role_none",
         *_TOOL,
         {"field_name": "Region", "geo_role": "none"},
         xpath=f"{_SALES}/column[@name='[Region]'][not(@semantic-role)]",

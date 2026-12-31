@@ -24,7 +24,7 @@ from tableau_local_mcp.tools.dashboard_tree import (
     ModifyDashboardLayoutInput,
     tableau_modify_dashboard_layout,
 )
-from tableau_local_mcp.tools.encodings import AddEncodingInput, tableau_add_encoding
+from tableau_local_mcp.tools.encodings import AddEncodingInput, add_mark_property
 from tableau_local_mcp.tools.filters_worksheet import (
     AddWorksheetFilterInput,
     tableau_add_worksheet_filter,
@@ -230,7 +230,7 @@ def test_another_sheets_legend_on_the_same_board_stays(
 ) -> None:
     path = write_twb(BASE_TWB)
     run_tool(
-        tableau_add_encoding,
+        add_mark_property,
         AddEncodingInput,
         filepath=str(path),
         worksheet_name="Sheet 2",

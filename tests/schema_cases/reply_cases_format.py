@@ -43,16 +43,16 @@ def _remove_refline_of_reply(reply: str) -> Call:
 
 REPLY_CASES_FORMAT = [
     ReplyCase(
-        "format_field-short",
-        formatting.tableau_format_field,
+        "modify_field_format-short",
+        formatting.modify_field_format,
         formatting.FormatFieldInput,
         {"field_name": "Amount", "format_string": "$#,##0"},
         expect=("Set format of 'Amount'.",),
         absent=("$#,##0", "Sales", "saved"),
     ),
     ReplyCase(
-        "set_axis-field",
-        formatting.tableau_set_axis,
+        "modify_axis-field",
+        formatting.modify_axis,
         formatting.SetAxisInput,
         {
             "worksheet_name": "Sheet 1",
@@ -64,23 +64,23 @@ REPLY_CASES_FORMAT = [
         absent=("100", "Range"),
     ),
     ReplyCase(
-        "set_axis-all_axes",
-        formatting.tableau_set_axis,
+        "modify_axis-all_axes",
+        formatting.modify_axis,
         formatting.SetAxisInput,
         {"worksheet_name": "Sheet 1", "hide_gridlines": True},
         expect=("Set axes on 'Sheet 1'.",),
     ),
     ReplyCase(
-        "set_worksheet_format-short",
-        formatting.tableau_set_worksheet_format,
+        "modify_worksheet_format-short",
+        formatting.modify_worksheet_format,
         formatting.SetWorksheetFormatInput,
         {"worksheet_name": "Sheet 1", "font_name": "Arial", "font_color": "#333333"},
         expect=("Set format of 'Sheet 1'.",),
         absent=("Arial", "#333333"),
     ),
     ReplyCase(
-        "set_worksheet_format-background",
-        formatting.tableau_set_worksheet_format,
+        "modify_worksheet_format-background",
+        formatting.modify_worksheet_format,
         formatting.SetWorksheetFormatInput,
         {"worksheet_name": "Sheet 1", "background_color": "#0B0D17"},
         xpath=(

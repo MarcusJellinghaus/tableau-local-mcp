@@ -337,13 +337,13 @@ def test_find_column_in_ds_name_with_bracket() -> None:
     ("tool", "model", "args", "message"),
     [
         (
-            field_properties.tableau_set_field_properties,
+            field_properties.modify_field,
             field_properties.SetFieldPropertiesInput,
             {"field_name": "Goal", "hidden": True},
             r"^Field 'Goal' not found\.",
         ),
         (
-            field_properties.tableau_set_field_properties,
+            field_properties.modify_field,
             field_properties.SetFieldPropertiesInput,
             {"field_name": "Threshold", "description": "x"},
             r"^'Threshold' is a parameter\.",

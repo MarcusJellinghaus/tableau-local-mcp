@@ -4,7 +4,7 @@ import asyncio
 from pathlib import Path
 from typing import Any
 
-from tableau_local_mcp.tools.encodings import AddEncodingInput, tableau_add_encoding
+from tableau_local_mcp.tools.encodings import AddEncodingInput, add_mark_property
 from tableau_local_mcp.tools.filters_worksheet import (
     AddWorksheetFilterInput,
     tableau_add_worksheet_filter,
@@ -147,7 +147,7 @@ def build_compact_workbook(
                 "field_name": "Amount",
             }
         )
-        reply = asyncio.run(tableau_add_encoding(colour))
+        reply = asyncio.run(add_mark_property(colour))
         assert reply.startswith("Added color"), reply
     _add_filters(path, sheets)
     return path

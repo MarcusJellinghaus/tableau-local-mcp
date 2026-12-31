@@ -199,9 +199,11 @@ def test_replace_shelves(sample: Callable[..., Path], run_tool: Run) -> None:
     assert _connection(path) == before
 
 
-def _add_encoding(run_tool: Run, path: Path, enc: str, field: str, **more: Any) -> str:
+def _add_mark_property(
+    run_tool: Run, path: Path, enc: str, field: str, **more: Any
+) -> str:
     reply = run_tool(
-        encodings.tableau_add_encoding,
+        encodings.add_mark_property,
         encodings.AddEncodingInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
@@ -212,11 +214,11 @@ def _add_encoding(run_tool: Run, path: Path, enc: str, field: str, **more: Any) 
     return reply
 
 
-def test_add_encoding_with_avg(sample: Callable[..., Path], run_tool: Run) -> None:
+def test_add_mark_property_with_avg(sample: Callable[..., Path], run_tool: Run) -> None:
     path = sample()
     before = _connection(path)
 
-    _add_encoding(run_tool, path, "size", "Amount", aggregation="avg")
+    _add_mark_property(run_tool, path, "size", "Amount", aggregation="avg")
 
     size = _sheet(path, "Sheet 1").find("table/panes/pane/encodings/size")
     assert size is not None
@@ -297,12 +299,12 @@ def test_add_action_field_mapping(sample: Callable[..., Path], run_tool: Run) ->
     assert _connection(path) == before
 
 
-def test_set_tooltip(sample: Callable[..., Path], run_tool: Run) -> None:
+def test_modify_tooltip(sample: Callable[..., Path], run_tool: Run) -> None:
     path = sample()
     before = _connection(path)
 
     run_tool(
-        tooltips.tableau_set_tooltip,
+        tooltips.modify_tooltip,
         tooltips.SetTooltipInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
@@ -315,7 +317,7 @@ def test_set_tooltip(sample: Callable[..., Path], run_tool: Run) -> None:
 
 
 @pytest.mark.parametrize("field", ["Amount", "sum:Amount:qk"])
-def test_set_axis_on_raw_measure(
+def test_modify_axis_on_raw_measure(
     sample: Callable[..., Path], run_tool: Run, field: str
 ) -> None:
     path = sample()
@@ -329,7 +331,7 @@ def test_set_axis_on_raw_measure(
     before = _connection(path)
 
     run_tool(
-        formatting.tableau_set_axis,
+        formatting.modify_axis,
         formatting.SetAxisInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
@@ -350,8 +352,8 @@ def test_name_with_bracket_gets_one_dependency_column(
     path = sample(("name='Amount'", "name='Size [cm]'"))
     before = _connection(path)
 
-    _add_encoding(run_tool, path, "detail", "sum:Size [cm]:qk")
-    _add_encoding(run_tool, path, "color", "sum:Size [cm]:qk")
+    _add_mark_property(run_tool, path, "detail", "sum:Size [cm]:qk")
+    _add_mark_property(run_tool, path, "color", "sum:Size [cm]:qk")
 
     column = _dep_column(path, "Sheet 1", "[Size [cm]]]")
     assert (column["role"], column["type"]) == ("measure", "quantitative")
@@ -365,7 +367,7 @@ def test_role_change_shows_in_references(
     """New references use the converted role; existing sheets keep their old copy (known limit)."""
     path = sample()
     run_tool(
-        field_properties.tableau_set_field_properties,
+        field_properties.modify_field,
         field_properties.SetFieldPropertiesInput,
         filepath=str(path),
         field_name="Amount",
@@ -381,7 +383,7 @@ def test_role_change_shows_in_references(
         add_columns=["Amount"],
     )
     run_tool(
-        tooltips.tableau_set_tooltip,
+        tooltips.modify_tooltip,
         tooltips.SetTooltipInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
@@ -425,7 +427,7 @@ def test_list_fields_lists_each_field_once(
     assert set(before) == expected
 
     run_tool(
-        field_properties.tableau_set_field_properties,
+        field_properties.modify_field,
         field_properties.SetFieldPropertiesInput,
         filepath=str(path),
         field_name="Order Date",

@@ -243,8 +243,8 @@ _FIELD_CASES = [
         xpath=f"{_SALES}/column[@name='[Calculation_1]'][calculation]/aliases/alias",
     ),
     Case(
-        "organize_folders-new",
-        field_organization.tableau_organize_folders,
+        "modify_folder-new",
+        field_organization.modify_folder,
         field_organization.OrganizeFoldersInput,
         {"folder_name": "Main", "field_names": ["Region", "Amount"]},
         xpath=(
@@ -253,8 +253,8 @@ _FIELD_CASES = [
         ),
     ),
     Case(
-        "organize_folders-update",
-        field_organization.tableau_organize_folders,
+        "modify_folder-update",
+        field_organization.modify_folder,
         field_organization.OrganizeFoldersInput,
         {"folder_name": "Main", "field_names": ["Order Date"]},
         xpath=(
@@ -263,15 +263,15 @@ _FIELD_CASES = [
         ),
         setup=(
             (
-                field_organization.tableau_organize_folders,
+                field_organization.modify_folder,
                 field_organization.OrganizeFoldersInput,
                 {"folder_name": "Main", "field_names": ["Region"]},
             ),
         ),
     ),
     Case(
-        "set_datasource_caption-sales",
-        workbook.tableau_set_datasource_caption,
+        "modify_data_source-sales",
+        workbook.modify_data_source,
         workbook.SetDatasourceCaptionInput,
         {"datasource_name": "Sales", "new_caption": "Revenue"},
         xpath=(
@@ -282,14 +282,14 @@ _FIELD_CASES = [
 ]
 
 _REGION_FILTER = (
-    filters_datasource.tableau_add_datasource_filter,
+    filters_datasource.add_data_source_filter,
     filters_datasource.AddDatasourceFilterInput,
     {"field_name": "Region", "include_values": ["East"]},
 )
 
 _DATASOURCE_FILTER_CASES = [
     Case(
-        "add_datasource_filter-include",
+        "add_data_source_filter-include",
         *_REGION_FILTER,
         xpath=(
             f"{_SALES}/filter[@class='categorical'][@column='[Region]']"
@@ -298,15 +298,15 @@ _DATASOURCE_FILTER_CASES = [
         ),
     ),
     Case(
-        "add_datasource_filter-exclude",
-        filters_datasource.tableau_add_datasource_filter,
+        "add_data_source_filter-exclude",
+        filters_datasource.add_data_source_filter,
         filters_datasource.AddDatasourceFilterInput,
         {"field_name": "Region", "exclude_values": ["East", "West"]},
         xpath=f"{_SALES}/filter[@column='[Region]']/groupfilter/groupfilter[2]",
     ),
     Case(
-        "add_datasource_filter-range",
-        filters_datasource.tableau_add_datasource_filter,
+        "add_data_source_filter-range",
+        filters_datasource.add_data_source_filter,
         filters_datasource.AddDatasourceFilterInput,
         {"field_name": "Amount", "min_value": "0", "max_value": "100"},
         xpath=(
@@ -315,31 +315,31 @@ _DATASOURCE_FILTER_CASES = [
         ),
     ),
     Case(
-        "add_datasource_filter-replace",
-        filters_datasource.tableau_add_datasource_filter,
+        "add_data_source_filter-replace",
+        filters_datasource.add_data_source_filter,
         filters_datasource.AddDatasourceFilterInput,
         {"field_name": "Region", "include_values": ["West"]},
         xpath=f"{_SALES}[count(filter)=1]/filter//groupfilter[@member='\"West\"']",
         setup=(_REGION_FILTER,),
     ),
     Case(
-        "remove_datasource_filter-one_field",
-        filters_datasource.tableau_remove_datasource_filter,
+        "remove_data_source_filter-one_field",
+        filters_datasource.remove_data_source_filter,
         filters_datasource.RemoveDatasourceFilterInput,
         {"field_name": "Region"},
         xpath=f"{_SALES}[not(filter[@column='[Region]'])][filter[@column='[Amount]']]",
         setup=(
             _REGION_FILTER,
             (
-                filters_datasource.tableau_add_datasource_filter,
+                filters_datasource.add_data_source_filter,
                 filters_datasource.AddDatasourceFilterInput,
                 {"field_name": "Amount", "min_value": "0"},
             ),
         ),
     ),
     Case(
-        "remove_datasource_filter-all",
-        filters_datasource.tableau_remove_datasource_filter,
+        "remove_data_source_filter-all",
+        filters_datasource.remove_data_source_filter,
         filters_datasource.RemoveDatasourceFilterInput,
         {"remove_all": True},
         xpath=f"{_SALES}[not(filter)]",
@@ -370,8 +370,8 @@ CASES = [
         xpath="//column[@caption='Amount (bin)']/calculation[@formula='[Amount]']",
     ),
     Case(
-        "format_field-number",
-        formatting.tableau_format_field,
+        "modify_field_format-number",
+        formatting.modify_field_format,
         formatting.FormatFieldInput,
         {"field_name": "Amount", "format_string": "$#,##0"},
         xpath="//column[@name='[Amount]'][@default-format='*$#,##0']",

@@ -179,7 +179,6 @@ def _show_folders(ds: etree._Element) -> bool:
 
 
 @mcp.tool(
-    name="tableau_organize_folders",
     annotations=tool_labels(
         read_only=False,
         destructive=True,
@@ -187,7 +186,7 @@ def _show_folders(ds: etree._Element) -> bool:
         title="Organize Fields into Folders",
     ),
 )
-async def tableau_organize_folders(params: OrganizeFoldersInput) -> str:
+async def modify_folder(params: OrganizeFoldersInput) -> str:
     """Set the fields of a folder in a datasource, creating the folder if needed.
 
     The list replaces the folder's fields: fields not given leave the folder,

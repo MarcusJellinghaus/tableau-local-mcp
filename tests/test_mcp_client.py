@@ -55,7 +55,7 @@ def test_list_tools_with_sql_queries() -> None:
     hyper.enable_query_tool()
     tools = _list_tools().tools
     assert len(tools) == EXPECTED_TOOL_COUNT + 1
-    assert "tableau_query_hyper" in [tool.name for tool in tools]
+    assert "query_extract" in [tool.name for tool in tools]
 
 
 def test_tools_have_no_output_schema() -> None:
@@ -109,10 +109,10 @@ def test_parameters_named_title_and_description_stay() -> None:
         "tableau_modify_dashboard",
         "tableau_create_worksheet",
         "tableau_modify_worksheet",
-        "tableau_set_axis",
+        "modify_axis",
     ):
         assert "title" in _input_properties(tools[name]), name
-    assert "description" in _input_properties(tools["tableau_set_field_properties"])
+    assert "description" in _input_properties(tools["modify_field"])
 
 
 def test_listed_schemas_offer_no_null() -> None:
@@ -145,9 +145,9 @@ def test_descriptions_have_no_cut_sections() -> None:
 WORKBOOK_PATH_TEXT = "Workbook path, relative to the project folder"
 HYPER_PATH_TEXT = "Path to a .hyper or .twbx file, relative to the project folder"
 HYPER_TOOLS = {
-    "tableau_list_hyper_tables",
-    "tableau_describe_hyper_table",
-    "tableau_query_hyper",
+    "list_extract_tables",
+    "describe_extract_table",
+    "query_extract",
 }
 
 
@@ -166,9 +166,9 @@ def test_filepath_descriptions() -> None:
     assert found.keys() >= HYPER_TOOLS
 
 
-def test_describe_hyper_table_does_not_mention_sql() -> None:
+def test_describe_extract_table_does_not_mention_sql() -> None:
     tools = {tool.name: tool for tool in _list_tools().tools}
-    assert "SQL" not in (tools["tableau_describe_hyper_table"].description or "")
+    assert "SQL" not in (tools["describe_extract_table"].description or "")
 
 
 def test_save_description_names_changed_or_removed_file() -> None:
@@ -273,11 +273,11 @@ def test_log_file_holds_no_tool_parameters(
     )
 
     ok = _call(
-        "tableau_query_hyper",
+        "query_extract",
         {"filepath": str(credit_limit_hyper), "sql": 'SELECT 1 AS "marker_sql_ok"'},
     )
     failed = _call(
-        "tableau_query_hyper",
+        "query_extract",
         {
             "filepath": str(credit_limit_hyper),
             "sql": 'SELECT * FROM "marker_missing_table"',

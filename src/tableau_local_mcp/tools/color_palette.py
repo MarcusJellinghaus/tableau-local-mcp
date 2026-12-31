@@ -60,7 +60,6 @@ _PALETTE_TYPES = ("regular", "ordered-sequential", "ordered-diverging")
 
 
 @mcp.tool(
-    name="tableau_set_color_palette",
     description=(
         "Set the default mark color, a built-in palette or custom hex colors of a "
         "worksheet. A palette of a text (not continuous) field applies to every sheet "
@@ -68,7 +67,7 @@ _PALETTE_TYPES = ("regular", "ordered-sequential", "ordered-diverging")
     ),
     annotations=tool_labels(read_only=False, destructive=True, idempotent=True),
 )
-async def tableau_set_color_palette(params: SetColorPaletteInput) -> str:
+async def modify_color_palette(params: SetColorPaletteInput) -> str:
     """Set a worksheet's mark color or the palette of its colour field.
 
     A continuous field's palette goes into the sheet's mark style rule, custom colours

@@ -25,13 +25,18 @@ def _inputs(tool: dict[str, Any]) -> dict[str, bool]:
     return {name: name in required for name in model["properties"]}
 
 
+def _tool_named(tools: dict[str, Any], name: str) -> Any:
+    """The tool the page calls `name`: registered with or without the prefix."""
+    return tools.get(name) or tools.get(f"tableau_{name}")
+
+
 def test_tool_calls_match_tools() -> None:
     tools: dict[str, Any] = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
     calls = _CALL.findall(PAGE.read_text(encoding="utf-8"))
     assert calls
     errors: list[str] = []
     for name, args in calls:
-        tool = tools.get(f"tableau_{name}")
+        tool = _tool_named(tools, name)
         if tool is None:
             errors.append(f"{name}: no such tool")
             continue
@@ -53,4 +58,14 @@ def test_tool_names_are_written_as_calls() -> None:
     """A bare `name` that is a tool would escape the call check above."""
     tools: dict[str, Any] = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
     bare = _BARE.findall(PAGE.read_text(encoding="utf-8"))
-    assert sorted({name for name in bare if f"tableau_{name}" in tools}) == []
+    # A name written with its prefix is the full tool name, not a call.
+    assert (
+        sorted(
+            {
+                name
+                for name in bare
+                if not name.startswith("tableau_") and _tool_named(tools, name)
+            }
+        )
+        == []
+    )

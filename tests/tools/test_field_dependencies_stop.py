@@ -1,4 +1,4 @@
-"""Tests for the stopping point of tableau_get_field_dependencies."""
+"""Tests for the stopping point of list_field_dependencies."""
 
 import re
 from collections.abc import Callable
@@ -10,7 +10,7 @@ from tableau_local_mcp.tools import field_dependencies
 
 def _run(run_tool: Callable[..., str], path: Path, field: str) -> str:
     return run_tool(
-        field_dependencies.tableau_get_field_dependencies,
+        field_dependencies.list_field_dependencies,
         field_dependencies.FieldDependenciesInput,
         filepath=str(path),
         field_name=field,

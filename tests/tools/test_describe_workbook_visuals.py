@@ -10,18 +10,18 @@ from tableau_local_mcp.tools import filters_worksheet, sorts
 from tableau_local_mcp.tools.annotations import AddTotalsInput, tableau_add_totals
 from tableau_local_mcp.tools.color_palette import (
     SetColorPaletteInput,
-    tableau_set_color_palette,
+    modify_color_palette,
 )
 from tableau_local_mcp.tools.describe_workbook import (
     DescribeWorkbookInput,
     tableau_describe_workbook,
 )
-from tableau_local_mcp.tools.encodings import AddEncodingInput, tableau_add_encoding
+from tableau_local_mcp.tools.encodings import AddEncodingInput, add_mark_property
 from tableau_local_mcp.tools.formatting import (
     SetAxisInput,
     SetWorksheetFormatInput,
-    tableau_set_axis,
-    tableau_set_worksheet_format,
+    modify_axis,
+    modify_worksheet_format,
 )
 from tableau_local_mcp.tools.worksheets_combo import (
     CreateComboChartInput,
@@ -97,7 +97,7 @@ def test_lists_computed_and_natural_sorts(
     ],
     ids=["palette_name", "custom_dimension", "custom_measure"],
 )
-def test_reports_palette_of_set_color_palette(
+def test_reports_palette_of_modify_color_palette(
     write_twb: Callable[[str], Path],
     run_tool: Callable[..., str],
     sheet: str,
@@ -108,7 +108,7 @@ def test_reports_palette_of_set_color_palette(
     path = write_twb(BASE_TWB)
     if sheet == "Sheet 2":
         run_tool(
-            tableau_add_encoding,
+            add_mark_property,
             AddEncodingInput,
             filepath=str(path),
             worksheet_name=sheet,
@@ -116,7 +116,7 @@ def test_reports_palette_of_set_color_palette(
             field_name="Amount",
         )
     run_tool(
-        tableau_set_color_palette,
+        modify_color_palette,
         SetColorPaletteInput,
         filepath=str(path),
         worksheet_name=sheet,
@@ -133,7 +133,7 @@ def test_reports_shared_palette_on_a_sheet_without_an_entry_of_its_own(
     """A text field's palette lives in the datasource, so Sheet 2 shows it as well."""
     path = write_twb(BASE_TWB)
     run_tool(
-        tableau_add_encoding,
+        add_mark_property,
         AddEncodingInput,
         filepath=str(path),
         worksheet_name="Sheet 2",
@@ -141,7 +141,7 @@ def test_reports_shared_palette_on_a_sheet_without_an_entry_of_its_own(
         field_name="Region",
     )
     run_tool(
-        tableau_set_color_palette,
+        modify_color_palette,
         SetColorPaletteInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
@@ -152,12 +152,12 @@ def test_reports_shared_palette_on_a_sheet_without_an_entry_of_its_own(
     assert "color: none:Region:nk, palette tableau10_0" in lines, lines
 
 
-def test_reports_the_background_of_set_worksheet_format(
+def test_reports_the_background_of_modify_worksheet_format(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     path = write_twb(BASE_TWB)
     run_tool(
-        tableau_set_worksheet_format,
+        modify_worksheet_format,
         SetWorksheetFormatInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
@@ -173,7 +173,7 @@ def test_reports_the_background_of_set_worksheet_format(
     [(None, "grid lines: hidden"), ("Amount", "grid lines: vertical hidden")],
     ids=["whole_sheet", "one_field"],
 )
-def test_reports_grid_lines_hidden_by_set_axis(
+def test_reports_grid_lines_hidden_by_modify_axis(
     write_twb: Callable[[str], Path],
     run_tool: Callable[..., str],
     field_name: str | None,
@@ -181,7 +181,7 @@ def test_reports_grid_lines_hidden_by_set_axis(
 ) -> None:
     path = write_twb(BASE_TWB)
     run_tool(
-        tableau_set_axis,
+        modify_axis,
         SetAxisInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
@@ -324,7 +324,7 @@ _AMOUNT_USES = [
         id="range_filter",
     ),
     pytest.param(
-        tableau_add_encoding,
+        add_mark_property,
         AddEncodingInput,
         {
             "worksheet_name": "Sheet 1",

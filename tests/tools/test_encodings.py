@@ -1,6 +1,6 @@
 """Encoding tools: field references and aggregations; the legend card needs an encoding.
 
-tableau_set_color_palette: tests/tools/test_color_palette.py.
+modify_color_palette: tests/tools/test_color_palette.py.
 """
 
 from collections.abc import Callable
@@ -16,9 +16,9 @@ from tableau_local_mcp.tools.encodings import (
     AddEncodingInput,
     RemoveEncodingInput,
     SetLegendInput,
-    tableau_add_encoding,
-    tableau_remove_encoding,
-    tableau_set_legend,
+    add_mark_property,
+    modify_legend,
+    remove_mark_property,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -40,7 +40,7 @@ def _sheet_2(path: Path) -> etree._Element:
     ],
     ids=["calculated_measure", "ordinal_dimension", "countd", "median"],
 )
-def test_add_encoding_writes_reference_and_instance(
+def test_add_mark_property_writes_reference_and_instance(
     write_twb: Callable[[str], Path],
     run_tool: RunTool,
     field_name: str,
@@ -50,7 +50,7 @@ def test_add_encoding_writes_reference_and_instance(
 ) -> None:
     path = write_twb(BASE_TWB)
     reply = run_tool(
-        tableau_add_encoding,
+        add_mark_property,
         AddEncodingInput,
         filepath=str(path),
         worksheet_name="Sheet 2",
@@ -83,7 +83,7 @@ def _mark_formats(path: Path) -> list[tuple[str | None, str | None]]:
 
 def _add_amount(path: Path, run_tool: RunTool, encoding_type: str) -> str:
     return run_tool(
-        tableau_add_encoding,
+        add_mark_property,
         AddEncodingInput,
         filepath=str(path),
         worksheet_name="Sheet 2",
@@ -157,7 +157,7 @@ def test_label_joins_existing_pane_style(
 
 def _remove(path: Path, run_tool: RunTool, encoding_type: str) -> str:
     return run_tool(
-        tableau_remove_encoding,
+        remove_mark_property,
         RemoveEncodingInput,
         filepath=str(path),
         worksheet_name="Sheet 2",
@@ -206,7 +206,7 @@ def test_unknown_aggregation_is_an_error(
     path = write_twb(BASE_TWB)
     with pytest.raises(ToolFailure, match="^Unknown aggregation 'mode'"):
         run_tool(
-            tableau_add_encoding,
+            add_mark_property,
             AddEncodingInput,
             filepath=str(path),
             worksheet_name="Sheet 2",
@@ -224,7 +224,7 @@ def test_field_already_on_a_repeatable_shelf_is_a_normal_reply(
     path = write_twb(BASE_TWB)
     replies = [
         run_tool(
-            tableau_add_encoding,
+            add_mark_property,
             AddEncodingInput,
             filepath=str(path),
             worksheet_name="Sheet 2",
@@ -249,7 +249,7 @@ def test_field_already_on_a_repeatable_shelf_is_a_normal_reply(
     ],
     ids=["worksheet", "encoding_type", "field"],
 )
-def test_add_encoding_unknown_input_is_an_error(
+def test_add_mark_property_unknown_input_is_an_error(
     write_twb: Callable[[str], Path],
     run_tool: RunTool,
     args: dict[str, str],
@@ -263,7 +263,7 @@ def test_add_encoding_unknown_input_is_an_error(
         **args,
     }
     with pytest.raises(ToolFailure, match=message):
-        run_tool(tableau_add_encoding, AddEncodingInput, filepath=str(path), **call)
+        run_tool(add_mark_property, AddEncodingInput, filepath=str(path), **call)
 
 
 def test_angle_writes_one_wedge_size(
@@ -305,7 +305,7 @@ def test_angle_without_an_aggregated_measure_is_refused(
         match=rf"^Angle needs an aggregated measure; '{field_name}' is {reason}\.$",
     ):
         run_tool(
-            tableau_add_encoding,
+            add_mark_property,
             AddEncodingInput,
             filepath=str(path),
             worksheet_name="Sheet 2",
@@ -338,7 +338,7 @@ def test_remove_missing_encoding_is_an_error(
         match=r"^No 'shape' encoding found on worksheet 'Sheet 2'\.$",
     ):
         run_tool(
-            tableau_remove_encoding,
+            remove_mark_property,
             RemoveEncodingInput,
             filepath=str(path),
             worksheet_name="Sheet 2",
@@ -346,13 +346,13 @@ def test_remove_missing_encoding_is_an_error(
         )
 
 
-def test_remove_encoding_from_unknown_worksheet_is_an_error(
+def test_remove_mark_property_from_unknown_worksheet_is_an_error(
     write_twb: Callable[[str], Path], run_tool: RunTool
 ) -> None:
     path = write_twb(BASE_TWB)
     with pytest.raises(ToolFailure, match=r"^Worksheet 'Nope' not found\.$"):
         run_tool(
-            tableau_remove_encoding,
+            remove_mark_property,
             RemoveEncodingInput,
             filepath=str(path),
             worksheet_name="Nope",
@@ -379,7 +379,7 @@ def test_legend_without_encoding_is_an_error(
         ToolFailure, match=r"^Worksheet 'Sheet 1' has no size encoding\.$"
     ):
         run_tool(
-            tableau_set_legend,
+            modify_legend,
             SetLegendInput,
             filepath=str(path),
             worksheet_name="Sheet 1",
@@ -394,7 +394,7 @@ def test_showing_twice_adds_one_card(
     path = write_twb(BASE_TWB)
     replies = [
         run_tool(
-            tableau_set_legend,
+            modify_legend,
             SetLegendInput,
             filepath=str(path),
             worksheet_name="Sheet 1",
@@ -412,7 +412,7 @@ def test_hiding_a_hidden_legend_is_a_normal_reply(
 ) -> None:
     path = write_twb(BASE_TWB)
     reply = run_tool(
-        tableau_set_legend,
+        modify_legend,
         SetLegendInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
@@ -443,7 +443,7 @@ def test_raw_connection_column_gets_one_clean_dependency(
     path = write_twb(_RAW_SEGMENT_TWB)
     for encoding_type in ("detail", "color"):
         run_tool(
-            tableau_add_encoding,
+            add_mark_property,
             AddEncodingInput,
             filepath=str(path),
             worksheet_name="Sheet 2",

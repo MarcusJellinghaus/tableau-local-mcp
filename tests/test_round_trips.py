@@ -62,14 +62,14 @@ CASES = [
         id="dashboard",
     ),
     pytest.param(
-        formatting.tableau_format_field,
+        formatting.modify_field_format,
         formatting.FormatFieldInput,
         {"field_name": "Amount", "format_string": "$#,##0"},
         FORMAT_XPATH,
         id="format",
     ),
     pytest.param(
-        color_palette.tableau_set_color_palette,
+        color_palette.modify_color_palette,
         color_palette.SetColorPaletteInput,
         {"worksheet_name": "Sheet 1", "mark_color": "#4e79a7"},
         ".//worksheet[@name='Sheet 1']/table/style/style-rule[@element='mark']"
@@ -95,7 +95,7 @@ def test_twbx_round_trip_keeps_hyper_extract(
     original = rich_twbx_path.read_bytes()
     hyper = session_credit_hyper.read_bytes()
     asyncio.run(
-        formatting.tableau_format_field(
+        formatting.modify_field_format(
             formatting.FormatFieldInput(
                 filepath=str(rich_twbx_path),
                 field_name="Amount",
@@ -111,7 +111,7 @@ def test_twbx_round_trip_keeps_hyper_extract(
     assert root.find(FORMAT_XPATH) is not None
 
     result = asyncio.run(
-        hyper_tools.tableau_query_hyper(
+        hyper_tools.query_extract(
             hyper_tools.HyperQueryInput(filepath=str(rich_twbx_path), sql=COUNT_SQL)
         )
     )

@@ -42,10 +42,12 @@ Tool = Callable[[Any], Coroutine[Any, Any, str]]
 Call = tuple[Tool, type[BaseModel], dict[str, Any]]
 
 
-def test_apply_theme_header_font_only_is_a_change(rich_twb_path: Path) -> None:
+def test_modify_workbook_format_header_font_only_is_a_change(
+    rich_twb_path: Path,
+) -> None:
     """A header font alone is a theme change: it is stored in the cache."""
     asyncio.run(
-        themes.tableau_apply_theme(
+        themes.modify_workbook_format(
             themes.ApplyThemeInput(
                 filepath=str(rich_twb_path),
                 theme_name="T",
@@ -303,7 +305,7 @@ CASES = [
     ),
     pytest.param(
         [],
-        encodings.tableau_add_encoding,
+        encodings.add_mark_property,
         encodings.AddEncodingInput,
         {
             "worksheet_name": "Sheet 1",
@@ -349,12 +351,12 @@ CASES = [
     pytest.param(
         [
             (
-                themes.tableau_apply_theme,
+                themes.modify_workbook_format,
                 themes.ApplyThemeInput,
                 {"theme_name": "T", "background_color": "#000000"},
             )
         ],
-        themes.tableau_apply_theme,
+        themes.modify_workbook_format,
         themes.ApplyThemeInput,
         {"theme_name": "T"},
         None,
@@ -362,7 +364,7 @@ CASES = [
     ),
     pytest.param(
         [],
-        formatting.tableau_set_axis,
+        formatting.modify_axis,
         formatting.SetAxisInput,
         {"worksheet_name": "Sheet 1"},
         None,
@@ -370,7 +372,7 @@ CASES = [
     ),
     pytest.param(
         [],
-        formatting.tableau_set_worksheet_format,
+        formatting.modify_worksheet_format,
         formatting.SetWorksheetFormatInput,
         {"worksheet_name": "Sheet 1"},
         None,

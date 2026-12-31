@@ -199,7 +199,7 @@ def _legends(
 ) -> str:
     """Say which legends of a sheet's colour, size and shape encodings are shown.
 
-    A legend is shown when the sheet's window has its card, as ``tableau_set_legend``
+    A legend is shown when the sheet's window has its card, as ``modify_legend``
     writes it; a sheet without a window or without cards shows none.
 
     Returns:

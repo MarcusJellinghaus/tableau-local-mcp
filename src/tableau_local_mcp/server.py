@@ -71,7 +71,7 @@ def main(argv: list[str] | None = None) -> None:
         "--allow-sql-queries",
         action="store_true",
         help=(
-            "Register tableau_query_hyper, which runs SQL on Hyper extracts. A query must be "
+            "Register query_extract, which runs SQL on Hyper extracts. A query must be "
             "one SELECT or WITH and may not name 'external' or use a U& escape. This check "
             "is not a complete sandbox, so leave the flag off unless you need SQL."
         ),

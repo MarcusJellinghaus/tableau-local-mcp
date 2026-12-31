@@ -100,12 +100,12 @@ def _amount_details(run_tool: Callable[..., str], path: Path) -> str:
     return next(line for line in reply.splitlines() if line.startswith("Amount:"))
 
 
-def test_list_fields_shows_the_format_written_by_format_field(
+def test_list_fields_shows_the_format_written_by_modify_field_format(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     path = write_twb(_TWB)
     run_tool(
-        formatting.tableau_format_field,
+        formatting.modify_field_format,
         formatting.FormatFieldInput,
         filepath=str(path),
         datasource_name="Sales",
@@ -244,7 +244,7 @@ def test_modify_connection_without_changes_is_a_failure(
         (wb.tableau_list_fields, wb.ListFieldsInput, {}),
         (wb.tableau_modify_connection, wb.ModifyConnectionInput, {"server": "s"}),
         (
-            wb.tableau_set_datasource_caption,
+            wb.modify_data_source,
             wb.SetDatasourceCaptionInput,
             {"new_caption": "X"},
         ),

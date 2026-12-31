@@ -95,7 +95,7 @@ def test_create_worksheet_with_a_set_on_rows_and_colour(
 # (tool, input model, fields)
 _SHELF_TOOLS: list[tuple[Any, Any, dict[str, Any]]] = [
     (
-        encodings.tableau_add_encoding,
+        encodings.add_mark_property,
         encodings.AddEncodingInput,
         {**_SHEET_1, "encoding_type": "color", "field_name": "Big"},
     ),
@@ -278,7 +278,7 @@ def test_set_in_a_tooltip(
     run_tool: RunTool, path: Path, schema_errors: Callable[[Path], list[str]]
 ) -> None:
     run_tool(
-        tooltips.tableau_set_tooltip,
+        tooltips.modify_tooltip,
         tooltips.SetTooltipInput,
         filepath=str(path),
         **_SHEET_1,

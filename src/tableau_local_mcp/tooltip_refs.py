@@ -16,7 +16,7 @@ from tableau_local_mcp.formula_text import _escape_name, _unbracket
 # Base prefixes that replace a dimension's none: on Tooltip
 _AGGREGATED = ("attr", "usr", "min", "max")
 
-# Base prefixes of a date part, as tableau_add_encoding reads them
+# Base prefixes of a date part, as add_mark_property reads them
 _DATE_PARTS = frozenset(
     {"mn", "tmn", "yr", "tyr", "qr", "tqr", "wk", "twk", "dy", "tdy"}
 )

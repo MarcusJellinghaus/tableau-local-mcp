@@ -27,7 +27,7 @@ _WORKSHEET_FORMATS = [
 ]
 
 _SHOW_COLOR_LEGEND_SHEET_1 = (
-    encodings.tableau_set_legend,
+    encodings.modify_legend,
     encodings.SetLegendInput,
     {"worksheet_name": "Sheet 1", "legend_type": "color"},
 )
@@ -46,7 +46,7 @@ _ENTIRE_VIEW_SHEET_1 = (*_MODIFY, {"worksheet_name": "Sheet 1", "fit": "entire-v
 
 CASES = [
     Case(
-        "set_legend-show_color",
+        "modify_legend-show_color",
         *_SHOW_COLOR_LEGEND_SHEET_1,
         xpath=(
             "//window[@name='Sheet 1']/cards/edge[@name='right']/strip/card[@type='color']"
@@ -54,8 +54,8 @@ CASES = [
         ),
     ),
     Case(
-        "set_legend-hide_color",
-        encodings.tableau_set_legend,
+        "modify_legend-hide_color",
+        encodings.modify_legend,
         encodings.SetLegendInput,
         {"worksheet_name": "Sheet 1", "legend_type": "color", "visible": False},
         xpath=(
@@ -130,8 +130,8 @@ CASES = [
     ),
     *(
         Case(
-            f"set_worksheet_format-{option}",
-            formatting.tableau_set_worksheet_format,
+            f"modify_worksheet_format-{option}",
+            formatting.modify_worksheet_format,
             formatting.SetWorksheetFormatInput,
             {"worksheet_name": "Sheet 1", option: value},
             xpath=(
@@ -143,8 +143,8 @@ CASES = [
         for option, value, element, attr, expected, scope in _WORKSHEET_FORMATS
     ),
     Case(
-        "set_axis-tick_color",
-        formatting.tableau_set_axis,
+        "modify_axis-tick_color",
+        formatting.modify_axis,
         formatting.SetAxisInput,
         {"worksheet_name": "Sheet 1", "tick_color": "#112233"},
         xpath=(
@@ -153,8 +153,8 @@ CASES = [
         ),
     ),
     Case(
-        "set_axis-hide_gridlines",
-        formatting.tableau_set_axis,
+        "modify_axis-hide_gridlines",
+        formatting.modify_axis,
         formatting.SetAxisInput,
         {"worksheet_name": "Sheet 1", "field_name": "Amount", "hide_gridlines": True},
         xpath=(
@@ -165,8 +165,8 @@ CASES = [
         ),
     ),
     Case(
-        "set_axis-title",
-        formatting.tableau_set_axis,
+        "modify_axis-title",
+        formatting.modify_axis,
         formatting.SetAxisInput,
         {"worksheet_name": "Sheet 1", "field_name": "Amount", "title": "Revenue"},
         xpath=(
@@ -175,8 +175,8 @@ CASES = [
         ),
     ),
     Case(
-        "apply_theme-background_color",
-        themes.tableau_apply_theme,
+        "modify_workbook_format-background_color",
+        themes.modify_workbook_format,
         themes.ApplyThemeInput,
         {"theme_name": "Dark", "background_color": "#0B0D17"},
         xpath=(
@@ -190,8 +190,8 @@ CASES = [
         ),
     ),
     Case(
-        "apply_theme-dashboard_background_color",
-        themes.tableau_apply_theme,
+        "modify_workbook_format-dashboard_background_color",
+        themes.modify_workbook_format,
         themes.ApplyThemeInput,
         {
             "theme_name": "Dark",
@@ -211,8 +211,8 @@ CASES = [
         ),
     ),
     Case(
-        "apply_theme-row_band_color",
-        themes.tableau_apply_theme,
+        "modify_workbook_format-row_band_color",
+        themes.modify_workbook_format,
         themes.ApplyThemeInput,
         {"theme_name": "Banded", "row_band_color": "#151828"},
         xpath=(
@@ -221,8 +221,8 @@ CASES = [
         ),
     ),
     Case(
-        "apply_theme-mark_palette",
-        themes.tableau_apply_theme,
+        "modify_workbook_format-mark_palette",
+        themes.modify_workbook_format,
         themes.ApplyThemeInput,
         {"theme_name": "Palette", "mark_palette": "tableau10_0"},
         xpath=(

@@ -20,7 +20,7 @@ def _member(value: str, column: etree._Element) -> str:
 
     For a set (a ``<group>``), ``In`` and ``Out`` become ``true`` and ``false``,
     ignoring case. A string field's value is quoted, as
-    ``tableau_add_datasource_filter`` writes it; a value already in quotes and other
+    ``add_data_source_filter`` writes it; a value already in quotes and other
     datatypes stay as given.
 
     Returns:

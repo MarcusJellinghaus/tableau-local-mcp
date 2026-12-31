@@ -44,7 +44,7 @@ def _encode_named(reply: str) -> Call:
     match = re.search(r"'([^']+)'", reply)
     assert match, reply
     return (
-        encodings.tableau_add_encoding,
+        encodings.add_mark_property,
         encodings.AddEncodingInput,
         {"worksheet_name": "Sheet 1", "encoding_type": "color", "field_name": match[1]},
     )

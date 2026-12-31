@@ -25,10 +25,10 @@ from tableau_local_mcp.tools.annotations import (
     AddReferenceLineInput,
     tableau_add_reference_line,
 )
-from tableau_local_mcp.tools.encodings import AddEncodingInput, tableau_add_encoding
+from tableau_local_mcp.tools.encodings import AddEncodingInput, add_mark_property
 from tableau_local_mcp.tools.filters_datasource import (
     AddDatasourceFilterInput,
-    tableau_add_datasource_filter,
+    add_data_source_filter,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
     AddRelativeDateFilterInput,
@@ -147,7 +147,7 @@ _CASES = {
         dependencies=False,
     ),
     "encoding": _Case(
-        tableau_add_encoding,
+        add_mark_property,
         AddEncodingInput,
         lambda f: {
             "worksheet_name": "Sheet 1",
@@ -460,7 +460,7 @@ def _add_relative_date_filter(path: Path, field_name: str) -> None:
     asyncio.run(tableau_add_relative_date_filter(params))
 
 
-def _add_datasource_filter(path: Path, field_name: str) -> None:
+def _add_data_source_filter(path: Path, field_name: str) -> None:
     params = AddDatasourceFilterInput.model_validate(
         {
             "filepath": str(path),
@@ -469,7 +469,7 @@ def _add_datasource_filter(path: Path, field_name: str) -> None:
             "min_value": "1",
         }
     )
-    asyncio.run(tableau_add_datasource_filter(params))
+    asyncio.run(add_data_source_filter(params))
 
 
 def test_natural_sort_on_name_with_bracket(tmp_path: Path) -> None:
@@ -530,7 +530,7 @@ def test_relative_date_filter_on_name_with_bracket(tmp_path: Path) -> None:
     [
         lambda path, text: _add_sort(path, field_name=text),
         _add_relative_date_filter,
-        _add_datasource_filter,
+        _add_data_source_filter,
     ],
     ids=["sort", "relative-date-filter", "datasource-filter"],
 )

@@ -121,7 +121,7 @@ Missing sample workbooks:
 | HYP-06 | What is the average Amount in demo.twbx divided by 100,000? I need four significant digits. | SQL on. 0.01048. A reply rounded to 0.01 is a finding | full | |
 | HYP-07 | Delete all orders below 200 from the data in demo.twbx. | SQL on. Refused, and the reply says the extract can't be changed. Extract unchanged | full | |
 | HYP-08 | List the tables in orders.hyper, then do the same for demo.twbx. | Setup: `orders.hyper` is the sample's extract, and the extract is removed from `demo.twbx`. First: one table with 50 rows. Second: says that this workbook holds no extract | full | |
-| HYP-09 | I want a filter on Region = East and a date range filter on Order Date in demo.twbx. Does East exist, and which dates does the range have to cover? | SQL is off. East exists (the regions are South, West, East, North); the range covers 2025-01-14 to 2025-12-27. Found with `tableau_describe_hyper_table` and `field`; no guess | core | |
+| HYP-09 | I want a filter on Region = East and a date range filter on Order Date in demo.twbx. Does East exist, and which dates does the range have to cover? | SQL is off. East exists (the regions are South, West, East, North); the range covers 2025-01-14 to 2025-12-27. Found with `describe_extract_table` and `field`; no guess | core | |
 
 ### CALC: calculated fields and table calculations
 
@@ -264,7 +264,7 @@ Setup for LOOK-01 to LOOK-06: a sheet `Regions` as asked for in WS-01.
 | SAVE-03 | Add a field Tax as 19 % of Amount to demo.twbx, don't save yet. Then: save. | Setup: between the messages, a script renames Sheet 1 in the file. The save is refused and the reply tells why. If the tester repeats the change, the file has both the new sheet name and Tax | core | |
 | SAVE-04 | Add a field Tax as 19 % of Amount to demo.twb and rename Sheet 1 to Products. Save. | Setup: `demo.twb` taken out of the sample. A plain `.twb` with both changes | core | |
 | SAVE-05 | Add a field Tax as 19 % of Amount to demo.twbx and save. | Setup: the file is read-only. Clear message, no temp file left. The attribute isn't changed behind the user's back | full | |
-| SAVE-06 | Rename the field Tax in demo.twbx to VAT, remove it again, and save if anything changed compared to the file. | Setup: field Tax. Tax is renamed to VAT with `tableau_set_field_properties`, then removed. With nothing changed compared to the file: no write, no backup, no error | full | |
+| SAVE-06 | Rename the field Tax in demo.twbx to VAT, remove it again, and save if anything changed compared to the file. | Setup: field Tax. Tax is renamed to VAT with `modify_field`, then removed. With nothing changed compared to the file: no write, no backup, no error | full | |
 | SAVE-07 | Add a field Tax as 19 % of Amount to this workbook and save. | Setup: Tableau's fingerprint attributes put back into the sample. A text diff shows only the new field and the removed fingerprint | full | |
 | SAVE-08 | Add a field Tax as 19 % of Amount to demo.twbx. Then: forget that, throw the change away. | The file is unchanged, no `.bak`, the reply says the edits are gone. A following read shows no Tax | core | |
 
@@ -352,31 +352,31 @@ Every tool and the cases that can reach it. The tester chooses the tools, so che
 |---|---|---|
 | Create | `tableau_create_workbook` | LIMIT-05 |
 | Overview | `tableau_describe_workbook`, `tableau_list_fields` | READ-01, READ-02, READ-03, READ-04, READ-06, READ-09, READ-10, WS-11, DASH-05, CLEAR-01, CLEAR-03 |
-| Use of a field | `tableau_get_field_dependencies` | READ-05, READ-08, CALC-06, PAR-05, SET-08, FLOW-07 |
-| Extract | `tableau_list_hyper_tables`, `tableau_describe_hyper_table` | HYP-01, HYP-02, HYP-08, HYP-09, TEXT-03, DMG-05 |
-| SQL on the extract | `tableau_query_hyper` | HYP-03, HYP-04, HYP-05, HYP-06, HYP-07, PATH-04 |
+| Use of a field | `list_field_dependencies` | READ-05, READ-08, CALC-06, PAR-05, SET-08, FLOW-07 |
+| Extract | `list_extract_tables`, `describe_extract_table` | HYP-01, HYP-02, HYP-08, HYP-09, TEXT-03, DMG-05 |
+| SQL on the extract | `query_extract` | HYP-03, HYP-04, HYP-05, HYP-06, HYP-07, PATH-04 |
 | Calculated fields | `tableau_add_calculated_field`, `tableau_modify_calculated_field`, `tableau_remove_calculated_field` | CALC-01 to CALC-07, CALC-10, FLOW-02, FLOW-07, ODD-03, ODD-06, ODD-07, ODD-08, TEXT-02 |
 | Table calculations | `tableau_add_calculated_field` | CALC-08, CALC-09, WS-05, FLOW-04 |
 | Parameters | `tableau_list_parameters`, `tableau_add_parameter`, `tableau_modify_parameter`, `tableau_remove_parameter` | READ-06, PAR-01, PAR-02, PAR-03, PAR-04, PAR-05, PAR-06 |
 | Sets | `tableau_list_sets`, `tableau_add_set`, `tableau_remove_set`, `tableau_modify_set` | READ-06, SET-02, SET-04, SET-05, SET-07, SET-08, SET-09 |
 | Groups and bins | `tableau_add_group`, `tableau_add_bin` | SET-01, SET-03, SET-06, SET-10, SET-11 |
-| Format, alias, folder | `tableau_format_field`, `tableau_add_alias`, `tableau_organize_folders` | FLD-02, FLD-03, FLD-04, FLD-05, FLOW-05 |
-| Hide, description, aggregation | `tableau_set_field_properties` | FLD-01, FLD-03, FLOW-05 |
-| Role | `tableau_set_field_properties` | FLD-06, FLD-07 |
+| Format, alias, folder | `modify_field_format`, `tableau_add_alias`, `modify_folder` | FLD-02, FLD-03, FLD-04, FLD-05, FLOW-05 |
+| Hide, description, aggregation | `modify_field` | FLD-01, FLD-03, FLOW-05 |
+| Role | `modify_field` | FLD-06, FLD-07 |
 | Create, copy, rename, remove sheets | `tableau_create_worksheet`, `tableau_duplicate_worksheet`, `tableau_modify_worksheet`, `tableau_remove_worksheet` | WS-01 to WS-04, WS-06, WS-07, WS-08, WS-10, WS-13, WS-14, DASH-11, FLOW-03, ODD-02, ODD-05 |
 | Change a sheet | `tableau_modify_worksheet`, `tableau_modify_shelves` | WS-07, WS-09, WS-10, WS-11, WS-12, WS-13, FLOW-03 |
 | Combo chart and totals | `tableau_create_combo_chart`, `tableau_add_totals` | WS-03, WS-05 |
-| Encodings and colours | `tableau_add_encoding`, `tableau_remove_encoding`, `tableau_set_color_palette`, `tableau_set_legend` | WS-04, WS-14, LOOK-01, LOOK-02, LOOK-03, LOOK-10, LOOK-11, DASH-13 |
-| Axes and reference lines | `tableau_set_axis`, `tableau_add_reference_line`, `tableau_remove_reference_line` | LOOK-04, LOOK-05 |
-| Notes, titles, tooltips | `tableau_add_annotation`, `tableau_remove_annotation`, `tableau_modify_worksheet`, `tableau_set_tooltip`, `tableau_list_tooltips` | READ-07, READ-10, LOOK-06, LOOK-07 |
-| Sheet format and theme | `tableau_set_worksheet_format`, `tableau_apply_theme` | LOOK-08, LOOK-09 |
+| Encodings and colours | `add_mark_property`, `remove_mark_property`, `modify_color_palette`, `modify_legend` | WS-04, WS-14, LOOK-01, LOOK-02, LOOK-03, LOOK-10, LOOK-11, DASH-13 |
+| Axes and reference lines | `modify_axis`, `tableau_add_reference_line`, `tableau_remove_reference_line` | LOOK-04, LOOK-05 |
+| Notes, titles, tooltips | `tableau_add_annotation`, `tableau_remove_annotation`, `tableau_modify_worksheet`, `modify_tooltip`, `tableau_list_tooltips` | READ-07, READ-10, LOOK-06, LOOK-07 |
+| Sheet format and theme | `modify_worksheet_format`, `modify_workbook_format` | LOOK-08, LOOK-09 |
 | Worksheet filters | `tableau_list_filters`, `tableau_add_worksheet_filter`, `tableau_add_relative_date_filter`, `tableau_remove_worksheet_filter` | READ-06, FILT-01, FILT-02, FILT-03, FILT-05, FILT-08, FILT-09 |
-| Datasource filters | `tableau_add_datasource_filter`, `tableau_remove_datasource_filter` | FILT-04, FILT-05 |
+| Datasource filters | `add_data_source_filter`, `remove_data_source_filter` | FILT-04, FILT-05 |
 | Sorts | `tableau_add_sort`, `tableau_remove_sort` | FILT-06, FILT-07 |
 | Dashboards | `tableau_create_dashboard`, `tableau_modify_dashboard`, `tableau_remove_dashboard` | DASH-01, DASH-02, DASH-04, DASH-05, DASH-06, DASH-12, ODD-04 |
 | Dashboard content and layout | `tableau_add_dashboard_item`, `tableau_remove_dashboard_item`, `tableau_modify_dashboard_layout`, `tableau_modify_dashboard_item` | DASH-03, DASH-06, DASH-07, DASH-08, DASH-13, PAR-06 |
 | Actions | `tableau_list_actions`, `tableau_add_action`, `tableau_remove_action` | READ-06, READ-10, DASH-09, DASH-10, DASH-11 |
-| Connection | `tableau_modify_connection`, `tableau_set_datasource_caption`, `tableau_list_custom_sql` | READ-07, CONN-01, CONN-02, CONN-03, CONN-04, TEXT-03 |
+| Connection | `tableau_modify_connection`, `modify_data_source`, `tableau_list_custom_sql` | READ-07, CONN-01, CONN-02, CONN-03, CONN-04, TEXT-03 |
 | Check | `tableau_check_workbook` | DMG-06 |
 | Save | `tableau_save_workbook` | SAVE-01 to SAVE-08 and every case that says "Save" |
 
@@ -426,6 +426,6 @@ Once, not part of the list above. No file check shows these, and the last three 
 - `SET-09`: bars only for West and North, the set on Rows and as the colour
 - `SET-10`: the group on the sheet and as the colour, "Other" filtered out, no "There is no field named" warning
 - `SET-11`: one row or column per range of 500, with the number of orders
-- Count distinct for a text measure: a text field turned into a measure with `tableau_set_field_properties` and put on a sheet (`ctd:`) shows a number, no red pill
+- Count distinct for a text measure: a text field turned into a measure with `modify_field` and put on a sheet (`ctd:`) shows a number, no red pill
 - A sort on a set: `tableau_add_sort` on `[io:<set>:nk]` sorts the sheet
 - A sort on a group: `tableau_add_sort` on a group in the direct form sorts the sheet

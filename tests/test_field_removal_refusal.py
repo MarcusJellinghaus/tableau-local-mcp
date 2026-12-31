@@ -400,7 +400,7 @@ def test_more_than_ten_names_are_cut() -> None:
     assert head.count("sheet 'S") == 10
     assert "sheet 'S10' (rows) and 2 more sheets." in head
     assert "sheet 'S11'" not in text
-    assert "See every use with tableau_get_field_dependencies." in text
+    assert "See every use with list_field_dependencies." in text
 
 
 def test_hundred_uses_stay_short() -> None:

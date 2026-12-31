@@ -224,7 +224,7 @@ def _refusal(
     Returns:
         The head line with the places a tool can change, the places no tool can change,
         the pointers to removing the sheet (only when another worksheet stays), to
-        removing a legend zone and to ``tableau_get_field_dependencies``, and the hint,
+        removing a legend zone and to ``list_field_dependencies``, and the hint,
         each part only when it applies.
     """
     caption = next(f.caption for f in _all_fields(ds) if f.elem is elem)
@@ -249,7 +249,7 @@ def _refusal(
     if any(u.place.endswith("legend") for u in changeable):
         notes.append("Remove a legend with tableau_remove_dashboard_item.")
     if cut or fixed_cut:
-        notes.append("See every use with tableau_get_field_dependencies.")
+        notes.append("See every use with list_field_dependencies.")
     lines = [head, " ".join(notes), _hint(ds, elem, uses) or ""]
     return "\n".join(line for line in lines if line)
 

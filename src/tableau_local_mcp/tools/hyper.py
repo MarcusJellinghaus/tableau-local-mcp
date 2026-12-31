@@ -36,9 +36,9 @@ _FIRST_KEYWORD = re.compile(
 _EXTERNAL = re.compile(r"\bexternal\b", re.IGNORECASE)
 _UNICODE_ESCAPE = re.compile(r"u&[\"']", re.IGNORECASE)
 
-# Longest sample cell of tableau_describe_hyper_table before it is cut
+# Longest sample cell of describe_extract_table before it is cut
 _SAMPLE_CHARS = 40
-# Longest cell of tableau_query_hyper before it is cut
+# Longest cell of query_extract before it is cut
 _CELL_CHARS = 50
 
 HyperPath = Annotated[
@@ -54,7 +54,7 @@ ExtractName = Annotated[
     str | None,
     Field(
         description=(
-            "Exact name of the .hyper inside a .twbx, as tableau_list_hyper_tables shows it. "
+            "Exact name of the .hyper inside a .twbx, as list_extract_tables shows it. "
             "If omitted, the only extract is used; with several, the reply is an error "
             "listing their names."
         ),
@@ -70,7 +70,6 @@ class HyperFileInput(ToolInput):
 
 
 @mcp.tool(
-    name="tableau_list_hyper_tables",
     annotations=ToolAnnotations(
         title="List Tables in a Hyper Extract",
         readOnlyHint=True,
@@ -79,7 +78,7 @@ class HyperFileInput(ToolInput):
         openWorldHint=False,
     ),
 )
-async def tableau_list_hyper_tables(params: HyperFileInput) -> str:
+async def list_extract_tables(params: HyperFileInput) -> str:
     """List the tables of a .hyper extract file, one line per table.
 
     Works with both .hyper files directly and .twbx files. Each line reads
@@ -90,7 +89,7 @@ async def tableau_list_hyper_tables(params: HyperFileInput) -> str:
 
     This is the first tool to call when exploring data in a Tableau extract.
     It shows you which tables are available so you can then use
-    tableau_describe_hyper_table.
+    describe_extract_table.
 
     Args:
         params (HyperFileInput): Contains filepath to .hyper or .twbx file.
@@ -138,9 +137,9 @@ async def tableau_list_hyper_tables(params: HyperFileInput) -> str:
     if total_tables == 0:
         return "No tables found in this Hyper file."
 
-    hint = "Columns: tableau_describe_hyper_table"
+    hint = "Columns: describe_extract_table"
     if context.allow_sql_queries:
-        hint += "; SQL: tableau_query_hyper"
+        hint += "; SQL: query_extract"
     lines.append(hint)
     return "\n".join(lines)
 
@@ -279,7 +278,6 @@ def _field_values(conn: Connection, params: HyperTableInput, entry: str | None) 
 
 
 @mcp.tool(
-    name="tableau_describe_hyper_table",
     annotations=ToolAnnotations(
         title="Describe a Hyper Table (Columns and Types)",
         readOnlyHint=True,
@@ -288,7 +286,7 @@ def _field_values(conn: Connection, params: HyperTableInput, entry: str | None) 
         openWorldHint=False,
     ),
 )
-async def tableau_describe_hyper_table(params: HyperTableInput) -> str:
+async def describe_extract_table(params: HyperTableInput) -> str:
     """Show the columns of a table in a Hyper extract, one line per column.
 
     The first line reads `"Extract"."Extract": 1,000 rows, 5 columns`; each column
@@ -359,7 +357,7 @@ async def tableau_describe_hyper_table(params: HyperTableInput) -> str:
                 )
 
             if context.allow_sql_queries:
-                lines.append(f"SQL: tableau_query_hyper, FROM {target_table}")
+                lines.append(f"SQL: query_extract, FROM {target_table}")
             return "\n".join(lines)
 
     except HyperException as e:
@@ -396,11 +394,10 @@ class HyperQueryInput(ToolInput):
 
 
 def enable_query_tool() -> None:
-    """Register tableau_query_hyper and mark SQL as enabled; main() calls it for --allow-sql-queries."""
+    """Register query_extract and mark SQL as enabled; main() calls it for --allow-sql-queries."""
     context.allow_sql_queries = True
     mcp.add_tool(
-        tableau_query_hyper,
-        name="tableau_query_hyper",
+        query_extract,
         annotations=ToolAnnotations(
             title="Query Hyper Extract Data with SQL",
             readOnlyHint=True,
@@ -412,7 +409,7 @@ def enable_query_tool() -> None:
 
 
 # Not decorated: only enable_query_tool() registers it, so SQL is off by default.
-async def tableau_query_hyper(params: HyperQueryInput) -> str:
+async def query_extract(params: HyperQueryInput) -> str:
     """Run a SQL query against a Tableau Hyper extract file and return results.
 
     The query must be one SELECT or WITH query. It is refused if it contains
@@ -510,8 +507,8 @@ async def tableau_query_hyper(params: HyperQueryInput) -> str:
         if "does not exist" in error_msg:
             hinted = ToolFailure(
                 f"{failure}\n\n"
-                f"**Hint:** Use `tableau_list_hyper_tables` to see available tables, "
-                f"and `tableau_describe_hyper_table` to see column names. "
+                f"**Hint:** Use `list_extract_tables` to see available tables, "
+                f"and `describe_extract_table` to see column names. "
                 f"Table and column names are case-sensitive and must be double-quoted."
             )
             raise hinted from e

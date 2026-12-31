@@ -343,14 +343,13 @@ class SetDatasourceCaptionInput(ToolInput):
 
 
 @mcp.tool(
-    name="tableau_set_datasource_caption",
     description=(
         "Rename a datasource (its caption) and update the references to it in sheets, "
         "dashboards and actions."
     ),
     annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
-async def tableau_set_datasource_caption(params: SetDatasourceCaptionInput) -> str:
+async def modify_data_source(params: SetDatasourceCaptionInput) -> str:
     """Rename a datasource and every reference to it.
 
     References are the <datasource> elements under a <datasources> element in sheets,

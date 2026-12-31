@@ -22,7 +22,7 @@ from tableau_local_mcp.tools import hyper as hyper_tools
 from tableau_local_mcp.workbook_io import _check_path
 
 EXPECTED_TOOL_COUNT = 66
-QUERY_TOOL = "tableau_query_hyper"
+QUERY_TOOL = "query_extract"
 DELETE_SQL = 'WITH x AS (SELECT 1) DELETE FROM "public"."t" WHERE "Credit Limit" > 10'
 COUNT_SQL = 'SELECT COUNT(*) FROM "public"."t"'
 PROFIT_COLUMN = (
@@ -93,7 +93,7 @@ def _save(path: Path) -> str:
 
 def _query(path: Path, sql: str, limit: int = 100) -> str:
     result: str = asyncio.run(
-        hyper_tools.tableau_query_hyper(
+        hyper_tools.query_extract(
             hyper_tools.HyperQueryInput(filepath=str(path), sql=sql, limit=limit)
         )
     )
@@ -129,7 +129,6 @@ def _run_server(project_dir: Path, *extra_args: str) -> str:
 def test_all_tools_are_registered_with_prefix_and_description() -> None:
     tools = asyncio.run(app.mcp.list_tools())
     assert len(tools) == EXPECTED_TOOL_COUNT
-    assert all(tool.name.startswith("tableau_") for tool in tools)
     assert all(tool.description for tool in tools)
     assert QUERY_TOOL not in [tool.name for tool in tools]
     assert not [tool.name for tool in tools if QUERY_TOOL in (tool.description or "")]
@@ -142,7 +141,6 @@ def test_all_tools_are_registered_with_prefix_and_description_with_sql_queries()
     tools = asyncio.run(app.mcp.list_tools())
     assert len(tools) == EXPECTED_TOOL_COUNT + 1
     assert QUERY_TOOL in [tool.name for tool in tools]
-    assert all(tool.name.startswith("tableau_") for tool in tools)
     assert all(tool.description for tool in tools)
 
 
@@ -241,7 +239,7 @@ def test_twbx_save_keeps_other_archive_entries(twbx_path: Path) -> None:
         assert _formulas(archive.read("sales.twb")) == ["[Amount] * 2"]
 
 
-def test_query_hyper(tmp_path: Path) -> None:
+def test_query_extract(tmp_path: Path) -> None:
     path = tmp_path / "data.hyper"
     with (
         hyper_engine._get_hyper_process() as hyper,
@@ -251,7 +249,7 @@ def test_query_hyper(tmp_path: Path) -> None:
         connection.execute_command('INSERT INTO "public"."t" VALUES (41), (1)')
 
     result = asyncio.run(
-        hyper_tools.tableau_query_hyper(
+        hyper_tools.query_extract(
             hyper_tools.HyperQueryInput(
                 filepath=str(path), sql='SELECT SUM("n") FROM "public"."t"'
             )
@@ -260,7 +258,7 @@ def test_query_hyper(tmp_path: Path) -> None:
     assert "42" in result
 
 
-def test_query_hyper_does_not_change_the_hyper_file(credit_limit_hyper: Path) -> None:
+def test_query_extract_does_not_change_the_hyper_file(credit_limit_hyper: Path) -> None:
     original = credit_limit_hyper.read_bytes()
     assert _query(credit_limit_hyper, DELETE_SQL) == "Query returned 0 rows."
     assert credit_limit_hyper.read_bytes() == original
@@ -271,7 +269,7 @@ def test_query_hyper_does_not_change_the_hyper_file(credit_limit_hyper: Path) ->
         assert connection.execute_scalar_query(COUNT_SQL) == 50
 
 
-def test_query_hyper_does_not_change_the_twbx_extract(
+def test_query_extract_does_not_change_the_twbx_extract(
     credit_limit_hyper: Path, tmp_path: Path
 ) -> None:
     twbx = tmp_path / "credit.twbx"
@@ -281,7 +279,7 @@ def test_query_hyper_does_not_change_the_twbx_extract(
     assert "50" in _query(twbx, COUNT_SQL).splitlines()
 
 
-def test_query_hyper_sees_changed_twbx_extract(
+def test_query_extract_sees_changed_twbx_extract(
     credit_limit_hyper: Path, tmp_path: Path
 ) -> None:
     twbx = tmp_path / "credit.twbx"
@@ -299,7 +297,7 @@ def test_query_hyper_sees_changed_twbx_extract(
     assert "10" in _query(twbx, COUNT_SQL).splitlines()
 
 
-def test_query_hyper_sees_size_change_with_same_mtime(
+def test_query_extract_sees_size_change_with_same_mtime(
     credit_limit_hyper: Path, tmp_path: Path
 ) -> None:
     twbx = tmp_path / "credit.twbx"
@@ -322,7 +320,7 @@ def test_query_hyper_sees_size_change_with_same_mtime(
     assert "10" in _query(twbx, COUNT_SQL).splitlines()
 
 
-def test_query_hyper_limit_applies_when_sql_mentions_limit(
+def test_query_extract_limit_applies_when_sql_mentions_limit(
     credit_limit_hyper: Path,
 ) -> None:
     result = _query(

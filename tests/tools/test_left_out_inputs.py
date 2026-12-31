@@ -14,13 +14,13 @@ from schema_cases.schema_case import BASE_TWB
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.annotations import AddTotalsInput, tableau_add_totals
 from tableau_local_mcp.tools.encodings import SetLegendInput
-from tableau_local_mcp.tools.formatting import SetAxisInput, tableau_set_axis
+from tableau_local_mcp.tools.formatting import SetAxisInput, modify_axis
 from tableau_local_mcp.tools.parameters import (
     ModifyParameterInput,
     tableau_modify_parameter,
 )
-from tableau_local_mcp.tools.themes import ApplyThemeInput, tableau_apply_theme
-from tableau_local_mcp.tools.tooltips import SetTooltipInput, tableau_set_tooltip
+from tableau_local_mcp.tools.themes import ApplyThemeInput, modify_workbook_format
+from tableau_local_mcp.tools.tooltips import SetTooltipInput, modify_tooltip
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 
 
@@ -42,7 +42,7 @@ def _theme(path: Path, **kwargs: Any) -> str:
     params = ApplyThemeInput.model_validate(
         {"filepath": str(path), "theme_name": "Test", **kwargs}
     )
-    reply: str = asyncio.run(tableau_apply_theme(params))
+    reply: str = asyncio.run(modify_workbook_format(params))
     return reply
 
 
@@ -187,7 +187,7 @@ def _refused(
 def test_theme_refuses_an_empty_worksheet_list(workbook: Path) -> None:
     _refused(
         workbook,
-        tableau_apply_theme,
+        modify_workbook_format,
         ApplyThemeInput,
         r"^worksheet_names is empty\. Name the worksheets, "
         r"or leave it out to style all\.$",
@@ -203,12 +203,12 @@ def test_theme_without_worksheet_names_styles_every_sheet(workbook: Path) -> Non
 
 
 @pytest.mark.parametrize("lines", [[], [{}], [{"segments": []}]])
-def test_set_tooltip_refuses_a_tooltip_without_segments(
+def test_modify_tooltip_refuses_a_tooltip_without_segments(
     workbook: Path, lines: list[dict[str, Any]]
 ) -> None:
     _refused(
         workbook,
-        tableau_set_tooltip,
+        modify_tooltip,
         SetTooltipInput,
         r"^tooltip_lines has no segments\. Give at least one line with a segment\.$",
         worksheet_name="Sheet 1",
@@ -230,10 +230,12 @@ def test_modify_parameter_refuses_an_empty_value_list(
 
 
 @pytest.mark.parametrize("field_name", ["", "  "])
-def test_set_axis_refuses_an_empty_field_name(workbook: Path, field_name: str) -> None:
+def test_modify_axis_refuses_an_empty_field_name(
+    workbook: Path, field_name: str
+) -> None:
     _refused(
         workbook,
-        tableau_set_axis,
+        modify_axis,
         SetAxisInput,
         r"^field_name is empty\. Name a measure, or leave it out for all axes\.$",
         worksheet_name="Sheet 1",
@@ -242,14 +244,14 @@ def test_set_axis_refuses_an_empty_field_name(workbook: Path, field_name: str) -
     )
 
 
-def test_set_axis_without_field_name_sets_all_axes(workbook: Path) -> None:
+def test_modify_axis_without_field_name_sets_all_axes(workbook: Path) -> None:
     params = SetAxisInput.model_validate(
         {"filepath": str(workbook), "worksheet_name": "Sheet 1", "title": "T"}
     )
-    assert asyncio.run(tableau_set_axis(params)) == "Set axes on 'Sheet 1'."
+    assert asyncio.run(modify_axis(params)) == "Set axes on 'Sheet 1'."
 
 
-def test_set_legend_requires_legend_type() -> None:
+def test_modify_legend_requires_legend_type() -> None:
     with pytest.raises(ValidationError, match="legend_type\n  Field required"):
         SetLegendInput.model_validate(
             {"filepath": "w.twb", "worksheet_name": "Sheet 1"}

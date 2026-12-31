@@ -13,7 +13,7 @@ from lxml import etree
 from schema_cases.schema_case import BASE_TWB, _replace_once
 
 from tableau_local_mcp import state
-from tableau_local_mcp.tools.encodings import SetLegendInput, tableau_set_legend
+from tableau_local_mcp.tools.encodings import SetLegendInput, modify_legend
 from tableau_local_mcp.tools.filters_worksheet import (
     AddRelativeDateFilterInput,
     AddWorksheetFilterInput,
@@ -119,7 +119,7 @@ def _remove(run_tool: RunTool, path: Path, field_name: str | None = None) -> str
 
 def _add_legend(run_tool: RunTool, path: Path) -> str:
     return run_tool(
-        tableau_set_legend,
+        modify_legend,
         SetLegendInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
@@ -283,7 +283,7 @@ def test_legend_and_filter_card_share_the_right_edge(
 ) -> None:
     path = write_twb(BASE_TWB)
     run_tool(
-        tableau_set_legend,
+        modify_legend,
         SetLegendInput,
         filepath=str(path),
         worksheet_name="Sheet 1",

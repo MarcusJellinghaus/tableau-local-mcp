@@ -279,7 +279,7 @@ def test_folder_item_uses_column_name_for_caption(
 ) -> None:
     path = write_twb(_sales())
     run_tool(
-        fo.tableau_organize_folders,
+        fo.modify_folder,
         fo.OrganizeFoldersInput,
         filepath=str(path),
         folder_name="Money",
@@ -305,7 +305,7 @@ def _organize(
     run_tool: Callable[..., str], path: Path, folder: str, fields: list[str]
 ) -> str:
     return run_tool(
-        fo.tableau_organize_folders,
+        fo.modify_folder,
         fo.OrganizeFoldersInput,
         filepath=str(path),
         folder_name=folder,

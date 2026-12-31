@@ -83,7 +83,7 @@ def _unsupported_findings(text: str) -> list[str]:
 def test_dimension_on_tooltip_is_reported() -> None:
     assert _tooltip_findings(_sheet_1("none:Region:nk")) == [
         "worksheet 'Sheet 1': dimension [none:Region:nk] is on Tooltip without"
-        " aggregation → tableau_add_encoding with encoding_type='tooltip' on the"
+        " aggregation → add_mark_property with encoding_type='tooltip' on the"
         " same field"
     ]
 
@@ -120,7 +120,7 @@ def test_aggregated_fields_measures_and_groups_are_not_reported(
 def test_set_on_tooltip_is_reported_with_the_hint() -> None:
     assert _unsupported_findings(_sheet_1("io:Two Regions:nk", "set")) == [
         "worksheet 'Sheet 1': set [io:Two Regions:nk] is on Tooltip, where Tableau"
-        " draws no chart for it → tableau_remove_encoding with"
+        " draws no chart for it → remove_mark_property with"
         " encoding_type='tooltip'; this clears the whole Tooltip shelf"
     ]
 
@@ -167,7 +167,7 @@ def test_date_part_on_sheet_with_aggregation_off_is_reported(value: str) -> None
 def test_sheet_with_aggregation_off_is_reported(value: str) -> None:
     assert _tooltip_findings(_sheet_1("none:Region:nk", aggregation=value)) == [
         "worksheet 'Sheet 1': dimension [none:Region:nk] is on Tooltip without"
-        " aggregation → tableau_add_encoding with encoding_type='tooltip' on the"
+        " aggregation → add_mark_property with encoding_type='tooltip' on the"
         " same field"
     ]
 

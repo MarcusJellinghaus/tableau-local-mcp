@@ -221,7 +221,7 @@ The parts refer to each other by name. This decides what a change affects:
 
 How to read these tables:
 
-- Every tool name starts with `tableau_`, left out here: `list_fields()` is `tableau_list_fields`.
+- A tool name's prefix `tableau_`, where it has one, is left out here: `list_fields()` is `tableau_list_fields`.
 - Every tool also needs `filepath`. Many tools take `datasource_name`; it is needed when the workbook has several data sources.
 - Calls are written `<tool>(<input>, <input>?)`: `?` marks an optional input, a closing `…` means the tool has more inputs. Only the key inputs are listed. In "Find and read", a call shows only the inputs used in that column, without a closing `…`. `tests/test_workbook_structure.py` checks the calls against the tools.
 - Changes stay in memory until `save_workbook()`. Exception: `create_workbook(csv_path)` writes its file at once.
@@ -240,26 +240,26 @@ How to read these tables:
 | Filter | `list_filters()` | `list_filters(worksheet_name?)` |
 | Dashboard | `describe_workbook()` | `describe_workbook(name?)`, with the zone ids |
 | Action | `list_actions()` | the list already shows everything |
-| Stored data | `list_hyper_tables()` | `describe_hyper_table(table_name?, field?)` |
+| Stored data | `list_extract_tables()` | `describe_extract_table(table_name?, field?)` |
 
-Upwards: `get_field_dependencies(field_name)` lists every place that uses a field, parameter or set.
+Upwards: `list_field_dependencies(field_name)` lists every place that uses a field, parameter or set.
 
 ### Create, change, delete
 
 | Part | Create | Change | Delete |
 |---|---|---|---|
 | Workbook | `create_workbook(csv_path)` | `save_workbook(create_backup?, discard_edits?)` | – |
-| Data source | only with `create_workbook(csv_path)` | `set_datasource_caption(datasource_name, new_caption)`, `modify_connection(server?, filename?, …)` | – |
-| Field from the data | – | `set_field_properties(field_name, new_name?, role?, aggregation?, hidden?, …)`, `format_field(field_name, format_string)`, `add_alias(field_name, aliases)` | – (hide it instead) |
+| Data source | only with `create_workbook(csv_path)` | `modify_data_source(datasource_name, new_caption)`, `modify_connection(server?, filename?, …)` | – |
+| Field from the data | – | `modify_field(field_name, new_name?, role?, aggregation?, hidden?, …)`, `modify_field_format(field_name, format_string)`, `add_alias(field_name, aliases)` | – (hide it instead) |
 | Calculated field | `add_calculated_field(field_name, formula, data_type?, compute_using?)` | `modify_calculated_field(field_name, new_formula?, new_datatype?, compute_using?)`; name and format as above | `remove_calculated_field(field_name)` |
-| Group | `add_group(group_name, field_name, groups)` | only the name: `set_field_properties(field_name, new_name?, …)` | `remove_calculated_field(field_name)` |
-| Bin | `add_bin(field_name, bin_size, bin_name?)` | only the name: `set_field_properties(field_name, new_name?, …)` | `remove_calculated_field(field_name)` |
+| Group | `add_group(group_name, field_name, groups)` | only the name: `modify_field(field_name, new_name?, …)` | `remove_calculated_field(field_name)` |
+| Bin | `add_bin(field_name, bin_size, bin_name?)` | only the name: `modify_field(field_name, new_name?, …)` | `remove_calculated_field(field_name)` |
 | Set | `add_set(set_name, field_name, members?, top_n?, top_by_field?, …)`: either `members`, or `top_n` with `top_by_field` | `modify_set(set_name, add_members?, remove_members?, …)` | `remove_set(set_name)` |
-| Folder | `organize_folders(folder_name, field_names, role?)` | the same tool; the list replaces the old one | an empty list clears it |
+| Folder | `modify_folder(folder_name, field_names, role?)` | the same tool; the list replaces the old one | an empty list clears it |
 | Parameter | `add_parameter(param_name, current_value, datatype?, domain_type?, allowed_values?, …)` | `modify_parameter(param_name, new_value?, new_allowed_values?, …)` | `remove_parameter(param_name)` |
 | Worksheet | `create_worksheet(worksheet_name, rows?, cols?, mark_type?, color?, …)`, `create_combo_chart(worksheet_name, dimensions, measure_1, measure_2, …)`, `duplicate_worksheet(source_worksheet, new_name, …)` | see the next table | `remove_worksheet(worksheet_name)` |
 | Worksheet filter | `add_worksheet_filter(worksheet_name, field_name, filter_type?, mode?, values?, …)`, `add_relative_date_filter(worksheet_name, field_name, period_type, range_type, …)` | add it again: it replaces the old one | `remove_worksheet_filter(worksheet_name, field_name?)` |
-| Data source filter | `add_datasource_filter(field_name, include_values?, min_value?, …)` | add it again: it replaces the old one | `remove_datasource_filter(field_name?)` |
+| Data source filter | `add_data_source_filter(field_name, include_values?, min_value?, …)` | add it again: it replaces the old one | `remove_data_source_filter(field_name?)` |
 | Dashboard | `create_dashboard(dashboard_name, worksheets?, layout?, width?, height?, …)`; `worksheets` is a list of objects such as `{"worksheet_name": "Sales"}` | see the table after next | `remove_dashboard(dashboard_name)` |
 | Action | `add_action(dashboard_name, action_name, action_type, source_worksheets, target_worksheets?, url?, …)`; filter and highlight need `target_worksheets`, a link needs `url` | remove it and add it again | `remove_action(action_name)` |
 
@@ -273,15 +273,15 @@ All of these need `worksheet_name`. `modify_worksheet(…)` changes only the inp
 |---|---|---|
 | Name, mark type, fit, tab | `modify_worksheet(new_name?, mark_type?, fit?, hidden?)` | – |
 | Rows, Columns | `modify_shelves(rows?, columns?, add_rows?, add_columns?, swap?, measure_values?, …)` | – |
-| Colour, size, label, detail | `add_encoding(encoding_type, field_name, aggregation?)` | `remove_encoding(encoding_type)` |
-| Colours | `set_color_palette(palette_name?, custom_colors?, mark_color?, …)`: one of the three | – |
+| Colour, size, label, detail | `add_mark_property(encoding_type, field_name, aggregation?)` | `remove_mark_property(encoding_type)` |
+| Colours | `modify_color_palette(palette_name?, custom_colors?, mark_color?, …)`: one of the three | – |
 | Sorting | `add_sort(field_name, direction?, sort_type?, …)` | `remove_sort(field_name?)` |
 | Reference line | `add_reference_line(axis_field, formula?, …)` | `remove_reference_line(refline_id?)` |
 | Note on the chart | `add_annotation(text, …)` | `remove_annotation(text_match?)` |
 | Totals | `add_totals(row_totals?, col_totals?)` | `add_totals(row_totals?, col_totals?)` with both false |
 | Title | `modify_worksheet(title?, hide_title?, title_font_name?, title_font_size?, title_font_color?)`; `title=''` deletes the sheet's own title | – |
-| Tooltip | `set_tooltip(tooltip_lines)` | – |
-| Axis, legend, look | `set_axis(field_name?, title?, …)`, `set_legend(legend_type, visible?)`, `set_worksheet_format(…)` | – |
+| Tooltip | `modify_tooltip(tooltip_lines)` | – |
+| Axis, legend, look | `modify_axis(field_name?, title?, …)`, `modify_legend(legend_type, visible?)`, `modify_worksheet_format(…)` | – |
 
 ### Change a dashboard
 
@@ -297,7 +297,7 @@ All of these need `dashboard_name`.
 | Remove any zone | `remove_dashboard_item(item_id, …)` |
 | Size | `modify_dashboard(size_type?, width?, height?, min_width?, max_width?, min_height?, max_height?)` |
 
-`apply_theme(theme_name, worksheet_names?, dashboard_name?, …)` formats several worksheets and a dashboard at once.
+`modify_workbook_format(theme_name, worksheet_names?, dashboard_name?, …)` formats several worksheets and a dashboard at once.
 
 ### What has no tool yet
 

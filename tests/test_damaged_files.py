@@ -101,9 +101,7 @@ def test_twbx_with_damaged_extract(
 
     with pytest.raises(ToolFailure) as info:
         asyncio.run(
-            hyper.tableau_describe_hyper_table(
-                hyper.HyperTableInput(filepath="damaged.twbx")
-            )
+            hyper.describe_extract_table(hyper.HyperTableInput(filepath="damaged.twbx"))
         )
 
     message = str(info.value)
@@ -129,9 +127,7 @@ def test_extract_folder_that_cant_be_created_hides_temp_path(
     monkeypatch.setattr(tempfile, "mkdtemp", _fail_mkdtemp)
     with pytest.raises(ToolFailure) as info:
         asyncio.run(
-            hyper.tableau_describe_hyper_table(
-                hyper.HyperTableInput(filepath="demo.twbx")
-            )
+            hyper.describe_extract_table(hyper.HyperTableInput(filepath="demo.twbx"))
         )
 
     message = str(info.value)

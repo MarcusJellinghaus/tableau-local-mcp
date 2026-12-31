@@ -93,7 +93,7 @@ def test_add_relative_date_filter(sample: Callable[..., Path], run_tool: Run) ->
     assert not kinds & {"schema", "date-filter"}
 
 
-def test_add_datasource_filter(
+def test_add_data_source_filter(
     sample: Callable[..., Path], run_tool: Run, schema_errors: Errors
 ) -> None:
     path = sample()
@@ -101,7 +101,7 @@ def test_add_datasource_filter(
         run_tool,
         schema_errors,
         path,
-        filters_datasource.tableau_add_datasource_filter,
+        filters_datasource.add_data_source_filter,
         filters_datasource.AddDatasourceFilterInput,
         field_name="Region",
         include_values=["North"],
@@ -153,7 +153,7 @@ def test_add_sort_by_field(
     assert sort.get("using") == f"[{DS}].[sum:Amount:qk]"
 
 
-def test_organize_folders(
+def test_modify_folder(
     sample: Callable[..., Path], run_tool: Run, schema_errors: Errors
 ) -> None:
     path = sample()
@@ -161,7 +161,7 @@ def test_organize_folders(
         run_tool,
         schema_errors,
         path,
-        field_organization.tableau_organize_folders,
+        field_organization.modify_folder,
         field_organization.OrganizeFoldersInput,
         folder_name="Main",
         field_names=["Amount", "Region"],
@@ -286,27 +286,27 @@ def _own(path: Path, name: str) -> list[etree._Element]:
     ("tool", "model", "args"),
     [
         (
-            field_properties.tableau_set_field_properties,
+            field_properties.modify_field,
             field_properties.SetFieldPropertiesInput,
             {"field_name": "Order Date", "hidden": True},
         ),
         (
-            field_properties.tableau_set_field_properties,
+            field_properties.modify_field,
             field_properties.SetFieldPropertiesInput,
             {"field_name": "Product", "description": "x"},
         ),
         (
-            field_properties.tableau_set_field_properties,
+            field_properties.modify_field,
             field_properties.SetFieldPropertiesInput,
             {"field_name": "Amount", "aggregation": "avg"},
         ),
         (
-            field_properties.tableau_set_field_properties,
+            field_properties.modify_field,
             field_properties.SetFieldPropertiesInput,
             {"field_name": "Amount", "role": "dimension"},
         ),
         (
-            field_properties.tableau_set_field_properties,
+            field_properties.modify_field,
             field_properties.SetFieldPropertiesInput,
             {"field_name": "Region", "geo_role": "State"},
         ),
@@ -316,7 +316,7 @@ def _own(path: Path, name: str) -> list[etree._Element]:
             {"field_name": "Region", "aliases": {"North": "N"}},
         ),
         (
-            formatting.tableau_format_field,
+            formatting.modify_field_format,
             formatting.FormatFieldInput,
             {"field_name": "Amount", "format_string": "#,##0"},
         ),
@@ -349,7 +349,7 @@ def test_two_properties_give_one_column(
         run_tool,
         schema_errors,
         path,
-        field_properties.tableau_set_field_properties,
+        field_properties.modify_field,
         field_properties.SetFieldPropertiesInput,
         field_name="Order Date",
         hidden=True,
@@ -358,7 +358,7 @@ def test_two_properties_give_one_column(
         run_tool,
         schema_errors,
         path,
-        field_properties.tableau_set_field_properties,
+        field_properties.modify_field,
         field_properties.SetFieldPropertiesInput,
         field_name="Order Date",
         description="When it was ordered",
@@ -379,7 +379,7 @@ def test_name_with_bracket_gets_one_column(
         run_tool,
         schema_errors,
         path,
-        field_properties.tableau_set_field_properties,
+        field_properties.modify_field,
         field_properties.SetFieldPropertiesInput,
         field_name="Size [cm]",
         aggregation="avg",
@@ -388,7 +388,7 @@ def test_name_with_bracket_gets_one_column(
         run_tool,
         schema_errors,
         path,
-        formatting.tableau_format_field,
+        formatting.modify_field_format,
         formatting.FormatFieldInput,
         field_name="Size [cm]",
         format_string="#,##0",
@@ -409,7 +409,7 @@ def test_failed_call_leaves_no_column(
 
     with pytest.raises(ToolFailure, match="^A field named 'Product' already exists"):
         run_tool(
-            field_properties.tableau_set_field_properties,
+            field_properties.modify_field,
             field_properties.SetFieldPropertiesInput,
             filepath=str(path),
             field_name="Amount",
@@ -430,7 +430,7 @@ def test_convert_to_dimension_is_ordinal(
         run_tool,
         schema_errors,
         path,
-        field_properties.tableau_set_field_properties,
+        field_properties.modify_field,
         field_properties.SetFieldPropertiesInput,
         field_name=field,
         role="dimension",

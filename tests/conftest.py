@@ -149,7 +149,7 @@ def _write_credit_hyper(path: Path) -> None:
 def fresh_context(tmp_path: Path) -> Iterator[None]:
     """Empty the shared context's caches, make tmp_path the project folder and turn SQL off.
 
-    A test that called enable_query_tool() gets tableau_query_hyper removed again afterwards.
+    A test that called enable_query_tool() gets query_extract removed again afterwards.
     """
     state.context.clear()
     state.context.project_dir = tmp_path.resolve()
@@ -159,7 +159,7 @@ def fresh_context(tmp_path: Path) -> Iterator[None]:
     state.context.project_dir = None
     state.context.allow_sql_queries = False
     with contextlib.suppress(ToolError):
-        app.mcp.remove_tool("tableau_query_hyper")
+        app.mcp.remove_tool("query_extract")
 
 
 @pytest.fixture(autouse=True)

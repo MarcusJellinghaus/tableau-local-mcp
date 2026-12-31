@@ -187,7 +187,7 @@ INSTRUCTIONS = (
     "Files must lie in the project folder. "
     "Close the workbook in Tableau before editing it. "
     "Start with tableau_describe_workbook for .twb and .twbx, and with "
-    "tableau_list_hyper_tables for .hyper, which the first tool does not accept."
+    "list_extract_tables for .hyper, which the first tool does not accept."
 )
 
 mcp = TableauFastMCP("tableau_local_mcp", instructions=INSTRUCTIONS)

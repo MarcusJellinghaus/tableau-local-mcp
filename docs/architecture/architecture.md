@@ -6,17 +6,17 @@ An MCP server (stdio). Design and improve Tableau dashboards in local workbook f
 person does in Tableau. Look at data only as far as the design needs it. What belongs in it:
 [Scope](../scope.md).
 
-The server has 71 tools, plus `tableau_query_hyper` with `--allow-sql-queries`. All of them live in
+The server has 71 tools, plus `query_extract` with `--allow-sql-queries`. All of them live in
 `src/tableau_local_mcp/tools/<topic>.py`, one module per topic, each with its input models and the
 helpers only it uses. `src/tableau_local_mcp/server.py` holds the registration import and `main()`,
-which also registers `tableau_query_hyper` when the flag is set.
+which also registers `query_extract` when the flag is set.
 
 `__main__.py` dispatches: a first argument named in `_COMMANDS` (command name → module path)
 imports that module only then and exits with its `run(argv)`; anything else imports `server` and
 runs it. So a command doesn't pay for importing the server.
 
 A tool registers on the `FastMCP` instance when its module is imported; `server.py` imports all
-tool modules. The exception is `tableau_query_hyper`: it has no `@mcp.tool` decorator, and `main()`
+tool modules. The exception is `query_extract`: it has no `@mcp.tool` decorator, and `main()`
 adds it through `enable_query_tool()` (`tools/hyper.py`) only with `--allow-sql-queries`. Anything
 that imports the server without `main()` gets SQL off. The shared core sits in flat modules beside
 `server.py`:
@@ -87,7 +87,7 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   (the caption of a column reference's field or set in the datasource the reference names, for
   zone lines, filter lines and palette names) and the sheet name check `_check_sheet_name`
 - `legend_xml.py`: a sheet's colour, size and shape legends, shared by
-  `tableau_add_dashboard_item`, the layout tree and `tableau_set_legend`: the legend types
+  `tableau_add_dashboard_item`, the layout tree and `modify_legend`: the legend types
   (`_LEGEND_TYPES`), the type check (`_legend_type`), the field a legend shows
   (`_legend_column`: the `column` of the first pane encoding of that type) and the attributes of a dashboard
   legend zone (`_legend_attrs`: `name`, `type-v2`, `pane-specification-id`, `param`); imports
@@ -110,9 +110,9 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   directly on a sheet, a set named like a column, and a group used through `none:`, the forms
   Tableau shows as a broken sheet or a missing set; and `tooltip_findings`, the fields on
   Tooltip that Tableau draws as an empty sheet, in two kinds: `tooltip-dimension`, a dimension
-  other than a bin as `none:` (hint: `tableau_add_encoding`, which writes `attr:`), and
+  other than a bin as `none:` (hint: `add_mark_property`, which writes `attr:`), and
   `tooltip-unsupported`, a bin, set, date part, measure without aggregation or group named
-  directly (hint: `tableau_remove_encoding`). A group through a column instance is left to
+  directly (hint: `remove_mark_property`). A group through a column instance is left to
   `group-form`.
   `checks/structure.py`'s `zone_findings` also reports a filter card or legend whose worksheet
   has no zone among the dashboard's own zones (device layouts aren't checked), as a problem.
@@ -181,7 +181,7 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   entry of `tableau_modify_shelves`, in any datasource, table-calc prefixes allowed)
 - `value_keys.py`: write and compare values as Tableau writes them in alias keys and set members
 - `field_columns.py`: `_editable_column`, the column the three field property tools
-  (`tableau_set_field_properties`, alias, default format) write on; for a field stored only in
+  (`modify_field`, alias, default format) write on; for a field stored only in
   the connection it inserts a complete `<column>` directly in the datasource
   (`_insert_in_ds_order`)
 - `xml_order.py`: Tableau's child element order of a datasource, workbook, `<actions>` and
@@ -257,7 +257,7 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   (`_tooltip_info`); such a reference replaces
   the field's `none:` on Tooltip in every pane and its placeholders in the custom tooltip
   text, unless that `none:` is on another shelf (`_replaces_none`, `_none_refs`,
-  `_on_other_shelf`, `_swap_placeholder`); a placeholder that `tableau_set_tooltip`
+  `_on_other_shelf`, `_swap_placeholder`); a placeholder that `modify_tooltip`
   resolves to a dimension's `none:` uses the field's `attr:` on Tooltip, else its only
   `usr:` / `min:` / `max:` there, unless that `none:` is on another shelf
   (`_tooltip_placeholder`)
@@ -383,7 +383,7 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   the one `<manual-sort>` builder, also used by `tableau_add_sort`; `_measure_names_filter`
   and `_shown_measures` (the Measure Names filter of a sheet and the measures it shows, in
   order, for `tableau_modify_shelves`; `_sheet_measures` does both for a sheet's table,
-  for `tableau_set_color_palette` in `tools/color_palette.py`); imports nothing from
+  for `modify_color_palette` in `tools/color_palette.py`); imports nothing from
   the package
 - `reply_stop.py`: the stopping point of the reading tools, imports nothing from the package:
   `_fit` (complete entries until the next would pass the limit, then `N of M shown, filter by
@@ -508,7 +508,7 @@ import-linter enforces these rules (`.importlinter`).
   a copy of its source `ZipInfo`, the archive comment is copied, and only the `.twb` entry it read
   gets new data.
 - Hyper tools read `.hyper` extracts through the Tableau Hyper API, a local process. A
-  `tableau_query_hyper` query is checked by `_check_sql` first, then runs on a temp copy in a Hyper
+  `query_extract` query is checked by `_check_sql` first, then runs on a temp copy in a Hyper
   process started with `external_file_blacklist="*"` and `database_dir_whitelist=<copy's folder>`.
 - Hyper logs and extracts live in one temp folder per server, created on first use and deleted on
   exit (`atexit`). Each `.twbx` gets one folder in it, with one subfolder per extract. When the

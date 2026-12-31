@@ -27,8 +27,8 @@ from tableau_local_mcp.tools.dashboard_tree import (
 from tableau_local_mcp.tools.encodings import (
     AddEncodingInput,
     SetLegendInput,
-    tableau_add_encoding,
-    tableau_set_legend,
+    add_mark_property,
+    modify_legend,
 )
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 
@@ -78,7 +78,7 @@ def _add(run_tool: RunTool, path: Path, **fields: Any) -> str:
 
 def _encode(run_tool: RunTool, path: Path, encoding: str, field: str) -> None:
     run_tool(
-        tableau_add_encoding,
+        add_mark_property,
         AddEncodingInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
@@ -326,7 +326,7 @@ def test_sheet_not_on_the_dashboard_is_refused(
 ) -> None:
     path = write_twb(BASE_TWB)
     run_tool(
-        tableau_add_encoding,
+        add_mark_property,
         AddEncodingInput,
         filepath=str(path),
         worksheet_name="Sheet 2",
@@ -475,14 +475,14 @@ def test_legend_node_of_a_sheet_without_the_encoding_is_refused(
         ("size", r"^Worksheet 'Sheet 1' has no size encoding\.$"),
     ],
 )
-def test_set_legend_keeps_its_refusals(
+def test_modify_legend_keeps_its_refusals(
     write_twb: WriteTwb, run_tool: RunTool, legend_type: str, message: str
 ) -> None:
     path = write_twb(BASE_TWB)
 
     with pytest.raises(ToolFailure, match=message):
         run_tool(
-            tableau_set_legend,
+            modify_legend,
             SetLegendInput,
             filepath=str(path),
             worksheet_name="Sheet 1",

@@ -19,7 +19,7 @@ from tableau_local_mcp.xml_order import _DASHBOARD_ORDER, _insert_in_order
 
 
 class ApplyThemeInput(ToolInput):
-    """Input for tableau_apply_theme."""
+    """Input for modify_workbook_format."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
     filepath: WorkbookPath
@@ -133,7 +133,6 @@ def _remove_format(style: etree._Element, element: str, attr: str) -> None:
 
 
 @mcp.tool(
-    name="tableau_apply_theme",
     annotations=tool_labels(
         read_only=False,
         destructive=True,
@@ -141,7 +140,7 @@ def _remove_format(style: etree._Element, element: str, attr: str) -> None:
         title="Apply Corporate Theme",
     ),
 )
-async def tableau_apply_theme(params: ApplyThemeInput) -> str:
+async def modify_workbook_format(params: ApplyThemeInput) -> str:
     """Apply colours and fonts to worksheets and, with dashboard_name, a dashboard.
 
     Only the settings given are replaced; all others stay. Without row_band_color,

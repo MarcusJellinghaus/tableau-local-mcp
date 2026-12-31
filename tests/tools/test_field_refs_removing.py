@@ -20,7 +20,7 @@ from tableau_local_mcp.tools.dashboard_items import (
 )
 from tableau_local_mcp.tools.filters_datasource import (
     RemoveDatasourceFilterInput,
-    tableau_remove_datasource_filter,
+    remove_data_source_filter,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
     RemoveWorksheetFilterInput,
@@ -113,7 +113,7 @@ def _remove_ds_filter(path: Path, field: str) -> None:
     params = RemoveDatasourceFilterInput.model_validate(
         {"filepath": str(path), "datasource_name": "Sales", "field_name": field}
     )
-    asyncio.run(tableau_remove_datasource_filter(params))
+    asyncio.run(remove_data_source_filter(params))
 
 
 def _dashboard_filter(path: Path, field: str) -> None:
@@ -181,7 +181,7 @@ def test_remove_sort_unknown_datasource(tmp_path: Path) -> None:
     ("field", "removed"),
     [("[federated.a].[Amount]", "[Amount]"), ("Size [cm]", "[Size [cm]]]")],
 )
-def test_remove_datasource_filter(tmp_path: Path, field: str, removed: str) -> None:
+def test_remove_data_source_filter(tmp_path: Path, field: str, removed: str) -> None:
     path = _workbook(tmp_path)
     _remove_ds_filter(path, field)
     assert _ds_filters(path) == [c for c in _DS_COLUMNS if c != removed]
@@ -198,7 +198,7 @@ def test_remove_datasource_filter(tmp_path: Path, field: str, removed: str) -> N
         ("[nope].[Amount]", "Unknown datasource [nope] in [nope].[Amount]."),
     ],
 )
-def test_remove_datasource_filter_refuses_datasource(
+def test_remove_data_source_filter_refuses_datasource(
     tmp_path: Path, field: str, message: str
 ) -> None:
     path = _workbook(tmp_path)

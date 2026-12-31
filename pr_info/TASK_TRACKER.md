@@ -109,9 +109,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 15: (E1) The real tool renames; tools recognised without the prefix — [step_15.md](./steps/step_15.md)
 
-- [ ] Implementation (tests + production code)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (tests + production code)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 16: (E2) The other tools lose `tableau_`; function name = tool name — [step_16.md](./steps/step_16.md)
 

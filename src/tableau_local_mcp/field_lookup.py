@@ -406,7 +406,7 @@ def _check_sheet_fields(infos: Iterable[dict[str, Any]]) -> list[str]:
             label = col.get("caption") or _unbracket(col.get("name", ""))
             raise ToolFailure(
                 f"'{label}' is hidden, and a sheet can't use a hidden field. "
-                "Unhide it first with tableau_set_field_properties (hidden=false)."
+                "Unhide it first with modify_field (hidden=false)."
             )
     notes: list[str] = []
     for info in fields:

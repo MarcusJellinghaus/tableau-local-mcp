@@ -66,12 +66,12 @@ REMOVERS = {
         "No matching filters found.",
     ),
     "datasource_filter": Remover(
-        filters_datasource.tableau_remove_datasource_filter,
+        filters_datasource.remove_data_source_filter,
         filters_datasource.RemoveDatasourceFilterInput,
         {},
         "field_name",
         "Region",
-        filters_datasource.tableau_add_datasource_filter,
+        filters_datasource.add_data_source_filter,
         filters_datasource.AddDatasourceFilterInput,
         (
             {"field_name": "Region", "include_values": ["East"]},

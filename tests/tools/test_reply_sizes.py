@@ -87,21 +87,21 @@ def test_reply_within_budget(
 
 # The Hyper tools read the credit_limit_hyper extract instead of the synthetic workbook.
 HYPER_BUDGETS: dict[str, tuple[Tool, type[BaseModel], dict[str, Any], int]] = {
-    "tableau_list_hyper_tables": (
-        hyper.tableau_list_hyper_tables,
+    "list_extract_tables": (
+        hyper.list_extract_tables,
         hyper.HyperFileInput,
         {},
         76,
     ),
-    "tableau_describe_hyper_table": (
-        hyper.tableau_describe_hyper_table,
+    "describe_extract_table": (
+        hyper.describe_extract_table,
         hyper.HyperTableInput,
         {"schema_name": "public"},
         113,
     ),
     # 50 rows x 3 columns
-    "tableau_query_hyper": (
-        hyper.tableau_query_hyper,
+    "query_extract": (
+        hyper.query_extract,
         hyper.HyperQueryInput,
         {
             "sql": 'SELECT "Credit Limit", CAST("Credit Limit" AS DOUBLE PRECISION) / 3, '
@@ -117,7 +117,7 @@ def test_hyper_reply_within_budget(
     name: str, credit_limit_hyper: Path, run_tool: Callable[..., str]
 ) -> None:
     tool, model, fields, budget = HYPER_BUDGETS[name]
-    if name == "tableau_query_hyper":
+    if name == "query_extract":
         hyper.enable_query_tool()
 
     reply = run_tool(tool, model, filepath=str(credit_limit_hyper), **fields)

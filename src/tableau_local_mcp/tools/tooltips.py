@@ -239,7 +239,6 @@ def _build_tooltip_xml(
 
 
 @mcp.tool(
-    name="tableau_set_tooltip",
     annotations=tool_labels(
         read_only=False,
         destructive=False,
@@ -247,7 +246,7 @@ def _build_tooltip_xml(
         title="Set Worksheet Tooltip",
     ),
 )
-async def tableau_set_tooltip(params: SetTooltipInput) -> str:
+async def modify_tooltip(params: SetTooltipInput) -> str:
     """Set or replace a customized tooltip on a worksheet.
 
     Tableau tooltips use <run> elements with formatting attributes (bold, fontcolor,

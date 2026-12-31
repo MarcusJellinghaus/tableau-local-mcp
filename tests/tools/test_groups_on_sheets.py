@@ -173,7 +173,7 @@ def test_modify_shelves_accepts_the_old_prefixed_form(
 # (tool, input model, fields)
 _SHELF_TOOLS: list[tuple[Any, Any, dict[str, Any]]] = [
     (
-        encodings.tableau_add_encoding,
+        encodings.add_mark_property,
         encodings.AddEncodingInput,
         {**_SHEET_1, "encoding_type": "color", "field_name": "Area"},
     ),

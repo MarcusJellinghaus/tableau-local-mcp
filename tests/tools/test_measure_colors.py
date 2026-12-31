@@ -1,4 +1,4 @@
-"""tableau_set_color_palette on a chart of several measures: one colour per measure."""
+"""modify_color_palette on a chart of several measures: one colour per measure."""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -10,7 +10,7 @@ from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp.tools.color_palette import (
     SetColorPaletteInput,
-    tableau_set_color_palette,
+    modify_color_palette,
 )
 from tableau_local_mcp.tools.worksheet_shelves import (
     ModifyShelvesInput,
@@ -53,7 +53,7 @@ def _chart(
 def _colors(run_tool: RunTool, path: Path, **args: object) -> str:
     call: dict[str, object] = {"worksheet_name": "Chart", **args}
     return run_tool(
-        tableau_set_color_palette, SetColorPaletteInput, filepath=str(path), **call
+        modify_color_palette, SetColorPaletteInput, filepath=str(path), **call
     )
 
 

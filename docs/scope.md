@@ -61,5 +61,5 @@ Users ask in Tableau's words, and XML names can mislead: a set is stored as `gro
 
 ## SQL queries
 
-`tableau_query_hyper` stays, but off by default: it goes beyond this scope and is
+`query_extract` stays, but off by default: it goes beyond this scope and is
 for users who switch it on themselves with `--allow-sql-queries`.

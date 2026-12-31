@@ -1,4 +1,4 @@
-"""tableau_set_tooltip: the sheet's own datasource first, the long form checked.
+"""modify_tooltip: the sheet's own datasource first, the long form checked.
 
 A plain ``<Amount>`` resolves in the sheet's datasource. A reference that names its
 datasource is checked against it; a field of that datasource is written as the short
@@ -15,7 +15,7 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from two_datasources import TWO_DATASOURCES_TWB
 
 from tableau_local_mcp import state
-from tableau_local_mcp.tools.tooltips import SetTooltipInput, tableau_set_tooltip
+from tableau_local_mcp.tools.tooltips import SetTooltipInput, modify_tooltip
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 
 RunTool = Callable[..., str]
@@ -49,7 +49,7 @@ _TWB = TWO_DATASOURCES_TWB.replace(
 
 def _set(run_tool: RunTool, path: Path, sheet: str, text: str) -> str:
     return run_tool(
-        tableau_set_tooltip,
+        modify_tooltip,
         SetTooltipInput,
         filepath=str(path),
         worksheet_name=sheet,
@@ -127,7 +127,7 @@ def test_tooltip_long_form_by_caption_writes_the_short_forms_reference(
     path = write_twb(_TWB)
 
     run_tool(
-        tableau_set_tooltip,
+        modify_tooltip,
         SetTooltipInput,
         filepath=str(path),
         worksheet_name="Sheet 2",

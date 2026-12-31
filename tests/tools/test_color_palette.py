@@ -1,4 +1,4 @@
-"""tableau_set_color_palette: input checks, and where each kind of palette is stored."""
+"""modify_color_palette: input checks, and where each kind of palette is stored."""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -11,7 +11,7 @@ from schema_cases.schema_case import BASE_TWB
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.color_palette import (
     SetColorPaletteInput,
-    tableau_set_color_palette,
+    modify_color_palette,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -32,7 +32,7 @@ def test_palette_without_color_encoding_is_an_error(
     path = write_twb(BASE_TWB)
     with pytest.raises(ToolFailure, match="^Worksheet 'Sheet 2' has no color encoding"):
         run_tool(
-            tableau_set_color_palette,
+            modify_color_palette,
             SetColorPaletteInput,
             filepath=str(path),
             worksheet_name="Sheet 2",
@@ -53,7 +53,7 @@ def test_no_colour_change_is_an_error(
         ),
     ):
         run_tool(
-            tableau_set_color_palette,
+            modify_color_palette,
             SetColorPaletteInput,
             filepath=str(path),
             worksheet_name="Sheet 1",
@@ -82,7 +82,7 @@ def test_invalid_color_input_is_an_error(
     call: dict[str, object] = {"worksheet_name": "Sheet 1", **args}
     with pytest.raises(ToolFailure, match=message):
         run_tool(
-            tableau_set_color_palette,
+            modify_color_palette,
             SetColorPaletteInput,
             filepath=str(path),
             **call,
@@ -96,7 +96,7 @@ def test_custom_dimension_colors_twice_leave_one_palette(
     path = write_twb(BASE_TWB)
     for colors in (["#FF0000", "#00FF00"], ["#0000FF", "#FFFF00", "#00FFFF"]):
         reply = run_tool(
-            tableau_set_color_palette,
+            modify_color_palette,
             SetColorPaletteInput,
             filepath=str(path),
             worksheet_name="Sheet 1",
@@ -124,7 +124,7 @@ def test_custom_dimension_colors_go_into_the_datasource(
     """A text field's palette is named after the field and shared by its sheets."""
     path = write_twb(_SHARED_REGION_TWB)
     reply = run_tool(
-        tableau_set_color_palette,
+        modify_color_palette,
         SetColorPaletteInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
@@ -163,7 +163,7 @@ def test_custom_measure_names_colors_get_a_readable_palette_name(
         )
     )
     reply = run_tool(
-        tableau_set_color_palette,
+        modify_color_palette,
         SetColorPaletteInput,
         filepath=str(path),
         worksheet_name="Sheet 2",
@@ -208,7 +208,7 @@ def test_measure_palette_stays_at_the_sheet(
         )
     )
     reply = run_tool(
-        tableau_set_color_palette,
+        modify_color_palette,
         SetColorPaletteInput,
         filepath=str(path),
         worksheet_name="Sheet 2",
@@ -233,7 +233,7 @@ def test_palette_name_with_several_custom_colors_is_an_error(
     path = write_twb(BASE_TWB)
     with pytest.raises(ToolFailure, match="^Give either palette_name or several"):
         run_tool(
-            tableau_set_color_palette,
+            modify_color_palette,
             SetColorPaletteInput,
             filepath=str(path),
             worksheet_name="Sheet 1",

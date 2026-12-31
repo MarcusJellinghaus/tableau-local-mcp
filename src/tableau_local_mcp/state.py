@@ -16,7 +16,7 @@ class ServerContext:
         None  # the folder every file must lie in; set once by main()
     )
     allow_sql_queries: bool = (
-        False  # True once enable_query_tool() registered tableau_query_hyper
+        False  # True once enable_query_tool() registered query_extract
     )
     # Parsed workbooks, by cache key
     workbooks: dict[str, etree._ElementTree] = field(default_factory=dict)

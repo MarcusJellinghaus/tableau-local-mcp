@@ -1,4 +1,4 @@
-"""tableau_add_encoding on Tooltip: a dimension is written aggregated, as Tableau draws it.
+"""add_mark_property on Tooltip: a dimension is written aggregated, as Tableau draws it.
 
 Tableau draws nothing for a dimension on Tooltip as ``[none:X:nk]``; the tool writes
 ``attr:`` (derivation ``Attribute``), ``min:`` / ``max:`` when asked, ``usr:`` for an
@@ -18,8 +18,8 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp import state
-from tableau_local_mcp.tools.encodings import AddEncodingInput, tableau_add_encoding
-from tableau_local_mcp.tools.tooltips import SetTooltipInput, tableau_set_tooltip
+from tableau_local_mcp.tools.encodings import AddEncodingInput, add_mark_property
+from tableau_local_mcp.tools.tooltips import SetTooltipInput, modify_tooltip
 from tableau_local_mcp.workbook_io import _check_path
 
 RunTool = Callable[..., str]
@@ -71,7 +71,7 @@ def _add(
     sheet: str = "Sheet 2",
 ) -> str:
     return run_tool(
-        tableau_add_encoding,
+        add_mark_property,
         AddEncodingInput,
         filepath=str(path),
         worksheet_name=sheet,
@@ -474,7 +474,7 @@ def test_tooltip_text_set_first_is_repaired(
 ) -> None:
     path = write_twb(BASE_TWB)
     run_tool(
-        tableau_set_tooltip,
+        modify_tooltip,
         SetTooltipInput,
         filepath=str(path),
         worksheet_name="Sheet 2",

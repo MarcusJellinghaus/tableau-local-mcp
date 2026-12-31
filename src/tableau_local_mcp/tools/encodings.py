@@ -142,7 +142,6 @@ class AddEncodingInput(ToolInput):
 
 
 @mcp.tool(
-    name="tableau_add_encoding",
     description=(
         "Put a field on a marks-card shelf of a worksheet: Color, Size, Angle (a pie's "
         "slices; needs a measure), Label, Detail, Tooltip, Shape. Detail and Tooltip hold "
@@ -150,7 +149,7 @@ class AddEncodingInput(ToolInput):
     ),
     annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
-async def tableau_add_encoding(params: AddEncodingInput) -> str:
+async def add_mark_property(params: AddEncodingInput) -> str:
     """Place a field on an encoding shelf of a worksheet.
 
     A dimension written aggregated on Tooltip replaces the field's ``none:`` there, in
@@ -295,11 +294,10 @@ class RemoveEncodingInput(ToolInput):
 
 
 @mcp.tool(
-    name="tableau_remove_encoding",
     description="Clear a marks-card shelf of a worksheet (Color, Size, Angle, Label, Detail, Tooltip, Shape).",
     annotations=tool_labels(read_only=False, destructive=True, idempotent=True),
 )
-async def tableau_remove_encoding(params: RemoveEncodingInput) -> str:
+async def remove_mark_property(params: RemoveEncodingInput) -> str:
     """Clear an encoding shelf of a worksheet.
 
     Returns:
@@ -365,7 +363,6 @@ class SetLegendInput(ToolInput):
 
 
 @mcp.tool(
-    name="tableau_set_legend",
     description=(
         "Show or hide the legend card of a worksheet's color, size or shape encoding,"
         " on the sheet only; for a dashboard use tableau_add_dashboard_item with"
@@ -373,7 +370,7 @@ class SetLegendInput(ToolInput):
     ),
     annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
-async def tableau_set_legend(params: SetLegendInput) -> str:
+async def modify_legend(params: SetLegendInput) -> str:
     """Show or hide the legend card of an encoding in the worksheet's window.
 
     An unknown legend type or worksheet, or a sheet without that encoding, fails

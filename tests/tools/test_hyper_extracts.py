@@ -18,9 +18,9 @@ from tableau_local_mcp.tools.hyper import (
     HyperFileInput,
     HyperQueryInput,
     HyperTableInput,
-    tableau_describe_hyper_table,
-    tableau_list_hyper_tables,
-    tableau_query_hyper,
+    describe_extract_table,
+    list_extract_tables,
+    query_extract,
 )
 
 A = "Data/Extracts/a.hyper"
@@ -37,7 +37,7 @@ LABELLED_TWB = """<?xml version='1.0' encoding='utf-8'?>
   </datasources>
 </workbook>
 """
-CREDIT_REPLY = '"public"."t": 1 columns, 50 rows\nColumns: tableau_describe_hyper_table'
+CREDIT_REPLY = '"public"."t": 1 columns, 50 rows\nColumns: describe_extract_table'
 HEADING_A = f"Extract '{A}' (Orders):"
 HEADING_B = f"Extract '{B}' (People):"
 DESCRIBE_REPLY = (
@@ -53,7 +53,7 @@ QUERY_REPLY = "n\n50\n1 rows"
 
 
 def _list(run_tool: Callable[..., str], path: Path) -> str:
-    return run_tool(tableau_list_hyper_tables, HyperFileInput, filepath=str(path))
+    return run_tool(list_extract_tables, HyperFileInput, filepath=str(path))
 
 
 @pytest.mark.parametrize("fixture", ["rich_twbx_path", "credit_limit_hyper"])
@@ -88,7 +88,7 @@ def test_list_two_extracts_grouped_by_file(
         '  "Extract"."Orders": 1 columns, 3 rows',
         HEADING_B,
         '  "Extract"."People": 1 columns, 2 rows',
-        "Columns: tableau_describe_hyper_table",
+        "Columns: describe_extract_table",
     ]
 
 
@@ -198,13 +198,13 @@ def test_list_survives_workbook_change_mid_listing(
 
 def _describe(run_tool: Callable[..., str], path: Path, **fields: str) -> str:
     return run_tool(
-        tableau_describe_hyper_table, HyperTableInput, filepath=str(path), **fields
+        describe_extract_table, HyperTableInput, filepath=str(path), **fields
     )
 
 
 def _query(run_tool: Callable[..., str], path: Path, sql: str, **fields: str) -> str:
     return run_tool(
-        tableau_query_hyper, HyperQueryInput, filepath=str(path), sql=sql, **fields
+        query_extract, HyperQueryInput, filepath=str(path), sql=sql, **fields
     )
 
 

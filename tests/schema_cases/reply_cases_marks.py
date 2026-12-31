@@ -23,7 +23,7 @@ _COLOR_AMOUNT_SHEET_2 = {
 }
 
 _DETAIL_REGION_SHEET_2: Call = (
-    encodings.tableau_add_encoding,
+    encodings.add_mark_property,
     encodings.AddEncodingInput,
     {"worksheet_name": "Sheet 2", "encoding_type": "detail", "field_name": "Region"},
 )
@@ -65,7 +65,7 @@ def _palette_of_reply_on_sheet_1(reply: str) -> Call:
     match = re.search(r"new palette '([^']+)'", reply)
     assert match, reply
     return (
-        color_palette.tableau_set_color_palette,
+        color_palette.modify_color_palette,
         color_palette.SetColorPaletteInput,
         {"worksheet_name": "Sheet 1", "palette_name": match[1]},
     )
@@ -73,8 +73,8 @@ def _palette_of_reply_on_sheet_1(reply: str) -> Call:
 
 REPLY_CASES_MARKS = [
     ReplyCase(
-        "add_encoding-added_short_field",
-        encodings.tableau_add_encoding,
+        "add_mark_property-added_short_field",
+        encodings.add_mark_property,
         encodings.AddEncodingInput,
         _COLOR_AMOUNT_SHEET_2,
         expect=("Added color sum:Amount:qk on 'Sheet 2'.",),
@@ -82,23 +82,23 @@ REPLY_CASES_MARKS = [
         then=_filter_on_short_field,
     ),
     ReplyCase(
-        "add_encoding-replaced",
-        encodings.tableau_add_encoding,
+        "add_mark_property-replaced",
+        encodings.add_mark_property,
         encodings.AddEncodingInput,
         {"worksheet_name": "Sheet 1", "encoding_type": "color", "field_name": "Amount"},
         expect=("Replaced color sum:Amount:qk on 'Sheet 1'.",),
     ),
     ReplyCase(
-        "add_encoding-datasource_note",
-        encodings.tableau_add_encoding,
+        "add_mark_property-datasource_note",
+        encodings.add_mark_property,
         encodings.AddEncodingInput,
         _COLOR_AMOUNT_SHEET_2,
         prepare=_with_targets,
         expect=("Added color sum:Amount:qk on 'Sheet 2'. Datasource: 'Sales'.",),
     ),
     ReplyCase(
-        "add_encoding-datasource_given",
-        encodings.tableau_add_encoding,
+        "add_mark_property-datasource_given",
+        encodings.add_mark_property,
         encodings.AddEncodingInput,
         {**_COLOR_AMOUNT_SHEET_2, "datasource_name": "Sales"},
         prepare=_with_targets,
@@ -106,8 +106,8 @@ REPLY_CASES_MARKS = [
         absent=("Datasource:",),
     ),
     ReplyCase(
-        "add_encoding-tooltip_dimension_attr",
-        encodings.tableau_add_encoding,
+        "add_mark_property-tooltip_dimension_attr",
+        encodings.add_mark_property,
         encodings.AddEncodingInput,
         {
             "worksheet_name": "Sheet 2",
@@ -120,21 +120,21 @@ REPLY_CASES_MARKS = [
         ),
     ),
     ReplyCase(
-        "add_encoding-no_change",
+        "add_mark_property-no_change",
         *_DETAIL_REGION_SHEET_2,
         setup=(_DETAIL_REGION_SHEET_2,),
         expect=("No change: 'Region' is already on the detail shelf of 'Sheet 2'.",),
     ),
     ReplyCase(
-        "remove_encoding-short",
-        encodings.tableau_remove_encoding,
+        "remove_mark_property-short",
+        encodings.remove_mark_property,
         encodings.RemoveEncodingInput,
         {"worksheet_name": "Sheet 1", "encoding_type": "Color"},
         expect=("Removed color from 'Sheet 1'.",),
     ),
     ReplyCase(
-        "remove_encoding-legend",
-        encodings.tableau_remove_encoding,
+        "remove_mark_property-legend",
+        encodings.remove_mark_property,
         encodings.RemoveEncodingInput,
         {"worksheet_name": "Sheet 1", "encoding_type": "color"},
         setup=(_COLOR_LEGEND_ON_DASH,),
@@ -143,8 +143,8 @@ REPLY_CASES_MARKS = [
         ),
     ),
     ReplyCase(
-        "add_encoding-replaced_legend",
-        encodings.tableau_add_encoding,
+        "add_mark_property-replaced_legend",
+        encodings.add_mark_property,
         encodings.AddEncodingInput,
         {"worksheet_name": "Sheet 1", "encoding_type": "color", "field_name": "Amount"},
         setup=(_COLOR_LEGEND_ON_DASH,),
@@ -154,13 +154,13 @@ REPLY_CASES_MARKS = [
         ),
     ),
     ReplyCase(
-        "set_legend-no_change",
-        encodings.tableau_set_legend,
+        "modify_legend-no_change",
+        encodings.modify_legend,
         encodings.SetLegendInput,
         _SHOW_COLOR_LEGEND_SHEET_1,
         setup=(
             (
-                encodings.tableau_set_legend,
+                encodings.modify_legend,
                 encodings.SetLegendInput,
                 _SHOW_COLOR_LEGEND_SHEET_1,
             ),
@@ -168,15 +168,15 @@ REPLY_CASES_MARKS = [
         expect=("No change: the color legend on 'Sheet 1' is already shown.",),
     ),
     ReplyCase(
-        "set_legend-hidden_no_change",
-        encodings.tableau_set_legend,
+        "modify_legend-hidden_no_change",
+        encodings.modify_legend,
         encodings.SetLegendInput,
         {**_SHOW_COLOR_LEGEND_SHEET_1, "visible": False},
         expect=("No change: the color legend on 'Sheet 1' is already hidden.",),
     ),
     ReplyCase(
-        "set_color_palette-new_palette",
-        color_palette.tableau_set_color_palette,
+        "modify_color_palette-new_palette",
+        color_palette.modify_color_palette,
         color_palette.SetColorPaletteInput,
         {"worksheet_name": "Sheet 1", "custom_colors": ["#FF0000", "#0000FF"]},
         expect=("Set colors on 'Sheet 1', new palette 'Region'.",),
@@ -184,16 +184,16 @@ REPLY_CASES_MARKS = [
         then=_palette_of_reply_on_sheet_1,
     ),
     ReplyCase(
-        "set_color_palette-no_new_palette",
-        color_palette.tableau_set_color_palette,
+        "modify_color_palette-no_new_palette",
+        color_palette.modify_color_palette,
         color_palette.SetColorPaletteInput,
         {"worksheet_name": "Sheet 1", "palette_name": "tableau10_0"},
         expect=("Set colors on 'Sheet 1'.",),
         absent=("palette", "tableau10_0"),
     ),
     ReplyCase(
-        "set_color_palette-measure_colors",
-        color_palette.tableau_set_color_palette,
+        "modify_color_palette-measure_colors",
+        color_palette.modify_color_palette,
         color_palette.SetColorPaletteInput,
         {"worksheet_name": "Chart", "custom_colors": ["#FF0000", "#0000FF"]},
         setup=(
@@ -212,13 +212,13 @@ REPLY_CASES_MARKS = [
         absent=("palette", "federated", "saved"),
     ),
     ReplyCase(
-        "set_tooltip-replaced",
-        tooltips.tableau_set_tooltip,
+        "modify_tooltip-replaced",
+        tooltips.modify_tooltip,
         tooltips.SetTooltipInput,
         {"worksheet_name": "Sheet 1", "tooltip_lines": _TOOLTIP_LINES},
         setup=(
             (
-                tooltips.tableau_set_tooltip,
+                tooltips.modify_tooltip,
                 tooltips.SetTooltipInput,
                 {"worksheet_name": "Sheet 1", "tooltip_lines": _TOOLTIP_LINES},
             ),
@@ -227,8 +227,8 @@ REPLY_CASES_MARKS = [
         absent=("segments", "saved"),
     ),
     ReplyCase(
-        "apply_theme-skipped_sheets",
-        themes.tableau_apply_theme,
+        "modify_workbook_format-skipped_sheets",
+        themes.modify_workbook_format,
         themes.ApplyThemeInput,
         {"theme_name": "Palette", "mark_palette": "tableau10_0"},
         expect=(

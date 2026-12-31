@@ -16,7 +16,7 @@ from two_datasources import TWO_DATASOURCES_TWB
 
 from tableau_local_mcp import state
 from tableau_local_mcp.field_refs import _TABLE_CALC_PREFIXES
-from tableau_local_mcp.tools.formatting import SetAxisInput, tableau_set_axis
+from tableau_local_mcp.tools.formatting import SetAxisInput, modify_axis
 from tableau_local_mcp.tools.worksheet_shelves import (
     ModifyShelvesInput,
     tableau_modify_shelves,
@@ -153,7 +153,7 @@ def test_reorder_refused_changes_nothing(
     assert etree.tostring(_cached(path)) == before
 
 
-def _set_axis(path: Path, field: str, sheet: str = "Blend", **extra: Any) -> None:
+def _modify_axis(path: Path, field: str, sheet: str = "Blend", **extra: Any) -> None:
     params = SetAxisInput.model_validate(
         {
             "filepath": str(path),
@@ -163,7 +163,7 @@ def _set_axis(path: Path, field: str, sheet: str = "Blend", **extra: Any) -> Non
             **extra,
         }
     )
-    asyncio.run(tableau_set_axis(params))
+    asyncio.run(modify_axis(params))
 
 
 def _space_fields(ws: etree._Element) -> list[tuple[str | None, str | None]]:
@@ -173,16 +173,16 @@ def _space_fields(ws: etree._Element) -> list[tuple[str | None, str | None]]:
     ]
 
 
-def test_set_axis_on_field_of_second_datasource(tmp_path: Path) -> None:
+def test_modify_axis_on_field_of_second_datasource(tmp_path: Path) -> None:
     path = _workbook(tmp_path)
-    _set_axis(path, "[federated.b].[sum:Amount:qk]")
+    _modify_axis(path, "[federated.b].[sum:Amount:qk]")
     ws = _sheet(_cached(path), "Blend")
     assert _space_fields(ws) == [("[federated.b].[sum:Amount:qk]", "rows")]
 
 
-def test_set_axis_plain_name_on_own_sheet(tmp_path: Path) -> None:
+def test_modify_axis_plain_name_on_own_sheet(tmp_path: Path) -> None:
     path = _workbook(tmp_path)
-    _set_axis(path, "Amount", sheet="Sheet 1")
+    _modify_axis(path, "Amount", sheet="Sheet 1")
     ws = _sheet(_cached(path), "Sheet 1")
     assert _space_fields(ws) == [("[federated.a].[sum:Amount:qk]", "rows")]
 
@@ -205,11 +205,11 @@ def test_set_axis_plain_name_on_own_sheet(tmp_path: Path) -> None:
         ),
     ],
 )
-def test_set_axis_refused_changes_nothing(
+def test_modify_axis_refused_changes_nothing(
     tmp_path: Path, text: str, message: str
 ) -> None:
     path = _workbook(tmp_path)
     before = etree.tostring(_parse_workbook(str(path)))
     with pytest.raises(ToolFailure, match=message):
-        _set_axis(path, text)
+        _modify_axis(path, text)
     assert etree.tostring(_cached(path)) == before
