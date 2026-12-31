@@ -49,6 +49,7 @@ Modified:
 - `tests/tools/test_dashboard_*.py` that import `modify_dashboard_item`
 - `tests/tools/test_dashboard_failures.py`, `tests/tools/test_dashboard_items.py`
 - `tests/test_dashboard_layout_xml.py`, `tests/test_mcp_client.py`
+- `tests/test_tool_failures.py`
 - `tests/tool_snapshot.json`, `tests/description_snapshot.json`, `tests/reply_snapshot.json`
 
 ## Steps

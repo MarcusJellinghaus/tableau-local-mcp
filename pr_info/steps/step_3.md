@@ -7,7 +7,8 @@
 
 ## WHERE
 
-`src/tableau_local_mcp/tools/dashboard_item_modify.py`
+- `src/tableau_local_mcp/tools/dashboard_item_modify.py`
+- `tests/tools/test_dashboard_failures.py`
 
 ## WHAT
 
@@ -76,6 +77,8 @@ Extra reply note: `Not kept, because only part of the old text had it: bold, fon
   - refused: `text` on title; `text`/font inputs on kinds that don't take them; empty `text`
     and tags only; bad size or colour
   - device note: shown for a text zone; not for a title font change
+- `tests/tools/test_dashboard_failures.py`: update the exact-match "No changes specified"
+  assertion to the message that lists all inputs.
 - `tests/schema_cases/cases_item_content.py`: new text, font on a text, font on a title
   without own text.
 - `tests/schema_cases/reply_cases_dashboards.py`: one reply case with a dropped setting

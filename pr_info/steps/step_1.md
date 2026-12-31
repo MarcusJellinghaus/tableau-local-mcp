@@ -13,6 +13,7 @@
 - Tests importing the moved names (`tests/tools/test_dashboard_*.py`,
   `tests/schema_cases/cases_dashboards.py`, `tests/schema_cases/reply_cases_dashboards.py`;
   search for `modify_dashboard_item` and `ModifyDashboardItemInput`)
+- `tests/test_tool_failures.py` (`CLIENT_CASES`)
 
 ## WHAT
 
@@ -38,5 +39,8 @@ None; inputs and replies stay the same.
   unchanged, into a new `tests/tools/test_dashboard_item_modify.py`, with copies of the
   `path` fixture, `_xml` and the type aliases they use. Adjust both module docstrings and
   drop unused imports.
+- `tests/test_tool_failures.py`: add the `CLIENT_CASES` row
+  `("dashboard_item_modify", "modify_dashboard_item", {"dashboard_name": "Nope", "item_id": "1"}, "not found")`,
+  which `test_every_tool_module_has_a_client_case` needs for the new module.
 - Otherwise only imports change in the existing tests; all snapshots stay untouched.
 - Slow or integration tests: none.
