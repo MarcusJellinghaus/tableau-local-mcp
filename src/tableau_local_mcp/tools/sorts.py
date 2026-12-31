@@ -59,7 +59,7 @@ def _find_worksheet(root: etree._Element, name: str) -> etree._Element:
 class AddSortInput(ToolInput):
     """Input for adding a sort to a worksheet."""
 
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
     field_name: str = Field(
         ..., description="Field to sort on (e.g., 'Sales', 'Category')"
@@ -83,7 +83,7 @@ class AddSortInput(ToolInput):
     manual_order: list[str] | None = Field(
         default=None, description="For 'manual' sort: ordered list of values"
     )
-    datasource_name: str | None = Field(
+    data_source_name: str | None = Field(
         default=None,
         description="Datasource name (auto-detects from worksheet if omitted)",
     )
@@ -110,12 +110,12 @@ async def add_sort(params: AddSortInput) -> str:
             in the old format that Tableau won't open next to the new one; the
             message says why.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
     ws = _find_worksheet(root, params.worksheet_name)
 
     # Find datasource
-    ds, ds_name = _find_ws_datasource(root, ws, params.datasource_name)
+    ds, ds_name = _find_ws_datasource(root, ws, params.data_source_name)
 
     # The field's ref as the shelves write it (usr: for an aggregated calculation,
     # :ok for an ordinal field, io: for a set), so the sort applies to the field on
@@ -221,20 +221,20 @@ async def add_sort(params: AddSortInput) -> str:
     _insert_after_last(view, sort_elem, _VIEW_PRECEDING)
     notes = _add_dependencies(view, ds, infos)
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
 
     verb = "Replaced" if replaced else "Added"
     return _reply(
         f"{verb} sort of '{params.field_name}' on '{params.worksheet_name}'.",
         *notes,
-        _datasource_note(root, params.datasource_name, ds),
+        _datasource_note(root, params.data_source_name, ds),
     )
 
 
 class RemoveSortInput(ToolInput):
     """Input for removing sorts from a worksheet."""
 
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
     field_name: str | None = Field(
         default=None, description="Field whose sort to remove"
@@ -260,7 +260,7 @@ async def remove_sort(params: RemoveSortInput) -> str:
         ToolFailure: If the worksheet is not found, no sort matches, or not exactly
             one of field_name and remove_all is given; the message says why.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
     ws = _find_worksheet(root, params.worksheet_name)
 
@@ -300,7 +300,7 @@ async def remove_sort(params: RemoveSortInput) -> str:
         if len(shelf_sorts) == 0:
             view.remove(shelf_sorts)
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     return _reply(
         f"Removed {_count(len(candidates), 'sort')} from '{params.worksheet_name}'."
     )

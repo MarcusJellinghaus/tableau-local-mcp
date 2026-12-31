@@ -69,7 +69,7 @@ def _add(run_tool: RunTool, path: Path, **fields: Any) -> str:
     return run_tool(
         add_dashboard_item,
         AddDashboardItemInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="Dash",
         item_type="legend",
         **fields,
@@ -80,7 +80,7 @@ def _encode(run_tool: RunTool, path: Path, encoding: str, field: str) -> None:
     run_tool(
         add_mark_property,
         AddEncodingInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         encoding_type=encoding,
         field_name=field,
@@ -91,7 +91,7 @@ def _build(run_tool: RunTool, path: Path, tree: dict[str, Any]) -> str:
     return run_tool(
         modify_dashboard_layout,
         ModifyDashboardLayoutInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="Dash",
         layout=tree,
     )
@@ -328,7 +328,7 @@ def test_sheet_not_on_the_dashboard_is_refused(
     run_tool(
         add_mark_property,
         AddEncodingInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 2",
         encoding_type="color",
         field_name="Amount",
@@ -484,7 +484,7 @@ def test_modify_legend_keeps_its_refusals(
         run_tool(
             modify_legend,
             SetLegendInput,
-            filepath=str(path),
+            file_path=str(path),
             worksheet_name="Sheet 1",
             legend_type=legend_type,
         )

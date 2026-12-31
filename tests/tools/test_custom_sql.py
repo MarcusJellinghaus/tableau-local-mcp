@@ -49,7 +49,7 @@ def _list(
     **fields: object,
 ) -> str:
     path = write_twb(xml)
-    return run_tool(list_custom_sql, CustomSqlInput, filepath=str(path), **fields)
+    return run_tool(list_custom_sql, CustomSqlInput, file_path=str(path), **fields)
 
 
 @pytest.mark.parametrize("attr", ["one-time-sql", "initial-sql"])

@@ -221,7 +221,7 @@ The parts refer to each other by name. This decides what a change affects:
 
 How to read these tables:
 
-- Every tool also needs `filepath`. Many tools take `datasource_name`; it is needed when the workbook has several data sources.
+- Every tool also needs `file_path`. Many tools take `data_source_name`; it is needed when the workbook has several data sources.
 - Calls are written `<tool>(<input>, <input>?)`: `?` marks an optional input, a closing `…` means the tool has more inputs. Only the key inputs are listed. In "Find and read", a call shows only the inputs used in that column, without a closing `…`. `tests/test_workbook_structure.py` checks the calls against the tools.
 - Changes stay in memory until `save_workbook()`. Exception: `create_workbook(csv_path)` writes its file at once.
 - These are today's names. #245 will change many of them.
@@ -248,7 +248,7 @@ Upwards: `list_field_dependencies(field_name)` lists every place that uses a fie
 | Part | Create | Change | Delete |
 |---|---|---|---|
 | Workbook | `create_workbook(csv_path)` | `save_workbook(create_backup?, discard_edits?)` | – |
-| Data source | only with `create_workbook(csv_path)` | `modify_data_source(datasource_name, new_caption)`, `modify_connection(server?, filename?, …)` | – |
+| Data source | only with `create_workbook(csv_path)` | `modify_data_source(data_source_name, new_caption)`, `modify_connection(server?, filename?, …)` | – |
 | Field from the data | – | `modify_field(field_name, new_name?, role?, aggregation?, hidden?, …)`, `modify_field_format(field_name, format_string)`, `add_alias(field_name, aliases)` | – (hide it instead) |
 | Calculated field | `add_calculated_field(field_name, formula, data_type?, compute_using?)` | `modify_calculated_field(field_name, new_formula?, new_datatype?, compute_using?)`; name and format as above | `remove_calculated_field(field_name)` |
 | Group | `add_group(group_name, field_name, groups)` | only the name: `modify_field(field_name, new_name?, …)` | `remove_calculated_field(field_name)` |

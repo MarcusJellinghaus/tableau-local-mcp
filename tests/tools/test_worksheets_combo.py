@@ -34,7 +34,7 @@ def test_rows_hold_both_measures_on_a_dual_axis(
     write_twb: Callable[[str], Path], run_tool: RunTool
 ) -> None:
     path = write_twb(BASE_TWB)
-    run_tool(create_combo_chart, CreateComboChartInput, filepath=str(path), **_ARGS)
+    run_tool(create_combo_chart, CreateComboChartInput, file_path=str(path), **_ARGS)
 
     rows = _tree(path).find(".//worksheet[@name='Combo']/table/rows")
     assert rows is not None
@@ -62,7 +62,7 @@ def test_invalid_mark_or_color_is_an_error_and_adds_no_sheet(
         run_tool(
             create_combo_chart,
             CreateComboChartInput,
-            filepath=str(path),
+            file_path=str(path),
             **{**_ARGS, **bad},
         )
 
@@ -89,7 +89,7 @@ def test_unknown_field_is_an_error_and_adds_no_sheet(
         run_tool(
             create_combo_chart,
             CreateComboChartInput,
-            filepath=str(path),
+            file_path=str(path),
             **{**_ARGS, **bad},
         )
 

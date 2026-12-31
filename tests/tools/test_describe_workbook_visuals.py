@@ -34,7 +34,7 @@ _REGION = f"[{_DS}].[none:Region:nk]"
 
 def _lines(run_tool: Callable[..., str], path: Path, name: str) -> list[str]:
     reply = run_tool(
-        describe_workbook, DescribeWorkbookInput, filepath=str(path), name=name
+        describe_workbook, DescribeWorkbookInput, file_path=str(path), name=name
     )
     return reply.split("\n")
 
@@ -110,7 +110,7 @@ def test_reports_palette_of_modify_color_palette(
         run_tool(
             add_mark_property,
             AddEncodingInput,
-            filepath=str(path),
+            file_path=str(path),
             worksheet_name=sheet,
             encoding_type="color",
             field_name="Amount",
@@ -118,7 +118,7 @@ def test_reports_palette_of_modify_color_palette(
     run_tool(
         modify_color_palette,
         SetColorPaletteInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name=sheet,
         palette_name=palette_name,
         custom_colors=colors,
@@ -135,7 +135,7 @@ def test_reports_shared_palette_on_a_sheet_without_an_entry_of_its_own(
     run_tool(
         add_mark_property,
         AddEncodingInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 2",
         encoding_type="color",
         field_name="Region",
@@ -143,7 +143,7 @@ def test_reports_shared_palette_on_a_sheet_without_an_entry_of_its_own(
     run_tool(
         modify_color_palette,
         SetColorPaletteInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         palette_name="tableau10_0",
     )
@@ -159,7 +159,7 @@ def test_reports_the_background_of_modify_worksheet_format(
     run_tool(
         modify_worksheet_format,
         SetWorksheetFormatInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         background_color="#0B0D17",
     )
@@ -183,7 +183,7 @@ def test_reports_grid_lines_hidden_by_modify_axis(
     run_tool(
         modify_axis,
         SetAxisInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         field_name=field_name,
         hide_gridlines=True,
@@ -200,7 +200,7 @@ def test_combo_chart_is_a_dual_axis(
     run_tool(
         create_combo_chart,
         CreateComboChartInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Combo",
         dimensions=["Order Date"],
         measure_1="Amount",
@@ -221,7 +221,7 @@ def test_reports_both_grand_totals(
     run_tool(
         add_totals,
         AddTotalsInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         row_totals=True,
         col_totals=True,
@@ -346,7 +346,7 @@ def test_sample_keeps_both_measures_when_amount_is_also_used(
     kwargs: dict[str, str],
 ) -> None:
     path = sample()
-    run_tool(tool, model, filepath=str(path), **kwargs)
+    run_tool(tool, model, file_path=str(path), **kwargs)
 
     lines = _lines(run_tool, path, "Sheet 1")
 

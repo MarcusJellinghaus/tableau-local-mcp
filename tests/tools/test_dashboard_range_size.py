@@ -39,7 +39,7 @@ def _resize(path: Path, run_tool: RunTool, **bounds: int) -> str:
     return run_tool(
         modify_dashboard,
         ModifyDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="D",
         size_type="range",
         **bounds,

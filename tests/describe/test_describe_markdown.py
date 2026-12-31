@@ -153,13 +153,13 @@ def _add_and_save(path: Path, name: str, formula: str) -> None:
     reply = asyncio.run(
         add_calculated_field(
             AddCalculatedFieldInput(
-                filepath=str(path), field_name=name, formula=formula
+                file_path=str(path), field_name=name, formula=formula
             )
         )
     )
     assert reply.startswith("Added"), reply
     saved = asyncio.run(
-        save_workbook(SaveWorkbookInput(filepath=str(path), create_backup=False))
+        save_workbook(SaveWorkbookInput(file_path=str(path), create_backup=False))
     )
     assert saved == "Workbook saved.", saved
 

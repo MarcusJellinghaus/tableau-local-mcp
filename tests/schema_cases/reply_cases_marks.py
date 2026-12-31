@@ -100,7 +100,7 @@ REPLY_CASES_MARKS = [
         "add_mark_property-datasource_given",
         encodings.add_mark_property,
         encodings.AddEncodingInput,
-        {**_COLOR_AMOUNT_SHEET_2, "datasource_name": "Sales"},
+        {**_COLOR_AMOUNT_SHEET_2, "data_source_name": "Sales"},
         prepare=_with_targets,
         expect=("Added color sum:Amount:qk on 'Sheet 2'.",),
         absent=("Datasource:",),

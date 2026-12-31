@@ -44,7 +44,7 @@ _NO_LONGER_EVEN = "is no longer even"
 )
 def test_add_model_rejects_unknown_keys(fields: dict[str, Any]) -> None:
     """A mistyped key fails validation instead of being ignored."""
-    fields = {"filepath": "a.twb", "dashboard_name": "D", **fields}
+    fields = {"file_path": "a.twb", "dashboard_name": "D", **fields}
     AddDashboardItemInput.model_validate(fields)
     with pytest.raises(ValidationError, match="unknown_key"):
         AddDashboardItemInput.model_validate({**fields, "unknown_key": 1})
@@ -81,7 +81,7 @@ def _add(run_tool: RunTool, path: Path, **fields: Any) -> str:
     return run_tool(
         add_dashboard_item,
         AddDashboardItemInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="C",
         **fields,
     )
@@ -92,7 +92,7 @@ def _add_filter(run_tool: RunTool, path: Path, **fields: Any) -> str:
     run_tool(
         add_worksheet_filter,
         AddWorksheetFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         field_name="Region",
         filter_type="categorical",
@@ -123,7 +123,7 @@ def two_charts(
         run_tool(
             create_worksheet,
             CreateWorksheetInput,
-            filepath=str(path),
+            file_path=str(path),
             worksheet_name="Sheet 2",
             rows=["Amount"],
             cols=["Region"],
@@ -131,7 +131,7 @@ def two_charts(
         run_tool(
             create_dashboard,
             CreateDashboardInput,
-            filepath=str(path),
+            file_path=str(path),
             dashboard_name="C",
             worksheets=[{"worksheet_name": "Sheet 1"}, {"worksheet_name": "Sheet 2"}],
             layout=layout,
@@ -512,7 +512,7 @@ def _bare_board(
     run_tool(
         create_dashboard,
         CreateDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="C",
         show_title=False,
     )

@@ -58,7 +58,7 @@ def test_alias_is_valid(
         run_tool(
             fo.add_alias,
             fo.AddAliasInput,
-            filepath=str(workbook_with_sheet),
+            file_path=str(workbook_with_sheet),
             field_name="Region",
             aliases=aliases,
         )
@@ -74,7 +74,7 @@ def test_folder_move_is_valid(
         run_tool(
             fo.modify_folder,
             fo.OrganizeFoldersInput,
-            filepath=str(workbook_with_sheet),
+            file_path=str(workbook_with_sheet),
             folder_name=folder,
             field_names=fields,
         )
@@ -91,7 +91,7 @@ def test_table_calculation_is_valid(
     run_tool(
         cf.add_calculated_field,
         cf.AddCalculatedFieldInput,
-        filepath=str(workbook_with_sheet),
+        file_path=str(workbook_with_sheet),
         field_name="Running",
         formula="RUNNING_SUM(SUM([Amount]))",
         compute_using=compute_using,
@@ -107,7 +107,7 @@ def test_calculated_field_is_valid(
     run_tool(
         cf.add_calculated_field,
         cf.AddCalculatedFieldInput,
-        filepath=str(workbook_with_sheet),
+        file_path=str(workbook_with_sheet),
         field_name="Double",
         formula="[Amount] * 2",
     )
@@ -129,7 +129,7 @@ def test_datasource_filter_is_valid(
     run_tool(
         fd.add_data_source_filter,
         fd.AddDatasourceFilterInput,
-        filepath=str(workbook_with_sheet),
+        file_path=str(workbook_with_sheet),
         field_name=field,
         **criteria,
     )
@@ -144,7 +144,7 @@ def test_worksheet_filter_is_valid(
     run_tool(
         fw.add_worksheet_filter,
         fw.AddWorksheetFilterInput,
-        filepath=str(workbook_with_sheet),
+        file_path=str(workbook_with_sheet),
         worksheet_name="Sheet 1",
         field_name="Region",
         values=["East"],
@@ -173,7 +173,7 @@ def test_relative_date_filter_is_valid(
     run_tool(
         fw.add_relative_date_filter,
         fw.AddRelativeDateFilterInput,
-        filepath=str(workbook_with_sheet),
+        file_path=str(workbook_with_sheet),
         worksheet_name="Sheet 1",
         field_name="Order Date",
         period_type="months",
@@ -201,7 +201,7 @@ def test_sort_is_valid(
     run_tool(
         sorts.add_sort,
         sorts.AddSortInput,
-        filepath=str(workbook_with_sheet),
+        file_path=str(workbook_with_sheet),
         worksheet_name="Sheet 1",
         field_name="Region",
         **sort,

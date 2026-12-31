@@ -74,7 +74,7 @@ def _build(run_tool: RunTool, path: Path, *children: dict[str, Any]) -> None:
     run_tool(
         modify_dashboard_layout,
         ModifyDashboardLayoutInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="Dash",
         layout={"type": "vertical_container", "children": list(children)},
     )
@@ -84,7 +84,7 @@ def _remove(run_tool: RunTool, path: Path, zone_id: str) -> str:
     return run_tool(
         remove_dashboard_item,
         RemoveDashboardItemInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="Dash",
         item_id=zone_id,
     )
@@ -99,7 +99,7 @@ def test_removing_the_only_zone_removes_legend_and_filter_card(
     run_tool(
         add_worksheet_filter,
         AddWorksheetFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         field_name="Amount",
         filter_type="quantitative",
@@ -172,7 +172,7 @@ def test_adding_the_new_place_first_keeps_the_legend(
     run_tool(
         add_dashboard_item,
         AddDashboardItemInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="Dash",
         item_type="worksheet",
         worksheet_name="Sheet 1",
@@ -232,7 +232,7 @@ def test_another_sheets_legend_on_the_same_board_stays(
     run_tool(
         add_mark_property,
         AddEncodingInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 2",
         encoding_type="color",
         field_name="Amount",

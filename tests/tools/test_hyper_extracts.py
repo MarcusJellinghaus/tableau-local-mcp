@@ -53,7 +53,7 @@ QUERY_REPLY = "n\n50\n1 rows"
 
 
 def _list(run_tool: Callable[..., str], path: Path) -> str:
-    return run_tool(list_extract_tables, HyperFileInput, filepath=str(path))
+    return run_tool(list_extract_tables, HyperFileInput, file_path=str(path))
 
 
 @pytest.mark.parametrize("fixture", ["rich_twbx_path", "credit_limit_hyper"])
@@ -198,13 +198,13 @@ def test_list_survives_workbook_change_mid_listing(
 
 def _describe(run_tool: Callable[..., str], path: Path, **fields: str) -> str:
     return run_tool(
-        describe_extract_table, HyperTableInput, filepath=str(path), **fields
+        describe_extract_table, HyperTableInput, file_path=str(path), **fields
     )
 
 
 def _query(run_tool: Callable[..., str], path: Path, sql: str, **fields: str) -> str:
     return run_tool(
-        query_extract, HyperQueryInput, filepath=str(path), sql=sql, **fields
+        query_extract, HyperQueryInput, file_path=str(path), sql=sql, **fields
     )
 
 

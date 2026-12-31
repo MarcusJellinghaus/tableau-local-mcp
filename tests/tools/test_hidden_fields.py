@@ -289,7 +289,7 @@ def test_hidden_field_on_a_sheet_is_refused(
 ) -> None:
     before = _snapshot(path)
     with pytest.raises(ToolFailure, match=_hidden(label)):
-        run_tool(tool, model, filepath=str(path), **fields)
+        run_tool(tool, model, file_path=str(path), **fields)
     assert _snapshot(path) == before
 
 
@@ -352,7 +352,7 @@ def test_hidden_field_outside_a_sheet_is_taken(
     fields: dict[str, Any],
 ) -> None:
     before = _snapshot(path)
-    run_tool(tool, model, filepath=str(path), **fields)
+    run_tool(tool, model, file_path=str(path), **fields)
     assert _snapshot(path) != before
 
 
@@ -381,7 +381,7 @@ def _hide(run_tool: RunTool, path: Path, field: str, hidden: bool = True) -> str
     return run_tool(
         modify_field,
         SetFieldPropertiesInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name=field,
         hidden=hidden,
     )
@@ -464,7 +464,7 @@ def test_hiding_a_field_a_sheet_uses_is_refused(
     sheets: str,
 ) -> None:
     for tool, model, fields in setup:
-        run_tool(tool, model, filepath=str(wide_path), **fields)
+        run_tool(tool, model, file_path=str(wide_path), **fields)
     before = _snapshot(wide_path)
     with pytest.raises(ToolFailure, match=_stays_visible(field, sheets)):
         _hide(run_tool, wide_path, field)
@@ -478,7 +478,7 @@ def test_refusal_names_ten_sheets_then_counts_the_rest(
         run_tool(
             create_worksheet,
             CreateWorksheetInput,
-            filepath=str(wide_path),
+            file_path=str(wide_path),
             worksheet_name=f"Sheet {number}",
             cols=["Region"],
         )
@@ -553,7 +553,7 @@ def test_field_no_sheet_uses_directly_is_hidden(
     field: str,
 ) -> None:
     for tool, model, fields in setup:
-        run_tool(tool, model, filepath=str(wide_path), **fields)
+        run_tool(tool, model, file_path=str(wide_path), **fields)
     assert _hide(run_tool, wide_path, field) == (
         f"Changed field '{field}': hidden no → yes."
     )
@@ -565,7 +565,7 @@ def test_grouped_field_copied_into_a_sheet_is_hidden(
 ) -> None:
     """The copy of a group's field in a sheet's dependencies is no direct use."""
     for tool, model, fields in _INDIRECT[1][0]:
-        run_tool(tool, model, filepath=str(wide_path), **fields)
+        run_tool(tool, model, file_path=str(wide_path), **fields)
     deps = _parse_workbook(str(wide_path)).find(
         ".//worksheet[@name='Sheet 1']/table/view/datasource-dependencies"
     )

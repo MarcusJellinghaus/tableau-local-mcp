@@ -38,7 +38,7 @@ def test_unknown_field_is_an_error_and_changes_nothing(
     before = etree.tostring(_parse_workbook(str(path)))
 
     with pytest.raises(ToolFailure, match="^Field 'Nope' not found in datasource"):
-        run_tool(tool, model, filepath=str(path), field_name="Nope", **args)
+        run_tool(tool, model, file_path=str(path), field_name="Nope", **args)
 
     assert etree.tostring(state.context.workbooks[_check_path(str(path))]) == before
 
@@ -79,7 +79,7 @@ def test_bad_input_is_an_error_and_changes_nothing(
     before = etree.tostring(_parse_workbook(str(path)))
 
     with pytest.raises(ToolFailure, match=error):
-        run_tool(tool, model, filepath=str(path), field_name="Region", **args)
+        run_tool(tool, model, file_path=str(path), field_name="Region", **args)
 
     assert etree.tostring(state.context.workbooks[_check_path(str(path))]) == before
 
@@ -88,7 +88,7 @@ def test_used_group_name_is_an_error(
     write_twb: Callable[[str], Path], run_tool: RunTool
 ) -> None:
     path = write_twb(BASE_TWB)
-    args = {"filepath": str(path), "field_name": "Region", **_GROUP}
+    args = {"file_path": str(path), "field_name": "Region", **_GROUP}
     run_tool(groups_bins.add_group, groups_bins.AddGroupInput, **args)
 
     with pytest.raises(
@@ -105,7 +105,7 @@ def test_group_writes_no_group_element(
     run_tool(
         groups_bins.add_group,
         groups_bins.AddGroupInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name="region",
         **_GROUP,
     )

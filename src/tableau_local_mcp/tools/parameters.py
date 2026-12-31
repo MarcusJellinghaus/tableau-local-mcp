@@ -36,7 +36,7 @@ class ListParametersInput(ToolInput):
     """Input for listing a workbook's parameters."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     name: str | None = Field(
         default=None,
         description="Show details of the items whose caption or internal name contains this text",
@@ -59,12 +59,12 @@ async def list_parameters(params: ListParametersInput) -> str:
     every value.
 
     Args:
-        params: Contains filepath and optional name.
+        params: Contains file_path and optional name.
 
     Returns:
         str: One line per parameter, or the details of the matching parameters.
     """
-    tree = _parse_workbook(params.filepath)
+    tree = _parse_workbook(params.file_path)
     params_ds = tree.getroot().find(".//datasource[@name='Parameters']")
     if params_ds is None:
         return _NO_PARAMETERS
@@ -179,7 +179,7 @@ class AddParameterInput(ToolInput):
     """Input for adding a parameter to a workbook."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     param_name: str = Field(
         ...,
         description="Display name for the parameter (e.g., 'Discount Threshold')",
@@ -260,7 +260,7 @@ async def add_parameter(params: AddParameterInput) -> str:
     and all-value parameters.
 
     Args:
-        params: Contains filepath, param_name, datatype, current_value,
+        params: Contains file_path, param_name, datatype, current_value,
             domain_type, and optional range/list constraints.
 
     Returns:
@@ -269,7 +269,7 @@ async def add_parameter(params: AddParameterInput) -> str:
     Raises:
         ToolFailure: If a parameter of that name exists; the message says why.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
 
     # Find or create the Parameters datasource
@@ -324,7 +324,7 @@ async def add_parameter(params: AddParameterInput) -> str:
             member = etree.SubElement(members_elem, "member")
             member.set("value", _format_param_value(val, params.datatype))
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     return _reply(f"Added parameter '{params.param_name}' ({internal_name}).")
 
 
@@ -332,7 +332,7 @@ class RemoveParameterInput(ToolInput):
     """Input for removing a parameter from a workbook."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     param_name: str = Field(
         ..., description="Name of the parameter to remove", min_length=1
     )
@@ -353,13 +353,13 @@ async def remove_parameter(params: RemoveParameterInput) -> str:
     Its controls on dashboards and stories go too; any other use refuses, naming where.
 
     Args:
-        params: Contains filepath and param_name.
+        params: Contains file_path and param_name.
 
     Returns:
         str: One line naming the removed parameter and the boards that lost its
         controls.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
     params_ds, col = _parameter_column(root, params.param_name)
     caption = col.get("caption", col.get("name", ""))
@@ -368,7 +368,7 @@ async def remove_parameter(params: RemoveParameterInput) -> str:
     # refusal throws the whole working copy away, the controls included.
     labels, repairs = _remove_board_zones(root, "parameter", column)
     note = _remove_unused(root, params_ds, col)
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     return _reply(
         f"Removed parameter '{caption}'.",
         _also("removed", [_board_zones_note(labels, "parameter control")]),
@@ -381,7 +381,7 @@ class ModifyParameterInput(ToolInput):
     """Input for modifying an existing parameter."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     param_name: str = Field(
         ..., description="Name of the parameter to modify", min_length=1
     )
@@ -449,7 +449,7 @@ async def modify_parameter(params: ModifyParameterInput) -> str:
     values turn a range parameter into a list parameter; one call can't do both.
 
     Args:
-        params: Contains filepath, param_name, and optional new values.
+        params: Contains file_path, param_name, and optional new values.
 
     Returns:
         str: One line naming the modified parameter.
@@ -469,7 +469,7 @@ async def modify_parameter(params: ModifyParameterInput) -> str:
         raise ToolFailure(
             "new_allowed_values is empty. Give at least one value, or leave it out."
         )
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
     _, target_col = _parameter_column(root, params.param_name)
     if params.new_value is None and not new_range and params.new_allowed_values is None:
@@ -514,6 +514,6 @@ async def modify_parameter(params: ModifyParameterInput) -> str:
             member.set("value", _format_param_value(val, datatype))
 
     _update_copies(root, target_col)
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     caption = target_col.get("caption", target_col.get("name", ""))
     return _reply(f"Modified parameter '{caption}'.")

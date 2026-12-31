@@ -96,6 +96,6 @@ def test_twb_entry_in_any_letter_case_is_read(tmp_path: Path) -> None:
     with zipfile.ZipFile(path, "w") as archive:
         archive.writestr("DEMO.TWB", MINIMAL_TWB)
 
-    reply = asyncio.run(list_fields(ListFieldsInput(filepath=str(path))))
+    reply = asyncio.run(list_fields(ListFieldsInput(file_path=str(path))))
 
     assert "Amount" in reply

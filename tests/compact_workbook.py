@@ -131,7 +131,7 @@ def build_compact_workbook(
     for i in range(sheets):
         params = CreateWorksheetInput.model_validate(
             {
-                "filepath": str(path),
+                "file_path": str(path),
                 "worksheet_name": f"Sheet {i}",
                 "rows": ["Region"],
                 "cols": [f"Field Number {i}"],
@@ -141,7 +141,7 @@ def build_compact_workbook(
         assert "Created worksheet" in reply, reply
         colour = AddEncodingInput.model_validate(
             {
-                "filepath": str(path),
+                "file_path": str(path),
                 "worksheet_name": f"Sheet {i}",
                 "encoding_type": "color",
                 "field_name": "Amount",
@@ -172,7 +172,7 @@ def _add_filters(path: Path, sheets: int) -> None:
     ]
     for fields in filters[:sheets]:
         params = AddWorksheetFilterInput.model_validate(
-            {"filepath": str(path), **fields}
+            {"file_path": str(path), **fields}
         )
         reply = asyncio.run(add_worksheet_filter(params))
         assert reply.startswith("Added filter"), reply

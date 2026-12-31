@@ -190,7 +190,7 @@ def _build(run_tool: RunTool, path: Path) -> None:
     run_tool(
         modify_dashboard_layout,
         ModifyDashboardLayoutInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="Dash",
         layout=tree,
     )
@@ -213,7 +213,7 @@ def _remove(run_tool: RunTool, path: Path, zone: etree._Element) -> None:
     run_tool(
         remove_dashboard_item,
         RemoveDashboardItemInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="Dash",
         item_id=str(zone.get("id")),
     )
@@ -232,7 +232,7 @@ def _column_with_legend(run_tool: RunTool, path: Path) -> str:
     run_tool(
         modify_dashboard_layout,
         ModifyDashboardLayoutInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="Dash",
         layout={
             "type": "vertical_container",
@@ -262,7 +262,7 @@ def _add(run_tool: RunTool, path: Path, column: str, item: str) -> etree._Elemen
     run_tool(
         add_dashboard_item,
         AddDashboardItemInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="Dash",
         item_type="vertical_container" if item == "container" else item,
         container_id=column,
@@ -308,7 +308,7 @@ def test_removing_an_unfixed_container_from_a_column_without_content_frees_the_s
     run_tool(
         modify_dashboard_layout,
         ModifyDashboardLayoutInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="Dash",
         layout={
             "type": "vertical_container",
@@ -352,7 +352,7 @@ def test_the_layout_tree_wraps_no_inner_container_around_two_blanks(
     reply = run_tool(
         modify_dashboard_layout,
         ModifyDashboardLayoutInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="Dash",
         layout=tree,
     )
@@ -390,7 +390,7 @@ def _filter_sheet_1(run_tool: RunTool, path: Path) -> None:
     run_tool(
         add_worksheet_filter,
         AddWorksheetFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         field_name="Region",
         values=["East"],
@@ -398,7 +398,7 @@ def _filter_sheet_1(run_tool: RunTool, path: Path) -> None:
     run_tool(
         add_worksheet_filter,
         AddWorksheetFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         field_name="Amount",
         filter_type="quantitative",
@@ -430,7 +430,7 @@ def test_the_layout_tree_writes_no_fixed_size_on_an_inner_container_or_the_legen
     run_tool(
         modify_dashboard_layout,
         ModifyDashboardLayoutInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="Dash",
         layout=tree,
     )

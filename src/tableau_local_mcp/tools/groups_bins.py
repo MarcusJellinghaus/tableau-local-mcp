@@ -30,8 +30,8 @@ class AddGroupInput(ToolInput):
     """Input for adding a custom group to a datasource."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
-    filepath: WorkbookPath
-    datasource_name: str | None = Field(
+    file_path: WorkbookPath
+    data_source_name: str | None = Field(
         default=None, description="Datasource name (auto-selected if only one)"
     )
     group_name: str = Field(
@@ -60,7 +60,7 @@ async def add_group(params: AddGroupInput) -> str:
     Example: Group states into 'Northeast', 'West Coast', etc.
 
     Args:
-        params: Contains filepath, datasource_name, group_name, field_name,
+        params: Contains file_path, data_source_name, group_name, field_name,
             and groups dict mapping group labels to member lists.
 
     Returns:
@@ -79,8 +79,8 @@ async def add_group(params: AddGroupInput) -> str:
                 f"e.g. ['East', 'West']."
             )
 
-    tree = _parse_workbook_for_edit(params.filepath)
-    ds, ds_caption = _find_datasource(tree, params.datasource_name)
+    tree = _parse_workbook_for_edit(params.file_path)
+    ds, ds_caption = _find_datasource(tree, params.data_source_name)
 
     src_col = _find_column_in_ds(ds, params.field_name, ignore_case=True)
     if src_col is None:
@@ -109,7 +109,7 @@ async def add_group(params: AddGroupInput) -> str:
         for member_val in members:
             etree.SubElement(bin_elem, "value").text = f'"{member_val}"'
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     return _reply(f"Added group '{caption}'.")
 
 
@@ -117,8 +117,8 @@ class AddBinInput(ToolInput):
     """Input for adding a bin field to a datasource."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
-    filepath: WorkbookPath
-    datasource_name: str | None = Field(
+    file_path: WorkbookPath
+    data_source_name: str | None = Field(
         default=None, description="Datasource name (auto-selected if only one)"
     )
     field_name: str = Field(
@@ -143,7 +143,7 @@ async def add_bin(params: AddBinInput) -> str:
     Example: Sales binned at 1000 creates ranges $0-$1K, $1K-$2K, etc.
 
     Args:
-        params: Contains filepath, datasource_name, field_name, bin_size,
+        params: Contains file_path, data_source_name, field_name, bin_size,
             and optional bin_name.
 
     Returns:
@@ -156,8 +156,8 @@ async def add_bin(params: AddBinInput) -> str:
     if not math.isfinite(params.bin_size):
         raise ToolFailure(f"bin_size must be a finite number, not {params.bin_size}.")
 
-    tree = _parse_workbook_for_edit(params.filepath)
-    ds, ds_caption = _find_datasource(tree, params.datasource_name)
+    tree = _parse_workbook_for_edit(params.file_path)
+    ds, ds_caption = _find_datasource(tree, params.data_source_name)
 
     src_col = _find_column_in_ds(ds, params.field_name, ignore_case=True)
     if src_col is None:
@@ -196,5 +196,5 @@ async def add_bin(params: AddBinInput) -> str:
         else str(params.bin_size),
     )
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     return _reply(f"Added bin '{display_name}'.")

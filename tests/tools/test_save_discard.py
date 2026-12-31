@@ -18,7 +18,7 @@ def _add_tax(path: Path) -> None:
     reply = asyncio.run(
         calc_fields.add_calculated_field(
             calc_fields.AddCalculatedFieldInput(
-                filepath=str(path), field_name="Tax", formula="[Amount] * 0.19"
+                file_path=str(path), field_name="Tax", formula="[Amount] * 0.19"
             )
         )
     )
@@ -27,7 +27,7 @@ def _add_tax(path: Path) -> None:
 
 def _discard(path: Path, **fields: object) -> str:
     params = workbook.SaveWorkbookInput.model_validate(
-        {"filepath": str(path), "discard_edits": True, **fields}
+        {"file_path": str(path), "discard_edits": True, **fields}
     )
     result: str = asyncio.run(workbook.save_workbook(params))
     return result
@@ -35,7 +35,7 @@ def _discard(path: Path, **fields: object) -> str:
 
 def _list_fields(path: Path) -> str:
     result: str = asyncio.run(
-        workbook.list_fields(workbook.ListFieldsInput(filepath=str(path)))
+        workbook.list_fields(workbook.ListFieldsInput(file_path=str(path)))
     )
     return result
 
@@ -105,10 +105,10 @@ def test_discard_after_the_file_was_removed(twb_path: Path) -> None:
 
 
 def test_discard_is_off_by_default(twb_path: Path) -> None:
-    assert workbook.SaveWorkbookInput(filepath=str(twb_path)).discard_edits is False
+    assert workbook.SaveWorkbookInput(file_path=str(twb_path)).discard_edits is False
     _add_tax(twb_path)
     reply = asyncio.run(
-        workbook.save_workbook(workbook.SaveWorkbookInput(filepath=str(twb_path)))
+        workbook.save_workbook(workbook.SaveWorkbookInput(file_path=str(twb_path)))
     )
     assert reply.startswith("Workbook saved.")
     assert "Tax" in twb_path.read_text(encoding="utf-8")

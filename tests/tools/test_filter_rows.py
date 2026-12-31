@@ -77,7 +77,7 @@ def path(write_twb: Callable[[str], Path]) -> Path:
 
 def _add(run_tool: RunTool, path: Path, field: str, **fields: object) -> str:
     args: dict[str, object] = {
-        "filepath": str(path),
+        "file_path": str(path),
         "worksheet_name": "Sheet 1",
         "field_name": field,
         "filter_type": "quantitative",

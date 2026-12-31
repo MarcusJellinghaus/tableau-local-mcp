@@ -35,7 +35,7 @@ def path(write_twb: Callable[[str], Path]) -> Path:
 def _modify(path: Path, run_tool: RunTool, **fields: Any) -> str:
     fields.setdefault("dashboard_name", "Dash")
     return run_tool(
-        modify_dashboard, ModifyDashboardInput, filepath=str(path), **fields
+        modify_dashboard, ModifyDashboardInput, file_path=str(path), **fields
     )
 
 
@@ -237,7 +237,7 @@ def test_name_of_a_worksheet_is_refused(path: Path, run_tool: RunTool) -> None:
 def test_unknown_input_is_refused(name: str) -> None:
     with pytest.raises(ValidationError, match=name):
         ModifyDashboardInput.model_validate(
-            {"filepath": "a.twb", "dashboard_name": "Dash", name: 1}
+            {"file_path": "a.twb", "dashboard_name": "Dash", name: 1}
         )
 
 

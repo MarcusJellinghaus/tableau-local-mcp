@@ -24,8 +24,8 @@ def _list(run_tool: Run, path: Path, **fields: str) -> str:
     return run_tool(
         sets.list_sets,
         DatasourceSelector,
-        filepath=str(path),
-        datasource_name="Sales",
+        file_path=str(path),
+        data_source_name="Sales",
         **fields,
     )
 
@@ -97,8 +97,8 @@ def test_shown_caption_is_accepted_by_remove_set(tmp_path: Path, run_tool: Run) 
     removed = run_tool(
         sets.remove_set,
         sets.RemoveSetInput,
-        filepath=str(path),
-        datasource_name="Sales",
+        file_path=str(path),
+        data_source_name="Sales",
         set_name=caption,
     )
 

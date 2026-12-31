@@ -85,11 +85,11 @@ def _grid(
     run_tool(
         create_worksheet,
         CreateWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Grid",
         rows=["Region"],
         measure_filter=measures,
-        datasource_name="Shop",
+        data_source_name="Shop",
     )
     return path
 
@@ -98,7 +98,7 @@ def _modify(run_tool: RunTool, path: Path, **fields: object) -> str:
     return run_tool(
         modify_shelves,
         ModifyShelvesInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Grid",
         **fields,
     )
@@ -360,7 +360,7 @@ def test_sheet_without_measure_names_filter_is_refused(
         run_tool(
             modify_shelves,
             ModifyShelvesInput,
-            filepath=str(path),
+            file_path=str(path),
             worksheet_name="Sheet 1",
             measure_values=["Amount"],
         )
@@ -375,7 +375,7 @@ def test_sheet_without_measure_names_filter_is_refused(
 def _grid_with_plan(write_twb: Callable[[str], Path], run_tool: RunTool) -> Path:
     """The table 'Grid' of Shop, with a field of Plan, the larger datasource, on Rows."""
     path = _grid(write_twb, run_tool, ["Amount"], plan=True)
-    _modify(run_tool, path, add_rows=["Target"], datasource_name="Plan")
+    _modify(run_tool, path, add_rows=["Target"], data_source_name="Plan")
     return path
 
 
@@ -389,7 +389,7 @@ def test_members_come_from_the_filter_datasource(
         run_tool,
         path,
         measure_values=["Profit", "Amount"],
-        **({"datasource_name": given} if given else {}),
+        **({"data_source_name": given} if given else {}),
     )
 
     assert _members(path) == _quoted(_PROFIT, _AMOUNT)
@@ -403,7 +403,7 @@ def test_other_datasource_is_refused(
     before = etree.tostring(_root(path))
 
     with pytest.raises(ToolFailure) as caught:
-        _modify(run_tool, path, measure_values=["Profit"], datasource_name="Plan")
+        _modify(run_tool, path, measure_values=["Profit"], data_source_name="Plan")
 
     assert str(caught.value) == (
         "measure_values uses datasource 'Shop' of the Measure Names filter, not 'Plan'."
@@ -416,7 +416,7 @@ def test_unknown_input_is_refused(tmp_path: Path, name: str) -> None:
     with pytest.raises(ValidationError, match=name):
         ModifyShelvesInput.model_validate(
             {
-                "filepath": str(tmp_path / "wb.twb"),
+                "file_path": str(tmp_path / "wb.twb"),
                 "worksheet_name": "Grid",
                 name: ["Amount"],
             }

@@ -66,7 +66,7 @@ class HyperFileInput(ToolInput):
     """Input for Hyper file operations."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
-    filepath: HyperPath
+    file_path: HyperPath
 
 
 @mcp.tool(
@@ -92,26 +92,26 @@ async def list_extract_tables(params: HyperFileInput) -> str:
     describe_extract_table.
 
     Args:
-        params (HyperFileInput): Contains filepath to .hyper or .twbx file.
+        params (HyperFileInput): Contains file_path to .hyper or .twbx file.
 
     Returns:
         str: One line per table, then a line naming the tools to call next.
     """
-    names = _extract_names(params.filepath)
+    names = _extract_names(params.file_path)
     # (entry, heading, path); the heading is shown only for several extracts
     files: list[tuple[str | None, str | None, str]]
     if len(names) > 1:
         # One stamp for all entries: a stamp per entry would let a change on disk
         # mid-listing delete the extracts this call has already unpacked.
-        path = _check_path(params.filepath, _HYPER_TYPES)
+        path = _check_path(params.file_path, _HYPER_TYPES)
         stamp = _stamp_of(path)
         labels = _datasource_labels(path)
         files = [
-            (n, _extract_label(n, labels), _unpack(path, stamp, n, params.filepath))
+            (n, _extract_label(n, labels), _unpack(path, stamp, n, params.file_path))
             for n in names
         ]
     else:
-        hyper_path, entry = _resolve_hyper_path(params.filepath)
+        hyper_path, entry = _resolve_hyper_path(params.file_path)
         files = [(entry, None, hyper_path)]
 
     lines: list[str] = []
@@ -131,7 +131,7 @@ async def list_extract_tables(params: HyperFileInput) -> str:
                 total_tables += count
     except HyperException as e:
         read_entry, read_path = current
-        failure = _hyper_failure(e, params.filepath, read_entry, read_path or "")
+        failure = _hyper_failure(e, params.file_path, read_entry, read_path or "")
         raise failure from e
 
     if total_tables == 0:
@@ -178,7 +178,7 @@ class HyperTableInput(ToolInput):
     """Input for describing a specific table in a Hyper file."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
-    filepath: HyperPath
+    file_path: HyperPath
     table_name: str | None = Field(
         default=None,
         description="Table name to describe. If omitted and only one table exists, it is used automatically.",
@@ -262,7 +262,7 @@ def _field_values(conn: Connection, params: HyperTableInput, entry: str | None) 
     """
     field = params.field or ""
     if entry is not None:
-        root = _parse_workbook(params.filepath).getroot()
+        root = _parse_workbook(params.file_path).getroot()
         col = _extract_column(root, entry, field, params.table_name)
         label, table, column = col.label, col.table, col.column
     else:
@@ -304,7 +304,7 @@ async def describe_extract_table(params: HyperTableInput) -> str:
     an error that lists the names.
 
     Args:
-        params (HyperTableInput): Contains filepath, optional table_name,
+        params (HyperTableInput): Contains file_path, optional table_name,
             schema_name, extract_name, field, page and search.
 
     Returns:
@@ -313,7 +313,7 @@ async def describe_extract_table(params: HyperTableInput) -> str:
             can't be found or shown, and a file Hyper can't read raise ToolFailure
             from `_pick_table`, `_field_values` and `_hyper_failure`.
     """
-    hyper_path, entry = _resolve_hyper_path(params.filepath, params.extract_name)
+    hyper_path, entry = _resolve_hyper_path(params.file_path, params.extract_name)
     try:
         with (
             _get_hyper_process() as hyper,
@@ -361,7 +361,7 @@ async def describe_extract_table(params: HyperTableInput) -> str:
             return "\n".join(lines)
 
     except HyperException as e:
-        failure = _hyper_failure(e, params.filepath, entry, hyper_path)
+        failure = _hyper_failure(e, params.file_path, entry, hyper_path)
         raise failure from e
 
 
@@ -369,7 +369,7 @@ class HyperQueryInput(ToolInput):
     """Input for querying data from a Hyper extract."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
-    filepath: HyperPath
+    file_path: HyperPath
     sql: str = Field(
         ...,
         description=(
@@ -434,7 +434,7 @@ async def query_extract(params: HyperQueryInput) -> str:
         - SELECT COUNT(*) FROM "Extract"."Extract" WHERE "Profit" < 0
 
     Args:
-        params (HyperQueryInput): Contains filepath, sql query, row limit and
+        params (HyperQueryInput): Contains file_path, sql query, row limit and
             optional extract_name.
 
     Returns:
@@ -450,7 +450,7 @@ async def query_extract(params: HyperQueryInput) -> str:
     if reason:
         raise ToolFailure(f"Query refused: {reason}")
 
-    hyper_path, entry = _resolve_hyper_path(params.filepath, params.extract_name)
+    hyper_path, entry = _resolve_hyper_path(params.file_path, params.extract_name)
     query_path = ""
     # Set once the copy is open: a later HyperException comes from the SQL, not the file
     opened = False
@@ -494,13 +494,13 @@ async def query_extract(params: HyperQueryInput) -> str:
 
     except OSError as e:
         # The temp folder or the copy of the extract; its path stays out of the message.
-        where = f"'{params.filepath}'" + (f", extract '{entry}'" if entry else "")
+        where = f"'{params.file_path}'" + (f", extract '{entry}'" if entry else "")
         reason = e.strerror or type(e).__name__
         failure = ToolFailure(f"Could not prepare {where} for the query: {reason}")
         raise failure from e
     except HyperException as e:
         failure = _hyper_failure(
-            e, params.filepath, entry, hyper_path, query_path, query=opened
+            e, params.file_path, entry, hyper_path, query_path, query=opened
         )
         error_msg = str(e).lower()
         # Provide helpful hints for common errors

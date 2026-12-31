@@ -82,7 +82,7 @@ def test_failed_start_does_not_blame_the_file(
     flaky.failures = hyper_engine._HYPER_START_ATTEMPTS
 
     with pytest.raises(ToolFailure) as raised:
-        asyncio.run(list_extract_tables(HyperFileInput(filepath="data.hyper")))
+        asyncio.run(list_extract_tables(HyperFileInput(file_path="data.hyper")))
 
     message = str(raised.value)
     assert message.startswith("Hyper failed to start: "), message
@@ -100,7 +100,7 @@ def server_temp(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def _list_tables(path: Path) -> str:
-    reply: str = asyncio.run(list_extract_tables(HyperFileInput(filepath=str(path))))
+    reply: str = asyncio.run(list_extract_tables(HyperFileInput(file_path=str(path))))
     return reply
 
 

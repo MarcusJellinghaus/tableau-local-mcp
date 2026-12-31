@@ -24,8 +24,8 @@ class AddAliasInput(ToolInput):
     """Input for adding aliases (renaming field values) to a field."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
-    filepath: WorkbookPath
-    datasource_name: str | None = Field(
+    file_path: WorkbookPath
+    data_source_name: str | None = Field(
         default=None, description="Datasource name (auto-selected if only one)"
     )
     field_name: str = Field(
@@ -56,7 +56,7 @@ async def add_alias(params: AddAliasInput) -> str:
     Example: Rename 'Standard Class' to 'Standard', 'First Class' to 'Express'.
 
     Args:
-        params: Contains filepath, datasource_name, field_name, and aliases dict.
+        params: Contains file_path, data_source_name, field_name, and aliases dict.
 
     Returns:
         str: One line naming the field, plus the values given to remove that had
@@ -66,8 +66,8 @@ async def add_alias(params: AddAliasInput) -> str:
         ToolFailure: If the field is not found or the aliases are missing or not
             text; the message says why.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
-    ds, ds_caption = _find_datasource(tree, params.datasource_name)
+    tree = _parse_workbook_for_edit(params.file_path)
+    ds, ds_caption = _find_datasource(tree, params.data_source_name)
 
     target_col = _editable_column(ds, params.field_name, ignore_case=True)
     if target_col is None:
@@ -114,7 +114,7 @@ async def add_alias(params: AddAliasInput) -> str:
     if not aliases_elem.findall("alias"):
         target_col.remove(aliases_elem)
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     return _reply(
         f"Updated aliases of '{params.field_name}'.",
         f"No alias to remove: {', '.join(absent)}." if absent else "",
@@ -125,8 +125,8 @@ class OrganizeFoldersInput(ToolInput):
     """Input for creating/managing field folders in a datasource."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
-    filepath: WorkbookPath
-    datasource_name: str | None = Field(
+    file_path: WorkbookPath
+    data_source_name: str | None = Field(
         default=None, description="Datasource name (auto-selected if only one)"
     )
     folder_name: str = Field(
@@ -194,7 +194,7 @@ async def modify_folder(params: OrganizeFoldersInput) -> str:
     Hierarchies in the folder stay.
 
     Args:
-        params: Contains filepath, datasource_name, folder_name, role, field_names.
+        params: Contains file_path, data_source_name, folder_name, role, field_names.
 
     Returns:
         str: One line naming the folder, plus a note when the field list was
@@ -204,8 +204,8 @@ async def modify_folder(params: OrganizeFoldersInput) -> str:
     Raises:
         ToolFailure: If a field is not found; the message says why.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
-    ds, ds_caption = _find_datasource(tree, params.datasource_name)
+    tree = _parse_workbook_for_edit(params.file_path)
+    ds, ds_caption = _find_datasource(tree, params.data_source_name)
 
     # Resolve every field before anything is created
     cols = [
@@ -261,7 +261,7 @@ async def modify_folder(params: OrganizeFoldersInput) -> str:
         item.set("type", "field")
     showed_tables = _show_folders(ds)
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     return _reply(
         f"Set folder '{params.folder_name}'.",
         "The field list is no longer grouped by table." if showed_tables else "",

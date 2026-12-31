@@ -54,7 +54,7 @@ def _remove(run_tool: RunTool, path: Path, field_name: str) -> str:
     return run_tool(
         cf.remove_calculated_field,
         cf.RemoveCalculatedFieldInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name=field_name,
     )
 
@@ -76,15 +76,15 @@ def test_field_on_the_rows_of_a_sheet_is_refused(
     run_tool(
         cf.add_calculated_field,
         cf.AddCalculatedFieldInput,
-        filepath=str(path),
-        datasource_name="Sales",
+        file_path=str(path),
+        data_source_name="Sales",
         field_name="Double",
         formula="[Amount] * 2",
     )
     run_tool(
         create_worksheet,
         CreateWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="U",
         rows=["Double"],
         cols=["Region"],
@@ -103,14 +103,14 @@ def test_calc_field_sorted_by_and_in_measure_values_names_both(
     run_tool(
         cf.add_calculated_field,
         cf.AddCalculatedFieldInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name="Double",
         formula="[Amount] * 2",
     )
     run_tool(
         sorts.add_sort,
         sorts.AddSortInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         field_name="Product",
         sort_type="field",

@@ -39,7 +39,7 @@ _AFTER_REFERENCE_LINES = ("customized-tooltip", "customized-label", "style")
 class AddReferenceLineInput(ToolInput):
     """Input for adding a reference line to a worksheet."""
 
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
     axis_field: str = Field(
         ..., description="Field on the axis to attach to (e.g., 'Sales')"
@@ -86,7 +86,7 @@ class AddReferenceLineInput(ToolInput):
             "Use '#00000000' for transparent."
         ),
     )
-    datasource_name: str | None = Field(
+    data_source_name: str | None = Field(
         default=None, description="Datasource name (auto-detects)"
     )
 
@@ -109,7 +109,7 @@ async def add_reference_line(params: AddReferenceLineInput) -> str:
         ToolFailure: If the worksheet, field or pane is missing or an option is
             invalid; the message says why.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
 
     ws = None
@@ -144,7 +144,7 @@ async def add_reference_line(params: AddReferenceLineInput) -> str:
     if table is None:
         raise ToolFailure("No table element.")
 
-    ds, _ = _find_ws_datasource(root, ws, params.datasource_name)
+    ds, _ = _find_ws_datasource(root, ws, params.data_source_name)
     info = _resolve_sheet_field(root, params.axis_field, ds, ds_param=True)
     if info is None:
         raise ToolFailure(f"Field '{params.axis_field}' not found.")
@@ -224,14 +224,14 @@ async def add_reference_line(params: AddReferenceLineInput) -> str:
         for attr, colour in formats:
             etree.SubElement(rule, "format", attr=attr, id=ref_id, value=colour)
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     return _reply(f"Added {ref_id} on '{params.worksheet_name}'.", *notes)
 
 
 class RemoveReferenceLineInput(ToolInput):
     """Input for removing reference lines from a worksheet."""
 
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
     refline_id: str | None = Field(
         default=None,
@@ -254,7 +254,7 @@ async def remove_reference_line(params: RemoveReferenceLineInput) -> str:
         ToolFailure: If the worksheet is missing, no reference line matches, or not
             exactly one of refline_id and remove_all is given; the message says why.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
 
     ws = None
@@ -300,7 +300,7 @@ async def remove_reference_line(params: RemoveReferenceLineInput) -> str:
             if rule is not None:
                 rule.remove(fmt)
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     return _reply(
         f"Removed {_count(removed, 'reference line')} from '{params.worksheet_name}'."
     )
@@ -309,7 +309,7 @@ async def remove_reference_line(params: RemoveReferenceLineInput) -> str:
 class AddAnnotationInput(ToolInput):
     """Input for adding an annotation to a worksheet."""
 
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
     text: str = Field(..., description="Annotation text. Use <field> for dynamic refs.")
     annotation_type: str = Field(default="area", description="Only 'area' is supported")
@@ -366,7 +366,7 @@ async def add_annotation(params: AddAnnotationInput) -> str:
         )
     _check_font(params.font_size, params.font_color)
 
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
 
     ws = None
@@ -399,7 +399,7 @@ async def add_annotation(params: AddAnnotationInput) -> str:
         y=str(0.5 if params.y is None else params.y),
     )
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     return _reply(
         f"Added annotation on '{params.worksheet_name}'.",
         "It shows only where those values are on the sheet." if shows_value else "",
@@ -409,7 +409,7 @@ async def add_annotation(params: AddAnnotationInput) -> str:
 class RemoveAnnotationInput(ToolInput):
     """Input for removing annotations from a worksheet."""
 
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
     text_match: str | None = Field(
         default=None, description="Removes every annotation containing this text"
@@ -434,7 +434,7 @@ async def remove_annotation(params: RemoveAnnotationInput) -> str:
         ToolFailure: If the worksheet is missing, no annotation matches, or not
             exactly one of text_match and remove_all is given; the message says why.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
 
     ws = None
@@ -472,7 +472,7 @@ async def remove_annotation(params: RemoveAnnotationInput) -> str:
     if removed == 0:
         raise ToolFailure("No matching annotations found.")
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     return _reply(
         f"Removed {_count(removed, 'annotation')} from '{params.worksheet_name}'."
     )
@@ -482,7 +482,7 @@ class AddTotalsInput(ToolInput):
     """Input for safely injecting Grand Totals into a worksheet."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     worksheet_name: str = Field(
         ..., description="Name of the worksheet to add totals to", min_length=1
     )
@@ -519,7 +519,7 @@ async def add_totals(params: AddTotalsInput) -> str:
     if params.row_totals is None and params.col_totals is None:
         raise ToolFailure("Nothing to change: give row_totals or col_totals.")
 
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
 
     ws = None
@@ -562,6 +562,6 @@ async def add_totals(params: AddTotalsInput) -> str:
             f"No change: '{params.worksheet_name}' has no {side}grand totals."
         )
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     states = ", ".join(f"{side}s {'on' if on else 'off'}" for _, side, on in given)
     return _reply(f"Grand totals on '{params.worksheet_name}': {states}.")

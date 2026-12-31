@@ -141,7 +141,7 @@ def _pick_datasource(
     if len(datasources) == 1:
         return datasources[0]
     raise ToolFailure(
-        "Multiple datasources. Please specify datasource_name. "
+        "Multiple datasources. Please specify data_source_name. "
         f"Available: {', '.join(names)}"
     )
 
@@ -234,7 +234,7 @@ def _find_datasource(
             return ds, ds.get("caption", ds.get("name", "unknown"))
         names = [ds.get("caption", ds.get("name", "?")) for ds in real_ds]
         raise ToolFailure(
-            f"Multiple datasources found. Please specify datasource_name. "
+            f"Multiple datasources found. Please specify data_source_name. "
             f"Available: {', '.join(names)}"
         )
 

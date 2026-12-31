@@ -39,7 +39,7 @@ def _add(run_tool: Run, path: Path, formula: str = _RUNNING, **more: Any) -> str
     return run_tool(
         cf.add_calculated_field,
         cf.AddCalculatedFieldInput,
-        filepath=str(path),
+        file_path=str(path),
         formula=formula,
         **args,
     )
@@ -180,7 +180,7 @@ def _modify(run_tool: Run, path: Path, **more: Any) -> str:
     return run_tool(
         cf.modify_calculated_field,
         cf.ModifyCalculatedFieldInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name="Running",
         **more,
     )
@@ -297,7 +297,7 @@ def test_a_refused_change_leaves_the_workbook(
     ids=["long-name", "old-input", "unknown-type"],
 )
 def test_the_input_is_refused(bad: dict[str, str]) -> None:
-    args = {"filepath": "a.twb", "field_name": "Running", "formula": _RUNNING}
+    args = {"file_path": "a.twb", "field_name": "Running", "formula": _RUNNING}
 
     with pytest.raises(ValidationError):
         cf.AddCalculatedFieldInput.model_validate({**args, **bad})

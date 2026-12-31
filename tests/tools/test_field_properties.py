@@ -175,7 +175,7 @@ def _set(run_tool: Callable[..., str], path: Path, field: str, **args: Any) -> s
     return run_tool(
         fp.modify_field,
         fp.SetFieldPropertiesInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name=field,
         **args,
     )
@@ -323,7 +323,7 @@ def test_modify_field_refuses_unknown_input_and_value(
 ) -> None:
     with pytest.raises(ValidationError):
         fp.SetFieldPropertiesInput.model_validate(
-            {"filepath": "wb.twb", "field_name": "Region", **args}
+            {"file_path": "wb.twb", "field_name": "Region", **args}
         )
 
 
@@ -405,7 +405,7 @@ def test_modify_field_rename_names_kept_and_untouched(
 ) -> None:
     path = write_twb(_props_twb(other=_OTHER_DS, actions=_OPEN, dashboards=_WEB_DASH))
 
-    reply = _set(run_tool, path, "Region", datasource_name="Sales", new_name="Area")
+    reply = _set(run_tool, path, "Region", data_source_name="Sales", new_name="Area")
 
     assert reply == (
         "Changed field 'Region': name 'Region' → 'Area'. Also updated: 1 sheet copy."

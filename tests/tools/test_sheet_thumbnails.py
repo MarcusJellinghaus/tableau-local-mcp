@@ -66,7 +66,7 @@ def _thumbnails(path: Path) -> list[str | None]:
 
 def _rename(path: Path, old: str, new: str) -> str:
     params = ModifyWorksheetInput.model_validate(
-        {"filepath": str(path), "worksheet_name": old, "new_name": new}
+        {"file_path": str(path), "worksheet_name": old, "new_name": new}
     )
     reply: str = asyncio.run(modify_worksheet(params))
     return reply
@@ -74,7 +74,7 @@ def _rename(path: Path, old: str, new: str) -> str:
 
 def _remove(path: Path, name: str) -> str:
     params = RemoveWorksheetInput.model_validate(
-        {"filepath": str(path), "worksheet_name": name}
+        {"file_path": str(path), "worksheet_name": name}
     )
     reply: str = asyncio.run(remove_worksheet(params))
     return reply
@@ -94,7 +94,7 @@ def _add_story(path: Path) -> None:
 
 def _add_filter(path: Path, **kwargs: Any) -> None:
     fields: dict[str, Any] = {
-        "filepath": str(path),
+        "file_path": str(path),
         "dashboard_name": "Dash",
         "action_name": "A",
         "action_type": "filter",
@@ -208,7 +208,7 @@ def test_duplicate_gives_copy_no_preview(action_workbook: Path) -> None:
     _add_thumbnails(action_workbook, "Sheet 1", "Sheet 3")
     params = DuplicateWorksheetInput.model_validate(
         {
-            "filepath": str(action_workbook),
+            "file_path": str(action_workbook),
             "source_worksheet": "Sheet 1",
             "new_name": "Copy",
         }
@@ -322,7 +322,7 @@ def test_remove_reply_names_only_the_window(action_workbook: Path) -> None:
 
 def _rename_dash(path: Path, old: str, new: str) -> str:
     params = ModifyDashboardInput.model_validate(
-        {"filepath": str(path), "dashboard_name": old, "new_name": new}
+        {"file_path": str(path), "dashboard_name": old, "new_name": new}
     )
     reply: str = asyncio.run(modify_dashboard(params))
     return reply
@@ -330,7 +330,7 @@ def _rename_dash(path: Path, old: str, new: str) -> str:
 
 def _remove_dash(path: Path, name: str) -> str:
     params = RemoveDashboardInput.model_validate(
-        {"filepath": str(path), "dashboard_name": name}
+        {"file_path": str(path), "dashboard_name": name}
     )
     reply: str = asyncio.run(remove_dashboard(params))
     return reply

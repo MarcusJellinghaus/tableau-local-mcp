@@ -97,21 +97,21 @@ def _ds_filters(path: Path) -> list[str]:
 
 def _remove_filter(path: Path, field: str) -> None:
     params = RemoveWorksheetFilterInput.model_validate(
-        {"filepath": str(path), "worksheet_name": "Sheet 1", "field_name": field}
+        {"file_path": str(path), "worksheet_name": "Sheet 1", "field_name": field}
     )
     asyncio.run(remove_worksheet_filter(params))
 
 
 def _remove_sort(path: Path, field: str) -> None:
     params = RemoveSortInput.model_validate(
-        {"filepath": str(path), "worksheet_name": "Sheet 1", "field_name": field}
+        {"file_path": str(path), "worksheet_name": "Sheet 1", "field_name": field}
     )
     asyncio.run(remove_sort(params))
 
 
 def _remove_ds_filter(path: Path, field: str) -> None:
     params = RemoveDatasourceFilterInput.model_validate(
-        {"filepath": str(path), "datasource_name": "Sales", "field_name": field}
+        {"file_path": str(path), "data_source_name": "Sales", "field_name": field}
     )
     asyncio.run(remove_data_source_filter(params))
 
@@ -119,7 +119,7 @@ def _remove_ds_filter(path: Path, field: str) -> None:
 def _dashboard_filter(path: Path, field: str) -> None:
     params = AddDashboardItemInput.model_validate(
         {
-            "filepath": str(path),
+            "file_path": str(path),
             "dashboard_name": "Dash",
             "item_type": "filter",
             "worksheet_name": "Sheet 1",
@@ -193,7 +193,7 @@ def test_remove_data_source_filter(tmp_path: Path, field: str, removed: str) -> 
         (
             "[federated.b].[Amount]",
             "[federated.b].[Amount] belongs to 'Plan', not 'Sales'. "
-            "Set datasource_name.",
+            "Set data_source_name.",
         ),
         ("[nope].[Amount]", "Unknown datasource [nope] in [nope].[Amount]."),
     ],

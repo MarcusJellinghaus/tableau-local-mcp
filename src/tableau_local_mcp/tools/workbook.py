@@ -68,15 +68,15 @@ async def list_fields(params: ListFieldsInput) -> str:
     connection column has the role and type Tableau gives it by default.
 
     Args:
-        params (ListFieldsInput): filepath, optional datasource_name and field_name.
+        params (ListFieldsInput): file_path, optional data_source_name and field_name.
 
     Returns:
         str: Plain lines; a long reply ends after a complete name with "N of M shown,
         filter by field_name".
     """
-    tree = _parse_workbook(params.filepath)
+    tree = _parse_workbook(params.file_path)
     root = tree.getroot()
-    ds, ds_caption = _find_datasource(tree, params.datasource_name)
+    ds, ds_caption = _find_datasource(tree, params.data_source_name)
 
     fields = _read_fields(ds)
     if not fields:
@@ -157,8 +157,8 @@ class ModifyConnectionInput(ToolInput):
     """Input for modifying a datasource connection."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
-    filepath: WorkbookPath
-    datasource_name: str | None = Field(
+    file_path: WorkbookPath
+    data_source_name: str | None = Field(
         default=None, description="Datasource name (auto-selected if only one)"
     )
     server: str | None = Field(default=None, description="New server hostname/IP")
@@ -215,7 +215,7 @@ async def modify_connection(params: ModifyConnectionInput) -> str:
     absolute path only the file name.
 
     Args:
-        params (ModifyConnectionInput): Contains filepath, datasource_name, and
+        params (ModifyConnectionInput): Contains file_path, data_source_name, and
             optional server, port, dbname, username, filename fields.
 
     Returns:
@@ -225,8 +225,8 @@ async def modify_connection(params: ModifyConnectionInput) -> str:
     Raises:
         ToolFailure: If no attribute to change is given; the message says why.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
-    ds, ds_caption = _find_datasource(tree, params.datasource_name)
+    tree = _parse_workbook_for_edit(params.file_path)
+    ds, ds_caption = _find_datasource(tree, params.data_source_name)
     conn = _target_connection(ds)
 
     changes = []
@@ -247,7 +247,7 @@ async def modify_connection(params: ModifyConnectionInput) -> str:
             "username, filename."
         )
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     return _reply(f"Modified connection of '{ds_caption}': {', '.join(changes)}.")
 
 
@@ -274,7 +274,7 @@ class SaveWorkbookInput(ToolInput):
     """Input for saving a modified workbook."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     create_backup: bool = Field(
         default=True, description="Whether to create a .bak backup before overwriting"
     )
@@ -305,20 +305,20 @@ async def save_workbook(params: SaveWorkbookInput) -> str:
     A save that writes removes Tableau's device and author fingerprint.
 
     Args:
-        params (SaveWorkbookInput): filepath, create_backup and discard_edits.
+        params (SaveWorkbookInput): file_path, create_backup and discard_edits.
 
     Returns:
         str: One line, with the file name of the backup (it lies next to the
         workbook) and a note when the fingerprint was removed, or a "No changes" reply;
         with discard_edits, whether there were edits to discard.
     """
-    filepath = _check_path(params.filepath)
+    filepath = _check_path(params.file_path)
     if params.discard_edits:
         if _discard_edits(filepath):
             return _reply("Discarded all edits since the last save.")
         return "No unsaved edits."
     written, backup_path, removed = _save_workbook_to_disk(
-        filepath, params.create_backup, params.filepath
+        filepath, params.create_backup, params.file_path
     )
     if not written:
         return (
@@ -334,8 +334,8 @@ async def save_workbook(params: SaveWorkbookInput) -> str:
 class SetDatasourceCaptionInput(ToolInput):
     """Input for changing a datasource's display name."""
 
-    filepath: WorkbookPath
-    datasource_name: str = Field(..., description="Current datasource name or caption")
+    file_path: WorkbookPath
+    data_source_name: str = Field(..., description="Current datasource name or caption")
     new_caption: str = Field(..., description="New display name for the datasource")
 
 
@@ -363,7 +363,7 @@ async def modify_data_source(params: SetDatasourceCaptionInput) -> str:
         ToolFailure: If the new caption is empty, reserved or used by another datasource;
             the message says why.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
 
     new = params.new_caption.strip()
@@ -372,7 +372,7 @@ async def modify_data_source(params: SetDatasourceCaptionInput) -> str:
     if new.lower() == "parameters":
         raise ToolFailure("'Parameters' is reserved for the workbook's parameters.")
 
-    ds, old = _find_datasource(tree, params.datasource_name)
+    ds, old = _find_datasource(tree, params.data_source_name)
 
     for other in root.findall("./datasources/datasource"):
         if other is ds:
@@ -393,6 +393,6 @@ async def modify_data_source(params: SetDatasourceCaptionInput) -> str:
             elem.set("caption", new)
             count += 1
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     refs = _count(count - 1, "reference") or "no references"
     return _reply(f"Renamed datasource '{old}' → '{new}', {refs} updated.")

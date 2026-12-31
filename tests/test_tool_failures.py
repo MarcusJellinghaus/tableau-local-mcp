@@ -22,30 +22,30 @@ from tableau_local_mcp.tools import hyper
 
 PACKAGE = Path(tableau_local_mcp.__file__).parent
 
-# (module, tool name, arguments without filepath, part of the expected message)
+# (module, tool name, arguments without file_path, part of the expected message)
 CLIENT_CASES: list[tuple[str, str, dict[str, Any], str]] = [
     (
         "workbook",
         "modify_data_source",
-        {"datasource_name": "Nope", "new_caption": "X"},
+        {"data_source_name": "Nope", "new_caption": "X"},
         "not found",
     ),
     (
         "workbook_check",
         "check_workbook",
-        {"filepath": "missing.twb"},
+        {"file_path": "missing.twb"},
         "File not found",
     ),
     (
         "hyper",
         "list_extract_tables",
-        {"filepath": "missing.hyper"},
+        {"file_path": "missing.hyper"},
         "File not found",
     ),
     (
         "hyper",
         "query_extract",
-        {"filepath": "missing.hyper", "sql": "DELETE FROM t"},
+        {"file_path": "missing.hyper", "sql": "DELETE FROM t"},
         "Query refused",
     ),
     (
@@ -128,7 +128,7 @@ CLIENT_CASES: list[tuple[str, str, dict[str, Any], str]] = [
     (
         "field_dependencies",
         "list_field_dependencies",
-        {"filepath": "missing.twb", "field_name": "Region"},
+        {"file_path": "missing.twb", "field_name": "Region"},
         "File not found",
     ),
     (
@@ -152,7 +152,7 @@ CLIENT_CASES: list[tuple[str, str, dict[str, Any], str]] = [
     (
         "custom_sql",
         "list_custom_sql",
-        {"filepath": "missing.twb"},
+        {"file_path": "missing.twb"},
         "File not found",
     ),
     (
@@ -224,7 +224,7 @@ CLIENT_CASES: list[tuple[str, str, dict[str, Any], str]] = [
     (
         "workbook_create",
         "create_workbook",
-        {"filepath": "new.twbx", "csv_path": "missing.csv"},
+        {"file_path": "new.twbx", "csv_path": "missing.csv"},
         "File not found",
     ),
 ]
@@ -332,7 +332,7 @@ def test_failure_reaches_client_as_error(
     async def run() -> CallToolResult:
         async with create_connected_server_and_client_session(app.mcp) as session:
             return await session.call_tool(
-                tool, {"params": {"filepath": str(twb_path), **args}}
+                tool, {"params": {"file_path": str(twb_path), **args}}
             )
 
     result = asyncio.run(run())

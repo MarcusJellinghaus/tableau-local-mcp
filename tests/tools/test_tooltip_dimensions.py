@@ -73,7 +73,7 @@ def _add(
     return run_tool(
         add_mark_property,
         AddEncodingInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name=sheet,
         encoding_type=encoding_type,
         field_name=field_name,
@@ -476,7 +476,7 @@ def test_tooltip_text_set_first_is_repaired(
     run_tool(
         modify_tooltip,
         SetTooltipInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 2",
         tooltip_lines=[{"segments": [{"text": "<Region>"}]}],
     )

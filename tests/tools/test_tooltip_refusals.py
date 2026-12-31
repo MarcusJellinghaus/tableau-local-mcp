@@ -63,14 +63,14 @@ def _setup(
     run_tool(
         add_bin,
         AddBinInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name="Amount",
         bin_size=250,
     )
     run_tool(
         add_group,
         AddGroupInput,
-        filepath=str(path),
+        file_path=str(path),
         group_name="Region Group",
         field_name="Region",
         groups={"A": ["West"]},
@@ -78,7 +78,7 @@ def _setup(
     run_tool(
         add_set,
         AddSetInput,
-        filepath=str(path),
+        file_path=str(path),
         set_name="Two Regions",
         field_name="Region",
         members=["West", "East"],
@@ -97,7 +97,7 @@ def _add(
     return run_tool(
         add_mark_property,
         AddEncodingInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name=sheet,
         encoding_type=encoding_type,
         field_name=field_name,

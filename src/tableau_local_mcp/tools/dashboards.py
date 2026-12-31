@@ -58,7 +58,7 @@ class DashboardZoneInput(ToolInput):
 class CreateDashboardInput(ToolInput):
     """Input for creating a dashboard."""
 
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     dashboard_name: str = Field(
         ..., description="Name for the new dashboard", min_length=1
     )
@@ -125,7 +125,7 @@ async def create_dashboard(params: CreateDashboardInput) -> str:
     if layout == "custom":
         for i, wz in enumerate(params.worksheets):
             _check_zone(wz.x, wz.y, wz.w, wz.h, prefix=f"worksheets[{i}].")
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
     nsmap = {"user": "http://www.tableausoftware.com/xml/user"}
 
@@ -260,7 +260,7 @@ async def create_dashboard(params: CreateDashboardInput) -> str:
         "", *built.notes, fit_note, title_note, _edge_notes(zones.iter("zone"))
     )
     zone_block = _format_zone_block(_read_dashboard(root, dash))
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     head = _reply(f"Created dashboard '{name}'.")
     return "\n".join(part for part in (head, zone_block, notes) if part)
 
@@ -286,7 +286,7 @@ class ModifyDashboardInput(ToolInput):
     """Input for changing a dashboard's name, title and size."""
 
     # No str_strip_whitespace: sheet names keep their outer spaces; WorkbookPath strips the path.
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     dashboard_name: str = Field(
         ..., description="Name of the dashboard to modify", min_length=1
     )
@@ -479,13 +479,13 @@ async def modify_dashboard(params: ModifyDashboardInput) -> str:
         ToolFailure: If no change is given, the dashboard is not found, the new name
             is taken, or the size inputs don't fit together; the message says why.
     """
-    changes = params.model_dump(exclude={"filepath", "dashboard_name"})
+    changes = params.model_dump(exclude={"file_path", "dashboard_name"})
     if all(value is None for value in changes.values()):
         raise ToolFailure(
             "No changes specified. Provide new_name, title, size_type, width, height"
             " or a min_* or max_* input."
         )
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
 
     db = _dashboard_named(root, params.dashboard_name)
@@ -514,14 +514,14 @@ async def modify_dashboard(params: ModifyDashboardInput) -> str:
 
     if _tree_hash(tree) == before:
         return _reply(f"No change: dashboard '{name}' already looks like this.")
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     return _reply(head, *notes)
 
 
 class RemoveDashboardInput(ToolInput):
     """Input for removing a dashboard."""
 
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     dashboard_name: str = Field(..., description="Name of the dashboard to remove")
 
 
@@ -541,7 +541,7 @@ async def remove_dashboard(params: RemoveDashboardInput) -> str:
     Raises:
         ToolFailure: If the dashboard is not found; the message says why.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
 
     # Remove dashboard element
@@ -578,7 +578,7 @@ async def remove_dashboard(params: RemoveDashboardInput) -> str:
     actions = _remove_dashboard_actions(root, params.dashboard_name)
     preview = bool(_remove_thumbnails(root, [params.dashboard_name]))
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     items = ["window" if window else "", _count(actions, "action")]
     return _reply(
         f"Removed dashboard '{params.dashboard_name}'.",

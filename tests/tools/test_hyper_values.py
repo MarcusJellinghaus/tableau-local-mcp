@@ -63,7 +63,7 @@ def _caption(name: str, caption: str) -> tuple[str, str]:
 
 def _describe(run_tool: RunTool, path: Path, **fields: object) -> str:
     return run_tool(
-        describe_extract_table, HyperTableInput, filepath=str(path), **fields
+        describe_extract_table, HyperTableInput, file_path=str(path), **fields
     )
 
 
@@ -313,7 +313,7 @@ def test_unsaved_calculated_field_is_not_stored(
     run_tool(
         cf.add_calculated_field,
         cf.AddCalculatedFieldInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name="Double",
         formula="[Amount] * 2",
     )

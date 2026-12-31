@@ -52,7 +52,7 @@ from tableau_local_mcp.tools.worksheets_manage import (
 )
 from tableau_local_mcp.workbook_io import _parse_workbook
 
-# Tool, model and the fields besides filepath.
+# Tool, model and the fields besides file_path.
 CREATE_TOOLS: dict[str, tuple[Callable[..., Any], type[BaseModel], dict[str, Any]]] = {
     "create": (
         create_worksheet,
@@ -80,7 +80,7 @@ CREATE_TOOLS: dict[str, tuple[Callable[..., Any], type[BaseModel], dict[str, Any
 def _create(run_tool: Callable[..., str], tool_id: str, path: Path, name: str) -> str:
     """Run one of CREATE_TOOLS with the new sheet name ``name``."""
     tool, model, fields = CREATE_TOOLS[tool_id]
-    return run_tool(tool, model, filepath=str(path), **fill_name(fields, name))
+    return run_tool(tool, model, file_path=str(path), **fill_name(fields, name))
 
 
 @pytest.mark.parametrize("tool_id", list(CREATE_TOOLS))
@@ -143,7 +143,7 @@ def test_duplicate_copies_the_worksheet_window_only(
     run_tool(
         duplicate_worksheet,
         DuplicateWorksheetInput,
-        filepath=str(clash_workbook),
+        file_path=str(clash_workbook),
         source_worksheet="Sheet 1",
         new_name="Copy",
     )
@@ -179,7 +179,7 @@ def _rename(
     return run_tool(
         modify_worksheet,
         ModifyWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name=old_name,
         new_name=new_name,
     )
@@ -327,7 +327,7 @@ def test_rename_leaves_a_container_param_alone(
     run_tool(
         create_worksheet,
         CreateWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="vert",
         rows=["Amount"],
         cols=["Region"],
@@ -335,7 +335,7 @@ def test_rename_leaves_a_container_param_alone(
     run_tool(
         create_dashboard,
         CreateDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="Vertical",
         layout="vertical",
         worksheets=[{"worksheet_name": "vert"}],
@@ -369,7 +369,7 @@ def _remove(run_tool: Callable[..., str], path: Path, name: str) -> str:
     return run_tool(
         remove_worksheet,
         RemoveWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name=name,
     )
 
@@ -429,7 +429,7 @@ def _rename_dashboard(
     return run_tool(
         modify_dashboard,
         ModifyDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name=old_name,
         new_name=new_name,
     )
@@ -440,7 +440,7 @@ def _remove_dashboard(run_tool: Callable[..., str], path: Path, name: str) -> st
     return run_tool(
         remove_dashboard,
         RemoveDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name=name,
     )
 

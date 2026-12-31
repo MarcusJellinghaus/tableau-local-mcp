@@ -179,7 +179,7 @@ def _create(run_tool: RunTool, path: Path, **fields: object) -> str:
     return run_tool(
         create_worksheet,
         CreateWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="New",
         **fields,
     )
@@ -211,7 +211,7 @@ def test_create_worksheet_raw_text_measure_gets_count_distinct(
     run_tool(
         modify_field,
         SetFieldPropertiesInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name="Code",
         role="measure",
     )
@@ -256,7 +256,7 @@ def test_add_rows_sums_row_level(run_tool: RunTool, path: Path) -> None:
     run_tool(
         modify_shelves,
         ModifyShelvesInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         add_rows=["Net Amount"],
     )
@@ -271,7 +271,7 @@ def test_modify_shelves_sums_row_level_and_notes_correction(
     reply = run_tool(
         modify_shelves,
         ModifyShelvesInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         rows=["Net Amount", "usr:Net Amount:qk"],
     )
@@ -284,7 +284,7 @@ def test_combo_chart_sums_row_level(run_tool: RunTool, path: Path) -> None:
     run_tool(
         create_combo_chart,
         CreateComboChartInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="New",
         dimensions=["Region"],
         measure_1="Net Amount",
@@ -299,7 +299,7 @@ def test_range_filter_sums_row_level(run_tool: RunTool, path: Path) -> None:
     run_tool(
         add_worksheet_filter,
         AddWorksheetFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         field_name="Net Amount",
         filter_type="quantitative",
@@ -318,7 +318,7 @@ def test_reference_line_sums_row_level_and_notes_correction(
     reply = run_tool(
         add_reference_line,
         AddReferenceLineInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         axis_field="usr:Net Amount:qk",
     )
@@ -334,7 +334,7 @@ def test_tooltip_sums_row_level_and_notes_correction_once(
     reply = run_tool(
         modify_tooltip,
         SetTooltipInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         tooltip_lines=[
             {"segments": [{"text": "<Net Amount>"}]},
@@ -351,7 +351,7 @@ def test_action_mapping_sums_row_level(run_tool: RunTool, path: Path) -> None:
     run_tool(
         add_action,
         AddActionInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="Dash",
         action_name="A",
         action_type="filter",
@@ -368,7 +368,7 @@ def _encode(run_tool: RunTool, path: Path, **fields: object) -> str:
     return run_tool(
         add_mark_property,
         AddEncodingInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         encoding_type="color",
         field_name="Profit Ratio",
@@ -402,7 +402,7 @@ def _sort_by_ratio(run_tool: RunTool, path: Path, **fields: object) -> str:
     return run_tool(
         add_sort,
         AddSortInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         field_name="Region",
         sort_type="field",
@@ -456,7 +456,7 @@ def test_add_top_n_set_ranks_by_aggregated_expression(
     run_tool(
         add_set,
         AddSetInput,
-        filepath=str(path),
+        file_path=str(path),
         set_name="Top Regions",
         field_name="Region",
         top_n=2,
@@ -472,7 +472,7 @@ def test_modify_top_n_set_ranks_by_aggregated_expression(
     run_tool(
         add_set,
         AddSetInput,
-        filepath=str(path),
+        file_path=str(path),
         set_name="Top Regions",
         field_name="Region",
         top_n=2,
@@ -481,7 +481,7 @@ def test_modify_top_n_set_ranks_by_aggregated_expression(
     run_tool(
         modify_set,
         ModifySetInput,
-        filepath=str(path),
+        file_path=str(path),
         set_name="Top Regions",
         new_top_by_field=field,
     )
@@ -501,7 +501,7 @@ def test_remove_filter_by_typed_form_finds_old_usr_filter(
     reply = run_tool(
         remove_worksheet_filter,
         RemoveWorksheetFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         field_name="usr:Net Amount:qk",
     )
@@ -527,7 +527,7 @@ def test_new_filter_replaces_an_old_usr_filter_of_a_row_level_field(
     reply = run_tool(
         add_worksheet_filter,
         AddWorksheetFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         field_name=field,
         filter_type="quantitative",
@@ -558,7 +558,7 @@ def test_new_sort_replaces_an_old_usr_sort_of_a_row_level_field(
     reply = run_tool(
         add_sort,
         AddSortInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         field_name=field,
     )

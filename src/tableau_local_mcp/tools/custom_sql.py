@@ -15,7 +15,7 @@ class CustomSqlInput(ToolInput):
     """Input for listing custom SQL queries in a workbook."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     show_initial_sql: bool = Field(
         False, description="Show the text of Initial SQL, which may hold passwords"
     )
@@ -69,7 +69,7 @@ async def list_custom_sql(params: CustomSqlInput) -> str:
         a long reply ends after a complete datasource with "N of M shown".
         "No Custom SQL or Initial SQL found." when there are none.
     """
-    root = _parse_workbook(params.filepath).getroot()
+    root = _parse_workbook(params.file_path).getroot()
     sections = [
         "\n".join(section)
         for ds in root.findall("./datasources/datasource")

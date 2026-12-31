@@ -107,7 +107,7 @@ def _modify(run_tool: Run, path: Path, name: str, formula: str, **more: Any) -> 
     return run_tool(
         cf.modify_calculated_field,
         cf.ModifyCalculatedFieldInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name=name,
         new_formula=formula,
         **more,
@@ -154,7 +154,7 @@ def _refused(run_tool: Run, path: Path, name: str, formula: str, **more: Any) ->
 def _save(path: Path) -> None:
     reply = asyncio.run(
         workbook.save_workbook(
-            workbook.SaveWorkbookInput(filepath=str(path), create_backup=False)
+            workbook.SaveWorkbookInput(file_path=str(path), create_backup=False)
         )
     )
     assert reply.startswith("Workbook saved"), reply

@@ -26,7 +26,7 @@ FORMAT_XPATH = ".//column[@name='[Amount]'][@default-format='*$#,##0']"
 
 def _save(path: Path, original: bytes) -> None:
     """Save once; assert exactly one .bak next to path, holding `original`."""
-    asyncio.run(workbook.save_workbook(workbook.SaveWorkbookInput(filepath=str(path))))
+    asyncio.run(workbook.save_workbook(workbook.SaveWorkbookInput(file_path=str(path))))
     assert [backup.read_bytes() for backup in path.parent.glob("*.bak")] == [original]
 
 
@@ -82,7 +82,7 @@ def test_round_trip(
     rich_twb_path: Path, tool: Any, model: Any, args: dict[str, Any], xpath: str
 ) -> None:
     original = rich_twb_path.read_bytes()
-    asyncio.run(tool(model(filepath=str(rich_twb_path), **args)))
+    asyncio.run(tool(model(file_path=str(rich_twb_path), **args)))
     _save(rich_twb_path, original)
     assert etree.parse(str(rich_twb_path)).find(xpath) is not None
 
@@ -95,7 +95,7 @@ def test_twbx_round_trip_keeps_hyper_extract(
     asyncio.run(
         formatting.modify_field_format(
             formatting.FormatFieldInput(
-                filepath=str(rich_twbx_path),
+                file_path=str(rich_twbx_path),
                 field_name="Amount",
                 format_string="$#,##0",
             )
@@ -110,7 +110,7 @@ def test_twbx_round_trip_keeps_hyper_extract(
 
     result = asyncio.run(
         hyper_tools.query_extract(
-            hyper_tools.HyperQueryInput(filepath=str(rich_twbx_path), sql=COUNT_SQL)
+            hyper_tools.HyperQueryInput(file_path=str(rich_twbx_path), sql=COUNT_SQL)
         )
     )
     assert "50" in result.splitlines()
@@ -119,7 +119,7 @@ def test_twbx_round_trip_keeps_hyper_extract(
 def test_create_worksheet_unknown_measure_filter(rich_twb_path: Path) -> None:
     params = worksheets_create.CreateWorksheetInput.model_validate(
         {
-            "filepath": str(rich_twb_path),
+            "file_path": str(rich_twb_path),
             "worksheet_name": "Grid",
             "measure_filter": ["Nope"],
         }
@@ -134,7 +134,7 @@ def test_create_worksheet_measure_filter_round_trip(rich_twb_path: Path) -> None
         worksheets_create.create_worksheet(
             worksheets_create.CreateWorksheetInput.model_validate(
                 {
-                    "filepath": str(rich_twb_path),
+                    "file_path": str(rich_twb_path),
                     "worksheet_name": "Grid",
                     "measure_filter": ["Amount"],
                     "label": "Region",

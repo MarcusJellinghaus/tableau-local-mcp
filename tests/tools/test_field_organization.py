@@ -91,7 +91,7 @@ def _add_alias(
     return run_tool(
         fo.add_alias,
         fo.AddAliasInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name="Region",
         aliases=aliases,
     )
@@ -231,7 +231,7 @@ def test_alias_lands_on_top_level_column_not_raw_connection_column(
     run_tool(
         fo.add_alias,
         fo.AddAliasInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name="Region",
         aliases={"East": "E"},
     )
@@ -261,7 +261,7 @@ def test_alias_goes_before_desc_without_enabled(
     run_tool(
         fo.add_alias,
         fo.AddAliasInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name="region",
         aliases={"East": "E"},
     )
@@ -281,7 +281,7 @@ def test_folder_item_uses_column_name_for_caption(
     run_tool(
         fo.modify_folder,
         fo.OrganizeFoldersInput,
-        filepath=str(path),
+        file_path=str(path),
         folder_name="Money",
         field_names=["Amount"],
     )
@@ -307,7 +307,7 @@ def _organize(
     return run_tool(
         fo.modify_folder,
         fo.OrganizeFoldersInput,
-        filepath=str(path),
+        file_path=str(path),
         folder_name=folder,
         field_names=fields,
     )
@@ -434,10 +434,10 @@ def test_table_calc_lands_in_top_level_datasource(
     run_tool(
         cf.add_calculated_field,
         cf.AddCalculatedFieldInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name="Running",
         formula="RUNNING_SUM(1)",
-        datasource_name="Sales",
+        data_source_name="Sales",
     )
 
     root = state.context.workbooks[_check_path(str(path))].getroot()
@@ -452,7 +452,7 @@ def test_table_calc_column_goes_before_layout(
     run_tool(
         cf.add_calculated_field,
         cf.AddCalculatedFieldInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name="Running",
         formula="RUNNING_SUM(1)",
     )
@@ -468,7 +468,7 @@ def test_table_calc_single_addressing_field(
     run_tool(
         cf.add_calculated_field,
         cf.AddCalculatedFieldInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name="Running",
         formula="RUNNING_SUM(1)",
         compute_using=["Region"],
@@ -490,7 +490,7 @@ def test_table_calc_several_addressing_fields(
     run_tool(
         cf.add_calculated_field,
         cf.AddCalculatedFieldInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name="Running",
         formula="RUNNING_SUM(1)",
         compute_using=["Region", "Amount"],

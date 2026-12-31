@@ -312,7 +312,7 @@ REPLY_CASES_FILTERS = [
         "add_sort-datasource_given",
         sorts.add_sort,
         sorts.AddSortInput,
-        {**_REGION_SORT, "datasource_name": "Sales"},
+        {**_REGION_SORT, "data_source_name": "Sales"},
         prepare=_with_targets,
         expect=("Added sort of 'Region' on 'Sheet 1'.",),
         absent=("Datasource:",),

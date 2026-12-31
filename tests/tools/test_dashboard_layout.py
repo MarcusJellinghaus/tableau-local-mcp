@@ -77,7 +77,7 @@ def test_zone_tools_recreate_zones_in_schema_order(
 ) -> None:
     _remove_child(dashboard_workbook, "zones")
     run_tool(
-        tool, model, filepath=str(dashboard_workbook), dashboard_name="D", **fields
+        tool, model, file_path=str(dashboard_workbook), dashboard_name="D", **fields
     )
     assert schema_errors(dashboard_workbook) == []
 
@@ -95,7 +95,7 @@ def test_new_zone_id_is_unique_across_nested_zones(
     before = {z.get("id") for z in _zones(dashboard_workbook).iter("zone")}
 
     reply = run_tool(
-        tool, model, filepath=str(dashboard_workbook), dashboard_name="D", **fields
+        tool, model, file_path=str(dashboard_workbook), dashboard_name="D", **fields
     )
     assert " item 51 " in reply, reply
 
@@ -113,7 +113,7 @@ def test_size_tool_recreates_size_in_schema_order(
     run_tool(
         modify_dashboard,
         ModifyDashboardInput,
-        filepath=str(dashboard_workbook),
+        file_path=str(dashboard_workbook),
         dashboard_name="D",
         size_type="automatic",
     )
@@ -135,7 +135,7 @@ def test_set_layout_ignores_devicelayout_zones(
         run_tool(
             modify_dashboard_item,
             ModifyDashboardItemInput,
-            filepath=str(dashboard_workbook),
+            file_path=str(dashboard_workbook),
             dashboard_name="D",
             item_id="99",
             x=500,
@@ -164,7 +164,7 @@ def _set_size(path: Path, run_tool: Callable[..., str], **fields: Any) -> str:
     return run_tool(
         modify_dashboard,
         ModifyDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="D",
         **fields,
     )
@@ -285,7 +285,7 @@ def _add_text(path: Path, run_tool: Callable[..., str], **fields: Any) -> str:
     return run_tool(
         add_dashboard_item,
         AddDashboardItemInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="D",
         item_type="text",
         **fields,
@@ -366,7 +366,7 @@ def untitled_dashboard(
     run_tool(
         create_dashboard,
         CreateDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="D",
         worksheets=[{"worksheet_name": "Sheet 1"}],
         show_title=False,
@@ -378,7 +378,7 @@ def _add_object(path: Path, run_tool: Callable[..., str], **fields: Any) -> str:
     return run_tool(
         add_dashboard_item,
         AddDashboardItemInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="D",
         **fields,
     )
@@ -552,7 +552,7 @@ def test_container_writes_flow_direction_param(
     reply = run_tool(
         add_dashboard_item,
         AddDashboardItemInput,
-        filepath=str(dashboard_workbook),
+        file_path=str(dashboard_workbook),
         dashboard_name="D",
         item_type=f"{container_type}_container",
     )

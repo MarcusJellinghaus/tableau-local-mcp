@@ -38,7 +38,7 @@ from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 def _create(path: Path, name: str) -> None:
     params = CreateDashboardInput.model_validate(
         {
-            "filepath": str(path),
+            "file_path": str(path),
             "dashboard_name": name,
             "worksheets": [{"worksheet_name": "Sheet 1"}],
         }
@@ -47,7 +47,7 @@ def _create(path: Path, name: str) -> None:
 
 
 def _remove(path: Path, name: str) -> str:
-    params = RemoveDashboardInput(filepath=str(path), dashboard_name=name)
+    params = RemoveDashboardInput(file_path=str(path), dashboard_name=name)
     reply: str = asyncio.run(remove_dashboard(params))
     return reply
 
@@ -63,7 +63,7 @@ def workbook(sheet_workbook: Callable[..., Path]) -> Path:
 
 def _rename(path: Path, old_name: str, new_name: str) -> str:
     params = ModifyDashboardInput(
-        filepath=str(path), dashboard_name=old_name, new_name=new_name
+        file_path=str(path), dashboard_name=old_name, new_name=new_name
     )
     reply: str = asyncio.run(modify_dashboard(params))
     return reply
@@ -149,7 +149,7 @@ def test_add_worksheet_item_recreates_zones_in_schema_order(
     run_tool(
         add_dashboard_item,
         AddDashboardItemInput,
-        filepath=str(dashboard_workbook),
+        file_path=str(dashboard_workbook),
         dashboard_name="D",
         item_type="worksheet",
         worksheet_name="Sheet 1",
@@ -166,7 +166,7 @@ def test_modify_size_recreates_size_in_schema_order(
     run_tool(
         modify_dashboard,
         ModifyDashboardInput,
-        filepath=str(dashboard_workbook),
+        file_path=str(dashboard_workbook),
         dashboard_name="D",
         width=800,
         height=600,
@@ -184,7 +184,7 @@ def test_modify_without_changes_is_an_error(
         run_tool(
             modify_dashboard,
             ModifyDashboardInput,
-            filepath=str(dashboard_workbook),
+            file_path=str(dashboard_workbook),
             dashboard_name="D",
         )
     assert etree.tostring(_root(dashboard_workbook)) == before
@@ -201,7 +201,7 @@ def _modify_size(path: Path, run_tool: Callable[..., str], **fields: int) -> str
     return run_tool(
         modify_dashboard,
         ModifyDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="D",
         **fields,
     )
@@ -253,7 +253,7 @@ def _create_with_layout(path: Path, layout: str, run_tool: Callable[..., str]) -
     return run_tool(
         create_dashboard,
         CreateDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="D",
         worksheets=[{"worksheet_name": "Sheet 1"}],
         layout=layout,
@@ -309,7 +309,7 @@ def test_describe_workbook_ignores_devicelayout_zones(
         return run_tool(
             describe_workbook,
             DescribeWorkbookInput,
-            filepath=str(dashboard_workbook),
+            file_path=str(dashboard_workbook),
         )
 
     before = _list()
@@ -324,7 +324,7 @@ def _create_titled(path: Path, title: str, run_tool: Callable[..., str]) -> str:
     return run_tool(
         create_dashboard,
         CreateDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="D",
         worksheets=[{"worksheet_name": "Sheet 1"}],
         title=title,
@@ -335,7 +335,7 @@ def _modify_title(path: Path, title: str, run_tool: Callable[..., str]) -> str:
     return run_tool(
         modify_dashboard,
         ModifyDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="D",
         title=title,
     )
@@ -396,7 +396,7 @@ def test_add_worksheet_item_adds_viewpoint(
     created = run_tool(
         create_worksheet,
         CreateWorksheetInput,
-        filepath=str(dashboard_workbook),
+        file_path=str(dashboard_workbook),
         worksheet_name="Sheet 2",
         rows=["Amount"],
         cols=["Region"],
@@ -405,7 +405,7 @@ def test_add_worksheet_item_adds_viewpoint(
     run_tool(
         add_dashboard_item,
         AddDashboardItemInput,
-        filepath=str(dashboard_workbook),
+        file_path=str(dashboard_workbook),
         dashboard_name="D",
         item_type="worksheet",
         worksheet_name="Sheet 2",

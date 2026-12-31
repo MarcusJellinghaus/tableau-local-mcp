@@ -28,7 +28,7 @@ def _set_title(path: Path, run_tool: RunTool, **fields: object) -> str:
     return run_tool(
         modify_worksheet,
         ModifyWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         **fields,
     )

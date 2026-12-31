@@ -27,7 +27,7 @@ def _add_field(path: Path, name: str, formula: str) -> str:
     result: str = asyncio.run(
         calc_fields.add_calculated_field(
             calc_fields.AddCalculatedFieldInput(
-                filepath=str(path), field_name=name, formula=formula
+                file_path=str(path), field_name=name, formula=formula
             )
         )
     )
@@ -37,7 +37,7 @@ def _add_field(path: Path, name: str, formula: str) -> str:
 def _save(path: Path, backup: bool = True) -> str:
     result: str = asyncio.run(
         workbook.save_workbook(
-            workbook.SaveWorkbookInput(filepath=str(path), create_backup=backup)
+            workbook.SaveWorkbookInput(file_path=str(path), create_backup=backup)
         )
     )
     return result
@@ -45,7 +45,7 @@ def _save(path: Path, backup: bool = True) -> str:
 
 def _list_fields(path: Path) -> str:
     result: str = asyncio.run(
-        workbook.list_fields(workbook.ListFieldsInput(filepath=str(path)))
+        workbook.list_fields(workbook.ListFieldsInput(file_path=str(path)))
     )
     return result
 
@@ -435,5 +435,5 @@ def test_file_mode_is_kept(workbook_path: Path) -> None:
 def test_output_path_is_rejected() -> None:
     with pytest.raises(pydantic.ValidationError):
         workbook.SaveWorkbookInput.model_validate(
-            {"filepath": "sales.twb", "output_path": "other.twb"}
+            {"file_path": "sales.twb", "output_path": "other.twb"}
         )

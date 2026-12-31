@@ -164,7 +164,7 @@ def _long_formula_workbook(
     run_tool(
         calc_fields.modify_calculated_field,
         calc_fields.ModifyCalculatedFieldInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name="Profit Ratio",
         new_formula=formula,
     )
@@ -178,7 +178,7 @@ def test_reading_tool_reply_is_cut_with_read_hint(
     result = _call(
         app.mcp,
         "list_fields",
-        {"params": {"filepath": str(path), "field_name": "Profit Ratio"}},
+        {"params": {"file_path": str(path), "field_name": "Profit Ratio"}},
     )
     assert not result.isError
     text = _text(result)
@@ -196,7 +196,7 @@ def test_changing_tool_reply_is_cut_with_change_hint(
         "modify_calculated_field",
         {
             "params": {
-                "filepath": str(path),
+                "file_path": str(path),
                 "field_name": "Profit Ratio",
                 "new_formula": "SUM([Amount])",
             }
@@ -215,7 +215,7 @@ def test_query_extract_reply_is_cut_by_lines(credit_limit_hyper: Path) -> None:
         "query_extract",
         {
             "params": {
-                "filepath": str(credit_limit_hyper),
+                "file_path": str(credit_limit_hyper),
                 "sql": "SELECT generate_series(1, 5000) AS n",
                 "limit": 5000,
             }

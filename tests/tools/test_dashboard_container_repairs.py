@@ -69,7 +69,7 @@ def _add_sheet(path: Path, run_tool: RunTool, name: str) -> None:
     run_tool(
         create_worksheet,
         CreateWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name=name,
         rows=["Amount"],
         cols=["Region"],
@@ -88,7 +88,7 @@ def _create(path: Path, run_tool: RunTool, sheets: list[str]) -> None:
     run_tool(
         create_dashboard,
         CreateDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="C",
         worksheets=[{"worksheet_name": s} for s in sheets],
         layout="horizontal",
@@ -100,7 +100,7 @@ def _set_layout(path: Path, run_tool: RunTool, sheet: str, w: int) -> None:
     run_tool(
         modify_dashboard_item,
         ModifyDashboardItemInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="C",
         item_name=sheet,
         w=w,
@@ -116,7 +116,7 @@ def test_removing_the_free_zone_lets_the_fixed_sheet_fill_the_row(
     reply = run_tool(
         remove_dashboard_item,
         RemoveDashboardItemInput,
-        filepath=str(workbook),
+        file_path=str(workbook),
         dashboard_name="C",
         item_id=two.get("id"),
     )
@@ -139,7 +139,7 @@ def test_removing_a_fixed_zone_repairs_nothing(
     run_tool(
         remove_dashboard_item,
         RemoveDashboardItemInput,
-        filepath=str(workbook),
+        file_path=str(workbook),
         dashboard_name="C",
         item_id=one.get("id"),
     )
@@ -179,7 +179,7 @@ def test_removing_a_worksheet_repairs_each_container_once_also_on_the_phone(
     reply = run_tool(
         remove_worksheet,
         RemoveWorksheetInput,
-        filepath=str(workbook),
+        file_path=str(workbook),
         worksheet_name="Sheet 3",
     )
     # The phone's repair finds the fit already set: the reply names it once
@@ -206,7 +206,7 @@ def test_removing_a_worksheet_names_each_repaired_dashboard(
         run_tool(
             create_dashboard,
             CreateDashboardInput,
-            filepath=str(workbook),
+            file_path=str(workbook),
             dashboard_name=board,
             worksheets=[{"worksheet_name": "Sheet 1"}, {"worksheet_name": "Sheet 2"}],
             layout="horizontal",
@@ -215,7 +215,7 @@ def test_removing_a_worksheet_names_each_repaired_dashboard(
         run_tool(
             modify_dashboard_item,
             ModifyDashboardItemInput,
-            filepath=str(workbook),
+            file_path=str(workbook),
             dashboard_name=board,
             item_name="Sheet 1",
             w=25000,
@@ -223,7 +223,7 @@ def test_removing_a_worksheet_names_each_repaired_dashboard(
     reply = run_tool(
         remove_worksheet,
         RemoveWorksheetInput,
-        filepath=str(workbook),
+        file_path=str(workbook),
         worksheet_name="Sheet 2",
     )
     # The same sheet gets the same fit on both: each dashboard's note survives

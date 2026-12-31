@@ -42,11 +42,11 @@ class CreateWorksheetInput(ToolInput):
     """Input for creating a new worksheet."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     worksheet_name: str = Field(
         ..., description="Name for the new worksheet", min_length=1
     )
-    datasource_name: str = Field(  # type: ignore[assignment]  # str | None would change the input schema
+    data_source_name: str = Field(  # type: ignore[assignment]  # str | None would change the input schema
         None,
         description="Datasource name. If omitted and only one datasource exists, it is used automatically.",
     )
@@ -166,7 +166,7 @@ def _select_datasource(
     if len(datasources) == 1:
         return datasources[0]
     raise ToolFailure(
-        "Multiple datasources. Please specify datasource_name."
+        "Multiple datasources. Please specify data_source_name."
         f" Available: {', '.join(names)}"
     )
 
@@ -195,13 +195,13 @@ async def create_worksheet(params: CreateWorksheetInput) -> str:
     Raises:
         ToolFailure: If a field cannot be resolved; the message says why.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
 
     name = _check_sheet_name(root, params.worksheet_name)
     mark_class = _mark_class(params.mark_type)
 
-    ds_elem = _select_datasource(root, params.datasource_name)
+    ds_elem = _select_datasource(root, params.data_source_name)
     ds_name = ds_elem.get("name", "")
 
     # Collect all fields that need resolution
@@ -453,14 +453,14 @@ async def create_worksheet(params: CreateWorksheetInput) -> str:
     # <window> entry
     _worksheet_window(root, name, params.hidden)
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     return _reply(f"Created worksheet '{name}'.", *notes)
 
 
 class DuplicateWorksheetInput(ToolInput):
     """Input for duplicating a worksheet."""
 
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     source_worksheet: str = Field(..., description="Name of the worksheet to clone")
     new_name: str = Field(
         ..., description="Name for the duplicated worksheet", min_length=1
@@ -484,7 +484,7 @@ async def duplicate_worksheet(params: DuplicateWorksheetInput) -> str:
     Raises:
         ToolFailure: If the source worksheet is not found; the message says why.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
 
     name = _check_sheet_name(root, params.new_name)
@@ -537,5 +537,5 @@ async def duplicate_worksheet(params: DuplicateWorksheetInput) -> str:
             win_sid.set("uuid", _new_uuid())
         source_win.addnext(new_win)
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     return _reply(f"Created worksheet '{name}'.")

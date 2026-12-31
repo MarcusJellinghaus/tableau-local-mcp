@@ -197,7 +197,7 @@ def sheet_workbook(tmp_path: Path) -> Callable[..., Path]:
         path.write_text(SCHEMA_TWB.format(version=version), encoding="utf-8")
         params = CreateWorksheetInput.model_validate(
             {
-                "filepath": str(path),
+                "file_path": str(path),
                 "worksheet_name": "Sheet 1",
                 "rows": rows,
                 "cols": cols,

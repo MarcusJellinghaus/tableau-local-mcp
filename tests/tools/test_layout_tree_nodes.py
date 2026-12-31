@@ -68,7 +68,7 @@ def _dashboard(
     run_tool(
         create_dashboard,
         CreateDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="D",
         worksheets=[{"worksheet_name": "Sheet 1"}],
         show_title=show_title,
@@ -80,7 +80,7 @@ def _build(run_tool: RunTool, path: Path, tree: dict[str, Any]) -> str:
     return run_tool(
         modify_dashboard_layout,
         ModifyDashboardLayoutInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="D",
         layout=tree,
     )
@@ -95,7 +95,7 @@ def test_title_node_adds_one_title_zone_where_it_was_placed(
     run_tool(
         modify_dashboard,
         ModifyDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="D",
         title="<b>Hello</b>",
     )
@@ -198,7 +198,7 @@ def _with_parameter(path: Path, run_tool: RunTool) -> str:
     run_tool(
         add_parameter,
         AddParameterInput,
-        filepath=str(path),
+        file_path=str(path),
         param_name="Threshold",
         datatype="integer",
         current_value="5",

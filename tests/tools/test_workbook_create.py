@@ -45,18 +45,18 @@ SALES = (
 )
 
 
-def _create(run_tool: Callable[..., str], filepath: str, csv_path: str) -> str:
+def _create(run_tool: Callable[..., str], file_path: str, csv_path: str) -> str:
     return run_tool(
         create_workbook,
         CreateWorkbookInput,
-        filepath=filepath,
+        file_path=file_path,
         csv_path=csv_path,
     )
 
 
-def _refused(filepath: str, csv_path: str) -> str:
+def _refused(file_path: str, csv_path: str) -> str:
     """Run the tool, expect a refusal and return its message."""
-    params = CreateWorkbookInput(filepath=filepath, csv_path=csv_path)
+    params = CreateWorkbookInput(file_path=file_path, csv_path=csv_path)
     with pytest.raises(ToolFailure) as info:
         asyncio.run(create_workbook(params))
     return str(info.value)
@@ -80,7 +80,7 @@ def test_end_to_end(tmp_path: Path, run_tool: Callable[..., str]) -> None:
     created = run_tool(
         create_worksheet,
         CreateWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Amount by Region",
         rows=["Amount"],
         cols=["Region"],
@@ -89,21 +89,21 @@ def test_end_to_end(tmp_path: Path, run_tool: Callable[..., str]) -> None:
     run_tool(
         add_calculated_field,
         AddCalculatedFieldInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name="Double",
         formula="[Amount] * 2",
     )
     run_tool(
         create_dashboard,
         CreateDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="Overview",
         worksheets=[{"worksheet_name": "Amount by Region"}],
     )
     saved = run_tool(
         workbook.save_workbook,
         workbook.SaveWorkbookInput,
-        filepath=str(path),
+        file_path=str(path),
         create_backup=False,
     )
     assert saved.startswith("Workbook saved"), saved
@@ -112,10 +112,10 @@ def test_end_to_end(tmp_path: Path, run_tool: Callable[..., str]) -> None:
     overview = run_tool(
         describe_workbook.describe_workbook,
         describe_workbook.DescribeWorkbookInput,
-        filepath=str(path),
+        file_path=str(path),
     )
     fields = run_tool(
-        workbook.list_fields, workbook.ListFieldsInput, filepath=str(path)
+        workbook.list_fields, workbook.ListFieldsInput, file_path=str(path)
     )
     groups = overview.split("\n\n")
     assert groups[1].startswith("Dashboard Overview, "), overview
@@ -184,7 +184,7 @@ def test_new_file_replaces_a_stale_cached_tree(
     run_tool(
         add_calculated_field,
         AddCalculatedFieldInput,
-        filepath="x.twbx",
+        file_path="x.twbx",
         field_name="Double",
         formula="[Amount] * 2",
     )
@@ -237,17 +237,17 @@ def test_extract_round_trip(tmp_path: Path, run_tool: Callable[..., str]) -> Non
 
     assert check_file(path) == []
     tables = run_tool(
-        hyper.list_extract_tables, hyper.HyperFileInput, filepath="data.twbx"
+        hyper.list_extract_tables, hyper.HyperFileInput, file_path="data.twbx"
     )
     described = run_tool(
         hyper.describe_extract_table,
         hyper.HyperTableInput,
-        filepath="data.twbx",
+        file_path="data.twbx",
     )
     values = run_tool(
         hyper.describe_extract_table,
         hyper.HyperTableInput,
-        filepath="data.twbx",
+        file_path="data.twbx",
         field="Größe €",
     )
 
@@ -299,7 +299,7 @@ def test_inner_names_in_every_place(
     described = run_tool(
         hyper.describe_extract_table,
         hyper.HyperTableInput,
-        filepath="data.twbx",
+        file_path="data.twbx",
     )
     assert described.splitlines()[1] == f"{inner}: DOUBLE, nullable", described
     ds = _twb(path).find("datasources/datasource")
@@ -344,7 +344,7 @@ def test_sheet_refers_to_the_inner_name(
     run_tool(
         create_worksheet,
         CreateWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Size by Region",
         rows=["Size [cm]"],
         cols=["Region"],
@@ -352,7 +352,7 @@ def test_sheet_refers_to_the_inner_name(
     saved = run_tool(
         workbook.save_workbook,
         workbook.SaveWorkbookInput,
-        filepath=str(path),
+        file_path=str(path),
         create_backup=False,
     )
     assert saved.startswith("Workbook saved"), saved
@@ -375,7 +375,7 @@ def test_header_only_csv_gives_an_empty_extract(
 
     assert check_file(path) == []
     tables = run_tool(
-        hyper.list_extract_tables, hyper.HyperFileInput, filepath="empty.twbx"
+        hyper.list_extract_tables, hyper.HyperFileInput, file_path="empty.twbx"
     )
     assert tables.startswith('"Extract"."Extract": 2 columns, 0 rows\n'), tables
 

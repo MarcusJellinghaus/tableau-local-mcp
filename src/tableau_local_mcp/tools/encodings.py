@@ -122,7 +122,7 @@ def _drop_legends(
 class AddEncodingInput(ToolInput):
     """Input for placing a field on an encoding shelf of a worksheet."""
 
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
     encoding_type: str = Field(
         ...,
@@ -136,7 +136,7 @@ class AddEncodingInput(ToolInput):
         default=None,
         description="Aggregation: 'sum', 'avg', 'min', 'max', 'count', 'countd', 'median', 'none'. Auto-detected if omitted. On Tooltip a dimension takes min or max, else ATTR; a measure can't take 'none'.",
     )
-    datasource_name: str | None = Field(
+    data_source_name: str | None = Field(
         default=None, description="Datasource name (auto-detects from worksheet)"
     )
 
@@ -181,7 +181,7 @@ async def add_mark_property(params: AddEncodingInput) -> str:
             f"Unknown aggregation '{params.aggregation}'. Use: {', '.join(_AGG_PREFIX)}"
         )
 
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
     ws = _find_worksheet(root, params.worksheet_name)
 
@@ -190,7 +190,7 @@ async def add_mark_property(params: AddEncodingInput) -> str:
     if table is None or view is None:
         raise ToolFailure("No table element in worksheet.")
 
-    ds, ds_name = _find_ws_datasource(root, ws, params.datasource_name)
+    ds, ds_name = _find_ws_datasource(root, ws, params.data_source_name)
 
     info = _resolve_sheet_field(
         root,
@@ -269,7 +269,7 @@ async def add_mark_property(params: AddEncodingInput) -> str:
     labels, repairs = _drop_legends(root, ws, tag, old_refs)
     notes = _add_dependencies(view, ds, [info])
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
 
     verb = "Replaced" if replaced else "Added"
     return _reply(
@@ -278,14 +278,14 @@ async def add_mark_property(params: AddEncodingInput) -> str:
         *tip_notes,
         _also("removed", [_board_zones_note(labels, "legend")]),
         *repairs,
-        _datasource_note(root, params.datasource_name, ds),
+        _datasource_note(root, params.data_source_name, ds),
     )
 
 
 class RemoveEncodingInput(ToolInput):
     """Input for clearing an encoding shelf of a worksheet."""
 
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
     encoding_type: str = Field(
         ...,
@@ -316,7 +316,7 @@ async def remove_mark_property(params: RemoveEncodingInput) -> str:
             f"Use: {', '.join(_ENCODING_TAGS)}"
         )
 
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
     ws = _find_worksheet(root, params.worksheet_name)
 
@@ -345,7 +345,7 @@ async def remove_mark_property(params: RemoveEncodingInput) -> str:
         )
 
     labels, repairs = _drop_legends(root, ws, tag, old_refs)
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     return _reply(
         f"Removed {enc_type} from '{params.worksheet_name}'.",
         _also("removed", [_board_zones_note(labels, "legend")]),
@@ -356,7 +356,7 @@ async def remove_mark_property(params: RemoveEncodingInput) -> str:
 class SetLegendInput(ToolInput):
     """Input for showing or hiding a worksheet legend."""
 
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
     legend_type: str = Field(..., description="Legend type: 'color', 'size', 'shape'")
     visible: bool = Field(default=True, description="True to show, False to hide")
@@ -383,7 +383,7 @@ async def modify_legend(params: SetLegendInput) -> str:
     """
     legend_type = _legend_type(params.legend_type)
 
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
     ws = _find_worksheet(root, params.worksheet_name)
 
@@ -411,5 +411,5 @@ async def modify_legend(params: SetLegendInput) -> str:
             )
         _remove_cards(matches)
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     return _reply(f"Set legend on '{params.worksheet_name}'.")

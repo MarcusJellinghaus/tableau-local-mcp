@@ -155,9 +155,9 @@ _PROPERTIES = ("new_name", "description", "hidden", "aggregation", "role", "geo_
 class SetFieldPropertiesInput(ToolInput):
     """Input for changing a field's name and properties."""
 
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     field_name: str = Field(..., description="Field to change")
-    datasource_name: str | None = Field(
+    data_source_name: str | None = Field(
         default=None, description="Datasource (auto if only one)"
     )
     new_name: str | None = Field(default=None, description="New name of the field")
@@ -338,13 +338,13 @@ async def modify_field(params: SetFieldPropertiesInput) -> str:
             the field to hide directly, or the new name is refused; the message says
             why. The workbook is then unchanged.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     if all(getattr(params, name) is None for name in _PROPERTIES):
         raise ToolFailure(
             f"Give at least one property to change: {', '.join(_PROPERTIES)}."
         )
     root = tree.getroot()
-    col = _target_column(tree, params.datasource_name, params.field_name)
+    col = _target_column(tree, params.data_source_name, params.field_name)
     ds = next(col.iterancestors("datasource"))
     label = col.get("caption", "") or _unbracket(col.get("name", ""))
     if params.hidden:
@@ -369,5 +369,5 @@ async def modify_field(params: SetFieldPropertiesInput) -> str:
     if params.geo_role is not None:
         parts.append(_set_geo_role(col, params.geo_role))
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     return _reply(f"Changed field '{label}': {', '.join(parts)}.", *notes)

@@ -273,7 +273,7 @@ _FIELD_CASES = [
         "modify_data_source-sales",
         workbook.modify_data_source,
         workbook.SetDatasourceCaptionInput,
-        {"datasource_name": "Sales", "new_caption": "Revenue"},
+        {"data_source_name": "Sales", "new_caption": "Revenue"},
         xpath=(
             "/workbook/datasources/datasource[@name='federated.sales'][@caption='Revenue']"
             "[not(//datasources/datasource[@name='federated.sales'][not(@caption='Revenue')])]"
@@ -481,7 +481,7 @@ CASES = [
         "modify_connection-federated_filename",
         workbook.modify_connection,
         workbook.ModifyConnectionInput,
-        {"datasource_name": "Sales", "filename": "b.csv"},
+        {"data_source_name": "Sales", "filename": "b.csv"},
         xpath=(
             "//datasource[@name='federated.sales']/connection[@class='federated']"
             "[not(@filename)]/named-connections/named-connection"

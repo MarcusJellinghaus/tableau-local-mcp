@@ -110,7 +110,7 @@ def test_failure_raises_and_changes_nothing(
     tool, model, args = call
 
     with pytest.raises(ToolFailure, match=message):
-        run_tool(tool, model, filepath=str(path), **args)
+        run_tool(tool, model, file_path=str(path), **args)
 
     assert _snapshot(path) == before
 
@@ -122,7 +122,7 @@ def test_table_calc_several_datasources_without_name_is_an_error(
     tool, model, args = _table_calc()
 
     with pytest.raises(ToolFailure) as caught:
-        run_tool(tool, model, filepath=str(path), **args)
+        run_tool(tool, model, file_path=str(path), **args)
 
     assert "First" in str(caught.value)
     assert "Second" in str(caught.value)

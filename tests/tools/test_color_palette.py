@@ -34,7 +34,7 @@ def test_palette_without_color_encoding_is_an_error(
         run_tool(
             modify_color_palette,
             SetColorPaletteInput,
-            filepath=str(path),
+            file_path=str(path),
             worksheet_name="Sheet 2",
             palette_name="tableau10_0",
         )
@@ -55,7 +55,7 @@ def test_no_colour_change_is_an_error(
         run_tool(
             modify_color_palette,
             SetColorPaletteInput,
-            filepath=str(path),
+            file_path=str(path),
             worksheet_name="Sheet 1",
             reverse=True,
         )
@@ -84,7 +84,7 @@ def test_invalid_color_input_is_an_error(
         run_tool(
             modify_color_palette,
             SetColorPaletteInput,
-            filepath=str(path),
+            file_path=str(path),
             **call,
         )
 
@@ -98,7 +98,7 @@ def test_custom_dimension_colors_twice_leave_one_palette(
         reply = run_tool(
             modify_color_palette,
             SetColorPaletteInput,
-            filepath=str(path),
+            file_path=str(path),
             worksheet_name="Sheet 1",
             custom_colors=colors,
         )
@@ -126,7 +126,7 @@ def test_custom_dimension_colors_go_into_the_datasource(
     reply = run_tool(
         modify_color_palette,
         SetColorPaletteInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         custom_colors=["#FF0000", "#00FF00"],
     )
@@ -165,7 +165,7 @@ def test_custom_measure_names_colors_get_a_readable_palette_name(
     reply = run_tool(
         modify_color_palette,
         SetColorPaletteInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 2",
         custom_colors=["#FF0000", "#00FF00"],
     )
@@ -210,7 +210,7 @@ def test_measure_palette_stays_at_the_sheet(
     reply = run_tool(
         modify_color_palette,
         SetColorPaletteInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 2",
         **args,
     )
@@ -235,7 +235,7 @@ def test_palette_name_with_several_custom_colors_is_an_error(
         run_tool(
             modify_color_palette,
             SetColorPaletteInput,
-            filepath=str(path),
+            file_path=str(path),
             worksheet_name="Sheet 1",
             palette_name="tableau10_0",
             custom_colors=["#FF0000", "#00FF00"],

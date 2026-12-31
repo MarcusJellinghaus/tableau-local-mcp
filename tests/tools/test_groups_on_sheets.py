@@ -106,7 +106,7 @@ def test_create_worksheet_with_a_group_on_rows_and_colour(
     run_tool(
         worksheets_create.create_worksheet,
         worksheets_create.CreateWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="New",
         rows=["Area"],
         cols=["Amount"],
@@ -157,7 +157,7 @@ def test_modify_shelves_accepts_the_old_prefixed_form(
     run_tool(
         worksheet_shelves.modify_shelves,
         worksheet_shelves.ModifyShelvesInput,
-        filepath=str(path),
+        file_path=str(path),
         **_SHEET_1,
         add_rows=["[none:Area:nk]"],
     )
@@ -203,7 +203,7 @@ def test_group_on_a_shelf_or_mark_card(
     model: Any,
     fields: dict[str, Any],
 ) -> None:
-    run_tool(tool, model, filepath=str(path), **fields)
+    run_tool(tool, model, file_path=str(path), **fields)
 
     sheet = cached(path).getroot().find(".//worksheet[@name='Sheet 1']")
     assert sheet is not None
@@ -218,7 +218,7 @@ def _add_filter(run_tool: RunTool, path: Path, field: str) -> str:
     return run_tool(
         filters_worksheet.add_worksheet_filter,
         filters_worksheet.AddWorksheetFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         **_SHEET_1,
         field_name=field,
         values=["North"],
@@ -259,7 +259,7 @@ def test_removing_an_old_filter_by_the_typed_old_form(
     reply = run_tool(
         filters_worksheet.remove_worksheet_filter,
         filters_worksheet.RemoveWorksheetFilterInput,
-        filepath=str(old_forms),
+        file_path=str(old_forms),
         **_SHEET_1,
         field_name="[none:Area:nk]",
     )
@@ -274,7 +274,7 @@ def test_removing_an_old_sort_by_the_typed_old_form(
     reply = run_tool(
         sorts.remove_sort,
         sorts.RemoveSortInput,
-        filepath=str(old_forms),
+        file_path=str(old_forms),
         **_SHEET_1,
         field_name="[none:Area:nk]",
     )
@@ -287,7 +287,7 @@ def test_group_sort_replaces_an_old_sort(run_tool: RunTool, old_forms: Path) -> 
     reply = run_tool(
         sorts.add_sort,
         sorts.AddSortInput,
-        filepath=str(old_forms),
+        file_path=str(old_forms),
         **_SHEET_1,
         field_name="Area",
     )
@@ -303,7 +303,7 @@ def test_natural_sort_on_a_group(
     run_tool(
         sorts.add_sort,
         sorts.AddSortInput,
-        filepath=str(path),
+        file_path=str(path),
         **_SHEET_1,
         field_name="Area",
     )
@@ -327,7 +327,7 @@ def test_group_whose_grouped_field_is_hidden_goes_on_a_sheet(
     run_tool(
         worksheets_create.create_worksheet,
         worksheets_create.CreateWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="New",
         rows=["Area"],
     )
@@ -345,7 +345,7 @@ def test_bin_on_a_sheet_keeps_its_column_instance(
     run_tool(
         worksheets_create.create_worksheet,
         worksheets_create.CreateWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="New",
         rows=["Amount (bin)"],
     )
@@ -364,7 +364,7 @@ def test_add_group_writes_no_default(run_tool: RunTool, path: Path) -> None:
     run_tool(
         groups_bins.add_group,
         groups_bins.AddGroupInput,
-        filepath=str(path),
+        file_path=str(path),
         group_name="Zones",
         field_name="Region",
         groups={"South": ["West"]},
@@ -384,7 +384,7 @@ def test_measure_filter_keeps_measure_names_and_values_instances(
     run_tool(
         worksheets_create.create_worksheet,
         worksheets_create.CreateWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="New",
         rows=["Region"],
         measure_filter=["Amount"],

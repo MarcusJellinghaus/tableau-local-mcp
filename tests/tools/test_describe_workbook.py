@@ -24,7 +24,7 @@ _DEMO_SHEET = (
 
 
 def _describe(run_tool: Callable[..., str], path: Path) -> str:
-    return run_tool(describe_workbook, DescribeWorkbookInput, filepath=str(path))
+    return run_tool(describe_workbook, DescribeWorkbookInput, file_path=str(path))
 
 
 def test_overview_of_the_sample_workbook(

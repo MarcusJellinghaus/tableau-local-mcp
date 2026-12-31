@@ -111,8 +111,8 @@ def _modify(run_tool: Run, path: Path, formula: str, **more: Any) -> str:
     return run_tool(
         cf.modify_calculated_field,
         cf.ModifyCalculatedFieldInput,
-        filepath=str(path),
-        datasource_name="Sales",
+        file_path=str(path),
+        data_source_name="Sales",
         field_name="Net Amount",
         new_formula=formula,
         **more,
@@ -204,7 +204,7 @@ def test_sheet_copy_is_valid_after_save(
     run_tool(
         cf.modify_calculated_field,
         cf.ModifyCalculatedFieldInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name="Net Amount",
         new_formula=_NEW,
     )
@@ -218,7 +218,7 @@ def test_sheet_copy_is_valid_after_save(
     assert calc is not None and calc.get("formula") == _NEW
     reply = asyncio.run(
         workbook.save_workbook(
-            workbook.SaveWorkbookInput(filepath=str(path), create_backup=False)
+            workbook.SaveWorkbookInput(file_path=str(path), create_backup=False)
         )
     )
     assert reply.startswith("Workbook saved"), reply

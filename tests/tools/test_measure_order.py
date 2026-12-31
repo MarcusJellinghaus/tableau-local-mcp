@@ -69,7 +69,7 @@ def _create(run_tool: RunTool, path: Path, measures: list[str]) -> str:
     return run_tool(
         create_worksheet,
         CreateWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Grid",
         rows=["Region"],
         measure_filter=measures,

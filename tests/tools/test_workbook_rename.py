@@ -60,13 +60,13 @@ def _captions(path: Path, name: str) -> list[str | None]:
 
 
 def _rename(
-    run_tool: Callable[..., str], path: Path, datasource_name: str, new_caption: str
+    run_tool: Callable[..., str], path: Path, data_source_name: str, new_caption: str
 ) -> str:
     return run_tool(
         wb.modify_data_source,
         wb.SetDatasourceCaptionInput,
-        filepath=str(path),
-        datasource_name=datasource_name,
+        file_path=str(path),
+        data_source_name=data_source_name,
         new_caption=new_caption,
     )
 
@@ -117,7 +117,7 @@ def test_rename_keeps_named_connection_caption(
 
 
 @pytest.mark.parametrize(
-    ("datasource_name", "new_caption", "expected"),
+    ("data_source_name", "new_caption", "expected"),
     [
         ("Nope", "Sales", "not found"),
         ("demo", "", "empty"),
@@ -131,7 +131,7 @@ def test_rename_keeps_named_connection_caption(
 def test_rename_refusal_leaves_cache_unchanged(
     write_twb: Callable[[str], Path],
     run_tool: Callable[..., str],
-    datasource_name: str,
+    data_source_name: str,
     new_caption: str,
     expected: str,
 ) -> None:
@@ -139,7 +139,7 @@ def test_rename_refusal_leaves_cache_unchanged(
     before = etree.tostring(_parse_workbook(str(path)))
 
     with pytest.raises(ToolFailure, match=expected):
-        _rename(run_tool, path, datasource_name, new_caption)
+        _rename(run_tool, path, data_source_name, new_caption)
 
     assert etree.tostring(_parse_workbook(str(path))) == before
 

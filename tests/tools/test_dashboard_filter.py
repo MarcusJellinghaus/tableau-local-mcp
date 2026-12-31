@@ -33,7 +33,7 @@ def _add_ws_filter(
     reply = run_tool(
         add_worksheet_filter,
         AddWorksheetFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         field_name=field,
         **filter_fields,
@@ -48,7 +48,7 @@ def _add_db_filter(path: Path, run_tool: Callable[..., str], field: str) -> str:
     return run_tool(
         add_dashboard_item,
         AddDashboardItemInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="D",
         item_type="filter",
         worksheet_name="Sheet 1",

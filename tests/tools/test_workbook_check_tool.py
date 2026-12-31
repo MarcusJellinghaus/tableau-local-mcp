@@ -35,7 +35,7 @@ THUMBNAIL = "<thumbnail height='248' name='Sheet 1' width='288'>"
 
 
 def _check(run_tool: RunTool, path: Path | str) -> str:
-    return run_tool(check_workbook, ReadWorkbookInput, filepath=str(path))
+    return run_tool(check_workbook, ReadWorkbookInput, file_path=str(path))
 
 
 def _column(caption: str, formula: str) -> str:

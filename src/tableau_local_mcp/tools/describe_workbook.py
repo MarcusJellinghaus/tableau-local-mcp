@@ -396,7 +396,7 @@ class DescribeWorkbookInput(ToolInput):
     """Input for describing a workbook."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     name: str | None = Field(
         default=None,
         description=(
@@ -430,7 +430,7 @@ async def describe_workbook(params: DescribeWorkbookInput) -> str:
         ToolFailure: If no worksheet, dashboard or story has the name; the message
             lists them.
     """
-    root = _parse_workbook(params.filepath).getroot()
+    root = _parse_workbook(params.file_path).getroot()
     if not params.name:
         return _overview(root)
     worksheets = root.findall("./worksheets/worksheet")

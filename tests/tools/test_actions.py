@@ -37,7 +37,7 @@ def workbook(sheet_workbook: Callable[..., Path]) -> Path:
     path = sheet_workbook(["Amount"], ["Region"])
     params = CreateDashboardInput.model_validate(
         {
-            "filepath": str(path),
+            "file_path": str(path),
             "dashboard_name": "Dash",
             "worksheets": [{"worksheet_name": "Sheet 1"}],
         }
@@ -48,7 +48,7 @@ def workbook(sheet_workbook: Callable[..., Path]) -> Path:
 
 def _add(path: Path, name: str, action_type: str, **kwargs: Any) -> None:
     fields: dict[str, Any] = {
-        "filepath": str(path),
+        "file_path": str(path),
         "dashboard_name": "Dash",
         "action_name": name,
         "action_type": action_type,
@@ -61,7 +61,7 @@ def _add(path: Path, name: str, action_type: str, **kwargs: Any) -> None:
 
 
 def _list(path: Path) -> str:
-    params = ListActionsInput.model_validate({"filepath": str(path)})
+    params = ListActionsInput.model_validate({"file_path": str(path)})
     reply: str = asyncio.run(list_actions(params))
     return reply
 
@@ -89,7 +89,7 @@ def test_describe_workbook_names_the_actions_on_the_dashboard_line(
 ) -> None:
     _add(workbook, "F", "filter")
     _add(workbook, "U", "url", url="https://example.com")
-    params = DescribeWorkbookInput.model_validate({"filepath": str(workbook)})
+    params = DescribeWorkbookInput.model_validate({"file_path": str(workbook)})
     reply = asyncio.run(describe_workbook(params))
     board = next(line for line in reply.splitlines() if line.startswith("Dashboard "))
     assert board.endswith(
@@ -111,7 +111,7 @@ def _snapshot(path: Path) -> bytes:
 
 def _try_add(path: Path, **kwargs: Any) -> str:
     fields: dict[str, Any] = {
-        "filepath": str(path),
+        "file_path": str(path),
         "dashboard_name": "Dash",
         "action_name": "A",
         "action_type": "filter",

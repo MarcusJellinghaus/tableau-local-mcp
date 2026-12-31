@@ -34,7 +34,7 @@ def test_title_tags_become_run_attributes(
     path = sheet_workbook(["Amount"], ["Region"])
     params = CreateWorksheetInput.model_validate(
         {
-            "filepath": str(path),
+            "file_path": str(path),
             "worksheet_name": "Titled",
             "rows": ["Amount"],
             "title": "<b>T</b>",
@@ -55,7 +55,7 @@ def test_unknown_mark_type_is_an_error_and_adds_nothing(
 ) -> None:
     path = sheet_workbook(["Amount"], ["Region"])
     params = CreateWorksheetInput.model_validate(
-        {"filepath": str(path), "worksheet_name": "New", "mark_type": "Blob"}
+        {"file_path": str(path), "worksheet_name": "New", "mark_type": "Blob"}
     )
     with pytest.raises(ToolFailure, match="^Invalid mark type 'Blob'"):
         asyncio.run(create_worksheet(params))
@@ -69,7 +69,7 @@ def test_unknown_mark_type_is_an_error_and_adds_nothing(
     [
         (
             None,
-            r"^Multiple datasources\. Please specify datasource_name\. Available: "
+            r"^Multiple datasources\. Please specify data_source_name\. Available: "
             r"Sales \(federated\.sales\), Targets \(federated\.targets\)$",
         ),
         (
@@ -84,9 +84,9 @@ def test_datasource_choice_failure_is_an_error_and_adds_nothing(
     write_twb: Callable[[str], Path], datasource: str | None, match: str
 ) -> None:
     path = write_twb(COPIES_TWB)
-    args = {"filepath": str(path), "worksheet_name": "New", "rows": ["Amount"]}
+    args = {"file_path": str(path), "worksheet_name": "New", "rows": ["Amount"]}
     if datasource is not None:
-        args["datasource_name"] = datasource
+        args["data_source_name"] = datasource
     params = CreateWorksheetInput.model_validate(args)
     with pytest.raises(ToolFailure, match=match):
         asyncio.run(create_worksheet(params))
@@ -101,9 +101,9 @@ def test_datasource_named_by_caption_is_used(
     path = write_twb(COPIES_TWB)
     params = CreateWorksheetInput.model_validate(
         {
-            "filepath": str(path),
+            "file_path": str(path),
             "worksheet_name": "New",
-            "datasource_name": "Targets",
+            "data_source_name": "Targets",
             "rows": ["Target"],
         }
     )
@@ -119,7 +119,7 @@ def test_duplicate_of_unknown_worksheet_is_an_error(
 ) -> None:
     path = sheet_workbook(["Amount"], ["Region"])
     params = DuplicateWorksheetInput.model_validate(
-        {"filepath": str(path), "source_worksheet": "Nope", "new_name": "Copy"}
+        {"file_path": str(path), "source_worksheet": "Nope", "new_name": "Copy"}
     )
     with pytest.raises(
         ToolFailure, match="^Worksheet 'Nope' not found.\nAvailable: Sheet 1$"
@@ -132,7 +132,7 @@ def test_gantt_bar_writes_the_schema_mark_class(
 ) -> None:
     path = sheet_workbook(["Amount"], ["Region"])
     params = CreateWorksheetInput.model_validate(
-        {"filepath": str(path), "worksheet_name": "New", "mark_type": "gantt bar"}
+        {"file_path": str(path), "worksheet_name": "New", "mark_type": "gantt bar"}
     )
     reply = asyncio.run(create_worksheet(params))
     assert reply == "Created worksheet 'New'."
@@ -147,7 +147,7 @@ def test_measure_filter_notes_are_a_normal_reply(
     path = sheet_workbook(["Amount"], ["Region"])
     params = CreateWorksheetInput.model_validate(
         {
-            "filepath": str(path),
+            "file_path": str(path),
             "worksheet_name": "Grid",
             "measure_filter": ["Amount"],
             "label": "Region",
@@ -166,7 +166,7 @@ def test_measure_filter_notes_are_a_normal_reply(
 def test_duplicate_gets_its_own_uuids(sheet_workbook: Callable[..., Path]) -> None:
     path = sheet_workbook(["Amount"], ["Region"])
     params = DuplicateWorksheetInput.model_validate(
-        {"filepath": str(path), "source_worksheet": "Sheet 1", "new_name": "Copy"}
+        {"file_path": str(path), "source_worksheet": "Sheet 1", "new_name": "Copy"}
     )
     asyncio.run(duplicate_worksheet(params))
 
@@ -193,7 +193,7 @@ def _sheet_window(path: Path, name: str) -> etree._Element:
 
 def _create(path: Path, **args: Any) -> str:
     params = CreateWorksheetInput.model_validate(
-        {"filepath": str(path), "worksheet_name": "New", "rows": ["Amount"], **args}
+        {"file_path": str(path), "worksheet_name": "New", "rows": ["Amount"], **args}
     )
     reply: str = asyncio.run(create_worksheet(params))
     return reply
@@ -337,7 +337,7 @@ def test_measure_filter_on_a_pie_keeps_size(write_twb: Callable[[str], Path]) ->
 def _duplicate(path: Path, **args: Any) -> str:
     params = DuplicateWorksheetInput.model_validate(
         {
-            "filepath": str(path),
+            "file_path": str(path),
             "source_worksheet": "Sheet 1",
             "new_name": "Copy",
             **args,
@@ -377,7 +377,7 @@ def test_duplicate_hidden(sheet_workbook: Callable[..., Path]) -> None:
 
 
 def _list_line(path: Path, name: str) -> str:
-    params = DescribeWorkbookInput.model_validate({"filepath": str(path)})
+    params = DescribeWorkbookInput.model_validate({"file_path": str(path)})
     reply: str = asyncio.run(describe_workbook(params))
     return next(line for line in reply.splitlines() if line.startswith(f"{name}"))
 

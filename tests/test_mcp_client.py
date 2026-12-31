@@ -151,12 +151,12 @@ HYPER_TOOLS = {
 }
 
 
-def test_filepath_descriptions() -> None:
+def test_file_path_descriptions() -> None:
     hyper.enable_query_tool()
     found = {
-        tool.name: props["filepath"].get("description")
+        tool.name: props["file_path"].get("description")
         for tool in _list_tools().tools
-        if "filepath" in (props := _input_properties(tool))
+        if "file_path" in (props := _input_properties(tool))
     }
     expected = {
         name: HYPER_PATH_TEXT if name in HYPER_TOOLS else WORKBOOK_PATH_TEXT
@@ -204,20 +204,22 @@ def test_tool_list_size_budget() -> None:
 
 
 def test_explicit_null_still_works(twb_path: Path) -> None:
-    result = _call("list_fields", {"filepath": str(twb_path), "datasource_name": None})
+    result = _call(
+        "list_fields", {"file_path": str(twb_path), "data_source_name": None}
+    )
     assert not result.isError
     assert "Amount" in _text(result)
 
 
 def test_reply_has_no_structured_copy(twb_path: Path) -> None:
-    result = _call("list_fields", {"filepath": str(twb_path)})
+    result = _call("list_fields", {"file_path": str(twb_path)})
     assert not result.isError
     assert "Amount" in _text(result)
     assert result.structuredContent is None
 
 
 def test_read_through_client(twb_path: Path) -> None:
-    result = _call("list_fields", {"filepath": str(twb_path)})
+    result = _call("list_fields", {"file_path": str(twb_path)})
     assert not result.isError
     assert "Amount" in _text(result)
 
@@ -225,10 +227,10 @@ def test_read_through_client(twb_path: Path) -> None:
 def test_write_and_save_through_client(twb_path: Path) -> None:
     added = _call(
         "add_calculated_field",
-        {"filepath": str(twb_path), "field_name": "Double", "formula": "[Amount] * 2"},
+        {"file_path": str(twb_path), "field_name": "Double", "formula": "[Amount] * 2"},
     )
     assert not added.isError
-    saved = _call("save_workbook", {"filepath": str(twb_path)})
+    saved = _call("save_workbook", {"file_path": str(twb_path)})
     assert not saved.isError
     root = etree.parse(str(twb_path)).getroot()
     assert [calc.get("formula") for calc in root.iter("calculation")] == [
@@ -237,7 +239,7 @@ def test_write_and_save_through_client(twb_path: Path) -> None:
 
 
 def test_validation_error_reaches_client() -> None:
-    result = _call("list_fields", {"filepath": ""})
+    result = _call("list_fields", {"file_path": ""})
     assert result.isError
 
 
@@ -272,18 +274,18 @@ def test_log_file_holds_no_tool_parameters(
 
     ok = _call(
         "query_extract",
-        {"filepath": str(credit_limit_hyper), "sql": 'SELECT 1 AS "marker_sql_ok"'},
+        {"file_path": str(credit_limit_hyper), "sql": 'SELECT 1 AS "marker_sql_ok"'},
     )
     failed = _call(
         "query_extract",
         {
-            "filepath": str(credit_limit_hyper),
+            "file_path": str(credit_limit_hyper),
             "sql": 'SELECT * FROM "marker_missing_table"',
         },
     )
     modified = _call(
         "modify_connection",
-        {"filepath": str(twb_path), "username": "marker_user"},
+        {"file_path": str(twb_path), "username": "marker_user"},
     )
 
     # Each call must reach its tool code, or the log check below proves nothing.

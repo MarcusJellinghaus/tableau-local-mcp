@@ -35,7 +35,7 @@ class AddActionInput(ToolInput):
     """Input for adding a dashboard action."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     dashboard_name: str = Field(
         ..., description="Dashboard to add the action to", min_length=1
     )
@@ -321,7 +321,7 @@ async def add_action(params: AddActionInput) -> str:
     are checked before the workbook changes.
 
     Args:
-        params: Contains filepath, dashboard_name, action_name, action_type,
+        params: Contains file_path, dashboard_name, action_name, action_type,
             source/target worksheets, activation mode, and optional field
             mappings or URL template.
 
@@ -332,7 +332,7 @@ async def add_action(params: AddActionInput) -> str:
         ToolFailure: If an input is unknown, unused or missing, or the name is
             used; the message says why.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
     _check_unused_inputs(params)
 
@@ -404,7 +404,7 @@ async def add_action(params: AddActionInput) -> str:
             exclude,
             captions or None,
         )
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     return _reply(
         f"Added action '{action.get('caption', params.action_name)}'.", *notes
     )
@@ -414,7 +414,7 @@ class RemoveActionInput(ToolInput):
     """Input for removing an action."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     action_name: str = Field(
         ..., description="Name (caption) of the action to remove", min_length=1
     )
@@ -437,7 +437,7 @@ async def remove_action(params: RemoveActionInput) -> str:
     datasource are not touched.
 
     Args:
-        params: Contains filepath and action_name.
+        params: Contains file_path and action_name.
 
     Returns:
         str: One line naming the removed action as the workbook spells it.
@@ -445,7 +445,7 @@ async def remove_action(params: RemoveActionInput) -> str:
     Raises:
         ToolFailure: If no action has the name; the message lists the names.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
 
     actions = _workbook_actions(root)
@@ -454,7 +454,7 @@ async def remove_action(params: RemoveActionInput) -> str:
         if caption.lower() == params.action_name.lower():
             if (parent := action.getparent()) is not None:
                 parent.remove(action)
-            _store_workbook(params.filepath, tree)
+            _store_workbook(params.file_path, tree)
             return _reply(f"Removed action '{caption}'.")
 
     available = [a.get("caption", a.get("name", "?")) for a in actions]
@@ -523,7 +523,7 @@ class ListActionsInput(ToolInput):
     """Input for listing all workbook actions."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
-    filepath: WorkbookPath
+    file_path: WorkbookPath
 
 
 @mcp.tool(
@@ -553,13 +553,13 @@ async def list_actions(params: ListActionsInput) -> str:
     ``remove_action`` takes; an action without one reads ``Action <i>``.
 
     Args:
-        params: Contains filepath to the workbook.
+        params: Contains file_path to the workbook.
 
     Returns:
         str: A count line, then one line per action, ending in ``N of M shown``
         when the stopping point is reached.
     """
-    root = _parse_workbook(params.filepath).getroot()
+    root = _parse_workbook(params.file_path).getroot()
 
     all_actions = _workbook_actions(root)
     if not all_actions:

@@ -231,8 +231,8 @@ def test_pair_leaves_no_findings(
     BASE_TWB has no findings, so any finding comes from the calls.
     """
     path = tmp_path / "pair.twb"
-    filepath = start_case(case, path)
-    args = {**filepath, **case.args}
+    file_path = start_case(case, path)
+    args = {**file_path, **case.args}
     if refusal is not None:
         with pytest.raises(ToolFailure, match=f"^{re.escape(refusal)}"):
             run_call(case.tool, case.model, args)

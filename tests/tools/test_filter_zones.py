@@ -69,7 +69,7 @@ def _add_filter(
     reply = run_tool(
         add_worksheet_filter,
         AddWorksheetFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name=sheet,
         **fields,
     )
@@ -99,7 +99,7 @@ def _add_card(
     run_tool(
         add_dashboard_item,
         AddDashboardItemInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="Dash",
         item_type="filter",
         worksheet_name=sheet,
@@ -112,7 +112,7 @@ def _place_sheet_2(path: Path, run_tool: RunTool) -> None:
     run_tool(
         add_dashboard_item,
         AddDashboardItemInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="Dash",
         item_type="worksheet",
         worksheet_name="Sheet 2",
@@ -123,7 +123,7 @@ def _remove(path: Path, run_tool: RunTool, field: str | None = None) -> str:
     return run_tool(
         remove_worksheet_filter,
         RemoveWorksheetFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         field_name=field,
         remove_all=field is None,
@@ -357,8 +357,8 @@ def test_calculated_field_can_be_removed_after_its_filter(
     reply = run_tool(
         remove_calculated_field,
         RemoveCalculatedFieldInput,
-        filepath=str(path),
-        datasource_name="Sales",
+        file_path=str(path),
+        data_source_name="Sales",
         field_name="Profit Ratio",
     )
 
@@ -386,7 +386,7 @@ def _add_relative(path: Path, run_tool: RunTool, sheet: str = "Sheet 1") -> str:
     return run_tool(
         add_relative_date_filter,
         AddRelativeDateFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name=sheet,
         field_name="Order Date",
         period_type="months",
@@ -432,7 +432,7 @@ def test_categorical_filter_replacing_a_relative_date_one_removes_its_card(
     reply = run_tool(
         add_worksheet_filter,
         AddWorksheetFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         **ORDER_DATE_ALL,
     )
@@ -455,7 +455,7 @@ def test_replacement_with_the_same_reference_keeps_the_card(
     reply = run_tool(
         add_worksheet_filter,
         AddWorksheetFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         **{**REGION, "values": ["West"]},
     )

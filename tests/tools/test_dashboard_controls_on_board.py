@@ -73,7 +73,7 @@ def _add(run_tool: RunTool, path: Path, board: str = "Dash", **fields: Any) -> s
     return run_tool(
         add_dashboard_item,
         AddDashboardItemInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name=board,
         item_type=kind,
         **fields,
@@ -84,7 +84,7 @@ def _color(run_tool: RunTool, path: Path, sheet: str = "Sheet 2") -> None:
     run_tool(
         add_mark_property,
         AddEncodingInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name=sheet,
         encoding_type="color",
         field_name="Amount",
@@ -95,7 +95,7 @@ def _filter(run_tool: RunTool, path: Path, sheet: str = "Sheet 2") -> None:
     run_tool(
         add_worksheet_filter,
         AddWorksheetFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name=sheet,
         field_name="Amount",
         filter_type="quantitative",
@@ -108,7 +108,7 @@ def _build(run_tool: RunTool, path: Path, tree: dict[str, Any]) -> str:
     return run_tool(
         modify_dashboard_layout,
         ModifyDashboardLayoutInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="Dash",
         layout=tree,
     )

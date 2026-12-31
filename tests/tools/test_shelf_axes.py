@@ -43,7 +43,7 @@ def test_create_joins_measures_after_a_dimension(
     run_tool(
         create_worksheet,
         CreateWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="New",
         **fields,
     )
@@ -76,7 +76,7 @@ def test_create_joins_only_fields_with_an_axis(
     run_tool(
         create_worksheet,
         CreateWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="New",
         rows=rows,
     )
@@ -90,7 +90,7 @@ def test_rows_join_a_numeric_parameter_to_a_measure(
     run_tool(
         modify_shelves,
         ModifyShelvesInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         rows=["Amount", "[Parameters].[Threshold]"],
     )
@@ -106,7 +106,7 @@ def test_combo_nests_continuous_dates_on_columns(
     run_tool(
         create_combo_chart,
         CreateComboChartInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Combo",
         dimensions=["tmn:Order Date:qk", "tyr:Order Date:qk"],
         measure_1="Amount",
@@ -124,7 +124,7 @@ def _modify(path: Path, run_tool: RunTool, **args: object) -> None:
     run_tool(
         modify_shelves,
         ModifyShelvesInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 2",
         **args,
     )

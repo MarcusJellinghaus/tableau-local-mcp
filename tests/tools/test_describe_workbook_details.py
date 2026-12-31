@@ -117,7 +117,7 @@ _D_BLOCK = (
 
 def _describe(run_tool: Callable[..., str], path: Path, name: str) -> str:
     return run_tool(
-        describe_workbook, DescribeWorkbookInput, filepath=str(path), name=name
+        describe_workbook, DescribeWorkbookInput, file_path=str(path), name=name
     )
 
 
@@ -138,7 +138,7 @@ def test_overview_puts_the_actions_on_their_dashboard_line(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     reply = run_tool(
-        describe_workbook, DescribeWorkbookInput, filepath=str(write_twb(_TWB))
+        describe_workbook, DescribeWorkbookInput, file_path=str(write_twb(_TWB))
     )
 
     assert reply == "\n".join(
@@ -265,7 +265,7 @@ def test_worksheet_details_give_short_form_and_reference_line_id(
     added = run_tool(
         add_reference_line,
         AddReferenceLineInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         axis_field="Amount",
     )
@@ -300,7 +300,7 @@ def test_rows_value_works_in_modify_shelves(
     moved = run_tool(
         modify_shelves,
         ModifyShelvesInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         rows=[_value(before, "columns")],
         columns=[_value(before, "rows")],
@@ -330,7 +330,7 @@ def test_long_forms_work_in_modify_shelves(
         moved = run_tool(
             modify_shelves,
             ModifyShelvesInput,
-            filepath=str(path),
+            file_path=str(path),
             worksheet_name=sheet,
             columns=[field],
         )
@@ -347,7 +347,7 @@ def test_reference_line_id_removes_the_line(
         run_tool(
             add_reference_line,
             AddReferenceLineInput,
-            filepath=str(path),
+            file_path=str(path),
             worksheet_name="Sheet 1",
             axis_field="Amount",
             formula=formula,
@@ -358,7 +358,7 @@ def test_reference_line_id_removes_the_line(
     removed = run_tool(
         remove_reference_line,
         RemoveReferenceLineInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         refline_id=second,
     )
@@ -375,7 +375,7 @@ def test_image_and_web_zones_show_their_urls(
         run_tool(
             add_dashboard_item,
             AddDashboardItemInput,
-            filepath=str(dashboard_workbook),
+            file_path=str(dashboard_workbook),
             dashboard_name="D",
             item_type=item_type,
             url=url,

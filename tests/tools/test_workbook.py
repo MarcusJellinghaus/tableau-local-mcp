@@ -76,11 +76,11 @@ def test_edit_and_save_under_an_upper_case_extension(
     run_tool(
         calc_fields.add_calculated_field,
         calc_fields.AddCalculatedFieldInput,
-        filepath="UPPER.TWBX",
+        file_path="UPPER.TWBX",
         field_name="Double",
         formula="[Amount] * 2",
     )
-    reply = run_tool(wb.save_workbook, wb.SaveWorkbookInput, filepath="UPPER.TWBX")
+    reply = run_tool(wb.save_workbook, wb.SaveWorkbookInput, file_path="UPPER.TWBX")
 
     assert reply.startswith("Workbook saved"), reply
     assert check_file(path) == []
@@ -91,8 +91,8 @@ def _amount_details(run_tool: Callable[..., str], path: Path) -> str:
     reply = run_tool(
         wb.list_fields,
         wb.ListFieldsInput,
-        filepath=str(path),
-        datasource_name="Sales",
+        file_path=str(path),
+        data_source_name="Sales",
         field_name="Amount",
     )
     return next(line for line in reply.splitlines() if line.startswith("Amount:"))
@@ -105,8 +105,8 @@ def test_list_fields_shows_the_format_written_by_modify_field_format(
     run_tool(
         formatting.modify_field_format,
         formatting.FormatFieldInput,
-        filepath=str(path),
-        datasource_name="Sales",
+        file_path=str(path),
+        data_source_name="Sales",
         field_name="Amount",
         format_string="$#,##0",
     )
@@ -144,8 +144,8 @@ def test_list_fields_skips_copies_and_keeps_connection_columns(
     reply = run_tool(
         wb.list_fields,
         wb.ListFieldsInput,
-        filepath=str(path),
-        datasource_name="Sales",
+        file_path=str(path),
+        data_source_name="Sales",
     )
 
     assert reply.splitlines() == [
@@ -180,8 +180,8 @@ def test_modify_connection_refuses_several_named_connections(
         run_tool(
             wb.modify_connection,
             wb.ModifyConnectionInput,
-            filepath=str(path),
-            datasource_name="Sales",
+            file_path=str(path),
+            data_source_name="Sales",
             filename="c.csv",
         )
 
@@ -210,8 +210,8 @@ def test_modify_connection_refusal_hides_secret_caption(
         run_tool(
             wb.modify_connection,
             wb.ModifyConnectionInput,
-            filepath=str(path),
-            datasource_name="Sales",
+            file_path=str(path),
+            data_source_name="Sales",
             filename="c.csv",
         )
 
@@ -229,8 +229,8 @@ def test_modify_connection_without_changes_is_a_failure(
         run_tool(
             wb.modify_connection,
             wb.ModifyConnectionInput,
-            filepath=str(path),
-            datasource_name="Sales",
+            file_path=str(path),
+            data_source_name="Sales",
         )
 
     assert etree.tostring(_parse_workbook(str(path))) == before
@@ -258,7 +258,7 @@ def test_unknown_datasource_is_a_failure(
     path = write_twb(_TWB)
 
     with pytest.raises(ToolFailure, match="'Nope' not found"):
-        run_tool(tool, model, filepath=str(path), datasource_name="Nope", **fields)
+        run_tool(tool, model, file_path=str(path), data_source_name="Nope", **fields)
 
 
 def _modify(
@@ -273,8 +273,8 @@ def _modify(
     return run_tool(
         wb.modify_connection,
         wb.ModifyConnectionInput,
-        filepath=str(path),
-        datasource_name="Sales",
+        file_path=str(path),
+        data_source_name="Sales",
         **changes,
     )
 
@@ -329,8 +329,8 @@ def test_modify_connection_reply_hides_embedded_secrets(
     reply = run_tool(
         wb.modify_connection,
         wb.ModifyConnectionInput,
-        filepath=str(path),
-        datasource_name="Sales",
+        file_path=str(path),
+        data_source_name="Sales",
         server="postgresql://u:marker@host",
     )
 

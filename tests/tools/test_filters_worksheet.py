@@ -96,7 +96,7 @@ def _remove(run_tool: Callable[..., str], path: Path, field: str) -> str:
     return run_tool(
         fw.remove_worksheet_filter,
         fw.RemoveWorksheetFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         field_name=field,
     )
@@ -104,7 +104,7 @@ def _remove(run_tool: Callable[..., str], path: Path, field: str) -> str:
 
 def _add_relative(run_tool: Callable[..., str], path: Path, **fields: object) -> str:
     args: dict[str, object] = {
-        "filepath": str(path),
+        "file_path": str(path),
         "worksheet_name": "Sheet 1",
         "field_name": "Order Date",
         "period_type": "months",
@@ -293,11 +293,11 @@ def test_relative_date_string_field_error_text(
     assert str(failure.value) == "Field 'Region' is not a date or datetime field."
 
 
-def test_relative_date_honours_datasource_name(
+def test_relative_date_honours_data_source_name(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     path = write_twb(_TWO_DS_TWB)
-    _add_relative(run_tool, path, datasource_name="Second")
+    _add_relative(run_tool, path, data_source_name="Second")
 
     assert _columns(path) == ["[federated.b].[none:Order Date:qk]"]
 
@@ -338,7 +338,7 @@ def _add_region(run_tool: Callable[..., str], path: Path) -> str:
     return run_tool(
         fw.add_worksheet_filter,
         fw.AddWorksheetFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         field_name="Region",
         values=["East"],
@@ -423,7 +423,7 @@ def test_add_quotes_string_members_only(
     run_tool(
         fw.add_worksheet_filter,
         fw.AddWorksheetFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         field_name=field,
         mode=mode,
@@ -448,7 +448,7 @@ def _add(run_tool: Callable[..., str], path: Path, **fields: Any) -> str:
     return run_tool(
         fw.add_worksheet_filter,
         fw.AddWorksheetFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         **{"field_name": "Region", **fields},
     )

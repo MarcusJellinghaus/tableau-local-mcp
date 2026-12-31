@@ -41,7 +41,7 @@ def test_range_to_list_drops_the_range(
     reply = run_tool(
         parameters.modify_parameter,
         parameters.ModifyParameterInput,
-        filepath=str(path),
+        file_path=str(path),
         param_name="Threshold",
         new_allowed_values=["10", "20"],
     )
@@ -64,7 +64,7 @@ def test_list_to_range_drops_the_members(
         reply = run_tool(
             parameters.modify_parameter,
             parameters.ModifyParameterInput,
-            filepath=str(path),
+            file_path=str(path),
             param_name="Threshold",
             **args,
         )
@@ -88,7 +88,7 @@ def test_list_values_and_range_bounds_at_once_are_an_error(
         run_tool(
             parameters.modify_parameter,
             parameters.ModifyParameterInput,
-            filepath=str(path),
+            file_path=str(path),
             param_name="Threshold",
             new_allowed_values=["10"],
             new_max="50",
@@ -113,7 +113,7 @@ def test_workbook_without_parameters_is_an_error(
     args: dict[str, Any],
 ) -> None:
     with pytest.raises(ToolFailure, match="^No parameters found in this workbook.$"):
-        run_tool(*tool, filepath=str(twb_path), param_name="Threshold", **args)
+        run_tool(*tool, file_path=str(twb_path), param_name="Threshold", **args)
 
 
 def test_list_without_parameters_is_a_normal_reply(
@@ -122,7 +122,7 @@ def test_list_without_parameters_is_a_normal_reply(
     reply = run_tool(
         parameters.list_parameters,
         parameters.ListParametersInput,
-        filepath=str(twb_path),
+        file_path=str(twb_path),
     )
 
     assert reply == "No parameters found in this workbook."
@@ -145,7 +145,7 @@ def test_unknown_parameter_is_an_error_and_changes_nothing(
     with pytest.raises(
         ToolFailure, match="^Parameter 'Nope' not found. Available: Threshold$"
     ):
-        run_tool(*tool, filepath=str(path), param_name="Nope", **args)
+        run_tool(*tool, file_path=str(path), param_name="Nope", **args)
 
     assert etree.tostring(state.context.workbooks[_check_path(str(path))]) == before
 
@@ -156,7 +156,7 @@ def test_modify_without_changes_is_an_error(
     path = write_twb(BASE_TWB)
 
     with pytest.raises(ToolFailure, match="^No changes specified"):
-        run_tool(*_MODIFY, filepath=str(path), param_name="Threshold")
+        run_tool(*_MODIFY, file_path=str(path), param_name="Threshold")
 
 
 def test_used_parameter_name_is_an_error(
@@ -168,7 +168,7 @@ def test_used_parameter_name_is_an_error(
         run_tool(
             parameters.add_parameter,
             parameters.AddParameterInput,
-            filepath=str(path),
+            file_path=str(path),
             param_name="threshold",
             current_value="1",
         )
@@ -208,7 +208,7 @@ def test_new_parameter_skips_every_name_the_workbook_mentions(
     run_tool(
         parameters.add_parameter,
         parameters.AddParameterInput,
-        filepath=str(path),
+        file_path=str(path),
         param_name="Rate",
         current_value="1",
     )
@@ -219,7 +219,7 @@ def test_new_parameter_skips_every_name_the_workbook_mentions(
 
 
 def _modify(run_tool: RunTool, path: Path, **args: Any) -> str:
-    reply = run_tool(*_MODIFY, filepath=str(path), param_name="Threshold", **args)
+    reply = run_tool(*_MODIFY, file_path=str(path), param_name="Threshold", **args)
     assert reply.startswith("Modified parameter 'Threshold'"), reply
     return reply
 

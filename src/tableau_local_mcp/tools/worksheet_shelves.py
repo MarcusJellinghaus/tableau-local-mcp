@@ -199,7 +199,7 @@ def _set_measures(
 class ModifyShelvesInput(ToolInput):
     """Input for changing what is on a worksheet's Rows and Columns shelves."""
 
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
     rows: list[str] | None = Field(
         default=None,
@@ -222,7 +222,7 @@ class ModifyShelvesInput(ToolInput):
         default=None,
         description="Measures of a Measure Names table or chart, in order (replaces the list)",
     )
-    datasource_name: str | None = Field(
+    data_source_name: str | None = Field(
         default=None,
         description="Datasource of the fields given without one (auto if only one)",
     )
@@ -349,7 +349,7 @@ async def modify_shelves(params: ModifyShelvesInput) -> str:
         the shelves already hold what the call asks for; nothing is stored then.
     """
     _check_shelf_inputs(params)
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
     ws, table = _worksheet_table(root, params.worksheet_name)
     name = ws.get("name", "")
@@ -367,7 +367,7 @@ async def modify_shelves(params: ModifyShelvesInput) -> str:
     # Resolve every field before touching a shelf
     ds: etree._Element | None = None
     if any(fields for _, fields in (*replace, *add)):
-        ds, _ = _find_ws_datasource(root, ws, params.datasource_name)
+        ds, _ = _find_ws_datasource(root, ws, params.data_source_name)
     replaced = [(tag, _shelf_refs(root, fields, ds)) for tag, fields in replace]
     added = [(tag, _shelf_refs(root, fields, ds)) for tag, fields in add]
 
@@ -375,7 +375,7 @@ async def modify_shelves(params: ModifyShelvesInput) -> str:
     measure_notes: list[str] = []
     if params.measure_values is not None:
         measure_notes = _set_measures(
-            root, ws, table.find("view"), params.measure_values, params.datasource_name
+            root, ws, table.find("view"), params.measure_values, params.data_source_name
         )
     if params.swap:
         _swap_shelves(table)
@@ -403,9 +403,9 @@ async def modify_shelves(params: ModifyShelvesInput) -> str:
     notes = _shelf_dependencies(table, written)
     # Only a field looked up in the picked datasource used it
     if ds is not None and any(ref_ds is ds for _, _, ref_ds in written):
-        notes.append(_datasource_note(root, params.datasource_name, ds))
+        notes.append(_datasource_note(root, params.data_source_name, ds))
 
     if _tree_hash(tree) == before:
         return _reply(f"No change: the shelves of '{name}' already look like this.")
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     return _reply(f"Modified shelves of '{name}'.", *notes, *left, *measure_notes)

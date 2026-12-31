@@ -206,7 +206,7 @@ def _describe(run_tool: Callable[..., str], path: Path, name: str | None = None)
         The tool's reply.
     """
     return run_tool(
-        describe_workbook, DescribeWorkbookInput, filepath=str(path), name=name
+        describe_workbook, DescribeWorkbookInput, file_path=str(path), name=name
     )
 
 
@@ -232,7 +232,7 @@ def test_zone_id_of_the_reply_works_in_modify_dashboard_item(
     moved = run_tool(
         modify_dashboard_item,
         ModifyDashboardItemInput,
-        filepath=str(zones_workbook),
+        file_path=str(zones_workbook),
         dashboard_name="D",
         item_id=zone_id,
         x=1000,
@@ -346,7 +346,7 @@ def _create(run_tool: Callable[..., str], path: Path, **fields: Any) -> str:
     return run_tool(
         create_dashboard,
         CreateDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="New",
         worksheets=[sheet],
         **fields,
@@ -413,7 +413,7 @@ def test_zone_id_of_the_create_reply_works_in_other_tools(
     moved = run_tool(
         modify_dashboard_item,
         ModifyDashboardItemInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="New",
         item_id=zone_id,
         h=50000,
@@ -422,7 +422,7 @@ def test_zone_id_of_the_create_reply_works_in_other_tools(
     removed = run_tool(
         remove_dashboard_item,
         RemoveDashboardItemInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="New",
         item_id=zone_id,
     )
@@ -443,7 +443,7 @@ def test_modify_dashboard_layout_reply_lists_the_new_zones(
     reply = run_tool(
         modify_dashboard_layout,
         ModifyDashboardLayoutInput,
-        filepath=str(dashboard_workbook),
+        file_path=str(dashboard_workbook),
         dashboard_name="D",
         layout=layout,
     )
@@ -461,7 +461,7 @@ def test_modify_dashboard_layout_reply_lists_the_new_zones(
     moved = run_tool(
         modify_dashboard_item,
         ModifyDashboardItemInput,
-        filepath=str(dashboard_workbook),
+        file_path=str(dashboard_workbook),
         dashboard_name="D",
         item_id=zone_id,
         w=50000,
@@ -470,7 +470,7 @@ def test_modify_dashboard_layout_reply_lists_the_new_zones(
     removed = run_tool(
         remove_dashboard_item,
         RemoveDashboardItemInput,
-        filepath=str(dashboard_workbook),
+        file_path=str(dashboard_workbook),
         dashboard_name="D",
         item_id=zone_id,
     )

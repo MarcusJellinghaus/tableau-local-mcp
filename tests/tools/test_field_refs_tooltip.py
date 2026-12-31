@@ -51,7 +51,7 @@ def _set(run_tool: RunTool, path: Path, sheet: str, text: str) -> str:
     return run_tool(
         modify_tooltip,
         SetTooltipInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name=sheet,
         tooltip_lines=[{"segments": [{"text": text}]}],
     )
@@ -129,7 +129,7 @@ def test_tooltip_long_form_by_caption_writes_the_short_forms_reference(
     run_tool(
         modify_tooltip,
         SetTooltipInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 2",
         tooltip_lines=[
             {"segments": [{"text": "<usr:Target:qk>"}]},

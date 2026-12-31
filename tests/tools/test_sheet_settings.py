@@ -43,7 +43,7 @@ def _lines(
     reply = run_tool(
         describe_workbook,
         DescribeWorkbookInput,
-        filepath=str(path),
+        file_path=str(path),
         name=sheet,
     )
     return reply.split("\n")
@@ -53,7 +53,7 @@ def _sort(run_tool: Callable[..., str], path: Path, **fields: object) -> None:
     reply = run_tool(
         add_sort,
         AddSortInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         field_name="Region",
         **fields,
@@ -93,7 +93,7 @@ def test_reference_line_shows_its_label_text(
     added = run_tool(
         add_reference_line,
         AddReferenceLineInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         axis_field="Amount",
         label_text="Target",
@@ -144,7 +144,7 @@ def _axis(run_tool: Callable[..., str], path: Path, **fields: object) -> None:
     reply = run_tool(
         modify_axis,
         SetAxisInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         **fields,
     )
@@ -195,7 +195,7 @@ def _legend(run_tool: Callable[..., str], path: Path, visible: bool) -> None:
     reply = run_tool(
         modify_legend,
         SetLegendInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         legend_type="color",
         visible=visible,
@@ -210,7 +210,7 @@ def test_legend_hidden_then_shown_is_read_back(
     added = run_tool(
         add_mark_property,
         AddEncodingInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         encoding_type="color",
         field_name="Region",
@@ -240,7 +240,7 @@ def test_table_calculation_on_a_sheet_shows_its_compute_using(
     added = run_tool(
         add_calculated_field,
         AddCalculatedFieldInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name="Running Total",
         formula="RUNNING_SUM(SUM([Amount]))",
         compute_using=compute_using,
@@ -249,7 +249,7 @@ def test_table_calculation_on_a_sheet_shows_its_compute_using(
     created = run_tool(
         create_worksheet,
         CreateWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 2",
         rows=["Region"],
         cols=["Running Total"],
@@ -268,7 +268,7 @@ def test_compute_using_set_on_the_sheet_wins_over_the_field_default(
     added = run_tool(
         add_calculated_field,
         AddCalculatedFieldInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name="Running Total",
         formula="RUNNING_SUM(SUM([Amount]))",
         compute_using=["Region"],
@@ -277,7 +277,7 @@ def test_compute_using_set_on_the_sheet_wins_over_the_field_default(
     run_tool(
         create_worksheet,
         CreateWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 2",
         rows=["Region"],
         cols=["Running Total"],

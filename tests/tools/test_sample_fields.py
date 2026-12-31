@@ -67,7 +67,7 @@ def _create(run_tool: Run, path: Path, name: str, **fields: Any) -> None:
     run_tool(
         worksheets_create.create_worksheet,
         worksheets_create.CreateWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name=name,
         **fields,
     )
@@ -146,7 +146,7 @@ def test_combo_chart(sample: Callable[..., Path], run_tool: Run) -> None:
     run_tool(
         worksheets_combo.create_combo_chart,
         worksheets_combo.CreateComboChartInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Combo",
         dimensions=["Order Date"],
         measure_1="Amount",
@@ -169,7 +169,7 @@ def test_add_columns(sample: Callable[..., Path], run_tool: Run) -> None:
     run_tool(
         worksheet_shelves.modify_shelves,
         worksheet_shelves.ModifyShelvesInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         add_columns=["Amount"],
     )
@@ -186,7 +186,7 @@ def test_replace_shelves(sample: Callable[..., Path], run_tool: Run) -> None:
     run_tool(
         worksheet_shelves.modify_shelves,
         worksheet_shelves.ModifyShelvesInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         rows=["Order Date"],
         columns=["Amount"],
@@ -205,7 +205,7 @@ def _add_mark_property(
     reply = run_tool(
         encodings.add_mark_property,
         encodings.AddEncodingInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         encoding_type=enc,
         field_name=field,
@@ -234,7 +234,7 @@ def test_add_worksheet_filter(sample: Callable[..., Path], run_tool: Run) -> Non
     run_tool(
         filters_worksheet.add_worksheet_filter,
         filters_worksheet.AddWorksheetFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         field_name="Amount",
         filter_type="quantitative",
@@ -256,7 +256,7 @@ def test_add_reference_line(sample: Callable[..., Path], run_tool: Run) -> None:
     run_tool(
         annotations.add_reference_line,
         annotations.AddReferenceLineInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         axis_field="Amount",
     )
@@ -273,7 +273,7 @@ def test_add_action_field_mapping(sample: Callable[..., Path], run_tool: Run) ->
     run_tool(
         dashboards.create_dashboard,
         dashboards.CreateDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="Dash",
         worksheets=[{"worksheet_name": "Sheet 1"}, {"worksheet_name": "Sheet 2"}],
     )
@@ -282,7 +282,7 @@ def test_add_action_field_mapping(sample: Callable[..., Path], run_tool: Run) ->
     run_tool(
         actions.add_action,
         actions.AddActionInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="Dash",
         action_name="Filter by date",
         action_type="filter",
@@ -306,7 +306,7 @@ def test_modify_tooltip(sample: Callable[..., Path], run_tool: Run) -> None:
     run_tool(
         tooltips.modify_tooltip,
         tooltips.SetTooltipInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         tooltip_lines=[{"segments": [{"text": "<Amount>"}]}],
     )
@@ -324,7 +324,7 @@ def test_modify_axis_on_raw_measure(
     run_tool(
         worksheet_shelves.modify_shelves,
         worksheet_shelves.ModifyShelvesInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         add_columns=["Amount"],
     )
@@ -333,7 +333,7 @@ def test_modify_axis_on_raw_measure(
     run_tool(
         formatting.modify_axis,
         formatting.SetAxisInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         field_name=field,
         title="Total",
@@ -369,7 +369,7 @@ def test_role_change_shows_in_references(
     run_tool(
         field_properties.modify_field,
         field_properties.SetFieldPropertiesInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name="Amount",
         role="dimension",
     )
@@ -378,14 +378,14 @@ def test_role_change_shows_in_references(
     run_tool(
         worksheet_shelves.modify_shelves,
         worksheet_shelves.ModifyShelvesInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         add_columns=["Amount"],
     )
     run_tool(
         tooltips.modify_tooltip,
         tooltips.SetTooltipInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         tooltip_lines=[{"segments": [{"text": "<Amount>"}]}],
     )
@@ -399,7 +399,9 @@ def test_role_change_shows_in_references(
 
 def _field_rows(run_tool: Run, path: Path) -> list[tuple[str, str]]:
     """The (name, role) of each name in the groups of list_fields, in reply order."""
-    reply = run_tool(workbook.list_fields, workbook.ListFieldsInput, filepath=str(path))
+    reply = run_tool(
+        workbook.list_fields, workbook.ListFieldsInput, file_path=str(path)
+    )
     rows: list[tuple[str, str]] = []
     for line in reply.splitlines():
         group = re.fullmatch(r"(?:calculated )?(\w+)s, \w+ \(\d+\): (.*)", line)
@@ -427,7 +429,7 @@ def test_list_fields_lists_each_field_once(
     run_tool(
         field_properties.modify_field,
         field_properties.SetFieldPropertiesInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name="Order Date",
         hidden=True,
     )
@@ -504,7 +506,7 @@ def test_duplicate_worksheet_window_is_not_maximized(
     run_tool(
         worksheets_create.duplicate_worksheet,
         worksheets_create.DuplicateWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         source_worksheet="Sheet 1",
         new_name="Copy",
         hidden=hidden,

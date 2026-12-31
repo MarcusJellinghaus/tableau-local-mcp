@@ -42,7 +42,7 @@ def workbook(sheet_workbook: Callable[..., Path]) -> Path:
 
 def _reorder(path: Path, **shelves: list[str]) -> str:
     params = ModifyShelvesInput.model_validate(
-        {"filepath": str(path), "worksheet_name": "Sheet 1", **shelves}
+        {"file_path": str(path), "worksheet_name": "Sheet 1", **shelves}
     )
     reply: str = asyncio.run(modify_shelves(params))
     return reply
@@ -132,7 +132,7 @@ def test_modify_shelves_without_changes_is_an_error(workbook: Path) -> None:
 
 def test_modify_without_changes_is_an_error(workbook: Path) -> None:
     params = ModifyWorksheetInput.model_validate(
-        {"filepath": str(workbook), "worksheet_name": "Sheet 1"}
+        {"file_path": str(workbook), "worksheet_name": "Sheet 1"}
     )
     with pytest.raises(
         ToolFailure,
@@ -170,7 +170,7 @@ def test_unknown_worksheet_lists_the_sheets(
     args: dict[str, Any],
 ) -> None:
     params = model.model_validate(
-        {"filepath": str(workbook), "worksheet_name": "Nope", **args}
+        {"file_path": str(workbook), "worksheet_name": "Nope", **args}
     )
     with pytest.raises(
         ToolFailure, match="^Worksheet 'Nope' not found. Available: Sheet 1$"
@@ -225,7 +225,7 @@ def test_mark_goes_after_the_pane_view(
     assert twb != BASE_TWB
     path = write_twb(twb)
     params = ModifyWorksheetInput.model_validate(
-        {"filepath": str(path), "worksheet_name": "Sheet 1", "mark_type": "Bar"}
+        {"file_path": str(path), "worksheet_name": "Sheet 1", "mark_type": "Bar"}
     )
     asyncio.run(modify_worksheet(params))
 
@@ -245,7 +245,7 @@ def test_set_mark_type_unknown_type_is_an_error_and_changes_nothing(
     tree = state.context.workbooks[_check_path(str(workbook))]
     before = etree.tostring(tree)
     params = ModifyWorksheetInput.model_validate(
-        {"filepath": str(workbook), "worksheet_name": "Sheet 1", "mark_type": "Blob"}
+        {"file_path": str(workbook), "worksheet_name": "Sheet 1", "mark_type": "Blob"}
     )
     with pytest.raises(ToolFailure, match="^Invalid mark type 'Blob'"):
         asyncio.run(modify_worksheet(params))
@@ -265,7 +265,7 @@ def test_pie_notes_a_missing_angle(
     if with_angle:
         angle = AddEncodingInput.model_validate(
             {
-                "filepath": str(path),
+                "file_path": str(path),
                 "worksheet_name": "Sheet 1",
                 "encoding_type": "angle",
                 "field_name": "Amount",
@@ -273,7 +273,7 @@ def test_pie_notes_a_missing_angle(
         )
         asyncio.run(add_mark_property(angle))
     params = ModifyWorksheetInput.model_validate(
-        {"filepath": str(path), "worksheet_name": "Sheet 1", "mark_type": "Pie"}
+        {"file_path": str(path), "worksheet_name": "Sheet 1", "mark_type": "Pie"}
     )
     reply = asyncio.run(modify_worksheet(params))
 
@@ -350,7 +350,7 @@ def test_modify_title_shows_a_hidden_title(write_twb: Callable[[str], Path]) -> 
     path = write_twb(BASE_TWB)
     hide = ModifyWorksheetInput.model_validate(
         {
-            "filepath": str(path),
+            "file_path": str(path),
             "worksheet_name": "Sheet 1",
             "title": "x",
             "hide_title": True,
@@ -361,7 +361,7 @@ def test_modify_title_shows_a_hidden_title(write_twb: Callable[[str], Path]) -> 
     assert root.xpath("//zone[@name='Sheet 1']/@show-title") == ["false"]
 
     params = ModifyWorksheetInput.model_validate(
-        {"filepath": str(path), "worksheet_name": "Sheet 1", "title": "Sales"}
+        {"file_path": str(path), "worksheet_name": "Sheet 1", "title": "Sales"}
     )
     asyncio.run(modify_worksheet(params))
 
@@ -377,7 +377,7 @@ def test_modify_title_shows_a_hidden_title(write_twb: Callable[[str], Path]) -> 
 
 def _set_hidden(path: Path, name: str, hidden: bool) -> str:
     params = ModifyWorksheetInput.model_validate(
-        {"filepath": str(path), "worksheet_name": name, "hidden": hidden}
+        {"file_path": str(path), "worksheet_name": name, "hidden": hidden}
     )
     reply: str = asyncio.run(modify_worksheet(params))
     return reply
@@ -416,7 +416,7 @@ _FILTER_ZONE_ONLY = BASE_TWB.replace(
 
 def test_hide_then_show_restores_the_workbook(workbook: Path) -> None:
     create = CreateWorksheetInput.model_validate(
-        {"filepath": str(workbook), "worksheet_name": "Sheet 2", "rows": ["Region"]}
+        {"file_path": str(workbook), "worksheet_name": "Sheet 2", "rows": ["Region"]}
     )
     assert "Created worksheet" in asyncio.run(create_worksheet(create))
     before = _cached_xml(workbook)

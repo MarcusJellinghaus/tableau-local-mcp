@@ -62,7 +62,7 @@ def _build(path: Path, run_tool: Callable[..., str], layout: dict[str, Any]) -> 
     return run_tool(
         modify_dashboard_layout,
         ModifyDashboardLayoutInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="D",
         layout=layout,
     )
@@ -73,7 +73,7 @@ def _add_region_filter(path: Path, run_tool: Callable[..., str]) -> str:
     run_tool(
         add_worksheet_filter,
         AddWorksheetFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         field_name="Region",
         filter_type="categorical",
@@ -153,7 +153,7 @@ def test_worksheet_zone_is_counted_as_worksheet(
     overview = run_tool(
         describe_workbook,
         DescribeWorkbookInput,
-        filepath=str(dashboard_workbook),
+        file_path=str(dashboard_workbook),
     )
     assert "\nDashboard D, 1200×900: Sheet 1\n" in overview, overview
 
@@ -365,7 +365,7 @@ def test_second_worksheet_gets_a_viewpoint(
     reply = run_tool(
         create_worksheet,
         CreateWorksheetInput,
-        filepath=str(dashboard_workbook),
+        file_path=str(dashboard_workbook),
         worksheet_name="Sheet 2",
         rows=["Amount"],
         cols=["Region"],

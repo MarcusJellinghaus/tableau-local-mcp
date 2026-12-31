@@ -87,7 +87,7 @@ def _insert(
 
 def _add(path: Path, **kwargs: Any) -> None:
     fields: dict[str, Any] = {
-        "filepath": str(path),
+        "file_path": str(path),
         "dashboard_name": "Dash",
         "action_name": "A",
         "action_type": "filter",
@@ -100,7 +100,7 @@ def _add(path: Path, **kwargs: Any) -> None:
 
 def _rename(path: Path, old: str, new: str) -> str:
     params = ModifyDashboardInput.model_validate(
-        {"filepath": str(path), "dashboard_name": old, "new_name": new}
+        {"file_path": str(path), "dashboard_name": old, "new_name": new}
     )
     reply: str = asyncio.run(modify_dashboard(params))
     assert reply.startswith(f"Modified dashboard '{old}' → '{new}'."), reply
@@ -109,7 +109,7 @@ def _rename(path: Path, old: str, new: str) -> str:
 
 def _remove(path: Path, name: str) -> str:
     params = RemoveDashboardInput.model_validate(
-        {"filepath": str(path), "dashboard_name": name}
+        {"file_path": str(path), "dashboard_name": name}
     )
     reply: str = asyncio.run(remove_dashboard(params))
     assert reply.startswith("Removed dashboard"), reply
@@ -290,7 +290,7 @@ def test_datasource_actions_are_untouched(action_workbook: Path) -> None:
 
 def _rename_ws(path: Path, old: str, new: str) -> str:
     params = ModifyWorksheetInput.model_validate(
-        {"filepath": str(path), "worksheet_name": old, "new_name": new}
+        {"file_path": str(path), "worksheet_name": old, "new_name": new}
     )
     reply: str = asyncio.run(modify_worksheet(params))
     return reply
@@ -298,7 +298,7 @@ def _rename_ws(path: Path, old: str, new: str) -> str:
 
 def _remove_ws(path: Path, name: str) -> str:
     params = RemoveWorksheetInput.model_validate(
-        {"filepath": str(path), "worksheet_name": name}
+        {"file_path": str(path), "worksheet_name": name}
     )
     reply: str = asyncio.run(remove_worksheet(params))
     assert reply.startswith("Removed worksheet"), reply
@@ -342,7 +342,7 @@ def test_rename_ws_updates_exclude_sheet_and_exclude(
 def test_rename_ws_listing_shows_new_source(action_workbook: Path) -> None:
     _add(action_workbook)
     _rename_ws(action_workbook, "Sheet 1", "First")
-    params = ListActionsInput.model_validate({"filepath": str(action_workbook)})
+    params = ListActionsInput.model_validate({"file_path": str(action_workbook)})
     reply = asyncio.run(list_actions(params))
     assert "; First → Sheet 2" in reply.splitlines()[1], reply
 
@@ -507,7 +507,7 @@ def test_remove_last_sheet_of_dashboard_keeps_nav_to_it(
 ) -> None:
     params = CreateDashboardInput.model_validate(
         {
-            "filepath": str(action_workbook),
+            "file_path": str(action_workbook),
             "dashboard_name": "D2",
             "worksheets": [{"worksheet_name": "Sheet 4"}],
         }

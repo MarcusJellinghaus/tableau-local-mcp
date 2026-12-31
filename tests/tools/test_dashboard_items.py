@@ -60,7 +60,7 @@ def _xml(path: Path) -> bytes:
 def _add(run_tool: RunTool, path: Path, **fields: Any) -> str:
     fields.setdefault("dashboard_name", "Dash")
     return run_tool(
-        add_dashboard_item, AddDashboardItemInput, filepath=str(path), **fields
+        add_dashboard_item, AddDashboardItemInput, file_path=str(path), **fields
     )
 
 
@@ -76,7 +76,7 @@ def _region_filter(path: Path, run_tool: RunTool) -> None:
     run_tool(
         add_worksheet_filter,
         AddWorksheetFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         field_name="Region",
         filter_type="categorical",
@@ -259,7 +259,7 @@ def test_unknown_input_is_refused() -> None:
     with pytest.raises(ValidationError, match="parent_zone_id"):
         AddDashboardItemInput.model_validate(
             {
-                "filepath": "a.twb",
+                "file_path": "a.twb",
                 "dashboard_name": "Dash",
                 "item_type": "blank",
                 "parent_zone_id": "3",
@@ -297,7 +297,7 @@ def test_sheet_in_a_container_gets_a_viewpoint_and_keeps_its_hidden_title(
     run_tool(
         modify_worksheet,
         ModifyWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 2",
         hide_title=True,
     )
@@ -368,7 +368,7 @@ def test_control_of_a_sheet_off_the_dashboard_is_refused(
         run_tool(
             add_worksheet_filter,
             AddWorksheetFilterInput,
-            filepath=str(path),
+            file_path=str(path),
             worksheet_name="Sheet 2",
             field_name="Amount",
             filter_type="quantitative",
@@ -430,7 +430,7 @@ def _modify(run_tool: RunTool, path: Path, **fields: Any) -> str:
     return run_tool(
         modify_dashboard_item,
         ModifyDashboardItemInput,
-        filepath=str(path),
+        file_path=str(path),
         **fields,
     )
 
@@ -459,5 +459,5 @@ def test_modify_on_a_missing_dashboard_lists_the_dashboards(
 def test_modify_refuses_an_unknown_input(name: str) -> None:
     with pytest.raises(ValidationError, match=name):
         ModifyDashboardItemInput.model_validate(
-            {"filepath": "a.twb", "dashboard_name": "Dash", name: "5"}
+            {"file_path": "a.twb", "dashboard_name": "Dash", name: "5"}
         )

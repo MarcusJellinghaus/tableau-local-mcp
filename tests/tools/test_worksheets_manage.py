@@ -2,7 +2,7 @@
 
 Overview: hidden sheets are marked. Title: font checks, and hiding and showing the title
 again. Size: what has no form in the workbook is refused, and the mode never goes to
-``<view>``. Remove: the only worksheet stays. Rename: the filepath loses its outer
+``<view>``. Remove: the only worksheet stays. Rename: the file_path loses its outer
 spaces, the sheet names don't.
 """
 
@@ -33,7 +33,7 @@ from tableau_local_mcp.workbook_io import _check_path
 
 def _modify(path: Path, **args: Any) -> str:
     params = ModifyWorksheetInput.model_validate(
-        {"filepath": str(path), "worksheet_name": "Sheet 1", **args}
+        {"file_path": str(path), "worksheet_name": "Sheet 1", **args}
     )
     reply: str = asyncio.run(modify_worksheet(params))
     return reply
@@ -134,7 +134,7 @@ def test_removing_the_only_worksheet_is_an_error(
     path = sheet_workbook(["Amount"], ["Region"])
     before = etree.tostring(_root(path))
     params = RemoveWorksheetInput.model_validate(
-        {"filepath": str(path), "worksheet_name": "Sheet 1"}
+        {"file_path": str(path), "worksheet_name": "Sheet 1"}
     )
     with pytest.raises(
         ToolFailure,
@@ -149,7 +149,7 @@ def test_removing_an_unknown_worksheet_is_an_error(
 ) -> None:
     path = sheet_workbook(["Amount"], ["Region"])
     params = RemoveWorksheetInput.model_validate(
-        {"filepath": str(path), "worksheet_name": "Nope"}
+        {"file_path": str(path), "worksheet_name": "Nope"}
     )
     with pytest.raises(
         ToolFailure, match="^Worksheet 'Nope' not found.\nAvailable: Sheet 1$"
@@ -167,12 +167,12 @@ def test_renaming_an_unknown_worksheet_is_an_error(
         _modify(path, worksheet_name="Nope", new_name="Renamed")
 
 
-def test_rename_strips_the_filepath(sheet_workbook: Callable[..., Path]) -> None:
+def test_rename_strips_the_file_path(sheet_workbook: Callable[..., Path]) -> None:
     path = sheet_workbook(["Amount"], ["Region"])
     params = ModifyWorksheetInput.model_validate(
-        {"filepath": f" {path} ", "worksheet_name": "Sheet 1", "new_name": "Renamed"}
+        {"file_path": f" {path} ", "worksheet_name": "Sheet 1", "new_name": "Renamed"}
     )
-    assert params.filepath == str(path)
+    assert params.file_path == str(path)
 
     reply = asyncio.run(modify_worksheet(params))
     assert reply.startswith("Modified worksheet 'Sheet 1' → 'Renamed'."), reply
@@ -196,7 +196,7 @@ def test_new_window_is_visible(
     reply = run_tool(
         modify_worksheet,
         ModifyWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 2",
         **args,
     )
@@ -212,7 +212,7 @@ def test_new_window_is_visible(
 
 def _sheet_names(path: Path) -> list[str]:
     """The worksheet names of the overview, ``(hidden)`` kept after a hidden one."""
-    params = DescribeWorkbookInput.model_validate({"filepath": str(path)})
+    params = DescribeWorkbookInput.model_validate({"file_path": str(path)})
     reply: str = asyncio.run(describe_workbook(params))
     sheets = reply.split("\n\n")[-2]
     return [line.split(":", 1)[0] for line in sheets.splitlines()]

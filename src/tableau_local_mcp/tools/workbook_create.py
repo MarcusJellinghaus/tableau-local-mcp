@@ -50,7 +50,7 @@ class CreateWorkbookInput(ToolInput):
     """Input for creating a workbook from a CSV file."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     csv_path: str = Field(
         ...,
         min_length=1,
@@ -108,10 +108,10 @@ async def create_workbook(params: CreateWorkbookInput) -> str:
         ToolFailure: If a path is refused, the target exists, or the CSV file is missing
             or can't be read; nothing is written then.
     """
-    target = _check_path(params.filepath, (".twbx",))
+    target = _check_path(params.file_path, (".twbx",))
     source = _check_path(params.csv_path, (".csv",))
     if os.path.exists(target):
-        raise ToolFailure(_exists(params.filepath))
+        raise ToolFailure(_exists(params.file_path))
     if not os.path.isfile(source):
         raise ToolFailure(f"File not found: {params.csv_path}")
     # Read once: the bytes that are checked are the bytes that are packed.
@@ -124,7 +124,7 @@ async def create_workbook(params: CreateWorkbookInput) -> str:
     types, unrecognised = _column_types(header, rows)
     typed = _typed_rows(types, rows)
     inner = [_inner_name(h) for h in header]
-    hyper = _extract_bytes(params.filepath, inner, types, typed)
+    hyper = _extract_bytes(params.file_path, inner, types, typed)
     counts = [len({row[i] for row in typed} - {None}) for i in range(len(header))]
     name = _package_name(source)
     caption = Path(source).stem
@@ -138,7 +138,7 @@ async def create_workbook(params: CreateWorkbookInput) -> str:
             (_extract_entry(name), hyper),
         ]
     )
-    _write_new_file(target, params.filepath, package)
+    _write_new_file(target, params.file_path, package)
     # A cached tree with unsaved edits for this path would win over the new file.
     _forget_workbook(target)
 
@@ -150,7 +150,7 @@ async def create_workbook(params: CreateWorkbookInput) -> str:
         group = f"{col.get('role', '?')}s, {col.get('datatype', '?')}"
         groups.setdefault(group, []).append(labels[key])
     head = _reply(
-        f"Created '{params.filepath}' from '{params.csv_path}': datasource "
+        f"Created '{params.file_path}' from '{params.csv_path}': datasource "
         f"'{caption}', sheet 'Sheet 1'.",
         "The CSV was copied into the workbook; later changes to it don't reach it.",
         _kept_note(unrecognised),

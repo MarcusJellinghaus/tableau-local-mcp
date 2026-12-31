@@ -33,7 +33,7 @@ def _add_field(path: Path) -> None:
     asyncio.run(
         calc_fields.add_calculated_field(
             calc_fields.AddCalculatedFieldInput(
-                filepath=str(path), field_name="Double Amount", formula="[Amount] * 2"
+                file_path=str(path), field_name="Double Amount", formula="[Amount] * 2"
             )
         )
     )
@@ -43,7 +43,7 @@ def _remove_field(path: Path) -> None:
     asyncio.run(
         calc_fields.remove_calculated_field(
             calc_fields.RemoveCalculatedFieldInput(
-                filepath=str(path), field_name="Double Amount"
+                file_path=str(path), field_name="Double Amount"
             )
         )
     )
@@ -52,7 +52,7 @@ def _remove_field(path: Path) -> None:
 def _save(path: Path) -> None:
     reply = asyncio.run(
         workbook.save_workbook(
-            workbook.SaveWorkbookInput(filepath=str(path), create_backup=False)
+            workbook.SaveWorkbookInput(file_path=str(path), create_backup=False)
         )
     )
     assert reply.startswith("Workbook saved"), reply

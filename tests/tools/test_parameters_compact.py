@@ -21,7 +21,7 @@ def _list(run_tool: Run, path: Path, **fields: str) -> str:
     return run_tool(
         parameters.list_parameters,
         parameters.ListParametersInput,
-        filepath=str(path),
+        file_path=str(path),
         **fields,
     )
 
@@ -112,7 +112,7 @@ def test_shown_caption_is_accepted_by_modify_parameter(
     reply = run_tool(
         parameters.modify_parameter,
         parameters.ModifyParameterInput,
-        filepath=str(path),
+        file_path=str(path),
         param_name=caption,
         new_value="R3",
     )
@@ -148,4 +148,4 @@ def test_read_workbook_input_refuses_name(tmp_path: Path) -> None:
     path = build_compact_workbook(tmp_path / "compact.twb", sheets=0)
 
     with pytest.raises(ValidationError, match="name"):
-        ReadWorkbookInput.model_validate({"filepath": str(path), "name": "Bin"})
+        ReadWorkbookInput.model_validate({"file_path": str(path), "name": "Bin"})

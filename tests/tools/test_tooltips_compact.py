@@ -47,7 +47,7 @@ _STORY = (
 
 
 def _tooltips(run_tool: Callable[..., str], path: Path, **names: str) -> str:
-    return run_tool(list_tooltips, ListTooltipsInput, filepath=str(path), **names)
+    return run_tool(list_tooltips, ListTooltipsInput, file_path=str(path), **names)
 
 
 def test_all_default_is_one_line(

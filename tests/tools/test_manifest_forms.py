@@ -49,7 +49,7 @@ def _add_date_filter(run_tool: Run, path: Path) -> etree._Element:
     run_tool(
         add_relative_date_filter,
         AddRelativeDateFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         field_name="Order Date",
         period_type="months",
@@ -96,25 +96,25 @@ _NEW_SHEETS = [
 
 def _create_sheets(run_tool: Run, path: Path) -> etree._Element:
     """Create, duplicate and combo a worksheet, then a dashboard; return the tree."""
-    filepath = str(path)
+    file_path = str(path)
     run_tool(
         create_worksheet,
         CreateWorksheetInput,
-        filepath=filepath,
+        file_path=file_path,
         worksheet_name="New",
         rows=["Product"],
     )
     run_tool(
         duplicate_worksheet,
         DuplicateWorksheetInput,
-        filepath=filepath,
+        file_path=file_path,
         source_worksheet="Sheet 1",
         new_name="Copy",
     )
     run_tool(
         create_combo_chart,
         CreateComboChartInput,
-        filepath=filepath,
+        file_path=file_path,
         worksheet_name="Combo",
         dimensions=["Order Date"],
         measure_1="Amount",
@@ -123,7 +123,7 @@ def _create_sheets(run_tool: Run, path: Path) -> etree._Element:
     run_tool(
         create_dashboard,
         CreateDashboardInput,
-        filepath=filepath,
+        file_path=file_path,
         dashboard_name="Dash",
         worksheets=[{"worksheet_name": "Sheet 1"}],
     )
@@ -211,7 +211,7 @@ def test_density_declares_heatmap(
     before = read_package(path)[0]
     assert before is not None
     assert "Heatmap" not in _manifest_tags(before)
-    run_tool(tool, model, filepath=str(path), **fields)
+    run_tool(tool, model, file_path=str(path), **fields)
 
     root = _cached(path)
     assert _manifest_tags(root).count("Heatmap") == 1
@@ -224,7 +224,7 @@ def test_measure_filter_text_declares_no_heatmap(damage: Damage, run_tool: Run) 
     run_tool(
         create_worksheet,
         CreateWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Grid",
         mark_type="Density",
         measure_filter=["Amount"],

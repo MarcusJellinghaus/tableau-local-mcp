@@ -33,13 +33,13 @@ class FieldDependenciesInput(ToolInput):
     """Input for listing the uses of a field."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     field_name: str = Field(
         ...,
         description="Field, parameter or set; caption or internal name.",
         min_length=1,
     )
-    datasource_name: str | None = Field(
+    data_source_name: str | None = Field(
         default=None,
         description="Datasource of the field. If omitted, every datasource that has it.",
     )
@@ -256,9 +256,9 @@ async def list_field_dependencies(params: FieldDependenciesInput) -> str:
         str: Per datasource that has the field, the places it is used in; a long
         reply ends after a complete datasource with "N of M shown".
     """
-    root = _parse_workbook(params.filepath).getroot()
-    targets = _targets(root, params.field_name, params.datasource_name)
+    root = _parse_workbook(params.file_path).getroot()
+    targets = _targets(root, params.field_name, params.data_source_name)
     blocks = [
         _format_block(ds, elem, _find_uses(root, ds, elem)) for ds, elem in targets
     ]
-    return _fit(blocks, sep="\n\n", hint="datasource_name")
+    return _fit(blocks, sep="\n\n", hint="data_source_name")

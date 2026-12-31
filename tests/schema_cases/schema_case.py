@@ -316,7 +316,7 @@ class Case:
     id: str  # pytest id, "<tool>-<option>"
     tool: Tool
     model: type[BaseModel]
-    args: dict[str, Any]  # without filepath
+    args: dict[str, Any]  # without file_path
     xpath: str | None = None  # must match after the call: the value check
     setup: tuple[Call, ...] = ()  # (tool, model, args) run first, must not fail
     prepare: Callable[[str], str] | None = None  # edits BASE_TWB text for a variant
@@ -346,13 +346,13 @@ def start_case(case: Case, path: Path) -> dict[str, str]:
     """Write BASE_TWB (through case.prepare) to path and run case.setup on it.
 
     Returns:
-        {"filepath": path}, the argument every call of the case needs.
+        {"file_path": path}, the argument every call of the case needs.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
         case.prepare(BASE_TWB) if case.prepare else BASE_TWB, encoding="utf-8"
     )
-    filepath = {"filepath": str(path)}
+    file_path = {"file_path": str(path)}
     for tool, model, args in case.setup:
-        run_call(tool, model, {**filepath, **args})
-    return filepath
+        run_call(tool, model, {**file_path, **args})
+    return file_path

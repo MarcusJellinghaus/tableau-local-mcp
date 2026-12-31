@@ -52,7 +52,7 @@ def test_legend_placed_by_the_tool_gives_no_finding(
     run_tool(
         add_dashboard_item,
         AddDashboardItemInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="Dash",
         item_type="legend",
         worksheet_name="Sheet 1",

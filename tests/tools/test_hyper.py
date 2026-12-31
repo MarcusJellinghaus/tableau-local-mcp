@@ -87,7 +87,7 @@ def test_refused(
         run_tool(
             query_extract,
             HyperQueryInput,
-            filepath=str(tmp_path / "data.hyper"),
+            file_path=str(tmp_path / "data.hyper"),
             sql=query,
         )
     assert fragment in str(raised.value), raised.value
@@ -120,7 +120,7 @@ def test_accepted(
     reply = run_tool(
         query_extract,
         HyperQueryInput,
-        filepath=str(credit_limit_hyper),
+        file_path=str(credit_limit_hyper),
         sql=sql,
     )
     if expected is not None:
@@ -161,7 +161,7 @@ def test_engine_refuses_outside_files(
         run_tool(
             query_extract,
             HyperQueryInput,
-            filepath=str(credit_limit_hyper),
+            file_path=str(credit_limit_hyper),
             sql=query,
         )
     reply = str(raised.value)
@@ -179,7 +179,7 @@ def test_large_sort_still_works(
     reply = run_tool(
         query_extract,
         HyperQueryInput,
-        filepath=str(credit_limit_hyper),
+        file_path=str(credit_limit_hyper),
         sql="SELECT x FROM generate_series(1, 100000) AS s(x) ORDER BY x DESC",
         limit=1,
     )
@@ -241,7 +241,7 @@ def test_header_names_come_from_the_result(
     reply = run_tool(
         query_extract,
         HyperQueryInput,
-        filepath=str(workbook),
+        file_path=str(workbook),
         sql=sql.format(table=TABLE),
     )
     assert reply.splitlines()[0] == header, reply
@@ -263,7 +263,7 @@ def test_failed_hyper_start_raises(
         run_tool(
             query_extract,
             HyperQueryInput,
-            filepath=str(credit_limit_hyper),
+            file_path=str(credit_limit_hyper),
             sql="SELECT 42 AS answer",
         )
     reply = str(raised.value)
@@ -278,7 +278,7 @@ def test_query_without_rows_is_a_normal_reply(
     reply = run_tool(
         query_extract,
         HyperQueryInput,
-        filepath=str(credit_limit_hyper),
+        file_path=str(credit_limit_hyper),
         sql='SELECT * FROM "public"."t" WHERE "Credit Limit" > 1000',
     )
     assert reply == "Query returned 0 rows."
@@ -304,7 +304,7 @@ def test_query_failure_keeps_hint_and_hides_temp_copy(
         run_tool(
             query_extract,
             HyperQueryInput,
-            filepath="credit.hyper",
+            file_path="credit.hyper",
             sql=sql,
         )
     message = str(raised.value)
@@ -332,7 +332,7 @@ def test_query_copy_failure_hides_temp_folder(
         run_tool(
             query_extract,
             HyperQueryInput,
-            filepath="credit.hyper",
+            file_path="credit.hyper",
             sql="SELECT 42 AS answer",
         )
     message = str(raised.value)
@@ -346,7 +346,7 @@ def test_query_copy_failure_hides_temp_folder(
 
 def _describe(run_tool: Callable[..., str], path: Path, **fields: str) -> str:
     return run_tool(
-        describe_extract_table, HyperTableInput, filepath=str(path), **fields
+        describe_extract_table, HyperTableInput, file_path=str(path), **fields
     )
 
 
@@ -402,12 +402,12 @@ def test_hints_name_query_tool_only_when_enabled(
             run_tool(
                 list_extract_tables,
                 HyperFileInput,
-                filepath=str(credit_limit_hyper),
+                file_path=str(credit_limit_hyper),
             ),
             run_tool(
                 describe_extract_table,
                 HyperTableInput,
-                filepath=str(credit_limit_hyper),
+                file_path=str(credit_limit_hyper),
                 schema_name="public",
             ),
         ]
@@ -427,7 +427,9 @@ def test_list_tables_accepts_an_upper_case_extension(
     shutil.copy(session_credit_hyper, tmp_path / "CREDIT.HYPER")
 
     reply = asyncio.run(
-        list_extract_tables(HyperFileInput.model_validate({"filepath": "CREDIT.HYPER"}))
+        list_extract_tables(
+            HyperFileInput.model_validate({"file_path": "CREDIT.HYPER"})
+        )
     )
 
     assert '"public"."t": 1 columns, 50 rows' in reply.splitlines(), reply

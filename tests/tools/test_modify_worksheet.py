@@ -36,7 +36,7 @@ def path(write_twb: Callable[[str], Path]) -> Path:
 def _modify(path: Path, run_tool: RunTool, **fields: Any) -> str:
     fields.setdefault("worksheet_name", "Sheet 1")
     return run_tool(
-        modify_worksheet, ModifyWorksheetInput, filepath=str(path), **fields
+        modify_worksheet, ModifyWorksheetInput, file_path=str(path), **fields
     )
 
 
@@ -251,7 +251,7 @@ def test_a_title_without_font_gives_no_font_note(path: Path, run_tool: RunTool) 
 def test_unknown_inputs_are_refused(path: Path, unknown: str) -> None:
     with pytest.raises(ValidationError, match=unknown):
         ModifyWorksheetInput.model_validate(
-            {"filepath": str(path), "worksheet_name": "Sheet 1", unknown: "x"}
+            {"file_path": str(path), "worksheet_name": "Sheet 1", unknown: "x"}
         )
 
 

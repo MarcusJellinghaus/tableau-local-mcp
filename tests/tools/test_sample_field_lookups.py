@@ -63,7 +63,7 @@ def _run_ok(
 ) -> None:
     """Run a tool that must succeed, keep the workbook schema valid and the raw columns."""
     before = _connection(path)
-    run_tool(tool, model, filepath=str(path), **fields)
+    run_tool(tool, model, file_path=str(path), **fields)
     assert schema_errors(path) == []
     assert _connection(path) == before
 
@@ -76,7 +76,7 @@ def test_add_relative_date_filter(sample: Callable[..., Path], run_tool: Run) ->
     run_tool(
         filters_worksheet.add_relative_date_filter,
         filters_worksheet.AddRelativeDateFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         field_name="Order Date",
         period_type="months",
@@ -411,7 +411,7 @@ def test_failed_call_leaves_no_column(
         run_tool(
             field_properties.modify_field,
             field_properties.SetFieldPropertiesInput,
-            filepath=str(path),
+            file_path=str(path),
             field_name="Amount",
             new_name="Product",
         )

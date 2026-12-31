@@ -51,8 +51,8 @@ def _modify(run_tool: Run, path: Path, formula: str) -> str:
     return run_tool(
         cf.modify_calculated_field,
         cf.ModifyCalculatedFieldInput,
-        filepath=str(path),
-        datasource_name="Sales",
+        file_path=str(path),
+        data_source_name="Sales",
         field_name="Net Amount",
         new_formula=formula,
     )

@@ -57,7 +57,7 @@ def _modify(path: Path, run_tool: Callable[..., str], **fields: str) -> str:
     return run_tool(
         modify_dashboard,
         ModifyDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="D",
         **fields,
     )
@@ -73,7 +73,7 @@ def _new_dashboard(
     run_tool(
         create_dashboard,
         CreateDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="D",
         worksheets=[{"worksheet_name": "Sheet 1"}],
         show_title=show_title,
@@ -85,7 +85,7 @@ def _build_vert_tree(path: Path, run_tool: Callable[..., str]) -> None:
     run_tool(
         modify_dashboard_layout,
         ModifyDashboardLayoutInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="D",
         layout={
             "type": "vertical_container",
@@ -98,7 +98,7 @@ def _remove_item(path: Path, run_tool: Callable[..., str], item_id: str) -> None
     run_tool(
         remove_dashboard_item,
         RemoveDashboardItemInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="D",
         item_id=item_id,
     )
@@ -194,7 +194,7 @@ def _add_title_object(
     return run_tool(
         add_dashboard_item,
         AddDashboardItemInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="D",
         item_type="title",
         **fields,

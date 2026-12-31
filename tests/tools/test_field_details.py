@@ -48,14 +48,14 @@ def _fields(run_tool: Run, path: Path, **fields: str) -> list[str]:
     reply = run_tool(
         workbook.list_fields,
         workbook.ListFieldsInput,
-        filepath=str(path),
+        file_path=str(path),
         **fields,
     )
     return reply.splitlines()
 
 
 def _set(run_tool: Run, tool: Any, model: type, path: Path, **fields: Any) -> None:
-    run_tool(tool, model, filepath=str(path), **fields)
+    run_tool(tool, model, file_path=str(path), **fields)
 
 
 def _describe(run_tool: Run, path: Path, field: str, text: str) -> None:
@@ -224,7 +224,7 @@ def _add_set(run_tool: Run, path: Path, **fields: Any) -> None:
 
 
 def _sets(run_tool: Run, path: Path, **fields: str) -> list[str]:
-    reply = run_tool(sets.list_sets, DatasourceSelector, filepath=str(path), **fields)
+    reply = run_tool(sets.list_sets, DatasourceSelector, file_path=str(path), **fields)
     return reply.splitlines()
 
 

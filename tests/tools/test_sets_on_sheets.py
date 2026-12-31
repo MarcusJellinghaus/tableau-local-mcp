@@ -75,7 +75,7 @@ def test_create_worksheet_with_a_set_on_rows_and_colour(
     run_tool(
         worksheets_create.create_worksheet,
         worksheets_create.CreateWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="New",
         rows=["Big"],
         cols=["Amount"],
@@ -125,7 +125,7 @@ def test_set_on_a_shelf_or_mark_card(
     model: Any,
     fields: dict[str, Any],
 ) -> None:
-    run_tool(tool, model, filepath=str(path), **fields)
+    run_tool(tool, model, file_path=str(path), **fields)
 
     sheet = cached(path).getroot().find(".//worksheet[@name='Sheet 1']")
     assert sheet is not None
@@ -138,7 +138,7 @@ def _add_filter(run_tool: RunTool, path: Path, field: str, values: list[str]) ->
     return run_tool(
         filters_worksheet.add_worksheet_filter,
         filters_worksheet.AddWorksheetFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         **_SHEET_1,
         field_name=field,
         values=values,
@@ -185,7 +185,7 @@ def test_natural_sort_on_a_set(
     run_tool(
         sorts.add_sort,
         sorts.AddSortInput,
-        filepath=str(path),
+        file_path=str(path),
         **_SHEET_1,
         field_name="Big",
     )
@@ -203,7 +203,7 @@ def test_set_as_sort_by_field_is_refused(run_tool: RunTool, path: Path) -> None:
         run_tool(
             sorts.add_sort,
             sorts.AddSortInput,
-            filepath=str(path),
+            file_path=str(path),
             **_SHEET_1,
             field_name="Region",
             sort_type="field",
@@ -230,7 +230,7 @@ def test_set_named_like_a_field(
     run_tool(
         worksheets_create.create_worksheet,
         worksheets_create.CreateWorksheetInput,
-        filepath=str(clash),
+        file_path=str(clash),
         worksheet_name="New",
         rows=[field],
     )
@@ -249,7 +249,7 @@ def test_removing_a_filter_by_a_name_a_field_and_set_share_keeps_the_set_filter(
     run_tool(
         filters_worksheet.remove_worksheet_filter,
         filters_worksheet.RemoveWorksheetFilterInput,
-        filepath=str(clash),
+        file_path=str(clash),
         **_SHEET_1,
         field_name="Region",
     )
@@ -264,7 +264,7 @@ def test_removing_a_set_filter_by_the_set_name(run_tool: RunTool, path: Path) ->
     reply = run_tool(
         filters_worksheet.remove_worksheet_filter,
         filters_worksheet.RemoveWorksheetFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         **_SHEET_1,
         field_name="Big",
     )
@@ -279,7 +279,7 @@ def test_set_in_a_tooltip(
     run_tool(
         tooltips.modify_tooltip,
         tooltips.SetTooltipInput,
-        filepath=str(path),
+        file_path=str(path),
         **_SHEET_1,
         tooltip_lines=[{"segments": [{"text": "In set: "}, {"text": "<Big>"}]}],
     )
@@ -297,7 +297,7 @@ def test_set_as_reference_line_axis_is_refused(run_tool: RunTool, path: Path) ->
         run_tool(
             annotations.add_reference_line,
             annotations.AddReferenceLineInput,
-            filepath=str(path),
+            file_path=str(path),
             **_SHEET_1,
             axis_field="Big",
         )
@@ -312,7 +312,7 @@ def test_set_in_an_action_mapping_is_refused(run_tool: RunTool, path: Path) -> N
     run_tool(
         dashboard_items.add_dashboard_item,
         dashboard_items.AddDashboardItemInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="Dash",
         item_type="worksheet",
         worksheet_name="Sheet 2",
@@ -321,7 +321,7 @@ def test_set_in_an_action_mapping_is_refused(run_tool: RunTool, path: Path) -> N
         run_tool(
             actions.add_action,
             actions.AddActionInput,
-            filepath=str(path),
+            file_path=str(path),
             dashboard_name="Dash",
             action_name="A",
             action_type="filter",

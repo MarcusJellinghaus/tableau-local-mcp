@@ -27,7 +27,7 @@ from tableau_local_mcp.xml_helpers import _is_continuous, _ref_parts, _table_sty
 class SetColorPaletteInput(ToolInput):
     """Input for setting a worksheet's mark color or color palette."""
 
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
     palette_name: str | None = Field(
         default=None,
@@ -103,7 +103,7 @@ async def modify_color_palette(params: SetColorPaletteInput) -> str:
             "No changes specified. Provide mark_color, palette_name, or custom_colors."
         )
 
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
     ws = _find_worksheet(root, params.worksheet_name)
 
@@ -192,7 +192,7 @@ async def modify_color_palette(params: SetColorPaletteInput) -> str:
         ]
         head += ": " + ", ".join(f"{label(ref)} {color}" for ref, color in pairs)
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
 
     if new_palette:
         head += f", new palette '{new_palette}'"

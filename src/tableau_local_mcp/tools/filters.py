@@ -22,7 +22,7 @@ class ListFiltersInput(ToolInput):
     """Input for listing all filters in a workbook."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     worksheet_name: str | None = Field(
         default=None,
         description="Optional: filter results to a specific worksheet.",
@@ -128,7 +128,7 @@ async def list_filters(params: ListFiltersInput) -> str:
     filters and those of the datasources it uses, with every value.
 
     Args:
-        params: Contains filepath and optional worksheet_name to narrow scope.
+        params: Contains file_path and optional worksheet_name to narrow scope.
 
     Returns:
         str: One line per filter, or the named sheet's filters in full.
@@ -136,7 +136,7 @@ async def list_filters(params: ListFiltersInput) -> str:
     Raises:
         ToolFailure: If the named worksheet is not found; the message says why.
     """
-    root = _parse_workbook(params.filepath).getroot()
+    root = _parse_workbook(params.file_path).getroot()
 
     ds_items = [
         (ds.get("name", ""), _ds_label(ds), filt)

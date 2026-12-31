@@ -66,7 +66,7 @@ def _remove(run_tool: RunTool, path: Path, param_name: str = "Threshold") -> str
     return run_tool(
         parameters.remove_parameter,
         parameters.RemoveParameterInput,
-        filepath=str(path),
+        file_path=str(path),
         param_name=param_name,
     )
 
@@ -258,7 +258,7 @@ def test_new_parameter_does_not_take_over_a_formula_of_a_removed_one(
     reply = run_tool(
         parameters.add_parameter,
         parameters.AddParameterInput,
-        filepath=str(orphan),
+        file_path=str(orphan),
         param_name="Threshold",
         current_value="5",
     )

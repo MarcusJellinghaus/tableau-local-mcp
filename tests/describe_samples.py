@@ -98,12 +98,12 @@ def build_dashboard_sample(tmp_path: Path, run_tool: RunTool) -> Path:
         The path of the prepared workbook, in memory only.
     """
     path = copy_sample(tmp_path)
-    filepath = str(path)
+    file_path = str(path)
     _ok(
         run_tool(
             create_worksheet,
             CreateWorksheetInput,
-            filepath=filepath,
+            file_path=file_path,
             worksheet_name="Regions",
             rows=["Region"],
             cols=["Amount"],
@@ -116,7 +116,7 @@ def build_dashboard_sample(tmp_path: Path, run_tool: RunTool) -> Path:
         run_tool(
             create_worksheet,
             CreateWorksheetInput,
-            filepath=filepath,
+            file_path=file_path,
             worksheet_name="Products",
             rows=["Product"],
             cols=["Amount"],
@@ -126,7 +126,7 @@ def build_dashboard_sample(tmp_path: Path, run_tool: RunTool) -> Path:
     run_tool(
         add_worksheet_filter,
         AddWorksheetFilterInput,
-        filepath=filepath,
+        file_path=file_path,
         worksheet_name="Regions",
         field_name="Region",
         mode="all",
@@ -135,7 +135,7 @@ def build_dashboard_sample(tmp_path: Path, run_tool: RunTool) -> Path:
         run_tool(
             create_dashboard,
             CreateDashboardInput,
-            filepath=filepath,
+            file_path=file_path,
             dashboard_name="Overview",
             width=1000,
             height=800,
@@ -147,7 +147,7 @@ def build_dashboard_sample(tmp_path: Path, run_tool: RunTool) -> Path:
     run_tool(
         modify_dashboard_layout,
         ModifyDashboardLayoutInput,
-        filepath=filepath,
+        file_path=file_path,
         dashboard_name="Overview",
         layout=LAYOUT_TREE,
     )
@@ -155,7 +155,7 @@ def build_dashboard_sample(tmp_path: Path, run_tool: RunTool) -> Path:
         run_tool(
             add_dashboard_item,
             AddDashboardItemInput,
-            filepath=filepath,
+            file_path=file_path,
             dashboard_name="Overview",
             item_type="title",
             text="Sales 2025",
@@ -165,7 +165,7 @@ def build_dashboard_sample(tmp_path: Path, run_tool: RunTool) -> Path:
     run_tool(
         add_dashboard_item,
         AddDashboardItemInput,
-        filepath=filepath,
+        file_path=file_path,
         dashboard_name="Overview",
         item_type="filter",
         worksheet_name="Regions",
@@ -178,7 +178,7 @@ def build_dashboard_sample(tmp_path: Path, run_tool: RunTool) -> Path:
     run_tool(
         add_action,
         AddActionInput,
-        filepath=filepath,
+        file_path=file_path,
         dashboard_name="Overview",
         action_name="Filter Products",
         action_type="filter",
@@ -234,12 +234,12 @@ def build_field_parts_sample(tmp_path: Path, run_tool: RunTool) -> Path:
         ("<extract count", f"{_PLACES}<extract count"),
         ("<datasources>", f"<datasources>{_PARAMETERS}"),
     )
-    filepath = str(path)
+    file_path = str(path)
     _ok(
         run_tool(
             modify_field,
             SetFieldPropertiesInput,
-            filepath=filepath,
+            file_path=file_path,
             field_name="Order Date",
             hidden=True,
         ),
@@ -249,7 +249,7 @@ def build_field_parts_sample(tmp_path: Path, run_tool: RunTool) -> Path:
         run_tool(
             modify_field,
             SetFieldPropertiesInput,
-            filepath=filepath,
+            file_path=file_path,
             field_name="Region",
             description="Sales region of the order",
         ),
@@ -259,7 +259,7 @@ def build_field_parts_sample(tmp_path: Path, run_tool: RunTool) -> Path:
         run_tool(
             add_alias,
             AddAliasInput,
-            filepath=filepath,
+            file_path=file_path,
             field_name="Region",
             aliases={"West": "Western", "East": "Eastern"},
         ),
@@ -270,7 +270,7 @@ def build_field_parts_sample(tmp_path: Path, run_tool: RunTool) -> Path:
         run_tool(
             add_group,
             AddGroupInput,
-            filepath=filepath,
+            file_path=file_path,
             group_name="Region Group",
             field_name="Region",
             groups={"Other": [], "East+": ["North", "East"]},
@@ -286,7 +286,7 @@ def organize_folder(run_tool: RunTool, path: Path, fields: list[str]) -> None:
         run_tool(
             modify_folder,
             OrganizeFoldersInput,
-            filepath=str(path),
+            file_path=str(path),
             folder_name="Geography",
             field_names=fields,
         ),
@@ -344,7 +344,7 @@ def build_annotation_sample(tmp_path: Path, run_tool: RunTool) -> Path:
         run_tool(
             add_annotation,
             AddAnnotationInput,
-            filepath=str(path),
+            file_path=str(path),
             worksheet_name="Sheet 1",
             text="Peak in March",
             rows_position=["Doohickey"],

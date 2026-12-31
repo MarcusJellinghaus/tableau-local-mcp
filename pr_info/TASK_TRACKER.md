@@ -121,21 +121,21 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 17: (E3) `file_path` and `data_source_name` — read, workbook, field, set and parameter tools — [step_17.md](./steps/step_17.md)
 
-- [ ] Implementation (tests + production code)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (tests + production code)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 18: (E4) `file_path` and `data_source_name` — worksheet and filter tools — [step_18.md](./steps/step_18.md)
 
-- [ ] Implementation (tests + production code)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (tests + production code)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 19: (E5) `file_path` and `data_source_name` — dashboard and action tools; no old name left — [step_19.md](./steps/step_19.md)
 
-- [ ] Implementation (tests + production code)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (tests + production code)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 20: (E6) Names of things, inputs without `new_` — [step_20.md](./steps/step_20.md)
 

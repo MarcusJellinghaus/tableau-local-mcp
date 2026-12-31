@@ -287,7 +287,7 @@ def test_prepared_dashboard(tmp_path: Path, run_tool: Callable[..., str]) -> Non
     added = run_tool(
         add_action,
         AddActionInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="Overview",
         action_name="Map Region",
         action_type="filter",

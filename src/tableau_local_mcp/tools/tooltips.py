@@ -41,7 +41,7 @@ class SetTooltipInput(ToolInput):
     """Input for setting a worksheet tooltip."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     worksheet_name: str = Field(
         ..., description="Name of the worksheet to set tooltip for", min_length=1
     )
@@ -274,7 +274,7 @@ async def modify_tooltip(params: SetTooltipInput) -> str:
     ]
 
     Args:
-        params: Contains filepath, worksheet_name, and tooltip_lines.
+        params: Contains file_path, worksheet_name, and tooltip_lines.
 
     Returns:
         str: One line: whether the tooltip was added or replaced, and the worksheet.
@@ -288,7 +288,7 @@ async def modify_tooltip(params: SetTooltipInput) -> str:
         raise ToolFailure(
             "tooltip_lines has no segments. Give at least one line with a segment."
         )
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
 
     # Find the worksheet
@@ -332,7 +332,7 @@ async def modify_tooltip(params: SetTooltipInput) -> str:
     if pane is not None:
         pane.remove(slot)
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     # A field used twice gives its note twice
     return _reply(
         f"{verb} tooltip on '{params.worksheet_name}'.", *dict.fromkeys(notes)
@@ -343,7 +343,7 @@ class ListTooltipsInput(ToolInput):
     """Input for listing all tooltips in a workbook."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     worksheet_name: str | None = Field(
         default=None,
         description="Optional: show tooltip for a specific worksheet only.",
@@ -386,7 +386,7 @@ async def list_tooltips(params: ListTooltipsInput) -> str:
     a story are not counted.
 
     Args:
-        params: Contains filepath and optional worksheet_name.
+        params: Contains file_path and optional worksheet_name.
 
     Returns:
         str: The tooltip summary, or the tooltip of the named worksheet.
@@ -395,7 +395,7 @@ async def list_tooltips(params: ListTooltipsInput) -> str:
         ToolFailure: If the named worksheet is not found; the message lists the
             worksheets.
     """
-    root = _parse_workbook(params.filepath).getroot()
+    root = _parse_workbook(params.file_path).getroot()
     worksheets = root.findall("./worksheets/worksheet")
     tips = [(ws.get("name", "unnamed"), _read_tooltip(ws)) for ws in worksheets]
 

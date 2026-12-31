@@ -69,7 +69,7 @@ def _remove(run_tool: RunTool, path: Path, set_name: str) -> str:
     return run_tool(
         sets.remove_set,
         sets.RemoveSetInput,
-        filepath=str(path),
+        file_path=str(path),
         set_name=set_name,
     )
 

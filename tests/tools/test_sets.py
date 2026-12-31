@@ -37,8 +37,8 @@ def _list(run_tool: RunTool, path: Path, **fields: str) -> str:
     return run_tool(
         sets.list_sets,
         DatasourceSelector,
-        filepath=str(path),
-        datasource_name="Sales",
+        file_path=str(path),
+        data_source_name="Sales",
         **fields,
     )
 
@@ -115,7 +115,7 @@ def test_bad_argument_is_an_error_and_changes_nothing(
     before = etree.tostring(_parse_workbook(str(path)))
 
     with pytest.raises(ToolFailure, match=f"^{re.escape(error)}"):
-        run_tool(sets.add_set, sets.AddSetInput, filepath=str(path), **args)
+        run_tool(sets.add_set, sets.AddSetInput, file_path=str(path), **args)
 
     assert etree.tostring(state.context.workbooks[_check_path(str(path))]) == before
 
@@ -124,10 +124,10 @@ def test_used_set_name_is_an_error(
     write_twb: Callable[[str], Path], run_tool: RunTool
 ) -> None:
     path = write_twb(BASE_TWB)
-    run_tool(sets.add_set, sets.AddSetInput, filepath=str(path), **_MEMBERS)
+    run_tool(sets.add_set, sets.AddSetInput, file_path=str(path), **_MEMBERS)
 
     with pytest.raises(ToolFailure, match="A set named 'S' already exists"):
-        run_tool(sets.add_set, sets.AddSetInput, filepath=str(path), **_MEMBERS)
+        run_tool(sets.add_set, sets.AddSetInput, file_path=str(path), **_MEMBERS)
 
 
 def test_remove_unknown_set_is_an_error_and_changes_nothing(
@@ -140,7 +140,7 @@ def test_remove_unknown_set_is_an_error_and_changes_nothing(
         run_tool(
             sets.remove_set,
             sets.RemoveSetInput,
-            filepath=str(path),
+            file_path=str(path),
             set_name="Nope",
         )
 
@@ -155,8 +155,8 @@ def test_list_without_sets_is_a_normal_reply(
     reply = run_tool(
         sets.list_sets,
         DatasourceSelector,
-        filepath=str(path),
-        datasource_name="Sales",
+        file_path=str(path),
+        data_source_name="Sales",
     )
 
     assert reply == "No sets found in datasource 'Sales'."
@@ -175,7 +175,7 @@ def test_members_with_unset_top_n_inputs_write_a_manual_set(
     run_tool(
         sets.add_set,
         sets.AddSetInput,
-        filepath=str(path),
+        file_path=str(path),
         **_MEMBERS,
         **extra,
     )
@@ -195,7 +195,7 @@ def test_list_sets_shows_field_and_ranking_of_top_n(
     run_tool(
         sets.add_set,
         sets.AddSetInput,
-        filepath=str(path),
+        file_path=str(path),
         top_by_field="amount",
         **_TOP_5,
     )
@@ -203,8 +203,8 @@ def test_list_sets_shows_field_and_ranking_of_top_n(
     listing = run_tool(
         sets.list_sets,
         DatasourceSelector,
-        filepath=str(path),
-        datasource_name="Sales",
+        file_path=str(path),
+        data_source_name="Sales",
     )
 
     assert "Top: top 5 of [Region] by SUM([Amount])" in listing.splitlines(), listing
@@ -231,7 +231,7 @@ def test_add_set_writes_members_by_datatype_once(
     run_tool(
         sets.add_set,
         sets.AddSetInput,
-        filepath=str(path),
+        file_path=str(path),
         set_name="S",
         field_name=field_name,
         members=members,
@@ -269,7 +269,7 @@ def test_add_set_name_clash_is_an_error_and_changes_nothing(
     before = etree.tostring(_parse_workbook(str(path)))
 
     with pytest.raises(ToolFailure) as info:
-        run_tool(sets.add_set, sets.AddSetInput, filepath=str(path), **_MEMBERS)
+        run_tool(sets.add_set, sets.AddSetInput, file_path=str(path), **_MEMBERS)
     reply = str(info.value)
 
     assert reply.startswith(message), reply

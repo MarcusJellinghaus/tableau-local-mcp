@@ -33,11 +33,11 @@ class CreateComboChartInput(ToolInput):
     """Input for creating a dual-axis combo chart."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     worksheet_name: str = Field(
         ..., description="Name of the new combo chart worksheet", min_length=1
     )
-    datasource_name: str | None = Field(
+    data_source_name: str | None = Field(
         default=None, description="Datasource name (auto-selected if only one)"
     )
     dimensions: list[str] = Field(
@@ -106,10 +106,10 @@ async def create_combo_chart(params: CreateComboChartInput) -> str:
         ToolFailure: If a dimension or measure cannot be resolved; the message says
             why.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
 
-    ds, _ = _find_datasource(tree, params.datasource_name)
+    ds, _ = _find_datasource(tree, params.data_source_name)
 
     name = _check_sheet_name(root, params.worksheet_name)
 
@@ -180,7 +180,7 @@ async def create_combo_chart(params: CreateComboChartInput) -> str:
     _add_simple_id(root, ws, _SHEET_IDS)
     _worksheet_window(root, name, hidden=False)
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     return _reply(
         f"Created worksheet '{name}'.",
         _mark_note(params.measure_1_mark, mark_1, of="measure_1"),

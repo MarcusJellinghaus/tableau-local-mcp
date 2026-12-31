@@ -72,7 +72,7 @@ def _repaired(
 ) -> None:
     """Assert the file has a finding of kind, and the cached tree none after the tool."""
     assert any(f.kind == kind for f in check_file(path)), kind
-    run_tool(tool, model, filepath=str(path), **fields)
+    run_tool(tool, model, file_path=str(path), **fields)
     root = state.context.workbooks[_check_path(str(path))].getroot()
     found = check_root(root, read_package(path)[1])
     assert [f for f in found if f.kind == kind] == []

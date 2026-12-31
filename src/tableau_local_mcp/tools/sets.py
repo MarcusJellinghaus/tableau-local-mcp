@@ -36,8 +36,8 @@ class AddSetInput(ToolInput):
     """Input for adding a set to a datasource."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
-    filepath: WorkbookPath
-    datasource_name: str | None = Field(
+    file_path: WorkbookPath
+    data_source_name: str | None = Field(
         default=None, description="Datasource name (auto-selected if only one)"
     )
     set_name: str = Field(
@@ -103,7 +103,7 @@ async def add_set(params: AddSetInput) -> str:
     members together with Top N inputs are an error.
 
     Args:
-        params: Contains filepath, datasource_name, set_name, field_name,
+        params: Contains file_path, data_source_name, set_name, field_name,
             and either members (manual) or top_n/top_by_field (Top N).
 
     Returns:
@@ -113,9 +113,9 @@ async def add_set(params: AddSetInput) -> str:
         ToolFailure: If the inputs don't fit, a field is not found or the name is
             used; the message says why.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     _check_unused_inputs(params)
-    ds, ds_caption = _find_datasource(tree, params.datasource_name)
+    ds, ds_caption = _find_datasource(tree, params.data_source_name)
 
     # Stripped like _check_new_field_name does, so " S " finds the set S
     set_name = params.set_name.strip()
@@ -189,7 +189,7 @@ async def add_set(params: AddSetInput) -> str:
             "'top_by_field' (for Top N set)."
         )
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     return _reply(f"Added set '{caption}'.")
 
 
@@ -213,13 +213,13 @@ async def list_sets(params: DatasourceSelector) -> str:
     A long reply ends after a complete set and says how many are shown.
 
     Args:
-        params: Contains filepath, optional datasource_name and optional name.
+        params: Contains file_path, optional data_source_name and optional name.
 
     Returns:
         str: One line per set, or the details of the matching sets.
     """
-    tree = _parse_workbook(params.filepath)
-    ds, ds_caption = _find_datasource(tree, params.datasource_name)
+    tree = _parse_workbook(params.file_path)
+    ds, ds_caption = _find_datasource(tree, params.data_source_name)
 
     sets = _sets(ds)
     if not sets:
@@ -285,8 +285,8 @@ class RemoveSetInput(ToolInput):
     """Input for removing a set from a datasource."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
-    filepath: WorkbookPath
-    datasource_name: str | None = Field(
+    file_path: WorkbookPath
+    data_source_name: str | None = Field(
         default=None, description="Datasource name (auto-selected if only one)"
     )
     set_name: str = Field(..., description="Name of the set to remove", min_length=1)
@@ -307,7 +307,7 @@ async def remove_set(params: RemoveSetInput) -> str:
     A set still in use is not removed; the error says where it is used.
 
     Args:
-        params: Contains filepath, datasource_name, and set_name.
+        params: Contains file_path, data_source_name, and set_name.
 
     Returns:
         str: One line naming the removed set.
@@ -315,8 +315,8 @@ async def remove_set(params: RemoveSetInput) -> str:
     Raises:
         ToolFailure: If the set is not found or still in use; the message says why.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
-    ds, ds_caption = _find_datasource(tree, params.datasource_name)
+    tree = _parse_workbook_for_edit(params.file_path)
+    ds, ds_caption = _find_datasource(tree, params.data_source_name)
     group = _find_set(ds, params.set_name)
     if group is None:
         raise ToolFailure(
@@ -324,7 +324,7 @@ async def remove_set(params: RemoveSetInput) -> str:
         )
     caption = group.get("caption") or group.get("name", "").strip("[]")
     note = _remove_unused(tree.getroot(), ds, group)
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     return _reply(f"Removed set '{caption}'.", note)
 
 
@@ -332,8 +332,8 @@ class ModifySetInput(ToolInput):
     """Input for changing an existing set in place."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
-    filepath: WorkbookPath
-    datasource_name: str | None = Field(
+    file_path: WorkbookPath
+    data_source_name: str | None = Field(
         default=None, description="Datasource name (auto-selected if only one)"
     )
     set_name: str = Field(..., description="Name of the set to change", min_length=1)
@@ -457,7 +457,7 @@ async def modify_set(params: ModifySetInput) -> str:
     data.
 
     Args:
-        params: Contains filepath, datasource_name, set_name and the change:
+        params: Contains file_path, data_source_name, set_name and the change:
             add_members and/or remove_members, or new_members (manual sets);
             new_top_n, new_top_direction and/or new_top_by_field (Top N sets).
 
@@ -470,8 +470,8 @@ async def modify_set(params: ModifySetInput) -> str:
             not found; the message says why.
     """
     _check_modify_inputs(params)
-    tree = _parse_workbook_for_edit(params.filepath)
-    ds, ds_caption = _find_datasource(tree, params.datasource_name)
+    tree = _parse_workbook_for_edit(params.file_path)
+    ds, ds_caption = _find_datasource(tree, params.data_source_name)
     group = _find_set(ds, params.set_name)
     if group is None:
         sets = [s.get("caption") or s.get("name", "").strip("[]") for s in _sets(ds)]
@@ -518,5 +518,5 @@ async def modify_set(params: ModifySetInput) -> str:
         )
     if not changed:
         return _reply(f"No change: set '{set_name}' {'; '.join(facts)}.")
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     return _reply(f"Modified set '{set_name}': {'; '.join(facts)}.")

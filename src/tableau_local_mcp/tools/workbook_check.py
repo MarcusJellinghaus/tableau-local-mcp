@@ -76,7 +76,7 @@ async def check_workbook(params: ReadWorkbookInput) -> str:
     A damaged zip or XML is a reported problem, not a failure.
 
     Args:
-        params (ReadWorkbookInput): Contains filepath to the .twb or .twbx file.
+        params (ReadWorkbookInput): Contains file_path to the .twb or .twbx file.
 
     Returns:
         str: The report: the counts, the problems from the unsaved edits apart from
@@ -88,7 +88,7 @@ async def check_workbook(params: ReadWorkbookInput) -> str:
             or can't be opened; not when there are edits and the file changed or was
             removed since it was read.
     """
-    given = params.filepath
+    given = params.file_path
     key = _check_path(given)
     tree = context.workbooks.get(key)
     edited = tree is not None and _tree_hash(tree) != context.disk_state[key][1]

@@ -82,7 +82,7 @@ REPLY_CASES_CALCS = [
         calc_fields.add_calculated_field,
         calc_fields.AddCalculatedFieldInput,
         {
-            "datasource_name": "Published",
+            "data_source_name": "Published",
             "field_name": "Twice",
             "formula": "[Profit] * [Sales]",
         },

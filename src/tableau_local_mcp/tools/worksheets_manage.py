@@ -156,7 +156,7 @@ class ModifyWorksheetInput(ToolInput):
     """Input for changing a worksheet's name, mark type, size mode, tab and title."""
 
     # No str_strip_whitespace: sheet names keep their outer spaces; WorkbookPath strips the path.
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     worksheet_name: str = Field(
         ..., description="Name of the worksheet to modify", min_length=1
     )
@@ -395,7 +395,7 @@ async def modify_worksheet(params: ModifyWorksheetInput) -> str:
             the message says why.
     """
     zoom = _check_inputs(params)
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
     ws = _worksheet_named(root, params.worksheet_name)
     name = ws.get("name", "")
@@ -443,14 +443,14 @@ async def modify_worksheet(params: ModifyWorksheetInput) -> str:
 
     if _tree_hash(tree) == before:
         return _reply(f"No change: worksheet '{name}' already looks like this.")
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     return _reply(head, *notes)
 
 
 class RemoveWorksheetInput(ToolInput):
     """Input for removing a worksheet."""
 
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     worksheet_name: str = Field(
         ..., description="Name of the worksheet to remove", min_length=1
     )
@@ -488,7 +488,7 @@ async def remove_worksheet(params: RemoveWorksheetInput) -> str:
         ToolFailure: If the worksheet is not found or is the only one; the message
             says why.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
 
     # Find the worksheet
@@ -569,7 +569,7 @@ async def remove_worksheet(params: RemoveWorksheetInput) -> str:
         noun = "preview images of " if len(labels) > 1 else "preview image of "
         preview = noun + _and_join(labels)
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
 
     return _reply(
         f"Removed worksheet '{name}'.",

@@ -42,7 +42,7 @@ def test_relative_date_filter_is_listed_with_its_stored_values(
     reply = run_tool(
         filters.list_filters,
         filters.ListFiltersInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
     )
 
@@ -64,6 +64,6 @@ def test_unknown_worksheet_is_an_error(
         run_tool(
             filters.list_filters,
             filters.ListFiltersInput,
-            filepath=str(path),
+            file_path=str(path),
             worksheet_name="Nope",
         )

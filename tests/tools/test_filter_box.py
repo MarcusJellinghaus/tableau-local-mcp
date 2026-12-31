@@ -73,7 +73,7 @@ def _add_all(
     return run_tool(
         add_worksheet_filter,
         AddWorksheetFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name=worksheet,
         field_name=field_name,
         mode="all",
@@ -86,7 +86,7 @@ def _add_include(
     return run_tool(
         add_worksheet_filter,
         AddWorksheetFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         field_name=field_name,
         values=values,
@@ -97,7 +97,7 @@ def _add_relative_date(run_tool: RunTool, path: Path) -> str:
     return run_tool(
         add_relative_date_filter,
         AddRelativeDateFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         field_name="Order Date",
         period_type="months",
@@ -110,7 +110,7 @@ def _remove(run_tool: RunTool, path: Path, field_name: str | None = None) -> str
     return run_tool(
         remove_worksheet_filter,
         RemoveWorksheetFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         field_name=field_name,
         remove_all=field_name is None,
@@ -121,7 +121,7 @@ def _add_legend(run_tool: RunTool, path: Path) -> str:
     return run_tool(
         modify_legend,
         SetLegendInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         legend_type="color",
     )
@@ -251,7 +251,7 @@ def test_other_filters_show_no_box(
     args: dict[str, Any],
 ) -> None:
     path = write_twb(BASE_TWB)
-    run_tool(tool, model, filepath=str(path), worksheet_name="Sheet 1", **args)
+    run_tool(tool, model, file_path=str(path), worksheet_name="Sheet 1", **args)
 
     assert not _filter_cards(_window(path))
     assert _view(path).find("slices") is None
@@ -285,7 +285,7 @@ def test_legend_and_filter_card_share_the_right_edge(
     run_tool(
         modify_legend,
         SetLegendInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         legend_type="color",
     )
@@ -335,7 +335,7 @@ def test_duplicate_copies_card_and_slice(
     run_tool(
         duplicate_worksheet,
         DuplicateWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         source_worksheet="Sheet 1",
         new_name="Sheet 3",
     )

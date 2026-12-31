@@ -39,7 +39,7 @@ def _add_tooltip(run_tool: RunTool, path: Path, field_name: str, sheet: str) -> 
     run_tool(
         add_mark_property,
         AddEncodingInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name=sheet,
         encoding_type="tooltip",
         field_name=field_name,
@@ -53,7 +53,7 @@ def _modify_tooltip(
     run_tool(
         modify_tooltip,
         SetTooltipInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name=sheet,
         tooltip_lines=[{"segments": [{"text": text}]}],
     )

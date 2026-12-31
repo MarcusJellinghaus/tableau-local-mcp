@@ -49,7 +49,7 @@ def _add(run_tool: Callable[..., str], path: Path, **fields: object) -> None:
     run_tool(
         sorts.add_sort,
         sorts.AddSortInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         field_name="Region",
         **fields,

@@ -23,7 +23,7 @@ from tableau_local_mcp.tools.dashboards import (
 )
 from tableau_local_mcp.workbook_io import _parse_workbook
 
-# Tool, model and the fields besides filepath. Rename renames "Dash".
+# Tool, model and the fields besides file_path. Rename renames "Dash".
 DASHBOARD_TOOLS: dict[
     str, tuple[Callable[..., Any], type[BaseModel], dict[str, Any]]
 ] = {
@@ -45,7 +45,7 @@ def _dashboard_tool(
 ) -> str:
     """Run one of DASHBOARD_TOOLS with the new dashboard name ``name``."""
     tool, model, fields = DASHBOARD_TOOLS[tool_id]
-    return run_tool(tool, model, filepath=str(path), **fill_name(fields, name))
+    return run_tool(tool, model, file_path=str(path), **fill_name(fields, name))
 
 
 def _dashboard_names(path: Path) -> list[str | None]:

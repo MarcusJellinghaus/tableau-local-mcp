@@ -65,7 +65,7 @@ def _hide(path: Path, run_tool: RunTool, sheet: str = "Sheet 1") -> None:
     run_tool(
         modify_worksheet,
         ModifyWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name=sheet,
         title="",
         hide_title=True,
@@ -82,7 +82,7 @@ def _place(
     run_tool(
         create_dashboard,
         CreateDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name=dashboard,
         layout=layout,
         worksheets=[{"worksheet_name": sheet}],
@@ -124,7 +124,7 @@ def test_add_worksheet_item_hides_the_title_of_the_new_zone_only(
     reply = run_tool(
         add_dashboard_item,
         AddDashboardItemInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="D",
         item_type="worksheet",
         worksheet_name="Sheet 1",
@@ -143,7 +143,7 @@ def test_layout_tree_hides_the_sheet_zone_not_the_filter_card(
     run_tool(
         add_worksheet_filter,
         AddWorksheetFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         field_name="Region",
         filter_type="categorical",
@@ -154,7 +154,7 @@ def test_layout_tree_hides_the_sheet_zone_not_the_filter_card(
     run_tool(
         modify_dashboard_layout,
         ModifyDashboardLayoutInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="D",
         layout={
             "type": "vertical_container",
@@ -179,7 +179,7 @@ def test_a_duplicate_of_a_hidden_sheet_is_placed_hidden(
     run_tool(
         duplicate_worksheet,
         DuplicateWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         source_worksheet="Sheet 1",
         new_name="Copy",
     )
@@ -195,7 +195,7 @@ def test_a_sheet_name_with_an_apostrophe_is_placed_hidden(
     run_tool(
         create_worksheet,
         CreateWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Bob's",
         rows=["Amount"],
         cols=["Region"],
@@ -225,7 +225,7 @@ def test_a_window_without_cards_does_not_count_as_hidden(
     run_tool(
         modify_worksheet,
         ModifyWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         title="Back",
         hide_title=False,
@@ -252,7 +252,7 @@ def test_hiding_with_a_window_without_cards_notes_the_limit(
     reply = run_tool(
         modify_worksheet,
         ModifyWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         hide_title=True,
     )
@@ -275,7 +275,7 @@ def _set_title(path: Path, run_tool: RunTool, **fields: object) -> str:
     return run_tool(
         modify_worksheet,
         ModifyWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         **fields,
     )
@@ -467,7 +467,7 @@ def _create(path: Path, run_tool: RunTool, **fields: object) -> str:
     return run_tool(
         create_dashboard,
         CreateDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="New",
         worksheets=[{"worksheet_name": "Sheet 1"}],
         **fields,
@@ -524,7 +524,7 @@ def _add_object(path: Path, run_tool: RunTool, **fields: object) -> str:
     return run_tool(
         add_dashboard_item,
         AddDashboardItemInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="D",
         **fields,
     )

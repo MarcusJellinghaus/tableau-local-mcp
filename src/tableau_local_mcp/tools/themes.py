@@ -22,7 +22,7 @@ class ApplyThemeInput(ToolInput):
     """Input for modify_workbook_format."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     theme_name: str = Field(
         ..., description="Human-readable label for the theme (e.g. 'FinTech Dark')"
     )
@@ -157,7 +157,7 @@ async def modify_workbook_format(params: ApplyThemeInput) -> str:
             colour is not valid, or mark_palette has no sheet to go on; the message
             says why.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
 
     # ── Helper: upsert a <format> inside a <style-rule> ──────────
@@ -364,7 +364,7 @@ async def modify_workbook_format(params: ApplyThemeInput) -> str:
                 _set_fmt(_style_rule(ds, "dash-title"), "color", title_color)
         _set_fmt(_style_rule(ds, "dash-subtitle"), "background-color", title_bg)
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     sheets = _count(len(target_ws), "worksheet") or "no worksheets"
     skipped = (
         f"Sheets without a color encoding: {', '.join(no_color_sheets)}."

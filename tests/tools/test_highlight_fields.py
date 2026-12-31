@@ -40,7 +40,7 @@ def _snapshot(path: Path) -> bytes:
 
 def _try_add(path: Path, **kwargs: Any) -> str:
     fields: dict[str, Any] = {
-        "filepath": str(path),
+        "file_path": str(path),
         "dashboard_name": "Dash",
         "action_name": "A",
         "action_type": "highlight",
@@ -78,7 +78,7 @@ def _column(path: Path, caption: str, **attrs: str) -> etree._Element:
 
 
 def _list(path: Path) -> str:
-    params = ListActionsInput.model_validate({"filepath": str(path)})
+    params = ListActionsInput.model_validate({"file_path": str(path)})
     reply: str = asyncio.run(list_actions(params))
     return reply
 
@@ -152,7 +152,7 @@ def test_group_and_bin_are_accepted_by_caption(action_workbook: Path) -> None:
 def _add_top_set(path: Path) -> None:
     params = AddSetInput.model_validate(
         {
-            "filepath": str(path),
+            "file_path": str(path),
             "set_name": "Top",
             "field_name": "Region",
             "members": ["East"],
@@ -224,11 +224,11 @@ def _add_other_sheet(path: Path, cols: list[str]) -> None:
     sales.addnext(other)
     params = CreateWorksheetInput.model_validate(
         {
-            "filepath": str(path),
+            "file_path": str(path),
             "worksheet_name": "Other",
             "rows": [],
             "cols": cols,
-            "datasource_name": "federated.other",
+            "data_source_name": "federated.other",
         }
     )
     assert "Created worksheet" in asyncio.run(create_worksheet(params))

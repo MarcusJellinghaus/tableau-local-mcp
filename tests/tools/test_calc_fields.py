@@ -35,7 +35,7 @@ def test_calculated_field_goes_after_last_column_before_layout(
     run_tool(
         cf.add_calculated_field,
         cf.AddCalculatedFieldInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name="Double",
         formula="[Amount] * 2",
     )
@@ -67,8 +67,8 @@ def _add(run_tool: RunTool, path: Path, field_name: str) -> str:
     return run_tool(
         cf.add_calculated_field,
         cf.AddCalculatedFieldInput,
-        filepath=str(path),
-        datasource_name="Sales",
+        file_path=str(path),
+        data_source_name="Sales",
         field_name=field_name,
         formula="[Amount] * 2",
     )
@@ -78,8 +78,8 @@ def _remove(run_tool: RunTool, path: Path, field_name: str) -> str:
     return run_tool(
         cf.remove_calculated_field,
         cf.RemoveCalculatedFieldInput,
-        filepath=str(path),
-        datasource_name="Sales",
+        file_path=str(path),
+        data_source_name="Sales",
         field_name=field_name,
     )
 
@@ -91,8 +91,8 @@ def test_list_fields_skips_the_calculated_fields_of_copies(
     reply = run_tool(
         workbook.list_fields,
         workbook.ListFieldsInput,
-        filepath=str(path),
-        datasource_name="Sales",
+        file_path=str(path),
+        data_source_name="Sales",
     )
 
     assert "Profit Ratio" in reply, reply
@@ -119,7 +119,7 @@ def test_add_refuses_a_control_character_in_the_formula(
         run_tool(
             cf.add_calculated_field,
             cf.AddCalculatedFieldInput,
-            filepath=str(path),
+            file_path=str(path),
             field_name="Word",
             formula="REGEXP_MATCH([A], '\b')",
             data_type="boolean",

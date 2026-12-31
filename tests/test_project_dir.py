@@ -77,21 +77,21 @@ def _assert_refused(reply: str, path: str, reason: str) -> None:
 
 def _list_fields(path: str) -> str:
     reply: str = asyncio.run(
-        workbook.list_fields(workbook.ListFieldsInput(filepath=path))
+        workbook.list_fields(workbook.ListFieldsInput(file_path=path))
     )
     return reply
 
 
 def _save(path: str) -> str:
     reply: str = asyncio.run(
-        workbook.save_workbook(workbook.SaveWorkbookInput(filepath=path))
+        workbook.save_workbook(workbook.SaveWorkbookInput(file_path=path))
     )
     return reply
 
 
 def _query(path: str) -> str:
     reply: str = asyncio.run(
-        hyper.query_extract(hyper.HyperQueryInput(filepath=path, sql="SELECT 1"))
+        hyper.query_extract(hyper.HyperQueryInput(file_path=path, sql="SELECT 1"))
     )
     return reply
 
@@ -156,7 +156,7 @@ def test_windows_letter_case(tmp_path: Path) -> None:
     asyncio.run(
         calc_fields.add_calculated_field(
             calc_fields.AddCalculatedFieldInput(
-                filepath=path, field_name="Double", formula="[Amount] * 2"
+                file_path=path, field_name="Double", formula="[Amount] * 2"
             )
         )
     )
@@ -176,8 +176,8 @@ def test_no_project_folder(twb_path: Path) -> None:
         _list_fields(str(twb_path))
 
 
-def _filepath_tools() -> list[tuple[str, str, Tool, type[BaseModel]]]:
-    """(module name, tool name, tool, params model) of every tool whose input has `filepath`."""
+def _file_path_tools() -> list[tuple[str, str, Tool, type[BaseModel]]]:
+    """(module name, tool name, tool, params model) of every tool whose input has `file_path`."""
     hyper.enable_query_tool()
     registered = {tool.name for tool in asyncio.run(app.mcp.list_tools())}
     found = []
@@ -190,36 +190,36 @@ def _filepath_tools() -> list[tuple[str, str, Tool, type[BaseModel]]]:
             if (
                 isinstance(model, type)
                 and issubclass(model, BaseModel)
-                and "filepath" in model.model_fields
+                and "file_path" in model.model_fields
             ):
                 found.append((info.name, name, fn, model))
     return found
 
 
-def test_all_tools_with_a_filepath_refuse_outside_paths(
+def test_all_tools_with_a_file_path_refuse_outside_paths(
     outside_twb: Path, session_credit_hyper: Path
 ) -> None:
-    tools = _filepath_tools()
+    tools = _file_path_tools()
     registered = asyncio.run(app.mcp.list_tools())
     assert len(tools) == sum(
-        '"filepath"' in json.dumps(tool.inputSchema) for tool in registered
+        '"file_path"' in json.dumps(tool.inputSchema) for tool in registered
     )
     project_dir = re.escape(str(state.context.project_dir))
 
     for module_name, name, fn, model in tools:
         outside = session_credit_hyper if module_name == "hyper" else outside_twb
         params = model.model_construct(
-            filepath=str(outside), **EXTRA_ARGS.get(name, {})
+            file_path=str(outside), **EXTRA_ARGS.get(name, {})
         )
         with pytest.raises(ToolFailure, match=project_dir):
             asyncio.run(fn(params))
 
 
-def test_no_input_model_validates_filepath() -> None:
+def test_no_input_model_validates_file_path() -> None:
     """The file type is checked once, in `_check_path`, not by a validator of the input."""
-    for _, name, _, model in _filepath_tools():
+    for _, name, _, model in _file_path_tools():
         for decorator in model.__pydantic_decorators__.field_validators.values():
-            assert "filepath" not in decorator.info.fields, name
+            assert "file_path" not in decorator.info.fields, name
 
 
 BACKUP = "demo.twbx.20261224_190500.bak"
@@ -228,7 +228,7 @@ BACKUP = "demo.twbx.20261224_190500.bak"
 @pytest.mark.parametrize(
     "case", ["existing_csv", "missing_csv", "outside_csv", "upper_twbx", "backup"]
 )
-def test_all_tools_with_a_filepath_check_the_file_type(
+def test_all_tools_with_a_file_path_check_the_file_type(
     tmp_path: Path, tmp_path_factory: pytest.TempPathFactory, case: str
 ) -> None:
     """Path first, then type, then existence: in every tool, with one message per case."""
@@ -236,7 +236,7 @@ def test_all_tools_with_a_filepath_check_the_file_type(
     (tmp_path / BACKUP).write_bytes(b"backup")
     outside_csv = tmp_path_factory.mktemp("outside") / "outside.csv"
     outside_csv.write_text("a,b", encoding="utf-8")
-    filepath = {
+    file_path = {
         "existing_csv": "demo.csv",
         "missing_csv": "missing.csv",
         "outside_csv": str(outside_csv),
@@ -244,20 +244,20 @@ def test_all_tools_with_a_filepath_check_the_file_type(
         "backup": BACKUP,
     }[case]
 
-    for module_name, name, fn, model in _filepath_tools():
+    for module_name, name, fn, model in _file_path_tools():
         if module_name == "hyper":
             noun, types = "an extract", ".hyper or .twbx"
         elif name == "create_workbook":
             noun, types = "a workbook", ".twbx"
         else:
             noun, types = "a workbook", ".twb or .twbx"
-        params = model.model_construct(filepath=filepath, **EXTRA_ARGS.get(name, {}))
+        params = model.model_construct(file_path=file_path, **EXTRA_ARGS.get(name, {}))
         with pytest.raises(ToolFailure) as info:
             asyncio.run(fn(params))
         message = str(info.value)
 
         if case in ("existing_csv", "missing_csv"):
-            expected = f"'{filepath}' is not {noun}: a {types} file is needed"
+            expected = f"'{file_path}' is not {noun}: a {types} file is needed"
             assert message == expected, name
         elif case == "outside_csv":
             assert "refused" in message, name

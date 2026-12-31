@@ -45,8 +45,8 @@ class AddCalculatedFieldInput(ToolInput):
     """Input for adding a calculated field."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
-    filepath: WorkbookPath
-    datasource_name: str | None = Field(
+    file_path: WorkbookPath
+    data_source_name: str | None = Field(
         default=None,
         description="Datasource name. If omitted and only one datasource exists, it is used automatically.",
     )
@@ -136,15 +136,15 @@ async def add_calculated_field(params: AddCalculatedFieldInput) -> str:
     fields they compute along.
 
     Args:
-        params (AddCalculatedFieldInput): Contains filepath, datasource_name,
+        params (AddCalculatedFieldInput): Contains file_path, data_source_name,
             field_name, formula, data_type and compute_using.
 
     Returns:
         str: One line with the field's caption and internal name, plus any warnings.
     """
     _check_formula(params.formula)
-    tree = _parse_workbook_for_edit(params.filepath)
-    ds, ds_caption = _find_datasource(tree, params.datasource_name)
+    tree = _parse_workbook_for_edit(params.file_path)
+    ds, ds_caption = _find_datasource(tree, params.data_source_name)
     new = _prepare_new_field(
         tree.getroot(), ds, ds_caption, params.field_name, params.formula
     )
@@ -171,7 +171,7 @@ async def add_calculated_field(params: AddCalculatedFieldInput) -> str:
     if refs:
         _write_compute_using(calc_elem, refs)
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     return _reply(
         f"Added calculated field '{new.caption}' ({new.internal_name}).",
         *(f"Warning: {text}" for text in warnings),
@@ -182,8 +182,8 @@ class ModifyCalculatedFieldInput(ToolInput):
     """Input for changing a calculated field."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
-    filepath: WorkbookPath
-    datasource_name: str | None = Field(
+    file_path: WorkbookPath
+    data_source_name: str | None = Field(
         default=None,
         description="Datasource name. If omitted and only one datasource exists, it is used automatically.",
     )
@@ -275,7 +275,7 @@ async def modify_calculated_field(params: ModifyCalculatedFieldInput) -> str:
     missing from a sheet's dependencies.
 
     Args:
-        params (ModifyCalculatedFieldInput): Contains filepath, datasource_name,
+        params (ModifyCalculatedFieldInput): Contains file_path, data_source_name,
             field_name, new_formula, new_datatype and compute_using.
 
     Returns:
@@ -295,9 +295,9 @@ async def modify_calculated_field(params: ModifyCalculatedFieldInput) -> str:
         )
     if new_formula is not None:
         _check_formula(new_formula)
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
-    ds, ds_caption = _find_datasource(tree, params.datasource_name)
+    ds, ds_caption = _find_datasource(tree, params.data_source_name)
     field = _find_calculated_field(ds, params.field_name, ds_caption)
     col = field.elem
     calc = col.findall("calculation")[0]  # _is_calculated_field checked it is there
@@ -339,7 +339,7 @@ async def modify_calculated_field(params: ModifyCalculatedFieldInput) -> str:
             column_calc.set("formula", resolved)
         if using is not None:
             _write_compute_using(column_calc, refs)
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
 
     compute_using = ""
     if using is not None:
@@ -361,8 +361,8 @@ class RemoveCalculatedFieldInput(ToolInput):
     """Input for removing a calculated field."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
-    filepath: WorkbookPath
-    datasource_name: str | None = Field(
+    file_path: WorkbookPath
+    data_source_name: str | None = Field(
         default=None, description="Datasource name (auto-selected if only one)"
     )
     field_name: str = Field(
@@ -387,7 +387,7 @@ async def remove_calculated_field(params: RemoveCalculatedFieldInput) -> str:
     removed; the error says where it is used.
 
     Args:
-        params (RemoveCalculatedFieldInput): Contains filepath, datasource_name, field_name.
+        params (RemoveCalculatedFieldInput): Contains file_path, data_source_name, field_name.
 
     Returns:
         str: One line naming the removed field.
@@ -396,8 +396,8 @@ async def remove_calculated_field(params: RemoveCalculatedFieldInput) -> str:
         ToolFailure: If the field is not found, not a calculated field or still in
             use; the message says why.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
-    ds, ds_caption = _find_datasource(tree, params.datasource_name)
+    tree = _parse_workbook_for_edit(params.file_path)
+    ds, ds_caption = _find_datasource(tree, params.data_source_name)
 
     # Direct columns first, so an own field wins over a connection column of the
     # same name. Only a direct child with a calculation is removed.
@@ -412,7 +412,7 @@ async def remove_calculated_field(params: RemoveCalculatedFieldInput) -> str:
                 f"'{params.field_name}' is not a calculated field and cannot be removed."
             )
         note = _remove_unused(tree.getroot(), ds, col)
-        _store_workbook(params.filepath, tree)
+        _store_workbook(params.file_path, tree)
         return _reply(f"Removed calculated field '{_field_label(col)}'.", note)
 
     raise ToolFailure(

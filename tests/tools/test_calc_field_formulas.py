@@ -62,7 +62,7 @@ def _add(run_tool: Run, path: Path, name: str, formula: str, **more: Any) -> str
     return run_tool(
         cf.add_calculated_field,
         cf.AddCalculatedFieldInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name=name,
         formula=formula,
         **more,
@@ -99,7 +99,7 @@ def _refused(run_tool: Run, path: Path, name: str, formula: str) -> str:
 def _save(path: Path) -> None:
     reply = asyncio.run(
         workbook.save_workbook(
-            workbook.SaveWorkbookInput(filepath=str(path), create_backup=False)
+            workbook.SaveWorkbookInput(file_path=str(path), create_backup=False)
         )
     )
     assert reply.startswith("Workbook saved"), reply
@@ -237,7 +237,7 @@ def test_parameter_and_field_of_a_second_datasource(
         path,
         "Gap",
         "[Targets].[Goal] - [Amount] * [Parameters].[Rate] + [Targets].[Target]",
-        datasource_name="demo",
+        data_source_name="demo",
     )
 
     expected = (
@@ -253,7 +253,7 @@ def test_bare_parameter_name_is_refused(
     path = sample((_DEMO, _PARAMETERS + _DEMO))
     before = _xml(path)
     with pytest.raises(ToolFailure) as exc:
-        _add(run_tool, path, "Tax", "[Amount] * [Rate]", datasource_name="demo")
+        _add(run_tool, path, "Tax", "[Amount] * [Rate]", data_source_name="demo")
     assert str(exc.value) == "[Rate] is a parameter: write [Parameters].[Rate]."
     assert _xml(path) == before
 
@@ -275,7 +275,7 @@ def _listed(run_tool: Run, path: Path, name: str) -> str:
     return run_tool(
         workbook.list_fields,
         workbook.ListFieldsInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name=name,
     )
 
@@ -312,7 +312,7 @@ def test_listed_bin_formula_uses_the_caption(
     run_tool(
         groups_bins.add_bin,
         groups_bins.AddBinInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name="Amount incl. VAT",
         bin_size=100,
     )

@@ -46,7 +46,7 @@ def _create(run_tool: RunTool, path: Path, **fields: object) -> str:
     return run_tool(
         create_worksheet,
         CreateWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Chart",
         **args,
     )
@@ -252,7 +252,7 @@ def test_modify_replaces_the_measures_of_the_chart(
     run_tool(
         modify_shelves,
         ModifyShelvesInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Chart",
         measure_values=["Profit Ratio", "Amount"],
     )

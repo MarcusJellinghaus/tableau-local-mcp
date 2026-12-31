@@ -29,7 +29,7 @@ def workbook(sheet_workbook: Callable[..., Path]) -> Path:
 
 def _apply(path: Path, **kwargs: Any) -> str:
     params = ApplyThemeInput.model_validate(
-        {"filepath": str(path), "theme_name": "Test", **kwargs}
+        {"file_path": str(path), "theme_name": "Test", **kwargs}
     )
     reply: str = asyncio.run(modify_workbook_format(params))
     return reply
@@ -38,7 +38,7 @@ def _apply(path: Path, **kwargs: Any) -> str:
 def _dashboard(path: Path, name: str, title: str | None = None) -> etree._Element:
     params = CreateDashboardInput.model_validate(
         {
-            "filepath": str(path),
+            "file_path": str(path),
             "dashboard_name": name,
             "worksheets": [{"worksheet_name": "Sheet 1"}],
             "title": title,
@@ -153,7 +153,7 @@ def test_background_goes_to_table_pane_header_and_cell(workbook: Path) -> None:
 def test_hide_gridlines_keeps_a_scoped_gridline_pair(workbook: Path) -> None:
     params = SetAxisInput.model_validate(
         {
-            "filepath": str(workbook),
+            "file_path": str(workbook),
             "worksheet_name": "Sheet 1",
             "field_name": "Amount",
             "hide_gridlines": True,

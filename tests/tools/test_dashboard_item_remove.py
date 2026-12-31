@@ -72,7 +72,7 @@ def _build(run_tool: RunTool, path: Path, *children: dict[str, Any]) -> None:
     run_tool(
         modify_dashboard_layout,
         ModifyDashboardLayoutInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="Dash",
         layout={"type": "vertical_container", "children": list(children)},
     )
@@ -84,7 +84,7 @@ def _remove(
     return run_tool(
         remove_dashboard_item,
         RemoveDashboardItemInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name=dashboard,
         item_id=item_id,
     )
@@ -122,7 +122,7 @@ def test_the_last_zone_of_a_sheet_takes_its_legends_and_filter_cards(
     run_tool(
         add_worksheet_filter,
         AddWorksheetFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         field_name="Region",
         values=["East"],
@@ -221,5 +221,5 @@ def test_a_missing_dashboard_lists_the_dashboards(
 def test_empty_and_unknown_inputs_are_refused(fields: dict[str, str]) -> None:
     with pytest.raises(ValidationError):
         RemoveDashboardItemInput.model_validate(
-            {"filepath": "a.twb", "dashboard_name": "Dash", **fields}
+            {"file_path": "a.twb", "dashboard_name": "Dash", **fields}
         )

@@ -58,7 +58,7 @@ def _add(path: Path, run_tool: RunTool, sheet: str = "Sheet 1", **fields: Any) -
     return run_tool(
         add_worksheet_filter,
         AddWorksheetFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name=sheet,
         **fields,
     )
@@ -78,7 +78,7 @@ def _add_relative(path: Path, run_tool: RunTool) -> str:
     return run_tool(
         add_relative_date_filter,
         AddRelativeDateFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         field_name="Order Date",
         period_type="months",
@@ -92,7 +92,7 @@ def _remove(path: Path, run_tool: RunTool, **fields: Any) -> str:
     return run_tool(
         remove_worksheet_filter,
         RemoveWorksheetFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         **fields,
     )
@@ -179,7 +179,7 @@ def test_sharing_note_comes_before_the_removed_card(
     run_tool(
         add_dashboard_item,
         AddDashboardItemInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="Dash",
         item_type="filter",
         worksheet_name="Sheet 1",
@@ -248,7 +248,7 @@ def test_keep_note_comes_before_the_removed_card(
     run_tool(
         add_dashboard_item,
         AddDashboardItemInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="Dash",
         item_type="filter",
         worksheet_name="Sheet 1",

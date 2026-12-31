@@ -66,7 +66,7 @@ def _sort_elems(path: Path) -> list[etree._Element]:
 
 def _add(run_tool: Callable[..., str], path: Path, **fields: object) -> str:
     args: dict[str, object] = {
-        "filepath": str(path),
+        "file_path": str(path),
         "worksheet_name": "Sheet 1",
         "field_name": "Region",
     }
@@ -78,7 +78,7 @@ def _remove(run_tool: Callable[..., str], path: Path, field: str | None) -> str:
     return run_tool(
         sorts.remove_sort,
         sorts.RemoveSortInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         field_name=field,
         remove_all=field is None,
@@ -231,7 +231,7 @@ def test_sort_column_is_the_shelf_ref(
     run_tool(
         worksheet_shelves.modify_shelves,
         worksheet_shelves.ModifyShelvesInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 2",
         **{{"rows": "rows", "cols": "columns"}[shelf]: [field]},
     )
@@ -289,7 +289,7 @@ def test_sort_on_18_1_sample_declares_the_new_format(
 
     reply = asyncio.run(
         workbook.save_workbook(
-            workbook.SaveWorkbookInput(filepath=str(path), create_backup=False)
+            workbook.SaveWorkbookInput(file_path=str(path), create_backup=False)
         )
     )
     assert reply.startswith("Workbook saved"), reply
@@ -531,7 +531,7 @@ def test_unknown_worksheet_is_an_error(
             run_tool(
                 sorts.remove_sort,
                 sorts.RemoveSortInput,
-                filepath=str(path),
+                file_path=str(path),
                 worksheet_name="Nope",
             )
         else:

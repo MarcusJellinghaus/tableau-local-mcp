@@ -36,7 +36,7 @@ def workbook(sheet_workbook: Callable[..., Path]) -> Path:
 def _add(path: Path, **kwargs: Any) -> str:
     params = AddReferenceLineInput.model_validate(
         {
-            "filepath": str(path),
+            "file_path": str(path),
             "worksheet_name": "Sheet 1",
             "axis_field": "Amount",
             **kwargs,
@@ -49,7 +49,7 @@ def _add(path: Path, **kwargs: Any) -> str:
 def _remove(path: Path, refline_id: str | None = None) -> str:
     params = RemoveReferenceLineInput.model_validate(
         {
-            "filepath": str(path),
+            "file_path": str(path),
             "worksheet_name": "Sheet 1",
             "refline_id": refline_id,
             "remove_all": refline_id is None,
@@ -304,7 +304,7 @@ USER_NS = "http://www.tableausoftware.com/xml/user"
 def _annotate(path: Path, **kwargs: Any) -> str:
     params = AddAnnotationInput.model_validate(
         {
-            "filepath": str(path),
+            "file_path": str(path),
             "worksheet_name": "Sheet 1",
             "text": "Peak",
             "rows_position": [200, 100],
@@ -454,7 +454,7 @@ def test_point_annotation_error_names_area(workbook: Path) -> None:
 def _remove_annotation(path: Path, text_match: str | None = None) -> str:
     params = RemoveAnnotationInput.model_validate(
         {
-            "filepath": str(path),
+            "file_path": str(path),
             "worksheet_name": "Sheet 1",
             "text_match": text_match,
             "remove_all": text_match is None,
@@ -492,7 +492,7 @@ def test_remove_annotation_without_match_fails(
 
 def _totals(path: Path, **kwargs: Any) -> str:
     params = AddTotalsInput.model_validate(
-        {"filepath": str(path), "worksheet_name": "Sheet 1", **kwargs}
+        {"file_path": str(path), "worksheet_name": "Sheet 1", **kwargs}
     )
     reply: str = asyncio.run(add_totals(params))
     return reply

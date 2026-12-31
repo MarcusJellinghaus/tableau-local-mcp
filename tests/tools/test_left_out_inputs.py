@@ -32,7 +32,7 @@ def workbook(sheet_workbook: Callable[..., Path]) -> Path:
 
 def _totals(path: Path, **kwargs: Any) -> str:
     params = AddTotalsInput.model_validate(
-        {"filepath": str(path), "worksheet_name": "Sheet 1", **kwargs}
+        {"file_path": str(path), "worksheet_name": "Sheet 1", **kwargs}
     )
     reply: str = asyncio.run(add_totals(params))
     return reply
@@ -40,7 +40,7 @@ def _totals(path: Path, **kwargs: Any) -> str:
 
 def _theme(path: Path, **kwargs: Any) -> str:
     params = ApplyThemeInput.model_validate(
-        {"filepath": str(path), "theme_name": "Test", **kwargs}
+        {"file_path": str(path), "theme_name": "Test", **kwargs}
     )
     reply: str = asyncio.run(modify_workbook_format(params))
     return reply
@@ -178,7 +178,7 @@ def _refused(
 ) -> None:
     """The call fails with ``message`` and leaves the workbook as it was."""
     before = etree.tostring(_parse_workbook(str(path)))
-    params = model.model_validate({"filepath": str(path), **kwargs})
+    params = model.model_validate({"file_path": str(path), **kwargs})
     with pytest.raises(ToolFailure, match=message):
         asyncio.run(tool(params))
     assert etree.tostring(_parse_workbook(str(path))) == before
@@ -246,7 +246,7 @@ def test_modify_axis_refuses_an_empty_field_name(
 
 def test_modify_axis_without_field_name_sets_all_axes(workbook: Path) -> None:
     params = SetAxisInput.model_validate(
-        {"filepath": str(workbook), "worksheet_name": "Sheet 1", "title": "T"}
+        {"file_path": str(workbook), "worksheet_name": "Sheet 1", "title": "T"}
     )
     assert asyncio.run(modify_axis(params)) == "Set axes on 'Sheet 1'."
 
@@ -254,5 +254,5 @@ def test_modify_axis_without_field_name_sets_all_axes(workbook: Path) -> None:
 def test_modify_legend_requires_legend_type() -> None:
     with pytest.raises(ValidationError, match="legend_type\n  Field required"):
         SetLegendInput.model_validate(
-            {"filepath": "w.twb", "worksheet_name": "Sheet 1"}
+            {"file_path": "w.twb", "worksheet_name": "Sheet 1"}
         )

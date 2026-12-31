@@ -86,7 +86,7 @@ def workbook_path(tmp_path: Path) -> Path:
 def test_not_found_lists_nameless_worksheet(
     workbook_path: Path, tool: Any, model: Any, args: dict[str, Any], missing: str
 ) -> None:
-    params = model(filepath=str(workbook_path), **args)
+    params = model(file_path=str(workbook_path), **args)
     not_found = re.escape(f"Worksheet '{missing}' not found.")
 
     with pytest.raises(ToolFailure, match=f"^{not_found}") as caught:
@@ -145,7 +145,7 @@ def test_name_with_apostrophe(
     expected: str,
     fails: bool,
 ) -> None:
-    params = model(filepath=str(workbook_path), **args)
+    params = model(file_path=str(workbook_path), **args)
 
     if fails:
         with pytest.raises(ToolFailure, match=f"^{re.escape(expected)}"):

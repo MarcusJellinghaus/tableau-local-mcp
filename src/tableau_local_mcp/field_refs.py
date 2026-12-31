@@ -69,16 +69,16 @@ def _other_ds_message(
 ) -> str:
     """Describe a field of another datasource than the one the tool works on.
 
-    The advice to set ``datasource_name`` is left out for Parameters: a tool can't work
+    The advice to set ``data_source_name`` is left out for Parameters: a tool can't work
     on that datasource.
 
     Returns:
-        ``[Plan].[Amount] belongs to 'Plan', not 'Sales'.``, plus `` Set datasource_name.``
+        ``[Plan].[Amount] belongs to 'Plan', not 'Sales'.``, plus `` Set data_source_name.``
         when ``ds_param`` is True.
     """
     message = f"{text} belongs to '{_ds_label(named)}', not '{_ds_label(ds)}'."
     if ds_param and named.get("name") != "Parameters":
-        message += " Set datasource_name."
+        message += " Set data_source_name."
     return message
 
 
@@ -107,7 +107,7 @@ def _resolve_sheet_field(
 ) -> dict[str, Any] | None:
     """Look up a field of ``ds``, the one datasource the tool works on.
 
-    ``ds_param`` tells whether the tool has a ``datasource_name`` parameter, which the
+    ``ds_param`` tells whether the tool has a ``data_source_name`` parameter, which the
     message for another datasource then suggests. ``extra_prefixes`` are accepted
     besides the prefixes with a known derivation, such as ``attr`` on Tooltip; the
     caller sets their derivation.

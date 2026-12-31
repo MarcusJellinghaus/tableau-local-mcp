@@ -51,7 +51,7 @@ def _region_filter(path: Path, run_tool: RunTool) -> None:
     run_tool(
         add_worksheet_filter,
         AddWorksheetFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         field_name="Region",
         filter_type="categorical",
@@ -101,7 +101,9 @@ def _add(
     extra: dict[str, Any],
     **box: int,
 ) -> str:
-    return run_tool(tool, model, filepath=str(path), dashboard_name="D", **extra, **box)
+    return run_tool(
+        tool, model, file_path=str(path), dashboard_name="D", **extra, **box
+    )
 
 
 @pytest.mark.parametrize(("tool", "model", "extra", "setup"), ZONE_TOOLS)
@@ -206,7 +208,7 @@ def floating_workbook(sheet_workbook: Callable[..., Path], run_tool: RunTool) ->
     run_tool(
         create_dashboard,
         CreateDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="D",
         worksheets=[{"worksheet_name": "Sheet 1"}],
         layout="custom",
@@ -218,7 +220,7 @@ def _move(path: Path, run_tool: RunTool, **box: int) -> str:
     return run_tool(
         modify_dashboard_item,
         ModifyDashboardItemInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="D",
         item_name="Sheet 1",
         **box,
@@ -283,7 +285,7 @@ def _resize(path: Path, run_tool: RunTool, size_type: str, **sizes: int) -> str:
     return run_tool(
         modify_dashboard,
         ModifyDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="D",
         size_type=size_type,
         **sizes,
@@ -366,7 +368,7 @@ def _create(path: Path, run_tool: RunTool, **fields: Any) -> str:
     return run_tool(
         create_dashboard,
         CreateDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="New",
         worksheets=[sheet],
         **fields,
@@ -483,7 +485,7 @@ def _modify(path: Path, run_tool: RunTool, **fields: Any) -> str:
     return run_tool(
         modify_dashboard,
         ModifyDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="D",
         **fields,
     )
@@ -535,7 +537,7 @@ def test_worksheet_at_its_default_size_over_the_edge_gets_a_note(
     reply = run_tool(
         add_dashboard_item,
         AddDashboardItemInput,
-        filepath=str(dashboard_workbook),
+        file_path=str(dashboard_workbook),
         dashboard_name="D",
         item_type="worksheet",
         worksheet_name="Sheet 1",

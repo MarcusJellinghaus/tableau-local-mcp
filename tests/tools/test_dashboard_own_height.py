@@ -48,7 +48,7 @@ def _legend(path: Path, run_tool: RunTool, kind: str) -> dict[str, str]:
     run_tool(
         add_mark_property,
         AddEncodingInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         encoding_type=kind,
         field_name="Region",
@@ -62,7 +62,7 @@ def _control(path: Path, run_tool: RunTool, kind: str) -> dict[str, str]:
     run_tool(
         add_parameter,
         AddParameterInput,
-        filepath=str(path),
+        file_path=str(path),
         param_name="Threshold",
         datatype="integer",
         current_value="5",
@@ -94,7 +94,7 @@ def test_zone_without_a_size_keeps_its_height_and_the_last_sheet_fills_the_rest(
     run_tool(
         create_worksheet,
         CreateWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 2",
         rows=["Amount"],
         cols=["Region"],
@@ -102,7 +102,7 @@ def test_zone_without_a_size_keeps_its_height_and_the_last_sheet_fills_the_rest(
     run_tool(
         create_dashboard,
         CreateDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="C",
         worksheets=[{"worksheet_name": "Sheet 1"}, {"worksheet_name": "Sheet 2"}],
         layout="vertical",
@@ -120,7 +120,7 @@ def test_zone_without_a_size_keeps_its_height_and_the_last_sheet_fills_the_rest(
     run_tool(
         modify_dashboard_item,
         ModifyDashboardItemInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="C",
         item_name="Sheet 1",
         h=30000,

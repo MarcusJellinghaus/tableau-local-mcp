@@ -152,7 +152,7 @@ def empty(sheet_workbook: Callable[..., Path]) -> Path:
 def path(empty: Path, remover: Remover, run_tool: RunTool) -> Path:
     """The workbook with two things for the remover to remove."""
     for addition in remover.additions:
-        run_tool(remover.add, remover.add_model, filepath=str(empty), **addition)
+        run_tool(remover.add, remover.add_model, file_path=str(empty), **addition)
     return empty
 
 
@@ -170,7 +170,7 @@ def _left(remover: Remover, path: Path) -> int:
 
 def _remove(remover: Remover, path: Path, run_tool: RunTool, **fields: Any) -> str:
     return run_tool(
-        remover.tool, remover.model, filepath=str(path), **remover.sheet, **fields
+        remover.tool, remover.model, file_path=str(path), **remover.sheet, **fields
     )
 
 
@@ -233,7 +233,7 @@ def test_nothing_there_is_an_error(
     run_tool(
         annotations.add_totals,
         annotations.AddTotalsInput,
-        filepath=str(empty),
+        file_path=str(empty),
         row_totals=True,
         **SHEET,
     )
@@ -248,7 +248,7 @@ def test_reference_line_without_an_id_needs_remove_all(
 ) -> None:
     remover = REMOVERS["reference_line"]
     for addition in remover.additions:
-        run_tool(remover.add, remover.add_model, filepath=str(empty), **addition)
+        run_tool(remover.add, remover.add_model, file_path=str(empty), **addition)
     del _found(remover, empty)[0].attrib["id"]
 
     message = _refused(remover, empty, run_tool)

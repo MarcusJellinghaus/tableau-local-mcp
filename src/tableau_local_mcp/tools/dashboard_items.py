@@ -76,7 +76,7 @@ _DEFAULT_SIZES: dict[str, tuple[int, int]] = {
 
 # Inputs that place the item, allowed with every item type
 _PLACE_INPUTS = frozenset({"x", "y", "w", "h", "container_id"})
-_ALWAYS = frozenset({"filepath", "dashboard_name", "item_type"})
+_ALWAYS = frozenset({"file_path", "dashboard_name", "item_type"})
 
 
 def _names(inputs: list[str]) -> str:
@@ -115,7 +115,7 @@ def _check_item_inputs(item_type: str, given: set[str]) -> None:
 class AddDashboardItemInput(ToolInput):
     """Input for adding one item to a dashboard."""
 
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     dashboard_name: str = Field(..., description="Name of the dashboard")
     item_type: str = Field(
         ...,
@@ -296,7 +296,7 @@ async def add_dashboard_item(params: AddDashboardItemInput) -> str:
             ``_item_attrs`` fails, or ``_place_zone`` refuses the container or finds
             no room in it; the message says why.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
 
     db = _dashboard_named(root, params.dashboard_name)
@@ -345,14 +345,14 @@ async def add_dashboard_item(params: AddDashboardItemInput) -> str:
             value=params.background_color,
         )
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     return _reply(f"Added {label} item {zone.get('id')} to '{board}'.", *notes)
 
 
 class ModifyDashboardItemInput(ToolInput):
     """Input for moving or resizing one item of a dashboard."""
 
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     dashboard_name: str = Field(..., description="Name of the dashboard")
     item_id: str | None = Field(
         default=None,
@@ -402,7 +402,7 @@ async def modify_dashboard_item(params: ModifyDashboardItemInput) -> str:
             the value along it, or its size overflows a fixed-size dashboard; the
             message says why.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
 
     db = _dashboard_named(root, params.dashboard_name)
@@ -459,14 +459,14 @@ async def modify_dashboard_item(params: ModifyDashboardItemInput) -> str:
         notes += _set_child_size(root, db, target, given[axis])
     notes.append(_edge_notes([target]))
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     return _reply(f"Changed item {item_id} on '{board}'.", *notes)
 
 
 class RemoveDashboardItemInput(ToolInput):
     """Input for removing one item from a dashboard."""
 
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     dashboard_name: str = Field(..., description="Name of the dashboard")
     item_id: str = Field(
         ...,
@@ -516,7 +516,7 @@ async def remove_dashboard_item(params: RemoveDashboardItemInput) -> str:
     Raises:
         ToolFailure: If the dashboard or the item is not found; the message says why.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
 
     db = _dashboard_named(root, params.dashboard_name)
@@ -545,7 +545,7 @@ async def remove_dashboard_item(params: RemoveDashboardItemInput) -> str:
     ]
     notes += _remove_zones(controls)
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     return _reply(
         f"Removed item {params.item_id}{with_inside} from '{board}'.",
         _controls_note(controls),

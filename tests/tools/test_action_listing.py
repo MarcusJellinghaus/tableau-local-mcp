@@ -44,7 +44,7 @@ from tableau_local_mcp.xml_order import (
 
 
 def _list(path: Path) -> str:
-    params = ListActionsInput.model_validate({"filepath": str(path)})
+    params = ListActionsInput.model_validate({"file_path": str(path)})
     reply: str = asyncio.run(list_actions(params))
     return reply
 
@@ -61,7 +61,7 @@ def _root(path: Path) -> etree._Element:
 
 def _add(path: Path, **kwargs: Any) -> None:
     fields: dict[str, Any] = {
-        "filepath": str(path),
+        "file_path": str(path),
         "dashboard_name": "Dash",
         "action_name": "A",
         "action_type": "filter",
@@ -124,7 +124,7 @@ def four_actions(action_workbook: Path) -> Path:
     asyncio.run(
         add_parameter(
             AddParameterInput.model_validate(
-                {"filepath": str(path), "param_name": "Rate", "current_value": "1"}
+                {"file_path": str(path), "param_name": "Rate", "current_value": "1"}
             )
         )
     )
@@ -132,7 +132,7 @@ def four_actions(action_workbook: Path) -> Path:
         add_set(
             AddSetInput.model_validate(
                 {
-                    "filepath": str(path),
+                    "file_path": str(path),
                     "set_name": "Top",
                     "field_name": "Region",
                     "members": ["East"],
@@ -215,7 +215,7 @@ def test_datasource_action_is_not_listed(four_actions: Path) -> None:
 
 def _remove(path: Path, name: str) -> str:
     params = RemoveActionInput.model_validate(
-        {"filepath": str(path), "action_name": name}
+        {"file_path": str(path), "action_name": name}
     )
     reply: str = asyncio.run(remove_action(params))
     return reply
@@ -256,7 +256,7 @@ def test_remove_leaves_datasource_action(four_actions: Path) -> None:
 
 def _dependencies(path: Path, field: str) -> str:
     params = FieldDependenciesInput.model_validate(
-        {"filepath": str(path), "field_name": field}
+        {"file_path": str(path), "field_name": field}
     )
     reply: str = asyncio.run(list_field_dependencies(params))
     return reply
@@ -362,7 +362,7 @@ def test_filter_mapping_is_shown(action_workbook: Path) -> None:
 
 def test_describe_unknown_name_is_an_error(action_workbook: Path) -> None:
     params = DescribeWorkbookInput.model_validate(
-        {"filepath": str(action_workbook), "name": "Nope"}
+        {"file_path": str(action_workbook), "name": "Nope"}
     )
     with pytest.raises(ToolFailure, match="'Nope' is no worksheet, dashboard"):
         asyncio.run(describe_workbook(params))

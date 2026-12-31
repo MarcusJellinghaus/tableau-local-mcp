@@ -39,7 +39,7 @@ def _list(run_tool: Run, path: Path, **fields: str) -> str:
     return run_tool(
         workbook.list_fields,
         workbook.ListFieldsInput,
-        filepath=str(path),
+        file_path=str(path),
         **fields,
     )
 
@@ -193,7 +193,7 @@ def test_many_fields_end_after_a_complete_name(tmp_path: Path, run_tool: Run) ->
         sheets=0,
     )
 
-    reply = _list(run_tool, path, datasource_name="Sales")
+    reply = _list(run_tool, path, data_source_name="Sales")
 
     lines = reply.splitlines()
     assert lines[0] == f"Sales: {total} fields", lines[0]
@@ -297,9 +297,9 @@ def test_total_counts_the_calculated_fields_of_the_workbook_overview(
 ) -> None:
     path = build_compact_workbook(tmp_path / "compact.twb", sheets=0)
 
-    listed = _list(run_tool, path, datasource_name="Sales")
+    listed = _list(run_tool, path, data_source_name="Sales")
     overview = run_tool(
-        dw.describe_workbook, dw.DescribeWorkbookInput, filepath=str(path)
+        dw.describe_workbook, dw.DescribeWorkbookInput, file_path=str(path)
     )
 
     found = re.search(
@@ -331,14 +331,14 @@ def test_shown_names_work_as_input_of_modify_and_remove(
     modified = run_tool(
         cf.modify_calculated_field,
         cf.ModifyCalculatedFieldInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name=internal[1],
         new_formula="SUM([Profit])",
     )
     removed = run_tool(
         cf.remove_calculated_field,
         cf.RemoveCalculatedFieldInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name=caption,
     )
 

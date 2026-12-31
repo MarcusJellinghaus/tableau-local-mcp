@@ -24,23 +24,23 @@ _ENTITY_BOMB = (
 )
 
 
-def _list_fields(filepath: str) -> str:
+def _list_fields(file_path: str) -> str:
     reply: str = asyncio.run(
-        workbook.list_fields(workbook.ListFieldsInput(filepath=filepath))
+        workbook.list_fields(workbook.ListFieldsInput(file_path=file_path))
     )
     return reply
 
 
-def _assert_unreadable(filepath: str, reason: str) -> ToolFailure:
-    """Listing the fields fails, naming `filepath` as given, with lxml's reason only.
+def _assert_unreadable(file_path: str, reason: str) -> ToolFailure:
+    """Listing the fields fails, naming `file_path` as given, with lxml's reason only.
 
     Returns:
         The raised failure.
     """
     with pytest.raises(ToolFailure) as info:
-        _list_fields(filepath)
+        _list_fields(file_path)
     message = str(info.value)
-    assert message.startswith(f"Could not read '{filepath}': "), message
+    assert message.startswith(f"Could not read '{file_path}': "), message
     assert reason in message, message
     assert "<string>" not in message, message
     return info.value
@@ -101,7 +101,9 @@ def test_twbx_with_damaged_extract(
 
     with pytest.raises(ToolFailure) as info:
         asyncio.run(
-            hyper.describe_extract_table(hyper.HyperTableInput(filepath="damaged.twbx"))
+            hyper.describe_extract_table(
+                hyper.HyperTableInput(file_path="damaged.twbx")
+            )
         )
 
     message = str(info.value)
@@ -127,7 +129,7 @@ def test_extract_folder_that_cant_be_created_hides_temp_path(
     monkeypatch.setattr(tempfile, "mkdtemp", _fail_mkdtemp)
     with pytest.raises(ToolFailure) as info:
         asyncio.run(
-            hyper.describe_extract_table(hyper.HyperTableInput(filepath="demo.twbx"))
+            hyper.describe_extract_table(hyper.HyperTableInput(file_path="demo.twbx"))
         )
 
     message = str(info.value)

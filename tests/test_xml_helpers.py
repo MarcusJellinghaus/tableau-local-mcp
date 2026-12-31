@@ -121,7 +121,7 @@ def test_find_datasource_without_a_name_refuses_two_datasources() -> None:
     )
     with pytest.raises(
         ToolFailure,
-        match=r"^Multiple datasources found\. Please specify datasource_name\."
+        match=r"^Multiple datasources found\. Please specify data_source_name\."
         r" Available: one, Two$",
     ):
         _find_datasource(tree, None)
@@ -367,7 +367,7 @@ def test_name_only_a_copy_uses_is_an_error_and_changes_nothing(
     path = write_twb(COPIES_TWB)
     before = etree.tostring(_parse_workbook(str(path)))
     params = model.model_validate(
-        {"filepath": str(path), "datasource_name": "Sales", **args}
+        {"file_path": str(path), "data_source_name": "Sales", **args}
     )
 
     with pytest.raises(ToolFailure, match=message):
@@ -385,7 +385,7 @@ def test_modify_shelves_keeps_parameter_ref(
     run_tool(
         worksheet_shelves.modify_shelves,
         worksheet_shelves.ModifyShelvesInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         rows=["[Parameters].[Parameter 1]"],
     )

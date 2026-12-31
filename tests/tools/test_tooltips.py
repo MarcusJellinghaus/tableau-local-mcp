@@ -25,7 +25,7 @@ def _set(run_tool: RunTool, path: Path, segment: dict[str, Any]) -> str:
     return run_tool(
         modify_tooltip,
         SetTooltipInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         tooltip_lines=[{"segments": [segment]}],
     )
@@ -63,7 +63,7 @@ def test_modify_tooltip_on_unknown_worksheet_lists_the_worksheets(
         run_tool(
             modify_tooltip,
             SetTooltipInput,
-            filepath=str(path),
+            file_path=str(path),
             worksheet_name="Nope",
             tooltip_lines=[{"segments": [{"text": "x"}]}],
         )
@@ -85,7 +85,7 @@ def test_list_tooltips_of_unknown_worksheet_lists_the_worksheets(
         run_tool(
             list_tooltips,
             ListTooltipsInput,
-            filepath=str(path),
+            file_path=str(path),
             worksheet_name="Nope",
         )
 

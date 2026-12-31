@@ -523,7 +523,7 @@ stay unchanged, and each tool's pydantic model, not the listed schema, checks th
 
 Optional parameters are listed without the `null` alternative and without `"default": null`.
 Leaving a parameter out always works. An explicit `null` is accepted wherever the tool's model
-allows it (`create_worksheet` refuses it for `datasource_name`, `color`, `size`, `label`
+allows it (`create_worksheet` refuses it for `data_source_name`, `color`, `size`, `label`
 and `title`), but a client that checks arguments against the listed schema refuses it.
 Parameter texts therefore say "If omitted, …", not "If None, …".
 

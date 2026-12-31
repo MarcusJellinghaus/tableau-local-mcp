@@ -88,7 +88,7 @@ def _reference_line(ws: etree._Element) -> str:
     return str(ws.find(".//reference-line").get("axis-column"))  # type: ignore[union-attr]
 
 
-_NEW_SHEET = {"worksheet_name": "New", "datasource_name": "federated.a"}
+_NEW_SHEET = {"worksheet_name": "New", "data_source_name": "federated.a"}
 
 _CASES = {
     "create-rows": _Case(
@@ -129,7 +129,7 @@ _CASES = {
         AddWorksheetFilterInput,
         lambda f: {
             "worksheet_name": "Sheet 1",
-            "datasource_name": "federated.a",
+            "data_source_name": "federated.a",
             "field_name": f,
             "filter_type": "quantitative",
             "mode": "min",
@@ -178,7 +178,7 @@ def _workbook(tmp_path: Path, name: str) -> Path:
 
 def _run(case: _Case, path: Path, text: str, **extra: Any) -> None:
     params = case.model.model_validate(
-        {"filepath": str(path), **case.fields(text), **extra}
+        {"file_path": str(path), **case.fields(text), **extra}
     )
     asyncio.run(case.tool(params))
 
@@ -240,7 +240,7 @@ def test_long_form_finds_the_field_the_short_form_finds(
         (
             "[federated.b].[sum:Amount:qk]",
             r"^\[federated\.b\]\.\[sum:Amount:qk\] belongs to 'Plan', not 'Sales'\. "
-            r"Set datasource_name\.$",
+            r"Set data_source_name\.$",
         ),
         (
             "[nope].[sum:Amount:qk]",
@@ -334,7 +334,7 @@ def test_create_worksheet_with_object_id_column(tmp_path: Path, form: str) -> No
     asyncio.run(
         create_worksheet(
             CreateWorksheetInput.model_validate(
-                {"filepath": str(path), "worksheet_name": "New", "rows": [text]}
+                {"file_path": str(path), "worksheet_name": "New", "rows": [text]}
             )
         )
     )
@@ -352,7 +352,7 @@ def _add_action(path: Path, mappings: dict[str, str]) -> etree._Element:
     """
     params = AddActionInput.model_validate(
         {
-            "filepath": str(path),
+            "file_path": str(path),
             "dashboard_name": "Dash",
             "action_name": "A",
             "action_type": "filter",
@@ -442,7 +442,7 @@ def _sheet_1_view(path: Path) -> etree._Element:
 
 def _add_sort(path: Path, **fields: Any) -> None:
     params = AddSortInput.model_validate(
-        {"filepath": str(path), "worksheet_name": "Sheet 1", **fields}
+        {"file_path": str(path), "worksheet_name": "Sheet 1", **fields}
     )
     asyncio.run(add_sort(params))
 
@@ -450,7 +450,7 @@ def _add_sort(path: Path, **fields: Any) -> None:
 def _add_relative_date_filter(path: Path, field_name: str) -> None:
     params = AddRelativeDateFilterInput.model_validate(
         {
-            "filepath": str(path),
+            "file_path": str(path),
             "worksheet_name": "Sheet 1",
             "field_name": field_name,
             "period_type": "months",
@@ -463,8 +463,8 @@ def _add_relative_date_filter(path: Path, field_name: str) -> None:
 def _add_data_source_filter(path: Path, field_name: str) -> None:
     params = AddDatasourceFilterInput.model_validate(
         {
-            "filepath": str(path),
-            "datasource_name": "federated.a",
+            "file_path": str(path),
+            "data_source_name": "federated.a",
             "field_name": field_name,
             "min_value": "1",
         }

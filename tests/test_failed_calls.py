@@ -49,7 +49,7 @@ def test_modify_workbook_format_header_font_only_is_a_change(
     asyncio.run(
         themes.modify_workbook_format(
             themes.ApplyThemeInput(
-                filepath=str(rich_twb_path),
+                file_path=str(rich_twb_path),
                 theme_name="T",
                 header_font_family="Georgia",
             )
@@ -94,7 +94,7 @@ def test_edit_copy_keeps_root_siblings(rich_twb_path: Path) -> None:
 class _DashboardRef(BaseModel):
     """A dashboard in a workbook."""
 
-    filepath: str
+    file_path: str
     dashboard_name: str
 
 
@@ -104,7 +104,7 @@ async def _drop_dashboard_size(params: _DashboardRef) -> str:
     Returns:
         "Removed size."
     """
-    root = state.context.workbooks[_check_path(params.filepath)].getroot()
+    root = state.context.workbooks[_check_path(params.file_path)].getroot()
     dashboard = root.find(f".//dashboard[@name='{params.dashboard_name}']")
     assert dashboard is not None
     size = dashboard.find("size")
@@ -125,7 +125,7 @@ REGION_FILTER: Call = (
         "worksheet_name": "Sheet 1",
         "field_name": "Region",
         "values": ["East"],
-        "datasource_name": "Sales",
+        "data_source_name": "Sales",
     },
 )
 REGION_SORT: Call = (
@@ -135,7 +135,7 @@ REGION_SORT: Call = (
         "worksheet_name": "Sheet 1",
         "field_name": "Region",
         "direction": "ASC",
-        "datasource_name": "Sales",
+        "data_source_name": "Sales",
     },
 )
 
@@ -146,7 +146,7 @@ CASES = [
         worksheets_combo.CreateComboChartInput,
         {
             "worksheet_name": "Combo",
-            "datasource_name": "Sales",
+            "data_source_name": "Sales",
             "dimensions": ["Nope"],
             "measure_1": "Amount",
             "measure_2": "Amount",
@@ -214,7 +214,7 @@ CASES = [
         [],
         field_organization.add_alias,
         field_organization.AddAliasInput,
-        {"datasource_name": "Sales", "field_name": "Region", "aliases": {"East": 1}},
+        {"data_source_name": "Sales", "field_name": "Region", "aliases": {"East": 1}},
         None,
         id="alias",
     ),
@@ -223,7 +223,7 @@ CASES = [
         groups_bins.add_group,
         groups_bins.AddGroupInput,
         {
-            "datasource_name": "Sales",
+            "data_source_name": "Sales",
             "group_name": "G",
             "field_name": "Region",
             "groups": {"North": 1},
@@ -238,7 +238,7 @@ CASES = [
                 worksheets_create.CreateWorksheetInput,
                 {
                     "worksheet_name": "WS",
-                    "datasource_name": "Sales",
+                    "data_source_name": "Sales",
                     "rows": ["Region"],
                     "cols": ["Amount"],
                 },
@@ -248,7 +248,7 @@ CASES = [
         worksheet_shelves.ModifyShelvesInput,
         {
             "worksheet_name": "WS",
-            "datasource_name": "Sales",
+            "data_source_name": "Sales",
             "columns": [],
             "add_rows": ["Nope"],
         },
@@ -262,7 +262,7 @@ CASES = [
                 worksheets_create.CreateWorksheetInput,
                 {
                     "worksheet_name": "WS",
-                    "datasource_name": "Sales",
+                    "data_source_name": "Sales",
                     "rows": ["Region"],
                 },
             )
@@ -285,7 +285,7 @@ CASES = [
         [],
         sets.add_set,
         sets.AddSetInput,
-        {"datasource_name": "Sales", "set_name": "S", "field_name": "Region"},
+        {"data_source_name": "Sales", "set_name": "S", "field_name": "Region"},
         None,
         id="set_empty",
     ),
@@ -299,7 +299,7 @@ CASES = [
         ],
         sets.modify_set,
         sets.ModifySetInput,
-        {"datasource_name": "Sales", "set_name": "S", "remove_members": ["Nope"]},
+        {"data_source_name": "Sales", "set_name": "S", "remove_members": ["Nope"]},
         None,
         id="modify_set_missing_member",
     ),
@@ -311,7 +311,7 @@ CASES = [
             "worksheet_name": "Sheet 1",
             "encoding_type": "bogus",
             "field_name": "Region",
-            "datasource_name": "Sales",
+            "data_source_name": "Sales",
         },
         None,
         id="encoding",
@@ -344,7 +344,7 @@ CASES = [
         [],
         groups_bins.add_bin,
         groups_bins.AddBinInput,
-        {"datasource_name": "Sales", "field_name": "Amount", "bin_size": float("inf")},
+        {"data_source_name": "Sales", "field_name": "Amount", "bin_size": float("inf")},
         None,
         id="bin",
     ),
@@ -383,7 +383,7 @@ CASES = [
         calc_fields.add_calculated_field,
         calc_fields.AddCalculatedFieldInput,
         {
-            "datasource_name": "Sales",
+            "data_source_name": "Sales",
             "field_name": "Word",
             # A regex "\b" escaped only once in JSON arrives as a backspace.
             "formula": "REGEXP_MATCH([Region], '\b')",
@@ -396,7 +396,7 @@ CASES = [
         [],
         calc_fields.modify_calculated_field,
         calc_fields.ModifyCalculatedFieldInput,
-        {"datasource_name": "Sales", "field_name": "Region", "new_formula": "1"},
+        {"data_source_name": "Sales", "field_name": "Region", "new_formula": "1"},
         None,
         id="modify_calc_not_calculated",
     ),
@@ -404,7 +404,7 @@ CASES = [
 
 
 def _run(tool: Tool, model: type[BaseModel], args: dict[str, Any], path: str) -> str:
-    return asyncio.run(tool(model(filepath=path, **args)))
+    return asyncio.run(tool(model(file_path=path, **args)))
 
 
 @pytest.mark.parametrize(("setup", "tool", "model", "args", "expected"), CASES)

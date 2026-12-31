@@ -75,7 +75,7 @@ def workbook(sheet_workbook: Callable[..., Path], run_tool: RunTool) -> Path:
     run_tool(
         create_worksheet,
         CreateWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 2",
         rows=["Amount"],
         cols=["Region"],
@@ -89,7 +89,7 @@ def _create(
     return run_tool(
         create_dashboard,
         CreateDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="C",
         worksheets=[{"worksheet_name": s} for s in sheets],
         layout=layout,
@@ -189,7 +189,7 @@ def _set_layout(path: Path, run_tool: RunTool, sheet: str, **box: int) -> str:
     return run_tool(
         modify_dashboard_item,
         ModifyDashboardItemInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="C",
         item_name=sheet,
         **box,
@@ -208,7 +208,7 @@ def _add_sheet(path: Path, run_tool: RunTool, name: str) -> None:
     run_tool(
         create_worksheet,
         CreateWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name=name,
         rows=["Amount"],
         cols=["Region"],
@@ -388,7 +388,7 @@ def _float(path: Path, run_tool: RunTool) -> None:
     run_tool(
         create_dashboard,
         CreateDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="C",
         worksheets=[{"worksheet_name": "Sheet 1"}],
         layout="custom",
@@ -424,7 +424,7 @@ def _resize(path: Path, run_tool: RunTool) -> str:
     return run_tool(
         modify_dashboard,
         ModifyDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="C",
         width=800,
         height=600,
@@ -457,7 +457,7 @@ def test_title_change_alone_has_no_resize_note(
     reply = run_tool(
         modify_dashboard,
         ModifyDashboardInput,
-        filepath=str(workbook),
+        file_path=str(workbook),
         dashboard_name="C",
         title="T",
     )
@@ -472,7 +472,7 @@ def test_automatic_size_with_a_fixed_child_notes_that_its_pixels_stay(
     reply = run_tool(
         modify_dashboard,
         ModifyDashboardInput,
-        filepath=str(workbook),
+        file_path=str(workbook),
         dashboard_name="C",
         size_type="automatic",
     )

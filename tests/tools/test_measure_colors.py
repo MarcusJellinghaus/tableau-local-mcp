@@ -42,7 +42,7 @@ def _chart(
     run_tool(
         create_worksheet,
         CreateWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name=name,
         mark_type="Bar",
         cols=["Region"],
@@ -53,7 +53,7 @@ def _chart(
 def _colors(run_tool: RunTool, path: Path, **args: object) -> str:
     call: dict[str, object] = {"worksheet_name": "Chart", **args}
     return run_tool(
-        modify_color_palette, SetColorPaletteInput, filepath=str(path), **call
+        modify_color_palette, SetColorPaletteInput, file_path=str(path), **call
     )
 
 
@@ -106,7 +106,7 @@ def test_colors_follow_the_order_after_modify(path: Path, run_tool: RunTool) -> 
     run_tool(
         modify_shelves,
         ModifyShelvesInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Chart",
         measure_values=["Profit Ratio", "Amount"],
     )

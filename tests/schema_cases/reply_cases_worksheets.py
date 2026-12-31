@@ -189,7 +189,7 @@ REPLY_CASES_WORKSHEETS = [
         {
             "worksheet_name": "Sheet 1",
             "add_rows": ["Order Date"],
-            "datasource_name": "Sales",
+            "data_source_name": "Sales",
         },
         prepare=_with_targets,
         expect=("Modified shelves of 'Sheet 1'.",),

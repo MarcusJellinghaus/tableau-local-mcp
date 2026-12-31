@@ -25,7 +25,7 @@ def _run(run_tool: Callable[..., str], path: Path, field: str, **extra: str) -> 
     return run_tool(
         field_dependencies.list_field_dependencies,
         field_dependencies.FieldDependenciesInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name=field,
         **extra,
     )
@@ -199,7 +199,7 @@ def test_sample_amount_is_used_by_measure_values_and_its_other_place(
     place: str,
 ) -> None:
     path = sample()
-    run_tool(tool, model, filepath=str(path), **kwargs)
+    run_tool(tool, model, file_path=str(path), **kwargs)
 
     reply = _run(run_tool, path, "Amount")
 
@@ -301,12 +301,12 @@ def test_same_name_in_two_datasources_gives_two_blocks(
 
 
 @pytest.mark.parametrize("datasource", ["Other", "federated.y", "OTHER"])
-def test_datasource_name_keeps_one_block(
+def test_data_source_name_keeps_one_block(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str], datasource: str
 ) -> None:
     path = write_twb(_two_datasources())
 
-    reply = _run(run_tool, path, "Region", datasource_name=datasource)
+    reply = _run(run_tool, path, "Region", data_source_name=datasource)
 
     assert reply == "Region [Region] in Other: used in 1 place\nrows (1 sheet): T"
 
@@ -320,7 +320,7 @@ def test_unknown_datasource_is_an_error(
         ToolFailure,
         match=r"^Datasource 'Nope' not found\. Available: Parameters, demo, Other$",
     ):
-        _run(run_tool, path, "Region", datasource_name="Nope")
+        _run(run_tool, path, "Region", data_source_name="Nope")
 
 
 def test_two_fields_with_one_caption_is_an_error(
@@ -473,7 +473,7 @@ def test_lists_action_whose_link_names_the_field_percent_encoded(
     run_tool(
         actions.add_action,
         actions.AddActionInput,
-        filepath=str(action_workbook),
+        file_path=str(action_workbook),
         dashboard_name="Dash",
         action_name="Region to Date",
         action_type="filter",
@@ -495,7 +495,7 @@ def test_lists_group_of_the_field(
     run_tool(
         groups_bins.add_group,
         groups_bins.AddGroupInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name="Region",
         group_name="Areas",
         groups={"North": ["East"]},

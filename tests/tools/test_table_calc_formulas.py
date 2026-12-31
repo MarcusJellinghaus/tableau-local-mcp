@@ -45,7 +45,7 @@ def _add(run_tool: Run, path: Path, name: str, formula: str, **more: Any) -> str
     return run_tool(
         cf.add_calculated_field,
         cf.AddCalculatedFieldInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name=name,
         formula=formula,
         **more,
@@ -82,7 +82,7 @@ def _refused(run_tool: Run, path: Path, name: str, formula: str) -> str:
 def _save_and_check(path: Path) -> None:
     reply = asyncio.run(
         workbook.save_workbook(
-            workbook.SaveWorkbookInput(filepath=str(path), create_backup=False)
+            workbook.SaveWorkbookInput(file_path=str(path), create_backup=False)
         )
     )
     assert reply.startswith("Workbook saved"), reply
@@ -103,7 +103,7 @@ def test_formula_is_stored_with_internal_names(
     run_tool(
         cf.add_calculated_field,
         cf.AddCalculatedFieldInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name="Amount incl. VAT",
         formula="[Amount] * 1.19",
     )
@@ -174,7 +174,7 @@ def test_table_calculation_and_calculated_field_names_do_not_clash(
     run_tool(
         cf.add_calculated_field,
         cf.AddCalculatedFieldInput,
-        filepath=str(path),
+        file_path=str(path),
         field_name="TC RT",
         formula="[Amount] * 2",
     )

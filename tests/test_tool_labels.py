@@ -46,8 +46,8 @@ def test_idempotent_hint_matches_a_double_call(tmp_path: Path) -> None:
     unchanged: dict[str, bool] = {}
     for i, case in enumerate(CASES):
         path = tmp_path / str(i) / "case.twb"
-        filepath = start_case(case, path)
-        args = {**filepath, **case.args}
+        file_path = start_case(case, path)
+        args = {**file_path, **case.args}
         run_call(case.tool, case.model, args)
         first = etree.tostring(state.context.workbooks[_check_path(str(path))])
         with contextlib.suppress(ToolFailure):

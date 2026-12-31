@@ -28,8 +28,8 @@ class FormatFieldInput(ToolInput):
     """Input for setting number/date format on a field."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
-    filepath: WorkbookPath
-    datasource_name: str | None = Field(
+    file_path: WorkbookPath
+    data_source_name: str | None = Field(
         default=None, description="Datasource name (auto-selected if only one)"
     )
     field_name: str = Field(
@@ -60,7 +60,7 @@ async def modify_field_format(params: FormatFieldInput) -> str:
     '$#,##0.00', '0.0', '#,##0'.
 
     Args:
-        params: Contains filepath, datasource_name, field_name, format_string.
+        params: Contains file_path, data_source_name, field_name, format_string.
 
     Returns:
         One-line confirmation naming the field.
@@ -69,8 +69,8 @@ async def modify_field_format(params: FormatFieldInput) -> str:
         ToolFailure: If the field is not found in the datasource; the message says
             why.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
-    ds, ds_caption = _find_datasource(tree, params.datasource_name)
+    tree = _parse_workbook_for_edit(params.file_path)
+    ds, ds_caption = _find_datasource(tree, params.data_source_name)
 
     target_col = _editable_column(ds, params.field_name, ignore_case=True)
     if target_col is None:
@@ -82,7 +82,7 @@ async def modify_field_format(params: FormatFieldInput) -> str:
     # default-format attribute, the format string behind a leading '*'.
     target_col.set("default-format", f"*{params.format_string}")
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     return _reply(f"Set format of '{params.field_name}'.")
 
 
@@ -110,7 +110,7 @@ def _find_worksheet(
 class SetAxisInput(ToolInput):
     """Input for changing a worksheet's axes."""
 
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
     field_name: str | None = Field(
         default=None,
@@ -302,7 +302,7 @@ async def modify_axis(params: SetAxisInput) -> str:
 
     # Check everything before touching the tree, so an invalid request
     # fails the call without writing any format or range.
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
     ws, table = _find_worksheet(root, params.worksheet_name, ".//table")
 
@@ -390,7 +390,7 @@ async def modify_axis(params: SetAxisInput) -> str:
         _write_gridlines(table, hidden)
         _drop_old_axis_lines(table)
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     if params.field_name:
         return _reply(
             f"Set axis of '{params.field_name}' on '{params.worksheet_name}'."
@@ -401,7 +401,7 @@ async def modify_axis(params: SetAxisInput) -> str:
 class SetWorksheetFormatInput(ToolInput):
     """Input for formatting a worksheet."""
 
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
     background_color: str | None = Field(
         default=None, description="Worksheet background color (hex, e.g., '#f5f5f5')"
@@ -551,7 +551,7 @@ async def modify_worksheet_format(params: SetWorksheetFormatInput) -> str:
     if not formats:
         raise ToolFailure("No format changes specified.")
 
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     _, table = _find_worksheet(tree.getroot(), params.worksheet_name, "table")
 
     if params.background_color:
@@ -559,5 +559,5 @@ async def modify_worksheet_format(params: SetWorksheetFormatInput) -> str:
     for element, attr, value, scope in formats:
         _set_format(_table_style_rule(table, element), attr, value, scope=scope)
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     return _reply(f"Set format of '{params.worksheet_name}'.")

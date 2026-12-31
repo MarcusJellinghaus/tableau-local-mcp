@@ -23,8 +23,8 @@ class AddDatasourceFilterInput(ToolInput):
     """Input for adding a datasource-level filter."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
-    filepath: WorkbookPath
-    datasource_name: str | None = Field(
+    file_path: WorkbookPath
+    data_source_name: str | None = Field(
         default=None, description="Datasource name (auto-selected if only one)"
     )
     field_name: str = Field(
@@ -90,7 +90,7 @@ async def add_data_source_filter(params: AddDatasourceFilterInput) -> str:
     (include, exclude, range) are an error.
 
     Args:
-        params: Contains filepath, datasource_name, field_name, and filter criteria.
+        params: Contains file_path, data_source_name, field_name, and filter criteria.
 
     Returns:
         One line: added or replaced, the field, and that the filter applies to all
@@ -100,9 +100,9 @@ async def add_data_source_filter(params: AddDatasourceFilterInput) -> str:
         ToolFailure: If the criteria are missing or don't fit, or the field is not
             found; the message says why.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     _check_unused_inputs(params)
-    ds, ds_caption = _find_datasource(tree, params.datasource_name)
+    ds, ds_caption = _find_datasource(tree, params.data_source_name)
 
     # Validate everything before the tree changes
     if not (
@@ -165,7 +165,7 @@ async def add_data_source_filter(params: AddDatasourceFilterInput) -> str:
         if params.max_value:
             etree.SubElement(filter_elem, "max").text = params.max_value
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     verb = "Replaced" if replaced else "Added"
     return _reply(
         f"{verb} datasource filter on '{params.field_name}'; applies to all "
@@ -176,12 +176,12 @@ async def add_data_source_filter(params: AddDatasourceFilterInput) -> str:
 class RemoveDatasourceFilterInput(ToolInput):
     """Input for removing datasource filters."""
 
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     field_name: str | None = Field(
         default=None, description="Field whose filter to remove"
     )
     remove_all: RemoveAll = False
-    datasource_name: str | None = Field(
+    data_source_name: str | None = Field(
         default=None, description="Datasource name (auto if only one)"
     )
 
@@ -203,9 +203,9 @@ async def remove_data_source_filter(params: RemoveDatasourceFilterInput) -> str:
         ToolFailure: If the datasource is not found, no filter matches, or not
             exactly one of field_name and remove_all is given; the message says why.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
-    ds, ds_caption = _find_datasource(tree, params.datasource_name)
+    ds, ds_caption = _find_datasource(tree, params.data_source_name)
     filters = ds.findall("filter")
     names = (_stored_field_name(root, ds, f.get("column", "")) for f in filters)
     target = _removal_target(
@@ -227,7 +227,7 @@ async def remove_data_source_filter(params: RemoveDatasourceFilterInput) -> str:
     if removed == 0:
         raise ToolFailure("No matching datasource filters found.")
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     return _reply(
         f"Removed {_count(removed, 'datasource filter')} from '{ds_caption}'."
     )

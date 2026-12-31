@@ -56,8 +56,8 @@ def _replies(tmp_path: Path) -> dict[str, str]:
     """{case id: normalised reply} of every case in CASES and REPLY_CASES."""
     replies: dict[str, str] = {}
     for i, case in enumerate([*CASES, *REPLY_CASES]):
-        filepath = start_case(case, tmp_path / str(i) / "case.twb")
-        reply = run_call(case.tool, case.model, {**filepath, **case.args})
+        file_path = start_case(case, tmp_path / str(i) / "case.twb")
+        reply = run_call(case.tool, case.model, {**file_path, **case.args})
         replies[case.id] = _normalise(reply)
     return replies
 
@@ -120,12 +120,12 @@ def test_normalise_replaces_backup_time() -> None:
 @pytest.mark.parametrize("case", REPLY_CASES, ids=lambda c: c.id)
 def test_reply_case(case: ReplyCase, tmp_path: Path) -> None:
     """The reply holds each expected text and no absent one; the follow-up call succeeds."""
-    filepath = start_case(case, tmp_path / "case.twb")
-    reply = run_call(case.tool, case.model, {**filepath, **case.args})
+    file_path = start_case(case, tmp_path / "case.twb")
+    reply = run_call(case.tool, case.model, {**file_path, **case.args})
     for text in case.expect:
         assert text in reply, reply
     for text in case.absent:
         assert text not in reply, reply
     if case.then is not None:
         tool, model, args = case.then(reply)
-        run_call(tool, model, {**filepath, **args})
+        run_call(tool, model, {**file_path, **args})

@@ -76,7 +76,7 @@ def _place(
     run_tool(
         add_dashboard_item,
         AddDashboardItemInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="Dash",
         item_type="legend",
         worksheet_name=sheet,
@@ -91,7 +91,7 @@ def _encode(
     return run_tool(
         add_mark_property,
         AddEncodingInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name=sheet,
         encoding_type=encoding,
         field_name=field,
@@ -102,7 +102,7 @@ def _remove(run_tool: RunTool, path: Path, encoding: str = "color") -> str:
     return run_tool(
         remove_mark_property,
         RemoveEncodingInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         encoding_type=encoding,
     )
@@ -112,7 +112,7 @@ def _show_card(run_tool: RunTool, path: Path, legend_type: str = "color") -> Non
     run_tool(
         modify_legend,
         SetLegendInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         legend_type=legend_type,
     )
@@ -323,7 +323,7 @@ def test_another_sheets_legend_on_the_same_field_stays(
     run_tool(
         add_dashboard_item,
         AddDashboardItemInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="Dash",
         item_type="worksheet",
         worksheet_name="Sheet 2",
@@ -350,7 +350,7 @@ def test_a_legend_that_filled_its_row_leaves_a_repair_note(
     run_tool(
         modify_dashboard_layout,
         ModifyDashboardLayoutInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="Dash",
         layout=tree,
     )

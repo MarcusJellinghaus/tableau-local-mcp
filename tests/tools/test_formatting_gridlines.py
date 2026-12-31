@@ -23,7 +23,7 @@ def workbook(sheet_workbook: Callable[..., Path]) -> Path:
 
 def _modify_axis(path: Path, **kwargs: Any) -> str:
     params = SetAxisInput.model_validate(
-        {"filepath": str(path), "worksheet_name": "Sheet 1", **kwargs}
+        {"file_path": str(path), "worksheet_name": "Sheet 1", **kwargs}
     )
     reply: str = asyncio.run(modify_axis(params))
     return reply

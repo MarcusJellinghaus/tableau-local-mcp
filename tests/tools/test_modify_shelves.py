@@ -39,7 +39,7 @@ def _shelves(run_tool: RunTool, path: Path, sheet: str = "Sheet 1", **args: Any)
     return run_tool(
         modify_shelves,
         ModifyShelvesInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name=sheet,
         **args,
     )
@@ -86,7 +86,7 @@ def _instances(path: Path, sheet: str, ds_name: str) -> set[str | None]:
             "No changes specified. Provide rows, columns, add_rows, add_columns,"
             " swap or measure_values.",
         ),
-        ({"datasource_name": "Sales"}, "No changes specified."),
+        ({"data_source_name": "Sales"}, "No changes specified."),
         ({"measure_values": []}, "measure_values needs at least one measure."),
     ],
     ids=[
@@ -115,7 +115,7 @@ def test_refused_inputs_change_nothing(
 def test_unknown_input_is_refused(path: Path, name: str) -> None:
     with pytest.raises(ValidationError, match=name):
         ModifyShelvesInput.model_validate(
-            {"filepath": str(path), "worksheet_name": "Sheet 1", name: ["Region"]}
+            {"file_path": str(path), "worksheet_name": "Sheet 1", name: ["Region"]}
         )
 
 
@@ -168,11 +168,11 @@ def test_field_of_a_second_datasource_is_accepted(
     assert "[sum:Amount:qk]" in _instances(path, "Sheet 1", "federated.b")
 
 
-def test_datasource_name_applies_to_bare_names(run_tool: RunTool, path: Path) -> None:
+def test_data_source_name_applies_to_bare_names(run_tool: RunTool, path: Path) -> None:
     with pytest.raises(ToolFailure, match="^Field 'Target' not found in datasource.$"):
         _shelves(run_tool, path, add_columns=["Target"])
 
-    reply = _shelves(run_tool, path, add_columns=["Target"], datasource_name="Plan")
+    reply = _shelves(run_tool, path, add_columns=["Target"], data_source_name="Plan")
 
     assert reply == "Modified shelves of 'Sheet 1'.", reply
     assert _table(path).findtext("cols") == (
@@ -222,9 +222,9 @@ def test_replacing_measure_values_is_noted(
     run_tool(
         create_worksheet,
         CreateWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Chart",
-        datasource_name="Sales",
+        data_source_name="Sales",
         cols=["Region"],
         mark_type="Bar",
         measure_filter=["Amount", "Cost"],

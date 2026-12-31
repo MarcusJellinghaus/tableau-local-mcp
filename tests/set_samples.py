@@ -94,7 +94,7 @@ def modify(run_tool: RunTool, path: Path, **args: Any) -> str:
     return run_tool(
         sets.modify_set,
         sets.ModifySetInput,
-        filepath=str(path),
-        datasource_name="Sales",
+        file_path=str(path),
+        data_source_name="Sales",
         **{"set_name": "S", **args},
     )

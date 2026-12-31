@@ -63,7 +63,7 @@ def _add(run_tool: RunTool, path: Path, dashboard: str, **fields: Any) -> str:
     return run_tool(
         add_dashboard_item,
         AddDashboardItemInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name=dashboard,
         item_type="parameter",
         **fields,
@@ -158,7 +158,7 @@ def test_control_in_a_column_keeps_its_own_height(
     run_tool(
         create_worksheet,
         CreateWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 2",
         rows=["Amount"],
         cols=["Region"],
@@ -166,7 +166,7 @@ def test_control_in_a_column_keeps_its_own_height(
     run_tool(
         create_dashboard,
         CreateDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="C",
         worksheets=[{"worksheet_name": "Sheet 1"}, {"worksheet_name": "Sheet 2"}],
         layout="vertical",
@@ -175,7 +175,7 @@ def test_control_in_a_column_keeps_its_own_height(
     run_tool(
         add_parameter,
         AddParameterInput,
-        filepath=str(path),
+        file_path=str(path),
         param_name="Threshold",
         datatype="integer",
         current_value="5",

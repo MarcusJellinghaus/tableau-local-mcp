@@ -47,7 +47,7 @@ def _cached(path: Path) -> bytes:
     [
         (
             None,
-            rf"^Multiple datasources\. Please specify datasource_name\. {_AVAILABLE}$",
+            rf"^Multiple datasources\. Please specify data_source_name\. {_AVAILABLE}$",
         ),
         ("Nope", rf"^Datasource not found\. {_AVAILABLE}$"),
     ],
@@ -63,13 +63,13 @@ def test_add_datasource_choice_failure_is_an_error_and_changes_nothing(
     before = etree.tostring(_parse_workbook(str(path)))
     args: dict[str, Any] = {"field_name": "Region", "values": ["East"]}
     if datasource is not None:
-        args["datasource_name"] = datasource
+        args["data_source_name"] = datasource
 
     with pytest.raises(ToolFailure, match=match):
         run_tool(
             fw.add_worksheet_filter,
             fw.AddWorksheetFilterInput,
-            filepath=str(path),
+            file_path=str(path),
             worksheet_name="Sheet 1",
             **args,
         )
@@ -88,7 +88,7 @@ def test_add_to_unknown_worksheet_is_an_error(
         run_tool(
             fw.add_worksheet_filter,
             fw.AddWorksheetFilterInput,
-            filepath=str(path),
+            file_path=str(path),
             worksheet_name="Nope",
             field_name="Region",
             values=["East"],
@@ -105,7 +105,7 @@ def test_remove_without_any_filter_is_an_error(
         run_tool(
             fw.remove_worksheet_filter,
             fw.RemoveWorksheetFilterInput,
-            filepath=str(path),
+            file_path=str(path),
             worksheet_name="Sheet 1",
             remove_all=True,
         )
@@ -141,4 +141,4 @@ def test_unknown_worksheet_is_an_error(
     with pytest.raises(
         ToolFailure, match=r"^Worksheet 'Nope' not found\. Available: Sheet 1$"
     ):
-        run_tool(tool, model, filepath=str(path), worksheet_name="Nope", **extra)
+        run_tool(tool, model, file_path=str(path), worksheet_name="Nope", **extra)

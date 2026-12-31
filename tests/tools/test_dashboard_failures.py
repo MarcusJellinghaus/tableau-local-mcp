@@ -45,7 +45,7 @@ def test_modify_item_without_changes_is_an_error(
         run_tool(
             modify_dashboard_item,
             ModifyDashboardItemInput,
-            filepath=str(dashboard_workbook),
+            file_path=str(dashboard_workbook),
             dashboard_name="D",
             item_name="Sheet 1",
         )
@@ -67,7 +67,7 @@ def test_modify_item_needs_exactly_one_selector(
         run_tool(
             modify_dashboard_item,
             ModifyDashboardItemInput,
-            filepath=str(dashboard_workbook),
+            file_path=str(dashboard_workbook),
             dashboard_name="D",
             x=500,
             **selector,
@@ -103,7 +103,7 @@ def test_add_item_to_a_missing_dashboard_lists_the_dashboards(
         run_tool(
             add_dashboard_item,
             AddDashboardItemInput,
-            filepath=str(dashboard_workbook),
+            file_path=str(dashboard_workbook),
             dashboard_name="Nope",
             **fields,
         )
@@ -156,5 +156,5 @@ def test_missing_dashboard_is_an_error(
     message = "Dashboard 'Nope' not found."
     # modify_dashboard also lists the dashboards that exist
     with pytest.raises(ToolFailure, match=f"^{re.escape(message)}"):
-        run_tool(tool, model, filepath=str(dashboard_workbook), **fields)
+        run_tool(tool, model, file_path=str(dashboard_workbook), **fields)
     assert _xml(dashboard_workbook) == before

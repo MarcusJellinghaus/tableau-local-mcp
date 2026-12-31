@@ -30,7 +30,7 @@ class ModifyDashboardLayoutInput(ToolInput):
     """Input for replacing a dashboard's layout with a tree of nodes."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     dashboard_name: str = Field(
         ..., description="Name of the dashboard to rebuild", min_length=1
     )
@@ -85,7 +85,7 @@ async def modify_dashboard_layout(params: ModifyDashboardLayoutInput) -> str:
         ToolFailure: If the dashboard is not found, the tree is invalid or it
             holds no item; the message says why.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
 
     dash = _find_dashboard(root, params.dashboard_name)
@@ -122,6 +122,6 @@ async def modify_dashboard_layout(params: ModifyDashboardLayoutInput) -> str:
     )
     zone_block = _format_zone_block(_read_dashboard(root, dash))
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     head = _reply(f"Built layout of '{name}'.")
     return "\n".join(part for part in (head, zone_block, notes) if part)

@@ -63,7 +63,7 @@ def _with_profit(xml: bytes) -> bytes:
 
 def _list_fields(path: Path) -> str:
     result: str = asyncio.run(
-        workbook.list_fields(workbook.ListFieldsInput(filepath=str(path)))
+        workbook.list_fields(workbook.ListFieldsInput(file_path=str(path)))
     )
     return result
 
@@ -77,7 +77,7 @@ def _add_double(path: Path) -> str:
     result: str = asyncio.run(
         calc_fields.add_calculated_field(
             calc_fields.AddCalculatedFieldInput(
-                filepath=str(path), field_name="Double", formula="[Amount] * 2"
+                file_path=str(path), field_name="Double", formula="[Amount] * 2"
             )
         )
     )
@@ -86,7 +86,7 @@ def _add_double(path: Path) -> str:
 
 def _save(path: Path) -> str:
     result: str = asyncio.run(
-        workbook.save_workbook(workbook.SaveWorkbookInput(filepath=str(path)))
+        workbook.save_workbook(workbook.SaveWorkbookInput(file_path=str(path)))
     )
     return result
 
@@ -94,7 +94,7 @@ def _save(path: Path) -> str:
 def _query(path: Path, sql: str, limit: int = 100) -> str:
     result: str = asyncio.run(
         hyper_tools.query_extract(
-            hyper_tools.HyperQueryInput(filepath=str(path), sql=sql, limit=limit)
+            hyper_tools.HyperQueryInput(file_path=str(path), sql=sql, limit=limit)
         )
     )
     return result
@@ -151,7 +151,7 @@ def test_tool_names_have_no_prefix_and_equal_the_function_name() -> None:
 
 def test_list_fields(twb_path: Path) -> None:
     result = asyncio.run(
-        workbook.list_fields(workbook.ListFieldsInput(filepath=str(twb_path)))
+        workbook.list_fields(workbook.ListFieldsInput(file_path=str(twb_path)))
     )
     assert "Amount" in result
     assert "Region" in result
@@ -256,7 +256,7 @@ def test_query_extract(tmp_path: Path) -> None:
     result = asyncio.run(
         hyper_tools.query_extract(
             hyper_tools.HyperQueryInput(
-                filepath=str(path), sql='SELECT SUM("n") FROM "public"."t"'
+                file_path=str(path), sql='SELECT SUM("n") FROM "public"."t"'
             )
         )
     )

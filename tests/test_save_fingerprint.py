@@ -22,7 +22,7 @@ def _add_field(path: Path) -> None:
     asyncio.run(
         calc_fields.add_calculated_field(
             calc_fields.AddCalculatedFieldInput(
-                filepath=str(path), field_name="Double Amount", formula="[Amount] * 2"
+                file_path=str(path), field_name="Double Amount", formula="[Amount] * 2"
             )
         )
     )
@@ -31,7 +31,7 @@ def _add_field(path: Path) -> None:
 def _save(path: Path) -> str:
     result: str = asyncio.run(
         workbook.save_workbook(
-            workbook.SaveWorkbookInput(filepath=str(path), create_backup=False)
+            workbook.SaveWorkbookInput(file_path=str(path), create_backup=False)
         )
     )
     return result
@@ -58,7 +58,7 @@ def test_save_without_edits_writes_nothing(damage: Damage) -> None:
     path = damage(*fingerprint())
     before = path.read_bytes()
     mtime_ns = path.stat().st_mtime_ns
-    asyncio.run(workbook.list_fields(workbook.ListFieldsInput(filepath=str(path))))
+    asyncio.run(workbook.list_fields(workbook.ListFieldsInput(file_path=str(path))))
 
     reply = _save(path)
 

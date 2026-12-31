@@ -39,7 +39,7 @@ def action_workbook(sheet_workbook: Callable[..., Path]) -> Path:
     for name in ("Sheet 2", "Sheet 3", "Sheet 4"):
         params = CreateWorksheetInput.model_validate(
             {
-                "filepath": str(path),
+                "file_path": str(path),
                 "worksheet_name": name,
                 "rows": ["Amount"],
                 "cols": ["Region"],
@@ -49,7 +49,7 @@ def action_workbook(sheet_workbook: Callable[..., Path]) -> Path:
         assert "Created worksheet" in reply, reply
     dashboard = CreateDashboardInput.model_validate(
         {
-            "filepath": str(path),
+            "file_path": str(path),
             "dashboard_name": "Dash",
             "worksheets": [
                 {"worksheet_name": name} for name in ("Sheet 1", "Sheet 2", "Sheet 3")
@@ -66,7 +66,7 @@ def dashboard_workbook(sheet_workbook: Callable[..., Path]) -> Path:
     path = sheet_workbook(["Amount"], ["Region"])
     params = CreateDashboardInput.model_validate(
         {
-            "filepath": str(path),
+            "file_path": str(path),
             "dashboard_name": "D",
             "worksheets": [{"worksheet_name": "Sheet 1"}],
         }

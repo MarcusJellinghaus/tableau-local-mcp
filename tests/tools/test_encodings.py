@@ -52,7 +52,7 @@ def test_add_mark_property_writes_reference_and_instance(
     reply = run_tool(
         add_mark_property,
         AddEncodingInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 2",
         encoding_type="size",
         field_name=field_name,
@@ -85,7 +85,7 @@ def _add_amount(path: Path, run_tool: RunTool, encoding_type: str) -> str:
     return run_tool(
         add_mark_property,
         AddEncodingInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 2",
         encoding_type=encoding_type,
         field_name="Amount",
@@ -159,7 +159,7 @@ def _remove(path: Path, run_tool: RunTool, encoding_type: str) -> str:
     return run_tool(
         remove_mark_property,
         RemoveEncodingInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 2",
         encoding_type=encoding_type,
     )
@@ -208,7 +208,7 @@ def test_unknown_aggregation_is_an_error(
         run_tool(
             add_mark_property,
             AddEncodingInput,
-            filepath=str(path),
+            file_path=str(path),
             worksheet_name="Sheet 2",
             encoding_type="size",
             field_name="Amount",
@@ -226,7 +226,7 @@ def test_field_already_on_a_repeatable_shelf_is_a_normal_reply(
         run_tool(
             add_mark_property,
             AddEncodingInput,
-            filepath=str(path),
+            file_path=str(path),
             worksheet_name="Sheet 2",
             encoding_type="detail",
             field_name="Region",
@@ -263,7 +263,7 @@ def test_add_mark_property_unknown_input_is_an_error(
         **args,
     }
     with pytest.raises(ToolFailure, match=message):
-        run_tool(add_mark_property, AddEncodingInput, filepath=str(path), **call)
+        run_tool(add_mark_property, AddEncodingInput, file_path=str(path), **call)
 
 
 def test_angle_writes_one_wedge_size(
@@ -307,7 +307,7 @@ def test_angle_without_an_aggregated_measure_is_refused(
         run_tool(
             add_mark_property,
             AddEncodingInput,
-            filepath=str(path),
+            file_path=str(path),
             worksheet_name="Sheet 2",
             encoding_type="angle",
             field_name=field_name,
@@ -340,7 +340,7 @@ def test_remove_missing_encoding_is_an_error(
         run_tool(
             remove_mark_property,
             RemoveEncodingInput,
-            filepath=str(path),
+            file_path=str(path),
             worksheet_name="Sheet 2",
             encoding_type="shape",
         )
@@ -354,7 +354,7 @@ def test_remove_mark_property_from_unknown_worksheet_is_an_error(
         run_tool(
             remove_mark_property,
             RemoveEncodingInput,
-            filepath=str(path),
+            file_path=str(path),
             worksheet_name="Nope",
             encoding_type="color",
         )
@@ -381,7 +381,7 @@ def test_legend_without_encoding_is_an_error(
         run_tool(
             modify_legend,
             SetLegendInput,
-            filepath=str(path),
+            file_path=str(path),
             worksheet_name="Sheet 1",
             legend_type="size",
         )
@@ -396,7 +396,7 @@ def test_showing_twice_adds_one_card(
         run_tool(
             modify_legend,
             SetLegendInput,
-            filepath=str(path),
+            file_path=str(path),
             worksheet_name="Sheet 1",
             legend_type="color",
         )
@@ -414,7 +414,7 @@ def test_hiding_a_hidden_legend_is_a_normal_reply(
     reply = run_tool(
         modify_legend,
         SetLegendInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         legend_type="color",
         visible=False,
@@ -445,7 +445,7 @@ def test_raw_connection_column_gets_one_clean_dependency(
         run_tool(
             add_mark_property,
             AddEncodingInput,
-            filepath=str(path),
+            file_path=str(path),
             worksheet_name="Sheet 2",
             encoding_type=encoding_type,
             field_name="Segment",

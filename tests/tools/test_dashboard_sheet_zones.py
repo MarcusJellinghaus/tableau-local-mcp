@@ -85,7 +85,7 @@ def floating_card_workbook(
     run_tool(
         create_dashboard,
         CreateDashboardInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="D",
         worksheets=[{"worksheet_name": "Sheet 1"}],
         layout="custom",
@@ -102,7 +102,7 @@ def _add_card(path: Path, run_tool: RunTool) -> tuple[Path, str, str]:
     run_tool(
         add_worksheet_filter,
         AddWorksheetFilterInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         field_name="Region",
         filter_type="categorical",
@@ -111,7 +111,7 @@ def _add_card(path: Path, run_tool: RunTool) -> tuple[Path, str, str]:
     reply = run_tool(
         add_dashboard_item,
         AddDashboardItemInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="D",
         item_type="filter",
         worksheet_name="Sheet 1",
@@ -151,7 +151,7 @@ def _set_a_title(path: Path, run_tool: RunTool, set_title: str) -> None:
     run_tool(
         modify_worksheet,
         ModifyWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         **shown,
     )
@@ -161,7 +161,7 @@ def _hide_the_title(path: Path, run_tool: RunTool) -> None:
     run_tool(
         modify_worksheet,
         ModifyWorksheetInput,
-        filepath=str(path),
+        file_path=str(path),
         worksheet_name="Sheet 1",
         title="",
         hide_title=True,
@@ -229,7 +229,7 @@ def _add_second_card(path: Path, run_tool: RunTool) -> str:
     reply = run_tool(
         add_dashboard_item,
         AddDashboardItemInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="D",
         item_type="filter",
         worksheet_name="Sheet 1",
@@ -258,7 +258,7 @@ def test_zone_name_moves_the_sheet_zone_first(
     reply = run_tool(
         modify_dashboard_item,
         ModifyDashboardItemInput,
-        filepath=str(path),
+        file_path=str(path),
         dashboard_name="D",
         item_name="Sheet 1",
         x=1000,

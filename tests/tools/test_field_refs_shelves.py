@@ -45,7 +45,7 @@ def _reorder(path: Path, rows: list[str], sheet: str = "Blend") -> etree._Elemen
         The worksheet after the change.
     """
     params = ModifyShelvesInput.model_validate(
-        {"filepath": str(path), "worksheet_name": sheet, "rows": rows}
+        {"file_path": str(path), "worksheet_name": sheet, "rows": rows}
     )
     asyncio.run(modify_shelves(params))
     return _sheet(_cached(path), sheet)
@@ -156,7 +156,7 @@ def test_reorder_refused_changes_nothing(
 def _modify_axis(path: Path, field: str, sheet: str = "Blend", **extra: Any) -> None:
     params = SetAxisInput.model_validate(
         {
-            "filepath": str(path),
+            "file_path": str(path),
             "worksheet_name": sheet,
             "field_name": field,
             "fixed_range_min": 0,

@@ -92,7 +92,7 @@ class AddWorksheetFilterInput(ToolInput):
 
     model_config = ConfigDict(str_strip_whitespace=True)
 
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     worksheet_name: str = Field(
         ..., min_length=1, description="Name of the worksheet to add the filter to"
     )
@@ -129,7 +129,7 @@ class AddWorksheetFilterInput(ToolInput):
         default=None,
         description="Maximum value for quantitative filters (e.g., '50000', '#2025-12-31#' for dates)",
     )
-    datasource_name: str | None = Field(
+    data_source_name: str | None = Field(
         default=None,
         description="Datasource name. If omitted and only one datasource exists, it is used automatically.",
     )
@@ -298,7 +298,7 @@ async def add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
         ToolFailure: If the inputs don't fit, or the worksheet, datasource or field
             is not found; the message says why.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     _check_unused_inputs(params)
     root = tree.getroot()
     ws = _find_worksheet(root, params.worksheet_name)
@@ -310,7 +310,7 @@ async def add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
             f"Worksheet '{params.worksheet_name}' has no <table> element."
         )
 
-    ds_elem = _pick_datasource(root, params.datasource_name)
+    ds_elem = _pick_datasource(root, params.data_source_name)
 
     # Resolve the field
     info = _resolve_sheet_field(root, params.field_name, ds_elem, ds_param=True)
@@ -360,7 +360,7 @@ async def add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
     if filter_type == "quantitative":
         notes += _kind_notes(view, info, ds_name)
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
 
     verb = "Replaced" if removed else "Added"
     return _reply(
@@ -375,7 +375,7 @@ async def add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
 class RemoveWorksheetFilterInput(ToolInput):
     """Input for removing filters from a worksheet."""
 
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
     field_name: str | None = Field(
         default=None, description="Field whose filter to remove"
@@ -399,7 +399,7 @@ async def remove_worksheet_filter(params: RemoveWorksheetFilterInput) -> str:
         ToolFailure: If the worksheet is not found, no filter matches, or not
             exactly one of field_name and remove_all is given; the message says why.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
     ws = _find_worksheet(root, params.worksheet_name)
     ds, _ = _find_ws_datasource(root, ws)
@@ -434,7 +434,7 @@ async def remove_worksheet_filter(params: RemoveWorksheetFilterInput) -> str:
     if not removed:
         raise ToolFailure("No matching filters found.")
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     return _reply(
         f"Removed {_count(len(removed), 'filter')} from '{params.worksheet_name}'.",
         _sharing_note(root, params.worksheet_name, removed, replaced=False),
@@ -446,7 +446,7 @@ async def remove_worksheet_filter(params: RemoveWorksheetFilterInput) -> str:
 class AddRelativeDateFilterInput(ToolInput):
     """Input for adding a relative date filter to a worksheet."""
 
-    filepath: WorkbookPath
+    file_path: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
     field_name: str = Field(..., description="Date field name (e.g., 'Order Date')")
     period_type: str = Field(
@@ -461,7 +461,7 @@ class AddRelativeDateFilterInput(ToolInput):
         description="Number of periods (1 or more) for last/lastn/next/nextn; not allowed for current/todate",
     )
     include_null: bool = Field(default=False, description="Include null dates")
-    datasource_name: str | None = Field(
+    data_source_name: str | None = Field(
         default=None,
         description="Datasource name (detected from the worksheet if omitted)",
     )
@@ -489,10 +489,10 @@ async def add_relative_date_filter(params: AddRelativeDateFilterInput) -> str:
         ToolFailure: If the period or range is invalid, or the worksheet or date
             field is not found; the message says why.
     """
-    tree = _parse_workbook_for_edit(params.filepath)
+    tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
     ws = _find_worksheet(root, params.worksheet_name)
-    ds, ds_name = _find_ws_datasource(root, ws, params.datasource_name)
+    ds, ds_name = _find_ws_datasource(root, ws, params.data_source_name)
 
     p = params.period_type.lower()
     rt = _RANGE_TYPES.get(params.range_type.lower())
@@ -563,7 +563,7 @@ async def add_relative_date_filter(params: AddRelativeDateFilterInput) -> str:
     _insert_after_last(view, filt, _VIEW_PRECEDING)
     notes = _add_dependencies(view, ds, [info])
 
-    _store_workbook(params.filepath, tree)
+    _store_workbook(params.file_path, tree)
     verb = "Replaced" if removed else "Added"
     return _reply(
         f"{verb} relative date filter of '{params.field_name}' on "
@@ -572,5 +572,5 @@ async def add_relative_date_filter(params: AddRelativeDateFilterInput) -> str:
         _sharing_note(root, params.worksheet_name, removed, replaced=True),
         _also("removed", [_board_zones_note(zones, "filter card")]),
         *repairs,
-        _datasource_note(root, params.datasource_name, ds),
+        _datasource_note(root, params.data_source_name, ds),
     )
