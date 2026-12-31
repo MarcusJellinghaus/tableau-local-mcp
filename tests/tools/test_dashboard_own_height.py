@@ -9,9 +9,9 @@ from lxml import etree
 from tableau_local_mcp import state
 from tableau_local_mcp.checks.findings import problems
 from tableau_local_mcp.checks.run import check_root
-from tableau_local_mcp.tools.dashboard_layout import (
-    SetDashboardLayoutInput,
-    tableau_set_dashboard_layout,
+from tableau_local_mcp.tools.dashboard_items import (
+    ModifyDashboardItemInput,
+    tableau_modify_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
@@ -118,11 +118,11 @@ def test_zone_without_a_size_keeps_its_height_and_the_last_sheet_fills_the_rest(
         )
     )
     run_tool(
-        tableau_set_dashboard_layout,
-        SetDashboardLayoutInput,
+        tableau_modify_dashboard_item,
+        ModifyDashboardItemInput,
         filepath=str(path),
         dashboard_name="C",
-        zone_name="Sheet 1",
+        item_name="Sheet 1",
         h=30000,
     )
     column = _column(path)

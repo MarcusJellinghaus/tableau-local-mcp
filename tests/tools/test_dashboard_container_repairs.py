@@ -11,12 +11,10 @@ from tableau_local_mcp import dashboard_sizing, state
 from tableau_local_mcp.checks.findings import problems
 from tableau_local_mcp.checks.run import check_root
 from tableau_local_mcp.tools.dashboard_items import (
+    ModifyDashboardItemInput,
     RemoveDashboardItemInput,
+    tableau_modify_dashboard_item,
     tableau_remove_dashboard_item,
-)
-from tableau_local_mcp.tools.dashboard_layout import (
-    SetDashboardLayoutInput,
-    tableau_set_dashboard_layout,
 )
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
@@ -100,11 +98,11 @@ def _create(path: Path, run_tool: RunTool, sheets: list[str]) -> None:
 
 def _set_layout(path: Path, run_tool: RunTool, sheet: str, w: int) -> None:
     run_tool(
-        tableau_set_dashboard_layout,
-        SetDashboardLayoutInput,
+        tableau_modify_dashboard_item,
+        ModifyDashboardItemInput,
         filepath=str(path),
         dashboard_name="C",
-        zone_name=sheet,
+        item_name=sheet,
         w=w,
     )
 
@@ -215,11 +213,11 @@ def test_removing_a_worksheet_names_each_repaired_dashboard(
             show_title=False,
         )
         run_tool(
-            tableau_set_dashboard_layout,
-            SetDashboardLayoutInput,
+            tableau_modify_dashboard_item,
+            ModifyDashboardItemInput,
             filepath=str(workbook),
             dashboard_name=board,
-            zone_name="Sheet 1",
+            item_name="Sheet 1",
             w=25000,
         )
     reply = run_tool(

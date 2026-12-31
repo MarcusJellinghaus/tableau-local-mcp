@@ -324,7 +324,7 @@ def test_full_container_is_refused_on_a_fixed_size_dashboard(
     with pytest.raises(
         ToolFailure,
         match=f"Container {flow_id} has no room left for the new zone; make a child"
-        " smaller with tableau_set_dashboard_layout.",
+        " smaller with tableau_modify_dashboard_item.",
     ):
         _add(run_tool, path, item_type="blank", container_id=flow_id)
     assert etree.tostring(_root(path)) == before

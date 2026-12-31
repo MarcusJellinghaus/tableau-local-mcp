@@ -331,17 +331,17 @@ _OBJECT_CASES = [
         setup=(_NO_TITLE_ZONE,),
     ),
     Case(
-        "set_dashboard_layout-by_id",
-        dashboard_layout.tableau_set_dashboard_layout,
-        dashboard_layout.SetDashboardLayoutInput,
-        {"dashboard_name": "Dash", "zone_id": "5", "h": 50000},
+        "modify_dashboard_item-by_id",
+        dashboard_items.tableau_modify_dashboard_item,
+        dashboard_items.ModifyDashboardItemInput,
+        {"dashboard_name": "Dash", "item_id": "5", "h": 50000},
         xpath=f"{_DASH}//zone[@id='5'][@h='50000']",
     ),
     Case(
-        "set_dashboard_layout-by_name",
-        dashboard_layout.tableau_set_dashboard_layout,
-        dashboard_layout.SetDashboardLayoutInput,
-        {"dashboard_name": "Dash", "zone_name": "Sheet 1", "h": 60000},
+        "modify_dashboard_item-by_name",
+        dashboard_items.tableau_modify_dashboard_item,
+        dashboard_items.ModifyDashboardItemInput,
+        {"dashboard_name": "Dash", "item_name": "Sheet 1", "h": 60000},
         xpath=(
             f"{_DASH}//zone[@param='vert'][not(@layout-strategy-id)]"
             "/zone[@name='Sheet 1'][@is-fixed='true'][@fixed-size='540'][@h='60000']"

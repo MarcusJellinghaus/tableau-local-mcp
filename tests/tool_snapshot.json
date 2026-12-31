@@ -2246,6 +2246,62 @@
       "type": "object"
     }
   },
+  "tableau_modify_dashboard_item": {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "inputSchema": {
+      "$defs": {
+        "ModifyDashboardItemInput": {
+          "additionalProperties": false,
+          "properties": {
+            "dashboard_name": {
+              "type": "string"
+            },
+            "filepath": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "h": {
+              "type": "integer"
+            },
+            "item_id": {
+              "type": "string"
+            },
+            "item_name": {
+              "type": "string"
+            },
+            "w": {
+              "type": "integer"
+            },
+            "x": {
+              "type": "integer"
+            },
+            "y": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "filepath",
+            "dashboard_name"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "params": {
+          "$ref": "#/$defs/ModifyDashboardItemInput"
+        }
+      },
+      "required": [
+        "params"
+      ],
+      "type": "object"
+    }
+  },
   "tableau_modify_parameter": {
     "annotations": {
       "destructiveHint": true,
@@ -3339,61 +3395,6 @@
       "properties": {
         "params": {
           "$ref": "#/$defs/SetColorPaletteInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
-  "tableau_set_dashboard_layout": {
-    "annotations": {
-      "destructiveHint": false,
-      "idempotentHint": true,
-      "openWorldHint": false,
-      "readOnlyHint": false
-    },
-    "inputSchema": {
-      "$defs": {
-        "SetDashboardLayoutInput": {
-          "properties": {
-            "dashboard_name": {
-              "type": "string"
-            },
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "h": {
-              "type": "integer"
-            },
-            "w": {
-              "type": "integer"
-            },
-            "x": {
-              "type": "integer"
-            },
-            "y": {
-              "type": "integer"
-            },
-            "zone_id": {
-              "type": "string"
-            },
-            "zone_name": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "filepath",
-            "dashboard_name"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/SetDashboardLayoutInput"
         }
       },
       "required": [

@@ -14,6 +14,7 @@ from schema_cases.schema_case import Call, ReplyCase
 
 from tableau_local_mcp.tools import (
     actions,
+    dashboard_items,
     dashboard_layout,
     dashboards,
 )
@@ -28,9 +29,9 @@ def _move_zone(
         match = re.search(pattern, reply, re.MULTILINE)
         assert match, reply
         return (
-            dashboard_layout.tableau_set_dashboard_layout,
-            dashboard_layout.SetDashboardLayoutInput,
-            {"dashboard_name": dashboard, "zone_id": match[1], key: value},
+            dashboard_items.tableau_modify_dashboard_item,
+            dashboard_items.ModifyDashboardItemInput,
+            {"dashboard_name": dashboard, "item_id": match[1], key: value},
         )
 
     return build
@@ -154,12 +155,12 @@ REPLY_CASES_DASHBOARDS = [
         then=_move_zone("Dash", r"\bitem (\d+) to\b"),
     ),
     ReplyCase(
-        "set_dashboard_layout-by_name_shows_id",
-        dashboard_layout.tableau_set_dashboard_layout,
-        dashboard_layout.SetDashboardLayoutInput,
-        {"dashboard_name": "Dash", "zone_name": "Sheet 1", "y": 60000, "h": 50000},
+        "modify_dashboard_item-by_name_shows_id",
+        dashboard_items.tableau_modify_dashboard_item,
+        dashboard_items.ModifyDashboardItemInput,
+        {"dashboard_name": "Dash", "item_name": "Sheet 1", "y": 60000, "h": 50000},
         expect=(
-            "Changed zone 5 on 'Dash'. y has no effect in a vert container."
+            "Changed item 5 on 'Dash'. y has no effect in a vert container."
             " 450 px of the container's 900 px stay empty.",
         ),
         absent=("Y →", "reaches over"),

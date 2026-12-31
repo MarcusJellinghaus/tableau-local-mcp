@@ -1,138 +1,19 @@
-"""MCP tools that move and resize dashboard zones and set the dashboard size."""
+"""MCP tool that sets the dashboard size."""
 
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
-from tableau_local_mcp.dashboard_sizing import _in_flow, _resize_note, _set_child_size
+from tableau_local_mcp.dashboard_sizing import _resize_note
 from tableau_local_mcp.dashboard_xml import (
     _check_dashboard_size,
-    _check_zone,
     _dashboard_size,
-    _edge_notes,
     _find_dashboard,
-    _ignored_note,
     _set_fixed_size,
 )
 from tableau_local_mcp.models_common import WorkbookPath
 from tableau_local_mcp.replies import _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
-from tableau_local_mcp.xml_order import _zone_kind
-
-
-class SetDashboardLayoutInput(BaseModel):
-    """Input for moving or resizing a dashboard zone."""
-
-    filepath: WorkbookPath
-    dashboard_name: str = Field(..., description="Name of the dashboard")
-    zone_id: str | None = Field(
-        default=None,
-        description="Zone ID to reposition/resize. Get from tableau_describe_workbook.",
-    )
-    zone_name: str | None = Field(
-        default=None,
-        description="Or (not both): worksheet/object name to find the zone",
-    )
-    x: int | None = Field(default=None, description="New X, 0-100000")
-    y: int | None = Field(default=None, description="New Y, 0-100000")
-    w: int | None = Field(
-        default=None,
-        description="New width, 1-100000; in a horz container a fixed pixel width",
-    )
-    h: int | None = Field(
-        default=None,
-        description="New height, 1-100000; in a vert container a fixed pixel height",
-    )
-
-
-@mcp.tool(
-    name="tableau_set_dashboard_layout",
-    description=(
-        "Reposition or resize a zone in a dashboard. Specify zone by ID or worksheet"
-        " name. In a horz/vert container only the value along it counts (w in a"
-        " row, h in a column) and becomes a fixed pixel size; the siblings share"
-        " the rest."
-    ),
-    annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
-)
-async def tableau_set_dashboard_layout(params: SetDashboardLayoutInput) -> str:
-    """Move or resize a dashboard zone found by ID or name.
-
-    A name finds the zone showing that worksheet first (not its filter cards or
-    legends), else the first zone with the name. In a ``horz`` or ``vert``
-    container only ``w`` or ``h`` counts: it becomes a fixed pixel size, and the
-    siblings share the rest.
-
-    Returns:
-        One line with the changed zone's id, plus notes on values without effect,
-        the sizes and fits written in a container, and a zone over the edge.
-
-    Raises:
-        ToolFailure: If the dashboard or zone is not found, not exactly one of zone_id
-            and zone_name is given, no change is given, a zone in a container lacks
-            the value along it, or its size overflows a fixed-size dashboard; the
-            message says why.
-    """
-    tree = _parse_workbook_for_edit(params.filepath)
-    root = tree.getroot()
-
-    db = _find_dashboard(root, params.dashboard_name)
-    if db is None:
-        raise ToolFailure(f"Dashboard '{params.dashboard_name}' not found.")
-
-    if (params.zone_id is None) == (params.zone_name is None):
-        raise ToolFailure("Give either zone_id or zone_name.")
-    _check_zone(params.x, params.y, params.w, params.h)
-    key, identifier = (
-        ("id", params.zone_id)
-        if params.zone_id is not None
-        else ("name", params.zone_name)
-    )
-
-    # Only the dashboard's own zones, not those of its devicelayouts
-    zones = db.find("zones")
-    dashboard_zones = list(zones.iter("zone")) if zones is not None else []
-    matches = [z for z in dashboard_zones if z.get(key) == identifier]
-    if key == "name":
-        # Stable: the first zone showing the sheet, else the first zone with the name
-        matches.sort(key=lambda z: _zone_kind(z) != "worksheet")
-    target_zone = matches[0] if matches else None
-
-    if target_zone is None:
-        avail = [(z.get("id", "?"), z.get("name", "")) for z in dashboard_zones]
-        avail_str = ", ".join(f"id={a[0]} name={a[1]}" for a in avail[:15])
-        raise ToolFailure(f"Zone '{identifier}' not found.\nAvailable: {avail_str}")
-
-    given = {
-        k: v
-        for k, v in zip("xywh", (params.x, params.y, params.w, params.h), strict=True)
-        if v is not None
-    }
-    if not given:
-        raise ToolFailure("No layout changes specified.")
-    zone_id = target_zone.get("id", identifier)
-    direction = _in_flow(target_zone)
-    notes: list[str] = []
-    if direction is None:
-        for key, value in given.items():
-            target_zone.set(key, str(value))
-    else:
-        # Tableau sizes a child of a container only along the container
-        axis = "w" if direction == "horz" else "h"
-        if axis not in given:
-            raise ToolFailure(
-                f"Zone {zone_id} is in a {direction} container: only {axis} counts"
-                " there."
-            )
-        notes.append(_ignored_note([key for key in given if key != axis], direction))
-        notes += _set_child_size(root, db, target_zone, given[axis])
-    notes.append(_edge_notes([target_zone]))
-
-    _store_workbook(params.filepath, tree)
-    return _reply(
-        f"Changed zone {zone_id} on '{db.get('name', params.dashboard_name)}'.",
-        *notes,
-    )
 
 
 class SetDashboardDeviceInput(BaseModel):

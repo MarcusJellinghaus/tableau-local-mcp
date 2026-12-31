@@ -420,7 +420,7 @@ async def tableau_describe_workbook(params: DescribeWorkbookInput) -> str:
     (``sum:Amount:qk``) that other tools take, manual sort orders, reference line
     ids and labels, axis titles and fixed ranges, legends, compute using, shared
     filters; a dashboard's zones as ``id kind name x,y w×h`` (the ids work in
-    tableau_set_dashboard_layout and tableau_modify_dashboard) and its actions. A
+    tableau_modify_dashboard_item and tableau_remove_dashboard_item) and its actions. A
     worksheet and a dashboard of one name are both shown. Secrets of connections
     are never shown.
 

@@ -15,11 +15,9 @@ from lxml import etree
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.dashboard_items import (
     AddDashboardItemInput,
+    ModifyDashboardItemInput,
     tableau_add_dashboard_item,
-)
-from tableau_local_mcp.tools.dashboard_layout import (
-    SetDashboardLayoutInput,
-    tableau_set_dashboard_layout,
+    tableau_modify_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
@@ -258,17 +256,17 @@ def test_zone_name_moves_the_sheet_zone_first(
     kept_before = {zone_id: _bounds(_zone(path, zone_id)) for zone_id in kept_ids}
 
     reply = run_tool(
-        tableau_set_dashboard_layout,
-        SetDashboardLayoutInput,
+        tableau_modify_dashboard_item,
+        ModifyDashboardItemInput,
         filepath=str(path),
         dashboard_name="D",
-        zone_name="Sheet 1",
+        item_name="Sheet 1",
         x=1000,
         y=2000,
         w=30000,
         h=40000,
     )
-    assert reply == f"Changed zone {moved_id} on 'D'.", reply
+    assert reply == f"Changed item {moved_id} on 'D'.", reply
     assert _bounds(_zone(path, moved_id)) == {
         "x": "1000",
         "y": "2000",

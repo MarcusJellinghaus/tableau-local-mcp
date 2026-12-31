@@ -12,10 +12,12 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from tableau_local_mcp import state
 from tableau_local_mcp.checks.findings import problems
 from tableau_local_mcp.checks.run import check_root
+from tableau_local_mcp.tools.dashboard_items import (
+    ModifyDashboardItemInput,
+    tableau_modify_dashboard_item,
+)
 from tableau_local_mcp.tools.dashboard_layout import (
     SetDashboardDeviceInput,
-    SetDashboardLayoutInput,
-    tableau_set_dashboard_layout,
     tableau_set_dashboard_size,
 )
 from tableau_local_mcp.tools.dashboards import (
@@ -189,11 +191,11 @@ def test_without_title_the_sheets_share_an_even_container(
 
 def _set_layout(path: Path, run_tool: RunTool, sheet: str, **box: int) -> str:
     return run_tool(
-        tableau_set_dashboard_layout,
-        SetDashboardLayoutInput,
+        tableau_modify_dashboard_item,
+        ModifyDashboardItemInput,
         filepath=str(path),
         dashboard_name="C",
-        zone_name=sheet,
+        item_name=sheet,
         **box,
     )
 
@@ -231,7 +233,7 @@ def test_width_in_an_even_row_fixes_the_child_and_frees_the_other(
     assert _zoom(workbook, "Sheet 2") == "fit-width"
     assert _zoom(workbook, "Sheet 1") is None
     assert reply == (
-        "Changed zone 4 on 'C'. Fit on this dashboard: 'Sheet 2' Fit Width."
+        "Changed item 4 on 'C'. Fit on this dashboard: 'Sheet 2' Fit Width."
     )
     _clean(workbook, schema_errors)
 
@@ -305,7 +307,7 @@ def test_hidden_zone_gets_its_size_and_leaves_its_siblings(
     assert _sizing(two) == (None, "true", "240")
     assert two.get("w") == "20000"
     assert [(_sizing(z), _box(z)) for z in (one, three)] == before
-    assert reply == "Changed zone 5 on 'C'."
+    assert reply == "Changed item 5 on 'C'."
 
 
 def test_only_free_child_is_fixed_and_the_rest_stays_empty(
@@ -326,7 +328,7 @@ def test_value_across_the_container_alone_is_refused(
 ) -> None:
     _create(workbook, run_tool, "horizontal", ["Sheet 1", "Sheet 2"], False)
     before = _xml(workbook)
-    message = "Zone 4 is in a horz container: only w counts there."
+    message = "Item 4 is in a horz container: only w counts there."
     with pytest.raises(ToolFailure, match=re.escape(message)):
         _set_layout(workbook, run_tool, "Sheet 1", x=100)
     assert _xml(workbook) == before
@@ -416,7 +418,7 @@ def test_zone_outside_a_flow_takes_the_values_as_given(
     zone = next(z for z in _zones(workbook) if z.get("name") == "Sheet 1")
     assert _box(zone) == ("100", "200", "9000", "8000")
     assert _sizing(zone) == _NONE
-    assert reply == f"Changed zone {zone.get('id')} on 'C'."
+    assert reply == f"Changed item {zone.get('id')} on 'C'."
 
 
 _KEEP = "1 zone keeps its fixed size in pixels."

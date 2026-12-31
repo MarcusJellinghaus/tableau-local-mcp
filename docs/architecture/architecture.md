@@ -201,7 +201,7 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   `_set_child_size`, with the notes of
   values without effect, a hidden container, a 1 px child and a container no longer even) and
   the note naming values Tableau ignores in a flow container (`_ignored_note`, also used by
-  `tableau_set_dashboard_layout`); the zone kinds that belong to a worksheet
+  `tableau_modify_dashboard_item`); the zone kinds that belong to a worksheet
   (`_SHEET_CONTROLS`: filter cards and legends) and the refusal of one whose worksheet has no
   zone among the board's own zones (`_refuse_off_board`), as Tableau never shows it
 - `dashboard_sizing.py`: sizes of the children of dashboard containers, as Tableau respects
@@ -216,7 +216,7 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   wrapped in an inner container (`_free_runs`); the writer setting and clearing
   `layout-strategy-id`, `is-fixed` and `fixed-size` (`_write_sizes`); the sheets a zone shows
   (`_sheets_in`); the size
-  of a child of a flow container set by `tableau_set_dashboard_layout`, or of a new child
+  of a child of a flow container set by `tableau_modify_dashboard_item`, or of a new child
   without a size (`share=None`) placed by the add tools (`_in_flow`, `_set_child_size`);
   removing zones and repairing each container that lost the child filling the rest, with the
   notes of the fits set (`_remove_zones`, `_is_free`, `_repair_container`), where removing a

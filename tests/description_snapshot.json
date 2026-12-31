@@ -326,7 +326,7 @@
       }
     },
     "tableau_describe_workbook": {
-      "description": "Describe a .twb or .twbx workbook: an overview, or the details of one sheet.\n\nWithout name: the Tableau release, each datasource with its connections and\nextract, one line per dashboard or story (title, size, sheets, filter cards,\nactions), one line per worksheet (fields, mark, encodings, filters; hidden, and\nits datasource when there are several), and the number of fields, calculated\nfields and parameters. With name: a worksheet's details, fields in short form\n(``sum:Amount:qk``) that other tools take, manual sort orders, reference line\nids and labels, axis titles and fixed ranges, legends, compute using, shared\nfilters; a dashboard's zones as ``id kind name x,y w\u00d7h`` (the ids work in\ntableau_set_dashboard_layout and tableau_modify_dashboard) and its actions. A\nworksheet and a dashboard of one name are both shown. Secrets of connections\nare never shown.",
+      "description": "Describe a .twb or .twbx workbook: an overview, or the details of one sheet.\n\nWithout name: the Tableau release, each datasource with its connections and\nextract, one line per dashboard or story (title, size, sheets, filter cards,\nactions), one line per worksheet (fields, mark, encodings, filters; hidden, and\nits datasource when there are several), and the number of fields, calculated\nfields and parameters. With name: a worksheet's details, fields in short form\n(``sum:Amount:qk``) that other tools take, manual sort orders, reference line\nids and labels, axis titles and fixed ranges, legends, compute using, shared\nfilters; a dashboard's zones as ``id kind name x,y w\u00d7h`` (the ids work in\ntableau_modify_dashboard_item and tableau_remove_dashboard_item) and its actions. A\nworksheet and a dashboard of one name are both shown. Secrets of connections\nare never shown.",
       "parameters": {
         "DescribeWorkbookInput.filepath": "Workbook path, relative to the project folder",
         "DescribeWorkbookInput.name": "A worksheet, dashboard or story to show in detail. If omitted, an overview."
@@ -452,6 +452,19 @@
         "ModifyDashboardInput.new_height": "New fixed height in pixels, 1-2147483647",
         "ModifyDashboardInput.new_width": "New fixed width in pixels, 1-2147483647",
         "ModifyDashboardInput.title": "Set dashboard title text"
+      }
+    },
+    "tableau_modify_dashboard_item": {
+      "description": "Move and resize one item of a dashboard, given by its id or name. In a horz/vert container only the value along it counts (w in a row, h in a column) and becomes a fixed pixel size; the siblings share the rest. It changes no text, link or colour of an item. The whole layout is replaced with tableau_build_layout_tree.",
+      "parameters": {
+        "ModifyDashboardItemInput.dashboard_name": "Name of the dashboard",
+        "ModifyDashboardItemInput.filepath": "Workbook path, relative to the project folder",
+        "ModifyDashboardItemInput.h": "New height, 1-100000; in a vert container a fixed pixel height",
+        "ModifyDashboardItemInput.item_id": "Id of the item, as tableau_describe_workbook shows it",
+        "ModifyDashboardItemInput.item_name": "Or (not both): the name of the item, e.g. its worksheet",
+        "ModifyDashboardItemInput.w": "New width, 1-100000; in a horz container a fixed pixel width",
+        "ModifyDashboardItemInput.x": "New X, 0-100000",
+        "ModifyDashboardItemInput.y": "New Y, 0-100000"
       }
     },
     "tableau_modify_parameter": {
@@ -670,19 +683,6 @@
         "SetColorPaletteInput.palette_type": "Palette type of custom_colors on a measure: 'regular', 'ordered-sequential', 'ordered-diverging'",
         "SetColorPaletteInput.reverse": "Reverse the color palette",
         "SetColorPaletteInput.worksheet_name": "Name of the worksheet"
-      }
-    },
-    "tableau_set_dashboard_layout": {
-      "description": "Reposition or resize a zone in a dashboard. Specify zone by ID or worksheet name. In a horz/vert container only the value along it counts (w in a row, h in a column) and becomes a fixed pixel size; the siblings share the rest.",
-      "parameters": {
-        "SetDashboardLayoutInput.dashboard_name": "Name of the dashboard",
-        "SetDashboardLayoutInput.filepath": "Workbook path, relative to the project folder",
-        "SetDashboardLayoutInput.h": "New height, 1-100000; in a vert container a fixed pixel height",
-        "SetDashboardLayoutInput.w": "New width, 1-100000; in a horz container a fixed pixel width",
-        "SetDashboardLayoutInput.x": "New X, 0-100000",
-        "SetDashboardLayoutInput.y": "New Y, 0-100000",
-        "SetDashboardLayoutInput.zone_id": "Zone ID to reposition/resize. Get from tableau_describe_workbook.",
-        "SetDashboardLayoutInput.zone_name": "Or (not both): worksheet/object name to find the zone"
       }
     },
     "tableau_set_dashboard_size": {

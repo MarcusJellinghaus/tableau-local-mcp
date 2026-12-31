@@ -9,12 +9,10 @@ import pytest
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp.tools.dashboard_items import (
+    ModifyDashboardItemInput,
     RemoveDashboardItemInput,
+    tableau_modify_dashboard_item,
     tableau_remove_dashboard_item,
-)
-from tableau_local_mcp.tools.dashboard_layout import (
-    SetDashboardLayoutInput,
-    tableau_set_dashboard_layout,
 )
 from tableau_local_mcp.tools.dashboard_tree import (
     BuildLayoutTreeInput,
@@ -222,7 +220,7 @@ def test_dashboard_name_shows_only_its_zone_block_and_actions(
     ), reply
 
 
-def test_zone_id_of_the_reply_works_in_set_dashboard_layout(
+def test_zone_id_of_the_reply_works_in_modify_dashboard_item(
     zones_workbook: Path, run_tool: Callable[..., str]
 ) -> None:
     reply = _describe(run_tool, zones_workbook, "D")
@@ -232,15 +230,15 @@ def test_zone_id_of_the_reply_works_in_set_dashboard_layout(
     zone_id = line.split()[0]
 
     moved = run_tool(
-        tableau_set_dashboard_layout,
-        SetDashboardLayoutInput,
+        tableau_modify_dashboard_item,
+        ModifyDashboardItemInput,
         filepath=str(zones_workbook),
         dashboard_name="D",
-        zone_id=zone_id,
+        item_id=zone_id,
         x=1000,
     )
 
-    assert moved == f"Changed zone {zone_id} on 'D'.", moved
+    assert moved == f"Changed item {zone_id} on 'D'.", moved
     reply = _describe(run_tool, zones_workbook, "D")
     assert f"\n  {zone_id} worksheet Sheet 1 1000,6000 80000×80000\n" in reply, reply
 
@@ -413,14 +411,14 @@ def test_zone_id_of_the_create_reply_works_in_other_tools(
     zone_id = _sheet_zone_id(_create(run_tool, path, layout=layout))
 
     moved = run_tool(
-        tableau_set_dashboard_layout,
-        SetDashboardLayoutInput,
+        tableau_modify_dashboard_item,
+        ModifyDashboardItemInput,
         filepath=str(path),
         dashboard_name="New",
-        zone_id=zone_id,
+        item_id=zone_id,
         h=50000,
     )
-    assert moved.startswith(f"Changed zone {zone_id} on 'New'."), moved
+    assert moved.startswith(f"Changed item {zone_id} on 'New'."), moved
     removed = run_tool(
         tableau_remove_dashboard_item,
         RemoveDashboardItemInput,
@@ -458,14 +456,14 @@ def test_build_layout_tree_reply_lists_the_new_zones(
     zone_id = _sheet_zone_id(reply)
 
     moved = run_tool(
-        tableau_set_dashboard_layout,
-        SetDashboardLayoutInput,
+        tableau_modify_dashboard_item,
+        ModifyDashboardItemInput,
         filepath=str(dashboard_workbook),
         dashboard_name="D",
-        zone_id=zone_id,
+        item_id=zone_id,
         w=50000,
     )
-    assert moved.startswith(f"Changed zone {zone_id} on 'D'."), moved
+    assert moved.startswith(f"Changed item {zone_id} on 'D'."), moved
     removed = run_tool(
         tableau_remove_dashboard_item,
         RemoveDashboardItemInput,

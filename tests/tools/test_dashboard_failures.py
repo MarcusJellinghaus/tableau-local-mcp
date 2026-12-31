@@ -16,12 +16,12 @@ from pydantic import BaseModel
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.dashboard_items import (
     AddDashboardItemInput,
+    ModifyDashboardItemInput,
     tableau_add_dashboard_item,
+    tableau_modify_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboard_layout import (
     SetDashboardDeviceInput,
-    SetDashboardLayoutInput,
-    tableau_set_dashboard_layout,
     tableau_set_dashboard_size,
 )
 from tableau_local_mcp.tools.dashboard_tree import (
@@ -43,36 +43,36 @@ def _xml(path: Path) -> bytes:
     return etree.tostring(state.context.workbooks[_check_path(str(path))])
 
 
-def test_set_layout_without_changes_is_an_error(
+def test_modify_item_without_changes_is_an_error(
     dashboard_workbook: Path, run_tool: Callable[..., str]
 ) -> None:
     before = _xml(dashboard_workbook)
     with pytest.raises(ToolFailure, match=r"^No layout changes specified\.$"):
         run_tool(
-            tableau_set_dashboard_layout,
-            SetDashboardLayoutInput,
+            tableau_modify_dashboard_item,
+            ModifyDashboardItemInput,
             filepath=str(dashboard_workbook),
             dashboard_name="D",
-            zone_name="Sheet 1",
+            item_name="Sheet 1",
         )
     assert _xml(dashboard_workbook) == before
 
 
 @pytest.mark.parametrize(
     "selector",
-    [{"zone_id": "2", "zone_name": "Sheet 1"}, {}],
+    [{"item_id": "2", "item_name": "Sheet 1"}, {}],
     ids=["id_and_name", "neither"],
 )
-def test_set_layout_needs_exactly_one_selector(
+def test_modify_item_needs_exactly_one_selector(
     dashboard_workbook: Path,
     run_tool: Callable[..., str],
     selector: dict[str, str],
 ) -> None:
     before = _xml(dashboard_workbook)
-    with pytest.raises(ToolFailure, match=r"^Give either zone_id or zone_name\.$"):
+    with pytest.raises(ToolFailure, match=r"^Give either item_id or item_name\.$"):
         run_tool(
-            tableau_set_dashboard_layout,
-            SetDashboardLayoutInput,
+            tableau_modify_dashboard_item,
+            ModifyDashboardItemInput,
             filepath=str(dashboard_workbook),
             dashboard_name="D",
             x=500,
@@ -117,12 +117,6 @@ def test_add_item_to_a_missing_dashboard_lists_the_dashboards(
 
 
 MISSING_DASHBOARD: list[Any] = [
-    pytest.param(
-        tableau_set_dashboard_layout,
-        SetDashboardLayoutInput,
-        {"dashboard_name": "Nope", "zone_id": "2", "x": 0},
-        id="set_layout",
-    ),
     pytest.param(
         tableau_set_dashboard_size,
         SetDashboardDeviceInput,

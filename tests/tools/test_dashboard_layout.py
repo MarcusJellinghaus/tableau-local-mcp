@@ -13,12 +13,12 @@ from pydantic import BaseModel
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.dashboard_items import (
     AddDashboardItemInput,
+    ModifyDashboardItemInput,
     tableau_add_dashboard_item,
+    tableau_modify_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboard_layout import (
     SetDashboardDeviceInput,
-    SetDashboardLayoutInput,
-    tableau_set_dashboard_layout,
     tableau_set_dashboard_size,
 )
 from tableau_local_mcp.tools.dashboards import (
@@ -133,13 +133,13 @@ def test_set_layout_ignores_devicelayout_zones(
     before = etree.tostring(
         state.context.workbooks[_check_path(str(dashboard_workbook))]
     )
-    with pytest.raises(ToolFailure, match="Zone '99' not found"):
+    with pytest.raises(ToolFailure, match="Item '99' not found"):
         run_tool(
-            tableau_set_dashboard_layout,
-            SetDashboardLayoutInput,
+            tableau_modify_dashboard_item,
+            ModifyDashboardItemInput,
             filepath=str(dashboard_workbook),
             dashboard_name="D",
-            zone_id="99",
+            item_id="99",
             x=500,
         )
     assert (

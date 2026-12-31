@@ -13,12 +13,12 @@ from pydantic import BaseModel
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.dashboard_items import (
     AddDashboardItemInput,
+    ModifyDashboardItemInput,
     tableau_add_dashboard_item,
+    tableau_modify_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboard_layout import (
     SetDashboardDeviceInput,
-    SetDashboardLayoutInput,
-    tableau_set_dashboard_layout,
     tableau_set_dashboard_size,
 )
 from tableau_local_mcp.tools.dashboards import (
@@ -220,11 +220,11 @@ def floating_workbook(sheet_workbook: Callable[..., Path], run_tool: RunTool) ->
 
 def _move(path: Path, run_tool: RunTool, **box: int) -> str:
     return run_tool(
-        tableau_set_dashboard_layout,
-        SetDashboardLayoutInput,
+        tableau_modify_dashboard_item,
+        ModifyDashboardItemInput,
         filepath=str(path),
         dashboard_name="D",
-        zone_name="Sheet 1",
+        item_name="Sheet 1",
         **box,
     )
 
