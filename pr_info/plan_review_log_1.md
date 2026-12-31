@@ -19,3 +19,23 @@ tasks
 applied
 applied
 applied
+
+## Round 2 — 2026-12-31
+
+**Findings**:
+
+`pr_info/steps/step_1.md:41` — high — The new tool module `tools/dashboard_item_modify.py` fails `test_every_tool_module_has_a_client_case` (`tests/test_tool_failures.py:344`), so step 1 can't end green. TESTS says only imports change in existing tests. Add a `CLIENT_CASES` row, e.g. `("dashboard_item_modify", "modify_dashboard_item", {"dashboard_name": "Nope", "item_id": "1"}, "not found")`, and list the file in WHERE and in `summary.md` under Files.
+`pr_info/steps/step_3.md:43` — medium — Step 3 changes the "No changes specified" message again, but its TESTS doesn't include updating the exact-match assertion in `tests/tools/test_dashboard_failures.py` that step 2 rewrites.
+
+**Decisions**:
+
+tasks
+
+- In pr_info/steps/step_1.md (around line 41), add a CLIENT_CASES row in tests/test_tool_failures.py for the new module, e.g. ("dashboard_item_modify", "modify_dashboard_item", {"dashboard_name": "Nope", "item_id": "1"}, "not found"), so that test_every_tool_module_has_a_client_case passes. Include it in TESTS, list tests/test_tool_failures.py in WHERE, and add it under Files in pr_info/steps/summary.md.
+- In pr_info/steps/step_3.md (around line 43, TESTS section), add updating the exact-match "No changes specified" assertion in tests/tools/test_dashboard_failures.py to the message as changed by step 3, and list that file in WHERE if it is not already there.
+
+**Changes**:
+
+applied
+applied
+applied
