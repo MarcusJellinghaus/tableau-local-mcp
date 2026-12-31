@@ -12,9 +12,14 @@ from tableau_local_mcp.field_lookup import (
     _resolve_field_full,
     _same_field,
 )
-from tableau_local_mcp.field_refs import _field_matcher
+from tableau_local_mcp.field_refs import _field_matcher, _stored_field_name
 from tableau_local_mcp.filter_xml import _manual_sort
-from tableau_local_mcp.models_common import ToolInput, WorkbookPath
+from tableau_local_mcp.models_common import (
+    RemoveAll,
+    ToolInput,
+    WorkbookPath,
+    _removal_target,
+)
 from tableau_local_mcp.replies import _count, _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import (
@@ -233,14 +238,14 @@ class RemoveSortInput(ToolInput):
     filepath: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
     field_name: str | None = Field(
-        default=None,
-        description="Field name to remove sort from. If omitted, removes all sorts.",
+        default=None, description="Field whose sort to remove"
     )
+    remove_all: RemoveAll = False
 
 
 @mcp.tool(
     name="tableau_remove_sort",
-    description="Remove a sort from a worksheet. Specify field_name for a specific sort, or omit to remove all sorts.",
+    description="Remove a sort from a worksheet: give field_name, or remove_all=true for all sorts.",
     annotations=tool_labels(read_only=False, destructive=True, idempotent=True),
 )
 async def tableau_remove_sort(params: RemoveSortInput) -> str:
@@ -254,8 +259,8 @@ async def tableau_remove_sort(params: RemoveSortInput) -> str:
         One line: the number of removed sorts and the worksheet.
 
     Raises:
-        ToolFailure: If the worksheet is not found or no sort matches; the message
-            says why.
+        ToolFailure: If the worksheet is not found, no sort matches, or not exactly
+            one of field_name and remove_all is given; the message says why.
     """
     tree = _parse_workbook_for_edit(params.filepath)
     root = tree.getroot()
@@ -271,8 +276,17 @@ async def tableau_remove_sort(params: RemoveSortInput) -> str:
     candidates += [
         (e, "dimension-to-sort") for e in view.findall("shelf-sorts/shelf-sort-v2")
     ]
-    if params.field_name:
-        matches = _field_matcher(root, ds, params.field_name)
+    names = (_stored_field_name(root, ds, e.get(a, "")) for e, a in candidates)
+    target = _removal_target(
+        params.field_name,
+        params.remove_all,
+        list(dict.fromkeys(names)),
+        f"sorts on '{params.worksheet_name}'",
+        "field_name",
+        nothing="No matching sorts found.",
+    )
+    if target:
+        matches = _field_matcher(root, ds, target)
         candidates = [
             (elem, attr) for elem, attr in candidates if matches(elem.get(attr, ""))
         ]

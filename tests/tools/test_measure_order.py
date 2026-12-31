@@ -159,6 +159,6 @@ def test_old_sorts_in_the_workbook_are_refused(
     assert str(excinfo.value) == (
         "This workbook already has sorts in the old format, and Tableau opens only"
         " one format per workbook.\n"
-        "Old sorts on sheets 'Sheet 1': remove them with tableau_remove_sort first."
+        "Old sorts on sheets 'Sheet 1': remove them with tableau_remove_sort and remove_all=true first."
     )
     assert etree.tostring(_root(path)) == before

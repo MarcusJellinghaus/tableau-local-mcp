@@ -207,7 +207,7 @@ CASES = [
         "remove_annotation-only",
         annotations.tableau_remove_annotation,
         annotations.RemoveAnnotationInput,
-        {"worksheet_name": "Sheet 1"},
+        {"worksheet_name": "Sheet 1", "remove_all": True},
         xpath="not(//worksheet[@name='Sheet 1']//annotations)",
         setup=(
             (

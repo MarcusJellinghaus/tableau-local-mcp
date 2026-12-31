@@ -143,7 +143,7 @@ REPLY_CASES_FILTERS = [
         "remove_worksheet_filter-count",
         filters_worksheet.tableau_remove_worksheet_filter,
         filters_worksheet.RemoveWorksheetFilterInput,
-        {"worksheet_name": "Sheet 1"},
+        {"worksheet_name": "Sheet 1", "remove_all": True},
         setup=(_REGION_FILTER_CALL, _AMOUNT_FILTER_CALL),
         expect=("Removed 2 filters from 'Sheet 1'.",),
     ),
@@ -278,7 +278,7 @@ REPLY_CASES_FILTERS = [
         "remove_datasource_filter-count",
         filters_datasource.tableau_remove_datasource_filter,
         filters_datasource.RemoveDatasourceFilterInput,
-        {},
+        {"remove_all": True},
         setup=(
             (
                 filters_datasource.tableau_add_datasource_filter,
@@ -321,7 +321,7 @@ REPLY_CASES_FILTERS = [
         "remove_sort-count",
         sorts.tableau_remove_sort,
         sorts.RemoveSortInput,
-        {"worksheet_name": "Sheet 1"},
+        {"worksheet_name": "Sheet 1", "remove_all": True},
         setup=(_REGION_SORT_CALL,),
         expect=("Removed 1 sort from 'Sheet 1'.",),
     ),

@@ -341,7 +341,7 @@ _DATASOURCE_FILTER_CASES = [
         "remove_datasource_filter-all",
         filters_datasource.tableau_remove_datasource_filter,
         filters_datasource.RemoveDatasourceFilterInput,
-        {},
+        {"remove_all": True},
         xpath=f"{_SALES}[not(filter)]",
         setup=(_REGION_FILTER,),
     ),

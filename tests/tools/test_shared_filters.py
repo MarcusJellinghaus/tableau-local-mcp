@@ -222,7 +222,7 @@ def test_removing_two_shared_filters_names_the_other_sheet_once(
         for filt in _filters(path, sheet):
             filt.set("filter-group", "1" if "Region" in filt.get("column", "") else "2")
 
-    reply = _remove(path, run_tool)
+    reply = _remove(path, run_tool, remove_all=True)
 
     assert reply == f"Removed 2 filters from 'Sheet 1'. {KEEP_NOTE}"
 

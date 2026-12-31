@@ -107,6 +107,7 @@ def test_remove_without_any_filter_is_an_error(
             fw.RemoveWorksheetFilterInput,
             filepath=str(path),
             worksheet_name="Sheet 1",
+            remove_all=True,
         )
 
     assert _cached(path) == before

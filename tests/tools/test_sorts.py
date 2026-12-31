@@ -81,6 +81,7 @@ def _remove(run_tool: Callable[..., str], path: Path, field: str | None) -> str:
         filepath=str(path),
         worksheet_name="Sheet 1",
         field_name=field,
+        remove_all=field is None,
     )
 
 

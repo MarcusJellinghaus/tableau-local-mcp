@@ -129,6 +129,7 @@ def test_filter(damage_rich: Damage, run_tool: RunTool) -> None:
         run_tool,
         tableau_remove_worksheet_filter,
         RemoveWorksheetFilterInput,
+        field_name="Region",
         **SHEET,
     )
 
@@ -240,7 +241,15 @@ def test_sort(damage: Damage, run_tool: RunTool) -> None:
     path = damage(
         (VIEW_END, f"{VIEW_END}{sort}"), (manifest, f"{manifest}<SortTagCleanup />")
     )
-    _repaired(path, "sort", run_tool, tableau_remove_sort, RemoveSortInput, **SHEET)
+    _repaired(
+        path,
+        "sort",
+        run_tool,
+        tableau_remove_sort,
+        RemoveSortInput,
+        field_name="Gone",
+        **SHEET,
+    )
 
 
 def test_datasource_filter(damage: Damage, run_tool: RunTool) -> None:
@@ -257,6 +266,7 @@ def test_datasource_filter(damage: Damage, run_tool: RunTool) -> None:
         run_tool,
         tableau_remove_datasource_filter,
         RemoveDatasourceFilterInput,
+        field_name="Gone",
     )
 
 

@@ -202,6 +202,29 @@ def _fallback_name(part: str) -> str:
     return _escape_name(text)
 
 
+def _stored_field_name(
+    root: etree._Element, own: etree._Element, column_ref: str
+) -> str:
+    """Name the field of a stored filter or sort reference as a tool input takes it.
+
+    Returns:
+        The field's caption, else its internal name without brackets; a field of
+        another datasource than ``own`` as ``[Plan].[Amount]``.
+    """
+    stored_ds, rest = _stored_parts(root, own, column_ref)
+    info = _resolve_field_full(rest, stored_ds, "")
+    if info is not None:
+        column = info["column_elem"]
+        name = column.get("caption") or _unbracket(column.get("name", ""))
+    else:
+        # A broken reference has no column; its own text names it
+        readings = _qualifier_readings(rest)
+        name = readings[0].name if readings else _unbracket(rest)
+    if stored_ds is own:
+        return str(name)
+    return f"{_escape_name(_ds_label(stored_ds))}.{_escape_name(name)}"
+
+
 def _field_matcher(
     root: etree._Element,
     own: etree._Element,

@@ -2694,6 +2694,10 @@
               "minLength": 1,
               "type": "string"
             },
+            "remove_all": {
+              "default": false,
+              "type": "boolean"
+            },
             "text_match": {
               "type": "string"
             },
@@ -2864,6 +2868,10 @@
             "filepath": {
               "minLength": 1,
               "type": "string"
+            },
+            "remove_all": {
+              "default": false,
+              "type": "boolean"
             }
           },
           "required": [
@@ -2984,6 +2992,10 @@
             "refline_id": {
               "type": "string"
             },
+            "remove_all": {
+              "default": false,
+              "type": "boolean"
+            },
             "worksheet_name": {
               "type": "string"
             }
@@ -3068,6 +3080,10 @@
               "minLength": 1,
               "type": "string"
             },
+            "remove_all": {
+              "default": false,
+              "type": "boolean"
+            },
             "worksheet_name": {
               "type": "string"
             }
@@ -3147,6 +3163,10 @@
             "filepath": {
               "minLength": 1,
               "type": "string"
+            },
+            "remove_all": {
+              "default": false,
+              "type": "boolean"
             },
             "worksheet_name": {
               "type": "string"

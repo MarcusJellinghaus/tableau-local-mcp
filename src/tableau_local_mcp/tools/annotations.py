@@ -13,7 +13,12 @@ from tableau_local_mcp.dashboard_xml import (
 )
 from tableau_local_mcp.field_lookup import _check_sheet_fields
 from tableau_local_mcp.field_refs import _resolve_sheet_field
-from tableau_local_mcp.models_common import ToolInput, WorkbookPath
+from tableau_local_mcp.models_common import (
+    RemoveAll,
+    ToolInput,
+    WorkbookPath,
+    _removal_target,
+)
 from tableau_local_mcp.replies import _count, _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import _TABLE_ORDER
@@ -231,13 +236,14 @@ class RemoveReferenceLineInput(ToolInput):
     worksheet_name: str = Field(..., description="Name of the worksheet")
     refline_id: str | None = Field(
         default=None,
-        description="Reference line ID to remove (e.g., 'refline0'). If omitted, removes all.",
+        description="Reference line ID to remove (e.g., 'refline0')",
     )
+    remove_all: RemoveAll = False
 
 
 @mcp.tool(
     name="tableau_remove_reference_line",
-    description="Remove a reference line from a worksheet by ID, or remove all reference lines.",
+    description="Remove a reference line from a worksheet: give refline_id, or remove_all=true for all lines.",
     annotations=tool_labels(read_only=False, destructive=True, idempotent=True),
 )
 async def tableau_remove_reference_line(params: RemoveReferenceLineInput) -> str:
@@ -247,8 +253,8 @@ async def tableau_remove_reference_line(params: RemoveReferenceLineInput) -> str
         One-line confirmation with the number of lines removed.
 
     Raises:
-        ToolFailure: If the worksheet is missing or no reference line matches; the
-            message says why.
+        ToolFailure: If the worksheet is missing, no reference line matches, or not
+            exactly one of refline_id and remove_all is given; the message says why.
     """
     tree = _parse_workbook_for_edit(params.filepath)
     root = tree.getroot()
@@ -261,10 +267,23 @@ async def tableau_remove_reference_line(params: RemoveReferenceLineInput) -> str
     if ws is None:
         raise ToolFailure(f"Worksheet '{params.worksheet_name}' not found.")
 
+    lines = ws.findall(".//reference-line")
+    existing = [i for line in lines if (i := line.get("id"))]
+    if without_id := len(lines) - len(existing):
+        existing.append(f"{without_id} without an id (only removed with remove_all)")
+    target = _removal_target(
+        params.refline_id,
+        params.remove_all,
+        existing,
+        f"reference lines on '{params.worksheet_name}'",
+        "refline_id",
+        nothing="No reference lines found to remove.",
+    )
+
     removed_ids: set[str] = set()
     removed = 0
-    for rl in ws.findall(".//reference-line"):
-        if params.refline_id is None or rl.get("id") == params.refline_id:
+    for rl in lines:
+        if target is None or rl.get("id") == target:
             parent = rl.getparent()
             if parent is not None:
                 parent.remove(rl)
@@ -396,13 +415,17 @@ class RemoveAnnotationInput(ToolInput):
     filepath: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
     text_match: str | None = Field(
-        default=None, description="Text to match for removal. If omitted, removes all."
+        default=None, description="Removes every annotation containing this text"
     )
+    remove_all: RemoveAll = False
 
 
 @mcp.tool(
     name="tableau_remove_annotation",
-    description="Remove annotations from a worksheet. Specify text_match to remove a specific one, or omit to remove all.",
+    description=(
+        "Remove annotations from a worksheet: give text_match to remove every "
+        "annotation containing it, or remove_all=true for all."
+    ),
     annotations=tool_labels(read_only=False, destructive=True, idempotent=True),
 )
 async def tableau_remove_annotation(params: RemoveAnnotationInput) -> str:
@@ -412,8 +435,8 @@ async def tableau_remove_annotation(params: RemoveAnnotationInput) -> str:
         One-line confirmation with the number of annotations removed.
 
     Raises:
-        ToolFailure: If the worksheet is missing or no annotation matches; the
-            message says why.
+        ToolFailure: If the worksheet is missing, no annotation matches, or not
+            exactly one of text_match and remove_all is given; the message says why.
     """
     tree = _parse_workbook_for_edit(params.filepath)
     root = tree.getroot()
@@ -426,16 +449,23 @@ async def tableau_remove_annotation(params: RemoveAnnotationInput) -> str:
     if ws is None:
         raise ToolFailure(f"Worksheet '{params.worksheet_name}' not found.")
 
+    texts = {
+        anno: "".join(r.text or "" for r in anno.findall(".//run"))
+        for anno in ws.findall(".//annotations/annotation")
+    }
+    target = _removal_target(
+        params.text_match,
+        params.remove_all,
+        [f"'{text}'" for text in texts.values()],
+        f"annotations on '{params.worksheet_name}'",
+        "text_match",
+        nothing="No matching annotations found.",
+    )
+
     removed = 0
     for annotations in ws.findall(".//annotations"):
         for anno in list(annotations.findall("annotation")):
-            if params.text_match:
-                text_parts = [r.text or "" for r in anno.findall(".//run")]
-                full_text = "".join(text_parts)
-                if params.text_match.lower() in full_text.lower():
-                    annotations.remove(anno)
-                    removed += 1
-            else:
+            if target is None or target.lower() in texts[anno].lower():
                 annotations.remove(anno)
                 removed += 1
         # The schema has no empty <annotations>.

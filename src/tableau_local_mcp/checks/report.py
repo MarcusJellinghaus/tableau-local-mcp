@@ -10,15 +10,15 @@ from .findings import Finding, problems
 HINTS: dict[str, str] = {
     "formula": "tableau_modify_calculated_field",
     "shelf": "tableau_modify_shelves",
-    "filter": "tableau_remove_worksheet_filter",
+    "filter": "tableau_remove_worksheet_filter with field_name",
     "encoding": "tableau_remove_encoding",
     "action": "tableau_remove_action",
     "manifest": "tableau_add_sort on the same field",
     "date-filter": "tableau_add_relative_date_filter on the same field",
     "heatmap": "tableau_modify_worksheet with mark_type Density on a Density sheet",
     "dashboard-size": "tableau_modify_dashboard",
-    "sort": "tableau_remove_sort",
-    "datasource-filter": "tableau_remove_datasource_filter",
+    "sort": "tableau_remove_sort with field_name",
+    "datasource-filter": "tableau_remove_datasource_filter with field_name",
     "hidden-field": "tableau_set_field_properties with hidden=false",
     "tooltip-dimension": (
         "tableau_add_encoding with encoding_type='tooltip' on the same field"

@@ -113,6 +113,7 @@ def _remove(run_tool: RunTool, path: Path, field_name: str | None = None) -> str
         filepath=str(path),
         worksheet_name="Sheet 1",
         field_name=field_name,
+        remove_all=field_name is None,
     )
 
 

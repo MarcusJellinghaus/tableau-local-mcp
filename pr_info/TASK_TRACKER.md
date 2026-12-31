@@ -91,9 +91,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 12: (D2) Explicit `remove_all` in the five remove tools — [step_12.md](./steps/step_12.md)
 
-- [ ] Implementation (tests + production code)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (tests + production code)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 13: (D3) "Left out keeps" in `tableau_add_totals` and `tableau_apply_theme` — [step_13.md](./steps/step_13.md)
 

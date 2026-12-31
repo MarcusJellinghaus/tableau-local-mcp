@@ -48,7 +48,12 @@ def _add(path: Path, **kwargs: Any) -> str:
 
 def _remove(path: Path, refline_id: str | None = None) -> str:
     params = RemoveReferenceLineInput.model_validate(
-        {"filepath": str(path), "worksheet_name": "Sheet 1", "refline_id": refline_id}
+        {
+            "filepath": str(path),
+            "worksheet_name": "Sheet 1",
+            "refline_id": refline_id,
+            "remove_all": refline_id is None,
+        }
     )
     reply: str = asyncio.run(tableau_remove_reference_line(params))
     return reply
@@ -448,7 +453,12 @@ def test_point_annotation_error_names_area(workbook: Path) -> None:
 
 def _remove_annotation(path: Path, text_match: str | None = None) -> str:
     params = RemoveAnnotationInput.model_validate(
-        {"filepath": str(path), "worksheet_name": "Sheet 1", "text_match": text_match}
+        {
+            "filepath": str(path),
+            "worksheet_name": "Sheet 1",
+            "text_match": text_match,
+            "remove_all": text_match is None,
+        }
     )
     reply: str = asyncio.run(tableau_remove_annotation(params))
     return reply

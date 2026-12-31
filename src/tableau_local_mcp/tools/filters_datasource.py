@@ -6,8 +6,13 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import ConfigDict, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
-from tableau_local_mcp.field_refs import _field_matcher
-from tableau_local_mcp.models_common import ToolInput, WorkbookPath
+from tableau_local_mcp.field_refs import _field_matcher, _stored_field_name
+from tableau_local_mcp.models_common import (
+    RemoveAll,
+    ToolInput,
+    WorkbookPath,
+    _removal_target,
+)
 from tableau_local_mcp.replies import _count, _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.xml_helpers import _find_column_in_ds, _find_datasource
@@ -174,9 +179,9 @@ class RemoveDatasourceFilterInput(ToolInput):
 
     filepath: WorkbookPath
     field_name: str | None = Field(
-        default=None,
-        description="Field name to remove filter for. If omitted, removes all.",
+        default=None, description="Field whose filter to remove"
     )
+    remove_all: RemoveAll = False
     datasource_name: str | None = Field(
         default=None, description="Datasource name (auto if only one)"
     )
@@ -184,7 +189,10 @@ class RemoveDatasourceFilterInput(ToolInput):
 
 @mcp.tool(
     name="tableau_remove_datasource_filter",
-    description="Remove a datasource-level filter. Specify field_name for a specific filter, or omit to remove all.",
+    description=(
+        "Remove a datasource-level filter: give field_name, or remove_all=true for "
+        "all filters of the one datasource."
+    ),
     annotations=tool_labels(read_only=False, destructive=True, idempotent=True),
 )
 async def tableau_remove_datasource_filter(params: RemoveDatasourceFilterInput) -> str:
@@ -194,16 +202,27 @@ async def tableau_remove_datasource_filter(params: RemoveDatasourceFilterInput) 
         One line: the number of removed filters and the datasource.
 
     Raises:
-        ToolFailure: If the datasource is not found or no filter matches; the
-            message says why.
+        ToolFailure: If the datasource is not found, no filter matches, or not
+            exactly one of field_name and remove_all is given; the message says why.
     """
     tree = _parse_workbook_for_edit(params.filepath)
+    root = tree.getroot()
     ds, ds_caption = _find_datasource(tree, params.datasource_name)
-    matches = _field_matcher(tree.getroot(), ds, params.field_name or "", own_only=True)
+    filters = ds.findall("filter")
+    names = (_stored_field_name(root, ds, f.get("column", "")) for f in filters)
+    target = _removal_target(
+        params.field_name,
+        params.remove_all,
+        list(dict.fromkeys(names)),
+        f"filters of '{ds_caption}'",
+        "field_name",
+        nothing="No matching datasource filters found.",
+    )
+    matches = _field_matcher(root, ds, target or "", own_only=True)
 
     removed = 0
-    for filt in ds.findall("filter"):
-        if params.field_name is None or matches(filt.get("column", "")):
+    for filt in filters:
+        if target is None or matches(filt.get("column", "")):
             ds.remove(filt)
             removed += 1
 

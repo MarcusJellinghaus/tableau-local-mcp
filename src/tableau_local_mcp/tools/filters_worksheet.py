@@ -15,11 +15,20 @@ from tableau_local_mcp.field_lookup import (
     _legacy_ref,
     _remove_same_field_filters,
 )
-from tableau_local_mcp.field_refs import _field_matcher, _resolve_sheet_field
+from tableau_local_mcp.field_refs import (
+    _field_matcher,
+    _resolve_sheet_field,
+    _stored_field_name,
+)
 from tableau_local_mcp.filter_groups import _sharing_note
-from tableau_local_mcp.filter_xml import _categorical_filter
+from tableau_local_mcp.filter_xml import _categorical_filter, _quantitative_filter
 from tableau_local_mcp.formula_text import _short_ref
-from tableau_local_mcp.models_common import ToolInput, WorkbookPath
+from tableau_local_mcp.models_common import (
+    RemoveAll,
+    ToolInput,
+    WorkbookPath,
+    _removal_target,
+)
 from tableau_local_mcp.replies import _also, _count, _reply
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 from tableau_local_mcp.worksheet_xml import (
@@ -190,44 +199,6 @@ def _check_unused_inputs(params: AddWorksheetFilterInput) -> None:
     )
 
 
-def _quantitative_filter(
-    params: AddWorksheetFilterInput, mode: str, qualified_ref: str
-) -> etree._Element:
-    """Build a detached quantitative ``<filter>`` for mode range, min or max.
-
-    Returns:
-        The filter element.
-
-    Raises:
-        ToolFailure: If a bound the mode needs is missing; the message says why.
-    """
-    nsmap = {"user": "http://www.tableausoftware.com/xml/user"}
-    filt = etree.Element("filter", nsmap=nsmap)
-    filt.set("class", "quantitative")
-    filt.set("column", qualified_ref)
-    filt.set("included-values", "in-range")
-
-    if mode == "range":
-        if not params.min_value or not params.max_value:
-            raise ToolFailure(
-                "Both 'min_value' and 'max_value' required for quantitative range filter."
-            )
-        etree.SubElement(filt, "min").text = params.min_value
-        etree.SubElement(filt, "max").text = params.max_value
-        return filt
-
-    if mode == "min":
-        if not params.min_value:
-            raise ToolFailure("'min_value' required for quantitative min filter.")
-        etree.SubElement(filt, "min").text = params.min_value
-        return filt
-
-    if not params.max_value:
-        raise ToolFailure("'max_value' required for quantitative max filter.")
-    etree.SubElement(filt, "max").text = params.max_value
-    return filt
-
-
 def _is_measure(col: etree._Element) -> bool:
     """Tell whether a resolved field is a measure column, not a set, group or dimension.
 
@@ -365,7 +336,9 @@ async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
             params.values, mode, qualified_ref, qualified_name, column
         )
     else:
-        filt = _quantitative_filter(params, mode, qualified_ref)
+        filt = _quantitative_filter(
+            params.min_value, params.max_value, mode, qualified_ref
+        )
 
     view = table.find("view")
     if view is None:
@@ -406,14 +379,14 @@ class RemoveWorksheetFilterInput(ToolInput):
     filepath: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
     field_name: str | None = Field(
-        default=None,
-        description="Field name of filter to remove. If omitted, removes all filters.",
+        default=None, description="Field whose filter to remove"
     )
+    remove_all: RemoveAll = False
 
 
 @mcp.tool(
     name="tableau_remove_worksheet_filter",
-    description="Remove a filter from a worksheet. Specify field_name to remove specific filter, or omit to remove all.",
+    description="Remove a filter from a worksheet: give field_name, or remove_all=true for all filters.",
     annotations=tool_labels(read_only=False, destructive=True, idempotent=True),
 )
 async def tableau_remove_worksheet_filter(params: RemoveWorksheetFilterInput) -> str:
@@ -425,20 +398,30 @@ async def tableau_remove_worksheet_filter(params: RemoveWorksheetFilterInput) ->
         stories whose filter cards were removed.
 
     Raises:
-        ToolFailure: If the worksheet is not found or no filter matches; the
-            message says why.
+        ToolFailure: If the worksheet is not found, no filter matches, or not
+            exactly one of field_name and remove_all is given; the message says why.
     """
     tree = _parse_workbook_for_edit(params.filepath)
     root = tree.getroot()
     ws = _find_worksheet(root, params.worksheet_name)
     ds, _ = _find_ws_datasource(root, ws)
 
-    matches = _field_matcher(root, ds, params.field_name or "")
+    filters = ws.findall(".//filter")
+    names = (_stored_field_name(root, ds, f.get("column", "")) for f in filters)
+    target = _removal_target(
+        params.field_name,
+        params.remove_all,
+        list(dict.fromkeys(names)),
+        f"filters on '{params.worksheet_name}'",
+        "field_name",
+        nothing="No matching filters found.",
+    )
+    matches = _field_matcher(root, ds, target or "")
     removed: list[etree._Element] = []
     zones: list[str] = []
     repairs: list[str] = []
-    for filt in ws.findall(".//filter"):
-        if params.field_name and not matches(filt.get("column", "")):
+    for filt in filters:
+        if target and not matches(filt.get("column", "")):
             continue
         parent = filt.getparent()
         if parent is not None:

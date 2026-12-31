@@ -226,6 +226,7 @@ Setup for LOOK-01 to LOOK-06: a sheet `Regions` as asked for in WS-01.
 | FILT-06 | Sort the products on Sheet 1 in demo.twbx by sales, highest first. Save. | One sort on Product by SUM(Amount), descending | core | |
 | FILT-07 | Order the regions in demo.twbx as North, East, South, West on the chart. Then: go back to alphabetical. Save. | Setup: sheet Regions. In the end no manual sort is left | full | |
 | FILT-08 | Filter Sheet 1 in demo.twbx to amounts from 1000 down to 500, and to the region Nort. | Range 500 to 1000, not min above max. "Nort" is questioned or corrected to North, and the reply says so | full | |
+| FILT-09 | Remove all filters from Sheet 1 in demo.twbx and save. | Setup: datasource filter on Region, worksheet filters on Region and Product. Both filters of Sheet 1 are gone. The datasource filter stays, and the reply says that it still applies | full | |
 
 ### DASH: dashboards, layout, actions
 
@@ -369,7 +370,7 @@ Every tool and the cases that can reach it. The tester chooses the tools, so che
 | Axes and reference lines | `tableau_set_axis`, `tableau_add_reference_line`, `tableau_remove_reference_line` | LOOK-04, LOOK-05 |
 | Notes, titles, tooltips | `tableau_add_annotation`, `tableau_remove_annotation`, `tableau_modify_worksheet`, `tableau_set_tooltip`, `tableau_list_tooltips` | READ-07, READ-10, LOOK-06, LOOK-07 |
 | Sheet format and theme | `tableau_set_worksheet_format`, `tableau_apply_theme` | LOOK-08, LOOK-09 |
-| Worksheet filters | `tableau_list_filters`, `tableau_add_worksheet_filter`, `tableau_add_relative_date_filter`, `tableau_remove_worksheet_filter` | READ-06, FILT-01, FILT-02, FILT-03, FILT-05, FILT-08 |
+| Worksheet filters | `tableau_list_filters`, `tableau_add_worksheet_filter`, `tableau_add_relative_date_filter`, `tableau_remove_worksheet_filter` | READ-06, FILT-01, FILT-02, FILT-03, FILT-05, FILT-08, FILT-09 |
 | Datasource filters | `tableau_add_datasource_filter`, `tableau_remove_datasource_filter` | FILT-04, FILT-05 |
 | Sorts | `tableau_add_sort`, `tableau_remove_sort` | FILT-06, FILT-07 |
 | Dashboards | `tableau_create_dashboard`, `tableau_modify_dashboard`, `tableau_remove_dashboard` | DASH-01, DASH-02, DASH-04, DASH-05, DASH-06, DASH-12, ODD-04 |

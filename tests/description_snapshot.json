@@ -540,10 +540,11 @@
       }
     },
     "tableau_remove_annotation": {
-      "description": "Remove annotations from a worksheet. Specify text_match to remove a specific one, or omit to remove all.",
+      "description": "Remove annotations from a worksheet: give text_match to remove every annotation containing it, or remove_all=true for all.",
       "parameters": {
         "RemoveAnnotationInput.filepath": "Workbook path, relative to the project folder",
-        "RemoveAnnotationInput.text_match": "Text to match for removal. If omitted, removes all.",
+        "RemoveAnnotationInput.remove_all": "True removes all; give no name then",
+        "RemoveAnnotationInput.text_match": "Removes every annotation containing this text",
         "RemoveAnnotationInput.worksheet_name": "Name of the worksheet"
       }
     },
@@ -571,11 +572,12 @@
       }
     },
     "tableau_remove_datasource_filter": {
-      "description": "Remove a datasource-level filter. Specify field_name for a specific filter, or omit to remove all.",
+      "description": "Remove a datasource-level filter: give field_name, or remove_all=true for all filters of the one datasource.",
       "parameters": {
         "RemoveDatasourceFilterInput.datasource_name": "Datasource name (auto if only one)",
-        "RemoveDatasourceFilterInput.field_name": "Field name to remove filter for. If omitted, removes all.",
-        "RemoveDatasourceFilterInput.filepath": "Workbook path, relative to the project folder"
+        "RemoveDatasourceFilterInput.field_name": "Field whose filter to remove",
+        "RemoveDatasourceFilterInput.filepath": "Workbook path, relative to the project folder",
+        "RemoveDatasourceFilterInput.remove_all": "True removes all; give no name then"
       }
     },
     "tableau_remove_encoding": {
@@ -594,10 +596,11 @@
       }
     },
     "tableau_remove_reference_line": {
-      "description": "Remove a reference line from a worksheet by ID, or remove all reference lines.",
+      "description": "Remove a reference line from a worksheet: give refline_id, or remove_all=true for all lines.",
       "parameters": {
         "RemoveReferenceLineInput.filepath": "Workbook path, relative to the project folder",
-        "RemoveReferenceLineInput.refline_id": "Reference line ID to remove (e.g., 'refline0'). If omitted, removes all.",
+        "RemoveReferenceLineInput.refline_id": "Reference line ID to remove (e.g., 'refline0')",
+        "RemoveReferenceLineInput.remove_all": "True removes all; give no name then",
         "RemoveReferenceLineInput.worksheet_name": "Name of the worksheet"
       }
     },
@@ -610,10 +613,11 @@
       }
     },
     "tableau_remove_sort": {
-      "description": "Remove a sort from a worksheet. Specify field_name for a specific sort, or omit to remove all sorts.",
+      "description": "Remove a sort from a worksheet: give field_name, or remove_all=true for all sorts.",
       "parameters": {
-        "RemoveSortInput.field_name": "Field name to remove sort from. If omitted, removes all sorts.",
+        "RemoveSortInput.field_name": "Field whose sort to remove",
         "RemoveSortInput.filepath": "Workbook path, relative to the project folder",
+        "RemoveSortInput.remove_all": "True removes all; give no name then",
         "RemoveSortInput.worksheet_name": "Name of the worksheet"
       }
     },
@@ -625,10 +629,11 @@
       }
     },
     "tableau_remove_worksheet_filter": {
-      "description": "Remove a filter from a worksheet. Specify field_name to remove specific filter, or omit to remove all.",
+      "description": "Remove a filter from a worksheet: give field_name, or remove_all=true for all filters.",
       "parameters": {
-        "RemoveWorksheetFilterInput.field_name": "Field name of filter to remove. If omitted, removes all filters.",
+        "RemoveWorksheetFilterInput.field_name": "Field whose filter to remove",
         "RemoveWorksheetFilterInput.filepath": "Workbook path, relative to the project folder",
+        "RemoveWorksheetFilterInput.remove_all": "True removes all; give no name then",
         "RemoveWorksheetFilterInput.worksheet_name": "Name of the worksheet"
       }
     },

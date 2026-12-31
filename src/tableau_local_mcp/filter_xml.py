@@ -1,4 +1,4 @@
-"""Build the XML of a categorical worksheet filter and the members it keeps or drops.
+"""Build the XML of worksheet filters and the members a categorical one keeps or drops.
 
 Also the Measure Names XML of a table: the filter's members and the order of the
 measures.
@@ -122,6 +122,44 @@ def _categorical_filter(
                 member.set("level", qualified_name)
                 member.set("member", _member(val, column))
 
+    return filt
+
+
+def _quantitative_filter(
+    min_value: str | None, max_value: str | None, mode: str, qualified_ref: str
+) -> etree._Element:
+    """Build a detached quantitative ``<filter>`` for mode range, min or max.
+
+    Returns:
+        The filter element.
+
+    Raises:
+        ToolFailure: If a bound the mode needs is missing; the message says why.
+    """
+    nsmap = {"user": "http://www.tableausoftware.com/xml/user"}
+    filt = etree.Element("filter", nsmap=nsmap)
+    filt.set("class", "quantitative")
+    filt.set("column", qualified_ref)
+    filt.set("included-values", "in-range")
+
+    if mode == "range":
+        if not min_value or not max_value:
+            raise ToolFailure(
+                "Both 'min_value' and 'max_value' required for quantitative range filter."
+            )
+        etree.SubElement(filt, "min").text = min_value
+        etree.SubElement(filt, "max").text = max_value
+        return filt
+
+    if mode == "min":
+        if not min_value:
+            raise ToolFailure("'min_value' required for quantitative min filter.")
+        etree.SubElement(filt, "min").text = min_value
+        return filt
+
+    if not max_value:
+        raise ToolFailure("'max_value' required for quantitative max filter.")
+    etree.SubElement(filt, "max").text = max_value
     return filt
 
 
