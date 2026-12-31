@@ -3,7 +3,8 @@
 Children of a container share it evenly (``distribute-evenly``) unless a child
 has a ``size``; then the sized children are fixed in pixels and one free child
 fills the rest, its sheets given the fit of the container's direction. Adjacent
-free children go into an inner even container of the same direction.
+free children go into an inner even container of the same direction, except in a
+column beside a text, filter or legend without a free sheet.
 """
 
 from contextlib import suppress
@@ -13,6 +14,7 @@ from typing import Any
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
+from tableau_local_mcp.dashboard_boxes import _child_boxes
 from tableau_local_mcp.dashboard_fits import _add_viewpoint
 from tableau_local_mcp.dashboard_reference import RefSize, _reference_size
 from tableau_local_mcp.dashboard_sizing import (
@@ -20,7 +22,6 @@ from tableau_local_mcp.dashboard_sizing import (
     _DIMENSION,
     _WHOLE,
     Child,
-    _child_boxes,
     _free_runs,
     _is_content,
     _parse_size,

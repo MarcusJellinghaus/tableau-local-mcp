@@ -1,4 +1,4 @@
-"""The XML writers of dashboard container sizes: sizes, boxes, sheets and fits."""
+"""The XML writers of dashboard container sizes: sizes, sheets and fits."""
 
 import pytest
 from lxml import etree
@@ -7,7 +7,6 @@ from tableau_local_mcp import dashboard_sizing
 from tableau_local_mcp.dashboard_fits import _add_viewpoint, _apply_fits, _write_zoom
 from tableau_local_mcp.dashboard_sizing import (
     Plan,
-    _move_zone,
     _remove_zones,
     _resize_note,
     _sheets_in,
@@ -60,19 +59,6 @@ def test_write_sizes_leaves_a_hidden_child_untouched() -> None:
     assert children[1].get("fixed-size") == "9"
     _write_sizes(container, _plan(True, [None, None]), children)
     assert children[1].get("fixed-size") == "9"
-
-
-def test_move_zone_scales_nested_zones_with_their_container() -> None:
-    zone = etree.fromstring(
-        "<zone x='0' y='0' w='100' h='100'>"
-        "<zone x='0' y='0' w='50' h='100'><zone x='50' y='25' w='50' h='75'/></zone>"
-        "</zone>"
-    )
-    _move_zone(zone, (1000, 2000, 200, 400))
-    assert [zone.get(k) for k in "xywh"] == ["1000", "2000", "200", "400"]
-    inner, deepest = zone[0], zone[0][0]
-    assert [inner.get(k) for k in "xywh"] == ["1000", "2000", "100", "400"]
-    assert [deepest.get(k) for k in "xywh"] == ["1100", "2100", "100", "300"]
 
 
 def test_sheets_in_counts_a_sheet_once_and_not_its_filter_card() -> None:

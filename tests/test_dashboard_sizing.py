@@ -3,11 +3,11 @@
 import pytest
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
+from tableau_local_mcp.dashboard_boxes import _child_boxes
 from tableau_local_mcp.dashboard_sizing import (
     _CONTENT_PX,
     Child,
     Size,
-    _child_boxes,
     _free_runs,
     _parse_size,
     _plan,
@@ -292,26 +292,3 @@ def test_a_hidden_child_is_not_counted_in_even_shares() -> None:
     plan = _plan("horz", [_chart(), hidden, _chart()], 1200, exact=True)
     assert plan.even
     assert plan.extents == pytest.approx([600, 0, 600])
-
-
-# --- _child_boxes ---
-
-
-def test_two_halves() -> None:
-    boxes = _child_boxes((0, 0, 100000, 100000), "horz", [600, 600], 1200)
-    assert boxes == [(0, 0, 50000, 100000), (50000, 0, 50000, 100000)]
-
-
-def test_three_children_fill_the_container() -> None:
-    box = (1000, 2000, 98000, 50000)
-    boxes = _child_boxes(box, "vert", [300, 300, 300], 900)
-    assert [b[0] for b in boxes] == [1000] * 3
-    assert [b[2] for b in boxes] == [98000] * 3
-    assert boxes[0][1] == 2000
-    assert sum(b[3] for b in boxes) == 50000
-    assert boxes[2][1] + boxes[2][3] == 52000
-
-
-def test_a_zero_extent_gets_at_least_one() -> None:
-    boxes = _child_boxes((0, 0, 100000, 100000), "horz", [600, 0, 600], 1200)
-    assert [b[2] for b in boxes] == [50000, 1, 50000]

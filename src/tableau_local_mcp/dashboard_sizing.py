@@ -7,7 +7,6 @@ fills the rest only if its sheets can stretch (a fit in the dashboard's
 viewpoint). The planner here decides, per container, which of these to write.
 """
 
-import math
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -16,6 +15,7 @@ from typing import Any
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
+from tableau_local_mcp.dashboard_boxes import _child_boxes, _digits, _move_zone
 from tableau_local_mcp.dashboard_fits import _apply_fits
 from tableau_local_mcp.dashboard_reference import _reference_size
 from tableau_local_mcp.replies import _count
@@ -31,6 +31,8 @@ _TEXT_LIKE = (
     "shape-legend",
 )
 _CONTENT_PX = 50  # nominal height of a content child, only for its w/h share
+_OWN_HEIGHT = ("image", "horz", "vert")  # beside a column's content: never fixed
+_FILLS = ("blank", "web")  # beside a column's content: the last fills the rest
 
 _PX = re.compile(r"(\d+)px")
 _PERCENT = re.compile(r"(\d+(?:\.\d+)?)%")
@@ -104,15 +106,32 @@ def _is_free_child(direction: str, child: Child) -> bool:
     return not child.hidden and child.size is None and not _is_content(direction, child)
 
 
+def _content_without_free_sheet(direction: str, children: list[Child]) -> bool:
+    """Tell a column with unsized content and no free child holding a sheet.
+
+    There the other unsized children keep their own height or fill the rest.
+    Building, adding and removing all decide by this test.
+
+    Returns:
+        True for such a column.
+    """
+    return any(not c.hidden and _is_content(direction, c) for c in children) and not (
+        any(c.has_sheet and _is_free_child(direction, c) for c in children)
+    )
+
+
 def _free_runs(direction: str, children: list[Child]) -> list[range]:
     """Find adjacent free children that go into an inner even container.
 
     Returns:
         The runs of two or more adjacent free children; none when the container
-        will be even (no child has a size and none is content).
+        will be even (no child has a size and none is content), and none in a
+        column of ``_content_without_free_sheet``.
     """
     visible = [c for c in children if not c.hidden]
     if not any(c.size is not None or _is_content(direction, c) for c in visible):
+        return []
+    if _content_without_free_sheet(direction, children):
         return []
     runs: list[range] = []
     start: int | None = None
@@ -198,6 +217,7 @@ def _plan(
     total = sum(px.values())
     rest = length - total
     computed = False
+    own: list[int] = []
     kept: int | None = None
 
     if not free:
@@ -225,12 +245,15 @@ def _plan(
             notes.append(_overflow(total, length, exact, refuse))
         share = max(1, round(max(rest, 0) / len(free)))
         sheets = [i for i in free if children[i].has_sheet]
-        blanks = [i for i in free if children[i].kind == "blank"]
+        fill = [i for i in free if children[i].kind in _FILLS]
+        if _content_without_free_sheet(direction, children):  # keeps its own height
+            own = [i for i in free if children[i].kind in _OWN_HEIGHT]
         if sheets:
             kept = sheets[-1]
-        elif content and blanks:  # a blank beside a column's content fills the rest
-            kept = blanks[-1]
-        if kept is None and not exact:
+        elif content and fill:  # a blank or web page beside content fills the rest
+            kept = fill[-1]
+        shared = [i for i in free if i != kept and i not in own]
+        if shared and kept is None and not exact:
             notes.append(
                 "The children without a size are fixed at their share, since none "
                 "holds a sheet; that part doesn't grow with the window."
@@ -238,18 +261,19 @@ def _plan(
         for i in free:
             if i != kept:
                 px[i] = share
-                computed = True
+        computed = bool(shared)
 
     for i, value in px.items():
         if i != kept:
-            fixed[i] = value
             extents[i] = value
+            if i not in own:
+                fixed[i] = value
     for i in content:
         extents[i] = _CONTENT_PX
     if kept is not None:
         others = sum(value for i, value in px.items() if i != kept)
         extents[kept] = max(1.0, length - others - _CONTENT_PX * len(content))
-    # every visible child but the kept one is fixed or content
+    # every visible child but the kept one is fixed, content or keeps its own height
     fit = kept is not None and len(visible) > 1
     if converted:
         notes.append(
@@ -268,34 +292,6 @@ def _plan(
             for i, extent in enumerate(extents)
         ]
     return Plan(False, fixed, extents, kept, fit, notes)
-
-
-def _child_boxes(
-    box: tuple[int, int, int, int],
-    direction: str,
-    extents: list[float],
-    length: float,
-) -> list[tuple[int, int, int, int]]:
-    """Place the children's ``x/y/w/h`` shares inside the container's box.
-
-    Shares are of the whole dashboard, as Tableau stores them, also in nested
-    containers. Along ``direction`` the children follow each other by extent;
-    the other direction copies the container's box.
-
-    Returns:
-        One ``(x, y, w, h)`` per child, each length at least 1.
-    """
-    x, y, w, h = box
-    start, box_len = (x, w) if direction == "horz" else (y, h)
-    cumulative = [0.0]
-    for extent in extents:
-        cumulative.append(cumulative[-1] + extent)
-    edges = [start + math.floor(box_len * c / length + 1e-9) for c in cumulative]
-    boxes = []
-    for i in range(len(extents)):
-        pos, size = edges[i], max(1, edges[i + 1] - edges[i])
-        boxes.append((pos, y, size, h) if direction == "horz" else (x, pos, w, size))
-    return boxes
 
 
 _TRUE = ("true", "1")
@@ -336,44 +332,6 @@ def _write_sizes(
         else:
             child.set("is-fixed", "true")
             child.set("fixed-size", str(fixed))
-
-
-def _digits(zone: etree._Element) -> tuple[int, int, int, int] | None:
-    values = [zone.get(k, "") for k in ("x", "y", "w", "h")]
-    if not all(v.isdigit() for v in values):
-        return None
-    x, y, w, h = (int(v) for v in values)
-    return x, y, w, h
-
-
-def _scale(value: int, old_start: int, old_len: int, start: int, length: int) -> int:
-    if old_len <= 0:
-        return start
-    return start + round((value - old_start) * length / old_len)
-
-
-def _move_zone(zone: etree._Element, box: tuple[int, int, int, int]) -> None:
-    """Give a zone a new ``x/y/w/h`` and scale its descendants along with it.
-
-    Each descendant's digit ``x/y/w/h`` is mapped linearly from the zone's old box
-    to the new one; values that aren't digits stay as they are.
-    """
-    old = _digits(zone)
-    x, y, w, h = box
-    if old is not None:
-        ox, oy, ow, oh = old
-        for inner in zone.iterdescendants("zone"):
-            values = {k: inner.get(k, "") for k in ("x", "y", "w", "h")}
-            if values["x"].isdigit():
-                inner.set("x", str(_scale(int(values["x"]), ox, ow, x, w)))
-            if values["y"].isdigit():
-                inner.set("y", str(_scale(int(values["y"]), oy, oh, y, h)))
-            if values["w"].isdigit():
-                inner.set("w", str(_scale(int(values["w"]), 0, ow, 0, w)))
-            if values["h"].isdigit():
-                inner.set("h", str(_scale(int(values["h"]), 0, oh, 0, h)))
-    for key, value in zip(("x", "y", "w", "h"), box, strict=True):
-        zone.set(key, str(value))
 
 
 def _sheets_in(zone: etree._Element) -> list[str]:
@@ -494,11 +452,35 @@ def _set_child_size(
     return [note for note in notes if note]
 
 
+def _keeps_own_height(zone: etree._Element, container: etree._Element) -> bool:
+    """Tell an unfixed child that keeps its own height beside a column's content.
+
+    That is an image or a ``horz``/``vert`` without a sheet in a column of
+    ``_content_without_free_sheet``. Such a child doesn't fill the rest.
+
+    Returns:
+        True for such a child.
+    """
+    if (
+        _zone_kind(container) != "vert"
+        or _zone_kind(zone) not in _OWN_HEIGHT
+        or _sheets_in(zone)
+    ):
+        return False
+    kinds = [
+        Child(_zone_kind(s), None, bool(_sheets_in(s)))
+        for s in container.findall("zone")
+        if not _is_hidden(s) and s.get("is-fixed") not in _TRUE
+    ]
+    return _content_without_free_sheet("vert", kinds)
+
+
 def _is_free(zone: etree._Element) -> bool:
     """Tell a child that fills the rest of a flow container: visible, not fixed, not content.
 
     Returns:
-        False also outside a flow and in an even container.
+        False also outside a flow, in an even container and for a child that keeps
+        its own height beside a column's content (``_keeps_own_height``).
     """
     direction, container = _in_flow(zone), zone.getparent()
     if (
@@ -508,6 +490,8 @@ def _is_free(zone: etree._Element) -> bool:
     ):
         return False
     if _is_hidden(zone) or zone.get("is-fixed") in _TRUE:
+        return False
+    if _keeps_own_height(zone, container):
         return False
     return not _is_content(direction, Child(_zone_kind(zone), None, False))
 
