@@ -5,7 +5,6 @@ from schema_cases.schema_case import Case
 from tableau_local_mcp.tools import (
     actions,
     dashboard_items,
-    dashboard_layout,
     dashboard_tree,
     dashboards,
     filters_worksheet,
@@ -101,7 +100,7 @@ _DASHBOARD_CASES = [
         "modify_dashboard-size",
         dashboards.tableau_modify_dashboard,
         dashboards.ModifyDashboardInput,
-        {"dashboard_name": "Dash", "new_width": 800},
+        {"dashboard_name": "Dash", "width": 800},
         xpath=f"{_DASH}/size[@maxwidth='800'][@minwidth='800'][@sizing-mode='fixed']",
     ),
     Case(
@@ -117,17 +116,17 @@ _DASHBOARD_CASES = [
         xpath=f"{_DASH}/layout-options/title//run[text()='Sales']",
     ),
     Case(
-        "rename_dashboard-no_actions",
-        dashboards.tableau_rename_dashboard,
-        dashboards.RenameDashboardInput,
-        {"old_name": "Dash", "new_name": "Board"},
+        "modify_dashboard-rename_no_actions",
+        dashboards.tableau_modify_dashboard,
+        dashboards.ModifyDashboardInput,
+        {"dashboard_name": "Dash", "new_name": "Board"},
         xpath="/workbook[dashboards/dashboard[@name='Board']]/windows/window[@name='Board']",
     ),
     Case(
-        "rename_dashboard-with_action",
-        dashboards.tableau_rename_dashboard,
-        dashboards.RenameDashboardInput,
-        {"old_name": "Dash", "new_name": "Board"},
+        "modify_dashboard-rename_with_action",
+        dashboards.tableau_modify_dashboard,
+        dashboards.ModifyDashboardInput,
+        {"dashboard_name": "Dash", "new_name": "Board"},
         xpath=(
             "//actions/action[source[@dashboard='Board']]"
             "/command/param[@name='target'][@value='Board']"
@@ -348,23 +347,23 @@ _OBJECT_CASES = [
         ),
     ),
     Case(
-        "set_dashboard_size-fixed",
-        dashboard_layout.tableau_set_dashboard_size,
-        dashboard_layout.SetDashboardDeviceInput,
+        "modify_dashboard-fixed_size",
+        dashboards.tableau_modify_dashboard,
+        dashboards.ModifyDashboardInput,
         {"dashboard_name": "Dash", "width": 1000, "height": 700},
         xpath=f"{_DASH}/size[@sizing-mode='fixed'][@maxwidth='1000'][@minheight='700']",
     ),
     Case(
-        "set_dashboard_size-automatic",
-        dashboard_layout.tableau_set_dashboard_size,
-        dashboard_layout.SetDashboardDeviceInput,
+        "modify_dashboard-automatic_size",
+        dashboards.tableau_modify_dashboard,
+        dashboards.ModifyDashboardInput,
         {"dashboard_name": "Dash", "size_type": "automatic"},
         xpath=f"{_DASH}/size[@sizing-mode='automatic'][not(@maxwidth)]",
     ),
     Case(
-        "set_dashboard_size-range",
-        dashboard_layout.tableau_set_dashboard_size,
-        dashboard_layout.SetDashboardDeviceInput,
+        "modify_dashboard-range_size",
+        dashboards.tableau_modify_dashboard,
+        dashboards.ModifyDashboardInput,
         {
             "dashboard_name": "Dash",
             "size_type": "range",

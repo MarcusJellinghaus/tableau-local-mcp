@@ -16,7 +16,7 @@ HINTS: dict[str, str] = {
     "manifest": "tableau_add_sort on the same field",
     "date-filter": "tableau_add_relative_date_filter on the same field",
     "heatmap": "tableau_modify_worksheet with mark_type Density on a Density sheet",
-    "dashboard-size": "tableau_set_dashboard_size",
+    "dashboard-size": "tableau_modify_dashboard",
     "sort": "tableau_remove_sort",
     "datasource-filter": "tableau_remove_datasource_filter",
     "hidden-field": "tableau_set_field_properties with hidden=false",

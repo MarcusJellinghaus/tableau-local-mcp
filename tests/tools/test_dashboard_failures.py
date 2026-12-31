@@ -20,10 +20,6 @@ from tableau_local_mcp.tools.dashboard_items import (
     tableau_add_dashboard_item,
     tableau_modify_dashboard_item,
 )
-from tableau_local_mcp.tools.dashboard_layout import (
-    SetDashboardDeviceInput,
-    tableau_set_dashboard_size,
-)
 from tableau_local_mcp.tools.dashboard_tree import (
     BuildLayoutTreeInput,
     tableau_build_layout_tree,
@@ -31,10 +27,8 @@ from tableau_local_mcp.tools.dashboard_tree import (
 from tableau_local_mcp.tools.dashboards import (
     ModifyDashboardInput,
     RemoveDashboardInput,
-    RenameDashboardInput,
     tableau_modify_dashboard,
     tableau_remove_dashboard,
-    tableau_rename_dashboard,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -118,10 +112,10 @@ def test_add_item_to_a_missing_dashboard_lists_the_dashboards(
 
 MISSING_DASHBOARD: list[Any] = [
     pytest.param(
-        tableau_set_dashboard_size,
-        SetDashboardDeviceInput,
-        {"dashboard_name": "Nope"},
-        id="set_size",
+        tableau_modify_dashboard,
+        ModifyDashboardInput,
+        {"dashboard_name": "Nope", "width": 800},
+        id="size",
     ),
     pytest.param(
         tableau_build_layout_tree,
@@ -133,12 +127,12 @@ MISSING_DASHBOARD: list[Any] = [
         tableau_modify_dashboard,
         ModifyDashboardInput,
         {"dashboard_name": "Nope", "title": "T"},
-        id="modify",
+        id="title",
     ),
     pytest.param(
-        tableau_rename_dashboard,
-        RenameDashboardInput,
-        {"old_name": "Nope", "new_name": "X"},
+        tableau_modify_dashboard,
+        ModifyDashboardInput,
+        {"dashboard_name": "Nope", "new_name": "X"},
         id="rename",
     ),
     pytest.param(
@@ -160,6 +154,7 @@ def test_missing_dashboard_is_an_error(
 ) -> None:
     before = _xml(dashboard_workbook)
     message = "Dashboard 'Nope' not found."
-    with pytest.raises(ToolFailure, match=f"^{re.escape(message)}$"):
+    # modify_dashboard also lists the dashboards that exist
+    with pytest.raises(ToolFailure, match=f"^{re.escape(message)}"):
         run_tool(tool, model, filepath=str(dashboard_workbook), **fields)
     assert _xml(dashboard_workbook) == before

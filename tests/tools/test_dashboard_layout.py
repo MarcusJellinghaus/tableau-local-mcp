@@ -17,13 +17,11 @@ from tableau_local_mcp.tools.dashboard_items import (
     tableau_add_dashboard_item,
     tableau_modify_dashboard_item,
 )
-from tableau_local_mcp.tools.dashboard_layout import (
-    SetDashboardDeviceInput,
-    tableau_set_dashboard_size,
-)
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
+    ModifyDashboardInput,
     tableau_create_dashboard,
+    tableau_modify_dashboard,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -113,8 +111,8 @@ def test_size_tool_recreates_size_in_schema_order(
 ) -> None:
     _remove_child(dashboard_workbook, "size")
     run_tool(
-        tableau_set_dashboard_size,
-        SetDashboardDeviceInput,
+        tableau_modify_dashboard,
+        ModifyDashboardInput,
         filepath=str(dashboard_workbook),
         dashboard_name="D",
         size_type="automatic",
@@ -164,8 +162,8 @@ def _size(path: Path) -> dict[str, str]:
 
 def _set_size(path: Path, run_tool: Callable[..., str], **fields: Any) -> str:
     return run_tool(
-        tableau_set_dashboard_size,
-        SetDashboardDeviceInput,
+        tableau_modify_dashboard,
+        ModifyDashboardInput,
         filepath=str(path),
         dashboard_name="D",
         **fields,
@@ -190,7 +188,7 @@ def test_fixed_size_replaces_automatic_and_range(
     reply = _set_size(
         dashboard_workbook, run_tool, size_type="fixed", width=1000, height=700
     )
-    assert reply == "Set size of 'D' to fixed 1000×700."
+    assert reply == "Modified dashboard 'D'. Size fixed 1000×700."
     assert _size(dashboard_workbook) == {
         "sizing-mode": "fixed",
         "minwidth": "1000",
@@ -205,7 +203,7 @@ def test_fixed_size_with_only_width_keeps_fixed_height(
     dashboard_workbook: Path, run_tool: Callable[..., str]
 ) -> None:
     reply = _set_size(dashboard_workbook, run_tool, size_type="fixed", width=800)
-    assert reply == "Set size of 'D' to fixed 800×900."
+    assert reply == "Modified dashboard 'D'. Size fixed 800×900."
     size = _size(dashboard_workbook)
     assert size["minheight"] == size["maxheight"] == "900"
     assert size["minwidth"] == size["maxwidth"] == "800"

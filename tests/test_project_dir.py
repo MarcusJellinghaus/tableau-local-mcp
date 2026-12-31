@@ -34,6 +34,7 @@ EXTRA_ARGS: dict[str, dict[str, Any]] = {
     "tableau_set_axis": {"worksheet_name": "Sheet 1", "title": "T"},
     "tableau_set_worksheet_format": {"worksheet_name": "Sheet 1", "font_size": "10"},
     "tableau_modify_worksheet": {"worksheet_name": "Sheet 1", "title": "T"},
+    "tableau_modify_dashboard": {"dashboard_name": "Dash", "title": "T"},
     "tableau_modify_shelves": {"worksheet_name": "Sheet 1", "swap": True},
     "tableau_query_hyper": {"sql": "SELECT 1"},
     "tableau_add_encoding": {"encoding_type": "color"},

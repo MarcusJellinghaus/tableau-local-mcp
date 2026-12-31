@@ -17,9 +17,9 @@ from tableau_local_mcp.tools.calc_fields import (
     ModifyCalculatedFieldInput,
     tableau_modify_calculated_field,
 )
-from tableau_local_mcp.tools.dashboard_layout import (
-    SetDashboardDeviceInput,
-    tableau_set_dashboard_size,
+from tableau_local_mcp.tools.dashboards import (
+    ModifyDashboardInput,
+    tableau_modify_dashboard,
 )
 from tableau_local_mcp.tools.encodings import (
     AddEncodingInput,
@@ -213,7 +213,7 @@ def test_heatmap(damage: Damage, run_tool: RunTool) -> None:
 
 
 def test_dashboard_size(damage_rich: Damage, run_tool: RunTool) -> None:
-    _hinted("dashboard-size", tableau_set_dashboard_size)
+    _hinted("dashboard-size", tableau_modify_dashboard)
     path = damage_rich(
         (
             "<size maxheight='800' maxwidth='1000' minheight='800' minwidth='1000' />",
@@ -224,8 +224,8 @@ def test_dashboard_size(damage_rich: Damage, run_tool: RunTool) -> None:
         path,
         "dashboard-size",
         run_tool,
-        tableau_set_dashboard_size,
-        SetDashboardDeviceInput,
+        tableau_modify_dashboard,
+        ModifyDashboardInput,
         dashboard_name="Dash",
         size_type="range",
         min_width=800,

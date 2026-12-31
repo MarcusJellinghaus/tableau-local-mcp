@@ -28,11 +28,11 @@ from sheet_name_clash import (
 
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
+    ModifyDashboardInput,
     RemoveDashboardInput,
-    RenameDashboardInput,
     tableau_create_dashboard,
+    tableau_modify_dashboard,
     tableau_remove_dashboard,
-    tableau_rename_dashboard,
 )
 from tableau_local_mcp.tools.worksheets_combo import (
     CreateComboChartInput,
@@ -425,12 +425,12 @@ def _assert_own_windows(path: Path) -> None:
 def _rename_dashboard(
     run_tool: Callable[..., str], path: Path, old_name: str, new_name: str
 ) -> str:
-    """Run tableau_rename_dashboard."""
+    """Rename a dashboard with tableau_modify_dashboard."""
     return run_tool(
-        tableau_rename_dashboard,
-        RenameDashboardInput,
+        tableau_modify_dashboard,
+        ModifyDashboardInput,
         filepath=str(path),
-        old_name=old_name,
+        dashboard_name=old_name,
         new_name=new_name,
     )
 
@@ -475,7 +475,7 @@ def test_rename_dashboard_leaves_the_worksheet_window_alone(
     ]
 
     reply = _rename_dashboard(run_tool, clash_workbook, "Sheet 1", "Board")
-    assert reply.startswith("Renamed dashboard"), reply
+    assert reply.startswith("Modified dashboard 'Sheet 1' → 'Board'."), reply
 
     assert window_list(clash_workbook) == expected
     assert ("worksheet", "Sheet 1") in window_list(clash_workbook)
@@ -505,7 +505,7 @@ def test_rename_dashboard_leaves_a_window_without_class_alone(
     path = _unclassed_dash_workbook(write_twb)
 
     reply = _rename_dashboard(run_tool, path, "Dash", "Renamed")
-    assert reply.startswith("Renamed dashboard"), reply
+    assert reply.startswith("Modified dashboard 'Dash' → 'Renamed'."), reply
 
     assert (None, "Dash") in window_list(path)
     assert ("dashboard", "Renamed") in window_list(path)
@@ -532,7 +532,7 @@ def test_rename_dashboard_renames_an_action_target(
     path = target_action_workbook(write_twb, order)
 
     reply = _rename_dashboard(run_tool, path, "Sheet 1", "Board")
-    assert reply.startswith("Renamed dashboard"), reply
+    assert reply.startswith("Modified dashboard 'Sheet 1' → 'Board'."), reply
 
     action = cached_root(path).find("./actions/action")
     assert action is not None

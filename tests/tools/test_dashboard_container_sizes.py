@@ -16,10 +16,6 @@ from tableau_local_mcp.tools.dashboard_items import (
     ModifyDashboardItemInput,
     tableau_modify_dashboard_item,
 )
-from tableau_local_mcp.tools.dashboard_layout import (
-    SetDashboardDeviceInput,
-    tableau_set_dashboard_size,
-)
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
     ModifyDashboardInput,
@@ -430,8 +426,8 @@ def _resize(path: Path, run_tool: RunTool) -> str:
         ModifyDashboardInput,
         filepath=str(path),
         dashboard_name="C",
-        new_width=800,
-        new_height=600,
+        width=800,
+        height=600,
     )
 
 
@@ -463,41 +459,21 @@ def test_title_change_alone_has_no_resize_note(
         ModifyDashboardInput,
         filepath=str(workbook),
         dashboard_name="C",
-        title="",
+        title="T",
     )
     assert "fixed size in pixels" not in reply
 
 
-@pytest.mark.parametrize(
-    ("size_type", "desc"),
-    [("automatic", "automatic"), ("fixed", "fixed 800×600")],
-)
-def test_set_size_with_a_fixed_child_notes_that_its_pixels_stay(
-    workbook: Path, run_tool: RunTool, size_type: str, desc: str
+def test_automatic_size_with_a_fixed_child_notes_that_its_pixels_stay(
+    workbook: Path, run_tool: RunTool
 ) -> None:
     _create(workbook, run_tool, "horizontal", ["Sheet 1", "Sheet 2"], False)
     _set_layout(workbook, run_tool, "Sheet 1", w=25000)
     reply = run_tool(
-        tableau_set_dashboard_size,
-        SetDashboardDeviceInput,
-        filepath=str(workbook),
-        dashboard_name="C",
-        size_type=size_type,
-        width=800,
-        height=600,
-    )
-    assert reply == f"Set size of 'C' to {desc}. {_KEEP}"
-
-
-def test_set_size_without_fixed_children_has_no_note(
-    workbook: Path, run_tool: RunTool
-) -> None:
-    _create(workbook, run_tool, "horizontal", ["Sheet 1", "Sheet 2"], False)
-    reply = run_tool(
-        tableau_set_dashboard_size,
-        SetDashboardDeviceInput,
+        tableau_modify_dashboard,
+        ModifyDashboardInput,
         filepath=str(workbook),
         dashboard_name="C",
         size_type="automatic",
     )
-    assert reply == "Set size of 'C' to automatic."
+    assert reply == f"Modified dashboard 'C'. Size automatic. {_KEEP}"

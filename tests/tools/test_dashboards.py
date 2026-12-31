@@ -20,11 +20,9 @@ from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
     ModifyDashboardInput,
     RemoveDashboardInput,
-    RenameDashboardInput,
     tableau_create_dashboard,
     tableau_modify_dashboard,
     tableau_remove_dashboard,
-    tableau_rename_dashboard,
 )
 from tableau_local_mcp.tools.describe_workbook import (
     DescribeWorkbookInput,
@@ -64,10 +62,10 @@ def workbook(sheet_workbook: Callable[..., Path]) -> Path:
 
 
 def _rename(path: Path, old_name: str, new_name: str) -> str:
-    params = RenameDashboardInput(
-        filepath=str(path), old_name=old_name, new_name=new_name
+    params = ModifyDashboardInput(
+        filepath=str(path), dashboard_name=old_name, new_name=new_name
     )
-    reply: str = asyncio.run(tableau_rename_dashboard(params))
+    reply: str = asyncio.run(tableau_modify_dashboard(params))
     return reply
 
 
@@ -89,7 +87,7 @@ def test_name_of_other_dashboard_is_refused(workbook: Path) -> None:
 
 def test_own_name_is_allowed(workbook: Path) -> None:
     reply = _rename(workbook, "A", "A")
-    assert reply == "No change: dashboard 'A' already has this name."
+    assert reply == "No change: dashboard 'A' already looks like this."
     assert _names(workbook) == ["A", "B"]
 
 
@@ -170,8 +168,8 @@ def test_modify_size_recreates_size_in_schema_order(
         ModifyDashboardInput,
         filepath=str(dashboard_workbook),
         dashboard_name="D",
-        new_width=800,
-        new_height=600,
+        width=800,
+        height=600,
     )
     assert schema_errors(dashboard_workbook) == []
     tags = [child.tag for child in _dashboard(dashboard_workbook)]
@@ -182,7 +180,7 @@ def test_modify_without_changes_is_an_error(
     dashboard_workbook: Path, run_tool: Callable[..., str]
 ) -> None:
     before = etree.tostring(_root(dashboard_workbook))
-    with pytest.raises(ToolFailure, match=r"^No changes specified\.$"):
+    with pytest.raises(ToolFailure, match=r"^No changes specified\. Provide "):
         run_tool(
             tableau_modify_dashboard,
             ModifyDashboardInput,
@@ -215,7 +213,7 @@ def test_modify_size_makes_automatic_dashboard_fixed(
     schema_errors: Callable[[Path], list[str]],
 ) -> None:
     _make_automatic(dashboard_workbook)
-    reply = _modify_size(dashboard_workbook, run_tool, new_width=800, new_height=600)
+    reply = _modify_size(dashboard_workbook, run_tool, width=800, height=600)
     assert "Size fixed 800×600." in reply
     size = _dashboard(dashboard_workbook).find("size")
     assert size is not None
@@ -236,14 +234,14 @@ def test_modify_only_width_on_automatic_dashboard_is_an_error(
     before = etree.tostring(_root(dashboard_workbook))
     message = "The dashboard has no fixed size to keep; give both width and height."
     with pytest.raises(ToolFailure, match=re.escape(message)):
-        _modify_size(dashboard_workbook, run_tool, new_width=800)
+        _modify_size(dashboard_workbook, run_tool, width=800)
     assert etree.tostring(_root(dashboard_workbook)) == before
 
 
 def test_modify_only_width_keeps_fixed_height(
     dashboard_workbook: Path, run_tool: Callable[..., str]
 ) -> None:
-    reply = _modify_size(dashboard_workbook, run_tool, new_width=800)
+    reply = _modify_size(dashboard_workbook, run_tool, width=800)
     assert "Size fixed 800×900." in reply
     size = _dashboard(dashboard_workbook).find("size")
     assert size is not None

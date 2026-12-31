@@ -15,10 +15,10 @@ from lxml import etree
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.actions import AddActionInput, tableau_add_action
 from tableau_local_mcp.tools.dashboards import (
+    ModifyDashboardInput,
     RemoveDashboardInput,
-    RenameDashboardInput,
+    tableau_modify_dashboard,
     tableau_remove_dashboard,
-    tableau_rename_dashboard,
 )
 from tableau_local_mcp.tools.worksheets_create import (
     DuplicateWorksheetInput,
@@ -321,10 +321,10 @@ def test_remove_reply_names_only_the_window(action_workbook: Path) -> None:
 
 
 def _rename_dash(path: Path, old: str, new: str) -> str:
-    params = RenameDashboardInput.model_validate(
-        {"filepath": str(path), "old_name": old, "new_name": new}
+    params = ModifyDashboardInput.model_validate(
+        {"filepath": str(path), "dashboard_name": old, "new_name": new}
     )
-    reply: str = asyncio.run(tableau_rename_dashboard(params))
+    reply: str = asyncio.run(tableau_modify_dashboard(params))
     return reply
 
 
@@ -366,7 +366,7 @@ def test_remove_dashboard_deletes_preview(action_workbook: Path) -> None:
 def test_rename_dashboard_to_same_name_changes_nothing(action_workbook: Path) -> None:
     _add_thumbnails(action_workbook, "Dash")
     reply = _rename_dash(action_workbook, "Dash", "Dash")
-    assert reply == "No change: dashboard 'Dash' already has this name."
+    assert reply == "No change: dashboard 'Dash' already looks like this."
     assert _thumbnails(action_workbook) == ["Dash"]
 
 
@@ -419,6 +419,6 @@ def test_rename_dashboard_reply_counts_actions(action_workbook: Path) -> None:
     _add_thumbnails(action_workbook, "Dash")
     reply = _rename_dash(action_workbook, "Dash", "Board")
     assert reply == (
-        "Renamed dashboard 'Dash' → 'Board'. Also updated: window, preview image,"
+        "Modified dashboard 'Dash' → 'Board'. Also updated: window, preview image,"
         " 1 action."
     )

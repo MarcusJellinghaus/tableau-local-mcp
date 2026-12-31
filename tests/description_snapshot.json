@@ -445,13 +445,19 @@
       }
     },
     "tableau_modify_dashboard": {
-      "description": "Modify an existing dashboard: resize, set title.",
+      "description": "Change a dashboard's name, title or size (fixed, automatic or range). Only the inputs given change.",
       "parameters": {
-        "ModifyDashboardInput.dashboard_name": "Name of the dashboard",
+        "ModifyDashboardInput.dashboard_name": "Name of the dashboard to modify",
         "ModifyDashboardInput.filepath": "Workbook path, relative to the project folder",
-        "ModifyDashboardInput.new_height": "New fixed height in pixels, 1-2147483647",
-        "ModifyDashboardInput.new_width": "New fixed width in pixels, 1-2147483647",
-        "ModifyDashboardInput.title": "Set dashboard title text"
+        "ModifyDashboardInput.height": "Height in pixels, 1-2147483647 (fixed)",
+        "ModifyDashboardInput.max_height": "Max height, 1-2147483647 (range)",
+        "ModifyDashboardInput.max_width": "Max width, 1-2147483647 (range)",
+        "ModifyDashboardInput.min_height": "Min height, 1-2147483647 (range)",
+        "ModifyDashboardInput.min_width": "Min width, 1-2147483647 (range)",
+        "ModifyDashboardInput.new_name": "New name; window, preview and actions follow",
+        "ModifyDashboardInput.size_type": "Size mode: 'fixed', 'automatic' or 'range'. Left out: fixed with width or height, range with a min_* or max_* input",
+        "ModifyDashboardInput.title": "Title text; '' deletes the dashboard's own title",
+        "ModifyDashboardInput.width": "Width in pixels, 1-2147483647 (fixed)"
       }
     },
     "tableau_modify_dashboard_item": {
@@ -642,14 +648,6 @@
         "RemoveWorksheetFilterInput.worksheet_name": "Name of the worksheet"
       }
     },
-    "tableau_rename_dashboard": {
-      "description": "Rename a dashboard and update its window, preview image and actions.",
-      "parameters": {
-        "RenameDashboardInput.filepath": "Workbook path, relative to the project folder",
-        "RenameDashboardInput.new_name": "New dashboard name",
-        "RenameDashboardInput.old_name": "Current dashboard name"
-      }
-    },
     "tableau_save_workbook": {
       "description": "Save a modified workbook back to disk atomically, or discard its unsaved edits.\n\nThe workbook is replaced as a whole, so it is always either the old or the new\nversion; by default a timestamped .bak backup is made first. A failed save keeps the\nedits in memory. If the file was changed or removed on disk since it was read, the\nsave is refused and the edits are discarded. Nothing changed: nothing is written.\nA save that writes removes Tableau's device and author fingerprint.",
       "parameters": {
@@ -683,20 +681,6 @@
         "SetColorPaletteInput.palette_type": "Palette type of custom_colors on a measure: 'regular', 'ordered-sequential', 'ordered-diverging'",
         "SetColorPaletteInput.reverse": "Reverse the color palette",
         "SetColorPaletteInput.worksheet_name": "Name of the worksheet"
-      }
-    },
-    "tableau_set_dashboard_size": {
-      "description": "Set the dashboard size mode: fixed (specific pixels), automatic (fits window), or range (min/max bounds).",
-      "parameters": {
-        "SetDashboardDeviceInput.dashboard_name": "Name of the dashboard",
-        "SetDashboardDeviceInput.filepath": "Workbook path, relative to the project folder",
-        "SetDashboardDeviceInput.height": "Height in pixels, 1-2147483647 (fixed)",
-        "SetDashboardDeviceInput.max_height": "Max height, 1-2147483647 (range)",
-        "SetDashboardDeviceInput.max_width": "Max width, 1-2147483647 (range)",
-        "SetDashboardDeviceInput.min_height": "Min height, 1-2147483647 (range)",
-        "SetDashboardDeviceInput.min_width": "Min width, 1-2147483647 (range)",
-        "SetDashboardDeviceInput.size_type": "'fixed', 'automatic', 'range'",
-        "SetDashboardDeviceInput.width": "Width in pixels, 1-2147483647 (fixed)"
       }
     },
     "tableau_set_datasource_caption": {

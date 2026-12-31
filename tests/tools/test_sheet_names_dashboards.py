@@ -17,9 +17,9 @@ from sheet_name_clash import NAME, cached_root, fill_name, only_window, window_l
 
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
-    RenameDashboardInput,
+    ModifyDashboardInput,
     tableau_create_dashboard,
-    tableau_rename_dashboard,
+    tableau_modify_dashboard,
 )
 from tableau_local_mcp.workbook_io import _parse_workbook
 
@@ -33,9 +33,9 @@ DASHBOARD_TOOLS: dict[
         {"dashboard_name": NAME},
     ),
     "rename": (
-        tableau_rename_dashboard,
-        RenameDashboardInput,
-        {"old_name": "Dash", "new_name": NAME},
+        tableau_modify_dashboard,
+        ModifyDashboardInput,
+        {"dashboard_name": "Dash", "new_name": NAME},
     ),
 }
 
@@ -95,8 +95,7 @@ def test_dashboard_tools_strip_outer_spaces(
     if tool_id == "create":
         assert reply.startswith("Created dashboard 'New'.\n"), reply
     else:
-        assert reply.startswith("Renamed dashboard"), reply
-        assert "'New'" in reply
+        assert reply.startswith("Modified dashboard 'Dash' → 'New'."), reply
     assert " New " not in reply
 
     assert "New" in _dashboard_names(clash_workbook)
@@ -110,8 +109,8 @@ def test_dashboard_tools_refuse_a_blank_name(
     run_tool: Callable[..., str], clash_workbook: Path, tool_id: str, name: str
 ) -> None:
     before = etree.tostring(_parse_workbook(str(clash_workbook)).getroot())
-    if tool_id == "create" and name == "":
-        # Only create's model refuses an empty name itself
+    if name == "":
+        # The models refuse an empty name themselves
         with pytest.raises(ValidationError):
             _dashboard_tool(run_tool, tool_id, clash_workbook, name)
     else:
@@ -125,6 +124,6 @@ def test_rename_dashboard_to_own_name_in_another_case(
     run_tool: Callable[..., str], clash_workbook: Path
 ) -> None:
     reply = _dashboard_tool(run_tool, "rename", clash_workbook, "DASH")
-    assert reply.startswith("Renamed dashboard"), reply
+    assert reply.startswith("Modified dashboard 'Dash' → 'DASH'."), reply
 
     assert _dashboard_names(clash_workbook) == ["Sheet 1", "DASH", "Story 1"]

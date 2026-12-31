@@ -2202,7 +2202,7 @@
   },
   "tableau_modify_dashboard": {
     "annotations": {
-      "destructiveHint": true,
+      "destructiveHint": false,
       "idempotentHint": true,
       "openWorldHint": false,
       "readOnlyHint": false
@@ -2210,22 +2210,44 @@
     "inputSchema": {
       "$defs": {
         "ModifyDashboardInput": {
+          "additionalProperties": false,
           "properties": {
             "dashboard_name": {
+              "minLength": 1,
               "type": "string"
             },
             "filepath": {
               "minLength": 1,
               "type": "string"
             },
-            "new_height": {
+            "height": {
               "type": "integer"
             },
-            "new_width": {
+            "max_height": {
               "type": "integer"
+            },
+            "max_width": {
+              "type": "integer"
+            },
+            "min_height": {
+              "type": "integer"
+            },
+            "min_width": {
+              "type": "integer"
+            },
+            "new_name": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "size_type": {
+              "type": "string"
             },
             "title": {
               "type": "string"
+            },
+            "width": {
+              "type": "integer"
             }
           },
           "required": [
@@ -3201,47 +3223,6 @@
       "type": "object"
     }
   },
-  "tableau_rename_dashboard": {
-    "annotations": {
-      "destructiveHint": false,
-      "idempotentHint": true,
-      "openWorldHint": false,
-      "readOnlyHint": false
-    },
-    "inputSchema": {
-      "$defs": {
-        "RenameDashboardInput": {
-          "properties": {
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "new_name": {
-              "type": "string"
-            },
-            "old_name": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "filepath",
-            "old_name",
-            "new_name"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/RenameDashboardInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
   "tableau_save_workbook": {
     "annotations": {
       "destructiveHint": true,
@@ -3395,65 +3376,6 @@
       "properties": {
         "params": {
           "$ref": "#/$defs/SetColorPaletteInput"
-        }
-      },
-      "required": [
-        "params"
-      ],
-      "type": "object"
-    }
-  },
-  "tableau_set_dashboard_size": {
-    "annotations": {
-      "destructiveHint": false,
-      "idempotentHint": true,
-      "openWorldHint": false,
-      "readOnlyHint": false
-    },
-    "inputSchema": {
-      "$defs": {
-        "SetDashboardDeviceInput": {
-          "properties": {
-            "dashboard_name": {
-              "type": "string"
-            },
-            "filepath": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "height": {
-              "type": "integer"
-            },
-            "max_height": {
-              "type": "integer"
-            },
-            "max_width": {
-              "type": "integer"
-            },
-            "min_height": {
-              "type": "integer"
-            },
-            "min_width": {
-              "type": "integer"
-            },
-            "size_type": {
-              "default": "fixed",
-              "type": "string"
-            },
-            "width": {
-              "type": "integer"
-            }
-          },
-          "required": [
-            "filepath",
-            "dashboard_name"
-          ],
-          "type": "object"
-        }
-      },
-      "properties": {
-        "params": {
-          "$ref": "#/$defs/SetDashboardDeviceInput"
         }
       },
       "required": [

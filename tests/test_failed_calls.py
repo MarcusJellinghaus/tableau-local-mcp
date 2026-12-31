@@ -16,7 +16,6 @@ from tableau_local_mcp.tools import (
     actions,
     calc_fields,
     dashboard_items,
-    dashboard_layout,
     dashboard_tree,
     dashboards,
     encodings,
@@ -314,8 +313,8 @@ CASES = [
     ),
     pytest.param(
         [DASHBOARD, (_drop_dashboard_size, _DashboardRef, {"dashboard_name": "D"})],
-        dashboard_layout.tableau_set_dashboard_size,
-        dashboard_layout.SetDashboardDeviceInput,
+        dashboards.tableau_modify_dashboard,
+        dashboards.ModifyDashboardInput,
         {"dashboard_name": "D", "size_type": "bogus"},
         None,
         id="dashboard_size",
@@ -435,4 +434,4 @@ def test_modifying_tools_do_not_use_the_cached_tree(
         assert "_parse_workbook(" not in inspect.getsource(fn), (
             f"{name} edits the cache"
         )
-    assert len(modifying_tools) >= 54
+    assert len(modifying_tools) >= 53

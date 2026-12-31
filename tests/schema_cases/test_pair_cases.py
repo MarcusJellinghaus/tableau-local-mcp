@@ -35,9 +35,9 @@ _RENAME_SHEET_1: Call = (
 )
 
 _RENAME_DASH: Call = (
-    dashboards.tableau_rename_dashboard,
-    dashboards.RenameDashboardInput,
-    {"old_name": "Dash", "new_name": "Board"},
+    dashboards.tableau_modify_dashboard,
+    dashboards.ModifyDashboardInput,
+    {"dashboard_name": "Dash", "new_name": "Board"},
 )
 
 _OVERVIEW_WORKSHEET: dict[str, Any] = {"worksheet_name": "Overview", "rows": ["Region"]}
@@ -87,14 +87,14 @@ SUCCEEDS: list[Case] = [
         setup=(_SHEET_2_ON_DASH, _FILTER_ACTION, _RENAME_SHEET_1),
     ),
     Case(
-        "rename_dashboard-remove_dashboard",
+        "modify_dashboard_rename-remove_dashboard",
         dashboards.tableau_remove_dashboard,
         dashboards.RemoveDashboardInput,
         {"dashboard_name": "Board"},
         setup=(_RENAME_DASH,),
     ),
     Case(
-        "rename_dashboard-remove_dashboard-action",
+        "modify_dashboard_rename-remove_dashboard-action",
         dashboards.tableau_remove_dashboard,
         dashboards.RemoveDashboardInput,
         {"dashboard_name": "Board"},

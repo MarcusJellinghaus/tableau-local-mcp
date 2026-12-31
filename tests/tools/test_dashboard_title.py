@@ -181,7 +181,7 @@ def test_empty_title_without_title_zone_has_no_note(
 ) -> None:
     path = _new_dashboard(sheet_workbook, run_tool, show_title=False)
     reply = _modify(path, run_tool, title="")
-    assert reply == "Modified dashboard 'D'.", reply
+    assert reply == "No change: dashboard 'D' already looks like this.", reply
 
 
 def _title_runs(path: Path) -> list[etree._Element]:

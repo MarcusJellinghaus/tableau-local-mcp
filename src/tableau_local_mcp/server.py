@@ -16,7 +16,6 @@ from tableau_local_mcp.tools import (  # noqa: F401
     color_palette,
     custom_sql,
     dashboard_items,
-    dashboard_layout,
     dashboard_tree,
     dashboards,
     describe_workbook,

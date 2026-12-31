@@ -17,10 +17,6 @@ from tableau_local_mcp.tools.dashboard_items import (
     tableau_add_dashboard_item,
     tableau_modify_dashboard_item,
 )
-from tableau_local_mcp.tools.dashboard_layout import (
-    SetDashboardDeviceInput,
-    tableau_set_dashboard_size,
-)
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
     ModifyDashboardInput,
@@ -285,8 +281,8 @@ def test_layout_inside_the_dashboard_gets_no_note(
 
 def _resize(path: Path, run_tool: RunTool, size_type: str, **sizes: int) -> str:
     return run_tool(
-        tableau_set_dashboard_size,
-        SetDashboardDeviceInput,
+        tableau_modify_dashboard,
+        ModifyDashboardInput,
         filepath=str(path),
         dashboard_name="D",
         size_type=size_type,
@@ -358,14 +354,6 @@ def test_range_size_at_the_limits_is_written(
     attrs = _size_attrs(dashboard_workbook)
     assert attrs["minwidth"] == attrs["minheight"] == "1"
     assert attrs["maxwidth"] == attrs["maxheight"] == "2147483647"
-
-
-def test_automatic_size_ignores_the_width(
-    dashboard_workbook: Path, run_tool: RunTool
-) -> None:
-    _resize(dashboard_workbook, run_tool, "automatic", width=-1)
-
-    assert _size_attrs(dashboard_workbook)["sizing-mode"] == "automatic"
 
 
 def _create(path: Path, run_tool: RunTool, **fields: Any) -> str:
@@ -504,10 +492,10 @@ def _modify(path: Path, run_tool: RunTool, **fields: Any) -> str:
 @pytest.mark.parametrize(
     ("sizes", "name", "value"),
     [
-        ({"new_width": -1}, "new_width", -1),
-        ({"new_width": 0}, "new_width", 0),
-        ({"new_height": 0}, "new_height", 0),
-        ({"new_width": 2147483648}, "new_width", 2147483648),
+        ({"width": -1}, "width", -1),
+        ({"width": 0}, "width", 0),
+        ({"height": 0}, "height", 0),
+        ({"width": 2147483648}, "width", 2147483648),
     ],
 )
 def test_modify_size_out_of_range_is_refused(
@@ -529,7 +517,7 @@ def test_modify_size_out_of_range_is_refused(
 def test_modify_size_at_the_limits_succeeds(
     dashboard_workbook: Path, run_tool: RunTool
 ) -> None:
-    _modify(dashboard_workbook, run_tool, new_width=1, new_height=2147483647)
+    _modify(dashboard_workbook, run_tool, width=1, height=2147483647)
 
     attrs = _size_attrs(dashboard_workbook)
     assert attrs["maxwidth"] == "1"

@@ -50,14 +50,8 @@ CLIENT_CASES: list[tuple[str, str, dict[str, Any], str]] = [
     ),
     (
         "dashboards",
-        "tableau_rename_dashboard",
-        {"old_name": "Nope", "new_name": "X"},
-        "not found",
-    ),
-    (
-        "dashboard_layout",
-        "tableau_set_dashboard_size",
-        {"dashboard_name": "Nope"},
+        "tableau_modify_dashboard",
+        {"dashboard_name": "Nope", "new_name": "X"},
         "not found",
     ),
     (

@@ -22,11 +22,11 @@ from tableau_local_mcp.tools.actions import (
 )
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
+    ModifyDashboardInput,
     RemoveDashboardInput,
-    RenameDashboardInput,
     tableau_create_dashboard,
+    tableau_modify_dashboard,
     tableau_remove_dashboard,
-    tableau_rename_dashboard,
 )
 from tableau_local_mcp.tools.worksheets_manage import (
     ModifyWorksheetInput,
@@ -99,11 +99,11 @@ def _add(path: Path, **kwargs: Any) -> None:
 
 
 def _rename(path: Path, old: str, new: str) -> str:
-    params = RenameDashboardInput.model_validate(
-        {"filepath": str(path), "old_name": old, "new_name": new}
+    params = ModifyDashboardInput.model_validate(
+        {"filepath": str(path), "dashboard_name": old, "new_name": new}
     )
-    reply: str = asyncio.run(tableau_rename_dashboard(params))
-    assert reply.startswith("Renamed dashboard"), reply
+    reply: str = asyncio.run(tableau_modify_dashboard(params))
+    assert reply.startswith(f"Modified dashboard '{old}' → '{new}'."), reply
     return reply
 
 

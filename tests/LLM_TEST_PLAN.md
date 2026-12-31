@@ -372,7 +372,7 @@ Every tool and the cases that can reach it. The tester chooses the tools, so che
 | Worksheet filters | `tableau_list_filters`, `tableau_add_worksheet_filter`, `tableau_add_relative_date_filter`, `tableau_remove_worksheet_filter` | READ-06, FILT-01, FILT-02, FILT-03, FILT-05, FILT-08 |
 | Datasource filters | `tableau_add_datasource_filter`, `tableau_remove_datasource_filter` | FILT-04, FILT-05 |
 | Sorts | `tableau_add_sort`, `tableau_remove_sort` | FILT-06, FILT-07 |
-| Dashboards | `tableau_create_dashboard`, `tableau_modify_dashboard`, `tableau_rename_dashboard`, `tableau_remove_dashboard`, `tableau_set_dashboard_size` | DASH-01, DASH-02, DASH-04, DASH-05, DASH-06, DASH-12, ODD-04 |
+| Dashboards | `tableau_create_dashboard`, `tableau_modify_dashboard`, `tableau_remove_dashboard` | DASH-01, DASH-02, DASH-04, DASH-05, DASH-06, DASH-12, ODD-04 |
 | Dashboard content and layout | `tableau_add_dashboard_item`, `tableau_remove_dashboard_item`, `tableau_build_layout_tree`, `tableau_modify_dashboard_item` | DASH-03, DASH-06, DASH-07, DASH-08, DASH-13, PAR-06 |
 | Actions | `tableau_list_actions`, `tableau_add_action`, `tableau_remove_action` | READ-06, READ-10, DASH-09, DASH-10, DASH-11 |
 | Connection | `tableau_modify_connection`, `tableau_set_datasource_caption`, `tableau_list_custom_sql` | READ-07, CONN-01, CONN-02, CONN-03, CONN-04, TEXT-03 |

@@ -12,12 +12,7 @@ from schema_cases.cases_dashboards import (
 )
 from schema_cases.schema_case import Call, ReplyCase
 
-from tableau_local_mcp.tools import (
-    actions,
-    dashboard_items,
-    dashboard_layout,
-    dashboards,
-)
+from tableau_local_mcp.tools import actions, dashboard_items, dashboards
 
 
 def _move_zone(
@@ -166,16 +161,9 @@ REPLY_CASES_DASHBOARDS = [
         absent=("Y →", "reaches over"),
     ),
     ReplyCase(
-        "set_dashboard_size-width_only",
-        dashboard_layout.tableau_set_dashboard_size,
-        dashboard_layout.SetDashboardDeviceInput,
-        {"dashboard_name": "Dash", "width": 1000},
-        expect=("Set size of 'Dash' to fixed 1000×900.",),
-    ),
-    ReplyCase(
-        "set_dashboard_size-range_short",
-        dashboard_layout.tableau_set_dashboard_size,
-        dashboard_layout.SetDashboardDeviceInput,
+        "modify_dashboard-range_short",
+        dashboards.tableau_modify_dashboard,
+        dashboards.ModifyDashboardInput,
         {
             "dashboard_name": "Dash",
             "size_type": "range",
@@ -184,8 +172,8 @@ REPLY_CASES_DASHBOARDS = [
         },
         setup=(
             (
-                dashboard_layout.tableau_set_dashboard_size,
-                dashboard_layout.SetDashboardDeviceInput,
+                dashboards.tableau_modify_dashboard,
+                dashboards.ModifyDashboardInput,
                 {
                     "dashboard_name": "Dash",
                     "size_type": "range",
@@ -196,14 +184,14 @@ REPLY_CASES_DASHBOARDS = [
                 },
             ),
         ),
-        expect=("Set size of 'Dash' to range.",),
+        expect=("Modified dashboard 'Dash'. Size range.",),
         absent=("min_width", "max_width", "max_height", "1000"),
     ),
     ReplyCase(
         "modify_dashboard-size_one_side",
         dashboards.tableau_modify_dashboard,
         dashboards.ModifyDashboardInput,
-        {"dashboard_name": "Dash", "new_width": 800},
+        {"dashboard_name": "Dash", "width": 800},
         expect=("Modified dashboard 'Dash'. Size fixed 800×900.",),
     ),
     ReplyCase(

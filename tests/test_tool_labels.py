@@ -5,6 +5,7 @@ import contextlib
 from pathlib import Path
 from typing import Any
 
+import pytest
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 from schema_cases.all_cases import CASES
@@ -61,9 +62,12 @@ def test_idempotent_hint_matches_a_double_call(tmp_path: Path) -> None:
     assert unchanged == {name: idempotent[name] for name in unchanged}
 
 
-def test_modify_worksheet_is_idempotent_and_not_destructive() -> None:
+@pytest.mark.parametrize(
+    "name", ["tableau_modify_worksheet", "tableau_modify_dashboard"]
+)
+def test_settings_tool_is_idempotent_and_not_destructive(name: str) -> None:
     """It changes settings only and removes nothing; repeating a call changes nothing."""
     tools = {tool.name: tool for tool in asyncio.run(app.mcp.list_tools())}
-    labels = tools["tableau_modify_worksheet"].annotations
+    labels = tools[name].annotations
     assert labels is not None
     assert (labels.idempotentHint, labels.destructiveHint) == (True, False)
