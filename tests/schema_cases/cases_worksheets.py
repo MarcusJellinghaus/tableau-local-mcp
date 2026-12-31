@@ -55,7 +55,7 @@ CASES = [
         "create_worksheet-shelves",
         worksheets_create.create_worksheet,
         worksheets_create.CreateWorksheetInput,
-        {"worksheet_name": "New", "rows": ["Region"], "cols": ["Amount"]},
+        {"worksheet_name": "New", "rows": ["Region"], "columns": ["Amount"]},
         xpath="//worksheet[@name='New']//rows[.='[federated.sales].[none:Region:nk]']",
     ),
     Case(
@@ -65,7 +65,7 @@ CASES = [
         {
             "worksheet_name": "New",
             "rows": ["Region"],
-            "cols": ["Amount"],
+            "columns": ["Amount"],
             "color": "Region",
             "size": "Amount",
             "label": "Profit Ratio",
@@ -74,10 +74,10 @@ CASES = [
         xpath="//worksheet[@name='New']//encodings/lod",
     ),
     Case(
-        "create_worksheet-measure_filter",
+        "create_worksheet-measure_values",
         worksheets_create.create_worksheet,
         worksheets_create.CreateWorksheetInput,
-        {"worksheet_name": "Grid", "measure_filter": ["Amount"]},
+        {"worksheet_name": "Grid", "measure_values": ["Amount"]},
         xpath=(
             "//worksheet[@name='Grid']"
             "//column[@name='[:Measure Names]'][@datatype='string']"
@@ -89,9 +89,9 @@ CASES = [
         worksheets_create.CreateWorksheetInput,
         {
             "worksheet_name": "Chart",
-            "cols": ["Region"],
+            "columns": ["Region"],
             "mark_type": "Bar",
-            "measure_filter": ["Amount", "Profit Ratio"],
+            "measure_values": ["Amount", "Profit Ratio"],
         },
         xpath=(
             "//worksheet[@name='Chart']/table"
@@ -104,7 +104,7 @@ CASES = [
         "create_worksheet-measure_order_18_1",
         worksheets_create.create_worksheet,
         worksheets_create.CreateWorksheetInput,
-        {"worksheet_name": "Grid", "measure_filter": ["Profit Ratio", "Amount"]},
+        {"worksheet_name": "Grid", "measure_values": ["Profit Ratio", "Amount"]},
         xpath=(
             "/workbook[document-format-change-manifest/SortTagCleanup]"
             "//worksheet[@name='Grid']/table/view"
@@ -152,7 +152,7 @@ CASES = [
         "duplicate_worksheet",
         worksheets_create.duplicate_worksheet,
         worksheets_create.DuplicateWorksheetInput,
-        {"source_worksheet": "Sheet 1", "new_name": "Copy"},
+        {"worksheet_name": "Sheet 1", "new_name": "Copy"},
         xpath=(
             "/workbook/windows/window[@name='Sheet 1']"
             "/following-sibling::*[1][self::window[@name='Copy'][not(@hidden)]]"
@@ -163,7 +163,7 @@ CASES = [
         "duplicate_worksheet-no_window",
         worksheets_create.duplicate_worksheet,
         worksheets_create.DuplicateWorksheetInput,
-        {"source_worksheet": "Sheet 2", "new_name": "Copy"},
+        {"worksheet_name": "Sheet 2", "new_name": "Copy"},
         xpath=(
             "/workbook/windows/window[@class='worksheet'][@name='Copy']"
             "[cards/edge[@name='left']][simple-id]"
@@ -252,7 +252,7 @@ CASES = [
             (
                 worksheets_create.create_worksheet,
                 worksheets_create.CreateWorksheetInput,
-                {"worksheet_name": "Grid", "measure_filter": ["Amount"]},
+                {"worksheet_name": "Grid", "measure_values": ["Amount"]},
             ),
         ),
     ),

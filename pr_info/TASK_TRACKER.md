@@ -139,15 +139,15 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 20: (E6) Names of things, inputs without `new_` — [step_20.md](./steps/step_20.md)
 
-- [ ] Implementation (tests + production code)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (tests + production code)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 21: (E7) Other input words and values; inputs without effect go — [step_21.md](./steps/step_21.md)
 
-- [ ] Implementation (tests + production code)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (tests + production code)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 22: (E8) Server name `tableau`, old words in texts, documents, tool list limit — [step_22.md](./steps/step_22.md)
 

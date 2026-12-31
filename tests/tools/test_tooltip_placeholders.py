@@ -41,7 +41,7 @@ def _add_tooltip(run_tool: RunTool, path: Path, field_name: str, sheet: str) -> 
         AddEncodingInput,
         file_path=str(path),
         worksheet_name=sheet,
-        encoding_type="tooltip",
+        mark_property="tooltip",
         field_name=field_name,
     )
 

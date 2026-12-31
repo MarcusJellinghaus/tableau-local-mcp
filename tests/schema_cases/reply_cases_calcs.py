@@ -46,7 +46,7 @@ def _encode_named(reply: str) -> Call:
     return (
         encodings.add_mark_property,
         encodings.AddEncodingInput,
-        {"worksheet_name": "Sheet 1", "encoding_type": "color", "field_name": match[1]},
+        {"worksheet_name": "Sheet 1", "mark_property": "color", "field_name": match[1]},
     )
 
 
@@ -116,8 +116,8 @@ REPLY_CASES_CALCS = [
         calc_fields.ModifyCalculatedFieldInput,
         {
             "field_name": "Profit Ratio",
-            "new_formula": "INT(SUM([Amount]))",
-            "new_datatype": "integer",
+            "formula": "INT(SUM([Amount]))",
+            "data_type": "integer",
         },
         expect=(
             "Changed calculated field 'Profit Ratio'. Old formula: SUM([Amount]). "
@@ -129,7 +129,7 @@ REPLY_CASES_CALCS = [
         "modify_calculated_field-same_type",
         calc_fields.modify_calculated_field,
         calc_fields.ModifyCalculatedFieldInput,
-        {"field_name": "Profit Ratio", "new_formula": "AVG([Amount])"},
+        {"field_name": "Profit Ratio", "formula": "AVG([Amount])"},
         expect=(
             "Changed calculated field 'Profit Ratio'. Old formula: SUM([Amount]).",
         ),
@@ -151,7 +151,7 @@ REPLY_CASES_CALCS = [
         "add_parameter-internal_name",
         parameters.add_parameter,
         parameters.AddParameterInput,
-        {"param_name": "Limit", "datatype": "integer", "current_value": "5"},
+        {"parameter_name": "Limit", "data_type": "integer", "current_value": "5"},
         expect=("Added parameter 'Limit' ([Parameter 2]).",),
         absent=("integer", "range", "saved"),
         then=_formula_with_parameter,
@@ -160,7 +160,7 @@ REPLY_CASES_CALCS = [
         "modify_parameter-name_only",
         parameters.modify_parameter,
         parameters.ModifyParameterInput,
-        {"param_name": "threshold", "new_value": "42"},
+        {"parameter_name": "threshold", "current_value": "42"},
         expect=("Modified parameter 'Threshold'.",),
         absent=("42", "saved"),
     ),
@@ -221,7 +221,7 @@ REPLY_CASES_CALCS = [
         "modify_set-same_members",
         sets.modify_set,
         sets.ModifySetInput,
-        {"set_name": "S", "new_members": ["West", "East"]},
+        {"set_name": "S", "members": ["West", "East"]},
         setup=(_MANUAL_SET,),
         expect=("No change: set 'S' already has these members.",),
     ),
@@ -229,7 +229,7 @@ REPLY_CASES_CALCS = [
         "modify_set-top_n_no_change",
         sets.modify_set,
         sets.ModifySetInput,
-        {"set_name": "Top", "new_top_n": 5},
+        {"set_name": "Top", "top_n": 5},
         setup=(
             (
                 sets.add_set,

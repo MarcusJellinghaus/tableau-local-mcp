@@ -219,9 +219,9 @@ def test_create_worksheet_raw_text_measure_gets_count_distinct(
     assert _sheet(path, "New").findtext("table/rows") == f"{_DS}[ctd:Code:qk]"
 
 
-def test_measure_filter_members_use_sum(run_tool: RunTool, path: Path) -> None:
+def test_measure_values_members_use_sum(run_tool: RunTool, path: Path) -> None:
     """WS-10: a row-level calculation in the Measure Names grid is summed."""
-    _create(run_tool, path, measure_filter=["Net Amount"])
+    _create(run_tool, path, measure_values=["Net Amount"])
     member = _sheet(path, "New").find(".//groupfilter[@function='member']")
     assert member is not None
     assert member.get("member") == f'"{_NET}"'
@@ -370,7 +370,7 @@ def _encode(run_tool: RunTool, path: Path, **fields: object) -> str:
         AddEncodingInput,
         file_path=str(path),
         worksheet_name="Sheet 1",
-        encoding_type="color",
+        mark_property="color",
         field_name="Profit Ratio",
         **fields,
     )
@@ -483,7 +483,7 @@ def test_modify_top_n_set_ranks_by_aggregated_expression(
         ModifySetInput,
         file_path=str(path),
         set_name="Top Regions",
-        new_top_by_field=field,
+        top_by_field=field,
     )
     assert _ranking(path) == expression
 

@@ -97,7 +97,7 @@ def test_formula(damage: Damage, run_tool: RunTool) -> None:
         modify_calculated_field,
         ModifyCalculatedFieldInput,
         field_name="A",
-        new_formula="SUM([Amount])",
+        formula="SUM([Amount])",
     )
 
 
@@ -143,7 +143,7 @@ def test_encoding(damage: Damage, run_tool: RunTool) -> None:
         run_tool,
         remove_mark_property,
         RemoveEncodingInput,
-        encoding_type="text",
+        mark_property="text",
         **SHEET,
     )
 
@@ -298,7 +298,7 @@ def test_tooltip_dimension(damage: Damage, run_tool: RunTool) -> None:
         run_tool,
         add_mark_property,
         AddEncodingInput,
-        encoding_type="tooltip",
+        mark_property="tooltip",
         field_name="Product",
         **SHEET,
     )
@@ -320,7 +320,7 @@ def test_tooltip_unsupported(damage: Damage, run_tool: RunTool) -> None:
         run_tool,
         remove_mark_property,
         RemoveEncodingInput,
-        encoding_type="tooltip",
+        mark_property="tooltip",
         **SHEET,
     )
 

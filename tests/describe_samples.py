@@ -106,7 +106,7 @@ def build_dashboard_sample(tmp_path: Path, run_tool: RunTool) -> Path:
             file_path=file_path,
             worksheet_name="Regions",
             rows=["Region"],
-            cols=["Amount"],
+            columns=["Amount"],
             mark_type="Bar",
             color="Product",
         ),
@@ -119,7 +119,7 @@ def build_dashboard_sample(tmp_path: Path, run_tool: RunTool) -> Path:
             file_path=file_path,
             worksheet_name="Products",
             rows=["Product"],
-            cols=["Amount"],
+            columns=["Amount"],
         ),
         "Created worksheet",
     )

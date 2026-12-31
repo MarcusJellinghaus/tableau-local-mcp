@@ -40,15 +40,15 @@ _ORDER = {"direction": "DESC", "expression": "SUM([Amount])", "function": "order
 @pytest.mark.parametrize(
     ("args", "end", "order", "fact"),
     [
-        ({"new_top_n": 10}, {**_END, "count": "10"}, _ORDER, "count 5 → 10"),
+        ({"top_n": 10}, {**_END, "count": "10"}, _ORDER, "count 5 → 10"),
         (
-            {"new_top_direction": "bottom"},
+            {"top_direction": "bottom"},
             {**_END, "end": "bottom"},
             _ORDER,
             "direction top → bottom",
         ),
         (
-            {"new_top_by_field": "profit ratio"},
+            {"top_by_field": "profit ratio"},
             _END,
             {**_ORDER, "expression": "[Calculation_1]"},
             "ranked by SUM([Amount]) → [Calculation_1]",
@@ -79,7 +79,7 @@ def test_measure_ranks_by_its_sum(
 ) -> None:
     path = write_twb(with_sales(top_set(order="[Calculation_1]")))
 
-    reply = modify(run_tool, path, set_name="Top", new_top_by_field="Amount")
+    reply = modify(run_tool, path, set_name="Top", top_by_field="Amount")
 
     assert "ranked by [Calculation_1] → SUM([Amount])" in reply, reply
     assert _top_attributes(path) == (_END, _ORDER)
@@ -94,9 +94,9 @@ def test_all_top_n_values_in_one_call(
         run_tool,
         path,
         set_name="Top",
-        new_top_n=10,
-        new_top_direction="bottom",
-        new_top_by_field="Profit Ratio",
+        top_n=10,
+        top_direction="bottom",
+        top_by_field="Profit Ratio",
     )
 
     assert reply == (
@@ -110,7 +110,7 @@ def test_bottom_set_stays_bottom(
 ) -> None:
     path = write_twb(with_sales(top_set(end="bottom")))
 
-    reply = modify(run_tool, path, set_name="Top", new_top_n=3)
+    reply = modify(run_tool, path, set_name="Top", top_n=3)
 
     assert reply == "Modified set 'Top': count 5 → 3."
     assert _top_attributes(path) == ({**_END, "count": "3", "end": "bottom"}, _ORDER)
@@ -127,9 +127,9 @@ def test_top_n_equal_values_are_not_stored(
         run_tool,
         path,
         set_name="Top",
-        new_top_n=5,
-        new_top_direction="top",
-        new_top_by_field="Amount",
+        top_n=5,
+        top_direction="top",
+        top_by_field="Amount",
     )
 
     assert reply == "No change: set 'Top' already has these values."
@@ -142,38 +142,37 @@ def test_top_n_equal_values_are_not_stored(
     [
         (
             (TOP,),
-            {"set_name": "Top", "new_top_n": 3, "new_top_by_field": "Nope"},
+            {"set_name": "Top", "top_n": 3, "top_by_field": "Nope"},
             "Field 'Nope' not found in datasource 'Sales'.",
         ),
         (
             (TOP,),
-            {"set_name": "Top", "new_top_direction": "up"},
-            "new_top_direction must be 'top' or 'bottom', not 'up'.",
+            {"set_name": "Top", "top_direction": "up"},
+            "top_direction must be 'top' or 'bottom', not 'up'.",
         ),
         (
             (EAST_WEST,),
-            {"new_top_n": 3, "new_top_by_field": "Amount"},
-            "Set 'S' is a manual set. new_top_n and new_top_by_field only "
-            "apply to Top N sets.",
+            {"top_n": 3, "top_by_field": "Amount"},
+            "Set 'S' is a manual set. top_n and top_by_field only apply to Top N sets.",
         ),
         (
             (set_group("S", MIXED),),
-            {"new_members": ["East"], "new_top_direction": "bottom"},
-            "Set 'S' is a manual set. new_top_direction only apply",
+            {"members": ["East"], "top_direction": "bottom"},
+            "Set 'S' is a manual set. top_direction only apply",
         ),
         (
             (TOP,),
-            {"set_name": "Top", "add_members": ["A"], "new_top_n": 3},
+            {"set_name": "Top", "add_members": ["A"], "top_n": 3},
             "Set 'Top' is a Top N set. add_members only apply to manual sets.",
         ),
         (
             (top_set(order=""),),
-            {"set_name": "Top", "new_top_n": 3},
+            {"set_name": "Top", "top_n": 3},
             "Set 'Top' is neither",
         ),
         (
             (top_set(units="percent"),),
-            {"set_name": "Top", "new_top_n": 3},
+            {"set_name": "Top", "top_n": 3},
             "Set 'Top' is neither",
         ),
     ],
@@ -203,6 +202,6 @@ def test_top_n_error_changes_nothing(
     reply = str(info.value)
 
     assert reply.startswith(error), reply
-    assert "new_top_n" not in reply or "manual set" in reply, reply
+    assert "top_n" not in reply or "manual set" in reply, reply
     assert cached(path) is tree
     assert etree.tostring(tree) == before

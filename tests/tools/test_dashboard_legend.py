@@ -82,7 +82,7 @@ def _encode(run_tool: RunTool, path: Path, encoding: str, field: str) -> None:
         AddEncodingInput,
         file_path=str(path),
         worksheet_name="Sheet 1",
-        encoding_type=encoding,
+        mark_property=encoding,
         field_name=field,
     )
 
@@ -330,7 +330,7 @@ def test_sheet_not_on_the_dashboard_is_refused(
         AddEncodingInput,
         file_path=str(path),
         worksheet_name="Sheet 2",
-        encoding_type="color",
+        mark_property="color",
         field_name="Amount",
     )
     before = _cached(path)
@@ -486,5 +486,5 @@ def test_modify_legend_keeps_its_refusals(
             SetLegendInput,
             file_path=str(path),
             worksheet_name="Sheet 1",
-            legend_type=legend_type,
+            mark_property=legend_type,
         )

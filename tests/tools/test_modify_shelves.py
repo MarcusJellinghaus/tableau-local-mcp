@@ -225,9 +225,9 @@ def test_replacing_measure_values_is_noted(
         file_path=str(path),
         worksheet_name="Chart",
         data_source_name="Sales",
-        cols=["Region"],
+        columns=["Region"],
         mark_type="Bar",
-        measure_filter=["Amount", "Cost"],
+        measure_values=["Amount", "Cost"],
     )
     assert _table(path, "Chart").findtext("rows") == _VALUES
 

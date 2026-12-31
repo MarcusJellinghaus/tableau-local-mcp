@@ -20,9 +20,9 @@ _ACTION_TAGS = ("action", "nav-action", "edit-group-action", "edit-parameter-act
 
 # Tool input -> <activation type>; the schema names the menu activation "explicit"
 _ACTIVATION_TYPES = {
-    "on-select": "on-select",
-    "on-hover": "on-hover",
-    "on-menu": "explicit",
+    "select": "on-select",
+    "hover": "on-hover",
+    "menu": "explicit",
 }
 
 

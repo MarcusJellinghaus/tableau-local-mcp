@@ -46,13 +46,13 @@ def _add(path: Path, **kwargs: Any) -> str:
     return reply
 
 
-def _remove(path: Path, refline_id: str | None = None) -> str:
+def _remove(path: Path, reference_line_id: str | None = None) -> str:
     params = RemoveReferenceLineInput.model_validate(
         {
             "file_path": str(path),
             "worksheet_name": "Sheet 1",
-            "refline_id": refline_id,
-            "remove_all": refline_id is None,
+            "reference_line_id": reference_line_id,
+            "remove_all": reference_line_id is None,
         }
     )
     reply: str = asyncio.run(remove_reference_line(params))
@@ -308,7 +308,7 @@ def _annotate(path: Path, **kwargs: Any) -> str:
             "worksheet_name": "Sheet 1",
             "text": "Peak",
             "rows_position": [200, 100],
-            "cols_position": ["East"],
+            "columns_position": ["East"],
             **kwargs,
         }
     )
@@ -344,7 +344,7 @@ def _annotation(path: Path) -> etree._Element:
 
 
 @pytest.mark.parametrize(
-    ("cols_position", "right"),
+    ("columns_position", "right"),
     [
         pytest.param(["East"], "East", id="one-region"),
         pytest.param(["East", "West"], "West", id="two-regions"),
@@ -353,10 +353,10 @@ def _annotation(path: Path) -> etree._Element:
 def test_annotation_corners_are_tied_to_the_shelves(
     workbook: Path,
     schema_errors: Callable[[Path], list[str]],
-    cols_position: list[str],
+    columns_position: list[str],
     right: str,
 ) -> None:
-    _annotate(workbook, cols_position=cols_position)
+    _annotate(workbook, columns_position=columns_position)
     anno = _annotation(workbook)
     assert dict(anno.items()) == {"class": "area", "id": "0"}
     assert [child.tag for child in anno] == [
@@ -382,7 +382,7 @@ def test_annotation_corners_are_tied_to_the_shelves(
 @pytest.mark.parametrize(
     ("kwargs", "shelf", "field"),
     [
-        pytest.param({"cols_position": None}, "Columns", "Region", id="no-columns"),
+        pytest.param({"columns_position": None}, "Columns", "Region", id="no-columns"),
         pytest.param({"rows_position": None}, "Rows", "Amount", id="no-rows"),
     ],
 )
@@ -400,7 +400,7 @@ def test_annotation_on_a_sheet_without_fields_needs_no_position(
     sheet_workbook: Callable[..., Path],
 ) -> None:
     path = sheet_workbook([], [])
-    reply = _annotate(path, rows_position=None, cols_position=None)
+    reply = _annotate(path, rows_position=None, columns_position=None)
     assert reply == "Added annotation on 'Sheet 1'."
     assert [child.tag for child in _annotation(path)] == [
         "formatted-text",
@@ -451,13 +451,13 @@ def test_point_annotation_error_names_area(workbook: Path) -> None:
     )
 
 
-def _remove_annotation(path: Path, text_match: str | None = None) -> str:
+def _remove_annotation(path: Path, text: str | None = None) -> str:
     params = RemoveAnnotationInput.model_validate(
         {
             "file_path": str(path),
             "worksheet_name": "Sheet 1",
-            "text_match": text_match,
-            "remove_all": text_match is None,
+            "text": text,
+            "remove_all": text is None,
         }
     )
     reply: str = asyncio.run(remove_annotation(params))
@@ -473,20 +473,20 @@ def test_remove_annotation_removes_the_match(workbook: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    ("annotate", "text_match"),
+    ("annotate", "text"),
     [
         pytest.param(False, None, id="none-there"),
         pytest.param(True, "Valley", id="no-match"),
     ],
 )
 def test_remove_annotation_without_match_fails(
-    workbook: Path, annotate: bool, text_match: str | None
+    workbook: Path, annotate: bool, text: str | None
 ) -> None:
     if annotate:
         _annotate(workbook)
     before = _dump(workbook)
     with pytest.raises(ToolFailure, match=r"^No matching annotations found\.$"):
-        _remove_annotation(workbook, text_match)
+        _remove_annotation(workbook, text)
     assert _dump(workbook) == before
 
 
@@ -499,8 +499,8 @@ def _totals(path: Path, **kwargs: Any) -> str:
 
 
 def test_both_totals_false_leaves_no_subtotals(workbook: Path) -> None:
-    _totals(workbook, row_totals=True, col_totals=True)
-    _totals(workbook, row_totals=False, col_totals=False)
+    _totals(workbook, row_grand_totals=True, column_grand_totals=True)
+    _totals(workbook, row_grand_totals=False, column_grand_totals=False)
     table = _table(workbook)
     assert table.find("subtotals") is None
     for tag in ("rows", "cols"):
@@ -510,8 +510,8 @@ def test_both_totals_false_leaves_no_subtotals(workbook: Path) -> None:
 
 
 def test_both_totals_false_without_totals_changes_nothing(workbook: Path) -> None:
-    off = {"row_totals": False, "col_totals": False}
-    _totals(workbook, row_totals=True)
+    off = {"row_grand_totals": False, "column_grand_totals": False}
+    _totals(workbook, row_grand_totals=True)
     _totals(workbook, **off)
     before = _dump(workbook)
     assert _totals(workbook, **off) == "No change: 'Sheet 1' has no grand totals."

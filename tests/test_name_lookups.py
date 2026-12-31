@@ -49,7 +49,7 @@ def workbook_path(tmp_path: Path) -> Path:
         pytest.param(
             worksheets_create.duplicate_worksheet,
             worksheets_create.DuplicateWorksheetInput,
-            {"source_worksheet": "Nope", "new_name": "Copy"},
+            {"worksheet_name": "Nope", "new_name": "Copy"},
             "Nope",
             id="duplicate",
         ),
@@ -100,7 +100,7 @@ def test_not_found_lists_nameless_worksheet(
         pytest.param(
             annotations.add_totals,
             annotations.AddTotalsInput,
-            {"worksheet_name": "O'Brien", "row_totals": True},
+            {"worksheet_name": "O'Brien", "row_grand_totals": True},
             "Grand totals on 'O'Brien': rows on.",
             False,
             id="totals",
@@ -108,7 +108,7 @@ def test_not_found_lists_nameless_worksheet(
         pytest.param(
             annotations.add_totals,
             annotations.AddTotalsInput,
-            {"worksheet_name": "Nobody's", "row_totals": True},
+            {"worksheet_name": "Nobody's", "row_grand_totals": True},
             "Worksheet 'Nobody's' not found.",
             True,
             id="totals-unknown",

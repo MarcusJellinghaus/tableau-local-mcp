@@ -28,7 +28,7 @@ from tableau_local_mcp.xml_helpers import (
 )
 from tableau_local_mcp.xml_order import _insert_in_ds_order
 
-# domain_type input -> param-domain-type in the XML; the schema calls "all" "any"
+# allowable_values input -> param-domain-type in the XML; the schema calls "all" "any"
 _DOMAIN = {"range": "range", "list": "list", "all": "any"}
 
 
@@ -37,7 +37,7 @@ class ListParametersInput(ToolInput):
 
     model_config = ConfigDict(str_strip_whitespace=True)
     file_path: WorkbookPath
-    name: str | None = Field(
+    parameter_name: str | None = Field(
         default=None,
         description="Show details of the items whose caption or internal name contains this text",
     )
@@ -55,11 +55,11 @@ class ListParametersInput(ToolInput):
 async def list_parameters(params: ListParametersInput) -> str:
     """List a workbook's parameters, one line each.
 
-    Shown by the caption the other parameter tools take. With name, matches show
+    Shown by the caption the other parameter tools take. With parameter_name, matches show
     every value.
 
     Args:
-        params: Contains file_path and optional name.
+        params: Contains file_path and optional parameter_name.
 
     Returns:
         str: One line per parameter, or the details of the matching parameters.
@@ -73,8 +73,8 @@ async def list_parameters(params: ListParametersInput) -> str:
         return "Parameters datasource exists but contains no parameters."
 
     infos = _read_parameters(params_ds)
-    if params.name:
-        needle = params.name
+    if params.parameter_name:
+        needle = params.parameter_name
         hits = [
             info
             for c, info in zip(cols, infos, strict=True)
@@ -85,12 +85,12 @@ async def list_parameters(params: ListParametersInput) -> str:
         return _fit(
             [_parameter_details(p) for p in hits],
             head=f"{len(hits)} of {len(cols)} parameters match '{needle}'",
-            hint="name",
+            hint="parameter_name",
         )
     return _fit(
         [_parameter_line(p) for p in infos],
         head=f"{len(cols)} parameters",
-        hint="name",
+        hint="parameter_name",
     )
 
 
@@ -180,20 +180,20 @@ class AddParameterInput(ToolInput):
 
     model_config = ConfigDict(str_strip_whitespace=True)
     file_path: WorkbookPath
-    param_name: str = Field(
+    parameter_name: str = Field(
         ...,
         description="Display name for the parameter (e.g., 'Discount Threshold')",
         min_length=1,
         max_length=200,
     )
-    datatype: str = Field(
+    data_type: str = Field(
         default="real", description="Data type: 'string', 'integer', 'real', 'date'"
     )
     current_value: str = Field(
         ...,
         description="Default/current value for the parameter (e.g., '0.2', '100', '\"West\"' for strings)",
     )
-    domain_type: str = Field(
+    allowable_values: str = Field(
         default="range",
         description="'range' for min/max slider, 'list' for dropdown, 'all' for any value",
     )
@@ -207,42 +207,42 @@ class AddParameterInput(ToolInput):
         default=None,
         description="Step/granularity (for range domain, e.g., '0.05', '1')",
     )
-    allowed_values: list[str] | None = Field(
+    values: list[str] | None = Field(
         default=None,
         description="List of allowed values (for list domain, e.g., ['East', 'West', 'Central'])",
     )
 
-    @field_validator("datatype")
+    @field_validator("data_type")
     @classmethod
-    def validate_datatype(cls, v: str) -> str:
-        """Check that the datatype is one Tableau parameters support.
+    def validate_data_type(cls, v: str) -> str:
+        """Check that the data type is one Tableau parameters support.
 
         Returns:
-            The unchanged datatype.
+            The unchanged data type.
 
         Raises:
-            ValueError: If the datatype is not supported.
+            ValueError: If the data type is not supported.
         """
         allowed = {"string", "integer", "real", "date"}
         if v not in allowed:
-            raise ValueError(f"datatype must be one of: {', '.join(sorted(allowed))}")
+            raise ValueError(f"data_type must be one of: {', '.join(sorted(allowed))}")
         return v
 
-    @field_validator("domain_type")
+    @field_validator("allowable_values")
     @classmethod
-    def validate_domain_type(cls, v: str) -> str:
-        """Check that the domain type is range, list or all.
+    def validate_allowable_values(cls, v: str) -> str:
+        """Check that the word is range, list or all.
 
         Returns:
-            The unchanged domain type.
+            The unchanged word.
 
         Raises:
-            ValueError: If the domain type is not supported.
+            ValueError: If the word is not supported.
         """
         allowed = {"range", "list", "all"}
         if v not in allowed:
             raise ValueError(
-                f"domain_type must be one of: {', '.join(sorted(allowed))}"
+                f"allowable_values must be one of: {', '.join(sorted(allowed))}"
             )
         return v
 
@@ -260,8 +260,8 @@ async def add_parameter(params: AddParameterInput) -> str:
     and all-value parameters.
 
     Args:
-        params: Contains file_path, param_name, datatype, current_value,
-            domain_type, and optional range/list constraints.
+        params: Contains file_path, parameter_name, data_type, current_value,
+            allowable_values, and optional range/list constraints.
 
     Returns:
         str: One line with the parameter's name and internal name.
@@ -285,20 +285,20 @@ async def add_parameter(params: AddParameterInput) -> str:
 
     for col in params_ds.findall("column"):
         existing = col.get("caption", col.get("name", ""))
-        if existing.lower() == params.param_name.lower():
-            raise ToolFailure(f"Parameter '{params.param_name}' already exists.")
+        if existing.lower() == params.parameter_name.lower():
+            raise ToolFailure(f"Parameter '{params.parameter_name}' already exists.")
 
     internal_name = _next_parameter_name(root)
-    value = _format_param_value(params.current_value, params.datatype)
+    value = _format_param_value(params.current_value, params.data_type)
 
     col_elem = _insert_in_ds_order(params_ds, "column")
-    col_elem.set("caption", params.param_name)
-    col_elem.set("datatype", params.datatype)
+    col_elem.set("caption", params.parameter_name)
+    col_elem.set("datatype", params.data_type)
     col_elem.set("name", internal_name)
-    col_elem.set("param-domain-type", _DOMAIN[params.domain_type])
+    col_elem.set("param-domain-type", _DOMAIN[params.allowable_values])
     col_elem.set("value", value)
 
-    if params.datatype in ("integer", "real"):
+    if params.data_type in ("integer", "real"):
         col_elem.set("role", "measure")
         col_elem.set("type", "quantitative")
     else:
@@ -309,7 +309,7 @@ async def add_parameter(params: AddParameterInput) -> str:
     calc_elem.set("class", "tableau")
     calc_elem.set("formula", value)
 
-    if params.domain_type == "range" and (params.min_value or params.max_value):
+    if params.allowable_values == "range" and (params.min_value or params.max_value):
         range_elem = etree.SubElement(col_elem, "range")
         if params.min_value:
             range_elem.set("min", params.min_value)
@@ -318,14 +318,14 @@ async def add_parameter(params: AddParameterInput) -> str:
         if params.step_size:
             range_elem.set("granularity", params.step_size)
 
-    if params.domain_type == "list" and params.allowed_values:
+    if params.allowable_values == "list" and params.values:
         members_elem = etree.SubElement(col_elem, "members")
-        for val in params.allowed_values:
+        for val in params.values:
             member = etree.SubElement(members_elem, "member")
-            member.set("value", _format_param_value(val, params.datatype))
+            member.set("value", _format_param_value(val, params.data_type))
 
     _store_workbook(params.file_path, tree)
-    return _reply(f"Added parameter '{params.param_name}' ({internal_name}).")
+    return _reply(f"Added parameter '{params.parameter_name}' ({internal_name}).")
 
 
 class RemoveParameterInput(ToolInput):
@@ -333,7 +333,7 @@ class RemoveParameterInput(ToolInput):
 
     model_config = ConfigDict(str_strip_whitespace=True)
     file_path: WorkbookPath
-    param_name: str = Field(
+    parameter_name: str = Field(
         ..., description="Name of the parameter to remove", min_length=1
     )
 
@@ -353,7 +353,7 @@ async def remove_parameter(params: RemoveParameterInput) -> str:
     Its controls on dashboards and stories go too; any other use refuses, naming where.
 
     Args:
-        params: Contains file_path and param_name.
+        params: Contains file_path and parameter_name.
 
     Returns:
         str: One line naming the removed parameter and the boards that lost its
@@ -361,7 +361,7 @@ async def remove_parameter(params: RemoveParameterInput) -> str:
     """
     tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
-    params_ds, col = _parameter_column(root, params.param_name)
+    params_ds, col = _parameter_column(root, params.parameter_name)
     caption = col.get("caption", col.get("name", ""))
     column = f"[Parameters].{col.get('name', '')}"
     # The controls go first, so the check below neither sees nor names them; a
@@ -382,27 +382,29 @@ class ModifyParameterInput(ToolInput):
 
     model_config = ConfigDict(str_strip_whitespace=True)
     file_path: WorkbookPath
-    param_name: str = Field(
+    parameter_name: str = Field(
         ..., description="Name of the parameter to modify", min_length=1
     )
-    new_value: str | None = Field(default=None, description="New current/default value")
-    new_min: str | None = Field(
+    current_value: str | None = Field(
+        default=None, description="New current/default value"
+    )
+    min_value: str | None = Field(
         default=None,
         description="New minimum value; makes the parameter a range parameter",
     )
-    new_max: str | None = Field(
+    max_value: str | None = Field(
         default=None,
         description="New maximum value; makes the parameter a range parameter",
     )
-    new_step: str | None = Field(
+    step_size: str | None = Field(
         default=None,
         description="New step size; makes the parameter a range parameter",
     )
-    new_allowed_values: list[str] | None = Field(
+    values: list[str] | None = Field(
         default=None,
         description=(
             "New list of allowed values; makes the parameter a list parameter."
-            " Not together with new_min, new_max or new_step"
+            " Not together with min_value, max_value or step_size"
         ),
     )
 
@@ -449,7 +451,7 @@ async def modify_parameter(params: ModifyParameterInput) -> str:
     values turn a range parameter into a list parameter; one call can't do both.
 
     Args:
-        params: Contains file_path, param_name, and optional new values.
+        params: Contains file_path, parameter_name, and optional new values.
 
     Returns:
         str: One line naming the modified parameter.
@@ -459,29 +461,27 @@ async def modify_parameter(params: ModifyParameterInput) -> str:
             is not found; the message says why.
     """
     new_range = (
-        params.new_min is not None
-        or params.new_max is not None
-        or params.new_step is not None
+        params.min_value is not None
+        or params.max_value is not None
+        or params.step_size is not None
     )
-    if new_range and params.new_allowed_values is not None:
+    if new_range and params.values is not None:
         raise ToolFailure("Give either list values or range bounds, not both.")
-    if params.new_allowed_values == []:
-        raise ToolFailure(
-            "new_allowed_values is empty. Give at least one value, or leave it out."
-        )
+    if params.values == []:
+        raise ToolFailure("values is empty. Give at least one value, or leave it out.")
     tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
-    _, target_col = _parameter_column(root, params.param_name)
-    if params.new_value is None and not new_range and params.new_allowed_values is None:
+    _, target_col = _parameter_column(root, params.parameter_name)
+    if params.current_value is None and not new_range and params.values is None:
         raise ToolFailure(
-            "No changes specified. Provide at least one of: new_value, new_min, "
-            "new_max, new_step, new_allowed_values."
+            "No changes specified. Provide at least one of: current_value, min_value, "
+            "max_value, step_size, values."
         )
 
     datatype = target_col.get("datatype", "string")
 
-    if params.new_value is not None:
-        formatted = _format_param_value(params.new_value, datatype)
+    if params.current_value is not None:
+        formatted = _format_param_value(params.current_value, datatype)
         target_col.set("value", formatted)
         calc = target_col.find("calculation")
         if calc is not None:
@@ -496,20 +496,20 @@ async def modify_parameter(params: ModifyParameterInput) -> str:
         if range_elem is None:
             range_elem = etree.SubElement(target_col, "range")
         target_col.set("param-domain-type", "range")
-        if params.new_min is not None:
-            range_elem.set("min", params.new_min)
-        if params.new_max is not None:
-            range_elem.set("max", params.new_max)
-        if params.new_step is not None:
-            range_elem.set("granularity", params.new_step)
+        if params.min_value is not None:
+            range_elem.set("min", params.min_value)
+        if params.max_value is not None:
+            range_elem.set("max", params.max_value)
+        if params.step_size is not None:
+            range_elem.set("granularity", params.step_size)
 
-    if params.new_allowed_values is not None:
+    if params.values is not None:
         for old in (target_col.find("members"), target_col.find("range")):
             if old is not None:
                 target_col.remove(old)
         target_col.set("param-domain-type", "list")
         members_elem = etree.SubElement(target_col, "members")
-        for val in params.new_allowed_values:
+        for val in params.values:
             member = etree.SubElement(members_elem, "member")
             member.set("value", _format_param_value(val, datatype))
 

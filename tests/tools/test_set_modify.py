@@ -51,7 +51,7 @@ def _members(path: Path, caption: str = "S") -> list[str | None]:
             "added South; removed East; now 2 members.",
         ),
         (
-            {"new_members": ["West", "North"]},
+            {"members": ["West", "North"]},
             ['"West"', '"North"'],
             "added North; removed East; now 2 members.",
         ),
@@ -81,7 +81,7 @@ def _members(path: Path, caption: str = "S") -> list[str | None]:
         "add",
         "remove",
         "add_and_remove",
-        "new_members",
+        "members",
         "already_in_the_set",
         "duplicate_input",
         "quoted_input",
@@ -157,8 +157,8 @@ _CANT_CHANGE = "its form can't be changed"
         ((EAST_WEST,), {}, "No change given."),
         (
             (EAST_WEST,),
-            {"new_members": ["East"], "add_members": ["West"]},
-            "new_members can't be combined with add_members or remove_members.",
+            {"members": ["East"], "add_members": ["West"]},
+            "members can't be combined with add_members or remove_members.",
         ),
         (
             (EAST_WEST,),
@@ -187,17 +187,17 @@ _CANT_CHANGE = "its form can't be changed"
         ),
         (
             (set_group("S", "<groupfilter function='union' />"),),
-            {"new_members": ["East"]},
+            {"members": ["East"]},
             "Set 'S' is neither",
         ),
         (
             (set_group("S", _EXCEPT),),
-            {"new_members": ["East"]},
+            {"members": ["East"]},
             "Set 'S' is neither",
         ),
         (
             (set_group("S", _CONDITION),),
-            {"new_members": ["East"]},
+            {"members": ["East"]},
             "Set 'S' is neither",
         ),
         (
@@ -208,13 +208,13 @@ _CANT_CHANGE = "its form can't be changed"
                     f"{EAST}{member_filter('1', '[Store]')}</groupfilter>",
                 ),
             ),
-            {"new_members": ["East"]},
+            {"members": ["East"]},
             "Set 'S' is neither",
         ),
         (
             (set_group("S", MIXED),),
             {"add_members": ["West"]},
-            "Set 'S' holds ranges as well as members; only new_members can change",
+            "Set 'S' holds ranges as well as members; only members can change",
         ),
     ],
     ids=[
@@ -287,7 +287,7 @@ def test_mixed_set_takes_new_members_and_drops_ranges(
 ) -> None:
     path = write_twb(with_sales(set_group("S", MIXED)))
 
-    reply = modify(run_tool, path, new_members=["East", "West"])
+    reply = modify(run_tool, path, members=["East", "West"])
 
     assert reply == "Modified set 'S': added West; removed all ranges; now 2 members."
     union = cached_group(path, "S")[0]

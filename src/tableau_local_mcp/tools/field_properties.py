@@ -149,7 +149,14 @@ def _lower(value: object) -> object:
 
 _Lower = BeforeValidator(_lower)
 
-_PROPERTIES = ("new_name", "description", "hidden", "aggregation", "role", "geo_role")
+_PROPERTIES = (
+    "new_name",
+    "description",
+    "hidden",
+    "aggregation",
+    "role",
+    "geographic_role",
+)
 
 
 class SetFieldPropertiesInput(ToolInput):
@@ -185,7 +192,7 @@ class SetFieldPropertiesInput(ToolInput):
     role: Annotated[Literal["dimension", "measure"], _Lower] | None = Field(
         default=None, description="Dimension or measure"
     )
-    geo_role: (
+    geographic_role: (
         Annotated[
             Literal[
                 "country",
@@ -276,19 +283,19 @@ def _set_role(col: etree._Element, role: str) -> str:
     return _change("role", old, role)
 
 
-def _set_geo_role(col: etree._Element, geo_role: str) -> str:
+def _set_geographic_role(col: etree._Element, geographic_role: str) -> str:
     """Set or remove a field's geographic role.
 
     Returns:
         The change, e.g. ``geographic role (not set) → state``.
     """
     old = _read_back(col.get("semantic-role"), _GEO_ROLES)
-    if geo_role == "none":
+    if geographic_role == "none":
         if "semantic-role" in col.attrib:
             del col.attrib["semantic-role"]
         return _change("geographic role", old, _NOT_SET)
-    col.set("semantic-role", _GEO_ROLES[geo_role])
-    return _change("geographic role", old, geo_role)
+    col.set("semantic-role", _GEO_ROLES[geographic_role])
+    return _change("geographic role", old, geographic_role)
 
 
 def _rename_notes(renamed: _Renamed) -> list[str]:
@@ -366,8 +373,8 @@ async def modify_field(params: SetFieldPropertiesInput) -> str:
         parts.append(_change("aggregation", old, params.aggregation))
     if params.role is not None:
         parts.append(_set_role(col, params.role))
-    if params.geo_role is not None:
-        parts.append(_set_geo_role(col, params.geo_role))
+    if params.geographic_role is not None:
+        parts.append(_set_geographic_role(col, params.geographic_role))
 
     _store_workbook(params.file_path, tree)
     return _reply(f"Changed field '{label}': {', '.join(parts)}.", *notes)

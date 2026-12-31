@@ -108,7 +108,7 @@ def _create_sheets(run_tool: Run, path: Path) -> etree._Element:
         duplicate_worksheet,
         DuplicateWorksheetInput,
         file_path=file_path,
-        source_worksheet="Sheet 1",
+        worksheet_name="Sheet 1",
         new_name="Copy",
     )
     run_tool(
@@ -189,7 +189,7 @@ _DENSITY_CALLS: list[tuple[Callable[..., Any], type[BaseModel], dict[str, Any]]]
             "dimensions": ["Order Date"],
             "measure_1": "Amount",
             "measure_2": "avg:Amount:qk",
-            "measure_2_mark": "Density",
+            "measure_2_mark_type": "Density",
         },
     ),
 ]
@@ -219,7 +219,7 @@ def test_density_declares_heatmap(
     assert not kinds & {"schema", "heatmap"}
 
 
-def test_measure_filter_text_declares_no_heatmap(damage: Damage, run_tool: Run) -> None:
+def test_measure_values_text_declares_no_heatmap(damage: Damage, run_tool: Run) -> None:
     path = damage()
     run_tool(
         create_worksheet,
@@ -227,7 +227,7 @@ def test_measure_filter_text_declares_no_heatmap(damage: Damage, run_tool: Run) 
         file_path=str(path),
         worksheet_name="Grid",
         mark_type="Density",
-        measure_filter=["Amount"],
+        measure_values=["Amount"],
     )
     root = _cached(path)
     assert "Heatmap" not in _manifest_tags(root)

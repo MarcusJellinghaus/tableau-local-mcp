@@ -199,8 +199,8 @@ def _with_parameter(path: Path, run_tool: RunTool) -> str:
         add_parameter,
         AddParameterInput,
         file_path=str(path),
-        param_name="Threshold",
-        datatype="integer",
+        parameter_name="Threshold",
+        data_type="integer",
         current_value="5",
     )
     col = _root(path).find(

@@ -114,7 +114,7 @@ def _modify(run_tool: Run, path: Path, formula: str, **more: Any) -> str:
         file_path=str(path),
         data_source_name="Sales",
         field_name="Net Amount",
-        new_formula=formula,
+        formula=formula,
         **more,
     )
 
@@ -140,7 +140,7 @@ def test_every_copy_gets_the_new_datatype(
     write_twb: Callable[[str], Path], run_tool: Run
 ) -> None:
     path = write_twb(_twb())
-    _modify(run_tool, path, "ROUND([Amount])", new_datatype="integer")
+    _modify(run_tool, path, "ROUND([Amount])", data_type="integer")
     for place in ("sheet", "bare sheet", "dashboard", "datasource"):
         assert _at(path, place).get("datatype") == "integer", place
     assert _at(path, "bare sheet").find("calculation") is None
@@ -160,7 +160,7 @@ def test_story_point_copy_stays(
 ) -> None:
     path = write_twb(_twb())
     before = etree.tostring(_at(path, "story"))
-    _modify(run_tool, path, _NEW, new_datatype="integer")
+    _modify(run_tool, path, _NEW, data_type="integer")
     assert etree.tostring(_at(path, "story")) == before
 
 
@@ -169,7 +169,7 @@ def test_field_of_the_same_name_in_another_datasource_stays(
 ) -> None:
     path = write_twb(_twb())
     before = [etree.tostring(_at(path, p)) for p in ("other field", "other copy")]
-    _modify(run_tool, path, _NEW, new_datatype="integer")
+    _modify(run_tool, path, _NEW, data_type="integer")
     after = [etree.tostring(_at(path, p)) for p in ("other field", "other copy")]
     assert after == before
 
@@ -206,7 +206,7 @@ def test_sheet_copy_is_valid_after_save(
         cf.ModifyCalculatedFieldInput,
         file_path=str(path),
         field_name="Net Amount",
-        new_formula=_NEW,
+        formula=_NEW,
     )
 
     root = _parse_workbook(str(path)).getroot()

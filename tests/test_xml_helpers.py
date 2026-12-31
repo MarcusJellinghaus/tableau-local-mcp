@@ -351,7 +351,7 @@ def test_find_column_in_ds_name_with_bracket() -> None:
         (
             worksheets_create.create_worksheet,
             worksheets_create.CreateWorksheetInput,
-            {"worksheet_name": "New", "rows": ["Goal"], "cols": []},
+            {"worksheet_name": "New", "rows": ["Goal"], "columns": []},
             r"^Could not resolve fields: Goal",
         ),
     ],

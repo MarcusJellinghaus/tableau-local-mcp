@@ -5,7 +5,7 @@ from typing import Any
 from lxml import etree
 from mcp.types import ToolAnnotations
 from mcp_coder_utils.tool_wrapper import ToolFailure
-from pydantic import ConfigDict, Field, field_validator
+from pydantic import ConfigDict, Field
 
 from tableau_local_mcp.app import mcp, tool_labels
 from tableau_local_mcp.field_columns import _editable_column
@@ -132,28 +132,9 @@ class OrganizeFoldersInput(ToolInput):
     folder_name: str = Field(
         ..., description="Name of the folder to create or update", min_length=1
     )
-    role: str = Field(
-        default="dimensions",
-        description="No effect: folders hold dimensions and measures.",
-    )
     field_names: list[str] = Field(
         ..., description="List of field names to include in this folder"
     )
-
-    @field_validator("role")
-    @classmethod
-    def validate_role(cls, v: str) -> str:
-        """Check that the role is 'dimensions' or 'measures'.
-
-        Returns:
-            The unchanged role.
-
-        Raises:
-            ValueError: If the role is anything else.
-        """
-        if v not in ("dimensions", "measures"):
-            raise ValueError("role must be 'dimensions' or 'measures'")
-        return v
 
 
 def _show_folders(ds: etree._Element) -> bool:
@@ -194,7 +175,7 @@ async def modify_folder(params: OrganizeFoldersInput) -> str:
     Hierarchies in the folder stay.
 
     Args:
-        params: Contains file_path, data_source_name, folder_name, role, field_names.
+        params: Contains file_path, data_source_name, folder_name, field_names.
 
     Returns:
         str: One line naming the folder, plus a note when the field list was

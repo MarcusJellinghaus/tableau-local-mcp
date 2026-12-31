@@ -399,7 +399,7 @@ def test_add_worksheet_item_adds_viewpoint(
         file_path=str(dashboard_workbook),
         worksheet_name="Sheet 2",
         rows=["Amount"],
-        cols=["Region"],
+        columns=["Region"],
     )
     assert "Created worksheet" in created, created
     run_tool(

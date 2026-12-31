@@ -33,6 +33,28 @@ def _threshold(path: Path) -> etree._Element:
     return col
 
 
+@pytest.mark.parametrize(
+    ("word", "written"), [("all", "any"), ("list", "list"), ("range", "range")]
+)
+def test_allowable_values_are_written_in_the_words_of_the_xml(
+    write_twb: Callable[[str], Path], run_tool: RunTool, word: str, written: str
+) -> None:
+    path = write_twb(BASE_TWB)
+    run_tool(
+        parameters.add_parameter,
+        parameters.AddParameterInput,
+        file_path=str(path),
+        parameter_name="Limit",
+        data_type="integer",
+        current_value="1",
+        allowable_values=word,
+    )
+    tree = state.context.workbooks[_check_path(str(path))]
+    col = tree.find(".//datasource[@name='Parameters']/column[@caption='Limit']")
+    assert col is not None
+    assert col.get("param-domain-type") == written
+
+
 def test_range_to_list_drops_the_range(
     write_twb: Callable[[str], Path], run_tool: RunTool
 ) -> None:
@@ -42,8 +64,8 @@ def test_range_to_list_drops_the_range(
         parameters.modify_parameter,
         parameters.ModifyParameterInput,
         file_path=str(path),
-        param_name="Threshold",
-        new_allowed_values=["10", "20"],
+        parameter_name="Threshold",
+        values=["10", "20"],
     )
 
     assert reply.startswith("Modified parameter 'Threshold'"), reply
@@ -58,14 +80,14 @@ def test_list_to_range_drops_the_members(
 ) -> None:
     path = write_twb(BASE_TWB)
     for args in (
-        {"new_allowed_values": ["10", "20"]},
-        {"new_min": "5", "new_step": "5"},
+        {"values": ["10", "20"]},
+        {"min_value": "5", "step_size": "5"},
     ):
         reply = run_tool(
             parameters.modify_parameter,
             parameters.ModifyParameterInput,
             file_path=str(path),
-            param_name="Threshold",
+            parameter_name="Threshold",
             **args,
         )
         assert reply.startswith("Modified parameter 'Threshold'"), reply
@@ -89,9 +111,9 @@ def test_list_values_and_range_bounds_at_once_are_an_error(
             parameters.modify_parameter,
             parameters.ModifyParameterInput,
             file_path=str(path),
-            param_name="Threshold",
-            new_allowed_values=["10"],
-            new_max="50",
+            parameter_name="Threshold",
+            values=["10"],
+            max_value="50",
         )
 
     assert etree.tostring(_parse_workbook(str(path))) == before
@@ -103,7 +125,7 @@ _MODIFY = (parameters.modify_parameter, parameters.ModifyParameterInput)
 
 @pytest.mark.parametrize(
     ("tool", "args"),
-    [(_REMOVE, {}), (_MODIFY, {"new_value": "1"})],
+    [(_REMOVE, {}), (_MODIFY, {"current_value": "1"})],
     ids=["remove", "modify"],
 )
 def test_workbook_without_parameters_is_an_error(
@@ -113,7 +135,7 @@ def test_workbook_without_parameters_is_an_error(
     args: dict[str, Any],
 ) -> None:
     with pytest.raises(ToolFailure, match="^No parameters found in this workbook.$"):
-        run_tool(*tool, file_path=str(twb_path), param_name="Threshold", **args)
+        run_tool(*tool, file_path=str(twb_path), parameter_name="Threshold", **args)
 
 
 def test_list_without_parameters_is_a_normal_reply(
@@ -130,7 +152,7 @@ def test_list_without_parameters_is_a_normal_reply(
 
 @pytest.mark.parametrize(
     ("tool", "args"),
-    [(_REMOVE, {}), (_MODIFY, {"new_value": "1"})],
+    [(_REMOVE, {}), (_MODIFY, {"current_value": "1"})],
     ids=["remove", "modify"],
 )
 def test_unknown_parameter_is_an_error_and_changes_nothing(
@@ -145,7 +167,7 @@ def test_unknown_parameter_is_an_error_and_changes_nothing(
     with pytest.raises(
         ToolFailure, match="^Parameter 'Nope' not found. Available: Threshold$"
     ):
-        run_tool(*tool, file_path=str(path), param_name="Nope", **args)
+        run_tool(*tool, file_path=str(path), parameter_name="Nope", **args)
 
     assert etree.tostring(state.context.workbooks[_check_path(str(path))]) == before
 
@@ -156,7 +178,7 @@ def test_modify_without_changes_is_an_error(
     path = write_twb(BASE_TWB)
 
     with pytest.raises(ToolFailure, match="^No changes specified"):
-        run_tool(*_MODIFY, file_path=str(path), param_name="Threshold")
+        run_tool(*_MODIFY, file_path=str(path), parameter_name="Threshold")
 
 
 def test_used_parameter_name_is_an_error(
@@ -169,7 +191,7 @@ def test_used_parameter_name_is_an_error(
             parameters.add_parameter,
             parameters.AddParameterInput,
             file_path=str(path),
-            param_name="threshold",
+            parameter_name="threshold",
             current_value="1",
         )
 
@@ -209,7 +231,7 @@ def test_new_parameter_skips_every_name_the_workbook_mentions(
         parameters.add_parameter,
         parameters.AddParameterInput,
         file_path=str(path),
-        param_name="Rate",
+        parameter_name="Rate",
         current_value="1",
     )
 
@@ -219,7 +241,7 @@ def test_new_parameter_skips_every_name_the_workbook_mentions(
 
 
 def _modify(run_tool: RunTool, path: Path, **args: Any) -> str:
-    reply = run_tool(*_MODIFY, file_path=str(path), param_name="Threshold", **args)
+    reply = run_tool(*_MODIFY, file_path=str(path), parameter_name="Threshold", **args)
     assert reply.startswith("Modified parameter 'Threshold'"), reply
     return reply
 
@@ -254,10 +276,10 @@ def _matches(copy: etree._Element, param: etree._Element) -> bool:
 @pytest.mark.parametrize(
     "calls",
     [
-        [{"new_value": "42"}],
-        [{"new_min": "5", "new_max": "50", "new_step": "5"}],
-        [{"new_allowed_values": ["10", "20"]}],
-        [{"new_allowed_values": ["10", "20"]}, {"new_min": "5", "new_max": "50"}],
+        [{"current_value": "42"}],
+        [{"min_value": "5", "max_value": "50", "step_size": "5"}],
+        [{"values": ["10", "20"]}],
+        [{"values": ["10", "20"]}, {"min_value": "5", "max_value": "50"}],
     ],
     ids=["value", "range", "list", "range-list-range"],
 )
@@ -285,7 +307,7 @@ def test_outdated_copy_is_repaired(
 ) -> None:
     path = write_twb(parameter_copies(BASE_TWB))
 
-    _modify(run_tool, path, new_step="2")
+    _modify(run_tool, path, step_size="2")
 
     dash = _copies(path)[3]
     calc = dash.find("calculation")
@@ -300,7 +322,7 @@ def test_copy_without_value_or_calculation_stays_without(
 ) -> None:
     path = write_twb(parameter_copies(BASE_TWB))
 
-    _modify(run_tool, path, new_value="42")
+    _modify(run_tool, path, current_value="42")
 
     sheet_2 = _copies(path)[2]
     assert sheet_2.get("value") is None
@@ -313,7 +335,7 @@ def test_copy_keeps_its_other_settings(
 ) -> None:
     path = write_twb(parameter_copies(BASE_TWB))
 
-    _modify(run_tool, path, new_allowed_values=["10", "20"])
+    _modify(run_tool, path, values=["10", "20"])
 
     sheet_1 = _copies(path)[1]
     assert sheet_1.get("caption") == "Threshold"
@@ -362,7 +384,7 @@ def test_story_point_values_stay(
     _parse_workbook(str(path))
     before = story_point()
 
-    _modify(run_tool, path, new_value="42")
+    _modify(run_tool, path, current_value="42")
 
     assert story_point() == before
 
@@ -372,7 +394,7 @@ def test_same_name_in_other_datasource_stays(
 ) -> None:
     path = write_twb(parameter_copies(BASE_TWB))
 
-    _modify(run_tool, path, new_value="42")
+    _modify(run_tool, path, current_value="42")
 
     tree = state.context.workbooks[_check_path(str(path))]
     decoy = tree.find(
@@ -390,7 +412,7 @@ def test_unused_parameter_works_as_today(
 ) -> None:
     path = write_twb(BASE_TWB)
 
-    _modify(run_tool, path, new_value="42")
+    _modify(run_tool, path, current_value="42")
 
     col = _threshold(path)
     calc = col.find("calculation")

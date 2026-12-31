@@ -14,16 +14,25 @@ from pydantic import BaseModel, ValidationError
 from tableau_local_mcp import app, server, tools  # noqa: F401
 from tableau_local_mcp.models_common import ToolInput
 from tableau_local_mcp.tools import (
+    actions,
     annotations,
+    calc_fields,
     color_palette,
     dashboards,
+    describe_workbook,
     encodings,
+    field_organization,
+    field_properties,
     filters_datasource,
     filters_worksheet,
     formatting,
     hyper,
+    parameters,
+    sets,
     sorts,
+    themes,
     workbook,
+    worksheets_combo,
     worksheets_create,
     worksheets_manage,
 )
@@ -94,3 +103,72 @@ def test_unknown_input_is_refused(model: type[BaseModel]) -> None:
     assert (("no_such_input",), "extra_forbidden") in [
         (error["loc"], error["type"]) for error in caught.value.errors()
     ]
+
+
+@pytest.mark.parametrize(
+    ("model", "names"),
+    [
+        (parameters.ListParametersInput, "name"),
+        (
+            parameters.AddParameterInput,
+            "param_name datatype domain_type allowed_values",
+        ),
+        (parameters.RemoveParameterInput, "param_name"),
+        (
+            parameters.ModifyParameterInput,
+            "param_name new_value new_min new_max new_step new_allowed_values",
+        ),
+        (sets.ListSetsInput, "name"),
+        (
+            sets.ModifySetInput,
+            "new_members new_top_n new_top_direction new_top_by_field",
+        ),
+        (calc_fields.ModifyCalculatedFieldInput, "new_formula new_datatype"),
+        (describe_workbook.DescribeWorkbookInput, "name"),
+        (hyper.HyperTableInput, "field"),
+        (workbook.SetDatasourceCaptionInput, "new_caption"),
+        (workbook.ModifyConnectionInput, "dbname filename"),
+        (worksheets_create.DuplicateWorksheetInput, "source_worksheet"),
+        (worksheets_create.CreateWorksheetInput, "cols measure_filter"),
+        (worksheets_combo.CreateComboChartInput, "measure_1_mark measure_2_mark"),
+        (annotations.RemoveReferenceLineInput, "refline_id"),
+        (annotations.AddAnnotationInput, "cols_position"),
+        (annotations.RemoveAnnotationInput, "text_match"),
+        (annotations.AddTotalsInput, "row_totals col_totals"),
+        (encodings.AddEncodingInput, "encoding_type"),
+        (encodings.RemoveEncodingInput, "encoding_type"),
+        (encodings.SetLegendInput, "legend_type"),
+        (field_properties.SetFieldPropertiesInput, "geo_role"),
+        (field_organization.OrganizeFoldersInput, "role"),
+        (formatting.SetWorksheetFormatInput, "mark_transparency"),
+        (
+            themes.ApplyThemeInput,
+            "theme_name font_family header_font_family text_color",
+        ),
+    ],
+)
+def test_old_input_names_are_refused(model: type[BaseModel], names: str) -> None:
+    old = names.split()
+    with pytest.raises(ValidationError) as caught:
+        model.model_validate(dict.fromkeys(old, "x"))
+    refused = [
+        error["loc"][0]
+        for error in caught.value.errors()
+        if error["type"] == "extra_forbidden"
+    ]
+    assert refused == old
+
+
+@pytest.mark.parametrize("value", ["on-select", "on-hover", "on-menu", "explicit"])
+def test_xml_words_of_activation_are_refused(value: str) -> None:
+    with pytest.raises(
+        ValidationError, match="activation must be one of: hover, menu, select"
+    ):
+        actions.AddActionInput.model_validate({"activation": value})
+
+
+def test_xml_word_of_allowable_values_is_refused() -> None:
+    with pytest.raises(
+        ValidationError, match="allowable_values must be one of: all, list, range"
+    ):
+        parameters.AddParameterInput.model_validate({"allowable_values": "any"})

@@ -252,9 +252,9 @@ def _set_format(path: Path, **kwargs: Any) -> str:
         ),
         pytest.param(
             None,
-            {"mark_transparency": 256},
-            "^Mark transparency 256 must be between 0 and 255",
-            id="transparency-above-255",
+            {"mark_opacity": 256},
+            "^Mark opacity 256 must be between 0 and 255",
+            id="opacity-above-255",
         ),
         pytest.param(None, {"row_band_color": "#EEE"}, "^Color '#EEE'", id="short-hex"),
         pytest.param(
@@ -305,7 +305,7 @@ def test_worksheet_format_writes_only_the_table_style(
         border_style="medium",
         header_font_size="11",
         header_font_color="#111111",
-        mark_transparency=200,
+        mark_opacity=200,
         mark_border_color="#000000",
         row_band_color="#EEEEEE",
     )

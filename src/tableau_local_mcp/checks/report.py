@@ -21,10 +21,10 @@ HINTS: dict[str, str] = {
     "datasource-filter": "remove_data_source_filter with field_name",
     "hidden-field": "modify_field with hidden=false",
     "tooltip-dimension": (
-        "add_mark_property with encoding_type='tooltip' on the same field"
+        "add_mark_property with mark_property='tooltip' on the same field"
     ),
     "tooltip-unsupported": (
-        "remove_mark_property with encoding_type='tooltip'; this clears the whole"
+        "remove_mark_property with mark_property='tooltip'; this clears the whole"
         " Tooltip shelf"
     ),
 }

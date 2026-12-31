@@ -23,9 +23,6 @@ class ApplyThemeInput(ToolInput):
 
     model_config = ConfigDict(str_strip_whitespace=True)
     file_path: WorkbookPath
-    theme_name: str = Field(
-        ..., description="Human-readable label for the theme (e.g. 'FinTech Dark')"
-    )
     worksheet_names: list[str] | None = Field(
         default=None,
         description="Worksheets to style. If omitted, applies to ALL worksheets.",
@@ -43,7 +40,7 @@ class ApplyThemeInput(ToolInput):
             "sheet title areas."
         ),
     )
-    text_color: str | None = Field(
+    font_color: str | None = Field(
         default=None,
         description="Text colour of cells and labels; headers and titles too without header_font_color.",
     )
@@ -57,11 +54,11 @@ class ApplyThemeInput(ToolInput):
     )
 
     # -- Fonts --
-    font_family: str | None = Field(
+    font_name: str | None = Field(
         default=None,
         description="Global font family (e.g. 'Tableau Bold', 'Inter').",
     )
-    header_font_family: str | None = Field(
+    header_font_name: str | None = Field(
         default=None,
         description="Header-specific font family override.",
     )
@@ -215,11 +212,11 @@ async def modify_workbook_format(params: ApplyThemeInput) -> str:
 
     settings = (
         params.background_color,
-        params.text_color,
+        params.font_color,
         params.header_font_color,
         params.dashboard_background_color,
-        params.font_family,
-        params.header_font_family,
+        params.font_name,
+        params.header_font_name,
         params.border_color,
         params.row_band_color,
         params.mark_color,
@@ -230,7 +227,7 @@ async def modify_workbook_format(params: ApplyThemeInput) -> str:
 
     colors = (
         params.background_color,
-        params.text_color,
+        params.font_color,
         params.header_font_color,
         params.dashboard_background_color,
         params.border_color,
@@ -261,7 +258,7 @@ async def modify_workbook_format(params: ApplyThemeInput) -> str:
             )
 
     # ── Sheet styles: only the formats of the settings given ─────
-    title_color = params.header_font_color or params.text_color
+    title_color = params.header_font_color or params.font_color
     for ws in target_ws:
         table = ws.find("table")
         if table is None:
@@ -291,22 +288,22 @@ async def modify_workbook_format(params: ApplyThemeInput) -> str:
                     _set_fmt(rule, "background-color", bg, **{"data-class": "total"})
 
         # 2b) Text colour
-        if params.text_color:
+        if params.font_color:
             for el in ("cell", "pane", "label", "legend"):
-                _set_fmt(_get_rule(el), "color", params.text_color)
+                _set_fmt(_get_rule(el), "color", params.font_color)
 
         # 2c) Header text colour & font
         if title_color:
             for el in ("header", "title"):
                 _set_fmt(_get_rule(el), "color", title_color)
-        hf = params.header_font_family or params.font_family
+        hf = params.header_font_name or params.font_name
         if hf:
             for el in ("header", "title"):
                 _set_fmt(_get_rule(el), "font-family", hf)
 
         # 2d) Global font family
-        if params.font_family:
-            _set_fmt(_get_rule("worksheet"), "font-family", params.font_family)
+        if params.font_name:
+            _set_fmt(_get_rule("worksheet"), "font-family", params.font_name)
 
         # 2e) Hide gridlines
         if params.hide_gridlines:

@@ -60,7 +60,7 @@ def test_details_show_every_value_and_the_internal_name(
 ) -> None:
     path = build_compact_workbook(tmp_path / "compact.twb", sheets=0)
 
-    reply = _list(run_tool, path, name="pick")
+    reply = _list(run_tool, path, parameter_name="pick")
 
     assert reply.splitlines() == [
         "1 of 2 parameters match 'pick'",
@@ -72,7 +72,7 @@ def test_details_show_every_value_and_the_internal_name(
 def test_details_of_a_range_parameter(tmp_path: Path, run_tool: Run) -> None:
     path = build_compact_workbook(tmp_path / "compact.twb", sheets=0)
 
-    reply = _list(run_tool, path, name="bin size")
+    reply = _list(run_tool, path, parameter_name="bin size")
 
     assert reply.splitlines() == [
         "1 of 2 parameters match 'bin size'",
@@ -86,7 +86,7 @@ def test_name_matches_several_parameters_by_internal_name(
 ) -> None:
     path = build_compact_workbook(tmp_path / "compact.twb", sheets=0)
 
-    reply = _list(run_tool, path, name="[parameter")
+    reply = _list(run_tool, path, parameter_name="[parameter")
 
     lines = reply.splitlines()
     assert lines[0] == "2 of 2 parameters match '[parameter'", reply
@@ -98,7 +98,7 @@ def test_name_matches_several_parameters_by_internal_name(
 def test_no_match_is_a_normal_reply(tmp_path: Path, run_tool: Run) -> None:
     path = build_compact_workbook(tmp_path / "compact.twb", sheets=0)
 
-    reply = _list(run_tool, path, name="Nope")
+    reply = _list(run_tool, path, parameter_name="Nope")
 
     assert reply == "No parameter matches 'Nope'.", reply
 
@@ -113,8 +113,8 @@ def test_shown_caption_is_accepted_by_modify_parameter(
         parameters.modify_parameter,
         parameters.ModifyParameterInput,
         file_path=str(path),
-        param_name=caption,
-        new_value="R3",
+        parameter_name=caption,
+        current_value="R3",
     )
 
     assert reply.startswith("Modified parameter 'Pick Region'"), reply
@@ -133,7 +133,7 @@ def test_many_parameters_end_after_a_complete_line(
 
     lines = reply.splitlines()
     assert lines[0] == f"{total} parameters", lines[0]
-    match = re.fullmatch(r"(\d+) of (\d+) shown, filter by name", lines[-1])
+    match = re.fullmatch(r"(\d+) of (\d+) shown, filter by parameter_name", lines[-1])
     assert match, lines[-1]
     assert 0 < int(match[1]) < total, lines[-1]
     assert int(match[2]) == total, lines[-1]

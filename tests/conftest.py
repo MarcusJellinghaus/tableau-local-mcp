@@ -200,7 +200,7 @@ def sheet_workbook(tmp_path: Path) -> Callable[..., Path]:
                 "file_path": str(path),
                 "worksheet_name": "Sheet 1",
                 "rows": rows,
-                "cols": cols,
+                "columns": cols,
             }
         )
         reply = asyncio.run(create_worksheet(params))

@@ -42,7 +42,9 @@ from tableau_local_mcp.worksheet_xml import (
 from tableau_local_mcp.xml_helpers import _check_sheet_name
 from tableau_local_mcp.xml_order import _declare_marks, _insert_after_last
 
-_NO_ANGLE_NOTE = "The pie has no angle; add one with add_mark_property (type 'angle')."
+_NO_ANGLE_NOTE = (
+    "The pie has no angle; add one with add_mark_property (mark_property 'angle')."
+)
 _FONT_ATTRS = ("fontname", "fontsize", "fontcolor")
 
 

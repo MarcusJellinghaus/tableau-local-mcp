@@ -163,9 +163,9 @@ class ModifyConnectionInput(ToolInput):
     )
     server: str | None = Field(default=None, description="New server hostname/IP")
     port: str | None = Field(default=None, description="New port number")
-    dbname: str | None = Field(default=None, description="New database name")
+    database_name: str | None = Field(default=None, description="New database name")
     username: str | None = Field(default=None, description="New username")
-    filename: str | None = Field(
+    file_name: str | None = Field(
         default=None,
         description="New file path (for file-based connections like Excel, CSV)",
     )
@@ -216,7 +216,7 @@ async def modify_connection(params: ModifyConnectionInput) -> str:
 
     Args:
         params (ModifyConnectionInput): Contains file_path, data_source_name, and
-            optional server, port, dbname, username, filename fields.
+            optional server, port, database_name, username, file_name fields.
 
     Returns:
         str: One line naming the datasource and each attribute with its old and new
@@ -233,9 +233,9 @@ async def modify_connection(params: ModifyConnectionInput) -> str:
     for attr, value in [
         ("server", params.server),
         ("port", params.port),
-        ("dbname", params.dbname),
+        ("dbname", params.database_name),
         ("username", params.username),
-        ("filename", params.filename),
+        ("filename", params.file_name),
     ]:
         if value is not None:
             changes.append(_connection_change(attr, conn.get(attr), value))
@@ -243,8 +243,8 @@ async def modify_connection(params: ModifyConnectionInput) -> str:
 
     if not changes:
         raise ToolFailure(
-            "No changes specified. Provide at least one of: server, port, dbname, "
-            "username, filename."
+            "No changes specified. Provide at least one of: server, port, "
+            "database_name, username, file_name."
         )
 
     _store_workbook(params.file_path, tree)
@@ -336,7 +336,7 @@ class SetDatasourceCaptionInput(ToolInput):
 
     file_path: WorkbookPath
     data_source_name: str = Field(..., description="Current datasource name or caption")
-    new_caption: str = Field(..., description="New display name for the datasource")
+    new_name: str = Field(..., description="New display name for the datasource")
 
 
 @mcp.tool(
@@ -366,9 +366,9 @@ async def modify_data_source(params: SetDatasourceCaptionInput) -> str:
     tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
 
-    new = params.new_caption.strip()
+    new = params.new_name.strip()
     if not new:
-        raise ToolFailure("The new caption is empty.")
+        raise ToolFailure("The new name is empty.")
     if new.lower() == "parameters":
         raise ToolFailure("'Parameters' is reserved for the workbook's parameters.")
 

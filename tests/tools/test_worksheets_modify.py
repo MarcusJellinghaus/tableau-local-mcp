@@ -252,7 +252,9 @@ def test_set_mark_type_unknown_type_is_an_error_and_changes_nothing(
     assert etree.tostring(state.context.workbooks[_check_path(str(workbook))]) == before
 
 
-_NO_ANGLE = "The pie has no angle; add one with add_mark_property (type 'angle')."
+_NO_ANGLE = (
+    "The pie has no angle; add one with add_mark_property (mark_property 'angle')."
+)
 
 
 @pytest.mark.parametrize("with_angle", [False, True], ids=["no_angle", "angle"])
@@ -267,7 +269,7 @@ def test_pie_notes_a_missing_angle(
             {
                 "file_path": str(path),
                 "worksheet_name": "Sheet 1",
-                "encoding_type": "angle",
+                "mark_property": "angle",
                 "field_name": "Amount",
             }
         )

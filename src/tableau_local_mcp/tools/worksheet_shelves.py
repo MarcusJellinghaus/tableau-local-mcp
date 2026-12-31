@@ -147,7 +147,7 @@ def _set_measures(
     if view is None or filt is None:
         raise ToolFailure(
             f"'{ws.get('name')}' has no Measure Names filter. Build the sheet with"
-            " create_worksheet and measure_filter."
+            " create_worksheet and measure_values."
         )
     column = filt.get("column", "")
     ds_name = column[1 : -len(suffix)]

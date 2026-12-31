@@ -12,8 +12,8 @@ from schema_cases.schema_case import BASE_TWB
 from set_samples import MIXED, RANGE, STORE, set_group, union_filter, with_sales
 
 from tableau_local_mcp import set_xml, state
-from tableau_local_mcp.models_common import DatasourceSelector
 from tableau_local_mcp.tools import sets
+from tableau_local_mcp.tools.sets import ListSetsInput
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 
 RunTool = Callable[..., str]
@@ -36,7 +36,7 @@ def _members_of(path: Path, caption: str) -> list[str | None]:
 def _list(run_tool: RunTool, path: Path, **fields: str) -> str:
     return run_tool(
         sets.list_sets,
-        DatasourceSelector,
+        ListSetsInput,
         file_path=str(path),
         data_source_name="Sales",
         **fields,
@@ -154,7 +154,7 @@ def test_list_without_sets_is_a_normal_reply(
 
     reply = run_tool(
         sets.list_sets,
-        DatasourceSelector,
+        ListSetsInput,
         file_path=str(path),
         data_source_name="Sales",
     )
@@ -202,7 +202,7 @@ def test_list_sets_shows_field_and_ranking_of_top_n(
 
     listing = run_tool(
         sets.list_sets,
-        DatasourceSelector,
+        ListSetsInput,
         file_path=str(path),
         data_source_name="Sales",
     )
@@ -286,7 +286,7 @@ def test_list_sets_shows_one_member_form_as_manual_set(
     )
     path = write_twb(with_sales(set_group("One", single)))
 
-    listing = _list(run_tool, path, name="One")
+    listing = _list(run_tool, path, set_name="One")
 
     assert listing.splitlines()[1:] == [
         "One: manual, 1 member",
@@ -303,7 +303,7 @@ def test_list_sets_removes_only_the_outer_quotes(
 ) -> None:
     path = write_twb(with_sales(set_group("Q", union_filter(raw))))
 
-    listing = _list(run_tool, path, name="Q")
+    listing = _list(run_tool, path, set_name="Q")
 
     assert listing.splitlines()[-1] == 'members (1): 5" pipe', listing
 
@@ -314,14 +314,14 @@ def test_list_sets_marks_a_set_that_also_holds_ranges(
     path = write_twb(with_sales(set_group("Mix", MIXED)))
 
     overview = _list(run_tool, path)
-    details = _list(run_tool, path, name="Mix")
+    details = _list(run_tool, path, set_name="Mix")
 
     assert overview.splitlines()[1] == "Mix: manual, 1 member, also holds ranges"
     assert details.splitlines()[1:] == [
         "Mix: manual, 1 member, also holds ranges",
         "field: [Region]",
         "members (1): East",
-        "change it with new_members",
+        "change it with members",
     ], details
 
 

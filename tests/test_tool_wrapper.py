@@ -166,7 +166,7 @@ def _long_formula_workbook(
         calc_fields.ModifyCalculatedFieldInput,
         file_path=str(path),
         field_name="Profit Ratio",
-        new_formula=formula,
+        formula=formula,
     )
     return path
 
@@ -198,7 +198,7 @@ def test_changing_tool_reply_is_cut_with_change_hint(
             "params": {
                 "file_path": str(path),
                 "field_name": "Profit Ratio",
-                "new_formula": "SUM([Amount])",
+                "formula": "SUM([Amount])",
             }
         },
     )

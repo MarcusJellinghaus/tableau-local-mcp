@@ -192,7 +192,7 @@ def test_targets_on_different_datasources_are_an_error(
             "file_path": str(action_workbook),
             "worksheet_name": "Other",
             "rows": [],
-            "cols": ["Region"],
+            "columns": ["Region"],
             "data_source_name": "federated.other",
         }
     )

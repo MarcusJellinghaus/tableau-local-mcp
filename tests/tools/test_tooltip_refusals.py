@@ -91,7 +91,7 @@ def _add(
     path: Path,
     field_name: str,
     aggregation: str | None = None,
-    encoding_type: str = "tooltip",
+    mark_property: str = "tooltip",
     sheet: str = "Sheet 2",
 ) -> str:
     return run_tool(
@@ -99,7 +99,7 @@ def _add(
         AddEncodingInput,
         file_path=str(path),
         worksheet_name=sheet,
-        encoding_type=encoding_type,
+        mark_property=mark_property,
         field_name=field_name,
         aggregation=aggregation,
     )
@@ -256,6 +256,6 @@ def test_bin_on_detail_is_added(
 ) -> None:
     path = _setup(write_twb, run_tool)
 
-    reply = _add(run_tool, path, "Amount (bin)", encoding_type="detail")
+    reply = _add(run_tool, path, "Amount (bin)", mark_property="detail")
 
     assert reply.startswith("Added detail ")

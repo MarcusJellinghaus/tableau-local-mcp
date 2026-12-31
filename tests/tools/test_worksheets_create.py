@@ -119,7 +119,7 @@ def test_duplicate_of_unknown_worksheet_is_an_error(
 ) -> None:
     path = sheet_workbook(["Amount"], ["Region"])
     params = DuplicateWorksheetInput.model_validate(
-        {"file_path": str(path), "source_worksheet": "Nope", "new_name": "Copy"}
+        {"file_path": str(path), "worksheet_name": "Nope", "new_name": "Copy"}
     )
     with pytest.raises(
         ToolFailure, match="^Worksheet 'Nope' not found.\nAvailable: Sheet 1$"
@@ -141,7 +141,7 @@ def test_gantt_bar_writes_the_schema_mark_class(
     assert mark.get("class") == "GanttBar"
 
 
-def test_measure_filter_notes_are_a_normal_reply(
+def test_measure_values_notes_are_a_normal_reply(
     sheet_workbook: Callable[..., Path],
 ) -> None:
     path = sheet_workbook(["Amount"], ["Region"])
@@ -149,7 +149,7 @@ def test_measure_filter_notes_are_a_normal_reply(
         {
             "file_path": str(path),
             "worksheet_name": "Grid",
-            "measure_filter": ["Amount"],
+            "measure_values": ["Amount"],
             "label": "Region",
             "mark_type": "Square",
         }
@@ -157,16 +157,16 @@ def test_measure_filter_notes_are_a_normal_reply(
     reply = asyncio.run(create_worksheet(params))
 
     assert reply == (
-        "Created worksheet 'Grid'. measure_filter replaced mark type 'Square' with"
+        "Created worksheet 'Grid'. measure_values replaced mark type 'Square' with"
         " Text."
-        " measure_filter replaced label 'Region' with [Multiple Values]."
+        " measure_values replaced label 'Region' with [Multiple Values]."
     )
 
 
 def test_duplicate_gets_its_own_uuids(sheet_workbook: Callable[..., Path]) -> None:
     path = sheet_workbook(["Amount"], ["Region"])
     params = DuplicateWorksheetInput.model_validate(
-        {"file_path": str(path), "source_worksheet": "Sheet 1", "new_name": "Copy"}
+        {"file_path": str(path), "worksheet_name": "Sheet 1", "new_name": "Copy"}
     )
     asyncio.run(duplicate_worksheet(params))
 
@@ -237,11 +237,11 @@ def test_create_without_label_writes_no_pane_style(
     assert _new_pane(path).find("style") is None
 
 
-def test_create_with_measure_filter_shows_mark_labels(
+def test_create_with_measure_values_shows_mark_labels(
     sheet_workbook: Callable[..., Path],
 ) -> None:
     path = sheet_workbook(["Amount"], ["Region"])
-    reply = _create(path, rows=[], measure_filter=["Amount"])
+    reply = _create(path, rows=[], measure_values=["Amount"])
     assert "Created worksheet" in reply, reply
 
     pane = _new_pane(path)
@@ -261,11 +261,11 @@ def test_create_with_measure_filter_shows_mark_labels(
     ],
     ids=["not_passed", "automatic", "text", "square"],
 )
-def test_measure_filter_writes_text_mark(
+def test_measure_values_writes_text_mark(
     sheet_workbook: Callable[..., Path], mark_args: dict[str, str], note: bool
 ) -> None:
     path = sheet_workbook(["Amount"], ["Region"])
-    reply = _create(path, rows=[], measure_filter=["Amount"], **mark_args)
+    reply = _create(path, rows=[], measure_values=["Amount"], **mark_args)
     assert "Created worksheet" in reply, reply
 
     mark = _new_pane(path).find("mark")
@@ -273,7 +273,7 @@ def test_measure_filter_writes_text_mark(
     assert mark.get("class") == "Text"
     if note:
         assert (
-            f"measure_filter replaced mark type '{mark_args['mark_type']}'"
+            f"measure_values replaced mark type '{mark_args['mark_type']}'"
             " with Text." in reply
         )
     else:
@@ -320,11 +320,11 @@ def test_pie_size_of_a_dimension_stays_size(
     assert _size_encodings(path) == [("size", f"[federated.sales].[{instance}]")]
 
 
-def test_measure_filter_on_a_pie_keeps_size(write_twb: Callable[[str], Path]) -> None:
-    """measure_filter makes the mark Text, so the size stays a size."""
+def test_measure_values_on_a_pie_keeps_size(write_twb: Callable[[str], Path]) -> None:
+    """measure_values makes the mark Text, so the size stays a size."""
     path = write_twb(BASE_TWB)
     reply = _create(
-        path, rows=[], mark_type="Pie", size="Amount", measure_filter=["Amount"]
+        path, rows=[], mark_type="Pie", size="Amount", measure_values=["Amount"]
     )
 
     assert "is the angle" not in reply
@@ -338,7 +338,7 @@ def _duplicate(path: Path, **args: Any) -> str:
     params = DuplicateWorksheetInput.model_validate(
         {
             "file_path": str(path),
-            "source_worksheet": "Sheet 1",
+            "worksheet_name": "Sheet 1",
             "new_name": "Copy",
             **args,
         }

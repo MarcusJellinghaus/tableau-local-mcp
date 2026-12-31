@@ -44,7 +44,7 @@ def _lines(
         describe_workbook,
         DescribeWorkbookInput,
         file_path=str(path),
-        name=sheet,
+        sheet_name=sheet,
     )
     return reply.split("\n")
 
@@ -197,7 +197,7 @@ def _legend(run_tool: Callable[..., str], path: Path, visible: bool) -> None:
         SetLegendInput,
         file_path=str(path),
         worksheet_name="Sheet 1",
-        legend_type="color",
+        mark_property="color",
         visible=visible,
     )
     assert reply.startswith(("Set legend", "No change")), reply
@@ -212,7 +212,7 @@ def test_legend_hidden_then_shown_is_read_back(
         AddEncodingInput,
         file_path=str(path),
         worksheet_name="Sheet 1",
-        encoding_type="color",
+        mark_property="color",
         field_name="Region",
     )
     assert added.startswith("Added"), added
@@ -252,7 +252,7 @@ def test_table_calculation_on_a_sheet_shows_its_compute_using(
         file_path=str(path),
         worksheet_name="Sheet 2",
         rows=["Region"],
-        cols=["Running Total"],
+        columns=["Running Total"],
     )
     assert "Created worksheet" in created, created
 
@@ -280,7 +280,7 @@ def test_compute_using_set_on_the_sheet_wins_over_the_field_default(
         file_path=str(path),
         worksheet_name="Sheet 2",
         rows=["Region"],
-        cols=["Running Total"],
+        columns=["Running Total"],
     )
     # As Tableau writes Compute Using edited on the sheet: on the field's instance
     root = state.context.workbooks[_check_path(str(path))].getroot()

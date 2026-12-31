@@ -78,7 +78,7 @@ def test_create_worksheet_with_a_set_on_rows_and_colour(
         file_path=str(path),
         worksheet_name="New",
         rows=["Big"],
-        cols=["Amount"],
+        columns=["Amount"],
         color="Big",
     )
 
@@ -97,7 +97,7 @@ _SHELF_TOOLS: list[tuple[Any, Any, dict[str, Any]]] = [
     (
         encodings.add_mark_property,
         encodings.AddEncodingInput,
-        {**_SHEET_1, "encoding_type": "color", "field_name": "Big"},
+        {**_SHEET_1, "mark_property": "color", "field_name": "Big"},
     ),
     (
         worksheet_shelves.modify_shelves,

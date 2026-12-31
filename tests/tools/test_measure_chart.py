@@ -40,7 +40,7 @@ _WORKBOOK = BASE_TWB.replace(
 def _create(run_tool: RunTool, path: Path, **fields: object) -> str:
     args: dict[str, object] = {
         "mark_type": "Bar",
-        "measure_filter": ["Amount", "Profit Ratio"],
+        "measure_values": ["Amount", "Profit Ratio"],
         **fields,
     }
     return run_tool(
@@ -91,7 +91,7 @@ def test_chart_notation(
 ) -> None:
     path = write_twb(BASE_TWB)
 
-    reply = _create(run_tool, path, mark_type=mark, cols=["Region"])
+    reply = _create(run_tool, path, mark_type=mark, columns=["Region"])
 
     assert reply == "Created worksheet 'Chart'."
     table = _table(path)
@@ -107,7 +107,7 @@ def test_chart_notation(
 
 
 @pytest.mark.parametrize(
-    ("rows", "cols", "shelves"),
+    ("rows", "columns", "shelves"),
     [
         ([], [], (_VALUES, "")),
         ([], ["Region"], (_VALUES, _REGION)),
@@ -126,10 +126,10 @@ def test_chart_notation(
     ],
     ids=[
         "no_fields",
-        "only_cols",
+        "only_columns",
         "only_rows",
         "rows_end_in_dimension",
-        "continuous_rows_discrete_cols",
+        "continuous_rows_discrete_columns",
         "both_continuous",
     ],
 )
@@ -137,17 +137,17 @@ def test_shelf_of_measure_values(
     write_twb: Callable[[str], Path],
     run_tool: RunTool,
     rows: list[str],
-    cols: list[str],
+    columns: list[str],
     shelves: tuple[str, str],
 ) -> None:
     path = write_twb(_WORKBOOK)
 
-    _create(run_tool, path, rows=rows, cols=cols)
+    _create(run_tool, path, rows=rows, columns=columns)
 
     assert _shelves(path) == shelves
 
 
-@pytest.mark.parametrize("shelf", ["rows", "cols"])
+@pytest.mark.parametrize("shelf", ["rows", "columns"])
 @pytest.mark.parametrize("field", ["Amount", "none:Amount:qk", "cnt:Region:qk"])
 def test_other_measure_is_refused(
     write_twb: Callable[[str], Path], run_tool: RunTool, shelf: str, field: str
@@ -159,12 +159,12 @@ def test_other_measure_is_refused(
         _create(run_tool, path, **{shelf: [field]})
 
     assert str(caught.value) == (
-        f"'{field}' is a measure; put every measure into measure_filter."
+        f"'{field}' is a measure; put every measure into measure_values."
     )
     assert etree.tostring(_root(path)) == before
 
 
-@pytest.mark.parametrize("shelf", ["rows", "cols"])
+@pytest.mark.parametrize("shelf", ["rows", "columns"])
 @pytest.mark.parametrize(
     "field", ["tmn:Order Date:qk", "sum:Amount:ok", "none:Discount:qk"]
 )
@@ -193,11 +193,11 @@ def test_given_color_is_replaced_with_measure_names(
 ) -> None:
     path = write_twb(BASE_TWB)
 
-    reply = _create(run_tool, path, cols=["Region"], color="Region")
+    reply = _create(run_tool, path, columns=["Region"], color="Region")
 
     assert reply == (
         "Created worksheet 'Chart'."
-        " measure_filter replaced color 'Region' with Measure Names."
+        " measure_values replaced color 'Region' with Measure Names."
     )
     assert _encodings(path) == [("color", _MEASURE_NAMES)]
 
@@ -226,7 +226,7 @@ def test_replaced_field_gets_no_dependency_unless_used(
 ) -> None:
     path = write_twb(BASE_TWB)
 
-    _create(run_tool, path, cols=["Region"], **fields)
+    _create(run_tool, path, columns=["Region"], **fields)
 
     assert ("[Order Date]" in _dependency_columns(path)) is kept
     assert "[Region]" in _dependency_columns(path)
@@ -237,7 +237,7 @@ def test_given_label_is_written(
 ) -> None:
     path = write_twb(BASE_TWB)
 
-    reply = _create(run_tool, path, cols=["Region"], label="Region")
+    reply = _create(run_tool, path, columns=["Region"], label="Region")
 
     assert reply == "Created worksheet 'Chart'."
     assert _encodings(path) == [("color", _MEASURE_NAMES), ("text", _REGION)]
@@ -247,7 +247,7 @@ def test_modify_replaces_the_measures_of_the_chart(
     write_twb: Callable[[str], Path], run_tool: RunTool
 ) -> None:
     path = write_twb(BASE_TWB)
-    _create(run_tool, path, cols=["Region"])
+    _create(run_tool, path, columns=["Region"])
 
     run_tool(
         modify_shelves,

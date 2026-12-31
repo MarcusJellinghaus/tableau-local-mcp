@@ -108,7 +108,7 @@ _CASES = {
     "create-measure-filter": _Case(
         create_worksheet,
         CreateWorksheetInput,
-        lambda f: {**_NEW_SHEET, "measure_filter": [f]},
+        lambda f: {**_NEW_SHEET, "measure_values": [f]},
         "New",
         _measure_member,
     ),
@@ -151,7 +151,7 @@ _CASES = {
         AddEncodingInput,
         lambda f: {
             "worksheet_name": "Sheet 1",
-            "encoding_type": "color",
+            "mark_property": "color",
             "field_name": f,
         },
         "Sheet 1",

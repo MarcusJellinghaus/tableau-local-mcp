@@ -134,7 +134,7 @@ def build_compact_workbook(
                 "file_path": str(path),
                 "worksheet_name": f"Sheet {i}",
                 "rows": ["Region"],
-                "cols": [f"Field Number {i}"],
+                "columns": [f"Field Number {i}"],
             }
         )
         reply = asyncio.run(create_worksheet(params))
@@ -143,7 +143,7 @@ def build_compact_workbook(
             {
                 "file_path": str(path),
                 "worksheet_name": f"Sheet {i}",
-                "encoding_type": "color",
+                "mark_property": "color",
                 "field_name": "Amount",
             }
         )

@@ -101,7 +101,7 @@ REMOVERS = {
         annotations.remove_reference_line,
         annotations.RemoveReferenceLineInput,
         SHEET,
-        "refline_id",
+        "reference_line_id",
         "refline0",
         annotations.add_reference_line,
         annotations.AddReferenceLineInput,
@@ -117,7 +117,7 @@ REMOVERS = {
         annotations.remove_annotation,
         annotations.RemoveAnnotationInput,
         SHEET,
-        "text_match",
+        "text",
         "peak",
         annotations.add_annotation,
         annotations.AddAnnotationInput,
@@ -126,7 +126,7 @@ REMOVERS = {
                 **SHEET,
                 "text": text,
                 "rows_position": [1, 2],
-                "cols_position": ["East"],
+                "columns_position": ["East"],
             }
             for text in ("The peak", "A low point")
         ),
@@ -234,7 +234,7 @@ def test_nothing_there_is_an_error(
         annotations.add_totals,
         annotations.AddTotalsInput,
         file_path=str(empty),
-        row_totals=True,
+        row_grand_totals=True,
         **SHEET,
     )
 

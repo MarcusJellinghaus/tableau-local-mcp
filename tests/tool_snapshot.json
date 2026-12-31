@@ -21,7 +21,7 @@
               "type": "string"
             },
             "activation": {
-              "default": "on-select",
+              "default": "select",
               "type": "string"
             },
             "dashboard_name": {
@@ -143,7 +143,7 @@
               "default": "area",
               "type": "string"
             },
-            "cols_position": {
+            "columns_position": {
               "items": {
                 "anyOf": [
                   {
@@ -543,14 +543,14 @@
             "data_source_name": {
               "type": "string"
             },
-            "encoding_type": {
-              "type": "string"
-            },
             "field_name": {
               "type": "string"
             },
             "file_path": {
               "minLength": 1,
+              "type": "string"
+            },
+            "mark_property": {
               "type": "string"
             },
             "worksheet_name": {
@@ -560,7 +560,7 @@
           "required": [
             "file_path",
             "worksheet_name",
-            "encoding_type",
+            "mark_property",
             "field_name"
           ],
           "type": "object"
@@ -590,21 +590,15 @@
         "AddParameterInput": {
           "additionalProperties": false,
           "properties": {
-            "allowed_values": {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
+            "allowable_values": {
+              "default": "range",
+              "type": "string"
             },
             "current_value": {
               "type": "string"
             },
-            "datatype": {
+            "data_type": {
               "default": "real",
-              "type": "string"
-            },
-            "domain_type": {
-              "default": "range",
               "type": "string"
             },
             "file_path": {
@@ -617,18 +611,24 @@
             "min_value": {
               "type": "string"
             },
-            "param_name": {
+            "parameter_name": {
               "maxLength": 200,
               "minLength": 1,
               "type": "string"
             },
             "step_size": {
               "type": "string"
+            },
+            "values": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             }
           },
           "required": [
             "file_path",
-            "param_name",
+            "parameter_name",
             "current_value"
           ],
           "type": "object"
@@ -921,14 +921,14 @@
         "AddTotalsInput": {
           "additionalProperties": false,
           "properties": {
-            "col_totals": {
+            "column_grand_totals": {
               "type": "boolean"
             },
             "file_path": {
               "minLength": 1,
               "type": "string"
             },
-            "row_totals": {
+            "row_grand_totals": {
               "type": "boolean"
             },
             "worksheet_name": {
@@ -1093,7 +1093,7 @@
             "measure_1_color": {
               "type": "string"
             },
-            "measure_1_mark": {
+            "measure_1_mark_type": {
               "default": "Bar",
               "type": "string"
             },
@@ -1103,7 +1103,7 @@
             "measure_2_color": {
               "type": "string"
             },
-            "measure_2_mark": {
+            "measure_2_mark_type": {
               "default": "Line",
               "type": "string"
             },
@@ -1286,7 +1286,7 @@
             "color": {
               "type": "string"
             },
-            "cols": {
+            "columns": {
               "items": {
                 "type": "string"
               },
@@ -1316,7 +1316,7 @@
               "default": "Automatic",
               "type": "string"
             },
-            "measure_filter": {
+            "measure_values": {
               "items": {
                 "type": "string"
               },
@@ -1373,7 +1373,7 @@
             "extract_name": {
               "type": "string"
             },
-            "field": {
+            "field_name": {
               "type": "string"
             },
             "file_path": {
@@ -1430,7 +1430,7 @@
               "minLength": 1,
               "type": "string"
             },
-            "name": {
+            "sheet_name": {
               "type": "string"
             }
           },
@@ -1475,13 +1475,13 @@
               "minLength": 1,
               "type": "string"
             },
-            "source_worksheet": {
+            "worksheet_name": {
               "type": "string"
             }
           },
           "required": [
             "file_path",
-            "source_worksheet",
+            "worksheet_name",
             "new_name"
           ],
           "type": "object"
@@ -1746,7 +1746,7 @@
               "minLength": 1,
               "type": "string"
             },
-            "name": {
+            "parameter_name": {
               "type": "string"
             }
           },
@@ -1777,7 +1777,7 @@
     },
     "inputSchema": {
       "$defs": {
-        "DatasourceSelector": {
+        "ListSetsInput": {
           "additionalProperties": false,
           "properties": {
             "data_source_name": {
@@ -1787,7 +1787,7 @@
               "minLength": 1,
               "type": "string"
             },
-            "name": {
+            "set_name": {
               "type": "string"
             }
           },
@@ -1799,7 +1799,7 @@
       },
       "properties": {
         "params": {
-          "$ref": "#/$defs/DatasourceSelector"
+          "$ref": "#/$defs/ListSetsInput"
         }
       },
       "required": [
@@ -1930,15 +1930,7 @@
             "data_source_name": {
               "type": "string"
             },
-            "field_name": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "file_path": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "new_datatype": {
+            "data_type": {
               "enum": [
                 "string",
                 "integer",
@@ -1949,7 +1941,15 @@
               ],
               "type": "string"
             },
-            "new_formula": {
+            "field_name": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "file_path": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "formula": {
               "minLength": 1,
               "type": "string"
             }
@@ -2046,14 +2046,14 @@
             "data_source_name": {
               "type": "string"
             },
-            "dbname": {
+            "database_name": {
+              "type": "string"
+            },
+            "file_name": {
               "type": "string"
             },
             "file_path": {
               "minLength": 1,
-              "type": "string"
-            },
-            "filename": {
               "type": "string"
             },
             "port": {
@@ -2271,14 +2271,14 @@
               "minLength": 1,
               "type": "string"
             },
-            "new_caption": {
+            "new_name": {
               "type": "string"
             }
           },
           "required": [
             "file_path",
             "data_source_name",
-            "new_caption"
+            "new_name"
           ],
           "type": "object"
         }
@@ -2333,7 +2333,7 @@
               "minLength": 1,
               "type": "string"
             },
-            "geo_role": {
+            "geographic_role": {
               "enum": [
                 "country",
                 "state",
@@ -2456,10 +2456,6 @@
             "folder_name": {
               "minLength": 1,
               "type": "string"
-            },
-            "role": {
-              "default": "dimensions",
-              "type": "string"
             }
           },
           "required": [
@@ -2497,7 +2493,7 @@
               "minLength": 1,
               "type": "string"
             },
-            "legend_type": {
+            "mark_property": {
               "type": "string"
             },
             "visible": {
@@ -2511,7 +2507,7 @@
           "required": [
             "file_path",
             "worksheet_name",
-            "legend_type"
+            "mark_property"
           ],
           "type": "object"
         }
@@ -2540,36 +2536,36 @@
         "ModifyParameterInput": {
           "additionalProperties": false,
           "properties": {
+            "current_value": {
+              "type": "string"
+            },
             "file_path": {
               "minLength": 1,
               "type": "string"
             },
-            "new_allowed_values": {
+            "max_value": {
+              "type": "string"
+            },
+            "min_value": {
+              "type": "string"
+            },
+            "parameter_name": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "step_size": {
+              "type": "string"
+            },
+            "values": {
               "items": {
                 "type": "string"
               },
               "type": "array"
-            },
-            "new_max": {
-              "type": "string"
-            },
-            "new_min": {
-              "type": "string"
-            },
-            "new_step": {
-              "type": "string"
-            },
-            "new_value": {
-              "type": "string"
-            },
-            "param_name": {
-              "minLength": 1,
-              "type": "string"
             }
           },
           "required": [
             "file_path",
-            "param_name"
+            "parameter_name"
           ],
           "type": "object"
         }
@@ -2611,21 +2607,11 @@
               "minLength": 1,
               "type": "string"
             },
-            "new_members": {
+            "members": {
               "items": {
                 "type": "string"
               },
               "type": "array"
-            },
-            "new_top_by_field": {
-              "type": "string"
-            },
-            "new_top_direction": {
-              "type": "string"
-            },
-            "new_top_n": {
-              "minimum": 1,
-              "type": "integer"
             },
             "remove_members": {
               "items": {
@@ -2636,6 +2622,16 @@
             "set_name": {
               "minLength": 1,
               "type": "string"
+            },
+            "top_by_field": {
+              "type": "string"
+            },
+            "top_direction": {
+              "type": "string"
+            },
+            "top_n": {
+              "minimum": 1,
+              "type": "integer"
             }
           },
           "required": [
@@ -2808,13 +2804,16 @@
               "minLength": 1,
               "type": "string"
             },
-            "font_family": {
+            "font_color": {
+              "type": "string"
+            },
+            "font_name": {
               "type": "string"
             },
             "header_font_color": {
               "type": "string"
             },
-            "header_font_family": {
+            "header_font_name": {
               "type": "string"
             },
             "hide_gridlines": {
@@ -2830,12 +2829,6 @@
             "row_band_color": {
               "type": "string"
             },
-            "text_color": {
-              "type": "string"
-            },
-            "theme_name": {
-              "type": "string"
-            },
             "worksheet_names": {
               "items": {
                 "type": "string"
@@ -2844,8 +2837,7 @@
             }
           },
           "required": [
-            "file_path",
-            "theme_name"
+            "file_path"
           ],
           "type": "object"
         }
@@ -2972,7 +2964,7 @@
             "mark_border_color": {
               "type": "string"
             },
-            "mark_transparency": {
+            "mark_opacity": {
               "type": "integer"
             },
             "row_band_color": {
@@ -3109,7 +3101,7 @@
               "default": false,
               "type": "boolean"
             },
-            "text_match": {
+            "text": {
               "type": "string"
             },
             "worksheet_name": {
@@ -3314,11 +3306,11 @@
         "RemoveEncodingInput": {
           "additionalProperties": false,
           "properties": {
-            "encoding_type": {
-              "type": "string"
-            },
             "file_path": {
               "minLength": 1,
+              "type": "string"
+            },
+            "mark_property": {
               "type": "string"
             },
             "worksheet_name": {
@@ -3328,7 +3320,7 @@
           "required": [
             "file_path",
             "worksheet_name",
-            "encoding_type"
+            "mark_property"
           ],
           "type": "object"
         }
@@ -3361,14 +3353,14 @@
               "minLength": 1,
               "type": "string"
             },
-            "param_name": {
+            "parameter_name": {
               "minLength": 1,
               "type": "string"
             }
           },
           "required": [
             "file_path",
-            "param_name"
+            "parameter_name"
           ],
           "type": "object"
         }
@@ -3400,7 +3392,7 @@
               "minLength": 1,
               "type": "string"
             },
-            "refline_id": {
+            "reference_line_id": {
               "type": "string"
             },
             "remove_all": {

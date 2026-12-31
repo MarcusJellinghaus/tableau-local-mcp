@@ -308,7 +308,7 @@ def _own(path: Path, name: str) -> list[etree._Element]:
         (
             field_properties.modify_field,
             field_properties.SetFieldPropertiesInput,
-            {"field_name": "Region", "geo_role": "State"},
+            {"field_name": "Region", "geographic_role": "State"},
         ),
         (
             field_organization.add_alias,

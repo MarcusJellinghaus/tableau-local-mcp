@@ -9,7 +9,6 @@ from typing import Any
 
 import pytest
 
-from tableau_local_mcp.models_common import DatasourceSelector
 from tableau_local_mcp.reply_stop import LINE_CHARS
 from tableau_local_mcp.tools import (
     calc_fields,
@@ -19,6 +18,7 @@ from tableau_local_mcp.tools import (
     sets,
     workbook,
 )
+from tableau_local_mcp.tools.sets import ListSetsInput
 
 Run = Callable[..., str]
 
@@ -224,7 +224,7 @@ def _add_set(run_tool: Run, path: Path, **fields: Any) -> None:
 
 
 def _sets(run_tool: Run, path: Path, **fields: str) -> list[str]:
-    reply = run_tool(sets.list_sets, DatasourceSelector, file_path=str(path), **fields)
+    reply = run_tool(sets.list_sets, ListSetsInput, file_path=str(path), **fields)
     return reply.splitlines()
 
 
@@ -237,7 +237,7 @@ def test_a_manual_set_names_its_field(run_tool: Run, path: Path) -> None:
         members=["East", "West"],
     )
 
-    assert _sets(run_tool, path, name="Region Set")[1:] == [
+    assert _sets(run_tool, path, set_name="Region Set")[1:] == [
         "Region Set: manual, 2 members",
         "field: [Region]",
         "members (2): East, West",
@@ -254,7 +254,7 @@ def test_a_top_n_set_gets_no_field_line(run_tool: Run, path: Path) -> None:
         top_by_field="Amount",
     )
 
-    lines = _sets(run_tool, path, name="Top Regions")
+    lines = _sets(run_tool, path, set_name="Top Regions")
 
     assert len(lines) == 2, lines
     assert not any(line.startswith("field: ") for line in lines), lines

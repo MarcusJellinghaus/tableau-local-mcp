@@ -11,7 +11,7 @@ from tableau_local_mcp.field_lookup import _USER, _find_set, _sets
 from tableau_local_mcp.field_removal import _remove_unused
 from tableau_local_mcp.formula_fields import _check_new_field_name
 from tableau_local_mcp.formula_text import _escape_name
-from tableau_local_mcp.models_common import DatasourceSelector, ToolInput, WorkbookPath
+from tableau_local_mcp.models_common import DatasourceInput, ToolInput, WorkbookPath
 from tableau_local_mcp.replies import _reply
 from tableau_local_mcp.reply_stop import _fit, _matches, _wrap
 from tableau_local_mcp.set_xml import (
@@ -193,6 +193,15 @@ async def add_set(params: AddSetInput) -> str:
     return _reply(f"Added set '{caption}'.")
 
 
+class ListSetsInput(DatasourceInput):
+    """Input for listing the sets of a datasource."""
+
+    set_name: str | None = Field(
+        default=None,
+        description="Show details of the items whose caption or internal name contains this text",
+    )
+
+
 @mcp.tool(
     annotations=ToolAnnotations(
         title="List Sets in a Datasource",
@@ -202,18 +211,18 @@ async def add_set(params: AddSetInput) -> str:
         openWorldHint=False,
     ),
 )
-async def list_sets(params: DatasourceSelector) -> str:
+async def list_sets(params: ListSetsInput) -> str:
     """List the sets of a datasource, one line each.
 
     A line names the set by the caption modify_set and remove_set
     take, and says what it is: a manual set with its member count, a Top N set
-    with its field and ranking, or a bin. With name, each matching set (by part of
+    with its field and ranking, or a bin. With set_name, each matching set (by part of
     its caption or internal name, ignoring case and brackets) shows every member
     and the field of a manual set.
     A long reply ends after a complete set and says how many are shown.
 
     Args:
-        params: Contains file_path, optional data_source_name and optional name.
+        params: Contains file_path, optional data_source_name and optional set_name.
 
     Returns:
         str: One line per set, or the details of the matching sets.
@@ -226,8 +235,8 @@ async def list_sets(params: DatasourceSelector) -> str:
         return f"No sets found in datasource '{ds_caption}'."
 
     infos = _read_sets(ds)
-    if params.name:
-        needle = params.name
+    if params.set_name:
+        needle = params.set_name
         hits = [
             info
             for s, info in zip(sets, infos, strict=True)
@@ -238,12 +247,12 @@ async def list_sets(params: DatasourceSelector) -> str:
         return _fit(
             [_set_details(info) for info in hits],
             head=f"{ds_caption}: {len(hits)} of {len(sets)} sets match '{needle}'",
-            hint="name",
+            hint="set_name",
         )
     return _fit(
         [_set_line(info) for info in infos],
         head=f"{ds_caption}: {len(sets)} sets",
-        hint="name",
+        hint="set_name",
     )
 
 
@@ -277,7 +286,7 @@ def _set_details(s: SetInfo) -> str:
             lines.append(f"field: {s.field}")
         lines += _wrap("members", s.members)
         if s.mixed:
-            lines.append("change it with new_members")
+            lines.append("change it with members")
     return "\n".join(lines)
 
 
@@ -343,26 +352,26 @@ class ModifySetInput(ToolInput):
     remove_members: list[str] | None = Field(
         default=None, description="Members to remove from a manual set"
     )
-    new_members: list[str] | None = Field(
+    members: list[str] | None = Field(
         default=None,
         description=(
             "Full new member list of a manual set; not with add_members or "
             "remove_members"
         ),
     )
-    new_top_n: int | None = Field(
+    top_n: int | None = Field(
         default=None, ge=1, description="New number of members of a Top N set"
     )
-    new_top_direction: str | None = Field(
+    top_direction: str | None = Field(
         default=None, description="'top' or 'bottom' (Top N sets)"
     )
-    new_top_by_field: str | None = Field(
+    top_by_field: str | None = Field(
         default=None, description="New field to rank by (Top N sets)"
     )
 
 
-_MEMBER_INPUTS = ("add_members", "remove_members", "new_members")
-_TOP_N_INPUTS = ("new_top_n", "new_top_direction", "new_top_by_field")
+_MEMBER_INPUTS = ("add_members", "remove_members", "members")
+_TOP_N_INPUTS = ("top_n", "top_direction", "top_by_field")
 
 
 def _check_modify_inputs(params: ModifySetInput) -> None:
@@ -375,17 +384,16 @@ def _check_modify_inputs(params: ModifySetInput) -> None:
     if not any(getattr(params, n) for n in (*_MEMBER_INPUTS, *_TOP_N_INPUTS)):
         raise ToolFailure(
             "No change given. Give add_members, remove_members or "
-            "new_members for a manual set, or new_top_n, new_top_direction or "
-            "new_top_by_field for a Top N set."
+            "members for a manual set, or top_n, top_direction or "
+            "top_by_field for a Top N set."
         )
-    if params.new_top_direction and params.new_top_direction not in ("top", "bottom"):
+    if params.top_direction and params.top_direction not in ("top", "bottom"):
         raise ToolFailure(
-            "new_top_direction must be 'top' or 'bottom', "
-            f"not '{params.new_top_direction}'."
+            f"top_direction must be 'top' or 'bottom', not '{params.top_direction}'."
         )
-    if params.new_members and (params.add_members or params.remove_members):
+    if params.members and (params.add_members or params.remove_members):
         raise ToolFailure(
-            "new_members can't be combined with add_members or remove_members."
+            "members can't be combined with add_members or remove_members."
         )
     remove = _values(params.remove_members)
     both = [v for v in _values(params.add_members) if v in remove]
@@ -417,16 +425,15 @@ def _change_top_n(
     if end is None or order is None:
         raise ToolFailure("The set is not a Top N set.")
     changes: list[tuple[etree._Element, str, str, str]] = []
-    if params.new_top_n:
-        changes.append((end, "count", str(params.new_top_n), "count"))
-    if params.new_top_direction:
-        changes.append((end, "end", params.new_top_direction, "direction"))
-    if params.new_top_by_field:
-        col = _find_column_in_ds(ds, params.new_top_by_field, ignore_case=True)
+    if params.top_n:
+        changes.append((end, "count", str(params.top_n), "count"))
+    if params.top_direction:
+        changes.append((end, "end", params.top_direction, "direction"))
+    if params.top_by_field:
+        col = _find_column_in_ds(ds, params.top_by_field, ignore_case=True)
         if col is None:
             raise ToolFailure(
-                f"Field '{params.new_top_by_field}' not found in datasource "
-                f"'{ds_caption}'."
+                f"Field '{params.top_by_field}' not found in datasource '{ds_caption}'."
             )
         changes.append((order, "expression", _ranking_expression(col), "ranked by"))
 
@@ -458,8 +465,8 @@ async def modify_set(params: ModifySetInput) -> str:
 
     Args:
         params: Contains file_path, data_source_name, set_name and the change:
-            add_members and/or remove_members, or new_members (manual sets);
-            new_top_n, new_top_direction and/or new_top_by_field (Top N sets).
+            add_members and/or remove_members, or members (manual sets);
+            top_n, top_direction and/or top_by_field (Top N sets).
 
     Returns:
         str: One line with the changes: old → new values, added and removed
@@ -499,10 +506,10 @@ async def modify_set(params: ModifySetInput) -> str:
             f"Set '{set_name}' is a manual set. {_listed(given_top_n)} "
             "only apply to Top N sets."
         )
-    if form == "mixed" and not params.new_members:
+    if form == "mixed" and not params.members:
         raise ToolFailure(
             f"Set '{set_name}' holds ranges as well as members; only "
-            "new_members can change this set."
+            "members can change this set."
         )
 
     if form == "top":
@@ -514,7 +521,7 @@ async def modify_set(params: ModifySetInput) -> str:
             set_name,
             add_members=params.add_members,
             remove_members=params.remove_members,
-            new_members=params.new_members,
+            new_members=params.members,
         )
     if not changed:
         return _reply(f"No change: set '{set_name}' {'; '.join(facts)}.")

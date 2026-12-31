@@ -42,7 +42,7 @@ def action_workbook(sheet_workbook: Callable[..., Path]) -> Path:
                 "file_path": str(path),
                 "worksheet_name": name,
                 "rows": ["Amount"],
-                "cols": ["Region"],
+                "columns": ["Region"],
             }
         )
         reply = asyncio.run(create_worksheet(params))

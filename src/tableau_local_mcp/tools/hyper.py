@@ -188,33 +188,35 @@ class HyperTableInput(ToolInput):
         description="Schema name (default: 'Extract', which is Tableau's default schema for extracts).",
     )
     extract_name: ExtractName = None
-    field: str | None = Field(
+    field_name: str | None = Field(
         default=None,
         description=(
             "Show this field's values instead of the columns: caption, internal name or "
             "extract column; for a .hyper the column."
         ),
     )
-    page: int = Field(default=1, ge=1, description="Page of 20 values; needs field.")
+    page: int = Field(
+        default=1, ge=1, description="Page of 20 values; needs field_name."
+    )
     search: str | None = Field(
         default=None,
         min_length=1,
-        description="Only values containing this text, ignoring case; text fields; needs field.",
+        description="Only values containing this text, ignoring case; text fields; needs field_name.",
     )
 
     @model_validator(mode="after")
     def _options_need_field(self) -> "HyperTableInput":
-        """Refuse page above 1 or search without field.
+        """Refuse page above 1 or search without field_name.
 
         Returns:
             The input, unchanged.
 
         Raises:
-            ValueError: page or search is given without field.
+            ValueError: page or search is given without field_name.
         """
-        if self.field is None and (self.page > 1 or self.search is not None):
+        if self.field_name is None and (self.page > 1 or self.search is not None):
             raise ValueError(
-                "page and search need field: name the field whose values to show."
+                "page and search need field_name: name the field whose values to show."
             )
         return self
 
@@ -249,7 +251,7 @@ def _pick_table(conn: Connection, schema: str, table_name: str | None) -> TableN
 
 
 def _field_values(conn: Connection, params: HyperTableInput, entry: str | None) -> str:
-    """The reply for `params.field`: its values, from the workbook's extract or the .hyper.
+    """The reply for `params.field_name`: its values, from the workbook's extract or the .hyper.
 
     In a .twbx the workbook names the field's table and column; in a .hyper the field
     is a column of the chosen table.
@@ -260,7 +262,7 @@ def _field_values(conn: Connection, params: HyperTableInput, entry: str | None) 
     Raises:
         ToolFailure: The field can't be found or its values can't be shown.
     """
-    field = params.field or ""
+    field = params.field_name or ""
     if entry is not None:
         root = _parse_workbook(params.file_path).getroot()
         col = _extract_column(root, entry, field, params.table_name)
@@ -294,7 +296,7 @@ async def describe_extract_table(params: HyperTableInput) -> str:
     separated by ` | `, NULL for a missing value; a cell longer than 40 characters
     is cut and ends with `…`, and a closing line says so.
 
-    With field: for a text or yes/no field its values, 20 at a time, most rows
+    With field_name: for a text or yes/no field its values, 20 at a time, most rows
     first; for a date or number field the smallest and largest; with the number
     of different values. Values are the stored ones, not aliases, from the whole
     extract: datasource and sheet filters are not applied. For dashboard design,
@@ -305,11 +307,11 @@ async def describe_extract_table(params: HyperTableInput) -> str:
 
     Args:
         params (HyperTableInput): Contains file_path, optional table_name,
-            schema_name, extract_name, field, page and search.
+            schema_name, extract_name, field_name, page and search.
 
     Returns:
         str: The table line, one line per column, then the sample rows; with
-            field, the field's values. A missing or unchosen table, a field that
+            field_name, that field's values. A missing or unchosen table, a field that
             can't be found or shown, and a file Hyper can't read raise ToolFailure
             from `_pick_table`, `_field_values` and `_hyper_failure`.
     """
@@ -319,7 +321,7 @@ async def describe_extract_table(params: HyperTableInput) -> str:
             _get_hyper_process() as hyper,
             Connection(endpoint=hyper.endpoint, database=hyper_path) as conn,
         ):
-            if params.field is not None:
+            if params.field_name is not None:
                 return _field_values(conn, params, entry)
             schema = params.schema_name or "Extract"
             target_table = _pick_table(conn, schema, params.table_name)

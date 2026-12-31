@@ -30,7 +30,7 @@ def _encode_internal_name(reply: str) -> Call:
     return (
         encodings.add_mark_property,
         encodings.AddEncodingInput,
-        {"worksheet_name": "Sheet 1", "encoding_type": "color", "field_name": match[1]},
+        {"worksheet_name": "Sheet 1", "mark_property": "color", "field_name": match[1]},
     )
 
 
@@ -39,7 +39,7 @@ REPLY_CASES_FIELDS = [
         "modify_field-rename_reply",
         field_properties.modify_field,
         field_properties.SetFieldPropertiesInput,
-        {"field_name": "Region", "new_name": "Area", "geo_role": "State"},
+        {"field_name": "Region", "new_name": "Area", "geographic_role": "State"},
         setup=(_URL_ACTION,),
         expect=(
             "Changed field 'Region': name 'Region' → 'Area',"
@@ -81,7 +81,7 @@ REPLY_CASES_FIELDS = [
         "modify_data_source-references",
         workbook.modify_data_source,
         workbook.SetDatasourceCaptionInput,
-        {"data_source_name": "Sales", "new_caption": "Revenue"},
+        {"data_source_name": "Sales", "new_name": "Revenue"},
         expect=("Renamed datasource 'Sales' → 'Revenue', 2 references updated.",),
         absent=("saved",),
     ),
@@ -89,7 +89,7 @@ REPLY_CASES_FIELDS = [
         "modify_data_source-no_references",
         workbook.modify_data_source,
         workbook.SetDatasourceCaptionInput,
-        {"data_source_name": "Targets", "new_caption": "Goals"},
+        {"data_source_name": "Targets", "new_name": "Goals"},
         prepare=lambda _: COPIES_TWB,
         expect=("Renamed datasource 'Targets' → 'Goals', no references updated.",),
     ),
@@ -109,7 +109,7 @@ REPLY_CASES_FIELDS = [
         "modify_connection-absolute_path",
         workbook.modify_connection,
         workbook.ModifyConnectionInput,
-        {"data_source_name": "Sales", "filename": "C:/Users/alice/data/b.csv"},
+        {"data_source_name": "Sales", "file_name": "C:/Users/alice/data/b.csv"},
         prepare=_federated_sales,
         expect=("Modified connection of 'Sales': filename 'a.csv' → 'b.csv'.",),
         absent=("alice", "Users"),

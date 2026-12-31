@@ -206,7 +206,7 @@ def _describe(run_tool: Callable[..., str], path: Path, name: str | None = None)
         The tool's reply.
     """
     return run_tool(
-        describe_workbook, DescribeWorkbookInput, file_path=str(path), name=name
+        describe_workbook, DescribeWorkbookInput, file_path=str(path), sheet_name=name
     )
 
 

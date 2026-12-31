@@ -46,7 +46,7 @@ def test_rows_hold_both_measures_on_a_dual_axis(
 @pytest.mark.parametrize(
     ("bad", "match"),
     [
-        ({"measure_2_mark": "Sparkline"}, "^Invalid mark type 'Sparkline'"),
+        ({"measure_2_mark_type": "Sparkline"}, "^Invalid mark type 'Sparkline'"),
         ({"measure_1_color": "red"}, "red"),
     ],
     ids=["unknown_mark", "color_name"],

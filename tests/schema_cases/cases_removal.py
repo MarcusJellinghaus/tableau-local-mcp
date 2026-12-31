@@ -51,7 +51,7 @@ CASES = [
         "remove_parameter-with_copies",
         parameters.remove_parameter,
         parameters.RemoveParameterInput,
-        {"param_name": "Threshold"},
+        {"parameter_name": "Threshold"},
         xpath=(
             "/workbook[//datasource[@name='Parameters'][not(column)]]"
             "[not(//datasource-dependencies[@datasource='Parameters']/*)]"

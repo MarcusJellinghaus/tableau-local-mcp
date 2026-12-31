@@ -243,7 +243,7 @@ def test_compute_using_alone_changes_the_field_and_its_copies(
 def test_left_out_keeps_the_setting(write_twb: Write, run_tool: Run) -> None:
     path = write_twb(_existing("Region"))
 
-    reply = _modify(run_tool, path, new_formula="RUNNING_AVG(SUM([Amount]))")
+    reply = _modify(run_tool, path, formula="RUNNING_AVG(SUM([Amount]))")
 
     assert "Compute using" not in reply, reply
     assert _settings(path) == [[_REF.format("Region")]] * 2
@@ -261,7 +261,7 @@ def test_a_new_formula_without_a_table_calc_warns_only_with_fields(
     path = write_twb(_existing())
 
     reply = _modify(
-        run_tool, path, new_formula="SUM([Amount])", compute_using=compute_using
+        run_tool, path, formula="SUM([Amount])", compute_using=compute_using
     )
 
     assert reply.endswith(_WARNING) is warns, reply
@@ -270,9 +270,9 @@ def test_a_new_formula_without_a_table_calc_warns_only_with_fields(
 @pytest.mark.parametrize(
     ("more", "message"),
     [
-        ({}, "Nothing to change: give new_formula, new_datatype or compute_using."),
+        ({}, "Nothing to change: give formula, data_type or compute_using."),
         (
-            {"new_formula": "1", "compute_using": ["Nope"]},
+            {"formula": "1", "compute_using": ["Nope"]},
             "Field(s) not found in datasource 'Sales': Nope",
         ),
     ],

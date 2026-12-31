@@ -54,7 +54,7 @@ def _modify(run_tool: Run, path: Path, formula: str) -> str:
         file_path=str(path),
         data_source_name="Sales",
         field_name="Net Amount",
-        new_formula=formula,
+        formula=formula,
     )
 
 

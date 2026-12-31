@@ -34,12 +34,12 @@ def _shelf(path: Path, sheet: str, tag: str) -> str | None:
     return root.findtext(f".//worksheet[@name='{sheet}']/table/{tag}")
 
 
-@pytest.mark.parametrize("tag", ["rows", "cols"])
+@pytest.mark.parametrize(("shelf", "tag"), [("rows", "rows"), ("columns", "cols")])
 def test_create_joins_measures_after_a_dimension(
-    write_twb: Callable[[str], Path], run_tool: RunTool, tag: str
+    write_twb: Callable[[str], Path], run_tool: RunTool, shelf: str, tag: str
 ) -> None:
     path = write_twb(BASE_TWB)
-    fields = {tag: ["Region", "Amount", "Profit Ratio"]}
+    fields = {shelf: ["Region", "Amount", "Profit Ratio"]}
     run_tool(
         create_worksheet,
         CreateWorksheetInput,

@@ -27,15 +27,15 @@ def _style_instead_of_encodings_in_sheet_2(twb: str) -> str:
     return twb.replace("<encodings />", "<style />")
 
 
-def _add_mark_property(encoding_type: str, field_name: str, xpath: str) -> Case:
+def _add_mark_property(mark_property: str, field_name: str, xpath: str) -> Case:
     """Return the case of one encoding type on "Sheet 2"."""
     return Case(
-        f"add_mark_property-{encoding_type}",
+        f"add_mark_property-{mark_property}",
         encodings.add_mark_property,
         encodings.AddEncodingInput,
         {
             "worksheet_name": "Sheet 2",
-            "encoding_type": encoding_type,
+            "mark_property": mark_property,
             "field_name": field_name,
         },
         xpath=xpath,
@@ -75,7 +75,7 @@ _ENCODING_CASES = [
         encodings.AddEncodingInput,
         {
             "worksheet_name": "Sheet 2",
-            "encoding_type": "tooltip",
+            "mark_property": "tooltip",
             "field_name": "Region",
         },
         xpath=f"{_SHEET_2_ENCODINGS}/tooltip"
@@ -93,7 +93,7 @@ _ENCODING_CASES = [
         encodings.AddEncodingInput,
         {
             "worksheet_name": "Sheet 2",
-            "encoding_type": "detail",
+            "mark_property": "detail",
             "field_name": "Order Date",
         },
         xpath=f"count({_SHEET_2_ENCODINGS}/lod)=2",
@@ -103,7 +103,7 @@ _ENCODING_CASES = [
                 encodings.AddEncodingInput,
                 {
                     "worksheet_name": "Sheet 2",
-                    "encoding_type": "detail",
+                    "mark_property": "detail",
                     "field_name": "Region",
                 },
             ),
@@ -113,7 +113,7 @@ _ENCODING_CASES = [
         "add_mark_property-pane_with_style",
         encodings.add_mark_property,
         encodings.AddEncodingInput,
-        {"worksheet_name": "Sheet 2", "encoding_type": "color", "field_name": "Region"},
+        {"worksheet_name": "Sheet 2", "mark_property": "color", "field_name": "Region"},
         xpath=f"{_SHEET_2_ENCODINGS}[color][following-sibling::style]",
         prepare=_style_instead_of_encodings_in_sheet_2,
     ),
@@ -121,14 +121,14 @@ _ENCODING_CASES = [
         "remove_mark_property-color",
         encodings.remove_mark_property,
         encodings.RemoveEncodingInput,
-        {"worksheet_name": "Sheet 1", "encoding_type": "color"},
+        {"worksheet_name": "Sheet 1", "mark_property": "color"},
         xpath="not(//worksheet[@name='Sheet 1']//pane/encodings/color)",
     ),
     Case(
         "remove_mark_property-color_with_legend",
         encodings.remove_mark_property,
         encodings.RemoveEncodingInput,
-        {"worksheet_name": "Sheet 1", "encoding_type": "color"},
+        {"worksheet_name": "Sheet 1", "mark_property": "color"},
         xpath="not(//zone[@type-v2='color'])",
         setup=(
             (
@@ -186,7 +186,7 @@ _PALETTE_CASES = [
                 encodings.AddEncodingInput,
                 {
                     "worksheet_name": "Sheet 2",
-                    "encoding_type": "color",
+                    "mark_property": "color",
                     "field_name": "Amount",
                 },
             ),
@@ -220,9 +220,9 @@ _PALETTE_CASES = [
                 worksheets_create.CreateWorksheetInput,
                 {
                     "worksheet_name": "Chart",
-                    "cols": ["Region"],
+                    "columns": ["Region"],
                     "mark_type": "Bar",
-                    "measure_filter": ["Amount", "Profit Ratio"],
+                    "measure_values": ["Amount", "Profit Ratio"],
                 },
             ),
         ),
@@ -234,10 +234,10 @@ _COMBO_ARGS = {
     "worksheet_name": "Combo",
     "dimensions": ["Order Date"],
     "measure_1": "Amount",
-    "measure_1_mark": "Bar",
+    "measure_1_mark_type": "Bar",
     "measure_1_color": "#4e79a7",
     "measure_2": "Profit Ratio",
-    "measure_2_mark": "Line",
+    "measure_2_mark_type": "Line",
 }
 
 _COMBO_SPACE = (

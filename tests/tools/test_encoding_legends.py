@@ -93,7 +93,7 @@ def _encode(
         AddEncodingInput,
         file_path=str(path),
         worksheet_name=sheet,
-        encoding_type=encoding,
+        mark_property=encoding,
         field_name=field,
     )
 
@@ -104,7 +104,7 @@ def _remove(run_tool: RunTool, path: Path, encoding: str = "color") -> str:
         RemoveEncodingInput,
         file_path=str(path),
         worksheet_name="Sheet 1",
-        encoding_type=encoding,
+        mark_property=encoding,
     )
 
 
@@ -114,7 +114,7 @@ def _show_card(run_tool: RunTool, path: Path, legend_type: str = "color") -> Non
         SetLegendInput,
         file_path=str(path),
         worksheet_name="Sheet 1",
-        legend_type=legend_type,
+        mark_property=legend_type,
     )
 
 

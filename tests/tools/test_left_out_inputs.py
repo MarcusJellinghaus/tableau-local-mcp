@@ -39,9 +39,7 @@ def _totals(path: Path, **kwargs: Any) -> str:
 
 
 def _theme(path: Path, **kwargs: Any) -> str:
-    params = ApplyThemeInput.model_validate(
-        {"file_path": str(path), "theme_name": "Test", **kwargs}
-    )
+    params = ApplyThemeInput.model_validate({"file_path": str(path), **kwargs})
     reply: str = asyncio.run(modify_workbook_format(params))
     return reply
 
@@ -76,10 +74,10 @@ def _formats(path: Path, *attrs: str) -> list[tuple[str, dict[str, str]]]:
 
 
 @pytest.mark.parametrize(
-    ("side", "shelf"), [("row_totals", "cols"), ("col_totals", "rows")]
+    ("side", "shelf"), [("row_grand_totals", "cols"), ("column_grand_totals", "rows")]
 )
 def test_one_side_keeps_the_other(workbook: Path, side: str, shelf: str) -> None:
-    other = "col_totals" if side == "row_totals" else "row_totals"
+    other = "column_grand_totals" if side == "row_grand_totals" else "row_grand_totals"
     _totals(workbook, **{other: True})
     _totals(workbook, **{side: True})
     assert sorted(_total_shelves(workbook)) == ["cols", "rows"]
@@ -88,15 +86,18 @@ def test_one_side_keeps_the_other(workbook: Path, side: str, shelf: str) -> None
 
 
 def test_reply_names_only_the_sides_given(workbook: Path) -> None:
-    assert _totals(workbook, row_totals=True) == "Grand totals on 'Sheet 1': rows on."
-    assert _totals(workbook, col_totals=True) == (
+    assert (
+        _totals(workbook, row_grand_totals=True)
+        == "Grand totals on 'Sheet 1': rows on."
+    )
+    assert _totals(workbook, column_grand_totals=True) == (
         "Grand totals on 'Sheet 1': columns on."
     )
 
 
 def test_both_false_removes_both(workbook: Path) -> None:
-    _totals(workbook, row_totals=True, col_totals=True)
-    reply = _totals(workbook, row_totals=False, col_totals=False)
+    _totals(workbook, row_grand_totals=True, column_grand_totals=True)
+    reply = _totals(workbook, row_grand_totals=False, column_grand_totals=False)
     assert reply == "Grand totals on 'Sheet 1': rows off, columns off."
     assert _total_shelves(workbook) == []
 
@@ -104,16 +105,16 @@ def test_both_false_removes_both(workbook: Path) -> None:
 @pytest.mark.parametrize(
     ("kwargs", "what"),
     [
-        ({"row_totals": False}, "row grand totals"),
-        ({"col_totals": False}, "column grand totals"),
-        ({"row_totals": False, "col_totals": False}, "grand totals"),
+        ({"row_grand_totals": False}, "row grand totals"),
+        ({"column_grand_totals": False}, "column grand totals"),
+        ({"row_grand_totals": False, "column_grand_totals": False}, "grand totals"),
     ],
 )
 def test_removing_what_is_not_there_changes_nothing(
     workbook: Path, kwargs: dict[str, bool], what: str
 ) -> None:
-    _totals(workbook, row_totals=True)
-    _totals(workbook, row_totals=False)
+    _totals(workbook, row_grand_totals=True)
+    _totals(workbook, row_grand_totals=False)
     before = etree.tostring(_root(workbook))
     assert _totals(workbook, **kwargs) == f"No change: 'Sheet 1' has no {what}."
     assert etree.tostring(_root(workbook)) == before
@@ -121,7 +122,8 @@ def test_removing_what_is_not_there_changes_nothing(
 
 def test_neither_side_is_refused(workbook: Path) -> None:
     with pytest.raises(
-        ToolFailure, match=r"^Nothing to change: give row_totals or col_totals\.$"
+        ToolFailure,
+        match=r"^Nothing to change: give row_grand_totals or column_grand_totals\.$",
     ):
         _totals(workbook)
 
@@ -134,10 +136,10 @@ def test_theme_with_only_a_font_keeps_the_colours(workbook: Path) -> None:
         workbook,
         background_color="#111111",
         row_band_color="#222222",
-        text_color="#eeeeee",
+        font_color="#eeeeee",
     )
     before = _formats(workbook, *_COLOURS)
-    _theme(workbook, font_family="Inter")
+    _theme(workbook, font_name="Inter")
     assert _formats(workbook, *_COLOURS) == before
     assert ("worksheet", {"attr": "font-family", "value": "Inter"}) in _formats(
         workbook, "font-family"
@@ -146,7 +148,7 @@ def test_theme_with_only_a_font_keeps_the_colours(workbook: Path) -> None:
 
 def test_theme_keeps_the_narrower_formats_of_a_rule(workbook: Path) -> None:
     """A format for one field or for totals is not the setting the theme names."""
-    _theme(workbook, font_family="Inter")
+    _theme(workbook, font_name="Inter")
     style = _table(workbook).find("style")
     assert style is not None
     rule = etree.SubElement(style, "style-rule", element="cell")
@@ -154,7 +156,7 @@ def test_theme_keeps_the_narrower_formats_of_a_rule(workbook: Path) -> None:
     etree.SubElement(
         rule, "format", {"attr": "color", "data-class": "total", "value": "#00ff00"}
     )
-    _theme(workbook, text_color="#eeeeee")
+    _theme(workbook, font_color="#eeeeee")
     assert [f for element, f in _formats(workbook, "color") if element == "cell"] == [
         {"attr": "color", "field": "[x]", "value": "#ff0000"},
         {"attr": "color", "data-class": "total", "value": "#00ff00"},
@@ -163,9 +165,9 @@ def test_theme_keeps_the_narrower_formats_of_a_rule(workbook: Path) -> None:
 
 
 def test_repeated_theme_leaves_the_same_xml(workbook: Path) -> None:
-    _theme(workbook, background_color="#111111", text_color="#eeeeee")
+    _theme(workbook, background_color="#111111", font_color="#eeeeee")
     before = etree.tostring(_root(workbook))
-    _theme(workbook, background_color="#111111", text_color="#eeeeee")
+    _theme(workbook, background_color="#111111", font_color="#eeeeee")
     assert etree.tostring(_root(workbook)) == before
 
 
@@ -191,7 +193,6 @@ def test_theme_refuses_an_empty_worksheet_list(workbook: Path) -> None:
         ApplyThemeInput,
         r"^worksheet_names is empty\. Name the worksheets, "
         r"or leave it out to style all\.$",
-        theme_name="Test",
         worksheet_names=[],
         background_color="#111111",
     )
@@ -223,9 +224,9 @@ def test_modify_parameter_refuses_an_empty_value_list(
         write_twb(BASE_TWB),
         modify_parameter,
         ModifyParameterInput,
-        r"^new_allowed_values is empty\. Give at least one value, or leave it out\.$",
-        param_name="Threshold",
-        new_allowed_values=[],
+        r"^values is empty\. Give at least one value, or leave it out\.$",
+        parameter_name="Threshold",
+        values=[],
     )
 
 
@@ -251,8 +252,8 @@ def test_modify_axis_without_field_name_sets_all_axes(workbook: Path) -> None:
     assert asyncio.run(modify_axis(params)) == "Set axes on 'Sheet 1'."
 
 
-def test_modify_legend_requires_legend_type() -> None:
-    with pytest.raises(ValidationError, match="legend_type\n  Field required"):
+def test_modify_legend_requires_mark_property() -> None:
+    with pytest.raises(ValidationError, match="mark_property\n  Field required"):
         SetLegendInput.model_validate(
             {"file_path": "w.twb", "worksheet_name": "Sheet 1"}
         )

@@ -50,7 +50,7 @@ def _legend(path: Path, run_tool: RunTool, kind: str) -> dict[str, str]:
         AddEncodingInput,
         file_path=str(path),
         worksheet_name="Sheet 1",
-        encoding_type=kind,
+        mark_property=kind,
         field_name="Region",
     )
     encoding = _root(path).find(f".//worksheet[@name='Sheet 1']//encodings/{kind}")
@@ -63,8 +63,8 @@ def _control(path: Path, run_tool: RunTool, kind: str) -> dict[str, str]:
         add_parameter,
         AddParameterInput,
         file_path=str(path),
-        param_name="Threshold",
-        datatype="integer",
+        parameter_name="Threshold",
+        data_type="integer",
         current_value="5",
     )
     column = _root(path).find(
@@ -97,7 +97,7 @@ def test_zone_without_a_size_keeps_its_height_and_the_last_sheet_fills_the_rest(
         file_path=str(path),
         worksheet_name="Sheet 2",
         rows=["Amount"],
-        cols=["Region"],
+        columns=["Region"],
     )
     run_tool(
         create_dashboard,

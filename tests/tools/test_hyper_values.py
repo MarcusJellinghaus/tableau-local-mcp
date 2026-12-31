@@ -97,7 +97,7 @@ def _text_hyper(path: Path, tables: dict[str, dict[str, list[str]]]) -> Path:
 def test_sample_text_field_lists_its_values(
     sample: Callable[..., Path], run_tool: RunTool, field: str
 ) -> None:
-    assert _describe(run_tool, sample(), field=field).split("\n") == REGION_REPLY
+    assert _describe(run_tool, sample(), field_name=field).split("\n") == REGION_REPLY
 
 
 def test_sample_field_by_extract_column(
@@ -105,7 +105,7 @@ def test_sample_field_by_extract_column(
 ) -> None:
     path = sample(_caption("Region", "Area"))
 
-    reply = _describe(run_tool, path, field="Region").split("\n")
+    reply = _describe(run_tool, path, field_name="Region").split("\n")
 
     assert reply == ["Area" + REGION_REPLY[0].removeprefix("Region"), *REGION_REPLY[1:]]
 
@@ -120,7 +120,7 @@ def test_sample_field_by_extract_column(
 def test_sample_date_and_number_fields_give_a_range(
     sample: Callable[..., Path], run_tool: RunTool, field: str, expected: str
 ) -> None:
-    assert _describe(run_tool, sample(), field=field) == expected
+    assert _describe(run_tool, sample(), field_name=field) == expected
 
 
 def test_renamed_field_shows_its_caption(
@@ -128,7 +128,7 @@ def test_renamed_field_shows_its_caption(
 ) -> None:
     path = sample(_caption("Product", "Item"))
 
-    reply = _describe(run_tool, path, field="Item").split("\n")
+    reply = _describe(run_tool, path, field_name="Item").split("\n")
 
     assert reply[0] == "Item: values 1-5 of 5, most rows first", reply
     assert sorted(reply[1:]) == ["Doohickey", "Gadget", "Gizmo", "Sprocket", "Widget"]
@@ -139,12 +139,12 @@ def test_search_and_page_reach_the_values(
 ) -> None:
     path = sample()
 
-    assert _describe(run_tool, path, field="Region", search="TH").split("\n") == [
+    assert _describe(run_tool, path, field_name="Region", search="TH").split("\n") == [
         'Region: matches 1-2 of 2 for "TH", most rows first',
         "South",
         "North",
     ]
-    assert _describe(run_tool, path, field="Region", page=2) == (
+    assert _describe(run_tool, path, field_name="Region", page=2) == (
         "Region: page 2 is past the end; 4 values, 1 page"
     )
 
@@ -174,7 +174,7 @@ def two_tables(tmp_path: Path, make_twbx: Callable[..., Path]) -> Path:
 def test_field_finds_its_table_in_the_extract(
     two_tables: Path, run_tool: RunTool, field: str, expected: list[str]
 ) -> None:
-    assert _describe(run_tool, two_tables, field=field).split("\n") == expected
+    assert _describe(run_tool, two_tables, field_name=field).split("\n") == expected
 
 
 def test_without_field_several_tables_still_need_table_name(
@@ -219,7 +219,7 @@ def test_live_connection_to_a_packaged_hyper_lists_values(
     )
     path = make_twbx(tmp_path / "live.twbx", {LIVE: hyper.read_bytes()}, twb=LIVE_TWB)
 
-    assert _describe(run_tool, path, field="Region").split("\n") == [
+    assert _describe(run_tool, path, field_name="Region").split("\n") == [
         "Region: values 1-2 of 2, most rows first",
         "West",
         "East",
@@ -235,7 +235,7 @@ def plain_hyper(tmp_path: Path) -> Path:
 
 
 def test_plain_hyper_field_is_a_column(plain_hyper: Path, run_tool: RunTool) -> None:
-    assert _describe(run_tool, plain_hyper, field="Region").split("\n") == [
+    assert _describe(run_tool, plain_hyper, field_name="Region").split("\n") == [
         "Region: values 1-2 of 2, most rows first",
         "West",
         "East",
@@ -245,7 +245,7 @@ def test_plain_hyper_field_is_a_column(plain_hyper: Path, run_tool: RunTool) -> 
 def test_plain_hyper_unknown_column_lists_the_columns(
     plain_hyper: Path, run_tool: RunTool
 ) -> None:
-    assert _refusal(run_tool, plain_hyper, field="Sales") == (
+    assert _refusal(run_tool, plain_hyper, field_name="Sales") == (
         'No column \'Sales\' in table "Extract"."Extract". Available: Region, City'
     )
 
@@ -257,10 +257,10 @@ def test_plain_hyper_several_tables_keep_the_refusal(
         tmp_path / "two.hyper", {"Orders": {"Region": ["East"]}, "People": {"City": []}}
     )
 
-    message = _refusal(run_tool, path, field="Region")
+    message = _refusal(run_tool, path, field_name="Region")
 
     assert message.startswith("Multiple tables found in schema 'Extract'."), message
-    assert _describe(run_tool, path, field="Region", table_name="Orders").split(
+    assert _describe(run_tool, path, field_name="Region", table_name="Orders").split(
         "\n"
     ) == ["Region: values 1-1 of 1, most rows first", "East"]
 
@@ -268,7 +268,7 @@ def test_plain_hyper_several_tables_keep_the_refusal(
 def test_unknown_field_lists_the_available_fields(
     sample: Callable[..., Path], run_tool: RunTool
 ) -> None:
-    message = _refusal(run_tool, sample(), field="Profit")
+    message = _refusal(run_tool, sample(), field_name="Profit")
 
     assert message.startswith("No field 'Profit' in extract "), message
     assert message.endswith("Available: Order Date, Region, Product, Amount"), message
@@ -280,7 +280,7 @@ def test_workbook_without_extract_keeps_its_message(
 ) -> None:
     path: Path = request.getfixturevalue(fixture)
 
-    assert _refusal(run_tool, path, field="Region") == _refusal(run_tool, path)
+    assert _refusal(run_tool, path, field_name="Region") == _refusal(run_tool, path)
 
 
 @pytest.mark.parametrize("option", [{"page": 2}, {"search": "east"}])
@@ -303,7 +303,7 @@ def test_search_of_only_spaces_is_refused(
     sample: Callable[..., Path], run_tool: RunTool
 ) -> None:
     with pytest.raises(ValidationError, match="search"):
-        _describe(run_tool, sample(), field="Region", search="   ")
+        _describe(run_tool, sample(), field_name="Region", search="   ")
 
 
 def test_unsaved_calculated_field_is_not_stored(
@@ -318,7 +318,7 @@ def test_unsaved_calculated_field_is_not_stored(
         formula="[Amount] * 2",
     )
 
-    message = _refusal(run_tool, path, field="Double")
+    message = _refusal(run_tool, path, field_name="Double")
 
     assert message.startswith("'Double' is a calculated field, bin, group or set"), (
         message

@@ -418,8 +418,8 @@ class SetWorksheetFormatInput(ToolInput):
     header_font_color: str | None = Field(
         default=None, description="Header font color (hex)"
     )
-    mark_transparency: int | None = Field(
-        default=None, description="Mark transparency 0-255 (255=opaque)"
+    mark_opacity: int | None = Field(
+        default=None, description="Mark opacity 0-255 (255=opaque)"
     )
     mark_border_color: str | None = Field(
         default=None, description="Mark border/stroke color (hex)"
@@ -452,7 +452,7 @@ def _worksheet_formats(
 
     Raises:
         ToolFailure: If a colour is not #RRGGBB, a font size is not a whole number
-            above 0, border_style is not none / thin / medium or mark_transparency is
+            above 0, border_style is not none / thin / medium or mark_opacity is
             outside 0-255.
     """
     formats: list[_Format] = []
@@ -495,14 +495,12 @@ def _worksheet_formats(
         formats.append(
             ("header", "color", _check_color(params.header_font_color), None)
         )
-    if params.mark_transparency is not None:
-        if not 0 <= params.mark_transparency <= 255:
+    if params.mark_opacity is not None:
+        if not 0 <= params.mark_opacity <= 255:
             raise ToolFailure(
-                f"Mark transparency {params.mark_transparency} must be between 0 and 255."
+                f"Mark opacity {params.mark_opacity} must be between 0 and 255."
             )
-        formats.append(
-            ("mark", "mark-transparency", str(params.mark_transparency), None)
-        )
+        formats.append(("mark", "mark-transparency", str(params.mark_opacity), None))
     if params.mark_border_color:
         formats.append(
             ("mark", "stroke-color", _check_color(params.mark_border_color), None)
@@ -532,7 +530,7 @@ def _drop_worksheet_background(table: etree._Element) -> None:
 
 @mcp.tool(
     description=(
-        "Set worksheet visual formatting: background color, fonts, mark transparency, "
+        "Set worksheet visual formatting: background color, fonts, mark opacity, "
         "borders, row banding. Colors are #RRGGBB. Applies to the worksheet's table style."
     ),
     annotations=tool_labels(read_only=False, destructive=False, idempotent=True),

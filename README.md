@@ -45,7 +45,7 @@ This MCP Server provides an extensive set of 71 tools, plus `query_extract` with
 <summary><strong>Full Tool List (67 tools, plus <code>query_extract</code> with <code>--allow-sql-queries</code>)</strong></summary>
 
 ### Metadata & Inspection Tools
-- `describe_workbook`: An overview of the workbook: the Tableau release, each datasource with its connections and extract, one line per dashboard or story (title, size, sheets, filter cards, actions), one line per worksheet (shelves, marks, encodings, filters; hidden, and the datasource when there are several), and the number of fields, calculated fields and parameters. With `name`, a worksheet's details with fields in short form, reference line ids and shared filters, or a dashboard's zones with ids and positions and its actions.
+- `describe_workbook`: An overview of the workbook: the Tableau release, each datasource with its connections and extract, one line per dashboard or story (title, size, sheets, filter cards, actions), one line per worksheet (shelves, marks, encodings, filters; hidden, and the datasource when there are several), and the number of fields, calculated fields and parameters. With `sheet_name`, a worksheet's details with fields in short form, reference line ids and shared filters, or a dashboard's zones with ids and positions and its actions.
 - `list_fields`: List a datasource's field names, grouped by role and data type, with bins, groups and a count per number format; `field_name` shows each matching field's internal name, role, type, format and, for a calculated field, bin or group, its formula or source field.
 - `list_field_dependencies`: List every place a field, parameter or set is used, also through formulas; an unknown name is an error.
 - `list_tooltips`: One line with how many worksheets use the default tooltip, plus the names of those with a custom tooltip or no view; with `worksheet_name`, that sheet's tooltip text and Viz in Tooltip sheets.
@@ -54,13 +54,13 @@ This MCP Server provides an extensive set of 71 tools, plus `query_extract` with
 - `add_calculated_field`: Add a calculated field, also a table calculation (running total, rank, moving average, percent of total); `compute_using` names the fields it computes along.
 - `modify_calculated_field`: Change the formula, data type or `compute_using` of an existing calculated field; its name, other settings and uses stay.
 - `remove_calculated_field`: Remove a calculated field from a datasource.
-- `list_parameters`: One line per parameter (type, current value, range or number of list values); with `name`, the internal name and every list value of the matching parameters.
+- `list_parameters`: One line per parameter (type, current value, range or number of list values); with `parameter_name`, the internal name and every list value of the matching parameters.
 - `add_parameter`: Add a new parameter to a Tableau workbook.
 - `modify_parameter`: Modify an existing parameter's value, range, or allowed values.
 - `remove_parameter`: Remove a parameter from a Tableau workbook, with its parameter controls on dashboards. Any other use still refuses.
 
 ### Sets, Groups, and Bins
-- `list_sets`: One line per set (manual with its member count, Top N, bin); with `name`, every member of the matching sets.
+- `list_sets`: One line per set (manual with its member count, Top N, bin); with `set_name`, every member of the matching sets.
 - `add_set`: Add a set to a datasource in a Tableau workbook.
 - `modify_set`: Change the members or Top N settings of an existing set in place.
 - `remove_set`: Remove a set from a datasource.
@@ -85,7 +85,7 @@ This MCP Server provides an extensive set of 71 tools, plus `query_extract` with
 - `remove_action`: Remove an action from the workbook by name.
 
 ### Worksheets & Encodings
-- `create_worksheet`: Create a new worksheet in a Tableau workbook; `measure_filter` builds a table of measures whose columns keep the given order (dimensions are refused); with mark type Bar, Line or Area it builds one chart of the measures instead, coloured by Measure Names, the first measure on top of a stacked bar.
+- `create_worksheet`: Create a new worksheet in a Tableau workbook; `measure_values` builds a table of measures whose columns keep the given order (dimensions are refused); with mark type Bar, Line or Area it builds one chart of the measures instead, coloured by Measure Names, the first measure on top of a stacked bar.
 - `duplicate_worksheet`: Clone an existing worksheet to create a copy.
 - `remove_worksheet`: Remove a worksheet with its window, dashboard zones and preview image, the previews of the dashboards that showed it, and the actions left without sheets. The workbook's only worksheet can't be removed.
 - `modify_worksheet`: Change a worksheet's settings in one call: its name (window, preview image, dashboard zones and actions follow), mark type, size mode (`fit`), whether its tab is shown, and its title (`title`, `hide_title`, `title_font_*`; `title=''` deletes the sheet's own title). Inputs left out keep their setting.
@@ -128,7 +128,7 @@ This MCP Server provides an extensive set of 71 tools, plus `query_extract` with
 
 ### Hyper Data Query Tools
 - `list_extract_tables`: One line per table of a .hyper extract, as `"Extract"."Extract": 5 columns, 1,000 rows`; a .twbx with several extracts gets one heading per extract.
-- `describe_extract_table`: One line per column of a table, as `Amount: DOUBLE, nullable`, then the first 3 rows with cells separated by ` | `; cells longer than 40 characters are cut and marked with `…`. With `field`, the values of one field instead: 20 at a time, most rows first (`page` for more, `search` for values containing a text), or the smallest and largest value of a date or number field; stored values from the whole extract, filters not applied.
+- `describe_extract_table`: One line per column of a table, as `Amount: DOUBLE, nullable`, then the first 3 rows with cells separated by ` | `; cells longer than 40 characters are cut and marked with `…`. With `field_name`, the values of one field instead: 20 at a time, most rows first (`page` for more, `search` for values containing a text), or the smallest and largest value of a date or number field; stored values from the whole extract, filters not applied.
 - `query_extract`: Run a SQL query against a Tableau Hyper extract file. The reply is a header line and one line per row, cells separated by ` | `, numbers unrounded; cells longer than 50 characters are cut and marked with `…`. Registered only with `--allow-sql-queries`.
 
 </details>

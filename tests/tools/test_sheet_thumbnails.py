@@ -209,7 +209,7 @@ def test_duplicate_gives_copy_no_preview(action_workbook: Path) -> None:
     params = DuplicateWorksheetInput.model_validate(
         {
             "file_path": str(action_workbook),
-            "source_worksheet": "Sheet 1",
+            "worksheet_name": "Sheet 1",
             "new_name": "Copy",
         }
     )

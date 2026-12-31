@@ -92,7 +92,7 @@ def test_create_worksheet_with_all_four_fields(
         path,
         "All",
         rows=["Product", "Order Date"],
-        cols=["Amount"],
+        columns=["Amount"],
         color="Region",
     )
 
@@ -111,13 +111,13 @@ def test_create_worksheet_with_all_four_fields(
     assert _connection(path) == before
 
 
-def test_create_worksheet_measure_filter_uses_sum(
+def test_create_worksheet_measure_values_uses_sum(
     sample: Callable[..., Path], run_tool: Run
 ) -> None:
     path = sample()
     before = _connection(path)
 
-    _create(run_tool, path, "Grid", measure_filter=["Amount"])
+    _create(run_tool, path, "Grid", measure_values=["Amount"])
 
     members = [
         g.get("member")
@@ -133,7 +133,7 @@ def test_explicit_avg_prefix_gets_measure_column(
 ) -> None:
     path = sample()
 
-    _create(run_tool, path, "Avg", cols=["avg:Amount:qk"])
+    _create(run_tool, path, "Avg", columns=["avg:Amount:qk"])
 
     assert _shelf(path, "Avg", "cols") == f"[{DS}].[avg:Amount:qk]"
     assert _dep_column(path, "Avg", "[Amount]")["role"] == "measure"
@@ -207,7 +207,7 @@ def _add_mark_property(
         encodings.AddEncodingInput,
         file_path=str(path),
         worksheet_name="Sheet 1",
-        encoding_type=enc,
+        mark_property=enc,
         field_name=field,
         **more,
     )
@@ -507,7 +507,7 @@ def test_duplicate_worksheet_window_is_not_maximized(
         worksheets_create.duplicate_worksheet,
         worksheets_create.DuplicateWorksheetInput,
         file_path=str(path),
-        source_worksheet="Sheet 1",
+        worksheet_name="Sheet 1",
         new_name="Copy",
         hidden=hidden,
     )

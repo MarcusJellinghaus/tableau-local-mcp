@@ -47,16 +47,16 @@ def _set_mark_type_of_named(reply: str) -> Call:
 
 REPLY_CASES_WORKSHEETS = [
     ReplyCase(
-        "create_worksheet-measure_filter_replaced",
+        "create_worksheet-measure_values_replaced",
         worksheets_create.create_worksheet,
         worksheets_create.CreateWorksheetInput,
         {
             "worksheet_name": "Grid",
             "mark_type": "Square",
-            "measure_filter": ["Amount", "Profit Ratio"],
+            "measure_values": ["Amount", "Profit Ratio"],
         },
         expect=(
-            "Created worksheet 'Grid'. measure_filter replaced mark type 'Square' with"
+            "Created worksheet 'Grid'. measure_values replaced mark type 'Square' with"
             " Text.",
         ),
         absent=("Mark type:", "saved"),
@@ -67,13 +67,13 @@ REPLY_CASES_WORKSHEETS = [
         worksheets_create.CreateWorksheetInput,
         {
             "worksheet_name": "Chart",
-            "cols": ["Region"],
+            "columns": ["Region"],
             "mark_type": "Bar",
             "color": "Region",
-            "measure_filter": ["Amount", "Profit Ratio"],
+            "measure_values": ["Amount", "Profit Ratio"],
         },
         expect=(
-            "Created worksheet 'Chart'. measure_filter replaced color 'Region' with"
+            "Created worksheet 'Chart'. measure_values replaced color 'Region' with"
             " Measure Names.",
         ),
         absent=("Text", "saved"),
@@ -107,7 +107,7 @@ REPLY_CASES_WORKSHEETS = [
         "duplicate_worksheet-hidden",
         worksheets_create.duplicate_worksheet,
         worksheets_create.DuplicateWorksheetInput,
-        {"source_worksheet": "Sheet 1", "new_name": "Copy", "hidden": True},
+        {"worksheet_name": "Sheet 1", "new_name": "Copy", "hidden": True},
         expect=("Created worksheet 'Copy'.",),
         absent=("Hidden", "tab", "Sheet 1"),
         then=_set_mark_type_of_named,
@@ -120,7 +120,7 @@ REPLY_CASES_WORKSHEETS = [
             "worksheet_name": "Combo",
             "dimensions": ["Region"],
             "measure_1": "Amount",
-            "measure_1_mark": "Density",
+            "measure_1_mark_type": "Density",
             "measure_2": "Profit Ratio",
         },
         expect=(
@@ -138,9 +138,9 @@ REPLY_CASES_WORKSHEETS = [
             "worksheet_name": "Combo",
             "dimensions": ["Region"],
             "measure_1": "Amount",
-            "measure_1_mark": "Density",
+            "measure_1_mark_type": "Density",
             "measure_2": "Profit Ratio",
-            "measure_2_mark": "Density",
+            "measure_2_mark_type": "Density",
         },
         expect=(
             "Created worksheet 'Combo'. Mark type of measure_1: Density (written as"
@@ -223,9 +223,9 @@ REPLY_CASES_WORKSHEETS = [
                 worksheets_create.CreateWorksheetInput,
                 {
                     "worksheet_name": "Chart",
-                    "cols": ["Region"],
+                    "columns": ["Region"],
                     "mark_type": "Bar",
-                    "measure_filter": ["Amount", "Profit Ratio"],
+                    "measure_values": ["Amount", "Profit Ratio"],
                 },
             ),
         ),
@@ -240,7 +240,7 @@ REPLY_CASES_WORKSHEETS = [
             (
                 worksheets_create.create_worksheet,
                 worksheets_create.CreateWorksheetInput,
-                {"worksheet_name": "Grid", "measure_filter": ["Amount"]},
+                {"worksheet_name": "Grid", "measure_values": ["Amount"]},
             ),
         ),
         expect=(

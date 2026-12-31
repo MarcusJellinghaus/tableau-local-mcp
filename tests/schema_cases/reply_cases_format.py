@@ -19,14 +19,18 @@ _ANNOTATION_PEAK: Call = (
         "worksheet_name": "Sheet 1",
         "text": "Peak",
         "rows_position": ["East"],
-        "cols_position": [100, 200],
+        "columns_position": [100, 200],
     },
 )
 
 _BOTH_TOTALS: Call = (
     annotations.add_totals,
     annotations.AddTotalsInput,
-    {"worksheet_name": "Sheet 1", "row_totals": True, "col_totals": True},
+    {
+        "worksheet_name": "Sheet 1",
+        "row_grand_totals": True,
+        "column_grand_totals": True,
+    },
 )
 
 
@@ -37,7 +41,7 @@ def _remove_refline_of_reply(reply: str) -> Call:
     return (
         annotations.remove_reference_line,
         annotations.RemoveReferenceLineInput,
-        {"worksheet_name": "Sheet 1", "refline_id": match[1]},
+        {"worksheet_name": "Sheet 1", "reference_line_id": match[1]},
     )
 
 
@@ -129,7 +133,7 @@ REPLY_CASES_FORMAT = [
         "remove_annotation-one",
         annotations.remove_annotation,
         annotations.RemoveAnnotationInput,
-        {"worksheet_name": "Sheet 1", "text_match": "peak"},
+        {"worksheet_name": "Sheet 1", "text": "peak"},
         setup=(_ANNOTATION_PEAK,),
         expect=("Removed 1 annotation from 'Sheet 1'.",),
     ),
@@ -137,7 +141,7 @@ REPLY_CASES_FORMAT = [
         "add_totals-rows_on",
         annotations.add_totals,
         annotations.AddTotalsInput,
-        {"worksheet_name": "Sheet 1", "row_totals": True},
+        {"worksheet_name": "Sheet 1", "row_grand_totals": True},
         expect=("Grand totals on 'Sheet 1': rows on.",),
     ),
     ReplyCase(
@@ -149,7 +153,11 @@ REPLY_CASES_FORMAT = [
         "add_totals-only_removes",
         annotations.add_totals,
         annotations.AddTotalsInput,
-        {"worksheet_name": "Sheet 1", "row_totals": False, "col_totals": False},
+        {
+            "worksheet_name": "Sheet 1",
+            "row_grand_totals": False,
+            "column_grand_totals": False,
+        },
         setup=(_BOTH_TOTALS,),
         expect=("Grand totals on 'Sheet 1': rows off, columns off.",),
         absent=("added", "Added"),
@@ -158,7 +166,11 @@ REPLY_CASES_FORMAT = [
         "add_totals-no_change",
         annotations.add_totals,
         annotations.AddTotalsInput,
-        {"worksheet_name": "Sheet 1", "row_totals": False, "col_totals": False},
+        {
+            "worksheet_name": "Sheet 1",
+            "row_grand_totals": False,
+            "column_grand_totals": False,
+        },
         expect=("No change: 'Sheet 1' has no grand totals.",),
     ),
 ]

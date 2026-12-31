@@ -87,7 +87,7 @@ def test_field_on_the_rows_of_a_sheet_is_refused(
         file_path=str(path),
         worksheet_name="U",
         rows=["Double"],
-        cols=["Region"],
+        columns=["Region"],
     )
 
     text = _refusal(run_tool, path, "Double")

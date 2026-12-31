@@ -182,7 +182,7 @@ def test_modify_connection_refuses_several_named_connections(
             wb.ModifyConnectionInput,
             file_path=str(path),
             data_source_name="Sales",
-            filename="c.csv",
+            file_name="c.csv",
         )
 
     assert etree.tostring(_parse_workbook(str(path))) == before
@@ -212,7 +212,7 @@ def test_modify_connection_refusal_hides_secret_caption(
             wb.ModifyConnectionInput,
             file_path=str(path),
             data_source_name="Sales",
-            filename="c.csv",
+            file_name="c.csv",
         )
 
     assert "marker" not in str(failure.value), failure.value
@@ -244,7 +244,7 @@ def test_modify_connection_without_changes_is_a_failure(
         (
             wb.modify_data_source,
             wb.SetDatasourceCaptionInput,
-            {"new_caption": "X"},
+            {"new_name": "X"},
         ),
     ],
 )
@@ -287,7 +287,7 @@ def test_modify_connection_reply_hides_user_name_and_folders(
         run_tool,
         _SECRET_CONNECTION,
         username="marker2",
-        filename="D:\\marker2\\b.csv",
+        file_name="D:\\marker2\\b.csv",
     )
 
     assert reply == (
@@ -301,7 +301,7 @@ def test_modify_connection_path_that_cuts_to_nothing_is_only_named(
 ) -> None:
     connection = "<connection class='textscan' filename='C:\\Users\\folder\\' />"
 
-    reply = _modify(write_twb, run_tool, connection, filename="b.csv")
+    reply = _modify(write_twb, run_tool, connection, file_name="b.csv")
 
     assert reply == "Modified connection of 'Sales': filename changed.", reply
 

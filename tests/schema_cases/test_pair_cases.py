@@ -154,7 +154,7 @@ REFUSED: list[tuple[Case, str]] = [
                     encodings.AddEncodingInput,
                     {
                         "worksheet_name": "Sheet 2",
-                        "encoding_type": "color",
+                        "mark_property": "color",
                         "field_name": "Double",
                     },
                 ),
@@ -167,14 +167,14 @@ REFUSED: list[tuple[Case, str]] = [
             "parameter-in_formula-remove",
             parameters.remove_parameter,
             parameters.RemoveParameterInput,
-            {"param_name": "Limit"},
+            {"parameter_name": "Limit"},
             setup=(
                 (
                     parameters.add_parameter,
                     parameters.AddParameterInput,
                     {
-                        "param_name": "Limit",
-                        "datatype": "integer",
+                        "parameter_name": "Limit",
+                        "data_type": "integer",
                         "current_value": "5",
                     },
                 ),

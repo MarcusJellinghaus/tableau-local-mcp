@@ -390,9 +390,9 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   <param>`; the first entry is always whole), `_fit_groups` (the same for grouped name lists,
   smallest group first once cut, ending after a complete name), `_wrap` (`label (N): a, b`
   over lines of `LINE_CHARS`), `_quoted` (a name holding a comma in double quotes) and
-  `_matches` (the `name` filter: case-insensitive substring, brackets removed). `STOP_CHARS =
-  20_000` and `STOP_LINES = 900`, closing line included, sit below the hard reply limits
-  (24,000 characters, 1,000 lines) so that cut stays a rarely reached safety net
+  `_matches` (the name filter of the list tools: case-insensitive substring, brackets removed).
+  `STOP_CHARS = 20_000` and `STOP_LINES = 900`, closing line included, sit below the hard reply
+  limits (24,000 characters, 1,000 lines) so that cut stays a rarely reached safety net
 - `worksheet_view.py`: `_analyze_worksheet` reads a worksheet's visual configuration (shelves,
   marks, encodings, filters, sorts with the values of a manual order, reference lines with their
   label text, the measures behind Measure Values) into a dict, kept apart from the formatters of

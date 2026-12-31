@@ -73,7 +73,7 @@ def test_filter_action(workbook: Path) -> None:
 
 
 def test_highlight_action_on_hover(workbook: Path) -> None:
-    _add(workbook, "H", "highlight", activation="on-hover")
+    _add(workbook, "H", "highlight", activation="hover")
     reply = _list(workbook)
     assert reply == "1 actions\nH: Highlight, On Hover; Sheet 1 → Sheet 1", reply
 
@@ -206,13 +206,26 @@ def test_highlight_with_several_sources(
     assert schema_errors(action_workbook) == []
 
 
-def test_on_menu_is_written_as_explicit(
-    action_workbook: Path, schema_errors: Errors
+@pytest.mark.parametrize(
+    ("inputs", "written"),
+    [
+        ({}, "on-select"),
+        ({"activation": "select"}, "on-select"),
+        ({"activation": "hover"}, "on-hover"),
+        ({"activation": "menu"}, "explicit"),
+    ],
+    ids=["left_out", "select", "hover", "menu"],
+)
+def test_activation_is_written_in_the_words_of_the_xml(
+    action_workbook: Path,
+    schema_errors: Errors,
+    inputs: dict[str, str],
+    written: str,
 ) -> None:
-    _try_add(action_workbook, activation="on-menu")
+    _try_add(action_workbook, **inputs)
     activation = _root(action_workbook).find("./actions/action/activation")
     assert activation is not None
-    assert activation.get("type") == "explicit"
+    assert activation.get("type") == written
     assert schema_errors(action_workbook) == []
 
 

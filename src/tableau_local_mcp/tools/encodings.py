@@ -124,7 +124,7 @@ class AddEncodingInput(ToolInput):
 
     file_path: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
-    encoding_type: str = Field(
+    mark_property: str = Field(
         ...,
         description="color, size, angle (a pie's slices), label, detail, tooltip, shape or text",
     )
@@ -168,11 +168,11 @@ async def add_mark_property(params: AddEncodingInput) -> str:
             part, a set, a group or a measure without aggregation on Tooltip, where
             Tableau draws no chart; the message says why.
     """
-    enc_type = params.encoding_type.lower()
+    enc_type = params.mark_property.lower()
     tag = _ENCODING_TAGS.get(enc_type)
     if tag is None:
         raise ToolFailure(
-            f"Invalid encoding type '{params.encoding_type}'. "
+            f"Invalid encoding type '{params.mark_property}'. "
             f"Use: {', '.join(_ENCODING_TAGS)}"
         )
     agg = params.aggregation.lower() if params.aggregation else None
@@ -287,7 +287,7 @@ class RemoveEncodingInput(ToolInput):
 
     file_path: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
-    encoding_type: str = Field(
+    mark_property: str = Field(
         ...,
         description="color, size, angle (a pie's slices), label, detail, tooltip, shape or text",
     )
@@ -308,11 +308,11 @@ async def remove_mark_property(params: RemoveEncodingInput) -> str:
         ToolFailure: If the encoding type or worksheet is not valid, or the shelf
             is empty; the message says why.
     """
-    enc_type = params.encoding_type.lower()
+    enc_type = params.mark_property.lower()
     tag = _ENCODING_TAGS.get(enc_type)
     if tag is None:
         raise ToolFailure(
-            f"Invalid encoding type '{params.encoding_type}'. "
+            f"Invalid encoding type '{params.mark_property}'. "
             f"Use: {', '.join(_ENCODING_TAGS)}"
         )
 
@@ -340,7 +340,7 @@ async def remove_mark_property(params: RemoveEncodingInput) -> str:
 
     if not removed:
         raise ToolFailure(
-            f"No '{params.encoding_type}' encoding found on worksheet "
+            f"No '{params.mark_property}' encoding found on worksheet "
             f"'{params.worksheet_name}'."
         )
 
@@ -358,7 +358,7 @@ class SetLegendInput(ToolInput):
 
     file_path: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
-    legend_type: str = Field(..., description="Legend type: 'color', 'size', 'shape'")
+    mark_property: str = Field(..., description="Legend type: 'color', 'size', 'shape'")
     visible: bool = Field(default=True, description="True to show, False to hide")
 
 
@@ -381,7 +381,7 @@ async def modify_legend(params: SetLegendInput) -> str:
         One line naming the worksheet, or a "No change" line when the legend already is
         as asked.
     """
-    legend_type = _legend_type(params.legend_type)
+    legend_type = _legend_type(params.mark_property)
 
     tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()

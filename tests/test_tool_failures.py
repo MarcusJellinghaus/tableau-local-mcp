@@ -27,7 +27,7 @@ CLIENT_CASES: list[tuple[str, str, dict[str, Any], str]] = [
     (
         "workbook",
         "modify_data_source",
-        {"data_source_name": "Nope", "new_caption": "X"},
+        {"data_source_name": "Nope", "new_name": "X"},
         "not found",
     ),
     (
@@ -75,7 +75,7 @@ CLIENT_CASES: list[tuple[str, str, dict[str, Any], str]] = [
     (
         "worksheets_create",
         "duplicate_worksheet",
-        {"source_worksheet": "Nope", "new_name": "X"},
+        {"worksheet_name": "Nope", "new_name": "X"},
         "not found",
     ),
     (
@@ -146,7 +146,7 @@ CLIENT_CASES: list[tuple[str, str, dict[str, Any], str]] = [
     (
         "parameters",
         "remove_parameter",
-        {"param_name": "Nope"},
+        {"parameter_name": "Nope"},
         "No parameters found",
     ),
     (
@@ -182,7 +182,7 @@ CLIENT_CASES: list[tuple[str, str, dict[str, Any], str]] = [
     (
         "encodings",
         "remove_mark_property",
-        {"worksheet_name": "Nope", "encoding_type": "color"},
+        {"worksheet_name": "Nope", "mark_property": "color"},
         "not found",
     ),
     (
@@ -200,7 +200,7 @@ CLIENT_CASES: list[tuple[str, str, dict[str, Any], str]] = [
     (
         "themes",
         "modify_workbook_format",
-        {"theme_name": "Plain"},
+        {},
         "No theme properties were provided.",
     ),
     (
@@ -218,7 +218,7 @@ CLIENT_CASES: list[tuple[str, str, dict[str, Any], str]] = [
     (
         "describe_workbook",
         "describe_workbook",
-        {"name": "Nope"},
+        {"sheet_name": "Nope"},
         "is no worksheet, dashboard or story",
     ),
     (

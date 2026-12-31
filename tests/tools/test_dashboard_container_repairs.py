@@ -72,7 +72,7 @@ def _add_sheet(path: Path, run_tool: RunTool, name: str) -> None:
         file_path=str(path),
         worksheet_name=name,
         rows=["Amount"],
-        cols=["Region"],
+        columns=["Region"],
     )
 
 

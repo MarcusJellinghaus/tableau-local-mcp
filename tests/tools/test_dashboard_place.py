@@ -126,7 +126,7 @@ def two_charts(
             file_path=str(path),
             worksheet_name="Sheet 2",
             rows=["Amount"],
-            cols=["Region"],
+            columns=["Region"],
         )
         run_tool(
             create_dashboard,

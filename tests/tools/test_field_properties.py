@@ -226,10 +226,10 @@ def _sales_column(path: Path, name: str) -> etree._Element:
         ),
         pytest.param(
             "Region",
-            {"geo_role": "state"},
+            {"geographic_role": "state"},
             "column[@name='[Region]'][@semantic-role='[State].[Name]']",
             "Changed field 'Region': geographic role (not set) → state.",
-            id="geo_role",
+            id="geographic_role",
         ),
         pytest.param(
             "Region",
@@ -303,7 +303,7 @@ def test_modify_field_needs_a_property(
         ToolFailure,
         match=(
             "^Give at least one property to change: new_name, description, hidden,"
-            " aggregation, role, geo_role.$"
+            " aggregation, role, geographic_role.$"
         ),
     ):
         _set(run_tool, path, "Region")
@@ -315,7 +315,7 @@ def test_modify_field_needs_a_property(
         {"hiden": True},
         {"aggregation": "mode"},
         {"role": "attribute"},
-        {"geo_role": "Planet"},
+        {"geographic_role": "Planet"},
     ],
 )
 def test_modify_field_refuses_unknown_input_and_value(
@@ -332,7 +332,7 @@ def test_modify_field_values_in_other_case(
 ) -> None:
     path = write_twb(_props_twb())
 
-    reply = _set(run_tool, path, "region", geo_role="State", role="Dimension")
+    reply = _set(run_tool, path, "region", geographic_role="State", role="Dimension")
 
     assert reply == (
         "Changed field 'Region': role dimension (unchanged),"
@@ -369,13 +369,13 @@ def test_modify_field_description_steps(
     assert _sales_column(path, "[Region]").find("desc") is None
 
 
-def test_modify_field_geo_role_none(
+def test_modify_field_geographic_role_none(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     path = write_twb(_props_twb())
-    _set(run_tool, path, "Region", geo_role="city")
+    _set(run_tool, path, "Region", geographic_role="city")
 
-    reply = _set(run_tool, path, "Region", geo_role="none")
+    reply = _set(run_tool, path, "Region", geographic_role="none")
 
     assert reply == "Changed field 'Region': geographic role city → (not set)."
     assert _sales_column(path, "[Region]").get("semantic-role") is None

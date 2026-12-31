@@ -50,8 +50,7 @@ def test_modify_workbook_format_header_font_only_is_a_change(
         themes.modify_workbook_format(
             themes.ApplyThemeInput(
                 file_path=str(rich_twb_path),
-                theme_name="T",
-                header_font_family="Georgia",
+                header_font_name="Georgia",
             )
         )
     )
@@ -240,7 +239,7 @@ CASES = [
                     "worksheet_name": "WS",
                     "data_source_name": "Sales",
                     "rows": ["Region"],
-                    "cols": ["Amount"],
+                    "columns": ["Amount"],
                 },
             )
         ],
@@ -309,7 +308,7 @@ CASES = [
         encodings.AddEncodingInput,
         {
             "worksheet_name": "Sheet 1",
-            "encoding_type": "bogus",
+            "mark_property": "bogus",
             "field_name": "Region",
             "data_source_name": "Sales",
         },
@@ -353,12 +352,12 @@ CASES = [
             (
                 themes.modify_workbook_format,
                 themes.ApplyThemeInput,
-                {"theme_name": "T", "background_color": "#000000"},
+                {"background_color": "#000000"},
             )
         ],
         themes.modify_workbook_format,
         themes.ApplyThemeInput,
-        {"theme_name": "T"},
+        {},
         None,
         id="theme_no_settings",
     ),
@@ -396,7 +395,7 @@ CASES = [
         [],
         calc_fields.modify_calculated_field,
         calc_fields.ModifyCalculatedFieldInput,
-        {"data_source_name": "Sales", "field_name": "Region", "new_formula": "1"},
+        {"data_source_name": "Sales", "field_name": "Region", "formula": "1"},
         None,
         id="modify_calc_not_calculated",
     ),

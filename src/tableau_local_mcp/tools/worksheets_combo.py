@@ -45,7 +45,7 @@ class CreateComboChartInput(ToolInput):
         description="List of dimension fields for the columns shelf (e.g., ['Order Date'])",
     )
     measure_1: str = Field(..., description="First measure field (e.g., 'Sales')")
-    measure_1_mark: str = Field(
+    measure_1_mark_type: str = Field(
         default="Bar",
         description=(
             "Mark type for first measure: Automatic, Bar, Line, Area, Circle, Square, "
@@ -56,7 +56,7 @@ class CreateComboChartInput(ToolInput):
         default=None, description="#RRGGBB colour for first measure"
     )
     measure_2: str = Field(..., description="Second measure field (e.g., 'Profit')")
-    measure_2_mark: str = Field(
+    measure_2_mark_type: str = Field(
         default="Line", description="Mark type for second measure, as for the first"
     )
     measure_2_color: str | None = Field(
@@ -127,8 +127,8 @@ async def create_combo_chart(params: CreateComboChartInput) -> str:
     if not m2:
         raise ToolFailure(f"Measure '{params.measure_2}' could not be resolved.")
 
-    mark_1 = _mark_class(params.measure_1_mark)
-    mark_2 = _mark_class(params.measure_2_mark)
+    mark_1 = _mark_class(params.measure_1_mark_type)
+    mark_2 = _mark_class(params.measure_2_mark_type)
     for color in (params.measure_1_color, params.measure_2_color):
         if color:
             _check_color(color)
@@ -183,7 +183,7 @@ async def create_combo_chart(params: CreateComboChartInput) -> str:
     _store_workbook(params.file_path, tree)
     return _reply(
         f"Created worksheet '{name}'.",
-        _mark_note(params.measure_1_mark, mark_1, of="measure_1"),
-        _mark_note(params.measure_2_mark, mark_2, of="measure_2"),
+        _mark_note(params.measure_1_mark_type, mark_1, of="measure_1"),
+        _mark_note(params.measure_2_mark_type, mark_2, of="measure_2"),
         *notes,
     )

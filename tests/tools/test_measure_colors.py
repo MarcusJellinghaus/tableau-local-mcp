@@ -45,8 +45,8 @@ def _chart(
         file_path=str(path),
         worksheet_name=name,
         mark_type="Bar",
-        cols=["Region"],
-        measure_filter=measures or ["Amount", "Profit Ratio"],
+        columns=["Region"],
+        measure_values=measures or ["Amount", "Profit Ratio"],
     )
 
 

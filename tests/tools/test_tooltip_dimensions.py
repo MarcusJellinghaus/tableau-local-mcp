@@ -66,7 +66,7 @@ def _add(
     run_tool: RunTool,
     path: Path,
     field_name: str,
-    encoding_type: str = "tooltip",
+    mark_property: str = "tooltip",
     aggregation: str | None = None,
     sheet: str = "Sheet 2",
 ) -> str:
@@ -75,7 +75,7 @@ def _add(
         AddEncodingInput,
         file_path=str(path),
         worksheet_name=sheet,
-        encoding_type=encoding_type,
+        mark_property=mark_property,
         field_name=field_name,
         aggregation=aggregation,
     )
@@ -236,7 +236,7 @@ def test_typed_attr_off_tooltip_is_refused(
     path = write_twb(BASE_TWB)
 
     with pytest.raises(ToolFailure) as caught:
-        _add(run_tool, path, "attr:Region:nk", encoding_type="color")
+        _add(run_tool, path, "attr:Region:nk", mark_property="color")
 
     assert str(caught.value).startswith(
         "Field 'attr:Region:nk' has the unknown prefix 'attr'. Use: none, sum,"
@@ -244,19 +244,19 @@ def test_typed_attr_off_tooltip_is_refused(
 
 
 @pytest.mark.parametrize(
-    ("encoding_type", "tag"), [("color", "color"), ("detail", "lod")]
+    ("mark_property", "tag"), [("color", "color"), ("detail", "lod")]
 )
 def test_other_shelves_keep_none(
     write_twb: Callable[[str], Path],
     run_tool: RunTool,
-    encoding_type: str,
+    mark_property: str,
     tag: str,
 ) -> None:
     path = write_twb(BASE_TWB)
 
-    reply = _add(run_tool, path, "Region", encoding_type=encoding_type)
+    reply = _add(run_tool, path, "Region", mark_property=mark_property)
 
-    assert reply == f"Added {encoding_type} none:Region:nk on 'Sheet 2'."
+    assert reply == f"Added {mark_property} none:Region:nk on 'Sheet 2'."
     assert _columns(path, tag) == ["[federated.sales].[none:Region:nk]"]
 
 

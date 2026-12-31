@@ -78,7 +78,7 @@ def workbook(sheet_workbook: Callable[..., Path], run_tool: RunTool) -> Path:
         file_path=str(path),
         worksheet_name="Sheet 2",
         rows=["Amount"],
-        cols=["Region"],
+        columns=["Region"],
     )
     return path
 
@@ -211,7 +211,7 @@ def _add_sheet(path: Path, run_tool: RunTool, name: str) -> None:
         file_path=str(path),
         worksheet_name=name,
         rows=["Amount"],
-        cols=["Region"],
+        columns=["Region"],
     )
 
 

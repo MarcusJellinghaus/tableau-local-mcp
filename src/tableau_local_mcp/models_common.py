@@ -80,12 +80,3 @@ class DatasourceInput(ToolInput):
     data_source_name: str | None = Field(
         default=None, description="Datasource name (auto-selected if only one)"
     )
-
-
-class DatasourceSelector(DatasourceInput):
-    """Input of the list tools that show the details of the items named."""
-
-    name: str | None = Field(
-        default=None,
-        description="Show details of the items whose caption or internal name contains this text",
-    )

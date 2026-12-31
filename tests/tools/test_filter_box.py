@@ -123,7 +123,7 @@ def _add_legend(run_tool: RunTool, path: Path) -> str:
         SetLegendInput,
         file_path=str(path),
         worksheet_name="Sheet 1",
-        legend_type="color",
+        mark_property="color",
     )
 
 
@@ -287,7 +287,7 @@ def test_legend_and_filter_card_share_the_right_edge(
         SetLegendInput,
         file_path=str(path),
         worksheet_name="Sheet 1",
-        legend_type="color",
+        mark_property="color",
     )
     _add_all(run_tool, path)
 
@@ -336,7 +336,7 @@ def test_duplicate_copies_card_and_slice(
         duplicate_worksheet,
         DuplicateWorksheetInput,
         file_path=str(path),
-        source_worksheet="Sheet 1",
+        worksheet_name="Sheet 1",
         new_name="Sheet 3",
     )
 

@@ -56,8 +56,8 @@ class AddActionInput(ToolInput):
         description="List of target worksheet names affected by the action (required for filter/highlight)",
     )
     activation: str = Field(
-        default="on-select",
-        description="When the action triggers: 'on-select', 'on-hover', or 'on-menu'",
+        default="select",
+        description="When the action triggers: 'select', 'hover', or 'menu'",
     )
     url: str | None = Field(
         default=None,
@@ -101,7 +101,7 @@ class AddActionInput(ToolInput):
         Raises:
             ValueError: If it is not.
         """
-        allowed = {"on-select", "on-hover", "on-menu"}
+        allowed = {"select", "hover", "menu"}
         if v not in allowed:
             raise ValueError(f"activation must be one of: {', '.join(sorted(allowed))}")
         return v

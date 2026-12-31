@@ -109,7 +109,7 @@ def test_create_worksheet_with_a_group_on_rows_and_colour(
         file_path=str(path),
         worksheet_name="New",
         rows=["Area"],
-        cols=["Amount"],
+        columns=["Amount"],
         color="Area",
     )
 
@@ -175,7 +175,7 @@ _SHELF_TOOLS: list[tuple[Any, Any, dict[str, Any]]] = [
     (
         encodings.add_mark_property,
         encodings.AddEncodingInput,
-        {**_SHEET_1, "encoding_type": "color", "field_name": "Area"},
+        {**_SHEET_1, "mark_property": "color", "field_name": "Area"},
     ),
     (
         worksheet_shelves.modify_shelves,
@@ -378,7 +378,7 @@ def test_add_group_writes_no_default(run_tool: RunTool, path: Path) -> None:
     assert group.get("default") is None
 
 
-def test_measure_filter_keeps_measure_names_and_values_instances(
+def test_measure_values_keeps_measure_names_and_values_instances(
     run_tool: RunTool, path: Path
 ) -> None:
     run_tool(
@@ -387,7 +387,7 @@ def test_measure_filter_keeps_measure_names_and_values_instances(
         file_path=str(path),
         worksheet_name="New",
         rows=["Region"],
-        measure_filter=["Amount"],
+        measure_values=["Amount"],
     )
 
     deps = _view(path, "New").find("datasource-dependencies")

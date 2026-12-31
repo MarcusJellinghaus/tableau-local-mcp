@@ -62,21 +62,21 @@ def _cached(path: Path) -> bytes:
     return etree.tostring(etree.fromstring(etree.tostring(_root(path)), _PARSER))
 
 
-def _remove(run_tool: RunTool, path: Path, param_name: str = "Threshold") -> str:
+def _remove(run_tool: RunTool, path: Path, parameter_name: str = "Threshold") -> str:
     return run_tool(
         parameters.remove_parameter,
         parameters.RemoveParameterInput,
         file_path=str(path),
-        param_name=param_name,
+        parameter_name=parameter_name,
     )
 
 
-def _refusal(run_tool: RunTool, path: Path, param_name: str) -> str:
+def _refusal(run_tool: RunTool, path: Path, parameter_name: str) -> str:
     """Return the refusal and check that the cached workbook stayed as it was."""
     _parse_workbook(str(path))
     before = _cached(path)
     with pytest.raises(ToolFailure) as info:
-        _remove(run_tool, path, param_name)
+        _remove(run_tool, path, parameter_name)
     assert _cached(path) == before
     return str(info.value)
 
@@ -259,7 +259,7 @@ def test_new_parameter_does_not_take_over_a_formula_of_a_removed_one(
         parameters.add_parameter,
         parameters.AddParameterInput,
         file_path=str(orphan),
-        param_name="Threshold",
+        parameter_name="Threshold",
         current_value="5",
     )
 

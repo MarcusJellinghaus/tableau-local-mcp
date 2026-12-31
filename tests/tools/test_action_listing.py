@@ -124,7 +124,7 @@ def four_actions(action_workbook: Path) -> Path:
     asyncio.run(
         add_parameter(
             AddParameterInput.model_validate(
-                {"file_path": str(path), "param_name": "Rate", "current_value": "1"}
+                {"file_path": str(path), "parameter_name": "Rate", "current_value": "1"}
             )
         )
     )
@@ -330,7 +330,7 @@ def test_targets_are_dashboard_sheets_minus_exclude(
 
 
 def test_on_menu_is_shown_as_menu(action_workbook: Path) -> None:
-    _add(action_workbook, activation="on-menu")
+    _add(action_workbook, activation="menu")
     reply = _list(action_workbook)
     assert _parts(reply, "A")[0] == "Filter, On Menu"
     assert "explicit" not in reply
@@ -362,7 +362,7 @@ def test_filter_mapping_is_shown(action_workbook: Path) -> None:
 
 def test_describe_unknown_name_is_an_error(action_workbook: Path) -> None:
     params = DescribeWorkbookInput.model_validate(
-        {"file_path": str(action_workbook), "name": "Nope"}
+        {"file_path": str(action_workbook), "sheet_name": "Nope"}
     )
     with pytest.raises(ToolFailure, match="'Nope' is no worksheet, dashboard"):
         asyncio.run(describe_workbook(params))

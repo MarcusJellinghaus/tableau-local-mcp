@@ -233,7 +233,7 @@ class RemoveReferenceLineInput(ToolInput):
 
     file_path: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
-    refline_id: str | None = Field(
+    reference_line_id: str | None = Field(
         default=None,
         description="Reference line ID to remove (e.g., 'refline0')",
     )
@@ -241,7 +241,7 @@ class RemoveReferenceLineInput(ToolInput):
 
 
 @mcp.tool(
-    description="Remove a reference line from a worksheet: give refline_id, or remove_all=true for all lines.",
+    description="Remove a reference line from a worksheet: give reference_line_id, or remove_all=true for all lines.",
     annotations=tool_labels(read_only=False, destructive=True, idempotent=True),
 )
 async def remove_reference_line(params: RemoveReferenceLineInput) -> str:
@@ -252,7 +252,7 @@ async def remove_reference_line(params: RemoveReferenceLineInput) -> str:
 
     Raises:
         ToolFailure: If the worksheet is missing, no reference line matches, or not
-            exactly one of refline_id and remove_all is given; the message says why.
+            exactly one of reference_line_id and remove_all is given; the message says why.
     """
     tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
@@ -270,11 +270,11 @@ async def remove_reference_line(params: RemoveReferenceLineInput) -> str:
     if without_id := len(lines) - len(existing):
         existing.append(f"{without_id} without an id (only removed with remove_all)")
     target = _removal_target(
-        params.refline_id,
+        params.reference_line_id,
         params.remove_all,
         existing,
         f"reference lines on '{params.worksheet_name}'",
-        "refline_id",
+        "reference_line_id",
         nothing="No reference lines found to remove.",
     )
 
@@ -320,7 +320,7 @@ class AddAnnotationInput(ToolInput):
             "field, or two numbers of its measure axis. Needed when Rows holds a field."
         ),
     )
-    cols_position: list[str | float] | None = Field(
+    columns_position: list[str | float] | None = Field(
         default=None,
         description=(
             "Note's place on Columns, from left to right: one or two values of its text "
@@ -391,7 +391,9 @@ async def add_annotation(params: AddAnnotationInput) -> str:
         annotations, "annotation", {"class": "area", "id": str(anno_id)}
     )
     _add_formatted_text(anno, params.text, params.font_size, params.font_color)
-    shows_value = _add_corners(anno, table, params.rows_position, params.cols_position)
+    shows_value = _add_corners(
+        anno, table, params.rows_position, params.columns_position
+    )
     etree.SubElement(
         anno,
         "text",
@@ -411,7 +413,7 @@ class RemoveAnnotationInput(ToolInput):
 
     file_path: WorkbookPath
     worksheet_name: str = Field(..., description="Name of the worksheet")
-    text_match: str | None = Field(
+    text: str | None = Field(
         default=None, description="Removes every annotation containing this text"
     )
     remove_all: RemoveAll = False
@@ -419,7 +421,7 @@ class RemoveAnnotationInput(ToolInput):
 
 @mcp.tool(
     description=(
-        "Remove annotations from a worksheet: give text_match to remove every "
+        "Remove annotations from a worksheet: give text to remove every "
         "annotation containing it, or remove_all=true for all."
     ),
     annotations=tool_labels(read_only=False, destructive=True, idempotent=True),
@@ -432,7 +434,7 @@ async def remove_annotation(params: RemoveAnnotationInput) -> str:
 
     Raises:
         ToolFailure: If the worksheet is missing, no annotation matches, or not
-            exactly one of text_match and remove_all is given; the message says why.
+            exactly one of text and remove_all is given; the message says why.
     """
     tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
@@ -450,11 +452,11 @@ async def remove_annotation(params: RemoveAnnotationInput) -> str:
         for anno in ws.findall(".//annotations/annotation")
     }
     target = _removal_target(
-        params.text_match,
+        params.text,
         params.remove_all,
         [f"'{text}'" for text in texts.values()],
         f"annotations on '{params.worksheet_name}'",
-        "text_match",
+        "text",
         nothing="No matching annotations found.",
     )
 
@@ -486,11 +488,11 @@ class AddTotalsInput(ToolInput):
     worksheet_name: str = Field(
         ..., description="Name of the worksheet to add totals to", min_length=1
     )
-    row_totals: bool | None = Field(
+    row_grand_totals: bool | None = Field(
         default=None,
         description="Grand Totals for rows: true adds, false removes, left out keeps",
     )
-    col_totals: bool | None = Field(
+    column_grand_totals: bool | None = Field(
         default=None,
         description="Grand Totals for columns: true adds, false removes, left out keeps",
     )
@@ -502,7 +504,7 @@ class AddTotalsInput(ToolInput):
     ),
 )
 async def add_totals(params: AddTotalsInput) -> str:
-    """Add or remove the grand totals of a worksheet; give row_totals, col_totals or both.
+    """Add or remove the grand totals of a worksheet; give row_grand_totals, column_grand_totals or both.
 
     Sets the ``total`` attribute of the Columns shelf (row totals) and of the Rows
     shelf (column totals): True adds it, False removes it, a side left out stays. A
@@ -516,8 +518,10 @@ async def add_totals(params: AddTotalsInput) -> str:
         ToolFailure: If neither side is given or the worksheet or its table is
             missing; the message says why.
     """
-    if params.row_totals is None and params.col_totals is None:
-        raise ToolFailure("Nothing to change: give row_totals or col_totals.")
+    if params.row_grand_totals is None and params.column_grand_totals is None:
+        raise ToolFailure(
+            "Nothing to change: give row_grand_totals or column_grand_totals."
+        )
 
     tree = _parse_workbook_for_edit(params.file_path)
     root = tree.getroot()
@@ -537,8 +541,8 @@ async def add_totals(params: AddTotalsInput) -> str:
     given = [
         (tag, side, on)
         for tag, side, on in (
-            ("cols", "row", params.row_totals),
-            ("rows", "column", params.col_totals),
+            ("cols", "row", params.row_grand_totals),
+            ("rows", "column", params.column_grand_totals),
         )
         if on is not None
     ]

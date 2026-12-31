@@ -6,7 +6,7 @@
       "parameters": {
         "AddActionInput.action_name": "Display name for the action",
         "AddActionInput.action_type": "Type of action: 'filter', 'highlight', or 'url'",
-        "AddActionInput.activation": "When the action triggers: 'on-select', 'on-hover', or 'on-menu'",
+        "AddActionInput.activation": "When the action triggers: 'select', 'hover', or 'menu'",
         "AddActionInput.dashboard_name": "Dashboard to add the action to",
         "AddActionInput.field_mappings": "Field mappings for filter actions: {'source_field': 'target_field'}. Omit for 'All Fields'.",
         "AddActionInput.file_path": "Workbook path, relative to the project folder",
@@ -29,7 +29,7 @@
       "description": "Add an area note to a worksheet at the Rows/Columns values given. The box doesn't grow: give long text a wider range.",
       "parameters": {
         "AddAnnotationInput.annotation_type": "Only 'area' is supported",
-        "AddAnnotationInput.cols_position": "Note's place on Columns, from left to right: one or two values of its text field, or two numbers of its measure axis. Needed when Columns holds a field.",
+        "AddAnnotationInput.columns_position": "Note's place on Columns, from left to right: one or two values of its text field, or two numbers of its measure axis. Needed when Columns holds a field.",
         "AddAnnotationInput.file_path": "Workbook path, relative to the project folder",
         "AddAnnotationInput.font_color": "Font color hex",
         "AddAnnotationInput.font_size": "Font size (e.g., '10')",
@@ -110,24 +110,24 @@
       "parameters": {
         "AddEncodingInput.aggregation": "Aggregation: 'sum', 'avg', 'min', 'max', 'count', 'countd', 'median', 'none'. Auto-detected if omitted. On Tooltip a dimension takes min or max, else ATTR; a measure can't take 'none'.",
         "AddEncodingInput.data_source_name": "Datasource name (auto-detects from worksheet)",
-        "AddEncodingInput.encoding_type": "color, size, angle (a pie's slices), label, detail, tooltip, shape or text",
         "AddEncodingInput.field_name": "Field to place on the encoding shelf (e.g., 'Profit', 'Category')",
         "AddEncodingInput.file_path": "Workbook path, relative to the project folder",
+        "AddEncodingInput.mark_property": "color, size, angle (a pie's slices), label, detail, tooltip, shape or text",
         "AddEncodingInput.worksheet_name": "Name of the worksheet"
       }
     },
     "add_parameter": {
       "description": "Add a new parameter to a Tableau workbook.\n\nCreates a parameter with the specified type, default value, and constraints.\nSupports range parameters (with min/max/step), list parameters (dropdown),\nand all-value parameters.",
       "parameters": {
-        "AddParameterInput.allowed_values": "List of allowed values (for list domain, e.g., ['East', 'West', 'Central'])",
+        "AddParameterInput.allowable_values": "'range' for min/max slider, 'list' for dropdown, 'all' for any value",
         "AddParameterInput.current_value": "Default/current value for the parameter (e.g., '0.2', '100', '\"West\"' for strings)",
-        "AddParameterInput.datatype": "Data type: 'string', 'integer', 'real', 'date'",
-        "AddParameterInput.domain_type": "'range' for min/max slider, 'list' for dropdown, 'all' for any value",
+        "AddParameterInput.data_type": "Data type: 'string', 'integer', 'real', 'date'",
         "AddParameterInput.file_path": "Workbook path, relative to the project folder",
         "AddParameterInput.max_value": "Maximum value (for range domain)",
         "AddParameterInput.min_value": "Minimum value (for range domain)",
-        "AddParameterInput.param_name": "Display name for the parameter (e.g., 'Discount Threshold')",
-        "AddParameterInput.step_size": "Step/granularity (for range domain, e.g., '0.05', '1')"
+        "AddParameterInput.parameter_name": "Display name for the parameter (e.g., 'Discount Threshold')",
+        "AddParameterInput.step_size": "Step/granularity (for range domain, e.g., '0.05', '1')",
+        "AddParameterInput.values": "List of allowed values (for list domain, e.g., ['East', 'West', 'Central'])"
       }
     },
     "add_reference_line": {
@@ -188,11 +188,11 @@
       }
     },
     "add_totals": {
-      "description": "Add or remove the grand totals of a worksheet; give row_totals, col_totals or both.\n\nSets the ``total`` attribute of the Columns shelf (row totals) and of the Rows\nshelf (column totals): True adds it, False removes it, a side left out stays. A\nmissing shelf is created at its place in the table only to set a total.",
+      "description": "Add or remove the grand totals of a worksheet; give row_grand_totals, column_grand_totals or both.\n\nSets the ``total`` attribute of the Columns shelf (row totals) and of the Rows\nshelf (column totals): True adds it, False removes it, a side left out stays. A\nmissing shelf is created at its place in the table only to set a total.",
       "parameters": {
-        "AddTotalsInput.col_totals": "Grand Totals for columns: true adds, false removes, left out keeps",
+        "AddTotalsInput.column_grand_totals": "Grand Totals for columns: true adds, false removes, left out keeps",
         "AddTotalsInput.file_path": "Workbook path, relative to the project folder",
-        "AddTotalsInput.row_totals": "Grand Totals for rows: true adds, false removes, left out keeps",
+        "AddTotalsInput.row_grand_totals": "Grand Totals for rows: true adds, false removes, left out keeps",
         "AddTotalsInput.worksheet_name": "Name of the worksheet to add totals to"
       }
     },
@@ -225,10 +225,10 @@
         "CreateComboChartInput.file_path": "Workbook path, relative to the project folder",
         "CreateComboChartInput.measure_1": "First measure field (e.g., 'Sales')",
         "CreateComboChartInput.measure_1_color": "#RRGGBB colour for first measure",
-        "CreateComboChartInput.measure_1_mark": "Mark type for first measure: Automatic, Bar, Line, Area, Circle, Square, Shape, Pie, Gantt Bar, Text, Map, Polygon, Density",
+        "CreateComboChartInput.measure_1_mark_type": "Mark type for first measure: Automatic, Bar, Line, Area, Circle, Square, Shape, Pie, Gantt Bar, Text, Map, Polygon, Density",
         "CreateComboChartInput.measure_2": "Second measure field (e.g., 'Profit')",
         "CreateComboChartInput.measure_2_color": "#RRGGBB colour for second measure",
-        "CreateComboChartInput.measure_2_mark": "Mark type for second measure, as for the first",
+        "CreateComboChartInput.measure_2_mark_type": "Mark type for second measure, as for the first",
         "CreateComboChartInput.synchronize_axes": "Whether to synchronize the two measure axes",
         "CreateComboChartInput.worksheet_name": "Name of the new combo chart worksheet"
       }
@@ -262,14 +262,14 @@
       "description": "Create a new worksheet in a Tableau workbook.\n\nBuilds a complete worksheet XML element with the specified fields on\nRows/Columns shelves, mark type, and optional encodings. Also creates\nthe matching <window> entry. Field names are auto-resolved to qualified\nTableau references.",
       "parameters": {
         "CreateWorksheetInput.color": "Field name for Color encoding (e.g., 'Profit Ratio')",
-        "CreateWorksheetInput.cols": "Fields for the Columns shelf. Same format as rows.",
+        "CreateWorksheetInput.columns": "Fields for the Columns shelf. Same format as rows.",
         "CreateWorksheetInput.data_source_name": "Datasource name. If omitted and only one datasource exists, it is used automatically.",
         "CreateWorksheetInput.detail": "Field names for Detail / Level of Detail encoding",
         "CreateWorksheetInput.file_path": "Workbook path, relative to the project folder",
         "CreateWorksheetInput.hidden": "True: no tab of its own, e.g. for a sheet shown only on a dashboard",
         "CreateWorksheetInput.label": "Field name for Label/Text encoding",
         "CreateWorksheetInput.mark_type": "Mark type: Automatic, Bar, Line, Area, Circle, Square, Shape, Pie, Gantt Bar, Text, Map, Polygon, Density",
-        "CreateWorksheetInput.measure_filter": "Measures, in order. Bar, Line or Area: one chart colored by Measure Names, first measure on top of a stacked bar; rows/cols take no other measure. Else a text table.",
+        "CreateWorksheetInput.measure_values": "Measures, in order. Bar, Line or Area: one chart colored by Measure Names, first measure on top of a stacked bar; rows/columns take no other measure. Else a text table.",
         "CreateWorksheetInput.rows": "Fields for the Rows shelf: display names ('Sales', 'Category') or qualified refs ('[sum:Sales:qk]'). Neighbouring continuous fields get one axis each (A + B), others nest: ['Region', 'Category'] is Region / Category.",
         "CreateWorksheetInput.size": "Field for Size; on a Pie a measure is the angle",
         "CreateWorksheetInput.title": "Worksheet title text",
@@ -277,22 +277,22 @@
       }
     },
     "describe_extract_table": {
-      "description": "Show the columns of a table in a Hyper extract, one line per column.\n\nThe first line reads `\"Extract\".\"Extract\": 1,000 rows, 5 columns`; each column\nline reads `Amount: DOUBLE, nullable`. The first 3 rows follow, cells\nseparated by ` | `, NULL for a missing value; a cell longer than 40 characters\nis cut and ends with `\u2026`, and a closing line says so.\n\nWith field: for a text or yes/no field its values, 20 at a time, most rows\nfirst; for a date or number field the smallest and largest; with the number\nof different values. Values are the stored ones, not aliases, from the whole\nextract: datasource and sheet filters are not applied. For dashboard design,\nnot for data analysis: no sums or other conditions.\n\nA .twbx with several extracts needs extract_name; without it, the reply is\nan error that lists the names.",
+      "description": "Show the columns of a table in a Hyper extract, one line per column.\n\nThe first line reads `\"Extract\".\"Extract\": 1,000 rows, 5 columns`; each column\nline reads `Amount: DOUBLE, nullable`. The first 3 rows follow, cells\nseparated by ` | `, NULL for a missing value; a cell longer than 40 characters\nis cut and ends with `\u2026`, and a closing line says so.\n\nWith field_name: for a text or yes/no field its values, 20 at a time, most rows\nfirst; for a date or number field the smallest and largest; with the number\nof different values. Values are the stored ones, not aliases, from the whole\nextract: datasource and sheet filters are not applied. For dashboard design,\nnot for data analysis: no sums or other conditions.\n\nA .twbx with several extracts needs extract_name; without it, the reply is\nan error that lists the names.",
       "parameters": {
         "HyperTableInput.extract_name": "Exact name of the .hyper inside a .twbx, as list_extract_tables shows it. If omitted, the only extract is used; with several, the reply is an error listing their names.",
-        "HyperTableInput.field": "Show this field's values instead of the columns: caption, internal name or extract column; for a .hyper the column.",
+        "HyperTableInput.field_name": "Show this field's values instead of the columns: caption, internal name or extract column; for a .hyper the column.",
         "HyperTableInput.file_path": "Path to a .hyper or .twbx file, relative to the project folder",
-        "HyperTableInput.page": "Page of 20 values; needs field.",
+        "HyperTableInput.page": "Page of 20 values; needs field_name.",
         "HyperTableInput.schema_name": "Schema name (default: 'Extract', which is Tableau's default schema for extracts).",
-        "HyperTableInput.search": "Only values containing this text, ignoring case; text fields; needs field.",
+        "HyperTableInput.search": "Only values containing this text, ignoring case; text fields; needs field_name.",
         "HyperTableInput.table_name": "Table name to describe. If omitted and only one table exists, it is used automatically."
       }
     },
     "describe_workbook": {
-      "description": "Describe a .twb or .twbx workbook: an overview, or the details of one sheet.\n\nWithout name: the Tableau release, each datasource with its connections and\nextract, one line per dashboard or story (title, size, sheets, filter cards,\nactions), one line per worksheet (fields, mark, encodings, filters; hidden, and\nits datasource when there are several), and the number of fields, calculated\nfields and parameters. With name: a worksheet's details, fields in short form\n(``sum:Amount:qk``) that other tools take, manual sort orders, reference line\nids and labels, axis titles and fixed ranges, legends, compute using, shared\nfilters; a dashboard's zones as ``id kind name x,y w\u00d7h`` (the ids work in\nmodify_dashboard_item and remove_dashboard_item) and its actions. A\nworksheet and a dashboard of one name are both shown. Secrets of connections\nare never shown.",
+      "description": "Describe a .twb or .twbx workbook: an overview, or the details of one sheet.\n\nWithout sheet_name: the Tableau release, each datasource with its connections and\nextract, one line per dashboard or story (title, size, sheets, filter cards,\nactions), one line per worksheet (fields, mark, encodings, filters; hidden, and\nits datasource when there are several), and the number of fields, calculated\nfields and parameters. With sheet_name: a worksheet's details, fields in short form\n(``sum:Amount:qk``) that other tools take, manual sort orders, reference line\nids and labels, axis titles and fixed ranges, legends, compute using, shared\nfilters; a dashboard's zones as ``id kind name x,y w\u00d7h`` (the ids work in\nmodify_dashboard_item and remove_dashboard_item) and its actions. A\nworksheet and a dashboard of one name are both shown. Secrets of connections\nare never shown.",
       "parameters": {
         "DescribeWorkbookInput.file_path": "Workbook path, relative to the project folder",
-        "DescribeWorkbookInput.name": "A worksheet, dashboard or story to show in detail. If omitted, an overview."
+        "DescribeWorkbookInput.sheet_name": "A worksheet, dashboard or story to show in detail. If omitted, an overview."
       }
     },
     "duplicate_worksheet": {
@@ -301,7 +301,7 @@
         "DuplicateWorksheetInput.file_path": "Workbook path, relative to the project folder",
         "DuplicateWorksheetInput.hidden": "True: no tab of its own, e.g. for a sheet shown only on a dashboard",
         "DuplicateWorksheetInput.new_name": "Name for the duplicated worksheet",
-        "DuplicateWorksheetInput.source_worksheet": "Name of the worksheet to clone"
+        "DuplicateWorksheetInput.worksheet_name": "Name of the worksheet to clone"
       }
     },
     "list_actions": {
@@ -347,18 +347,18 @@
       }
     },
     "list_parameters": {
-      "description": "List a workbook's parameters, one line each.\n\nShown by the caption the other parameter tools take. With name, matches show\nevery value.",
+      "description": "List a workbook's parameters, one line each.\n\nShown by the caption the other parameter tools take. With parameter_name, matches show\nevery value.",
       "parameters": {
         "ListParametersInput.file_path": "Workbook path, relative to the project folder",
-        "ListParametersInput.name": "Show details of the items whose caption or internal name contains this text"
+        "ListParametersInput.parameter_name": "Show details of the items whose caption or internal name contains this text"
       }
     },
     "list_sets": {
-      "description": "List the sets of a datasource, one line each.\n\nA line names the set by the caption modify_set and remove_set\ntake, and says what it is: a manual set with its member count, a Top N set\nwith its field and ranking, or a bin. With name, each matching set (by part of\nits caption or internal name, ignoring case and brackets) shows every member\nand the field of a manual set.\nA long reply ends after a complete set and says how many are shown.",
+      "description": "List the sets of a datasource, one line each.\n\nA line names the set by the caption modify_set and remove_set\ntake, and says what it is: a manual set with its member count, a Top N set\nwith its field and ranking, or a bin. With set_name, each matching set (by part of\nits caption or internal name, ignoring case and brackets) shows every member\nand the field of a manual set.\nA long reply ends after a complete set and says how many are shown.",
       "parameters": {
-        "DatasourceSelector.data_source_name": "Datasource name (auto-selected if only one)",
-        "DatasourceSelector.file_path": "Workbook path, relative to the project folder",
-        "DatasourceSelector.name": "Show details of the items whose caption or internal name contains this text"
+        "ListSetsInput.data_source_name": "Datasource name (auto-selected if only one)",
+        "ListSetsInput.file_path": "Workbook path, relative to the project folder",
+        "ListSetsInput.set_name": "Show details of the items whose caption or internal name contains this text"
       }
     },
     "list_tooltips": {
@@ -388,10 +388,10 @@
       "parameters": {
         "ModifyCalculatedFieldInput.compute_using": "For a table calculation: the fields it computes along. If omitted, the setting stays; [] clears it.",
         "ModifyCalculatedFieldInput.data_source_name": "Datasource name. If omitted and only one datasource exists, it is used automatically.",
+        "ModifyCalculatedFieldInput.data_type": "If omitted, the type stays. Only integer <-> real can change.",
         "ModifyCalculatedFieldInput.field_name": "Caption or internal name of the calculated field",
         "ModifyCalculatedFieldInput.file_path": "Workbook path, relative to the project folder",
-        "ModifyCalculatedFieldInput.new_datatype": "If omitted, the type stays. Only integer <-> real can change.",
-        "ModifyCalculatedFieldInput.new_formula": "New Tableau calculation formula (e.g., '[Amount] / 1.07')"
+        "ModifyCalculatedFieldInput.formula": "New Tableau calculation formula (e.g., '[Amount] / 1.07')"
       }
     },
     "modify_color_palette": {
@@ -410,9 +410,9 @@
       "description": "Modify the connection details (server, database, file path, etc.) of a datasource.\n\nOnly the attributes you provide will be changed; others remain untouched.\nOn a federated datasource the connection inside its only named connection is\nchanged; a federated datasource with several named connections is refused.\nThe reply names each changed attribute; the user name is never shown, and of an\nabsolute path only the file name.",
       "parameters": {
         "ModifyConnectionInput.data_source_name": "Datasource name (auto-selected if only one)",
-        "ModifyConnectionInput.dbname": "New database name",
+        "ModifyConnectionInput.database_name": "New database name",
+        "ModifyConnectionInput.file_name": "New file path (for file-based connections like Excel, CSV)",
         "ModifyConnectionInput.file_path": "Workbook path, relative to the project folder",
-        "ModifyConnectionInput.filename": "New file path (for file-based connections like Excel, CSV)",
         "ModifyConnectionInput.port": "New port number",
         "ModifyConnectionInput.server": "New server hostname/IP",
         "ModifyConnectionInput.username": "New username"
@@ -460,7 +460,7 @@
       "parameters": {
         "SetDatasourceCaptionInput.data_source_name": "Current datasource name or caption",
         "SetDatasourceCaptionInput.file_path": "Workbook path, relative to the project folder",
-        "SetDatasourceCaptionInput.new_caption": "New display name for the datasource"
+        "SetDatasourceCaptionInput.new_name": "New display name for the datasource"
       }
     },
     "modify_field": {
@@ -471,7 +471,7 @@
         "SetFieldPropertiesInput.description": "Description; '' removes it",
         "SetFieldPropertiesInput.field_name": "Field to change",
         "SetFieldPropertiesInput.file_path": "Workbook path, relative to the project folder",
-        "SetFieldPropertiesInput.geo_role": "Geographic role; 'none' removes it",
+        "SetFieldPropertiesInput.geographic_role": "Geographic role; 'none' removes it",
         "SetFieldPropertiesInput.hidden": "Hide in the data pane",
         "SetFieldPropertiesInput.new_name": "New name of the field",
         "SetFieldPropertiesInput.role": "Dimension or measure"
@@ -492,15 +492,14 @@
         "OrganizeFoldersInput.data_source_name": "Datasource name (auto-selected if only one)",
         "OrganizeFoldersInput.field_names": "List of field names to include in this folder",
         "OrganizeFoldersInput.file_path": "Workbook path, relative to the project folder",
-        "OrganizeFoldersInput.folder_name": "Name of the folder to create or update",
-        "OrganizeFoldersInput.role": "No effect: folders hold dimensions and measures."
+        "OrganizeFoldersInput.folder_name": "Name of the folder to create or update"
       }
     },
     "modify_legend": {
       "description": "Show or hide the legend card of a worksheet's color, size or shape encoding, on the sheet only; for a dashboard use add_dashboard_item with item_type 'legend'.",
       "parameters": {
         "SetLegendInput.file_path": "Workbook path, relative to the project folder",
-        "SetLegendInput.legend_type": "Legend type: 'color', 'size', 'shape'",
+        "SetLegendInput.mark_property": "Legend type: 'color', 'size', 'shape'",
         "SetLegendInput.visible": "True to show, False to hide",
         "SetLegendInput.worksheet_name": "Name of the worksheet"
       }
@@ -508,13 +507,13 @@
     "modify_parameter": {
       "description": "Modify an existing parameter's value, range, or allowed values.\n\nOnly the attributes you provide will be changed; others remain untouched.\nNew range bounds turn a list parameter into a range parameter, new allowed\nvalues turn a range parameter into a list parameter; one call can't do both.",
       "parameters": {
+        "ModifyParameterInput.current_value": "New current/default value",
         "ModifyParameterInput.file_path": "Workbook path, relative to the project folder",
-        "ModifyParameterInput.new_allowed_values": "New list of allowed values; makes the parameter a list parameter. Not together with new_min, new_max or new_step",
-        "ModifyParameterInput.new_max": "New maximum value; makes the parameter a range parameter",
-        "ModifyParameterInput.new_min": "New minimum value; makes the parameter a range parameter",
-        "ModifyParameterInput.new_step": "New step size; makes the parameter a range parameter",
-        "ModifyParameterInput.new_value": "New current/default value",
-        "ModifyParameterInput.param_name": "Name of the parameter to modify"
+        "ModifyParameterInput.max_value": "New maximum value; makes the parameter a range parameter",
+        "ModifyParameterInput.min_value": "New minimum value; makes the parameter a range parameter",
+        "ModifyParameterInput.parameter_name": "Name of the parameter to modify",
+        "ModifyParameterInput.step_size": "New step size; makes the parameter a range parameter",
+        "ModifyParameterInput.values": "New list of allowed values; makes the parameter a list parameter. Not together with min_value, max_value or step_size"
       }
     },
     "modify_set": {
@@ -523,12 +522,12 @@
         "ModifySetInput.add_members": "Members to add to a manual set",
         "ModifySetInput.data_source_name": "Datasource name (auto-selected if only one)",
         "ModifySetInput.file_path": "Workbook path, relative to the project folder",
-        "ModifySetInput.new_members": "Full new member list of a manual set; not with add_members or remove_members",
-        "ModifySetInput.new_top_by_field": "New field to rank by (Top N sets)",
-        "ModifySetInput.new_top_direction": "'top' or 'bottom' (Top N sets)",
-        "ModifySetInput.new_top_n": "New number of members of a Top N set",
+        "ModifySetInput.members": "Full new member list of a manual set; not with add_members or remove_members",
         "ModifySetInput.remove_members": "Members to remove from a manual set",
-        "ModifySetInput.set_name": "Name of the set to change"
+        "ModifySetInput.set_name": "Name of the set to change",
+        "ModifySetInput.top_by_field": "New field to rank by (Top N sets)",
+        "ModifySetInput.top_direction": "'top' or 'bottom' (Top N sets)",
+        "ModifySetInput.top_n": "New number of members of a Top N set"
       }
     },
     "modify_shelves": {
@@ -561,15 +560,14 @@
         "ApplyThemeInput.dashboard_background_color": "Dashboard background (needs dashboard_name).",
         "ApplyThemeInput.dashboard_name": "Dashboard whose background and sheet title areas to colour.",
         "ApplyThemeInput.file_path": "Workbook path, relative to the project folder",
-        "ApplyThemeInput.font_family": "Global font family (e.g. 'Tableau Bold', 'Inter').",
+        "ApplyThemeInput.font_color": "Text colour of cells and labels; headers and titles too without header_font_color.",
+        "ApplyThemeInput.font_name": "Global font family (e.g. 'Tableau Bold', 'Inter').",
         "ApplyThemeInput.header_font_color": "Header and title text colour.",
-        "ApplyThemeInput.header_font_family": "Header-specific font family override.",
+        "ApplyThemeInput.header_font_name": "Header-specific font family override.",
         "ApplyThemeInput.hide_gridlines": "If True, removes all gridlines / zeroline / dropline / refline / table-div strokes.",
         "ApplyThemeInput.mark_color": "Default mark colour, #RRGGBB or #AARRGGBB (e.g. '#00D2D3').",
         "ApplyThemeInput.mark_palette": "Palette name (e.g. 'tableau10_0') for every targeted sheet with a colour field; for a text field it applies to every sheet coloured by it.",
         "ApplyThemeInput.row_band_color": "Alternating row band colour for crosstabs, #RRGGBB or #AARRGGBB (e.g. '#151828').",
-        "ApplyThemeInput.text_color": "Text colour of cells and labels; headers and titles too without header_font_color.",
-        "ApplyThemeInput.theme_name": "Human-readable label for the theme (e.g. 'FinTech Dark')",
         "ApplyThemeInput.worksheet_names": "Worksheets to style. If omitted, applies to ALL worksheets."
       }
     },
@@ -590,7 +588,7 @@
       }
     },
     "modify_worksheet_format": {
-      "description": "Set worksheet visual formatting: background color, fonts, mark transparency, borders, row banding. Colors are #RRGGBB. Applies to the worksheet's table style.",
+      "description": "Set worksheet visual formatting: background color, fonts, mark opacity, borders, row banding. Colors are #RRGGBB. Applies to the worksheet's table style.",
       "parameters": {
         "SetWorksheetFormatInput.background_color": "Worksheet background color (hex, e.g., '#f5f5f5')",
         "SetWorksheetFormatInput.border_color": "Cell border color (hex)",
@@ -602,7 +600,7 @@
         "SetWorksheetFormatInput.header_font_color": "Header font color (hex)",
         "SetWorksheetFormatInput.header_font_size": "Header font size",
         "SetWorksheetFormatInput.mark_border_color": "Mark border/stroke color (hex)",
-        "SetWorksheetFormatInput.mark_transparency": "Mark transparency 0-255 (255=opaque)",
+        "SetWorksheetFormatInput.mark_opacity": "Mark opacity 0-255 (255=opaque)",
         "SetWorksheetFormatInput.row_band_color": "Alternating row band color (hex)",
         "SetWorksheetFormatInput.worksheet_name": "Name of the worksheet"
       }
@@ -624,11 +622,11 @@
       }
     },
     "remove_annotation": {
-      "description": "Remove annotations from a worksheet: give text_match to remove every annotation containing it, or remove_all=true for all.",
+      "description": "Remove annotations from a worksheet: give text to remove every annotation containing it, or remove_all=true for all.",
       "parameters": {
         "RemoveAnnotationInput.file_path": "Workbook path, relative to the project folder",
         "RemoveAnnotationInput.remove_all": "True removes all; give no name then",
-        "RemoveAnnotationInput.text_match": "Removes every annotation containing this text",
+        "RemoveAnnotationInput.text": "Removes every annotation containing this text",
         "RemoveAnnotationInput.worksheet_name": "Name of the worksheet"
       }
     },
@@ -667,8 +665,8 @@
     "remove_mark_property": {
       "description": "Clear a marks-card shelf of a worksheet (Color, Size, Angle, Label, Detail, Tooltip, Shape).",
       "parameters": {
-        "RemoveEncodingInput.encoding_type": "color, size, angle (a pie's slices), label, detail, tooltip, shape or text",
         "RemoveEncodingInput.file_path": "Workbook path, relative to the project folder",
+        "RemoveEncodingInput.mark_property": "color, size, angle (a pie's slices), label, detail, tooltip, shape or text",
         "RemoveEncodingInput.worksheet_name": "Name of the worksheet"
       }
     },
@@ -676,14 +674,14 @@
       "description": "Remove a parameter from a workbook.\n\nIts controls on dashboards and stories go too; any other use refuses, naming where.",
       "parameters": {
         "RemoveParameterInput.file_path": "Workbook path, relative to the project folder",
-        "RemoveParameterInput.param_name": "Name of the parameter to remove"
+        "RemoveParameterInput.parameter_name": "Name of the parameter to remove"
       }
     },
     "remove_reference_line": {
-      "description": "Remove a reference line from a worksheet: give refline_id, or remove_all=true for all lines.",
+      "description": "Remove a reference line from a worksheet: give reference_line_id, or remove_all=true for all lines.",
       "parameters": {
         "RemoveReferenceLineInput.file_path": "Workbook path, relative to the project folder",
-        "RemoveReferenceLineInput.refline_id": "Reference line ID to remove (e.g., 'refline0')",
+        "RemoveReferenceLineInput.reference_line_id": "Reference line ID to remove (e.g., 'refline0')",
         "RemoveReferenceLineInput.remove_all": "True removes all; give no name then",
         "RemoveReferenceLineInput.worksheet_name": "Name of the worksheet"
       }

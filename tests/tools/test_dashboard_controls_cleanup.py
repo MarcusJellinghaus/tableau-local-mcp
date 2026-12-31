@@ -234,7 +234,7 @@ def test_another_sheets_legend_on_the_same_board_stays(
         AddEncodingInput,
         file_path=str(path),
         worksheet_name="Sheet 2",
-        encoding_type="color",
+        mark_property="color",
         field_name="Amount",
     )
     _build(

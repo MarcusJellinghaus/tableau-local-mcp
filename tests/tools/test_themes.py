@@ -28,9 +28,7 @@ def workbook(sheet_workbook: Callable[..., Path]) -> Path:
 
 
 def _apply(path: Path, **kwargs: Any) -> str:
-    params = ApplyThemeInput.model_validate(
-        {"file_path": str(path), "theme_name": "Test", **kwargs}
-    )
+    params = ApplyThemeInput.model_validate({"file_path": str(path), **kwargs})
     reply: str = asyncio.run(modify_workbook_format(params))
     return reply
 
@@ -126,7 +124,7 @@ def _bands(colour: str) -> list[tuple[str, dict[str, str]]]:
             _bands("#222222"),
             id="row-band-without-background",
         ),
-        pytest.param({"text_color": "#FFFFFF"}, [], id="neither"),
+        pytest.param({"font_color": "#FFFFFF"}, [], id="neither"),
     ],
 )
 def test_row_bands(
@@ -176,14 +174,14 @@ def test_hide_gridlines_keeps_a_scoped_gridline_pair(workbook: Path) -> None:
 def test_text_colour_without_header_colour_colours_headers_and_titles(
     workbook: Path,
 ) -> None:
-    _apply(workbook, text_color="#CCCCCC")
+    _apply(workbook, font_color="#CCCCCC")
     colours = _sheet_formats(workbook, "color")
     assert colours["header"] == ["#CCCCCC"]
     assert colours["title"] == ["#CCCCCC"]
 
 
 def test_header_colour_wins_over_text_colour(workbook: Path) -> None:
-    _apply(workbook, text_color="#CCCCCC", header_font_color="#FFFFFF")
+    _apply(workbook, font_color="#CCCCCC", header_font_color="#FFFFFF")
     colours = _sheet_formats(workbook, "color")
     assert colours["header"] == ["#FFFFFF"]
     assert colours["title"] == ["#FFFFFF"]
@@ -237,9 +235,9 @@ def _title_rule(dash: etree._Element) -> bytes | None:
 @pytest.mark.parametrize(
     ("kwargs", "expected"),
     [
-        pytest.param({"text_color": "#ffffff"}, _WHITE_TITLE, id="text-colour"),
+        pytest.param({"font_color": "#ffffff"}, _WHITE_TITLE, id="text-colour"),
         pytest.param(
-            {"text_color": "#cccccc", "header_font_color": "#ffffff"},
+            {"font_color": "#cccccc", "header_font_color": "#ffffff"},
             _WHITE_TITLE,
             id="header-before-text",
         ),
@@ -264,7 +262,7 @@ def test_second_call_without_text_colour_keeps_title_colour(workbook: Path) -> N
         workbook,
         dashboard_name="Dash",
         dashboard_background_color="#0b5345",
-        text_color="#ffffff",
+        font_color="#ffffff",
     )
     _apply(workbook, dashboard_name="Dash", dashboard_background_color="#0b5345")
     assert _title_rule(_find_dashboard(workbook, "Dash")) == _WHITE_TITLE
@@ -276,13 +274,13 @@ def test_without_dashboard_background_title_is_untouched(workbook: Path) -> None
         workbook,
         dashboard_name="Dash",
         dashboard_background_color="#0b5345",
-        text_color="#ffffff",
+        font_color="#ffffff",
     )
     _apply(
         workbook,
         dashboard_name="Dash",
         background_color="#111111",
-        text_color="#000000",
+        font_color="#000000",
     )
     assert _title_rule(_find_dashboard(workbook, "Dash")) == _WHITE_TITLE
 
@@ -296,7 +294,7 @@ def test_title_runs_keep_their_colour(workbook: Path) -> None:
         workbook,
         dashboard_name="Dash",
         dashboard_background_color="#0b5345",
-        text_color="#ffffff",
+        font_color="#ffffff",
     )
     dash = _find_dashboard(workbook, "Dash")
     run = dash.find("layout-options/title/formatted-text/run")
@@ -346,7 +344,7 @@ def test_dashboard_without_colour_gets_no_style(workbook: Path) -> None:
     style = dash.find("style")
     if style is not None:
         dash.remove(style)
-    _apply(workbook, dashboard_name="Dash", font_family="Inter")
+    _apply(workbook, dashboard_name="Dash", font_name="Inter")
     assert _find_dashboard(workbook, "Dash").find("style") is None
 
 
@@ -361,7 +359,7 @@ def test_no_settings_is_an_error_and_changes_nothing(workbook: Path) -> None:
 
 
 def test_header_font_alone_is_a_setting(workbook: Path) -> None:
-    _apply(workbook, header_font_family="Inter")
+    _apply(workbook, header_font_name="Inter")
     ws = _root(workbook).find(".//worksheet[@name='Sheet 1']")
     assert ws is not None
     assert (

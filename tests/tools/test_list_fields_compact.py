@@ -333,7 +333,7 @@ def test_shown_names_work_as_input_of_modify_and_remove(
         cf.ModifyCalculatedFieldInput,
         file_path=str(path),
         field_name=internal[1],
-        new_formula="SUM([Profit])",
+        formula="SUM([Profit])",
     )
     removed = run_tool(
         cf.remove_calculated_field,

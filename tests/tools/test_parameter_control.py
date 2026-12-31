@@ -161,7 +161,7 @@ def test_control_in_a_column_keeps_its_own_height(
         file_path=str(path),
         worksheet_name="Sheet 2",
         rows=["Amount"],
-        cols=["Region"],
+        columns=["Region"],
     )
     run_tool(
         create_dashboard,
@@ -176,8 +176,8 @@ def test_control_in_a_column_keeps_its_own_height(
         add_parameter,
         AddParameterInput,
         file_path=str(path),
-        param_name="Threshold",
-        datatype="integer",
+        parameter_name="Threshold",
+        data_type="integer",
         current_value="5",
     )
     _add(

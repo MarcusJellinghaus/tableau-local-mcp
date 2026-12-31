@@ -18,17 +18,17 @@ from tableau_local_mcp.tools import (
 
 _COLOR_AMOUNT_SHEET_2 = {
     "worksheet_name": "Sheet 2",
-    "encoding_type": "color",
+    "mark_property": "color",
     "field_name": "Amount",
 }
 
 _DETAIL_REGION_SHEET_2: Call = (
     encodings.add_mark_property,
     encodings.AddEncodingInput,
-    {"worksheet_name": "Sheet 2", "encoding_type": "detail", "field_name": "Region"},
+    {"worksheet_name": "Sheet 2", "mark_property": "detail", "field_name": "Region"},
 )
 
-_SHOW_COLOR_LEGEND_SHEET_1 = {"worksheet_name": "Sheet 1", "legend_type": "color"}
+_SHOW_COLOR_LEGEND_SHEET_1 = {"worksheet_name": "Sheet 1", "mark_property": "color"}
 
 _COLOR_LEGEND_ON_DASH: Call = (
     dashboard_items.add_dashboard_item,
@@ -85,7 +85,7 @@ REPLY_CASES_MARKS = [
         "add_mark_property-replaced",
         encodings.add_mark_property,
         encodings.AddEncodingInput,
-        {"worksheet_name": "Sheet 1", "encoding_type": "color", "field_name": "Amount"},
+        {"worksheet_name": "Sheet 1", "mark_property": "color", "field_name": "Amount"},
         expect=("Replaced color sum:Amount:qk on 'Sheet 1'.",),
     ),
     ReplyCase(
@@ -111,7 +111,7 @@ REPLY_CASES_MARKS = [
         encodings.AddEncodingInput,
         {
             "worksheet_name": "Sheet 2",
-            "encoding_type": "tooltip",
+            "mark_property": "tooltip",
             "field_name": "Region",
         },
         expect=(
@@ -129,14 +129,14 @@ REPLY_CASES_MARKS = [
         "remove_mark_property-short",
         encodings.remove_mark_property,
         encodings.RemoveEncodingInput,
-        {"worksheet_name": "Sheet 1", "encoding_type": "Color"},
+        {"worksheet_name": "Sheet 1", "mark_property": "Color"},
         expect=("Removed color from 'Sheet 1'.",),
     ),
     ReplyCase(
         "remove_mark_property-legend",
         encodings.remove_mark_property,
         encodings.RemoveEncodingInput,
-        {"worksheet_name": "Sheet 1", "encoding_type": "color"},
+        {"worksheet_name": "Sheet 1", "mark_property": "color"},
         setup=(_COLOR_LEGEND_ON_DASH,),
         expect=(
             "Removed color from 'Sheet 1'. Also removed: legend from dashboard 'Dash'.",
@@ -146,7 +146,7 @@ REPLY_CASES_MARKS = [
         "add_mark_property-replaced_legend",
         encodings.add_mark_property,
         encodings.AddEncodingInput,
-        {"worksheet_name": "Sheet 1", "encoding_type": "color", "field_name": "Amount"},
+        {"worksheet_name": "Sheet 1", "mark_property": "color", "field_name": "Amount"},
         setup=(_COLOR_LEGEND_ON_DASH,),
         expect=(
             "Replaced color sum:Amount:qk on 'Sheet 1'. "
@@ -202,9 +202,9 @@ REPLY_CASES_MARKS = [
                 worksheets_create.CreateWorksheetInput,
                 {
                     "worksheet_name": "Chart",
-                    "cols": ["Region"],
+                    "columns": ["Region"],
                     "mark_type": "Bar",
-                    "measure_filter": ["Amount", "Profit Ratio"],
+                    "measure_values": ["Amount", "Profit Ratio"],
                 },
             ),
         ),
@@ -230,7 +230,7 @@ REPLY_CASES_MARKS = [
         "modify_workbook_format-skipped_sheets",
         themes.modify_workbook_format,
         themes.ApplyThemeInput,
-        {"theme_name": "Palette", "mark_palette": "tableau10_0"},
+        {"mark_palette": "tableau10_0"},
         expect=(
             "Applied theme to 2 worksheets. Sheets without a color encoding: Sheet 2.",
         ),

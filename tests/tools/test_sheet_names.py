@@ -57,7 +57,7 @@ CREATE_TOOLS: dict[str, tuple[Callable[..., Any], type[BaseModel], dict[str, Any
     "create": (
         create_worksheet,
         CreateWorksheetInput,
-        {"worksheet_name": NAME, "rows": ["Amount"], "cols": ["Region"]},
+        {"worksheet_name": NAME, "rows": ["Amount"], "columns": ["Region"]},
     ),
     "combo": (
         create_combo_chart,
@@ -72,7 +72,7 @@ CREATE_TOOLS: dict[str, tuple[Callable[..., Any], type[BaseModel], dict[str, Any
     "duplicate": (
         duplicate_worksheet,
         DuplicateWorksheetInput,
-        {"source_worksheet": "Sheet 2", "new_name": NAME},
+        {"worksheet_name": "Sheet 2", "new_name": NAME},
     ),
 }
 
@@ -144,7 +144,7 @@ def test_duplicate_copies_the_worksheet_window_only(
         duplicate_worksheet,
         DuplicateWorksheetInput,
         file_path=str(clash_workbook),
-        source_worksheet="Sheet 1",
+        worksheet_name="Sheet 1",
         new_name="Copy",
     )
 
@@ -330,7 +330,7 @@ def test_rename_leaves_a_container_param_alone(
         file_path=str(path),
         worksheet_name="vert",
         rows=["Amount"],
-        cols=["Region"],
+        columns=["Region"],
     )
     run_tool(
         create_dashboard,

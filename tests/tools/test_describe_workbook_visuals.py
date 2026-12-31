@@ -34,7 +34,7 @@ _REGION = f"[{_DS}].[none:Region:nk]"
 
 def _lines(run_tool: Callable[..., str], path: Path, name: str) -> list[str]:
     reply = run_tool(
-        describe_workbook, DescribeWorkbookInput, file_path=str(path), name=name
+        describe_workbook, DescribeWorkbookInput, file_path=str(path), sheet_name=name
     )
     return reply.split("\n")
 
@@ -112,7 +112,7 @@ def test_reports_palette_of_modify_color_palette(
             AddEncodingInput,
             file_path=str(path),
             worksheet_name=sheet,
-            encoding_type="color",
+            mark_property="color",
             field_name="Amount",
         )
     run_tool(
@@ -137,7 +137,7 @@ def test_reports_shared_palette_on_a_sheet_without_an_entry_of_its_own(
         AddEncodingInput,
         file_path=str(path),
         worksheet_name="Sheet 2",
-        encoding_type="color",
+        mark_property="color",
         field_name="Region",
     )
     run_tool(
@@ -223,8 +223,8 @@ def test_reports_both_grand_totals(
         AddTotalsInput,
         file_path=str(path),
         worksheet_name="Sheet 1",
-        row_totals=True,
-        col_totals=True,
+        row_grand_totals=True,
+        column_grand_totals=True,
     )
 
     lines = _lines(run_tool, path, "Sheet 1")
@@ -328,7 +328,7 @@ _AMOUNT_USES = [
         AddEncodingInput,
         {
             "worksheet_name": "Sheet 1",
-            "encoding_type": "color",
+            "mark_property": "color",
             "field_name": "Amount",
             "aggregation": "sum",
         },

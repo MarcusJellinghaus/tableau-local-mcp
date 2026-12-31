@@ -109,7 +109,7 @@ def _modify(run_tool: Run, path: Path, name: str, formula: str, **more: Any) -> 
         cf.ModifyCalculatedFieldInput,
         file_path=str(path),
         field_name=name,
-        new_formula=formula,
+        formula=formula,
         **more,
     )
 
@@ -320,7 +320,7 @@ def test_datatype_changes_between_integer_and_real(
 ) -> None:
     path = sample(_fields(_calc(_NET, "Count", "1", datatype=current)))
 
-    reply = _modify(run_tool, path, "Count", "2", new_datatype=new)
+    reply = _modify(run_tool, path, "Count", "2", data_type=new)
 
     column = _column(path, "Count")
     assert column.get("datatype") == new
@@ -328,13 +328,13 @@ def test_datatype_changes_between_integer_and_real(
     assert f"Type: {current} → {new}." in reply, reply
 
 
-@pytest.mark.parametrize("new_datatype", ["real", None])
+@pytest.mark.parametrize("data_type", ["real", None])
 def test_unchanged_datatype_is_not_shown(
-    sample: Callable[..., Path], run_tool: Run, new_datatype: str | None
+    sample: Callable[..., Path], run_tool: Run, data_type: str | None
 ) -> None:
     path = sample(_fields(_calc(_NET, "Net Amount", "[Amount] / 1.19")))
     reply = _modify(
-        run_tool, path, "Net Amount", "[Amount] / 1.07", new_datatype=new_datatype
+        run_tool, path, "Net Amount", "[Amount] / 1.07", data_type=data_type
     )
     assert _column(path, "Net Amount").get("datatype") == "real"
     assert "Type" not in reply, reply
@@ -345,7 +345,7 @@ def test_other_datatype_change_is_refused(
 ) -> None:
     path = sample(_fields(_calc(_NET, "Net Amount", "[Amount] / 1.19")))
     message = _refused(
-        run_tool, path, "Net Amount", "STR([Amount])", new_datatype="string"
+        run_tool, path, "Net Amount", "STR([Amount])", data_type="string"
     )
     assert message == (
         "'Net Amount' is real; only a change between integer and real is possible. "

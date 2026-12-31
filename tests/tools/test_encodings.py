@@ -54,7 +54,7 @@ def test_add_mark_property_writes_reference_and_instance(
         AddEncodingInput,
         file_path=str(path),
         worksheet_name="Sheet 2",
-        encoding_type="size",
+        mark_property="size",
         field_name=field_name,
         aggregation=aggregation,
     )
@@ -81,24 +81,24 @@ def _mark_formats(path: Path) -> list[tuple[str | None, str | None]]:
     ]
 
 
-def _add_amount(path: Path, run_tool: RunTool, encoding_type: str) -> str:
+def _add_amount(path: Path, run_tool: RunTool, mark_property: str) -> str:
     return run_tool(
         add_mark_property,
         AddEncodingInput,
         file_path=str(path),
         worksheet_name="Sheet 2",
-        encoding_type=encoding_type,
+        mark_property=mark_property,
         field_name="Amount",
     )
 
 
-@pytest.mark.parametrize("encoding_type", ["label", "text"])
+@pytest.mark.parametrize("mark_property", ["label", "text"])
 def test_label_encoding_shows_mark_labels(
-    write_twb: Callable[[str], Path], run_tool: RunTool, encoding_type: str
+    write_twb: Callable[[str], Path], run_tool: RunTool, mark_property: str
 ) -> None:
     """Tableau draws the label values only when the pane also shows mark labels."""
     path = write_twb(BASE_TWB)
-    _add_amount(path, run_tool, encoding_type)
+    _add_amount(path, run_tool, mark_property)
 
     pane = _sheet_2(path).find("table/panes/pane")
     assert pane is not None
@@ -155,24 +155,24 @@ def test_label_joins_existing_pane_style(
     assert schema_errors(path) == []
 
 
-def _remove(path: Path, run_tool: RunTool, encoding_type: str) -> str:
+def _remove(path: Path, run_tool: RunTool, mark_property: str) -> str:
     return run_tool(
         remove_mark_property,
         RemoveEncodingInput,
         file_path=str(path),
         worksheet_name="Sheet 2",
-        encoding_type=encoding_type,
+        mark_property=mark_property,
     )
 
 
-@pytest.mark.parametrize("encoding_type", ["label", "text"])
+@pytest.mark.parametrize("mark_property", ["label", "text"])
 def test_removed_label_switches_mark_labels_off(
-    write_twb: Callable[[str], Path], run_tool: RunTool, encoding_type: str
+    write_twb: Callable[[str], Path], run_tool: RunTool, mark_property: str
 ) -> None:
     """Without a label the pane keeps no mark-label setting and no empty style."""
     path = write_twb(BASE_TWB)
-    _add_amount(path, run_tool, encoding_type)
-    _remove(path, run_tool, encoding_type)
+    _add_amount(path, run_tool, mark_property)
+    _remove(path, run_tool, mark_property)
 
     pane = _sheet_2(path).find("table/panes/pane")
     assert pane is not None
@@ -210,7 +210,7 @@ def test_unknown_aggregation_is_an_error(
             AddEncodingInput,
             file_path=str(path),
             worksheet_name="Sheet 2",
-            encoding_type="size",
+            mark_property="size",
             field_name="Amount",
             aggregation="mode",
         )
@@ -228,7 +228,7 @@ def test_field_already_on_a_repeatable_shelf_is_a_normal_reply(
             AddEncodingInput,
             file_path=str(path),
             worksheet_name="Sheet 2",
-            encoding_type="detail",
+            mark_property="detail",
             field_name="Region",
         )
         for _ in range(2)
@@ -244,10 +244,10 @@ def test_field_already_on_a_repeatable_shelf_is_a_normal_reply(
     ("args", "message"),
     [
         ({"worksheet_name": "Nope"}, r"^Worksheet 'Nope' not found\.$"),
-        ({"encoding_type": "glow"}, "^Invalid encoding type 'glow'"),
+        ({"mark_property": "glow"}, "^Invalid encoding type 'glow'"),
         ({"field_name": "Nope"}, "^Field 'Nope' not found.\nAvailable: "),
     ],
-    ids=["worksheet", "encoding_type", "field"],
+    ids=["worksheet", "mark_property", "field"],
 )
 def test_add_mark_property_unknown_input_is_an_error(
     write_twb: Callable[[str], Path],
@@ -258,7 +258,7 @@ def test_add_mark_property_unknown_input_is_an_error(
     path = write_twb(BASE_TWB)
     call = {
         "worksheet_name": "Sheet 2",
-        "encoding_type": "size",
+        "mark_property": "size",
         "field_name": "Amount",
         **args,
     }
@@ -309,7 +309,7 @@ def test_angle_without_an_aggregated_measure_is_refused(
             AddEncodingInput,
             file_path=str(path),
             worksheet_name="Sheet 2",
-            encoding_type="angle",
+            mark_property="angle",
             field_name=field_name,
             aggregation=aggregation,
         )
@@ -342,7 +342,7 @@ def test_remove_missing_encoding_is_an_error(
             RemoveEncodingInput,
             file_path=str(path),
             worksheet_name="Sheet 2",
-            encoding_type="shape",
+            mark_property="shape",
         )
 
 
@@ -356,7 +356,7 @@ def test_remove_mark_property_from_unknown_worksheet_is_an_error(
             RemoveEncodingInput,
             file_path=str(path),
             worksheet_name="Nope",
-            encoding_type="color",
+            mark_property="color",
         )
 
 
@@ -383,7 +383,7 @@ def test_legend_without_encoding_is_an_error(
             SetLegendInput,
             file_path=str(path),
             worksheet_name="Sheet 1",
-            legend_type="size",
+            mark_property="size",
         )
 
 
@@ -398,7 +398,7 @@ def test_showing_twice_adds_one_card(
             SetLegendInput,
             file_path=str(path),
             worksheet_name="Sheet 1",
-            legend_type="color",
+            mark_property="color",
         )
         for _ in range(2)
     ]
@@ -416,7 +416,7 @@ def test_hiding_a_hidden_legend_is_a_normal_reply(
         SetLegendInput,
         file_path=str(path),
         worksheet_name="Sheet 1",
-        legend_type="color",
+        mark_property="color",
         visible=False,
     )
 
@@ -441,13 +441,13 @@ def test_raw_connection_column_gets_one_clean_dependency(
 ) -> None:
     """A field only in the connection is placed, with one bracketed dependency column."""
     path = write_twb(_RAW_SEGMENT_TWB)
-    for encoding_type in ("detail", "color"):
+    for mark_property in ("detail", "color"):
         run_tool(
             add_mark_property,
             AddEncodingInput,
             file_path=str(path),
             worksheet_name="Sheet 2",
-            encoding_type=encoding_type,
+            mark_property=mark_property,
             field_name="Segment",
         )
 

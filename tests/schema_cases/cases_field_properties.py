@@ -26,7 +26,7 @@ _URL_ACTION = (
         "action_type": "url",
         "source_worksheets": ["Sheet 1"],
         "url": "https://example.com/<Region>",
-        "activation": "on-menu",
+        "activation": "menu",
     },
 )
 
@@ -112,16 +112,16 @@ CASES = [
         xpath=f"{_SALES}/column[@name='[Region]'][@role='measure']",
     ),
     Case(
-        "modify_field-geo_role",
+        "modify_field-geographic_role",
         *_TOOL,
-        {"field_name": "Region", "geo_role": "state"},
+        {"field_name": "Region", "geographic_role": "state"},
         xpath=f"{_SALES}/column[@name='[Region]'][@semantic-role='[State].[Name]']",
     ),
     Case(
-        "modify_field-geo_role_none",
+        "modify_field-geographic_role_none",
         *_TOOL,
-        {"field_name": "Region", "geo_role": "none"},
+        {"field_name": "Region", "geographic_role": "none"},
         xpath=f"{_SALES}/column[@name='[Region]'][not(@semantic-role)]",
-        setup=((*_TOOL, {"field_name": "Region", "geo_role": "state"}),),
+        setup=((*_TOOL, {"field_name": "Region", "geographic_role": "state"}),),
     ),
 ]

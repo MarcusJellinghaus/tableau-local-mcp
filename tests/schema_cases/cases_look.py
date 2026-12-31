@@ -21,7 +21,7 @@ _WORKSHEET_FORMATS = [
     ("border_style", "thin", "cell", "border-width", "1", None),
     ("header_font_size", "11", "header", "font-size", "11", None),
     ("header_font_color", "#111111", "header", "color", "#111111", None),
-    ("mark_transparency", 128, "mark", "mark-transparency", "128", None),
+    ("mark_opacity", 128, "mark", "mark-transparency", "128", None),
     ("mark_border_color", "#000000", "mark", "stroke-color", "#000000", None),
     ("row_band_color", "#EEEEEE", "pane", "band-color", "#EEEEEE", "rows"),
 ]
@@ -29,7 +29,7 @@ _WORKSHEET_FORMATS = [
 _SHOW_COLOR_LEGEND_SHEET_1 = (
     encodings.modify_legend,
     encodings.SetLegendInput,
-    {"worksheet_name": "Sheet 1", "legend_type": "color"},
+    {"worksheet_name": "Sheet 1", "mark_property": "color"},
 )
 
 _MODIFY = (
@@ -57,7 +57,7 @@ CASES = [
         "modify_legend-hide_color",
         encodings.modify_legend,
         encodings.SetLegendInput,
-        {"worksheet_name": "Sheet 1", "legend_type": "color", "visible": False},
+        {"worksheet_name": "Sheet 1", "mark_property": "color", "visible": False},
         xpath=(
             "//window[@name='Sheet 1'][not(.//card[@type='color'])]"
             "[not(cards/edge[@name='right'])]"
@@ -178,7 +178,7 @@ CASES = [
         "modify_workbook_format-background_color",
         themes.modify_workbook_format,
         themes.ApplyThemeInput,
-        {"theme_name": "Dark", "background_color": "#0B0D17"},
+        {"background_color": "#0B0D17"},
         xpath=(
             f"{_SHEET_1_STYLE}[style-rule[@element='table']"
             "/format[@attr='background-color'][@value='#0B0D17']]"
@@ -194,11 +194,10 @@ CASES = [
         themes.modify_workbook_format,
         themes.ApplyThemeInput,
         {
-            "theme_name": "Dark",
             "dashboard_name": "Dash",
             "background_color": "#0B0D17",
             "dashboard_background_color": "#15151A",
-            "text_color": "#FFFFFF",
+            "font_color": "#FFFFFF",
         },
         xpath=(
             "//dashboard[@name='Dash']/style"
@@ -214,7 +213,7 @@ CASES = [
         "modify_workbook_format-row_band_color",
         themes.modify_workbook_format,
         themes.ApplyThemeInput,
-        {"theme_name": "Banded", "row_band_color": "#151828"},
+        {"row_band_color": "#151828"},
         xpath=(
             f"{_SHEET_1_STYLE}/style-rule[@element='pane']"
             "/format[@attr='band-color'][@value='#151828'][@scope='rows']"
@@ -224,7 +223,7 @@ CASES = [
         "modify_workbook_format-mark_palette",
         themes.modify_workbook_format,
         themes.ApplyThemeInput,
-        {"theme_name": "Palette", "mark_palette": "tableau10_0"},
+        {"mark_palette": "tableau10_0"},
         xpath=(
             "/workbook/datasources/datasource[@name='federated.sales']/style"
             "/style-rule[@element='mark']"

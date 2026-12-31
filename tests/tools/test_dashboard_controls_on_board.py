@@ -86,7 +86,7 @@ def _color(run_tool: RunTool, path: Path, sheet: str = "Sheet 2") -> None:
         AddEncodingInput,
         file_path=str(path),
         worksheet_name=sheet,
-        encoding_type="color",
+        mark_property="color",
         field_name="Amount",
     )
 

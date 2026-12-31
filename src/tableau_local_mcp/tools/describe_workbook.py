@@ -389,7 +389,7 @@ def _details(
         if phrases:
             block += "\nactions:\n" + "\n".join(f"  {p}" for p in phrases)
         blocks.append(block)
-    return _fit(blocks, sep="\n\n", hint="name")
+    return _fit(blocks, sep="\n\n", hint="sheet_name")
 
 
 class DescribeWorkbookInput(ToolInput):
@@ -397,7 +397,7 @@ class DescribeWorkbookInput(ToolInput):
 
     model_config = ConfigDict(str_strip_whitespace=True)
     file_path: WorkbookPath
-    name: str | None = Field(
+    sheet_name: str | None = Field(
         default=None,
         description=(
             "A worksheet, dashboard or story to show in detail. If omitted, an overview."
@@ -411,11 +411,11 @@ class DescribeWorkbookInput(ToolInput):
 async def describe_workbook(params: DescribeWorkbookInput) -> str:
     """Describe a .twb or .twbx workbook: an overview, or the details of one sheet.
 
-    Without name: the Tableau release, each datasource with its connections and
+    Without sheet_name: the Tableau release, each datasource with its connections and
     extract, one line per dashboard or story (title, size, sheets, filter cards,
     actions), one line per worksheet (fields, mark, encodings, filters; hidden, and
     its datasource when there are several), and the number of fields, calculated
-    fields and parameters. With name: a worksheet's details, fields in short form
+    fields and parameters. With sheet_name: a worksheet's details, fields in short form
     (``sum:Amount:qk``) that other tools take, manual sort orders, reference line
     ids and labels, axis titles and fixed ranges, legends, compute using, shared
     filters; a dashboard's zones as ``id kind name x,y w×h`` (the ids work in
@@ -431,17 +431,17 @@ async def describe_workbook(params: DescribeWorkbookInput) -> str:
             lists them.
     """
     root = _parse_workbook(params.file_path).getroot()
-    if not params.name:
+    if not params.sheet_name:
         return _overview(root)
     worksheets = root.findall("./worksheets/worksheet")
     dashboards = root.findall("./dashboards/dashboard")
-    sel_ws = _match(worksheets, params.name)
-    sel_db = _match(dashboards, params.name)
+    sel_ws = _match(worksheets, params.sheet_name)
+    sel_db = _match(dashboards, params.sheet_name)
     if not sel_ws and not sel_db:
         ws_names = _listed([w.get("name", "?") for w in worksheets]) or "none"
         db_names = _listed([d.get("name", "?") for d in dashboards]) or "none"
         raise ToolFailure(
-            f"'{params.name}' is no worksheet, dashboard or story."
+            f"'{params.sheet_name}' is no worksheet, dashboard or story."
             f" Worksheets: {ws_names}; dashboards: {db_names}"
         )
     return _details(root, sel_ws, sel_db)

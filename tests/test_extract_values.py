@@ -304,7 +304,7 @@ def test_same_caption_in_two_datasources_lists_the_columns() -> None:
     root = _workbook(first, second)
 
     assert _refusal(root, "Item") == (
-        "'Item' names several columns of the extract; pass one of them as field:"
+        "'Item' names several columns of the extract; pass one of them as field_name:"
         " Name, Product"
     )
 
@@ -333,10 +333,10 @@ def test_same_name_refusal_round_trip() -> None:
     message = _refusal(root, "ID")
 
     assert message == (
-        "'ID' names several columns of the extract; pass one of them as field:"
+        "'ID' names several columns of the extract; pass one of them as field_name:"
         " ID (tables Orders, People); for those, pass table_name too"
     )
-    listed = message.split("field: ", 1)[1].split("; for those", 1)[0]
+    listed = message.split("field_name: ", 1)[1].split("; for those", 1)[0]
     resolved = set()
     for match in re.finditer(r"([^,]+?)(?: \(tables ([^)]*)\))?(?:, |$)", listed):
         column, tables = match.group(1), match.group(2)
@@ -363,7 +363,7 @@ def test_same_name_refusal_round_trip_with_bare_columns() -> None:
     )
     root = _workbook(first, second)
 
-    listed = _refusal(root, "Item").split("field: ", 1)[1].split(", ")
+    listed = _refusal(root, "Item").split("field_name: ", 1)[1].split(", ")
 
     assert [_extract_column(root, ENTRY, c, None).column for c in listed] == listed
 

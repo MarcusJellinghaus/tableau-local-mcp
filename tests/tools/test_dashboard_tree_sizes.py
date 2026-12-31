@@ -144,7 +144,7 @@ def workbook(dashboard_workbook: Path, run_tool: RunTool) -> Path:
             file_path=str(dashboard_workbook),
             worksheet_name=name,
             rows=["Amount"],
-            cols=["Region"],
+            columns=["Region"],
         )
     run_tool(
         add_worksheet_filter,
@@ -504,7 +504,7 @@ def test_unmodified_sample_copy_stays_clean(
             file_path=str(path),
             worksheet_name=name,
             rows=rows,
-            cols=["Amount"],
+            columns=["Amount"],
         )
     run_tool(
         create_dashboard,

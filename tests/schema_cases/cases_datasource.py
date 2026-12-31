@@ -54,11 +54,11 @@ _LIST_PARAMETER = (
     parameters.add_parameter,
     parameters.AddParameterInput,
     {
-        "param_name": "Pick",
-        "datatype": "integer",
+        "parameter_name": "Pick",
+        "data_type": "integer",
         "current_value": "1",
-        "domain_type": "list",
-        "allowed_values": ["1", "2"],
+        "allowable_values": "list",
+        "values": ["1", "2"],
     },
 )
 
@@ -68,10 +68,10 @@ _PARAMETER_CASES = [
         parameters.add_parameter,
         parameters.AddParameterInput,
         {
-            "param_name": "Free",
-            "datatype": "string",
+            "parameter_name": "Free",
+            "data_type": "string",
             "current_value": "x",
-            "domain_type": "all",
+            "allowable_values": "all",
         },
         xpath="//column[@caption='Free'][@param-domain-type='any'][@value='\"x\"']",
     ),
@@ -80,8 +80,8 @@ _PARAMETER_CASES = [
         parameters.add_parameter,
         parameters.AddParameterInput,
         {
-            "param_name": "Limit",
-            "datatype": "integer",
+            "parameter_name": "Limit",
+            "data_type": "integer",
             "current_value": "5",
             "min_value": "0",
             "max_value": "10",
@@ -96,14 +96,14 @@ _PARAMETER_CASES = [
         "modify_parameter-range_to_list",
         parameters.modify_parameter,
         parameters.ModifyParameterInput,
-        {"param_name": "Threshold", "new_allowed_values": ["10", "20"]},
+        {"parameter_name": "Threshold", "values": ["10", "20"]},
         xpath=f"{_PARAMETER_1}[@param-domain-type='list']/members/member[@value='20']",
     ),
     Case(
         "modify_parameter-list_to_range",
         parameters.modify_parameter,
         parameters.ModifyParameterInput,
-        {"param_name": "Pick", "new_min": "0", "new_max": "10"},
+        {"parameter_name": "Pick", "min_value": "0", "max_value": "10"},
         xpath=(
             "//column[@caption='Pick'][@param-domain-type='range']"
             "/range[@min='0'][@max='10']"
@@ -114,14 +114,14 @@ _PARAMETER_CASES = [
         "modify_parameter-value",
         parameters.modify_parameter,
         parameters.ModifyParameterInput,
-        {"param_name": "Threshold", "new_value": "42"},
+        {"parameter_name": "Threshold", "current_value": "42"},
         xpath=f"{_PARAMETER_1}[@value='42'][calculation[@formula='42']]",
     ),
     Case(
         "modify_parameter-copies_value",
         parameters.modify_parameter,
         parameters.ModifyParameterInput,
-        {"param_name": "Threshold", "new_value": "42"},
+        {"parameter_name": "Threshold", "current_value": "42"},
         xpath=(
             f"/workbook[count({_COPIES})=4][not({_COPIES}[@value and @value!='42'])]"
             f"[not({_COPIES}/calculation[@formula!='42'])]"
@@ -132,7 +132,7 @@ _PARAMETER_CASES = [
         "modify_parameter-copies_range_to_list",
         parameters.modify_parameter,
         parameters.ModifyParameterInput,
-        {"param_name": "Threshold", "new_allowed_values": ["10", "20"]},
+        {"parameter_name": "Threshold", "values": ["10", "20"]},
         xpath=(
             f"/workbook[count({_COPIES})=4][not({_COPIES}/range)]"
             f"[count({_COPIES}[@param-domain-type='list']/members[member[@value='20']])=4]"
@@ -143,7 +143,7 @@ _PARAMETER_CASES = [
         "remove_parameter-only_one",
         parameters.remove_parameter,
         parameters.RemoveParameterInput,
-        {"param_name": "Threshold"},
+        {"parameter_name": "Threshold"},
         xpath="//datasource[@name='Parameters'][not(column)]",
     ),
 ]
@@ -183,7 +183,7 @@ _CALCULATION_CASES = [
         "modify_calculated_field-profit_ratio",
         calc_fields.modify_calculated_field,
         calc_fields.ModifyCalculatedFieldInput,
-        {"field_name": "Profit Ratio", "new_formula": "[Amount] * 2"},
+        {"field_name": "Profit Ratio", "formula": "[Amount] * 2"},
         xpath=(
             f"{_SALES}/column[@caption='Profit Ratio']"
             "/calculation[@formula='[Amount] * 2']"
@@ -273,7 +273,7 @@ _FIELD_CASES = [
         "modify_data_source-sales",
         workbook.modify_data_source,
         workbook.SetDatasourceCaptionInput,
-        {"data_source_name": "Sales", "new_caption": "Revenue"},
+        {"data_source_name": "Sales", "new_name": "Revenue"},
         xpath=(
             "/workbook/datasources/datasource[@name='federated.sales'][@caption='Revenue']"
             "[not(//datasources/datasource[@name='federated.sales'][not(@caption='Revenue')])]"
@@ -438,7 +438,7 @@ CASES = [
         "modify_set-top_n",
         sets.modify_set,
         sets.ModifySetInput,
-        {"set_name": "Top", "new_top_n": 10, "new_top_by_field": "Profit Ratio"},
+        {"set_name": "Top", "top_n": 10, "top_by_field": "Profit Ratio"},
         xpath=(
             "//group[@caption='Top']"
             "/groupfilter[@function='end'][@count='10'][@end='top']"
@@ -481,7 +481,7 @@ CASES = [
         "modify_connection-federated_filename",
         workbook.modify_connection,
         workbook.ModifyConnectionInput,
-        {"data_source_name": "Sales", "filename": "b.csv"},
+        {"data_source_name": "Sales", "file_name": "b.csv"},
         xpath=(
             "//datasource[@name='federated.sales']/connection[@class='federated']"
             "[not(@filename)]/named-connections/named-connection"

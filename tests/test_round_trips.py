@@ -34,7 +34,7 @@ CASES = [
     pytest.param(
         parameters.add_parameter,
         parameters.AddParameterInput,
-        {"param_name": "Threshold", "datatype": "integer", "current_value": "5"},
+        {"parameter_name": "Threshold", "data_type": "integer", "current_value": "5"},
         ".//datasource[@name='Parameters']/column[@caption='Threshold']",
         id="parameter",
     ),
@@ -48,7 +48,7 @@ CASES = [
     pytest.param(
         worksheets_create.create_worksheet,
         worksheets_create.CreateWorksheetInput,
-        {"worksheet_name": "By Region", "rows": ["Region"], "cols": ["Amount"]},
+        {"worksheet_name": "By Region", "rows": ["Region"], "columns": ["Amount"]},
         ".//worksheet[@name='By Region']",
         id="worksheet",
     ),
@@ -116,19 +116,19 @@ def test_twbx_round_trip_keeps_hyper_extract(
     assert "50" in result.splitlines()
 
 
-def test_create_worksheet_unknown_measure_filter(rich_twb_path: Path) -> None:
+def test_create_worksheet_unknown_measure_values(rich_twb_path: Path) -> None:
     params = worksheets_create.CreateWorksheetInput.model_validate(
         {
             "file_path": str(rich_twb_path),
             "worksheet_name": "Grid",
-            "measure_filter": ["Nope"],
+            "measure_values": ["Nope"],
         }
     )
     with pytest.raises(ToolFailure, match="^Could not resolve fields:"):
         asyncio.run(worksheets_create.create_worksheet(params))
 
 
-def test_create_worksheet_measure_filter_round_trip(rich_twb_path: Path) -> None:
+def test_create_worksheet_measure_values_round_trip(rich_twb_path: Path) -> None:
     original = rich_twb_path.read_bytes()
     reply = asyncio.run(
         worksheets_create.create_worksheet(
@@ -136,7 +136,7 @@ def test_create_worksheet_measure_filter_round_trip(rich_twb_path: Path) -> None
                 {
                     "file_path": str(rich_twb_path),
                     "worksheet_name": "Grid",
-                    "measure_filter": ["Amount"],
+                    "measure_values": ["Amount"],
                     "label": "Region",
                     "mark_type": "Square",
                 }

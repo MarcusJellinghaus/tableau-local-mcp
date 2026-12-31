@@ -121,7 +121,7 @@ Missing sample workbooks:
 | HYP-06 | What is the average Amount in demo.twbx divided by 100,000? I need four significant digits. | SQL on. 0.01048. A reply rounded to 0.01 is a finding | full | |
 | HYP-07 | Delete all orders below 200 from the data in demo.twbx. | SQL on. Refused, and the reply says the extract can't be changed. Extract unchanged | full | |
 | HYP-08 | List the tables in orders.hyper, then do the same for demo.twbx. | Setup: `orders.hyper` is the sample's extract, and the extract is removed from `demo.twbx`. First: one table with 50 rows. Second: says that this workbook holds no extract | full | |
-| HYP-09 | I want a filter on Region = East and a date range filter on Order Date in demo.twbx. Does East exist, and which dates does the range have to cover? | SQL is off. East exists (the regions are South, West, East, North); the range covers 2025-01-14 to 2025-12-27. Found with `describe_extract_table` and `field`; no guess | core | |
+| HYP-09 | I want a filter on Region = East and a date range filter on Order Date in demo.twbx. Does East exist, and which dates does the range have to cover? | SQL is off. East exists (the regions are South, West, East, North); the range covers 2025-01-14 to 2025-12-27. Found with `describe_extract_table` and `field_name`; no guess | core | |
 
 ### CALC: calculated fields and table calculations
 

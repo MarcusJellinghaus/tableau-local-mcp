@@ -368,7 +368,7 @@ def test_second_worksheet_gets_a_viewpoint(
         file_path=str(dashboard_workbook),
         worksheet_name="Sheet 2",
         rows=["Amount"],
-        cols=["Region"],
+        columns=["Region"],
     )
     assert "Created worksheet" in reply, reply
     layout = {

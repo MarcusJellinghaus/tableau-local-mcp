@@ -192,12 +192,12 @@ class ModifyCalculatedFieldInput(ToolInput):
         description="Caption or internal name of the calculated field",
         min_length=1,
     )
-    new_formula: str | None = Field(
+    formula: str | None = Field(
         default=None,
         description="New Tableau calculation formula (e.g., '[Amount] / 1.07')",
         min_length=1,
     )
-    new_datatype: (
+    data_type: (
         Literal["string", "integer", "real", "boolean", "date", "datetime"] | None
     ) = Field(
         default=None,
@@ -276,7 +276,7 @@ async def modify_calculated_field(params: ModifyCalculatedFieldInput) -> str:
 
     Args:
         params (ModifyCalculatedFieldInput): Contains file_path, data_source_name,
-            field_name, new_formula, new_datatype and compute_using.
+            field_name, formula, data_type and compute_using.
 
     Returns:
         str: One line with the old formula, a changed type, the compute using set or
@@ -287,11 +287,11 @@ async def modify_calculated_field(params: ModifyCalculatedFieldInput) -> str:
             isn't a calculated field, the datatype can't change, the formula can't be
             resolved, or it makes the field refer to itself; the message says why.
     """
-    new_formula, new_type = params.new_formula, params.new_datatype
+    new_formula, new_type = params.formula, params.data_type
     using = params.compute_using
     if new_formula is None and new_type is None and using is None:
         raise ToolFailure(
-            "Nothing to change: give new_formula, new_datatype or compute_using."
+            "Nothing to change: give formula, data_type or compute_using."
         )
     if new_formula is not None:
         _check_formula(new_formula)

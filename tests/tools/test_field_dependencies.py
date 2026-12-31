@@ -179,7 +179,7 @@ _AMOUNT_USES = [
         encodings.AddEncodingInput,
         {
             "worksheet_name": "Sheet 1",
-            "encoding_type": "color",
+            "mark_property": "color",
             "field_name": "Amount",
             "aggregation": "sum",
         },

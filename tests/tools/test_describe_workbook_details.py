@@ -117,7 +117,7 @@ _D_BLOCK = (
 
 def _describe(run_tool: Callable[..., str], path: Path, name: str) -> str:
     return run_tool(
-        describe_workbook, DescribeWorkbookInput, file_path=str(path), name=name
+        describe_workbook, DescribeWorkbookInput, file_path=str(path), sheet_name=name
     )
 
 
@@ -360,7 +360,7 @@ def test_reference_line_id_removes_the_line(
         RemoveReferenceLineInput,
         file_path=str(path),
         worksheet_name="Sheet 1",
-        refline_id=second,
+        reference_line_id=second,
     )
 
     assert removed.startswith("Removed 1 reference line"), removed

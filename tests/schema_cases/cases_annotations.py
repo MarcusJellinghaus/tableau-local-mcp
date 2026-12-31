@@ -56,7 +56,7 @@ _ADD_ANNOTATION = {
     "font_size": "10",
     "font_color": "#333333",
     "rows_position": ["East"],
-    "cols_position": [100, 200],
+    "columns_position": [100, 200],
 }
 
 
@@ -125,7 +125,7 @@ CASES = [
         "remove_reference_line-by_id",
         annotations.remove_reference_line,
         annotations.RemoveReferenceLineInput,
-        {"worksheet_name": "Sheet 1", "refline_id": "refline0"},
+        {"worksheet_name": "Sheet 1", "reference_line_id": "refline0"},
         xpath=(
             "//worksheet[@name='Sheet 1'][not(.//reference-line)]"
             "[not(.//style-rule[@element='refline']/format)]"
@@ -176,21 +176,25 @@ CASES = [
         "add_totals-row",
         annotations.add_totals,
         annotations.AddTotalsInput,
-        {"worksheet_name": "Sheet 1", "row_totals": True},
+        {"worksheet_name": "Sheet 1", "row_grand_totals": True},
         xpath="//worksheet[@name='Sheet 1']/table/cols[@total='true']",
     ),
     Case(
         "add_totals-col",
         annotations.add_totals,
         annotations.AddTotalsInput,
-        {"worksheet_name": "Sheet 1", "col_totals": True},
+        {"worksheet_name": "Sheet 1", "column_grand_totals": True},
         xpath="//worksheet[@name='Sheet 1']/table/rows[@total='true']",
     ),
     Case(
         "add_totals-both_false",
         annotations.add_totals,
         annotations.AddTotalsInput,
-        {"worksheet_name": "Sheet 1", "row_totals": False, "col_totals": False},
+        {
+            "worksheet_name": "Sheet 1",
+            "row_grand_totals": False,
+            "column_grand_totals": False,
+        },
         xpath=(
             "//worksheet[@name='Sheet 1']/table[rows][cols]"
             "[not(rows/@total)][not(cols/@total)][not(subtotals)]"
@@ -199,7 +203,11 @@ CASES = [
             (
                 annotations.add_totals,
                 annotations.AddTotalsInput,
-                {"worksheet_name": "Sheet 1", "row_totals": True, "col_totals": True},
+                {
+                    "worksheet_name": "Sheet 1",
+                    "row_grand_totals": True,
+                    "column_grand_totals": True,
+                },
             ),
         ),
     ),

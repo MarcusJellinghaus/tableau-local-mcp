@@ -227,7 +227,7 @@ def _add_other_sheet(path: Path, cols: list[str]) -> None:
             "file_path": str(path),
             "worksheet_name": "Other",
             "rows": [],
-            "cols": cols,
+            "columns": cols,
             "data_source_name": "federated.other",
         }
     )
@@ -269,7 +269,7 @@ def test_sources_on_different_datasources_are_refused(action_workbook: Path) -> 
 
 
 def test_listing_shows_the_fields_of_a_highlight(action_workbook: Path) -> None:
-    _try_add(action_workbook, activation="on-hover", highlight_fields=["Region"])
+    _try_add(action_workbook, activation="hover", highlight_fields=["Region"])
     assert _list(action_workbook) == (
         "1 actions\nA: Highlight, On Hover; Sheet 1 → Sheet 2; fields Region"
     )

@@ -180,7 +180,7 @@ def test_a_duplicate_of_a_hidden_sheet_is_placed_hidden(
         duplicate_worksheet,
         DuplicateWorksheetInput,
         file_path=str(path),
-        source_worksheet="Sheet 1",
+        worksheet_name="Sheet 1",
         new_name="Copy",
     )
     _place(path, run_tool, sheet="Copy")
@@ -198,7 +198,7 @@ def test_a_sheet_name_with_an_apostrophe_is_placed_hidden(
         file_path=str(path),
         worksheet_name="Bob's",
         rows=["Amount"],
-        cols=["Region"],
+        columns=["Region"],
     )
     _hide(path, run_tool, sheet="Bob's")
     _place(path, run_tool, sheet="Bob's")

@@ -160,7 +160,7 @@ def _same_name_message(field: str, found: list[_Column]) -> str:
     """Describe a field text that names several extract columns.
 
     Returns:
-        The refusal, listing each column as ``field`` accepts it; a column in several
+        The refusal, listing each column as ``field_name`` accepts it; a column in several
         tables with those tables, and the hint to pass ``table_name``.
     """
     columns = sorted({column for _, column in found})
@@ -174,7 +174,7 @@ def _same_name_message(field: str, found: list[_Column]) -> str:
         else:
             shown.append(column)
     message = (
-        f"'{field}' names several columns of the extract; pass one of them as field: "
+        f"'{field}' names several columns of the extract; pass one of them as field_name: "
         + ", ".join(shown)
     )
     if any(" (tables " in s for s in shown):

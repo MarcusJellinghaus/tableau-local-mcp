@@ -83,7 +83,7 @@ def test_end_to_end(tmp_path: Path, run_tool: Callable[..., str]) -> None:
         file_path=str(path),
         worksheet_name="Amount by Region",
         rows=["Amount"],
-        cols=["Region"],
+        columns=["Region"],
     )
     assert "Created worksheet" in created, created
     run_tool(
@@ -248,7 +248,7 @@ def test_extract_round_trip(tmp_path: Path, run_tool: Callable[..., str]) -> Non
         hyper.describe_extract_table,
         hyper.HyperTableInput,
         file_path="data.twbx",
-        field="Größe €",
+        field_name="Größe €",
     )
 
     assert tables.startswith('"Extract"."Extract": 4 columns, 4 rows\n'), tables
@@ -347,7 +347,7 @@ def test_sheet_refers_to_the_inner_name(
         file_path=str(path),
         worksheet_name="Size by Region",
         rows=["Size [cm]"],
-        cols=["Region"],
+        columns=["Region"],
     )
     saved = run_tool(
         workbook.save_workbook,

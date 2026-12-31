@@ -80,7 +80,7 @@ def _grid(
     measures: list[str],
     plan: bool = False,
 ) -> Path:
-    """Write the workbook and create the table 'Grid' with measure_filter."""
+    """Write the workbook and create the table 'Grid' with measure_values."""
     path = write_twb(_WORKBOOK.replace("PLAN", _PLAN if plan else ""))
     run_tool(
         create_worksheet,
@@ -88,7 +88,7 @@ def _grid(
         file_path=str(path),
         worksheet_name="Grid",
         rows=["Region"],
-        measure_filter=measures,
+        measure_values=measures,
         data_source_name="Shop",
     )
     return path
@@ -367,7 +367,7 @@ def test_sheet_without_measure_names_filter_is_refused(
 
     assert str(caught.value) == (
         "'Sheet 1' has no Measure Names filter. Build the sheet with"
-        " create_worksheet and measure_filter."
+        " create_worksheet and measure_values."
     )
     assert etree.tostring(_root(path)) == before
 

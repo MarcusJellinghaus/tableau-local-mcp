@@ -471,7 +471,7 @@ _ACTION_CASES = [
             "action_type": "highlight",
             "source_worksheets": ["Sheet 1", "Sheet 2"],
             "target_worksheets": ["Sheet 1", "Sheet 2"],
-            "activation": "on-hover",
+            "activation": "hover",
         },
         xpath="//actions/action[@caption='H']/command[@command='tsc:brush']",
         setup=(_SHEET_2_ON_DASH,),
@@ -505,7 +505,7 @@ _ACTION_CASES = [
             "action_type": "url",
             "source_worksheets": ["Sheet 1"],
             "url": "https://example.com/<Region>",
-            "activation": "on-menu",
+            "activation": "menu",
         },
         xpath=(
             "//actions/action[@caption='U'][not(command)]"

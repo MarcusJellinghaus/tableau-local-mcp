@@ -174,7 +174,7 @@ _REFUSED: list[tuple[Any, Any, dict[str, Any], str]] = [
     (
         create_worksheet,
         CreateWorksheetInput,
-        {"worksheet_name": "New", "rows": ["Secret"], "cols": ["Region"]},
+        {"worksheet_name": "New", "rows": ["Secret"], "columns": ["Region"]},
         "Secret",
     ),
     (
@@ -203,7 +203,7 @@ _REFUSED: list[tuple[Any, Any, dict[str, Any], str]] = [
     (
         add_mark_property,
         AddEncodingInput,
-        {**_SHEET_1, "encoding_type": "color", "field_name": "Hidden Region"},
+        {**_SHEET_1, "mark_property": "color", "field_name": "Hidden Region"},
         "Hidden Region",
     ),
     (
@@ -432,7 +432,7 @@ _USED: list[tuple[list[tuple[Any, Any, dict[str, Any]]], str, str]] = [
                 AddEncodingInput,
                 {
                     "worksheet_name": "Sheet 2",
-                    "encoding_type": "color",
+                    "mark_property": "color",
                     "field_name": "Category",
                 },
             )
@@ -445,7 +445,7 @@ _USED: list[tuple[list[tuple[Any, Any, dict[str, Any]]], str, str]] = [
             (
                 create_worksheet,
                 CreateWorksheetInput,
-                {"worksheet_name": "Grid", "measure_filter": ["Price"]},
+                {"worksheet_name": "Grid", "measure_values": ["Price"]},
             )
         ],
         "Price",
@@ -480,7 +480,7 @@ def test_refusal_names_ten_sheets_then_counts_the_rest(
             CreateWorksheetInput,
             file_path=str(wide_path),
             worksheet_name=f"Sheet {number}",
-            cols=["Region"],
+            columns=["Region"],
         )
     names = ", ".join(f"'Sheet {number}'" for number in range(1, 11))
     with pytest.raises(
