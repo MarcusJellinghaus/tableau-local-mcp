@@ -1,4 +1,4 @@
-"""Tests of discard_edits on tableau_save_workbook: the edits go, the file stays as it is."""
+"""Tests of discard_edits on save_workbook: the edits go, the file stays as it is."""
 
 import asyncio
 import os
@@ -16,7 +16,7 @@ NO_EDITS = "No unsaved edits."
 
 def _add_tax(path: Path) -> None:
     reply = asyncio.run(
-        calc_fields.tableau_add_calculated_field(
+        calc_fields.add_calculated_field(
             calc_fields.AddCalculatedFieldInput(
                 filepath=str(path), field_name="Tax", formula="[Amount] * 0.19"
             )
@@ -29,13 +29,13 @@ def _discard(path: Path, **fields: object) -> str:
     params = workbook.SaveWorkbookInput.model_validate(
         {"filepath": str(path), "discard_edits": True, **fields}
     )
-    result: str = asyncio.run(workbook.tableau_save_workbook(params))
+    result: str = asyncio.run(workbook.save_workbook(params))
     return result
 
 
 def _list_fields(path: Path) -> str:
     result: str = asyncio.run(
-        workbook.tableau_list_fields(workbook.ListFieldsInput(filepath=str(path)))
+        workbook.list_fields(workbook.ListFieldsInput(filepath=str(path)))
     )
     return result
 
@@ -108,9 +108,7 @@ def test_discard_is_off_by_default(twb_path: Path) -> None:
     assert workbook.SaveWorkbookInput(filepath=str(twb_path)).discard_edits is False
     _add_tax(twb_path)
     reply = asyncio.run(
-        workbook.tableau_save_workbook(
-            workbook.SaveWorkbookInput(filepath=str(twb_path))
-        )
+        workbook.save_workbook(workbook.SaveWorkbookInput(filepath=str(twb_path)))
     )
     assert reply.startswith("Workbook saved.")
     assert "Tax" in twb_path.read_text(encoding="utf-8")

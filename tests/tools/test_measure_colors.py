@@ -14,11 +14,11 @@ from tableau_local_mcp.tools.color_palette import (
 )
 from tableau_local_mcp.tools.worksheet_shelves import (
     ModifyShelvesInput,
-    tableau_modify_shelves,
+    modify_shelves,
 )
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
-    tableau_create_worksheet,
+    create_worksheet,
 )
 from tableau_local_mcp.workbook_io import _parse_workbook
 
@@ -40,7 +40,7 @@ def _chart(
     name: str = "Chart",
 ) -> None:
     run_tool(
-        tableau_create_worksheet,
+        create_worksheet,
         CreateWorksheetInput,
         filepath=str(path),
         worksheet_name=name,
@@ -104,7 +104,7 @@ def test_two_colors_land_on_the_measures_in_filter_order(
 
 def test_colors_follow_the_order_after_modify(path: Path, run_tool: RunTool) -> None:
     run_tool(
-        tableau_modify_shelves,
+        modify_shelves,
         ModifyShelvesInput,
         filepath=str(path),
         worksheet_name="Chart",

@@ -87,7 +87,7 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   (the caption of a column reference's field or set in the datasource the reference names, for
   zone lines, filter lines and palette names) and the sheet name check `_check_sheet_name`
 - `legend_xml.py`: a sheet's colour, size and shape legends, shared by
-  `tableau_add_dashboard_item`, the layout tree and `modify_legend`: the legend types
+  `add_dashboard_item`, the layout tree and `modify_legend`: the legend types
   (`_LEGEND_TYPES`), the type check (`_legend_type`), the field a legend shows
   (`_legend_column`: the `column` of the first pane encoding of that type) and the attributes of a dashboard
   legend zone (`_legend_attrs`: `name`, `type-v2`, `pane-specification-id`, `param`); imports
@@ -104,7 +104,7 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   call outside strings, comments and `{...}` spans, `MIN`/`MAX` with one argument only; a
   callback tells about each referenced field, so the reader stays text-only)
 - `checks/`: the workbook checker; imports nothing else from the package. `check_file` and
-  `check_root` return `Finding` objects (severity, kind, owner, message); `tableau_check_workbook`
+  `check_root` return `Finding` objects (severity, kind, owner, message); `check_workbook`
   and the tests judge workbooks with it, and `package_changes` compares a `.twbx` with the file
   it was made from. `checks/references.py` holds `field_form_findings`: a hidden field used
   directly on a sheet, a set named like a column, and a group used through `none:`, the forms
@@ -129,7 +129,7 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   (`_connection_text`) and datasources (`_datasource_names`). `describe/field_parts.py` reads
   the parts of a field beside name and type: hidden flag, description, aliases (also of
   parameter values), folder, group members, and hierarchies in a folder, for the command;
-  `_detail_lines` writes the lines `tableau_list_fields` shows below the details of a field
+  `_detail_lines` writes the lines `list_fields` shows below the details of a field
   named, compute using included. `describe/markdown.py` writes the
   command's Markdown (`_describe_markdown`): one item per line, never cut, in file order where
   the order is part of the design, else by name; `describe/markdown_sheets.py` writes its
@@ -178,7 +178,7 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   as a datasource filter's `[Amount]`, to the sheet's datasource; a plain name is looked up in
   the stored reference's datasource and matches any derivation, `prefix:name:suffix` only that
   form and, without a datasource, only in the sheet's datasource), and `_shelf_ref` (a shelf
-  entry of `tableau_modify_shelves`, in any datasource, table-calc prefixes allowed)
+  entry of `modify_shelves`, in any datasource, table-calc prefixes allowed)
 - `value_keys.py`: write and compare values as Tableau writes them in alias keys and set members
 - `field_columns.py`: `_editable_column`, the column the three field property tools
   (`modify_field`, alias, default format) write on; for a field stored only in
@@ -196,12 +196,12 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   field that left its colour, size or shape encoding (`_remove_board_zones`,
   through `_remove_zones`, so containers that lost their free child are repaired) and the
   reply item naming their boards (`_board_zones_note`); placing the zone of
-  `tableau_add_dashboard_item` (`_place_zone`: on top of the layout with a note when other
+  `add_dashboard_item` (`_place_zone`: on top of the layout with a note when other
   zones exist, or at the end of the `horz`/`vert` container `container_id` names, sized by
   `_set_child_size`, with the notes of
   values without effect, a hidden container, a 1 px child and a container no longer even) and
   the note naming values Tableau ignores in a flow container (`_ignored_note`, also used by
-  `tableau_modify_dashboard_item`); the zone kinds that belong to a worksheet
+  `modify_dashboard_item`); the zone kinds that belong to a worksheet
   (`_SHEET_CONTROLS`: filter cards and legends) and the refusal of one whose worksheet has no
   zone among the board's own zones (`_refuse_off_board`), as Tableau never shows it
 - `dashboard_sizing.py`: sizes of the children of dashboard containers, as Tableau respects
@@ -216,7 +216,7 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   wrapped in an inner container (`_free_runs`); the writer setting and clearing
   `layout-strategy-id`, `is-fixed` and `fixed-size` (`_write_sizes`); the sheets a zone shows
   (`_sheets_in`); the size
-  of a child of a flow container set by `tableau_modify_dashboard_item`, or of a new child
+  of a child of a flow container set by `modify_dashboard_item`, or of a new child
   without a size (`share=None`) placed by the add tools (`_in_flow`, `_set_child_size`);
   removing zones and repairing each container that lost the child filling the rest, with the
   notes of the fits set (`_remove_zones`, `_is_free`, `_repair_container`), where removing a
@@ -278,7 +278,7 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   reason (several fields, Measure Names/Values, set, group, bin, date, …)
 - `set_xml.py`: tell the form of sets, read and write their members (`field_lookup` finds
   them). It also holds
-  `_change_members`, `_values`, `_line` and `_wrap_in_union`, which only `tableau_modify_set`
+  `_change_members`, `_values`, `_line` and `_wrap_in_union`, which only `modify_set`
   uses: `tools/sets.py` is at the 600-line file-size limit
 - `formula_fields.py`: the fields a formula may use (`_known_fields`: own columns, raw connection
   columns, `<group>` children and `<local-name>` entries, one per stored internal name), the
@@ -287,7 +287,7 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   writes every reference of a formula with its field's stored internal name and raises
   `ToolFailure` for an unknown or ambiguous one; `_shown_formula` (a stored formula with
   references by caption where each caption leads back to its field, for
-  `tableau_list_fields`); for new fields `_sanitize_field_name`
+  `list_fields`); for new fields `_sanitize_field_name`
   (`[Calculation_<name>]`, every character outside `a-zA-Z0-9_` as `_`),
   `_unique_internal_name` (that name, numbered `_2`, `_3` when a known field has it, ignoring
   case), `_check_new_field_name` (the shared display-name check: outer spaces removed, blank or
@@ -351,7 +351,7 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   captions only, at most 10 names per kind, every place outside the fixed table
   `_CHANGEABLE` marked "no tool can change it", and one hint chosen by the element. A legend
   on a dashboard is changeable; when one is among the uses, the refusal adds "Remove a legend
-  with tableau_remove_dashboard_item." An
+  with remove_dashboard_item." An
   action use is changeable only for a workbook-level action whose caption no datasource
   action has. `_remove_unused` is the one entry point of the remove tools: check, then
   `_remove_with_copies`, then the element itself. The clean-up removes the field's
@@ -374,15 +374,15 @@ that imports the server without `main()` gets SQL off. The shared core sits in f
   mark type)
 - `filter_groups.py`: the filters of a worksheet's view (`_view_filters`, the one reader of
   them) and the other worksheets that share a filter through its `filter-group` number:
-  `_shared_sheets` (for the worksheet details of `tableau_describe_workbook`) and the
+  `_shared_sheets` (for the worksheet details of `describe_workbook`) and the
   reply note of the filter tools (`_sharing_note`); imports nothing from the package
 - `filter_xml.py`: the XML of a categorical worksheet filter (`_categorical_filter`) and its
   members (`_member`: a string value quoted, a set's `In`/`Out` as `true`/`false`); the
   Measure Names XML of a table (`_measure_groupfilter`: the filter's members in order;
   `_measure_sort`: the `<manual-sort>` that sets the order of the measures); `_manual_sort`,
-  the one `<manual-sort>` builder, also used by `tableau_add_sort`; `_measure_names_filter`
+  the one `<manual-sort>` builder, also used by `add_sort`; `_measure_names_filter`
   and `_shown_measures` (the Measure Names filter of a sheet and the measures it shows, in
-  order, for `tableau_modify_shelves`; `_sheet_measures` does both for a sheet's table,
+  order, for `modify_shelves`; `_sheet_measures` does both for a sheet's table,
   for `modify_color_palette` in `tools/color_palette.py`); imports nothing from
   the package
 - `reply_stop.py`: the stopping point of the reading tools, imports nothing from the package:
@@ -449,7 +449,7 @@ import-linter enforces these rules (`.importlinter`).
   one resolved path that is the key in all caches, whatever spelling the caller used. A refused path
   raises `ToolFailure` naming the project folder. After the resolve, `_check_path` checks the file
   type on the resolved path, in any letter case: `.twb`/`.twbx`, for the Hyper tools
-  `.hyper`/`.twbx`, for the CSV argument of `tableau_create_workbook` `.csv`; a `.bak` of a
+  `.hyper`/`.twbx`, for the CSV argument of `create_workbook` `.csv`; a `.bak` of a
   workbook or extract gets its own message. Order: path, type, existence. A wrong type
   raises `ToolFailure` naming the path as given.
 - A tool call parses the workbook into an `lxml` tree and caches it in `context.workbooks`. The
@@ -460,7 +460,7 @@ import-linter enforces these rules (`.importlinter`).
   temp path (`_hyper_failure` in `hyper_engine.py`).
 - Modifying tools change a deep copy of the cached tree and store it through `_store_workbook` only
   on success, so a call that fails or changes nothing leaves the cached workbook as it was. Nothing
-  is written to disk. `tableau_create_workbook` is the exception. Its order of work: read the
+  is written to disk. `create_workbook` is the exception. Its order of work: read the
   CSV, its column types, its typed rows, the extract's bytes (`_extract_bytes`), the tree, the
   package in memory (`<stem>.twb`, `Data/<name>.csv`, `Data/Extracts/<name>.hyper`). It writes
   the package with `open(…, "xb")`, so an existing file is never replaced, and deletes a partial
@@ -469,7 +469,7 @@ import-linter enforces these rules (`.importlinter`).
   own folder in the server's temp folder, deleted also after an error; a Hyper error while
   building becomes its own message, naming the target and no path.
 - The changed-on-disk check compares the file's mtime and size (`_file_stamp`).
-- `tableau_check_workbook` (`tools/workbook_check.py`) reads `context.workbooks` and
+- `check_workbook` (`tools/workbook_check.py`) reads `context.workbooks` and
   `context.disk_state` directly, never through `_parse_workbook` or `_check_unchanged`: it caches
   nothing and never discards edits. Edits exist when the cached tree's `_tree_hash` differs from
   the stored one; then it checks the tree in memory, with the package of the file on disk, and
@@ -477,7 +477,7 @@ import-linter enforces these rules (`.importlinter`).
   only the file's entry names, and a file it can't open counts as missing.
 - Hyper extracts are extracted only through the path `ZipFile.extract` returns, never by joining the
   raw entry name.
-- `tableau_save_workbook` writes through `_save_workbook_to_disk` (`workbook_io.py`), atomically, in
+- `save_workbook` writes through `_save_workbook_to_disk` (`workbook_io.py`), atomically, in
   this order:
   1. the file changed on disk → refused;
   2. nothing changed since the read (`_tree_hash` equals the hash stored at parse time) → no write,
@@ -500,7 +500,7 @@ import-linter enforces these rules (`.importlinter`).
   file if that stamp has changed before the write.
 - A save error raises `ToolFailure`. Only a failed disk check discards the edits; every other
   failure keeps them.
-- `tableau_save_workbook` with `discard_edits` writes nothing: `_discard_edits` (`workbook_io.py`)
+- `save_workbook` with `discard_edits` writes nothing: `_discard_edits` (`workbook_io.py`)
   tells by `_tree_hash` whether the cached tree holds edits, then drops the cache entry through
   `_forget_workbook`. It never reads or checks the file, so a file changed or removed on disk is
   discarded too; the next tool call reads the file again.
@@ -523,7 +523,7 @@ stay unchanged, and each tool's pydantic model, not the listed schema, checks th
 
 Optional parameters are listed without the `null` alternative and without `"default": null`.
 Leaving a parameter out always works. An explicit `null` is accepted wherever the tool's model
-allows it (`tableau_create_worksheet` refuses it for `datasource_name`, `color`, `size`, `label`
+allows it (`create_worksheet` refuses it for `datasource_name`, `color`, `size`, `label`
 and `title`), but a client that checks arguments against the listed schema refuses it.
 Parameter texts therefore say "If omitted, …", not "If None, …".
 
@@ -534,9 +534,9 @@ the free text of the docstring.
 
 ## Rules
 
-- Every tool is `async`, takes one pydantic model, is named `tableau_<verb>_<object>` (words: see
-  [Scope](../scope.md)) and sets the MCP annotations truthfully: all four labels, through
-  `tool_labels` or a full `ToolAnnotations`.
+- Every tool is `async`, takes one pydantic model, is named `<verb>_<object>`, the same as its
+  Python function (words: see [Scope](../scope.md)), and sets the MCP annotations truthfully:
+  all four labels, through `tool_labels` or a full `ToolAnnotations`.
   `tests/test_tool_labels.py` checks `readOnlyHint` and `idempotentHint` against the tools'
   behaviour; `tests/tool_snapshot.json` guards `destructiveHint`.
 - Tools return text on success. Every expected failure raises `ToolFailure` with a message
@@ -548,7 +548,7 @@ the free text of the docstring.
   effects, warnings). It never repeats inputs. Every new changing tool gets a case in
   `tests/schema_cases` and a line in the reply snapshot; the case's result must pass the schema
   and add no checker finding (`tests/schema_cases/test_schema_cases.py`). The exception is
-  `tableau_create_workbook`: it starts from no workbook, so its tests run `check_workbook`.
+  `create_workbook`: it starts from no workbook, so its tests run `check_workbook`.
   Sequences of calls with a reason are pairs in `tests/schema_cases/test_pair_cases.py`, not in
   `CASES`.
 - The server reads and writes only inside `--project-dir`; temp folders and the `--log-file` file
@@ -557,7 +557,7 @@ the free text of the docstring.
 - Paths that are only written into workbook XML (e.g. a connection's `filename`) are not checked.
 - Connection attributes reach a reply only through the allow list of `datasource_info.py`; user
   names, passwords, tokens and connect strings never do.
-- Only `tableau_save_workbook` changes a user's workbook on disk; `tableau_create_workbook` writes a
+- Only `save_workbook` changes a user's workbook on disk; `create_workbook` writes a
   new one and never replaces a file. The exception is the command `fingerprint strip`, which
   replaces a file with the same file without its fingerprint. On a file that a running server
   holds with unsaved edits, it changes the file's stamp, so the server refuses the next save and

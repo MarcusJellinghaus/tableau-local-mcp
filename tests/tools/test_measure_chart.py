@@ -1,4 +1,4 @@
-"""Tests for the chart of several measures in tableau_create_worksheet."""
+"""Tests for the chart of several measures in create_worksheet."""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -10,11 +10,11 @@ from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp.tools.worksheet_shelves import (
     ModifyShelvesInput,
-    tableau_modify_shelves,
+    modify_shelves,
 )
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
-    tableau_create_worksheet,
+    create_worksheet,
 )
 from tableau_local_mcp.workbook_io import _parse_workbook
 
@@ -44,7 +44,7 @@ def _create(run_tool: RunTool, path: Path, **fields: object) -> str:
         **fields,
     }
     return run_tool(
-        tableau_create_worksheet,
+        create_worksheet,
         CreateWorksheetInput,
         filepath=str(path),
         worksheet_name="Chart",
@@ -250,7 +250,7 @@ def test_modify_replaces_the_measures_of_the_chart(
     _create(run_tool, path, cols=["Region"])
 
     run_tool(
-        tableau_modify_shelves,
+        modify_shelves,
         ModifyShelvesInput,
         filepath=str(path),
         worksheet_name="Chart",

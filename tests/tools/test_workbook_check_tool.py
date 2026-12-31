@@ -1,4 +1,4 @@
-"""Tests for tableau_check_workbook: the file, the unsaved edits, and both compared."""
+"""Tests for check_workbook: the file, the unsaved edits, and both compared."""
 
 import os
 import zipfile
@@ -16,7 +16,7 @@ from tableau_local_mcp.models_common import ReadWorkbookInput
 from tableau_local_mcp.tools import workbook_check
 from tableau_local_mcp.tools.workbook_check import (
     NO_COMPARISON,
-    tableau_check_workbook,
+    check_workbook,
 )
 from tableau_local_mcp.workbook_io import (
     _check_path,
@@ -35,7 +35,7 @@ THUMBNAIL = "<thumbnail height='248' name='Sheet 1' width='288'>"
 
 
 def _check(run_tool: RunTool, path: Path | str) -> str:
-    return run_tool(tableau_check_workbook, ReadWorkbookInput, filepath=str(path))
+    return run_tool(check_workbook, ReadWorkbookInput, filepath=str(path))
 
 
 def _column(caption: str, formula: str) -> str:
@@ -109,7 +109,7 @@ def test_problem_on_disk_without_edits(damage: Damage, run_tool: RunTool) -> Non
     reply = _check(run_tool, _broken(damage))
     assert reply.splitlines()[0] == "1 problem, 0 warnings."
     assert _has(_section(reply, "Problems:"), GONE)
-    assert "tableau_modify_calculated_field" in reply
+    assert "modify_calculated_field" in reply
 
 
 def test_problem_only_in_memory(damage: Damage, run_tool: RunTool) -> None:

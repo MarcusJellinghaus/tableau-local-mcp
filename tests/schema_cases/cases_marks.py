@@ -132,7 +132,7 @@ _ENCODING_CASES = [
         xpath="not(//zone[@type-v2='color'])",
         setup=(
             (
-                dashboard_items.tableau_add_dashboard_item,
+                dashboard_items.add_dashboard_item,
                 dashboard_items.AddDashboardItemInput,
                 {
                     "dashboard_name": "Dash",
@@ -216,7 +216,7 @@ _PALETTE_CASES = [
         "/bucket='\"[federated.sales].[usr:Calculation_1:qk]\"']",
         setup=(
             (
-                worksheets_create.tableau_create_worksheet,
+                worksheets_create.create_worksheet,
                 worksheets_create.CreateWorksheetInput,
                 {
                     "worksheet_name": "Chart",
@@ -249,7 +249,7 @@ _COMBO_SPACE = (
 _COMBO_CASES = [
     Case(
         "create_combo_chart-synchronized",
-        worksheets_combo.tableau_create_combo_chart,
+        worksheets_combo.create_combo_chart,
         worksheets_combo.CreateComboChartInput,
         _COMBO_ARGS,
         xpath=f"{_COMBO_SPACE}[@synchronized='true'] and "
@@ -259,7 +259,7 @@ _COMBO_CASES = [
     ),
     Case(
         "create_combo_chart-not_synchronized",
-        worksheets_combo.tableau_create_combo_chart,
+        worksheets_combo.create_combo_chart,
         worksheets_combo.CreateComboChartInput,
         {**_COMBO_ARGS, "synchronize_axes": False},
         xpath=f"{_COMBO_SPACE}[not(@synchronized)]",
@@ -270,42 +270,42 @@ _COMBO_CASES = [
 CASES = [
     Case(
         "create_worksheet-mark_gantt_bar",
-        worksheets_create.tableau_create_worksheet,
+        worksheets_create.create_worksheet,
         worksheets_create.CreateWorksheetInput,
         {"worksheet_name": "New", "rows": ["Region"], "mark_type": "Gantt Bar"},
         xpath="//worksheet[@name='New']//pane/mark[@class='GanttBar']",
     ),
     Case(
         "create_worksheet-mark_map",
-        worksheets_create.tableau_create_worksheet,
+        worksheets_create.create_worksheet,
         worksheets_create.CreateWorksheetInput,
         {"worksheet_name": "New", "rows": ["Region"], "mark_type": "Map"},
         xpath="//worksheet[@name='New']//pane/mark[@class='Multipolygon']",
     ),
     Case(
         "modify_worksheet-mark_gantt_bar",
-        worksheets_manage.tableau_modify_worksheet,
+        worksheets_manage.modify_worksheet,
         worksheets_manage.ModifyWorksheetInput,
         {"worksheet_name": "Sheet 1", "mark_type": "Gantt Bar"},
         xpath="//worksheet[@name='Sheet 1']//pane/mark[@class='GanttBar']",
     ),
     Case(
         "modify_worksheet-mark_density",
-        worksheets_manage.tableau_modify_worksheet,
+        worksheets_manage.modify_worksheet,
         worksheets_manage.ModifyWorksheetInput,
         {"worksheet_name": "Sheet 1", "mark_type": "Density"},
         xpath="//worksheet[@name='Sheet 1']//pane/mark[@class='Heatmap']",
     ),
     Case(
         "modify_worksheet-mark_map",
-        worksheets_manage.tableau_modify_worksheet,
+        worksheets_manage.modify_worksheet,
         worksheets_manage.ModifyWorksheetInput,
         {"worksheet_name": "Sheet 1", "mark_type": "map"},
         xpath="//worksheet[@name='Sheet 1']//pane/mark[@class='Multipolygon']",
     ),
     Case(
         "modify_worksheet-mark_empty_panes",
-        worksheets_manage.tableau_modify_worksheet,
+        worksheets_manage.modify_worksheet,
         worksheets_manage.ModifyWorksheetInput,
         {"worksheet_name": "Sheet 2", "mark_type": "Bar"},
         xpath=(

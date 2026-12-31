@@ -33,7 +33,7 @@ _SHOW_COLOR_LEGEND_SHEET_1 = (
 )
 
 _MODIFY = (
-    worksheets_manage.tableau_modify_worksheet,
+    worksheets_manage.modify_worksheet,
     worksheets_manage.ModifyWorksheetInput,
 )
 

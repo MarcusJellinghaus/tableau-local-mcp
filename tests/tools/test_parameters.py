@@ -39,7 +39,7 @@ def test_range_to_list_drops_the_range(
     path = write_twb(BASE_TWB)
 
     reply = run_tool(
-        parameters.tableau_modify_parameter,
+        parameters.modify_parameter,
         parameters.ModifyParameterInput,
         filepath=str(path),
         param_name="Threshold",
@@ -62,7 +62,7 @@ def test_list_to_range_drops_the_members(
         {"new_min": "5", "new_step": "5"},
     ):
         reply = run_tool(
-            parameters.tableau_modify_parameter,
+            parameters.modify_parameter,
             parameters.ModifyParameterInput,
             filepath=str(path),
             param_name="Threshold",
@@ -86,7 +86,7 @@ def test_list_values_and_range_bounds_at_once_are_an_error(
         ToolFailure, match="^Give either list values or range bounds, not both.$"
     ):
         run_tool(
-            parameters.tableau_modify_parameter,
+            parameters.modify_parameter,
             parameters.ModifyParameterInput,
             filepath=str(path),
             param_name="Threshold",
@@ -97,8 +97,8 @@ def test_list_values_and_range_bounds_at_once_are_an_error(
     assert etree.tostring(_parse_workbook(str(path))) == before
 
 
-_REMOVE = (parameters.tableau_remove_parameter, parameters.RemoveParameterInput)
-_MODIFY = (parameters.tableau_modify_parameter, parameters.ModifyParameterInput)
+_REMOVE = (parameters.remove_parameter, parameters.RemoveParameterInput)
+_MODIFY = (parameters.modify_parameter, parameters.ModifyParameterInput)
 
 
 @pytest.mark.parametrize(
@@ -120,7 +120,7 @@ def test_list_without_parameters_is_a_normal_reply(
     twb_path: Path, run_tool: RunTool
 ) -> None:
     reply = run_tool(
-        parameters.tableau_list_parameters,
+        parameters.list_parameters,
         parameters.ListParametersInput,
         filepath=str(twb_path),
     )
@@ -166,7 +166,7 @@ def test_used_parameter_name_is_an_error(
 
     with pytest.raises(ToolFailure, match="^Parameter 'threshold' already exists.$"):
         run_tool(
-            parameters.tableau_add_parameter,
+            parameters.add_parameter,
             parameters.AddParameterInput,
             filepath=str(path),
             param_name="threshold",
@@ -206,7 +206,7 @@ def test_new_parameter_skips_every_name_the_workbook_mentions(
     path = write_twb(edit(BASE_TWB))
 
     run_tool(
-        parameters.tableau_add_parameter,
+        parameters.add_parameter,
         parameters.AddParameterInput,
         filepath=str(path),
         param_name="Rate",

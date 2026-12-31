@@ -67,7 +67,7 @@ def test_add_datasource_choice_failure_is_an_error_and_changes_nothing(
 
     with pytest.raises(ToolFailure, match=match):
         run_tool(
-            fw.tableau_add_worksheet_filter,
+            fw.add_worksheet_filter,
             fw.AddWorksheetFilterInput,
             filepath=str(path),
             worksheet_name="Sheet 1",
@@ -86,7 +86,7 @@ def test_add_to_unknown_worksheet_is_an_error(
         ToolFailure, match="^Worksheet 'Nope' not found. Available: Sheet 1$"
     ):
         run_tool(
-            fw.tableau_add_worksheet_filter,
+            fw.add_worksheet_filter,
             fw.AddWorksheetFilterInput,
             filepath=str(path),
             worksheet_name="Nope",
@@ -103,7 +103,7 @@ def test_remove_without_any_filter_is_an_error(
 
     with pytest.raises(ToolFailure, match=r"^No matching filters found\.$"):
         run_tool(
-            fw.tableau_remove_worksheet_filter,
+            fw.remove_worksheet_filter,
             fw.RemoveWorksheetFilterInput,
             filepath=str(path),
             worksheet_name="Sheet 1",
@@ -116,9 +116,9 @@ def test_remove_without_any_filter_is_an_error(
 @pytest.mark.parametrize(
     ("tool", "model", "extra"),
     [
-        (fw.tableau_remove_worksheet_filter, fw.RemoveWorksheetFilterInput, {}),
+        (fw.remove_worksheet_filter, fw.RemoveWorksheetFilterInput, {}),
         (
-            fw.tableau_add_relative_date_filter,
+            fw.add_relative_date_filter,
             fw.AddRelativeDateFilterInput,
             {
                 "field_name": "Order Date",

@@ -44,7 +44,6 @@ class ListParametersInput(ToolInput):
 
 
 @mcp.tool(
-    name="tableau_list_parameters",
     annotations=ToolAnnotations(
         title="List Workbook Parameters",
         readOnlyHint=True,
@@ -53,7 +52,7 @@ class ListParametersInput(ToolInput):
         openWorldHint=False,
     ),
 )
-async def tableau_list_parameters(params: ListParametersInput) -> str:
+async def list_parameters(params: ListParametersInput) -> str:
     """List a workbook's parameters, one line each.
 
     Shown by the caption the other parameter tools take. With name, matches show
@@ -249,12 +248,11 @@ class AddParameterInput(ToolInput):
 
 
 @mcp.tool(
-    name="tableau_add_parameter",
     annotations=tool_labels(
         read_only=False, destructive=False, idempotent=True, title="Add a Parameter"
     ),
 )
-async def tableau_add_parameter(params: AddParameterInput) -> str:
+async def add_parameter(params: AddParameterInput) -> str:
     """Add a new parameter to a Tableau workbook.
 
     Creates a parameter with the specified type, default value, and constraints.
@@ -341,7 +339,6 @@ class RemoveParameterInput(ToolInput):
 
 
 @mcp.tool(
-    name="tableau_remove_parameter",
     annotations=ToolAnnotations(
         title="Remove a Parameter",
         readOnlyHint=False,
@@ -350,7 +347,7 @@ class RemoveParameterInput(ToolInput):
         openWorldHint=False,
     ),
 )
-async def tableau_remove_parameter(params: RemoveParameterInput) -> str:
+async def remove_parameter(params: RemoveParameterInput) -> str:
     """Remove a parameter from a workbook.
 
     Its controls on dashboards and stories go too; any other use refuses, naming where.
@@ -440,12 +437,11 @@ def _update_copies(root: etree._Element, param_col: etree._Element) -> None:
 
 
 @mcp.tool(
-    name="tableau_modify_parameter",
     annotations=tool_labels(
         read_only=False, destructive=True, idempotent=True, title="Modify a Parameter"
     ),
 )
-async def tableau_modify_parameter(params: ModifyParameterInput) -> str:
+async def modify_parameter(params: ModifyParameterInput) -> str:
     """Modify an existing parameter's value, range, or allowed values.
 
     Only the attributes you provide will be changed; others remain untouched.

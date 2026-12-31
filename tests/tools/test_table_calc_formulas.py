@@ -43,7 +43,7 @@ Run = Callable[..., str]
 
 def _add(run_tool: Run, path: Path, name: str, formula: str, **more: Any) -> str:
     return run_tool(
-        cf.tableau_add_calculated_field,
+        cf.add_calculated_field,
         cf.AddCalculatedFieldInput,
         filepath=str(path),
         field_name=name,
@@ -81,7 +81,7 @@ def _refused(run_tool: Run, path: Path, name: str, formula: str) -> str:
 
 def _save_and_check(path: Path) -> None:
     reply = asyncio.run(
-        workbook.tableau_save_workbook(
+        workbook.save_workbook(
             workbook.SaveWorkbookInput(filepath=str(path), create_backup=False)
         )
     )
@@ -101,7 +101,7 @@ def test_formula_is_stored_with_internal_names(
 ) -> None:
     path = sample()
     run_tool(
-        cf.tableau_add_calculated_field,
+        cf.add_calculated_field,
         cf.AddCalculatedFieldInput,
         filepath=str(path),
         field_name="Amount incl. VAT",
@@ -172,7 +172,7 @@ def test_table_calculation_and_calculated_field_names_do_not_clash(
 ) -> None:
     path = sample()
     run_tool(
-        cf.tableau_add_calculated_field,
+        cf.add_calculated_field,
         cf.AddCalculatedFieldInput,
         filepath=str(path),
         field_name="TC RT",
@@ -193,8 +193,7 @@ def test_table_calculation_and_calculated_field_names_do_not_clash(
         ("amount", "Use a different name."),
         (
             "size [CM]",
-            "Use a different name or change its formula with "
-            "tableau_modify_calculated_field.",
+            "Use a different name or change its formula with modify_calculated_field.",
         ),
     ],
 )

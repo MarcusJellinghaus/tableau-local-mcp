@@ -52,13 +52,13 @@ def _old_manifest(twb: str) -> str:
 _MANIFEST_SORT = "/workbook/document-format-change-manifest/SortTagCleanup"
 
 _REGION_FILTER = (
-    filters_worksheet.tableau_add_worksheet_filter,
+    filters_worksheet.add_worksheet_filter,
     filters_worksheet.AddWorksheetFilterInput,
     {"worksheet_name": "Sheet 1", "field_name": "Region", "values": ["East"]},
 )
 
 _RATIO_FILTER = (
-    filters_worksheet.tableau_add_worksheet_filter,
+    filters_worksheet.add_worksheet_filter,
     filters_worksheet.AddWorksheetFilterInput,
     {
         "worksheet_name": "Sheet 1",
@@ -70,13 +70,13 @@ _RATIO_FILTER = (
 )
 
 _REGION_SORT = (
-    sorts.tableau_add_sort,
+    sorts.add_sort,
     sorts.AddSortInput,
     {"worksheet_name": "Sheet 1", "field_name": "Region", "direction": "DESC"},
 )
 
 _AMOUNT_SORT = (
-    sorts.tableau_add_sort,
+    sorts.add_sort,
     sorts.AddSortInput,
     {
         "worksheet_name": "Sheet 1",
@@ -89,7 +89,7 @@ _AMOUNT_SORT = (
 _REMOVE_CASES = [
     Case(
         "remove_worksheet_filter-one_field",
-        filters_worksheet.tableau_remove_worksheet_filter,
+        filters_worksheet.remove_worksheet_filter,
         filters_worksheet.RemoveWorksheetFilterInput,
         {"worksheet_name": "Sheet 1", "field_name": "Region"},
         xpath=f"{_SHEET_1_VIEW}[count(filter)=1]/filter[contains(@column, 'Calculation_1')]",
@@ -97,7 +97,7 @@ _REMOVE_CASES = [
     ),
     Case(
         "remove_worksheet_filter-all",
-        filters_worksheet.tableau_remove_worksheet_filter,
+        filters_worksheet.remove_worksheet_filter,
         filters_worksheet.RemoveWorksheetFilterInput,
         {"worksheet_name": "Sheet 1", "remove_all": True},
         xpath=f"{_SHEET_1_VIEW}[not(filter)]",
@@ -105,13 +105,13 @@ _REMOVE_CASES = [
     ),
     Case(
         "remove_worksheet_filter-filter_box",
-        filters_worksheet.tableau_remove_worksheet_filter,
+        filters_worksheet.remove_worksheet_filter,
         filters_worksheet.RemoveWorksheetFilterInput,
         {"worksheet_name": "Sheet 1", "field_name": "Region"},
         xpath=f"{_SHEET_1_VIEW}[not(slices)][not(filter)]",
         setup=(
             (
-                filters_worksheet.tableau_add_worksheet_filter,
+                filters_worksheet.add_worksheet_filter,
                 filters_worksheet.AddWorksheetFilterInput,
                 _REGION_ALL,
             ),
@@ -119,7 +119,7 @@ _REMOVE_CASES = [
     ),
     Case(
         "remove_sort-one_field",
-        sorts.tableau_remove_sort,
+        sorts.remove_sort,
         sorts.RemoveSortInput,
         {"worksheet_name": "Sheet 1", "field_name": "Region"},
         xpath=f"{_SHEET_1_VIEW}[not(*[@column='[federated.sales].[none:Region:nk]'])]",
@@ -127,7 +127,7 @@ _REMOVE_CASES = [
     ),
     Case(
         "remove_sort-all",
-        sorts.tableau_remove_sort,
+        sorts.remove_sort,
         sorts.RemoveSortInput,
         {"worksheet_name": "Sheet 1", "remove_all": True},
         xpath=f"{_SHEET_1_VIEW}[not(*[contains(local-name(), 'sort')])]",
@@ -138,14 +138,14 @@ _REMOVE_CASES = [
 CASES = [
     Case(
         "add_worksheet_filter-include_one",
-        filters_worksheet.tableau_add_worksheet_filter,
+        filters_worksheet.add_worksheet_filter,
         filters_worksheet.AddWorksheetFilterInput,
         {"worksheet_name": "Sheet 1", "field_name": "Region", "values": ["East"]},
         xpath=_EAST,
     ),
     Case(
         "add_worksheet_filter-include_two",
-        filters_worksheet.tableau_add_worksheet_filter,
+        filters_worksheet.add_worksheet_filter,
         filters_worksheet.AddWorksheetFilterInput,
         {
             "worksheet_name": "Sheet 1",
@@ -156,7 +156,7 @@ CASES = [
     ),
     Case(
         "add_worksheet_filter-exclude",
-        filters_worksheet.tableau_add_worksheet_filter,
+        filters_worksheet.add_worksheet_filter,
         filters_worksheet.AddWorksheetFilterInput,
         {
             "worksheet_name": "Sheet 1",
@@ -168,14 +168,14 @@ CASES = [
     ),
     Case(
         "add_worksheet_filter-all",
-        filters_worksheet.tableau_add_worksheet_filter,
+        filters_worksheet.add_worksheet_filter,
         filters_worksheet.AddWorksheetFilterInput,
         _REGION_ALL,
         xpath=_REGION_SLICE,
     ),
     Case(
         "add_worksheet_filter-all_after_shelf_sort",
-        filters_worksheet.tableau_add_worksheet_filter,
+        filters_worksheet.add_worksheet_filter,
         filters_worksheet.AddWorksheetFilterInput,
         _REGION_ALL,
         xpath=_REGION_SLICE,
@@ -183,7 +183,7 @@ CASES = [
     ),
     Case(
         "add_worksheet_filter-new_field",
-        filters_worksheet.tableau_add_worksheet_filter,
+        filters_worksheet.add_worksheet_filter,
         filters_worksheet.AddWorksheetFilterInput,
         {
             "worksheet_name": "Sheet 1",
@@ -201,7 +201,7 @@ CASES = [
     ),
     Case(
         "add_worksheet_filter-single_rows",
-        filters_worksheet.tableau_add_worksheet_filter,
+        filters_worksheet.add_worksheet_filter,
         filters_worksheet.AddWorksheetFilterInput,
         {
             "worksheet_name": "Sheet 1",
@@ -219,7 +219,7 @@ CASES = [
     ),
     Case(
         "add_relative_date_filter-new_field",
-        filters_worksheet.tableau_add_relative_date_filter,
+        filters_worksheet.add_relative_date_filter,
         filters_worksheet.AddRelativeDateFilterInput,
         {
             "worksheet_name": "Sheet 1",
@@ -236,14 +236,14 @@ CASES = [
     ),
     Case(
         "add_sort-natural_new_field",
-        sorts.tableau_add_sort,
+        sorts.add_sort,
         sorts.AddSortInput,
         {"worksheet_name": "Sheet 2", "field_name": "Region", "direction": "ASC"},
         xpath=f"{_SHEET_2_DEPS}/column-instance[@name='[none:Region:nk]']",
     ),
     Case(
         "add_sort-computed_new_fields",
-        sorts.tableau_add_sort,
+        sorts.add_sort,
         sorts.AddSortInput,
         {
             "worksheet_name": "Sheet 2",
@@ -259,7 +259,7 @@ CASES = [
     ),
     Case(
         "add_sort-natural_18_1",
-        sorts.tableau_add_sort,
+        sorts.add_sort,
         sorts.AddSortInput,
         _REGION_SORT[2],
         xpath=_MANIFEST_SORT,
@@ -267,7 +267,7 @@ CASES = [
     ),
     Case(
         "add_sort-computed_18_1",
-        sorts.tableau_add_sort,
+        sorts.add_sort,
         sorts.AddSortInput,
         _AMOUNT_SORT[2],
         xpath=_MANIFEST_SORT,

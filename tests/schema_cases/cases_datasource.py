@@ -51,7 +51,7 @@ def _folders_in_parameters(twb: str) -> str:
 
 
 _LIST_PARAMETER = (
-    parameters.tableau_add_parameter,
+    parameters.add_parameter,
     parameters.AddParameterInput,
     {
         "param_name": "Pick",
@@ -65,7 +65,7 @@ _LIST_PARAMETER = (
 _PARAMETER_CASES = [
     Case(
         "add_parameter-domain_all",
-        parameters.tableau_add_parameter,
+        parameters.add_parameter,
         parameters.AddParameterInput,
         {
             "param_name": "Free",
@@ -77,7 +77,7 @@ _PARAMETER_CASES = [
     ),
     Case(
         "add_parameter-before_folders",
-        parameters.tableau_add_parameter,
+        parameters.add_parameter,
         parameters.AddParameterInput,
         {
             "param_name": "Limit",
@@ -94,14 +94,14 @@ _PARAMETER_CASES = [
     ),
     Case(
         "modify_parameter-range_to_list",
-        parameters.tableau_modify_parameter,
+        parameters.modify_parameter,
         parameters.ModifyParameterInput,
         {"param_name": "Threshold", "new_allowed_values": ["10", "20"]},
         xpath=f"{_PARAMETER_1}[@param-domain-type='list']/members/member[@value='20']",
     ),
     Case(
         "modify_parameter-list_to_range",
-        parameters.tableau_modify_parameter,
+        parameters.modify_parameter,
         parameters.ModifyParameterInput,
         {"param_name": "Pick", "new_min": "0", "new_max": "10"},
         xpath=(
@@ -112,14 +112,14 @@ _PARAMETER_CASES = [
     ),
     Case(
         "modify_parameter-value",
-        parameters.tableau_modify_parameter,
+        parameters.modify_parameter,
         parameters.ModifyParameterInput,
         {"param_name": "Threshold", "new_value": "42"},
         xpath=f"{_PARAMETER_1}[@value='42'][calculation[@formula='42']]",
     ),
     Case(
         "modify_parameter-copies_value",
-        parameters.tableau_modify_parameter,
+        parameters.modify_parameter,
         parameters.ModifyParameterInput,
         {"param_name": "Threshold", "new_value": "42"},
         xpath=(
@@ -130,7 +130,7 @@ _PARAMETER_CASES = [
     ),
     Case(
         "modify_parameter-copies_range_to_list",
-        parameters.tableau_modify_parameter,
+        parameters.modify_parameter,
         parameters.ModifyParameterInput,
         {"param_name": "Threshold", "new_allowed_values": ["10", "20"]},
         xpath=(
@@ -141,7 +141,7 @@ _PARAMETER_CASES = [
     ),
     Case(
         "remove_parameter-only_one",
-        parameters.tableau_remove_parameter,
+        parameters.remove_parameter,
         parameters.RemoveParameterInput,
         {"param_name": "Threshold"},
         xpath="//datasource[@name='Parameters'][not(column)]",
@@ -149,7 +149,7 @@ _PARAMETER_CASES = [
 ]
 
 _REGION_ALIAS = (
-    field_organization.tableau_add_alias,
+    field_organization.add_alias,
     field_organization.AddAliasInput,
     {"field_name": "Region", "aliases": {"East": "E"}},
 )
@@ -157,7 +157,7 @@ _REGION_ALIAS = (
 _CALCULATION_CASES = [
     Case(
         "add_calculated_field-real",
-        calc_fields.tableau_add_calculated_field,
+        calc_fields.add_calculated_field,
         calc_fields.AddCalculatedFieldInput,
         {"field_name": "Double", "formula": "[Amount] * 2"},
         xpath=(
@@ -167,21 +167,21 @@ _CALCULATION_CASES = [
     ),
     Case(
         "add_calculated_field-string",
-        calc_fields.tableau_add_calculated_field,
+        calc_fields.add_calculated_field,
         calc_fields.AddCalculatedFieldInput,
         {"field_name": "Label", "formula": "[Region] + '!'", "data_type": "string"},
         xpath=f"{_SALES}/column[@caption='Label'][@role='dimension'][@type='nominal']",
     ),
     Case(
         "remove_calculated_field-profit_ratio",
-        calc_fields.tableau_remove_calculated_field,
+        calc_fields.remove_calculated_field,
         calc_fields.RemoveCalculatedFieldInput,
         {"field_name": "Profit Ratio"},
         xpath=f"{_SALES}[not(column[@caption='Profit Ratio'])]",
     ),
     Case(
         "modify_calculated_field-profit_ratio",
-        calc_fields.tableau_modify_calculated_field,
+        calc_fields.modify_calculated_field,
         calc_fields.ModifyCalculatedFieldInput,
         {"field_name": "Profit Ratio", "new_formula": "[Amount] * 2"},
         xpath=(
@@ -191,7 +191,7 @@ _CALCULATION_CASES = [
     ),
     Case(
         "add_calculated_field-table_calculation",
-        calc_fields.tableau_add_calculated_field,
+        calc_fields.add_calculated_field,
         calc_fields.AddCalculatedFieldInput,
         {"field_name": "Running", "formula": "RUNNING_SUM(SUM([Amount]))"},
         xpath=(
@@ -201,7 +201,7 @@ _CALCULATION_CASES = [
     ),
     Case(
         "add_calculated_field-compute_using_one_field",
-        calc_fields.tableau_add_calculated_field,
+        calc_fields.add_calculated_field,
         calc_fields.AddCalculatedFieldInput,
         {
             "field_name": "Running",
@@ -215,7 +215,7 @@ _CALCULATION_CASES = [
     ),
     Case(
         "add_calculated_field-compute_using_two_fields",
-        calc_fields.tableau_add_calculated_field,
+        calc_fields.add_calculated_field,
         calc_fields.AddCalculatedFieldInput,
         {
             "field_name": "Running",
@@ -237,7 +237,7 @@ _FIELD_CASES = [
     ),
     Case(
         "add_alias-calculated_field",
-        field_organization.tableau_add_alias,
+        field_organization.add_alias,
         field_organization.AddAliasInput,
         {"field_name": "Profit Ratio", "aliases": {"1": "One"}},
         xpath=f"{_SALES}/column[@name='[Calculation_1]'][calculation]/aliases/alias",
@@ -350,7 +350,7 @@ _DATASOURCE_FILTER_CASES = [
 CASES = [
     Case(
         "add_group-lower_case_field",
-        groups_bins.tableau_add_group,
+        groups_bins.add_group,
         groups_bins.AddGroupInput,
         {
             "group_name": "G",
@@ -364,7 +364,7 @@ CASES = [
     ),
     Case(
         "add_bin-amount",
-        groups_bins.tableau_add_bin,
+        groups_bins.add_bin,
         groups_bins.AddBinInput,
         {"field_name": "Amount", "bin_size": 100},
         xpath="//column[@caption='Amount (bin)']/calculation[@formula='[Amount]']",
@@ -378,7 +378,7 @@ CASES = [
     ),
     Case(
         "add_set-manual",
-        sets.tableau_add_set,
+        sets.add_set,
         sets.AddSetInput,
         {"set_name": "S", "field_name": "region", "members": ["East", "West"]},
         xpath=(
@@ -388,7 +388,7 @@ CASES = [
     ),
     Case(
         "add_set-top_5_by_amount",
-        sets.tableau_add_set,
+        sets.add_set,
         sets.AddSetInput,
         {
             "set_name": "Top",
@@ -405,13 +405,13 @@ CASES = [
     ),
     Case(
         "remove_set-manual",
-        sets.tableau_remove_set,
+        sets.remove_set,
         sets.RemoveSetInput,
         {"set_name": "S"},
         xpath=f"{_SALES}[not(group)]",
         setup=(
             (
-                sets.tableau_add_set,
+                sets.add_set,
                 sets.AddSetInput,
                 {"set_name": "S", "field_name": "Region", "members": ["East"]},
             ),
@@ -419,7 +419,7 @@ CASES = [
     ),
     Case(
         "modify_set-add_member",
-        sets.tableau_modify_set,
+        sets.modify_set,
         sets.ModifySetInput,
         {"set_name": "S", "add_members": ["West"]},
         xpath=(
@@ -428,7 +428,7 @@ CASES = [
         ),
         setup=(
             (
-                sets.tableau_add_set,
+                sets.add_set,
                 sets.AddSetInput,
                 {"set_name": "S", "field_name": "Region", "members": ["East"]},
             ),
@@ -436,7 +436,7 @@ CASES = [
     ),
     Case(
         "modify_set-top_n",
-        sets.tableau_modify_set,
+        sets.modify_set,
         sets.ModifySetInput,
         {"set_name": "Top", "new_top_n": 10, "new_top_by_field": "Profit Ratio"},
         xpath=(
@@ -446,7 +446,7 @@ CASES = [
         ),
         setup=(
             (
-                sets.tableau_add_set,
+                sets.add_set,
                 sets.AddSetInput,
                 {
                     "set_name": "Top",
@@ -459,7 +459,7 @@ CASES = [
     ),
     Case(
         "add_set-bottom_3_by_calculation",
-        sets.tableau_add_set,
+        sets.add_set,
         sets.AddSetInput,
         {
             "set_name": "Bottom",
@@ -479,7 +479,7 @@ CASES = [
     *_DATASOURCE_FILTER_CASES,
     Case(
         "modify_connection-federated_filename",
-        workbook.tableau_modify_connection,
+        workbook.modify_connection,
         workbook.ModifyConnectionInput,
         {"datasource_name": "Sales", "filename": "b.csv"},
         xpath=(

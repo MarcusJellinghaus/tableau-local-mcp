@@ -10,29 +10,29 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.dashboard_items import (
     AddDashboardItemInput,
-    tableau_add_dashboard_item,
+    add_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboard_tree import (
     ModifyDashboardLayoutInput,
-    tableau_modify_dashboard_layout,
+    modify_dashboard_layout,
 )
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
-    tableau_create_dashboard,
+    create_dashboard,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
     AddWorksheetFilterInput,
-    tableau_add_worksheet_filter,
+    add_worksheet_filter,
 )
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
     DuplicateWorksheetInput,
-    tableau_create_worksheet,
-    tableau_duplicate_worksheet,
+    create_worksheet,
+    duplicate_worksheet,
 )
 from tableau_local_mcp.tools.worksheets_manage import (
     ModifyWorksheetInput,
-    tableau_modify_worksheet,
+    modify_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -63,7 +63,7 @@ def _sheet_zones(path: Path, dashboard: str, sheet: str) -> list[etree._Element]
 
 def _hide(path: Path, run_tool: RunTool, sheet: str = "Sheet 1") -> None:
     run_tool(
-        tableau_modify_worksheet,
+        modify_worksheet,
         ModifyWorksheetInput,
         filepath=str(path),
         worksheet_name=sheet,
@@ -80,7 +80,7 @@ def _place(
     layout: str = "vertical",
 ) -> None:
     run_tool(
-        tableau_create_dashboard,
+        create_dashboard,
         CreateDashboardInput,
         filepath=str(path),
         dashboard_name=dashboard,
@@ -122,7 +122,7 @@ def test_add_worksheet_item_hides_the_title_of_the_new_zone_only(
     del existing.attrib["show-title"]
 
     reply = run_tool(
-        tableau_add_dashboard_item,
+        add_dashboard_item,
         AddDashboardItemInput,
         filepath=str(path),
         dashboard_name="D",
@@ -141,7 +141,7 @@ def test_layout_tree_hides_the_sheet_zone_not_the_filter_card(
 ) -> None:
     path = dashboard_workbook
     run_tool(
-        tableau_add_worksheet_filter,
+        add_worksheet_filter,
         AddWorksheetFilterInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
@@ -152,7 +152,7 @@ def test_layout_tree_hides_the_sheet_zone_not_the_filter_card(
     _hide(path, run_tool)
 
     run_tool(
-        tableau_modify_dashboard_layout,
+        modify_dashboard_layout,
         ModifyDashboardLayoutInput,
         filepath=str(path),
         dashboard_name="D",
@@ -177,7 +177,7 @@ def test_a_duplicate_of_a_hidden_sheet_is_placed_hidden(
     path = sheet_workbook(["Amount"], ["Region"])
     _hide(path, run_tool)
     run_tool(
-        tableau_duplicate_worksheet,
+        duplicate_worksheet,
         DuplicateWorksheetInput,
         filepath=str(path),
         source_worksheet="Sheet 1",
@@ -193,7 +193,7 @@ def test_a_sheet_name_with_an_apostrophe_is_placed_hidden(
 ) -> None:
     path = sheet_workbook(["Amount"], ["Region"])
     run_tool(
-        tableau_create_worksheet,
+        create_worksheet,
         CreateWorksheetInput,
         filepath=str(path),
         worksheet_name="Bob's",
@@ -223,7 +223,7 @@ def test_a_window_without_cards_does_not_count_as_hidden(
     assert zone.get("show-title") is None
 
     run_tool(
-        tableau_modify_worksheet,
+        modify_worksheet,
         ModifyWorksheetInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
@@ -250,7 +250,7 @@ def test_hiding_with_a_window_without_cards_notes_the_limit(
     _place(path, run_tool, dashboard="First")
 
     reply = run_tool(
-        tableau_modify_worksheet,
+        modify_worksheet,
         ModifyWorksheetInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
@@ -273,7 +273,7 @@ def test_hiding_with_a_window_with_cards_has_no_note(
 
 def _set_title(path: Path, run_tool: RunTool, **fields: object) -> str:
     return run_tool(
-        tableau_modify_worksheet,
+        modify_worksheet,
         ModifyWorksheetInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
@@ -465,7 +465,7 @@ _TITLE_NOTE = "Title set, but not shown (show_title=false)."
 
 def _create(path: Path, run_tool: RunTool, **fields: object) -> str:
     return run_tool(
-        tableau_create_dashboard,
+        create_dashboard,
         CreateDashboardInput,
         filepath=str(path),
         dashboard_name="New",
@@ -522,7 +522,7 @@ def test_create_dashboard_without_a_title_has_no_note(
 
 def _add_object(path: Path, run_tool: RunTool, **fields: object) -> str:
     return run_tool(
-        tableau_add_dashboard_item,
+        add_dashboard_item,
         AddDashboardItemInput,
         filepath=str(path),
         dashboard_name="D",

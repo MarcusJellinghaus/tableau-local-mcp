@@ -18,16 +18,16 @@ from schema_cases.schema_case import BASE_TWB, _replace_once
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.dashboard_items import (
     AddDashboardItemInput,
-    tableau_add_dashboard_item,
+    add_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboard_tree import (
     ModifyDashboardLayoutInput,
-    tableau_modify_dashboard_layout,
+    modify_dashboard_layout,
 )
 from tableau_local_mcp.tools.encodings import AddEncodingInput, add_mark_property
 from tableau_local_mcp.tools.filters_worksheet import (
     AddWorksheetFilterInput,
-    tableau_add_worksheet_filter,
+    add_worksheet_filter,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -71,7 +71,7 @@ def _add(run_tool: RunTool, path: Path, board: str = "Dash", **fields: Any) -> s
     """Add a legend with mark_property, else a filter card."""
     kind = "legend" if "mark_property" in fields else "filter"
     return run_tool(
-        tableau_add_dashboard_item,
+        add_dashboard_item,
         AddDashboardItemInput,
         filepath=str(path),
         dashboard_name=board,
@@ -93,7 +93,7 @@ def _color(run_tool: RunTool, path: Path, sheet: str = "Sheet 2") -> None:
 
 def _filter(run_tool: RunTool, path: Path, sheet: str = "Sheet 2") -> None:
     run_tool(
-        tableau_add_worksheet_filter,
+        add_worksheet_filter,
         AddWorksheetFilterInput,
         filepath=str(path),
         worksheet_name=sheet,
@@ -106,7 +106,7 @@ def _filter(run_tool: RunTool, path: Path, sheet: str = "Sheet 2") -> None:
 
 def _build(run_tool: RunTool, path: Path, tree: dict[str, Any]) -> str:
     return run_tool(
-        tableau_modify_dashboard_layout,
+        modify_dashboard_layout,
         ModifyDashboardLayoutInput,
         filepath=str(path),
         dashboard_name="Dash",

@@ -89,7 +89,7 @@ def _packed_without_extract(path: str) -> Finding:
         "data-file",
         "datasource 'demo'",
         f"reads the packed file {path} without an extract; Tableau Public refuses such"
-        " a workbook. Create it again with tableau_create_workbook.",
+        " a workbook. Create it again with create_workbook.",
     )
 
 

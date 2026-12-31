@@ -18,8 +18,8 @@ from sheet_name_clash import NAME, cached_root, fill_name, only_window, window_l
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
     ModifyDashboardInput,
-    tableau_create_dashboard,
-    tableau_modify_dashboard,
+    create_dashboard,
+    modify_dashboard,
 )
 from tableau_local_mcp.workbook_io import _parse_workbook
 
@@ -28,12 +28,12 @@ DASHBOARD_TOOLS: dict[
     str, tuple[Callable[..., Any], type[BaseModel], dict[str, Any]]
 ] = {
     "create": (
-        tableau_create_dashboard,
+        create_dashboard,
         CreateDashboardInput,
         {"dashboard_name": NAME},
     ),
     "rename": (
-        tableau_modify_dashboard,
+        modify_dashboard,
         ModifyDashboardInput,
         {"dashboard_name": "Dash", "new_name": NAME},
     ),

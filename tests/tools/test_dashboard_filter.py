@@ -1,4 +1,4 @@
-"""Tests for filter cards of ``tableau_add_dashboard_item`` (item_type 'filter').
+"""Tests for filter cards of ``add_dashboard_item`` (item_type 'filter').
 
 Dashboard quick filters reference the exact column of the worksheet's filter.
 """
@@ -14,11 +14,11 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.dashboard_items import (
     AddDashboardItemInput,
-    tableau_add_dashboard_item,
+    add_dashboard_item,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
     AddWorksheetFilterInput,
-    tableau_add_worksheet_filter,
+    add_worksheet_filter,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -31,7 +31,7 @@ def _add_ws_filter(
 ) -> str:
     """Add a worksheet filter on ``field`` to Sheet 1 and return its ``column``."""
     reply = run_tool(
-        tableau_add_worksheet_filter,
+        add_worksheet_filter,
         AddWorksheetFilterInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
@@ -46,7 +46,7 @@ def _add_ws_filter(
 
 def _add_db_filter(path: Path, run_tool: Callable[..., str], field: str) -> str:
     return run_tool(
-        tableau_add_dashboard_item,
+        add_dashboard_item,
         AddDashboardItemInput,
         filepath=str(path),
         dashboard_name="D",
@@ -150,7 +150,7 @@ def test_dashboard_filter_without_worksheet_filter_is_an_error(
     before = etree.tostring(
         state.context.workbooks[_check_path(str(dashboard_workbook))]
     )
-    with pytest.raises(ToolFailure, match="tableau_add_worksheet_filter"):
+    with pytest.raises(ToolFailure, match="add_worksheet_filter"):
         _add_db_filter(dashboard_workbook, run_tool, "Region")
     assert (
         etree.tostring(state.context.workbooks[_check_path(str(dashboard_workbook))])

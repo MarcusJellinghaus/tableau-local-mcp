@@ -14,14 +14,14 @@ import pytest
 from lxml import etree
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
-from tableau_local_mcp.tools.actions import AddActionInput, tableau_add_action
+from tableau_local_mcp.tools.actions import AddActionInput, add_action
 from tableau_local_mcp.tools.annotations import (
     AddReferenceLineInput,
-    tableau_add_reference_line,
+    add_reference_line,
 )
 from tableau_local_mcp.tools.calc_fields import (
     AddCalculatedFieldInput,
-    tableau_add_calculated_field,
+    add_calculated_field,
 )
 from tableau_local_mcp.tools.encodings import AddEncodingInput, add_mark_property
 from tableau_local_mcp.tools.field_properties import (
@@ -35,29 +35,29 @@ from tableau_local_mcp.tools.filters_datasource import (
 from tableau_local_mcp.tools.filters_worksheet import (
     AddRelativeDateFilterInput,
     AddWorksheetFilterInput,
-    tableau_add_relative_date_filter,
-    tableau_add_worksheet_filter,
+    add_relative_date_filter,
+    add_worksheet_filter,
 )
 from tableau_local_mcp.tools.groups_bins import (
     AddBinInput,
     AddGroupInput,
-    tableau_add_bin,
-    tableau_add_group,
+    add_bin,
+    add_group,
 )
-from tableau_local_mcp.tools.sets import AddSetInput, tableau_add_set
-from tableau_local_mcp.tools.sorts import AddSortInput, tableau_add_sort
+from tableau_local_mcp.tools.sets import AddSetInput, add_set
+from tableau_local_mcp.tools.sorts import AddSortInput, add_sort
 from tableau_local_mcp.tools.tooltips import SetTooltipInput, modify_tooltip
 from tableau_local_mcp.tools.worksheet_shelves import (
     ModifyShelvesInput,
-    tableau_modify_shelves,
+    modify_shelves,
 )
 from tableau_local_mcp.tools.worksheets_combo import (
     CreateComboChartInput,
-    tableau_create_combo_chart,
+    create_combo_chart,
 )
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
-    tableau_create_worksheet,
+    create_worksheet,
 )
 from tableau_local_mcp.workbook_io import _parse_workbook
 
@@ -172,25 +172,25 @@ _SHEET_1 = {"worksheet_name": "Sheet 1"}
 # (tool, input model, fields, caption in the message)
 _REFUSED: list[tuple[Any, Any, dict[str, Any], str]] = [
     (
-        tableau_create_worksheet,
+        create_worksheet,
         CreateWorksheetInput,
         {"worksheet_name": "New", "rows": ["Secret"], "cols": ["Region"]},
         "Secret",
     ),
     (
-        tableau_modify_shelves,
+        modify_shelves,
         ModifyShelvesInput,
         {**_SHEET_1, "add_columns": ["Hidden Region"]},
         "Hidden Region",
     ),
     (
-        tableau_modify_shelves,
+        modify_shelves,
         ModifyShelvesInput,
         {**_SHEET_1, "rows": ["Amount", "Secret"]},
         "Secret",
     ),
     (
-        tableau_create_combo_chart,
+        create_combo_chart,
         CreateComboChartInput,
         {
             "worksheet_name": "New",
@@ -207,7 +207,7 @@ _REFUSED: list[tuple[Any, Any, dict[str, Any], str]] = [
         "Hidden Region",
     ),
     (
-        tableau_add_worksheet_filter,
+        add_worksheet_filter,
         AddWorksheetFilterInput,
         {
             **_SHEET_1,
@@ -220,7 +220,7 @@ _REFUSED: list[tuple[Any, Any, dict[str, Any], str]] = [
         "Secret",
     ),
     (
-        tableau_add_relative_date_filter,
+        add_relative_date_filter,
         AddRelativeDateFilterInput,
         {
             **_SHEET_1,
@@ -232,13 +232,13 @@ _REFUSED: list[tuple[Any, Any, dict[str, Any], str]] = [
         "Hidden Date",
     ),
     (
-        tableau_add_sort,
+        add_sort,
         AddSortInput,
         {**_SHEET_1, "field_name": "Hidden Region"},
         "Hidden Region",
     ),
     (
-        tableau_add_sort,
+        add_sort,
         AddSortInput,
         {
             **_SHEET_1,
@@ -249,7 +249,7 @@ _REFUSED: list[tuple[Any, Any, dict[str, Any], str]] = [
         "Secret",
     ),
     (
-        tableau_add_reference_line,
+        add_reference_line,
         AddReferenceLineInput,
         {**_SHEET_1, "axis_field": "Secret"},
         "Secret",
@@ -296,12 +296,12 @@ def test_hidden_field_on_a_sheet_is_refused(
 # Tools that read a hidden field without writing it into a sheet
 _ALLOWED: list[tuple[Any, Any, dict[str, Any]]] = [
     (
-        tableau_add_set,
+        add_set,
         AddSetInput,
         {"set_name": "Some", "field_name": "Hidden Region", "members": ["East"]},
     ),
     (
-        tableau_add_group,
+        add_group,
         AddGroupInput,
         {
             "group_name": "Areas",
@@ -309,9 +309,9 @@ _ALLOWED: list[tuple[Any, Any, dict[str, Any]]] = [
             "groups": {"North": ["East"]},
         },
     ),
-    (tableau_add_bin, AddBinInput, {"field_name": "Secret", "bin_size": 10}),
+    (add_bin, AddBinInput, {"field_name": "Secret", "bin_size": 10}),
     (
-        tableau_add_calculated_field,
+        add_calculated_field,
         AddCalculatedFieldInput,
         {"field_name": "Twice Secret", "formula": "[Secret] * 2"},
     ),
@@ -321,7 +321,7 @@ _ALLOWED: list[tuple[Any, Any, dict[str, Any]]] = [
         {"field_name": "Hidden Region", "include_values": ["East"]},
     ),
     (
-        tableau_add_action,
+        add_action,
         AddActionInput,
         {
             "dashboard_name": "Dash",
@@ -401,7 +401,7 @@ _USED: list[tuple[list[tuple[Any, Any, dict[str, Any]]], str, str]] = [
     (
         [
             (
-                tableau_add_worksheet_filter,
+                add_worksheet_filter,
                 AddWorksheetFilterInput,
                 {**_SHEET_1, "field_name": "Category", "values": ["A"]},
             )
@@ -412,7 +412,7 @@ _USED: list[tuple[list[tuple[Any, Any, dict[str, Any]]], str, str]] = [
     (
         [
             (
-                tableau_add_sort,
+                add_sort,
                 AddSortInput,
                 {
                     "worksheet_name": "Sheet 2",
@@ -443,7 +443,7 @@ _USED: list[tuple[list[tuple[Any, Any, dict[str, Any]]], str, str]] = [
     (
         [
             (
-                tableau_create_worksheet,
+                create_worksheet,
                 CreateWorksheetInput,
                 {"worksheet_name": "Grid", "measure_filter": ["Price"]},
             )
@@ -476,7 +476,7 @@ def test_refusal_names_ten_sheets_then_counts_the_rest(
 ) -> None:
     for number in range(3, 13):
         run_tool(
-            tableau_create_worksheet,
+            create_worksheet,
             CreateWorksheetInput,
             filepath=str(wide_path),
             worksheet_name=f"Sheet {number}",
@@ -494,12 +494,12 @@ _INDIRECT: list[tuple[list[tuple[Any, Any, dict[str, Any]]], str]] = [
     (
         [
             (
-                tableau_add_calculated_field,
+                add_calculated_field,
                 AddCalculatedFieldInput,
                 {"field_name": "Double Cost", "formula": "[Cost] * 2"},
             ),
             (
-                tableau_modify_shelves,
+                modify_shelves,
                 ModifyShelvesInput,
                 {**_SHEET_1, "add_rows": ["Double Cost"]},
             ),
@@ -509,7 +509,7 @@ _INDIRECT: list[tuple[list[tuple[Any, Any, dict[str, Any]]], str]] = [
     (
         [
             (
-                tableau_add_group,
+                add_group,
                 AddGroupInput,
                 {
                     "group_name": "Kinds",
@@ -518,7 +518,7 @@ _INDIRECT: list[tuple[list[tuple[Any, Any, dict[str, Any]]], str]] = [
                 },
             ),
             (
-                tableau_modify_shelves,
+                modify_shelves,
                 ModifyShelvesInput,
                 {**_SHEET_1, "add_rows": ["Kinds"]},
             ),
@@ -528,12 +528,12 @@ _INDIRECT: list[tuple[list[tuple[Any, Any, dict[str, Any]]], str]] = [
     (
         [
             (
-                tableau_add_set,
+                add_set,
                 AddSetInput,
                 {"set_name": "Some", "field_name": "Category", "members": ["A"]},
             ),
             (
-                tableau_modify_shelves,
+                modify_shelves,
                 ModifyShelvesInput,
                 {**_SHEET_1, "add_rows": ["Some"]},
             ),

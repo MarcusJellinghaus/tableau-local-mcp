@@ -26,36 +26,34 @@ FORMAT_XPATH = ".//column[@name='[Amount]'][@default-format='*$#,##0']"
 
 def _save(path: Path, original: bytes) -> None:
     """Save once; assert exactly one .bak next to path, holding `original`."""
-    asyncio.run(
-        workbook.tableau_save_workbook(workbook.SaveWorkbookInput(filepath=str(path)))
-    )
+    asyncio.run(workbook.save_workbook(workbook.SaveWorkbookInput(filepath=str(path))))
     assert [backup.read_bytes() for backup in path.parent.glob("*.bak")] == [original]
 
 
 CASES = [
     pytest.param(
-        parameters.tableau_add_parameter,
+        parameters.add_parameter,
         parameters.AddParameterInput,
         {"param_name": "Threshold", "datatype": "integer", "current_value": "5"},
         ".//datasource[@name='Parameters']/column[@caption='Threshold']",
         id="parameter",
     ),
     pytest.param(
-        sets.tableau_add_set,
+        sets.add_set,
         sets.AddSetInput,
         {"set_name": "West Only", "field_name": "Region", "members": ["West"]},
         ".//datasource[@name='federated.sales']/group[@caption='West Only']",
         id="set",
     ),
     pytest.param(
-        worksheets_create.tableau_create_worksheet,
+        worksheets_create.create_worksheet,
         worksheets_create.CreateWorksheetInput,
         {"worksheet_name": "By Region", "rows": ["Region"], "cols": ["Amount"]},
         ".//worksheet[@name='By Region']",
         id="worksheet",
     ),
     pytest.param(
-        dashboards.tableau_create_dashboard,
+        dashboards.create_dashboard,
         dashboards.CreateDashboardInput,
         {"dashboard_name": "Overview", "worksheets": [{"worksheet_name": "Sheet 1"}]},
         ".//dashboard[@name='Overview']//zone[@name='Sheet 1']",
@@ -127,13 +125,13 @@ def test_create_worksheet_unknown_measure_filter(rich_twb_path: Path) -> None:
         }
     )
     with pytest.raises(ToolFailure, match="^Could not resolve fields:"):
-        asyncio.run(worksheets_create.tableau_create_worksheet(params))
+        asyncio.run(worksheets_create.create_worksheet(params))
 
 
 def test_create_worksheet_measure_filter_round_trip(rich_twb_path: Path) -> None:
     original = rich_twb_path.read_bytes()
     reply = asyncio.run(
-        worksheets_create.tableau_create_worksheet(
+        worksheets_create.create_worksheet(
             worksheets_create.CreateWorksheetInput.model_validate(
                 {
                     "filepath": str(rich_twb_path),

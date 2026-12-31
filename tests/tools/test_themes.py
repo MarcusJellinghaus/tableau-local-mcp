@@ -14,7 +14,7 @@ from schema_cases.schema_case import BASE_TWB
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
-    tableau_create_dashboard,
+    create_dashboard,
 )
 from tableau_local_mcp.tools.formatting import SetAxisInput, modify_axis
 from tableau_local_mcp.tools.themes import ApplyThemeInput, modify_workbook_format
@@ -44,7 +44,7 @@ def _dashboard(path: Path, name: str, title: str | None = None) -> etree._Elemen
             "title": title,
         }
     )
-    asyncio.run(tableau_create_dashboard(params))
+    asyncio.run(create_dashboard(params))
     return _find_dashboard(path, name)
 
 

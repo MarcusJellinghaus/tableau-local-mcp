@@ -40,7 +40,7 @@ def test_relative_date_filter_is_listed_with_its_stored_values(
     path = write_twb(_TWB)
 
     reply = run_tool(
-        filters.tableau_list_filters,
+        filters.list_filters,
         filters.ListFiltersInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
@@ -62,7 +62,7 @@ def test_unknown_worksheet_is_an_error(
         ToolFailure, match="^Worksheet 'Nope' not found. Available: Sheet 1$"
     ):
         run_tool(
-            filters.tableau_list_filters,
+            filters.list_filters,
             filters.ListFiltersInput,
             filepath=str(path),
             worksheet_name="Nope",

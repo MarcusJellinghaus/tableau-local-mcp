@@ -34,7 +34,7 @@ def _member(value: str, column: etree._Element) -> str:
         if member is None:
             raise ToolFailure(
                 "A set filter takes 'In' or 'Out'. "
-                "To change the members, use tableau_modify_set."
+                "To change the members, use modify_set."
             )
         return member
     if column.get("datatype", "string") == "string" and not value.startswith('"'):

@@ -1,4 +1,4 @@
-"""tableau_modify_shelves: replace, add to or swap Rows and Columns, and the refused mixes."""
+"""modify_shelves: replace, add to or swap Rows and Columns, and the refused mixes."""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -13,11 +13,11 @@ from two_datasources import TWO_DATASOURCES_TWB
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.worksheet_shelves import (
     ModifyShelvesInput,
-    tableau_modify_shelves,
+    modify_shelves,
 )
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
-    tableau_create_worksheet,
+    create_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook, _tree_hash
 
@@ -37,7 +37,7 @@ def path(write_twb: Callable[[str], Path]) -> Path:
 
 def _shelves(run_tool: RunTool, path: Path, sheet: str = "Sheet 1", **args: Any) -> str:
     return run_tool(
-        tableau_modify_shelves,
+        modify_shelves,
         ModifyShelvesInput,
         filepath=str(path),
         worksheet_name=sheet,
@@ -220,7 +220,7 @@ def test_replacing_measure_values_is_noted(
 ) -> None:
     path = write_twb(TWO_DATASOURCES_TWB)
     run_tool(
-        tableau_create_worksheet,
+        create_worksheet,
         CreateWorksheetInput,
         filepath=str(path),
         worksheet_name="Chart",

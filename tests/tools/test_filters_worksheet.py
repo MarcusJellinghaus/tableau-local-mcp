@@ -94,7 +94,7 @@ def _columns(path: Path) -> list[str]:
 
 def _remove(run_tool: Callable[..., str], path: Path, field: str) -> str:
     return run_tool(
-        fw.tableau_remove_worksheet_filter,
+        fw.remove_worksheet_filter,
         fw.RemoveWorksheetFilterInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
@@ -112,12 +112,10 @@ def _add_relative(run_tool: Callable[..., str], path: Path, **fields: object) ->
         "range_n": 3,
     }
     args.update(fields)
-    return run_tool(
-        fw.tableau_add_relative_date_filter, fw.AddRelativeDateFilterInput, **args
-    )
+    return run_tool(fw.add_relative_date_filter, fw.AddRelativeDateFilterInput, **args)
 
 
-# --- tableau_remove_worksheet_filter ---------------------------------------
+# --- remove_worksheet_filter ---------------------------------------
 
 
 def test_remove_does_not_touch_similar_names(
@@ -221,7 +219,7 @@ def test_remove_measure_names_filter(
     assert _columns(path) == [f"[{_DS}].[none:Region:nk]"]
 
 
-# --- tableau_add_relative_date_filter ---------------------------------------
+# --- add_relative_date_filter ---------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -333,12 +331,12 @@ def test_relative_date_goes_before_aggregation(
     ]
 
 
-# --- tableau_add_worksheet_filter -------------------------------------------
+# --- add_worksheet_filter -------------------------------------------
 
 
 def _add_region(run_tool: Callable[..., str], path: Path) -> str:
     return run_tool(
-        fw.tableau_add_worksheet_filter,
+        fw.add_worksheet_filter,
         fw.AddWorksheetFilterInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
@@ -423,7 +421,7 @@ def test_add_quotes_string_members_only(
 ) -> None:
     path = write_twb(_twb(""))
     run_tool(
-        fw.tableau_add_worksheet_filter,
+        fw.add_worksheet_filter,
         fw.AddWorksheetFilterInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
@@ -448,7 +446,7 @@ _UNUSED = "{} not used by {} filters with mode '{}'; omit {}."
 
 def _add(run_tool: Callable[..., str], path: Path, **fields: Any) -> str:
     return run_tool(
-        fw.tableau_add_worksheet_filter,
+        fw.add_worksheet_filter,
         fw.AddWorksheetFilterInput,
         filepath=str(path),
         worksheet_name="Sheet 1",

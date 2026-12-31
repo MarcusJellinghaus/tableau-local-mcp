@@ -311,7 +311,7 @@ def test_unsaved_calculated_field_is_not_stored(
 ) -> None:
     path = sample()
     run_tool(
-        cf.tableau_add_calculated_field,
+        cf.add_calculated_field,
         cf.AddCalculatedFieldInput,
         filepath=str(path),
         field_name="Double",

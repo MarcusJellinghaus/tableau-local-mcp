@@ -18,10 +18,10 @@ from tableau_local_mcp.tools.encodings import AddEncodingInput, add_mark_propert
 from tableau_local_mcp.tools.groups_bins import (
     AddBinInput,
     AddGroupInput,
-    tableau_add_bin,
-    tableau_add_group,
+    add_bin,
+    add_group,
 )
-from tableau_local_mcp.tools.sets import AddSetInput, tableau_add_set
+from tableau_local_mcp.tools.sets import AddSetInput, add_set
 from tableau_local_mcp.workbook_io import _check_path
 
 RunTool = Callable[..., str]
@@ -61,14 +61,14 @@ def _setup(
     """Write the workbook and add the bin, the group and the set of the tests."""
     path = write_twb(twb)
     run_tool(
-        tableau_add_bin,
+        add_bin,
         AddBinInput,
         filepath=str(path),
         field_name="Amount",
         bin_size=250,
     )
     run_tool(
-        tableau_add_group,
+        add_group,
         AddGroupInput,
         filepath=str(path),
         group_name="Region Group",
@@ -76,7 +76,7 @@ def _setup(
         groups={"A": ["West"]},
     )
     run_tool(
-        tableau_add_set,
+        add_set,
         AddSetInput,
         filepath=str(path),
         set_name="Two Regions",
@@ -122,7 +122,7 @@ def test_bin_message(write_twb: Callable[[str], Path], run_tool: RunTool) -> Non
 
     assert _refusal(run_tool, path, "Amount (bin)") == (
         f"'Amount (bin)' is a bin, {_NO_CHART} Write its formula out in a calculated "
-        "field with tableau_add_calculated_field: ATTR(FLOOR([Amount] / 250) * 250) "
+        "field with add_calculated_field: ATTR(FLOOR([Amount] / 250) * 250) "
         "with data_type integer, or put the bin on Detail, which splits the marks. "
         "A calculated field ATTR([Amount (bin)]) fails too."
     )
@@ -133,7 +133,7 @@ def test_set_message(write_twb: Callable[[str], Path], run_tool: RunTool) -> Non
 
     assert _refusal(run_tool, path, "Two Regions") == (
         f"'Two Regions' is a set, {_NO_CHART} Use a calculated field "
-        "ATTR([Two Regions]) with data_type boolean (tableau_add_calculated_field), "
+        "ATTR([Two Regions]) with data_type boolean (add_calculated_field), "
         "or put the set on Detail."
     )
 
@@ -143,7 +143,7 @@ def test_group_message(write_twb: Callable[[str], Path], run_tool: RunTool) -> N
 
     assert _refusal(run_tool, path, "Region Group") == (
         f"'Region Group' is a group, {_NO_CHART} Use a calculated field "
-        "ATTR([Region Group]) with data_type string (tableau_add_calculated_field), "
+        "ATTR([Region Group]) with data_type string (add_calculated_field), "
         "or put the group on Detail."
     )
 
@@ -153,7 +153,7 @@ def test_date_part_message(write_twb: Callable[[str], Path], run_tool: RunTool) 
 
     assert _refusal(run_tool, path, "tmn:Order Date:ok") == (
         f"'Order Date' is a date part, {_NO_CHART} Use a calculated field "
-        "(tableau_add_calculated_field), e.g. ATTR(DATETRUNC('month', [Order Date])) "
+        "(add_calculated_field), e.g. ATTR(DATETRUNC('month', [Order Date])) "
         "with data_type date or ATTR(YEAR([Order Date])) with data_type integer, "
         "or put the date itself on Tooltip."
     )

@@ -14,23 +14,23 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.dashboard_items import (
     AddDashboardItemInput,
-    tableau_add_dashboard_item,
+    add_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
     ModifyDashboardInput,
     RemoveDashboardInput,
-    tableau_create_dashboard,
-    tableau_modify_dashboard,
-    tableau_remove_dashboard,
+    create_dashboard,
+    modify_dashboard,
+    remove_dashboard,
 )
 from tableau_local_mcp.tools.describe_workbook import (
     DescribeWorkbookInput,
-    tableau_describe_workbook,
+    describe_workbook,
 )
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
-    tableau_create_worksheet,
+    create_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 
@@ -43,12 +43,12 @@ def _create(path: Path, name: str) -> None:
             "worksheets": [{"worksheet_name": "Sheet 1"}],
         }
     )
-    asyncio.run(tableau_create_dashboard(params))
+    asyncio.run(create_dashboard(params))
 
 
 def _remove(path: Path, name: str) -> str:
     params = RemoveDashboardInput(filepath=str(path), dashboard_name=name)
-    reply: str = asyncio.run(tableau_remove_dashboard(params))
+    reply: str = asyncio.run(remove_dashboard(params))
     return reply
 
 
@@ -65,7 +65,7 @@ def _rename(path: Path, old_name: str, new_name: str) -> str:
     params = ModifyDashboardInput(
         filepath=str(path), dashboard_name=old_name, new_name=new_name
     )
-    reply: str = asyncio.run(tableau_modify_dashboard(params))
+    reply: str = asyncio.run(modify_dashboard(params))
     return reply
 
 
@@ -147,7 +147,7 @@ def test_add_worksheet_item_recreates_zones_in_schema_order(
 ) -> None:
     _remove_child(dashboard_workbook, "zones")
     run_tool(
-        tableau_add_dashboard_item,
+        add_dashboard_item,
         AddDashboardItemInput,
         filepath=str(dashboard_workbook),
         dashboard_name="D",
@@ -164,7 +164,7 @@ def test_modify_size_recreates_size_in_schema_order(
 ) -> None:
     _remove_child(dashboard_workbook, "size")
     run_tool(
-        tableau_modify_dashboard,
+        modify_dashboard,
         ModifyDashboardInput,
         filepath=str(dashboard_workbook),
         dashboard_name="D",
@@ -182,7 +182,7 @@ def test_modify_without_changes_is_an_error(
     before = etree.tostring(_root(dashboard_workbook))
     with pytest.raises(ToolFailure, match=r"^No changes specified\. Provide "):
         run_tool(
-            tableau_modify_dashboard,
+            modify_dashboard,
             ModifyDashboardInput,
             filepath=str(dashboard_workbook),
             dashboard_name="D",
@@ -199,7 +199,7 @@ def _make_automatic(path: Path) -> None:
 
 def _modify_size(path: Path, run_tool: Callable[..., str], **fields: int) -> str:
     return run_tool(
-        tableau_modify_dashboard,
+        modify_dashboard,
         ModifyDashboardInput,
         filepath=str(path),
         dashboard_name="D",
@@ -251,7 +251,7 @@ def test_modify_only_width_keeps_fixed_height(
 
 def _create_with_layout(path: Path, layout: str, run_tool: Callable[..., str]) -> str:
     return run_tool(
-        tableau_create_dashboard,
+        create_dashboard,
         CreateDashboardInput,
         filepath=str(path),
         dashboard_name="D",
@@ -307,7 +307,7 @@ def test_describe_workbook_ignores_devicelayout_zones(
 ) -> None:
     def _list() -> str:
         return run_tool(
-            tableau_describe_workbook,
+            describe_workbook,
             DescribeWorkbookInput,
             filepath=str(dashboard_workbook),
         )
@@ -322,7 +322,7 @@ def test_describe_workbook_ignores_devicelayout_zones(
 
 def _create_titled(path: Path, title: str, run_tool: Callable[..., str]) -> str:
     return run_tool(
-        tableau_create_dashboard,
+        create_dashboard,
         CreateDashboardInput,
         filepath=str(path),
         dashboard_name="D",
@@ -333,7 +333,7 @@ def _create_titled(path: Path, title: str, run_tool: Callable[..., str]) -> str:
 
 def _modify_title(path: Path, title: str, run_tool: Callable[..., str]) -> str:
     return run_tool(
-        tableau_modify_dashboard,
+        modify_dashboard,
         ModifyDashboardInput,
         filepath=str(path),
         dashboard_name="D",
@@ -394,7 +394,7 @@ def test_add_worksheet_item_adds_viewpoint(
     schema_errors: Callable[[Path], list[str]],
 ) -> None:
     created = run_tool(
-        tableau_create_worksheet,
+        create_worksheet,
         CreateWorksheetInput,
         filepath=str(dashboard_workbook),
         worksheet_name="Sheet 2",
@@ -403,7 +403,7 @@ def test_add_worksheet_item_adds_viewpoint(
     )
     assert "Created worksheet" in created, created
     run_tool(
-        tableau_add_dashboard_item,
+        add_dashboard_item,
         AddDashboardItemInput,
         filepath=str(dashboard_workbook),
         dashboard_name="D",

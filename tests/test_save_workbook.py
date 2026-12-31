@@ -1,4 +1,4 @@
-"""Tests of tableau_save_workbook: the save replaces the workbook atomically, or leaves it as it was."""
+"""Tests of save_workbook: the save replaces the workbook atomically, or leaves it as it was."""
 
 import asyncio
 import os
@@ -25,7 +25,7 @@ from tableau_local_mcp.workbook_io import _check_path
 
 def _add_field(path: Path, name: str, formula: str) -> str:
     result: str = asyncio.run(
-        calc_fields.tableau_add_calculated_field(
+        calc_fields.add_calculated_field(
             calc_fields.AddCalculatedFieldInput(
                 filepath=str(path), field_name=name, formula=formula
             )
@@ -36,7 +36,7 @@ def _add_field(path: Path, name: str, formula: str) -> str:
 
 def _save(path: Path, backup: bool = True) -> str:
     result: str = asyncio.run(
-        workbook.tableau_save_workbook(
+        workbook.save_workbook(
             workbook.SaveWorkbookInput(filepath=str(path), create_backup=backup)
         )
     )
@@ -45,7 +45,7 @@ def _save(path: Path, backup: bool = True) -> str:
 
 def _list_fields(path: Path) -> str:
     result: str = asyncio.run(
-        workbook.tableau_list_fields(workbook.ListFieldsInput(filepath=str(path)))
+        workbook.list_fields(workbook.ListFieldsInput(filepath=str(path)))
     )
     return result
 

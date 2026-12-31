@@ -12,7 +12,7 @@ Tool = Callable[[Any], Coroutine[Any, Any, str]]
 Call = tuple[Tool, type[BaseModel], dict[str, Any]]
 
 # A static 26.3 workbook the schema accepts. The worksheets, the dashboard and the windows
-# were written by tableau_create_worksheet and tableau_create_dashboard, so a case starts
+# were written by create_worksheet and create_dashboard, so a case starts
 # from what the tools produce; kept static so that a tool change can't change the base.
 BASE_TWB = """<?xml version='1.0' encoding='utf-8'?>
 <workbook original-version='26.3' source-build='0.0.0 (0000.0.0.0)' source-platform='win' version='26.3' xmlns:user='http://www.tableausoftware.com/xml/user'>

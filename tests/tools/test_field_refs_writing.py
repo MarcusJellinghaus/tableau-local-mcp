@@ -20,10 +20,10 @@ from pydantic import BaseModel
 from two_datasources import TWO_DATASOURCES_TWB
 
 from tableau_local_mcp import state
-from tableau_local_mcp.tools.actions import AddActionInput, tableau_add_action
+from tableau_local_mcp.tools.actions import AddActionInput, add_action
 from tableau_local_mcp.tools.annotations import (
     AddReferenceLineInput,
-    tableau_add_reference_line,
+    add_reference_line,
 )
 from tableau_local_mcp.tools.encodings import AddEncodingInput, add_mark_property
 from tableau_local_mcp.tools.filters_datasource import (
@@ -33,17 +33,17 @@ from tableau_local_mcp.tools.filters_datasource import (
 from tableau_local_mcp.tools.filters_worksheet import (
     AddRelativeDateFilterInput,
     AddWorksheetFilterInput,
-    tableau_add_relative_date_filter,
-    tableau_add_worksheet_filter,
+    add_relative_date_filter,
+    add_worksheet_filter,
 )
-from tableau_local_mcp.tools.sorts import AddSortInput, tableau_add_sort
+from tableau_local_mcp.tools.sorts import AddSortInput, add_sort
 from tableau_local_mcp.tools.worksheets_combo import (
     CreateComboChartInput,
-    tableau_create_combo_chart,
+    create_combo_chart,
 )
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
-    tableau_create_worksheet,
+    create_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 
@@ -92,28 +92,28 @@ _NEW_SHEET = {"worksheet_name": "New", "datasource_name": "federated.a"}
 
 _CASES = {
     "create-rows": _Case(
-        tableau_create_worksheet,
+        create_worksheet,
         CreateWorksheetInput,
         lambda f: {**_NEW_SHEET, "rows": [f]},
         "New",
         _rows,
     ),
     "create-color": _Case(
-        tableau_create_worksheet,
+        create_worksheet,
         CreateWorksheetInput,
         lambda f: {**_NEW_SHEET, "color": f},
         "New",
         _color,
     ),
     "create-measure-filter": _Case(
-        tableau_create_worksheet,
+        create_worksheet,
         CreateWorksheetInput,
         lambda f: {**_NEW_SHEET, "measure_filter": [f]},
         "New",
         _measure_member,
     ),
     "combo": _Case(
-        tableau_create_combo_chart,
+        create_combo_chart,
         CreateComboChartInput,
         lambda f: {
             **_NEW_SHEET,
@@ -125,7 +125,7 @@ _CASES = {
         _combo_axis,
     ),
     "filter": _Case(
-        tableau_add_worksheet_filter,
+        add_worksheet_filter,
         AddWorksheetFilterInput,
         lambda f: {
             "worksheet_name": "Sheet 1",
@@ -139,7 +139,7 @@ _CASES = {
         _filter_column,
     ),
     "reference-line": _Case(
-        tableau_add_reference_line,
+        add_reference_line,
         AddReferenceLineInput,
         lambda f: {"worksheet_name": "Sheet 1", "axis_field": f},
         "Sheet 1",
@@ -332,7 +332,7 @@ def test_create_worksheet_with_object_id_column(tmp_path: Path, form: str) -> No
     instance = f"{_OBJECT_ID}[cnt:{table}:qk]"
     text = f"{_OBJECT_ID}[{table}]" if form == "internal" else f"[{ds_name}].{instance}"
     asyncio.run(
-        tableau_create_worksheet(
+        create_worksheet(
             CreateWorksheetInput.model_validate(
                 {"filepath": str(path), "worksheet_name": "New", "rows": [text]}
             )
@@ -361,7 +361,7 @@ def _add_action(path: Path, mappings: dict[str, str]) -> etree._Element:
             "field_mappings": mappings,
         }
     )
-    asyncio.run(tableau_add_action(params))
+    asyncio.run(add_action(params))
     action = _cached(path).find("actions/action")
     assert action is not None
     return action
@@ -444,7 +444,7 @@ def _add_sort(path: Path, **fields: Any) -> None:
     params = AddSortInput.model_validate(
         {"filepath": str(path), "worksheet_name": "Sheet 1", **fields}
     )
-    asyncio.run(tableau_add_sort(params))
+    asyncio.run(add_sort(params))
 
 
 def _add_relative_date_filter(path: Path, field_name: str) -> None:
@@ -457,7 +457,7 @@ def _add_relative_date_filter(path: Path, field_name: str) -> None:
             "range_type": "current",
         }
     )
-    asyncio.run(tableau_add_relative_date_filter(params))
+    asyncio.run(add_relative_date_filter(params))
 
 
 def _add_data_source_filter(path: Path, field_name: str) -> None:

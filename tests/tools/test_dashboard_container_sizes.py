@@ -14,17 +14,17 @@ from tableau_local_mcp.checks.findings import problems
 from tableau_local_mcp.checks.run import check_root
 from tableau_local_mcp.tools.dashboard_items import (
     ModifyDashboardItemInput,
-    tableau_modify_dashboard_item,
+    modify_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
     ModifyDashboardInput,
-    tableau_create_dashboard,
-    tableau_modify_dashboard,
+    create_dashboard,
+    modify_dashboard,
 )
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
-    tableau_create_worksheet,
+    create_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -73,7 +73,7 @@ def workbook(sheet_workbook: Callable[..., Path], run_tool: RunTool) -> Path:
     """A 26.3 workbook with Sheet 1 and Sheet 2, on no dashboard yet."""
     path = sheet_workbook(["Amount"], ["Region"])
     run_tool(
-        tableau_create_worksheet,
+        create_worksheet,
         CreateWorksheetInput,
         filepath=str(path),
         worksheet_name="Sheet 2",
@@ -87,7 +87,7 @@ def _create(
     path: Path, run_tool: RunTool, layout: str, sheets: list[str], show_title: bool
 ) -> str:
     return run_tool(
-        tableau_create_dashboard,
+        create_dashboard,
         CreateDashboardInput,
         filepath=str(path),
         dashboard_name="C",
@@ -187,7 +187,7 @@ def test_without_title_the_sheets_share_an_even_container(
 
 def _set_layout(path: Path, run_tool: RunTool, sheet: str, **box: int) -> str:
     return run_tool(
-        tableau_modify_dashboard_item,
+        modify_dashboard_item,
         ModifyDashboardItemInput,
         filepath=str(path),
         dashboard_name="C",
@@ -206,7 +206,7 @@ def _xml(path: Path) -> bytes:
 
 def _add_sheet(path: Path, run_tool: RunTool, name: str) -> None:
     run_tool(
-        tableau_create_worksheet,
+        create_worksheet,
         CreateWorksheetInput,
         filepath=str(path),
         worksheet_name=name,
@@ -257,7 +257,7 @@ def test_legacy_container_is_treated_as_even(
 ) -> None:
     _create(workbook, run_tool, "horizontal", ["Sheet 1", "Sheet 2"], False)
     _, row, one, two = _zones(workbook)
-    # as tableau_add_dashboard_item writes a container, with is-fixed='false' children
+    # as add_dashboard_item writes a container, with is-fixed='false' children
     del row.attrib["layout-strategy-id"]
     for zone in (row, one, two):
         zone.set("is-fixed", "false")
@@ -386,7 +386,7 @@ def test_automatic_dashboard_notes_the_reference_size(
 
 def _float(path: Path, run_tool: RunTool) -> None:
     run_tool(
-        tableau_create_dashboard,
+        create_dashboard,
         CreateDashboardInput,
         filepath=str(path),
         dashboard_name="C",
@@ -422,7 +422,7 @@ _KEEP = "1 zone keeps its fixed size in pixels."
 
 def _resize(path: Path, run_tool: RunTool) -> str:
     return run_tool(
-        tableau_modify_dashboard,
+        modify_dashboard,
         ModifyDashboardInput,
         filepath=str(path),
         dashboard_name="C",
@@ -455,7 +455,7 @@ def test_title_change_alone_has_no_resize_note(
     _create(workbook, run_tool, "horizontal", ["Sheet 1", "Sheet 2"], False)
     _set_layout(workbook, run_tool, "Sheet 1", w=25000)
     reply = run_tool(
-        tableau_modify_dashboard,
+        modify_dashboard,
         ModifyDashboardInput,
         filepath=str(workbook),
         dashboard_name="C",
@@ -470,7 +470,7 @@ def test_automatic_size_with_a_fixed_child_notes_that_its_pixels_stay(
     _create(workbook, run_tool, "horizontal", ["Sheet 1", "Sheet 2"], False)
     _set_layout(workbook, run_tool, "Sheet 1", w=25000)
     reply = run_tool(
-        tableau_modify_dashboard,
+        modify_dashboard,
         ModifyDashboardInput,
         filepath=str(workbook),
         dashboard_name="C",

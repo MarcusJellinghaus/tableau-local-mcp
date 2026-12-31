@@ -20,13 +20,13 @@ _REGION_FILTER: dict[str, Any] = {
 }
 
 _REGION_FILTER_CALL: Call = (
-    filters_worksheet.tableau_add_worksheet_filter,
+    filters_worksheet.add_worksheet_filter,
     filters_worksheet.AddWorksheetFilterInput,
     _REGION_FILTER,
 )
 
 _AMOUNT_FILTER_CALL: Call = (
-    filters_worksheet.tableau_add_worksheet_filter,
+    filters_worksheet.add_worksheet_filter,
     filters_worksheet.AddWorksheetFilterInput,
     {
         "worksheet_name": "Sheet 1",
@@ -52,7 +52,7 @@ _ORDER_DATE_ALL: dict[str, Any] = {
 }
 
 _ORDER_DATE_CARD_CALL: Call = (
-    dashboard_items.tableau_add_dashboard_item,
+    dashboard_items.add_dashboard_item,
     dashboard_items.AddDashboardItemInput,
     {
         "dashboard_name": "Dash",
@@ -69,7 +69,7 @@ _DATASOURCE_FILTER: dict[str, Any] = {
 
 _REGION_SORT: dict[str, Any] = {"worksheet_name": "Sheet 1", "field_name": "Region"}
 
-_REGION_SORT_CALL: Call = (sorts.tableau_add_sort, sorts.AddSortInput, _REGION_SORT)
+_REGION_SORT_CALL: Call = (sorts.add_sort, sorts.AddSortInput, _REGION_SORT)
 
 
 _SHARED_REGION = (
@@ -93,7 +93,7 @@ def _remove_filter_of_short_field(reply: str) -> Call:
     match = re.search(r"\bfilter (\w+:[^:\s]+:\w+) on\b", reply)
     assert match, reply
     return (
-        filters_worksheet.tableau_remove_worksheet_filter,
+        filters_worksheet.remove_worksheet_filter,
         filters_worksheet.RemoveWorksheetFilterInput,
         {"worksheet_name": "Sheet 1", "field_name": match[1]},
     )
@@ -109,7 +109,7 @@ REPLY_CASES_FILTERS = [
     ),
     ReplyCase(
         "add_worksheet_filter-replaced",
-        filters_worksheet.tableau_add_worksheet_filter,
+        filters_worksheet.add_worksheet_filter,
         filters_worksheet.AddWorksheetFilterInput,
         {**_REGION_FILTER, "values": ["West"]},
         setup=(_REGION_FILTER_CALL,),
@@ -117,7 +117,7 @@ REPLY_CASES_FILTERS = [
     ),
     ReplyCase(
         "add_worksheet_filter-single_rows_reply",
-        filters_worksheet.tableau_add_worksheet_filter,
+        filters_worksheet.add_worksheet_filter,
         filters_worksheet.AddWorksheetFilterInput,
         {
             "worksheet_name": "Sheet 1",
@@ -141,7 +141,7 @@ REPLY_CASES_FILTERS = [
     ),
     ReplyCase(
         "remove_worksheet_filter-count",
-        filters_worksheet.tableau_remove_worksheet_filter,
+        filters_worksheet.remove_worksheet_filter,
         filters_worksheet.RemoveWorksheetFilterInput,
         {"worksheet_name": "Sheet 1", "remove_all": True},
         setup=(_REGION_FILTER_CALL, _AMOUNT_FILTER_CALL),
@@ -149,7 +149,7 @@ REPLY_CASES_FILTERS = [
     ),
     ReplyCase(
         "remove_worksheet_filter-shared",
-        filters_worksheet.tableau_remove_worksheet_filter,
+        filters_worksheet.remove_worksheet_filter,
         filters_worksheet.RemoveWorksheetFilterInput,
         {"worksheet_name": "Sheet 1", "field_name": "Region"},
         prepare=_shared_region,
@@ -159,13 +159,13 @@ REPLY_CASES_FILTERS = [
     ),
     ReplyCase(
         "remove_worksheet_filter-dashboard_zone",
-        filters_worksheet.tableau_remove_worksheet_filter,
+        filters_worksheet.remove_worksheet_filter,
         filters_worksheet.RemoveWorksheetFilterInput,
         {"worksheet_name": "Sheet 1", "field_name": "Region"},
         setup=(
             _REGION_FILTER_CALL,
             (
-                dashboard_items.tableau_add_dashboard_item,
+                dashboard_items.add_dashboard_item,
                 dashboard_items.AddDashboardItemInput,
                 {
                     "dashboard_name": "Dash",
@@ -182,7 +182,7 @@ REPLY_CASES_FILTERS = [
     ),
     ReplyCase(
         "add_relative_date_filter-added",
-        filters_worksheet.tableau_add_relative_date_filter,
+        filters_worksheet.add_relative_date_filter,
         filters_worksheet.AddRelativeDateFilterInput,
         _LAST_3_MONTHS,
         expect=("Added relative date filter of 'Order Date' on 'Sheet 1'.",),
@@ -190,12 +190,12 @@ REPLY_CASES_FILTERS = [
     ),
     ReplyCase(
         "add_relative_date_filter-replaced",
-        filters_worksheet.tableau_add_relative_date_filter,
+        filters_worksheet.add_relative_date_filter,
         filters_worksheet.AddRelativeDateFilterInput,
         {**_LAST_3_MONTHS, "range_n": 6},
         setup=(
             (
-                filters_worksheet.tableau_add_relative_date_filter,
+                filters_worksheet.add_relative_date_filter,
                 filters_worksheet.AddRelativeDateFilterInput,
                 _LAST_3_MONTHS,
             ),
@@ -204,12 +204,12 @@ REPLY_CASES_FILTERS = [
     ),
     ReplyCase(
         "add_relative_date_filter-replaced_zone",
-        filters_worksheet.tableau_add_relative_date_filter,
+        filters_worksheet.add_relative_date_filter,
         filters_worksheet.AddRelativeDateFilterInput,
         _LAST_3_MONTHS,
         setup=(
             (
-                filters_worksheet.tableau_add_worksheet_filter,
+                filters_worksheet.add_worksheet_filter,
                 filters_worksheet.AddWorksheetFilterInput,
                 _ORDER_DATE_ALL,
             ),
@@ -222,12 +222,12 @@ REPLY_CASES_FILTERS = [
     ),
     ReplyCase(
         "add_worksheet_filter-replaced_zone",
-        filters_worksheet.tableau_add_worksheet_filter,
+        filters_worksheet.add_worksheet_filter,
         filters_worksheet.AddWorksheetFilterInput,
         _ORDER_DATE_ALL,
         setup=(
             (
-                filters_worksheet.tableau_add_relative_date_filter,
+                filters_worksheet.add_relative_date_filter,
                 filters_worksheet.AddRelativeDateFilterInput,
                 _LAST_3_MONTHS,
             ),
@@ -237,7 +237,7 @@ REPLY_CASES_FILTERS = [
     ),
     ReplyCase(
         "add_relative_date_filter-datasource_note",
-        filters_worksheet.tableau_add_relative_date_filter,
+        filters_worksheet.add_relative_date_filter,
         filters_worksheet.AddRelativeDateFilterInput,
         _LAST_3_MONTHS,
         prepare=_with_targets,
@@ -296,7 +296,7 @@ REPLY_CASES_FILTERS = [
     ),
     ReplyCase(
         "add_sort-replaced",
-        sorts.tableau_add_sort,
+        sorts.add_sort,
         sorts.AddSortInput,
         {**_REGION_SORT, "direction": "ASC"},
         setup=(_REGION_SORT_CALL,),
@@ -310,7 +310,7 @@ REPLY_CASES_FILTERS = [
     ),
     ReplyCase(
         "add_sort-datasource_given",
-        sorts.tableau_add_sort,
+        sorts.add_sort,
         sorts.AddSortInput,
         {**_REGION_SORT, "datasource_name": "Sales"},
         prepare=_with_targets,
@@ -319,7 +319,7 @@ REPLY_CASES_FILTERS = [
     ),
     ReplyCase(
         "remove_sort-count",
-        sorts.tableau_remove_sort,
+        sorts.remove_sort,
         sorts.RemoveSortInput,
         {"worksheet_name": "Sheet 1", "remove_all": True},
         setup=(_REGION_SORT_CALL,),

@@ -92,19 +92,18 @@ class AddReferenceLineInput(ToolInput):
 
 
 @mcp.tool(
-    name="tableau_add_reference_line",
     description=(
         "Add a reference line, band, or distribution to a worksheet axis. "
         "Supports average, median, min, max, constant lines and fill bands."
     ),
     annotations=tool_labels(read_only=False, destructive=False, idempotent=False),
 )
-async def tableau_add_reference_line(params: AddReferenceLineInput) -> str:
+async def add_reference_line(params: AddReferenceLineInput) -> str:
     """Add a reference line to a worksheet.
 
     Returns:
         One-line confirmation with the new line's id, which
-        tableau_remove_reference_line takes.
+        remove_reference_line takes.
 
     Raises:
         ToolFailure: If the worksheet, field or pane is missing or an option is
@@ -242,11 +241,10 @@ class RemoveReferenceLineInput(ToolInput):
 
 
 @mcp.tool(
-    name="tableau_remove_reference_line",
     description="Remove a reference line from a worksheet: give refline_id, or remove_all=true for all lines.",
     annotations=tool_labels(read_only=False, destructive=True, idempotent=True),
 )
-async def tableau_remove_reference_line(params: RemoveReferenceLineInput) -> str:
+async def remove_reference_line(params: RemoveReferenceLineInput) -> str:
     """Remove reference lines from a worksheet.
 
     Returns:
@@ -342,14 +340,13 @@ class AddAnnotationInput(ToolInput):
 
 
 @mcp.tool(
-    name="tableau_add_annotation",
     description=(
         "Add an area note to a worksheet at the Rows/Columns values given. "
         "The box doesn't grow: give long text a wider range."
     ),
     annotations=tool_labels(read_only=False, destructive=False, idempotent=False),
 )
-async def tableau_add_annotation(params: AddAnnotationInput) -> str:
+async def add_annotation(params: AddAnnotationInput) -> str:
     """Add an area annotation to a worksheet's table.
 
     It gets the lowest free id and corners tied to the shelf values given.
@@ -421,14 +418,13 @@ class RemoveAnnotationInput(ToolInput):
 
 
 @mcp.tool(
-    name="tableau_remove_annotation",
     description=(
         "Remove annotations from a worksheet: give text_match to remove every "
         "annotation containing it, or remove_all=true for all."
     ),
     annotations=tool_labels(read_only=False, destructive=True, idempotent=True),
 )
-async def tableau_remove_annotation(params: RemoveAnnotationInput) -> str:
+async def remove_annotation(params: RemoveAnnotationInput) -> str:
     """Remove annotations from a worksheet.
 
     Returns:
@@ -501,12 +497,11 @@ class AddTotalsInput(ToolInput):
 
 
 @mcp.tool(
-    name="tableau_add_totals",
     annotations=tool_labels(
         read_only=False, destructive=True, idempotent=True, title="Add Grand Totals"
     ),
 )
-async def tableau_add_totals(params: AddTotalsInput) -> str:
+async def add_totals(params: AddTotalsInput) -> str:
     """Add or remove the grand totals of a worksheet; give row_totals, col_totals or both.
 
     Sets the ``total`` attribute of the Columns shelf (row totals) and of the Rows

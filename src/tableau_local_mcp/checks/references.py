@@ -451,7 +451,7 @@ def action_findings(root: etree._Element, fields: Fields) -> list[Finding]:
 
     Sources, targets and excluded sheets are checked for the workbook's actions; the
     fields and the target of a tsl: link also for the actions of datasources. Those get
-    the kind `datasource-action`, which has no repair hint: tableau_remove_action
+    the kind `datasource-action`, which has no repair hint: remove_action
     removes only the workbook's actions.
     """
     sheets = set(names(root, "worksheets/worksheet"))

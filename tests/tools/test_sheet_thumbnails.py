@@ -13,22 +13,22 @@ from typing import Any
 from lxml import etree
 
 from tableau_local_mcp import state
-from tableau_local_mcp.tools.actions import AddActionInput, tableau_add_action
+from tableau_local_mcp.tools.actions import AddActionInput, add_action
 from tableau_local_mcp.tools.dashboards import (
     ModifyDashboardInput,
     RemoveDashboardInput,
-    tableau_modify_dashboard,
-    tableau_remove_dashboard,
+    modify_dashboard,
+    remove_dashboard,
 )
 from tableau_local_mcp.tools.worksheets_create import (
     DuplicateWorksheetInput,
-    tableau_duplicate_worksheet,
+    duplicate_worksheet,
 )
 from tableau_local_mcp.tools.worksheets_manage import (
     ModifyWorksheetInput,
     RemoveWorksheetInput,
-    tableau_modify_worksheet,
-    tableau_remove_worksheet,
+    modify_worksheet,
+    remove_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 from tableau_local_mcp.xml_order import (
@@ -68,7 +68,7 @@ def _rename(path: Path, old: str, new: str) -> str:
     params = ModifyWorksheetInput.model_validate(
         {"filepath": str(path), "worksheet_name": old, "new_name": new}
     )
-    reply: str = asyncio.run(tableau_modify_worksheet(params))
+    reply: str = asyncio.run(modify_worksheet(params))
     return reply
 
 
@@ -76,7 +76,7 @@ def _remove(path: Path, name: str) -> str:
     params = RemoveWorksheetInput.model_validate(
         {"filepath": str(path), "worksheet_name": name}
     )
-    reply: str = asyncio.run(tableau_remove_worksheet(params))
+    reply: str = asyncio.run(remove_worksheet(params))
     return reply
 
 
@@ -102,7 +102,7 @@ def _add_filter(path: Path, **kwargs: Any) -> None:
         "target_worksheets": ["Sheet 2"],
         **kwargs,
     }
-    asyncio.run(tableau_add_action(AddActionInput.model_validate(fields)))
+    asyncio.run(add_action(AddActionInput.model_validate(fields)))
 
 
 def test_rename_renames_preview(action_workbook: Path, schema_errors: Errors) -> None:
@@ -213,7 +213,7 @@ def test_duplicate_gives_copy_no_preview(action_workbook: Path) -> None:
             "new_name": "Copy",
         }
     )
-    asyncio.run(tableau_duplicate_worksheet(params))
+    asyncio.run(duplicate_worksheet(params))
     assert _thumbnails(action_workbook) == ["Sheet 1", "Sheet 3"]
 
 
@@ -324,7 +324,7 @@ def _rename_dash(path: Path, old: str, new: str) -> str:
     params = ModifyDashboardInput.model_validate(
         {"filepath": str(path), "dashboard_name": old, "new_name": new}
     )
-    reply: str = asyncio.run(tableau_modify_dashboard(params))
+    reply: str = asyncio.run(modify_dashboard(params))
     return reply
 
 
@@ -332,7 +332,7 @@ def _remove_dash(path: Path, name: str) -> str:
     params = RemoveDashboardInput.model_validate(
         {"filepath": str(path), "dashboard_name": name}
     )
-    reply: str = asyncio.run(tableau_remove_dashboard(params))
+    reply: str = asyncio.run(remove_dashboard(params))
     return reply
 
 

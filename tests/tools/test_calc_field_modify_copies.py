@@ -1,4 +1,4 @@
-"""tableau_modify_calculated_field writes the new formula and datatype into the field's copies."""
+"""modify_calculated_field writes the new formula and datatype into the field's copies."""
 
 import asyncio
 from collections.abc import Callable
@@ -109,7 +109,7 @@ def _formula_at(path: Path, place: str) -> str | None:
 
 def _modify(run_tool: Run, path: Path, formula: str, **more: Any) -> str:
     return run_tool(
-        cf.tableau_modify_calculated_field,
+        cf.modify_calculated_field,
         cf.ModifyCalculatedFieldInput,
         filepath=str(path),
         datasource_name="Sales",
@@ -202,7 +202,7 @@ def test_sheet_copy_is_valid_after_save(
     )
 
     run_tool(
-        cf.tableau_modify_calculated_field,
+        cf.modify_calculated_field,
         cf.ModifyCalculatedFieldInput,
         filepath=str(path),
         field_name="Net Amount",
@@ -217,7 +217,7 @@ def test_sheet_copy_is_valid_after_save(
     calc = copy.find("calculation")
     assert calc is not None and calc.get("formula") == _NEW
     reply = asyncio.run(
-        workbook.tableau_save_workbook(
+        workbook.save_workbook(
             workbook.SaveWorkbookInput(filepath=str(path), create_backup=False)
         )
     )

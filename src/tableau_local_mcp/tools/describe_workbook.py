@@ -406,10 +406,9 @@ class DescribeWorkbookInput(ToolInput):
 
 
 @mcp.tool(
-    name="tableau_describe_workbook",
     annotations=tool_labels(read_only=True, destructive=False, idempotent=True),
 )
-async def tableau_describe_workbook(params: DescribeWorkbookInput) -> str:
+async def describe_workbook(params: DescribeWorkbookInput) -> str:
     """Describe a .twb or .twbx workbook: an overview, or the details of one sheet.
 
     Without name: the Tableau release, each datasource with its connections and
@@ -420,7 +419,7 @@ async def tableau_describe_workbook(params: DescribeWorkbookInput) -> str:
     (``sum:Amount:qk``) that other tools take, manual sort orders, reference line
     ids and labels, axis titles and fixed ranges, legends, compute using, shared
     filters; a dashboard's zones as ``id kind name x,y w×h`` (the ids work in
-    tableau_modify_dashboard_item and tableau_remove_dashboard_item) and its actions. A
+    modify_dashboard_item and remove_dashboard_item) and its actions. A
     worksheet and a dashboard of one name are both shown. Secrets of connections
     are never shown.
 

@@ -1,4 +1,4 @@
-"""tableau_describe_workbook with a name: worksheet details and dashboard zones."""
+"""describe_workbook with a name: worksheet details and dashboard zones."""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -11,20 +11,20 @@ from two_datasources import TWO_DATASOURCES_TWB
 from tableau_local_mcp.tools.annotations import (
     AddReferenceLineInput,
     RemoveReferenceLineInput,
-    tableau_add_reference_line,
-    tableau_remove_reference_line,
+    add_reference_line,
+    remove_reference_line,
 )
 from tableau_local_mcp.tools.dashboard_items import (
     AddDashboardItemInput,
-    tableau_add_dashboard_item,
+    add_dashboard_item,
 )
 from tableau_local_mcp.tools.describe_workbook import (
     DescribeWorkbookInput,
-    tableau_describe_workbook,
+    describe_workbook,
 )
 from tableau_local_mcp.tools.worksheet_shelves import (
     ModifyShelvesInput,
-    tableau_modify_shelves,
+    modify_shelves,
 )
 
 IMAGE_URL = "https://example.com/logo.png"
@@ -117,7 +117,7 @@ _D_BLOCK = (
 
 def _describe(run_tool: Callable[..., str], path: Path, name: str) -> str:
     return run_tool(
-        tableau_describe_workbook, DescribeWorkbookInput, filepath=str(path), name=name
+        describe_workbook, DescribeWorkbookInput, filepath=str(path), name=name
     )
 
 
@@ -138,7 +138,7 @@ def test_overview_puts_the_actions_on_their_dashboard_line(
     write_twb: Callable[[str], Path], run_tool: Callable[..., str]
 ) -> None:
     reply = run_tool(
-        tableau_describe_workbook, DescribeWorkbookInput, filepath=str(write_twb(_TWB))
+        describe_workbook, DescribeWorkbookInput, filepath=str(write_twb(_TWB))
     )
 
     assert reply == "\n".join(
@@ -263,7 +263,7 @@ def test_worksheet_details_give_short_form_and_reference_line_id(
 ) -> None:
     path = sheet_workbook(["Region"], ["Amount"])
     added = run_tool(
-        tableau_add_reference_line,
+        add_reference_line,
         AddReferenceLineInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
@@ -298,7 +298,7 @@ def test_rows_value_works_in_modify_shelves(
     before = _describe(run_tool, path, "Sheet 1")
 
     moved = run_tool(
-        tableau_modify_shelves,
+        modify_shelves,
         ModifyShelvesInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
@@ -328,7 +328,7 @@ def test_long_forms_work_in_modify_shelves(
 
     for sheet, field in (("Sheet 1", sheet_rows), ("Blend", other)):
         moved = run_tool(
-            tableau_modify_shelves,
+            modify_shelves,
             ModifyShelvesInput,
             filepath=str(path),
             worksheet_name=sheet,
@@ -345,7 +345,7 @@ def test_reference_line_id_removes_the_line(
     path = sheet_workbook(["Region"], ["Amount"])
     for formula in ("average", "median"):
         run_tool(
-            tableau_add_reference_line,
+            add_reference_line,
             AddReferenceLineInput,
             filepath=str(path),
             worksheet_name="Sheet 1",
@@ -356,7 +356,7 @@ def test_reference_line_id_removes_the_line(
     second = before.split("; ")[1].split(" ", 1)[0]
 
     removed = run_tool(
-        tableau_remove_reference_line,
+        remove_reference_line,
         RemoveReferenceLineInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
@@ -373,7 +373,7 @@ def test_image_and_web_zones_show_their_urls(
 ) -> None:
     for item_type, url in (("image", IMAGE_URL), ("web", WEB_URL)):
         run_tool(
-            tableau_add_dashboard_item,
+            add_dashboard_item,
             AddDashboardItemInput,
             filepath=str(dashboard_workbook),
             dashboard_name="D",

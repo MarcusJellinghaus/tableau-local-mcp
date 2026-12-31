@@ -18,13 +18,13 @@ from tableau_local_mcp.tools.filters_worksheet import (
     AddRelativeDateFilterInput,
     AddWorksheetFilterInput,
     RemoveWorksheetFilterInput,
-    tableau_add_relative_date_filter,
-    tableau_add_worksheet_filter,
-    tableau_remove_worksheet_filter,
+    add_relative_date_filter,
+    add_worksheet_filter,
+    remove_worksheet_filter,
 )
 from tableau_local_mcp.tools.worksheets_create import (
     DuplicateWorksheetInput,
-    tableau_duplicate_worksheet,
+    duplicate_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -71,7 +71,7 @@ def _add_all(
     field_name: str = "Region",
 ) -> str:
     return run_tool(
-        tableau_add_worksheet_filter,
+        add_worksheet_filter,
         AddWorksheetFilterInput,
         filepath=str(path),
         worksheet_name=worksheet,
@@ -84,7 +84,7 @@ def _add_include(
     run_tool: RunTool, path: Path, field_name: str, values: list[str]
 ) -> str:
     return run_tool(
-        tableau_add_worksheet_filter,
+        add_worksheet_filter,
         AddWorksheetFilterInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
@@ -95,7 +95,7 @@ def _add_include(
 
 def _add_relative_date(run_tool: RunTool, path: Path) -> str:
     return run_tool(
-        tableau_add_relative_date_filter,
+        add_relative_date_filter,
         AddRelativeDateFilterInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
@@ -108,7 +108,7 @@ def _add_relative_date(run_tool: RunTool, path: Path) -> str:
 
 def _remove(run_tool: RunTool, path: Path, field_name: str | None = None) -> str:
     return run_tool(
-        tableau_remove_worksheet_filter,
+        remove_worksheet_filter,
         RemoveWorksheetFilterInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
@@ -210,17 +210,17 @@ def test_all_twice_keeps_one_card_and_slice(
     ("tool", "model", "args"),
     [
         (
-            tableau_add_worksheet_filter,
+            add_worksheet_filter,
             AddWorksheetFilterInput,
             {"field_name": "Region", "values": ["East"]},
         ),
         (
-            tableau_add_worksheet_filter,
+            add_worksheet_filter,
             AddWorksheetFilterInput,
             {"field_name": "Region", "mode": "exclude", "values": ["East"]},
         ),
         (
-            tableau_add_worksheet_filter,
+            add_worksheet_filter,
             AddWorksheetFilterInput,
             {
                 "field_name": "Amount",
@@ -231,7 +231,7 @@ def test_all_twice_keeps_one_card_and_slice(
             },
         ),
         (
-            tableau_add_relative_date_filter,
+            add_relative_date_filter,
             AddRelativeDateFilterInput,
             {
                 "field_name": "Order Date",
@@ -333,7 +333,7 @@ def test_duplicate_copies_card_and_slice(
     path = write_twb(BASE_TWB)
     _add_all(run_tool, path)
     run_tool(
-        tableau_duplicate_worksheet,
+        duplicate_worksheet,
         DuplicateWorksheetInput,
         filepath=str(path),
         source_worksheet="Sheet 1",

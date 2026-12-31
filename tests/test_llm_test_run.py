@@ -98,7 +98,7 @@ def test_instruction_has_no_frontmatter() -> None:
 
 def test_events_become_an_outcome() -> None:
     outcome = Outcome()
-    call = {"type": "tool_use", "name": "mcp__tableau-local__tableau_list_fields"}
+    call = {"type": "tool_use", "name": "mcp__tableau-local__list_fields"}
     failed = {
         "type": "tool_result",
         "content": '{"result":"Error: no such file"}',
@@ -119,7 +119,7 @@ def test_events_become_an_outcome() -> None:
     assert read_event(
         {"type": "result", "total_cost_usd": 0.5, "result": "Ok"}, outcome
     )
-    assert outcome.calls == ["tableau_list_fields"]
+    assert outcome.calls == ["list_fields"]
     assert outcome.errors == ['{"result":"Error: no such file"}']
     assert (outcome.cost, outcome.reports) == (0.5, ["Ok"])
     assert "Calls: 1, 1 failed (0 by the session folder), cost: $0.50" in summarize(

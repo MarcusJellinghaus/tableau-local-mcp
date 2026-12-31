@@ -30,37 +30,37 @@ from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
     ModifyDashboardInput,
     RemoveDashboardInput,
-    tableau_create_dashboard,
-    tableau_modify_dashboard,
-    tableau_remove_dashboard,
+    create_dashboard,
+    modify_dashboard,
+    remove_dashboard,
 )
 from tableau_local_mcp.tools.worksheets_combo import (
     CreateComboChartInput,
-    tableau_create_combo_chart,
+    create_combo_chart,
 )
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
     DuplicateWorksheetInput,
-    tableau_create_worksheet,
-    tableau_duplicate_worksheet,
+    create_worksheet,
+    duplicate_worksheet,
 )
 from tableau_local_mcp.tools.worksheets_manage import (
     ModifyWorksheetInput,
     RemoveWorksheetInput,
-    tableau_modify_worksheet,
-    tableau_remove_worksheet,
+    modify_worksheet,
+    remove_worksheet,
 )
 from tableau_local_mcp.workbook_io import _parse_workbook
 
 # Tool, model and the fields besides filepath.
 CREATE_TOOLS: dict[str, tuple[Callable[..., Any], type[BaseModel], dict[str, Any]]] = {
     "create": (
-        tableau_create_worksheet,
+        create_worksheet,
         CreateWorksheetInput,
         {"worksheet_name": NAME, "rows": ["Amount"], "cols": ["Region"]},
     ),
     "combo": (
-        tableau_create_combo_chart,
+        create_combo_chart,
         CreateComboChartInput,
         {
             "worksheet_name": NAME,
@@ -70,7 +70,7 @@ CREATE_TOOLS: dict[str, tuple[Callable[..., Any], type[BaseModel], dict[str, Any
         },
     ),
     "duplicate": (
-        tableau_duplicate_worksheet,
+        duplicate_worksheet,
         DuplicateWorksheetInput,
         {"source_worksheet": "Sheet 2", "new_name": NAME},
     ),
@@ -141,7 +141,7 @@ def test_duplicate_copies_the_worksheet_window_only(
     cards = etree.tostring(source_cards)
 
     run_tool(
-        tableau_duplicate_worksheet,
+        duplicate_worksheet,
         DuplicateWorksheetInput,
         filepath=str(clash_workbook),
         source_worksheet="Sheet 1",
@@ -175,9 +175,9 @@ _DASHBOARD_ACTIONS = """
 def _rename(
     run_tool: Callable[..., str], path: Path, old_name: str, new_name: str
 ) -> str:
-    """Rename a worksheet with tableau_modify_worksheet."""
+    """Rename a worksheet with modify_worksheet."""
     return run_tool(
-        tableau_modify_worksheet,
+        modify_worksheet,
         ModifyWorksheetInput,
         filepath=str(path),
         worksheet_name=old_name,
@@ -325,7 +325,7 @@ def test_rename_leaves_a_container_param_alone(
 ) -> None:
     path = write_twb(PLAIN_TWB)
     run_tool(
-        tableau_create_worksheet,
+        create_worksheet,
         CreateWorksheetInput,
         filepath=str(path),
         worksheet_name="vert",
@@ -333,7 +333,7 @@ def test_rename_leaves_a_container_param_alone(
         cols=["Region"],
     )
     run_tool(
-        tableau_create_dashboard,
+        create_dashboard,
         CreateDashboardInput,
         filepath=str(path),
         dashboard_name="Vertical",
@@ -365,9 +365,9 @@ def test_rename_ignores_a_story_nested_worksheet(
 
 
 def _remove(run_tool: Callable[..., str], path: Path, name: str) -> str:
-    """Run tableau_remove_worksheet."""
+    """Run remove_worksheet."""
     return run_tool(
-        tableau_remove_worksheet,
+        remove_worksheet,
         RemoveWorksheetInput,
         filepath=str(path),
         worksheet_name=name,
@@ -425,9 +425,9 @@ def _assert_own_windows(path: Path) -> None:
 def _rename_dashboard(
     run_tool: Callable[..., str], path: Path, old_name: str, new_name: str
 ) -> str:
-    """Rename a dashboard with tableau_modify_dashboard."""
+    """Rename a dashboard with modify_dashboard."""
     return run_tool(
-        tableau_modify_dashboard,
+        modify_dashboard,
         ModifyDashboardInput,
         filepath=str(path),
         dashboard_name=old_name,
@@ -436,9 +436,9 @@ def _rename_dashboard(
 
 
 def _remove_dashboard(run_tool: Callable[..., str], path: Path, name: str) -> str:
-    """Run tableau_remove_dashboard."""
+    """Run remove_dashboard."""
     return run_tool(
-        tableau_remove_dashboard,
+        remove_dashboard,
         RemoveDashboardInput,
         filepath=str(path),
         dashboard_name=name,

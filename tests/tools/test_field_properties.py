@@ -462,12 +462,12 @@ def test_modify_field_rename_group_and_bin(
         (
             "Top Regions",
             "'Top Regions' is a set. This tool changes fields, calculated fields,"
-            " groups and bins; change a set with tableau_modify_set.",
+            " groups and bins; change a set with modify_set.",
         ),
         (
             "threshold",
             "'threshold' is a parameter. This tool changes fields, calculated fields,"
-            " groups and bins; change a parameter with tableau_modify_parameter.",
+            " groups and bins; change a parameter with modify_parameter.",
         ),
     ],
 )

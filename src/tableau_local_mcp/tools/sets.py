@@ -89,12 +89,11 @@ def _check_unused_inputs(params: AddSetInput) -> None:
 
 
 @mcp.tool(
-    name="tableau_add_set",
     annotations=tool_labels(
         read_only=False, destructive=False, idempotent=True, title="Add a Set"
     ),
 )
-async def tableau_add_set(params: AddSetInput) -> str:
+async def add_set(params: AddSetInput) -> str:
     """Add a set to a datasource in a Tableau workbook.
 
     Supports manual sets (explicit member list) and Top N sets (top/bottom N
@@ -123,7 +122,7 @@ async def tableau_add_set(params: AddSetInput) -> str:
     if set_name and _find_set(ds, set_name) is not None:
         raise ToolFailure(
             f"A set named '{set_name}' already exists in "
-            f"'{ds_caption}'. To change it, use tableau_modify_set."
+            f"'{ds_caption}'. To change it, use modify_set."
         )
     caption = _check_new_field_name(ds, set_name, ds_caption)
 
@@ -195,7 +194,6 @@ async def tableau_add_set(params: AddSetInput) -> str:
 
 
 @mcp.tool(
-    name="tableau_list_sets",
     annotations=ToolAnnotations(
         title="List Sets in a Datasource",
         readOnlyHint=True,
@@ -204,10 +202,10 @@ async def tableau_add_set(params: AddSetInput) -> str:
         openWorldHint=False,
     ),
 )
-async def tableau_list_sets(params: DatasourceSelector) -> str:
+async def list_sets(params: DatasourceSelector) -> str:
     """List the sets of a datasource, one line each.
 
-    A line names the set by the caption tableau_modify_set and tableau_remove_set
+    A line names the set by the caption modify_set and remove_set
     take, and says what it is: a manual set with its member count, a Top N set
     with its field and ranking, or a bin. With name, each matching set (by part of
     its caption or internal name, ignoring case and brackets) shows every member
@@ -295,7 +293,6 @@ class RemoveSetInput(ToolInput):
 
 
 @mcp.tool(
-    name="tableau_remove_set",
     annotations=ToolAnnotations(
         title="Remove a Set",
         readOnlyHint=False,
@@ -304,7 +301,7 @@ class RemoveSetInput(ToolInput):
         openWorldHint=False,
     ),
 )
-async def tableau_remove_set(params: RemoveSetInput) -> str:
+async def remove_set(params: RemoveSetInput) -> str:
     """Remove a set from a datasource.
 
     A set still in use is not removed; the error says where it is used.
@@ -443,7 +440,6 @@ def _change_top_n(
 
 
 @mcp.tool(
-    name="tableau_modify_set",
     annotations=ToolAnnotations(
         title="Modify a Set",
         readOnlyHint=False,
@@ -452,7 +448,7 @@ def _change_top_n(
         openWorldHint=False,
     ),
 )
-async def tableau_modify_set(params: ModifySetInput) -> str:
+async def modify_set(params: ModifySetInput) -> str:
     """Change an existing set in place.
 
     The internal name stays, so sheets and formulas that use the set keep working.

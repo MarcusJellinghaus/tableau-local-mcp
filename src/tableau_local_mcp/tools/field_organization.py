@@ -38,7 +38,6 @@ class AddAliasInput(ToolInput):
 
 
 @mcp.tool(
-    name="tableau_add_alias",
     annotations=ToolAnnotations(
         title="Add Aliases to a Field",
         readOnlyHint=False,
@@ -47,7 +46,7 @@ class AddAliasInput(ToolInput):
         openWorldHint=False,
     ),
 )
-async def tableau_add_alias(params: AddAliasInput) -> str:
+async def add_alias(params: AddAliasInput) -> str:
     """Add, change or remove aliases (display names for values) of a field.
 
     Existing aliases are kept; only the values given change. Giving a value

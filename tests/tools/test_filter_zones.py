@@ -16,19 +16,19 @@ from schema_cases.schema_case import BASE_TWB
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.calc_fields import (
     RemoveCalculatedFieldInput,
-    tableau_remove_calculated_field,
+    remove_calculated_field,
 )
 from tableau_local_mcp.tools.dashboard_items import (
     AddDashboardItemInput,
-    tableau_add_dashboard_item,
+    add_dashboard_item,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
     AddRelativeDateFilterInput,
     AddWorksheetFilterInput,
     RemoveWorksheetFilterInput,
-    tableau_add_relative_date_filter,
-    tableau_add_worksheet_filter,
-    tableau_remove_worksheet_filter,
+    add_relative_date_filter,
+    add_worksheet_filter,
+    remove_worksheet_filter,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -67,7 +67,7 @@ def _add_filter(
         {f.get("column") for f in _filters(path, sheet)} if _cached(path) else set()
     )
     reply = run_tool(
-        tableau_add_worksheet_filter,
+        add_worksheet_filter,
         AddWorksheetFilterInput,
         filepath=str(path),
         worksheet_name=sheet,
@@ -97,7 +97,7 @@ def _add_card(
 ) -> None:
     """Add a filter card for ``field`` of ``sheet`` to the dashboard Dash."""
     run_tool(
-        tableau_add_dashboard_item,
+        add_dashboard_item,
         AddDashboardItemInput,
         filepath=str(path),
         dashboard_name="Dash",
@@ -110,7 +110,7 @@ def _add_card(
 def _place_sheet_2(path: Path, run_tool: RunTool) -> None:
     """Put Sheet 2 on Dash, so its filter cards may go there."""
     run_tool(
-        tableau_add_dashboard_item,
+        add_dashboard_item,
         AddDashboardItemInput,
         filepath=str(path),
         dashboard_name="Dash",
@@ -121,7 +121,7 @@ def _place_sheet_2(path: Path, run_tool: RunTool) -> None:
 
 def _remove(path: Path, run_tool: RunTool, field: str | None = None) -> str:
     return run_tool(
-        tableau_remove_worksheet_filter,
+        remove_worksheet_filter,
         RemoveWorksheetFilterInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
@@ -355,7 +355,7 @@ def test_calculated_field_can_be_removed_after_its_filter(
 
     _remove(path, run_tool, "Profit Ratio")
     reply = run_tool(
-        tableau_remove_calculated_field,
+        remove_calculated_field,
         RemoveCalculatedFieldInput,
         filepath=str(path),
         datasource_name="Sales",
@@ -384,7 +384,7 @@ def test_reply_names_ten_dashboards_then_the_rest(
 def _add_relative(path: Path, run_tool: RunTool, sheet: str = "Sheet 1") -> str:
     """Add a last-3-months filter on Order Date to ``sheet`` and return the reply."""
     return run_tool(
-        tableau_add_relative_date_filter,
+        add_relative_date_filter,
         AddRelativeDateFilterInput,
         filepath=str(path),
         worksheet_name=sheet,
@@ -430,7 +430,7 @@ def test_categorical_filter_replacing_a_relative_date_one_removes_its_card(
     assert len(_zones_of(path, old)) == 1
 
     reply = run_tool(
-        tableau_add_worksheet_filter,
+        add_worksheet_filter,
         AddWorksheetFilterInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
@@ -453,7 +453,7 @@ def test_replacement_with_the_same_reference_keeps_the_card(
     _add_card(path, run_tool, "Region")
 
     reply = run_tool(
-        tableau_add_worksheet_filter,
+        add_worksheet_filter,
         AddWorksheetFilterInput,
         filepath=str(path),
         worksheet_name="Sheet 1",

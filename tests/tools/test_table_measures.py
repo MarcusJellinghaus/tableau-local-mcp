@@ -1,4 +1,4 @@
-"""Tests for measure_values in tableau_modify_shelves: the measures of a table."""
+"""Tests for measure_values in modify_shelves: the measures of a table."""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -10,11 +10,11 @@ from pydantic import ValidationError
 
 from tableau_local_mcp.tools.worksheet_shelves import (
     ModifyShelvesInput,
-    tableau_modify_shelves,
+    modify_shelves,
 )
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
-    tableau_create_worksheet,
+    create_worksheet,
 )
 from tableau_local_mcp.workbook_io import _parse_workbook
 
@@ -83,7 +83,7 @@ def _grid(
     """Write the workbook and create the table 'Grid' with measure_filter."""
     path = write_twb(_WORKBOOK.replace("PLAN", _PLAN if plan else ""))
     run_tool(
-        tableau_create_worksheet,
+        create_worksheet,
         CreateWorksheetInput,
         filepath=str(path),
         worksheet_name="Grid",
@@ -96,7 +96,7 @@ def _grid(
 
 def _modify(run_tool: RunTool, path: Path, **fields: object) -> str:
     return run_tool(
-        tableau_modify_shelves,
+        modify_shelves,
         ModifyShelvesInput,
         filepath=str(path),
         worksheet_name="Grid",
@@ -358,7 +358,7 @@ def test_sheet_without_measure_names_filter_is_refused(
 
     with pytest.raises(ToolFailure) as caught:
         run_tool(
-            tableau_modify_shelves,
+            modify_shelves,
             ModifyShelvesInput,
             filepath=str(path),
             worksheet_name="Sheet 1",
@@ -367,7 +367,7 @@ def test_sheet_without_measure_names_filter_is_refused(
 
     assert str(caught.value) == (
         "'Sheet 1' has no Measure Names filter. Build the sheet with"
-        " tableau_create_worksheet and measure_filter."
+        " create_worksheet and measure_filter."
     )
     assert etree.tostring(_root(path)) == before
 

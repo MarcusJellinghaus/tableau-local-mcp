@@ -21,7 +21,7 @@ You can ask Claude to:
 - **Save** atomically, with automatic backup creation.
 - **Query** (optional) embedded Hyper extract data using SQL, when the server is started with `--allow-sql-queries`.
 
-All 71 tools, plus `query_extract` with `--allow-sql-queries`, work on both `.twb` (plain XML) and `.twbx` (packaged ZIP) formats, except `tableau_create_workbook`, which creates only `.twbx` files.
+All 71 tools, plus `query_extract` with `--allow-sql-queries`, work on both `.twb` (plain XML) and `.twbx` (packaged ZIP) formats, except `create_workbook`, which creates only `.twbx` files.
 
 ---
 
@@ -45,86 +45,86 @@ This MCP Server provides an extensive set of 71 tools, plus `query_extract` with
 <summary><strong>Full Tool List (67 tools, plus <code>query_extract</code> with <code>--allow-sql-queries</code>)</strong></summary>
 
 ### Metadata & Inspection Tools
-- `tableau_describe_workbook`: An overview of the workbook: the Tableau release, each datasource with its connections and extract, one line per dashboard or story (title, size, sheets, filter cards, actions), one line per worksheet (shelves, marks, encodings, filters; hidden, and the datasource when there are several), and the number of fields, calculated fields and parameters. With `name`, a worksheet's details with fields in short form, reference line ids and shared filters, or a dashboard's zones with ids and positions and its actions.
-- `tableau_list_fields`: List a datasource's field names, grouped by role and data type, with bins, groups and a count per number format; `field_name` shows each matching field's internal name, role, type, format and, for a calculated field, bin or group, its formula or source field.
+- `describe_workbook`: An overview of the workbook: the Tableau release, each datasource with its connections and extract, one line per dashboard or story (title, size, sheets, filter cards, actions), one line per worksheet (shelves, marks, encodings, filters; hidden, and the datasource when there are several), and the number of fields, calculated fields and parameters. With `name`, a worksheet's details with fields in short form, reference line ids and shared filters, or a dashboard's zones with ids and positions and its actions.
+- `list_fields`: List a datasource's field names, grouped by role and data type, with bins, groups and a count per number format; `field_name` shows each matching field's internal name, role, type, format and, for a calculated field, bin or group, its formula or source field.
 - `list_field_dependencies`: List every place a field, parameter or set is used, also through formulas; an unknown name is an error.
-- `tableau_list_tooltips`: One line with how many worksheets use the default tooltip, plus the names of those with a custom tooltip or no view; with `worksheet_name`, that sheet's tooltip text and Viz in Tooltip sheets.
+- `list_tooltips`: One line with how many worksheets use the default tooltip, plus the names of those with a custom tooltip or no view; with `worksheet_name`, that sheet's tooltip text and Viz in Tooltip sheets.
 
 ### Calculated Fields & Parameters
-- `tableau_add_calculated_field`: Add a calculated field, also a table calculation (running total, rank, moving average, percent of total); `compute_using` names the fields it computes along.
-- `tableau_modify_calculated_field`: Change the formula, data type or `compute_using` of an existing calculated field; its name, other settings and uses stay.
-- `tableau_remove_calculated_field`: Remove a calculated field from a datasource.
-- `tableau_list_parameters`: One line per parameter (type, current value, range or number of list values); with `name`, the internal name and every list value of the matching parameters.
-- `tableau_add_parameter`: Add a new parameter to a Tableau workbook.
-- `tableau_modify_parameter`: Modify an existing parameter's value, range, or allowed values.
-- `tableau_remove_parameter`: Remove a parameter from a Tableau workbook, with its parameter controls on dashboards. Any other use still refuses.
+- `add_calculated_field`: Add a calculated field, also a table calculation (running total, rank, moving average, percent of total); `compute_using` names the fields it computes along.
+- `modify_calculated_field`: Change the formula, data type or `compute_using` of an existing calculated field; its name, other settings and uses stay.
+- `remove_calculated_field`: Remove a calculated field from a datasource.
+- `list_parameters`: One line per parameter (type, current value, range or number of list values); with `name`, the internal name and every list value of the matching parameters.
+- `add_parameter`: Add a new parameter to a Tableau workbook.
+- `modify_parameter`: Modify an existing parameter's value, range, or allowed values.
+- `remove_parameter`: Remove a parameter from a Tableau workbook, with its parameter controls on dashboards. Any other use still refuses.
 
 ### Sets, Groups, and Bins
-- `tableau_list_sets`: One line per set (manual with its member count, Top N, bin); with `name`, every member of the matching sets.
-- `tableau_add_set`: Add a set to a datasource in a Tableau workbook.
-- `tableau_modify_set`: Change the members or Top N settings of an existing set in place.
-- `tableau_remove_set`: Remove a set from a datasource.
-- `tableau_add_group`: Add a custom group to a datasource (combines dimension values into named groups).
-- `tableau_add_bin`: Add a bin field to a datasource (groups numeric values into ranges).
+- `list_sets`: One line per set (manual with its member count, Top N, bin); with `name`, every member of the matching sets.
+- `add_set`: Add a set to a datasource in a Tableau workbook.
+- `modify_set`: Change the members or Top N settings of an existing set in place.
+- `remove_set`: Remove a set from a datasource.
+- `add_group`: Add a custom group to a datasource (combines dimension values into named groups).
+- `add_bin`: Add a bin field to a datasource (groups numeric values into ranges).
 
 ### Organization & Formatting
 - `modify_field_format`: Set the number or date format on a field in a datasource.
-- `tableau_add_alias`: Add, change or remove aliases (display names for values) of a field; existing aliases are kept.
+- `add_alias`: Add, change or remove aliases (display names for values) of a field; existing aliases are kept.
 - `modify_folder`: Set the fields of a folder in a datasource; fields leave their old folder, hierarchies stay.
 - `modify_field`: Rename a field and set its description, hidden flag, default aggregation, role and geographic role.
 
 ### Filters & Actions
-- `tableau_list_filters`: One line per worksheet and datasource filter with its number of values; with `worksheet_name`, that sheet's filters and those of its datasources with every value.
+- `list_filters`: One line per worksheet and datasource filter with its number of values; with `worksheet_name`, that sheet's filters and those of its datasources with every value.
 - `add_data_source_filter`: Add a pre-filter at the datasource level.
 - `remove_data_source_filter`: Remove a datasource-level filter.
-- `tableau_add_worksheet_filter`: Add a categorical or quantitative filter to a worksheet; a range on a measure filters the total per mark or single rows (`apply_to`).
-- `tableau_add_relative_date_filter`: Add a relative date filter to a worksheet.
-- `tableau_remove_worksheet_filter`: Remove a filter from a worksheet.
-- `tableau_list_actions`: One line per action: type, activation, source and target sheets, what it sets, field mappings or a highlight's fields, URL and clearing.
-- `tableau_add_action`: Add a filter, highlight, or URL action to a dashboard; a highlight can light up only chosen fields.
-- `tableau_remove_action`: Remove an action from the workbook by name.
+- `add_worksheet_filter`: Add a categorical or quantitative filter to a worksheet; a range on a measure filters the total per mark or single rows (`apply_to`).
+- `add_relative_date_filter`: Add a relative date filter to a worksheet.
+- `remove_worksheet_filter`: Remove a filter from a worksheet.
+- `list_actions`: One line per action: type, activation, source and target sheets, what it sets, field mappings or a highlight's fields, URL and clearing.
+- `add_action`: Add a filter, highlight, or URL action to a dashboard; a highlight can light up only chosen fields.
+- `remove_action`: Remove an action from the workbook by name.
 
 ### Worksheets & Encodings
-- `tableau_create_worksheet`: Create a new worksheet in a Tableau workbook; `measure_filter` builds a table of measures whose columns keep the given order (dimensions are refused); with mark type Bar, Line or Area it builds one chart of the measures instead, coloured by Measure Names, the first measure on top of a stacked bar.
-- `tableau_duplicate_worksheet`: Clone an existing worksheet to create a copy.
-- `tableau_remove_worksheet`: Remove a worksheet with its window, dashboard zones and preview image, the previews of the dashboards that showed it, and the actions left without sheets. The workbook's only worksheet can't be removed.
-- `tableau_modify_worksheet`: Change a worksheet's settings in one call: its name (window, preview image, dashboard zones and actions follow), mark type, size mode (`fit`), whether its tab is shown, and its title (`title`, `hide_title`, `title_font_*`; `title=''` deletes the sheet's own title). Inputs left out keep their setting.
-- `tableau_modify_shelves`: Change what is on Rows and Columns: `rows` and `columns` replace a shelf (`[]` clears it), `add_rows` and `add_columns` add to its end and keep what Tableau wrote there, `swap` swaps the two shelves, and `measure_values` replaces the measures of a Measure Names table or chart and their order; the reply names what was added and removed. Fields may come from any datasource of the workbook.
+- `create_worksheet`: Create a new worksheet in a Tableau workbook; `measure_filter` builds a table of measures whose columns keep the given order (dimensions are refused); with mark type Bar, Line or Area it builds one chart of the measures instead, coloured by Measure Names, the first measure on top of a stacked bar.
+- `duplicate_worksheet`: Clone an existing worksheet to create a copy.
+- `remove_worksheet`: Remove a worksheet with its window, dashboard zones and preview image, the previews of the dashboards that showed it, and the actions left without sheets. The workbook's only worksheet can't be removed.
+- `modify_worksheet`: Change a worksheet's settings in one call: its name (window, preview image, dashboard zones and actions follow), mark type, size mode (`fit`), whether its tab is shown, and its title (`title`, `hide_title`, `title_font_*`; `title=''` deletes the sheet's own title). Inputs left out keep their setting.
+- `modify_shelves`: Change what is on Rows and Columns: `rows` and `columns` replace a shelf (`[]` clears it), `add_rows` and `add_columns` add to its end and keep what Tableau wrote there, `swap` swaps the two shelves, and `measure_values` replaces the measures of a Measure Names table or chart and their order; the reply names what was added and removed. Fields may come from any datasource of the workbook.
 - `add_mark_property`: Assign fields to visual shelves (Color, Size, Angle of a pie's slices, Label, Detail, Tooltip, Shape). A field it replaces on Color, Size or Shape loses its legends, on dashboards and on the sheet.
 - `remove_mark_property`: Remove a field from a worksheet encoding shelf, with its legends on dashboards and on the sheet.
-- `tableau_add_sort`: Add sorting to a worksheet field.
-- `tableau_remove_sort`: Remove a sort from a worksheet.
-- `tableau_add_totals`: Add Grand Totals to a worksheet.
+- `add_sort`: Add sorting to a worksheet field.
+- `remove_sort`: Remove a sort from a worksheet.
+- `add_totals`: Add Grand Totals to a worksheet.
 - `modify_color_palette`: Apply a custom color palette, or one color per measure on a chart of several measures.
-- `tableau_create_combo_chart`: Create a dual-axis combo chart.
+- `create_combo_chart`: Create a dual-axis combo chart.
 
 ### Design, Axes & Annotations
 - `modify_axis`: Configure axis properties: title, range, gridlines, etc.
-- `tableau_add_reference_line`: Add reference lines to continuous axes.
-- `tableau_remove_reference_line`: Remove a reference line from a worksheet.
-- `tableau_add_annotation`: Add a text note to a worksheet, placed at the Rows and Columns values you give.
-- `tableau_remove_annotation`: Remove annotations from a worksheet.
+- `add_reference_line`: Add reference lines to continuous axes.
+- `remove_reference_line`: Remove a reference line from a worksheet.
+- `add_annotation`: Add a text note to a worksheet, placed at the Rows and Columns values you give.
+- `remove_annotation`: Remove annotations from a worksheet.
 - `modify_tooltip`: Set or replace customized tooltip text on a worksheet.
 - `modify_worksheet_format`: Format worksheet fonts, shading, lines.
 - `modify_workbook_format`: Apply a visual theme across worksheets and a dashboard.
-- `modify_legend`: Show or hide a legend on the sheet. A legend on a dashboard comes from `tableau_add_dashboard_item`.
+- `modify_legend`: Show or hide a legend on the sheet. A legend on a dashboard comes from `add_dashboard_item`.
 
 ### Dashboards & Layouts
-- `tableau_create_dashboard`: Create a new dashboard.
-- `tableau_remove_dashboard`: Remove a dashboard with its window, device layouts, preview image and the actions that name it.
-- `tableau_modify_dashboard`: Change a dashboard's name, title or size. Only the inputs given change. A new name is applied to its window, preview image and actions. An empty `title` deletes the own title. `size_type` is `fixed`, `automatic` or `range`; left out, `width`/`height` mean fixed and a `min_*`/`max_*` input means range, which keeps the bounds left out.
-- `tableau_remove_dashboard_item`: Remove one item from a dashboard by its id. A container goes with what is inside. Removing a sheet's last zone also removes its legends and filter cards. To move a sheet, add the new place first, then remove the old one.
-- `tableau_add_dashboard_item`: Add one item to a dashboard, chosen by `item_type`: a worksheet, text, title, blank, image, web page, horizontal or vertical container, filter card, parameter control or a sheet's legend (`mark_property` `color`, `size`, `shape`). Each type takes only its own inputs; others are refused. A filter card or legend needs its worksheet on the dashboard. `container_id` puts the item at the end of a horizontal/vertical container, sized only by a given `w`/`h` along it; without it, it lies on top of the layout at `x`/`y`/`w`/`h`, with a default size per type. A worksheet is also registered in the dashboard's window and keeps a hidden title hidden.
-- `tableau_modify_dashboard_layout`: Replace a dashboard's whole layout with a `layout` tree of nodes, named like the item types of `tableau_add_dashboard_item`; a layout without any item is refused. Children of a container share it evenly; a child's `size` changes that: `'200px'` stays fixed, `'20%'` is converted to pixels, children without a size take the rest. Only the root takes `x`/`y`/`w`/`h`. In a column, a text, title, filter, parameter control or legend without a size keeps its own height, and so does an inner container without a worksheet beside them; an unsized `blank` takes only the room that is left. A filter or legend node needs its worksheet in the same tree. A `title` node (at most one) shows the stored title, else the dashboard's name; a `parameter` node (`parameter_name`) shows a parameter control; a `legend` node (`worksheet_name`, `mark_property` `color`, `size` or `shape`) shows that sheet's legend, and in a row takes a pixel size such as `'160px'`. Example, a 200 px filter column beside two charts of equal width: `{'type': 'horizontal_container', 'children': [{'type': 'filter', 'worksheet_name': 'Sales', 'field_name': 'Region', 'size': '200px'}, {'type': 'worksheet', 'worksheet_name': 'Sales'}, {'type': 'worksheet', 'worksheet_name': 'Profit'}]}`
-- `tableau_modify_dashboard_item`: Move and resize one item of a dashboard, by `item_id` or `item_name`. It changes no text, link or colour of an item; `tableau_modify_dashboard_layout` replaces the whole layout.
+- `create_dashboard`: Create a new dashboard.
+- `remove_dashboard`: Remove a dashboard with its window, device layouts, preview image and the actions that name it.
+- `modify_dashboard`: Change a dashboard's name, title or size. Only the inputs given change. A new name is applied to its window, preview image and actions. An empty `title` deletes the own title. `size_type` is `fixed`, `automatic` or `range`; left out, `width`/`height` mean fixed and a `min_*`/`max_*` input means range, which keeps the bounds left out.
+- `remove_dashboard_item`: Remove one item from a dashboard by its id. A container goes with what is inside. Removing a sheet's last zone also removes its legends and filter cards. To move a sheet, add the new place first, then remove the old one.
+- `add_dashboard_item`: Add one item to a dashboard, chosen by `item_type`: a worksheet, text, title, blank, image, web page, horizontal or vertical container, filter card, parameter control or a sheet's legend (`mark_property` `color`, `size`, `shape`). Each type takes only its own inputs; others are refused. A filter card or legend needs its worksheet on the dashboard. `container_id` puts the item at the end of a horizontal/vertical container, sized only by a given `w`/`h` along it; without it, it lies on top of the layout at `x`/`y`/`w`/`h`, with a default size per type. A worksheet is also registered in the dashboard's window and keeps a hidden title hidden.
+- `modify_dashboard_layout`: Replace a dashboard's whole layout with a `layout` tree of nodes, named like the item types of `add_dashboard_item`; a layout without any item is refused. Children of a container share it evenly; a child's `size` changes that: `'200px'` stays fixed, `'20%'` is converted to pixels, children without a size take the rest. Only the root takes `x`/`y`/`w`/`h`. In a column, a text, title, filter, parameter control or legend without a size keeps its own height, and so does an inner container without a worksheet beside them; an unsized `blank` takes only the room that is left. A filter or legend node needs its worksheet in the same tree. A `title` node (at most one) shows the stored title, else the dashboard's name; a `parameter` node (`parameter_name`) shows a parameter control; a `legend` node (`worksheet_name`, `mark_property` `color`, `size` or `shape`) shows that sheet's legend, and in a row takes a pixel size such as `'160px'`. Example, a 200 px filter column beside two charts of equal width: `{'type': 'horizontal_container', 'children': [{'type': 'filter', 'worksheet_name': 'Sales', 'field_name': 'Region', 'size': '200px'}, {'type': 'worksheet', 'worksheet_name': 'Sales'}, {'type': 'worksheet', 'worksheet_name': 'Profit'}]}`
+- `modify_dashboard_item`: Move and resize one item of a dashboard, by `item_id` or `item_name`. It changes no text, link or colour of an item; `modify_dashboard_layout` replaces the whole layout.
 
 ### Connection & Save Tools
-- `tableau_modify_connection`: Modify the connection details of a datasource.
+- `modify_connection`: Modify the connection details of a datasource.
 - `modify_data_source`: Rename a datasource (its caption) and update the references to it in sheets, dashboards and actions.
-- `tableau_list_custom_sql`: List the Custom SQL queries, and whether there is Initial SQL.
-- `tableau_check_workbook`: Check a workbook for damage, its unsaved edits included: one line per problem with the tool that fixes it, problems from the edits apart from those already in the file.
-- `tableau_save_workbook`: Save a modified workbook back to disk, or discard its unsaved edits (`discard_edits`).
-- `tableau_create_workbook`: Create a new `.twbx` from one CSV file, with one datasource and an empty sheet; written at once, never over an existing file. It also writes an extract with the CSV's rows, which Tableau Public needs; numbers are stored as real, so ids of 17 or more digits lose precision.
+- `list_custom_sql`: List the Custom SQL queries, and whether there is Initial SQL.
+- `check_workbook`: Check a workbook for damage, its unsaved edits included: one line per problem with the tool that fixes it, problems from the edits apart from those already in the file.
+- `save_workbook`: Save a modified workbook back to disk, or discard its unsaved edits (`discard_edits`).
+- `create_workbook`: Create a new `.twbx` from one CSV file, with one datasource and an empty sheet; written at once, never over an existing file. It also writes an extract with the CSV's rows, which Tableau Public needs; numbers are stored as real, so ids of 17 or more digits lose precision.
 
 ### Hyper Data Query Tools
 - `list_extract_tables`: One line per table of a .hyper extract, as `"Extract"."Extract": 5 columns, 1,000 rows`; a .twbx with several extracts gets one heading per extract.
@@ -248,7 +248,7 @@ The log never holds the parameters of a well-formed tool call, at any level: the
 
 ## Check workbooks from the command line
 
-`tableau-local-mcp check <files>` checks saved `.twb` and `.twbx` files without starting the server, e.g. in CI. It finds what the MCP tool `tableau_check_workbook` finds and needs no `--project-dir`:
+`tableau-local-mcp check <files>` checks saved `.twb` and `.twbx` files without starting the server, e.g. in CI. It finds what the MCP tool `check_workbook` finds and needs no `--project-dir`:
 
 ```bash
 tableau-local-mcp check Sales.twbx Reports/Overview.twb
@@ -257,7 +257,7 @@ tableau-local-mcp check Sales.twbx Reports/Overview.twb
 It prints one line per finding to stdout, with the path as given, the severity and, where a tool repairs it, that tool:
 
 ```
-Sales.twbx: problem: field 'Margin': uses unknown field [Gone] → tableau_modify_calculated_field
+Sales.twbx: problem: field 'Margin': uses unknown field [Gone] → modify_calculated_field
 Sales.twbx: warning: datasource 'demo': file demo.csv is not in the package
 ```
 
@@ -323,7 +323,7 @@ Exit codes:
 
 `strip` writes the file atomically and makes no `.bak`: a backup would keep the IDs. A file without a fingerprint is not written.
 
-`tableau_save_workbook` removes the fingerprint on every save that writes and says so in its reply. A save without edits writes nothing, so a fingerprint stays: use `fingerprint strip` for it.
+`save_workbook` removes the fingerprint on every save that writes and says so in its reply. A save without edits writes nothing, so a fingerprint stays: use `fingerprint strip` for it.
 
 Don't run `fingerprint strip` on a workbook that a running server holds with unsaved edits: the file changes on disk, so the server refuses the next save and discards those edits.
 
@@ -379,11 +379,11 @@ Claude Desktop ←→ MCP Protocol (stdio) ←→ src/tableau_local_mcp/
 
 ## Important Notes
 
-- **Save workflow**: All modification tools operate in memory. Call `tableau_save_workbook` to persist changes to disk. If a save fails, the file on disk is unchanged and the edits stay in memory, so the save can be repeated. The one exception: if the workbook was changed or removed on disk since it was read, the save is refused and the edits are discarded. To throw the edits away on purpose, call `tableau_save_workbook` with `discard_edits: true`: the file is not touched, and the next tool call reads it again. The one tool that writes without `tableau_save_workbook` is `tableau_create_workbook`, which only creates new files.
+- **Save workflow**: All modification tools operate in memory. Call `save_workbook` to persist changes to disk. If a save fails, the file on disk is unchanged and the edits stay in memory, so the save can be repeated. The one exception: if the workbook was changed or removed on disk since it was read, the save is refused and the edits are discarded. To throw the edits away on purpose, call `save_workbook` with `discard_edits: true`: the file is not touched, and the next tool call reads it again. The one tool that writes without `save_workbook` is `create_workbook`, which only creates new files.
 - **Datasource auto-selection**: If a workbook has only one datasource, it's automatically selected. Otherwise, the tool prompts you to specify which one.
 - **Paths inside the project folder**: Workbook and extract paths must lie inside the `--project-dir` folder. Relative paths count from it; `..` and links leading outside it are refused. The `check`, `describe` and `fingerprint` commands read any path you give them; `fingerprint strip` also writes it.
 - **Close the workbook in Tableau first**: Before Claude edits a workbook, close it in Tableau. Tableau doesn't see the saved changes, and its own save would overwrite them.
-- **Backup by default**: `tableau_save_workbook` creates a `.bak` backup before the workbook is replaced. If the replace fails, that backup is deleted again. Disable with `create_backup: false`. No backup is made when nothing changed, because nothing is written.
+- **Backup by default**: `save_workbook` creates a `.bak` backup before the workbook is replaced. If the replace fails, that backup is deleted again. Disable with `create_backup: false`. No backup is made when nothing changed, because nothing is written.
 - **Windows: workbook open elsewhere**: A save can fail while another program has the workbook open, depending on how that program opens the file. The edits stay in memory: close the program and save again.
 - **Windows: file permissions**: Permissions set on a single workbook are reset on save to the ones inherited from its folder.
 - **Preview images**: previews show the state of the last save in Tableau, including data removed since.

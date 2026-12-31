@@ -258,7 +258,7 @@ def test_field_not_stored_in_the_extract_is_refused(kind: str) -> None:
 
     assert _refusal(root, "Margin") == (
         "'Margin' is a calculated field, bin, group or set: its values aren't stored"
-        " in the extract. See tableau_list_fields."
+        " in the extract. See list_fields."
     )
 
 
@@ -266,7 +266,7 @@ def test_parameter_is_refused() -> None:
     root = _workbook(_PARAMS, _datasource(_SALES_RECORDS))
 
     assert _refusal(root, "Top N") == (
-        "'Top N' is a parameter, not a field of the extract. See tableau_list_parameters."
+        "'Top N' is a parameter, not a field of the extract. See list_parameters."
     )
 
 

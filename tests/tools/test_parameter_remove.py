@@ -1,4 +1,4 @@
-"""tableau_remove_parameter: a parameter in use is refused, an unused one goes clean.
+"""remove_parameter: a parameter in use is refused, an unused one goes clean.
 
 The parameter's controls on dashboards, device layouts and stories go with it.
 """
@@ -64,7 +64,7 @@ def _cached(path: Path) -> bytes:
 
 def _remove(run_tool: RunTool, path: Path, param_name: str = "Threshold") -> str:
     return run_tool(
-        parameters.tableau_remove_parameter,
+        parameters.remove_parameter,
         parameters.RemoveParameterInput,
         filepath=str(path),
         param_name=param_name,
@@ -91,7 +91,7 @@ def test_parameter_in_a_formula_is_refused(
     assert text.splitlines() == [
         "Can't remove 'Rate': first remove it from formula 'Net'.",
         "Replace it in the formulas with a fixed value through "
-        "tableau_modify_calculated_field, or remove the fields that use it.",
+        "modify_calculated_field, or remove the fields that use it.",
     ]
 
 
@@ -256,7 +256,7 @@ def test_new_parameter_does_not_take_over_a_formula_of_a_removed_one(
         encoding="utf-8",
     )
     reply = run_tool(
-        parameters.tableau_add_parameter,
+        parameters.add_parameter,
         parameters.AddParameterInput,
         filepath=str(orphan),
         param_name="Threshold",

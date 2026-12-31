@@ -120,7 +120,6 @@ _NO_TABLE_CALC = (
 
 
 @mcp.tool(
-    name="tableau_add_calculated_field",
     annotations=tool_labels(
         read_only=False,
         destructive=False,
@@ -128,7 +127,7 @@ _NO_TABLE_CALC = (
         title="Add a Calculated Field",
     ),
 )
-async def tableau_add_calculated_field(params: AddCalculatedFieldInput) -> str:
+async def add_calculated_field(params: AddCalculatedFieldInput) -> str:
     """Add a calculated field, also a table calculation, to a datasource of a workbook.
 
     Table calculations (running total, rank, moving average, percent of total) use
@@ -253,7 +252,6 @@ def _find_calculated_field(
 
 
 @mcp.tool(
-    name="tableau_modify_calculated_field",
     annotations=ToolAnnotations(
         title="Change a Calculated Field",
         readOnlyHint=False,
@@ -262,14 +260,14 @@ def _find_calculated_field(
         openWorldHint=False,
     ),
 )
-async def tableau_modify_calculated_field(params: ModifyCalculatedFieldInput) -> str:
+async def modify_calculated_field(params: ModifyCalculatedFieldInput) -> str:
     """Change the formula, datatype or compute using of an existing calculated field.
 
     Only what is given changes; the internal name, the caption and all other settings
     stay, so sheets, formulas and filters that use the field keep working.
     compute_using names the fields a table calculation computes along; [] clears it.
     A sheet's own setting wins over it and stays. A new formula is checked as in
-    tableau_add_calculated_field: references by caption or internal name, written by
+    add_calculated_field: references by caption or internal name, written by
     internal name. Only a change between integer and real is possible for the
     datatype. Not detected: a change of the aggregation level (e.g. [Amount] to
     SUM([Amount])). Aliases, filter values and colours that name old results aren't
@@ -373,7 +371,6 @@ class RemoveCalculatedFieldInput(ToolInput):
 
 
 @mcp.tool(
-    name="tableau_remove_calculated_field",
     annotations=ToolAnnotations(
         title="Remove a Calculated Field",
         readOnlyHint=False,
@@ -382,7 +379,7 @@ class RemoveCalculatedFieldInput(ToolInput):
         openWorldHint=False,
     ),
 )
-async def tableau_remove_calculated_field(params: RemoveCalculatedFieldInput) -> str:
+async def remove_calculated_field(params: RemoveCalculatedFieldInput) -> str:
     """Remove a calculated field from a datasource.
 
     Only calculated fields (those with a <calculation> element) can be removed.

@@ -152,7 +152,7 @@ def _parameter_aliases(col: etree._Element) -> list[tuple[str, str]]:
 def _detail_lines(root: etree._Element, ds: etree._Element, key: str) -> list[str]:
     """The details of one field that are set, the lines below its details line.
 
-    tableau_list_fields shows these lines. The description is the run text only, never
+    list_fields shows these lines. The description is the run text only, never
     a link, with field references by caption; compute using names each field by its
     label in ``ds``, else without brackets. Long alias and member lists wrap at
     ``LINE_CHARS``.

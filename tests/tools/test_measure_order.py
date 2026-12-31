@@ -1,4 +1,4 @@
-"""Tests for the order of measure_filter in tableau_create_worksheet."""
+"""Tests for the order of measure_filter in create_worksheet."""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -9,7 +9,7 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
-    tableau_create_worksheet,
+    create_worksheet,
 )
 from tableau_local_mcp.workbook_io import _parse_workbook
 
@@ -67,7 +67,7 @@ def _write(write_twb: Callable[[str], Path], old_sort: str = "") -> Path:
 
 def _create(run_tool: RunTool, path: Path, measures: list[str]) -> str:
     return run_tool(
-        tableau_create_worksheet,
+        create_worksheet,
         CreateWorksheetInput,
         filepath=str(path),
         worksheet_name="Grid",
@@ -159,6 +159,6 @@ def test_old_sorts_in_the_workbook_are_refused(
     assert str(excinfo.value) == (
         "This workbook already has sorts in the old format, and Tableau opens only"
         " one format per workbook.\n"
-        "Old sorts on sheets 'Sheet 1': remove them with tableau_remove_sort and remove_all=true first."
+        "Old sorts on sheets 'Sheet 1': remove them with remove_sort and remove_all=true first."
     )
     assert etree.tostring(_root(path)) == before

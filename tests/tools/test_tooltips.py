@@ -13,8 +13,8 @@ from tableau_local_mcp import state
 from tableau_local_mcp.tools.tooltips import (
     ListTooltipsInput,
     SetTooltipInput,
+    list_tooltips,
     modify_tooltip,
-    tableau_list_tooltips,
 )
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 
@@ -83,7 +83,7 @@ def test_list_tooltips_of_unknown_worksheet_lists_the_worksheets(
         match=r"^Worksheet 'Nope' not found\. Available: Sheet 1, Sheet 2$",
     ):
         run_tool(
-            tableau_list_tooltips,
+            list_tooltips,
             ListTooltipsInput,
             filepath=str(path),
             worksheet_name="Nope",

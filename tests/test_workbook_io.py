@@ -10,7 +10,7 @@ from conftest import MINIMAL_TWB
 from mcp_coder_utils.tool_wrapper import ToolFailure
 
 from tableau_local_mcp.hyper_engine import _HYPER_TYPES
-from tableau_local_mcp.tools.workbook import ListFieldsInput, tableau_list_fields
+from tableau_local_mcp.tools.workbook import ListFieldsInput, list_fields
 from tableau_local_mcp.workbook_io import _check_path
 
 NOT_A_WORKBOOK = "'{}' is not a workbook: a .twb or .twbx file is needed"
@@ -96,6 +96,6 @@ def test_twb_entry_in_any_letter_case_is_read(tmp_path: Path) -> None:
     with zipfile.ZipFile(path, "w") as archive:
         archive.writestr("DEMO.TWB", MINIMAL_TWB)
 
-    reply = asyncio.run(tableau_list_fields(ListFieldsInput(filepath=str(path))))
+    reply = asyncio.run(list_fields(ListFieldsInput(filepath=str(path))))
 
     assert "Amount" in reply

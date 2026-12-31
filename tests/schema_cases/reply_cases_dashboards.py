@@ -24,7 +24,7 @@ def _move_zone(
         match = re.search(pattern, reply, re.MULTILINE)
         assert match, reply
         return (
-            dashboard_items.tableau_modify_dashboard_item,
+            dashboard_items.modify_dashboard_item,
             dashboard_items.ModifyDashboardItemInput,
             {"dashboard_name": dashboard, "item_id": match[1], key: value},
         )
@@ -37,7 +37,7 @@ def _remove_named_action(reply: str) -> Call:
     match = re.search(r"\baction '([^']+)'", reply)
     assert match, reply
     return (
-        actions.tableau_remove_action,
+        actions.remove_action,
         actions.RemoveActionInput,
         {"action_name": match[1]},
     )
@@ -46,7 +46,7 @@ def _remove_named_action(reply: str) -> Call:
 REPLY_CASES_DASHBOARDS = [
     ReplyCase(
         "create_dashboard-zone_lines",
-        dashboards.tableau_create_dashboard,
+        dashboards.create_dashboard,
         dashboards.CreateDashboardInput,
         {
             "dashboard_name": "D2",
@@ -67,7 +67,7 @@ REPLY_CASES_DASHBOARDS = [
     ),
     ReplyCase(
         "create_dashboard-title_not_shown",
-        dashboards.tableau_create_dashboard,
+        dashboards.create_dashboard,
         dashboards.CreateDashboardInput,
         {"dashboard_name": "D2", "title": "Overview", "show_title": False},
         expect=("\nTitle set, but not shown (show_title=false).",),
@@ -151,7 +151,7 @@ REPLY_CASES_DASHBOARDS = [
     ),
     ReplyCase(
         "modify_dashboard_item-by_name_shows_id",
-        dashboard_items.tableau_modify_dashboard_item,
+        dashboard_items.modify_dashboard_item,
         dashboard_items.ModifyDashboardItemInput,
         {"dashboard_name": "Dash", "item_name": "Sheet 1", "y": 60000, "h": 50000},
         expect=(
@@ -162,7 +162,7 @@ REPLY_CASES_DASHBOARDS = [
     ),
     ReplyCase(
         "modify_dashboard-range_short",
-        dashboards.tableau_modify_dashboard,
+        dashboards.modify_dashboard,
         dashboards.ModifyDashboardInput,
         {
             "dashboard_name": "Dash",
@@ -172,7 +172,7 @@ REPLY_CASES_DASHBOARDS = [
         },
         setup=(
             (
-                dashboards.tableau_modify_dashboard,
+                dashboards.modify_dashboard,
                 dashboards.ModifyDashboardInput,
                 {
                     "dashboard_name": "Dash",
@@ -189,7 +189,7 @@ REPLY_CASES_DASHBOARDS = [
     ),
     ReplyCase(
         "modify_dashboard-size_one_side",
-        dashboards.tableau_modify_dashboard,
+        dashboards.modify_dashboard,
         dashboards.ModifyDashboardInput,
         {"dashboard_name": "Dash", "width": 800},
         expect=("Modified dashboard 'Dash'. Size fixed 800×900.",),
@@ -229,7 +229,7 @@ REPLY_CASES_DASHBOARDS = [
     ),
     ReplyCase(
         "modify_dashboard-title_not_shown",
-        dashboards.tableau_modify_dashboard,
+        dashboards.modify_dashboard,
         dashboards.ModifyDashboardInput,
         {"dashboard_name": "Dash", "title": "Sales"},
         setup=(_NO_TITLE_ZONE,),
@@ -248,7 +248,7 @@ REPLY_CASES_DASHBOARDS = [
     ),
     ReplyCase(
         "remove_action-name",
-        actions.tableau_remove_action,
+        actions.remove_action,
         actions.RemoveActionInput,
         {"action_name": "a"},
         setup=(_SHEET_2_ON_DASH, _FILTER_ACTION),

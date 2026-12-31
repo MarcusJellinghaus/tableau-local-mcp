@@ -13,7 +13,7 @@ from tableau_local_mcp.tools import (
 _DASH = "//dashboards/dashboard[@name='Dash']"
 
 _ADD_ITEM = (
-    dashboard_items.tableau_add_dashboard_item,
+    dashboard_items.add_dashboard_item,
     dashboard_items.AddDashboardItemInput,
 )
 
@@ -23,13 +23,13 @@ _SHEET_2_ON_DASH = (
 )
 
 _REGION_FILTER = (
-    filters_worksheet.tableau_add_worksheet_filter,
+    filters_worksheet.add_worksheet_filter,
     filters_worksheet.AddWorksheetFilterInput,
     {"worksheet_name": "Sheet 1", "field_name": "Region", "values": ["East"]},
 )
 
 _REMOVE_ITEM = (
-    dashboard_items.tableau_remove_dashboard_item,
+    dashboard_items.remove_dashboard_item,
     dashboard_items.RemoveDashboardItemInput,
 )
 
@@ -37,7 +37,7 @@ _REMOVE_ITEM = (
 _NO_TITLE_ZONE = (*_REMOVE_ITEM, {"dashboard_name": "Dash", "item_id": "4"})
 
 _FILTER_ACTION = (
-    actions.tableau_add_action,
+    actions.add_action,
     actions.AddActionInput,
     {
         "dashboard_name": "Dash",
@@ -53,7 +53,7 @@ _BOTH_SHEETS = [{"worksheet_name": "Sheet 1"}, {"worksheet_name": "Sheet 2"}]
 _DASHBOARD_CASES = [
     Case(
         "create_dashboard-vertical",
-        dashboards.tableau_create_dashboard,
+        dashboards.create_dashboard,
         dashboards.CreateDashboardInput,
         {"dashboard_name": "D2", "worksheets": _BOTH_SHEETS, "title": "Overview"},
         xpath=(
@@ -65,7 +65,7 @@ _DASHBOARD_CASES = [
     ),
     Case(
         "create_dashboard-horizontal",
-        dashboards.tableau_create_dashboard,
+        dashboards.create_dashboard,
         dashboards.CreateDashboardInput,
         {"dashboard_name": "D2", "worksheets": _BOTH_SHEETS, "layout": "horizontal"},
         xpath=(
@@ -76,7 +76,7 @@ _DASHBOARD_CASES = [
     ),
     Case(
         "create_dashboard-custom",
-        dashboards.tableau_create_dashboard,
+        dashboards.create_dashboard,
         dashboards.CreateDashboardInput,
         {
             "dashboard_name": "D2",
@@ -88,7 +88,7 @@ _DASHBOARD_CASES = [
     ),
     Case(
         "create_dashboard-empty",
-        dashboards.tableau_create_dashboard,
+        dashboards.create_dashboard,
         dashboards.CreateDashboardInput,
         {"dashboard_name": "D2"},
         xpath=(
@@ -98,7 +98,7 @@ _DASHBOARD_CASES = [
     ),
     Case(
         "modify_dashboard-size",
-        dashboards.tableau_modify_dashboard,
+        dashboards.modify_dashboard,
         dashboards.ModifyDashboardInput,
         {"dashboard_name": "Dash", "width": 800},
         xpath=f"{_DASH}/size[@maxwidth='800'][@minwidth='800'][@sizing-mode='fixed']",
@@ -110,21 +110,21 @@ _DASHBOARD_CASES = [
     ),
     Case(
         "modify_dashboard-title",
-        dashboards.tableau_modify_dashboard,
+        dashboards.modify_dashboard,
         dashboards.ModifyDashboardInput,
         {"dashboard_name": "Dash", "title": "Sales"},
         xpath=f"{_DASH}/layout-options/title//run[text()='Sales']",
     ),
     Case(
         "modify_dashboard-rename_no_actions",
-        dashboards.tableau_modify_dashboard,
+        dashboards.modify_dashboard,
         dashboards.ModifyDashboardInput,
         {"dashboard_name": "Dash", "new_name": "Board"},
         xpath="/workbook[dashboards/dashboard[@name='Board']]/windows/window[@name='Board']",
     ),
     Case(
         "modify_dashboard-rename_with_action",
-        dashboards.tableau_modify_dashboard,
+        dashboards.modify_dashboard,
         dashboards.ModifyDashboardInput,
         {"dashboard_name": "Dash", "new_name": "Board"},
         xpath=(
@@ -135,14 +135,14 @@ _DASHBOARD_CASES = [
     ),
     Case(
         "remove_dashboard-last",
-        dashboards.tableau_remove_dashboard,
+        dashboards.remove_dashboard,
         dashboards.RemoveDashboardInput,
         {"dashboard_name": "Dash"},
         xpath="/workbook[not(dashboards)][not(windows/window[@name='Dash'])]",
     ),
     Case(
         "remove_dashboard-with_action",
-        dashboards.tableau_remove_dashboard,
+        dashboards.remove_dashboard,
         dashboards.RemoveDashboardInput,
         {"dashboard_name": "Dash"},
         xpath="/workbook[not(dashboards)][not(.//action)]",
@@ -331,14 +331,14 @@ _OBJECT_CASES = [
     ),
     Case(
         "modify_dashboard_item-by_id",
-        dashboard_items.tableau_modify_dashboard_item,
+        dashboard_items.modify_dashboard_item,
         dashboard_items.ModifyDashboardItemInput,
         {"dashboard_name": "Dash", "item_id": "5", "h": 50000},
         xpath=f"{_DASH}//zone[@id='5'][@h='50000']",
     ),
     Case(
         "modify_dashboard_item-by_name",
-        dashboard_items.tableau_modify_dashboard_item,
+        dashboard_items.modify_dashboard_item,
         dashboard_items.ModifyDashboardItemInput,
         {"dashboard_name": "Dash", "item_name": "Sheet 1", "h": 60000},
         xpath=(
@@ -348,21 +348,21 @@ _OBJECT_CASES = [
     ),
     Case(
         "modify_dashboard-fixed_size",
-        dashboards.tableau_modify_dashboard,
+        dashboards.modify_dashboard,
         dashboards.ModifyDashboardInput,
         {"dashboard_name": "Dash", "width": 1000, "height": 700},
         xpath=f"{_DASH}/size[@sizing-mode='fixed'][@maxwidth='1000'][@minheight='700']",
     ),
     Case(
         "modify_dashboard-automatic_size",
-        dashboards.tableau_modify_dashboard,
+        dashboards.modify_dashboard,
         dashboards.ModifyDashboardInput,
         {"dashboard_name": "Dash", "size_type": "automatic"},
         xpath=f"{_DASH}/size[@sizing-mode='automatic'][not(@maxwidth)]",
     ),
     Case(
         "modify_dashboard-range_size",
-        dashboards.tableau_modify_dashboard,
+        dashboards.modify_dashboard,
         dashboards.ModifyDashboardInput,
         {
             "dashboard_name": "Dash",
@@ -379,7 +379,7 @@ _OBJECT_CASES = [
     ),
     Case(
         "modify_dashboard_layout-all_node_types",
-        dashboard_tree.tableau_modify_dashboard_layout,
+        dashboard_tree.modify_dashboard_layout,
         dashboard_tree.ModifyDashboardLayoutInput,
         {
             "dashboard_name": "Dash",
@@ -414,7 +414,7 @@ _OBJECT_CASES = [
     ),
     Case(
         "modify_dashboard_layout-parameter",
-        dashboard_tree.tableau_modify_dashboard_layout,
+        dashboard_tree.modify_dashboard_layout,
         dashboard_tree.ModifyDashboardLayoutInput,
         {
             "dashboard_name": "Dash",
@@ -445,7 +445,7 @@ _ACTION_CASES = [
     ),
     Case(
         "add_action-filter_mapped_fields",
-        actions.tableau_add_action,
+        actions.add_action,
         actions.AddActionInput,
         {
             "dashboard_name": "Dash",
@@ -463,7 +463,7 @@ _ACTION_CASES = [
     ),
     Case(
         "add_action-highlight_on_hover",
-        actions.tableau_add_action,
+        actions.add_action,
         actions.AddActionInput,
         {
             "dashboard_name": "Dash",
@@ -478,7 +478,7 @@ _ACTION_CASES = [
     ),
     Case(
         "add_action-highlight_fields",
-        actions.tableau_add_action,
+        actions.add_action,
         actions.AddActionInput,
         {
             "dashboard_name": "Dash",
@@ -497,7 +497,7 @@ _ACTION_CASES = [
     ),
     Case(
         "add_action-url_on_menu",
-        actions.tableau_add_action,
+        actions.add_action,
         actions.AddActionInput,
         {
             "dashboard_name": "Dash",
@@ -514,7 +514,7 @@ _ACTION_CASES = [
     ),
     Case(
         "remove_action-filter",
-        actions.tableau_remove_action,
+        actions.remove_action,
         actions.RemoveActionInput,
         {"action_name": "A"},
         xpath="/workbook[not(.//action[@caption='A'])]",

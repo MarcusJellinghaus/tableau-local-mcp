@@ -65,7 +65,7 @@ def _shelf(path: Path, sheet: str, shelf: str) -> str:
 
 def _create(run_tool: Run, path: Path, name: str, **fields: Any) -> None:
     run_tool(
-        worksheets_create.tableau_create_worksheet,
+        worksheets_create.create_worksheet,
         worksheets_create.CreateWorksheetInput,
         filepath=str(path),
         worksheet_name=name,
@@ -144,7 +144,7 @@ def test_combo_chart(sample: Callable[..., Path], run_tool: Run) -> None:
     before = _connection(path)
 
     run_tool(
-        worksheets_combo.tableau_create_combo_chart,
+        worksheets_combo.create_combo_chart,
         worksheets_combo.CreateComboChartInput,
         filepath=str(path),
         worksheet_name="Combo",
@@ -167,7 +167,7 @@ def test_add_columns(sample: Callable[..., Path], run_tool: Run) -> None:
     before = _connection(path)
 
     run_tool(
-        worksheet_shelves.tableau_modify_shelves,
+        worksheet_shelves.modify_shelves,
         worksheet_shelves.ModifyShelvesInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
@@ -184,7 +184,7 @@ def test_replace_shelves(sample: Callable[..., Path], run_tool: Run) -> None:
     before = _connection(path)
 
     run_tool(
-        worksheet_shelves.tableau_modify_shelves,
+        worksheet_shelves.modify_shelves,
         worksheet_shelves.ModifyShelvesInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
@@ -232,7 +232,7 @@ def test_add_worksheet_filter(sample: Callable[..., Path], run_tool: Run) -> Non
     before = _connection(path)
 
     run_tool(
-        filters_worksheet.tableau_add_worksheet_filter,
+        filters_worksheet.add_worksheet_filter,
         filters_worksheet.AddWorksheetFilterInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
@@ -254,7 +254,7 @@ def test_add_reference_line(sample: Callable[..., Path], run_tool: Run) -> None:
     before = _connection(path)
 
     run_tool(
-        annotations.tableau_add_reference_line,
+        annotations.add_reference_line,
         annotations.AddReferenceLineInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
@@ -271,7 +271,7 @@ def test_add_action_field_mapping(sample: Callable[..., Path], run_tool: Run) ->
     path = sample()
     _create(run_tool, path, "Sheet 2", rows=["Region"])
     run_tool(
-        dashboards.tableau_create_dashboard,
+        dashboards.create_dashboard,
         dashboards.CreateDashboardInput,
         filepath=str(path),
         dashboard_name="Dash",
@@ -280,7 +280,7 @@ def test_add_action_field_mapping(sample: Callable[..., Path], run_tool: Run) ->
     before = _connection(path)
 
     run_tool(
-        actions.tableau_add_action,
+        actions.add_action,
         actions.AddActionInput,
         filepath=str(path),
         dashboard_name="Dash",
@@ -322,7 +322,7 @@ def test_modify_axis_on_raw_measure(
 ) -> None:
     path = sample()
     run_tool(
-        worksheet_shelves.tableau_modify_shelves,
+        worksheet_shelves.modify_shelves,
         worksheet_shelves.ModifyShelvesInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
@@ -376,7 +376,7 @@ def test_role_change_shows_in_references(
 
     _create(run_tool, path, "Dim", rows=["Amount"])
     run_tool(
-        worksheet_shelves.tableau_modify_shelves,
+        worksheet_shelves.modify_shelves,
         worksheet_shelves.ModifyShelvesInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
@@ -398,10 +398,8 @@ def test_role_change_shows_in_references(
 
 
 def _field_rows(run_tool: Run, path: Path) -> list[tuple[str, str]]:
-    """The (name, role) of each name in the groups of tableau_list_fields, in reply order."""
-    reply = run_tool(
-        workbook.tableau_list_fields, workbook.ListFieldsInput, filepath=str(path)
-    )
+    """The (name, role) of each name in the groups of list_fields, in reply order."""
+    reply = run_tool(workbook.list_fields, workbook.ListFieldsInput, filepath=str(path))
     rows: list[tuple[str, str]] = []
     for line in reply.splitlines():
         group = re.fullmatch(r"(?:calculated )?(\w+)s, \w+ \(\d+\): (.*)", line)
@@ -504,7 +502,7 @@ def test_duplicate_worksheet_window_is_not_maximized(
     assert source.get("maximized") == "true"
 
     run_tool(
-        worksheets_create.tableau_duplicate_worksheet,
+        worksheets_create.duplicate_worksheet,
         worksheets_create.DuplicateWorksheetInput,
         filepath=str(path),
         source_worksheet="Sheet 1",

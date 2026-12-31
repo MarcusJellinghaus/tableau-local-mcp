@@ -17,18 +17,18 @@ from tableau_local_mcp import state
 from tableau_local_mcp.tools.dashboard_items import (
     AddDashboardItemInput,
     ModifyDashboardItemInput,
-    tableau_add_dashboard_item,
-    tableau_modify_dashboard_item,
+    add_dashboard_item,
+    modify_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboard_tree import (
     ModifyDashboardLayoutInput,
-    tableau_modify_dashboard_layout,
+    modify_dashboard_layout,
 )
 from tableau_local_mcp.tools.dashboards import (
     ModifyDashboardInput,
     RemoveDashboardInput,
-    tableau_modify_dashboard,
-    tableau_remove_dashboard,
+    modify_dashboard,
+    remove_dashboard,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -43,7 +43,7 @@ def test_modify_item_without_changes_is_an_error(
     before = _xml(dashboard_workbook)
     with pytest.raises(ToolFailure, match=r"^No layout changes specified\.$"):
         run_tool(
-            tableau_modify_dashboard_item,
+            modify_dashboard_item,
             ModifyDashboardItemInput,
             filepath=str(dashboard_workbook),
             dashboard_name="D",
@@ -65,7 +65,7 @@ def test_modify_item_needs_exactly_one_selector(
     before = _xml(dashboard_workbook)
     with pytest.raises(ToolFailure, match=r"^Give either item_id or item_name\.$"):
         run_tool(
-            tableau_modify_dashboard_item,
+            modify_dashboard_item,
             ModifyDashboardItemInput,
             filepath=str(dashboard_workbook),
             dashboard_name="D",
@@ -101,7 +101,7 @@ def test_add_item_to_a_missing_dashboard_lists_the_dashboards(
         ToolFailure, match=r"^Dashboard 'Nope' not found\. Available: D$"
     ):
         run_tool(
-            tableau_add_dashboard_item,
+            add_dashboard_item,
             AddDashboardItemInput,
             filepath=str(dashboard_workbook),
             dashboard_name="Nope",
@@ -112,31 +112,31 @@ def test_add_item_to_a_missing_dashboard_lists_the_dashboards(
 
 MISSING_DASHBOARD: list[Any] = [
     pytest.param(
-        tableau_modify_dashboard,
+        modify_dashboard,
         ModifyDashboardInput,
         {"dashboard_name": "Nope", "width": 800},
         id="size",
     ),
     pytest.param(
-        tableau_modify_dashboard_layout,
+        modify_dashboard_layout,
         ModifyDashboardLayoutInput,
         {"dashboard_name": "Nope", "layout": {}},
         id="modify_dashboard_layout",
     ),
     pytest.param(
-        tableau_modify_dashboard,
+        modify_dashboard,
         ModifyDashboardInput,
         {"dashboard_name": "Nope", "title": "T"},
         id="title",
     ),
     pytest.param(
-        tableau_modify_dashboard,
+        modify_dashboard,
         ModifyDashboardInput,
         {"dashboard_name": "Nope", "new_name": "X"},
         id="rename",
     ),
     pytest.param(
-        tableau_remove_dashboard,
+        remove_dashboard,
         RemoveDashboardInput,
         {"dashboard_name": "Nope"},
         id="remove",

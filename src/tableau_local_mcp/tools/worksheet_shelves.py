@@ -147,7 +147,7 @@ def _set_measures(
     if view is None or filt is None:
         raise ToolFailure(
             f"'{ws.get('name')}' has no Measure Names filter. Build the sheet with"
-            " tableau_create_worksheet and measure_filter."
+            " create_worksheet and measure_filter."
         )
     column = filt.get("column", "")
     ds_name = column[1 : -len(suffix)]
@@ -330,7 +330,6 @@ def _swap_shelves(table: etree._Element) -> None:
 
 
 @mcp.tool(
-    name="tableau_modify_shelves",
     description=(
         "Change what is on a worksheet's Rows and Columns shelves: replace a shelf"
         " (rows, columns; [] clears it), add fields to its end (add_rows,"
@@ -340,7 +339,7 @@ def _swap_shelves(table: etree._Element) -> None:
     ),
     annotations=tool_labels(read_only=False, destructive=True, idempotent=False),
 )
-async def tableau_modify_shelves(params: ModifyShelvesInput) -> str:
+async def modify_shelves(params: ModifyShelvesInput) -> str:
     """Replace, add to or swap a worksheet's Rows and Columns, or set its measures.
 
     Returns:

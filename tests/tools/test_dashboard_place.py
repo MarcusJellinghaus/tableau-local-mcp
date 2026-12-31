@@ -1,4 +1,4 @@
-"""Tests for the input model and placement of tableau_add_dashboard_item."""
+"""Tests for the input model and placement of add_dashboard_item."""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -12,19 +12,19 @@ from pydantic import ValidationError
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.dashboard_items import (
     AddDashboardItemInput,
-    tableau_add_dashboard_item,
+    add_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
-    tableau_create_dashboard,
+    create_dashboard,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
     AddWorksheetFilterInput,
-    tableau_add_worksheet_filter,
+    add_worksheet_filter,
 )
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
-    tableau_create_worksheet,
+    create_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -79,7 +79,7 @@ def _sizing(zone: etree._Element) -> tuple[str | None, str | None]:
 
 def _add(run_tool: RunTool, path: Path, **fields: Any) -> str:
     return run_tool(
-        tableau_add_dashboard_item,
+        add_dashboard_item,
         AddDashboardItemInput,
         filepath=str(path),
         dashboard_name="C",
@@ -90,7 +90,7 @@ def _add(run_tool: RunTool, path: Path, **fields: Any) -> str:
 def _add_filter(run_tool: RunTool, path: Path, **fields: Any) -> str:
     """Add a Region filter to Sheet 1, then its filter card to dashboard "C"."""
     run_tool(
-        tableau_add_worksheet_filter,
+        add_worksheet_filter,
         AddWorksheetFilterInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
@@ -121,7 +121,7 @@ def two_charts(
     def _make(layout: str) -> Path:
         path = sheet_workbook(["Amount"], ["Region"])
         run_tool(
-            tableau_create_worksheet,
+            create_worksheet,
             CreateWorksheetInput,
             filepath=str(path),
             worksheet_name="Sheet 2",
@@ -129,7 +129,7 @@ def two_charts(
             cols=["Region"],
         )
         run_tool(
-            tableau_create_dashboard,
+            create_dashboard,
             CreateDashboardInput,
             filepath=str(path),
             dashboard_name="C",
@@ -324,7 +324,7 @@ def test_full_container_is_refused_on_a_fixed_size_dashboard(
     with pytest.raises(
         ToolFailure,
         match=f"Container {flow_id} has no room left for the new zone; make a child"
-        " smaller with tableau_modify_dashboard_item.",
+        " smaller with modify_dashboard_item.",
     ):
         _add(run_tool, path, item_type="blank", container_id=flow_id)
     assert etree.tostring(_root(path)) == before
@@ -510,7 +510,7 @@ def _bare_board(
     """Dashboard "C" with only its bare root container, or with no zone at all."""
     path = sheet_workbook(["Amount"], ["Region"])
     run_tool(
-        tableau_create_dashboard,
+        create_dashboard,
         CreateDashboardInput,
         filepath=str(path),
         dashboard_name="C",

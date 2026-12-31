@@ -83,9 +83,9 @@ def test_damaged_formula_exits_1_with_one_line_per_problem(
     assert run([given]) == 1
     assert capsys.readouterr().out.splitlines() == [
         f"{given}: problem: field 'A': uses unknown field [Gone]"
-        " → tableau_modify_calculated_field",
+        " → modify_calculated_field",
         f"{given}: problem: field 'A': uses unknown field [X]"
-        " → tableau_modify_calculated_field",
+        " → modify_calculated_field",
     ]
 
 

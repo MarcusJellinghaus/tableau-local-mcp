@@ -221,7 +221,6 @@ The parts refer to each other by name. This decides what a change affects:
 
 How to read these tables:
 
-- A tool name's prefix `tableau_`, where it has one, is left out here: `list_fields()` is `tableau_list_fields`.
 - Every tool also needs `filepath`. Many tools take `datasource_name`; it is needed when the workbook has several data sources.
 - Calls are written `<tool>(<input>, <input>?)`: `?` marks an optional input, a closing `…` means the tool has more inputs. Only the key inputs are listed. In "Find and read", a call shows only the inputs used in that column, without a closing `…`. `tests/test_workbook_structure.py` checks the calls against the tools.
 - Changes stay in memory until `save_workbook()`. Exception: `create_workbook(csv_path)` writes its file at once.

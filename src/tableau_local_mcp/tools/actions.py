@@ -301,7 +301,6 @@ def _highlight_captions(
 
 
 @mcp.tool(
-    name="tableau_add_action",
     annotations=tool_labels(
         read_only=False,
         destructive=False,
@@ -309,7 +308,7 @@ def _highlight_captions(
         title="Add a Dashboard Action",
     ),
 )
-async def tableau_add_action(params: AddActionInput) -> str:
+async def add_action(params: AddActionInput) -> str:
     """Add a filter, highlight, or URL action to a dashboard.
 
     A URL is written unchanged, placeholders such as ``<Category>`` included.
@@ -327,7 +326,7 @@ async def tableau_add_action(params: AddActionInput) -> str:
             mappings or URL template.
 
     Returns:
-        str: One line naming the action; tableau_remove_action takes that name.
+        str: One line naming the action; remove_action takes that name.
 
     Raises:
         ToolFailure: If an input is unknown, unused or missing, or the name is
@@ -422,7 +421,6 @@ class RemoveActionInput(ToolInput):
 
 
 @mcp.tool(
-    name="tableau_remove_action",
     annotations=ToolAnnotations(
         title="Remove a Dashboard Action",
         readOnlyHint=False,
@@ -431,7 +429,7 @@ class RemoveActionInput(ToolInput):
         openWorldHint=False,
     ),
 )
-async def tableau_remove_action(params: RemoveActionInput) -> str:
+async def remove_action(params: RemoveActionInput) -> str:
     """Remove one of the workbook's actions by its name, ignoring case.
 
     Covers filter, highlight, URL, go-to-sheet, change-parameter and change-set-values
@@ -529,7 +527,6 @@ class ListActionsInput(ToolInput):
 
 
 @mcp.tool(
-    name="tableau_list_actions",
     annotations=ToolAnnotations(
         title="List All Dashboard Actions",
         readOnlyHint=True,
@@ -538,12 +535,12 @@ class ListActionsInput(ToolInput):
         openWorldHint=False,
     ),
     description=(
-        "List the workbook's actions, one line each: name (as tableau_remove_action"
+        "List the workbook's actions, one line each: name (as remove_action"
         " takes it), type, activation, sources → targets, what it sets, field"
         " mappings or a highlight's fields, URL and clearing."
     ),
 )
-async def tableau_list_actions(params: ListActionsInput) -> str:
+async def list_actions(params: ListActionsInput) -> str:
     """List the workbook's actions, one line each.
 
     Lists the filter, highlight, URL, go-to-sheet, change-parameter and
@@ -553,7 +550,7 @@ async def tableau_list_actions(params: ListActionsInput) -> str:
     ``<name> <value>``), ``fields <source> → <target>`` (a highlight's fields
     as ``fields <a>, <b>``), ``url <url>`` and
     ``clearing <text>``, each part left out when empty. The name is the one
-    ``tableau_remove_action`` takes; an action without one reads ``Action <i>``.
+    ``remove_action`` takes; an action without one reads ``Action <i>``.
 
     Args:
         params: Contains filepath to the workbook.

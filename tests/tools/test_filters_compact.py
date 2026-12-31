@@ -1,4 +1,4 @@
-"""tableau_list_filters: one line per filter, every value with worksheet_name."""
+"""list_filters: one line per filter, every value with worksheet_name."""
 
 import re
 from collections.abc import Callable
@@ -6,7 +6,7 @@ from pathlib import Path
 
 from two_datasources import TWO_DATASOURCES_TWB
 
-from tableau_local_mcp.tools.filters import ListFiltersInput, tableau_list_filters
+from tableau_local_mcp.tools.filters import ListFiltersInput, list_filters
 
 _DS = "federated.a"
 
@@ -98,7 +98,7 @@ _TWB = f"""<?xml version='1.0' encoding='utf-8'?>
 
 
 def _filters(run_tool: Callable[..., str], path: Path, **names: str) -> str:
-    return run_tool(tableau_list_filters, ListFiltersInput, filepath=str(path), **names)
+    return run_tool(list_filters, ListFiltersInput, filepath=str(path), **names)
 
 
 def test_overview_names_every_filter_with_its_count(

@@ -11,11 +11,11 @@ from sheet_name_clash import CLASH_TWB, WINDOW_ORDERS
 
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
-    tableau_create_dashboard,
+    create_dashboard,
 )
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
-    tableau_create_worksheet,
+    create_worksheet,
 )
 
 
@@ -45,7 +45,7 @@ def action_workbook(sheet_workbook: Callable[..., Path]) -> Path:
                 "cols": ["Region"],
             }
         )
-        reply = asyncio.run(tableau_create_worksheet(params))
+        reply = asyncio.run(create_worksheet(params))
         assert "Created worksheet" in reply, reply
     dashboard = CreateDashboardInput.model_validate(
         {
@@ -56,7 +56,7 @@ def action_workbook(sheet_workbook: Callable[..., Path]) -> Path:
             ],
         }
     )
-    asyncio.run(tableau_create_dashboard(dashboard))
+    asyncio.run(create_dashboard(dashboard))
     return path
 
 
@@ -71,7 +71,7 @@ def dashboard_workbook(sheet_workbook: Callable[..., Path]) -> Path:
             "worksheets": [{"worksheet_name": "Sheet 1"}],
         }
     )
-    asyncio.run(tableau_create_dashboard(params))
+    asyncio.run(create_dashboard(params))
     return path
 
 

@@ -17,16 +17,16 @@ from tableau_local_mcp.dashboard_xml import _add_zone
 from tableau_local_mcp.tools.actions import (
     AddActionInput,
     ListActionsInput,
-    tableau_add_action,
-    tableau_list_actions,
+    add_action,
+    list_actions,
 )
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
-    tableau_create_dashboard,
+    create_dashboard,
 )
 from tableau_local_mcp.tools.describe_workbook import (
     DescribeWorkbookInput,
-    tableau_describe_workbook,
+    describe_workbook,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -42,7 +42,7 @@ def workbook(sheet_workbook: Callable[..., Path]) -> Path:
             "worksheets": [{"worksheet_name": "Sheet 1"}],
         }
     )
-    asyncio.run(tableau_create_dashboard(params))
+    asyncio.run(create_dashboard(params))
     return path
 
 
@@ -57,12 +57,12 @@ def _add(path: Path, name: str, action_type: str, **kwargs: Any) -> None:
     }
     if action_type != "url":
         fields.setdefault("target_worksheets", ["Sheet 1"])
-    asyncio.run(tableau_add_action(AddActionInput.model_validate(fields)))
+    asyncio.run(add_action(AddActionInput.model_validate(fields)))
 
 
 def _list(path: Path) -> str:
     params = ListActionsInput.model_validate({"filepath": str(path)})
-    reply: str = asyncio.run(tableau_list_actions(params))
+    reply: str = asyncio.run(list_actions(params))
     return reply
 
 
@@ -90,7 +90,7 @@ def test_describe_workbook_names_the_actions_on_the_dashboard_line(
     _add(workbook, "F", "filter")
     _add(workbook, "U", "url", url="https://example.com")
     params = DescribeWorkbookInput.model_validate({"filepath": str(workbook)})
-    reply = asyncio.run(tableau_describe_workbook(params))
+    reply = asyncio.run(describe_workbook(params))
     board = next(line for line in reply.splitlines() if line.startswith("Dashboard "))
     assert board.endswith(
         "; click on Sheet 1 filters Sheet 1; click on Sheet 1 opens a link"
@@ -119,7 +119,7 @@ def _try_add(path: Path, **kwargs: Any) -> str:
         "target_worksheets": ["Sheet 2"],
         **kwargs,
     }
-    reply: str = asyncio.run(tableau_add_action(AddActionInput.model_validate(fields)))
+    reply: str = asyncio.run(add_action(AddActionInput.model_validate(fields)))
     return reply
 
 

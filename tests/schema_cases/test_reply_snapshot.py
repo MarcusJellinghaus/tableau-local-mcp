@@ -26,7 +26,7 @@ from schema_cases.schema_case import ReplyCase, run_call, start_case
 
 SNAPSHOT = Path(__file__).parents[1] / "reply_snapshot.json"
 
-ZONE_LIST_TOOLS = {"tableau_create_dashboard", "tableau_modify_dashboard_layout"}
+ZONE_LIST_TOOLS = {"create_dashboard", "modify_dashboard_layout"}
 # Measured size plus 10%. An issue that adds reply text on purpose raises the limits in its PR.
 AVERAGE_LIMIT = 44  # replies of all other tools
 LONGEST_LIMIT = 100
@@ -102,7 +102,7 @@ def test_reply_size_budget() -> None:
 def test_no_reply_mentions_saving() -> None:
     """The save reminder lives in the server instructions, never in a reply."""
     for case_id, reply in _snapshot().items():
-        for text in ("tableau_save_workbook", "Not saved", "persist"):
+        for text in ("save_workbook", "Not saved", "persist"):
             assert text not in reply, (case_id, reply)
 
 

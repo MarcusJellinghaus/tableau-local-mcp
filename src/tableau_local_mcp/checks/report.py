@@ -8,16 +8,16 @@ from .findings import Finding, problems
 # Kind of finding -> the tool that repairs it. A kind without a tool has no entry, so
 # it gets no hint (a zone with an unknown sheet, a sheet without a window).
 HINTS: dict[str, str] = {
-    "formula": "tableau_modify_calculated_field",
-    "shelf": "tableau_modify_shelves",
-    "filter": "tableau_remove_worksheet_filter with field_name",
+    "formula": "modify_calculated_field",
+    "shelf": "modify_shelves",
+    "filter": "remove_worksheet_filter with field_name",
     "encoding": "remove_mark_property",
-    "action": "tableau_remove_action",
-    "manifest": "tableau_add_sort on the same field",
-    "date-filter": "tableau_add_relative_date_filter on the same field",
-    "heatmap": "tableau_modify_worksheet with mark_type Density on a Density sheet",
-    "dashboard-size": "tableau_modify_dashboard",
-    "sort": "tableau_remove_sort with field_name",
+    "action": "remove_action",
+    "manifest": "add_sort on the same field",
+    "date-filter": "add_relative_date_filter on the same field",
+    "heatmap": "modify_worksheet with mark_type Density on a Density sheet",
+    "dashboard-size": "modify_dashboard",
+    "sort": "remove_sort with field_name",
     "datasource-filter": "remove_data_source_filter with field_name",
     "hidden-field": "modify_field with hidden=false",
     "tooltip-dimension": (

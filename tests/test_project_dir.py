@@ -30,24 +30,24 @@ Tool = Callable[[Any], Coroutine[Any, Any, str]]
 
 # Real inputs for tools that answer before touching the path.
 EXTRA_ARGS: dict[str, dict[str, Any]] = {
-    "tableau_add_totals": {"worksheet_name": "Sheet 1", "row_totals": True},
+    "add_totals": {"worksheet_name": "Sheet 1", "row_totals": True},
     "modify_axis": {"worksheet_name": "Sheet 1", "title": "T"},
     "modify_worksheet_format": {"worksheet_name": "Sheet 1", "font_size": "10"},
-    "tableau_modify_worksheet": {"worksheet_name": "Sheet 1", "title": "T"},
-    "tableau_modify_dashboard": {"dashboard_name": "Dash", "title": "T"},
-    "tableau_modify_shelves": {"worksheet_name": "Sheet 1", "swap": True},
+    "modify_worksheet": {"worksheet_name": "Sheet 1", "title": "T"},
+    "modify_dashboard": {"dashboard_name": "Dash", "title": "T"},
+    "modify_shelves": {"worksheet_name": "Sheet 1", "swap": True},
     "query_extract": {"sql": "SELECT 1"},
     "add_mark_property": {"encoding_type": "color"},
     "remove_mark_property": {"encoding_type": "color"},
     "modify_legend": {"legend_type": "color"},
     "modify_tooltip": {"tooltip_lines": [{"segments": [{"text": "T"}]}]},
-    "tableau_modify_set": {"set_name": "S", "add_members": ["East"]},
+    "modify_set": {"set_name": "S", "add_members": ["East"]},
     "modify_color_palette": {"mark_color": "#FF0000"},
-    "tableau_add_calculated_field": {"formula": "1"},
-    "tableau_modify_calculated_field": {"new_formula": "1"},
-    "tableau_add_group": {"groups": {}},
-    "tableau_add_bin": {"bin_size": 10},
-    "tableau_create_workbook": {"csv_path": "missing.csv"},
+    "add_calculated_field": {"formula": "1"},
+    "modify_calculated_field": {"new_formula": "1"},
+    "add_group": {"groups": {}},
+    "add_bin": {"bin_size": 10},
+    "create_workbook": {"csv_path": "missing.csv"},
 }
 
 
@@ -77,14 +77,14 @@ def _assert_refused(reply: str, path: str, reason: str) -> None:
 
 def _list_fields(path: str) -> str:
     reply: str = asyncio.run(
-        workbook.tableau_list_fields(workbook.ListFieldsInput(filepath=path))
+        workbook.list_fields(workbook.ListFieldsInput(filepath=path))
     )
     return reply
 
 
 def _save(path: str) -> str:
     reply: str = asyncio.run(
-        workbook.tableau_save_workbook(workbook.SaveWorkbookInput(filepath=path))
+        workbook.save_workbook(workbook.SaveWorkbookInput(filepath=path))
     )
     return reply
 
@@ -154,7 +154,7 @@ def test_windows_letter_case(tmp_path: Path) -> None:
 
     assert "Amount" in _list_fields(path)
     asyncio.run(
-        calc_fields.tableau_add_calculated_field(
+        calc_fields.add_calculated_field(
             calc_fields.AddCalculatedFieldInput(
                 filepath=path, field_name="Double", formula="[Amount] * 2"
             )
@@ -247,7 +247,7 @@ def test_all_tools_with_a_filepath_check_the_file_type(
     for module_name, name, fn, model in _filepath_tools():
         if module_name == "hyper":
             noun, types = "an extract", ".hyper or .twbx"
-        elif name == "tableau_create_workbook":
+        elif name == "create_workbook":
             noun, types = "a workbook", ".twbx"
         else:
             noun, types = "a workbook", ".twb or .twbx"

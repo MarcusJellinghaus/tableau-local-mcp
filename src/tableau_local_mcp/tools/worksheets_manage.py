@@ -366,17 +366,16 @@ def _rename_worksheet(root: etree._Element, ws: etree._Element, new_name: str) -
 
 
 @mcp.tool(
-    name="tableau_modify_worksheet",
     description=(
         "Change a worksheet's settings: name (new_name), mark type, size mode"
         " (fit), tab (hidden) and title (title, hide_title, title_font_*). Left"
         " out keeps; '' as title deletes the sheet's own title. A fixed size is a"
         " dashboard setting. Rows, Columns and the measures of a table:"
-        " tableau_modify_shelves."
+        " modify_shelves."
     ),
     annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
-async def tableau_modify_worksheet(params: ModifyWorksheetInput) -> str:
+async def modify_worksheet(params: ModifyWorksheetInput) -> str:
     """Change a worksheet's mark type, title, size mode, tab and name.
 
     All checks run first, so a refused call changes nothing. Then, in this order:
@@ -469,7 +468,6 @@ def _and_join(items: list[str]) -> str:
 
 
 @mcp.tool(
-    name="tableau_remove_worksheet",
     description=(
         "Remove a worksheet with its window, dashboard zones and preview image, the"
         " previews of the dashboards that showed it, and the actions left without"
@@ -477,7 +475,7 @@ def _and_join(items: list[str]) -> str:
     ),
     annotations=tool_labels(read_only=False, destructive=True, idempotent=True),
 )
-async def tableau_remove_worksheet(params: RemoveWorksheetInput) -> str:
+async def remove_worksheet(params: RemoveWorksheetInput) -> str:
     """Remove a worksheet and the references to it; the only worksheet stays.
 
     The previews of the worksheet and of every dashboard or story that lost a

@@ -114,12 +114,12 @@ async def _drop_dashboard_size(params: _DashboardRef) -> str:
 
 
 DASHBOARD: Call = (
-    dashboards.tableau_create_dashboard,
+    dashboards.create_dashboard,
     dashboards.CreateDashboardInput,
     {"dashboard_name": "D", "worksheets": [{"worksheet_name": "Sheet 1"}]},
 )
 REGION_FILTER: Call = (
-    filters_worksheet.tableau_add_worksheet_filter,
+    filters_worksheet.add_worksheet_filter,
     filters_worksheet.AddWorksheetFilterInput,
     {
         "worksheet_name": "Sheet 1",
@@ -129,7 +129,7 @@ REGION_FILTER: Call = (
     },
 )
 REGION_SORT: Call = (
-    sorts.tableau_add_sort,
+    sorts.add_sort,
     sorts.AddSortInput,
     {
         "worksheet_name": "Sheet 1",
@@ -142,7 +142,7 @@ REGION_SORT: Call = (
 CASES = [
     pytest.param(
         [],
-        worksheets_combo.tableau_create_combo_chart,
+        worksheets_combo.create_combo_chart,
         worksheets_combo.CreateComboChartInput,
         {
             "worksheet_name": "Combo",
@@ -156,7 +156,7 @@ CASES = [
     ),
     pytest.param(
         [DASHBOARD],
-        dashboard_items.tableau_add_dashboard_item,
+        dashboard_items.add_dashboard_item,
         dashboard_items.AddDashboardItemInput,
         {"dashboard_name": "D", "item_type": "bogus"},
         None,
@@ -164,7 +164,7 @@ CASES = [
     ),
     pytest.param(
         [DASHBOARD],
-        actions.tableau_add_action,
+        actions.add_action,
         actions.AddActionInput,
         {
             "dashboard_name": "D",
@@ -177,7 +177,7 @@ CASES = [
     ),
     pytest.param(
         [DASHBOARD],
-        dashboard_tree.tableau_modify_dashboard_layout,
+        dashboard_tree.modify_dashboard_layout,
         dashboard_tree.ModifyDashboardLayoutInput,
         {
             "dashboard_name": "D",
@@ -188,7 +188,7 @@ CASES = [
     ),
     pytest.param(
         [REGION_FILTER],
-        filters_worksheet.tableau_add_worksheet_filter,
+        filters_worksheet.add_worksheet_filter,
         filters_worksheet.AddWorksheetFilterInput,
         {**REGION_FILTER[2], "mode": "bogus"},
         None,
@@ -196,7 +196,7 @@ CASES = [
     ),
     pytest.param(
         [REGION_FILTER],
-        filters_worksheet.tableau_add_worksheet_filter,
+        filters_worksheet.add_worksheet_filter,
         filters_worksheet.AddWorksheetFilterInput,
         {**REGION_FILTER[2], "filter_type": "bogus"},
         None,
@@ -204,7 +204,7 @@ CASES = [
     ),
     pytest.param(
         [REGION_FILTER, REGION_SORT],
-        sorts.tableau_add_sort,
+        sorts.add_sort,
         sorts.AddSortInput,
         {**REGION_SORT[2], "direction": "sideways"},
         None,
@@ -212,7 +212,7 @@ CASES = [
     ),
     pytest.param(
         [],
-        field_organization.tableau_add_alias,
+        field_organization.add_alias,
         field_organization.AddAliasInput,
         {"datasource_name": "Sales", "field_name": "Region", "aliases": {"East": 1}},
         None,
@@ -220,7 +220,7 @@ CASES = [
     ),
     pytest.param(
         [],
-        groups_bins.tableau_add_group,
+        groups_bins.add_group,
         groups_bins.AddGroupInput,
         {
             "datasource_name": "Sales",
@@ -234,7 +234,7 @@ CASES = [
     pytest.param(
         [
             (
-                worksheets_create.tableau_create_worksheet,
+                worksheets_create.create_worksheet,
                 worksheets_create.CreateWorksheetInput,
                 {
                     "worksheet_name": "WS",
@@ -244,7 +244,7 @@ CASES = [
                 },
             )
         ],
-        worksheet_shelves.tableau_modify_shelves,
+        worksheet_shelves.modify_shelves,
         worksheet_shelves.ModifyShelvesInput,
         {
             "worksheet_name": "WS",
@@ -258,7 +258,7 @@ CASES = [
     pytest.param(
         [
             (
-                worksheets_create.tableau_create_worksheet,
+                worksheets_create.create_worksheet,
                 worksheets_create.CreateWorksheetInput,
                 {
                     "worksheet_name": "WS",
@@ -267,7 +267,7 @@ CASES = [
                 },
             )
         ],
-        worksheet_shelves.tableau_modify_shelves,
+        worksheet_shelves.modify_shelves,
         worksheet_shelves.ModifyShelvesInput,
         {"worksheet_name": "WS", "rows": ["Region"]},
         "No change: the shelves of 'WS' already look like this.",
@@ -275,7 +275,7 @@ CASES = [
     ),
     pytest.param(
         [DASHBOARD],
-        dashboard_items.tableau_remove_dashboard_item,
+        dashboard_items.remove_dashboard_item,
         dashboard_items.RemoveDashboardItemInput,
         {"dashboard_name": "D", "item_id": "Nope"},
         None,
@@ -283,7 +283,7 @@ CASES = [
     ),
     pytest.param(
         [],
-        sets.tableau_add_set,
+        sets.add_set,
         sets.AddSetInput,
         {"datasource_name": "Sales", "set_name": "S", "field_name": "Region"},
         None,
@@ -292,12 +292,12 @@ CASES = [
     pytest.param(
         [
             (
-                sets.tableau_add_set,
+                sets.add_set,
                 sets.AddSetInput,
                 {"set_name": "S", "field_name": "Region", "members": ["East"]},
             )
         ],
-        sets.tableau_modify_set,
+        sets.modify_set,
         sets.ModifySetInput,
         {"datasource_name": "Sales", "set_name": "S", "remove_members": ["Nope"]},
         None,
@@ -318,7 +318,7 @@ CASES = [
     ),
     pytest.param(
         [DASHBOARD, (_drop_dashboard_size, _DashboardRef, {"dashboard_name": "D"})],
-        dashboards.tableau_modify_dashboard,
+        dashboards.modify_dashboard,
         dashboards.ModifyDashboardInput,
         {"dashboard_name": "D", "size_type": "bogus"},
         None,
@@ -326,7 +326,7 @@ CASES = [
     ),
     pytest.param(
         [],
-        worksheets_manage.tableau_modify_worksheet,
+        worksheets_manage.modify_worksheet,
         worksheets_manage.ModifyWorksheetInput,
         {"worksheet_name": "Sheet 1", "fit": "bogus"},
         None,
@@ -334,7 +334,7 @@ CASES = [
     ),
     pytest.param(
         [],
-        worksheets_manage.tableau_modify_worksheet,
+        worksheets_manage.modify_worksheet,
         worksheets_manage.ModifyWorksheetInput,
         {"worksheet_name": "sheet 1", "new_name": "Sheet 1"},
         "No change: worksheet 'Sheet 1' already looks like this.",
@@ -342,7 +342,7 @@ CASES = [
     ),
     pytest.param(
         [],
-        groups_bins.tableau_add_bin,
+        groups_bins.add_bin,
         groups_bins.AddBinInput,
         {"datasource_name": "Sales", "field_name": "Amount", "bin_size": float("inf")},
         None,
@@ -380,7 +380,7 @@ CASES = [
     ),
     pytest.param(
         [],
-        calc_fields.tableau_add_calculated_field,
+        calc_fields.add_calculated_field,
         calc_fields.AddCalculatedFieldInput,
         {
             "datasource_name": "Sales",
@@ -394,7 +394,7 @@ CASES = [
     ),
     pytest.param(
         [],
-        calc_fields.tableau_modify_calculated_field,
+        calc_fields.modify_calculated_field,
         calc_fields.ModifyCalculatedFieldInput,
         {"datasource_name": "Sales", "field_name": "Region", "new_formula": "1"},
         None,

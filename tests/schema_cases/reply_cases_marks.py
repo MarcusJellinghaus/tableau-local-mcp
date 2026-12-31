@@ -31,7 +31,7 @@ _DETAIL_REGION_SHEET_2: Call = (
 _SHOW_COLOR_LEGEND_SHEET_1 = {"worksheet_name": "Sheet 1", "legend_type": "color"}
 
 _COLOR_LEGEND_ON_DASH: Call = (
-    dashboard_items.tableau_add_dashboard_item,
+    dashboard_items.add_dashboard_item,
     dashboard_items.AddDashboardItemInput,
     {
         "dashboard_name": "Dash",
@@ -48,7 +48,7 @@ def _filter_on_short_field(reply: str) -> Call:
     match = re.search(r"\b(\w+:[^:\s]+:\w+)\b", reply)
     assert match, reply
     return (
-        filters_worksheet.tableau_add_worksheet_filter,
+        filters_worksheet.add_worksheet_filter,
         filters_worksheet.AddWorksheetFilterInput,
         {
             "worksheet_name": "Sheet 2",
@@ -198,7 +198,7 @@ REPLY_CASES_MARKS = [
         {"worksheet_name": "Chart", "custom_colors": ["#FF0000", "#0000FF"]},
         setup=(
             (
-                worksheets_create.tableau_create_worksheet,
+                worksheets_create.create_worksheet,
                 worksheets_create.CreateWorksheetInput,
                 {
                     "worksheet_name": "Chart",

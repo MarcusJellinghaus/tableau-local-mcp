@@ -16,20 +16,20 @@ from tableau_local_mcp import state
 from tableau_local_mcp.tools.dashboard_items import (
     AddDashboardItemInput,
     ModifyDashboardItemInput,
-    tableau_add_dashboard_item,
-    tableau_modify_dashboard_item,
+    add_dashboard_item,
+    modify_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
-    tableau_create_dashboard,
+    create_dashboard,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
     AddWorksheetFilterInput,
-    tableau_add_worksheet_filter,
+    add_worksheet_filter,
 )
 from tableau_local_mcp.tools.worksheets_manage import (
     ModifyWorksheetInput,
-    tableau_modify_worksheet,
+    modify_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -83,7 +83,7 @@ def floating_card_workbook(
     """
     path = sheet_workbook(["Amount"], ["Region"])
     run_tool(
-        tableau_create_dashboard,
+        create_dashboard,
         CreateDashboardInput,
         filepath=str(path),
         dashboard_name="D",
@@ -100,7 +100,7 @@ def _add_card(path: Path, run_tool: RunTool) -> tuple[Path, str, str]:
         (path, sheet zone id, card zone id).
     """
     run_tool(
-        tableau_add_worksheet_filter,
+        add_worksheet_filter,
         AddWorksheetFilterInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
@@ -109,7 +109,7 @@ def _add_card(path: Path, run_tool: RunTool) -> tuple[Path, str, str]:
         mode="all",
     )
     reply = run_tool(
-        tableau_add_dashboard_item,
+        add_dashboard_item,
         AddDashboardItemInput,
         filepath=str(path),
         dashboard_name="D",
@@ -149,7 +149,7 @@ def _set_a_title(path: Path, run_tool: RunTool, set_title: str) -> None:
         {"title": "Back"} if set_title == "title" else {"hide_title": False}
     )
     run_tool(
-        tableau_modify_worksheet,
+        modify_worksheet,
         ModifyWorksheetInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
@@ -159,7 +159,7 @@ def _set_a_title(path: Path, run_tool: RunTool, set_title: str) -> None:
 
 def _hide_the_title(path: Path, run_tool: RunTool) -> None:
     run_tool(
-        tableau_modify_worksheet,
+        modify_worksheet,
         ModifyWorksheetInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
@@ -227,7 +227,7 @@ def _bounds(zone: etree._Element) -> dict[str, str | None]:
 def _add_second_card(path: Path, run_tool: RunTool) -> str:
     """Add another Region card of Sheet 1 to dashboard D; return its zone id."""
     reply = run_tool(
-        tableau_add_dashboard_item,
+        add_dashboard_item,
         AddDashboardItemInput,
         filepath=str(path),
         dashboard_name="D",
@@ -256,7 +256,7 @@ def test_zone_name_moves_the_sheet_zone_first(
     kept_before = {zone_id: _bounds(_zone(path, zone_id)) for zone_id in kept_ids}
 
     reply = run_tool(
-        tableau_modify_dashboard_item,
+        modify_dashboard_item,
         ModifyDashboardItemInput,
         filepath=str(path),
         dashboard_name="D",

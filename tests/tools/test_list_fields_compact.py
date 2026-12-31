@@ -1,4 +1,4 @@
-"""Tests for the overview and the details of tableau_list_fields."""
+"""Tests for the overview and the details of list_fields."""
 
 import re
 from collections.abc import Callable
@@ -37,7 +37,7 @@ _TWB = """<?xml version='1.0' encoding='utf-8'?>
 
 def _list(run_tool: Run, path: Path, **fields: str) -> str:
     return run_tool(
-        workbook.tableau_list_fields,
+        workbook.list_fields,
         workbook.ListFieldsInput,
         filepath=str(path),
         **fields,
@@ -299,7 +299,7 @@ def test_total_counts_the_calculated_fields_of_the_workbook_overview(
 
     listed = _list(run_tool, path, datasource_name="Sales")
     overview = run_tool(
-        dw.tableau_describe_workbook, dw.DescribeWorkbookInput, filepath=str(path)
+        dw.describe_workbook, dw.DescribeWorkbookInput, filepath=str(path)
     )
 
     found = re.search(
@@ -329,14 +329,14 @@ def test_shown_names_work_as_input_of_modify_and_remove(
     caption = band.split(": ")[1]
 
     modified = run_tool(
-        cf.tableau_modify_calculated_field,
+        cf.modify_calculated_field,
         cf.ModifyCalculatedFieldInput,
         filepath=str(path),
         field_name=internal[1],
         new_formula="SUM([Profit])",
     )
     removed = run_tool(
-        cf.tableau_remove_calculated_field,
+        cf.remove_calculated_field,
         cf.RemoveCalculatedFieldInput,
         filepath=str(path),
         field_name=caption,

@@ -977,7 +977,7 @@
       "type": "object"
     }
   },
-  "tableau_add_action": {
+  "add_action": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -1058,7 +1058,7 @@
       "type": "object"
     }
   },
-  "tableau_add_alias": {
+  "add_alias": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -1105,7 +1105,7 @@
       "type": "object"
     }
   },
-  "tableau_add_annotation": {
+  "add_annotation": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": false,
@@ -1189,7 +1189,7 @@
       "type": "object"
     }
   },
-  "tableau_add_bin": {
+  "add_bin": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -1239,7 +1239,7 @@
       "type": "object"
     }
   },
-  "tableau_add_calculated_field": {
+  "add_calculated_field": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -1306,7 +1306,7 @@
       "type": "object"
     }
   },
-  "tableau_add_dashboard_item": {
+  "add_dashboard_item": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": false,
@@ -1390,7 +1390,7 @@
       "type": "object"
     }
   },
-  "tableau_add_group": {
+  "add_group": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -1443,7 +1443,7 @@
       "type": "object"
     }
   },
-  "tableau_add_parameter": {
+  "add_parameter": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -1511,7 +1511,7 @@
       "type": "object"
     }
   },
-  "tableau_add_reference_line": {
+  "add_reference_line": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": false,
@@ -1583,7 +1583,7 @@
       "type": "object"
     }
   },
-  "tableau_add_relative_date_filter": {
+  "add_relative_date_filter": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -1643,7 +1643,7 @@
       "type": "object"
     }
   },
-  "tableau_add_set": {
+  "add_set": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -1708,7 +1708,7 @@
       "type": "object"
     }
   },
-  "tableau_add_sort": {
+  "add_sort": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -1774,7 +1774,7 @@
       "type": "object"
     }
   },
-  "tableau_add_totals": {
+  "add_totals": {
     "annotations": {
       "destructiveHint": true,
       "idempotentHint": true,
@@ -1820,7 +1820,7 @@
       "type": "object"
     }
   },
-  "tableau_add_worksheet_filter": {
+  "add_worksheet_filter": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -1892,7 +1892,7 @@
       "type": "object"
     }
   },
-  "tableau_check_workbook": {
+  "check_workbook": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -1927,7 +1927,7 @@
       "type": "object"
     }
   },
-  "tableau_create_combo_chart": {
+  "create_combo_chart": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -2003,7 +2003,7 @@
       "type": "object"
     }
   },
-  "tableau_create_dashboard": {
+  "create_dashboard": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -2096,7 +2096,7 @@
       "type": "object"
     }
   },
-  "tableau_create_workbook": {
+  "create_workbook": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -2136,7 +2136,7 @@
       "type": "object"
     }
   },
-  "tableau_create_worksheet": {
+  "create_worksheet": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -2223,7 +2223,7 @@
       "type": "object"
     }
   },
-  "tableau_describe_workbook": {
+  "describe_workbook": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -2260,7 +2260,7 @@
       "type": "object"
     }
   },
-  "tableau_duplicate_worksheet": {
+  "duplicate_worksheet": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -2307,7 +2307,7 @@
       "type": "object"
     }
   },
-  "tableau_list_actions": {
+  "list_actions": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -2342,7 +2342,7 @@
       "type": "object"
     }
   },
-  "tableau_list_custom_sql": {
+  "list_custom_sql": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -2381,7 +2381,7 @@
       "type": "object"
     }
   },
-  "tableau_list_fields": {
+  "list_fields": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -2422,7 +2422,7 @@
       "type": "object"
     }
   },
-  "tableau_list_filters": {
+  "list_filters": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -2460,7 +2460,7 @@
       "type": "object"
     }
   },
-  "tableau_list_parameters": {
+  "list_parameters": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -2498,7 +2498,7 @@
       "type": "object"
     }
   },
-  "tableau_list_sets": {
+  "list_sets": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -2539,7 +2539,7 @@
       "type": "object"
     }
   },
-  "tableau_list_tooltips": {
+  "list_tooltips": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -2577,7 +2577,7 @@
       "type": "object"
     }
   },
-  "tableau_modify_calculated_field": {
+  "modify_calculated_field": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -2641,7 +2641,7 @@
       "type": "object"
     }
   },
-  "tableau_modify_connection": {
+  "modify_connection": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -2694,7 +2694,7 @@
       "type": "object"
     }
   },
-  "tableau_modify_dashboard": {
+  "modify_dashboard": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -2762,7 +2762,7 @@
       "type": "object"
     }
   },
-  "tableau_modify_dashboard_item": {
+  "modify_dashboard_item": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -2818,7 +2818,7 @@
       "type": "object"
     }
   },
-  "tableau_modify_dashboard_layout": {
+  "modify_dashboard_layout": {
     "annotations": {
       "destructiveHint": true,
       "idempotentHint": true,
@@ -2863,7 +2863,7 @@
       "type": "object"
     }
   },
-  "tableau_modify_parameter": {
+  "modify_parameter": {
     "annotations": {
       "destructiveHint": true,
       "idempotentHint": true,
@@ -2921,7 +2921,7 @@
       "type": "object"
     }
   },
-  "tableau_modify_set": {
+  "modify_set": {
     "annotations": {
       "destructiveHint": true,
       "idempotentHint": true,
@@ -2992,7 +2992,7 @@
       "type": "object"
     }
   },
-  "tableau_modify_shelves": {
+  "modify_shelves": {
     "annotations": {
       "destructiveHint": true,
       "idempotentHint": false,
@@ -3067,7 +3067,7 @@
       "type": "object"
     }
   },
-  "tableau_modify_worksheet": {
+  "modify_worksheet": {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
@@ -3135,7 +3135,7 @@
       "type": "object"
     }
   },
-  "tableau_remove_action": {
+  "remove_action": {
     "annotations": {
       "destructiveHint": true,
       "idempotentHint": true,
@@ -3175,7 +3175,7 @@
       "type": "object"
     }
   },
-  "tableau_remove_annotation": {
+  "remove_annotation": {
     "annotations": {
       "destructiveHint": true,
       "idempotentHint": true,
@@ -3220,7 +3220,7 @@
       "type": "object"
     }
   },
-  "tableau_remove_calculated_field": {
+  "remove_calculated_field": {
     "annotations": {
       "destructiveHint": true,
       "idempotentHint": true,
@@ -3263,7 +3263,7 @@
       "type": "object"
     }
   },
-  "tableau_remove_dashboard": {
+  "remove_dashboard": {
     "annotations": {
       "destructiveHint": true,
       "idempotentHint": true,
@@ -3301,7 +3301,7 @@
       "type": "object"
     }
   },
-  "tableau_remove_dashboard_item": {
+  "remove_dashboard_item": {
     "annotations": {
       "destructiveHint": true,
       "idempotentHint": true,
@@ -3344,7 +3344,7 @@
       "type": "object"
     }
   },
-  "tableau_remove_parameter": {
+  "remove_parameter": {
     "annotations": {
       "destructiveHint": true,
       "idempotentHint": true,
@@ -3384,7 +3384,7 @@
       "type": "object"
     }
   },
-  "tableau_remove_reference_line": {
+  "remove_reference_line": {
     "annotations": {
       "destructiveHint": true,
       "idempotentHint": true,
@@ -3429,7 +3429,7 @@
       "type": "object"
     }
   },
-  "tableau_remove_set": {
+  "remove_set": {
     "annotations": {
       "destructiveHint": true,
       "idempotentHint": true,
@@ -3472,7 +3472,7 @@
       "type": "object"
     }
   },
-  "tableau_remove_sort": {
+  "remove_sort": {
     "annotations": {
       "destructiveHint": true,
       "idempotentHint": true,
@@ -3517,7 +3517,7 @@
       "type": "object"
     }
   },
-  "tableau_remove_worksheet": {
+  "remove_worksheet": {
     "annotations": {
       "destructiveHint": true,
       "idempotentHint": true,
@@ -3556,7 +3556,7 @@
       "type": "object"
     }
   },
-  "tableau_remove_worksheet_filter": {
+  "remove_worksheet_filter": {
     "annotations": {
       "destructiveHint": true,
       "idempotentHint": true,
@@ -3601,7 +3601,7 @@
       "type": "object"
     }
   },
-  "tableau_save_workbook": {
+  "save_workbook": {
     "annotations": {
       "destructiveHint": true,
       "idempotentHint": true,

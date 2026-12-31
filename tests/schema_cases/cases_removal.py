@@ -38,7 +38,7 @@ _SPARE_DESCRIBED = edits(
 CASES = [
     Case(
         "remove_calculated_field-with_entries",
-        calc_fields.tableau_remove_calculated_field,
+        calc_fields.remove_calculated_field,
         calc_fields.RemoveCalculatedFieldInput,
         {"field_name": "Spare"},
         xpath=(
@@ -49,7 +49,7 @@ CASES = [
     ),
     Case(
         "remove_parameter-with_copies",
-        parameters.tableau_remove_parameter,
+        parameters.remove_parameter,
         parameters.RemoveParameterInput,
         {"param_name": "Threshold"},
         xpath=(
@@ -60,7 +60,7 @@ CASES = [
     ),
     Case(
         "remove_set-with_instance",
-        sets.tableau_remove_set,
+        sets.remove_set,
         sets.RemoveSetInput,
         {"set_name": "Region Set"},
         xpath=(

@@ -8,7 +8,7 @@ from describe_samples import build_dashboard_sample
 from lxml import etree
 
 from tableau_local_mcp.describe.markdown import _describe_markdown
-from tableau_local_mcp.tools.actions import AddActionInput, tableau_add_action
+from tableau_local_mcp.tools.actions import AddActionInput, add_action
 from tableau_local_mcp.twb_writer import xml_parser
 from tableau_local_mcp.workbook_io import _parse_workbook
 
@@ -285,7 +285,7 @@ def test_sheets_dashboards_and_actions_sorted_by_name() -> None:
 def test_prepared_dashboard(tmp_path: Path, run_tool: Callable[..., str]) -> None:
     path = build_dashboard_sample(tmp_path, run_tool)
     added = run_tool(
-        tableau_add_action,
+        add_action,
         AddActionInput,
         filepath=str(path),
         dashboard_name="Overview",

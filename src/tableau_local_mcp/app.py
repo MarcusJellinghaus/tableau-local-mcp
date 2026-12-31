@@ -182,11 +182,11 @@ def _compact_schema(node: Any, is_def: bool = False) -> Any:
 INSTRUCTIONS = (
     "Design and improve Tableau dashboards in local workbook files, the way a person does in "
     "Tableau. Look at data only as far as the design needs it. "
-    "Edits stay in memory until tableau_save_workbook writes them. "
-    "tableau_create_workbook writes its new file at once. "
+    "Edits stay in memory until save_workbook writes them. "
+    "create_workbook writes its new file at once. "
     "Files must lie in the project folder. "
     "Close the workbook in Tableau before editing it. "
-    "Start with tableau_describe_workbook for .twb and .twbx, and with "
+    "Start with describe_workbook for .twb and .twbx, and with "
     "list_extract_tables for .hyper, which the first tool does not accept."
 )
 

@@ -16,19 +16,19 @@ from tableau_local_mcp.checks.findings import problems
 from tableau_local_mcp.checks.run import check_root
 from tableau_local_mcp.tools.dashboard_tree import (
     ModifyDashboardLayoutInput,
-    tableau_modify_dashboard_layout,
+    modify_dashboard_layout,
 )
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
-    tableau_create_dashboard,
+    create_dashboard,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
     AddWorksheetFilterInput,
-    tableau_add_worksheet_filter,
+    add_worksheet_filter,
 )
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
-    tableau_create_worksheet,
+    create_worksheet,
 )
 from tableau_local_mcp.workbook_io import (
     _check_path,
@@ -106,7 +106,7 @@ def _flow(kind: str, *children: dict[str, Any], size: str | None = None) -> Any:
 
 def _build(path: Path, run_tool: RunTool, layout: dict[str, Any]) -> str:
     return run_tool(
-        tableau_modify_dashboard_layout,
+        modify_dashboard_layout,
         ModifyDashboardLayoutInput,
         filepath=str(path),
         dashboard_name="D",
@@ -139,7 +139,7 @@ def workbook(dashboard_workbook: Path, run_tool: RunTool) -> Path:
     """Dashboard D (1200×900, fixed) with Sheets 1 to 3 and a Region filter on Sheet 1."""
     for name in ("Sheet 2", "Sheet 3"):
         run_tool(
-            tableau_create_worksheet,
+            create_worksheet,
             CreateWorksheetInput,
             filepath=str(dashboard_workbook),
             worksheet_name=name,
@@ -147,7 +147,7 @@ def workbook(dashboard_workbook: Path, run_tool: RunTool) -> Path:
             cols=["Region"],
         )
     run_tool(
-        tableau_add_worksheet_filter,
+        add_worksheet_filter,
         AddWorksheetFilterInput,
         filepath=str(dashboard_workbook),
         worksheet_name="Sheet 1",
@@ -499,7 +499,7 @@ def test_unmodified_sample_copy_stays_clean(
     shutil.copyfile(SAMPLE, path)
     for name, rows in (("Regions", ["Region"]), ("Products", ["Product"])):
         run_tool(
-            tableau_create_worksheet,
+            create_worksheet,
             CreateWorksheetInput,
             filepath=str(path),
             worksheet_name=name,
@@ -507,7 +507,7 @@ def test_unmodified_sample_copy_stays_clean(
             cols=["Amount"],
         )
     run_tool(
-        tableau_create_dashboard,
+        create_dashboard,
         CreateDashboardInput,
         filepath=str(path),
         dashboard_name="D",

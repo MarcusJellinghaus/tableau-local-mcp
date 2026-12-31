@@ -12,12 +12,12 @@ from pydantic import ValidationError
 from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp import state
-from tableau_local_mcp.tools.annotations import AddTotalsInput, tableau_add_totals
+from tableau_local_mcp.tools.annotations import AddTotalsInput, add_totals
 from tableau_local_mcp.tools.encodings import SetLegendInput
 from tableau_local_mcp.tools.formatting import SetAxisInput, modify_axis
 from tableau_local_mcp.tools.parameters import (
     ModifyParameterInput,
-    tableau_modify_parameter,
+    modify_parameter,
 )
 from tableau_local_mcp.tools.themes import ApplyThemeInput, modify_workbook_format
 from tableau_local_mcp.tools.tooltips import SetTooltipInput, modify_tooltip
@@ -34,7 +34,7 @@ def _totals(path: Path, **kwargs: Any) -> str:
     params = AddTotalsInput.model_validate(
         {"filepath": str(path), "worksheet_name": "Sheet 1", **kwargs}
     )
-    reply: str = asyncio.run(tableau_add_totals(params))
+    reply: str = asyncio.run(add_totals(params))
     return reply
 
 
@@ -221,7 +221,7 @@ def test_modify_parameter_refuses_an_empty_value_list(
 ) -> None:
     _refused(
         write_twb(BASE_TWB),
-        tableau_modify_parameter,
+        modify_parameter,
         ModifyParameterInput,
         r"^new_allowed_values is empty\. Give at least one value, or leave it out\.$",
         param_name="Threshold",

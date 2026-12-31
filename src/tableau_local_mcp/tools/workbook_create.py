@@ -88,7 +88,6 @@ def _write_new_file(path: str, given: str, data: bytes) -> None:
 
 
 @mcp.tool(
-    name="tableau_create_workbook",
     annotations=tool_labels(
         read_only=False,
         destructive=False,
@@ -96,7 +95,7 @@ def _write_new_file(path: str, given: str, data: bytes) -> None:
         title="Create Workbook from CSV",
     ),
 )
-async def tableau_create_workbook(params: CreateWorkbookInput) -> str:
+async def create_workbook(params: CreateWorkbookInput) -> str:
     """Create a new .twbx from one UTF-8 CSV file, with one datasource and an empty Sheet 1.
 
     The file is written at once and never replaces an existing file. A column is a date

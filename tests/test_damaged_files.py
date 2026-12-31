@@ -26,7 +26,7 @@ _ENTITY_BOMB = (
 
 def _list_fields(filepath: str) -> str:
     reply: str = asyncio.run(
-        workbook.tableau_list_fields(workbook.ListFieldsInput(filepath=filepath))
+        workbook.list_fields(workbook.ListFieldsInput(filepath=filepath))
     )
     return reply
 

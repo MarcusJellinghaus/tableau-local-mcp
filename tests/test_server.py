@@ -63,7 +63,7 @@ def _with_profit(xml: bytes) -> bytes:
 
 def _list_fields(path: Path) -> str:
     result: str = asyncio.run(
-        workbook.tableau_list_fields(workbook.ListFieldsInput(filepath=str(path)))
+        workbook.list_fields(workbook.ListFieldsInput(filepath=str(path)))
     )
     return result
 
@@ -75,7 +75,7 @@ def _formulas(xml: bytes) -> list[str | None]:
 
 def _add_double(path: Path) -> str:
     result: str = asyncio.run(
-        calc_fields.tableau_add_calculated_field(
+        calc_fields.add_calculated_field(
             calc_fields.AddCalculatedFieldInput(
                 filepath=str(path), field_name="Double", formula="[Amount] * 2"
             )
@@ -86,7 +86,7 @@ def _add_double(path: Path) -> str:
 
 def _save(path: Path) -> str:
     result: str = asyncio.run(
-        workbook.tableau_save_workbook(workbook.SaveWorkbookInput(filepath=str(path)))
+        workbook.save_workbook(workbook.SaveWorkbookInput(filepath=str(path)))
     )
     return result
 
@@ -126,7 +126,7 @@ def _run_server(project_dir: Path, *extra_args: str) -> str:
     return result.stderr
 
 
-def test_all_tools_are_registered_with_prefix_and_description() -> None:
+def test_all_tools_are_registered_with_description() -> None:
     tools = asyncio.run(app.mcp.list_tools())
     assert len(tools) == EXPECTED_TOOL_COUNT
     assert all(tool.description for tool in tools)
@@ -134,9 +134,7 @@ def test_all_tools_are_registered_with_prefix_and_description() -> None:
     assert not [tool.name for tool in tools if QUERY_TOOL in (tool.description or "")]
 
 
-def test_all_tools_are_registered_with_prefix_and_description_with_sql_queries() -> (
-    None
-):
+def test_all_tools_are_registered_with_description_with_sql_queries() -> None:
     hyper_tools.enable_query_tool()
     tools = asyncio.run(app.mcp.list_tools())
     assert len(tools) == EXPECTED_TOOL_COUNT + 1
@@ -144,9 +142,16 @@ def test_all_tools_are_registered_with_prefix_and_description_with_sql_queries()
     assert all(tool.description for tool in tools)
 
 
+def test_tool_names_have_no_prefix_and_equal_the_function_name() -> None:
+    hyper_tools.enable_query_tool()
+    tools = app.mcp._tool_manager.list_tools()
+    assert not [tool.name for tool in tools if tool.name.startswith("tableau_")]
+    assert not [tool.name for tool in tools if tool.name != tool.fn.__name__]
+
+
 def test_list_fields(twb_path: Path) -> None:
     result = asyncio.run(
-        workbook.tableau_list_fields(workbook.ListFieldsInput(filepath=str(twb_path)))
+        workbook.list_fields(workbook.ListFieldsInput(filepath=str(twb_path)))
     )
     assert "Amount" in result
     assert "Region" in result

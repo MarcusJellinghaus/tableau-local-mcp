@@ -165,7 +165,7 @@ def _is_calculated(col: etree._Element) -> bool:
 
 
 def _read_fields(ds: etree._Element) -> list[FieldInfo]:
-    """Read each field of a datasource once, as tableau_list_fields lists them.
+    """Read each field of a datasource once, as list_fields lists them.
 
     A field stored only as a raw connection column has the role and type Tableau
     gives it by default.
@@ -276,7 +276,7 @@ def _bin_size(col: etree._Element) -> str:
 def _read_calcs(root: etree._Element, ds: etree._Element) -> list[CalcInfo]:
     """Read the datasource's own calculated fields, bins and groups.
 
-    Labels tell apart fields with equal captions, as tableau_list_fields does.
+    Labels tell apart fields with equal captions, as list_fields does.
     Formulas and sources show fields by caption where the caption leads back to the
     field, so they work as input again.
 

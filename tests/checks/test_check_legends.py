@@ -12,7 +12,7 @@ from tableau_local_mcp.checks.findings import Finding
 from tableau_local_mcp.checks.run import check_root
 from tableau_local_mcp.tools.dashboard_items import (
     AddDashboardItemInput,
-    tableau_add_dashboard_item,
+    add_dashboard_item,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -50,7 +50,7 @@ def test_legend_placed_by_the_tool_gives_no_finding(
 ) -> None:
     path = write_twb(BASE_TWB)
     run_tool(
-        tableau_add_dashboard_item,
+        add_dashboard_item,
         AddDashboardItemInput,
         filepath=str(path),
         dashboard_name="Dash",

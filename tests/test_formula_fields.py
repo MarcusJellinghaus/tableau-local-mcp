@@ -488,11 +488,7 @@ def _name_error(name: str, extra: str = "") -> str:
 
 
 def _used(name: str, calculated: bool) -> str:
-    end = (
-        " or change its formula with tableau_modify_calculated_field."
-        if calculated
-        else "."
-    )
+    end = " or change its formula with modify_calculated_field." if calculated else "."
     return (
         f"A field named '{name}' already exists in datasource 'Sales'. "
         f"Use a different name{end}"

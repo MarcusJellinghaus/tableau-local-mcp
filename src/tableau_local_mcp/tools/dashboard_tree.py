@@ -37,7 +37,7 @@ class ModifyDashboardLayoutInput(ToolInput):
     layout: dict[Any, Any] = Field(
         ...,
         description=(
-            "Root node (dict), a tree and not the word tableau_create_dashboard takes."
+            "Root node (dict), a tree and not the word create_dashboard takes."
             " Node types: 'vertical_container' / 'horizontal_container'"
             " ('children'), 'worksheet' ('worksheet_name'), 'filter'"
             " ('worksheet_name' and 'field_name'; the worksheet must filter on the"
@@ -60,7 +60,6 @@ class ModifyDashboardLayoutInput(ToolInput):
 
 
 @mcp.tool(
-    name="tableau_modify_dashboard_layout",
     annotations=tool_labels(
         read_only=False,
         destructive=True,
@@ -68,7 +67,7 @@ class ModifyDashboardLayoutInput(ToolInput):
         title="Modify Dashboard Layout",
     ),
 )
-async def tableau_modify_dashboard_layout(params: ModifyDashboardLayoutInput) -> str:
+async def modify_dashboard_layout(params: ModifyDashboardLayoutInput) -> str:
     """Replace a dashboard's whole layout with a tree of nodes.
 
     Replaces the entire <zones> structure of an existing dashboard with
@@ -78,7 +77,7 @@ async def tableau_modify_dashboard_layout(params: ModifyDashboardLayoutInput) ->
 
     Returns:
         A confirmation line, the zone lines of the new layout (as
-        tableau_describe_workbook shows them), then a line of notes, if any:
+        describe_workbook shows them), then a line of notes, if any:
         inner even containers added, converted percentages, the reference size,
         fits set and zones over an edge.
 

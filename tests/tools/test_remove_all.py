@@ -44,12 +44,12 @@ _SHEET_1 = "//worksheet[@name='Sheet 1']"
 
 REMOVERS = {
     "worksheet_filter": Remover(
-        filters_worksheet.tableau_remove_worksheet_filter,
+        filters_worksheet.remove_worksheet_filter,
         filters_worksheet.RemoveWorksheetFilterInput,
         SHEET,
         "field_name",
         "Region",
-        filters_worksheet.tableau_add_worksheet_filter,
+        filters_worksheet.add_worksheet_filter,
         filters_worksheet.AddWorksheetFilterInput,
         (
             {**SHEET, "field_name": "Region", "values": ["East"]},
@@ -82,12 +82,12 @@ REMOVERS = {
         "No matching datasource filters found.",
     ),
     "sort": Remover(
-        sorts.tableau_remove_sort,
+        sorts.remove_sort,
         sorts.RemoveSortInput,
         SHEET,
         "field_name",
         "Region",
-        sorts.tableau_add_sort,
+        sorts.add_sort,
         sorts.AddSortInput,
         (
             {**SHEET, "field_name": "Region"},
@@ -98,12 +98,12 @@ REMOVERS = {
         "No matching sorts found.",
     ),
     "reference_line": Remover(
-        annotations.tableau_remove_reference_line,
+        annotations.remove_reference_line,
         annotations.RemoveReferenceLineInput,
         SHEET,
         "refline_id",
         "refline0",
-        annotations.tableau_add_reference_line,
+        annotations.add_reference_line,
         annotations.AddReferenceLineInput,
         (
             {**SHEET, "axis_field": "Amount"},
@@ -114,12 +114,12 @@ REMOVERS = {
         "No reference lines found to remove.",
     ),
     "annotation": Remover(
-        annotations.tableau_remove_annotation,
+        annotations.remove_annotation,
         annotations.RemoveAnnotationInput,
         SHEET,
         "text_match",
         "peak",
-        annotations.tableau_add_annotation,
+        annotations.add_annotation,
         annotations.AddAnnotationInput,
         tuple(
             {
@@ -231,7 +231,7 @@ def test_nothing_there_is_an_error(
     remover: Remover, empty: Path, run_tool: RunTool
 ) -> None:
     run_tool(
-        annotations.tableau_add_totals,
+        annotations.add_totals,
         annotations.AddTotalsInput,
         filepath=str(empty),
         row_totals=True,

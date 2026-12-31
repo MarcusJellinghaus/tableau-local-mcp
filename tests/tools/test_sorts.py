@@ -71,12 +71,12 @@ def _add(run_tool: Callable[..., str], path: Path, **fields: object) -> str:
         "field_name": "Region",
     }
     args.update(fields)
-    return run_tool(sorts.tableau_add_sort, sorts.AddSortInput, **args)
+    return run_tool(sorts.add_sort, sorts.AddSortInput, **args)
 
 
 def _remove(run_tool: Callable[..., str], path: Path, field: str | None) -> str:
     return run_tool(
-        sorts.tableau_remove_sort,
+        sorts.remove_sort,
         sorts.RemoveSortInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
@@ -85,7 +85,7 @@ def _remove(run_tool: Callable[..., str], path: Path, field: str | None) -> str:
     )
 
 
-# --- tableau_add_sort -------------------------------------------------------
+# --- add_sort -------------------------------------------------------
 
 
 def test_add_natural_sort(
@@ -229,7 +229,7 @@ def test_sort_column_is_the_shelf_ref(
     """The sort names the field as the shelf holds it, and its dependency matches."""
     path = write_twb(BASE_TWB)
     run_tool(
-        worksheet_shelves.tableau_modify_shelves,
+        worksheet_shelves.modify_shelves,
         worksheet_shelves.ModifyShelvesInput,
         filepath=str(path),
         worksheet_name="Sheet 2",
@@ -288,7 +288,7 @@ def test_sort_on_18_1_sample_declares_the_new_format(
     assert tags == sorted(tags)
 
     reply = asyncio.run(
-        workbook.tableau_save_workbook(
+        workbook.save_workbook(
             workbook.SaveWorkbookInput(filepath=str(path), create_backup=False)
         )
     )
@@ -399,7 +399,7 @@ def test_old_sort_elsewhere_is_refused(
         " one format per workbook."
     ), message
     assert expected in message
-    assert ("tableau_remove_sort" in message) is names_remove_tool
+    assert ("remove_sort" in message) is names_remove_tool
     assert etree.tostring(_root(path)) == before
 
 
@@ -457,7 +457,7 @@ def test_sort_inside_table_calc_is_no_old_sort(
     assert _root(path).find(f"{_MANIFEST}/SortTagCleanup") is not None
 
 
-# --- tableau_remove_sort ----------------------------------------------------
+# --- remove_sort ----------------------------------------------------
 
 
 _MIXED_SORTS = f"""
@@ -529,7 +529,7 @@ def test_unknown_worksheet_is_an_error(
     with pytest.raises(ToolFailure, match=r"^Worksheet 'Nope' not found\.$"):
         if remove:
             run_tool(
-                sorts.tableau_remove_sort,
+                sorts.remove_sort,
                 sorts.RemoveSortInput,
                 filepath=str(path),
                 worksheet_name="Nope",

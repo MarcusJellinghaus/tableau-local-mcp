@@ -73,7 +73,7 @@ def test_create_worksheet_with_a_set_on_rows_and_colour(
     run_tool: RunTool, path: Path, schema_errors: Callable[[Path], list[str]]
 ) -> None:
     run_tool(
-        worksheets_create.tableau_create_worksheet,
+        worksheets_create.create_worksheet,
         worksheets_create.CreateWorksheetInput,
         filepath=str(path),
         worksheet_name="New",
@@ -100,12 +100,12 @@ _SHELF_TOOLS: list[tuple[Any, Any, dict[str, Any]]] = [
         {**_SHEET_1, "encoding_type": "color", "field_name": "Big"},
     ),
     (
-        worksheet_shelves.tableau_modify_shelves,
+        worksheet_shelves.modify_shelves,
         worksheet_shelves.ModifyShelvesInput,
         {**_SHEET_1, "add_rows": ["Big"]},
     ),
     (
-        worksheet_shelves.tableau_modify_shelves,
+        worksheet_shelves.modify_shelves,
         worksheet_shelves.ModifyShelvesInput,
         {**_SHEET_1, "rows": ["Big", "Region"]},
     ),
@@ -136,7 +136,7 @@ def test_set_on_a_shelf_or_mark_card(
 
 def _add_filter(run_tool: RunTool, path: Path, field: str, values: list[str]) -> str:
     return run_tool(
-        filters_worksheet.tableau_add_worksheet_filter,
+        filters_worksheet.add_worksheet_filter,
         filters_worksheet.AddWorksheetFilterInput,
         filepath=str(path),
         **_SHEET_1,
@@ -174,8 +174,7 @@ def test_set_filter_with_another_value_is_refused(
     with pytest.raises(ToolFailure) as info:
         _add_filter(run_tool, path, "Big", ["East"])
     assert str(info.value) == (
-        "A set filter takes 'In' or 'Out'. "
-        "To change the members, use tableau_modify_set."
+        "A set filter takes 'In' or 'Out'. To change the members, use modify_set."
     )
     assert etree.tostring(_parse_workbook(str(path))) == before
 
@@ -184,7 +183,7 @@ def test_natural_sort_on_a_set(
     run_tool: RunTool, path: Path, schema_errors: Callable[[Path], list[str]]
 ) -> None:
     run_tool(
-        sorts.tableau_add_sort,
+        sorts.add_sort,
         sorts.AddSortInput,
         filepath=str(path),
         **_SHEET_1,
@@ -202,7 +201,7 @@ def test_set_as_sort_by_field_is_refused(run_tool: RunTool, path: Path) -> None:
     before = etree.tostring(_parse_workbook(str(path)))
     with pytest.raises(ToolFailure) as info:
         run_tool(
-            sorts.tableau_add_sort,
+            sorts.add_sort,
             sorts.AddSortInput,
             filepath=str(path),
             **_SHEET_1,
@@ -229,7 +228,7 @@ def test_set_named_like_a_field(
     run_tool: RunTool, clash: Path, field: str, ref: str
 ) -> None:
     run_tool(
-        worksheets_create.tableau_create_worksheet,
+        worksheets_create.create_worksheet,
         worksheets_create.CreateWorksheetInput,
         filepath=str(clash),
         worksheet_name="New",
@@ -248,7 +247,7 @@ def test_removing_a_filter_by_a_name_a_field_and_set_share_keeps_the_set_filter(
     _add_filter(run_tool, clash, "[io:Region:nk]", ["In"])
 
     run_tool(
-        filters_worksheet.tableau_remove_worksheet_filter,
+        filters_worksheet.remove_worksheet_filter,
         filters_worksheet.RemoveWorksheetFilterInput,
         filepath=str(clash),
         **_SHEET_1,
@@ -263,7 +262,7 @@ def test_removing_a_set_filter_by_the_set_name(run_tool: RunTool, path: Path) ->
     _add_filter(run_tool, path, "Big", ["In"])
 
     reply = run_tool(
-        filters_worksheet.tableau_remove_worksheet_filter,
+        filters_worksheet.remove_worksheet_filter,
         filters_worksheet.RemoveWorksheetFilterInput,
         filepath=str(path),
         **_SHEET_1,
@@ -296,7 +295,7 @@ def test_set_as_reference_line_axis_is_refused(run_tool: RunTool, path: Path) ->
     before = etree.tostring(_parse_workbook(str(path)))
     with pytest.raises(ToolFailure) as info:
         run_tool(
-            annotations.tableau_add_reference_line,
+            annotations.add_reference_line,
             annotations.AddReferenceLineInput,
             filepath=str(path),
             **_SHEET_1,
@@ -311,7 +310,7 @@ def test_set_as_reference_line_axis_is_refused(run_tool: RunTool, path: Path) ->
 
 def test_set_in_an_action_mapping_is_refused(run_tool: RunTool, path: Path) -> None:
     run_tool(
-        dashboard_items.tableau_add_dashboard_item,
+        dashboard_items.add_dashboard_item,
         dashboard_items.AddDashboardItemInput,
         filepath=str(path),
         dashboard_name="Dash",
@@ -320,7 +319,7 @@ def test_set_in_an_action_mapping_is_refused(run_tool: RunTool, path: Path) -> N
     )
     with pytest.raises(ToolFailure) as info:
         run_tool(
-            actions.tableau_add_action,
+            actions.add_action,
             actions.AddActionInput,
             filepath=str(path),
             dashboard_name="Dash",

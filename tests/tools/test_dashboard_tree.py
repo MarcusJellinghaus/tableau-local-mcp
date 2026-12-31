@@ -12,19 +12,19 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.dashboard_tree import (
     ModifyDashboardLayoutInput,
-    tableau_modify_dashboard_layout,
+    modify_dashboard_layout,
 )
 from tableau_local_mcp.tools.describe_workbook import (
     DescribeWorkbookInput,
-    tableau_describe_workbook,
+    describe_workbook,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
     AddWorksheetFilterInput,
-    tableau_add_worksheet_filter,
+    add_worksheet_filter,
 )
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
-    tableau_create_worksheet,
+    create_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -60,7 +60,7 @@ def _zones(path: Path) -> list[etree._Element]:
 
 def _build(path: Path, run_tool: Callable[..., str], layout: dict[str, Any]) -> str:
     return run_tool(
-        tableau_modify_dashboard_layout,
+        modify_dashboard_layout,
         ModifyDashboardLayoutInput,
         filepath=str(path),
         dashboard_name="D",
@@ -71,7 +71,7 @@ def _build(path: Path, run_tool: Callable[..., str], layout: dict[str, Any]) -> 
 def _add_region_filter(path: Path, run_tool: Callable[..., str]) -> str:
     """Add a categorical worksheet filter on Region to Sheet 1 and return its column."""
     run_tool(
-        tableau_add_worksheet_filter,
+        add_worksheet_filter,
         AddWorksheetFilterInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
@@ -151,7 +151,7 @@ def test_worksheet_zone_is_counted_as_worksheet(
     assert zone.get("name") == "Sheet 1"
     assert zone.get("type-v2") is None
     overview = run_tool(
-        tableau_describe_workbook,
+        describe_workbook,
         DescribeWorkbookInput,
         filepath=str(dashboard_workbook),
     )
@@ -201,7 +201,7 @@ def test_filter_zone_param_is_worksheet_filter_column(
         ),
         (
             {"type": "filter", "worksheet_name": "Sheet 1", "field_name": "Amount"},
-            "tableau_add_worksheet_filter",
+            "add_worksheet_filter",
         ),
     ],
     ids=[
@@ -363,7 +363,7 @@ def test_second_worksheet_gets_a_viewpoint(
     dashboard_workbook: Path, run_tool: Callable[..., str]
 ) -> None:
     reply = run_tool(
-        tableau_create_worksheet,
+        create_worksheet,
         CreateWorksheetInput,
         filepath=str(dashboard_workbook),
         worksheet_name="Sheet 2",

@@ -47,35 +47,35 @@ def workbook_path(tmp_path: Path) -> Path:
     "tool, model, args, missing",
     [
         pytest.param(
-            worksheets_create.tableau_duplicate_worksheet,
+            worksheets_create.duplicate_worksheet,
             worksheets_create.DuplicateWorksheetInput,
             {"source_worksheet": "Nope", "new_name": "Copy"},
             "Nope",
             id="duplicate",
         ),
         pytest.param(
-            worksheets_manage.tableau_modify_worksheet,
+            worksheets_manage.modify_worksheet,
             worksheets_manage.ModifyWorksheetInput,
             {"worksheet_name": "Nope", "mark_type": "Bar"},
             "Nope",
             id="modify",
         ),
         pytest.param(
-            worksheets_manage.tableau_remove_worksheet,
+            worksheets_manage.remove_worksheet,
             worksheets_manage.RemoveWorksheetInput,
             {"worksheet_name": "Nope"},
             "Nope",
             id="remove",
         ),
         pytest.param(
-            dashboards.tableau_create_dashboard,
+            dashboards.create_dashboard,
             dashboards.CreateDashboardInput,
             {"dashboard_name": "New", "worksheets": [{"worksheet_name": "Nope"}]},
             "Nope",
             id="dashboard",
         ),
         pytest.param(
-            dashboards.tableau_create_dashboard,
+            dashboards.create_dashboard,
             dashboards.CreateDashboardInput,
             {"dashboard_name": "New", "worksheets": [{"worksheet_name": "?"}]},
             "?",
@@ -98,7 +98,7 @@ def test_not_found_lists_nameless_worksheet(
     "tool, model, args, expected, fails",
     [
         pytest.param(
-            annotations.tableau_add_totals,
+            annotations.add_totals,
             annotations.AddTotalsInput,
             {"worksheet_name": "O'Brien", "row_totals": True},
             "Grand totals on 'O'Brien': rows on.",
@@ -106,7 +106,7 @@ def test_not_found_lists_nameless_worksheet(
             id="totals",
         ),
         pytest.param(
-            annotations.tableau_add_totals,
+            annotations.add_totals,
             annotations.AddTotalsInput,
             {"worksheet_name": "Nobody's", "row_totals": True},
             "Worksheet 'Nobody's' not found.",
@@ -114,7 +114,7 @@ def test_not_found_lists_nameless_worksheet(
             id="totals-unknown",
         ),
         pytest.param(
-            dashboard_tree.tableau_modify_dashboard_layout,
+            dashboard_tree.modify_dashboard_layout,
             dashboard_tree.ModifyDashboardLayoutInput,
             {
                 "dashboard_name": "Bob's View",
@@ -128,7 +128,7 @@ def test_not_found_lists_nameless_worksheet(
             id="layout",
         ),
         pytest.param(
-            dashboard_tree.tableau_modify_dashboard_layout,
+            dashboard_tree.modify_dashboard_layout,
             dashboard_tree.ModifyDashboardLayoutInput,
             {"dashboard_name": "Nobody's", "layout": {"type": "vertical_container"}},
             "Dashboard 'Nobody's' not found.",

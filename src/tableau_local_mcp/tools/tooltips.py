@@ -369,7 +369,6 @@ def _tooltip_details(name: str, tip: _Tooltip) -> str:
 
 
 @mcp.tool(
-    name="tableau_list_tooltips",
     annotations=ToolAnnotations(
         title="List All Worksheet Tooltips",
         readOnlyHint=True,
@@ -378,7 +377,7 @@ def _tooltip_details(name: str, tip: _Tooltip) -> str:
         openWorldHint=False,
     ),
 )
-async def tableau_list_tooltips(params: ListTooltipsInput) -> str:
+async def list_tooltips(params: ListTooltipsInput) -> str:
     """Tell which worksheets have a custom tooltip; show one sheet's tooltip.
 
     Without worksheet_name: how many sheets use the default tooltip, and the

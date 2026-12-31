@@ -1,4 +1,4 @@
-"""Tests for the overview and the details of tableau_list_parameters."""
+"""Tests for the overview and the details of list_parameters."""
 
 import re
 from collections.abc import Callable
@@ -19,7 +19,7 @@ _VALUES = ", ".join(f'"R{i}"' for i in range(MEMBERS))
 
 def _list(run_tool: Run, path: Path, **fields: str) -> str:
     return run_tool(
-        parameters.tableau_list_parameters,
+        parameters.list_parameters,
         parameters.ListParametersInput,
         filepath=str(path),
         **fields,
@@ -110,7 +110,7 @@ def test_shown_caption_is_accepted_by_modify_parameter(
     caption = _list(run_tool, path).splitlines()[2].split(": ")[0]
 
     reply = run_tool(
-        parameters.tableau_modify_parameter,
+        parameters.modify_parameter,
         parameters.ModifyParameterInput,
         filepath=str(path),
         param_name=caption,

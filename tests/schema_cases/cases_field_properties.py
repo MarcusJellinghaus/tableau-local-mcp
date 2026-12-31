@@ -7,7 +7,7 @@ from tableau_local_mcp.tools import actions, field_organization, field_propertie
 _SALES = "//datasources/datasource[@name='federated.sales']"
 
 _REGION_ALIAS = (
-    field_organization.tableau_add_alias,
+    field_organization.add_alias,
     field_organization.AddAliasInput,
     {"field_name": "Region", "aliases": {"East": "E"}},
 )
@@ -18,7 +18,7 @@ _TOOL = (
 )
 
 _URL_ACTION = (
-    actions.tableau_add_action,
+    actions.add_action,
     actions.AddActionInput,
     {
         "dashboard_name": "Dash",

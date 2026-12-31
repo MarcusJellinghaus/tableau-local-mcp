@@ -267,7 +267,6 @@ def _kind_notes(view: etree._Element, info: dict[str, Any], ds_name: str) -> lis
 
 
 @mcp.tool(
-    name="tableau_add_worksheet_filter",
     annotations=tool_labels(
         read_only=False,
         destructive=False,
@@ -275,7 +274,7 @@ def _kind_notes(view: etree._Element, info: dict[str, Any], ds_name: str) -> lis
         title="Add a Filter to a Worksheet",
     ),
 )
-async def tableau_add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
+async def add_worksheet_filter(params: AddWorksheetFilterInput) -> str:
     """Add a categorical or quantitative filter to a worksheet.
 
     Supports:
@@ -385,11 +384,10 @@ class RemoveWorksheetFilterInput(ToolInput):
 
 
 @mcp.tool(
-    name="tableau_remove_worksheet_filter",
     description="Remove a filter from a worksheet: give field_name, or remove_all=true for all filters.",
     annotations=tool_labels(read_only=False, destructive=True, idempotent=True),
 )
-async def tableau_remove_worksheet_filter(params: RemoveWorksheetFilterInput) -> str:
+async def remove_worksheet_filter(params: RemoveWorksheetFilterInput) -> str:
     """Remove filters from a worksheet.
 
     Returns:
@@ -470,14 +468,13 @@ class AddRelativeDateFilterInput(ToolInput):
 
 
 @mcp.tool(
-    name="tableau_add_relative_date_filter",
     description=(
         "Add a relative date filter (Last N months, YTD, current quarter, etc.). "
         "Supports: last/next/current/todate/lastn/nextn with years/quarters/months/weeks/days."
     ),
     annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
-async def tableau_add_relative_date_filter(params: AddRelativeDateFilterInput) -> str:
+async def add_relative_date_filter(params: AddRelativeDateFilterInput) -> str:
     """Add a relative date filter to a worksheet.
 
     The new filter replaces a filter of the view on the same field and derivation.

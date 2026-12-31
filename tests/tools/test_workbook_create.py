@@ -1,4 +1,4 @@
-"""Tests of tableau_create_workbook: a new .twbx from a CSV file, written at once."""
+"""Tests of create_workbook: a new .twbx from a CSV file, written at once."""
 
 import asyncio
 import builtins
@@ -22,19 +22,19 @@ from tableau_local_mcp.tools import (
 )
 from tableau_local_mcp.tools.calc_fields import (
     AddCalculatedFieldInput,
-    tableau_add_calculated_field,
+    add_calculated_field,
 )
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
-    tableau_create_dashboard,
+    create_dashboard,
 )
 from tableau_local_mcp.tools.workbook_create import (
     CreateWorkbookInput,
-    tableau_create_workbook,
+    create_workbook,
 )
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
-    tableau_create_worksheet,
+    create_worksheet,
 )
 from tableau_local_mcp.workbook_io import _parse_workbook
 
@@ -47,7 +47,7 @@ SALES = (
 
 def _create(run_tool: Callable[..., str], filepath: str, csv_path: str) -> str:
     return run_tool(
-        tableau_create_workbook,
+        create_workbook,
         CreateWorkbookInput,
         filepath=filepath,
         csv_path=csv_path,
@@ -58,7 +58,7 @@ def _refused(filepath: str, csv_path: str) -> str:
     """Run the tool, expect a refusal and return its message."""
     params = CreateWorkbookInput(filepath=filepath, csv_path=csv_path)
     with pytest.raises(ToolFailure) as info:
-        asyncio.run(tableau_create_workbook(params))
+        asyncio.run(create_workbook(params))
     return str(info.value)
 
 
@@ -78,7 +78,7 @@ def test_end_to_end(tmp_path: Path, run_tool: Callable[..., str]) -> None:
         assert archive.read("Data/sales.csv") == SALES
 
     created = run_tool(
-        tableau_create_worksheet,
+        create_worksheet,
         CreateWorksheetInput,
         filepath=str(path),
         worksheet_name="Amount by Region",
@@ -87,21 +87,21 @@ def test_end_to_end(tmp_path: Path, run_tool: Callable[..., str]) -> None:
     )
     assert "Created worksheet" in created, created
     run_tool(
-        tableau_add_calculated_field,
+        add_calculated_field,
         AddCalculatedFieldInput,
         filepath=str(path),
         field_name="Double",
         formula="[Amount] * 2",
     )
     run_tool(
-        tableau_create_dashboard,
+        create_dashboard,
         CreateDashboardInput,
         filepath=str(path),
         dashboard_name="Overview",
         worksheets=[{"worksheet_name": "Amount by Region"}],
     )
     saved = run_tool(
-        workbook.tableau_save_workbook,
+        workbook.save_workbook,
         workbook.SaveWorkbookInput,
         filepath=str(path),
         create_backup=False,
@@ -110,12 +110,12 @@ def test_end_to_end(tmp_path: Path, run_tool: Callable[..., str]) -> None:
 
     assert check_file(path) == []
     overview = run_tool(
-        describe_workbook.tableau_describe_workbook,
+        describe_workbook.describe_workbook,
         describe_workbook.DescribeWorkbookInput,
         filepath=str(path),
     )
     fields = run_tool(
-        workbook.tableau_list_fields, workbook.ListFieldsInput, filepath=str(path)
+        workbook.list_fields, workbook.ListFieldsInput, filepath=str(path)
     )
     groups = overview.split("\n\n")
     assert groups[1].startswith("Dashboard Overview, "), overview
@@ -182,7 +182,7 @@ def test_new_file_replaces_a_stale_cached_tree(
     (tmp_path / "new.csv").write_bytes(b"City,Size\nBonn,3\n")
     _create(run_tool, "x.twbx", "old.csv")
     run_tool(
-        tableau_add_calculated_field,
+        add_calculated_field,
         AddCalculatedFieldInput,
         filepath="x.twbx",
         field_name="Double",
@@ -342,7 +342,7 @@ def test_sheet_refers_to_the_inner_name(
     _create(run_tool, "data.twbx", "data.csv")
 
     run_tool(
-        tableau_create_worksheet,
+        create_worksheet,
         CreateWorksheetInput,
         filepath=str(path),
         worksheet_name="Size by Region",
@@ -350,7 +350,7 @@ def test_sheet_refers_to_the_inner_name(
         cols=["Region"],
     )
     saved = run_tool(
-        workbook.tableau_save_workbook,
+        workbook.save_workbook,
         workbook.SaveWorkbookInput,
         filepath=str(path),
         create_backup=False,

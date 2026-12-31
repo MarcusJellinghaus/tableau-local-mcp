@@ -1,10 +1,10 @@
-"""tableau_list_tooltips: one summary line, the tooltip text with worksheet_name."""
+"""list_tooltips: one summary line, the tooltip text with worksheet_name."""
 
 import re
 from collections.abc import Callable
 from pathlib import Path
 
-from tableau_local_mcp.tools.tooltips import ListTooltipsInput, tableau_list_tooltips
+from tableau_local_mcp.tools.tooltips import ListTooltipsInput, list_tooltips
 
 _CUSTOM = (
     "<customized-tooltip><formatted-text>"
@@ -47,9 +47,7 @@ _STORY = (
 
 
 def _tooltips(run_tool: Callable[..., str], path: Path, **names: str) -> str:
-    return run_tool(
-        tableau_list_tooltips, ListTooltipsInput, filepath=str(path), **names
-    )
+    return run_tool(list_tooltips, ListTooltipsInput, filepath=str(path), **names)
 
 
 def test_all_default_is_one_line(

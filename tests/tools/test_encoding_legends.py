@@ -17,11 +17,11 @@ from schema_cases.schema_case import BASE_TWB
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.dashboard_items import (
     AddDashboardItemInput,
-    tableau_add_dashboard_item,
+    add_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboard_tree import (
     ModifyDashboardLayoutInput,
-    tableau_modify_dashboard_layout,
+    modify_dashboard_layout,
 )
 from tableau_local_mcp.tools.encodings import (
     AddEncodingInput,
@@ -74,7 +74,7 @@ def _place(
     run_tool: RunTool, path: Path, legend_type: str = "color", sheet: str = "Sheet 1"
 ) -> None:
     run_tool(
-        tableau_add_dashboard_item,
+        add_dashboard_item,
         AddDashboardItemInput,
         filepath=str(path),
         dashboard_name="Dash",
@@ -321,7 +321,7 @@ def test_another_sheets_legend_on_the_same_field_stays(
     path = write_twb(BASE_TWB)
     _encode(run_tool, path, "color", "Region", sheet="Sheet 2")
     run_tool(
-        tableau_add_dashboard_item,
+        add_dashboard_item,
         AddDashboardItemInput,
         filepath=str(path),
         dashboard_name="Dash",
@@ -348,7 +348,7 @@ def test_a_legend_that_filled_its_row_leaves_a_repair_note(
         ],
     }
     run_tool(
-        tableau_modify_dashboard_layout,
+        modify_dashboard_layout,
         ModifyDashboardLayoutInput,
         filepath=str(path),
         dashboard_name="Dash",

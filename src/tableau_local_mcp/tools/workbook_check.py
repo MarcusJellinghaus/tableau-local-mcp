@@ -57,7 +57,6 @@ def _entries_if_readable(key: str) -> list[str] | None:
 
 
 @mcp.tool(
-    name="tableau_check_workbook",
     description=(
         "Check a workbook for damage: schema, names, windows, zones, unknown fields, "
         "missing data files. Checks the unsaved edits if there are any, else the file, "
@@ -67,7 +66,7 @@ def _entries_if_readable(key: str) -> list[str] | None:
         read_only=True, destructive=False, idempotent=True, title="Check Workbook"
     ),
 )
-async def tableau_check_workbook(params: ReadWorkbookInput) -> str:
+async def check_workbook(params: ReadWorkbookInput) -> str:
     """Check the cached workbook with its unsaved edits, or else the file on disk.
 
     The cache is read directly and never changed: nothing is parsed into it, and edits

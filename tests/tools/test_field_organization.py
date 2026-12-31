@@ -89,7 +89,7 @@ def _add_alias(
     run_tool: Callable[..., str], path: Path, aliases: dict[str, str]
 ) -> str:
     return run_tool(
-        fo.tableau_add_alias,
+        fo.add_alias,
         fo.AddAliasInput,
         filepath=str(path),
         field_name="Region",
@@ -229,7 +229,7 @@ def test_alias_lands_on_top_level_column_not_raw_connection_column(
     )
     path = write_twb(_sales(body))
     run_tool(
-        fo.tableau_add_alias,
+        fo.add_alias,
         fo.AddAliasInput,
         filepath=str(path),
         field_name="Region",
@@ -259,7 +259,7 @@ def test_alias_goes_before_desc_without_enabled(
     )
     path = write_twb(_sales(body))
     run_tool(
-        fo.tableau_add_alias,
+        fo.add_alias,
         fo.AddAliasInput,
         filepath=str(path),
         field_name="region",
@@ -432,7 +432,7 @@ def test_table_calc_lands_in_top_level_datasource(
 ) -> None:
     path = write_twb(_WITH_SHEET_TWB)
     run_tool(
-        cf.tableau_add_calculated_field,
+        cf.add_calculated_field,
         cf.AddCalculatedFieldInput,
         filepath=str(path),
         field_name="Running",
@@ -450,7 +450,7 @@ def test_table_calc_column_goes_before_layout(
 ) -> None:
     path = write_twb(_sales(_COLUMNS + "\n      <layout dim-ordering='alphabetic' />"))
     run_tool(
-        cf.tableau_add_calculated_field,
+        cf.add_calculated_field,
         cf.AddCalculatedFieldInput,
         filepath=str(path),
         field_name="Running",
@@ -466,7 +466,7 @@ def test_table_calc_single_addressing_field(
 ) -> None:
     path = write_twb(_sales())
     run_tool(
-        cf.tableau_add_calculated_field,
+        cf.add_calculated_field,
         cf.AddCalculatedFieldInput,
         filepath=str(path),
         field_name="Running",
@@ -488,7 +488,7 @@ def test_table_calc_several_addressing_fields(
 ) -> None:
     path = write_twb(_sales())
     run_tool(
-        cf.tableau_add_calculated_field,
+        cf.add_calculated_field,
         cf.AddCalculatedFieldInput,
         filepath=str(path),
         field_name="Running",

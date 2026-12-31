@@ -15,7 +15,7 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.dashboards import (
     ModifyDashboardInput,
-    tableau_modify_dashboard,
+    modify_dashboard,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -37,7 +37,7 @@ def _size(path: Path) -> dict[str, str]:
 
 def _resize(path: Path, run_tool: RunTool, **bounds: int) -> str:
     return run_tool(
-        tableau_modify_dashboard,
+        modify_dashboard,
         ModifyDashboardInput,
         filepath=str(path),
         dashboard_name="D",

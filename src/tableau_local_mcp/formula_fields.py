@@ -457,7 +457,7 @@ def _check_new_field_name(
 
     A name is used when a known field of ``ds`` has it as caption or as internal name
     without its brackets, ignoring case. The message names
-    ``tableau_modify_calculated_field`` only when a field using the name is a calculated
+    ``modify_calculated_field`` only when a field using the name is a calculated
     field, because only those can get a new formula.
 
     ``own`` is the field being renamed: a field whose element is ``own`` or whose stored
@@ -485,8 +485,7 @@ def _check_new_field_name(
     ]
     if used:
         hint = (
-            "Use a different name or change its formula with "
-            "tableau_modify_calculated_field."
+            "Use a different name or change its formula with modify_calculated_field."
             if own is None and any(_is_calculated_field(ds, f.elem) for f in used)
             else "Use a different name."
         )

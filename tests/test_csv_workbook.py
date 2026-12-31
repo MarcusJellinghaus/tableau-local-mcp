@@ -349,10 +349,10 @@ def test_built_package_passes_the_check_and_lists_its_fields(
 
     assert check_file(path) == []
     fields = run_tool(
-        workbook.tableau_list_fields, workbook.ListFieldsInput, filepath=str(path)
+        workbook.list_fields, workbook.ListFieldsInput, filepath=str(path)
     )
     overview = run_tool(
-        describe_workbook.tableau_describe_workbook,
+        describe_workbook.describe_workbook,
         describe_workbook.DescribeWorkbookInput,
         filepath=str(path),
     )
@@ -375,7 +375,7 @@ def test_special_names_come_back_unchanged(
 
     assert check_file(path) == []
     fields = run_tool(
-        workbook.tableau_list_fields, workbook.ListFieldsInput, filepath=str(path)
+        workbook.list_fields, workbook.ListFieldsInput, filepath=str(path)
     )
 
     # `Size [cm]` has a caption column, and fields with a role are listed first.

@@ -1,4 +1,4 @@
-"""tableau_add_dashboard_item and tableau_modify_dashboard_item.
+"""add_dashboard_item and modify_dashboard_item.
 
 Adding: each item type, its inputs, its default size and its place. Moving and resizing:
 how the dashboard is found and which inputs are refused.
@@ -23,16 +23,16 @@ from tableau_local_mcp import app, state
 from tableau_local_mcp.tools.dashboard_items import (
     AddDashboardItemInput,
     ModifyDashboardItemInput,
-    tableau_add_dashboard_item,
-    tableau_modify_dashboard_item,
+    add_dashboard_item,
+    modify_dashboard_item,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
     AddWorksheetFilterInput,
-    tableau_add_worksheet_filter,
+    add_worksheet_filter,
 )
 from tableau_local_mcp.tools.worksheets_manage import (
     ModifyWorksheetInput,
-    tableau_modify_worksheet,
+    modify_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 
@@ -60,7 +60,7 @@ def _xml(path: Path) -> bytes:
 def _add(run_tool: RunTool, path: Path, **fields: Any) -> str:
     fields.setdefault("dashboard_name", "Dash")
     return run_tool(
-        tableau_add_dashboard_item, AddDashboardItemInput, filepath=str(path), **fields
+        add_dashboard_item, AddDashboardItemInput, filepath=str(path), **fields
     )
 
 
@@ -74,7 +74,7 @@ def _zone(path: Path, reply: str) -> etree._Element:
 
 def _region_filter(path: Path, run_tool: RunTool) -> None:
     run_tool(
-        tableau_add_worksheet_filter,
+        add_worksheet_filter,
         AddWorksheetFilterInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
@@ -295,7 +295,7 @@ def test_sheet_in_a_container_gets_a_viewpoint_and_keeps_its_hidden_title(
     path: Path, run_tool: RunTool, schema_errors: SchemaErrors
 ) -> None:
     run_tool(
-        tableau_modify_worksheet,
+        modify_worksheet,
         ModifyWorksheetInput,
         filepath=str(path),
         worksheet_name="Sheet 2",
@@ -366,7 +366,7 @@ def test_control_of_a_sheet_off_the_dashboard_is_refused(
         etree.SubElement(color, "color", column="[federated.sales].[sum:Amount:qk]")
     else:
         run_tool(
-            tableau_add_worksheet_filter,
+            add_worksheet_filter,
             AddWorksheetFilterInput,
             filepath=str(path),
             worksheet_name="Sheet 2",
@@ -421,14 +421,14 @@ def test_hidden_zone_of_the_sheet_counts_as_on_the_dashboard(
 def test_labels_say_not_idempotent_and_not_destructive() -> None:
     """A second call adds a second item; nothing is removed."""
     tools = {tool.name: tool for tool in asyncio.run(app.mcp.list_tools())}
-    labels = tools["tableau_add_dashboard_item"].annotations
+    labels = tools["add_dashboard_item"].annotations
     assert labels is not None
     assert (labels.idempotentHint, labels.destructiveHint) == (False, False)
 
 
 def _modify(run_tool: RunTool, path: Path, **fields: Any) -> str:
     return run_tool(
-        tableau_modify_dashboard_item,
+        modify_dashboard_item,
         ModifyDashboardItemInput,
         filepath=str(path),
         **fields,

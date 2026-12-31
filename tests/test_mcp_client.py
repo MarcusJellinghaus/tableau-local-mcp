@@ -105,10 +105,10 @@ def test_no_generated_titles_or_model_descriptions() -> None:
 def test_parameters_named_title_and_description_stay() -> None:
     tools = {tool.name: tool for tool in _list_tools().tools}
     for name in (
-        "tableau_create_dashboard",
-        "tableau_modify_dashboard",
-        "tableau_create_worksheet",
-        "tableau_modify_worksheet",
+        "create_dashboard",
+        "modify_dashboard",
+        "create_worksheet",
+        "modify_worksheet",
         "modify_axis",
     ):
         assert "title" in _input_properties(tools[name]), name
@@ -173,7 +173,7 @@ def test_describe_extract_table_does_not_mention_sql() -> None:
 
 def test_save_description_names_changed_or_removed_file() -> None:
     tools = {tool.name: tool for tool in _list_tools().tools}
-    text = " ".join((tools["tableau_save_workbook"].description or "").split())
+    text = " ".join((tools["save_workbook"].description or "").split())
     assert (
         "If the file was changed or removed on disk since it was read, "
         "the save is refused and the edits are discarded."
@@ -204,33 +204,31 @@ def test_tool_list_size_budget() -> None:
 
 
 def test_explicit_null_still_works(twb_path: Path) -> None:
-    result = _call(
-        "tableau_list_fields", {"filepath": str(twb_path), "datasource_name": None}
-    )
+    result = _call("list_fields", {"filepath": str(twb_path), "datasource_name": None})
     assert not result.isError
     assert "Amount" in _text(result)
 
 
 def test_reply_has_no_structured_copy(twb_path: Path) -> None:
-    result = _call("tableau_list_fields", {"filepath": str(twb_path)})
+    result = _call("list_fields", {"filepath": str(twb_path)})
     assert not result.isError
     assert "Amount" in _text(result)
     assert result.structuredContent is None
 
 
 def test_read_through_client(twb_path: Path) -> None:
-    result = _call("tableau_list_fields", {"filepath": str(twb_path)})
+    result = _call("list_fields", {"filepath": str(twb_path)})
     assert not result.isError
     assert "Amount" in _text(result)
 
 
 def test_write_and_save_through_client(twb_path: Path) -> None:
     added = _call(
-        "tableau_add_calculated_field",
+        "add_calculated_field",
         {"filepath": str(twb_path), "field_name": "Double", "formula": "[Amount] * 2"},
     )
     assert not added.isError
-    saved = _call("tableau_save_workbook", {"filepath": str(twb_path)})
+    saved = _call("save_workbook", {"filepath": str(twb_path)})
     assert not saved.isError
     root = etree.parse(str(twb_path)).getroot()
     assert [calc.get("formula") for calc in root.iter("calculation")] == [
@@ -239,7 +237,7 @@ def test_write_and_save_through_client(twb_path: Path) -> None:
 
 
 def test_validation_error_reaches_client() -> None:
-    result = _call("tableau_list_fields", {"filepath": ""})
+    result = _call("list_fields", {"filepath": ""})
     assert result.isError
 
 
@@ -284,7 +282,7 @@ def test_log_file_holds_no_tool_parameters(
         },
     )
     modified = _call(
-        "tableau_modify_connection",
+        "modify_connection",
         {"filepath": str(twb_path), "username": "marker_user"},
     )
 

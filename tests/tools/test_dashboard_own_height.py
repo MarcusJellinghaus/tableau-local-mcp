@@ -11,17 +11,17 @@ from tableau_local_mcp.checks.findings import problems
 from tableau_local_mcp.checks.run import check_root
 from tableau_local_mcp.tools.dashboard_items import (
     ModifyDashboardItemInput,
-    tableau_modify_dashboard_item,
+    modify_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
-    tableau_create_dashboard,
+    create_dashboard,
 )
 from tableau_local_mcp.tools.encodings import AddEncodingInput, add_mark_property
-from tableau_local_mcp.tools.parameters import AddParameterInput, tableau_add_parameter
+from tableau_local_mcp.tools.parameters import AddParameterInput, add_parameter
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
-    tableau_create_worksheet,
+    create_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -60,7 +60,7 @@ def _legend(path: Path, run_tool: RunTool, kind: str) -> dict[str, str]:
 
 def _control(path: Path, run_tool: RunTool, kind: str) -> dict[str, str]:
     run_tool(
-        tableau_add_parameter,
+        add_parameter,
         AddParameterInput,
         filepath=str(path),
         param_name="Threshold",
@@ -92,7 +92,7 @@ def test_zone_without_a_size_keeps_its_height_and_the_last_sheet_fills_the_rest(
 ) -> None:
     path = sheet_workbook(["Amount"], ["Region"])
     run_tool(
-        tableau_create_worksheet,
+        create_worksheet,
         CreateWorksheetInput,
         filepath=str(path),
         worksheet_name="Sheet 2",
@@ -100,7 +100,7 @@ def test_zone_without_a_size_keeps_its_height_and_the_last_sheet_fills_the_rest(
         cols=["Region"],
     )
     run_tool(
-        tableau_create_dashboard,
+        create_dashboard,
         CreateDashboardInput,
         filepath=str(path),
         dashboard_name="C",
@@ -118,7 +118,7 @@ def test_zone_without_a_size_keeps_its_height_and_the_last_sheet_fills_the_rest(
         )
     )
     run_tool(
-        tableau_modify_dashboard_item,
+        modify_dashboard_item,
         ModifyDashboardItemInput,
         filepath=str(path),
         dashboard_name="C",

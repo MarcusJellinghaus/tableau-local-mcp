@@ -172,7 +172,6 @@ def _select_datasource(
 
 
 @mcp.tool(
-    name="tableau_create_worksheet",
     annotations=tool_labels(
         read_only=False,
         destructive=False,
@@ -180,7 +179,7 @@ def _select_datasource(
         title="Create a New Worksheet",
     ),
 )
-async def tableau_create_worksheet(params: CreateWorksheetInput) -> str:
+async def create_worksheet(params: CreateWorksheetInput) -> str:
     """Create a new worksheet in a Tableau workbook.
 
     Builds a complete worksheet XML element with the specified fields on
@@ -473,11 +472,10 @@ class DuplicateWorksheetInput(ToolInput):
 
 
 @mcp.tool(
-    name="tableau_duplicate_worksheet",
     description="Clone an existing worksheet to create a copy. Useful for creating variations of a chart with different filters or encodings.",
     annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
-async def tableau_duplicate_worksheet(params: DuplicateWorksheetInput) -> str:
+async def duplicate_worksheet(params: DuplicateWorksheetInput) -> str:
     """Clone a worksheet and its window under a new name.
 
     Returns:

@@ -37,7 +37,7 @@ Write = Callable[[str], Path]
 def _add(run_tool: Run, path: Path, formula: str = _RUNNING, **more: Any) -> str:
     args = {"field_name": "Running", **more}
     return run_tool(
-        cf.tableau_add_calculated_field,
+        cf.add_calculated_field,
         cf.AddCalculatedFieldInput,
         filepath=str(path),
         formula=formula,
@@ -178,7 +178,7 @@ def _existing(*ordering: str) -> str:
 
 def _modify(run_tool: Run, path: Path, **more: Any) -> str:
     return run_tool(
-        cf.tableau_modify_calculated_field,
+        cf.modify_calculated_field,
         cf.ModifyCalculatedFieldInput,
         filepath=str(path),
         field_name="Running",

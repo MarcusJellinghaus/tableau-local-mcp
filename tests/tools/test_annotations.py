@@ -16,11 +16,11 @@ from tableau_local_mcp.tools.annotations import (
     AddTotalsInput,
     RemoveAnnotationInput,
     RemoveReferenceLineInput,
-    tableau_add_annotation,
-    tableau_add_reference_line,
-    tableau_add_totals,
-    tableau_remove_annotation,
-    tableau_remove_reference_line,
+    add_annotation,
+    add_reference_line,
+    add_totals,
+    remove_annotation,
+    remove_reference_line,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -42,7 +42,7 @@ def _add(path: Path, **kwargs: Any) -> str:
             **kwargs,
         }
     )
-    reply: str = asyncio.run(tableau_add_reference_line(params))
+    reply: str = asyncio.run(add_reference_line(params))
     return reply
 
 
@@ -55,7 +55,7 @@ def _remove(path: Path, refline_id: str | None = None) -> str:
             "remove_all": refline_id is None,
         }
     )
-    reply: str = asyncio.run(tableau_remove_reference_line(params))
+    reply: str = asyncio.run(remove_reference_line(params))
     return reply
 
 
@@ -312,7 +312,7 @@ def _annotate(path: Path, **kwargs: Any) -> str:
             **kwargs,
         }
     )
-    reply: str = asyncio.run(tableau_add_annotation(params))
+    reply: str = asyncio.run(add_annotation(params))
     return reply
 
 
@@ -460,7 +460,7 @@ def _remove_annotation(path: Path, text_match: str | None = None) -> str:
             "remove_all": text_match is None,
         }
     )
-    reply: str = asyncio.run(tableau_remove_annotation(params))
+    reply: str = asyncio.run(remove_annotation(params))
     return reply
 
 
@@ -494,7 +494,7 @@ def _totals(path: Path, **kwargs: Any) -> str:
     params = AddTotalsInput.model_validate(
         {"filepath": str(path), "worksheet_name": "Sheet 1", **kwargs}
     )
-    reply: str = asyncio.run(tableau_add_totals(params))
+    reply: str = asyncio.run(add_totals(params))
     return reply
 
 

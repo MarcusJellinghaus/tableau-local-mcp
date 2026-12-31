@@ -1,4 +1,4 @@
-"""tableau_remove_dashboard_item: one item, with what is inside and its sheet's controls.
+"""remove_dashboard_item: one item, with what is inside and its sheet's controls.
 
 A container goes with its content. When a worksheet's last zone goes, its legends and
 filter cards on that dashboard go too.
@@ -18,15 +18,15 @@ from schema_cases.schema_case import BASE_TWB
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.dashboard_items import (
     RemoveDashboardItemInput,
-    tableau_remove_dashboard_item,
+    remove_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboard_tree import (
     ModifyDashboardLayoutInput,
-    tableau_modify_dashboard_layout,
+    modify_dashboard_layout,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
     AddWorksheetFilterInput,
-    tableau_add_worksheet_filter,
+    add_worksheet_filter,
 )
 from tableau_local_mcp.workbook_io import _check_path
 from tableau_local_mcp.xml_order import _zone_kind
@@ -70,7 +70,7 @@ def _sheet_ids(path: Path, sheet: str) -> list[str]:
 
 def _build(run_tool: RunTool, path: Path, *children: dict[str, Any]) -> None:
     run_tool(
-        tableau_modify_dashboard_layout,
+        modify_dashboard_layout,
         ModifyDashboardLayoutInput,
         filepath=str(path),
         dashboard_name="Dash",
@@ -82,7 +82,7 @@ def _remove(
     run_tool: RunTool, path: Path, item_id: str, dashboard: str = "Dash"
 ) -> str:
     return run_tool(
-        tableau_remove_dashboard_item,
+        remove_dashboard_item,
         RemoveDashboardItemInput,
         filepath=str(path),
         dashboard_name=dashboard,
@@ -120,7 +120,7 @@ def test_the_last_zone_of_a_sheet_takes_its_legends_and_filter_cards(
 ) -> None:
     path = write_twb(BASE_TWB)
     run_tool(
-        tableau_add_worksheet_filter,
+        add_worksheet_filter,
         AddWorksheetFilterInput,
         filepath=str(path),
         worksheet_name="Sheet 1",

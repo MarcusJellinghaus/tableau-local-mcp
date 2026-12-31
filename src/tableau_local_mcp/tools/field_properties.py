@@ -75,8 +75,7 @@ def _target_column(
         return col
     if _find_set(target_ds, field_name) is not None:
         raise ToolFailure(
-            f"'{field_name}' is a set. {_ONLY_FIELDS}; change a set with"
-            " tableau_modify_set."
+            f"'{field_name}' is a set. {_ONLY_FIELDS}; change a set with modify_set."
         )
     params = _parameters_ds(tree.getroot())
     if params is not None and (
@@ -84,7 +83,7 @@ def _target_column(
     ):
         raise ToolFailure(
             f"'{field_name}' is a parameter. {_ONLY_FIELDS}; change a parameter with"
-            " tableau_modify_parameter."
+            " modify_parameter."
         )
     raise ToolFailure(f"Field '{field_name}' not found.")
 

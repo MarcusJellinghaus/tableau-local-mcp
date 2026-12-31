@@ -167,7 +167,7 @@
   "modify_dashboard-size": "Modified dashboard 'Dash'. Size fixed 800×900.",
   "modify_dashboard-size_one_side": "Modified dashboard 'Dash'. Size fixed 800×900.",
   "modify_dashboard-title": "Modified dashboard 'Dash'.",
-  "modify_dashboard-title_not_shown": "Modified dashboard 'Dash'. Title set, but not shown: the dashboard has no title zone. Add one with tableau_add_dashboard_item (item_type \"title\"), with container_id to place it in a container.",
+  "modify_dashboard-title_not_shown": "Modified dashboard 'Dash'. Title set, but not shown: the dashboard has no title zone. Add one with add_dashboard_item (item_type \"title\"), with container_id to place it in a container.",
   "modify_dashboard_item-by_id": "Changed item 5 on 'Dash'. 450 px of the container's 900 px stay empty.",
   "modify_dashboard_item-by_name": "Changed item 5 on 'Dash'. 360 px of the container's 900 px stay empty.",
   "modify_dashboard_item-by_name_shows_id": "Changed item 5 on 'Dash'. y has no effect in a vert container. 450 px of the container's 900 px stay empty.",

@@ -10,24 +10,24 @@ from tableau_local_mcp import state
 from tableau_local_mcp.tools.dashboard_items import (
     AddDashboardItemInput,
     RemoveDashboardItemInput,
-    tableau_add_dashboard_item,
-    tableau_remove_dashboard_item,
+    add_dashboard_item,
+    remove_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboard_tree import (
     ModifyDashboardLayoutInput,
-    tableau_modify_dashboard_layout,
+    modify_dashboard_layout,
 )
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
     ModifyDashboardInput,
-    tableau_create_dashboard,
-    tableau_modify_dashboard,
+    create_dashboard,
+    modify_dashboard,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
 NOTE = (
     "Title set, but not shown: the dashboard has no title zone. Add one with"
-    ' tableau_add_dashboard_item (item_type "title"), with container_id to'
+    ' add_dashboard_item (item_type "title"), with container_id to'
     " place it in a container."
 )
 
@@ -55,7 +55,7 @@ def _layout_title(path: Path) -> str:
 
 def _modify(path: Path, run_tool: Callable[..., str], **fields: str) -> str:
     return run_tool(
-        tableau_modify_dashboard,
+        modify_dashboard,
         ModifyDashboardInput,
         filepath=str(path),
         dashboard_name="D",
@@ -71,7 +71,7 @@ def _new_dashboard(
     """A 26.3 workbook with Sheet 1 on dashboard "D" in the vertical layout."""
     path = sheet_workbook(["Amount"], ["Region"])
     run_tool(
-        tableau_create_dashboard,
+        create_dashboard,
         CreateDashboardInput,
         filepath=str(path),
         dashboard_name="D",
@@ -83,7 +83,7 @@ def _new_dashboard(
 
 def _build_vert_tree(path: Path, run_tool: Callable[..., str]) -> None:
     run_tool(
-        tableau_modify_dashboard_layout,
+        modify_dashboard_layout,
         ModifyDashboardLayoutInput,
         filepath=str(path),
         dashboard_name="D",
@@ -96,7 +96,7 @@ def _build_vert_tree(path: Path, run_tool: Callable[..., str]) -> None:
 
 def _remove_item(path: Path, run_tool: Callable[..., str], item_id: str) -> None:
     run_tool(
-        tableau_remove_dashboard_item,
+        remove_dashboard_item,
         RemoveDashboardItemInput,
         filepath=str(path),
         dashboard_name="D",
@@ -192,7 +192,7 @@ def _add_title_object(
     path: Path, run_tool: Callable[..., str], **fields: str | None
 ) -> str:
     return run_tool(
-        tableau_add_dashboard_item,
+        add_dashboard_item,
         AddDashboardItemInput,
         filepath=str(path),
         dashboard_name="D",

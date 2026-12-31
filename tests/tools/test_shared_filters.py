@@ -15,15 +15,15 @@ from schema_cases.schema_case import BASE_TWB
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.dashboard_items import (
     AddDashboardItemInput,
-    tableau_add_dashboard_item,
+    add_dashboard_item,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
     AddRelativeDateFilterInput,
     AddWorksheetFilterInput,
     RemoveWorksheetFilterInput,
-    tableau_add_relative_date_filter,
-    tableau_add_worksheet_filter,
-    tableau_remove_worksheet_filter,
+    add_relative_date_filter,
+    add_worksheet_filter,
+    remove_worksheet_filter,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -56,7 +56,7 @@ def _filters(path: Path, sheet: str) -> list[etree._Element]:
 
 def _add(path: Path, run_tool: RunTool, sheet: str = "Sheet 1", **fields: Any) -> str:
     return run_tool(
-        tableau_add_worksheet_filter,
+        add_worksheet_filter,
         AddWorksheetFilterInput,
         filepath=str(path),
         worksheet_name=sheet,
@@ -76,7 +76,7 @@ def _add_grouped(
 def _add_relative(path: Path, run_tool: RunTool) -> str:
     """Add a last-3-months filter on Order Date to Sheet 1 and return the reply."""
     return run_tool(
-        tableau_add_relative_date_filter,
+        add_relative_date_filter,
         AddRelativeDateFilterInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
@@ -90,7 +90,7 @@ def _add_relative(path: Path, run_tool: RunTool) -> str:
 def _remove(path: Path, run_tool: RunTool, **fields: Any) -> str:
     """Remove filters from Sheet 1 and return the reply."""
     return run_tool(
-        tableau_remove_worksheet_filter,
+        remove_worksheet_filter,
         RemoveWorksheetFilterInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
@@ -177,7 +177,7 @@ def test_sharing_note_comes_before_the_removed_card(
     _add_grouped(path, run_tool, "Sheet 1", "1", **ORDER_DATE_ALL)
     _add_grouped(path, run_tool, "Sheet 2", "1", **ORDER_DATE_ALL)
     run_tool(
-        tableau_add_dashboard_item,
+        add_dashboard_item,
         AddDashboardItemInput,
         filepath=str(path),
         dashboard_name="Dash",
@@ -246,7 +246,7 @@ def test_keep_note_comes_before_the_removed_card(
     _add_grouped(path, run_tool, "Sheet 1", "1", **REGION)
     _add_grouped(path, run_tool, "Sheet 2", "1", **REGION)
     run_tool(
-        tableau_add_dashboard_item,
+        add_dashboard_item,
         AddDashboardItemInput,
         filepath=str(path),
         dashboard_name="Dash",

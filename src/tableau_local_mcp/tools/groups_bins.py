@@ -50,12 +50,11 @@ class AddGroupInput(ToolInput):
 
 
 @mcp.tool(
-    name="tableau_add_group",
     annotations=tool_labels(
         read_only=False, destructive=False, idempotent=True, title="Add a Custom Group"
     ),
 )
-async def tableau_add_group(params: AddGroupInput) -> str:
+async def add_group(params: AddGroupInput) -> str:
     """Add a custom group to a datasource (combines dimension values into named groups).
 
     Example: Group states into 'Northeast', 'West Coast', etc.
@@ -134,12 +133,11 @@ class AddBinInput(ToolInput):
 
 
 @mcp.tool(
-    name="tableau_add_bin",
     annotations=tool_labels(
         read_only=False, destructive=False, idempotent=True, title="Add a Bin Field"
     ),
 )
-async def tableau_add_bin(params: AddBinInput) -> str:
+async def add_bin(params: AddBinInput) -> str:
     """Add a bin field to a datasource (groups numeric values into ranges).
 
     Example: Sales binned at 1000 creates ranges $0-$1K, $1K-$2K, etc.

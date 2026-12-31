@@ -286,12 +286,12 @@ def _extract_column(
     if any(ds.get("name") == _PARAMETERS for ds, _, _ in hits):
         raise ToolFailure(
             f"'{field}' is a parameter, not a field of the extract. See "
-            "tableau_list_parameters."
+            "list_parameters."
         )
     if hits:
         raise ToolFailure(
             f"'{field}' is a calculated field, bin, group or set: its values aren't "
-            "stored in the extract. See tableau_list_fields."
+            "stored in the extract. See list_fields."
         )
     captions: list[str] = []
     for ds, columns in mapped.items():

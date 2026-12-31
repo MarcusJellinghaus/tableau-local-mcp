@@ -1,4 +1,4 @@
-"""tableau_describe_workbook with a worksheet's name: sorts, colours, axes, totals, measures."""
+"""describe_workbook with a worksheet's name: sorts, colours, axes, totals, measures."""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -7,14 +7,14 @@ import pytest
 from schema_cases.schema_case import BASE_TWB
 
 from tableau_local_mcp.tools import filters_worksheet, sorts
-from tableau_local_mcp.tools.annotations import AddTotalsInput, tableau_add_totals
+from tableau_local_mcp.tools.annotations import AddTotalsInput, add_totals
 from tableau_local_mcp.tools.color_palette import (
     SetColorPaletteInput,
     modify_color_palette,
 )
 from tableau_local_mcp.tools.describe_workbook import (
     DescribeWorkbookInput,
-    tableau_describe_workbook,
+    describe_workbook,
 )
 from tableau_local_mcp.tools.encodings import AddEncodingInput, add_mark_property
 from tableau_local_mcp.tools.formatting import (
@@ -25,7 +25,7 @@ from tableau_local_mcp.tools.formatting import (
 )
 from tableau_local_mcp.tools.worksheets_combo import (
     CreateComboChartInput,
-    tableau_create_combo_chart,
+    create_combo_chart,
 )
 
 _DS = "federated.a"
@@ -34,7 +34,7 @@ _REGION = f"[{_DS}].[none:Region:nk]"
 
 def _lines(run_tool: Callable[..., str], path: Path, name: str) -> list[str]:
     reply = run_tool(
-        tableau_describe_workbook, DescribeWorkbookInput, filepath=str(path), name=name
+        describe_workbook, DescribeWorkbookInput, filepath=str(path), name=name
     )
     return reply.split("\n")
 
@@ -198,7 +198,7 @@ def test_combo_chart_is_a_dual_axis(
 ) -> None:
     path = write_twb(BASE_TWB)
     run_tool(
-        tableau_create_combo_chart,
+        create_combo_chart,
         CreateComboChartInput,
         filepath=str(path),
         worksheet_name="Combo",
@@ -219,7 +219,7 @@ def test_reports_both_grand_totals(
 ) -> None:
     path = write_twb(BASE_TWB)
     run_tool(
-        tableau_add_totals,
+        add_totals,
         AddTotalsInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
@@ -300,7 +300,7 @@ def test_sample_lists_the_measures_behind_multiple_values(
 # Other uses of SUM(Amount) on Sheet 1 of the sample: (tool, input model, kwargs)
 _AMOUNT_USES = [
     pytest.param(
-        sorts.tableau_add_sort,
+        sorts.add_sort,
         sorts.AddSortInput,
         {
             "worksheet_name": "Sheet 1",
@@ -312,7 +312,7 @@ _AMOUNT_USES = [
         id="sort",
     ),
     pytest.param(
-        filters_worksheet.tableau_add_worksheet_filter,
+        filters_worksheet.add_worksheet_filter,
         filters_worksheet.AddWorksheetFilterInput,
         {
             "worksheet_name": "Sheet 1",

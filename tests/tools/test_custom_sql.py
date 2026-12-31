@@ -1,4 +1,4 @@
-"""Tests for tableau_list_custom_sql in tools/custom_sql.py."""
+"""Tests for list_custom_sql in tools/custom_sql.py."""
 
 import re
 from collections.abc import Callable
@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from tableau_local_mcp.reply_stop import STOP_CHARS
-from tableau_local_mcp.tools.custom_sql import CustomSqlInput, tableau_list_custom_sql
+from tableau_local_mcp.tools.custom_sql import CustomSqlInput, list_custom_sql
 
 _HIDDEN = "may hold passwords; show_initial_sql=true shows it"
 
@@ -49,9 +49,7 @@ def _list(
     **fields: object,
 ) -> str:
     path = write_twb(xml)
-    return run_tool(
-        tableau_list_custom_sql, CustomSqlInput, filepath=str(path), **fields
-    )
+    return run_tool(list_custom_sql, CustomSqlInput, filepath=str(path), **fields)
 
 
 @pytest.mark.parametrize("attr", ["one-time-sql", "initial-sql"])

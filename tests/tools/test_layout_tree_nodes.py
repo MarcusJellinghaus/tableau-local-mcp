@@ -1,4 +1,4 @@
-"""tableau_modify_dashboard_layout: the title and parameter nodes, the lost-title warning."""
+"""modify_dashboard_layout: the title and parameter nodes, the lost-title warning."""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -13,15 +13,15 @@ from tableau_local_mcp.checks.findings import problems
 from tableau_local_mcp.checks.run import check_root
 from tableau_local_mcp.tools.dashboard_tree import (
     ModifyDashboardLayoutInput,
-    tableau_modify_dashboard_layout,
+    modify_dashboard_layout,
 )
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
     ModifyDashboardInput,
-    tableau_create_dashboard,
-    tableau_modify_dashboard,
+    create_dashboard,
+    modify_dashboard,
 )
-from tableau_local_mcp.tools.parameters import AddParameterInput, tableau_add_parameter
+from tableau_local_mcp.tools.parameters import AddParameterInput, add_parameter
 from tableau_local_mcp.workbook_io import _check_path
 
 RunTool = Callable[..., str]
@@ -66,7 +66,7 @@ def _dashboard(
     """A workbook with Sheet 1 on dashboard "D" in the vertical layout."""
     path = sheet_workbook(["Amount"], ["Region"])
     run_tool(
-        tableau_create_dashboard,
+        create_dashboard,
         CreateDashboardInput,
         filepath=str(path),
         dashboard_name="D",
@@ -78,7 +78,7 @@ def _dashboard(
 
 def _build(run_tool: RunTool, path: Path, tree: dict[str, Any]) -> str:
     return run_tool(
-        tableau_modify_dashboard_layout,
+        modify_dashboard_layout,
         ModifyDashboardLayoutInput,
         filepath=str(path),
         dashboard_name="D",
@@ -93,7 +93,7 @@ def test_title_node_adds_one_title_zone_where_it_was_placed(
 ) -> None:
     path = _dashboard(sheet_workbook, run_tool, show_title=False)
     run_tool(
-        tableau_modify_dashboard,
+        modify_dashboard,
         ModifyDashboardInput,
         filepath=str(path),
         dashboard_name="D",
@@ -196,7 +196,7 @@ def test_rebuild_of_a_dashboard_without_title_zone_has_no_warning(
 def _with_parameter(path: Path, run_tool: RunTool) -> str:
     """Add the parameter "Threshold" and return the param a control of it writes."""
     run_tool(
-        tableau_add_parameter,
+        add_parameter,
         AddParameterInput,
         filepath=str(path),
         param_name="Threshold",

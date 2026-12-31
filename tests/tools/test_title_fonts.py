@@ -12,7 +12,7 @@ from tableau_local_mcp.checks.report import compare
 from tableau_local_mcp.checks.run import check_root
 from tableau_local_mcp.tools.worksheets_manage import (
     ModifyWorksheetInput,
-    tableau_modify_worksheet,
+    modify_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -26,7 +26,7 @@ def _root(path: Path) -> etree._Element:
 
 def _set_title(path: Path, run_tool: RunTool, **fields: object) -> str:
     return run_tool(
-        tableau_modify_worksheet,
+        modify_worksheet,
         ModifyWorksheetInput,
         filepath=str(path),
         worksheet_name="Sheet 1",

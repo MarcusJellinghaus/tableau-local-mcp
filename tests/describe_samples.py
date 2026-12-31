@@ -11,28 +11,28 @@ from typing import Any
 from llm_test_setups import SAMPLE, _edit
 from lxml import etree
 
-from tableau_local_mcp.tools.actions import AddActionInput, tableau_add_action
+from tableau_local_mcp.tools.actions import AddActionInput, add_action
 from tableau_local_mcp.tools.annotations import (
     AddAnnotationInput,
-    tableau_add_annotation,
+    add_annotation,
 )
 from tableau_local_mcp.tools.dashboard_items import (
     AddDashboardItemInput,
-    tableau_add_dashboard_item,
+    add_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboard_tree import (
     ModifyDashboardLayoutInput,
-    tableau_modify_dashboard_layout,
+    modify_dashboard_layout,
 )
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
-    tableau_create_dashboard,
+    create_dashboard,
 )
 from tableau_local_mcp.tools.field_organization import (
     AddAliasInput,
     OrganizeFoldersInput,
+    add_alias,
     modify_folder,
-    tableau_add_alias,
 )
 from tableau_local_mcp.tools.field_properties import (
     SetFieldPropertiesInput,
@@ -40,12 +40,12 @@ from tableau_local_mcp.tools.field_properties import (
 )
 from tableau_local_mcp.tools.filters_worksheet import (
     AddWorksheetFilterInput,
-    tableau_add_worksheet_filter,
+    add_worksheet_filter,
 )
-from tableau_local_mcp.tools.groups_bins import AddGroupInput, tableau_add_group
+from tableau_local_mcp.tools.groups_bins import AddGroupInput, add_group
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
-    tableau_create_worksheet,
+    create_worksheet,
 )
 from tableau_local_mcp.workbook_io import _parse_workbook_for_edit, _store_workbook
 
@@ -101,7 +101,7 @@ def build_dashboard_sample(tmp_path: Path, run_tool: RunTool) -> Path:
     filepath = str(path)
     _ok(
         run_tool(
-            tableau_create_worksheet,
+            create_worksheet,
             CreateWorksheetInput,
             filepath=filepath,
             worksheet_name="Regions",
@@ -114,7 +114,7 @@ def build_dashboard_sample(tmp_path: Path, run_tool: RunTool) -> Path:
     )
     _ok(
         run_tool(
-            tableau_create_worksheet,
+            create_worksheet,
             CreateWorksheetInput,
             filepath=filepath,
             worksheet_name="Products",
@@ -124,7 +124,7 @@ def build_dashboard_sample(tmp_path: Path, run_tool: RunTool) -> Path:
         "Created worksheet",
     )
     run_tool(
-        tableau_add_worksheet_filter,
+        add_worksheet_filter,
         AddWorksheetFilterInput,
         filepath=filepath,
         worksheet_name="Regions",
@@ -133,7 +133,7 @@ def build_dashboard_sample(tmp_path: Path, run_tool: RunTool) -> Path:
     )
     _ok(
         run_tool(
-            tableau_create_dashboard,
+            create_dashboard,
             CreateDashboardInput,
             filepath=filepath,
             dashboard_name="Overview",
@@ -145,7 +145,7 @@ def build_dashboard_sample(tmp_path: Path, run_tool: RunTool) -> Path:
         "Created dashboard",
     )
     run_tool(
-        tableau_modify_dashboard_layout,
+        modify_dashboard_layout,
         ModifyDashboardLayoutInput,
         filepath=filepath,
         dashboard_name="Overview",
@@ -153,7 +153,7 @@ def build_dashboard_sample(tmp_path: Path, run_tool: RunTool) -> Path:
     )
     _ok(
         run_tool(
-            tableau_add_dashboard_item,
+            add_dashboard_item,
             AddDashboardItemInput,
             filepath=filepath,
             dashboard_name="Overview",
@@ -163,7 +163,7 @@ def build_dashboard_sample(tmp_path: Path, run_tool: RunTool) -> Path:
         "Added title item",
     )
     run_tool(
-        tableau_add_dashboard_item,
+        add_dashboard_item,
         AddDashboardItemInput,
         filepath=filepath,
         dashboard_name="Overview",
@@ -176,7 +176,7 @@ def build_dashboard_sample(tmp_path: Path, run_tool: RunTool) -> Path:
         h=20000,
     )
     run_tool(
-        tableau_add_action,
+        add_action,
         AddActionInput,
         filepath=filepath,
         dashboard_name="Overview",
@@ -257,7 +257,7 @@ def build_field_parts_sample(tmp_path: Path, run_tool: RunTool) -> Path:
     )
     _ok(
         run_tool(
-            tableau_add_alias,
+            add_alias,
             AddAliasInput,
             filepath=filepath,
             field_name="Region",
@@ -268,7 +268,7 @@ def build_field_parts_sample(tmp_path: Path, run_tool: RunTool) -> Path:
     organize_folder(run_tool, path, ["Region", "Order Date"])
     _ok(
         run_tool(
-            tableau_add_group,
+            add_group,
             AddGroupInput,
             filepath=filepath,
             group_name="Region Group",
@@ -329,7 +329,7 @@ _STORY = (
 def build_annotation_sample(tmp_path: Path, run_tool: RunTool) -> Path:
     """Build Sheet 1 with five annotations and a story point with one more.
 
-    Through tableau_add_annotation: area "Peak in March" on the Product
+    Through add_annotation: area "Peak in March" on the Product
     "Doohickey" (Sheet 1 has Product on Rows, Columns empty). Then, by XML edits in
     memory, after it: a point and a mark annotation with coordinates, an annotation
     of three runs ("Total <SUM(Amount)>", a line break, "so far"), one whose run has
@@ -342,7 +342,7 @@ def build_annotation_sample(tmp_path: Path, run_tool: RunTool) -> Path:
     path = copy_sample(tmp_path)
     _ok(
         run_tool(
-            tableau_add_annotation,
+            add_annotation,
             AddAnnotationInput,
             filepath=str(path),
             worksheet_name="Sheet 1",

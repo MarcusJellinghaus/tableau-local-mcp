@@ -32,7 +32,7 @@ def test_every_tool_has_all_labels_and_read_only_matches(
         )
         assert None not in hints, tool.name
         # These write to disk directly, without _store_workbook(.
-        writing = ("tableau_save_workbook", "tableau_create_workbook")
+        writing = ("save_workbook", "create_workbook")
         expected = tool.name not in modifying_tools and tool.name not in writing
         assert labels.readOnlyHint == expected, tool.name
 
@@ -62,9 +62,7 @@ def test_idempotent_hint_matches_a_double_call(tmp_path: Path) -> None:
     assert unchanged == {name: idempotent[name] for name in unchanged}
 
 
-@pytest.mark.parametrize(
-    "name", ["tableau_modify_worksheet", "tableau_modify_dashboard"]
-)
+@pytest.mark.parametrize("name", ["modify_worksheet", "modify_dashboard"])
 def test_settings_tool_is_idempotent_and_not_destructive(name: str) -> None:
     """It changes settings only and removes nothing; repeating a call changes nothing."""
     tools = {tool.name: tool for tool in asyncio.run(app.mcp.list_tools())}

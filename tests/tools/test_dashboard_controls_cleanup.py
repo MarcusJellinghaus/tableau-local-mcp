@@ -1,7 +1,7 @@
 """A sheet's legends and filter cards leave the dashboard with its last zone.
 
 Tableau never shows a legend or filter card whose sheet has no zone on the board, so
-removing a sheet's last zone with tableau_remove_dashboard_item removes them too, the
+removing a sheet's last zone with remove_dashboard_item removes them too, the
 reply names them. Only the board's own zones count and are touched; device layouts
 and controls whose sheet was missing before the call stay.
 """
@@ -17,17 +17,17 @@ from tableau_local_mcp import state
 from tableau_local_mcp.tools.dashboard_items import (
     AddDashboardItemInput,
     RemoveDashboardItemInput,
-    tableau_add_dashboard_item,
-    tableau_remove_dashboard_item,
+    add_dashboard_item,
+    remove_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboard_tree import (
     ModifyDashboardLayoutInput,
-    tableau_modify_dashboard_layout,
+    modify_dashboard_layout,
 )
 from tableau_local_mcp.tools.encodings import AddEncodingInput, add_mark_property
 from tableau_local_mcp.tools.filters_worksheet import (
     AddWorksheetFilterInput,
-    tableau_add_worksheet_filter,
+    add_worksheet_filter,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -72,7 +72,7 @@ def _sheet_zone_ids(path: Path, sheet: str) -> list[str]:
 
 def _build(run_tool: RunTool, path: Path, *children: dict[str, Any]) -> None:
     run_tool(
-        tableau_modify_dashboard_layout,
+        modify_dashboard_layout,
         ModifyDashboardLayoutInput,
         filepath=str(path),
         dashboard_name="Dash",
@@ -82,7 +82,7 @@ def _build(run_tool: RunTool, path: Path, *children: dict[str, Any]) -> None:
 
 def _remove(run_tool: RunTool, path: Path, zone_id: str) -> str:
     return run_tool(
-        tableau_remove_dashboard_item,
+        remove_dashboard_item,
         RemoveDashboardItemInput,
         filepath=str(path),
         dashboard_name="Dash",
@@ -97,7 +97,7 @@ def test_removing_the_only_zone_removes_legend_and_filter_card(
 ) -> None:
     path = write_twb(BASE_TWB)
     run_tool(
-        tableau_add_worksheet_filter,
+        add_worksheet_filter,
         AddWorksheetFilterInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
@@ -170,7 +170,7 @@ def test_adding_the_new_place_first_keeps_the_legend(
     _build(run_tool, path, _SHEET_1, _LEGEND_1)
     (old,) = _sheet_zone_ids(path, "Sheet 1")
     run_tool(
-        tableau_add_dashboard_item,
+        add_dashboard_item,
         AddDashboardItemInput,
         filepath=str(path),
         dashboard_name="Dash",

@@ -264,7 +264,6 @@ def _fill_title(db: etree._Element, params: AddDashboardItemInput) -> None:
 
 
 @mcp.tool(
-    name="tableau_add_dashboard_item",
     description=(
         "Add one item to a dashboard: a worksheet (worksheet_name), text (text),"
         " title, blank, image or web (url), horizontal_container,"
@@ -277,7 +276,7 @@ def _fill_title(db: etree._Element, params: AddDashboardItemInput) -> None:
     ),
     annotations=tool_labels(read_only=False, destructive=False, idempotent=False),
 )
-async def tableau_add_dashboard_item(params: AddDashboardItemInput) -> str:
+async def add_dashboard_item(params: AddDashboardItemInput) -> str:
     """Add a worksheet, object, container, filter card, parameter control or legend.
 
     An input sent as null counts as left out. Each item type needs and allows the
@@ -313,7 +312,7 @@ async def tableau_add_dashboard_item(params: AddDashboardItemInput) -> str:
     if kind == "title" and _has_title_zone(db):
         raise ToolFailure(
             f"Dashboard '{board}' already has a title;"
-            " change its text with tableau_modify_dashboard."
+            " change its text with modify_dashboard."
         )
     attrs, label = _item_attrs(root, db, kind, params)
 
@@ -357,7 +356,7 @@ class ModifyDashboardItemInput(ToolInput):
     dashboard_name: str = Field(..., description="Name of the dashboard")
     item_id: str | None = Field(
         default=None,
-        description="Id of the item, as tableau_describe_workbook shows it",
+        description="Id of the item, as describe_workbook shows it",
     )
     item_name: str | None = Field(
         default=None,
@@ -376,17 +375,16 @@ class ModifyDashboardItemInput(ToolInput):
 
 
 @mcp.tool(
-    name="tableau_modify_dashboard_item",
     description=(
         "Move and resize one item of a dashboard, given by its id or name. In a"
         " horz/vert container only the value along it counts (w in a row, h in a"
         " column) and becomes a fixed pixel size; the siblings share the rest. It"
         " changes no text, link or colour of an item. The whole layout is replaced"
-        " with tableau_modify_dashboard_layout."
+        " with modify_dashboard_layout."
     ),
     annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
-async def tableau_modify_dashboard_item(params: ModifyDashboardItemInput) -> str:
+async def modify_dashboard_item(params: ModifyDashboardItemInput) -> str:
     """Move or resize a dashboard item found by ID or name.
 
     A name finds the zone showing that worksheet first (not its filter cards or
@@ -473,7 +471,7 @@ class RemoveDashboardItemInput(ToolInput):
     item_id: str = Field(
         ...,
         min_length=1,
-        description="Id of the item, as tableau_describe_workbook shows it",
+        description="Id of the item, as describe_workbook shows it",
     )
 
 
@@ -498,16 +496,15 @@ def _controls_note(controls: list[etree._Element]) -> str:
 
 
 @mcp.tool(
-    name="tableau_remove_dashboard_item",
     description=(
         "Remove one item from a dashboard by its id. Removing a container removes"
         " what is inside. When a worksheet's last zone goes, its legends and filter"
         " cards on that dashboard go too. To move a sheet, add the new place with"
-        " tableau_add_dashboard_item first, then remove the old one."
+        " add_dashboard_item first, then remove the old one."
     ),
     annotations=tool_labels(read_only=False, destructive=True, idempotent=True),
 )
-async def tableau_remove_dashboard_item(params: RemoveDashboardItemInput) -> str:
+async def remove_dashboard_item(params: RemoveDashboardItemInput) -> str:
     """Remove an item, its content and the controls of the sheets that leave.
 
     Only the dashboard's own zones count, not those of its device layouts.

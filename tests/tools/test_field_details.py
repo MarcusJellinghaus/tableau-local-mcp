@@ -1,4 +1,4 @@
-"""Tests for the details of a field named in tableau_list_fields.
+"""Tests for the details of a field named in list_fields.
 
 Each detail is set with the tool a user calls, then read back with ``field_name``.
 """
@@ -46,7 +46,7 @@ def path(write_twb: Callable[[str], Path]) -> Path:
 
 def _fields(run_tool: Run, path: Path, **fields: str) -> list[str]:
     reply = run_tool(
-        workbook.tableau_list_fields,
+        workbook.list_fields,
         workbook.ListFieldsInput,
         filepath=str(path),
         **fields,
@@ -94,7 +94,7 @@ def test_the_description_is_shown_in_quotes(run_tool: Run, path: Path) -> None:
 def test_aliases_are_shown_value_to_alias(run_tool: Run, path: Path) -> None:
     _set(
         run_tool,
-        field_organization.tableau_add_alias,
+        field_organization.add_alias,
         field_organization.AddAliasInput,
         path,
         field_name="Region",
@@ -126,7 +126,7 @@ def test_the_folder_is_named(run_tool: Run, path: Path) -> None:
 def test_a_group_names_its_field_and_members(run_tool: Run, path: Path) -> None:
     _set(
         run_tool,
-        groups_bins.tableau_add_group,
+        groups_bins.add_group,
         groups_bins.AddGroupInput,
         path,
         group_name="Region Groups",
@@ -155,7 +155,7 @@ def test_compute_using_names_the_addressing_fields(
 ) -> None:
     _set(
         run_tool,
-        calc_fields.tableau_add_calculated_field,
+        calc_fields.add_calculated_field,
         calc_fields.AddCalculatedFieldInput,
         path,
         field_name="Running Amount",
@@ -204,7 +204,7 @@ def test_a_long_alias_list_wraps(run_tool: Run, path: Path) -> None:
     aliases = {f"Value {n:03}": f"Alias number {n:03}" for n in range(300)}
     _set(
         run_tool,
-        field_organization.tableau_add_alias,
+        field_organization.add_alias,
         field_organization.AddAliasInput,
         path,
         field_name="Region",
@@ -220,13 +220,11 @@ def test_a_long_alias_list_wraps(run_tool: Run, path: Path) -> None:
 
 
 def _add_set(run_tool: Run, path: Path, **fields: Any) -> None:
-    _set(run_tool, sets.tableau_add_set, sets.AddSetInput, path, **fields)
+    _set(run_tool, sets.add_set, sets.AddSetInput, path, **fields)
 
 
 def _sets(run_tool: Run, path: Path, **fields: str) -> list[str]:
-    reply = run_tool(
-        sets.tableau_list_sets, DatasourceSelector, filepath=str(path), **fields
-    )
+    reply = run_tool(sets.list_sets, DatasourceSelector, filepath=str(path), **fields)
     return reply.splitlines()
 
 

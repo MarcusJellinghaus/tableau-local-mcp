@@ -1,4 +1,4 @@
-"""tableau_describe_workbook without a name: the overview of the workbook."""
+"""describe_workbook without a name: the overview of the workbook."""
 
 import re
 import shutil
@@ -11,7 +11,7 @@ from llm_test_setups import SAMPLE
 
 from tableau_local_mcp.tools.describe_workbook import (
     DescribeWorkbookInput,
-    tableau_describe_workbook,
+    describe_workbook,
 )
 
 _DEMO_HEAD = (
@@ -24,9 +24,7 @@ _DEMO_SHEET = (
 
 
 def _describe(run_tool: Callable[..., str], path: Path) -> str:
-    return run_tool(
-        tableau_describe_workbook, DescribeWorkbookInput, filepath=str(path)
-    )
+    return run_tool(describe_workbook, DescribeWorkbookInput, filepath=str(path))
 
 
 def test_overview_of_the_sample_workbook(

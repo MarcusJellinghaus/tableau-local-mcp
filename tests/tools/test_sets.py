@@ -35,7 +35,7 @@ def _members_of(path: Path, caption: str) -> list[str | None]:
 
 def _list(run_tool: RunTool, path: Path, **fields: str) -> str:
     return run_tool(
-        sets.tableau_list_sets,
+        sets.list_sets,
         DatasourceSelector,
         filepath=str(path),
         datasource_name="Sales",
@@ -115,7 +115,7 @@ def test_bad_argument_is_an_error_and_changes_nothing(
     before = etree.tostring(_parse_workbook(str(path)))
 
     with pytest.raises(ToolFailure, match=f"^{re.escape(error)}"):
-        run_tool(sets.tableau_add_set, sets.AddSetInput, filepath=str(path), **args)
+        run_tool(sets.add_set, sets.AddSetInput, filepath=str(path), **args)
 
     assert etree.tostring(state.context.workbooks[_check_path(str(path))]) == before
 
@@ -124,10 +124,10 @@ def test_used_set_name_is_an_error(
     write_twb: Callable[[str], Path], run_tool: RunTool
 ) -> None:
     path = write_twb(BASE_TWB)
-    run_tool(sets.tableau_add_set, sets.AddSetInput, filepath=str(path), **_MEMBERS)
+    run_tool(sets.add_set, sets.AddSetInput, filepath=str(path), **_MEMBERS)
 
     with pytest.raises(ToolFailure, match="A set named 'S' already exists"):
-        run_tool(sets.tableau_add_set, sets.AddSetInput, filepath=str(path), **_MEMBERS)
+        run_tool(sets.add_set, sets.AddSetInput, filepath=str(path), **_MEMBERS)
 
 
 def test_remove_unknown_set_is_an_error_and_changes_nothing(
@@ -138,7 +138,7 @@ def test_remove_unknown_set_is_an_error_and_changes_nothing(
 
     with pytest.raises(ToolFailure, match="^Set 'Nope' not found in datasource"):
         run_tool(
-            sets.tableau_remove_set,
+            sets.remove_set,
             sets.RemoveSetInput,
             filepath=str(path),
             set_name="Nope",
@@ -153,7 +153,7 @@ def test_list_without_sets_is_a_normal_reply(
     path = write_twb(BASE_TWB)
 
     reply = run_tool(
-        sets.tableau_list_sets,
+        sets.list_sets,
         DatasourceSelector,
         filepath=str(path),
         datasource_name="Sales",
@@ -173,7 +173,7 @@ def test_members_with_unset_top_n_inputs_write_a_manual_set(
     path = write_twb(BASE_TWB)
 
     run_tool(
-        sets.tableau_add_set,
+        sets.add_set,
         sets.AddSetInput,
         filepath=str(path),
         **_MEMBERS,
@@ -193,7 +193,7 @@ def test_list_sets_shows_field_and_ranking_of_top_n(
 ) -> None:
     path = write_twb(BASE_TWB)
     run_tool(
-        sets.tableau_add_set,
+        sets.add_set,
         sets.AddSetInput,
         filepath=str(path),
         top_by_field="amount",
@@ -201,7 +201,7 @@ def test_list_sets_shows_field_and_ranking_of_top_n(
     )
 
     listing = run_tool(
-        sets.tableau_list_sets,
+        sets.list_sets,
         DatasourceSelector,
         filepath=str(path),
         datasource_name="Sales",
@@ -229,7 +229,7 @@ def test_add_set_writes_members_by_datatype_once(
     path = write_twb(with_sales(STORE))
 
     run_tool(
-        sets.tableau_add_set,
+        sets.add_set,
         sets.AddSetInput,
         filepath=str(path),
         set_name="S",
@@ -269,11 +269,11 @@ def test_add_set_name_clash_is_an_error_and_changes_nothing(
     before = etree.tostring(_parse_workbook(str(path)))
 
     with pytest.raises(ToolFailure) as info:
-        run_tool(sets.tableau_add_set, sets.AddSetInput, filepath=str(path), **_MEMBERS)
+        run_tool(sets.add_set, sets.AddSetInput, filepath=str(path), **_MEMBERS)
     reply = str(info.value)
 
     assert reply.startswith(message), reply
-    assert ("tableau_modify_set" in reply) is names_modify, reply
+    assert ("modify_set" in reply) is names_modify, reply
     assert etree.tostring(state.context.workbooks[_check_path(str(path))]) == before
 
 

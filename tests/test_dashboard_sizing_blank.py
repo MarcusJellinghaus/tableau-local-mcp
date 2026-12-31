@@ -19,16 +19,16 @@ from tableau_local_mcp.dashboard_sizing import Child, Size, _free_runs, _plan
 from tableau_local_mcp.tools.dashboard_items import (
     AddDashboardItemInput,
     RemoveDashboardItemInput,
-    tableau_add_dashboard_item,
-    tableau_remove_dashboard_item,
+    add_dashboard_item,
+    remove_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboard_tree import (
     ModifyDashboardLayoutInput,
-    tableau_modify_dashboard_layout,
+    modify_dashboard_layout,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
     AddWorksheetFilterInput,
-    tableau_add_worksheet_filter,
+    add_worksheet_filter,
 )
 from tableau_local_mcp.workbook_io import _check_path
 from tableau_local_mcp.xml_order import _zone_kind
@@ -188,7 +188,7 @@ def _build(run_tool: RunTool, path: Path) -> None:
         ],
     }
     run_tool(
-        tableau_modify_dashboard_layout,
+        modify_dashboard_layout,
         ModifyDashboardLayoutInput,
         filepath=str(path),
         dashboard_name="Dash",
@@ -211,7 +211,7 @@ def test_the_layout_tree_writes_no_fixed_size_on_the_blank_or_the_legend(
 
 def _remove(run_tool: RunTool, path: Path, zone: etree._Element) -> None:
     run_tool(
-        tableau_remove_dashboard_item,
+        remove_dashboard_item,
         RemoveDashboardItemInput,
         filepath=str(path),
         dashboard_name="Dash",
@@ -230,7 +230,7 @@ def _column_with_legend(run_tool: RunTool, path: Path) -> str:
         The id of the column holding them.
     """
     run_tool(
-        tableau_modify_dashboard_layout,
+        modify_dashboard_layout,
         ModifyDashboardLayoutInput,
         filepath=str(path),
         dashboard_name="Dash",
@@ -260,7 +260,7 @@ def _add(run_tool: RunTool, path: Path, column: str, item: str) -> etree._Elemen
     urls = {"image": "https://example.com/a.png", "web": "https://example.com"}
     extra = {"url": urls[item]} if item in urls else {}
     run_tool(
-        tableau_add_dashboard_item,
+        add_dashboard_item,
         AddDashboardItemInput,
         filepath=str(path),
         dashboard_name="Dash",
@@ -306,7 +306,7 @@ def test_removing_an_unfixed_container_from_a_column_without_content_frees_the_s
 ) -> None:
     path = write_twb(BASE_TWB)
     run_tool(
-        tableau_modify_dashboard_layout,
+        modify_dashboard_layout,
         ModifyDashboardLayoutInput,
         filepath=str(path),
         dashboard_name="Dash",
@@ -350,7 +350,7 @@ def test_the_layout_tree_wraps_no_inner_container_around_two_blanks(
     }
 
     reply = run_tool(
-        tableau_modify_dashboard_layout,
+        modify_dashboard_layout,
         ModifyDashboardLayoutInput,
         filepath=str(path),
         dashboard_name="Dash",
@@ -388,7 +388,7 @@ _INNER_FILTERS: dict[str, Any] = {
 
 def _filter_sheet_1(run_tool: RunTool, path: Path) -> None:
     run_tool(
-        tableau_add_worksheet_filter,
+        add_worksheet_filter,
         AddWorksheetFilterInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
@@ -396,7 +396,7 @@ def _filter_sheet_1(run_tool: RunTool, path: Path) -> None:
         values=["East"],
     )
     run_tool(
-        tableau_add_worksheet_filter,
+        add_worksheet_filter,
         AddWorksheetFilterInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
@@ -428,7 +428,7 @@ def test_the_layout_tree_writes_no_fixed_size_on_an_inner_container_or_the_legen
     }
 
     run_tool(
-        tableau_modify_dashboard_layout,
+        modify_dashboard_layout,
         ModifyDashboardLayoutInput,
         filepath=str(path),
         dashboard_name="Dash",

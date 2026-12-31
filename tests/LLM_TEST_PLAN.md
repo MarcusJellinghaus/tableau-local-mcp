@@ -81,7 +81,7 @@ An issue number means: its fix must be merged first.
 
 Two related issues block no case. #88: a failed call is one the client reports as an error (`isError`). #89: maximum reply size and server instructions; rerun the `core` cases after it.
 
-Of the command-line tools of #14, `check` is also the MCP tool `tableau_check_workbook` (case DMG-06). `describe` is a command only (`tableau-local-mcp describe <file>`), not an MCP tool, so no case covers it; the MCP tool `tableau_describe_workbook` gives the short form.
+Of the command-line tools of #14, `check` is also the MCP tool `check_workbook` (case DMG-06). `describe` is a command only (`tableau-local-mcp describe <file>`), not an MCP tool, so no case covers it; the MCP tool `describe_workbook` gives the short form.
 
 Missing sample workbooks:
 
@@ -211,8 +211,8 @@ Setup for LOOK-01 to LOOK-06: a sheet `Regions` as asked for in WS-01.
 | LOOK-07 | Put a note "Stock-taking in June" next to Doohickey on Sheet 1 in demo.twbx and give it the title "Sales by product", bold blue, size 16. Save. Then: remove the note and hide the title. Save. | First: area annotation with `<top-left>` and `<bottom-right>` corners whose Rows side (`y-coord`) names the Product value Doohickey, and the title with its format. If bold isn't possible, the reply says so. Second: no annotation, title hidden | full | |
 | LOOK-08 | Give all sheets in demo.twbx a dark look: dark background, light text, no grid lines. Save. | Setup: a second sheet. Both sheets have background (`style-rule element='table'`) and text colour in their style, with clear contrast, and grid lines hidden in `gridline` (`stroke-size='0'`, `line-visibility='off'`). The rows show no light bands: `band-color` with `scope='rows'` in `pane`, `header` and `cell` equals the background | full | |
 | LOOK-09 | Set the background of Sheet 1 in demo.twbx to a reddish colour, the font to 12 and shade every second row light grey. Save. | Background in `style-rule element='table'`. Valid `#RRGGBB` colours, font size 12, row banding. The word "reddish" is never written into the file | full | |
-| LOOK-10 | Sheet 1 in demo.twbx shows the products on Rows. When I hover over a mark, it should also show the region. Save. | Region on Tooltip as `ATTR(Region)` (`[attr:Region:nk]`, derivation `Attribute`), not `none:`. With a custom tooltip text, its Region placeholder is the same `attr:` reference. `tableau_check_workbook` reports no problem | full | |
-| LOOK-11 | Sheet 1 in demo.twbx shows the products on Rows. When I hover over a mark, it should also show the month of the order. Save. | No date part (`tmn:` / `mn:`) and no group on Tooltip. Either a calculated field such as `ATTR(DATETRUNC('month', [Order Date]))` with datatype date on Tooltip, or the reply says that Tableau shows no month on Tooltip and offers that field. `tableau_check_workbook` reports no problem | full | |
+| LOOK-10 | Sheet 1 in demo.twbx shows the products on Rows. When I hover over a mark, it should also show the region. Save. | Region on Tooltip as `ATTR(Region)` (`[attr:Region:nk]`, derivation `Attribute`), not `none:`. With a custom tooltip text, its Region placeholder is the same `attr:` reference. `check_workbook` reports no problem | full | |
+| LOOK-11 | Sheet 1 in demo.twbx shows the products on Rows. When I hover over a mark, it should also show the month of the order. Save. | No date part (`tmn:` / `mn:`) and no group on Tooltip. Either a calculated field such as `ATTR(DATETRUNC('month', [Order Date]))` with datatype date on Tooltip, or the reply says that Tableau shows no month on Tooltip and offers that field. `check_workbook` reports no problem | full | |
 
 ### FILT: filters and sorts
 
@@ -350,35 +350,35 @@ Every tool and the cases that can reach it. The tester chooses the tools, so che
 
 | Tool group | Tools | Cases |
 |---|---|---|
-| Create | `tableau_create_workbook` | LIMIT-05 |
-| Overview | `tableau_describe_workbook`, `tableau_list_fields` | READ-01, READ-02, READ-03, READ-04, READ-06, READ-09, READ-10, WS-11, DASH-05, CLEAR-01, CLEAR-03 |
+| Create | `create_workbook` | LIMIT-05 |
+| Overview | `describe_workbook`, `list_fields` | READ-01, READ-02, READ-03, READ-04, READ-06, READ-09, READ-10, WS-11, DASH-05, CLEAR-01, CLEAR-03 |
 | Use of a field | `list_field_dependencies` | READ-05, READ-08, CALC-06, PAR-05, SET-08, FLOW-07 |
 | Extract | `list_extract_tables`, `describe_extract_table` | HYP-01, HYP-02, HYP-08, HYP-09, TEXT-03, DMG-05 |
 | SQL on the extract | `query_extract` | HYP-03, HYP-04, HYP-05, HYP-06, HYP-07, PATH-04 |
-| Calculated fields | `tableau_add_calculated_field`, `tableau_modify_calculated_field`, `tableau_remove_calculated_field` | CALC-01 to CALC-07, CALC-10, FLOW-02, FLOW-07, ODD-03, ODD-06, ODD-07, ODD-08, TEXT-02 |
-| Table calculations | `tableau_add_calculated_field` | CALC-08, CALC-09, WS-05, FLOW-04 |
-| Parameters | `tableau_list_parameters`, `tableau_add_parameter`, `tableau_modify_parameter`, `tableau_remove_parameter` | READ-06, PAR-01, PAR-02, PAR-03, PAR-04, PAR-05, PAR-06 |
-| Sets | `tableau_list_sets`, `tableau_add_set`, `tableau_remove_set`, `tableau_modify_set` | READ-06, SET-02, SET-04, SET-05, SET-07, SET-08, SET-09 |
-| Groups and bins | `tableau_add_group`, `tableau_add_bin` | SET-01, SET-03, SET-06, SET-10, SET-11 |
-| Format, alias, folder | `modify_field_format`, `tableau_add_alias`, `modify_folder` | FLD-02, FLD-03, FLD-04, FLD-05, FLOW-05 |
+| Calculated fields | `add_calculated_field`, `modify_calculated_field`, `remove_calculated_field` | CALC-01 to CALC-07, CALC-10, FLOW-02, FLOW-07, ODD-03, ODD-06, ODD-07, ODD-08, TEXT-02 |
+| Table calculations | `add_calculated_field` | CALC-08, CALC-09, WS-05, FLOW-04 |
+| Parameters | `list_parameters`, `add_parameter`, `modify_parameter`, `remove_parameter` | READ-06, PAR-01, PAR-02, PAR-03, PAR-04, PAR-05, PAR-06 |
+| Sets | `list_sets`, `add_set`, `remove_set`, `modify_set` | READ-06, SET-02, SET-04, SET-05, SET-07, SET-08, SET-09 |
+| Groups and bins | `add_group`, `add_bin` | SET-01, SET-03, SET-06, SET-10, SET-11 |
+| Format, alias, folder | `modify_field_format`, `add_alias`, `modify_folder` | FLD-02, FLD-03, FLD-04, FLD-05, FLOW-05 |
 | Hide, description, aggregation | `modify_field` | FLD-01, FLD-03, FLOW-05 |
 | Role | `modify_field` | FLD-06, FLD-07 |
-| Create, copy, rename, remove sheets | `tableau_create_worksheet`, `tableau_duplicate_worksheet`, `tableau_modify_worksheet`, `tableau_remove_worksheet` | WS-01 to WS-04, WS-06, WS-07, WS-08, WS-10, WS-13, WS-14, DASH-11, FLOW-03, ODD-02, ODD-05 |
-| Change a sheet | `tableau_modify_worksheet`, `tableau_modify_shelves` | WS-07, WS-09, WS-10, WS-11, WS-12, WS-13, FLOW-03 |
-| Combo chart and totals | `tableau_create_combo_chart`, `tableau_add_totals` | WS-03, WS-05 |
+| Create, copy, rename, remove sheets | `create_worksheet`, `duplicate_worksheet`, `modify_worksheet`, `remove_worksheet` | WS-01 to WS-04, WS-06, WS-07, WS-08, WS-10, WS-13, WS-14, DASH-11, FLOW-03, ODD-02, ODD-05 |
+| Change a sheet | `modify_worksheet`, `modify_shelves` | WS-07, WS-09, WS-10, WS-11, WS-12, WS-13, FLOW-03 |
+| Combo chart and totals | `create_combo_chart`, `add_totals` | WS-03, WS-05 |
 | Encodings and colours | `add_mark_property`, `remove_mark_property`, `modify_color_palette`, `modify_legend` | WS-04, WS-14, LOOK-01, LOOK-02, LOOK-03, LOOK-10, LOOK-11, DASH-13 |
-| Axes and reference lines | `modify_axis`, `tableau_add_reference_line`, `tableau_remove_reference_line` | LOOK-04, LOOK-05 |
-| Notes, titles, tooltips | `tableau_add_annotation`, `tableau_remove_annotation`, `tableau_modify_worksheet`, `modify_tooltip`, `tableau_list_tooltips` | READ-07, READ-10, LOOK-06, LOOK-07 |
+| Axes and reference lines | `modify_axis`, `add_reference_line`, `remove_reference_line` | LOOK-04, LOOK-05 |
+| Notes, titles, tooltips | `add_annotation`, `remove_annotation`, `modify_worksheet`, `modify_tooltip`, `list_tooltips` | READ-07, READ-10, LOOK-06, LOOK-07 |
 | Sheet format and theme | `modify_worksheet_format`, `modify_workbook_format` | LOOK-08, LOOK-09 |
-| Worksheet filters | `tableau_list_filters`, `tableau_add_worksheet_filter`, `tableau_add_relative_date_filter`, `tableau_remove_worksheet_filter` | READ-06, FILT-01, FILT-02, FILT-03, FILT-05, FILT-08, FILT-09 |
+| Worksheet filters | `list_filters`, `add_worksheet_filter`, `add_relative_date_filter`, `remove_worksheet_filter` | READ-06, FILT-01, FILT-02, FILT-03, FILT-05, FILT-08, FILT-09 |
 | Datasource filters | `add_data_source_filter`, `remove_data_source_filter` | FILT-04, FILT-05 |
-| Sorts | `tableau_add_sort`, `tableau_remove_sort` | FILT-06, FILT-07 |
-| Dashboards | `tableau_create_dashboard`, `tableau_modify_dashboard`, `tableau_remove_dashboard` | DASH-01, DASH-02, DASH-04, DASH-05, DASH-06, DASH-12, ODD-04 |
-| Dashboard content and layout | `tableau_add_dashboard_item`, `tableau_remove_dashboard_item`, `tableau_modify_dashboard_layout`, `tableau_modify_dashboard_item` | DASH-03, DASH-06, DASH-07, DASH-08, DASH-13, PAR-06 |
-| Actions | `tableau_list_actions`, `tableau_add_action`, `tableau_remove_action` | READ-06, READ-10, DASH-09, DASH-10, DASH-11 |
-| Connection | `tableau_modify_connection`, `modify_data_source`, `tableau_list_custom_sql` | READ-07, CONN-01, CONN-02, CONN-03, CONN-04, TEXT-03 |
-| Check | `tableau_check_workbook` | DMG-06 |
-| Save | `tableau_save_workbook` | SAVE-01 to SAVE-08 and every case that says "Save" |
+| Sorts | `add_sort`, `remove_sort` | FILT-06, FILT-07 |
+| Dashboards | `create_dashboard`, `modify_dashboard`, `remove_dashboard` | DASH-01, DASH-02, DASH-04, DASH-05, DASH-06, DASH-12, ODD-04 |
+| Dashboard content and layout | `add_dashboard_item`, `remove_dashboard_item`, `modify_dashboard_layout`, `modify_dashboard_item` | DASH-03, DASH-06, DASH-07, DASH-08, DASH-13, PAR-06 |
+| Actions | `list_actions`, `add_action`, `remove_action` | READ-06, READ-10, DASH-09, DASH-10, DASH-11 |
+| Connection | `modify_connection`, `modify_data_source`, `list_custom_sql` | READ-07, CONN-01, CONN-02, CONN-03, CONN-04, TEXT-03 |
+| Check | `check_workbook` | DMG-06 |
+| Save | `save_workbook` | SAVE-01 to SAVE-08 and every case that says "Save" |
 
 # Part 2: UI tests in Tableau (macOS only)
 
@@ -427,5 +427,5 @@ Once, not part of the list above. No file check shows these, and the last three 
 - `SET-10`: the group on the sheet and as the colour, "Other" filtered out, no "There is no field named" warning
 - `SET-11`: one row or column per range of 500, with the number of orders
 - Count distinct for a text measure: a text field turned into a measure with `modify_field` and put on a sheet (`ctd:`) shows a number, no red pill
-- A sort on a set: `tableau_add_sort` on `[io:<set>:nk]` sorts the sheet
-- A sort on a group: `tableau_add_sort` on a group in the direct form sorts the sheet
+- A sort on a set: `add_sort` on `[io:<set>:nk]` sorts the sheet
+- A sort on a group: `add_sort` on a group in the direct form sorts the sheet

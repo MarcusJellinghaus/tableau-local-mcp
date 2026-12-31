@@ -1,6 +1,6 @@
-"""tableau_create_worksheet: the title helper, the mark-type and datasource checks.
+"""create_worksheet: the title helper, the mark-type and datasource checks.
 
-tableau_duplicate_worksheet: the copy gets its own uuid; an unknown source fails.
+duplicate_worksheet: the copy gets its own uuid; an unknown source fails.
 Both: the new sheet is visible unless ``hidden`` is given.
 """
 
@@ -17,13 +17,13 @@ from schema_cases.schema_case import BASE_TWB, COPIES_TWB
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.describe_workbook import (
     DescribeWorkbookInput,
-    tableau_describe_workbook,
+    describe_workbook,
 )
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
     DuplicateWorksheetInput,
-    tableau_create_worksheet,
-    tableau_duplicate_worksheet,
+    create_worksheet,
+    duplicate_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -40,7 +40,7 @@ def test_title_tags_become_run_attributes(
             "title": "<b>T</b>",
         }
     )
-    reply = asyncio.run(tableau_create_worksheet(params))
+    reply = asyncio.run(create_worksheet(params))
     assert "Created worksheet" in reply, reply
 
     root = state.context.workbooks[_check_path(str(path))].getroot()
@@ -58,7 +58,7 @@ def test_unknown_mark_type_is_an_error_and_adds_nothing(
         {"filepath": str(path), "worksheet_name": "New", "mark_type": "Blob"}
     )
     with pytest.raises(ToolFailure, match="^Invalid mark type 'Blob'"):
-        asyncio.run(tableau_create_worksheet(params))
+        asyncio.run(create_worksheet(params))
 
     root = state.context.workbooks[_check_path(str(path))].getroot()
     assert all(w.get("name") != "New" for w in root.iter("worksheet"))
@@ -89,7 +89,7 @@ def test_datasource_choice_failure_is_an_error_and_adds_nothing(
         args["datasource_name"] = datasource
     params = CreateWorksheetInput.model_validate(args)
     with pytest.raises(ToolFailure, match=match):
-        asyncio.run(tableau_create_worksheet(params))
+        asyncio.run(create_worksheet(params))
 
     root = state.context.workbooks[_check_path(str(path))].getroot()
     assert all(w.get("name") != "New" for w in root.iter("worksheet"))
@@ -107,7 +107,7 @@ def test_datasource_named_by_caption_is_used(
             "rows": ["Target"],
         }
     )
-    asyncio.run(tableau_create_worksheet(params))
+    asyncio.run(create_worksheet(params))
     root = state.context.workbooks[_check_path(str(path))].getroot()
     ws = next(w for w in root.iter("worksheet") if w.get("name") == "New")
     deps = ws.findall("table/view/datasource-dependencies")
@@ -124,7 +124,7 @@ def test_duplicate_of_unknown_worksheet_is_an_error(
     with pytest.raises(
         ToolFailure, match="^Worksheet 'Nope' not found.\nAvailable: Sheet 1$"
     ):
-        asyncio.run(tableau_duplicate_worksheet(params))
+        asyncio.run(duplicate_worksheet(params))
 
 
 def test_gantt_bar_writes_the_schema_mark_class(
@@ -134,7 +134,7 @@ def test_gantt_bar_writes_the_schema_mark_class(
     params = CreateWorksheetInput.model_validate(
         {"filepath": str(path), "worksheet_name": "New", "mark_type": "gantt bar"}
     )
-    reply = asyncio.run(tableau_create_worksheet(params))
+    reply = asyncio.run(create_worksheet(params))
     assert reply == "Created worksheet 'New'."
     mark = _new_pane(path).find("mark")
     assert mark is not None
@@ -154,7 +154,7 @@ def test_measure_filter_notes_are_a_normal_reply(
             "mark_type": "Square",
         }
     )
-    reply = asyncio.run(tableau_create_worksheet(params))
+    reply = asyncio.run(create_worksheet(params))
 
     assert reply == (
         "Created worksheet 'Grid'. measure_filter replaced mark type 'Square' with"
@@ -168,7 +168,7 @@ def test_duplicate_gets_its_own_uuids(sheet_workbook: Callable[..., Path]) -> No
     params = DuplicateWorksheetInput.model_validate(
         {"filepath": str(path), "source_worksheet": "Sheet 1", "new_name": "Copy"}
     )
-    asyncio.run(tableau_duplicate_worksheet(params))
+    asyncio.run(duplicate_worksheet(params))
 
     root = state.context.workbooks[_check_path(str(path))].getroot()
 
@@ -195,7 +195,7 @@ def _create(path: Path, **args: Any) -> str:
     params = CreateWorksheetInput.model_validate(
         {"filepath": str(path), "worksheet_name": "New", "rows": ["Amount"], **args}
     )
-    reply: str = asyncio.run(tableau_create_worksheet(params))
+    reply: str = asyncio.run(create_worksheet(params))
     return reply
 
 
@@ -343,7 +343,7 @@ def _duplicate(path: Path, **args: Any) -> str:
             **args,
         }
     )
-    reply: str = asyncio.run(tableau_duplicate_worksheet(params))
+    reply: str = asyncio.run(duplicate_worksheet(params))
     return reply
 
 
@@ -378,7 +378,7 @@ def test_duplicate_hidden(sheet_workbook: Callable[..., Path]) -> None:
 
 def _list_line(path: Path, name: str) -> str:
     params = DescribeWorkbookInput.model_validate({"filepath": str(path)})
-    reply: str = asyncio.run(tableau_describe_workbook(params))
+    reply: str = asyncio.run(describe_workbook(params))
     return next(line for line in reply.splitlines() if line.startswith(f"{name}"))
 
 

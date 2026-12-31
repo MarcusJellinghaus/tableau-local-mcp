@@ -14,25 +14,25 @@ from tableau_local_mcp.checks.read import read_package
 from tableau_local_mcp.checks.run import check_root
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
-    tableau_create_dashboard,
+    create_dashboard,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
     AddRelativeDateFilterInput,
-    tableau_add_relative_date_filter,
+    add_relative_date_filter,
 )
 from tableau_local_mcp.tools.worksheets_combo import (
     CreateComboChartInput,
-    tableau_create_combo_chart,
+    create_combo_chart,
 )
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
     DuplicateWorksheetInput,
-    tableau_create_worksheet,
-    tableau_duplicate_worksheet,
+    create_worksheet,
+    duplicate_worksheet,
 )
 from tableau_local_mcp.tools.worksheets_manage import (
     ModifyWorksheetInput,
-    tableau_modify_worksheet,
+    modify_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -47,7 +47,7 @@ def _cached(path: Path) -> etree._Element:
 def _add_date_filter(run_tool: Run, path: Path) -> etree._Element:
     """Add a relative date filter on Order Date to Sheet 1; return the filter."""
     run_tool(
-        tableau_add_relative_date_filter,
+        add_relative_date_filter,
         AddRelativeDateFilterInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
@@ -98,21 +98,21 @@ def _create_sheets(run_tool: Run, path: Path) -> etree._Element:
     """Create, duplicate and combo a worksheet, then a dashboard; return the tree."""
     filepath = str(path)
     run_tool(
-        tableau_create_worksheet,
+        create_worksheet,
         CreateWorksheetInput,
         filepath=filepath,
         worksheet_name="New",
         rows=["Product"],
     )
     run_tool(
-        tableau_duplicate_worksheet,
+        duplicate_worksheet,
         DuplicateWorksheetInput,
         filepath=filepath,
         source_worksheet="Sheet 1",
         new_name="Copy",
     )
     run_tool(
-        tableau_create_combo_chart,
+        create_combo_chart,
         CreateComboChartInput,
         filepath=filepath,
         worksheet_name="Combo",
@@ -121,7 +121,7 @@ def _create_sheets(run_tool: Run, path: Path) -> etree._Element:
         measure_2="avg:Amount:qk",
     )
     run_tool(
-        tableau_create_dashboard,
+        create_dashboard,
         CreateDashboardInput,
         filepath=filepath,
         dashboard_name="Dash",
@@ -172,17 +172,17 @@ def _manifest_tags(root: etree._Element) -> list[str]:
 # (tool, input model, fields) that each write a Density mark on the sample
 _DENSITY_CALLS: list[tuple[Callable[..., Any], type[BaseModel], dict[str, Any]]] = [
     (
-        tableau_modify_worksheet,
+        modify_worksheet,
         ModifyWorksheetInput,
         {"worksheet_name": "Sheet 1", "mark_type": "Density"},
     ),
     (
-        tableau_create_worksheet,
+        create_worksheet,
         CreateWorksheetInput,
         {"worksheet_name": "New", "rows": ["Product"], "mark_type": "Density"},
     ),
     (
-        tableau_create_combo_chart,
+        create_combo_chart,
         CreateComboChartInput,
         {
             "worksheet_name": "Combo",
@@ -222,7 +222,7 @@ def test_density_declares_heatmap(
 def test_measure_filter_text_declares_no_heatmap(damage: Damage, run_tool: Run) -> None:
     path = damage()
     run_tool(
-        tableau_create_worksheet,
+        create_worksheet,
         CreateWorksheetInput,
         filepath=str(path),
         worksheet_name="Grid",

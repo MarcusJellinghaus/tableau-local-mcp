@@ -90,11 +90,10 @@ class AddSortInput(ToolInput):
 
 
 @mcp.tool(
-    name="tableau_add_sort",
     description="Add sorting to a worksheet field. Supports natural (alphabetic), field-based (by measure), and manual ordering.",
     annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
-async def tableau_add_sort(params: AddSortInput) -> str:
+async def add_sort(params: AddSortInput) -> str:
     """Add a sort to a worksheet.
 
     The new sort replaces every sort of the view on the same field and derivation
@@ -244,11 +243,10 @@ class RemoveSortInput(ToolInput):
 
 
 @mcp.tool(
-    name="tableau_remove_sort",
     description="Remove a sort from a worksheet: give field_name, or remove_all=true for all sorts.",
     annotations=tool_labels(read_only=False, destructive=True, idempotent=True),
 )
-async def tableau_remove_sort(params: RemoveSortInput) -> str:
+async def remove_sort(params: RemoveSortInput) -> str:
     """Remove sorts from a worksheet.
 
     Only the view's own sorts count: direct sort children of ``<view>`` and

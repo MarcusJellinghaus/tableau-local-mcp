@@ -195,23 +195,23 @@ def _hint(ds: etree._Element, elem: etree._Element, uses: list[_Use]) -> str | N
     calculated field.
 
     Returns:
-        The line for a calculated field, a set ``tableau_modify_set`` can change, or a
+        The line for a calculated field, a set ``modify_set`` can change, or a
         group, bin or parameter only formulas use; None otherwise. A removed parameter
         is meant to be gone, not renamed, so its line points to a fixed value instead.
     """
     if ds.get("name") != _PARAMETERS and _is_calculated_field(ds, elem):
-        return "To change only the formula, use tableau_modify_calculated_field."
+        return "To change only the formula, use modify_calculated_field."
     if elem in _sets(ds) and _set_form(elem) != "other":
-        return "To change the set in place, use tableau_modify_set."
+        return "To change the set in place, use modify_set."
     if all(u.kind == "formula" for u in uses) and _is_group_bin_or_parameter(ds, elem):
         if ds.get("name") == _PARAMETERS:
             return (
                 "Replace it in the formulas with a fixed value through "
-                "tableau_modify_calculated_field, or remove the fields that use it."
+                "modify_calculated_field, or remove the fields that use it."
             )
         return (
             "Add a new one under another name, change the formulas with "
-            "tableau_modify_calculated_field, then remove the old one."
+            "modify_calculated_field, then remove the old one."
         )
     return None
 
@@ -247,7 +247,7 @@ def _refusal(
     if sheets and not sheets >= every_sheet:
         notes.append("Removing the sheet also works.")
     if any(u.place.endswith("legend") for u in changeable):
-        notes.append("Remove a legend with tableau_remove_dashboard_item.")
+        notes.append("Remove a legend with remove_dashboard_item.")
     if cut or fixed_cut:
         notes.append("See every use with list_field_dependencies.")
     lines = [head, " ".join(notes), _hint(ds, elem, uses) or ""]

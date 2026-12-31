@@ -16,7 +16,7 @@ from two_datasources import TWO_DATASOURCES_TWB
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.dashboard_items import (
     AddDashboardItemInput,
-    tableau_add_dashboard_item,
+    add_dashboard_item,
 )
 from tableau_local_mcp.tools.filters_datasource import (
     RemoveDatasourceFilterInput,
@@ -24,9 +24,9 @@ from tableau_local_mcp.tools.filters_datasource import (
 )
 from tableau_local_mcp.tools.filters_worksheet import (
     RemoveWorksheetFilterInput,
-    tableau_remove_worksheet_filter,
+    remove_worksheet_filter,
 )
-from tableau_local_mcp.tools.sorts import RemoveSortInput, tableau_remove_sort
+from tableau_local_mcp.tools.sorts import RemoveSortInput, remove_sort
 from tableau_local_mcp.workbook_io import _check_path
 
 _SALES_AMOUNT = "[federated.a].[sum:Amount:qk]"
@@ -99,14 +99,14 @@ def _remove_filter(path: Path, field: str) -> None:
     params = RemoveWorksheetFilterInput.model_validate(
         {"filepath": str(path), "worksheet_name": "Sheet 1", "field_name": field}
     )
-    asyncio.run(tableau_remove_worksheet_filter(params))
+    asyncio.run(remove_worksheet_filter(params))
 
 
 def _remove_sort(path: Path, field: str) -> None:
     params = RemoveSortInput.model_validate(
         {"filepath": str(path), "worksheet_name": "Sheet 1", "field_name": field}
     )
-    asyncio.run(tableau_remove_sort(params))
+    asyncio.run(remove_sort(params))
 
 
 def _remove_ds_filter(path: Path, field: str) -> None:
@@ -126,7 +126,7 @@ def _dashboard_filter(path: Path, field: str) -> None:
             "field_name": field,
         }
     )
-    asyncio.run(tableau_add_dashboard_item(params))
+    asyncio.run(add_dashboard_item(params))
 
 
 def _filter_cards(path: Path) -> list[str]:

@@ -84,7 +84,6 @@ def _measure_pane(
 
 
 @mcp.tool(
-    name="tableau_create_combo_chart",
     annotations=tool_labels(
         read_only=False,
         destructive=False,
@@ -92,7 +91,7 @@ def _measure_pane(
         title="Create Combo Chart (Dual Axis)",
     ),
 )
-async def tableau_create_combo_chart(params: CreateComboChartInput) -> str:
+async def create_combo_chart(params: CreateComboChartInput) -> str:
     """Create a new dual-axis combo chart worksheet.
 
     Both measures go on the rows shelf, folded into a dual axis (synchronized when

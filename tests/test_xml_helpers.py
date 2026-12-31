@@ -349,7 +349,7 @@ def test_find_column_in_ds_name_with_bracket() -> None:
             r"^'Threshold' is a parameter\.",
         ),
         (
-            worksheets_create.tableau_create_worksheet,
+            worksheets_create.create_worksheet,
             worksheets_create.CreateWorksheetInput,
             {"worksheet_name": "New", "rows": ["Goal"], "cols": []},
             r"^Could not resolve fields: Goal",
@@ -383,7 +383,7 @@ def test_modify_shelves_keeps_parameter_ref(
     path = write_twb(COPIES_TWB)
 
     run_tool(
-        worksheet_shelves.tableau_modify_shelves,
+        worksheet_shelves.modify_shelves,
         worksheet_shelves.ModifyShelvesInput,
         filepath=str(path),
         worksheet_name="Sheet 1",

@@ -1,4 +1,4 @@
-"""tableau_add_calculated_field resolves its formula and gives each new field its own name."""
+"""add_calculated_field resolves its formula and gives each new field its own name."""
 
 import asyncio
 from collections.abc import Callable
@@ -60,7 +60,7 @@ Run = Callable[..., str]
 
 def _add(run_tool: Run, path: Path, name: str, formula: str, **more: Any) -> str:
     return run_tool(
-        cf.tableau_add_calculated_field,
+        cf.add_calculated_field,
         cf.AddCalculatedFieldInput,
         filepath=str(path),
         field_name=name,
@@ -98,7 +98,7 @@ def _refused(run_tool: Run, path: Path, name: str, formula: str) -> str:
 
 def _save(path: Path) -> None:
     reply = asyncio.run(
-        workbook.tableau_save_workbook(
+        workbook.save_workbook(
             workbook.SaveWorkbookInput(filepath=str(path), create_backup=False)
         )
     )
@@ -179,7 +179,7 @@ def test_names_that_sanitize_alike_get_different_internal_names(
 
 _OTHER_END = "Use a different name."
 _CALCULATED_END = (
-    "Use a different name or change its formula with tableau_modify_calculated_field."
+    "Use a different name or change its formula with modify_calculated_field."
 )
 
 
@@ -273,7 +273,7 @@ def test_datasource_without_physical_fields_writes_unknown_references_with_warni
 
 def _listed(run_tool: Run, path: Path, name: str) -> str:
     return run_tool(
-        workbook.tableau_list_fields,
+        workbook.list_fields,
         workbook.ListFieldsInput,
         filepath=str(path),
         field_name=name,
@@ -310,7 +310,7 @@ def test_listed_bin_formula_uses_the_caption(
     path = sample()
     _add(run_tool, path, "Amount incl. VAT", "[Amount] * 1.19")
     run_tool(
-        groups_bins.tableau_add_bin,
+        groups_bins.add_bin,
         groups_bins.AddBinInput,
         filepath=str(path),
         field_name="Amount incl. VAT",

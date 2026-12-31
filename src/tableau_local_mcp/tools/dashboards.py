@@ -70,7 +70,7 @@ class CreateDashboardInput(ToolInput):
     )
     layout: str = Field(
         default="vertical",
-        description="Auto-layout mode, one word (the node tree is tableau_modify_dashboard_layout's): 'vertical' (stack top-to-bottom), 'horizontal' (side-by-side), 'custom' (use x/y/w/h from each zone)",
+        description="Auto-layout mode, one word (the node tree is modify_dashboard_layout's): 'vertical' (stack top-to-bottom), 'horizontal' (side-by-side), 'custom' (use x/y/w/h from each zone)",
     )
     title: str | None = Field(default=None, description="Dashboard title text")
     show_title: bool = Field(default=True, description="Show the dashboard title")
@@ -99,7 +99,6 @@ def _create_tree(layout: str, sheets: list[str], show_title: bool) -> dict[str, 
 
 
 @mcp.tool(
-    name="tableau_create_dashboard",
     description=(
         "Create a new dashboard with worksheet placements. "
         "Supports vertical stacking, horizontal side-by-side, or custom positioning. "
@@ -107,12 +106,12 @@ def _create_tree(layout: str, sheets: list[str], show_title: bool) -> dict[str, 
     ),
     annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
-async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
+async def create_dashboard(params: CreateDashboardInput) -> str:
     """Create a dashboard with worksheet zones.
 
     Returns:
         A confirmation line, the zone lines of the new dashboard (as
-        tableau_describe_workbook shows them), then a line of notes, if any.
+        describe_workbook shows them), then a line of notes, if any.
 
     Raises:
         ToolFailure: If the layout is unknown or a worksheet is not found; the message
@@ -268,7 +267,7 @@ async def tableau_create_dashboard(params: CreateDashboardInput) -> str:
 
 _TITLE_NOT_SHOWN = (
     "Title set, but not shown: the dashboard has no title zone. Add one with"
-    ' tableau_add_dashboard_item (item_type "title"), with container_id to'
+    ' add_dashboard_item (item_type "title"), with container_id to'
     " place it in a container."
 )
 
@@ -462,14 +461,13 @@ def _rename_board(root: etree._Element, db: etree._Element, new_name: str) -> st
 
 
 @mcp.tool(
-    name="tableau_modify_dashboard",
     description=(
         "Change a dashboard's name, title or size (fixed, automatic or range)."
         " Only the inputs given change."
     ),
     annotations=tool_labels(read_only=False, destructive=False, idempotent=True),
 )
-async def tableau_modify_dashboard(params: ModifyDashboardInput) -> str:
+async def modify_dashboard(params: ModifyDashboardInput) -> str:
     """Change a dashboard's size, title and name, in that order.
 
     Returns:
@@ -528,14 +526,13 @@ class RemoveDashboardInput(ToolInput):
 
 
 @mcp.tool(
-    name="tableau_remove_dashboard",
     description=(
         "Remove a dashboard with its window, device layouts, preview image"
         " and the actions that name it."
     ),
     annotations=tool_labels(read_only=False, destructive=True, idempotent=True),
 )
-async def tableau_remove_dashboard(params: RemoveDashboardInput) -> str:
+async def remove_dashboard(params: RemoveDashboardInput) -> str:
     """Remove a dashboard with its window, preview image and actions.
 
     Returns:

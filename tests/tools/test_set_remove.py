@@ -1,4 +1,4 @@
-"""tableau_remove_set: only sets are removed, a set in use is refused."""
+"""remove_set: only sets are removed, a set in use is refused."""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -67,7 +67,7 @@ def _cached(path: Path) -> bytes:
 
 def _remove(run_tool: RunTool, path: Path, set_name: str) -> str:
     return run_tool(
-        sets.tableau_remove_set,
+        sets.remove_set,
         sets.RemoveSetInput,
         filepath=str(path),
         set_name=set_name,
@@ -97,7 +97,7 @@ def test_set_used_by_a_formula_is_refused_and_names_modify_set(
 
     assert text.splitlines() == [
         "Can't remove 'Best': first remove it from formula 'InBest'.",
-        "To change the set in place, use tableau_modify_set.",
+        "To change the set in place, use modify_set.",
     ]
 
 
@@ -111,7 +111,7 @@ def test_condition_set_in_use_is_refused_without_modify_set(
     assert text.startswith(
         "Can't remove 'Region Set': first remove it from formula 'In Set'."
     ), text
-    assert "tableau_modify_set" not in text
+    assert "modify_set" not in text
 
 
 def test_group_that_is_no_set_is_not_found_and_stays(

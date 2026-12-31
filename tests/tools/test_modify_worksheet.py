@@ -1,4 +1,4 @@
-"""tableau_modify_worksheet: each input alone, together, left out, and refused.
+"""modify_worksheet: each input alone, together, left out, and refused.
 
 A call changes only what it names; a call that leaves the workbook as it was replies
 ``No change`` and stores nothing. The rename runs last, so the other changes land on the
@@ -19,7 +19,7 @@ from schema_cases.schema_case import BASE_TWB
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.worksheets_manage import (
     ModifyWorksheetInput,
-    tableau_modify_worksheet,
+    modify_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path, _tree_hash
 
@@ -36,7 +36,7 @@ def path(write_twb: Callable[[str], Path]) -> Path:
 def _modify(path: Path, run_tool: RunTool, **fields: Any) -> str:
     fields.setdefault("worksheet_name", "Sheet 1")
     return run_tool(
-        tableau_modify_worksheet, ModifyWorksheetInput, filepath=str(path), **fields
+        modify_worksheet, ModifyWorksheetInput, filepath=str(path), **fields
     )
 
 

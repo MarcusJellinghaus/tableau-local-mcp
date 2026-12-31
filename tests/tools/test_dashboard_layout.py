@@ -14,21 +14,21 @@ from tableau_local_mcp import state
 from tableau_local_mcp.tools.dashboard_items import (
     AddDashboardItemInput,
     ModifyDashboardItemInput,
-    tableau_add_dashboard_item,
-    tableau_modify_dashboard_item,
+    add_dashboard_item,
+    modify_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
     ModifyDashboardInput,
-    tableau_create_dashboard,
-    tableau_modify_dashboard,
+    create_dashboard,
+    modify_dashboard,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
 ZONE_TOOLS: list[tuple[Any, type[BaseModel], dict[str, Any]]] = [
-    (tableau_add_dashboard_item, AddDashboardItemInput, {"item_type": "blank"}),
+    (add_dashboard_item, AddDashboardItemInput, {"item_type": "blank"}),
     (
-        tableau_add_dashboard_item,
+        add_dashboard_item,
         AddDashboardItemInput,
         {"item_type": "vertical_container"},
     ),
@@ -111,7 +111,7 @@ def test_size_tool_recreates_size_in_schema_order(
 ) -> None:
     _remove_child(dashboard_workbook, "size")
     run_tool(
-        tableau_modify_dashboard,
+        modify_dashboard,
         ModifyDashboardInput,
         filepath=str(dashboard_workbook),
         dashboard_name="D",
@@ -133,7 +133,7 @@ def test_set_layout_ignores_devicelayout_zones(
     )
     with pytest.raises(ToolFailure, match="Item '99' not found"):
         run_tool(
-            tableau_modify_dashboard_item,
+            modify_dashboard_item,
             ModifyDashboardItemInput,
             filepath=str(dashboard_workbook),
             dashboard_name="D",
@@ -162,7 +162,7 @@ def _size(path: Path) -> dict[str, str]:
 
 def _set_size(path: Path, run_tool: Callable[..., str], **fields: Any) -> str:
     return run_tool(
-        tableau_modify_dashboard,
+        modify_dashboard,
         ModifyDashboardInput,
         filepath=str(path),
         dashboard_name="D",
@@ -283,7 +283,7 @@ def test_range_size_writes_only_given_bounds(
 
 def _add_text(path: Path, run_tool: Callable[..., str], **fields: Any) -> str:
     return run_tool(
-        tableau_add_dashboard_item,
+        add_dashboard_item,
         AddDashboardItemInput,
         filepath=str(path),
         dashboard_name="D",
@@ -364,7 +364,7 @@ def untitled_dashboard(
     """A 26.3 workbook with Sheet 1 on dashboard "D", created without a title zone."""
     path = sheet_workbook(["Amount"], ["Region"])
     run_tool(
-        tableau_create_dashboard,
+        create_dashboard,
         CreateDashboardInput,
         filepath=str(path),
         dashboard_name="D",
@@ -376,7 +376,7 @@ def untitled_dashboard(
 
 def _add_object(path: Path, run_tool: Callable[..., str], **fields: Any) -> str:
     return run_tool(
-        tableau_add_dashboard_item,
+        add_dashboard_item,
         AddDashboardItemInput,
         filepath=str(path),
         dashboard_name="D",
@@ -529,8 +529,7 @@ def test_title_object_on_titled_dashboard_is_an_error(
         state.context.workbooks[_check_path(str(dashboard_workbook))]
     )
     message = (
-        "Dashboard 'D' already has a title; change its text with"
-        " tableau_modify_dashboard."
+        "Dashboard 'D' already has a title; change its text with modify_dashboard."
     )
     with pytest.raises(ToolFailure, match=re.escape(message)):
         _add_object(dashboard_workbook, run_tool, item_type="title", text="Sales")
@@ -551,7 +550,7 @@ def test_container_writes_flow_direction_param(
     param: str,
 ) -> None:
     reply = run_tool(
-        tableau_add_dashboard_item,
+        add_dashboard_item,
         AddDashboardItemInput,
         filepath=str(dashboard_workbook),
         dashboard_name="D",

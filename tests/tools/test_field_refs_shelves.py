@@ -19,7 +19,7 @@ from tableau_local_mcp.field_refs import _TABLE_CALC_PREFIXES
 from tableau_local_mcp.tools.formatting import SetAxisInput, modify_axis
 from tableau_local_mcp.tools.worksheet_shelves import (
     ModifyShelvesInput,
-    tableau_modify_shelves,
+    modify_shelves,
 )
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 
@@ -47,7 +47,7 @@ def _reorder(path: Path, rows: list[str], sheet: str = "Blend") -> etree._Elemen
     params = ModifyShelvesInput.model_validate(
         {"filepath": str(path), "worksheet_name": sheet, "rows": rows}
     )
-    asyncio.run(tableau_modify_shelves(params))
+    asyncio.run(modify_shelves(params))
     return _sheet(_cached(path), sheet)
 
 

@@ -12,14 +12,14 @@ from tableau_local_mcp import state
 from tableau_local_mcp.checks.read import read_package
 from tableau_local_mcp.checks.report import HINTS
 from tableau_local_mcp.checks.run import check_file, check_root
-from tableau_local_mcp.tools.actions import RemoveActionInput, tableau_remove_action
+from tableau_local_mcp.tools.actions import RemoveActionInput, remove_action
 from tableau_local_mcp.tools.calc_fields import (
     ModifyCalculatedFieldInput,
-    tableau_modify_calculated_field,
+    modify_calculated_field,
 )
 from tableau_local_mcp.tools.dashboards import (
     ModifyDashboardInput,
-    tableau_modify_dashboard,
+    modify_dashboard,
 )
 from tableau_local_mcp.tools.encodings import (
     AddEncodingInput,
@@ -38,22 +38,22 @@ from tableau_local_mcp.tools.filters_datasource import (
 from tableau_local_mcp.tools.filters_worksheet import (
     AddRelativeDateFilterInput,
     RemoveWorksheetFilterInput,
-    tableau_add_relative_date_filter,
-    tableau_remove_worksheet_filter,
+    add_relative_date_filter,
+    remove_worksheet_filter,
 )
 from tableau_local_mcp.tools.sorts import (
     AddSortInput,
     RemoveSortInput,
-    tableau_add_sort,
-    tableau_remove_sort,
+    add_sort,
+    remove_sort,
 )
 from tableau_local_mcp.tools.worksheet_shelves import (
     ModifyShelvesInput,
-    tableau_modify_shelves,
+    modify_shelves,
 )
 from tableau_local_mcp.tools.worksheets_manage import (
     ModifyWorksheetInput,
-    tableau_modify_worksheet,
+    modify_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -83,7 +83,7 @@ def _hinted(kind: str, tool: Callable[..., Any]) -> None:
 
 
 def test_formula(damage: Damage, run_tool: RunTool) -> None:
-    _hinted("formula", tableau_modify_calculated_field)
+    _hinted("formula", modify_calculated_field)
     column = (
         "<column caption='A' datatype='real' name='[Calculation_A]' role='measure'"
         " type='quantitative'><calculation class='tableau' formula='SUM([Gone])' />"
@@ -94,7 +94,7 @@ def test_formula(damage: Damage, run_tool: RunTool) -> None:
         path,
         "formula",
         run_tool,
-        tableau_modify_calculated_field,
+        modify_calculated_field,
         ModifyCalculatedFieldInput,
         field_name="A",
         new_formula="SUM([Amount])",
@@ -102,13 +102,13 @@ def test_formula(damage: Damage, run_tool: RunTool) -> None:
 
 
 def test_shelf(damage: Damage, run_tool: RunTool) -> None:
-    _hinted("shelf", tableau_modify_shelves)
+    _hinted("shelf", modify_shelves)
     path = damage((ROWS, f"<rows>[{DS}].[none:Region:nk]</rows>"))
     _repaired(
         path,
         "shelf",
         run_tool,
-        tableau_modify_shelves,
+        modify_shelves,
         ModifyShelvesInput,
         rows=[],
         **SHEET,
@@ -116,7 +116,7 @@ def test_shelf(damage: Damage, run_tool: RunTool) -> None:
 
 
 def test_filter(damage_rich: Damage, run_tool: RunTool) -> None:
-    _hinted("filter", tableau_remove_worksheet_filter)
+    _hinted("filter", remove_worksheet_filter)
     path = damage_rich(
         (
             f"<filter class='categorical' column='[{DS}].[none:Product:nk]'",
@@ -127,7 +127,7 @@ def test_filter(damage_rich: Damage, run_tool: RunTool) -> None:
         path,
         "filter",
         run_tool,
-        tableau_remove_worksheet_filter,
+        remove_worksheet_filter,
         RemoveWorksheetFilterInput,
         field_name="Region",
         **SHEET,
@@ -149,27 +149,27 @@ def test_encoding(damage: Damage, run_tool: RunTool) -> None:
 
 
 def test_action(damage_rich: Damage, run_tool: RunTool) -> None:
-    _hinted("action", tableau_remove_action)
+    _hinted("action", remove_action)
     path = damage_rich(("name='target' value='Dash'", "name='target' value='Gone'"))
     _repaired(
         path,
         "action",
         run_tool,
-        tableau_remove_action,
+        remove_action,
         RemoveActionInput,
         action_name="Filter",
     )
 
 
 def test_manifest(damage: Damage, run_tool: RunTool) -> None:
-    _hinted("manifest", tableau_add_sort)
+    _hinted("manifest", add_sort)
     sort = f"<natural-sort column='[{DS}].[none:Product:nk]' direction='ASC' />"
     path = damage((VIEW_END, f"{VIEW_END}{sort}"))
     _repaired(
         path,
         "manifest",
         run_tool,
-        tableau_add_sort,
+        add_sort,
         AddSortInput,
         field_name="Product",
         direction="ASC",
@@ -178,7 +178,7 @@ def test_manifest(damage: Damage, run_tool: RunTool) -> None:
 
 
 def test_date_filter(damage: Damage, run_tool: RunTool) -> None:
-    _hinted("date-filter", tableau_add_relative_date_filter)
+    _hinted("date-filter", add_relative_date_filter)
     # The column has the field and derivation the tool writes, so the tool replaces it.
     date_filter = (
         f"<filter class='relative-date' column='[{DS}].[none:Order Date:qk]'"
@@ -190,7 +190,7 @@ def test_date_filter(damage: Damage, run_tool: RunTool) -> None:
         path,
         "date-filter",
         run_tool,
-        tableau_add_relative_date_filter,
+        add_relative_date_filter,
         AddRelativeDateFilterInput,
         field_name="Order Date",
         period_type="months",
@@ -200,13 +200,13 @@ def test_date_filter(damage: Damage, run_tool: RunTool) -> None:
 
 
 def test_heatmap(damage: Damage, run_tool: RunTool) -> None:
-    _hinted("heatmap", tableau_modify_worksheet)
+    _hinted("heatmap", modify_worksheet)
     path = damage(("<mark class='Automatic' />", "<mark class='Heatmap' />"))
     _repaired(
         path,
         "heatmap",
         run_tool,
-        tableau_modify_worksheet,
+        modify_worksheet,
         ModifyWorksheetInput,
         mark_type="Density",
         **SHEET,
@@ -214,7 +214,7 @@ def test_heatmap(damage: Damage, run_tool: RunTool) -> None:
 
 
 def test_dashboard_size(damage_rich: Damage, run_tool: RunTool) -> None:
-    _hinted("dashboard-size", tableau_modify_dashboard)
+    _hinted("dashboard-size", modify_dashboard)
     path = damage_rich(
         (
             "<size maxheight='800' maxwidth='1000' minheight='800' minwidth='1000' />",
@@ -225,7 +225,7 @@ def test_dashboard_size(damage_rich: Damage, run_tool: RunTool) -> None:
         path,
         "dashboard-size",
         run_tool,
-        tableau_modify_dashboard,
+        modify_dashboard,
         ModifyDashboardInput,
         dashboard_name="Dash",
         size_type="range",
@@ -235,7 +235,7 @@ def test_dashboard_size(damage_rich: Damage, run_tool: RunTool) -> None:
 
 
 def test_sort(damage: Damage, run_tool: RunTool) -> None:
-    _hinted("sort", tableau_remove_sort)
+    _hinted("sort", remove_sort)
     sort = f"<natural-sort column='[{DS}].[none:Gone:nk]' direction='ASC' />"
     manifest = "<document-format-change-manifest>"
     path = damage(
@@ -245,7 +245,7 @@ def test_sort(damage: Damage, run_tool: RunTool) -> None:
         path,
         "sort",
         run_tool,
-        tableau_remove_sort,
+        remove_sort,
         RemoveSortInput,
         field_name="Gone",
         **SHEET,

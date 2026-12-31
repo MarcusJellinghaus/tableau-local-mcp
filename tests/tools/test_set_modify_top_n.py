@@ -1,4 +1,4 @@
-"""tableau_modify_set on Top N sets: count, direction and ranking field in place."""
+"""modify_set on Top N sets: count, direction and ranking field in place."""
 
 from collections.abc import Callable
 from pathlib import Path

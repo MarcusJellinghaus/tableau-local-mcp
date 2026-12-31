@@ -162,7 +162,7 @@ def _long_formula_workbook(
         "\n".join(f"// line {i} " + "x" * 30 for i in range(1_200)) + "\nSUM([Amount])"
     )
     run_tool(
-        calc_fields.tableau_modify_calculated_field,
+        calc_fields.modify_calculated_field,
         calc_fields.ModifyCalculatedFieldInput,
         filepath=str(path),
         field_name="Profit Ratio",
@@ -177,7 +177,7 @@ def test_reading_tool_reply_is_cut_with_read_hint(
     path = _long_formula_workbook(write_twb, run_tool)
     result = _call(
         app.mcp,
-        "tableau_list_fields",
+        "list_fields",
         {"params": {"filepath": str(path), "field_name": "Profit Ratio"}},
     )
     assert not result.isError
@@ -193,7 +193,7 @@ def test_changing_tool_reply_is_cut_with_change_hint(
     path = _long_formula_workbook(write_twb, run_tool)
     result = _call(
         app.mcp,
-        "tableau_modify_calculated_field",
+        "modify_calculated_field",
         {
             "params": {
                 "filepath": str(path),

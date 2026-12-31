@@ -20,7 +20,7 @@ SchemaErrors = Callable[[Path], list[str]]
 def workbook_with_sheet(
     request: pytest.FixtureRequest, sheet_workbook: Callable[..., Path]
 ) -> Path:
-    """A workbook of each schema version, with a worksheet from tableau_create_worksheet."""
+    """A workbook of each schema version, with a worksheet from create_worksheet."""
     return sheet_workbook(["Amount"], ["Region"], request.param)
 
 
@@ -56,7 +56,7 @@ def test_alias_is_valid(
 ) -> None:
     for aliases in calls:
         run_tool(
-            fo.tableau_add_alias,
+            fo.add_alias,
             fo.AddAliasInput,
             filepath=str(workbook_with_sheet),
             field_name="Region",
@@ -89,7 +89,7 @@ def test_table_calculation_is_valid(
     compute_using: list[str],
 ) -> None:
     run_tool(
-        cf.tableau_add_calculated_field,
+        cf.add_calculated_field,
         cf.AddCalculatedFieldInput,
         filepath=str(workbook_with_sheet),
         field_name="Running",
@@ -105,7 +105,7 @@ def test_calculated_field_is_valid(
     run_tool: Callable[..., str],
 ) -> None:
     run_tool(
-        cf.tableau_add_calculated_field,
+        cf.add_calculated_field,
         cf.AddCalculatedFieldInput,
         filepath=str(workbook_with_sheet),
         field_name="Double",
@@ -142,7 +142,7 @@ def test_worksheet_filter_is_valid(
     run_tool: Callable[..., str],
 ) -> None:
     run_tool(
-        fw.tableau_add_worksheet_filter,
+        fw.add_worksheet_filter,
         fw.AddWorksheetFilterInput,
         filepath=str(workbook_with_sheet),
         worksheet_name="Sheet 1",
@@ -171,7 +171,7 @@ def test_relative_date_filter_is_valid(
     range_n: int | None,
 ) -> None:
     run_tool(
-        fw.tableau_add_relative_date_filter,
+        fw.add_relative_date_filter,
         fw.AddRelativeDateFilterInput,
         filepath=str(workbook_with_sheet),
         worksheet_name="Sheet 1",
@@ -199,7 +199,7 @@ def test_sort_is_valid(
     sort: dict[str, object],
 ) -> None:
     run_tool(
-        sorts.tableau_add_sort,
+        sorts.add_sort,
         sorts.AddSortInput,
         filepath=str(workbook_with_sheet),
         worksheet_name="Sheet 1",

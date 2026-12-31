@@ -1,4 +1,4 @@
-"""tableau_describe_workbook with a name: the settings of a worksheet."""
+"""describe_workbook with a name: the settings of a worksheet."""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -10,15 +10,15 @@ from tableau_local_mcp import state
 from tableau_local_mcp.reply_stop import LINE_CHARS
 from tableau_local_mcp.tools.annotations import (
     AddReferenceLineInput,
-    tableau_add_reference_line,
+    add_reference_line,
 )
 from tableau_local_mcp.tools.calc_fields import (
     AddCalculatedFieldInput,
-    tableau_add_calculated_field,
+    add_calculated_field,
 )
 from tableau_local_mcp.tools.describe_workbook import (
     DescribeWorkbookInput,
-    tableau_describe_workbook,
+    describe_workbook,
 )
 from tableau_local_mcp.tools.encodings import (
     AddEncodingInput,
@@ -27,10 +27,10 @@ from tableau_local_mcp.tools.encodings import (
     modify_legend,
 )
 from tableau_local_mcp.tools.formatting import SetAxisInput, modify_axis
-from tableau_local_mcp.tools.sorts import AddSortInput, tableau_add_sort
+from tableau_local_mcp.tools.sorts import AddSortInput, add_sort
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
-    tableau_create_worksheet,
+    create_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -41,7 +41,7 @@ def _lines(
     run_tool: Callable[..., str], path: Path, sheet: str = "Sheet 1"
 ) -> list[str]:
     reply = run_tool(
-        tableau_describe_workbook,
+        describe_workbook,
         DescribeWorkbookInput,
         filepath=str(path),
         name=sheet,
@@ -51,7 +51,7 @@ def _lines(
 
 def _sort(run_tool: Callable[..., str], path: Path, **fields: object) -> None:
     reply = run_tool(
-        tableau_add_sort,
+        add_sort,
         AddSortInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
@@ -91,7 +91,7 @@ def test_reference_line_shows_its_label_text(
 ) -> None:
     path = sheet_workbook(["Region"], ["Amount"])
     added = run_tool(
-        tableau_add_reference_line,
+        add_reference_line,
         AddReferenceLineInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
@@ -238,7 +238,7 @@ def test_table_calculation_on_a_sheet_shows_its_compute_using(
 ) -> None:
     path = sheet_workbook(["Region"], ["Amount"])
     added = run_tool(
-        tableau_add_calculated_field,
+        add_calculated_field,
         AddCalculatedFieldInput,
         filepath=str(path),
         field_name="Running Total",
@@ -247,7 +247,7 @@ def test_table_calculation_on_a_sheet_shows_its_compute_using(
     )
     internal = added.split("(", 1)[1].split(")", 1)[0].strip("[]")
     created = run_tool(
-        tableau_create_worksheet,
+        create_worksheet,
         CreateWorksheetInput,
         filepath=str(path),
         worksheet_name="Sheet 2",
@@ -266,7 +266,7 @@ def test_compute_using_set_on_the_sheet_wins_over_the_field_default(
 ) -> None:
     path = sheet_workbook(["Region"], ["Amount"])
     added = run_tool(
-        tableau_add_calculated_field,
+        add_calculated_field,
         AddCalculatedFieldInput,
         filepath=str(path),
         field_name="Running Total",
@@ -275,7 +275,7 @@ def test_compute_using_set_on_the_sheet_wins_over_the_field_default(
     )
     internal = added.split("(", 1)[1].split(")", 1)[0].strip("[]")
     run_tool(
-        tableau_create_worksheet,
+        create_worksheet,
         CreateWorksheetInput,
         filepath=str(path),
         worksheet_name="Sheet 2",

@@ -115,9 +115,9 @@ This tracks **Feature Implementation** consisting of multiple **Tasks**.
 
 ### Step 16: (E2) The other tools lose `tableau_`; function name = tool name — [step_16.md](./steps/step_16.md)
 
-- [ ] Implementation (tests + production code)
-- [ ] Quality checks — fix all issues
-- [ ] Commit message prepared
+- [x] Implementation (tests + production code)
+- [x] Quality checks — fix all issues
+- [x] Commit message prepared
 
 ### Step 17: (E3) `file_path` and `data_source_name` — read, workbook, field, set and parameter tools — [step_17.md](./steps/step_17.md)
 

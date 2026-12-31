@@ -1,4 +1,4 @@
-"""tableau_modify_shelves resolves every field or changes nothing; shelf nesting; mark types."""
+"""modify_shelves resolves every field or changes nothing; shelf nesting; mark types."""
 
 import asyncio
 import re
@@ -17,15 +17,15 @@ from tableau_local_mcp import state
 from tableau_local_mcp.tools.encodings import AddEncodingInput, add_mark_property
 from tableau_local_mcp.tools.worksheet_shelves import (
     ModifyShelvesInput,
-    tableau_modify_shelves,
+    modify_shelves,
 )
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
-    tableau_create_worksheet,
+    create_worksheet,
 )
 from tableau_local_mcp.tools.worksheets_manage import (
     ModifyWorksheetInput,
-    tableau_modify_worksheet,
+    modify_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 
@@ -44,7 +44,7 @@ def _reorder(path: Path, **shelves: list[str]) -> str:
     params = ModifyShelvesInput.model_validate(
         {"filepath": str(path), "worksheet_name": "Sheet 1", **shelves}
     )
-    reply: str = asyncio.run(tableau_modify_shelves(params))
+    reply: str = asyncio.run(modify_shelves(params))
     return reply
 
 
@@ -141,7 +141,7 @@ def test_modify_without_changes_is_an_error(workbook: Path) -> None:
             " hide_title or a title_font_\\* input.$"
         ),
     ):
-        asyncio.run(tableau_modify_worksheet(params))
+        asyncio.run(modify_worksheet(params))
 
 
 def test_add_rows_unknown_field_is_an_error_and_changes_nothing(
@@ -156,10 +156,10 @@ def test_add_rows_unknown_field_is_an_error_and_changes_nothing(
 @pytest.mark.parametrize(
     ("tool", "model", "args"),
     [
-        (tableau_modify_shelves, ModifyShelvesInput, {"rows": ["Region"]}),
-        (tableau_modify_shelves, ModifyShelvesInput, {"swap": True}),
-        (tableau_modify_worksheet, ModifyWorksheetInput, {"mark_type": "Bar"}),
-        (tableau_modify_worksheet, ModifyWorksheetInput, {"new_name": "Other"}),
+        (modify_shelves, ModifyShelvesInput, {"rows": ["Region"]}),
+        (modify_shelves, ModifyShelvesInput, {"swap": True}),
+        (modify_worksheet, ModifyWorksheetInput, {"mark_type": "Bar"}),
+        (modify_worksheet, ModifyWorksheetInput, {"new_name": "Other"}),
     ],
     ids=["rows", "swap", "mark_type", "new_name"],
 )
@@ -227,7 +227,7 @@ def test_mark_goes_after_the_pane_view(
     params = ModifyWorksheetInput.model_validate(
         {"filepath": str(path), "worksheet_name": "Sheet 1", "mark_type": "Bar"}
     )
-    asyncio.run(tableau_modify_worksheet(params))
+    asyncio.run(modify_worksheet(params))
 
     root = state.context.workbooks[_check_path(str(path))].getroot()
     panes = root.findall(".//worksheet[@name='Sheet 1']/table/panes")
@@ -248,7 +248,7 @@ def test_set_mark_type_unknown_type_is_an_error_and_changes_nothing(
         {"filepath": str(workbook), "worksheet_name": "Sheet 1", "mark_type": "Blob"}
     )
     with pytest.raises(ToolFailure, match="^Invalid mark type 'Blob'"):
-        asyncio.run(tableau_modify_worksheet(params))
+        asyncio.run(modify_worksheet(params))
     assert etree.tostring(state.context.workbooks[_check_path(str(workbook))]) == before
 
 
@@ -275,7 +275,7 @@ def test_pie_notes_a_missing_angle(
     params = ModifyWorksheetInput.model_validate(
         {"filepath": str(path), "worksheet_name": "Sheet 1", "mark_type": "Pie"}
     )
-    reply = asyncio.run(tableau_modify_worksheet(params))
+    reply = asyncio.run(modify_worksheet(params))
 
     assert reply.endswith(_NO_ANGLE) is not with_angle
     assert ("add_mark_property" in reply) is not with_angle
@@ -356,14 +356,14 @@ def test_modify_title_shows_a_hidden_title(write_twb: Callable[[str], Path]) -> 
             "hide_title": True,
         }
     )
-    asyncio.run(tableau_modify_worksheet(hide))
+    asyncio.run(modify_worksheet(hide))
     root = state.context.workbooks[_check_path(str(path))].getroot()
     assert root.xpath("//zone[@name='Sheet 1']/@show-title") == ["false"]
 
     params = ModifyWorksheetInput.model_validate(
         {"filepath": str(path), "worksheet_name": "Sheet 1", "title": "Sales"}
     )
-    asyncio.run(tableau_modify_worksheet(params))
+    asyncio.run(modify_worksheet(params))
 
     root = state.context.workbooks[_check_path(str(path))].getroot()
     window = root.find("windows/window[@name='Sheet 1']")
@@ -379,7 +379,7 @@ def _set_hidden(path: Path, name: str, hidden: bool) -> str:
     params = ModifyWorksheetInput.model_validate(
         {"filepath": str(path), "worksheet_name": name, "hidden": hidden}
     )
-    reply: str = asyncio.run(tableau_modify_worksheet(params))
+    reply: str = asyncio.run(modify_worksheet(params))
     return reply
 
 
@@ -418,7 +418,7 @@ def test_hide_then_show_restores_the_workbook(workbook: Path) -> None:
     create = CreateWorksheetInput.model_validate(
         {"filepath": str(workbook), "worksheet_name": "Sheet 2", "rows": ["Region"]}
     )
-    assert "Created worksheet" in asyncio.run(tableau_create_worksheet(create))
+    assert "Created worksheet" in asyncio.run(create_worksheet(create))
     before = _cached_xml(workbook)
 
     _set_hidden(workbook, "Sheet 1", True)

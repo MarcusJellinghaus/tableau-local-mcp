@@ -149,11 +149,9 @@ def test_strip_keeps_parameter_named_title() -> None:
 def test_schema_change_breaks_snapshot() -> None:
     """A changed constraint in the raw schema survives _strip and no longer matches the snapshot."""
     tools = {tool.name: tool for tool in asyncio.run(app.mcp.list_tools())}
-    raw = copy.deepcopy(tools["tableau_save_workbook"].inputSchema)
+    raw = copy.deepcopy(tools["save_workbook"].inputSchema)
     raw["$defs"]["SaveWorkbookInput"]["properties"]["filepath"]["minLength"] = 2
     expected = _strip(
-        json.loads(SNAPSHOT.read_text(encoding="utf-8"))["tableau_save_workbook"][
-            "inputSchema"
-        ]
+        json.loads(SNAPSHOT.read_text(encoding="utf-8"))["save_workbook"]["inputSchema"]
     )
     assert _strip(raw) != expected

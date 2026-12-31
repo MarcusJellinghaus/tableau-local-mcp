@@ -7,11 +7,11 @@ from typing import Any
 from tableau_local_mcp.tools.encodings import AddEncodingInput, add_mark_property
 from tableau_local_mcp.tools.filters_worksheet import (
     AddWorksheetFilterInput,
-    tableau_add_worksheet_filter,
+    add_worksheet_filter,
 )
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
-    tableau_create_worksheet,
+    create_worksheet,
 )
 
 # Fields beside the calculated ones and the numbered fields
@@ -137,7 +137,7 @@ def build_compact_workbook(
                 "cols": [f"Field Number {i}"],
             }
         )
-        reply = asyncio.run(tableau_create_worksheet(params))
+        reply = asyncio.run(create_worksheet(params))
         assert "Created worksheet" in reply, reply
         colour = AddEncodingInput.model_validate(
             {
@@ -174,5 +174,5 @@ def _add_filters(path: Path, sheets: int) -> None:
         params = AddWorksheetFilterInput.model_validate(
             {"filepath": str(path), **fields}
         )
-        reply = asyncio.run(tableau_add_worksheet_filter(params))
+        reply = asyncio.run(add_worksheet_filter(params))
         assert reply.startswith("Added filter"), reply

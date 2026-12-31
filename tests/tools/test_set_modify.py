@@ -1,4 +1,4 @@
-"""tableau_modify_set on manual sets: add, remove and replace members in place."""
+"""modify_set on manual sets: add, remove and replace members in place."""
 
 from collections.abc import Callable
 from pathlib import Path

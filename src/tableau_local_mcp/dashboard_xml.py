@@ -192,7 +192,7 @@ def _edge_notes(zones: Iterable[etree._Element]) -> str:
 def _ignored_note(ignored: list[str], direction: str) -> str:
     """Name the given values that Tableau ignores for a child of a flow container.
 
-    ``tableau_modify_dashboard_item`` and ``_place_zone`` add it to their notes.
+    ``modify_dashboard_item`` and ``_place_zone`` add it to their notes.
 
     Returns:
         ``"x and y have no effect in a vert container."``; ``""`` without keys.
@@ -298,7 +298,7 @@ def _place_zone(
     try:
         notes = _set_child_size(root, db, zone, share, refuse)
     except ToolFailure:
-        fix = "make a child smaller with tableau_modify_dashboard_item"
+        fix = "make a child smaller with modify_dashboard_item"
         if share is not None:
             fix += ", or give a smaller size"
         raise ToolFailure(
@@ -511,7 +511,7 @@ def _quick_filter_param(
             return column
     raise ToolFailure(
         f"Worksheet '{ws.get('name', '')}' has no filter on '{field_name}'."
-        " Add one with tableau_add_worksheet_filter first."
+        " Add one with add_worksheet_filter first."
     )
 
 

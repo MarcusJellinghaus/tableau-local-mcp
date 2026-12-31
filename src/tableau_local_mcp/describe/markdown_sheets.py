@@ -144,7 +144,7 @@ def _sorted_filters(
 def _datasource_filter_lines(
     root: etree._Element, ds: etree._Element, instances: Instances
 ) -> list[str]:
-    """Write the filters of a datasource, as tableau_list_filters reads them.
+    """Write the filters of a datasource, as list_filters reads them.
 
     Returns:
         The lines of each filter, by field name.

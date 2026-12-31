@@ -149,7 +149,7 @@ def test_sample_amount_is_used_through_measure_values(
 # Other uses of SUM(Amount) on Sheet 1 of the sample: (tool, input model, kwargs, place)
 _AMOUNT_USES = [
     pytest.param(
-        sorts.tableau_add_sort,
+        sorts.add_sort,
         sorts.AddSortInput,
         {
             "worksheet_name": "Sheet 1",
@@ -162,7 +162,7 @@ _AMOUNT_USES = [
         id="sort",
     ),
     pytest.param(
-        filters_worksheet.tableau_add_worksheet_filter,
+        filters_worksheet.add_worksheet_filter,
         filters_worksheet.AddWorksheetFilterInput,
         {
             "worksheet_name": "Sheet 1",
@@ -471,7 +471,7 @@ def test_lists_action_whose_link_names_the_field_percent_encoded(
     action_workbook: Path, run_tool: Callable[..., str]
 ) -> None:
     run_tool(
-        actions.tableau_add_action,
+        actions.add_action,
         actions.AddActionInput,
         filepath=str(action_workbook),
         dashboard_name="Dash",
@@ -493,7 +493,7 @@ def test_lists_group_of_the_field(
 ) -> None:
     path = write_twb(BASE_TWB)
     run_tool(
-        groups_bins.tableau_add_group,
+        groups_bins.add_group,
         groups_bins.AddGroupInput,
         filepath=str(path),
         field_name="Region",

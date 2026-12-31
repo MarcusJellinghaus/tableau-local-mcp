@@ -28,44 +28,44 @@ Tool = Callable[[Any], Coroutine[Any, Any, str]]
 
 # tool name -> (tool, input model, fields beside filepath, budget in characters)
 BUDGETS: dict[str, tuple[Tool, type[BaseModel], dict[str, Any], int]] = {
-    "tableau_list_fields": (
-        workbook.tableau_list_fields,
+    "list_fields": (
+        workbook.list_fields,
         workbook.ListFieldsInput,
         {},
         4_500,
     ),
-    "tableau_list_sets": (
-        sets.tableau_list_sets,
+    "list_sets": (
+        sets.list_sets,
         DatasourceSelector,
         {},
         105,
     ),
-    "tableau_list_parameters": (
-        parameters.tableau_list_parameters,
+    "list_parameters": (
+        parameters.list_parameters,
         parameters.ListParametersInput,
         {},
         112,
     ),
-    "tableau_describe_workbook": (
-        describe_workbook.tableau_describe_workbook,
+    "describe_workbook": (
+        describe_workbook.describe_workbook,
         describe_workbook.DescribeWorkbookInput,
         {},
         960,
     ),
-    "tableau_list_filters": (
-        filters.tableau_list_filters,
+    "list_filters": (
+        filters.list_filters,
         filters.ListFiltersInput,
         {},
         112,
     ),
-    "tableau_list_tooltips": (
-        tooltips.tableau_list_tooltips,
+    "list_tooltips": (
+        tooltips.list_tooltips,
         tooltips.ListTooltipsInput,
         {},
         48,
     ),
-    "tableau_list_actions": (
-        actions.tableau_list_actions,
+    "list_actions": (
+        actions.list_actions,
         actions.ListActionsInput,
         {},
         38,

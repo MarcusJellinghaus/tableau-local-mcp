@@ -50,7 +50,6 @@ def _datasource_section(ds: etree._Element, show_initial_sql: bool) -> list[str]
 
 
 @mcp.tool(
-    name="tableau_list_custom_sql",
     annotations=ToolAnnotations(
         title="List Custom SQL Queries",
         readOnlyHint=True,
@@ -59,7 +58,7 @@ def _datasource_section(ds: etree._Element, show_initial_sql: bool) -> list[str]
         openWorldHint=False,
     ),
 )
-async def tableau_list_custom_sql(params: CustomSqlInput) -> str:
+async def list_custom_sql(params: CustomSqlInput) -> str:
     """List the Custom SQL queries of a workbook in full, per datasource. Initial SQL, which Tableau runs when it connects, is listed with its length only.
 
     Args:

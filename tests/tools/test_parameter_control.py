@@ -1,4 +1,4 @@
-"""tableau_add_dashboard_item, item_type 'parameter': a parameter control on a dashboard."""
+"""add_dashboard_item, item_type 'parameter': a parameter control on a dashboard."""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -14,16 +14,16 @@ from tableau_local_mcp.checks.findings import problems
 from tableau_local_mcp.checks.run import check_root
 from tableau_local_mcp.tools.dashboard_items import (
     AddDashboardItemInput,
-    tableau_add_dashboard_item,
+    add_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
-    tableau_create_dashboard,
+    create_dashboard,
 )
-from tableau_local_mcp.tools.parameters import AddParameterInput, tableau_add_parameter
+from tableau_local_mcp.tools.parameters import AddParameterInput, add_parameter
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
-    tableau_create_worksheet,
+    create_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path, _parse_workbook
 
@@ -61,7 +61,7 @@ def _column(path: Path) -> etree._Element:
 
 def _add(run_tool: RunTool, path: Path, dashboard: str, **fields: Any) -> str:
     return run_tool(
-        tableau_add_dashboard_item,
+        add_dashboard_item,
         AddDashboardItemInput,
         filepath=str(path),
         dashboard_name=dashboard,
@@ -156,7 +156,7 @@ def test_control_in_a_column_keeps_its_own_height(
 ) -> None:
     path = sheet_workbook(["Amount"], ["Region"])
     run_tool(
-        tableau_create_worksheet,
+        create_worksheet,
         CreateWorksheetInput,
         filepath=str(path),
         worksheet_name="Sheet 2",
@@ -164,7 +164,7 @@ def test_control_in_a_column_keeps_its_own_height(
         cols=["Region"],
     )
     run_tool(
-        tableau_create_dashboard,
+        create_dashboard,
         CreateDashboardInput,
         filepath=str(path),
         dashboard_name="C",
@@ -173,7 +173,7 @@ def test_control_in_a_column_keeps_its_own_height(
         show_title=False,
     )
     run_tool(
-        tableau_add_parameter,
+        add_parameter,
         AddParameterInput,
         filepath=str(path),
         param_name="Threshold",

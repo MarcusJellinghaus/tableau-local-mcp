@@ -1,4 +1,4 @@
-"""Tests for the overview and the details of tableau_list_sets."""
+"""Tests for the overview and the details of list_sets."""
 
 import re
 from collections.abc import Callable
@@ -22,7 +22,7 @@ _BUCKET = set_group(
 
 def _list(run_tool: Run, path: Path, **fields: str) -> str:
     return run_tool(
-        sets.tableau_list_sets,
+        sets.list_sets,
         DatasourceSelector,
         filepath=str(path),
         datasource_name="Sales",
@@ -95,7 +95,7 @@ def test_shown_caption_is_accepted_by_remove_set(tmp_path: Path, run_tool: Run) 
     caption = _list(run_tool, path).splitlines()[2].split(": ")[0]
 
     removed = run_tool(
-        sets.tableau_remove_set,
+        sets.remove_set,
         sets.RemoveSetInput,
         filepath=str(path),
         datasource_name="Sales",

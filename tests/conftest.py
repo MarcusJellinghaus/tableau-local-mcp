@@ -37,7 +37,7 @@ import tableau_local_mcp.tools
 from tableau_local_mcp import app, hyper_engine, state
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
-    tableau_create_worksheet,
+    create_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -203,7 +203,7 @@ def sheet_workbook(tmp_path: Path) -> Callable[..., Path]:
                 "cols": cols,
             }
         )
-        reply = asyncio.run(tableau_create_worksheet(params))
+        reply = asyncio.run(create_worksheet(params))
         assert "Created worksheet" in reply
         return path
 

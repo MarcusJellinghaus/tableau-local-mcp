@@ -44,7 +44,6 @@ class ListFieldsInput(DatasourceInput):
 
 
 @mcp.tool(
-    name="tableau_list_fields",
     annotations=ToolAnnotations(
         title="List Fields in a Datasource",
         readOnlyHint=True,
@@ -53,7 +52,7 @@ class ListFieldsInput(DatasourceInput):
         openWorldHint=False,
     ),
 )
-async def tableau_list_fields(params: ListFieldsInput) -> str:
+async def list_fields(params: ListFieldsInput) -> str:
     """List the fields of a datasource: an overview, or the details of the fields named.
 
     Without `field_name`: the field names grouped by role and data type, calculated
@@ -173,7 +172,7 @@ class ModifyConnectionInput(ToolInput):
 
 
 def _target_connection(ds: etree._Element) -> etree._Element:
-    """Return the connection that tableau_modify_connection edits.
+    """Return the connection that modify_connection edits.
 
     That is the connection inside the only named connection of a federated datasource,
     else the datasource's own <connection>.
@@ -198,7 +197,6 @@ def _target_connection(ds: etree._Element) -> etree._Element:
 
 
 @mcp.tool(
-    name="tableau_modify_connection",
     annotations=ToolAnnotations(
         title="Modify Datasource Connection",
         readOnlyHint=False,
@@ -207,7 +205,7 @@ def _target_connection(ds: etree._Element) -> etree._Element:
         openWorldHint=False,
     ),
 )
-async def tableau_modify_connection(params: ModifyConnectionInput) -> str:
+async def modify_connection(params: ModifyConnectionInput) -> str:
     """Modify the connection details (server, database, file path, etc.) of a datasource.
 
     Only the attributes you provide will be changed; others remain untouched.
@@ -290,7 +288,6 @@ class SaveWorkbookInput(ToolInput):
 
 
 @mcp.tool(
-    name="tableau_save_workbook",
     annotations=tool_labels(
         read_only=False,
         destructive=True,
@@ -298,7 +295,7 @@ class SaveWorkbookInput(ToolInput):
         title="Save Modified Workbook",
     ),
 )
-async def tableau_save_workbook(params: SaveWorkbookInput) -> str:
+async def save_workbook(params: SaveWorkbookInput) -> str:
     """Save a modified workbook back to disk atomically, or discard its unsaved edits.
 
     The workbook is replaced as a whole, so it is always either the old or the new

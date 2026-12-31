@@ -88,20 +88,19 @@ def test_old_problem_stays_old_after_another_sheet_was_removed(damage: Damage) -
 def test_the_same_unknown_field_on_two_sheets_is_one_line(damage: Damage) -> None:
     found = check_file(_with_sheet_0(damage((ROWS, UNKNOWN))))
     assert group_lines(found) == [
-        f"{SHELF_MESSAGE} (worksheet 'Sheet 0', worksheet 'Sheet 1')"
-        " → tableau_modify_shelves"
+        f"{SHELF_MESSAGE} (worksheet 'Sheet 0', worksheet 'Sheet 1') → modify_shelves"
     ]
 
 
 def test_repeated_owner_is_counted() -> None:
     found = [_problem(), _problem("worksheet 'B'"), _problem()]
     assert group_lines(found) == [
-        "m (worksheet 'A' ×2, worksheet 'B') → tableau_modify_shelves"
+        "m (worksheet 'A' ×2, worksheet 'B') → modify_shelves"
     ]
 
 
 def test_line_has_the_hint_only_for_a_kind_with_one() -> None:
-    assert line(_problem()) == "worksheet 'A': m → tableau_modify_shelves"
+    assert line(_problem()) == "worksheet 'A': m → modify_shelves"
     assert line(_warning()) == "datasource 'demo': w"
 
 
@@ -124,9 +123,9 @@ def test_reply_with_new_and_old_problems() -> None:
     assert text.splitlines() == [
         "2 problems, 1 warning.",
         "From the unsaved edits:",
-        "- m (worksheet 'New') → tableau_modify_shelves",
+        "- m (worksheet 'New') → modify_shelves",
         "Already in the file on disk:",
-        "- m (worksheet 'Old') → tableau_modify_shelves",
+        "- m (worksheet 'Old') → modify_shelves",
         "Warnings:",
         "- w (datasource 'demo')",
     ]
@@ -136,7 +135,7 @@ def test_reply_of_the_file_alone() -> None:
     assert report([_problem()]).splitlines() == [
         "1 problem, 0 warnings.",
         "Problems:",
-        "- m (worksheet 'A') → tableau_modify_shelves",
+        "- m (worksheet 'A') → modify_shelves",
     ]
 
 

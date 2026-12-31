@@ -28,9 +28,9 @@ _BIN = (
     "decimals='0' formula='[Amount]' peg='0' size='10' /></column>"
 )
 
-_SET_TOOL = (sets.tableau_add_set, sets.AddSetInput)
-_GROUP_TOOL = (groups_bins.tableau_add_group, groups_bins.AddGroupInput)
-_BIN_TOOL = (groups_bins.tableau_add_bin, groups_bins.AddBinInput)
+_SET_TOOL = (sets.add_set, sets.AddSetInput)
+_GROUP_TOOL = (groups_bins.add_group, groups_bins.AddGroupInput)
+_BIN_TOOL = (groups_bins.add_bin, groups_bins.AddBinInput)
 
 
 def _set_args(name: str) -> dict[str, Any]:
@@ -138,7 +138,7 @@ def test_existing_set_name_points_to_modify_set(
 
     assert str(info.value) == (
         f"A set named '{named}' already exists in 'Sales'. "
-        "To change it, use tableau_modify_set."
+        "To change it, use modify_set."
     )
 
 

@@ -11,20 +11,20 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from tableau_local_mcp.tools.dashboard_items import (
     ModifyDashboardItemInput,
     RemoveDashboardItemInput,
-    tableau_modify_dashboard_item,
-    tableau_remove_dashboard_item,
+    modify_dashboard_item,
+    remove_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboard_tree import (
     ModifyDashboardLayoutInput,
-    tableau_modify_dashboard_layout,
+    modify_dashboard_layout,
 )
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
-    tableau_create_dashboard,
+    create_dashboard,
 )
 from tableau_local_mcp.tools.describe_workbook import (
     DescribeWorkbookInput,
-    tableau_describe_workbook,
+    describe_workbook,
 )
 
 _DS = "federated.region_data"
@@ -200,13 +200,13 @@ def zones_workbook(write_twb: Callable[[str], Path]) -> Path:
 
 
 def _describe(run_tool: Callable[..., str], path: Path, name: str | None = None) -> str:
-    """Run tableau_describe_workbook on path, with the name given.
+    """Run describe_workbook on path, with the name given.
 
     Returns:
         The tool's reply.
     """
     return run_tool(
-        tableau_describe_workbook, DescribeWorkbookInput, filepath=str(path), name=name
+        describe_workbook, DescribeWorkbookInput, filepath=str(path), name=name
     )
 
 
@@ -230,7 +230,7 @@ def test_zone_id_of_the_reply_works_in_modify_dashboard_item(
     zone_id = line.split()[0]
 
     moved = run_tool(
-        tableau_modify_dashboard_item,
+        modify_dashboard_item,
         ModifyDashboardItemInput,
         filepath=str(zones_workbook),
         dashboard_name="D",
@@ -337,14 +337,14 @@ def test_unknown_name_lists_the_available_ones(
 
 
 def _create(run_tool: Callable[..., str], path: Path, **fields: Any) -> str:
-    """Run tableau_create_dashboard for dashboard "New" with Sheet 1 on it.
+    """Run create_dashboard for dashboard "New" with Sheet 1 on it.
 
     Returns:
         The tool's reply.
     """
     sheet = {"worksheet_name": "Sheet 1", "x": 0, "y": 6000, "w": 50000, "h": 94000}
     return run_tool(
-        tableau_create_dashboard,
+        create_dashboard,
         CreateDashboardInput,
         filepath=str(path),
         dashboard_name="New",
@@ -411,7 +411,7 @@ def test_zone_id_of_the_create_reply_works_in_other_tools(
     zone_id = _sheet_zone_id(_create(run_tool, path, layout=layout))
 
     moved = run_tool(
-        tableau_modify_dashboard_item,
+        modify_dashboard_item,
         ModifyDashboardItemInput,
         filepath=str(path),
         dashboard_name="New",
@@ -420,7 +420,7 @@ def test_zone_id_of_the_create_reply_works_in_other_tools(
     )
     assert moved.startswith(f"Changed item {zone_id} on 'New'."), moved
     removed = run_tool(
-        tableau_remove_dashboard_item,
+        remove_dashboard_item,
         RemoveDashboardItemInput,
         filepath=str(path),
         dashboard_name="New",
@@ -441,7 +441,7 @@ def test_modify_dashboard_layout_reply_lists_the_new_zones(
     }
 
     reply = run_tool(
-        tableau_modify_dashboard_layout,
+        modify_dashboard_layout,
         ModifyDashboardLayoutInput,
         filepath=str(dashboard_workbook),
         dashboard_name="D",
@@ -459,7 +459,7 @@ def test_modify_dashboard_layout_reply_lists_the_new_zones(
     zone_id = _sheet_zone_id(reply)
 
     moved = run_tool(
-        tableau_modify_dashboard_item,
+        modify_dashboard_item,
         ModifyDashboardItemInput,
         filepath=str(dashboard_workbook),
         dashboard_name="D",
@@ -468,7 +468,7 @@ def test_modify_dashboard_layout_reply_lists_the_new_zones(
     )
     assert moved.startswith(f"Changed item {zone_id} on 'D'."), moved
     removed = run_tool(
-        tableau_remove_dashboard_item,
+        remove_dashboard_item,
         RemoveDashboardItemInput,
         filepath=str(dashboard_workbook),
         dashboard_name="D",

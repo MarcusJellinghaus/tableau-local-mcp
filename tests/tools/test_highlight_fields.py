@@ -16,13 +16,13 @@ from tableau_local_mcp.describe.markdown import _describe_markdown
 from tableau_local_mcp.tools.actions import (
     AddActionInput,
     ListActionsInput,
-    tableau_add_action,
-    tableau_list_actions,
+    add_action,
+    list_actions,
 )
-from tableau_local_mcp.tools.sets import AddSetInput, tableau_add_set
+from tableau_local_mcp.tools.sets import AddSetInput, add_set
 from tableau_local_mcp.tools.worksheets_create import (
     CreateWorksheetInput,
-    tableau_create_worksheet,
+    create_worksheet,
 )
 from tableau_local_mcp.workbook_io import _check_path
 from tableau_local_mcp.xml_order import _insert_in_ds_order
@@ -48,7 +48,7 @@ def _try_add(path: Path, **kwargs: Any) -> str:
         "target_worksheets": ["Sheet 2"],
         **kwargs,
     }
-    reply: str = asyncio.run(tableau_add_action(AddActionInput.model_validate(fields)))
+    reply: str = asyncio.run(add_action(AddActionInput.model_validate(fields)))
     return reply
 
 
@@ -79,7 +79,7 @@ def _column(path: Path, caption: str, **attrs: str) -> etree._Element:
 
 def _list(path: Path) -> str:
     params = ListActionsInput.model_validate({"filepath": str(path)})
-    reply: str = asyncio.run(tableau_list_actions(params))
+    reply: str = asyncio.run(list_actions(params))
     return reply
 
 
@@ -158,7 +158,7 @@ def _add_top_set(path: Path) -> None:
             "members": ["East"],
         }
     )
-    asyncio.run(tableau_add_set(params))
+    asyncio.run(add_set(params))
 
 
 @pytest.mark.parametrize(
@@ -231,7 +231,7 @@ def _add_other_sheet(path: Path, cols: list[str]) -> None:
             "datasource_name": "federated.other",
         }
     )
-    assert "Created worksheet" in asyncio.run(tableau_create_worksheet(params))
+    assert "Created worksheet" in asyncio.run(create_worksheet(params))
     db = _root(path).find("./dashboards/dashboard[@name='Dash']")
     assert db is not None
     zones = db.find("zones")

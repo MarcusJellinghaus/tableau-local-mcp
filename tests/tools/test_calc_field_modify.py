@@ -1,4 +1,4 @@
-"""tableau_modify_calculated_field changes a field's formula and keeps everything else."""
+"""modify_calculated_field changes a field's formula and keeps everything else."""
 
 import asyncio
 import copy
@@ -105,7 +105,7 @@ def _net_amount_in_use(name: str) -> list[tuple[str, str]]:
 
 def _modify(run_tool: Run, path: Path, name: str, formula: str, **more: Any) -> str:
     return run_tool(
-        cf.tableau_modify_calculated_field,
+        cf.modify_calculated_field,
         cf.ModifyCalculatedFieldInput,
         filepath=str(path),
         field_name=name,
@@ -153,7 +153,7 @@ def _refused(run_tool: Run, path: Path, name: str, formula: str, **more: Any) ->
 
 def _save(path: Path) -> None:
     reply = asyncio.run(
-        workbook.tableau_save_workbook(
+        workbook.save_workbook(
             workbook.SaveWorkbookInput(filepath=str(path), create_backup=False)
         )
     )

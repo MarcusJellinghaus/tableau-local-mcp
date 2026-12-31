@@ -1,4 +1,4 @@
-"""tableau_modify_dashboard: name, title and size, left out, together and refused.
+"""modify_dashboard: name, title and size, left out, together and refused.
 
 A call changes only what it names; a call that leaves the workbook as it was replies
 ``No change`` and stores nothing. The rename runs last, so title and size land on the
@@ -18,7 +18,7 @@ from schema_cases.schema_case import BASE_TWB
 from tableau_local_mcp import state
 from tableau_local_mcp.tools.dashboards import (
     ModifyDashboardInput,
-    tableau_modify_dashboard,
+    modify_dashboard,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -35,7 +35,7 @@ def path(write_twb: Callable[[str], Path]) -> Path:
 def _modify(path: Path, run_tool: RunTool, **fields: Any) -> str:
     fields.setdefault("dashboard_name", "Dash")
     return run_tool(
-        tableau_modify_dashboard, ModifyDashboardInput, filepath=str(path), **fields
+        modify_dashboard, ModifyDashboardInput, filepath=str(path), **fields
     )
 
 

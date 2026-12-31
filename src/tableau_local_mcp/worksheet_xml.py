@@ -334,7 +334,7 @@ def _refuse_old_sorts(root: etree._Element, ws: etree._Element, qualified: str) 
     if sheets:
         names = ", ".join(f"'{name}'" for name in sheets)
         lines.append(
-            f"Old sorts on sheets {names}: remove them with tableau_remove_sort and remove_all=true first."
+            f"Old sorts on sheets {names}: remove them with remove_sort and remove_all=true first."
         )
     if sources:
         names = ", ".join(f"'{name}'" for name in sources)

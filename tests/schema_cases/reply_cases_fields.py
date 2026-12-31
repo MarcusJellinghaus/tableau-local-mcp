@@ -1,4 +1,4 @@
-"""Reply cases of the field and datasource tools and of tableau_save_workbook."""
+"""Reply cases of the field and datasource tools and of save_workbook."""
 
 import re
 
@@ -58,7 +58,7 @@ REPLY_CASES_FIELDS = [
     ),
     ReplyCase(
         "add_alias-no_alias_to_remove",
-        field_organization.tableau_add_alias,
+        field_organization.add_alias,
         field_organization.AddAliasInput,
         {"field_name": "Region", "aliases": {"East": "E", "North": "North"}},
         expect=("Updated aliases of 'Region'. No alias to remove: 'North'.",),
@@ -95,7 +95,7 @@ REPLY_CASES_FIELDS = [
     ),
     ReplyCase(
         "modify_connection-username_hidden",
-        workbook.tableau_modify_connection,
+        workbook.modify_connection,
         workbook.ModifyConnectionInput,
         {"datasource_name": "Sales", "username": "alice", "server": "db1"},
         prepare=_federated_sales,
@@ -107,7 +107,7 @@ REPLY_CASES_FIELDS = [
     ),
     ReplyCase(
         "modify_connection-absolute_path",
-        workbook.tableau_modify_connection,
+        workbook.modify_connection,
         workbook.ModifyConnectionInput,
         {"datasource_name": "Sales", "filename": "C:/Users/alice/data/b.csv"},
         prepare=_federated_sales,
@@ -116,7 +116,7 @@ REPLY_CASES_FIELDS = [
     ),
     ReplyCase(
         "save_workbook-backup",
-        workbook.tableau_save_workbook,
+        workbook.save_workbook,
         workbook.SaveWorkbookInput,
         {},
         setup=(
@@ -131,7 +131,7 @@ REPLY_CASES_FIELDS = [
     ),
     ReplyCase(
         "save_workbook-no_backup",
-        workbook.tableau_save_workbook,
+        workbook.save_workbook,
         workbook.SaveWorkbookInput,
         {"create_backup": False},
         setup=(

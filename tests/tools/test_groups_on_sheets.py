@@ -104,7 +104,7 @@ def test_create_worksheet_with_a_group_on_rows_and_colour(
     run_tool: RunTool, path: Path, schema_errors: Callable[[Path], list[str]]
 ) -> None:
     run_tool(
-        worksheets_create.tableau_create_worksheet,
+        worksheets_create.create_worksheet,
         worksheets_create.CreateWorksheetInput,
         filepath=str(path),
         worksheet_name="New",
@@ -155,7 +155,7 @@ def test_modify_shelves_accepts_the_old_prefixed_form(
     run_tool: RunTool, path: Path, schema_errors: Callable[[Path], list[str]]
 ) -> None:
     run_tool(
-        worksheet_shelves.tableau_modify_shelves,
+        worksheet_shelves.modify_shelves,
         worksheet_shelves.ModifyShelvesInput,
         filepath=str(path),
         **_SHEET_1,
@@ -178,12 +178,12 @@ _SHELF_TOOLS: list[tuple[Any, Any, dict[str, Any]]] = [
         {**_SHEET_1, "encoding_type": "color", "field_name": "Area"},
     ),
     (
-        worksheet_shelves.tableau_modify_shelves,
+        worksheet_shelves.modify_shelves,
         worksheet_shelves.ModifyShelvesInput,
         {**_SHEET_1, "add_rows": ["Area"]},
     ),
     (
-        worksheet_shelves.tableau_modify_shelves,
+        worksheet_shelves.modify_shelves,
         worksheet_shelves.ModifyShelvesInput,
         {**_SHEET_1, "rows": ["Area", "Region"]},
     ),
@@ -216,7 +216,7 @@ def test_group_on_a_shelf_or_mark_card(
 
 def _add_filter(run_tool: RunTool, path: Path, field: str) -> str:
     return run_tool(
-        filters_worksheet.tableau_add_worksheet_filter,
+        filters_worksheet.add_worksheet_filter,
         filters_worksheet.AddWorksheetFilterInput,
         filepath=str(path),
         **_SHEET_1,
@@ -257,7 +257,7 @@ def test_removing_an_old_filter_by_the_typed_old_form(
     run_tool: RunTool, old_forms: Path
 ) -> None:
     reply = run_tool(
-        filters_worksheet.tableau_remove_worksheet_filter,
+        filters_worksheet.remove_worksheet_filter,
         filters_worksheet.RemoveWorksheetFilterInput,
         filepath=str(old_forms),
         **_SHEET_1,
@@ -272,7 +272,7 @@ def test_removing_an_old_sort_by_the_typed_old_form(
     run_tool: RunTool, old_forms: Path
 ) -> None:
     reply = run_tool(
-        sorts.tableau_remove_sort,
+        sorts.remove_sort,
         sorts.RemoveSortInput,
         filepath=str(old_forms),
         **_SHEET_1,
@@ -285,7 +285,7 @@ def test_removing_an_old_sort_by_the_typed_old_form(
 
 def test_group_sort_replaces_an_old_sort(run_tool: RunTool, old_forms: Path) -> None:
     reply = run_tool(
-        sorts.tableau_add_sort,
+        sorts.add_sort,
         sorts.AddSortInput,
         filepath=str(old_forms),
         **_SHEET_1,
@@ -301,7 +301,7 @@ def test_natural_sort_on_a_group(
     run_tool: RunTool, path: Path, schema_errors: Callable[[Path], list[str]]
 ) -> None:
     run_tool(
-        sorts.tableau_add_sort,
+        sorts.add_sort,
         sorts.AddSortInput,
         filepath=str(path),
         **_SHEET_1,
@@ -325,7 +325,7 @@ def test_group_whose_grouped_field_is_hidden_goes_on_a_sheet(
     path = write_twb(with_sales(_GROUP, twb=hidden))
 
     run_tool(
-        worksheets_create.tableau_create_worksheet,
+        worksheets_create.create_worksheet,
         worksheets_create.CreateWorksheetInput,
         filepath=str(path),
         worksheet_name="New",
@@ -343,7 +343,7 @@ def test_bin_on_a_sheet_keeps_its_column_instance(
     run_tool: RunTool, path: Path
 ) -> None:
     run_tool(
-        worksheets_create.tableau_create_worksheet,
+        worksheets_create.create_worksheet,
         worksheets_create.CreateWorksheetInput,
         filepath=str(path),
         worksheet_name="New",
@@ -362,7 +362,7 @@ def test_bin_on_a_sheet_keeps_its_column_instance(
 
 def test_add_group_writes_no_default(run_tool: RunTool, path: Path) -> None:
     run_tool(
-        groups_bins.tableau_add_group,
+        groups_bins.add_group,
         groups_bins.AddGroupInput,
         filepath=str(path),
         group_name="Zones",
@@ -382,7 +382,7 @@ def test_measure_filter_keeps_measure_names_and_values_instances(
     run_tool: RunTool, path: Path
 ) -> None:
     run_tool(
-        worksheets_create.tableau_create_worksheet,
+        worksheets_create.create_worksheet,
         worksheets_create.CreateWorksheetInput,
         filepath=str(path),
         worksheet_name="New",

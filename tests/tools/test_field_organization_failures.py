@@ -46,7 +46,7 @@ def _snapshot(path: Path) -> bytes:
 
 
 def _alias(**kwargs: Any) -> tuple[Callable[..., Any], type[Any], dict[str, Any]]:
-    return (fo.tableau_add_alias, fo.AddAliasInput, kwargs)
+    return (fo.add_alias, fo.AddAliasInput, kwargs)
 
 
 def _folder(**kwargs: Any) -> tuple[Callable[..., Any], type[Any], dict[str, Any]]:
@@ -55,7 +55,7 @@ def _folder(**kwargs: Any) -> tuple[Callable[..., Any], type[Any], dict[str, Any
 
 def _table_calc(**kwargs: Any) -> tuple[Callable[..., Any], type[Any], dict[str, Any]]:
     args = {"field_name": "Moving", "formula": "WINDOW_AVG(SUM([Amount]))", **kwargs}
-    return (cf.tableau_add_calculated_field, cf.AddCalculatedFieldInput, args)
+    return (cf.add_calculated_field, cf.AddCalculatedFieldInput, args)
 
 
 @pytest.mark.parametrize(

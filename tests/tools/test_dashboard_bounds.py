@@ -14,18 +14,18 @@ from tableau_local_mcp import state
 from tableau_local_mcp.tools.dashboard_items import (
     AddDashboardItemInput,
     ModifyDashboardItemInput,
-    tableau_add_dashboard_item,
-    tableau_modify_dashboard_item,
+    add_dashboard_item,
+    modify_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
     ModifyDashboardInput,
-    tableau_create_dashboard,
-    tableau_modify_dashboard,
+    create_dashboard,
+    modify_dashboard,
 )
 from tableau_local_mcp.tools.filters_worksheet import (
     AddWorksheetFilterInput,
-    tableau_add_worksheet_filter,
+    add_worksheet_filter,
 )
 from tableau_local_mcp.workbook_io import _check_path
 
@@ -49,7 +49,7 @@ def _no_setup(path: Path, run_tool: RunTool) -> None:
 
 def _region_filter(path: Path, run_tool: RunTool) -> None:
     run_tool(
-        tableau_add_worksheet_filter,
+        add_worksheet_filter,
         AddWorksheetFilterInput,
         filepath=str(path),
         worksheet_name="Sheet 1",
@@ -61,28 +61,28 @@ def _region_filter(path: Path, run_tool: RunTool) -> None:
 
 ZONE_TOOLS = [
     pytest.param(
-        tableau_add_dashboard_item,
+        add_dashboard_item,
         AddDashboardItemInput,
         {"item_type": "blank"},
         _no_setup,
         id="object",
     ),
     pytest.param(
-        tableau_add_dashboard_item,
+        add_dashboard_item,
         AddDashboardItemInput,
         {"item_type": "vertical_container"},
         _no_setup,
         id="container",
     ),
     pytest.param(
-        tableau_add_dashboard_item,
+        add_dashboard_item,
         AddDashboardItemInput,
         {"item_type": "filter", "worksheet_name": "Sheet 1", "field_name": "Region"},
         _region_filter,
         id="filter",
     ),
     pytest.param(
-        tableau_add_dashboard_item,
+        add_dashboard_item,
         AddDashboardItemInput,
         {"item_type": "worksheet", "worksheet_name": "Sheet 1"},
         _no_setup,
@@ -204,7 +204,7 @@ def floating_workbook(sheet_workbook: Callable[..., Path], run_tool: RunTool) ->
     """A 26.3 workbook with Sheet 1 floating on dashboard "D", outside any container."""
     path = sheet_workbook(["Amount"], ["Region"])
     run_tool(
-        tableau_create_dashboard,
+        create_dashboard,
         CreateDashboardInput,
         filepath=str(path),
         dashboard_name="D",
@@ -216,7 +216,7 @@ def floating_workbook(sheet_workbook: Callable[..., Path], run_tool: RunTool) ->
 
 def _move(path: Path, run_tool: RunTool, **box: int) -> str:
     return run_tool(
-        tableau_modify_dashboard_item,
+        modify_dashboard_item,
         ModifyDashboardItemInput,
         filepath=str(path),
         dashboard_name="D",
@@ -281,7 +281,7 @@ def test_layout_inside_the_dashboard_gets_no_note(
 
 def _resize(path: Path, run_tool: RunTool, size_type: str, **sizes: int) -> str:
     return run_tool(
-        tableau_modify_dashboard,
+        modify_dashboard,
         ModifyDashboardInput,
         filepath=str(path),
         dashboard_name="D",
@@ -364,7 +364,7 @@ def _create(path: Path, run_tool: RunTool, **fields: Any) -> str:
     sheet: dict[str, Any] = {"worksheet_name": "Sheet 1", **fields.pop("sheet", {})}
     fields.setdefault("layout", "custom")
     return run_tool(
-        tableau_create_dashboard,
+        create_dashboard,
         CreateDashboardInput,
         filepath=str(path),
         dashboard_name="New",
@@ -481,7 +481,7 @@ def test_create_vertical_layout_ignores_sheet_positions(
 
 def _modify(path: Path, run_tool: RunTool, **fields: Any) -> str:
     return run_tool(
-        tableau_modify_dashboard,
+        modify_dashboard,
         ModifyDashboardInput,
         filepath=str(path),
         dashboard_name="D",
@@ -533,7 +533,7 @@ def test_worksheet_at_its_default_size_over_the_edge_gets_a_note(
 ) -> None:
     """A worksheet is 100000 wide and 50000 high unless w or h is given."""
     reply = run_tool(
-        tableau_add_dashboard_item,
+        add_dashboard_item,
         AddDashboardItemInput,
         filepath=str(dashboard_workbook),
         dashboard_name="D",

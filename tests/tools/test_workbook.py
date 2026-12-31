@@ -74,15 +74,13 @@ def test_edit_and_save_under_an_upper_case_extension(
     shutil.copy(_SAMPLE, original)
 
     run_tool(
-        calc_fields.tableau_add_calculated_field,
+        calc_fields.add_calculated_field,
         calc_fields.AddCalculatedFieldInput,
         filepath="UPPER.TWBX",
         field_name="Double",
         formula="[Amount] * 2",
     )
-    reply = run_tool(
-        wb.tableau_save_workbook, wb.SaveWorkbookInput, filepath="UPPER.TWBX"
-    )
+    reply = run_tool(wb.save_workbook, wb.SaveWorkbookInput, filepath="UPPER.TWBX")
 
     assert reply.startswith("Workbook saved"), reply
     assert check_file(path) == []
@@ -91,7 +89,7 @@ def test_edit_and_save_under_an_upper_case_extension(
 
 def _amount_details(run_tool: Callable[..., str], path: Path) -> str:
     reply = run_tool(
-        wb.tableau_list_fields,
+        wb.list_fields,
         wb.ListFieldsInput,
         filepath=str(path),
         datasource_name="Sales",
@@ -144,7 +142,7 @@ def test_list_fields_skips_copies_and_keeps_connection_columns(
     path = write_twb(COPIES_TWB)
 
     reply = run_tool(
-        wb.tableau_list_fields,
+        wb.list_fields,
         wb.ListFieldsInput,
         filepath=str(path),
         datasource_name="Sales",
@@ -180,7 +178,7 @@ def test_modify_connection_refuses_several_named_connections(
 
     with pytest.raises(ToolFailure, match="several connections: Orders, excel.2"):
         run_tool(
-            wb.tableau_modify_connection,
+            wb.modify_connection,
             wb.ModifyConnectionInput,
             filepath=str(path),
             datasource_name="Sales",
@@ -210,7 +208,7 @@ def test_modify_connection_refusal_hides_secret_caption(
         ToolFailure, match="several connections: textscan.1, excel.2"
     ) as failure:
         run_tool(
-            wb.tableau_modify_connection,
+            wb.modify_connection,
             wb.ModifyConnectionInput,
             filepath=str(path),
             datasource_name="Sales",
@@ -229,7 +227,7 @@ def test_modify_connection_without_changes_is_a_failure(
 
     with pytest.raises(ToolFailure, match="No changes specified"):
         run_tool(
-            wb.tableau_modify_connection,
+            wb.modify_connection,
             wb.ModifyConnectionInput,
             filepath=str(path),
             datasource_name="Sales",
@@ -241,8 +239,8 @@ def test_modify_connection_without_changes_is_a_failure(
 @pytest.mark.parametrize(
     ("tool", "model", "fields"),
     [
-        (wb.tableau_list_fields, wb.ListFieldsInput, {}),
-        (wb.tableau_modify_connection, wb.ModifyConnectionInput, {"server": "s"}),
+        (wb.list_fields, wb.ListFieldsInput, {}),
+        (wb.modify_connection, wb.ModifyConnectionInput, {"server": "s"}),
         (
             wb.modify_data_source,
             wb.SetDatasourceCaptionInput,
@@ -273,7 +271,7 @@ def _modify(
     assert connection in twb
     path = write_twb(twb)
     return run_tool(
-        wb.tableau_modify_connection,
+        wb.modify_connection,
         wb.ModifyConnectionInput,
         filepath=str(path),
         datasource_name="Sales",
@@ -329,7 +327,7 @@ def test_modify_connection_reply_hides_embedded_secrets(
     path = write_twb(twb)
 
     reply = run_tool(
-        wb.tableau_modify_connection,
+        wb.modify_connection,
         wb.ModifyConnectionInput,
         filepath=str(path),
         datasource_name="Sales",

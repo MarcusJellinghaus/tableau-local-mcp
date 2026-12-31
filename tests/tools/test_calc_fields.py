@@ -33,7 +33,7 @@ def test_calculated_field_goes_after_last_column_before_layout(
 ) -> None:
     path = write_twb(_SALES_TWB)
     run_tool(
-        cf.tableau_add_calculated_field,
+        cf.add_calculated_field,
         cf.AddCalculatedFieldInput,
         filepath=str(path),
         field_name="Double",
@@ -65,7 +65,7 @@ def _sales(path: Path) -> etree._Element:
 
 def _add(run_tool: RunTool, path: Path, field_name: str) -> str:
     return run_tool(
-        cf.tableau_add_calculated_field,
+        cf.add_calculated_field,
         cf.AddCalculatedFieldInput,
         filepath=str(path),
         datasource_name="Sales",
@@ -76,7 +76,7 @@ def _add(run_tool: RunTool, path: Path, field_name: str) -> str:
 
 def _remove(run_tool: RunTool, path: Path, field_name: str) -> str:
     return run_tool(
-        cf.tableau_remove_calculated_field,
+        cf.remove_calculated_field,
         cf.RemoveCalculatedFieldInput,
         filepath=str(path),
         datasource_name="Sales",
@@ -89,7 +89,7 @@ def test_list_fields_skips_the_calculated_fields_of_copies(
 ) -> None:
     path = write_twb(COPIES_TWB)
     reply = run_tool(
-        workbook.tableau_list_fields,
+        workbook.list_fields,
         workbook.ListFieldsInput,
         filepath=str(path),
         datasource_name="Sales",
@@ -117,7 +117,7 @@ def test_add_refuses_a_control_character_in_the_formula(
 
     with pytest.raises(ToolFailure, match=r"\\u0008 at position 20"):
         run_tool(
-            cf.tableau_add_calculated_field,
+            cf.add_calculated_field,
             cf.AddCalculatedFieldInput,
             filepath=str(path),
             field_name="Word",

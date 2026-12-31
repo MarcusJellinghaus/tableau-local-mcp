@@ -112,7 +112,6 @@ def _sheet_details(
 
 
 @mcp.tool(
-    name="tableau_list_filters",
     annotations=ToolAnnotations(
         title="List All Filters",
         readOnlyHint=True,
@@ -121,7 +120,7 @@ def _sheet_details(
         openWorldHint=False,
     ),
 )
-async def tableau_list_filters(params: ListFiltersInput) -> str:
+async def list_filters(params: ListFiltersInput) -> str:
     """List the worksheet and datasource filters of a workbook.
 
     Without worksheet_name: one line per filter, its owner, field, class and the
