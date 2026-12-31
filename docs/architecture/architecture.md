@@ -9,8 +9,9 @@ person does in Tableau. Look at data only as far as the design needs it. What be
 The server has 66 tools, plus `query_extract` with `--allow-sql-queries`. All of them live in
 `src/tableau_local_mcp/tools/<topic>.py`, one module per topic, each with its input models and the
 helpers only it uses; for example, `tools/worksheet_shelves.py` holds `modify_shelves` and
-`tools/dashboard_items.py` the tools that add, change and remove one dashboard item. `src/tableau_local_mcp/server.py` holds the registration import and `main()`,
-which also registers `query_extract` when the flag is set.
+`tools/dashboard_items.py` and `tools/dashboard_item_modify.py` add, remove and
+change one dashboard item. `src/tableau_local_mcp/server.py` holds the registration import and
+`main()`, which also registers `query_extract` when the flag is set.
 
 `__main__.py` dispatches: a first argument named in `_COMMANDS` (command name → module path)
 imports that module only then and exits with its `run(argv)`; anything else imports `server` and

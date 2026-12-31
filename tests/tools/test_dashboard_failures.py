@@ -14,11 +14,13 @@ from mcp_coder_utils.tool_wrapper import ToolFailure
 from pydantic import BaseModel
 
 from tableau_local_mcp import state
+from tableau_local_mcp.tools.dashboard_item_modify import (
+    ModifyDashboardItemInput,
+    modify_dashboard_item,
+)
 from tableau_local_mcp.tools.dashboard_items import (
     AddDashboardItemInput,
-    ModifyDashboardItemInput,
     add_dashboard_item,
-    modify_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboard_tree import (
     ModifyDashboardLayoutInput,

@@ -10,10 +10,12 @@ from lxml import etree
 from tableau_local_mcp import dashboard_sizing, state
 from tableau_local_mcp.checks.findings import problems
 from tableau_local_mcp.checks.run import check_root
-from tableau_local_mcp.tools.dashboard_items import (
+from tableau_local_mcp.tools.dashboard_item_modify import (
     ModifyDashboardItemInput,
-    RemoveDashboardItemInput,
     modify_dashboard_item,
+)
+from tableau_local_mcp.tools.dashboard_items import (
+    RemoveDashboardItemInput,
     remove_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboards import (

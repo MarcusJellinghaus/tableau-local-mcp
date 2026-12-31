@@ -4,6 +4,7 @@ from schema_cases.schema_case import Case
 
 from tableau_local_mcp.tools import (
     actions,
+    dashboard_item_modify,
     dashboard_items,
     dashboard_tree,
     dashboards,
@@ -331,15 +332,15 @@ _OBJECT_CASES = [
     ),
     Case(
         "modify_dashboard_item-by_id",
-        dashboard_items.modify_dashboard_item,
-        dashboard_items.ModifyDashboardItemInput,
+        dashboard_item_modify.modify_dashboard_item,
+        dashboard_item_modify.ModifyDashboardItemInput,
         {"dashboard_name": "Dash", "item_id": "5", "h": 50000},
         xpath=f"{_DASH}//zone[@id='5'][@h='50000']",
     ),
     Case(
         "modify_dashboard_item-by_name",
-        dashboard_items.modify_dashboard_item,
-        dashboard_items.ModifyDashboardItemInput,
+        dashboard_item_modify.modify_dashboard_item,
+        dashboard_item_modify.ModifyDashboardItemInput,
         {"dashboard_name": "Dash", "item_name": "Sheet 1", "h": 60000},
         xpath=(
             f"{_DASH}//zone[@param='vert'][not(@layout-strategy-id)]"

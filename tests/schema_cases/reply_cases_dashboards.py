@@ -12,7 +12,7 @@ from schema_cases.cases_dashboards import (
 )
 from schema_cases.schema_case import Call, ReplyCase
 
-from tableau_local_mcp.tools import actions, dashboard_items, dashboards
+from tableau_local_mcp.tools import actions, dashboard_item_modify, dashboards
 
 
 def _move_zone(
@@ -24,8 +24,8 @@ def _move_zone(
         match = re.search(pattern, reply, re.MULTILINE)
         assert match, reply
         return (
-            dashboard_items.modify_dashboard_item,
-            dashboard_items.ModifyDashboardItemInput,
+            dashboard_item_modify.modify_dashboard_item,
+            dashboard_item_modify.ModifyDashboardItemInput,
             {"dashboard_name": dashboard, "item_id": match[1], key: value},
         )
 
@@ -151,8 +151,8 @@ REPLY_CASES_DASHBOARDS = [
     ),
     ReplyCase(
         "modify_dashboard_item-by_name_shows_id",
-        dashboard_items.modify_dashboard_item,
-        dashboard_items.ModifyDashboardItemInput,
+        dashboard_item_modify.modify_dashboard_item,
+        dashboard_item_modify.ModifyDashboardItemInput,
         {"dashboard_name": "Dash", "item_name": "Sheet 1", "y": 60000, "h": 50000},
         expect=(
             "Changed item 5 on 'Dash'. y has no effect in a vertical_container."

@@ -13,11 +13,13 @@ import pytest
 from lxml import etree
 
 from tableau_local_mcp import state
+from tableau_local_mcp.tools.dashboard_item_modify import (
+    ModifyDashboardItemInput,
+    modify_dashboard_item,
+)
 from tableau_local_mcp.tools.dashboard_items import (
     AddDashboardItemInput,
-    ModifyDashboardItemInput,
     add_dashboard_item,
-    modify_dashboard_item,
 )
 from tableau_local_mcp.tools.dashboards import (
     CreateDashboardInput,
